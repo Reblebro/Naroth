@@ -1,0 +1,213 @@
+{
+  "format": "scale-rtx-overlay-v1",
+  "source": "Reblebro/-Scale",
+  "base": "4a16f7a2efeee7a0ed5f03b764a3d60fe114de1a",
+  "head": "ca8b8cc78eeb59ecfb5a40df23da802410460331",
+  "commits": 24,
+  "files": [
+    {
+      "path": ".github/workflows/native-rtx-candidate.yml",
+      "mode": "100644",
+      "sha": "598c48bdb2d479a7291eb4ece80302418a51f2ee",
+      "size": 8652,
+      "status": "added"
+    },
+    {
+      "path": "Build-RTX-Windows.ps1",
+      "mode": "100644",
+      "sha": "f58d9d71882862ac12bb05ff82045ee1face5ec7",
+      "size": 4006,
+      "status": "added"
+    },
+    {
+      "path": "Play-Scale-DLSS-experimental.sh",
+      "mode": "100755",
+      "sha": "2689576adbda90d76142ab9792543dbfb90aa51e",
+      "size": 629,
+      "status": "added"
+    },
+    {
+      "path": "Play-Scale-RTX-experimental.cmd",
+      "mode": "100644",
+      "sha": "b377bad1171c898df329ae416596ed0af39cbbfd",
+      "size": 635,
+      "status": "added"
+    },
+    {
+      "path": "Play-Scale-RTX-experimental.sh",
+      "mode": "100755",
+      "sha": "6098a0a0914106683349c6acc75ccd25926a8e11",
+      "size": 998,
+      "status": "added"
+    },
+    {
+      "path": "docs/NATIVE-RTX-TEMPORAL-PROTOTYPE.md",
+      "mode": "100644",
+      "sha": "a6b756c21bba73efd3f0ec5cc60804a2c33d9b62",
+      "size": 15795,
+      "status": "added"
+    },
+    {
+      "path": "experiments/dlss/ngx-proof.cpp",
+      "mode": "100644",
+      "sha": "cf874581e88168bf7a12a7fcff47f441ac6010f4",
+      "size": 20498,
+      "status": "added"
+    },
+    {
+      "path": "experiments/rtx/build-game.sh",
+      "mode": "100644",
+      "sha": "0953d491a0dd4644291ea75480a00ccb2cd1df26",
+      "size": 970,
+      "status": "added"
+    },
+    {
+      "path": "experiments/rtx/game-shadow.comp",
+      "mode": "100644",
+      "sha": "be3e23c45398a5c6b6f0c0275537cc5fe0804d65",
+      "size": 2724,
+      "status": "added"
+    },
+    {
+      "path": "experiments/rtx/ray-image.comp",
+      "mode": "100644",
+      "sha": "ac4588a82e9d543140ff4f1da2a8d123d8518681",
+      "size": 1520,
+      "status": "added"
+    },
+    {
+      "path": "experiments/rtx/ray-query.comp",
+      "mode": "100644",
+      "sha": "3ed8718ddd6bcd2728887a9ed223dfcceeca1ab3",
+      "size": 597,
+      "status": "added"
+    },
+    {
+      "path": "experiments/rtx/ray-query.cpp",
+      "mode": "100644",
+      "sha": "817c36c16aecad21ef9ad1a2aca82b0687a2f9d6",
+      "size": 27158,
+      "status": "added"
+    },
+    {
+      "path": "src/dlss-game-bridge.hpp",
+      "mode": "100644",
+      "sha": "218905fcb4513c5d26c414c9c9559980817cc901",
+      "size": 2922,
+      "status": "added"
+    },
+    {
+      "path": "src/dlss-motion-history.hpp",
+      "mode": "100644",
+      "sha": "976a864c5145bcbc07583d1cc4332990f8589920",
+      "size": 1600,
+      "status": "added"
+    },
+    {
+      "path": "src/game.cpp",
+      "mode": "100644",
+      "sha": "bbe12d4a7022e421a5ddcdfec60cdc5c4c877473",
+      "size": 287432,
+      "status": "modified"
+    },
+    {
+      "path": "src/game.hpp",
+      "mode": "100644",
+      "sha": "c3f91b9060fae25add4595a7b37578780a45c190",
+      "size": 19526,
+      "status": "modified"
+    },
+    {
+      "path": "src/main.cpp",
+      "mode": "100644",
+      "sha": "bade2cc5ed345dac100d30618491a08b081055aa",
+      "size": 46147,
+      "status": "modified"
+    },
+    {
+      "path": "src/ngx-vulkan-sr.hpp",
+      "mode": "100644",
+      "sha": "b79ddcce27be8e39b3a357735647b79cb1d4639e",
+      "size": 6310,
+      "status": "added"
+    },
+    {
+      "path": "src/render.cpp",
+      "mode": "100644",
+      "sha": "6deaf913daac14098c2d951c766e2432a9ec31ad",
+      "size": 126818,
+      "status": "modified"
+    },
+    {
+      "path": "src/render.hpp",
+      "mode": "100644",
+      "sha": "556d1f9ffff7967686dacb8245e8fc362d67d3bd",
+      "size": 10904,
+      "status": "modified"
+    },
+    {
+      "path": "src/rt-shadow-bridge.hpp",
+      "mode": "100644",
+      "sha": "cb0f73867b66cd89a7becaa5b25e58ce2c4e032d",
+      "size": 6373,
+      "status": "added"
+    },
+    {
+      "path": "src/temporal-motion.hpp",
+      "mode": "100644",
+      "sha": "dae1f289c99d184798741acaebf004794782b3f7",
+      "size": 2960,
+      "status": "added"
+    },
+    {
+      "path": "tests/check-rt-preview.py",
+      "mode": "100644",
+      "sha": "06544bc8543f26266a8a6b0a61b2423f3f1fd48b",
+      "size": 781,
+      "status": "added"
+    },
+    {
+      "path": "tests/dlss-game-frame-smoke.cpp",
+      "mode": "100644",
+      "sha": "3e963894952e0b4969b095459dd15828b8cbd93b",
+      "size": 812,
+      "status": "added"
+    },
+    {
+      "path": "tests/dlss-motion-history-smoke.cpp",
+      "mode": "100644",
+      "sha": "96a43c1ebdf7801f4ea262bc70b0544a1ee85210",
+      "size": 465,
+      "status": "added"
+    },
+    {
+      "path": "tests/dlss-ray-compose-smoke.cpp",
+      "mode": "100644",
+      "sha": "04c1b4829d86f87592be8a4431cc3e96f89a275e",
+      "size": 934,
+      "status": "added"
+    },
+    {
+      "path": "tests/ngx-sr-compile.cpp",
+      "mode": "100644",
+      "sha": "bd1ce9f8c4bb69b9abbc7e98676359ac2ac93694",
+      "size": 534,
+      "status": "added"
+    },
+    {
+      "path": "tests/rt-shadow-bridge-smoke.cpp",
+      "mode": "100644",
+      "sha": "265f3737d78019aa06e26e42b1a2b7de0753d988",
+      "size": 9687,
+      "status": "added"
+    },
+    {
+      "path": "tests/temporal-motion-smoke.cpp",
+      "mode": "100644",
+      "sha": "8bb8dbebb71239b7c342cd072a47e18e1c73a0f2",
+      "size": 1456,
+      "status": "added"
+    }
+  ],
+  "verified_run": 46323949445
+}
