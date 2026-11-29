@@ -1241,6 +1241,14 @@ a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible
 
 
 
+def allowed_local_hosts(port):
+    # Explicit opt-in for a locally mapped domain. The listener remains loopback-only.
+    hosts = {f'127.0.0.1:{port}', f'localhost:{port}'}
+    if os.environ.get('SETH_LOCAL_DOMAIN') == 'reblebro4200.net':
+        hosts.add('reblebro4200.net')
+    return hosts
+
+
 def serve(folder, path, port):
     state = {'status': 'Starting', 'health': {}}
     website = WebsiteTheme()
@@ -1271,7 +1279,7 @@ def serve(folder, path, port):
             self.end_headers(); self.wfile.write(body)
 
         def do_POST(self):
-            valid = {f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'}
+            valid = allowed_local_hosts(self.server.server_port)
             host = self.headers.get('Host')
             if host not in valid or self.headers.get('Origin') != 'http://' + host or not secrets.compare_digest(self.headers.get('X-Seth-Chat', '').encode('utf-8'), chat.token.encode('ascii')):
                 self.send_error(403); return
@@ -1296,7 +1304,7 @@ def serve(folder, path, port):
             self.end_headers(); self.wfile.write(body)
 
         def do_GET(self):
-            valid = {f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'}
+            valid = allowed_local_hosts(self.server.server_port)
             if self.headers.get('Host') not in valid:
                 self.send_error(403); return
             route, _, query = self.path.partition('?')
