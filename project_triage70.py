@@ -46,14 +46,18 @@ def close_parameter(name, params):
     matches=[p for p in params if len(p)>=3 and near(name,p)]
     return matches[0] if len(matches)==1 else None
 
-def patch_name(data,node,replacement):
+def name_edit(data,node,replacement):
     # AST columns are byte offsets in UTF-8; never patch other bytes.
     lines=data.splitlines(keepends=True)
     start=sum(map(len,lines[:node.lineno-1]))+node.col_offset
     end=sum(map(len,lines[:node.end_lineno-1]))+node.end_col_offset
     if data[start:end]!=node.id.encode('utf-8'):
         raise ValueError('source offset mismatch')
-    return data[:start]+replacement.encode('utf-8')+data[end:]
+    return {'start':start,'end':end,'old':node.id,'new':replacement}
+
+def patch_name(data,node,replacement):
+    edit=name_edit(data,node,replacement)
+    return data[:edit['start']]+replacement.encode('utf-8')+data[edit['end']:]
 
 def safe_value(v):
     if type(v) in (bool,int): return abs(v)<=100
@@ -159,7 +163,7 @@ def report(paths, specs=None):
                     original_held=verify(before,fn.name,params,cases['validation'])
                     evidence={'baseline_search':original_fit,'baseline_validation':original_held,'candidate_search':fit,'candidate_validation':held,'search_cases':len(cases['search']),'validation_cases':len(cases['validation'])}
                     state='validated_proposal' if fit and held and not original_fit else 'validation_failed'
-                proposals.append({'file':name,'function':fn.name,'status':state,'base_sha256':digest(raw[name]),'candidate_sha256':digest(changed),'diff':''.join(difflib.unified_diff(text.splitlines(True),changed.decode('utf-8').splitlines(True),fromfile='a/'+name,tofile='b/'+name)),'evidence':evidence,'affected_files':affected(edges,name)})
+                proposals.append({'file':name,'function':fn.name,'status':state,'base_sha256':digest(raw[name]),'candidate_sha256':digest(changed),'edit':name_edit(raw[name],node,candidate),'diff':''.join(difflib.unified_diff(text.splitlines(True),changed.decode('utf-8').splitlines(True),fromfile='a/'+name,tofile='b/'+name)),'evidence':evidence,'affected_files':affected(edges,name)})
     return {'format':'seth-project-triage-v1','scope':SCOPE,'files':list(rows.values()),'import_hints':[{'source':a,'target':b} for a,b in sorted(edges)],'findings':findings,'proposals':proposals,'live_edits':0,'project_code_executed':False}
 
 def main():
