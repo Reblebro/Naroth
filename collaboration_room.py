@@ -554,22 +554,71 @@ def archive_offset(values):
 CHAT_LIMIT = 16384
 NATIVE_MODEL = 'Seth Native · experimental completion'
 CHAT_DEFAULT = NATIVE_MODEL
+NATIVE_CATALOG = {
+    NATIVE_MODEL: ('General · best checkpoint', 'completion', 'development-v49/best.pt'),
+    'Seth Native · general latest': ('General · latest training checkpoint', 'completion', 'development-v49/latest.pt'),
+    'Seth Native · composition best': ('Composition specialist · best', 'completion', 'composition-v49/best.pt'),
+    'Seth Native · composition latest': ('Composition specialist · latest', 'completion', 'composition-v49/latest.pt'),
+    'Seth Native · code reading': ('Code-reading specialist · A/B/C/D prediction', 'reading', 'seed/reading.pt'),
+    'Seth Native · adaptive': ('Adaptive routing · general + composition', 'adaptive', ''),
+}
 
 
-def native_available():
+def native_paths():
     launcher = Path.home() / '.local/bin/seth-native49'
     app = Path.home() / '.local/share/seth-native-v49/app'
     state = Path(os.environ.get('SETH_NATIVE_HOME', str(Path.home() / '.local/share/seth-native')))
-    return (launcher.is_file() and os.access(launcher, os.X_OK) and (app / 'native.py').is_file()
-            and (state / 'development-v49/best.pt').is_file())
+    return launcher, app, state
 
 
-def native_completion(prompt):
-    # Fixed executable and subcommand. Prompt is one positional argument, not shell input.
-    launcher = Path.home() / '.local/bin/seth-native49'
-    result = subprocess.run([str(launcher), 'complete', '--tokens', '160', '--', prompt],
-                            capture_output=True, text=True, errors='replace', timeout=120, check=True)
-    return result.stdout.strip()[:16000]
+def native_inventory():
+    launcher, app, state = native_paths()
+    installed = launcher.is_file() and os.access(launcher, os.X_OK) and (app / 'native.py').is_file()
+    if (app / '.system-python').is_file():
+        try:
+            python = Path((app / '.system-python').read_text().strip())
+            installed = installed and python.is_file() and os.access(python, os.X_OK)
+        except (OSError, ValueError):
+            installed = False
+    else:
+        installed = installed and os.access(app / '.venv/bin/python', os.X_OK)
+    result = {}
+    for key, (label, kind, relative) in NATIVE_CATALOG.items():
+        if kind == 'adaptive':
+            ready = installed and (app / 'adaptive.py').is_file() and all(
+                (state / p).is_file() for p in ('development-v49/best.pt', 'composition-v49/best.pt'))
+        elif kind == 'reading':
+            ready = installed and (app / 'code_reading.py').is_file() and (app / relative).is_file()
+        else:
+            ready = installed and (state / relative).is_file()
+        result[key] = {'label': label, 'kind': kind, 'ready': bool(ready)}
+    return result
+
+
+def native_completion(model, prompt):
+    launcher, app, state = native_paths()
+    if model not in NATIVE_CATALOG or not native_inventory()[model]['ready']:
+        raise ValueError('Native checkpoint or runtime missing')
+    _, kind, relative = NATIVE_CATALOG[model]
+    if kind == 'reading':
+        args = ['code-reading', 'predict', '--model', str(app / relative), '--', prompt]
+    elif kind == 'adaptive':
+        args = ['adaptive', '--general', str(state / 'development-v49/best.pt'),
+                '--specialist', str(state / 'composition-v49/best.pt'), 'complete', '--tokens', '48', '--', prompt]
+    else:
+        args = ['complete', '--model', str(state / relative), '--tokens', '160', '--', prompt]
+    result = subprocess.run([str(launcher), *args], capture_output=True, text=True,
+                            errors='replace', timeout=120, check=True)
+    body = result.stdout.strip()[:16000]
+    if kind == 'reading':
+        data = json.loads(body)
+        return 'Experimental prediction: ' + str(data['prediction']) + '\nScores: ' + json.dumps(data['scores']) + '\nNot independently verified.'
+    if kind == 'adaptive':
+        data = json.loads(body)
+        if data.get('status') == 'context_limit':
+            return 'The selected native model reports a context limit. No completion was generated.'
+        return 'Route: ' + str(data.get('route')) + '\n' + str(data.get('completion') or '(empty completion)') + '\nExperimental; not independently verified.'
+    return body
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -623,6 +672,7 @@ class LocalChat:
         self.token = secrets.token_urlsafe(32)
         self.models = []
         self.native_ready = False
+        self.native_models = {}
         self.loaded = {}
         self.reachable = None
         self.busy = False
@@ -656,9 +706,10 @@ class LocalChat:
         except (OSError, ValueError, RecursionError):
             models, loaded, reachable = [], {}, False
         sample = cpu_snapshot()
-        available = native_available()
+        inventory = native_inventory()
         with self.lock:
-            self.native_ready = available
+            self.native_models = inventory
+            self.native_ready = any(m['ready'] for m in inventory.values())
             self.models, self.loaded, self.reachable = models, loaded, reachable
             if sample and self.last_cpu and sample[0] > self.last_cpu[0]:
                 delta = sum(max(0, n - self.last_cpu[1].get(k, n)) for k, n in sample[1].items())
@@ -677,7 +728,8 @@ class LocalChat:
             if type(capacity) is int and capacity > 0 and type(self.last_tokens) is int:
                 context = round(min(100, 100 * self.last_tokens / capacity), 1)
             return {'reachable': self.reachable, 'native_ready': self.native_ready,
-                    'models': ([NATIVE_MODEL] if self.native_ready else []) + list(self.models),
+                    'models': [key for key, m in self.native_models.items() if m['ready']] + list(self.models),
+                    'native_catalog': dict(self.native_models),
                     'loaded': sorted(self.loaded), 'busy': self.busy, 'model': self.model,
                     'messages': list(self.messages), 'error': self.error,
                     'context_pct': context, 'cpu_pct': self.cpu, 'default': CHAT_DEFAULT}
@@ -705,8 +757,8 @@ class LocalChat:
         with self.lock:
             if self.busy:
                 raise ValueError('A local response is already running.')
-            if model == NATIVE_MODEL:
-                if not self.native_ready:
+            if model in NATIVE_CATALOG:
+                if not self.native_models.get(model, {}).get('ready'):
                     raise ValueError('Native checkpoint unavailable.')
             elif model not in self.models or not self.reachable:
                 raise ValueError('Select an installed local model.')
@@ -720,8 +772,8 @@ class LocalChat:
 
     def _generate(self, model, context):
         try:
-            if model == NATIVE_MODEL:
-                reply = native_completion(context[-1]['content'])
+            if model in NATIVE_CATALOG:
+                reply = native_completion(model, context[-1]['content'])
                 if not reply:
                     raise ValueError('empty native completion')
                 with self.lock:
@@ -739,7 +791,7 @@ class LocalChat:
             with self.lock:
                 self.messages.append({'role': 'assistant', 'content': body[:16000]})
                 self.last_tokens = tokens
-        except (OSError, ValueError, RecursionError, subprocess.SubprocessError):
+        except (OSError, ValueError, KeyError, TypeError, RecursionError, subprocess.SubprocessError):
             with self.lock:
                 self.error = 'Local model did not return a response. Check its service, checkpoint and available memory.'
         finally:
@@ -822,7 +874,7 @@ async function refresh(){
  if(loading)return;loading=true;
  try{
   const r=await fetch('/local-chat-state.json',{cache:'no-store'});if(!r.ok)throw Error('state');
-  const s=await r.json(), key=JSON.stringify(s.models);
+  const s=await r.json(), key=JSON.stringify([s.models,s.native_catalog]);
   const theme=s.chat_theme;
   if(!classic&&theme&&typeof theme.css==='string'&&typeof theme.digest==='string'){
    if(theme.digest!==themeDigest){by('live-chat-theme').textContent=theme.css;themeDigest=theme.digest;}
@@ -830,20 +882,28 @@ async function refresh(){
   }else if(classic)set('theme-version','Chat UI: bundled recovery design');
   if(last!==key){
    const previous=(manualChoice&&(select.value||selected))||s.model||s.default;
-   select.replaceChildren();if(!s.models.includes(s.default)){const o=document.createElement('option');o.value='';o.textContent='Seth Native unavailable · choose an external model';select.append(o);}for(const name of s.models){const o=document.createElement('option');o.value=name;o.textContent=name===s.default?'Seth Native · primary intelligence':name+' · external model';select.append(o);}
+   select.replaceChildren();const catalog=s.native_catalog||{};
+   if(!s.models.includes(s.default)){const o=document.createElement('option');o.value='';o.textContent='Choose a locally installed intelligence';select.append(o);}
+   const own=document.createElement('optgroup');own.label='Seth.main · native models';
+   for(const [name,meta] of Object.entries(catalog)){const o=document.createElement('option');o.value=name;o.textContent=meta.label+(meta.ready?'':' · not installed');o.disabled=!meta.ready;own.append(o);}
+   select.append(own);
+   const external=document.createElement('optgroup');external.label='External models · not Seth.main';
+   for(const name of s.models){if(name in catalog)continue;const o=document.createElement('option');o.value=name;o.textContent=name;external.append(o);}
+   if(external.children.length)select.append(external);
    if(s.models.includes(previous))select.value=previous;else if(s.models.includes(s.default))select.value=s.default;else select.value='';last=key;
   }
-  connected=true;selected=select.value;const native=selected==='Seth Native · experimental completion';available=native?!!s.native_ready:!!selected&&!!s.reachable;busy=!!s.busy;
+  connected=true;selected=select.value;const meta=(s.native_catalog||{})[selected],native=!!meta;available=native?!!meta.ready:!!selected&&!!s.reachable;busy=!!s.busy;
   const loaded=s.loaded.includes(selected);
   document.body.dataset.runtime=s.busy?'busy':available?'ready':'offline';
   set('engine',native||!selected?'SETH / MAIN':'EXTERNAL MODEL');
-  set('running',s.busy?'Generating response':!selected?'Native unavailable · select model':native?(s.native_ready?'Native checkpoint available':'Native unavailable'):s.reachable===null?'Checking local service':!s.reachable?'Ollama unavailable':loaded?'Model loaded · idle':'Model not loaded');
+  set('running',s.busy?'Generating response':!selected?'Native unavailable · select model':native?(meta.ready?'Native checkpoint available':'Native unavailable'):s.reachable===null?'Checking local service':!s.reachable?'Ollama unavailable':loaded?'Model loaded · idle':'Model not loaded');
+  set('mode-detail',native?(meta.kind==='reading'?'Experimental multiple-choice code prediction (A/B/C/D).':meta.kind==='adaptive'?'Experimental routed code completion, not conversational.':'Native text completion using this checkpoint, not a chat-trained model.'):'External conversational model; not Seth.main.');
   set('cpu',native?'Not measured for native':s.cpu_pct===null?'Unavailable':s.cpu_pct+'%');
   set('context',s.model!==selected||s.context_pct===null?'Not measured':s.context_pct+'%');
   set('error',s.error||'');
   const mkey=JSON.stringify(s.messages);
   if(mkey!==messageKey){
-   log.replaceChildren();for(const m of s.messages){const a=document.createElement('article');a.className=m.role==='user'?'user':'assistant';const b=document.createElement('b');b.textContent=m.role==='user'?'You':s.model==='Seth Native · experimental completion'?'Seth Native · completion':'Seth · Ollama';const p=document.createElement('p');p.textContent=m.content;a.append(b,p);log.append(a);}
+   log.replaceChildren();for(const m of s.messages){const a=document.createElement('article');a.className=m.role==='user'?'user':'assistant';const b=document.createElement('b');b.textContent=m.role==='user'?'You':(s.native_catalog||{})[s.model]?'Seth Native · '+s.native_catalog[s.model].label:'External · Ollama';const p=document.createElement('p');p.textContent=m.content;a.append(b,p);log.append(a);}
    messageKey=mkey;log.scrollTop=log.scrollHeight;
   }
   select.disabled=s.busy;send.disabled=submitting||busy||!available||!selected||!input.value.trim();
@@ -927,11 +987,11 @@ a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible
 <div class="top"><a class="back" href="/">← Waypoint</a><span class="signal">PRIVATE LOCAL CHANNEL</span></div>
 <div class="hero"><div class="orbit" aria-hidden="true"></div><div><p class="eyebrow" id="engine">SETH / MAIN</p><h1>Talk to Seth.</h1><p class="status">Your local intelligence, in its own corner of the universe.</p></div></div>
 <section class="deck" aria-label="Local chat">
-<div class="controls"><div class="model-control"><label for="model">Intelligence core</label><select id="model"></select></div><div class="runtime"><span class="dot" aria-hidden="true"></span><b id="running">Checking…</b></div></div>
+<div class="controls"><div class="model-control"><label for="model">Intelligence core</label><select id="model"></select><p id="mode-detail" class="hint" aria-live="polite"></p></div><div class="runtime"><span class="dot" aria-hidden="true"></span><b id="running">Checking…</b></div></div>
 <div class="metrics"><div><small>Ollama CPU · whole laptop</small><b id="cpu">Unavailable</b></div><div><small>Context · last response estimate</small><b id="context">Not measured</b></div><div><small>Transport</small><b>Local only</b></div></div>
 <div id="messages" role="log" aria-label="Local conversation"></div>
 <div class="composer"><form id="chat-form"><textarea id="prompt" rows="3" maxlength="4000" placeholder="Send a transmission to your local AI…" aria-label="Message Seth"></textarea><button id="send" type="submit" disabled>Transmit ↑</button></form><p class="hint">Enter to send · Shift + Enter for a new line</p><p id="error" role="status"></p></div>
-</section><p class="foot">Seth Native is experimental single-prompt completion. External models support conversation. Local process memory only; no GitHub or Dropbox chat export. Native workload is not yet measured.</p><p class="foot"><span id="theme-version">Chat UI: bundled</span> · <a href="/chat?classic=1">Recovery design</a> · <a href="/chat">Live design</a></p>
+</section><p class="foot">Seth.main models are experimental completion and code-reading checkpoints. External models support conversation. Local process memory only; no GitHub or Dropbox chat export. Native workload is not yet measured.</p><p class="foot"><span id="theme-version">Chat UI: bundled</span> · <a href="/chat?classic=1">Recovery design</a> · <a href="/chat">Live design</a></p>
 </main><script>''' + CHAT_SCRIPT + '</script></body></html>').encode()
 
 
