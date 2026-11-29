@@ -1,0 +1,108 @@
+import base64
+import hashlib
+import io
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+import release_updater as u
+
+
+def archive():
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w') as z:
+        z.writestr('example.txt', 'review only')
+    return buf.getvalue()
+
+
+def release(raw):
+    return {'draft': False, 'prerelease': False, 'tag_name': 'v0.57', 'assets': [
+        {'name': 'Seth-Native-v0.57.zip', 'id': 42, 'size': len(raw),
+         'digest': 'sha256:' + hashlib.sha256(raw).hexdigest()}]}
+
+
+def envelope():
+    data = {'format': 'seth-update-v1', 'version': 'v0.57', 'commit': 'a'*40}
+    return {'encoding': 'base64', 'type': 'file', 'content': base64.b64encode(json.dumps(data).encode()).decode()}
+
+
+class UpdateTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.raw = archive()
+
+    def test_version(self):
+        self.assertGreater(u.version('v0.100'), u.version('v0.99'))
+        for v in ('v0.057', 'v0.57-beta', '../v0.57', 'v1.0'):
+            with self.assertRaises(ValueError):
+                u.version(v)
+
+    def test_reject_channel(self):
+        for c in ('main', '../secret', 'a'*39):
+            with self.assertRaises(ValueError):
+                u.channel({'format': 'seth-update-v1', 'version': 'v0.57', 'commit': c})
+
+    def test_asset_policy(self):
+        a = release(self.raw)
+        self.assertEqual(u.asset(a, 57)['id'], 42)
+        self.assertIsNone(u.asset(a, 58))
+        a['prerelease'] = True
+        self.assertIsNone(u.asset(a, 57))
+        a['prerelease'] = False
+        a['assets'][0]['digest'] = None
+        self.assertIsNone(u.asset(a, 57))
+
+    def fake_transfer(self, args, **kwargs):
+        kwargs['stdout'].write(self.raw)
+        return subprocess.CompletedProcess(args, 0)
+
+    def test_verified_download_and_cache(self):
+        target = self.root / 'package.zip'
+        sha = hashlib.sha256(self.raw).hexdigest()
+        with patch.object(u.subprocess, 'run', side_effect=self.fake_transfer) as run:
+            self.assertEqual(u.download('fixed', target, sha, len(self.raw)), 'downloaded')
+            self.assertEqual(u.download('fixed', target, sha, len(self.raw)), 'already verified')
+            self.assertEqual(run.call_count, 1)
+        self.assertEqual(target.read_bytes(), self.raw)
+
+    def test_failed_digest_preserves_previous(self):
+        target = self.root / 'package.zip'
+        target.write_bytes(b'previous')
+        with patch.object(u.subprocess, 'run', side_effect=self.fake_transfer):
+            with self.assertRaises(ValueError):
+                u.download('fixed', target, '0'*64, len(self.raw))
+        self.assertEqual(target.read_bytes(), b'previous')
+        self.assertEqual(list(self.root.glob('.download-*')), [])
+
+    def test_source_fallback(self):
+        with patch.object(u, 'gh_json', side_effect=[envelope(), subprocess.CalledProcessError(1, 'gh')]), patch.object(u.subprocess, 'run', side_effect=self.fake_transfer):
+            self.assertEqual(u.poll(self.root, 56), 0)
+        status = json.loads((self.root / 'status.json').read_text())
+        self.assertEqual(status['state'], 'source staged')
+        self.assertFalse(status['activated'])
+        self.assertTrue((self.root / status['file']).is_file())
+
+    def test_package_poll(self):
+        with patch.object(u, 'gh_json', side_effect=[envelope(), release(self.raw)]), patch.object(u.subprocess, 'run', side_effect=self.fake_transfer):
+            self.assertEqual(u.poll(self.root, 56), 0)
+        self.assertEqual(json.loads((self.root / 'status.json').read_text())['state'], 'package staged')
+
+    def test_failure_status(self):
+        with patch.object(u, 'gh_json', side_effect=OSError):
+            self.assertEqual(u.poll(self.root, 56), 1)
+        self.assertEqual(json.loads((self.root / 'status.json').read_text())['state'], 'check failed')
+
+    def test_symlink(self):
+        target = self.root / 'package.zip'
+        target.symlink_to(self.root / 'secret')
+        with self.assertRaises(ValueError):
+            u.download('fixed', target)
+
+
+if __name__ == '__main__':
+    unittest.main()
