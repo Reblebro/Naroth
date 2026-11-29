@@ -1,0 +1,878 @@
+#include "game.hpp"
+#include "controller.hpp"
+#include "sprint-control.hpp"
+#include "platform.hpp"
+#include "world-picker.hpp"
+#include "scale-version.hpp"
+#include "vulkan-capabilities.hpp"
+#include "dlss-integration.hpp"
+#include "native-backend-probe.hpp"
+#include "dx-native.hpp"
+#include <chrono>
+#include <charconv>
+#include <cstdlib>
+#include <iostream>
+#include <fstream>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#undef near
+#undef far
+#else
+#include <unistd.h>
+#endif
+#include <stdexcept>
+#include <thread>
+#include <filesystem>
+#include <string>
+#include <memory>
+#include <algorithm>
+#include <cctype>
+#ifndef _WIN32
+#include <fcntl.h>
+#include <sys/wait.h>
+#include <sys/types.h>
+#endif
+
+namespace {
+std::filesystem::path executableDirectory(){
+#ifdef _WIN32
+    std::wstring path(32768,L'\0');
+    const auto size=GetModuleFileNameW(nullptr,path.data(),static_cast<DWORD>(path.size()));
+    if(!size || size>=path.size())throw std::runtime_error("Could not locate the game executable.");
+    path.resize(size);
+    return std::filesystem::path(path).parent_path();
+#else
+    return std::filesystem::canonical("/proc/self/exe").parent_path();
+#endif
+}
+// Normal double-click startup is update-aware on both platforms, even when
+// the player opens the executable instead of the Play-!Scale launcher.
+// Test/diagnostic CLI invocations keep working directly with no network.
+// The launcher sets SCALE_UPDATER_LAUNCHER while running the chosen game;
+// that marker prevents recursion and keeps all activation outside the game.
+int delegateDefaultLaunchToUpdater(int argc) {
+    if(argc!=1 || std::getenv("SCALE_UPDATER_LAUNCHER") ||
+       std::getenv("SCALE_DISABLE_UPDATE_CHECKS") ||
+       std::getenv("SteamAppId") || std::getenv("SteamGameId"))return -1;
+    auto root=executableDirectory();
+    if(root.parent_path().filename()=="versions" &&
+       root.parent_path().parent_path().filename()==".scale-updates")
+        root=root.parent_path().parent_path().parent_path();
+#ifdef _WIN32
+    const auto script=root/"updater"/"Scale-Updater.ps1";
+    if(!std::filesystem::is_regular_file(script))return -1;
+    // File paths on Windows cannot contain literal double quotes. Avoid cmd.exe
+    // and shell interpolation; keep the PowerShell runner hidden on double-click.
+    std::wstring command=L"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \""+
+        script.wstring()+L"\" -Root \""+root.wstring()+L"\" -Launch";
+    STARTUPINFOW startup{};startup.cb=sizeof(startup);
+    PROCESS_INFORMATION process{};
+    if(!CreateProcessW(nullptr,command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,
+                       nullptr,root.c_str(),&startup,&process))return -1;
+    CloseHandle(process.hThread);
+    const DWORD waited=WaitForSingleObject(process.hProcess,INFINITE);
+    DWORD code=1;
+    if(waited!=WAIT_OBJECT_0 || !GetExitCodeProcess(process.hProcess,&code))code=1;
+    CloseHandle(process.hProcess);
+    return static_cast<int>(code);
+#else
+    const auto script=root/"Play-!Scale.sh";
+    if(!std::filesystem::is_regular_file(script))return -1;
+    // exec preserves the original process lifetime and sends normal launches
+    // through the stable-only updater. The launcher holds the save/session lock.
+    const auto path=script.string();
+    execl("/bin/sh","sh",path.c_str(),static_cast<char*>(nullptr));
+    return -1;  // No launcher or exec failure: never prevent local gameplay.
+#endif
+}
+
+// Menu-only update discovery. A different process may download and validate
+// published STABLE releases. It must never activate a new executable or
+// snapshot saves while this process is running (including at the menu).
+void checkStableReleasesAtMenu(const std::filesystem::path& executableBase) {
+    if(std::getenv("SCALE_DISABLE_UPDATE_CHECKS") || std::getenv("SteamAppId") ||
+       std::getenv("SteamGameId"))return;
+    auto root=executableBase;
+    if(root.parent_path().filename()=="versions" &&
+       root.parent_path().parent_path().filename()==".scale-updates")
+        root=root.parent_path().parent_path().parent_path();
+#ifdef _WIN32
+    auto script=executableBase/"updater"/"Scale-Updater.ps1";
+    if(!std::filesystem::exists(script))script=root/"updater"/"Scale-Updater.ps1";
+    if(!std::filesystem::exists(script))return;
+    // CreateProcessW avoids shell interpolation and never waits for network.
+    std::wstring command=L"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \""+
+        script.wstring()+L"\" -Root \""+root.wstring()+L"\" -BackgroundCheck -MenuCheck";
+    STARTUPINFOW startup{};startup.cb=sizeof(startup);
+    PROCESS_INFORMATION process{};
+    if(CreateProcessW(nullptr,command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,
+                      nullptr,root.c_str(),&startup,&process)){
+        CloseHandle(process.hThread);CloseHandle(process.hProcess);
+    }
+#else
+    auto script=executableBase/"updater"/"scale_update.py";
+    if(!std::filesystem::exists(script))script=root/"updater"/"scale_update.py";
+    if(!std::filesystem::exists(script))return;
+    // Double-fork; no zombies and no inherited terminal pipes.
+    const pid_t child=fork();
+    if(child<0)return;
+    if(child==0){
+        const pid_t worker=fork();
+        if(worker<0)_exit(127);
+        if(worker>0)_exit(0);
+        setsid();
+        const int devnull=open("/dev/null",O_RDWR);
+        if(devnull>=0){dup2(devnull,STDIN_FILENO);dup2(devnull,STDOUT_FILENO);
+            dup2(devnull,STDERR_FILENO);if(devnull>2)close(devnull);}
+        const auto s=script.string(),r=root.string();
+        execlp("python3","python3",s.c_str(),"--root",r.c_str(),"--menu-check",static_cast<char*>(nullptr));
+        _exit(127);
+    }
+    int result=0;
+    while(waitpid(child,&result,0)<0 && errno==EINTR){}
+#endif
+}
+
+// Backends are selected before any GL context is created. Until native GPU
+// command encoders are ported, only OpenGL and Linux Mesa's Vulkan/Zink GL
+// driver can actually render this scene. Never claim this uses native Vulkan,
+// RTX, or DLSS; Zink translates OpenGL to Vulkan below our engine.
+enum class BackendRequest { OpenGL, VulkanZink, D3D11, D3D12 };
+BackendRequest parseBackend(std::string_view name){
+    if(name=="opengl" || name=="gl")return BackendRequest::OpenGL;
+    if(name=="vulkan" || name=="zink")return BackendRequest::VulkanZink;
+    if(name=="d3d11" || name=="dx11")return BackendRequest::D3D11;
+    if(name=="d3d12" || name=="dx12")return BackendRequest::D3D12;
+    throw std::runtime_error("Unknown renderer. Choices: opengl, vulkan, d3d11, d3d12.");
+}
+void reportRenderers(std::ostream& out){
+    out<<"OpenGL 3.3: ready (native scene renderer)\n";
+#ifdef __linux__
+    out<<"Vulkan: experimental via Mesa Zink (OpenGL translated to Vulkan); requires driver support\n";
+#else
+    out<<"Vulkan: native scene renderer not yet implemented\n";
+#endif
+    out<<"D3D11: native Windows geometry preview available (--dx-preview d3d11); full game still uses OpenGL\n";
+    out<<"D3D12: native Windows geometry preview available (--dx-preview d3d12); full game still uses OpenGL\n";
+    out<<"DLSS / hardware RTX: not active in any current !Scale renderer\n";
+}
+#ifndef _WIN32
+struct MesaEnvironment {
+    struct Entry {const char* name;bool existed;std::string previous;};
+    std::array<Entry,3> entries{};
+    bool active=false;
+    void start(){
+        if(active)return;
+        int index=0;
+        for(const char* key: {"GALLIUM_DRIVER","MESA_LOADER_DRIVER_OVERRIDE","__GLX_VENDOR_LIBRARY_NAME"}){
+            const char* old=std::getenv(key);
+            entries[index++]={key,old!=nullptr,old?old:""};
+        }
+        setenv("GALLIUM_DRIVER","zink",1);
+        setenv("MESA_LOADER_DRIVER_OVERRIDE","zink",1);
+        setenv("__GLX_VENDOR_LIBRARY_NAME","mesa",1);
+        active=true;
+    }
+    void restore(){
+        if(!active)return;
+        for(const auto& item:entries){
+            if(item.existed)setenv(item.name,item.previous.c_str(),1);
+            else unsetenv(item.name);
+        }
+        active=false;
+    }
+    ~MesaEnvironment(){restore();}
+};
+bool isZinkContext(){
+    using GetString=const unsigned char*(*)(unsigned);
+    const auto get=reinterpret_cast<GetString>(SDL_GL_GetProcAddress("glGetString"));
+    if(!get)return false;
+    const auto* bytes=get(0x1f01); // GL_RENDERER
+    if(!bytes)return false;
+    std::string name(reinterpret_cast<const char*>(bytes));
+    std::transform(name.begin(),name.end(),name.begin(),[](unsigned char c){return std::tolower(c);});
+    return name.find("zink")!=std::string::npos;
+}
+#endif
+
+struct Window {
+    SDL_Window* handle{};
+    SDL_GLContext context{};
+    bool fullscreen=false,offscreen=false;
+    explicit Window(bool windowed,bool hidden,bool capture) {
+        std::vector<const char*> choices{nullptr};
+        if(!hidden && !std::getenv("SDL_VIDEODRIVER") && std::getenv("DISPLAY") && std::getenv("WAYLAND_DISPLAY"))
+            choices={"x11","wayland"};
+        std::string why;
+        for(const char* name:choices){
+            if(name)SDL_SetHint("SDL_VIDEODRIVER",name);
+            if(SDL_Init(platform::InitVideo)==0){
+                SDL_GL_ResetAttributes();
+                SDL_GL_SetAttribute(17,3);SDL_GL_SetAttribute(18,3);SDL_GL_SetAttribute(21,1);
+                SDL_GL_SetAttribute(5,1);SDL_GL_SetAttribute(6,24);
+                const auto flags=platform::OpenGL|platform::Resizable|platform::HighDpi|(hidden?platform::Hidden:0);
+                handle=SDL_CreateWindow("!Scale",platform::Center,platform::Center,capture?2560:1280,capture?1440:720,flags);
+                if(handle)context=SDL_GL_CreateContext(handle);
+                if(context){
+                    offscreen=std::string_view(SDL_GetCurrentVideoDriver())=="offscreen";
+                    fullscreen=!hidden && !offscreen && !windowed && SDL_SetWindowFullscreen(handle,platform::Fullscreen)==0;
+                    SDL_GL_SetSwapInterval(hidden?0:1);
+                    std::cout<<"!Scale "<<scaleversion::Current<<" using "<<SDL_GetCurrentVideoDriver()<<" graphics.\n";
+                    return;
+                }
+            }
+            if(!why.empty())why+="; ";
+            why+=std::string(name?name:"SDL")+": "+SDL_GetError();
+            if(handle){SDL_DestroyWindow(handle);handle=nullptr;}
+            SDL_Quit();
+        }
+        throw std::runtime_error("Could not open OpenGL 3.3 ("+why+"). Try launching with --windowed --software.");
+    }
+    ~Window(){SDL_GL_DeleteContext(context);SDL_DestroyWindow(handle);SDL_Quit();}
+    bool useWarp=false, preferWarp=false, relative=false;
+    void center(int& x,int& y) const {
+        SDL_GetWindowSize(handle,&x,&y);
+        x/=2;y/=2;
+    }
+    void capture(bool enabled) {
+        SDL_SetRelativeMouseMode(0);
+        useWarp=relative=false;
+        if(enabled){
+            const bool canWarp=std::string_view(SDL_GetCurrentVideoDriver())!="wayland";
+            if(!preferWarp || !canWarp)
+                relative=SDL_SetRelativeMouseMode(1)==0 && SDL_GetRelativeMouseMode();
+            useWarp=canWarp && !relative;
+            if(useWarp){
+                int x,y;center(x,y);SDL_WarpMouseInWindow(handle,x,y);
+            }
+        }
+        SDL_SetWindowGrab(handle,relative || useWarp);
+        int x,y;SDL_GetRelativeMouseState(&x,&y);
+        SDL_ShowCursor(!(relative || useWarp));
+    }
+    void look(Game& game,int eventX,int eventY,bool moved) {
+        int x=0,y=0;
+        if(useWarp){
+            if(!moved)return;
+            int cx,cy;center(cx,cy);
+            SDL_GetMouseState(&x,&y);x-=cx;y-=cy;
+            if(x||y)SDL_WarpMouseInWindow(handle,cx,cy);
+        }else if(relative){
+            SDL_GetRelativeMouseState(&x,&y);
+            if(!x&&!y){x=eventX;y=eventY;}
+        }else{
+            x=eventX;y=eventY;
+        }
+        if(x||y)game.look(x,y);
+    }
+};
+void checkBundle(const std::filesystem::path& base,const std::filesystem::path& data) {
+    std::error_code error;
+    const auto font=base/"assets"/"font.gray";
+    if(std::filesystem::file_size(font,error)!=46080 || error)
+        throw std::runtime_error("Missing or invalid font at "+font.string()+
+            ". Extract the complete !Scale ZIP and launch the game.");
+    if(std::filesystem::file_size(base/"assets"/"menu.gray",error)!=78336 || error)
+        throw std::runtime_error("Missing menu font atlas. Extract the full !Scale ZIP.");
+    for(int row=-64;row<64;row++){
+        auto file=data/("row-"+std::to_string(row)+".bin");
+        if(std::filesystem::file_size(file,error)!=8388608 || error)
+            throw std::runtime_error("Missing or incomplete terrain file "+file.string()+
+                ". Extract the full ZIP, including the world folder.");
+    }
+}
+void reportLaunchError(const std::string& error,bool interactive) {
+    std::cerr<<"!Scale: "<<error<<"\n";
+    if(!interactive)return;
+    std::filesystem::path state;
+#ifdef _WIN32
+    if(const auto* local=_wgetenv(L"LOCALAPPDATA");local && *local)state=local;
+#else
+    auto pref=std::getenv("XDG_STATE_HOME"),home=std::getenv("HOME");
+    if(pref&&*pref)state=pref;
+    else if(home&&*home)state=std::filesystem::path(home)/".local/state";
+#endif
+    std::string message=error;
+    if(!state.empty()){
+        const auto folder=state/"scale-frontier";
+        std::error_code failure;
+        std::filesystem::create_directories(folder,failure);
+        if(!failure){
+            const auto file=folder/"launch-error.log";
+            std::ofstream out(file);
+            if(out){
+                out<<"!Scale "<<scaleversion::Current<<": "<<error<<"\n";
+                message+="\n\nDetails saved to "+file.string();
+            }
+        }
+    }
+#ifdef _WIN32
+    MessageBoxA(nullptr,message.c_str(),"!Scale launch error",MB_OK | MB_ICONERROR);
+#else
+    if(!isatty(STDERR_FILENO) && (std::getenv("DISPLAY") || std::getenv("WAYLAND_DISPLAY")))
+        SDL_ShowSimpleMessageBox(0x10,"!Scale launch error",message.c_str(),nullptr);
+#endif
+}
+void preserveOldSave(const std::filesystem::path& save) {
+    if(save.empty())return;
+    std::error_code error;
+    if(!std::filesystem::is_regular_file(save,error) || error)return;
+    std::ifstream input(save);
+    std::string header;
+    if(std::getline(input,header) && header=="FRONTIER 7")return;
+    auto backup=save;
+    backup+=".pre-0.6.0";
+    if(std::filesystem::exists(backup,error) || error)return;
+    if(!std::filesystem::copy_file(save,backup,std::filesystem::copy_options::none,error) && error)
+        std::cerr<<"!Scale could not back up the old save: "<<error.message()<<"\n";
+}
+std::filesystem::path defaultSave() {
+#ifdef _WIN32
+    const auto* local=_wgetenv(L"LOCALAPPDATA");
+    return local && *local?std::filesystem::path(local)/"scale-frontier"/"world.save":std::filesystem::path{};
+#else
+    const char* data=std::getenv("XDG_DATA_HOME");
+    if(data && *data)return std::filesystem::path(data)/"scale-frontier"/"world.save";
+    const char* home=std::getenv("HOME");
+    return home?std::filesystem::path(home)/".local/share/scale-frontier/world.save":std::filesystem::path{};
+#endif
+}
+}
+
+int main(int argc,char* argv[]) {
+    if(argc==1){
+        const int delegated=delegateDefaultLaunchToUpdater(argc);
+        if(delegated>=0)return delegated;
+    }
+    for(int i=1;i<argc;++i)if(std::string_view(argv[i])=="--version"){
+        std::cout << "!Scale " << scaleversion::Current << '\n';
+        return 0;
+    }
+    for(int i=1;i<argc;++i)if(std::string_view(argv[i])=="--dx-scene-report")
+        return dxnative::reportScene(std::cout);
+    for(int i=1;i<argc;++i)if(std::string_view(argv[i])=="--dlss-readiness"){
+        dlss::reportReadiness(std::cout);
+        return 0;
+    }
+    for(int i=1;i<argc;++i)if(std::string_view(argv[i])=="--list-renderers"){
+        reportRenderers(std::cout);
+        nativebackend::report(std::cout);
+        return 0;
+    }
+    // The native DirectX experiment is isolated from world load: it renders
+    // real HLSL-driven geometry to a real DXGI swapchain, without claiming
+    // that the complex OpenGL world renderer has been ported yet.
+    for(int i=1;i<argc;++i)if(std::string_view(argv[i])=="--dx-preview"){
+        if(i+1>=argc){std::cerr<<"--dx-preview requires d3d11 or d3d12\n";return 2;}
+        dxnative::Options options;
+        const std::string_view api=argv[++i];
+        if(api=="d3d11" || api=="dx11")options.api=dxlifecycle::Api::D3D11;
+        else if(api=="d3d12" || api=="dx12")options.api=dxlifecycle::Api::D3D12;
+        else {std::cerr<<"Unknown DirectX preview API; choose d3d11 or d3d12.\n";return 2;}
+        for(int j=1;j<argc;++j){
+            const std::string_view v=argv[j];
+            if(v=="--dx-warp")options.warp=true;
+            if(v=="--dx-hidden")options.hidden=true;
+            if(v=="--dx-frames"){
+                if(j+1>=argc){std::cerr<<"Missing --dx-frames count\n";return 2;}
+                unsigned count=0;const std::string_view value=argv[++j];
+                const auto parsed=std::from_chars(value.data(),value.data()+value.size(),count);
+                if(parsed.ec!=std::errc{} || parsed.ptr!=value.data()+value.size() || count<1 || count>10000){
+                    std::cerr<<"--dx-frames must be 1..10000\n";return 2;
+                }
+                options.frames=count;
+            }
+        }
+        return dxnative::runPreview(options,std::cout);
+    }
+    for(int i=1;i<argc;++i)if(std::string_view(argv[i])=="--graphics-report"){
+        reportRenderers(std::cout);
+        nativebackend::report(std::cout);
+        graphicsbackend::reportCapabilities(std::cout);
+        return 0;
+    }
+    for(int i=1;i<argc;++i)if(std::string_view(argv[i])=="--rtx-capabilities"){
+        graphicsbackend::reportCapabilities(std::cout);
+        return 0;
+    }
+#ifdef _WIN32
+    SDL_SetMainReady();
+#endif
+    bool interactive=true;
+    try {
+        const auto base=executableDirectory();
+        auto data=base/"world",save=defaultSave();
+        std::filesystem::path smoke;
+        int renderPercent=100;bool explicitRenderScale=false;
+        bool explicitBackend=false;BackendRequest requestedBackend=BackendRequest::OpenGL;
+        bool windowed=false,verify=false,animationTest=false,patrolTest=false,playTest=false,noSave=false,installation=false,startup=false,benchmark=false,explicitSave=false,menuPreview=false,witnessPreview=false,modernPreview=false,graphicsPreview=false,horrorVerify=false,goblinPreview=false,fortressPreview=false,districtPreview=false,northPreview=false,realmPreview=false;
+        bool rayPreview=false,dlssPreview=false;
+        for(int i=1;i<argc;i++) {
+            std::string_view arg=argv[i];
+            if(arg=="--windowed")windowed=true;
+            else if(arg=="--no-save")noSave=true;
+            else if(arg=="--self-test")verify=true;
+            else if(arg=="--play-test")playTest=true;
+            else if(arg=="--verify-goblin-ai")patrolTest=true;
+            else if(arg=="--verify-goblin-animation")animationTest=true;
+            else if(arg=="--check-install")installation=true;
+            else if(arg=="--startup-test")startup=true;
+            else if(arg=="--benchmark")benchmark=true;
+            else if(arg=="--renderer" && i+1<argc){
+                requestedBackend=parseBackend(argv[++i]);
+                explicitBackend=true;
+            }
+            else if(arg=="--render-scale" && i+1<argc){
+                explicitRenderScale=true;
+                const std::string_view value=argv[++i];
+                const auto result=std::from_chars(value.data(),value.data()+value.size(),renderPercent);
+                if(result.ec!=std::errc{} || result.ptr!=value.data()+value.size() || renderPercent<25 || renderPercent>200)
+                    throw std::runtime_error("Render scale must be between 25 and 200.");
+            }
+            else if(arg=="--software"){
+#ifdef _WIN32
+                throw std::runtime_error("Software mode is available on Linux. Use --windowed on Windows.");
+#else
+                setenv("LIBGL_ALWAYS_SOFTWARE","1",1);
+#endif
+            }
+            else if(arg=="--world" && i+1<argc)data=argv[++i];
+            else if(arg=="--save" && i+1<argc){save=argv[++i];explicitSave=true;}
+            else if(arg=="--smoke" && i+1<argc)smoke=argv[++i];
+            else if(arg=="--preview-menu" && i+1<argc){smoke=argv[++i];menuPreview=true;}
+            else if(arg=="--verify-horror" && i+1<argc){smoke=argv[++i];modernPreview=horrorVerify=true;}
+            else if(arg=="--preview-realms" && i+1<argc){smoke=argv[++i];modernPreview=realmPreview=true;}
+            else if(arg=="--preview-north" && i+1<argc){smoke=argv[++i];modernPreview=northPreview=true;}
+            else if(arg=="--preview-goblin" && i+1<argc){smoke=argv[++i];modernPreview=goblinPreview=true;}
+            else if(arg=="--preview-fortress" && i+1<argc){smoke=argv[++i];modernPreview=fortressPreview=true;}
+            else if(arg=="--preview-district" && i+1<argc){smoke=argv[++i];modernPreview=districtPreview=true;}
+            else if(arg=="--preview-witness" && i+1<argc){smoke=argv[++i];modernPreview=witnessPreview=true;}
+            else if(arg=="--preview-modern" && i+1<argc){smoke=argv[++i];modernPreview=true;}
+            else if(arg=="--preview-dlss" && i+1<argc){
+#ifdef SCALE_EXPERIMENTAL_DLSS
+                smoke=argv[++i];modernPreview=dlssPreview=true;
+#else
+                throw std::runtime_error("DLSS preview requires the experimental NGX build");
+#endif
+            }
+            else if(arg=="--preview-rt" && i+1<argc){
+#ifdef SCALE_EXPERIMENTAL_RT
+                smoke=argv[++i];modernPreview=rayPreview=true;
+#else
+                throw std::runtime_error("RTX preview requires the experimental build");
+#endif
+            }
+            else if(arg=="--preview-graphics" && i+1<argc){smoke=argv[++i];modernPreview=graphicsPreview=true;}
+            else if(arg=="--help"){
+                std::cout<<"!Scale "<<scaleversion::Current<<"\n  --windowed     Start in a window\n  --software     Use the Mesa software renderer\n  --check-install  Check all bundle files without a display\n  --no-save      Play a temporary session\n"
+                    "  --world PATH   Read terrain files from PATH\n  --save PATH    Open this save directly\n"
+                    "  --self-test    Verify the game model and fortress geometry\n"
+                    "  --verify-goblin-ai  Test goblin roaming and collision in the overworld\n"
+                    "  --verify-goblin-animation  Test 20/30 Hz animation and indexed geometry\n"
+                    "  --play-test    Exercise the tutorial, shrinking and expedition in a hidden context\n"
+                    "  --benchmark    Report frame times in the surface, quarry and Elderbough\n"
+                    "  --render-scale 25-200  Set 3D render resolution without scaling the HUD\n"
+                    "  --renderer opengl|vulkan|d3d11|d3d12  Select API (unported APIs run OpenGL fallback)\n"
+                    "  --list-renderers  Show available renderer choices and fallbacks\n"
+                    "  --dx-preview d3d11|d3d12  Launch real native Windows geometry + swapchain test\n"
+                    "  --dx-warp --dx-hidden --dx-frames N  Preview options (WARP is software)\n"
+                    "  --dx-scene-report  Validate DirectX scene packets and frustum culling without a GPU\n"
+                    "  --graphics-report  Inspect Vulkan queues, swapchain, RTX extension prerequisites\n"
+                    "  --preview-menu PREFIX  Capture menu scene animation and test world selection\n"
+                    "  --preview-realms PREFIX  Render all seven hidden realms in a temporary world\n"
+                    "  --preview-graphics PREFIX  Render modern trail and graphics settings test images\n"
+                    "  --verify-horror PREFIX  Test Witness encounters, rewards and persistence in a temporary world\n"
+                    "  --preview-goblin PREFIX  Render the articulated goblin in a temporary world\n"
+                    "  --preview-fortress PREFIX  Render the micro fortress and its patrols\n"
+                    "  --preview-district PREFIX  Render a populated territory near an arbitrary finest-scale zoom point\n"
+                    "  --preview-witness FILE  Render the Witness and verify sight obstruction\n";
+                return 0;
+            }else throw std::runtime_error("Unknown option: "+std::string(arg));
+        }
+        const bool hidden=!smoke.empty() || playTest || patrolTest || startup || benchmark;
+        interactive=!hidden && !verify && !installation;
+        if(verify){modelTests(data);terrainStressTests(data);worldLibraryTests();overworldFortressTests(data);return 0;}
+        // Unsupported native APIs must report accurately even if an asset ZIP
+        // is not installed yet. Do not silently label OpenGL as Direct3D.
+        // Requested backends are retained as development selections; only
+        // supported backends may become ACTIVE, never silently mislabel GL.
+        checkBundle(base,data);
+        if(animationTest){settlement::goblinAnimationTests();return 0;}
+        if(installation){
+            std::cout<<"!Scale "<<scaleversion::Current<<" installation OK. Font and 128 terrain rows found.\n";
+            return 0;
+        }
+        // Backend selection must precede SDL_Init and SDL_GL_CreateContext.
+        // Graphics settings v1/v2 remain readable and default to OpenGL.
+        const auto graphicsFile=noSave || save.empty()?std::filesystem::path{}:save.parent_path()/"graphics.txt";
+        GraphicsOptions savedGraphics;
+        if(!hidden && !graphicsFile.empty())savedGraphics.load(graphicsFile);
+        if(!explicitBackend)requestedBackend=static_cast<BackendRequest>(savedGraphics.backend);
+        if(requestedBackend==BackendRequest::D3D11 || requestedBackend==BackendRequest::D3D12){
+            std::cerr<<"!Scale: Direct3D "<<(requestedBackend==BackendRequest::D3D11?"11":"12")
+                     <<" selected but native scene commands are still in development; using OpenGL 3.3 for this launch.\n";
+        }
+        std::unique_ptr<Window> activeWindow;
+        std::unique_ptr<Renderer> activeRenderer;
+        bool zinkActive=false;
+#ifndef _WIN32
+        MesaEnvironment mesa;
+        if(requestedBackend==BackendRequest::VulkanZink){
+            try{
+                mesa.start();
+                auto attempt=std::make_unique<Window>(windowed,hidden,!smoke.empty() && !startup);
+                if(!isZinkContext())throw std::runtime_error("Mesa Zink OpenGL-to-Vulkan driver not active");
+                auto gpu=std::make_unique<Renderer>(base/"assets");
+                activeRenderer=std::move(gpu);
+                activeWindow=std::move(attempt);
+                zinkActive=true;
+                std::cout<<"!Scale renderer: OpenGL 3.3 through Mesa Zink (Vulkan translation; NOT native Vulkan/DLSS/RTX).\n";
+            }catch(const std::exception& error){
+                mesa.restore();
+                std::cerr<<"!Scale: Vulkan/Zink start failed ("<<error.what()<<"). Falling back to native OpenGL.\n";
+                // Keep the requested Vulkan backend in settings. The GL
+                // fallback gets the player back into the game, and a later
+                // driver/install update can make Zink usable without losing
+                // the player's original choice.
+            }
+        }
+#else
+        if(requestedBackend==BackendRequest::VulkanZink)
+            std::cerr<<"!Scale: native Vulkan drawing on Windows is not ready; using OpenGL 3.3 for this launch.\n";
+#endif
+        if(!activeRenderer){
+            auto attempt=std::make_unique<Window>(windowed,hidden,!smoke.empty() && !startup);
+            auto gpu=std::make_unique<Renderer>(base/"assets");
+            activeRenderer=std::move(gpu);
+            activeWindow=std::move(attempt);
+        }
+        Window& window=*activeWindow;
+        Renderer& renderer=*activeRenderer;
+        loadCreatureVoices(base/"assets");
+        renderer.graphics()=savedGraphics;
+        // Keep the player's REQUESTED backend independent of the API drawing
+        // this frame. This allows DX11/12 to be refined in later updates.
+        renderer.graphics().backend=explicitBackend?int(requestedBackend):savedGraphics.backend;
+        renderer.activeBackend(zinkActive?1:0);
+        // Preserve the player's saved resolution. --render-scale is applied
+        // below only when explicitly requested, never on every launch.
+        SDL_StopTextInput();
+        if(hidden){
+            if(menuPreview){worldPickerPlayTests(renderer,smoke);return 0;}
+            if(patrolTest){
+                Game patrol(renderer,data,{},false,true);
+                patrol.verifyGoblinPatrol();return 0;
+            }
+            Game game(renderer,data,startup&&!noSave?save:std::filesystem::path{},startup&&!noSave,modernPreview || benchmark);
+            if(playTest){
+                game.verifySession(data);
+                worldPickerPlayTests(renderer);
+                Game modern(renderer,data,{},false,true);
+                modern.verifyModern(data);
+            }else if(horrorVerify)game.verifyHorror(smoke);
+            else if(benchmark)game.benchmark();
+            else if(startup){
+                game.readOnly();
+                for(int i=0;i<16;i++){game.update(1.0/60,{});game.draw(1280,720);}
+                if(!smoke.empty())game.capture(smoke);
+                std::cout<<"Loaded the save and rendered initial gameplay.\n";
+            }else if(realmPreview)game.previewRealms(smoke);
+            else if(northPreview)game.previewNorth(smoke);
+            else if(fortressPreview)game.previewFortress(smoke);
+            else if(districtPreview)game.previewMicroDistrict(smoke);
+            else if(goblinPreview)game.previewGoblin(smoke);
+            else if(witnessPreview)game.previewWitness(smoke);
+            else if(dlssPreview){
+#ifdef SCALE_EXPERIMENTAL_DLSS
+                game.previewDLSS(smoke);
+#endif
+            }
+            else if(rayPreview){
+#ifdef SCALE_EXPERIMENTAL_RT
+                game.previewRay(smoke);
+#endif
+            }
+            else if(graphicsPreview)game.previewGraphics(smoke);
+            else if(modernPreview)game.previewModern(smoke);
+            else{
+                game.smoke(smoke);
+                worldPickerPlayTests(renderer,smoke);
+                std::cout<<"Rendered the world picker, terrain, menus, entities and hidden worlds.\n";
+            }
+            return 0;
+        }
+        const auto sharedControls=save.parent_path()/"controls";
+        if(explicitRenderScale)renderer.renderScale(renderPercent);
+        auto appliedGraphics=renderer.graphics();
+        SDL_GL_SetSwapInterval(appliedGraphics.vsync);
+        const bool selectWorld=!explicitSave && !noSave && !save.empty();
+        if(selectWorld){
+            save=save.parent_path()/"campaigns"/"0.6.0"/"world.save";
+        }
+        input::Bindings bindings(noSave || save.empty()?std::filesystem::path{}:sharedControls);
+        std::unique_ptr<SaveLock> lock;
+        std::unique_ptr<Game> game;
+        std::unique_ptr<WorldPicker> picker;
+        std::filesystem::path activeSave;
+        const auto openWorld=[&](const std::filesystem::path& path){
+            auto owned=std::make_unique<SaveLock>(path);
+            preserveOldSave(path);
+            auto next=std::make_unique<Game>(renderer,data,path,true,selectWorld || noSave);
+            if(selectWorld){
+                const auto options=WorldLibrary(save).list();
+                const auto chosen=std::find_if(options.begin(),options.end(),[&](const auto& option){return option.save==path;});
+                next->enableWorldPicker(chosen==options.end()?"Expedition":chosen->name);
+            }
+            next->useBindings(bindings);
+            activeSave=path;
+            lock=std::move(owned);
+            game=std::move(next);
+        };
+        if(selectWorld){
+            picker=std::make_unique<WorldPicker>(renderer,save);
+            picker->setUpdaterRoot(base);
+            if(!hidden)checkStableReleasesAtMenu(base);
+        }
+        else openWorld(noSave?std::filesystem::path{}:save);
+
+        Controller controller;
+        input::SprintLatch sprint;
+        bool running=true,captured=false,fullscreen=window.fullscreen;
+        bool focused=(SDL_GetWindowFlags(window.handle)&0x200)!=0;
+        auto last=std::chrono::steady_clock::now();
+        while(running){
+            SDL_Event event{};
+            int motionX=0,motionY=0;
+            bool mouseMoved=false;
+            std::array<int,16> clicks{};
+            std::size_t clickCount=0;
+            const auto gameInput=[&](int code){
+                using namespace platform;
+                if(code==F7){
+                    const int current=renderer.renderScale();
+                    const int next=current>85?85:current>70?70:current>55?55:100;
+                    renderer.renderScale(next);
+                    const std::string label="3D resolution "+std::to_string(next)+" percent";
+                    if(game)game->renderMessage(label);
+                    else picker->error(label);
+                }else if(code==F11){
+                    const bool want=!fullscreen;
+                    if(SDL_SetWindowFullscreen(window.handle,want?Fullscreen:0)==0){
+                        fullscreen=want;
+                        if(captured)window.capture(true);
+                    }
+                }else if(picker)picker->key(code);
+                else if(code==F8){
+                    window.preferWarp=!window.preferWarp;
+                    if(captured)window.capture(true);
+                    motionX=motionY=0;
+                    game->mouseMode(window.useWarp);
+                    mouseMoved=false;
+                }else if(code>=input::Primary && code<=input::Secondary){
+                    if(captured && clickCount<clicks.size())clicks[clickCount++]=code-input::FirstMouse;
+                }else if(code && code<input::FirstMouse)game->key(code);
+            };
+            while(SDL_PollEvent(&event)){
+                using namespace platform;
+                switch(event.type){
+                case Quit:running=false;break;
+                case 0x653:case 0x654:controller.reconnect();break;
+                case platform::Window:
+                    if(event.window.event==12)focused=true;
+                    if(event.window.event==13)focused=false;
+                    break;
+                case platform::Motion:
+                    if(captured){motionX+=event.motion.xrel;motionY+=event.motion.yrel;mouseMoved=true;}
+                    else if(game && game->navigating()){
+                        int logicalW,logicalH,w,h;
+                        SDL_GetWindowSize(window.handle,&logicalW,&logicalH);
+                        SDL_GL_GetDrawableSize(window.handle,&w,&h);
+                        if(logicalW>0 && logicalH>0 && w>0 && h>0)
+                            game->menuHover(float(event.motion.x)*w/logicalW,float(event.motion.y)*h/logicalH);
+                    }
+                    break;
+                case ButtonDown:{
+                    const int code=input::FirstMouse+event.button.button;
+                    if(game && game->remapping())game->bindInput(code);
+                    else if((picker || (game && game->navigating())) && event.button.button==1){
+                        int logicalW,logicalH,w,h;
+                        SDL_GetWindowSize(window.handle,&logicalW,&logicalH);
+                        SDL_GL_GetDrawableSize(window.handle,&w,&h);
+                        if(logicalW>0 && logicalH>0 && w>0 && h>0){
+                            const float x=float(event.button.x)*w/logicalW,y=float(event.button.y)*h/logicalH;
+                            if(picker)picker->click(x,y,w,h);
+                            else{
+                                game->settingsClick(x,y,w,h);
+                                if(game->consumeFullscreenMenuToggle())gameInput(platform::F11);
+                            }
+                        }
+                    }else if(captured)gameInput(bindings.logical(code));
+                    break;
+                }
+                case TextInput:
+                    if(picker)picker->text(event.text.text);
+                    break;
+                case Wheel:{
+                    double amount=event.wheel.preciseY?event.wheel.preciseY:event.wheel.y;
+                    if(event.wheel.direction==1)amount=-amount;
+                    if(picker)picker->wheel(amount);
+                    else if(game && game->pauseMenuVisible() && amount!=0){
+                        game->menuScroll(amount>0?1:-1);
+                    }
+                    else if(amount!=0){
+                        const int code=amount>0?input::WheelUp:input::WheelDown;
+                        if(game->remapping())game->bindInput(code);
+                        else {
+                            const int action=bindings.logical(code);
+                            if(action==input::WheelUp || action==input::WheelDown)
+                                game->wheel((action==input::WheelUp?1:-1)*std::abs(amount));
+                            else gameInput(action);
+                        }
+                    }
+                    break;
+                }
+                case KeyDown:{
+                    const int code=event.key.keysym.scancode;
+                    if(event.key.repeat){
+                        if(picker && code==Backspace)picker->key(code);
+                        break;
+                    }
+                    if(picker)gameInput(code);
+                    else if(game->remapping())game->bindInput(code);
+                    else if(code==platform::Escape)game->key(code);
+                    else if(game->navigating()){
+                        const int action=bindings.logical(code);
+                        if(action==F7 || action==F8 || action==F11)gameInput(action);
+                        else game->menuInput(code,action);
+                    }else if(code==bindings.physical(Space) && SDL_GetKeyboardState(nullptr)[RAlt])
+                        game->key(V);
+                    else {
+                        const int action=bindings.logical(code);
+                        if(action==input::WheelUp || action==input::WheelDown)game->wheel(action==input::WheelUp?1:-1);
+                        else gameInput(action);
+                    }
+                    break;
+                }
+                }
+            }
+            controller.sample(focused,game && captured && !game->navigating());
+            if(game)game->setTouchpadAvailable(controller.hasTouchSurface());
+            using Pad=Controller;
+            if(picker || (game && game->navigating())){
+                // SDL gamepad slots: Xbox A/B/X/Y = PS5 Cross/Circle/Square/Triangle.
+                // The D-pad navigates menus on both controller families.
+                const auto menuKey=[&](int key){if(picker)picker->key(key);else game->key(key);};
+                if(controller.pressed(Pad::DUp))menuKey(platform::Up);
+                if(controller.pressed(Pad::DDown))menuKey(platform::Down);
+                if(controller.pressed(Pad::DLeft))menuKey(platform::Left);
+                if(controller.pressed(Pad::DRight))menuKey(platform::Right);
+                if(controller.pressed(Pad::Jump))menuKey(platform::Enter);
+                if(controller.pressed(Pad::Back) || controller.pressed(Pad::Start))menuKey(platform::Escape);
+                if(game && controller.pressed(Pad::View))menuKey(platform::Tab);
+            }else if(game && focused){
+                if(controller.pressed(Pad::Start))game->key(platform::Escape);
+                else if(controller.pressed(Pad::View))game->key(platform::Tab);
+                else if(captured){
+                    if(controller.pressed(Pad::Back))game->controllerInteractOrAscend();
+                    if(controller.pressed(Pad::Context))game->controllerContextAction();
+                    if(controller.pressed(Pad::Weapon))game->key(platform::X);
+                    if(controller.pressed(Pad::Grow))game->wheel(-1);
+                    if(controller.pressed(Pad::Shrink))game->wheel(1);
+                    if(controller.pressed(Pad::Fire))game->button(1);
+                    // LT remains aim while armed; unarmed LT is place/interact.
+                    if(controller.pressed(Pad::Aim))game->button(3);
+                    if(controller.pressed(Pad::DDown))game->key(platform::F);
+                    if(controller.pressed(Pad::DUp))game->key(platform::M);
+                    if(controller.pressed(Pad::DLeft))game->key(platform::LeftBracket);
+                    if(controller.pressed(Pad::DRight))game->key(platform::RightBracket);
+                    switch(controller.swipe()){
+                        case Pad::Swipe::Day:game->setDaytime(true);break;
+                        case Pad::Swipe::Night:game->setDaytime(false);break;
+                        case Pad::Swipe::PreviousMaterial:game->key(platform::LeftBracket);break;
+                        case Pad::Swipe::NextMaterial:game->key(platform::RightBracket);break;
+                        case Pad::Swipe::Map:game->key(platform::M);break;
+                        case Pad::Swipe::Flashlight:game->key(platform::F);break;
+                        case Pad::Swipe::None:break;
+                    }
+                    if(controller.scrubSteps()!=0)game->shiftSolarTime(controller.scrubSteps());
+                    // Click on release; no click action after swipes. Xbox L3+R3 still toggles.
+                    const bool sticksTime=controller.held(Pad::Sprint) && controller.held(Pad::Crouch) &&
+                        (controller.pressed(Pad::Sprint) || controller.pressed(Pad::Crouch));
+                    if(controller.touchpadClicked() || sticksTime)game->key(platform::P);
+                }
+            }
+            if(!running || (picker && picker->finished()) || (game && game->finished()))break;
+            if(picker){
+                if(const auto selected=picker->selection()){
+                    try{
+                        openWorld(*selected);
+                        picker.reset();
+                    }catch(const std::exception& problem){picker->error(problem.what());}
+                    motionX=motionY=0;
+                    clickCount=0;
+                }
+            }else if(game->requestsWorldPicker()){
+                game.reset();
+                lock.reset();
+                picker=std::make_unique<WorldPicker>(renderer,save,activeSave);
+                picker->setUpdaterRoot(base);
+                checkStableReleasesAtMenu(base);
+            }
+            const bool next=game && focused && game->wantsCapture();
+            if(next!=captured){captured=next;window.capture(captured);motionX=motionY=0;mouseMoved=false;}
+            const auto* keys=SDL_GetKeyboardState(nullptr);
+            const auto mouseButtons=SDL_GetMouseState(nullptr,nullptr);
+            const auto held=[&](int action){return bindings.down(action,keys,mouseButtons);};
+            if(captured){
+                window.look(*game,motionX,motionY,mouseMoved);
+                for(std::size_t i=0;i<clickCount;i++)game->button(clicks[i],held(platform::Shift));
+            }
+            const auto now=std::chrono::steady_clock::now();
+            const double elapsed=std::chrono::duration<double>(now-last).count();
+            const double dt=std::clamp(elapsed,0.001,0.075);
+            last=now;
+            if(game){
+                game->frameDuration(elapsed);
+                Motion controls;
+                if(captured){
+                    using namespace platform;
+                    controls.ahead=int(held(W))-held(S);controls.across=int(held(D))-held(A);
+                    controls.rise=int(held(Space)&&!keys[RAlt])-held(Q);
+                    controls.crouch=held(Shift);controls.jump=held(Space)&&!keys[RAlt];
+                    // Brisk input is a press latch, computed after analog movement.
+                    controls.aim=held(input::Secondary) || controller.held(Pad::Aim);
+                    controls.fire=held(input::Primary) || controller.held(Pad::Fire);
+                    controls.ahead=std::clamp(controls.ahead-controller.axis(1),-1.0,1.0);
+                    controls.across=std::clamp(controls.across+controller.axis(0),-1.0,1.0);
+                    controls.crouch|=controller.held(Pad::Crouch);
+                    controls.brisk=sprint.update(held(Control) || controller.held(Pad::Sprint),
+                        std::hypot(controls.ahead,controls.across),true,dt);
+                    controls.jump|=controller.held(Pad::Jump);
+                    if(controller.held(Pad::Jump))controls.rise=1;
+                    const double x=controller.axis(2),y=controller.axis(3);
+                    if(x!=0 || y!=0)game->look(x*dt*740,y*dt*650,true);
+                }
+                if(!captured)sprint.reset();
+                game->update(dt,controls,elapsed);
+            }else { sprint.reset();picker->update(dt); }
+            int width,height;SDL_GL_GetDrawableSize(window.handle,&width,&height);
+            if(width>0 && height>0){
+                if(game)game->draw(width,height);
+                else picker->draw(width,height);
+                if(!window.offscreen)SDL_GL_SwapWindow(window.handle);
+            }
+            if(renderer.graphics()!=appliedGraphics){
+                if(renderer.graphics().vsync!=appliedGraphics.vsync)SDL_GL_SetSwapInterval(renderer.graphics().vsync);
+                appliedGraphics=renderer.graphics();appliedGraphics.save(graphicsFile);
+            }
+            const int cap=std::array<int,5>{0,30,45,60,120}[appliedGraphics.fps];
+            if(!focused)std::this_thread::sleep_for(std::chrono::milliseconds(30));
+            else if(cap>0)std::this_thread::sleep_until(now+std::chrono::microseconds(1000000/cap));
+            else if(dt<0.008)std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        return 0;
+    }catch(const std::exception& error){reportLaunchError(error.what(),interactive);return 1;}
+}
