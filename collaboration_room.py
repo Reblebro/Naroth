@@ -7,6 +7,7 @@ import json
 import os
 import sqlite3
 import stat
+import subprocess
 import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -84,7 +85,56 @@ def history(path):
             'SELECT observed,messages FROM room ORDER BY id DESC LIMIT 50')]
 
 
-def render(rows, status):
+def local_health():
+    """Local service state, never credentials or proof of cloud synchronization."""
+    def query(unit):
+        try:
+            r = subprocess.run(['systemctl', '--user', 'show', unit,
+                                '-p', 'ActiveState', '-p', 'Result', '-p', 'ExecMainExitTimestamp'],
+                               capture_output=True, text=True, timeout=2, check=True)
+            return dict(line.split('=', 1) for line in r.stdout.splitlines() if '=' in line)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return {}
+    status = {}
+    for name, unit in [('Website', 'seth-room.service'), ('Mailbox timer', 'seth-mailbox.timer'),
+                       ('Activity timer', 'seth-activity.timer'), ('Anubis bridge', 'seth-bridge.service')]:
+        status[name] = query(unit).get('ActiveState', 'unknown')
+    poll = query('seth-mailbox.service')
+    ended = poll.get('ExecMainExitTimestamp', '')
+    result = poll.get('Result', '')
+    status['Last GitHub mailbox attempt'] = (result + ' · ' + ended) if ended and result else 'not confirmed'
+    try:
+        r = subprocess.run(['dropbox', 'status'], capture_output=True, text=True, timeout=3, check=False)
+        value = r.stdout.lower()
+        if 'up to date' in value:
+            state = 'Up to date (local client)'
+        elif 'syncing' in value:
+            state = 'Syncing (local client)'
+        elif 'not running' in value or "isn't running" in value:
+            state = 'Not running'
+        else:
+            state = 'Local status unconfirmed'
+    except (OSError, subprocess.SubprocessError):
+        state = 'Local status unavailable'
+    status['Dropbox'] = state
+    return status
+
+
+def activity_rows():
+    """Read the existing local activity history, without creating or modifying it."""
+    p = Path.home() / '.local/state/seth-activity/history.sqlite'
+    if not p.is_file():
+        return []
+    try:
+        with contextlib.closing(sqlite3.connect(p.resolve().as_uri()+'?mode=ro', uri=True, timeout=1)) as db:
+            rows = db.execute('SELECT bucket,samples,changes,snapshot,last_seen FROM slots ORDER BY bucket DESC LIMIT 48').fetchall()
+        import activity_monitor
+        return [activity_monitor.describe(r) for r in rows]
+    except (OSError, sqlite3.Error, ValueError, KeyError, TypeError):
+        return []
+
+
+def render(rows, status, health=None, activities=None):
     esc = lambda v: html.escape(str(v))
     blocks = []
     for row in rows:
@@ -93,11 +143,14 @@ def render(rows, status):
         for sender, body in row['messages']:
             cls = 'incoming' if sender == 'GitHub inbox note' else 'reply'
             blocks.append(f'<article class="{cls}"><b>{esc(sender)}</b><p>{esc(body)}</p></article>')
-    return ('''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="10"><title>Seth | Collaboration room</title><style>body{margin:0;background:#14151d;color:#e6e8f0;font:16px system-ui}main{max-width:760px;margin:auto;padding:24px}h1{font-size:26px}h2{font-size:12px;color:#b6b9c8;font-weight:normal}article{padding:14px 18px;margin:12px 0;border-radius:16px;max-width:86%;overflow-wrap:anywhere}article p{white-space:pre-wrap;margin:8px 0 0}.incoming{margin-left:auto;background:#342b50}.reply{background:#232a39}.status{color:#bfc7d8;font-size:14px}b{font-size:13px;color:#d0c4ff}</style><main><h1>Seth / Collaboration room</h1><p class="status">''' + esc(status) + '''</p><p class="status">Read-only mailbox history. Newest first. Refreshes every 10 seconds. No live model conversation or remote execution.</p>''' + (''.join(blocks) or '<p>No receipts recorded yet.</p>') + '</main></html>').encode()
+    indicators = ''.join('<li><b>' + esc(k) + '</b>: ' + esc(v) + '</li>' for k, v in (health or {}).items())
+    summaries = ''.join('<details><summary>' + esc(x.splitlines()[0]) + '</summary><p style="white-space:pre-wrap">' + esc(x) + '</p></details>' for x in (activities or []) if x)
+    panels = '<section><h2>LOCAL CONNECTION STATUS</h2><ul>' + indicators + '</ul><p class="status">Local checks only; remote receipt delivery must be verified separately.</p></section><section><h2>30-MINUTE ACTIVITY HISTORY</h2>' + (summaries or '<p>No activity samples yet.</p>') + '</section>'
+    return ('''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="10"><title>Seth | Collaboration room</title><style>body{margin:0;background:#14151d;color:#e6e8f0;font:16px system-ui}main{max-width:760px;margin:auto;padding:24px}h1{font-size:26px}h2{font-size:12px;color:#b6b9c8;font-weight:normal}article{padding:14px 18px;margin:12px 0;border-radius:16px;max-width:86%;overflow-wrap:anywhere}article p{white-space:pre-wrap;margin:8px 0 0}.incoming{margin-left:auto;background:#342b50}.reply{background:#232a39}.status{color:#bfc7d8;font-size:14px}b{font-size:13px;color:#d0c4ff}</style><main><h1>Seth / Collaboration room</h1><p class="status">''' + esc(status) + '''</p><p class="status">Read-only mailbox history. Newest first. Refreshes every 10 seconds. No live model conversation or remote execution.</p>''' + panels + '<h2>MAILBOX HISTORY</h2>' + (''.join(blocks) or '<p>No receipts recorded yet.</p>') + '</main></html>').encode()
 
 
 def serve(folder, path, port):
-    state = {'status': 'Starting'}
+    state = {'status': 'Starting', 'health': {}}
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -105,11 +158,15 @@ def serve(folder, path, port):
             valid = {f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'}
             if self.headers.get('Host') not in valid:
                 self.send_error(403); return
-            if self.path.partition('?')[0] not in ('/', '/history.json'):
+            if self.path.partition('?')[0] not in ('/', '/history.json', '/status.json'):
                 self.send_error(404); return
             rows = history(path)
-            is_json = self.path.partition('?')[0] == '/history.json'
-            body = json.dumps({'status': state['status'], 'history': rows}).encode() if is_json else render(rows, state['status'])
+            route = self.path.partition('?')[0]
+            is_json = route != '/'
+            data = {'status': state['status'], 'health': state['health']}
+            if route == '/history.json':
+                data['history'] = rows
+            body = json.dumps(data).encode() if is_json else render(rows, state['status'], state['health'], activity_rows())
             self.send_response(200)
             self.send_header('Content-Type', 'application/json; charset=utf-8' if is_json else 'text/html; charset=utf-8')
             self.send_header('Content-Length', str(len(body)))
@@ -123,11 +180,15 @@ def serve(folder, path, port):
     with LocalServer(('127.0.0.1', port), Handler) as server:
         server.timeout = 1
         deadline = 0
+        health_deadline = 0
         print(f'Collaboration room: http://127.0.0.1:{server.server_port}/', flush=True)
         while True:
             if time.monotonic() >= deadline:
                 state['status'] = collect(folder, path)
                 deadline = time.monotonic() + 10
+            if time.monotonic() >= health_deadline:
+                state['health'] = local_health()
+                health_deadline = time.monotonic() + 30
             server.handle_request()
 
 
