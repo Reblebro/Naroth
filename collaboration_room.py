@@ -8,6 +8,9 @@ import json
 import os
 import sqlite3
 import stat
+import secrets
+import threading
+import urllib.request
 import subprocess
 import time
 from datetime import datetime
@@ -521,7 +524,7 @@ def frontend_host(digest, view, offset):
             '</style></head>'
             f'<body data-digest="{digest}" data-view="{view}" data-offset="{offset}">'
             '<div class="hostbar"><span id="host-notice">Loading website… </span>'
-            '<a id="fallback" href="/?classic=1">Classic / recovery view</a></div>'
+            '<a href="/chat">Talk to Seth</a> · <a id="fallback" href="/?classic=1">Classic / recovery view</a></div>'
             f'<iframe id="website-frame" title="Seth workspace" sandbox="allow-scripts" '
             f'referrerpolicy="no-referrer" src="/website-ui.html?rev={digest}"></iframe>'
             '<script>' + HOST_SCRIPT + '</script></body></html>').encode()
@@ -546,10 +549,234 @@ def archive_offset(values):
 
 
 
+# Direct owner chat lives in this trusted local document, outside the downloaded
+# frontend sandbox. The diagnostic mailbox never forwards prompts or runs tools.
+CHAT_LIMIT = 16384
+CHAT_DEFAULT = 'qwen3.5:9b-codex-32k'
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def ollama_json(route, data=None, timeout=3):
+    if route not in ('/api/tags', '/api/ps', '/api/chat'):
+        raise ValueError('unsupported local route')
+    request = urllib.request.Request('http://127.0.0.1:11434' + route,
+                                     data=json.dumps(data).encode() if data is not None else None,
+                                     headers={'Content-Type': 'application/json'})
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    with opener.open(request, timeout=timeout) as response:
+        raw = response.read(2 * 1024 * 1024 + 1)
+    if len(raw) > 2 * 1024 * 1024:
+        raise ValueError('local response too large')
+    obj = json.loads(raw)
+    if type(obj) is not dict:
+        raise ValueError('invalid local response')
+    return obj
+
+
+def cpu_snapshot():
+    """Linux Ollama process CPU ticks relative to all logical CPU ticks."""
+    try:
+        with open('/proc/stat', encoding='ascii') as f:
+            fields = f.readline().split()
+        total = sum(int(x) for x in fields[1:9])
+        values = {}
+        for path in Path('/proc').iterdir():
+            if not path.name.isdigit():
+                continue
+            try:
+                comm = (path / 'comm').read_text().strip()
+                if comm != 'ollama' and not comm.startswith('ollama_'):
+                    continue
+                tail = (path / 'stat').read_text().rsplit(')', 1)[1].split()
+                values[(path.name, tail[19])] = int(tail[11]) + int(tail[12])
+            except (OSError, ValueError, IndexError):
+                continue
+        return total, values
+    except (OSError, ValueError):
+        return None
+
+
+class LocalChat:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.token = secrets.token_urlsafe(32)
+        self.models = []
+        self.loaded = {}
+        self.reachable = None
+        self.busy = False
+        self.probing = False
+        self.next_probe = 0
+        self.model = ''
+        self.messages = []
+        self.error = ''
+        self.last_tokens = None
+        self.last_cpu = None
+        self.cpu = None
+
+    def probe(self):
+        with self.lock:
+            if self.probing or time.monotonic() < self.next_probe:
+                return
+            self.probing = True
+        threading.Thread(target=self._probe, daemon=True).start()
+
+    def _probe(self):
+        try:
+            tags = ollama_json('/api/tags').get('models', [])
+            running = ollama_json('/api/ps').get('models', [])
+            if type(tags) is not list or type(running) is not list:
+                raise ValueError('bad model list')
+            models = sorted({m['name'] for m in tags if type(m) is dict and
+                             type(m.get('name')) is str and 0 < len(m['name']) <= 200})[:100]
+            loaded = {m['name']: m.get('context_length') for m in running if type(m) is dict and
+                      type(m.get('name')) is str}
+            reachable = True
+        except (OSError, ValueError, RecursionError):
+            models, loaded, reachable = [], {}, False
+        sample = cpu_snapshot()
+        with self.lock:
+            self.models, self.loaded, self.reachable = models, loaded, reachable
+            if sample and self.last_cpu and sample[0] > self.last_cpu[0]:
+                delta = sum(max(0, n - self.last_cpu[1].get(k, n)) for k, n in sample[1].items())
+                self.cpu = round(min(100, max(0, 100 * delta / (sample[0] - self.last_cpu[0]))), 1)
+            else:
+                self.cpu = None
+            self.last_cpu = sample
+            self.probing = False
+            self.next_probe = time.monotonic() + 3
+
+    def state(self):
+        self.probe()
+        with self.lock:
+            capacity = self.loaded.get(self.model)
+            context = None
+            if type(capacity) is int and capacity > 0 and type(self.last_tokens) is int:
+                context = round(min(100, 100 * self.last_tokens / capacity), 1)
+            return {'reachable': self.reachable, 'models': list(self.models),
+                    'loaded': sorted(self.loaded), 'busy': self.busy, 'model': self.model,
+                    'messages': list(self.messages), 'error': self.error,
+                    'context_pct': context, 'cpu_pct': self.cpu, 'default': CHAT_DEFAULT}
+
+    def submit(self, model, prompt):
+        if type(model) is not str or type(prompt) is not str or not 1 <= len(prompt.strip()) <= 4000:
+            raise ValueError('invalid model or message')
+        with self.lock:
+            if self.busy:
+                raise ValueError('A local response is already running.')
+            if model not in self.models or not self.reachable:
+                raise ValueError('Select a model installed in the local Ollama service.')
+            if self.model != model:
+                self.model, self.messages, self.last_tokens = model, [], None
+            self.error = ''
+            self.messages = (self.messages + [{'role': 'user', 'content': prompt.strip()}])[-15:]
+            context = list(self.messages)
+            self.busy = True
+        threading.Thread(target=self._generate, args=(model, context), daemon=True).start()
+
+    def _generate(self, model, context):
+        try:
+            obj = ollama_json('/api/chat', {'model': model, 'messages': context,
+                              'stream': False, 'options': {'num_predict': 768}}, timeout=180)
+            reply = obj.get('message', {})
+            body = reply.get('content') if type(reply) is dict else None
+            if type(body) is not str or not body.strip():
+                raise ValueError('empty local response')
+            p, g = obj.get('prompt_eval_count'), obj.get('eval_count')
+            tokens = p + g if type(p) is int and type(g) is int and p >= 0 and g >= 0 else None
+            with self.lock:
+                self.messages.append({'role': 'assistant', 'content': body[:16000]})
+                self.last_tokens = tokens
+        except (OSError, ValueError, RecursionError):
+            with self.lock:
+                self.error = 'Local model did not return a response. Check its service and available memory.'
+        finally:
+            with self.lock:
+                self.busy = False
+                self.next_probe = 0
+
+
+CHAT_SCRIPT = """(() => {
+'use strict';
+const by=id=>document.getElementById(id), select=by('model'), input=by('prompt'), send=by('send'), log=by('messages');
+let last='', loading=false, selected='', messageKey='';
+const token=document.body.dataset.token;
+function set(id,v){by(id).textContent=v;}
+async function refresh(){
+ if(loading)return;loading=true;
+ try{
+  const r=await fetch('/local-chat-state.json',{cache:'no-store'});if(!r.ok)throw Error('state');
+  const s=await r.json(), key=JSON.stringify(s.models);
+  if(last!==key){
+   const previous=select.value||selected||s.model||s.default;
+   select.replaceChildren();for(const name of s.models){const o=document.createElement('option');o.value=name;o.textContent=name;select.append(o);}
+   if(s.models.includes(previous))select.value=previous;last=key;
+  }
+  selected=select.value;
+  const loaded=s.loaded.includes(selected);
+  set('running',s.reachable===null?'Checking local service':!s.reachable?'Ollama unavailable':s.busy?'Generating response':loaded?'Model loaded · idle':'Model not loaded');
+  set('cpu',s.cpu_pct===null?'Unavailable':s.cpu_pct+'%');
+  set('context',s.model!==selected||s.context_pct===null?'Not measured':s.context_pct+'%');
+  set('error',s.error||'');
+  const mkey=JSON.stringify(s.messages);
+  if(mkey!==messageKey){
+   log.replaceChildren();for(const m of s.messages){const a=document.createElement('article');a.className=m.role==='user'?'user':'assistant';const b=document.createElement('b');b.textContent=m.role==='user'?'You':'Seth · Ollama';const p=document.createElement('p');p.textContent=m.content;a.append(b,p);log.append(a);}
+   messageKey=mkey;log.scrollTop=log.scrollHeight;
+  }
+  select.disabled=s.busy;send.disabled=s.busy||!s.reachable||!selected||!input.value.trim();
+  send.textContent=s.busy?'Thinking…':'Send';
+ }catch(e){set('running','Local chat connection unavailable');send.disabled=true;}
+ finally{loading=false;}
+}
+input.addEventListener('input',()=>{if(send.textContent!=='Thinking…')send.disabled=!input.value.trim()||!select.value;});
+select.addEventListener('change',()=>{selected=select.value;refresh();});
+by('chat-form').addEventListener('submit',async e=>{
+ e.preventDefault();if(send.disabled)return;const prompt=input.value.trim();if(!prompt)return;send.disabled=true;
+ try{const r=await fetch('/local-chat.json',{method:'POST',headers:{'Content-Type':'application/json','X-Seth-Chat':token},body:JSON.stringify({model:select.value,prompt})});const x=await r.json();if(!r.ok){set('error',x.error||'Request unavailable');return;}input.value='';}
+ catch(e){set('error','Local request unavailable.');}finally{refresh();}
+});
+refresh();setInterval(refresh,1500);
+})();"""
+
+
+def chat_document(token):
+    return ('''<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Seth | Local chat</title>
+<style>
+:root{color-scheme:dark;--bg:#10111a;--line:#303345;--accent:#c8baff;--muted:#a9b0c3}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#eef0f7;font:14px/1.5 system-ui}
+main{max-width:880px;margin:auto;padding:24px}a{color:var(--accent)}h1{font-size:25px;margin:10px 0 5px}
+.status{color:var(--muted);font-size:12px}.metrics{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}
+.metrics div{border-left:2px solid #6d5b9d;padding-left:9px}.metrics small{display:block;color:var(--muted)}
+select,textarea,button{font:inherit;color:inherit;background:#202333;border:1px solid var(--line);border-radius:8px;padding:9px}
+select{max-width:100%}button{background:#51416e;cursor:pointer}button:disabled{opacity:.5;cursor:default}
+#messages{min-height:180px;max-height:52vh;overflow:auto;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0}
+article{padding:12px 16px;border-radius:15px;max-width:85%;width:fit-content;margin:8px 0;background:#222838;overflow-wrap:anywhere}
+article.user{margin-left:auto;background:#362c4e}article b{font-size:11px;color:var(--accent)}article p{white-space:pre-wrap;margin:5px 0 0}
+form{display:flex;align-items:flex-end;gap:8px;margin-top:12px}textarea{flex:1;min-width:0;resize:vertical}
+#error{color:#f5b7b7;min-height:20px}
+</style></head><body data-token="''' + html.escape(token, quote=True) + '''"><main>
+<a href="/">Return to Waypoint</a><h1>Talk to Seth</h1>
+<p class="status">Direct local Ollama chat · separate from the native diagnostic mailbox. No GitHub or Dropbox chat export.</p>
+<label for="model">Installed model</label> <select id="model"></select>
+<div class="metrics"><div><small>Runtime</small><b id="running">Checking…</b></div>
+<div><small>Ollama CPU · whole laptop</small><b id="cpu">Unavailable</b></div>
+<div><small>Last response context estimate</small><b id="context">Not measured</b></div></div>
+<div id="messages" role="log" aria-label="Local conversation"></div>
+<form id="chat-form"><textarea id="prompt" rows="3" maxlength="4000" placeholder="Message your local AI…" aria-label="Message Seth"></textarea><button id="send" type="submit" disabled>Send</button></form>
+<p id="error" role="status"></p><p class="status">Chat history is held in local process memory. Changing models starts a new conversation. The CPU figure is measured across Ollama processes; context percentage is shown only when capacity and token counts are reported.</p>
+</main><script>''' + CHAT_SCRIPT + '</script></body></html>').encode()
+
+
+
 def serve(folder, path, port):
     state = {'status': 'Starting', 'health': {}}
     website = WebsiteTheme()
     frontend = WebsiteFrontend()
+    chat = LocalChat()
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -563,11 +790,45 @@ def serve(folder, path, port):
             self.send_header('Content-Security-Policy', policy)
             self.end_headers(); self.wfile.write(body)
 
+        def do_POST(self):
+            valid = {f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'}
+            host = self.headers.get('Host')
+            if host not in valid or self.headers.get('Origin') != 'http://' + host or not secrets.compare_digest(self.headers.get('X-Seth-Chat', ''), chat.token):
+                self.send_error(403); return
+            if self.path != '/local-chat.json' or self.headers.get_content_type() != 'application/json':
+                self.send_error(404); return
+            try:
+                n = int(self.headers.get('Content-Length', '0'))
+                if not 1 <= n <= CHAT_LIMIT:
+                    raise ValueError('invalid request size')
+                obj = json.loads(self.rfile.read(n))
+                if type(obj) is not dict or set(obj) != {'model', 'prompt'}:
+                    raise ValueError('invalid chat request')
+                chat.submit(obj['model'], obj['prompt'])
+                result, code = {'accepted': True}, 202
+            except (ValueError, RecursionError, OSError):
+                result, code = {'error': 'Request unavailable: check model, service status, or active response.'}, 400
+            body = json.dumps(result).encode()
+            self.send_response(code)
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers(); self.wfile.write(body)
+
         def do_GET(self):
             valid = {f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'}
             if self.headers.get('Host') not in valid:
                 self.send_error(403); return
             route, _, query = self.path.partition('?')
+            if route == '/chat':
+                chat.probe()
+                policy = ("default-src 'none'; style-src 'unsafe-inline'; connect-src 'self'; "
+                          "script-src 'sha256-" + script_hash(CHAT_SCRIPT) + "'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+                self.respond(chat_document(chat.token), 'text/html; charset=utf-8', policy)
+                return
+            if route == '/local-chat-state.json':
+                self.respond(json.dumps(chat.state()).encode(), 'application/json; charset=utf-8', "default-src 'none'; frame-ancestors 'none'")
+                return
             if route not in ('/', '/activity', '/history.json', '/status.json', '/website-ui.html', '/website-state.json'):
                 self.send_error(404); return
             try:
