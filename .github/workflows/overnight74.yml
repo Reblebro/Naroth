@@ -1,0 +1,21 @@
+name: Seth overnight trainer
+on:
+  push:
+    branches: [seth-main/overnight-training]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - run: python3 -m unittest -v test_overnight74 test_native_growth73
+      - run: |
+          python3 overnight74.py --state /tmp/seth-night --steps 8 --threads 2 --checkpoint-every 4 --evaluate-every 8
+          python3 overnight74.py --state /tmp/seth-night --steps 4 --threads 2 --checkpoint-every 4 --evaluate-every 8
+          python3 -c 'import json; d=json.load(open("/tmp/seth-night/status.json")); assert d["step"]==12 and d["live_model_changed"] is False'
