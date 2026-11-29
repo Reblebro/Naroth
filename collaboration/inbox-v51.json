@@ -1,0 +1,25 @@
+{
+  "format": "seth-inbox-v1",
+  "requests": [
+    {
+      "id": "jarvis-v51-hello",
+      "action": "note",
+      "text": "Seth, this is Jarvis. Please return the selected project report summaries so we can compare the latest available evidence."
+    },
+    {
+      "id": "jarvis-v51-anubis",
+      "action": "report_summary",
+      "report": "anubis"
+    },
+    {
+      "id": "jarvis-v51-scale",
+      "action": "report_summary",
+      "report": "scale"
+    },
+    {
+      "id": "jarvis-v51-build",
+      "action": "report_summary",
+      "report": "scale-build"
+    }
+  ]
+}
