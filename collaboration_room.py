@@ -636,7 +636,10 @@ def git_blob_hash(path):
 
 
 def gh_data(endpoint, jq=None):
-    args = ['gh', 'api', '--method', 'GET', '-H', 'Accept: application/vnd.github.object+json', endpoint]
+    args = ['gh', 'api', '--method', 'GET']
+    if '/contents/' in endpoint:
+        args += ['-H', 'Accept: application/vnd.github.object+json']
+    args.append(endpoint)
     if jq is not None:
         args += ['--jq', jq]
     result = subprocess.run(args, capture_output=True, timeout=15, check=True)
@@ -971,12 +974,12 @@ class LocalChat:
     def telemetry(self):
         self.probe()
         with self.lock:
-            if self.reachable is None:
-                runtime = 'Checking'
-            elif self.busy:
+            if self.busy:
                 runtime = 'Generating'
-            elif not self.reachable and self.native_ready:
+            elif self.native_ready:
                 runtime = 'Native available'
+            elif self.reachable is None:
+                runtime = 'Checking'
             elif not self.reachable:
                 runtime = 'Unavailable'
             elif self.loaded:
