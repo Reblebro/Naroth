@@ -1,0 +1,9 @@
+{
+  "format": "seth-inbox-v1",
+  "requests": [
+    {"id": "jarvis-v50-first-contact", "action": "ping"},
+    {"id": "jarvis-v50-anubis", "action": "report_status", "report": "anubis"},
+    {"id": "jarvis-v50-scale", "action": "report_status", "report": "scale"},
+    {"id": "jarvis-v50-build", "action": "report_status", "report": "scale-build"}
+  ]
+}
