@@ -1,0 +1,84 @@
+{"text": "def ordered(array):\n    return sorted(array)\n"}
+{"text": "def nonempty(array):\n    return bool(array)\n"}
+{"text": "def odd(sequence):\n    return [x for x in sequence if x % 2 != 0]\n"}
+{"text": "def size(elements):\n    return len(elements)\n"}
+{"text": "def first(elements):\n    return elements[0]\n"}
+{"text": "def reverse(digits):\n    return digits[::-1]\n"}
+{"text": "def unique(weights):\n    return list(dict.fromkeys(weights))\n"}
+{"text": "def maximum(prices):\n    return max(prices)\n"}
+{"text": "def last(prices):\n    return prices[-1]\n"}
+{"text": "def squares(lengths):\n    return [x*x for x in lengths]\n"}
+{"text": "def absolute(tokens):\n    return [abs(x) for x in tokens]\n"}
+{"text": "def minimum(words):\n    return min(words)\n"}
+{"text": "def mean(words):\n    return sum(words) / len(words)\n"}
+{"text": "def even(rows):\n    return [x for x in rows if x % 2 == 0]\n"}
+{"text": "def total(cells):\n    return sum(cells)\n"}
+{"text": "def positive(cells):\n    return [x for x in cells if x > 0]\n"}
+{"text": "def ordered(members):\n    return sorted(members)\n"}
+{"text": "def nonempty(members):\n    return bool(members)\n"}
+{"text": "def odd(events):\n    return [x for x in events if x % 2 != 0]\n"}
+{"text": "def size(objects):\n    return len(objects)\n"}
+{"text": "def first(objects):\n    return objects[0]\n"}
+{"text": "def reverse(indices):\n    return indices[::-1]\n"}
+{"text": "def unique(levels):\n    return list(dict.fromkeys(levels))\n"}
+{"text": "def maximum(sizes):\n    return max(sizes)\n"}
+{"text": "def last(sizes):\n    return sizes[-1]\n"}
+{"text": "def squares(measures):\n    return [x*x for x in measures]\n"}
+{"text": "def absolute(readings):\n    return [abs(x) for x in readings]\n"}
+{"text": "def minimum(marks):\n    return min(marks)\n"}
+{"text": "def mean(marks):\n    return sum(marks) / len(marks)\n"}
+{"text": "def even(ratings):\n    return [x for x in ratings if x % 2 == 0]\n"}
+{"text": "def total(packets):\n    return sum(packets)\n"}
+{"text": "def positive(packets):\n    return [x for x in packets if x > 0]\n"}
+{"text": "def ordered(codes):\n    return sorted(codes)\n"}
+{"text": "def nonempty(codes):\n    return bool(codes)\n"}
+{"text": "def odd(flags):\n    return [x for x in flags if x % 2 != 0]\n"}
+{"text": "def size(errors):\n    return len(errors)\n"}
+{"text": "def first(errors):\n    return errors[0]\n"}
+{"text": "def reverse(nodes):\n    return nodes[::-1]\n"}
+{"text": "def unique(edges):\n    return list(dict.fromkeys(edges))\n"}
+{"text": "def maximum(tasks):\n    return max(tasks)\n"}
+{"text": "def last(tasks):\n    return tasks[-1]\n"}
+{"text": "def multiply(alpha, beta):\n    return alpha * beta\n"}
+{"text": "def subtract(cost, tax):\n    return cost - tax\n"}
+{"text": "def add(start, end):\n    return start + end\n"}
+{"text": "def power(start, end):\n    return start ** end\n"}
+{"text": "def greater(base, offset):\n    return base > offset\n"}
+{"text": "def less(low, high):\n    return low < high\n"}
+{"text": "def equal(p, q):\n    return p == q\n"}
+{"text": "def floor_divide(lhs, rhs):\n    return lhs // rhs\n"}
+{"text": "def remainder(old, new):\n    return old % new\n"}
+{"text": "def divide(u, v):\n    return u / v\n"}
+{"text": "def multiply(current, target):\n    return current * target\n"}
+{"text": "def subtract(numerator, denominator):\n    return numerator - denominator\n"}
+{"text": "def add(red, blue):\n    return red + blue\n"}
+{"text": "def power(red, blue):\n    return red ** blue\n"}
+{"text": "def clean_split(name):\n    return name.split()\n"}
+{"text": "def clean_upper(path):\n    return path.upper()\n"}
+{"text": "def clean_lower(filename):\n    return filename.lower()\n"}
+{"text": "def clean_strip(phrase):\n    return phrase.strip()\n"}
+{"text": "def clean_isalnum(phrase):\n    return phrase.isalnum()\n"}
+{"text": "def clean_isdigit(query):\n    return query.isdigit()\n"}
+{"text": "def clean_isalpha(symbol):\n    return symbol.isalpha()\n"}
+{"text": "def clean_swapcase(key):\n    return key.swapcase()\n"}
+{"text": "def clean_lstrip(description):\n    return description.lstrip()\n"}
+{"text": "def clean_rstrip(body):\n    return body.rstrip()\n"}
+{"text": "def clean_casefold(source):\n    return source.casefold()\n"}
+{"text": "def clean_capitalize(output):\n    return output.capitalize()\n"}
+{"text": "def clean_split(sentence):\n    return sentence.split()\n"}
+{"text": "def times_66(x):\n    return x * 66\n"}
+{"text": "def plus_66(x):\n    return x + 66\n"}
+{"text": "def minus_66(x):\n    return x - 66\n"}
+{"text": "def mod_66(x):\n    return x % 66\n"}
+{"text": "def times_77(x):\n    return x * 77\n"}
+{"text": "def plus_77(x):\n    return x + 77\n"}
+{"text": "def minus_77(x):\n    return x - 77\n"}
+{"text": "def mod_77(x):\n    return x % 77\n"}
+{"text": "def times_88(x):\n    return x * 88\n"}
+{"text": "def plus_88(x):\n    return x + 88\n"}
+{"text": "def minus_88(x):\n    return x - 88\n"}
+{"text": "def mod_88(x):\n    return x % 88\n"}
+{"text": "def times_99(x):\n    return x * 99\n"}
+{"text": "def plus_99(x):\n    return x + 99\n"}
+{"text": "def minus_99(x):\n    return x - 99\n"}
+{"text": "def mod_99(x):\n    return x % 99\n"}

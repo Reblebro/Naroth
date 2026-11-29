@@ -1,0 +1,1620 @@
+{"text": "fn add_87(x: i32) -> i32 {\n    x + 87\n}\n"}
+{"text": "def mod_32(x):\n    return x % 32\n"}
+{"text": "def total(records):\n    return sum(records)\n"}
+{"text": "def absolute(lengths):\n    return [abs(x) for x in lengths]\n"}
+{"text": "def mod_54(x):\n    return x % 54\n"}
+{"text": "def less(current, target):\n    return current < target\n"}
+{"text": "fn add_81(x: i32) -> i32 {\n    x + 81\n}\n"}
+{"text": "def floor_divide(alpha, beta):\n    return alpha // beta\n"}
+{"text": "def clean_isdigit(phrase):\n    return phrase.isdigit()\n"}
+{"text": "def clean_rstrip(content):\n    return content.rstrip()\n"}
+{"text": "fn subtract(i: f64, j: f64) -> f64 {\n    i - j\n}\n"}
+{"text": "def greater(lhs, rhs):\n    return lhs > rhs\n"}
+{"text": "def minus_89(x):\n    return x - 89\n"}
+{"text": "def unique(scores):\n    return list(dict.fromkeys(scores))\n"}
+{"text": "def even(entries):\n    return [x for x in entries if x % 2 == 0]\n"}
+{"text": "def nonempty(sequence):\n    return bool(sequence)\n"}
+{"text": "def times_12(x):\n    return x * 12\n"}
+{"text": "def multiply(a, b):\n    return a * b\n"}
+{"text": "def times_56(x):\n    return x * 56\n"}
+{"text": "def even(scores):\n    return [x for x in scores if x % 2 == 0]\n"}
+{"text": "def nonempty(results):\n    return bool(results)\n"}
+{"text": "def clean_upper(phrase):\n    return phrase.upper()\n"}
+{"text": "def times_82(x):\n    return x * 82\n"}
+{"text": "fn add_48(x: i32) -> i32 {\n    x + 48\n}\n"}
+{"text": "def add(first, second):\n    return first + second\n"}
+{"text": "def clean_rstrip(symbol):\n    return symbol.rstrip()\n"}
+{"text": "fn add_75(x: i32) -> i32 {\n    x + 75\n}\n"}
+{"text": "def clean_casefold(line):\n    return line.casefold()\n"}
+{"text": "fn subtract(left: i64, right: i64) -> i64 {\n    left - right\n}\n"}
+{"text": "def mod_40(x):\n    return x % 40\n"}
+{"text": "def clean_swapcase(content):\n    return content.swapcase()\n"}
+{"text": "def clean_isalnum(value):\n    return value.isalnum()\n"}
+{"text": "def times_69(x):\n    return x * 69\n"}
+{"text": "def minus_47(x):\n    return x - 47\n"}
+{"text": "def mod_65(x):\n    return x % 65\n"}
+{"text": "def maximum(inputs):\n    return max(inputs)\n"}
+{"text": "def remainder(width, height):\n    return width % height\n"}
+{"text": "def clean_lstrip(body):\n    return body.lstrip()\n"}
+{"text": "def plus_32(x):\n    return x + 32\n"}
+{"text": "def minimum(nodes):\n    return min(nodes)\n"}
+{"text": "def first(tasks):\n    return tasks[0]\n"}
+{"text": "def equal(lhs, rhs):\n    return lhs == rhs\n"}
+{"text": "def clean_swapcase(description):\n    return description.swapcase()\n"}
+{"text": "def clean_isdigit(description):\n    return description.isdigit()\n"}
+{"text": "fn add_21(x: i32) -> i32 {\n    x + 21\n}\n"}
+{"text": "def even(digits):\n    return [x for x in digits if x % 2 == 0]\n"}
+{"text": "def minimum(readings):\n    return min(readings)\n"}
+{"text": "fn multiply(a: f64, b: f64) -> f64 {\n    a * b\n}\n"}
+{"text": "def times_25(x):\n    return x * 25\n"}
+{"text": "def plus_80(x):\n    return x + 80\n"}
+{"text": "def total(points):\n    return sum(points)\n"}
+{"text": "def clean_isalpha(name):\n    return name.isalpha()\n"}
+{"text": "def plus_82(x):\n    return x + 82\n"}
+{"text": "def mod_86(x):\n    return x % 86\n"}
+{"text": "def plus_96(x):\n    return x + 96\n"}
+{"text": "def add(old, new):\n    return old + new\n"}
+{"text": "def plus_54(x):\n    return x + 54\n"}
+{"text": "def clean_lower(title):\n    return title.lower()\n"}
+{"text": "def mean(edges):\n    return sum(edges) / len(edges)\n"}
+{"text": "def even(readings):\n    return [x for x in readings if x % 2 == 0]\n"}
+{"text": "def times_90(x):\n    return x * 90\n"}
+{"text": "fn subtract(left: f64, right: f64) -> f64 {\n    left - right\n}\n"}
+{"text": "def clean_upper(query):\n    return query.upper()\n"}
+{"text": "def squares(records):\n    return [x*x for x in records]\n"}
+{"text": "def first(nodes):\n    return nodes[0]\n"}
+{"text": "def less(lhs, rhs):\n    return lhs < rhs\n"}
+{"text": "fn add_76(x: i32) -> i32 {\n    x + 76\n}\n"}
+{"text": "def reverse(data):\n    return data[::-1]\n"}
+{"text": "def minus_94(x):\n    return x - 94\n"}
+{"text": "def size(array):\n    return len(array)\n"}
+{"text": "fn add_69(x: i32) -> i32 {\n    x + 69\n}\n"}
+{"text": "def absolute(elements):\n    return [abs(x) for x in elements]\n"}
+{"text": "fn add_89(x: i32) -> i32 {\n    x + 89\n}\n"}
+{"text": "def unique(words):\n    return list(dict.fromkeys(words))\n"}
+{"text": "def mod_82(x):\n    return x % 82\n"}
+{"text": "Question: What is a assertion?\nAnswer: A check that a condition is true.\n"}
+{"text": "def times_49(x):\n    return x * 49\n"}
+{"text": "def unique(readings):\n    return list(dict.fromkeys(readings))\n"}
+{"text": "def mean(events):\n    return sum(events) / len(events)\n"}
+{"text": "def odd(entries):\n    return [x for x in entries if x % 2 != 0]\n"}
+{"text": "def clean_casefold(word):\n    return word.casefold()\n"}
+{"text": "def nonempty(lengths):\n    return bool(lengths)\n"}
+{"text": "def minus_17(x):\n    return x - 17\n"}
+{"text": "def mod_27(x):\n    return x % 27\n"}
+{"text": "def total(elements):\n    return sum(elements)\n"}
+{"text": "def clean_lower(output):\n    return output.lower()\n"}
+{"text": "def minimum(samples):\n    return min(samples)\n"}
+{"text": "fn add_70(x: i32) -> i32 {\n    x + 70\n}\n"}
+{"text": "def positive(weights):\n    return [x for x in weights if x > 0]\n"}
+{"text": "def mod_78(x):\n    return x % 78\n"}
+{"text": "def minus_48(x):\n    return x - 48\n"}
+{"text": "def mod_72(x):\n    return x % 72\n"}
+{"text": "def size(weights):\n    return len(weights)\n"}
+{"text": "def absolute(rows):\n    return [abs(x) for x in rows]\n"}
+{"text": "def even(indices):\n    return [x for x in indices if x % 2 == 0]\n"}
+{"text": "fn add_73(x: i32) -> i32 {\n    x + 73\n}\n"}
+{"text": "def clean_casefold(label):\n    return label.casefold()\n"}
+{"text": "fn add_97(x: i32) -> i32 {\n    x + 97\n}\n"}
+{"text": "def minus_60(x):\n    return x - 60\n"}
+{"text": "def maximum(words):\n    return max(words)\n"}
+{"text": "def mod_42(x):\n    return x % 42\n"}
+{"text": "def plus_98(x):\n    return x + 98\n"}
+{"text": "fn add(width: f32, height: f32) -> f32 {\n    width + height\n}\n"}
+{"text": "def times_76(x):\n    return x * 76\n"}
+{"text": "def maximum(data):\n    return max(data)\n"}
+{"text": "def mod_64(x):\n    return x % 64\n"}
+{"text": "def nonempty(edges):\n    return bool(edges)\n"}
+{"text": "def plus_78(x):\n    return x + 78\n"}
+{"text": "fn add_83(x: i32) -> i32 {\n    x + 83\n}\n"}
+{"text": "def squares(ratings):\n    return [x*x for x in ratings]\n"}
+{"text": "def total(digits):\n    return sum(digits)\n"}
+{"text": "def maximum(rows):\n    return max(rows)\n"}
+{"text": "def even(events):\n    return [x for x in events if x % 2 == 0]\n"}
+{"text": "def size(digits):\n    return len(digits)\n"}
+{"text": "def minimum(rows):\n    return min(rows)\n"}
+{"text": "fn add_67(x: i32) -> i32 {\n    x + 67\n}\n"}
+{"text": "def minus_3(x):\n    return x - 3\n"}
+{"text": "def first(members):\n    return members[0]\n"}
+{"text": "def greater(p, q):\n    return p > q\n"}
+{"text": "fn add_52(x: i32) -> i32 {\n    x + 52\n}\n"}
+{"text": "def absolute(entries):\n    return [abs(x) for x in entries]\n"}
+{"text": "def size(tokens):\n    return len(tokens)\n"}
+{"text": "def last(entries):\n    return entries[-1]\n"}
+{"text": "def mod_80(x):\n    return x % 80\n"}
+{"text": "fn add_61(x: i32) -> i32 {\n    x + 61\n}\n"}
+{"text": "fn add_5(x: i32) -> i32 {\n    x + 5\n}\n"}
+{"text": "def plus_52(x):\n    return x + 52\n"}
+{"text": "def minus_16(x):\n    return x - 16\n"}
+{"text": "def clean_isalpha(title):\n    return title.isalpha()\n"}
+{"text": "def last(errors):\n    return errors[-1]\n"}
+{"text": "fn subtract(n: u32, m: u32) -> u32 {\n    n - m\n}\n"}
+{"text": "def remainder(left, right):\n    return left % right\n"}
+{"text": "def unique(entries):\n    return list(dict.fromkeys(entries))\n"}
+{"text": "def maximum(nodes):\n    return max(nodes)\n"}
+{"text": "def even(records):\n    return [x for x in records if x % 2 == 0]\n"}
+{"text": "def subtract(alpha, beta):\n    return alpha - beta\n"}
+{"text": "def clean_split(filename):\n    return filename.split()\n"}
+{"text": "def clean_lower(body):\n    return body.lower()\n"}
+{"text": "Question: What is a compiler?\nAnswer: A tool that translates source code.\n"}
+{"text": "def odd(indices):\n    return [x for x in indices if x % 2 != 0]\n"}
+{"text": "def squares(rows):\n    return [x*x for x in rows]\n"}
+{"text": "def squares(scores):\n    return [x*x for x in scores]\n"}
+{"text": "def clean_rstrip(phrase):\n    return phrase.rstrip()\n"}
+{"text": "def unique(marks):\n    return list(dict.fromkeys(marks))\n"}
+{"text": "def plus_34(x):\n    return x + 34\n"}
+{"text": "def last(lengths):\n    return lengths[-1]\n"}
+{"text": "def minus_31(x):\n    return x - 31\n"}
+{"text": "def absolute(codes):\n    return [abs(x) for x in codes]\n"}
+{"text": "def mean(cells):\n    return sum(cells) / len(cells)\n"}
+{"text": "def clean_upper(title):\n    return title.upper()\n"}
+{"text": "fn multiply(left: f32, right: f32) -> f32 {\n    left * right\n}\n"}
+{"text": "def ordered(tasks):\n    return sorted(tasks)\n"}
+{"text": "def plus_43(x):\n    return x + 43\n"}
+{"text": "fn add_36(x: i32) -> i32 {\n    x + 36\n}\n"}
+{"text": "fn add_9(x: i32) -> i32 {\n    x + 9\n}\n"}
+{"text": "def maximum(tokens):\n    return max(tokens)\n"}
+{"text": "def mod_45(x):\n    return x % 45\n"}
+{"text": "def clean_capitalize(message):\n    return message.capitalize()\n"}
+{"text": "def clean_split(text):\n    return text.split()\n"}
+{"text": "def clean_capitalize(content):\n    return content.capitalize()\n"}
+{"text": "def mod_91(x):\n    return x % 91\n"}
+{"text": "def clean_capitalize(sentence):\n    return sentence.capitalize()\n"}
+{"text": "def divide(base, offset):\n    return base / offset\n"}
+{"text": "def times_97(x):\n    return x * 97\n"}
+{"text": "fn add(n: f64, m: f64) -> f64 {\n    n + m\n}\n"}
+{"text": "def multiply(p, q):\n    return p * q\n"}
+{"text": "def ordered(samples):\n    return sorted(samples)\n"}
+{"text": "def maximum(objects):\n    return max(objects)\n"}
+{"text": "def plus_29(x):\n    return x + 29\n"}
+{"text": "fn add_74(x: i32) -> i32 {\n    x + 74\n}\n"}
+{"text": "def minus_96(x):\n    return x - 96\n"}
+{"text": "def clean_split(content):\n    return content.split()\n"}
+{"text": "def even(words):\n    return [x for x in words if x % 2 == 0]\n"}
+{"text": "fn add(left: f32, right: f32) -> f32 {\n    left + right\n}\n"}
+{"text": "def absolute(weights):\n    return [abs(x) for x in weights]\n"}
+{"text": "def size(counts):\n    return len(counts)\n"}
+{"text": "fn add_2(x: i32) -> i32 {\n    x + 2\n}\n"}
+{"text": "def times_23(x):\n    return x * 23\n"}
+{"text": "def plus_7(x):\n    return x + 7\n"}
+{"text": "def reverse(readings):\n    return readings[::-1]\n"}
+{"text": "def clean_split(value):\n    return value.split()\n"}
+{"text": "def times_43(x):\n    return x * 43\n"}
+{"text": "def clean_lstrip(line):\n    return line.lstrip()\n"}
+{"text": "def positive(lengths):\n    return [x for x in lengths if x > 0]\n"}
+{"text": "def times_19(x):\n    return x * 19\n"}
+{"text": "fn add(i: i64, j: i64) -> i64 {\n    i + j\n}\n"}
+{"text": "def positive(digits):\n    return [x for x in digits if x > 0]\n"}
+{"text": "fn add_46(x: i32) -> i32 {\n    x + 46\n}\n"}
+{"text": "def unique(prices):\n    return list(dict.fromkeys(prices))\n"}
+{"text": "def times_27(x):\n    return x * 27\n"}
+{"text": "def clean_isalnum(output):\n    return output.isalnum()\n"}
+{"text": "fn multiply(a: u64, b: u64) -> u64 {\n    a * b\n}\n"}
+{"text": "def times_55(x):\n    return x * 55\n"}
+{"text": "def clean_isalpha(query):\n    return query.isalpha()\n"}
+{"text": "def times_24(x):\n    return x * 24\n"}
+{"text": "def reverse(words):\n    return words[::-1]\n"}
+{"text": "def minimum(values):\n    return min(values)\n"}
+{"text": "fn add_40(x: i32) -> i32 {\n    x + 40\n}\n"}
+{"text": "def times_7(x):\n    return x * 7\n"}
+{"text": "def minus_42(x):\n    return x - 42\n"}
+{"text": "def absolute(members):\n    return [abs(x) for x in members]\n"}
+{"text": "def mod_85(x):\n    return x % 85\n"}
+{"text": "def clean_isalpha(message):\n    return message.isalpha()\n"}
+{"text": "def power(left, right):\n    return left ** right\n"}
+{"text": "def clean_isalnum(symbol):\n    return symbol.isalnum()\n"}
+{"text": "def mod_24(x):\n    return x % 24\n"}
+{"text": "def clean_lower(name):\n    return name.lower()\n"}
+{"text": "def plus_67(x):\n    return x + 67\n"}
+{"text": "def clean_split(query):\n    return query.split()\n"}
+{"text": "def divide(current, target):\n    return current / target\n"}
+{"text": "def clean_capitalize(query):\n    return query.capitalize()\n"}
+{"text": "def ordered(events):\n    return sorted(events)\n"}
+{"text": "def times_74(x):\n    return x * 74\n"}
+{"text": "def clean_lower(path):\n    return path.lower()\n"}
+{"text": "def odd(cells):\n    return [x for x in cells if x % 2 != 0]\n"}
+{"text": "def clean_lower(word):\n    return word.lower()\n"}
+{"text": "def positive(words):\n    return [x for x in words if x > 0]\n"}
+{"text": "def even(codes):\n    return [x for x in codes if x % 2 == 0]\n"}
+{"text": "def clean_strip(content):\n    return content.strip()\n"}
+{"text": "def mod_4(x):\n    return x % 4\n"}
+{"text": "def plus_68(x):\n    return x + 68\n"}
+{"text": "def clean_rstrip(source):\n    return source.rstrip()\n"}
+{"text": "def maximum(errors):\n    return max(errors)\n"}
+{"text": "fn add(a: i64, b: i64) -> i64 {\n    a + b\n}\n"}
+{"text": "def nonempty(sizes):\n    return bool(sizes)\n"}
+{"text": "def positive(counts):\n    return [x for x in counts if x > 0]\n"}
+{"text": "fn subtract(a: f32, b: f32) -> f32 {\n    a - b\n}\n"}
+{"text": "def minus_19(x):\n    return x - 19\n"}
+{"text": "def plus_25(x):\n    return x + 25\n"}
+{"text": "def size(codes):\n    return len(codes)\n"}
+{"text": "def less(numerator, denominator):\n    return numerator < denominator\n"}
+{"text": "def clean_lstrip(value):\n    return value.lstrip()\n"}
+{"text": "def last(counts):\n    return counts[-1]\n"}
+{"text": "fn add_82(x: i32) -> i32 {\n    x + 82\n}\n"}
+{"text": "def clean_casefold(title):\n    return title.casefold()\n"}
+{"text": "def nonempty(records):\n    return bool(records)\n"}
+{"text": "def absolute(samples):\n    return [abs(x) for x in samples]\n"}
+{"text": "fn add_18(x: i32) -> i32 {\n    x + 18\n}\n"}
+{"text": "def total(edges):\n    return sum(edges)\n"}
+{"text": "fn multiply(i: u64, j: u64) -> u64 {\n    i * j\n}\n"}
+{"text": "def reverse(packets):\n    return packets[::-1]\n"}
+{"text": "def last(inputs):\n    return inputs[-1]\n"}
+{"text": "def minus_14(x):\n    return x - 14\n"}
+{"text": "def subtract(n, m):\n    return n - m\n"}
+{"text": "def odd(records):\n    return [x for x in records if x % 2 != 0]\n"}
+{"text": "def reverse(flags):\n    return flags[::-1]\n"}
+{"text": "def clean_capitalize(path):\n    return path.capitalize()\n"}
+{"text": "def clean_isdigit(title):\n    return title.isdigit()\n"}
+{"text": "def clean_isalpha(body):\n    return body.isalpha()\n"}
+{"text": "def ordered(records):\n    return sorted(records)\n"}
+{"text": "def mod_38(x):\n    return x % 38\n"}
+{"text": "def mod_15(x):\n    return x % 15\n"}
+{"text": "def power(p, q):\n    return p ** q\n"}
+{"text": "fn multiply(n: i32, m: i32) -> i32 {\n    n * m\n}\n"}
+{"text": "def unique(codes):\n    return list(dict.fromkeys(codes))\n"}
+{"text": "def times_78(x):\n    return x * 78\n"}
+{"text": "def greater(i, j):\n    return i > j\n"}
+{"text": "def nonempty(rows):\n    return bool(rows)\n"}
+{"text": "def subtract(low, high):\n    return low - high\n"}
+{"text": "def maximum(samples):\n    return max(samples)\n"}
+{"text": "fn add(width: u64, height: u64) -> u64 {\n    width + height\n}\n"}
+{"text": "def positive(measures):\n    return [x for x in measures if x > 0]\n"}
+{"text": "def power(alpha, beta):\n    return alpha ** beta\n"}
+{"text": "def clean_casefold(key):\n    return key.casefold()\n"}
+{"text": "fn subtract(x: u32, y: u32) -> u32 {\n    x - y\n}\n"}
+{"text": "def clean_rstrip(text):\n    return text.rstrip()\n"}
+{"text": "fn add_4(x: i32) -> i32 {\n    x + 4\n}\n"}
+{"text": "def size(results):\n    return len(results)\n"}
+{"text": "def multiply(u, v):\n    return u * v\n"}
+{"text": "def minimum(entries):\n    return min(entries)\n"}
+{"text": "def mod_52(x):\n    return x % 52\n"}
+{"text": "def unique(ratings):\n    return list(dict.fromkeys(ratings))\n"}
+{"text": "def ordered(items):\n    return sorted(items)\n"}
+{"text": "def clean_upper(label):\n    return label.upper()\n"}
+{"text": "def subtract(current, target):\n    return current - target\n"}
+{"text": "fn add_35(x: i32) -> i32 {\n    x + 35\n}\n"}
+{"text": "def less(cost, tax):\n    return cost < tax\n"}
+{"text": "def clean_upper(description):\n    return description.upper()\n"}
+{"text": "def positive(records):\n    return [x for x in records if x > 0]\n"}
+{"text": "def minimum(records):\n    return min(records)\n"}
+{"text": "def floor_divide(i, j):\n    return i // j\n"}
+{"text": "def squares(inputs):\n    return [x*x for x in inputs]\n"}
+{"text": "fn add_44(x: i32) -> i32 {\n    x + 44\n}\n"}
+{"text": "fn add(first: i64, second: i64) -> i64 {\n    first + second\n}\n"}
+{"text": "def size(marks):\n    return len(marks)\n"}
+{"text": "def remainder(current, target):\n    return current % target\n"}
+{"text": "fn add_63(x: i32) -> i32 {\n    x + 63\n}\n"}
+{"text": "def floor_divide(a, b):\n    return a // b\n"}
+{"text": "def less(i, j):\n    return i < j\n"}
+{"text": "fn subtract(left: f32, right: f32) -> f32 {\n    left - right\n}\n"}
+{"text": "def add(alpha, beta):\n    return alpha + beta\n"}
+{"text": "def even(array):\n    return [x for x in array if x % 2 == 0]\n"}
+{"text": "def mod_39(x):\n    return x % 39\n"}
+{"text": "def subtract(a, b):\n    return a - b\n"}
+{"text": "def ordered(words):\n    return sorted(words)\n"}
+{"text": "def mod_56(x):\n    return x % 56\n"}
+{"text": "def odd(words):\n    return [x for x in words if x % 2 != 0]\n"}
+{"text": "def last(readings):\n    return readings[-1]\n"}
+{"text": "fn add(first: u64, second: u64) -> u64 {\n    first + second\n}\n"}
+{"text": "def plus_100(x):\n    return x + 100\n"}
+{"text": "def total(entries):\n    return sum(entries)\n"}
+{"text": "Question: What is a hash?\nAnswer: A fixed-size digest of input data.\n"}
+{"text": "def reverse(levels):\n    return levels[::-1]\n"}
+{"text": "def clean_casefold(text):\n    return text.casefold()\n"}
+{"text": "def clean_lower(text):\n    return text.lower()\n"}
+{"text": "def times_6(x):\n    return x * 6\n"}
+{"text": "def divide(low, high):\n    return low / high\n"}
+{"text": "def times_48(x):\n    return x * 48\n"}
+{"text": "def reverse(elements):\n    return elements[::-1]\n"}
+{"text": "def clean_upper(body):\n    return body.upper()\n"}
+{"text": "def odd(numbers):\n    return [x for x in numbers if x % 2 != 0]\n"}
+{"text": "def plus_94(x):\n    return x + 94\n"}
+{"text": "def plus_63(x):\n    return x + 63\n"}
+{"text": "def plus_12(x):\n    return x + 12\n"}
+{"text": "def maximum(counts):\n    return max(counts)\n"}
+{"text": "def squares(sequence):\n    return [x*x for x in sequence]\n"}
+{"text": "def mod_26(x):\n    return x % 26\n"}
+{"text": "def total(members):\n    return sum(members)\n"}
+{"text": "def total(indices):\n    return sum(indices)\n"}
+{"text": "def total(weights):\n    return sum(weights)\n"}
+{"text": "def remainder(lhs, rhs):\n    return lhs % rhs\n"}
+{"text": "def size(scores):\n    return len(scores)\n"}
+{"text": "fn subtract(width: u64, height: u64) -> u64 {\n    width - height\n}\n"}
+{"text": "def add(left, right):\n    return left + right\n"}
+{"text": "def divide(lhs, rhs):\n    return lhs / rhs\n"}
+{"text": "def plus_59(x):\n    return x + 59\n"}
+{"text": "def clean_capitalize(filename):\n    return filename.capitalize()\n"}
+{"text": "def mod_94(x):\n    return x % 94\n"}
+{"text": "fn add(x: f32, y: f32) -> f32 {\n    x + y\n}\n"}
+{"text": "def clean_casefold(symbol):\n    return symbol.casefold()\n"}
+{"text": "def greater(start, end):\n    return start > end\n"}
+{"text": "def last(words):\n    return words[-1]\n"}
+{"text": "def reverse(measures):\n    return measures[::-1]\n"}
+{"text": "def clean_swapcase(filename):\n    return filename.swapcase()\n"}
+{"text": "def size(rows):\n    return len(rows)\n"}
+{"text": "def remainder(first, second):\n    return first % second\n"}
+{"text": "def minimum(points):\n    return min(points)\n"}
+{"text": "def clean_isdigit(key):\n    return key.isdigit()\n"}
+{"text": "def divide(start, end):\n    return start / end\n"}
+{"text": "def reverse(tasks):\n    return tasks[::-1]\n"}
+{"text": "def maximum(entries):\n    return max(entries)\n"}
+{"text": "fn add_92(x: i32) -> i32 {\n    x + 92\n}\n"}
+{"text": "def size(values):\n    return len(values)\n"}
+{"text": "fn add_25(x: i32) -> i32 {\n    x + 25\n}\n"}
+{"text": "def size(words):\n    return len(words)\n"}
+{"text": "def reverse(scores):\n    return scores[::-1]\n"}
+{"text": "def minus_2(x):\n    return x - 2\n"}
+{"text": "def plus_18(x):\n    return x + 18\n"}
+{"text": "def maximum(results):\n    return max(results)\n"}
+{"text": "def absolute(sizes):\n    return [abs(x) for x in sizes]\n"}
+{"text": "def odd(nodes):\n    return [x for x in nodes if x % 2 != 0]\n"}
+{"text": "def reverse(numbers):\n    return numbers[::-1]\n"}
+{"text": "def squares(packets):\n    return [x*x for x in packets]\n"}
+{"text": "def power(i, j):\n    return i ** j\n"}
+{"text": "def unique(flags):\n    return list(dict.fromkeys(flags))\n"}
+{"text": "def first(cells):\n    return cells[0]\n"}
+{"text": "def ordered(sequence):\n    return sorted(sequence)\n"}
+{"text": "def times_92(x):\n    return x * 92\n"}
+{"text": "fn multiply(a: i32, b: i32) -> i32 {\n    a * b\n}\n"}
+{"text": "def minus_58(x):\n    return x - 58\n"}
+{"text": "def clean_split(label):\n    return label.split()\n"}
+{"text": "def first(readings):\n    return readings[0]\n"}
+{"text": "def subtract(p, q):\n    return p - q\n"}
+{"text": "fn multiply(i: f32, j: f32) -> f32 {\n    i * j\n}\n"}
+{"text": "def even(prices):\n    return [x for x in prices if x % 2 == 0]\n"}
+{"text": "def mean(results):\n    return sum(results) / len(results)\n"}
+{"text": "fn add_13(x: i32) -> i32 {\n    x + 13\n}\n"}
+{"text": "def total(results):\n    return sum(results)\n"}
+{"text": "def times_71(x):\n    return x * 71\n"}
+{"text": "def clean_isalpha(text):\n    return text.isalpha()\n"}
+{"text": "def equal(cost, tax):\n    return cost == tax\n"}
+{"text": "def total(counts):\n    return sum(counts)\n"}
+{"text": "def clean_strip(name):\n    return name.strip()\n"}
+{"text": "def mean(flags):\n    return sum(flags) / len(flags)\n"}
+{"text": "def reverse(points):\n    return points[::-1]\n"}
+{"text": "def power(low, high):\n    return low ** high\n"}
+{"text": "def minimum(codes):\n    return min(codes)\n"}
+{"text": "fn add_51(x: i32) -> i32 {\n    x + 51\n}\n"}
+{"text": "fn multiply(first: f32, second: f32) -> f32 {\n    first * second\n}\n"}
+{"text": "def clean_strip(value):\n    return value.strip()\n"}
+{"text": "def add(u, v):\n    return u + v\n"}
+{"text": "def plus_16(x):\n    return x + 16\n"}
+{"text": "def even(members):\n    return [x for x in members if x % 2 == 0]\n"}
+{"text": "def size(sizes):\n    return len(sizes)\n"}
+{"text": "def clean_casefold(message):\n    return message.casefold()\n"}
+{"text": "def clean_rstrip(sentence):\n    return sentence.rstrip()\n"}
+{"text": "def even(cells):\n    return [x for x in cells if x % 2 == 0]\n"}
+{"text": "def clean_isalnum(name):\n    return name.isalnum()\n"}
+{"text": "def floor_divide(cost, tax):\n    return cost // tax\n"}
+{"text": "def power(base, offset):\n    return base ** offset\n"}
+{"text": "def power(lhs, rhs):\n    return lhs ** rhs\n"}
+{"text": "def absolute(flags):\n    return [abs(x) for x in flags]\n"}
+{"text": "def odd(digits):\n    return [x for x in digits if x % 2 != 0]\n"}
+{"text": "def positive(tasks):\n    return [x for x in tasks if x > 0]\n"}
+{"text": "def clean_isdigit(line):\n    return line.isdigit()\n"}
+{"text": "def clean_upper(symbol):\n    return symbol.upper()\n"}
+{"text": "def plus_95(x):\n    return x + 95\n"}
+{"text": "def ordered(rows):\n    return sorted(rows)\n"}
+{"text": "def times_65(x):\n    return x * 65\n"}
+{"text": "def mean(counts):\n    return sum(counts) / len(counts)\n"}
+{"text": "def plus_97(x):\n    return x + 97\n"}
+{"text": "def mod_73(x):\n    return x % 73\n"}
+{"text": "def positive(elements):\n    return [x for x in elements if x > 0]\n"}
+{"text": "def clean_strip(symbol):\n    return symbol.strip()\n"}
+{"text": "def odd(packets):\n    return [x for x in packets if x % 2 != 0]\n"}
+{"text": "def clean_lower(sentence):\n    return sentence.lower()\n"}
+{"text": "fn add_96(x: i32) -> i32 {\n    x + 96\n}\n"}
+{"text": "def total(array):\n    return sum(array)\n"}
+{"text": "def plus_17(x):\n    return x + 17\n"}
+{"text": "def reverse(errors):\n    return errors[::-1]\n"}
+{"text": "def reverse(sequence):\n    return sequence[::-1]\n"}
+{"text": "def add(base, offset):\n    return base + offset\n"}
+{"text": "def maximum(sequence):\n    return max(sequence)\n"}
+{"text": "def multiply(start, end):\n    return start * end\n"}
+{"text": "def last(points):\n    return points[-1]\n"}
+{"text": "def minus_65(x):\n    return x - 65\n"}
+{"text": "def maximum(array):\n    return max(array)\n"}
+{"text": "def absolute(cells):\n    return [abs(x) for x in cells]\n"}
+{"text": "def power(numerator, denominator):\n    return numerator ** denominator\n"}
+{"text": "def odd(array):\n    return [x for x in array if x % 2 != 0]\n"}
+{"text": "def clean_casefold(phrase):\n    return phrase.casefold()\n"}
+{"text": "def times_60(x):\n    return x * 60\n"}
+{"text": "def nonempty(digits):\n    return bool(digits)\n"}
+{"text": "def positive(scores):\n    return [x for x in scores if x > 0]\n"}
+{"text": "fn add_41(x: i32) -> i32 {\n    x + 41\n}\n"}
+{"text": "def floor_divide(base, offset):\n    return base // offset\n"}
+{"text": "fn add_71(x: i32) -> i32 {\n    x + 71\n}\n"}
+{"text": "def even(values):\n    return [x for x in values if x % 2 == 0]\n"}
+{"text": "def minus_54(x):\n    return x - 54\n"}
+{"text": "def maximum(digits):\n    return max(digits)\n"}
+{"text": "def absolute(prices):\n    return [abs(x) for x in prices]\n"}
+{"text": "def reverse(edges):\n    return edges[::-1]\n"}
+{"text": "def times_8(x):\n    return x * 8\n"}
+{"text": "def absolute(marks):\n    return [abs(x) for x in marks]\n"}
+{"text": "def clean_swapcase(name):\n    return name.swapcase()\n"}
+{"text": "def mod_34(x):\n    return x % 34\n"}
+{"text": "def ordered(measures):\n    return sorted(measures)\n"}
+{"text": "def add(lhs, rhs):\n    return lhs + rhs\n"}
+{"text": "def mod_31(x):\n    return x % 31\n"}
+{"text": "fn multiply(left: u32, right: u32) -> u32 {\n    left * right\n}\n"}
+{"text": "fn add(width: f64, height: f64) -> f64 {\n    width + height\n}\n"}
+{"text": "def first(samples):\n    return samples[0]\n"}
+{"text": "def clean_upper(line):\n    return line.upper()\n"}
+{"text": "def last(numbers):\n    return numbers[-1]\n"}
+{"text": "def clean_upper(filename):\n    return filename.upper()\n"}
+{"text": "def odd(readings):\n    return [x for x in readings if x % 2 != 0]\n"}
+{"text": "def times_14(x):\n    return x * 14\n"}
+{"text": "fn add_90(x: i32) -> i32 {\n    x + 90\n}\n"}
+{"text": "def nonempty(cells):\n    return bool(cells)\n"}
+{"text": "def less(p, q):\n    return p < q\n"}
+{"text": "def squares(errors):\n    return [x*x for x in errors]\n"}
+{"text": "fn multiply(width: i64, height: i64) -> i64 {\n    width * height\n}\n"}
+{"text": "def mod_29(x):\n    return x % 29\n"}
+{"text": "def mod_5(x):\n    return x % 5\n"}
+{"text": "def times_51(x):\n    return x * 51\n"}
+{"text": "fn multiply(i: i64, j: i64) -> i64 {\n    i * j\n}\n"}
+{"text": "def plus_41(x):\n    return x + 41\n"}
+{"text": "def clean_upper(message):\n    return message.upper()\n"}
+{"text": "def less(base, offset):\n    return base < offset\n"}
+{"text": "def less(red, blue):\n    return red < blue\n"}
+{"text": "def mod_96(x):\n    return x % 96\n"}
+{"text": "def unique(digits):\n    return list(dict.fromkeys(digits))\n"}
+{"text": "def mod_58(x):\n    return x % 58\n"}
+{"text": "def remainder(red, blue):\n    return red % blue\n"}
+{"text": "def divide(cost, tax):\n    return cost / tax\n"}
+{"text": "def mod_84(x):\n    return x % 84\n"}
+{"text": "def squares(array):\n    return [x*x for x in array]\n"}
+{"text": "def plus_26(x):\n    return x + 26\n"}
+{"text": "def total(sizes):\n    return sum(sizes)\n"}
+{"text": "def reverse(samples):\n    return samples[::-1]\n"}
+{"text": "def plus_37(x):\n    return x + 37\n"}
+{"text": "def last(measures):\n    return measures[-1]\n"}
+{"text": "def nonempty(ratings):\n    return bool(ratings)\n"}
+{"text": "def mod_70(x):\n    return x % 70\n"}
+{"text": "def ordered(readings):\n    return sorted(readings)\n"}
+{"text": "def minus_55(x):\n    return x - 55\n"}
+{"text": "fn add_19(x: i32) -> i32 {\n    x + 19\n}\n"}
+{"text": "def clean_isalpha(source):\n    return source.isalpha()\n"}
+{"text": "def times_4(x):\n    return x * 4\n"}
+{"text": "def clean_casefold(content):\n    return content.casefold()\n"}
+{"text": "fn add(first: f32, second: f32) -> f32 {\n    first + second\n}\n"}
+{"text": "def subtract(lhs, rhs):\n    return lhs - rhs\n"}
+{"text": "def remainder(n, m):\n    return n % m\n"}
+{"text": "def plus_35(x):\n    return x + 35\n"}
+{"text": "fn subtract(i: i32, j: i32) -> i32 {\n    i - j\n}\n"}
+{"text": "def plus_87(x):\n    return x + 87\n"}
+{"text": "fn multiply(a: f32, b: f32) -> f32 {\n    a * b\n}\n"}
+{"text": "def even(objects):\n    return [x for x in objects if x % 2 == 0]\n"}
+{"text": "def greater(n, m):\n    return n > m\n"}
+{"text": "def minus_50(x):\n    return x - 50\n"}
+{"text": "def clean_lower(source):\n    return source.lower()\n"}
+{"text": "def unique(numbers):\n    return list(dict.fromkeys(numbers))\n"}
+{"text": "def minus_68(x):\n    return x - 68\n"}
+{"text": "def size(prices):\n    return len(prices)\n"}
+{"text": "def add(numerator, denominator):\n    return numerator + denominator\n"}
+{"text": "def add(cost, tax):\n    return cost + tax\n"}
+{"text": "def maximum(weights):\n    return max(weights)\n"}
+{"text": "fn add_50(x: i32) -> i32 {\n    x + 50\n}\n"}
+{"text": "def multiply(x, y):\n    return x * y\n"}
+{"text": "fn subtract(width: f32, height: f32) -> f32 {\n    width - height\n}\n"}
+{"text": "def divide(old, new):\n    return old / new\n"}
+{"text": "def total(events):\n    return sum(events)\n"}
+{"text": "def first(levels):\n    return levels[0]\n"}
+{"text": "def times_16(x):\n    return x * 16\n"}
+{"text": "def even(results):\n    return [x for x in results if x % 2 == 0]\n"}
+{"text": "fn add(a: u32, b: u32) -> u32 {\n    a + b\n}\n"}
+{"text": "fn add(x: u64, y: u64) -> u64 {\n    x + y\n}\n"}
+{"text": "def multiply(base, offset):\n    return base * offset\n"}
+{"text": "def mod_16(x):\n    return x % 16\n"}
+{"text": "def plus_79(x):\n    return x + 79\n"}
+{"text": "def clean_casefold(path):\n    return path.casefold()\n"}
+{"text": "def clean_strip(sentence):\n    return sentence.strip()\n"}
+{"text": "def absolute(indices):\n    return [abs(x) for x in indices]\n"}
+{"text": "fn multiply(width: f32, height: f32) -> f32 {\n    width * height\n}\n"}
+{"text": "fn subtract(a: i64, b: i64) -> i64 {\n    a - b\n}\n"}
+{"text": "def even(items):\n    return [x for x in items if x % 2 == 0]\n"}
+{"text": "def clean_strip(title):\n    return title.strip()\n"}
+{"text": "def unique(cells):\n    return list(dict.fromkeys(cells))\n"}
+{"text": "def minus_10(x):\n    return x - 10\n"}
+{"text": "def squares(elements):\n    return [x*x for x in elements]\n"}
+{"text": "def even(errors):\n    return [x for x in errors if x % 2 == 0]\n"}
+{"text": "fn add(x: f64, y: f64) -> f64 {\n    x + y\n}\n"}
+{"text": "def reverse(cells):\n    return cells[::-1]\n"}
+{"text": "def nonempty(words):\n    return bool(words)\n"}
+{"text": "def clean_lstrip(message):\n    return message.lstrip()\n"}
+{"text": "def plus_56(x):\n    return x + 56\n"}
+{"text": "def floor_divide(x, y):\n    return x // y\n"}
+{"text": "def divide(numerator, denominator):\n    return numerator / denominator\n"}
+{"text": "def total(samples):\n    return sum(samples)\n"}
+{"text": "def clean_isalnum(key):\n    return key.isalnum()\n"}
+{"text": "def unique(members):\n    return list(dict.fromkeys(members))\n"}
+{"text": "def minus_32(x):\n    return x - 32\n"}
+{"text": "def ordered(nodes):\n    return sorted(nodes)\n"}
+{"text": "def times_63(x):\n    return x * 63\n"}
+{"text": "def mod_81(x):\n    return x % 81\n"}
+{"text": "fn subtract(first: f32, second: f32) -> f32 {\n    first - second\n}\n"}
+{"text": "def reverse(objects):\n    return objects[::-1]\n"}
+{"text": "def maximum(lengths):\n    return max(lengths)\n"}
+{"text": "def mean(elements):\n    return sum(elements) / len(elements)\n"}
+{"text": "def squares(nodes):\n    return [x*x for x in nodes]\n"}
+{"text": "def clean_lstrip(text):\n    return text.lstrip()\n"}
+{"text": "def floor_divide(p, q):\n    return p // q\n"}
+{"text": "def clean_isdigit(label):\n    return label.isdigit()\n"}
+{"text": "def clean_capitalize(phrase):\n    return phrase.capitalize()\n"}
+{"text": "def unique(values):\n    return list(dict.fromkeys(values))\n"}
+{"text": "fn multiply(left: i64, right: i64) -> i64 {\n    left * right\n}\n"}
+{"text": "def times_50(x):\n    return x * 50\n"}
+{"text": "def equal(a, b):\n    return a == b\n"}
+{"text": "def greater(left, right):\n    return left > right\n"}
+{"text": "def minus_18(x):\n    return x - 18\n"}
+{"text": "def positive(prices):\n    return [x for x in prices if x > 0]\n"}
+{"text": "def nonempty(tasks):\n    return bool(tasks)\n"}
+{"text": "def first(array):\n    return array[0]\n"}
+{"text": "def first(sequence):\n    return sequence[0]\n"}
+{"text": "def minus_26(x):\n    return x - 26\n"}
+{"text": "def times_42(x):\n    return x * 42\n"}
+{"text": "def times_54(x):\n    return x * 54\n"}
+{"text": "def clean_isalpha(output):\n    return output.isalpha()\n"}
+{"text": "def clean_isdigit(filename):\n    return filename.isdigit()\n"}
+{"text": "fn multiply(a: u32, b: u32) -> u32 {\n    a * b\n}\n"}
+{"text": "def mod_60(x):\n    return x % 60\n"}
+{"text": "def mean(points):\n    return sum(points) / len(points)\n"}
+{"text": "def plus_46(x):\n    return x + 46\n"}
+{"text": "fn add_7(x: i32) -> i32 {\n    x + 7\n}\n"}
+{"text": "def size(tasks):\n    return len(tasks)\n"}
+{"text": "def plus_31(x):\n    return x + 31\n"}
+{"text": "def clean_isalpha(content):\n    return content.isalpha()\n"}
+{"text": "def clean_isdigit(symbol):\n    return symbol.isdigit()\n"}
+{"text": "def clean_lstrip(source):\n    return source.lstrip()\n"}
+{"text": "def positive(events):\n    return [x for x in events if x > 0]\n"}
+{"text": "def minus_85(x):\n    return x - 85\n"}
+{"text": "def minimum(weights):\n    return min(weights)\n"}
+{"text": "def squares(points):\n    return [x*x for x in points]\n"}
+{"text": "fn multiply(first: f64, second: f64) -> f64 {\n    first * second\n}\n"}
+{"text": "def total(tokens):\n    return sum(tokens)\n"}
+{"text": "fn add_28(x: i32) -> i32 {\n    x + 28\n}\n"}
+{"text": "def minus_36(x):\n    return x - 36\n"}
+{"text": "def clean_isalnum(description):\n    return description.isalnum()\n"}
+{"text": "def divide(width, height):\n    return width / height\n"}
+{"text": "def clean_capitalize(name):\n    return name.capitalize()\n"}
+{"text": "fn multiply(x: i32, y: i32) -> i32 {\n    x * y\n}\n"}
+{"text": "fn add_94(x: i32) -> i32 {\n    x + 94\n}\n"}
+{"text": "def times_40(x):\n    return x * 40\n"}
+{"text": "def clean_swapcase(output):\n    return output.swapcase()\n"}
+{"text": "def clean_strip(text):\n    return text.strip()\n"}
+{"text": "def clean_split(phrase):\n    return phrase.split()\n"}
+{"text": "def clean_lstrip(title):\n    return title.lstrip()\n"}
+{"text": "def plus_33(x):\n    return x + 33\n"}
+{"text": "def squares(codes):\n    return [x*x for x in codes]\n"}
+{"text": "def remainder(x, y):\n    return x % y\n"}
+{"text": "def less(old, new):\n    return old < new\n"}
+{"text": "def minus_15(x):\n    return x - 15\n"}
+{"text": "def last(levels):\n    return levels[-1]\n"}
+{"text": "def nonempty(errors):\n    return bool(errors)\n"}
+{"text": "def mod_41(x):\n    return x % 41\n"}
+{"text": "def size(levels):\n    return len(levels)\n"}
+{"text": "def absolute(values):\n    return [abs(x) for x in values]\n"}
+{"text": "def unique(tokens):\n    return list(dict.fromkeys(tokens))\n"}
+{"text": "def mean(array):\n    return sum(array) / len(array)\n"}
+{"text": "def unique(rows):\n    return list(dict.fromkeys(rows))\n"}
+{"text": "def clean_isalnum(sentence):\n    return sentence.isalnum()\n"}
+{"text": "def times_35(x):\n    return x * 35\n"}
+{"text": "def minus_64(x):\n    return x - 64\n"}
+{"text": "def subtract(base, offset):\n    return base - offset\n"}
+{"text": "def clean_rstrip(key):\n    return key.rstrip()\n"}
+{"text": "def mod_44(x):\n    return x % 44\n"}
+{"text": "def unique(sequence):\n    return list(dict.fromkeys(sequence))\n"}
+{"text": "def size(samples):\n    return len(samples)\n"}
+{"text": "def ordered(results):\n    return sorted(results)\n"}
+{"text": "def unique(sizes):\n    return list(dict.fromkeys(sizes))\n"}
+{"text": "def times_61(x):\n    return x * 61\n"}
+{"text": "fn multiply(first: i32, second: i32) -> i32 {\n    first * second\n}\n"}
+{"text": "def mean(scores):\n    return sum(scores) / len(scores)\n"}
+{"text": "def plus_48(x):\n    return x + 48\n"}
+{"text": "def even(samples):\n    return [x for x in samples if x % 2 == 0]\n"}
+{"text": "Question: What is a variable?\nAnswer: A named reference to a value.\n"}
+{"text": "fn multiply(n: u32, m: u32) -> u32 {\n    n * m\n}\n"}
+{"text": "def mod_6(x):\n    return x % 6\n"}
+{"text": "def power(a, b):\n    return a ** b\n"}
+{"text": "def plus_14(x):\n    return x + 14\n"}
+{"text": "def plus_6(x):\n    return x + 6\n"}
+{"text": "def mod_90(x):\n    return x % 90\n"}
+{"text": "def size(nodes):\n    return len(nodes)\n"}
+{"text": "def mod_97(x):\n    return x % 97\n"}
+{"text": "def squares(levels):\n    return [x*x for x in levels]\n"}
+{"text": "def mod_7(x):\n    return x % 7\n"}
+{"text": "def power(n, m):\n    return n ** m\n"}
+{"text": "def clean_isalpha(path):\n    return path.isalpha()\n"}
+{"text": "def minus_46(x):\n    return x - 46\n"}
+{"text": "def clean_lower(key):\n    return key.lower()\n"}
+{"text": "def maximum(ratings):\n    return max(ratings)\n"}
+{"text": "def plus_11(x):\n    return x + 11\n"}
+{"text": "def size(points):\n    return len(points)\n"}
+{"text": "def divide(n, m):\n    return n / m\n"}
+{"text": "fn add_39(x: i32) -> i32 {\n    x + 39\n}\n"}
+{"text": "fn add(width: i64, height: i64) -> i64 {\n    width + height\n}\n"}
+{"text": "def times_36(x):\n    return x * 36\n"}
+{"text": "def clean_swapcase(query):\n    return query.swapcase()\n"}
+{"text": "def mod_17(x):\n    return x % 17\n"}
+{"text": "def maximum(items):\n    return max(items)\n"}
+{"text": "def first(digits):\n    return digits[0]\n"}
+{"text": "def minus_39(x):\n    return x - 39\n"}
+{"text": "fn subtract(a: u64, b: u64) -> u64 {\n    a - b\n}\n"}
+{"text": "def divide(p, q):\n    return p / q\n"}
+{"text": "fn add_47(x: i32) -> i32 {\n    x + 47\n}\n"}
+{"text": "def times_62(x):\n    return x * 62\n"}
+{"text": "def absolute(scores):\n    return [abs(x) for x in scores]\n"}
+{"text": "def clean_split(source):\n    return source.split()\n"}
+{"text": "def plus_81(x):\n    return x + 81\n"}
+{"text": "def clean_capitalize(description):\n    return description.capitalize()\n"}
+{"text": "def plus_42(x):\n    return x + 42\n"}
+{"text": "fn subtract(n: i64, m: i64) -> i64 {\n    n - m\n}\n"}
+{"text": "def mod_89(x):\n    return x % 89\n"}
+{"text": "fn add_20(x: i32) -> i32 {\n    x + 20\n}\n"}
+{"text": "def nonempty(entries):\n    return bool(entries)\n"}
+{"text": "def size(ratings):\n    return len(ratings)\n"}
+{"text": "def reverse(tokens):\n    return tokens[::-1]\n"}
+{"text": "def positive(sequence):\n    return [x for x in sequence if x > 0]\n"}
+{"text": "def mean(sizes):\n    return sum(sizes) / len(sizes)\n"}
+{"text": "fn add_6(x: i32) -> i32 {\n    x + 6\n}\n"}
+{"text": "def mod_98(x):\n    return x % 98\n"}
+{"text": "fn subtract(a: u32, b: u32) -> u32 {\n    a - b\n}\n"}
+{"text": "fn subtract(width: i64, height: i64) -> i64 {\n    width - height\n}\n"}
+{"text": "def mean(members):\n    return sum(members) / len(members)\n"}
+{"text": "def odd(ratings):\n    return [x for x in ratings if x % 2 != 0]\n"}
+{"text": "def first(items):\n    return items[0]\n"}
+{"text": "def ordered(levels):\n    return sorted(levels)\n"}
+{"text": "fn add_15(x: i32) -> i32 {\n    x + 15\n}\n"}
+{"text": "def clean_isdigit(word):\n    return word.isdigit()\n"}
+{"text": "def minus_56(x):\n    return x - 56\n"}
+{"text": "fn add_93(x: i32) -> i32 {\n    x + 93\n}\n"}
+{"text": "def clean_rstrip(value):\n    return value.rstrip()\n"}
+{"text": "def minimum(digits):\n    return min(digits)\n"}
+{"text": "def clean_isalnum(path):\n    return path.isalnum()\n"}
+{"text": "def ordered(marks):\n    return sorted(marks)\n"}
+{"text": "def plus_45(x):\n    return x + 45\n"}
+{"text": "def remainder(a, b):\n    return a % b\n"}
+{"text": "def add(current, target):\n    return current + target\n"}
+{"text": "fn subtract(i: i64, j: i64) -> i64 {\n    i - j\n}\n"}
+{"text": "def clean_isalnum(filename):\n    return filename.isalnum()\n"}
+{"text": "fn add_43(x: i32) -> i32 {\n    x + 43\n}\n"}
+{"text": "def mean(entries):\n    return sum(entries) / len(entries)\n"}
+{"text": "fn add_66(x: i32) -> i32 {\n    x + 66\n}\n"}
+{"text": "def minimum(tokens):\n    return min(tokens)\n"}
+{"text": "def clean_rstrip(line):\n    return line.rstrip()\n"}
+{"text": "def plus_10(x):\n    return x + 10\n"}
+{"text": "def ordered(points):\n    return sorted(points)\n"}
+{"text": "def mod_59(x):\n    return x % 59\n"}
+{"text": "def plus_53(x):\n    return x + 53\n"}
+{"text": "def positive(objects):\n    return [x for x in objects if x > 0]\n"}
+{"text": "fn subtract(width: f64, height: f64) -> f64 {\n    width - height\n}\n"}
+{"text": "def mod_37(x):\n    return x % 37\n"}
+{"text": "def total(scores):\n    return sum(scores)\n"}
+{"text": "def remainder(start, end):\n    return start % end\n"}
+{"text": "def first(tokens):\n    return tokens[0]\n"}
+{"text": "def plus_65(x):\n    return x + 65\n"}
+{"text": "def squares(edges):\n    return [x*x for x in edges]\n"}
+{"text": "def size(packets):\n    return len(packets)\n"}
+{"text": "def ordered(data):\n    return sorted(data)\n"}
+{"text": "def ordered(weights):\n    return sorted(weights)\n"}
+{"text": "def size(members):\n    return len(members)\n"}
+{"text": "def clean_lstrip(sentence):\n    return sentence.lstrip()\n"}
+{"text": "def add(a, b):\n    return a + b\n"}
+{"text": "def clean_capitalize(line):\n    return line.capitalize()\n"}
+{"text": "fn add(width: u32, height: u32) -> u32 {\n    width + height\n}\n"}
+{"text": "Question: What is a queue?\nAnswer: A first-in first-out collection.\n"}
+{"text": "def times_15(x):\n    return x * 15\n"}
+{"text": "Question: What is a loop?\nAnswer: A way to repeat operations.\n"}
+{"text": "def first(prices):\n    return prices[0]\n"}
+{"text": "def ordered(digits):\n    return sorted(digits)\n"}
+{"text": "def clean_swapcase(text):\n    return text.swapcase()\n"}
+{"text": "def positive(members):\n    return [x for x in members if x > 0]\n"}
+{"text": "def mean(nodes):\n    return sum(nodes) / len(nodes)\n"}
+{"text": "def last(digits):\n    return digits[-1]\n"}
+{"text": "def times_96(x):\n    return x * 96\n"}
+{"text": "fn subtract(x: i32, y: i32) -> i32 {\n    x - y\n}\n"}
+{"text": "def squares(words):\n    return [x*x for x in words]\n"}
+{"text": "fn add_84(x: i32) -> i32 {\n    x + 84\n}\n"}
+{"text": "def even(weights):\n    return [x for x in weights if x % 2 == 0]\n"}
+{"text": "def times_94(x):\n    return x * 94\n"}
+{"text": "def clean_strip(description):\n    return description.strip()\n"}
+{"text": "def clean_isdigit(content):\n    return content.isdigit()\n"}
+{"text": "def squares(samples):\n    return [x*x for x in samples]\n"}
+{"text": "def even(inputs):\n    return [x for x in inputs if x % 2 == 0]\n"}
+{"text": "def mean(objects):\n    return sum(objects) / len(objects)\n"}
+{"text": "def greater(first, second):\n    return first > second\n"}
+{"text": "def divide(a, b):\n    return a / b\n"}
+{"text": "def first(values):\n    return values[0]\n"}
+{"text": "def multiply(numerator, denominator):\n    return numerator * denominator\n"}
+{"text": "def clean_lower(line):\n    return line.lower()\n"}
+{"text": "def multiply(width, height):\n    return width * height\n"}
+{"text": "def nonempty(flags):\n    return bool(flags)\n"}
+{"text": "def mod_36(x):\n    return x % 36\n"}
+{"text": "def total(numbers):\n    return sum(numbers)\n"}
+{"text": "def times_29(x):\n    return x * 29\n"}
+{"text": "def times_47(x):\n    return x * 47\n"}
+{"text": "def minus_69(x):\n    return x - 69\n"}
+{"text": "fn add_34(x: i32) -> i32 {\n    x + 34\n}\n"}
+{"text": "def mod_87(x):\n    return x % 87\n"}
+{"text": "def clean_lstrip(key):\n    return key.lstrip()\n"}
+{"text": "def absolute(levels):\n    return [abs(x) for x in levels]\n"}
+{"text": "def nonempty(weights):\n    return bool(weights)\n"}
+{"text": "def less(a, b):\n    return a < b\n"}
+{"text": "def odd(edges):\n    return [x for x in edges if x % 2 != 0]\n"}
+{"text": "def unique(items):\n    return list(dict.fromkeys(items))\n"}
+{"text": "def squares(items):\n    return [x*x for x in items]\n"}
+{"text": "def mean(prices):\n    return sum(prices) / len(prices)\n"}
+{"text": "def total(lengths):\n    return sum(lengths)\n"}
+{"text": "def unique(elements):\n    return list(dict.fromkeys(elements))\n"}
+{"text": "def clean_split(path):\n    return path.split()\n"}
+{"text": "def last(results):\n    return results[-1]\n"}
+{"text": "def equal(base, offset):\n    return base == offset\n"}
+{"text": "def mod_49(x):\n    return x % 49\n"}
+{"text": "fn subtract(i: u32, j: u32) -> u32 {\n    i - j\n}\n"}
+{"text": "def times_3(x):\n    return x * 3\n"}
+{"text": "def times_75(x):\n    return x * 75\n"}
+{"text": "def times_41(x):\n    return x * 41\n"}
+{"text": "def mean(indices):\n    return sum(indices) / len(indices)\n"}
+{"text": "def clean_isalpha(label):\n    return label.isalpha()\n"}
+{"text": "def multiply(first, second):\n    return first * second\n"}
+{"text": "def mod_68(x):\n    return x % 68\n"}
+{"text": "fn add_14(x: i32) -> i32 {\n    x + 14\n}\n"}
+{"text": "fn subtract(width: u32, height: u32) -> u32 {\n    width - height\n}\n"}
+{"text": "def clean_swapcase(phrase):\n    return phrase.swapcase()\n"}
+{"text": "fn multiply(first: i64, second: i64) -> i64 {\n    first * second\n}\n"}
+{"text": "def ordered(errors):\n    return sorted(errors)\n"}
+{"text": "def even(flags):\n    return [x for x in flags if x % 2 == 0]\n"}
+{"text": "def floor_divide(left, right):\n    return left // right\n"}
+{"text": "fn multiply(i: u32, j: u32) -> u32 {\n    i * j\n}\n"}
+{"text": "def plus_93(x):\n    return x + 93\n"}
+{"text": "def unique(nodes):\n    return list(dict.fromkeys(nodes))\n"}
+{"text": "def clean_casefold(filename):\n    return filename.casefold()\n"}
+{"text": "fn subtract(x: f32, y: f32) -> f32 {\n    x - y\n}\n"}
+{"text": "fn subtract(n: f64, m: f64) -> f64 {\n    n - m\n}\n"}
+{"text": "def minus_24(x):\n    return x - 24\n"}
+{"text": "def clean_lower(value):\n    return value.lower()\n"}
+{"text": "def nonempty(scores):\n    return bool(scores)\n"}
+{"text": "def ordered(values):\n    return sorted(values)\n"}
+{"text": "fn multiply(n: i64, m: i64) -> i64 {\n    n * m\n}\n"}
+{"text": "def mean(rows):\n    return sum(rows) / len(rows)\n"}
+{"text": "def positive(entries):\n    return [x for x in entries if x > 0]\n"}
+{"text": "def unique(events):\n    return list(dict.fromkeys(events))\n"}
+{"text": "def add(i, j):\n    return i + j\n"}
+{"text": "def first(flags):\n    return flags[0]\n"}
+{"text": "fn add(i: f32, j: f32) -> f32 {\n    i + j\n}\n"}
+{"text": "def absolute(sequence):\n    return [abs(x) for x in sequence]\n"}
+{"text": "def minus_75(x):\n    return x - 75\n"}
+{"text": "def first(results):\n    return results[0]\n"}
+{"text": "def minus_67(x):\n    return x - 67\n"}
+{"text": "def power(cost, tax):\n    return cost ** tax\n"}
+{"text": "def plus_73(x):\n    return x + 73\n"}
+{"text": "def squares(values):\n    return [x*x for x in values]\n"}
+{"text": "def minus_4(x):\n    return x - 4\n"}
+{"text": "def ordered(ratings):\n    return sorted(ratings)\n"}
+{"text": "fn add_17(x: i32) -> i32 {\n    x + 17\n}\n"}
+{"text": "def divide(alpha, beta):\n    return alpha / beta\n"}
+{"text": "def multiply(cost, tax):\n    return cost * tax\n"}
+{"text": "def reverse(codes):\n    return codes[::-1]\n"}
+{"text": "def last(items):\n    return items[-1]\n"}
+{"text": "fn add(n: u64, m: u64) -> u64 {\n    n + m\n}\n"}
+{"text": "def maximum(indices):\n    return max(indices)\n"}
+{"text": "def positive(nodes):\n    return [x for x in nodes if x > 0]\n"}
+{"text": "def greater(numerator, denominator):\n    return numerator > denominator\n"}
+{"text": "def clean_split(output):\n    return output.split()\n"}
+{"text": "def absolute(array):\n    return [abs(x) for x in array]\n"}
+{"text": "def unique(counts):\n    return list(dict.fromkeys(counts))\n"}
+{"text": "def clean_rstrip(name):\n    return name.rstrip()\n"}
+{"text": "def floor_divide(old, new):\n    return old // new\n"}
+{"text": "def size(data):\n    return len(data)\n"}
+{"text": "fn subtract(n: f32, m: f32) -> f32 {\n    n - m\n}\n"}
+{"text": "fn multiply(left: i32, right: i32) -> i32 {\n    left * right\n}\n"}
+{"text": "def remainder(numerator, denominator):\n    return numerator % denominator\n"}
+{"text": "fn add_57(x: i32) -> i32 {\n    x + 57\n}\n"}
+{"text": "def first(edges):\n    return edges[0]\n"}
+{"text": "def size(lengths):\n    return len(lengths)\n"}
+{"text": "def odd(counts):\n    return [x for x in counts if x % 2 != 0]\n"}
+{"text": "def absolute(events):\n    return [abs(x) for x in events]\n"}
+{"text": "def plus_60(x):\n    return x + 60\n"}
+{"text": "def clean_isalpha(sentence):\n    return sentence.isalpha()\n"}
+{"text": "def mean(items):\n    return sum(items) / len(items)\n"}
+{"text": "Question: What is a parser?\nAnswer: A component that converts input into a structured representation.\n"}
+{"text": "def times_11(x):\n    return x * 11\n"}
+{"text": "def squares(cells):\n    return [x*x for x in cells]\n"}
+{"text": "def minus_29(x):\n    return x - 29\n"}
+{"text": "def plus_89(x):\n    return x + 89\n"}
+{"text": "def ordered(numbers):\n    return sorted(numbers)\n"}
+{"text": "fn add_79(x: i32) -> i32 {\n    x + 79\n}\n"}
+{"text": "def remainder(low, high):\n    return low % high\n"}
+{"text": "def minus_74(x):\n    return x - 74\n"}
+{"text": "def unique(measures):\n    return list(dict.fromkeys(measures))\n"}
+{"text": "def nonempty(events):\n    return bool(events)\n"}
+{"text": "def clean_split(body):\n    return body.split()\n"}
+{"text": "def clean_capitalize(symbol):\n    return symbol.capitalize()\n"}
+{"text": "def even(marks):\n    return [x for x in marks if x % 2 == 0]\n"}
+{"text": "def first(packets):\n    return packets[0]\n"}
+{"text": "def reverse(members):\n    return members[::-1]\n"}
+{"text": "def maximum(numbers):\n    return max(numbers)\n"}
+{"text": "def odd(weights):\n    return [x for x in weights if x % 2 != 0]\n"}
+{"text": "def absolute(data):\n    return [abs(x) for x in data]\n"}
+{"text": "def maximum(scores):\n    return max(scores)\n"}
+{"text": "fn multiply(width: u32, height: u32) -> u32 {\n    width * height\n}\n"}
+{"text": "def positive(samples):\n    return [x for x in samples if x > 0]\n"}
+{"text": "def clean_rstrip(label):\n    return label.rstrip()\n"}
+{"text": "def positive(items):\n    return [x for x in items if x > 0]\n"}
+{"text": "def positive(data):\n    return [x for x in data if x > 0]\n"}
+{"text": "def subtract(red, blue):\n    return red - blue\n"}
+{"text": "def nonempty(items):\n    return bool(items)\n"}
+{"text": "def last(objects):\n    return objects[-1]\n"}
+{"text": "def nonempty(elements):\n    return bool(elements)\n"}
+{"text": "fn subtract(n: i32, m: i32) -> i32 {\n    n - m\n}\n"}
+{"text": "def clean_rstrip(message):\n    return message.rstrip()\n"}
+{"text": "def plus_49(x):\n    return x + 49\n"}
+{"text": "def clean_strip(query):\n    return query.strip()\n"}
+{"text": "def absolute(ratings):\n    return [abs(x) for x in ratings]\n"}
+{"text": "def multiply(low, high):\n    return low * high\n"}
+{"text": "fn subtract(left: u32, right: u32) -> u32 {\n    left - right\n}\n"}
+{"text": "def minimum(elements):\n    return min(elements)\n"}
+{"text": "def floor_divide(low, high):\n    return low // high\n"}
+{"text": "def even(data):\n    return [x for x in data if x % 2 == 0]\n"}
+{"text": "def nonempty(packets):\n    return bool(packets)\n"}
+{"text": "def nonempty(marks):\n    return bool(marks)\n"}
+{"text": "def ordered(scores):\n    return sorted(scores)\n"}
+{"text": "def clean_rstrip(title):\n    return title.rstrip()\n"}
+{"text": "def last(records):\n    return records[-1]\n"}
+{"text": "fn add_42(x: i32) -> i32 {\n    x + 42\n}\n"}
+{"text": "def odd(measures):\n    return [x for x in measures if x % 2 != 0]\n"}
+{"text": "def mod_23(x):\n    return x % 23\n"}
+{"text": "fn add_26(x: i32) -> i32 {\n    x + 26\n}\n"}
+{"text": "def mod_43(x):\n    return x % 43\n"}
+{"text": "fn add(left: i64, right: i64) -> i64 {\n    left + right\n}\n"}
+{"text": "def total(levels):\n    return sum(levels)\n"}
+{"text": "def clean_lower(symbol):\n    return symbol.lower()\n"}
+{"text": "def mean(tokens):\n    return sum(tokens) / len(tokens)\n"}
+{"text": "def total(measures):\n    return sum(measures)\n"}
+{"text": "def times_46(x):\n    return x * 46\n"}
+{"text": "def plus_4(x):\n    return x + 4\n"}
+{"text": "def ordered(lengths):\n    return sorted(lengths)\n"}
+{"text": "def plus_38(x):\n    return x + 38\n"}
+{"text": "fn multiply(i: f64, j: f64) -> f64 {\n    i * j\n}\n"}
+{"text": "def mod_53(x):\n    return x % 53\n"}
+{"text": "def nonempty(measures):\n    return bool(measures)\n"}
+{"text": "def less(width, height):\n    return width < height\n"}
+{"text": "def times_33(x):\n    return x * 33\n"}
+{"text": "def total(data):\n    return sum(data)\n"}
+{"text": "def multiply(left, right):\n    return left * right\n"}
+{"text": "fn add_95(x: i32) -> i32 {\n    x + 95\n}\n"}
+{"text": "def times_57(x):\n    return x * 57\n"}
+{"text": "def mean(packets):\n    return sum(packets) / len(packets)\n"}
+{"text": "def mean(readings):\n    return sum(readings) / len(readings)\n"}
+{"text": "def clean_upper(value):\n    return value.upper()\n"}
+{"text": "fn subtract(first: i32, second: i32) -> i32 {\n    first - second\n}\n"}
+{"text": "def clean_isalnum(source):\n    return source.isalnum()\n"}
+{"text": "def maximum(packets):\n    return max(packets)\n"}
+{"text": "def reverse(sizes):\n    return sizes[::-1]\n"}
+{"text": "def add(x, y):\n    return x + y\n"}
+{"text": "def clean_casefold(body):\n    return body.casefold()\n"}
+{"text": "def odd(errors):\n    return [x for x in errors if x % 2 != 0]\n"}
+{"text": "fn subtract(x: i64, y: i64) -> i64 {\n    x - y\n}\n"}
+{"text": "def minimum(items):\n    return min(items)\n"}
+{"text": "def last(scores):\n    return scores[-1]\n"}
+{"text": "def total(ratings):\n    return sum(ratings)\n"}
+{"text": "def plus_27(x):\n    return x + 27\n"}
+{"text": "def mod_30(x):\n    return x % 30\n"}
+{"text": "def size(numbers):\n    return len(numbers)\n"}
+{"text": "def mod_69(x):\n    return x % 69\n"}
+{"text": "def times_9(x):\n    return x * 9\n"}
+{"text": "def minus_57(x):\n    return x - 57\n"}
+{"text": "def reverse(entries):\n    return entries[::-1]\n"}
+{"text": "def clean_isalnum(line):\n    return line.isalnum()\n"}
+{"text": "def minus_41(x):\n    return x - 41\n"}
+{"text": "def nonempty(objects):\n    return bool(objects)\n"}
+{"text": "def total(objects):\n    return sum(objects)\n"}
+{"text": "fn subtract(first: u64, second: u64) -> u64 {\n    first - second\n}\n"}
+{"text": "def nonempty(points):\n    return bool(points)\n"}
+{"text": "def odd(tasks):\n    return [x for x in tasks if x % 2 != 0]\n"}
+{"text": "def clean_isalnum(query):\n    return query.isalnum()\n"}
+{"text": "def clean_isalnum(message):\n    return message.isalnum()\n"}
+{"text": "def greater(u, v):\n    return u > v\n"}
+{"text": "def minus_73(x):\n    return x - 73\n"}
+{"text": "def times_30(x):\n    return x * 30\n"}
+{"text": "def reverse(weights):\n    return weights[::-1]\n"}
+{"text": "fn add_27(x: i32) -> i32 {\n    x + 27\n}\n"}
+{"text": "def minus_80(x):\n    return x - 80\n"}
+{"text": "def plus_51(x):\n    return x + 51\n"}
+{"text": "def clean_lstrip(content):\n    return content.lstrip()\n"}
+{"text": "def ordered(tokens):\n    return sorted(tokens)\n"}
+{"text": "def floor_divide(u, v):\n    return u // v\n"}
+{"text": "def mean(digits):\n    return sum(digits) / len(digits)\n"}
+{"text": "def squares(numbers):\n    return [x*x for x in numbers]\n"}
+{"text": "def equal(current, target):\n    return current == target\n"}
+{"text": "def ordered(cells):\n    return sorted(cells)\n"}
+{"text": "fn add_8(x: i32) -> i32 {\n    x + 8\n}\n"}
+{"text": "def clean_lstrip(path):\n    return path.lstrip()\n"}
+{"text": "def minimum(sizes):\n    return min(sizes)\n"}
+{"text": "def mod_46(x):\n    return x % 46\n"}
+{"text": "def first(points):\n    return points[0]\n"}
+{"text": "def clean_lower(description):\n    return description.lower()\n"}
+{"text": "def squares(marks):\n    return [x*x for x in marks]\n"}
+{"text": "def odd(levels):\n    return [x for x in levels if x % 2 != 0]\n"}
+{"text": "def size(measures):\n    return len(measures)\n"}
+{"text": "def plus_86(x):\n    return x + 86\n"}
+{"text": "def odd(lengths):\n    return [x for x in lengths if x % 2 != 0]\n"}
+{"text": "def times_34(x):\n    return x * 34\n"}
+{"text": "def mod_100(x):\n    return x % 100\n"}
+{"text": "def clean_casefold(value):\n    return value.casefold()\n"}
+{"text": "def clean_split(description):\n    return description.split()\n"}
+{"text": "def plus_44(x):\n    return x + 44\n"}
+{"text": "def clean_isalnum(text):\n    return text.isalnum()\n"}
+{"text": "def less(alpha, beta):\n    return alpha < beta\n"}
+{"text": "def unique(samples):\n    return list(dict.fromkeys(samples))\n"}
+{"text": "fn multiply(width: u64, height: u64) -> u64 {\n    width * height\n}\n"}
+{"text": "def first(codes):\n    return codes[0]\n"}
+{"text": "def clean_strip(body):\n    return body.strip()\n"}
+{"text": "def unique(errors):\n    return list(dict.fromkeys(errors))\n"}
+{"text": "def plus_72(x):\n    return x + 72\n"}
+{"text": "def minus_45(x):\n    return x - 45\n"}
+{"text": "def mod_83(x):\n    return x % 83\n"}
+{"text": "def size(edges):\n    return len(edges)\n"}
+{"text": "def minus_20(x):\n    return x - 20\n"}
+{"text": "def minimum(prices):\n    return min(prices)\n"}
+{"text": "def last(sequence):\n    return sequence[-1]\n"}
+{"text": "def reverse(results):\n    return results[::-1]\n"}
+{"text": "def total(nodes):\n    return sum(nodes)\n"}
+{"text": "def plus_83(x):\n    return x + 83\n"}
+{"text": "def clean_lstrip(phrase):\n    return phrase.lstrip()\n"}
+{"text": "def unique(records):\n    return list(dict.fromkeys(records))\n"}
+{"text": "def minus_86(x):\n    return x - 86\n"}
+{"text": "def plus_24(x):\n    return x + 24\n"}
+{"text": "def odd(rows):\n    return [x for x in rows if x % 2 != 0]\n"}
+{"text": "fn multiply(first: u64, second: u64) -> u64 {\n    first * second\n}\n"}
+{"text": "def total(words):\n    return sum(words)\n"}
+{"text": "def absolute(digits):\n    return [abs(x) for x in digits]\n"}
+{"text": "def absolute(words):\n    return [abs(x) for x in words]\n"}
+{"text": "def even(packets):\n    return [x for x in packets if x % 2 == 0]\n"}
+{"text": "def mean(samples):\n    return sum(samples) / len(samples)\n"}
+{"text": "def clean_isdigit(body):\n    return body.isdigit()\n"}
+{"text": "def plus_21(x):\n    return x + 21\n"}
+{"text": "def clean_lower(message):\n    return message.lower()\n"}
+{"text": "def clean_casefold(description):\n    return description.casefold()\n"}
+{"text": "fn add_24(x: i32) -> i32 {\n    x + 24\n}\n"}
+{"text": "def clean_isalpha(filename):\n    return filename.isalpha()\n"}
+{"text": "def clean_lower(label):\n    return label.lower()\n"}
+{"text": "def mean(lengths):\n    return sum(lengths) / len(lengths)\n"}
+{"text": "fn subtract(n: u64, m: u64) -> u64 {\n    n - m\n}\n"}
+{"text": "def plus_91(x):\n    return x + 91\n"}
+{"text": "fn subtract(a: f64, b: f64) -> f64 {\n    a - b\n}\n"}
+{"text": "def clean_isdigit(path):\n    return path.isdigit()\n"}
+{"text": "def equal(n, m):\n    return n == m\n"}
+{"text": "def ordered(flags):\n    return sorted(flags)\n"}
+{"text": "def mod_51(x):\n    return x % 51\n"}
+{"text": "def even(nodes):\n    return [x for x in nodes if x % 2 == 0]\n"}
+{"text": "fn add_56(x: i32) -> i32 {\n    x + 56\n}\n"}
+{"text": "def ordered(edges):\n    return sorted(edges)\n"}
+{"text": "def absolute(measures):\n    return [abs(x) for x in measures]\n"}
+{"text": "fn subtract(first: u32, second: u32) -> u32 {\n    first - second\n}\n"}
+{"text": "def minimum(inputs):\n    return min(inputs)\n"}
+{"text": "def reverse(prices):\n    return prices[::-1]\n"}
+{"text": "fn add(width: i32, height: i32) -> i32 {\n    width + height\n}\n"}
+{"text": "def absolute(points):\n    return [abs(x) for x in points]\n"}
+{"text": "def times_73(x):\n    return x * 73\n"}
+{"text": "def clean_upper(word):\n    return word.upper()\n"}
+{"text": "def minimum(data):\n    return min(data)\n"}
+{"text": "fn add_86(x: i32) -> i32 {\n    x + 86\n}\n"}
+{"text": "def less(start, end):\n    return start < end\n"}
+{"text": "def clean_upper(key):\n    return key.upper()\n"}
+{"text": "def clean_strip(key):\n    return key.strip()\n"}
+{"text": "def minus_83(x):\n    return x - 83\n"}
+{"text": "def remainder(cost, tax):\n    return cost % tax\n"}
+{"text": "def positive(marks):\n    return [x for x in marks if x > 0]\n"}
+{"text": "def clean_isalpha(description):\n    return description.isalpha()\n"}
+{"text": "def plus_55(x):\n    return x + 55\n"}
+{"text": "def times_95(x):\n    return x * 95\n"}
+{"text": "fn multiply(x: f32, y: f32) -> f32 {\n    x * y\n}\n"}
+{"text": "def clean_capitalize(title):\n    return title.capitalize()\n"}
+{"text": "fn add_49(x: i32) -> i32 {\n    x + 49\n}\n"}
+{"text": "fn add(i: u32, j: u32) -> u32 {\n    i + j\n}\n"}
+{"text": "def times_86(x):\n    return x * 86\n"}
+{"text": "def minus_28(x):\n    return x - 28\n"}
+{"text": "def clean_capitalize(label):\n    return label.capitalize()\n"}
+{"text": "fn add_32(x: i32) -> i32 {\n    x + 32\n}\n"}
+{"text": "def plus_15(x):\n    return x + 15\n"}
+{"text": "def absolute(objects):\n    return [abs(x) for x in objects]\n"}
+{"text": "def minus_6(x):\n    return x - 6\n"}
+{"text": "def nonempty(tokens):\n    return bool(tokens)\n"}
+{"text": "def times_20(x):\n    return x * 20\n"}
+{"text": "fn add(i: u64, j: u64) -> u64 {\n    i + j\n}\n"}
+{"text": "def odd(prices):\n    return [x for x in prices if x % 2 != 0]\n"}
+{"text": "def mod_28(x):\n    return x % 28\n"}
+{"text": "def greater(a, b):\n    return a > b\n"}
+{"text": "def remainder(u, v):\n    return u % v\n"}
+{"text": "def mod_19(x):\n    return x % 19\n"}
+{"text": "def last(tokens):\n    return tokens[-1]\n"}
+{"text": "def mean(tasks):\n    return sum(tasks) / len(tasks)\n"}
+{"text": "def minus_59(x):\n    return x - 59\n"}
+{"text": "def squares(flags):\n    return [x*x for x in flags]\n"}
+{"text": "def clean_isdigit(name):\n    return name.isdigit()\n"}
+{"text": "def nonempty(indices):\n    return bool(indices)\n"}
+{"text": "fn add_37(x: i32) -> i32 {\n    x + 37\n}\n"}
+{"text": "def times_87(x):\n    return x * 87\n"}
+{"text": "def ordered(sizes):\n    return sorted(sizes)\n"}
+{"text": "fn add(left: f64, right: f64) -> f64 {\n    left + right\n}\n"}
+{"text": "def nonempty(values):\n    return bool(values)\n"}
+{"text": "def even(levels):\n    return [x for x in levels if x % 2 == 0]\n"}
+{"text": "def maximum(members):\n    return max(members)\n"}
+{"text": "def positive(rows):\n    return [x for x in rows if x > 0]\n"}
+{"text": "def odd(items):\n    return [x for x in items if x % 2 != 0]\n"}
+{"text": "def times_83(x):\n    return x * 83\n"}
+{"text": "Question: What is a stack?\nAnswer: A last-in first-out collection.\n"}
+{"text": "def clean_swapcase(label):\n    return label.swapcase()\n"}
+{"text": "def last(flags):\n    return flags[-1]\n"}
+{"text": "def minus_93(x):\n    return x - 93\n"}
+{"text": "def mod_71(x):\n    return x % 71\n"}
+{"text": "fn subtract(i: f32, j: f32) -> f32 {\n    i - j\n}\n"}
+{"text": "def plus_58(x):\n    return x + 58\n"}
+{"text": "fn multiply(width: f64, height: f64) -> f64 {\n    width * height\n}\n"}
+{"text": "def last(marks):\n    return marks[-1]\n"}
+{"text": "def mean(measures):\n    return sum(measures) / len(measures)\n"}
+{"text": "def less(first, second):\n    return first < second\n"}
+{"text": "def times_10(x):\n    return x * 10\n"}
+{"text": "def total(prices):\n    return sum(prices)\n"}
+{"text": "def first(lengths):\n    return lengths[0]\n"}
+{"text": "def nonempty(levels):\n    return bool(levels)\n"}
+{"text": "def multiply(i, j):\n    return i * j\n"}
+{"text": "fn add_91(x: i32) -> i32 {\n    x + 91\n}\n"}
+{"text": "fn add(i: i32, j: i32) -> i32 {\n    i + j\n}\n"}
+{"text": "fn add(a: f64, b: f64) -> f64 {\n    a + b\n}\n"}
+{"text": "def size(items):\n    return len(items)\n"}
+{"text": "def total(marks):\n    return sum(marks)\n"}
+{"text": "def minus_82(x):\n    return x - 82\n"}
+{"text": "def equal(first, second):\n    return first == second\n"}
+{"text": "def minus_35(x):\n    return x - 35\n"}
+{"text": "fn add(a: f32, b: f32) -> f32 {\n    a + b\n}\n"}
+{"text": "def squares(prices):\n    return [x*x for x in prices]\n"}
+{"text": "def total(sequence):\n    return sum(sequence)\n"}
+{"text": "def mod_3(x):\n    return x % 3\n"}
+{"text": "def total(flags):\n    return sum(flags)\n"}
+{"text": "def plus_74(x):\n    return x + 74\n"}
+{"text": "def odd(tokens):\n    return [x for x in tokens if x % 2 != 0]\n"}
+{"text": "def times_84(x):\n    return x * 84\n"}
+{"text": "def squares(entries):\n    return [x*x for x in entries]\n"}
+{"text": "def mod_33(x):\n    return x % 33\n"}
+{"text": "def equal(width, height):\n    return width == height\n"}
+{"text": "def maximum(cells):\n    return max(cells)\n"}
+{"text": "fn add_64(x: i32) -> i32 {\n    x + 64\n}\n"}
+{"text": "def maximum(events):\n    return max(events)\n"}
+{"text": "def plus_57(x):\n    return x + 57\n"}
+{"text": "def reverse(values):\n    return values[::-1]\n"}
+{"text": "def first(marks):\n    return marks[0]\n"}
+{"text": "def subtract(old, new):\n    return old - new\n"}
+{"text": "def plus_13(x):\n    return x + 13\n"}
+{"text": "def clean_capitalize(key):\n    return key.capitalize()\n"}
+{"text": "def subtract(x, y):\n    return x - y\n"}
+{"text": "def first(inputs):\n    return inputs[0]\n"}
+{"text": "def positive(tokens):\n    return [x for x in tokens if x > 0]\n"}
+{"text": "def squares(events):\n    return [x*x for x in events]\n"}
+{"text": "def minimum(errors):\n    return min(errors)\n"}
+{"text": "def total(rows):\n    return sum(rows)\n"}
+{"text": "fn add(n: i32, m: i32) -> i32 {\n    n + m\n}\n"}
+{"text": "def mod_20(x):\n    return x % 20\n"}
+{"text": "def remainder(base, offset):\n    return base % offset\n"}
+{"text": "fn add_30(x: i32) -> i32 {\n    x + 30\n}\n"}
+{"text": "Question: What is a checkpoint?\nAnswer: A saved state for recovery.\n"}
+{"text": "def clean_casefold(output):\n    return output.casefold()\n"}
+{"text": "def ordered(packets):\n    return sorted(packets)\n"}
+{"text": "def minimum(objects):\n    return min(objects)\n"}
+{"text": "def greater(x, y):\n    return x > y\n"}
+{"text": "def greater(low, high):\n    return low > high\n"}
+{"text": "def first(counts):\n    return counts[0]\n"}
+{"text": "def minus_95(x):\n    return x - 95\n"}
+{"text": "def mod_25(x):\n    return x % 25\n"}
+{"text": "def first(records):\n    return records[0]\n"}
+{"text": "def minus_52(x):\n    return x - 52\n"}
+{"text": "def last(values):\n    return values[-1]\n"}
+{"text": "fn add(x: i64, y: i64) -> i64 {\n    x + y\n}\n"}
+{"text": "def reverse(inputs):\n    return inputs[::-1]\n"}
+{"text": "def subtract(width, height):\n    return width - height\n"}
+{"text": "def last(elements):\n    return elements[-1]\n"}
+{"text": "def clean_upper(content):\n    return content.upper()\n"}
+{"text": "def mod_75(x):\n    return x % 75\n"}
+{"text": "def plus_85(x):\n    return x + 85\n"}
+{"text": "def plus_69(x):\n    return x + 69\n"}
+{"text": "def plus_90(x):\n    return x + 90\n"}
+{"text": "def odd(members):\n    return [x for x in members if x % 2 != 0]\n"}
+{"text": "def clean_casefold(sentence):\n    return sentence.casefold()\n"}
+{"text": "def total(readings):\n    return sum(readings)\n"}
+{"text": "def odd(objects):\n    return [x for x in objects if x % 2 != 0]\n"}
+{"text": "def times_38(x):\n    return x * 38\n"}
+{"text": "def mod_10(x):\n    return x % 10\n"}
+{"text": "fn add(x: u32, y: u32) -> u32 {\n    x + y\n}\n"}
+{"text": "def equal(red, blue):\n    return red == blue\n"}
+{"text": "def reverse(counts):\n    return counts[::-1]\n"}
+{"text": "def clean_lstrip(label):\n    return label.lstrip()\n"}
+{"text": "def plus_23(x):\n    return x + 23\n"}
+{"text": "def plus_71(x):\n    return x + 71\n"}
+{"text": "def first(indices):\n    return indices[0]\n"}
+{"text": "def odd(sizes):\n    return [x for x in sizes if x % 2 != 0]\n"}
+{"text": "def positive(inputs):\n    return [x for x in inputs if x > 0]\n"}
+{"text": "def clean_isdigit(sentence):\n    return sentence.isdigit()\n"}
+{"text": "def minimum(measures):\n    return min(measures)\n"}
+{"text": "fn add_80(x: i32) -> i32 {\n    x + 80\n}\n"}
+{"text": "def squares(results):\n    return [x*x for x in results]\n"}
+{"text": "def odd(codes):\n    return [x for x in codes if x % 2 != 0]\n"}
+{"text": "def size(flags):\n    return len(flags)\n"}
+{"text": "def clean_split(message):\n    return message.split()\n"}
+{"text": "def minimum(array):\n    return min(array)\n"}
+{"text": "fn multiply(x: f64, y: f64) -> f64 {\n    x * y\n}\n"}
+{"text": "def clean_rstrip(path):\n    return path.rstrip()\n"}
+{"text": "def plus_75(x):\n    return x + 75\n"}
+{"text": "fn add(left: u64, right: u64) -> u64 {\n    left + right\n}\n"}
+{"text": "def plus_50(x):\n    return x + 50\n"}
+{"text": "def mod_11(x):\n    return x % 11\n"}
+{"text": "def minus_63(x):\n    return x - 63\n"}
+{"text": "def minus_71(x):\n    return x - 71\n"}
+{"text": "def times_53(x):\n    return x * 53\n"}
+{"text": "fn multiply(x: u32, y: u32) -> u32 {\n    x * y\n}\n"}
+{"text": "def absolute(records):\n    return [abs(x) for x in records]\n"}
+{"text": "def minimum(counts):\n    return min(counts)\n"}
+{"text": "def times_80(x):\n    return x * 80\n"}
+{"text": "def add(low, high):\n    return low + high\n"}
+{"text": "def positive(ratings):\n    return [x for x in ratings if x > 0]\n"}
+{"text": "def even(counts):\n    return [x for x in counts if x % 2 == 0]\n"}
+{"text": "def clean_swapcase(path):\n    return path.swapcase()\n"}
+{"text": "def unique(results):\n    return list(dict.fromkeys(results))\n"}
+{"text": "def times_68(x):\n    return x * 68\n"}
+{"text": "def plus_40(x):\n    return x + 40\n"}
+{"text": "def positive(edges):\n    return [x for x in edges if x > 0]\n"}
+{"text": "def absolute(items):\n    return [abs(x) for x in items]\n"}
+{"text": "fn add_22(x: i32) -> i32 {\n    x + 22\n}\n"}
+{"text": "def plus_84(x):\n    return x + 84\n"}
+{"text": "def clean_split(key):\n    return key.split()\n"}
+{"text": "def clean_lstrip(name):\n    return name.lstrip()\n"}
+{"text": "def nonempty(nodes):\n    return bool(nodes)\n"}
+{"text": "def times_21(x):\n    return x * 21\n"}
+{"text": "def squares(weights):\n    return [x*x for x in weights]\n"}
+{"text": "def minimum(results):\n    return min(results)\n"}
+{"text": "def mod_48(x):\n    return x % 48\n"}
+{"text": "def mod_74(x):\n    return x % 74\n"}
+{"text": "fn subtract(x: f64, y: f64) -> f64 {\n    x - y\n}\n"}
+{"text": "def clean_upper(output):\n    return output.upper()\n"}
+{"text": "def times_32(x):\n    return x * 32\n"}
+{"text": "def minus_70(x):\n    return x - 70\n"}
+{"text": "def maximum(flags):\n    return max(flags)\n"}
+{"text": "def minus_38(x):\n    return x - 38\n"}
+{"text": "def absolute(tasks):\n    return [abs(x) for x in tasks]\n"}
+{"text": "def minus_30(x):\n    return x - 30\n"}
+{"text": "def first(ratings):\n    return ratings[0]\n"}
+{"text": "def clean_swapcase(value):\n    return value.swapcase()\n"}
+{"text": "def minus_11(x):\n    return x - 11\n"}
+{"text": "fn add(a: u64, b: u64) -> u64 {\n    a + b\n}\n"}
+{"text": "def positive(flags):\n    return [x for x in flags if x > 0]\n"}
+{"text": "def minus_40(x):\n    return x - 40\n"}
+{"text": "def mean(data):\n    return sum(data) / len(data)\n"}
+{"text": "def clean_strip(path):\n    return path.strip()\n"}
+{"text": "def remainder(alpha, beta):\n    return alpha % beta\n"}
+{"text": "def size(cells):\n    return len(cells)\n"}
+{"text": "fn add_10(x: i32) -> i32 {\n    x + 10\n}\n"}
+{"text": "def plus_47(x):\n    return x + 47\n"}
+{"text": "fn multiply(x: i64, y: i64) -> i64 {\n    x * y\n}\n"}
+{"text": "def mod_8(x):\n    return x % 8\n"}
+{"text": "def minus_12(x):\n    return x - 12\n"}
+{"text": "def minus_5(x):\n    return x - 5\n"}
+{"text": "def minus_78(x):\n    return x - 78\n"}
+{"text": "def greater(cost, tax):\n    return cost > tax\n"}
+{"text": "fn add_16(x: i32) -> i32 {\n    x + 16\n}\n"}
+{"text": "def clean_lstrip(symbol):\n    return symbol.lstrip()\n"}
+{"text": "def even(sizes):\n    return [x for x in sizes if x % 2 == 0]\n"}
+{"text": "def reverse(events):\n    return events[::-1]\n"}
+{"text": "def maximum(edges):\n    return max(edges)\n"}
+{"text": "fn add(n: u32, m: u32) -> u32 {\n    n + m\n}\n"}
+{"text": "def last(codes):\n    return codes[-1]\n"}
+{"text": "def plus_8(x):\n    return x + 8\n"}
+{"text": "def last(cells):\n    return cells[-1]\n"}
+{"text": "def last(samples):\n    return samples[-1]\n"}
+{"text": "def clean_casefold(name):\n    return name.casefold()\n"}
+{"text": "def times_45(x):\n    return x * 45\n"}
+{"text": "def positive(numbers):\n    return [x for x in numbers if x > 0]\n"}
+{"text": "def minimum(ratings):\n    return min(ratings)\n"}
+{"text": "def ordered(counts):\n    return sorted(counts)\n"}
+{"text": "fn multiply(n: u64, m: u64) -> u64 {\n    n * m\n}\n"}
+{"text": "def even(points):\n    return [x for x in points if x % 2 == 0]\n"}
+{"text": "def clean_lower(query):\n    return query.lower()\n"}
+{"text": "fn subtract(left: i32, right: i32) -> i32 {\n    left - right\n}\n"}
+{"text": "def mod_14(x):\n    return x % 14\n"}
+{"text": "def plus_19(x):\n    return x + 19\n"}
+{"text": "def unique(objects):\n    return list(dict.fromkeys(objects))\n"}
+{"text": "fn add(i: f64, j: f64) -> f64 {\n    i + j\n}\n"}
+{"text": "def equal(start, end):\n    return start == end\n"}
+{"text": "def minus_49(x):\n    return x - 49\n"}
+{"text": "def minimum(events):\n    return min(events)\n"}
+{"text": "def clean_strip(word):\n    return word.strip()\n"}
+{"text": "def minus_90(x):\n    return x - 90\n"}
+{"text": "def mean(ratings):\n    return sum(ratings) / len(ratings)\n"}
+{"text": "def times_2(x):\n    return x * 2\n"}
+{"text": "def clean_strip(line):\n    return line.strip()\n"}
+{"text": "def times_39(x):\n    return x * 39\n"}
+{"text": "def total(codes):\n    return sum(codes)\n"}
+{"text": "def minimum(edges):\n    return min(edges)\n"}
+{"text": "def absolute(errors):\n    return [abs(x) for x in errors]\n"}
+{"text": "def clean_swapcase(body):\n    return body.swapcase()\n"}
+{"text": "fn multiply(a: i64, b: i64) -> i64 {\n    a * b\n}\n"}
+{"text": "def subtract(left, right):\n    return left - right\n"}
+{"text": "def clean_swapcase(word):\n    return word.swapcase()\n"}
+{"text": "def clean_strip(label):\n    return label.strip()\n"}
+{"text": "def power(width, height):\n    return width ** height\n"}
+{"text": "def total(errors):\n    return sum(errors)\n"}
+{"text": "def minimum(lengths):\n    return min(lengths)\n"}
+{"text": "def minus_92(x):\n    return x - 92\n"}
+{"text": "def clean_isalnum(title):\n    return title.isalnum()\n"}
+{"text": "fn add_77(x: i32) -> i32 {\n    x + 77\n}\n"}
+{"text": "def times_79(x):\n    return x * 79\n"}
+{"text": "def nonempty(data):\n    return bool(data)\n"}
+{"text": "def clean_isalpha(word):\n    return word.isalpha()\n"}
+{"text": "def divide(red, blue):\n    return red / blue\n"}
+{"text": "def nonempty(samples):\n    return bool(samples)\n"}
+{"text": "def divide(first, second):\n    return first / second\n"}
+{"text": "def even(tasks):\n    return [x for x in tasks if x % 2 == 0]\n"}
+{"text": "def last(indices):\n    return indices[-1]\n"}
+{"text": "def plus_22(x):\n    return x + 22\n"}
+{"text": "def minimum(members):\n    return min(members)\n"}
+{"text": "def nonempty(numbers):\n    return bool(numbers)\n"}
+{"text": "def odd(points):\n    return [x for x in points if x % 2 != 0]\n"}
+{"text": "def clean_isalpha(value):\n    return value.isalpha()\n"}
+{"text": "def times_93(x):\n    return x * 93\n"}
+{"text": "def positive(readings):\n    return [x for x in readings if x > 0]\n"}
+{"text": "def first(weights):\n    return weights[0]\n"}
+{"text": "def last(packets):\n    return packets[-1]\n"}
+{"text": "def power(current, target):\n    return current ** target\n"}
+{"text": "def mod_35(x):\n    return x % 35\n"}
+{"text": "def clean_lstrip(output):\n    return output.lstrip()\n"}
+{"text": "def ordered(elements):\n    return sorted(elements)\n"}
+{"text": "fn add_85(x: i32) -> i32 {\n    x + 85\n}\n"}
+{"text": "def clean_casefold(query):\n    return query.casefold()\n"}
+{"text": "def clean_strip(message):\n    return message.strip()\n"}
+{"text": "def divide(left, right):\n    return left / right\n"}
+{"text": "Question: What is a test?\nAnswer: A check of expected behavior.\n"}
+{"text": "fn multiply(n: f64, m: f64) -> f64 {\n    n * m\n}\n"}
+{"text": "def even(sequence):\n    return [x for x in sequence if x % 2 == 0]\n"}
+{"text": "def remainder(p, q):\n    return p % q\n"}
+{"text": "def unique(points):\n    return list(dict.fromkeys(points))\n"}
+{"text": "def first(entries):\n    return entries[0]\n"}
+{"text": "def remainder(i, j):\n    return i % j\n"}
+{"text": "def mean(records):\n    return sum(records) / len(records)\n"}
+{"text": "def last(nodes):\n    return nodes[-1]\n"}
+{"text": "def mod_76(x):\n    return x % 76\n"}
+{"text": "def minus_72(x):\n    return x - 72\n"}
+{"text": "def mod_79(x):\n    return x % 79\n"}
+{"text": "fn subtract(first: f64, second: f64) -> f64 {\n    first - second\n}\n"}
+{"text": "def first(data):\n    return data[0]\n"}
+{"text": "Question: What is a function?\nAnswer: A reusable block of code.\n"}
+{"text": "def plus_3(x):\n    return x + 3\n"}
+{"text": "def positive(indices):\n    return [x for x in indices if x > 0]\n"}
+{"text": "def times_44(x):\n    return x * 44\n"}
+{"text": "def minus_61(x):\n    return x - 61\n"}
+{"text": "def clean_upper(source):\n    return source.upper()\n"}
+{"text": "def odd(results):\n    return [x for x in results if x % 2 != 0]\n"}
+{"text": "def power(u, v):\n    return u ** v\n"}
+{"text": "def plus_36(x):\n    return x + 36\n"}
+{"text": "def times_59(x):\n    return x * 59\n"}
+{"text": "def power(first, second):\n    return first ** second\n"}
+{"text": "fn subtract(left: u64, right: u64) -> u64 {\n    left - right\n}\n"}
+{"text": "def nonempty(readings):\n    return bool(readings)\n"}
+{"text": "fn multiply(first: u32, second: u32) -> u32 {\n    first * second\n}\n"}
+{"text": "fn add(n: i64, m: i64) -> i64 {\n    n + m\n}\n"}
+{"text": "def equal(numerator, denominator):\n    return numerator == denominator\n"}
+{"text": "def clean_isalpha(line):\n    return line.isalpha()\n"}
+{"text": "def unique(indices):\n    return list(dict.fromkeys(indices))\n"}
+{"text": "def clean_strip(output):\n    return output.strip()\n"}
+{"text": "fn multiply(left: u64, right: u64) -> u64 {\n    left * right\n}\n"}
+{"text": "def clean_lower(content):\n    return content.lower()\n"}
+{"text": "def clean_capitalize(body):\n    return body.capitalize()\n"}
+{"text": "fn add_58(x: i32) -> i32 {\n    x + 58\n}\n"}
+{"text": "def subtract(u, v):\n    return u - v\n"}
+{"text": "def floor_divide(width, height):\n    return width // height\n"}
+{"text": "def mod_92(x):\n    return x % 92\n"}
+{"text": "def odd(elements):\n    return [x for x in elements if x % 2 != 0]\n"}
+{"text": "def times_18(x):\n    return x * 18\n"}
+{"text": "def clean_split(title):\n    return title.split()\n"}
+{"text": "def plus_9(x):\n    return x + 9\n"}
+{"text": "def minus_44(x):\n    return x - 44\n"}
+{"text": "fn add_11(x: i32) -> i32 {\n    x + 11\n}\n"}
+{"text": "def squares(data):\n    return [x*x for x in data]\n"}
+{"text": "def times_64(x):\n    return x * 64\n"}
+{"text": "def positive(codes):\n    return [x for x in codes if x > 0]\n"}
+{"text": "def last(array):\n    return array[-1]\n"}
+{"text": "def size(events):\n    return len(events)\n"}
+{"text": "def clean_lstrip(query):\n    return query.lstrip()\n"}
+{"text": "fn add(x: i32, y: i32) -> i32 {\n    x + y\n}\n"}
+{"text": "def subtract(start, end):\n    return start - end\n"}
+{"text": "def total(inputs):\n    return sum(inputs)\n"}
+{"text": "def absolute(numbers):\n    return [abs(x) for x in numbers]\n"}
+{"text": "def times_28(x):\n    return x * 28\n"}
+{"text": "fn multiply(x: u64, y: u64) -> u64 {\n    x * y\n}\n"}
+{"text": "def times_5(x):\n    return x * 5\n"}
+{"text": "Question: What is a repository?\nAnswer: A collection of source files and version history.\n"}
+{"text": "def minimum(flags):\n    return min(flags)\n"}
+{"text": "def size(indices):\n    return len(indices)\n"}
+{"text": "def minus_23(x):\n    return x - 23\n"}
+{"text": "def odd(scores):\n    return [x for x in scores if x % 2 != 0]\n"}
+{"text": "def divide(i, j):\n    return i / j\n"}
+{"text": "fn multiply(left: f64, right: f64) -> f64 {\n    left * right\n}\n"}
+{"text": "def clean_strip(filename):\n    return filename.strip()\n"}
+{"text": "def ordered(indices):\n    return sorted(indices)\n"}
+{"text": "def even(numbers):\n    return [x for x in numbers if x % 2 == 0]\n"}
+{"text": "def size(readings):\n    return len(readings)\n"}
+{"text": "def times_58(x):\n    return x * 58\n"}
+{"text": "def times_17(x):\n    return x * 17\n"}
+{"text": "def minus_43(x):\n    return x - 43\n"}
+{"text": "def reverse(lengths):\n    return lengths[::-1]\n"}
+{"text": "def mean(errors):\n    return sum(errors) / len(errors)\n"}
+{"text": "def greater(red, blue):\n    return red > blue\n"}
+{"text": "def mod_67(x):\n    return x % 67\n"}
+{"text": "def ordered(inputs):\n    return sorted(inputs)\n"}
+{"text": "def clean_isalnum(word):\n    return word.isalnum()\n"}
+{"text": "def minus_8(x):\n    return x - 8\n"}
+{"text": "def maximum(levels):\n    return max(levels)\n"}
+{"text": "def maximum(records):\n    return max(records)\n"}
+{"text": "def clean_split(line):\n    return line.split()\n"}
+{"text": "def reverse(marks):\n    return marks[::-1]\n"}
+{"text": "fn add_68(x: i32) -> i32 {\n    x + 68\n}\n"}
+{"text": "def first(scores):\n    return scores[0]\n"}
+{"text": "def last(ratings):\n    return ratings[-1]\n"}
+{"text": "def clean_isalpha(phrase):\n    return phrase.isalpha()\n"}
+{"text": "def last(data):\n    return data[-1]\n"}
+{"text": "def times_91(x):\n    return x * 91\n"}
+{"text": "def mod_21(x):\n    return x % 21\n"}
+{"text": "def plus_2(x):\n    return x + 2\n"}
+{"text": "def minus_51(x):\n    return x - 51\n"}
+{"text": "def times_100(x):\n    return x * 100\n"}
+{"text": "def absolute(results):\n    return [abs(x) for x in results]\n"}
+{"text": "def first(words):\n    return words[0]\n"}
+{"text": "def less(left, right):\n    return left < right\n"}
+{"text": "def times_52(x):\n    return x * 52\n"}
+{"text": "def minimum(indices):\n    return min(indices)\n"}
+{"text": "def clean_split(symbol):\n    return symbol.split()\n"}
+{"text": "def maximum(marks):\n    return max(marks)\n"}
+{"text": "def multiply(n, m):\n    return n * m\n"}
+{"text": "def equal(u, v):\n    return u == v\n"}
+{"text": "fn add_29(x: i32) -> i32 {\n    x + 29\n}\n"}
+{"text": "fn add(first: i32, second: i32) -> i32 {\n    first + second\n}\n"}
+{"text": "def clean_isdigit(output):\n    return output.isdigit()\n"}
+{"text": "def squares(members):\n    return [x*x for x in members]\n"}
+{"text": "def unique(inputs):\n    return list(dict.fromkeys(inputs))\n"}
+{"text": "def clean_lstrip(word):\n    return word.lstrip()\n"}
+{"text": "def minimum(levels):\n    return min(levels)\n"}
+{"text": "def minus_97(x):\n    return x - 97\n"}
+{"text": "def equal(low, high):\n    return low == high\n"}
+{"text": "def reverse(records):\n    return records[::-1]\n"}
+{"text": "def clean_upper(text):\n    return text.upper()\n"}
+{"text": "def plus_76(x):\n    return x + 76\n"}
+{"text": "fn add_78(x: i32) -> i32 {\n    x + 78\n}\n"}
+{"text": "def absolute(counts):\n    return [abs(x) for x in counts]\n"}
+{"text": "fn add_38(x: i32) -> i32 {\n    x + 38\n}\n"}
+{"text": "def positive(errors):\n    return [x for x in errors if x > 0]\n"}
+{"text": "def reverse(array):\n    return array[::-1]\n"}
+{"text": "def unique(lengths):\n    return list(dict.fromkeys(lengths))\n"}
+{"text": "def clean_isalnum(body):\n    return body.isalnum()\n"}
+{"text": "def size(records):\n    return len(records)\n"}
+{"text": "def maximum(values):\n    return max(values)\n"}
+{"text": "def times_81(x):\n    return x * 81\n"}
+{"text": "def minus_34(x):\n    return x - 34\n"}
+{"text": "def absolute(inputs):\n    return [abs(x) for x in inputs]\n"}
+{"text": "def clean_capitalize(value):\n    return value.capitalize()\n"}
+{"text": "def clean_rstrip(word):\n    return word.rstrip()\n"}
+{"text": "def floor_divide(red, blue):\n    return red // blue\n"}
+{"text": "def last(edges):\n    return edges[-1]\n"}
+{"text": "def clean_rstrip(query):\n    return query.rstrip()\n"}
+{"text": "def less(x, y):\n    return x < y\n"}
+{"text": "def clean_upper(name):\n    return name.upper()\n"}
+{"text": "def divide(x, y):\n    return x / y\n"}
+{"text": "def squares(tasks):\n    return [x*x for x in tasks]\n"}
+{"text": "def plus_70(x):\n    return x + 70\n"}
+{"text": "def last(weights):\n    return weights[-1]\n"}
+{"text": "def minimum(tasks):\n    return min(tasks)\n"}
+{"text": "def mod_93(x):\n    return x % 93\n"}
+{"text": "def first(events):\n    return events[0]\n"}
+{"text": "def clean_rstrip(description):\n    return description.rstrip()\n"}
+{"text": "def plus_39(x):\n    return x + 39\n"}
+{"text": "def unique(array):\n    return list(dict.fromkeys(array))\n"}
+{"text": "def clean_lstrip(filename):\n    return filename.lstrip()\n"}
+{"text": "def minus_27(x):\n    return x - 27\n"}
+{"text": "def times_13(x):\n    return x * 13\n"}
+{"text": "def mean(codes):\n    return sum(codes) / len(codes)\n"}
+{"text": "def clean_isalpha(key):\n    return key.isalpha()\n"}
+{"text": "def clean_rstrip(filename):\n    return filename.rstrip()\n"}
+{"text": "def times_72(x):\n    return x * 72\n"}
+{"text": "def plus_30(x):\n    return x + 30\n"}
+{"text": "fn multiply(i: i32, j: i32) -> i32 {\n    i * j\n}\n"}
+{"text": "fn multiply(n: f32, m: f32) -> f32 {\n    n * m\n}\n"}
+{"text": "def equal(i, j):\n    return i == j\n"}
+{"text": "def add(p, q):\n    return p + q\n"}
+{"text": "def plus_20(x):\n    return x + 20\n"}
+{"text": "def clean_swapcase(symbol):\n    return symbol.swapcase()\n"}
+{"text": "fn add_12(x: i32) -> i32 {\n    x + 12\n}\n"}
+{"text": "def mod_55(x):\n    return x % 55\n"}
+{"text": "fn add_55(x: i32) -> i32 {\n    x + 55\n}\n"}
+{"text": "def reverse(rows):\n    return rows[::-1]\n"}
+{"text": "def maximum(points):\n    return max(points)\n"}
+{"text": "def last(events):\n    return events[-1]\n"}
+{"text": "def times_37(x):\n    return x * 37\n"}
+{"text": "def greater(old, new):\n    return old > new\n"}
+{"text": "def squares(objects):\n    return [x*x for x in objects]\n"}
+{"text": "def first(measures):\n    return measures[0]\n"}
+{"text": "def minus_91(x):\n    return x - 91\n"}
+{"text": "def floor_divide(first, second):\n    return first // second\n"}
+{"text": "def last(rows):\n    return rows[-1]\n"}
+{"text": "fn add_31(x: i32) -> i32 {\n    x + 31\n}\n"}
+{"text": "def minimum(packets):\n    return min(packets)\n"}
+{"text": "def mean(values):\n    return sum(values) / len(values)\n"}
+{"text": "def even(edges):\n    return [x for x in edges if x % 2 == 0]\n"}
+{"text": "def plus_92(x):\n    return x + 92\n"}
+{"text": "def mod_22(x):\n    return x % 22\n"}
+{"text": "def clean_swapcase(title):\n    return title.swapcase()\n"}
+{"text": "def minus_7(x):\n    return x - 7\n"}
+{"text": "fn subtract(x: u64, y: u64) -> u64 {\n    x - y\n}\n"}
+{"text": "def power(old, new):\n    return old ** new\n"}
+{"text": "def clean_strip(source):\n    return source.strip()\n"}
+{"text": "def ordered(entries):\n    return sorted(entries)\n"}
+{"text": "def reverse(ratings):\n    return ratings[::-1]\n"}
+{"text": "def minus_33(x):\n    return x - 33\n"}
+{"text": "fn add_54(x: i32) -> i32 {\n    x + 54\n}\n"}
+{"text": "def mod_57(x):\n    return x % 57\n"}
+{"text": "def plus_5(x):\n    return x + 5\n"}
+{"text": "def mod_13(x):\n    return x % 13\n"}
+{"text": "def floor_divide(current, target):\n    return current // target\n"}
+{"text": "def mean(sequence):\n    return sum(sequence) / len(sequence)\n"}
+{"text": "def positive(points):\n    return [x for x in points if x > 0]\n"}
+{"text": "def times_31(x):\n    return x * 31\n"}
+{"text": "def ordered(prices):\n    return sorted(prices)\n"}
+{"text": "def plus_61(x):\n    return x + 61\n"}
+{"text": "def clean_isdigit(text):\n    return text.isdigit()\n"}
+{"text": "def add(width, height):\n    return width + height\n"}
+{"text": "fn add_98(x: i32) -> i32 {\n    x + 98\n}\n"}
+{"text": "def squares(indices):\n    return [x*x for x in indices]\n"}
+{"text": "def total(tasks):\n    return sum(tasks)\n"}
+{"text": "def positive(sizes):\n    return [x for x in sizes if x > 0]\n"}
+{"text": "def greater(current, target):\n    return current > target\n"}
+{"text": "def subtract(first, second):\n    return first - second\n"}
+{"text": "def positive(values):\n    return [x for x in values if x > 0]\n"}
+{"text": "def plus_28(x):\n    return x + 28\n"}
+{"text": "def floor_divide(n, m):\n    return n // m\n"}
+{"text": "fn subtract(i: u64, j: u64) -> u64 {\n    i - j\n}\n"}
+{"text": "def mod_95(x):\n    return x % 95\n"}
+{"text": "def subtract(i, j):\n    return i - j\n"}
+{"text": "def even(tokens):\n    return [x for x in tokens if x % 2 == 0]\n"}
+{"text": "fn add_45(x: i32) -> i32 {\n    x + 45\n}\n"}
+{"text": "def less(n, m):\n    return n < m\n"}
+{"text": "def clean_isdigit(value):\n    return value.isdigit()\n"}
+{"text": "def first(rows):\n    return rows[0]\n"}
+{"text": "def mean(inputs):\n    return sum(inputs) / len(inputs)\n"}
+{"text": "fn add_88(x: i32) -> i32 {\n    x + 88\n}\n"}
+{"text": "def plus_62(x):\n    return x + 62\n"}
+{"text": "def minus_98(x):\n    return x - 98\n"}
+{"text": "fn add(a: i32, b: i32) -> i32 {\n    a + b\n}\n"}
+{"text": "def mean(levels):\n    return sum(levels) / len(levels)\n"}
+{"text": "def mod_18(x):\n    return x % 18\n"}
+{"text": "def clean_capitalize(word):\n    return word.capitalize()\n"}
+{"text": "def multiply(old, new):\n    return old * new\n"}
+{"text": "def floor_divide(start, end):\n    return start // end\n"}
+{"text": "def size(entries):\n    return len(entries)\n"}
+{"text": "def ordered(objects):\n    return sorted(objects)\n"}
+{"text": "fn subtract(first: i64, second: i64) -> i64 {\n    first - second\n}\n"}
+{"text": "def positive(array):\n    return [x for x in array if x > 0]\n"}
+{"text": "fn add(left: u32, right: u32) -> u32 {\n    left + right\n}\n"}
+{"text": "def last(members):\n    return members[-1]\n"}
+{"text": "def minimum(scores):\n    return min(scores)\n"}
+{"text": "fn add_60(x: i32) -> i32 {\n    x + 60\n}\n"}
+{"text": "fn subtract(width: i32, height: i32) -> i32 {\n    width - height\n}\n"}
+{"text": "Question: What is a tokenizer?\nAnswer: A component that converts text into token identifiers.\n"}
+{"text": "def multiply(lhs, rhs):\n    return lhs * rhs\n"}
+{"text": "def minus_37(x):\n    return x - 37\n"}
+{"text": "def minus_84(x):\n    return x - 84\n"}
+{"text": "def squares(counts):\n    return [x*x for x in counts]\n"}
+{"text": "def minus_79(x):\n    return x - 79\n"}
+{"text": "fn subtract(a: i32, b: i32) -> i32 {\n    a - b\n}\n"}
+{"text": "def minus_22(x):\n    return x - 22\n"}
+{"text": "def mod_62(x):\n    return x % 62\n"}
+{"text": "def odd(marks):\n    return [x for x in marks if x % 2 != 0]\n"}
+{"text": "def absolute(nodes):\n    return [abs(x) for x in nodes]\n"}
+{"text": "def odd(values):\n    return [x for x in values if x % 2 != 0]\n"}
+{"text": "def equal(left, right):\n    return left == right\n"}
+{"text": "def odd(inputs):\n    return [x for x in inputs if x % 2 != 0]\n"}
+{"text": "def clean_capitalize(source):\n    return source.capitalize()\n"}
+{"text": "def clean_swapcase(line):\n    return line.swapcase()\n"}
+{"text": "def equal(alpha, beta):\n    return alpha == beta\n"}
+{"text": "def clean_capitalize(text):\n    return text.capitalize()\n"}
+{"text": "fn add_72(x: i32) -> i32 {\n    x + 72\n}\n"}
+{"text": "def times_26(x):\n    return x * 26\n"}
+{"text": "def even(lengths):\n    return [x for x in lengths if x % 2 == 0]\n"}
+{"text": "def less(u, v):\n    return u < v\n"}
+{"text": "def floor_divide(numerator, denominator):\n    return numerator // denominator\n"}
+{"text": "def minus_62(x):\n    return x - 62\n"}
+{"text": "def absolute(edges):\n    return [abs(x) for x in edges]\n"}
+{"text": "def maximum(readings):\n    return max(readings)\n"}
+{"text": "fn add_62(x: i32) -> i32 {\n    x + 62\n}\n"}
+{"text": "def times_70(x):\n    return x * 70\n"}
+{"text": "def squares(digits):\n    return [x*x for x in digits]\n"}
+{"text": "def mod_2(x):\n    return x % 2\n"}
+{"text": "def first(sizes):\n    return sizes[0]\n"}
+{"text": "def clean_isalnum(content):\n    return content.isalnum()\n"}
+{"text": "def mod_12(x):\n    return x % 12\n"}
+{"text": "def minus_21(x):\n    return x - 21\n"}
+{"text": "def squares(readings):\n    return [x*x for x in readings]\n"}
+{"text": "def squares(sizes):\n    return [x*x for x in sizes]\n"}
+{"text": "def minus_25(x):\n    return x - 25\n"}
+{"text": "def mod_50(x):\n    return x % 50\n"}
+{"text": "def minus_81(x):\n    return x - 81\n"}
+{"text": "def clean_isalnum(label):\n    return label.isalnum()\n"}
+{"text": "def minus_13(x):\n    return x - 13\n"}
+{"text": "def times_22(x):\n    return x * 22\n"}
+{"text": "def times_98(x):\n    return x * 98\n"}
+{"text": "def minimum(sequence):\n    return min(sequence)\n"}
+{"text": "def minus_87(x):\n    return x - 87\n"}
+{"text": "def mod_47(x):\n    return x % 47\n"}
+{"text": "fn add_65(x: i32) -> i32 {\n    x + 65\n}\n"}
+{"text": "def clean_swapcase(sentence):\n    return sentence.swapcase()\n"}
+{"text": "def maximum(measures):\n    return max(measures)\n"}
+{"text": "def unique(tasks):\n    return list(dict.fromkeys(tasks))\n"}
+{"text": "def times_67(x):\n    return x * 67\n"}
+{"text": "def clean_lower(phrase):\n    return phrase.lower()\n"}
+{"text": "def equal(x, y):\n    return x == y\n"}
+{"text": "def add(n, m):\n    return n + m\n"}
+{"text": "def minimum(cells):\n    return min(cells)\n"}
+{"text": "def multiply(red, blue):\n    return red * blue\n"}
+{"text": "fn add_59(x: i32) -> i32 {\n    x + 59\n}\n"}
+{"text": "def mean(weights):\n    return sum(weights) / len(weights)\n"}
+{"text": "fn add_33(x: i32) -> i32 {\n    x + 33\n}\n"}
+{"text": "def plus_64(x):\n    return x + 64\n"}
+{"text": "def maximum(codes):\n    return max(codes)\n"}
+{"text": "def odd(samples):\n    return [x for x in samples if x % 2 != 0]\n"}
+{"text": "def clean_isdigit(message):\n    return message.isdigit()\n"}
+{"text": "def size(inputs):\n    return len(inputs)\n"}
+{"text": "def times_85(x):\n    return x * 85\n"}
+{"text": "def minus_100(x):\n    return x - 100\n"}
+{"text": "def even(measures):\n    return [x for x in measures if x % 2 == 0]\n"}
+{"text": "fn add_100(x: i32) -> i32 {\n    x + 100\n}\n"}
+{"text": "def size(sequence):\n    return len(sequence)\n"}
+{"text": "def total(items):\n    return sum(items)\n"}
+{"text": "def even(elements):\n    return [x for x in elements if x % 2 == 0]\n"}
+{"text": "def mod_63(x):\n    return x % 63\n"}
+{"text": "def greater(alpha, beta):\n    return alpha > beta\n"}
+{"text": "def times_89(x):\n    return x * 89\n"}
+{"text": "fn add(left: i32, right: i32) -> i32 {\n    left + right\n}\n"}
+{"text": "def minimum(numbers):\n    return min(numbers)\n"}
+{"text": "def minus_53(x):\n    return x - 53\n"}
+{"text": "def unique(packets):\n    return list(dict.fromkeys(packets))\n"}
+{"text": "def clean_split(word):\n    return word.split()\n"}
+{"text": "def mod_61(x):\n    return x % 61\n"}
+{"text": "def equal(old, new):\n    return old == new\n"}
+{"text": "fn add(first: f64, second: f64) -> f64 {\n    first + second\n}\n"}
+{"text": "def absolute(packets):\n    return [abs(x) for x in packets]\n"}
+{"text": "def nonempty(counts):\n    return bool(counts)\n"}
+{"text": "def odd(data):\n    return [x for x in data if x % 2 != 0]\n"}
+{"text": "fn add(n: f32, m: f32) -> f32 {\n    n + m\n}\n"}
+{"text": "fn add_99(x: i32) -> i32 {\n    x + 99\n}\n"}
+{"text": "fn add_53(x: i32) -> i32 {\n    x + 53\n}\n"}
+{"text": "def nonempty(inputs):\n    return bool(inputs)\n"}
+{"text": "def clean_swapcase(source):\n    return source.swapcase()\n"}
+{"text": "def power(x, y):\n    return x ** y\n"}
+{"text": "def positive(results):\n    return [x for x in results if x > 0]\n"}
+{"text": "def minus_9(x):\n    return x - 9\n"}
+{"text": "def mod_9(x):\n    return x % 9\n"}
+{"text": "def maximum(elements):\n    return max(elements)\n"}
+{"text": "def greater(width, height):\n    return width > height\n"}
+{"text": "def squares(tokens):\n    return [x*x for x in tokens]\n"}
+{"text": "fn add_3(x: i32) -> i32 {\n    x + 3\n}\n"}
+{"text": "def minus_76(x):\n    return x - 76\n"}
+{"text": "def clean_isdigit(source):\n    return source.isdigit()\n"}
+{"text": "fn add_23(x: i32) -> i32 {\n    x + 23\n}\n"}
+{"text": "def clean_swapcase(message):\n    return message.swapcase()\n"}
+{"text": "def clean_upper(sentence):\n    return sentence.upper()\n"}
+{"text": "fn add(first: u32, second: u32) -> u32 {\n    first + second\n}\n"}
+{"text": "def nonempty(prices):\n    return bool(prices)\n"}
+{"text": "fn multiply(width: i32, height: i32) -> i32 {\n    width * height\n}\n"}
+{"text": "def positive(levels):\n    return [x for x in levels if x > 0]\n"}
+{"text": "def unique(data):\n    return list(dict.fromkeys(data))\n"}
+{"text": "def first(numbers):\n    return numbers[0]\n"}
+{"text": "def total(values):\n    return sum(values)\n"}
+{"text": "def mean(numbers):\n    return sum(numbers) / len(numbers)\n"}
+{"text": "def clean_rstrip(output):\n    return output.rstrip()\n"}
+{"text": "def reverse(items):\n    return items[::-1]\n"}

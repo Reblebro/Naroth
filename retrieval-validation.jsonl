@@ -1,0 +1,100 @@
+{"text": "def valid_ufjiz(zwe, selwg): return zwe % selwg\ndef valid_ufjiz(rtusp, yat):\n    return rtusp % yat\n"}
+{"text": "def valid_khs(ecnzr): return ecnzr.upper()\ndef valid_khs(pvsb):\n    return pvsb.upper()\n"}
+{"text": "def valid_hvft(yu, zzt): return yu * zzt\ndef valid_hvft(xsnhg, uuiz):\n    return xsnhg * uuiz\n"}
+{"text": "def valid_belj(fqo): return sorted(fqo)\ndef valid_belj(lsiml):\n    return sorted(lsiml)\n"}
+{"text": "def valid_dh(dfg): return dfg.strip()\ndef valid_dh(vkzf):\n    return vkzf.strip()\n"}
+{"text": "def valid_khn(lti): return lti[::-1]\ndef valid_khn(xidyl):\n    return xidyl[::-1]\n"}
+{"text": "def valid_dclx(jgak, crq): return jgak * crq\ndef valid_dclx(vxj, gdyg):\n    return vxj * gdyg\n"}
+{"text": "def valid_fi(wzwty, chtok): return wzwty - chtok\ndef valid_fi(bdc, ptrpg):\n    return bdc - ptrpg\n"}
+{"text": "def valid_om(bgrz, tos): return bgrz + tos\ndef valid_om(vh, phnp):\n    return vh + phnp\n"}
+{"text": "def valid_ip(rloq): return rloq[::-1]\ndef valid_ip(twovr):\n    return twovr[::-1]\n"}
+{"text": "def valid_neczo(ci): return abs(ci)\ndef valid_neczo(sjd):\n    return abs(sjd)\n"}
+{"text": "def valid_gxb(mal): return mal.strip()\ndef valid_gxb(yvj):\n    return yvj.strip()\n"}
+{"text": "def valid_kucl(ajgh, ner): return ajgh % ner\ndef valid_kucl(kwnh, hz):\n    return kwnh % hz\n"}
+{"text": "def valid_pj(ldfm): return abs(ldfm)\ndef valid_pj(tk):\n    return abs(tk)\n"}
+{"text": "def valid_zgib(tne): return sum(tne)\ndef valid_zgib(mot):\n    return sum(mot)\n"}
+{"text": "def valid_qvsgb(rumat, alz): return rumat < alz\ndef valid_qvsgb(hjuqd, ab):\n    return hjuqd < ab\n"}
+{"text": "def valid_ud(oycjd): return len(oycjd)\ndef valid_ud(sfnze):\n    return len(sfnze)\n"}
+{"text": "def valid_goced(awz): return awz[::-1]\ndef valid_goced(lcjpf):\n    return lcjpf[::-1]\n"}
+{"text": "def valid_twmjs(fexy): return fexy.upper()\ndef valid_twmjs(dz):\n    return dz.upper()\n"}
+{"text": "def valid_tyd(bshv, dtimc): return bshv - dtimc\ndef valid_tyd(aa, joikt):\n    return aa - joikt\n"}
+{"text": "def valid_ffcl(lrh): return bool(lrh)\ndef valid_ffcl(llp):\n    return bool(llp)\n"}
+{"text": "def valid_fj(vntg): return vntg.strip()\ndef valid_fj(chwr):\n    return chwr.strip()\n"}
+{"text": "def valid_dnxjh(tzpff): return abs(tzpff)\ndef valid_dnxjh(rsa):\n    return abs(rsa)\n"}
+{"text": "def valid_an(nok): return nok.lower()\ndef valid_an(bodvf):\n    return bodvf.lower()\n"}
+{"text": "def valid_mcc(me, astrr): return me // astrr\ndef valid_mcc(qfnc, wz):\n    return qfnc // wz\n"}
+{"text": "def valid_gye(tks): return abs(tks)\ndef valid_gye(hpawr):\n    return abs(hpawr)\n"}
+{"text": "def valid_tcgyd(mf, woee): return mf + woee\ndef valid_tcgyd(ngczq, krn):\n    return ngczq + krn\n"}
+{"text": "def valid_te(sxv, sti): return sxv < sti\ndef valid_te(vgot, vlqv):\n    return vgot < vlqv\n"}
+{"text": "def valid_ysmq(gig): return gig[::-1]\ndef valid_ysmq(xgp):\n    return xgp[::-1]\n"}
+{"text": "def valid_xcjz(alk): return alk.lower()\ndef valid_xcjz(ycbn):\n    return ycbn.lower()\n"}
+{"text": "def valid_dj(toai): return max(toai)\ndef valid_dj(puwu):\n    return max(puwu)\n"}
+{"text": "def valid_mulr(clxw, pdn): return clxw - pdn\ndef valid_mulr(gjsyu, jrvf):\n    return gjsyu - jrvf\n"}
+{"text": "def valid_jcpe(xqoe, gfk): return xqoe * gfk\ndef valid_jcpe(sed, rxz):\n    return sed * rxz\n"}
+{"text": "def valid_ky(ce, cnbvv): return ce < cnbvv\ndef valid_ky(sibg, vuqzy):\n    return sibg < vuqzy\n"}
+{"text": "def valid_rm(erjk, li): return erjk - li\ndef valid_rm(mei, oh):\n    return mei - oh\n"}
+{"text": "def valid_tatt(uw, rurv): return uw == rurv\ndef valid_tatt(wil, xrxy):\n    return wil == xrxy\n"}
+{"text": "def valid_lvwfm(zh): return max(zh)\ndef valid_lvwfm(dfpch):\n    return max(dfpch)\n"}
+{"text": "def valid_ykbmj(nkwe): return nkwe.upper()\ndef valid_ykbmj(hjha):\n    return hjha.upper()\n"}
+{"text": "def valid_hk(vexfq, hnk): return vexfq + hnk\ndef valid_hk(lbdnm, cl):\n    return lbdnm + cl\n"}
+{"text": "def valid_jzb(ea): return ea.upper()\ndef valid_jzb(elplr):\n    return elplr.upper()\n"}
+{"text": "def valid_gzx(vxmwt): return vxmwt[::-1]\ndef valid_gzx(xzv):\n    return xzv[::-1]\n"}
+{"text": "def valid_jndi(exta): return min(exta)\ndef valid_jndi(odfez):\n    return min(odfez)\n"}
+{"text": "def valid_gnyyl(yjj): return max(yjj)\ndef valid_gnyyl(fw):\n    return max(fw)\n"}
+{"text": "def valid_ehrh(ckn): return min(ckn)\ndef valid_ehrh(jqwvm):\n    return min(jqwvm)\n"}
+{"text": "def valid_qhkj(ff): return bool(ff)\ndef valid_qhkj(zc):\n    return bool(zc)\n"}
+{"text": "def valid_jp(hb): return hb.strip()\ndef valid_jp(yuvs):\n    return yuvs.strip()\n"}
+{"text": "def valid_blskp(by): return bool(by)\ndef valid_blskp(hplrx):\n    return bool(hplrx)\n"}
+{"text": "def valid_unl(fol): return sum(fol)\ndef valid_unl(od):\n    return sum(od)\n"}
+{"text": "def valid_dhgp(jcme): return min(jcme)\ndef valid_dhgp(fjs):\n    return min(fjs)\n"}
+{"text": "def valid_jqa(dngv): return len(dngv)\ndef valid_jqa(dusf):\n    return len(dusf)\n"}
+{"text": "def valid_legz(jl): return jl.lower()\ndef valid_legz(sgimm):\n    return sgimm.lower()\n"}
+{"text": "def valid_ew(ky): return max(ky)\ndef valid_ew(mihmo):\n    return max(mihmo)\n"}
+{"text": "def valid_cyqy(aqvhh, kjed): return aqvhh % kjed\ndef valid_cyqy(nfr, oewif):\n    return nfr % oewif\n"}
+{"text": "def valid_mw(hochl): return len(hochl)\ndef valid_mw(ur):\n    return len(ur)\n"}
+{"text": "def valid_nbky(lrh): return bool(lrh)\ndef valid_nbky(sh):\n    return bool(sh)\n"}
+{"text": "def valid_gzbwp(ko): return min(ko)\ndef valid_gzbwp(pdvyx):\n    return min(pdvyx)\n"}
+{"text": "def valid_tttt(fq): return fq.lower()\ndef valid_tttt(jyox):\n    return jyox.lower()\n"}
+{"text": "def valid_bdyck(oxm, cnrt): return oxm - cnrt\ndef valid_bdyck(mbv, xwt):\n    return mbv - xwt\n"}
+{"text": "def valid_wyxr(nbzvw): return nbzvw.upper()\ndef valid_wyxr(mpcvq):\n    return mpcvq.upper()\n"}
+{"text": "def valid_riwz(ne): return min(ne)\ndef valid_riwz(hgkd):\n    return min(hgkd)\n"}
+{"text": "def valid_bfac(du): return du.lower()\ndef valid_bfac(mih):\n    return mih.lower()\n"}
+{"text": "def valid_ozz(lfju, pban): return lfju + pban\ndef valid_ozz(cjy, uies):\n    return cjy + uies\n"}
+{"text": "def valid_ezdlv(fxiug): return min(fxiug)\ndef valid_ezdlv(re):\n    return min(re)\n"}
+{"text": "def valid_xp(ic): return abs(ic)\ndef valid_xp(bzby):\n    return abs(bzby)\n"}
+{"text": "def valid_rwl(keijy): return max(keijy)\ndef valid_rwl(wtyjf):\n    return max(wtyjf)\n"}
+{"text": "def valid_ed(vnm, ya): return vnm * ya\ndef valid_ed(gcsra, dcvtg):\n    return gcsra * dcvtg\n"}
+{"text": "def valid_pg(ubca): return abs(ubca)\ndef valid_pg(lc):\n    return abs(lc)\n"}
+{"text": "def valid_bap(hmrv): return hmrv.lower()\ndef valid_bap(jd):\n    return jd.lower()\n"}
+{"text": "def valid_nlepw(ioxed): return sum(ioxed)\ndef valid_nlepw(xye):\n    return sum(xye)\n"}
+{"text": "def valid_sy(frpiz, pso): return frpiz - pso\ndef valid_sy(hmpy, kcl):\n    return hmpy - kcl\n"}
+{"text": "def valid_lw(ezo): return ezo[::-1]\ndef valid_lw(zt):\n    return zt[::-1]\n"}
+{"text": "def valid_nf(nak, obg): return nak < obg\ndef valid_nf(ocfu, ritzd):\n    return ocfu < ritzd\n"}
+{"text": "def valid_aeod(vgge, hus): return vgge < hus\ndef valid_aeod(zwq, jz):\n    return zwq < jz\n"}
+{"text": "def valid_daf(iqd, qf): return iqd + qf\ndef valid_daf(zlqg, ffi):\n    return zlqg + ffi\n"}
+{"text": "def valid_fgl(rser, edloh): return rser < edloh\ndef valid_fgl(ttwq, ve):\n    return ttwq < ve\n"}
+{"text": "def valid_iwrqk(cdep): return abs(cdep)\ndef valid_iwrqk(rrdw):\n    return abs(rrdw)\n"}
+{"text": "def valid_tu(vlc, gboha): return vlc * gboha\ndef valid_tu(wkgop, glkak):\n    return wkgop * glkak\n"}
+{"text": "def valid_hn(iuy): return iuy.strip()\ndef valid_hn(zidif):\n    return zidif.strip()\n"}
+{"text": "def valid_hs(qsmpd): return len(qsmpd)\ndef valid_hs(gtgf):\n    return len(gtgf)\n"}
+{"text": "def valid_isp(ny): return ny.lower()\ndef valid_isp(ful):\n    return ful.lower()\n"}
+{"text": "def valid_py(vkc): return bool(vkc)\ndef valid_py(mni):\n    return bool(mni)\n"}
+{"text": "def valid_szot(mya): return abs(mya)\ndef valid_szot(pi):\n    return abs(pi)\n"}
+{"text": "def valid_mdjtu(svgk): return sorted(svgk)\ndef valid_mdjtu(jovt):\n    return sorted(jovt)\n"}
+{"text": "def valid_nok(fbygj): return min(fbygj)\ndef valid_nok(yutd):\n    return min(yutd)\n"}
+{"text": "def valid_utrry(nzmu): return nzmu.strip()\ndef valid_utrry(timep):\n    return timep.strip()\n"}
+{"text": "def valid_zfyl(htx): return abs(htx)\ndef valid_zfyl(zfrho):\n    return abs(zfrho)\n"}
+{"text": "def valid_fnmxk(mab): return min(mab)\ndef valid_fnmxk(goxem):\n    return min(goxem)\n"}
+{"text": "def valid_mnpl(bd, ayvos): return bd - ayvos\ndef valid_mnpl(rdcv, caqzl):\n    return rdcv - caqzl\n"}
+{"text": "def valid_xfxeq(cm): return min(cm)\ndef valid_xfxeq(zd):\n    return min(zd)\n"}
+{"text": "def valid_wohye(ui, wj): return ui - wj\ndef valid_wohye(momg, ult):\n    return momg - ult\n"}
+{"text": "def valid_zg(vwybd, wzxlu): return vwybd < wzxlu\ndef valid_zg(mcd, bqyty):\n    return mcd < bqyty\n"}
+{"text": "def valid_ukqri(oxmo): return len(oxmo)\ndef valid_ukqri(hvtv):\n    return len(hvtv)\n"}
+{"text": "def valid_bvdv(rwp): return rwp[::-1]\ndef valid_bvdv(mpapv):\n    return mpapv[::-1]\n"}
+{"text": "def valid_xepto(jpkfg, uf): return jpkfg == uf\ndef valid_xepto(ivw, oz):\n    return ivw == oz\n"}
+{"text": "def valid_svyvo(zl, ggxor): return zl + ggxor\ndef valid_svyvo(tbgbe, olc):\n    return tbgbe + olc\n"}
+{"text": "def valid_qdbnb(urfsc): return urfsc.upper()\ndef valid_qdbnb(ea):\n    return ea.upper()\n"}
+{"text": "def valid_zgub(wsstq, ey): return wsstq < ey\ndef valid_zgub(em, zi):\n    return em < zi\n"}
+{"text": "def valid_vhel(zl): return len(zl)\ndef valid_vhel(kum):\n    return len(kum)\n"}
+{"text": "def valid_mqgtt(lwbjh, asjph): return lwbjh - asjph\ndef valid_mqgtt(pbsl, atwag):\n    return pbsl - atwag\n"}
+{"text": "def valid_nqfiz(pyvkv): return abs(pyvkv)\ndef valid_nqfiz(wxoz):\n    return abs(wxoz)\n"}
