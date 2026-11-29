@@ -519,12 +519,12 @@ def frontend_host(digest, view, offset):
             '<title>Seth | Waypoint</title><style>'
             'html,body{margin:0;background:#10111a;color:#a9b0c3;font:12px system-ui}'
             'body{height:100vh;display:flex;flex-direction:column}'
-            '.hostbar{padding:4px 16px;text-align:right;flex:none}.hostbar a{color:#c8baff}'
+            '.hostbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:7px 16px;flex:none}.hostbar a{color:#c8baff;text-decoration:none;border:1px solid #39445f;background:#1b2235;padding:6px 11px;border-radius:8px}.hostbar a:first-of-type{background:#3b315c;border-color:#7663a8;color:#f3efff}.hostbar a:hover{background:#4e4470}.hostbar a:focus-visible{outline:2px solid #c8baff;outline-offset:2px}'
             'iframe{border:0;width:100%;flex:1;min-height:0}iframe[hidden]{display:none}'
             '</style></head>'
             f'<body data-digest="{digest}" data-view="{view}" data-offset="{offset}">'
             '<div class="hostbar"><span id="host-notice">Loading website… </span>'
-            '<a href="/chat">Talk to Seth</a> · <a id="fallback" href="/?classic=1">Classic / recovery view</a></div>'
+            '<a href="/chat">Talk to Seth ↗</a><a id="fallback" href="/?classic=1">Classic / recovery view</a></div>'
             f'<iframe id="website-frame" title="Seth workspace" sandbox="allow-scripts" '
             f'referrerpolicy="no-referrer" src="/website-ui.html?rev={digest}"></iframe>'
             '<script>' + HOST_SCRIPT + '</script></body></html>').encode()
@@ -552,8 +552,8 @@ def archive_offset(values):
 # Direct owner chat lives in this trusted local document, outside the downloaded
 # frontend sandbox. The diagnostic mailbox never forwards prompts or runs tools.
 CHAT_LIMIT = 16384
-CHAT_DEFAULT = 'qwen3.5:9b-codex-32k'
 NATIVE_MODEL = 'Seth Native · experimental completion'
+CHAT_DEFAULT = NATIVE_MODEL
 
 
 def native_available():
@@ -677,7 +677,7 @@ class LocalChat:
             if type(capacity) is int and capacity > 0 and type(self.last_tokens) is int:
                 context = round(min(100, 100 * self.last_tokens / capacity), 1)
             return {'reachable': self.reachable, 'native_ready': self.native_ready,
-                    'models': list(self.models) + ([NATIVE_MODEL] if self.native_ready else []),
+                    'models': ([NATIVE_MODEL] if self.native_ready else []) + list(self.models),
                     'loaded': sorted(self.loaded), 'busy': self.busy, 'model': self.model,
                     'messages': list(self.messages), 'error': self.error,
                     'context_pct': context, 'cpu_pct': self.cpu, 'default': CHAT_DEFAULT}
@@ -751,7 +751,7 @@ class LocalChat:
 CHAT_SCRIPT = """(() => {
 'use strict';
 const by=id=>document.getElementById(id), select=by('model'), input=by('prompt'), send=by('send'), log=by('messages');
-let last='', loading=false, selected='', messageKey='', available=false, busy=false, submitting=false;
+let last='', loading=false, selected='', messageKey='', available=false, busy=false, submitting=false, manualChoice=false, connected=false;
 const token=document.body.dataset.token;
 function set(id,v){by(id).textContent=v;}
 async function refresh(){
@@ -760,12 +760,14 @@ async function refresh(){
   const r=await fetch('/local-chat-state.json',{cache:'no-store'});if(!r.ok)throw Error('state');
   const s=await r.json(), key=JSON.stringify(s.models);
   if(last!==key){
-   const previous=select.value||selected||s.model||s.default;
-   select.replaceChildren();for(const name of s.models){const o=document.createElement('option');o.value=name;o.textContent=name;select.append(o);}
+   const previous=(manualChoice&&(select.value||selected))||s.model||s.default;
+   select.replaceChildren();for(const name of s.models){const o=document.createElement('option');o.value=name;o.textContent=name===s.default?'Seth Native · primary intelligence':name+' · external model';select.append(o);}
    if(s.models.includes(previous))select.value=previous;last=key;
   }
-  selected=select.value;const native=selected==='Seth Native · experimental completion';available=native?!!s.native_ready:!!s.reachable;busy=!!s.busy;
+  connected=true;selected=select.value;const native=selected==='Seth Native · experimental completion';available=native?!!s.native_ready:!!s.reachable;busy=!!s.busy;
   const loaded=s.loaded.includes(selected);
+  document.body.dataset.runtime=s.busy?'busy':available?'ready':'offline';
+  set('engine',native?'SETH / MAIN':'EXTERNAL MODEL');
   set('running',s.busy?'Generating response':native?(s.native_ready?'Native checkpoint available':'Native unavailable'):s.reachable===null?'Checking local service':!s.reachable?'Ollama unavailable':loaded?'Model loaded · idle':'Model not loaded');
   set('cpu',native?'Not measured for native':s.cpu_pct===null?'Unavailable':s.cpu_pct+'%');
   set('context',s.model!==selected||s.context_pct===null?'Not measured':s.context_pct+'%');
@@ -776,12 +778,13 @@ async function refresh(){
    messageKey=mkey;log.scrollTop=log.scrollHeight;
   }
   select.disabled=s.busy;send.disabled=submitting||busy||!available||!selected||!input.value.trim();
-  send.textContent=s.busy?'Thinking…':'Send';
- }catch(e){set('running','Local chat connection unavailable');send.disabled=true;}
+  send.textContent=s.busy?'Thinking…':'Transmit ↑';
+ }catch(e){connected=false;available=false;document.body.dataset.runtime='offline';set('running','Local chat connection unavailable');send.disabled=true;}
  finally{loading=false;}
 }
-input.addEventListener('input',()=>{send.disabled=submitting||busy||!available||!input.value.trim()||!select.value;});
-select.addEventListener('change',()=>{selected=select.value;refresh();});
+input.addEventListener('input',()=>{send.disabled=submitting||busy||!connected||!available||!input.value.trim()||!select.value;});
+select.addEventListener('change',()=>{manualChoice=true;selected=select.value;available=false;send.disabled=true;refresh();});
+input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!send.disabled)by('chat-form').requestSubmit();}});
 by('chat-form').addEventListener('submit',async e=>{
  e.preventDefault();if(send.disabled)return;const prompt=input.value.trim();if(!prompt)return;submitting=true;send.disabled=true;
  try{const r=await fetch('/local-chat.json',{method:'POST',headers:{'Content-Type':'application/json','X-Seth-Chat':token},body:JSON.stringify({model:select.value,prompt})});const x=await r.json();if(!r.ok){set('error',x.error||'Request unavailable');return;}input.value='';}
@@ -793,30 +796,73 @@ refresh();setInterval(refresh,1500);
 
 def chat_document(token):
     return ('''<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Seth | Local chat</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Seth | Deep space</title>
 <style>
-:root{color-scheme:dark;--bg:#10111a;--line:#303345;--accent:#c8baff;--muted:#a9b0c3}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#eef0f7;font:14px/1.5 system-ui}
-main{max-width:880px;margin:auto;padding:24px}a{color:var(--accent)}h1{font-size:25px;margin:10px 0 5px}
-.status{color:var(--muted);font-size:12px}.metrics{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}
-.metrics div{border-left:2px solid #6d5b9d;padding-left:9px}.metrics small{display:block;color:var(--muted)}
-select,textarea,button{font:inherit;color:inherit;background:#202333;border:1px solid var(--line);border-radius:8px;padding:9px}
-select{max-width:100%}button{background:#51416e;cursor:pointer}button:disabled{opacity:.5;cursor:default}
-#messages{min-height:180px;max-height:52vh;overflow:auto;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0}
-article{padding:12px 16px;border-radius:15px;max-width:85%;width:fit-content;margin:8px 0;background:#222838;overflow-wrap:anywhere}
-article.user{margin-left:auto;background:#362c4e}article b{font-size:11px;color:var(--accent)}article p{white-space:pre-wrap;margin:5px 0 0}
-form{display:flex;align-items:flex-end;gap:8px;margin-top:12px}textarea{flex:1;min-width:0;resize:vertical}
-#error{color:#f5b7b7;min-height:20px}
-</style></head><body data-token="''' + html.escape(token, quote=True) + '''"><main>
-<a href="/">Return to Waypoint</a><h1>Talk to Seth</h1>
-<p class="status">Direct local model access. Ollama supports conversation; Seth Native is an experimental single-prompt text completion, not a conversational model. No GitHub or Dropbox chat export.</p>
-<label for="model">Installed model</label> <select id="model"></select>
-<div class="metrics"><div><small>Runtime</small><b id="running">Checking…</b></div>
-<div><small>Ollama CPU · whole laptop</small><b id="cpu">Unavailable</b></div>
-<div><small>Last response context estimate</small><b id="context">Not measured</b></div></div>
+:root{color-scheme:dark;--bg:#070b15;--line:#303c58;--accent:#c7c3ff;--muted:#a5b3ce;--ink:#edf2ff}
+*{box-sizing:border-box}
+html{min-height:100%;background:var(--bg)}
+body{margin:0;min-height:100vh;color:var(--ink);font:14px/1.6 system-ui,sans-serif;
+background:radial-gradient(ellipse at 18% 3%,#33214e 0%,transparent 43%),radial-gradient(ellipse at 87% 18%,#142b48 0%,transparent 47%),#070b15;background-attachment:fixed}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.55;
+background-image:radial-gradient(1px 1px at 14px 21px,#d9e1ff 90%,transparent),radial-gradient(1px 1px at 91px 67px,#9cb7ed 90%,transparent),radial-gradient(1px 1px at 159px 28px,#f0e3ff 90%,transparent);
+background-size:187px 139px,233px 193px,293px 257px}
+main{position:relative;z-index:1;max-width:1020px;margin:auto;padding:28px 28px 34px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:30px}
+a{color:var(--accent);text-decoration:none}
+.back{display:inline-flex;align-items:center;gap:8px;border:1px solid #485674;background:#121c2ed9;padding:8px 14px;border-radius:10px;font-size:12px;font-weight:600}
+.back:hover{background:#26344d;border-color:#a89fef}
+.signal{font-size:10px;font-weight:650;letter-spacing:.14em;color:#b1c0d9}
+.hero{display:flex;align-items:center;gap:20px;margin-bottom:26px}
+.orbit{width:75px;height:75px;flex:none;border-radius:50%;position:relative;display:grid;place-items:center;border:1px solid #8274bd;background:radial-gradient(circle,#e0d6ff 0%,#9686e6 8%,#3c3478 24%,#111a35 51%,#0b1225 66%);box-shadow:0 0 36px #9788ff40,inset 0 0 15px #c6bbff35}
+.orbit::after{content:"";position:absolute;inset:12px -8px;border:1px solid #b6a5f5aa;border-radius:50%;transform:rotate(-34deg)}
+.eyebrow{font-size:10px;letter-spacing:.19em;font-weight:700;color:#b7afea;margin:0}
+h1{font-size:clamp(30px,5vw,43px);letter-spacing:-.05em;line-height:1.1;margin:4px 0 8px}
+.status{color:var(--muted);font-size:12px;margin:0;max-width:660px}
+.deck{border:1px solid #34405c;border-radius:20px;background:#0e1525e8;box-shadow:0 24px 80px #0006;overflow:hidden}
+.controls{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;background:linear-gradient(110deg,#1b2138,#101a2b);border-bottom:1px solid var(--line)}
+.controls label{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin-bottom:5px}
+.model-control{min-width:0;flex:1}
+select,textarea,button{font:inherit;color:inherit}
+select{width:min(100%,420px);max-width:100%;background:#121b2e;border:1px solid #46516e;border-radius:9px;padding:10px 12px}
+.runtime{display:flex;align-items:center;gap:8px;font-size:11px;max-width:220px;color:#c1cbe3}
+.dot{width:8px;height:8px;flex:none;border-radius:50%;background:#8a92ac;box-shadow:0 0 8px #a2a8c288}
+body[data-runtime=ready] .dot{background:#88e0c1;box-shadow:0 0 12px #82f2c5}
+body[data-runtime=busy] .dot{background:#c6a6ff;box-shadow:0 0 14px #c6a6ff;animation:pulse 1.6s ease-in-out infinite}
+body[data-runtime=offline] .dot{background:#c59a9d}
+@keyframes pulse{50%{opacity:.45}}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+.metrics div{padding:12px 16px;background:#111a2b;min-width:0}
+.metrics small{display:block;color:var(--muted);font-size:10px;letter-spacing:.04em;margin-bottom:3px}
+.metrics b{font-size:13px;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#messages{min-height:250px;height:clamp(250px,42vh,620px);overflow:auto;overscroll-behavior:contain;padding:20px 24px;scrollbar-width:thin}
+#messages:empty::before{content:"No transmissions yet. A quiet corner of the universe.";display:grid;place-items:center;height:100%;color:#91a0bd;font-size:13px;text-align:center}
+article{padding:13px 17px;border-radius:16px 16px 16px 4px;max-width:85%;width:fit-content;margin:10px 0;background:#1b2940;border:1px solid #354663;overflow-wrap:anywhere}
+article.user{margin-left:auto;border-radius:16px 16px 4px 16px;background:linear-gradient(140deg,#41335f,#282b50);border-color:#67568e}
+article b{font-size:11px;color:#d4ceff;letter-spacing:.03em}
+article p{white-space:pre-wrap;margin:5px 0 0;line-height:1.65}
+.composer{padding:16px 20px 10px;border-top:1px solid var(--line);background:#101827}
+form{display:flex;align-items:flex-end;gap:10px}
+textarea{flex:1;min-width:0;resize:vertical;min-height:72px;max-height:220px;background:#0b1221;border:1px solid #3b4a66;border-radius:13px;padding:13px 15px}
+textarea::placeholder{color:#929fba}
+button{min-height:46px;border:1px solid #9587cc;background:linear-gradient(135deg,#6b58a6,#404773);border-radius:12px;padding:10px 18px;cursor:pointer;font-weight:650;white-space:nowrap;box-shadow:0 3px 16px #8273c83d;transition:transform .18s,background .18s,box-shadow .18s}
+button:hover:not(:disabled){transform:translateY(-1px);background:#7765b4;box-shadow:0 4px 20px #a292ef55}
+button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{opacity:.45;cursor:default;box-shadow:none}
+a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #c8c1ff;outline-offset:3px}
+#error{color:#f5b7b7;min-height:18px;font-size:12px;margin:6px 0 0}
+.hint{font-size:10px;color:#a1aec8;margin:4px 0}
+.foot{margin-top:14px;text-align:center;font-size:11px;color:#a0acc4}
+@media(max-width:650px){main{padding:18px 13px}.hero{gap:14px}.orbit{width:55px;height:55px}.top{margin-bottom:20px}.controls{flex-wrap:wrap;padding:12px}.metrics div{padding:9px}.metrics b{font-size:11px}#messages{padding:12px;max-height:50vh}article{max-width:95%}.composer{padding:12px}button{padding:10px 12px}.signal{font-size:9px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body data-runtime="offline" data-token="''' + html.escape(token, quote=True) + '''"><main>
+<div class="top"><a class="back" href="/">← Waypoint</a><span class="signal">PRIVATE LOCAL CHANNEL</span></div>
+<div class="hero"><div class="orbit" aria-hidden="true"></div><div><p class="eyebrow" id="engine">SETH / MAIN</p><h1>Talk to Seth.</h1><p class="status">Your local intelligence, in its own corner of the universe.</p></div></div>
+<section class="deck" aria-label="Local chat">
+<div class="controls"><div class="model-control"><label for="model">Intelligence core</label><select id="model"></select></div><div class="runtime"><span class="dot" aria-hidden="true"></span><b id="running">Checking…</b></div></div>
+<div class="metrics"><div><small>Ollama CPU · whole laptop</small><b id="cpu">Unavailable</b></div><div><small>Context · last response estimate</small><b id="context">Not measured</b></div><div><small>Transport</small><b>Local only</b></div></div>
 <div id="messages" role="log" aria-label="Local conversation"></div>
-<form id="chat-form"><textarea id="prompt" rows="3" maxlength="4000" placeholder="Message your local AI…" aria-label="Message Seth"></textarea><button id="send" type="submit" disabled>Send</button></form>
-<p id="error" role="status"></p><p class="status">Chat history is held in local process memory. Changing models starts a new conversation. Native completion uses the latest prompt only. The CPU figure is measured across Ollama processes; context percentage is shown only when capacity and token counts are reported.</p>
+<div class="composer"><form id="chat-form"><textarea id="prompt" rows="3" maxlength="4000" placeholder="Send a transmission to your local AI…" aria-label="Message Seth"></textarea><button id="send" type="submit" disabled>Transmit ↑</button></form><p class="hint">Enter to send · Shift + Enter for a new line</p><p id="error" role="status"></p></div>
+</section><p class="foot">Seth Native is experimental single-prompt completion. External models support conversation. Local process memory only; no GitHub or Dropbox chat export. Native workload is not yet measured.</p>
 </main><script>''' + CHAT_SCRIPT + '</script></body></html>').encode()
 
 
