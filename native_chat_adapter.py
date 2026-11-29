@@ -16,6 +16,7 @@ LIMIT = 4096
 TIMEOUT = 45
 LOCK = threading.Lock()
 MODEL = 'seth-native-experimental'
+from synthesis65 import describe, GRAMMAR
 PATTERN = re.compile(r'(?:write|create|generate) (?:a )?(?:python )?function ([A-Za-z_]\w*)\(([^\r\n()]*)\) (?:that|to) ([^\r\n]{1,180})', re.I | re.ASCII)
 
 
@@ -32,7 +33,8 @@ def workshop():
 
 def status():
     return {'model': MODEL, 'available': workshop() is not None, 'busy': LOCK.locked(),
-            'scope': 'Experimental Python code suggestions; not general conversation',
+            'scope': 'Experimental neural and symbolic Python suggestions; not general conversation',
+            'symbolic_available': True,
             'activation': 'Explicit local SETH_NATIVE_CHAT_DIR configuration required'}
 
 
@@ -54,11 +56,26 @@ def prompt_for(message):
     return '# ' + description + '\ndef ' + name + '(' + args + '):\n' + ('' if body else '    return ')
 
 
+def symbolic_for(message):
+    match = PATTERN.fullmatch(message.strip().rstrip('.'))
+    if match:
+        name, args, description = match.groups()
+        grammar = GRAMMAR.fullmatch(description.strip())
+        if grammar is None or args.strip() != grammar.group('arg'):
+            return None
+        return describe(description, name)
+    return describe(message)
+
+
 def reply(message):
     if not isinstance(message, str) or not message.strip() or len(message.encode('utf-8')) > LIMIT or '\x00' in message:
         return result('invalid', 'Send a nonempty message of at most 4096 UTF-8 bytes.')
     if message.strip().lower().rstrip('!.?') in {'hello', 'hi', 'hey', 'hello seth', 'hi seth', 'who are you'}:
         return result('interface', 'Hello! This is the native Seth interface. I can request Python code suggestions from the local experimental brain.', neural=False)
+    symbolic = symbolic_for(message)
+    if symbolic is not None:
+        return result('suggestion', symbolic['code'], method='symbolic65',
+                      neural=False, syntax_only=True, program=symbolic['program'])
     prompt = prompt_for(message)
     if prompt is None:
         return result('unsupported', 'Native Seth cannot reliably answer general chat yet. For coding, use: write a function f(x, y) that sum of x and y. General chat can use your separately labeled Qwen model.', neural=False)
