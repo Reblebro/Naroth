@@ -12,6 +12,7 @@ import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
 
 LIMIT = 65536
 KEEP = 1000
@@ -132,28 +133,159 @@ def activity_rows():
         return []
     try:
         with contextlib.closing(sqlite3.connect(p.resolve().as_uri()+'?mode=ro', uri=True, timeout=1)) as db:
-            rows = db.execute('SELECT bucket,samples,changes,snapshot,last_seen FROM slots ORDER BY bucket DESC LIMIT 48').fetchall()
-        import activity_monitor
-        return [activity_monitor.describe(r) for r in rows]
+            rows = db.execute('SELECT bucket,samples,changes,snapshot,last_seen FROM slots ORDER BY bucket DESC LIMIT 672').fetchall()
+        return rows
     except (OSError, sqlite3.Error, ValueError, KeyError, TypeError):
         return []
+
+
+def hourly_activity(rows):
+    """Combine existing half-hour observations without inventing missing samples."""
+    from activity_monitor import FILES, describe
+    hours = {}
+    for row in rows:
+        try:
+            bucket, samples, changes, snapshot, seen = row
+            if type(bucket) is not int or type(samples) is not int or samples < 1:
+                continue
+            counts = json.loads(changes)
+            if not isinstance(counts, dict):
+                continue
+            # describe validates the expected report entries and formats the evidence.
+            detail = describe(row)
+            local = datetime.fromtimestamp(bucket).astimezone()
+            key = bucket - local.minute * 60 - local.second
+            counts = {name: counts[name] for name in FILES
+                      if type(counts.get(name)) is int and counts[name] >= 0}
+        except (ValueError, TypeError, KeyError, OSError, OverflowError, AttributeError, RecursionError):
+            continue
+        hour = hours.setdefault(key, {'start': key, 'samples': 0, 'changes': {}, 'slots': []})
+        hour['samples'] += samples
+        for name, count in counts.items():
+            hour['changes'][name] = hour['changes'].get(name, 0) + count
+        hour['slots'].append((bucket, detail))
+    for hour in hours.values():
+        hour['slots'].sort()
+    return sorted(hours.values(), key=lambda h: h['start'], reverse=True)
+
+
+CSS = '''
+:root{color-scheme:dark;--bg:#10111a;--panel:#191d2a;--line:#34354a;--muted:#bfc7d8;--accent:#c6b6ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#e6e8f0;font:16px system-ui}
+a{color:var(--accent)}a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.shell{max-width:1420px;margin:auto;padding:24px 32px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-bottom:24px}
+h1{font-size:26px;margin:0 0 14px}h2{font-size:12px;color:#b6b9c8;font-weight:normal}
+nav{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px}
+nav a[aria-current=page]{color:#fff;text-decoration:none;font-weight:650;border-bottom:2px solid var(--accent)}
+.lcs{font-size:11px;line-height:1.55;color:var(--muted);max-width:370px;text-align:right}
+.lcs h2{font-size:11px;margin:0 0 4px;letter-spacing:.06em}
+.lcs dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;margin:0}
+.lcs dt{color:#d0c4ff}.lcs dd{margin:0;overflow-wrap:anywhere}.lcs small{display:block;margin-top:5px;font-size:10px}
+.mailbox{max-width:760px;margin:auto}summary{cursor:pointer;color:var(--accent);padding:8px}
+article{padding:14px 18px;margin:12px 0;border-radius:16px;max-width:86%;overflow-wrap:anywhere}
+article b{font-size:13px;color:#d0c4ff;letter-spacing:.03em}article p{white-space:pre-wrap;margin:8px 0 0}
+.incoming{margin-left:auto;background:#342b50}.reply{background:#232a39}
+.status{color:var(--muted);font-size:14px}
+.activity{display:grid;grid-template-columns:minmax(200px,290px) minmax(0,1fr);border:1px solid var(--line);border-radius:16px;overflow:hidden;min-height:55vh}
+.threads{border-right:1px solid var(--line);padding:12px;background:#151722;max-height:72vh;overflow:auto}
+.threads h2{margin:4px 6px 12px}.thread{display:block;padding:12px 14px;margin-bottom:6px;border-radius:12px;text-decoration:none;background:var(--panel);color:#e6e8f0;border:1px solid transparent}
+.thread:hover{border-color:var(--line)}.thread[aria-current=true]{background:#342b50;border-color:#7263ad}
+.thread-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.thread-head b{font-size:14px}.thread-head time{font-size:14px;color:#d0c4ff}
+.thread small{display:block;font-size:12px;margin-top:5px;color:var(--muted)}
+.thread-detail{padding:24px;min-width:0}.thread-detail h2{font-size:22px;color:#e6e8f0;margin:0 0 6px;font-weight:650}
+.hour-stats{display:flex;flex-wrap:wrap;gap:12px 24px;font-size:14px;margin:18px 0}
+.slot{padding:14px 18px;border-radius:14px;background:#232a39;margin:12px 0;overflow-wrap:anywhere}
+.slot h3{font-size:13px;color:#d0c4ff;margin:0 0 8px}.slot p{white-space:pre-wrap;margin:0;font-size:14px;line-height:1.5}
+@media(max-width:760px){.shell{padding:16px}header{flex-wrap:wrap;gap:16px}.lcs{text-align:left;max-width:100%}.activity{grid-template-columns:1fr}.threads{max-height:36vh;border-right:0;border-bottom:1px solid var(--line)}.thread-detail{padding:16px}}
+'''
+
+
+def page_header(health, active):
+    esc = lambda v: html.escape(str(v))
+    links = []
+    for label, href, key in [('Mailbox', '/', 'mailbox'), ('Paused mailbox', '/?history=1', 'paused'),
+                             ('Activity history', '/activity', 'activity')]:
+        current = ' aria-current="page"' if active == key else ''
+        links.append(f'<a href="{href}"{current}>{label}</a>')
+    indicators = ''.join('<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>'
+                         for k, v in (health or {}).items())
+    return ('<header><div><h1>SETH / Waypoint workspace</h1><nav aria-label="Workspace">'
+            + ''.join(links) + '</nav></div><aside class="lcs" aria-label="Local connection status">'
+            + '<h2>LOCAL CONNECTION STATUS</h2><dl>' + indicators
+            + '</dl>' + ('' if indicators else '<span>Local status not available yet.</span>')
+            + '<small>Local checks only; remote delivery is not verified here.</small></aside></header>')
+
+
+def page(content, health, active, live):
+    return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            + ('<meta http-equiv="refresh" content="10">' if live else '')
+            + '<title>Seth | Waypoint workspace</title><style>' + CSS
+            + '</style></head><body><div class="shell">' + page_header(health, active)
+            + content + '</div></body></html>').encode()
 
 
 def render(rows, status, health=None, activities=None, live=True):
     esc = lambda v: html.escape(str(v))
     blocks = []
     for index, row in enumerate(rows):
-        if index: blocks.append('<details><summary>Earlier exchange</summary>')
+        if index:
+            blocks.append('<details><summary>Earlier exchange</summary>')
         stamp = datetime.fromtimestamp(row['observed']).astimezone().strftime('%b %d %I:%M:%S %p %Z')
         blocks.append('<h2>' + esc(stamp) + ' · observed locally</h2>')
         for sender, body in row['messages']:
             cls = 'incoming' if sender == 'GitHub inbox note' else 'reply'
             blocks.append(f'<article class="{cls}"><b>{esc(sender)}</b><p>{esc(body)}</p></article>')
-        if index: blocks.append('</details>')
-    indicators = ''.join('<li><b>' + esc(k) + '</b>: ' + esc(v) + '</li>' for k, v in (health or {}).items())
-    summaries = ''.join('<details><summary>' + esc(x.splitlines()[0]) + '</summary><p style="white-space:pre-wrap">' + esc(x) + '</p></details>' for x in (activities or []) if x)
-    panels = '<section><h2>LOCAL CONNECTION STATUS</h2><ul>' + indicators + '</ul><p class="status">Local checks only; remote receipt delivery must be verified separately.</p></section><section><h2>30-MINUTE ACTIVITY HISTORY</h2>' + (summaries or '<p>No activity samples yet.</p>') + '</section>'
-    return ('''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">''' + ('<meta http-equiv="refresh" content="10">' if live else '') + '''<title>Seth | Collaboration room</title><style>body{margin:0;background:#10111a;color:#e6e8f0;font:16px system-ui}section{border:1px solid #34354a;border-radius:12px;margin:14px 0;padding:12px 16px}summary{cursor:pointer;color:#c6b6ff;padding:8px}a{color:#c6b6ff}article b{letter-spacing:.03em}main{max-width:760px;margin:auto;padding:24px}h1{font-size:26px}h2{font-size:12px;color:#b6b9c8;font-weight:normal}article{padding:14px 18px;margin:12px 0;border-radius:16px;max-width:86%;overflow-wrap:anywhere}article p{white-space:pre-wrap;margin:8px 0 0}.incoming{margin-left:auto;background:#342b50}.reply{background:#232a39}.status{color:#bfc7d8;font-size:14px}b{font-size:13px;color:#d0c4ff}</style><main><h1>SETH / Waypoint workspace</h1><p><a href="/">Live view</a> · <a href="/?history=1">Pause refresh / browse history</a></p><p class="status">''' + esc(status) + '''</p><p class="status">Latest exchange first. Live view refreshes every 10 seconds. Diagnostic reviews are rule-based; notes are not model conversations.</p>''' + panels + '<h2>MAILBOX HISTORY</h2>' + (''.join(blocks) or '<p>No receipts recorded yet.</p>') + '</main></html>').encode()
+        if index:
+            blocks.append('</details>')
+    content = ('<main class="mailbox"><p class="status">' + esc(status)
+               + '</p><p class="status">Latest exchange first. Live view refreshes every 10 seconds. '
+                 'Diagnostic reviews are rule-based; notes are not model conversations.</p>'
+                 '<h2>MAILBOX HISTORY</h2>'
+               + (''.join(blocks) or '<p>No receipts recorded yet.</p>') + '</main>')
+    return page(content, health, 'mailbox' if live else 'paused', live)
+
+
+def render_activity(rows, health=None, selected=None):
+    esc = lambda v: html.escape(str(v))
+    hours = hourly_activity(rows)
+    chosen = next((h for h in hours if h['start'] == selected), None) if selected is not None else (hours[0] if hours else None)
+    threads = ['<h2>HOURLY HISTORY</h2>']
+    for hour in hours:
+        key = hour['start']
+        stamp = datetime.fromtimestamp(key).astimezone()
+        current = ' aria-current="true"' if hour is chosen else ''
+        count = sum(hour['changes'].values())
+        threads.append(f'<a class="thread" href="/activity?hour={key}"{current}>'
+                       f'<span class="thread-head"><b>{stamp:%m/%d/%y}</b><time>{stamp:%H.%M}</time></span>'
+                       f'<small>{hour["samples"]} samples · {count} changes · {len(hour["slots"])}/2 intervals</small></a>')
+    if not hours:
+        threads.append('<p class="status">No activity samples yet.</p>')
+    detail = ['<a href="/activity">Latest hour / live view</a>']
+    if chosen:
+        begin = datetime.fromtimestamp(chosen['start']).astimezone()
+        end = datetime.fromtimestamp(chosen['start'] + 3600).astimezone()
+        detail.append(f'<h2>{begin:%m/%d/%y} · {begin:%H.%M} to {end:%H.%M}</h2>')
+        detail.append(f'<p class="status">{esc(begin.tzname())} to {esc(end.tzname())} · observed locally</p>')
+        detail.append(f'<div class="hour-stats"><span>{chosen["samples"]} observed samples</span>'
+                      f'<span>{sum(chosen["changes"].values())} report changes</span>'
+                      f'<span>{len(chosen["slots"])}/2 half-hour intervals recorded</span></div>')
+        if len(chosen['slots']) < 2:
+            detail.append('<p class="status">Partial hour: an interval is not yet recorded. No missing activity is inferred.</p>')
+        changes = ', '.join(f'{name[:-5]} ({count})' for name, count in sorted(chosen['changes'].items()))
+        detail.append('<p class="status">Report changes: ' + esc(changes or 'none observed') + '</p>')
+        for bucket, body in chosen['slots']:
+            stamp = datetime.fromtimestamp(bucket).astimezone()
+            _, _, evidence = body.partition('\n\n')
+            detail.append(f'<section class="slot"><h3>{stamp:%H.%M} · checkpoint</h3><p>{esc(evidence)}</p></section>')
+    else:
+        detail.append('<p class="status">' + ('Selected hour is not available.' if selected is not None else 'No observations recorded yet.') + '</p>')
+    detail.append('<p class="status">Report evidence only. Samples and changes do not measure work time or completed upgrades.</p>')
+    return page('<main class="activity"><nav class="threads" aria-label="Hourly history" style="display:block">'
+                + ''.join(threads) + '</nav><section class="thread-detail">'
+                + ''.join(detail) + '</section></main>', health, 'activity', selected is None)
 
 
 def serve(folder, path, port):
@@ -165,15 +297,27 @@ def serve(folder, path, port):
             valid = {f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'}
             if self.headers.get('Host') not in valid:
                 self.send_error(403); return
-            if self.path.partition('?')[0] not in ('/', '/history.json', '/status.json'):
+            if self.path.partition('?')[0] not in ('/', '/activity', '/history.json', '/status.json'):
                 self.send_error(404); return
-            rows = history(path)
-            route = self.path.partition('?')[0]
-            is_json = route != '/'
+            route, _, query = self.path.partition('?')
+            is_json = route in ('/history.json', '/status.json')
             data = {'status': state['status'], 'health': state['health']}
             if route == '/history.json':
-                data['history'] = rows
-            body = json.dumps(data).encode() if is_json else render(rows, state['status'], state['health'], activity_rows(), live=self.path.partition('?')[2] != 'history=1')
+                data['history'] = history(path)
+            if is_json:
+                body = json.dumps(data).encode()
+            elif route == '/activity':
+                try:
+                    values = parse_qs(query, keep_blank_values=True, max_num_fields=8)
+                    raw = values.get('hour', [None])
+                    if len(raw) != 1 or (raw[0] is not None and (not raw[0].isascii() or not raw[0].isdigit() or len(raw[0]) > 12)):
+                        raise ValueError('invalid hour')
+                    selected = int(raw[0]) if raw[0] is not None else None
+                except ValueError:
+                    self.send_error(400); return
+                body = render_activity(activity_rows(), state['health'], selected)
+            else:
+                body = render(history(path), state['status'], state['health'], live=query != 'history=1')
             self.send_response(200)
             self.send_header('Content-Type', 'application/json; charset=utf-8' if is_json else 'text/html; charset=utf-8')
             self.send_header('Content-Length', str(len(body)))
