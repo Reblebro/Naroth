@@ -118,8 +118,23 @@ def stage_source(commit, target):
         raise ValueError('invalid commit')
     if target.is_symlink():
         raise ValueError('unexpected symlink')
-    if target.is_file() and zipfile.is_zipfile(target):
-        return 'already staged'
+    receipt = target.with_name(target.name + '.verified.json')
+    if receipt.is_symlink():
+        raise ValueError('unexpected receipt symlink')
+    # A ZIP signature alone cannot bind a cached archive to the requested commit.
+    # This local receipt detects accidental corruption, not a malicious local user.
+    try:
+        if target.is_file() and receipt.is_file() and receipt.stat().st_size <= 4096:
+            data = json.loads(receipt.read_text(encoding='utf-8'))
+            if (type(data) is dict and data.get('commit') == commit
+                    and type(data.get('size')) is int
+                    and 0 < data['size'] <= MAX
+                    and target.stat().st_size == data['size']
+                    and data.get('sha256') == digest(target)
+                    and zipfile.is_zipfile(target)):
+                return 'already staged'
+    except (OSError, ValueError, UnicodeError, RecursionError):
+        pass  # Missing or invalid cache metadata requires a fresh Git fetch.
     env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
     env.update(GIT_TERMINAL_PROMPT='0', GIT_CONFIG_NOSYSTEM='1',
                GIT_CONFIG_GLOBAL=os.devnull)
@@ -149,7 +164,9 @@ def stage_source(commit, target):
                 stdout=f, stderr=subprocess.PIPE, preexec_fn=limit)
         if not 0 < tmp.stat().st_size <= MAX or not zipfile.is_zipfile(tmp):
             raise ValueError('invalid source archive')
+        verified = {'commit': commit, 'size': tmp.stat().st_size, 'sha256': digest(tmp)}
         os.replace(tmp, target)
+        atomic_json(receipt, verified)
     return 'downloaded via Git'
 
 

@@ -1,12 +1,12 @@
 # Seth
 
-**True Seth Native v0.51 — Persistent Correspondence**
+**Seth main — v0.66 verification source baseline**
 
 Seth is an experimental local AI and project-assistance system. Its native models, Waypoint knowledge tools, static code analysis and diagnostic readers run on the owner's computer.
 
 ## Downloads
 
-See [Releases](https://github.com/Reblebro/Seth/releases) for published packages. The v0.51 collaboration source is on the main branch. A commit is not a GitHub Release.
+See [Releases](https://github.com/Reblebro/Seth/releases) for published packages. The packaged release and current main source may differ. A commit is not a GitHub Release. The update announcement is in [update-channel.json](collaboration/update-channel.json).
 
 ## What Seth can do
 
@@ -46,6 +46,12 @@ python3 collaboration_mailbox.py --destination "$HOME/Dropbox/Seth-Bridge"
 ```
 
 Existing user-level systemd mailbox timers can continue polling the updated worker. A downloaded ZIP does not configure systemd or authenticate accounts automatically. Scheduled ChatGPT reviews are separate from Seth.
+
+## Automatic verification
+
+The [brain regression workflow](.github/workflows/seth-regression.yml) runs on main pushes and pull requests. The local verification timer is separately installed using `setup_verification.sh`; it checks a fixed brain regression bundle and loopback website pages. Results are written to `~/.local/share/seth-updates/verification.json`. This is not a live inference test.
+
+`setup_updates.sh` installs the download-only update timer. Source snapshots are fetched at the announced Git commit; a local commit, size and SHA-256 receipt detects accidental cache corruption before reuse. This receipt is not an independent publisher signature. Updates are staged, not automatically executed or activated.
 
 ## Development
 

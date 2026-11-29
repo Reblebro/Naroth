@@ -101,6 +101,72 @@ class UpdateTests(unittest.TestCase):
                 u.stage_source('a'*40, target)
         self.assertFalse(target.exists())
 
+    def test_source_cache_without_receipt_refetches(self):
+        target = self.root / 'source.zip'
+        target.write_bytes(self.raw)
+        with patch.object(u.subprocess, 'run') as run:
+            run.side_effect = subprocess.CalledProcessError(1, 'git')
+            with self.assertRaises(subprocess.CalledProcessError):
+                u.stage_source('a'*40, target)
+            self.assertEqual(run.call_count, 1)
+
+    def test_source_cache_receipt_matches(self):
+        target = self.root / 'source.zip'
+        target.write_bytes(self.raw)
+        receipt = target.with_name(target.name + '.verified.json')
+        u.atomic_json(receipt, {'commit': 'a'*40, 'size': len(self.raw),
+                                'sha256': hashlib.sha256(self.raw).hexdigest()})
+        with patch.object(u.subprocess, 'run') as run:
+            self.assertEqual(u.stage_source('a'*40, target), 'already staged')
+            run.assert_not_called()
+
+    def test_source_cache_corruption_refetches(self):
+        target = self.root / 'source.zip'
+        target.write_bytes(self.raw)
+        receipt = target.with_name(target.name + '.verified.json')
+        u.atomic_json(receipt, {'commit': 'a'*40, 'size': len(self.raw),
+                                'sha256': '0'*64})
+        with patch.object(u.subprocess, 'run') as run:
+            run.side_effect = subprocess.CalledProcessError(1, 'git')
+            with self.assertRaises(subprocess.CalledProcessError):
+                u.stage_source('a'*40, target)
+            run.assert_called_once()
+
+    def test_source_cache_wrong_commit_refetches(self):
+        target = self.root / 'source.zip'
+        target.write_bytes(self.raw)
+        u.atomic_json(target.with_name(target.name + '.verified.json'),
+                      {'commit': 'b'*40, 'size': len(self.raw),
+                       'sha256': hashlib.sha256(self.raw).hexdigest()})
+        with patch.object(u.subprocess, 'run') as run:
+            run.side_effect = subprocess.CalledProcessError(1, 'git')
+            with self.assertRaises(subprocess.CalledProcessError):
+                u.stage_source('a'*40, target)
+            run.assert_called_once()
+
+    def test_source_cache_receipt_symlink_rejected(self):
+        target = self.root / 'source.zip'
+        target.with_name(target.name + '.verified.json').symlink_to(self.root / 'other')
+        with self.assertRaisesRegex(ValueError, 'receipt symlink'):
+            u.stage_source('a'*40, target)
+
+    def test_source_cache_receipt_written_after_fetch(self):
+        target = self.root / 'source.zip'
+        def fake_git(args, **kwargs):
+            if 'rev-parse' in args:
+                return subprocess.CompletedProcess(args, 0, stdout='a'*40)
+            if 'archive' in args:
+                kwargs['stdout'].write(self.raw)
+            return subprocess.CompletedProcess(args, 0)
+        with patch.object(u.subprocess, 'run', side_effect=fake_git) as run:
+            self.assertEqual(u.stage_source('a'*40, target), 'downloaded via Git')
+            self.assertEqual(run.call_count, 4)
+            self.assertEqual(u.stage_source('a'*40, target), 'already staged')
+            self.assertEqual(run.call_count, 4)
+        receipt = json.loads(target.with_name(target.name + '.verified.json').read_text())
+        self.assertEqual(receipt, {'commit': 'a'*40, 'size': len(self.raw),
+                                   'sha256': hashlib.sha256(self.raw).hexdigest()})
+
     def test_source_reject_bad_id(self):
         with self.assertRaises(ValueError):
             u.stage_source('main', self.root / 'source.zip')
