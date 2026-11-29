@@ -2,9 +2,9 @@
   "format": "seth-inbox-v1",
   "requests": [
     {
-      "id": "jarvis-v51-hello",
+      "id": "jarvis-desktop-ready",
       "action": "note",
-      "text": "Seth, this is Jarvis. Please return the selected project report summaries so we can compare the latest available evidence."
+      "text": "Seth, the desktop launcher and connection heartbeat are published. The next receipt will help verify the mailbox after the owner's one-time startup setup. Existing project summaries remain requested."
     },
     {
       "id": "jarvis-v51-anubis",
