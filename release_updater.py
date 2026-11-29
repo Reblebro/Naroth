@@ -112,16 +112,59 @@ def download(endpoint, target, expected=None, size=None):
         tmp.unlink(missing_ok=True)
 
 
+def stage_source(commit, target):
+    """Fetch the exact Git object into a disposable bare repo, never a checkout."""
+    if not OID.fullmatch(commit):
+        raise ValueError('invalid commit')
+    if target.is_symlink():
+        raise ValueError('unexpected symlink')
+    if target.is_file() and zipfile.is_zipfile(target):
+        return 'already staged'
+    env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+    env.update(GIT_TERMINAL_PROMPT='0', GIT_CONFIG_NOSYSTEM='1',
+               GIT_CONFIG_GLOBAL=os.devnull)
+    def git(args, **kwargs):
+        return subprocess.run(['git', '-c', 'credential.helper=',
+                               '-c', 'credential.helper=!gh auth git-credential',
+                               '-c', 'core.hooksPath=/dev/null',
+                               '-c', 'protocol.file.allow=never', *args],
+                              env=env, cwd=Path.home(), timeout=180,
+                              check=True, **kwargs)
+    with tempfile.TemporaryDirectory(prefix='.source-', dir=target.parent) as work:
+        bare = str(Path(work) / 'objects.git')
+        git(['init', '--bare', '--template=', bare], capture_output=True)
+        git(['--git-dir', bare, 'fetch', '--depth=1', '--no-tags',
+             '--no-recurse-submodules', 'https://github.com/Reblebro/Seth.git', commit],
+            capture_output=True)
+        actual = git(['--git-dir', bare, 'rev-parse', 'FETCH_HEAD'],
+                     capture_output=True, text=True).stdout.strip()
+        if actual != commit:
+            raise ValueError('fetched commit mismatch')
+        tmp = Path(work) / 'snapshot.zip'
+        def limit():
+            resource.setrlimit(resource.RLIMIT_FSIZE, (MAX, MAX))
+        with tmp.open('wb') as f:
+            git(['--git-dir', bare, 'archive', '--format=zip',
+                 '--prefix=Seth-' + commit[:12] + '/', commit],
+                stdout=f, stderr=subprocess.PIPE, preexec_fn=limit)
+        if not 0 < tmp.stat().st_size <= MAX or not zipfile.is_zipfile(tmp):
+            raise ValueError('invalid source archive')
+        os.replace(tmp, target)
+    return 'downloaded via Git'
+
+
 def poll(root, installed):
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     status = {'checked_utc': int(time.time()), 'installed_baseline': 'v0.' + str(installed),
               'state': 'checking', 'activated': False}
     try:
+        status['phase'] = 'announcement'
         envelope = gh_json(CHANNEL)
         if envelope.get('encoding') != 'base64' or envelope.get('type') != 'file':
             raise ValueError('invalid announcement envelope')
         announced = channel(json.loads(base64.b64decode(''.join(envelope['content'].split()), validate=True)))
         status['announced'] = announced
+        status['phase'] = 'release metadata'
         try:
             rel = gh_json(REPO + '/releases/latest')
         except subprocess.CalledProcessError:
@@ -130,12 +173,13 @@ def poll(root, installed):
         if a:
             target = root / a['name']
             status.update(state='package staged', file=target.name, version=a['tag'])
+            status['phase'] = 'release asset download'
             status['transfer'] = download(REPO + '/releases/assets/' + str(a['id']), target, a['digest'][7:], a['size'])
             status['verification'] = 'GitHub asset SHA-256 matched; not a publisher signature'
         elif version(announced['version']) > installed:
             target = root / (announced['version'] + '-source-' + announced['commit'] + '.zip')
-            if not target.exists():
-                download(REPO + '/zipball/' + announced['commit'], target)
+            status['phase'] = 'Git source snapshot'
+            status['transfer'] = stage_source(announced['commit'], target)
             if target.is_symlink() or not zipfile.is_zipfile(target):
                 raise ValueError('invalid staged source archive')
             status.update(state='source staged', file=target.name, version=announced['version'],
@@ -144,6 +188,8 @@ def poll(root, installed):
             status['state'] = 'no newer announcement'
     except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, subprocess.SubprocessError) as e:
         status.update(state='check failed', error=type(e).__name__)
+        if isinstance(e, subprocess.CalledProcessError):
+            status['exit_code'] = e.returncode
         status.pop('file', None)
     atomic_json(root / 'status.json', status)
     print(json.dumps(status, indent=2), flush=True)
