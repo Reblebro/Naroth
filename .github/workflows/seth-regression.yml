@@ -1,0 +1,22 @@
+name: Seth website regression
+on:
+  push:
+    branches: [seth-extra/workspace-ui]
+  pull_request:
+    branches: [seth-extra/workspace-ui]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: seth-website-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Website telemetry and host checks
+        run: python3 -m unittest -v test_workspace_telemetry test_website_smoke66
