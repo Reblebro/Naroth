@@ -553,6 +553,23 @@ def archive_offset(values):
 # frontend sandbox. The diagnostic mailbox never forwards prompts or runs tools.
 CHAT_LIMIT = 16384
 CHAT_DEFAULT = 'qwen3.5:9b-codex-32k'
+NATIVE_MODEL = 'Seth Native · experimental completion'
+
+
+def native_available():
+    launcher = Path.home() / '.local/bin/seth-native49'
+    app = Path.home() / '.local/share/seth-native-v49/app'
+    state = Path(os.environ.get('SETH_NATIVE_HOME', str(Path.home() / '.local/share/seth-native')))
+    return (launcher.is_file() and os.access(launcher, os.X_OK) and (app / 'native.py').is_file()
+            and (state / 'development-v49/best.pt').is_file())
+
+
+def native_completion(prompt):
+    # Fixed executable and subcommand. Prompt is one positional argument, not shell input.
+    launcher = Path.home() / '.local/bin/seth-native49'
+    result = subprocess.run([str(launcher), 'complete', '--tokens', '160', '--', prompt],
+                            capture_output=True, text=True, errors='replace', timeout=120, check=True)
+    return result.stdout.strip()[:16000]
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -605,6 +622,7 @@ class LocalChat:
         self.lock = threading.Lock()
         self.token = secrets.token_urlsafe(32)
         self.models = []
+        self.native_ready = False
         self.loaded = {}
         self.reachable = None
         self.busy = False
@@ -638,7 +656,9 @@ class LocalChat:
         except (OSError, ValueError, RecursionError):
             models, loaded, reachable = [], {}, False
         sample = cpu_snapshot()
+        available = native_available()
         with self.lock:
+            self.native_ready = available
             self.models, self.loaded, self.reachable = models, loaded, reachable
             if sample and self.last_cpu and sample[0] > self.last_cpu[0]:
                 delta = sum(max(0, n - self.last_cpu[1].get(k, n)) for k, n in sample[1].items())
@@ -656,7 +676,8 @@ class LocalChat:
             context = None
             if type(capacity) is int and capacity > 0 and type(self.last_tokens) is int:
                 context = round(min(100, 100 * self.last_tokens / capacity), 1)
-            return {'reachable': self.reachable, 'models': list(self.models),
+            return {'reachable': self.reachable, 'native_ready': self.native_ready,
+                    'models': list(self.models) + ([NATIVE_MODEL] if self.native_ready else []),
                     'loaded': sorted(self.loaded), 'busy': self.busy, 'model': self.model,
                     'messages': list(self.messages), 'error': self.error,
                     'context_pct': context, 'cpu_pct': self.cpu, 'default': CHAT_DEFAULT}
@@ -666,10 +687,12 @@ class LocalChat:
         with self.lock:
             if self.reachable is None:
                 runtime = 'Checking'
-            elif not self.reachable:
-                runtime = 'Unavailable'
             elif self.busy:
                 runtime = 'Generating'
+            elif not self.reachable and self.native_ready:
+                runtime = 'Native available'
+            elif not self.reachable:
+                runtime = 'Unavailable'
             elif self.loaded:
                 runtime = 'Model loaded'
             else:
@@ -682,8 +705,11 @@ class LocalChat:
         with self.lock:
             if self.busy:
                 raise ValueError('A local response is already running.')
-            if model not in self.models or not self.reachable:
-                raise ValueError('Select a model installed in the local Ollama service.')
+            if model == NATIVE_MODEL:
+                if not self.native_ready:
+                    raise ValueError('Native checkpoint unavailable.')
+            elif model not in self.models or not self.reachable:
+                raise ValueError('Select an installed local model.')
             if self.model != model:
                 self.model, self.messages, self.last_tokens = model, [], None
             self.error = ''
@@ -694,6 +720,14 @@ class LocalChat:
 
     def _generate(self, model, context):
         try:
+            if model == NATIVE_MODEL:
+                reply = native_completion(context[-1]['content'])
+                if not reply:
+                    raise ValueError('empty native completion')
+                with self.lock:
+                    self.messages.append({'role': 'assistant', 'content': reply})
+                    self.last_tokens = None
+                return
             obj = ollama_json('/api/chat', {'model': model, 'messages': context,
                               'stream': False, 'options': {'num_predict': 768}}, timeout=180)
             reply = obj.get('message', {})
@@ -705,9 +739,9 @@ class LocalChat:
             with self.lock:
                 self.messages.append({'role': 'assistant', 'content': body[:16000]})
                 self.last_tokens = tokens
-        except (OSError, ValueError, RecursionError):
+        except (OSError, ValueError, RecursionError, subprocess.SubprocessError):
             with self.lock:
-                self.error = 'Local model did not return a response. Check its service and available memory.'
+                self.error = 'Local model did not return a response. Check its service, checkpoint and available memory.'
         finally:
             with self.lock:
                 self.busy = False
@@ -730,15 +764,15 @@ async function refresh(){
    select.replaceChildren();for(const name of s.models){const o=document.createElement('option');o.value=name;o.textContent=name;select.append(o);}
    if(s.models.includes(previous))select.value=previous;last=key;
   }
-  selected=select.value;available=!!s.reachable;busy=!!s.busy;
+  selected=select.value;const native=selected==='Seth Native · experimental completion';available=native?!!s.native_ready:!!s.reachable;busy=!!s.busy;
   const loaded=s.loaded.includes(selected);
-  set('running',s.reachable===null?'Checking local service':!s.reachable?'Ollama unavailable':s.busy?'Generating response':loaded?'Model loaded · idle':'Model not loaded');
-  set('cpu',s.cpu_pct===null?'Unavailable':s.cpu_pct+'%');
+  set('running',s.busy?'Generating response':native?(s.native_ready?'Native checkpoint available':'Native unavailable'):s.reachable===null?'Checking local service':!s.reachable?'Ollama unavailable':loaded?'Model loaded · idle':'Model not loaded');
+  set('cpu',native?'Not measured for native':s.cpu_pct===null?'Unavailable':s.cpu_pct+'%');
   set('context',s.model!==selected||s.context_pct===null?'Not measured':s.context_pct+'%');
   set('error',s.error||'');
   const mkey=JSON.stringify(s.messages);
   if(mkey!==messageKey){
-   log.replaceChildren();for(const m of s.messages){const a=document.createElement('article');a.className=m.role==='user'?'user':'assistant';const b=document.createElement('b');b.textContent=m.role==='user'?'You':'Seth · Ollama';const p=document.createElement('p');p.textContent=m.content;a.append(b,p);log.append(a);}
+   log.replaceChildren();for(const m of s.messages){const a=document.createElement('article');a.className=m.role==='user'?'user':'assistant';const b=document.createElement('b');b.textContent=m.role==='user'?'You':s.model==='Seth Native · experimental completion'?'Seth Native · completion':'Seth · Ollama';const p=document.createElement('p');p.textContent=m.content;a.append(b,p);log.append(a);}
    messageKey=mkey;log.scrollTop=log.scrollHeight;
   }
   select.disabled=s.busy;send.disabled=submitting||busy||!available||!selected||!input.value.trim();
@@ -775,14 +809,14 @@ form{display:flex;align-items:flex-end;gap:8px;margin-top:12px}textarea{flex:1;m
 #error{color:#f5b7b7;min-height:20px}
 </style></head><body data-token="''' + html.escape(token, quote=True) + '''"><main>
 <a href="/">Return to Waypoint</a><h1>Talk to Seth</h1>
-<p class="status">Direct local Ollama chat · separate from the native diagnostic mailbox. No GitHub or Dropbox chat export.</p>
+<p class="status">Direct local model access. Ollama supports conversation; Seth Native is an experimental single-prompt text completion, not a conversational model. No GitHub or Dropbox chat export.</p>
 <label for="model">Installed model</label> <select id="model"></select>
 <div class="metrics"><div><small>Runtime</small><b id="running">Checking…</b></div>
 <div><small>Ollama CPU · whole laptop</small><b id="cpu">Unavailable</b></div>
 <div><small>Last response context estimate</small><b id="context">Not measured</b></div></div>
 <div id="messages" role="log" aria-label="Local conversation"></div>
 <form id="chat-form"><textarea id="prompt" rows="3" maxlength="4000" placeholder="Message your local AI…" aria-label="Message Seth"></textarea><button id="send" type="submit" disabled>Send</button></form>
-<p id="error" role="status"></p><p class="status">Chat history is held in local process memory. Changing models starts a new conversation. The CPU figure is measured across Ollama processes; context percentage is shown only when capacity and token counts are reported.</p>
+<p id="error" role="status"></p><p class="status">Chat history is held in local process memory. Changing models starts a new conversation. Native completion uses the latest prompt only. The CPU figure is measured across Ollama processes; context percentage is shown only when capacity and token counts are reported.</p>
 </main><script>''' + CHAT_SCRIPT + '</script></body></html>').encode()
 
 
