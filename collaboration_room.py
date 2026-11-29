@@ -1,5 +1,6 @@
 """Loopback-only mailbox journal. Messages are evidence, never executable."""
 import argparse
+import base64
 import contextlib
 import hashlib
 import html
@@ -85,10 +86,10 @@ def collect(folder, path, now=None):
     return 'Receipt readable; unchanged receipts do not establish live connectivity'
 
 
-def history(path):
+def history(path, limit=50, offset=0):
     with contextlib.closing(connect(path)) as db:
         return [{'observed': t, 'messages': json.loads(m)} for t, m in db.execute(
-            'SELECT observed,messages FROM room ORDER BY id DESC LIMIT 50')]
+            'SELECT observed,messages FROM room ORDER BY id DESC LIMIT ? OFFSET ?', (limit, offset))]
 
 
 def local_health():
@@ -274,34 +275,100 @@ def page_header(health, active, theme, theme_status):
             + '<small>UI: ' + esc(theme['revision']) + ' · ' + esc(theme_status) + '</small></aside></header>')
 
 
+# Fixed local viewer behavior; never fetched from the theme or mailbox.
+MAILBOX_SCRIPT = """(() => {
+const archive = document.getElementById('mailbox-archive');
+const preview = document.getElementById('live-preview');
+if (preview) {
+  const remaining = Math.max(0, Number(preview.dataset.expires) - Date.now());
+  setTimeout(() => {
+    preview.classList.add('expired');
+    setTimeout(() => preview.remove(), 400);
+  }, remaining);
+}
+setInterval(() => {
+  if (!archive.open && !document.hidden) location.reload();
+}, 10000);
+})();"""
+MAILBOX_SCRIPT_HASH = base64.b64encode(hashlib.sha256(MAILBOX_SCRIPT.encode()).digest()).decode()
+MAILBOX_CSS = """
+.mailbox .receipt-status{font-size:11px;text-align:center;margin:3px 0 12px}
+.mailbox .live-preview{overflow:hidden;opacity:1;transition:opacity .35s ease;min-width:0}
+.mailbox .live-preview.expired{opacity:0;pointer-events:none}
+.mailbox .exchange-stamp{font-size:11px;font-weight:500;color:var(--muted);text-align:center;margin:12px 0}
+.mailbox .exchange{min-width:0}
+.mailbox .archive{border:1px solid var(--line);border-radius:12px;margin:8px 0 0;background:var(--panel);overflow:hidden}
+.mailbox .archive summary{padding:12px 15px;color:var(--accent);font-weight:600;cursor:pointer}
+.mailbox .archive summary small{font-weight:400;color:var(--muted);margin-left:8px}
+.mailbox .archive[open] summary{border-bottom:1px solid var(--line)}
+.mailbox .archive-body{padding:8px 14px 14px}
+.mailbox .archived-exchange{border:0;border-bottom:1px solid var(--line);margin:0;padding:5px 0}
+.mailbox .archived-exchange summary{font-size:12px;font-weight:500;padding:9px 3px}
+.mailbox .archived-exchange[open] summary{border:0}
+.mailbox .archive-pages{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;margin:12px 0 0}
+.mailbox .mailbox-footnote{font-size:11px;text-align:center;color:var(--muted);margin:16px 0 0}
+@media(prefers-reduced-motion:reduce){.mailbox .live-preview{transition:none}}
+"""
+
 def page(content, health, active, live, theme=None, theme_status='Bundled website'):
     theme = theme or DEFAULT_THEME
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
-            + ('<meta http-equiv="refresh" content="10">' if live else '')
-            + '<title>Seth | Waypoint workspace</title><style>' + theme['css']
+            + ('<meta http-equiv="refresh" content="10">' if live and active != 'mailbox' else '')
+            + '<title>Seth | Waypoint workspace</title><style>' + theme['css'] + MAILBOX_CSS
             + '</style></head><body><div class="shell">' + page_header(health, active, theme, theme_status)
-            + content + '</div></body></html>').encode()
+            + content + '</div>' + ('<script>' + MAILBOX_SCRIPT + '</script>' if live and active == 'mailbox' else '')
+            + '</body></html>').encode()
 
 
-def render(rows, status, health=None, activities=None, live=True, theme=None, theme_status='Bundled website'):
+def exchange_markup(row):
     esc = lambda v: html.escape(str(v))
     blocks = []
-    for index, row in enumerate(rows):
-        if index:
-            blocks.append('<details><summary>Earlier exchange</summary>')
-        stamp = datetime.fromtimestamp(row['observed']).astimezone().strftime('%b %d %I:%M:%S %p %Z')
-        blocks.append('<h2>' + esc(stamp) + ' · observed locally</h2>')
-        for sender, body in row['messages']:
-            cls = 'incoming' if sender == 'GitHub inbox note' else 'reply'
-            blocks.append(f'<article class="{cls}"><b>{esc(sender)}</b><p>{esc(body)}</p></article>')
-        if index:
-            blocks.append('</details>')
-    content = ('<main class="mailbox"><p class="status">' + esc(status)
-               + '</p><p class="status">Latest exchange first. Live view refreshes every 10 seconds. '
-                 'Diagnostic reviews are rule-based; notes are not model conversations.</p>'
-                 '<h2>MAILBOX HISTORY</h2>'
-               + (''.join(blocks) or '<p>No receipts recorded yet.</p>') + '</main>')
+    for sender, body in row['messages']:
+        cls = 'incoming' if sender == 'GitHub inbox note' else 'reply'
+        blocks.append(f'<article class="{cls}"><b>{esc(sender)}</b><p>{esc(body)}</p></article>')
+    return '<div class="exchange">' + ''.join(blocks) + '</div>'
+
+
+def exchange_stamp(row):
+    return datetime.fromtimestamp(row['observed']).astimezone().strftime('%m/%d/%y · %H.%M.%S %Z')
+
+
+def render(rows, status, health=None, activities=None, live=True, theme=None,
+           theme_status='Bundled website', offset=0, more=False, now=None):
+    esc = lambda v: html.escape(str(v))
+    now = time.time() if now is None else now
+    preview = ''
+    if live and rows:
+        remaining = min(30, max(0, rows[0]['observed'] + 30 - now))
+        if remaining > 0:
+            expires = int((now + remaining) * 1000)
+            preview = (f'<section id="live-preview" class="live-preview" data-expires="{expires}">'
+                       + '<h3 class="exchange-stamp">New exchange · ' + esc(exchange_stamp(rows[0]))
+                       + '</h3>' + exchange_markup(rows[0]) + '</section>')
+    archive = []
+    for row in rows:
+        n = len(row['messages'])
+        archive.append('<details class="archived-exchange"><summary>' + esc(exchange_stamp(row))
+                       + ' · ' + str(n) + ' messages</summary>' + exchange_markup(row) + '</details>')
+    links = []
+    if live:
+        links.append('<a href="/?history=1">Browse all retained exchanges</a>')
+    else:
+        links.append('<a href="/">Return to live mailbox</a>')
+        if offset > 0:
+            links.append(f'<a href="/?history=1&amp;offset={max(0, offset-50)}">Newer exchanges</a>')
+        if more:
+            links.append(f'<a href="/?history=1&amp;offset={offset+50}">Older exchanges</a>')
+    archive_open = '' if live else ' open'
+    content = ('<main class="mailbox"><h2>MAILBOX HISTORY</h2><p class="receipt-status">' + esc(status)
+               + '</p>' + preview + f'<details id="mailbox-archive" class="archive"{archive_open}>'
+               + '<summary>Message archive <small>' + str(len(rows)) + ' exchanges on this page</small></summary>'
+               + '<div class="archive-body">' + (''.join(archive) or '<p>No receipts recorded yet.</p>')
+               + '<nav class="archive-pages" aria-label="Archive pages">' + ''.join(links) + '</nav></div></details>'
+               + '<p class="mailbox-footnote">New exchanges display for 30 seconds after local observation. '
+                 'Opening the archive pauses page refresh, not collection. Diagnostic reviews are rule-based; '
+                 'notes are not model conversations. Existing local retention applies.</p></main>')
     return page(content, health, 'mailbox' if live else 'paused', live, theme, theme_status)
 
 
@@ -376,15 +443,27 @@ def serve(folder, path, port):
                 theme, theme_status = website.refresh()
                 body = render_activity(activity_rows(), state['health'], selected, theme, theme_status)
             else:
+                try:
+                    values = parse_qs(query, keep_blank_values=True, max_num_fields=8)
+                    live = values.get('history') != ['1']
+                    raw = values.get('offset', ['0'])
+                    if len(raw) != 1 or not raw[0].isascii() or not raw[0].isdigit() or len(raw[0]) > 4:
+                        raise ValueError('invalid offset')
+                    offset = int(raw[0]) if not live else 0
+                    if offset >= KEEP or offset % 50:
+                        raise ValueError('invalid offset')
+                except ValueError:
+                    self.send_error(400); return
+                rows = history(path, limit=51, offset=offset)
                 theme, theme_status = website.refresh()
-                body = render(history(path), state['status'], state['health'], live=query != 'history=1',
-                              theme=theme, theme_status=theme_status)
+                body = render(rows[:50], state['status'], state['health'], live=live,
+                              theme=theme, theme_status=theme_status, offset=offset, more=len(rows)>50)
             self.send_response(200)
             self.send_header('Content-Type', 'application/json; charset=utf-8' if is_json else 'text/html; charset=utf-8')
             self.send_header('Content-Length', str(len(body)))
             self.send_header('Cache-Control', 'no-store')
             self.send_header('X-Content-Type-Options', 'nosniff')
-            self.send_header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+            self.send_header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-" + MAILBOX_SCRIPT_HASH + "'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
             self.end_headers(); self.wfile.write(body)
     class LocalServer(HTTPServer):
         def get_request(self):
