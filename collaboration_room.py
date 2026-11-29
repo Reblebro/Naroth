@@ -665,7 +665,12 @@ class ModelUpdate:
             if folder.is_symlink():
                 raise ValueError('invalid model cache')
             current, previous = folder / 'current.pt', folder / 'previous.pt'
-            existing = git_blob_hash(current) if current.is_file() else ''
+            if current.is_symlink() or previous.is_symlink():
+                raise ValueError('unexpected model cache symlink')
+            try:
+                existing = git_blob_hash(current) if current.is_file() else ''
+            except ValueError:
+                existing = ''
             self.mark('Checking Seth.main', existing)
             commit = gh_data(MODEL_REPO + '/commits/main', '.sha').decode('ascii').strip()
             if not re.fullmatch(r'[0-9a-f]{40}', commit):
@@ -682,7 +687,7 @@ class ModelUpdate:
             self.mark('Downloading published checkpoint', existing)
             fd, name = tempfile.mkstemp(prefix='.incoming-', suffix='.pt', dir=folder)
             stage = Path(name)
-            # Download into a bounded temporary file; do not pass remote arguments except validated SHA.
+            # Metadata is size-limited; verify downloaded bytes before loading.
             with os.fdopen(fd, 'wb') as output:
                 subprocess.run(['gh', 'api', '--method', 'GET', '-H',
                                 'Accept: application/vnd.github.raw+json', endpoint],
@@ -695,7 +700,7 @@ class ModelUpdate:
             # Serialize validation and replacement with native inference.
             with MODEL_LOCK:
                 validate_model(stage)
-                if current.is_file():
+                if existing and current.is_file():
                     fd, name = tempfile.mkstemp(prefix='.recovery-', dir=folder)
                     os.close(fd)
                     recovery_stage = Path(name)
@@ -721,7 +726,8 @@ class ModelUpdate:
 
 
 def native_inventory():
-    ready = native_runtime_ready() and (managed_models() / 'current.pt').is_file()
+    path = managed_models() / 'current.pt'
+    ready = native_runtime_ready() and path.is_file() and not path.is_symlink()
     return {NATIVE_MODEL: {'label': 'Seth.main · current published model',
                            'kind': 'completion', 'ready': bool(ready)}}
 
