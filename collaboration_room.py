@@ -202,32 +202,89 @@ article b{font-size:13px;color:#d0c4ff;letter-spacing:.03em}article p{white-spac
 '''
 
 
-def page_header(health, active):
+THEME_ENDPOINT = 'repos/Reblebro/Seth/contents/website/theme.json?ref=seth-extra%2Fworkspace-ui'
+THEME_LIMIT = 32768
+DEFAULT_THEME = {
+    'format': 'seth-website-v1',
+    'revision': 'extra-01-bundled',
+    'title': 'SETH / Waypoint workspace',
+    'mailbox_label': 'Mailbox',
+    'paused_label': 'Paused mailbox',
+    'activity_label': 'Activity history',
+    'css': CSS,
+}
+
+
+def validate_theme(raw):
+    """A website theme is data, not Python, JavaScript or a shell command."""
+    if len(raw) > THEME_LIMIT:
+        raise ValueError('theme too large')
+    obj = json.loads(raw)
+    if type(obj) is not dict or set(obj) != set(DEFAULT_THEME) or obj['format'] != 'seth-website-v1':
+        raise ValueError('invalid theme schema')
+    for key in ('revision', 'title', 'mailbox_label', 'paused_label', 'activity_label'):
+        v = obj[key]
+        if type(v) is not str or not v.strip() or len(v) > 100 or any(ord(c) < 32 for c in v):
+            raise ValueError('invalid theme label')
+    css = obj['css']
+    if type(css) is not str or not css.strip() or len(css) > 24000 or any(c in css for c in '<>\\'):
+        raise ValueError('invalid stylesheet')
+    if '@import' in css.lower() or 'url(' in css.lower():
+        raise ValueError('external assets not allowed')
+    return obj
+
+
+class WebsiteTheme:
+    """Fetch only one fixed private GitHub data file using existing gh authentication."""
+    def __init__(self):
+        self.theme = DEFAULT_THEME.copy()
+        self.status = 'Bundled website'
+        self.next_attempt = 0
+
+    def refresh(self):
+        if time.monotonic() < self.next_attempt:
+            return self.theme, self.status
+        try:
+            result = subprocess.run(
+                ['gh', 'api', '--method', 'GET', '-H', 'Accept: application/vnd.github.raw+json',
+                 THEME_ENDPOINT], capture_output=True, timeout=4, check=True)
+            self.theme = validate_theme(result.stdout)
+            self.status = 'GitHub theme current'
+            self.next_attempt = 0
+        except (OSError, ValueError, RecursionError, subprocess.SubprocessError):
+            self.status = 'GitHub theme unavailable; using last valid design'
+            self.next_attempt = time.monotonic() + 10
+        return self.theme, self.status
+
+
+def page_header(health, active, theme, theme_status):
     esc = lambda v: html.escape(str(v))
     links = []
-    for label, href, key in [('Mailbox', '/', 'mailbox'), ('Paused mailbox', '/?history=1', 'paused'),
-                             ('Activity history', '/activity', 'activity')]:
+    for label, href, key in [(theme['mailbox_label'], '/', 'mailbox'), (theme['paused_label'], '/?history=1', 'paused'),
+                             (theme['activity_label'], '/activity', 'activity')]:
         current = ' aria-current="page"' if active == key else ''
-        links.append(f'<a href="{href}"{current}>{label}</a>')
+        links.append(f'<a href="{href}"{current}>{esc(label)}</a>')
     indicators = ''.join('<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>'
                          for k, v in (health or {}).items())
-    return ('<header><div><h1>SETH / Waypoint workspace</h1><nav aria-label="Workspace">'
+    return ('<header><div><h1>' + esc(theme['title']) + '</h1><nav aria-label="Workspace">'
             + ''.join(links) + '</nav></div><aside class="lcs" aria-label="Local connection status">'
             + '<h2>LOCAL CONNECTION STATUS</h2><dl>' + indicators
             + '</dl>' + ('' if indicators else '<span>Local status not available yet.</span>')
-            + '<small>Local checks only; remote delivery is not verified here.</small></aside></header>')
+            + '<small>Local checks only; remote delivery is not verified here.</small>'
+            + '<small>UI: ' + esc(theme['revision']) + ' · ' + esc(theme_status) + '</small></aside></header>')
 
 
-def page(content, health, active, live):
+def page(content, health, active, live, theme=None, theme_status='Bundled website'):
+    theme = theme or DEFAULT_THEME
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
             + ('<meta http-equiv="refresh" content="10">' if live else '')
-            + '<title>Seth | Waypoint workspace</title><style>' + CSS
-            + '</style></head><body><div class="shell">' + page_header(health, active)
+            + '<title>Seth | Waypoint workspace</title><style>' + theme['css']
+            + '</style></head><body><div class="shell">' + page_header(health, active, theme, theme_status)
             + content + '</div></body></html>').encode()
 
 
-def render(rows, status, health=None, activities=None, live=True):
+def render(rows, status, health=None, activities=None, live=True, theme=None, theme_status='Bundled website'):
     esc = lambda v: html.escape(str(v))
     blocks = []
     for index, row in enumerate(rows):
@@ -245,10 +302,10 @@ def render(rows, status, health=None, activities=None, live=True):
                  'Diagnostic reviews are rule-based; notes are not model conversations.</p>'
                  '<h2>MAILBOX HISTORY</h2>'
                + (''.join(blocks) or '<p>No receipts recorded yet.</p>') + '</main>')
-    return page(content, health, 'mailbox' if live else 'paused', live)
+    return page(content, health, 'mailbox' if live else 'paused', live, theme, theme_status)
 
 
-def render_activity(rows, health=None, selected=None):
+def render_activity(rows, health=None, selected=None, theme=None, theme_status='Bundled website'):
     esc = lambda v: html.escape(str(v))
     hours = hourly_activity(rows)
     chosen = next((h for h in hours if h['start'] == selected), None) if selected is not None else (hours[0] if hours else None)
@@ -285,11 +342,12 @@ def render_activity(rows, health=None, selected=None):
     detail.append('<p class="status">Report evidence only. Samples and changes do not measure work time or completed upgrades.</p>')
     return page('<main class="activity"><nav class="threads" aria-label="Hourly history" style="display:block">'
                 + ''.join(threads) + '</nav><section class="thread-detail">'
-                + ''.join(detail) + '</section></main>', health, 'activity', selected is None)
+                + ''.join(detail) + '</section></main>', health, 'activity', selected is None, theme, theme_status)
 
 
 def serve(folder, path, port):
     state = {'status': 'Starting', 'health': {}}
+    website = WebsiteTheme()
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -315,9 +373,12 @@ def serve(folder, path, port):
                     selected = int(raw[0]) if raw[0] is not None else None
                 except ValueError:
                     self.send_error(400); return
-                body = render_activity(activity_rows(), state['health'], selected)
+                theme, theme_status = website.refresh()
+                body = render_activity(activity_rows(), state['health'], selected, theme, theme_status)
             else:
-                body = render(history(path), state['status'], state['health'], live=query != 'history=1')
+                theme, theme_status = website.refresh()
+                body = render(history(path), state['status'], state['health'], live=query != 'history=1',
+                              theme=theme, theme_status=theme_status)
             self.send_response(200)
             self.send_header('Content-Type', 'application/json; charset=utf-8' if is_json else 'text/html; charset=utf-8')
             self.send_header('Content-Length', str(len(body)))
