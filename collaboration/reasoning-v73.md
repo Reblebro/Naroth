@@ -1,0 +1,3 @@
+# Seth v0.73 neural growth
+
+Grow the existing native byte-transformer by two residual attention/FFN blocks and up to twice its context, retaining the original weights and initially identical logits. Train genuine intermediate arithmetic traces, replay code and English, select by disjoint development examples and score on disjoint test operands. The model outputs its trace; no symbolic answers are substituted for neural predictions. All candidate weights remain separate unless independent trace accuracy, code preservation and conversation gates pass. This is limited arithmetic reasoning, not general intelligence. RTX WORK is a separate private branch; it is not part of the brain runtime.
