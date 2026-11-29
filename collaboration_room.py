@@ -661,6 +661,21 @@ class LocalChat:
                     'messages': list(self.messages), 'error': self.error,
                     'context_pct': context, 'cpu_pct': self.cpu, 'default': CHAT_DEFAULT}
 
+    def telemetry(self):
+        self.probe()
+        with self.lock:
+            if self.reachable is None:
+                runtime = 'Checking'
+            elif not self.reachable:
+                runtime = 'Unavailable'
+            elif self.busy:
+                runtime = 'Generating'
+            elif self.loaded:
+                runtime = 'Model loaded'
+            else:
+                runtime = 'Service ready'
+            return {'runtime': runtime, 'cpu_pct': self.cpu}
+
     def submit(self, model, prompt):
         if type(model) is not str or type(prompt) is not str or not 1 <= len(prompt.strip()) <= 4000:
             raise ValueError('invalid model or message')
@@ -702,7 +717,7 @@ class LocalChat:
 CHAT_SCRIPT = """(() => {
 'use strict';
 const by=id=>document.getElementById(id), select=by('model'), input=by('prompt'), send=by('send'), log=by('messages');
-let last='', loading=false, selected='', messageKey='';
+let last='', loading=false, selected='', messageKey='', available=false, busy=false, submitting=false;
 const token=document.body.dataset.token;
 function set(id,v){by(id).textContent=v;}
 async function refresh(){
@@ -715,7 +730,7 @@ async function refresh(){
    select.replaceChildren();for(const name of s.models){const o=document.createElement('option');o.value=name;o.textContent=name;select.append(o);}
    if(s.models.includes(previous))select.value=previous;last=key;
   }
-  selected=select.value;
+  selected=select.value;available=!!s.reachable;busy=!!s.busy;
   const loaded=s.loaded.includes(selected);
   set('running',s.reachable===null?'Checking local service':!s.reachable?'Ollama unavailable':s.busy?'Generating response':loaded?'Model loaded · idle':'Model not loaded');
   set('cpu',s.cpu_pct===null?'Unavailable':s.cpu_pct+'%');
@@ -726,17 +741,17 @@ async function refresh(){
    log.replaceChildren();for(const m of s.messages){const a=document.createElement('article');a.className=m.role==='user'?'user':'assistant';const b=document.createElement('b');b.textContent=m.role==='user'?'You':'Seth · Ollama';const p=document.createElement('p');p.textContent=m.content;a.append(b,p);log.append(a);}
    messageKey=mkey;log.scrollTop=log.scrollHeight;
   }
-  select.disabled=s.busy;send.disabled=s.busy||!s.reachable||!selected||!input.value.trim();
+  select.disabled=s.busy;send.disabled=submitting||busy||!available||!selected||!input.value.trim();
   send.textContent=s.busy?'Thinking…':'Send';
  }catch(e){set('running','Local chat connection unavailable');send.disabled=true;}
  finally{loading=false;}
 }
-input.addEventListener('input',()=>{if(send.textContent!=='Thinking…')send.disabled=!input.value.trim()||!select.value;});
+input.addEventListener('input',()=>{send.disabled=submitting||busy||!available||!input.value.trim()||!select.value;});
 select.addEventListener('change',()=>{selected=select.value;refresh();});
 by('chat-form').addEventListener('submit',async e=>{
- e.preventDefault();if(send.disabled)return;const prompt=input.value.trim();if(!prompt)return;send.disabled=true;
+ e.preventDefault();if(send.disabled)return;const prompt=input.value.trim();if(!prompt)return;submitting=true;send.disabled=true;
  try{const r=await fetch('/local-chat.json',{method:'POST',headers:{'Content-Type':'application/json','X-Seth-Chat':token},body:JSON.stringify({model:select.value,prompt})});const x=await r.json();if(!r.ok){set('error',x.error||'Request unavailable');return;}input.value='';}
- catch(e){set('error','Local request unavailable.');}finally{refresh();}
+ catch(e){set('error','Local request unavailable.');}finally{submitting=false;refresh();}
 });
 refresh();setInterval(refresh,1500);
 })();"""
@@ -793,7 +808,7 @@ def serve(folder, path, port):
         def do_POST(self):
             valid = {f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'}
             host = self.headers.get('Host')
-            if host not in valid or self.headers.get('Origin') != 'http://' + host or not secrets.compare_digest(self.headers.get('X-Seth-Chat', ''), chat.token):
+            if host not in valid or self.headers.get('Origin') != 'http://' + host or not secrets.compare_digest(self.headers.get('X-Seth-Chat', '').encode('utf-8'), chat.token.encode('ascii')):
                 self.send_error(403); return
             if self.path != '/local-chat.json' or self.headers.get_content_type() != 'application/json':
                 self.send_error(404); return
@@ -855,7 +870,7 @@ def serve(folder, path, port):
                 data = {'status': state['status'], 'health': state['health'], 'history': rows[:50],
                         'more': len(rows)>50, 'offset': offset, 'hours': hourly_activity(activity_rows()),
                         'digest': frontend.digest, 'revision': frontend.current['revision'] if frontend.current else 'none',
-                        'update_status': frontend.status}
+                        'update_status': frontend.status, 'local_chat': chat.telemetry()}
                 self.respond(json.dumps(data).encode(), 'application/json; charset=utf-8',
                              "default-src 'none'; frame-ancestors 'none'")
                 return
