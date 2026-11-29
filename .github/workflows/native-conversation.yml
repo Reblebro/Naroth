@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - native_conversation68.py
+      - code_gate69.py
+      - test_code_gate69.py
       - .github/workflows/native-conversation.yml
   workflow_dispatch:
 permissions:
@@ -22,7 +24,9 @@ jobs:
       - name: Install CPU PyTorch
         run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
       - name: Train and gate native checkpoint
-        run: python3 native_conversation68.py
+        run: |
+          python3 -m unittest -v test_code_gate69
+          python3 native_conversation68.py
       - name: Preserve evaluation and candidate
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -52,9 +56,9 @@ jobs:
           git fetch origin main
           test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
           mv chat-candidate.pt seed/best.pt
-          mv chat-evaluation.json seed/chat-evaluation-v68.json
+          mv chat-evaluation.json seed/chat-evaluation-v69.json
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add seed/best.pt seed/chat-evaluation-v68.json
-          git commit -m 'Publish gated native conversational checkpoint v0.68'
+          git add seed/best.pt seed/chat-evaluation-v69.json
+          git commit -m 'Publish gated native conversational checkpoint v0.69'
           git push origin HEAD:main

@@ -19,4 +19,4 @@ jobs:
         with:
           persist-credentials: false
       - name: Brain and updater regression
-        run: python3 -m unittest -v test_synthesis65 test_chat65 test_exploration_chat test_release_updater
+        run: python3 -m unittest -v test_synthesis65 test_chat65 test_exploration_chat test_release_updater test_code_gate69

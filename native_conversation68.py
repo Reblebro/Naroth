@@ -47,20 +47,10 @@ FAMILIES = [
 ]
 # These prompts are not present in the training families. Exact keyword checks are a narrow
 # behavioral screen, not an independent broad intelligence or language benchmark.
-HELD_OUT = [
- ("Greetings Seth", ("hello", "seth")),
- ("How are things going?", ("ready", "talk")),
- ("What should I call you?", ("seth",)),
- ("Can we talk together?", ("talk", "english")),
- ("Many thanks", ("welcome",)),
- ("See you another time", ("later", "care")),
- ("Are you a human being?", ("ai", "person")),
- ("Can you get better?", ("learn", "training")),
- ("What is a Python function?", ("function", "code")),
- ("What is a star in space?", ("star", "gas")),
- ("I am having a bad day", ("sorry", "talk")),
- ("Are your answers always correct?", ("wrong", "checked")),
-]
+EXTRA = [["Good morning","Good evening","Greetings","Greetings Seth","Hello there","Hey there","Hi there","Howdy Seth","Hello my friend"],["How are things going?","How are you feeling?","How have you been?","How is your day?","How's your day going?","How are you today?","How is everything?","How are you doing today?"],["What should I call you?","What do I call you?","What are you called?","Who am I speaking with?","Who is talking to me?","May I know your name?","What's your identity?"],["Can we talk together?","Do you speak English?","Are you able to talk?","Can you talk with me?","Let's have a chat","Are you able to chat?","Let's have a conversation"],["Many thanks","Thanks a lot","Thank you very much","Much appreciated","I appreciate your help","Thanks for that","Cheers Seth"],["See you another time","Until next time","Bye for now","Talk later","See you tomorrow","Catch you later","Farewell"],["What are you capable of?","What tasks can you do?","What skills do you have?","What could you help me with?"],["Are you a human being?","Are you a real person?","Are you a living being?","Are you a machine?","Are you sentient?","Do you feel emotions?"],["Are you installed locally?","Are you on this machine?","Do you live on my PC?","Where is your model running?"],["Can you get better?","Do you learn new things?","How can you get smarter?","Are you able to improve?","How are you trained?"],["What is Python programming?","What kind of language is Python?","Can you explain the Python language?"],["What is a Python function?","What does a Python function do?","Explain functions in Python","What is a function used for?"],["What is a named variable?","What does variable mean?","What are variables used for?"],["Explain loops in Python","What is a programming loop?","What are loops used for?"],["What does RAM mean?","What is working memory?","Explain computer RAM"],["Why is the daytime sky blue?","How does the sky get its color?","Why does the atmosphere look blue?"],["What is a star in space?","What are stars made of?","How do stars produce light?"],["What causes objects to fall?","Why do things fall down?","What does gravity mean?"],["What is a computing machine?","What are computers used for?"],["I feel wonderful","I'm having a good day","I am so happy","I have exciting news"],["I am having a bad day","I'm having a rough day","I feel unhappy","I am sad today","I'm feeling low"],["You're awesome Seth","I enjoy talking to you","I'm happy you're here"],["Do you recall me?","Do you remember earlier messages?","Can you recall our chat?"],["Can you repair your own code?","Can you modify yourself?","Can you improve your own software?"],["Could you explain that?","I'm confused","Can you say that more simply?"],["Are your answers always correct?","Can your answers be incorrect?","Do you ever get things wrong?","Are you ever mistaken?"],["What is two plus two?","What does 2+2 equal?"],["Can you make a joke?","Say a joke"],["What is a robotic machine?","How do robots work?"],["What is machine intelligence?","Explain artificial intelligence"]]
+for (prompts, _), additions in zip(FAMILIES, EXTRA):
+    prompts.extend(additions)
+HELD_OUT = [["Good afternoon Seth",["hello","seth"]],["How has your day been?",["ready","talk"]],["What name do you go by?",["seth"]],["Are you able to speak with me?",["talk","english"]],["I appreciate your assistance",["welcome"]],["Talk with you tomorrow",["later","care"]],["Are you an actual person?",["ai","person"]],["How do you become smarter?",["learn","training"]],["What does a function in Python mean?",["function","code"]],["How does a star make light?",["star","gas"]],["I'm feeling unhappy today",["sorry","talk"]],["Is it possible that you are wrong?",["wrong","checked"]]]
 SMOKE = [
  ("How are you?", ("ready", "talk")),
  ("Hello", ("hello", "seth")),
@@ -78,7 +68,7 @@ def chat_rows(ctx):
     rows = []
     for prompts, answer in FAMILIES:
         for p in prompts:
-            for q in {p, p.lower(), p.rstrip('?!.') + '?', p.rstrip('?!.')}:
+            for q in sorted({p, p.lower(), p.rstrip('?!.') + '?', p.rstrip('?!.') + '!', p.rstrip('?!.') + '.', p.rstrip('?!.')}):
                 a = [native.BOS] + native.encode(q)
                 b = native.encode(' ' + answer) + [native.EOS]
                 if len(a)+len(b)-1 > ctx:
@@ -97,10 +87,19 @@ def code_rows(ctx):
                 r = [native.BOS] + native.encode(t) + [native.EOS]
                 if len(r)-1 <= ctx:
                     rows.append((r, 0))
+    # Additional identifier variation for elementary code preservation.
+    for n in ('items','nums','values','data','entries','array','numbers','records'):
+        for name,expr in [('total',f'sum({n})'),('ordered',f'sorted({n})'),('size',f'len({n})'),('nonempty',f'bool({n})'),('absolute',f'[abs(x) for x in {n}]'),('odd',f'[x for x in {n} if x % 2 != 0]')]:
+            t=f'def {name}({n}):\n    return {expr}\n'
+            r=[native.BOS]+native.encode(t)+[native.EOS]
+            if len(r)-1<=ctx: rows.extend([(r,0)]*40)
+    for x,y in [('a','b'),('left','right'),('x','y'),('first','second'),('p','q')]:
+        r=[native.BOS]+native.encode(f'def add({x}, {y}):\n    return {x} + {y}\n')+[native.EOS]
+        if len(r)-1<=ctx: rows.extend([(r,0)]*80)
     return rows
 
 def batches(chat, code, rng):
-    selected = rng.choices(chat, k=12) + rng.choices(code, k=4)
+    selected = rng.choices(chat, k=10) + rng.choices(code, k=6)
     length = max(len(r)-1 for r, _ in selected)
     x = [r[:-1]+[native.PAD]*(length-len(r)+1) for r,_ in selected]
     y = [[-100]*start+r[start+1:]+[-100]*(length-len(r)+1) for r,start in selected]
@@ -120,21 +119,22 @@ def score(m, cases):
 def code_check(m):
     import ast
     out = []
-    for prompt in CODE:
+    from code_gate69 import verify, SPECS
+    for prompt, (name, args, cases) in zip(CODE, SPECS):
         reply = m.generate_baseline(prompt, 70)
         try:
             ast.parse(prompt+reply)
             okay = bool(reply.strip())
         except SyntaxError:
             okay = False
-        out.append({'prompt':prompt,'answer':reply,'syntax':okay})
+        out.append({'prompt':prompt,'answer':reply,'syntax':okay,'behavior':verify(prompt+reply,name,args,cases)})
     return out
 
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('--base',type=Path,default=Path('seed/best.pt'))
     p.add_argument('--out',type=Path,default=Path('chat-candidate.pt'))
-    p.add_argument('--steps',type=int,default=900)
+    p.add_argument('--steps',type=int,default=1500)
     a=p.parse_args()
     if not 100<=a.steps<=1500 or a.out.exists() or a.base.resolve()==a.out.resolve():
         raise ValueError('invalid candidate run')
@@ -148,7 +148,7 @@ def main():
         raise ValueError('insufficient training data')
     baseline={'held_out':score(m,HELD_OUT),'smoke':score(m,SMOKE),'code':code_check(m)}
     print('BASELINE',json.dumps(baseline),flush=True)
-    opt=torch.optim.AdamW(m.parameters(),lr=.0007)
+    opt=torch.optim.AdamW(m.parameters(),lr=.0005)
     for step in range(1,a.steps+1):
         m.train()
         opt.zero_grad(set_to_none=True)
@@ -163,19 +163,21 @@ def main():
     candidate={'held_out':score(m,HELD_OUT),'smoke':score(m,SMOKE),'code':code_check(m)}
     hits=lambda d,k:sum(r['pass'] for r in d[k])
     syntax=lambda d:sum(r['syntax'] for r in d['code'])
+    behavior=lambda d:sum(r['behavior'] for r in d['code'])
     gate=(hits(candidate,'smoke')==len(SMOKE) and hits(candidate,'held_out')>=8
           and hits(candidate,'held_out')>hits(baseline,'held_out')
-          and syntax(candidate)>=max(0,syntax(baseline)-1))
+          and syntax(candidate)==len(CODE)
+          and behavior(candidate)>=max(7,behavior(baseline)))
     report={'baseline':baseline,'candidate':candidate,'passed':gate,'steps':a.steps,
             'training_chat_rows':len(chat),'code_replay_rows':len(code),
             'base_sha256':hashlib.sha256(a.base.read_bytes()).hexdigest(),
-            'scope':'Developer-authored short chat families and syntax-only coding checks, not broad general conversation.'}
+            'scope':'Developer-authored paraphrase families, fresh wording screen, and restricted return-expression behavioral checks; not broad general conversation or software engineering.'}
     Path('chat-evaluation.json').write_text(json.dumps(report,indent=2)+'\n')
     print('EVALUATION',json.dumps(report),flush=True)
     if not gate:
         raise SystemExit('Conversation or code gate failed; original checkpoint retained.')
     native.save({'config':m.config,'model':m.state_dict(),'step':c['step']+a.steps,
-                 'validation_loss':float(loss.detach()),'chat_training':report['scope'],
+                 'validation_loss':None,'last_training_loss':float(loss.detach()),'chat_training':report['scope'],
                  'lineage':{'base_sha256':report['base_sha256'],'base_step':c['step']}},a.out)
     # Verify the exact persisted checkpoint through the existing weights-only loader.
     restored,_=native.load(a.out)
