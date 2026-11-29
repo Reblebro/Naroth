@@ -9,6 +9,7 @@ import re
 import stat
 import subprocess
 import tempfile
+import time
 
 VERSION = '0.51'
 ENDPOINT = 'repos/Reblebro/Seth/contents/collaboration/inbox-v51.json?ref=main'
@@ -131,8 +132,10 @@ def respond(raw, destination):
             'scope': 'Selected report summaries and inert notes only; no inference, code execution, or source changes.'}
 
 
-def publish(destination, receipt):
-    path = destination / 'mailbox-receipt.json'
+def publish(destination, receipt, name='mailbox-receipt.json'):
+    if name not in ('mailbox-receipt.json', 'mailbox-heartbeat.json'):
+        raise ValueError('unsupported output name')
+    path = destination / name
     raw = (json.dumps(receipt, sort_keys=True, indent=2) + '\n').encode()
     try:
         if read_file(path) == raw:
@@ -152,6 +155,17 @@ def publish(destination, receipt):
     return True
 
 
+def heartbeat(receipt, now=None):
+    """A successful GitHub response observed in a five-minute UTC window."""
+    t = int(time.time() if now is None else now)
+    return {'format': 'seth-mailbox-heartbeat-v1',
+            'mailbox_version': VERSION,
+            'window_start_utc': t // 300 * 300,
+            'window_seconds': 300,
+            'inbox_sha256': receipt['inbox_sha256'],
+            'scope': 'Successful local GitHub poll; not proof of model reasoning or Dropbox upload.'}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--destination', required=True, type=Path)
@@ -162,7 +176,10 @@ def main():
         if not dest.is_dir():
             raise ValueError('destination is not a directory')
         raw = read_file(args.inbox) if args.inbox else fetch()
-        changed = publish(dest, respond(raw, dest))
+        receipt = respond(raw, dest)
+        changed = publish(dest, receipt)
+        if not args.inbox:
+            publish(dest, heartbeat(receipt), 'mailbox-heartbeat.json')
         print('Mailbox receipt updated' if changed else 'Mailbox receipt unchanged')
     except (OSError, ValueError, TypeError, KeyError, RecursionError, subprocess.SubprocessError):
         p.exit(1, 'Mailbox poll failed; previous receipt retained.\n')
