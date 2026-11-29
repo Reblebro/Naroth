@@ -412,19 +412,205 @@ def render_activity(rows, health=None, selected=None, theme=None, theme_status='
                 + ''.join(detail) + '</section></main>', health, 'activity', selected is None, theme, theme_status)
 
 
+# The local host is stable. Only browser presentation code is fetched automatically.
+FRONTEND_ENDPOINT = 'repos/Reblebro/Seth/contents/website/frontend.json?ref=seth-extra%2Fworkspace-ui'
+FRONTEND_LIMIT = 131072
+
+
+def validate_frontend(raw):
+    if len(raw) > FRONTEND_LIMIT:
+        raise ValueError('frontend too large')
+    obj = json.loads(raw)
+    if type(obj) is not dict or set(obj) != {'format', 'revision', 'css', 'script'}:
+        raise ValueError('invalid frontend schema')
+    if obj['format'] != 'seth-frontend-v1':
+        raise ValueError('unsupported frontend')
+    revision, css, script = (obj[k] for k in ('revision', 'css', 'script'))
+    if type(revision) is not str or not 1 <= len(revision) <= 80 or any(ord(c) < 32 for c in revision):
+        raise ValueError('invalid revision')
+    if type(css) is not str or not 1 <= len(css) <= 40000 or any(c in css for c in '<>\\'):
+        raise ValueError('invalid CSS')
+    if '@import' in css.lower() or 'url(' in css.lower():
+        raise ValueError('external CSS assets not allowed')
+    if type(script) is not str or not 1 <= len(script) <= 70000 or '</script' in script.lower():
+        raise ValueError('invalid frontend script')
+    # HTML parser normalizes CR to LF; hash the exact normalized script.
+    obj['script'] = script.replace('\r\n', '\n').replace('\r', '\n')
+    return obj
+
+
+def script_hash(script):
+    return base64.b64encode(hashlib.sha256(script.encode('utf-8')).digest()).decode('ascii')
+
+
+class WebsiteFrontend:
+    """One fixed private read-only release file, no Python imports from GitHub."""
+    def __init__(self):
+        self.current = None
+        self.digest = ''
+        self.bundles = {}
+        self.status = 'No frontend fetched'
+        self.next_attempt = 0
+
+    def refresh(self, force=False):
+        if not force and time.monotonic() < self.next_attempt:
+            return
+        try:
+            response = subprocess.run(
+                ['gh', 'api', '--method', 'GET', '-H', 'Accept: application/vnd.github.raw+json',
+                 FRONTEND_ENDPOINT], capture_output=True, timeout=4, check=True)
+            bundle = validate_frontend(response.stdout)
+            digest = hashlib.sha256(response.stdout).hexdigest()
+            self.current, self.digest = bundle, digest
+            self.bundles[digest] = bundle
+            while len(self.bundles) > 3:
+                del self.bundles[next(iter(self.bundles))]
+            self.status = 'GitHub frontend current'
+        except (OSError, ValueError, RecursionError, subprocess.SubprocessError):
+            self.status = 'GitHub unavailable or invalid; retaining cached frontend'
+        self.next_attempt = time.monotonic() + 10
+
+
+# Trusted host script is fixed in the local installation. A sandboxed frontend may
+# ask only for a bounded archive page or tell the host whether the archive is open.
+HOST_SCRIPT = """(() => {
+'use strict';
+const frame=document.getElementById('website-frame');
+const notice=document.getElementById('host-notice');
+let ready=false, rendered=false, reading=false, offset=Number(document.body.dataset.offset), serial=0;
+const fallback=document.getElementById('fallback');
+const fail=()=>{notice.textContent='Website frontend could not start. ';fallback.hidden=false;frame.hidden=true;};
+const watchdog=setTimeout(()=>{if(!rendered)fail();},15000);
+async function read(periodic=false){
+  if(!ready)return;
+  const token=++serial;
+  try {
+    const response=await fetch('/website-state.json?offset='+offset,{cache:'no-store',signal:AbortSignal.timeout(12000)});
+    if(!response.ok)throw Error('state unavailable');
+    const state=await response.json();
+    if(token!==serial)return;
+    if(state.digest!==document.body.dataset.digest&&!reading){location.reload();return;}
+    state.view=document.body.dataset.view;
+    frame.contentWindow.postMessage({type:'state',state,periodic},'*');
+    if(rendered)notice.textContent='';
+  } catch(error) {notice.textContent='Local data refresh unavailable. ';}
+}
+addEventListener('message',e=>{
+  if(e.source!==frame.contentWindow||e.origin!=='null'||!e.data||typeof e.data!=='object')return;
+  if(e.data.type==='ready'&&!ready){ready=true;read();}
+  else if(e.data.type==='rendered'&&ready){rendered=true;clearTimeout(watchdog);notice.textContent='';}
+  else if(e.data.type==='reading'&&typeof e.data.value==='boolean'){reading=e.data.value;if(!reading)read();}
+  else if(e.data.type==='page'&&Number.isInteger(e.data.offset)&&e.data.offset>=0&&e.data.offset<1000&&e.data.offset%50===0){
+    if(e.data.offset===offset)return;
+    offset=e.data.offset;read();
+  }
+});
+setInterval(()=>{if(!document.hidden)read(true);},10000);
+})();"""
+
+
+def frontend_host(digest, view, offset):
+    # digest, view and offset are generated locally; no remote HTML in the host.
+    return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            '<title>Seth | Waypoint</title><style>'
+            'html,body{margin:0;background:#10111a;color:#a9b0c3;font:12px system-ui}'
+            'body{height:100vh;display:flex;flex-direction:column}'
+            '.hostbar{padding:4px 16px;text-align:right;flex:none}.hostbar a{color:#c8baff}'
+            'iframe{border:0;width:100%;flex:1;min-height:0}iframe[hidden]{display:none}'
+            '</style></head>'
+            f'<body data-digest="{digest}" data-view="{view}" data-offset="{offset}">'
+            '<div class="hostbar"><span id="host-notice">Loading website… </span>'
+            '<a id="fallback" href="/?classic=1">Classic / recovery view</a></div>'
+            f'<iframe id="website-frame" title="Seth workspace" sandbox="allow-scripts" '
+            f'referrerpolicy="no-referrer" src="/website-ui.html?rev={digest}"></iframe>'
+            '<script>' + HOST_SCRIPT + '</script></body></html>').encode()
+
+
+def frontend_document(bundle):
+    return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            '<title>Waypoint workspace</title><style>' + bundle['css']
+            + '</style></head><body><div id="app"></div><script>' + bundle['script']
+            + '</script></body></html>').encode()
+
+
+def archive_offset(values):
+    raw = values.get('offset', ['0'])
+    if len(raw) != 1 or not raw[0].isascii() or not raw[0].isdigit() or len(raw[0]) > 4:
+        raise ValueError('invalid offset')
+    offset = int(raw[0])
+    if offset >= KEEP or offset % 50:
+        raise ValueError('invalid offset')
+    return offset
+
+
+
 def serve(folder, path, port):
     state = {'status': 'Starting', 'health': {}}
     website = WebsiteTheme()
+    frontend = WebsiteFrontend()
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
+        def respond(self, body, content_type, policy):
+            self.send_response(200)
+            self.send_header('Content-Type', content_type)
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('Referrer-Policy', 'no-referrer')
+            self.send_header('Content-Security-Policy', policy)
+            self.end_headers(); self.wfile.write(body)
+
         def do_GET(self):
             valid = {f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'}
             if self.headers.get('Host') not in valid:
                 self.send_error(403); return
-            if self.path.partition('?')[0] not in ('/', '/activity', '/history.json', '/status.json'):
-                self.send_error(404); return
             route, _, query = self.path.partition('?')
+            if route not in ('/', '/activity', '/history.json', '/status.json', '/website-ui.html', '/website-state.json'):
+                self.send_error(404); return
+            try:
+                params = parse_qs(query, keep_blank_values=True, max_num_fields=8)
+            except ValueError:
+                self.send_error(400); return
+            if route == '/website-ui.html':
+                rev = params.get('rev', [''])
+                bundle = frontend.bundles.get(rev[0]) if len(rev) == 1 else None
+                if bundle is None:
+                    self.send_error(404); return
+                policy = ("sandbox allow-scripts; default-src 'none'; style-src 'unsafe-inline'; "
+                          "script-src 'sha256-" + script_hash(bundle['script']) + "'; "
+                          "frame-ancestors 'self'; base-uri 'none'; form-action 'none'")
+                self.respond(frontend_document(bundle), 'text/html; charset=utf-8', policy)
+                return
+            if route == '/website-state.json':
+                try:
+                    offset = archive_offset(params)
+                except ValueError:
+                    self.send_error(400); return
+                frontend.refresh()
+                rows = history(path, limit=51, offset=offset)
+                data = {'status': state['status'], 'health': state['health'], 'history': rows[:50],
+                        'more': len(rows)>50, 'offset': offset, 'hours': hourly_activity(activity_rows()),
+                        'digest': frontend.digest, 'revision': frontend.current['revision'] if frontend.current else 'none',
+                        'update_status': frontend.status}
+                self.respond(json.dumps(data).encode(), 'application/json; charset=utf-8',
+                             "default-src 'none'; frame-ancestors 'none'")
+                return
+            if route in ('/', '/activity') and params.get('classic') != ['1']:
+                try:
+                    offset = archive_offset(params) if params.get('history') == ['1'] else 0
+                except ValueError:
+                    self.send_error(400); return
+                frontend.refresh(force=True)
+                if frontend.current is not None:
+                    view = 'activity' if route == '/activity' else ('archive' if params.get('history') == ['1'] else 'live')
+                    policy = ("default-src 'none'; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self'; "
+                              "script-src 'sha256-" + script_hash(HOST_SCRIPT) + "'; "
+                              "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+                    self.respond(frontend_host(frontend.digest, view, offset), 'text/html; charset=utf-8', policy)
+                    return
             is_json = route in ('/history.json', '/status.json')
             data = {'status': state['status'], 'health': state['health']}
             if route == '/history.json':
