@@ -52,6 +52,11 @@ def load_receipt(folder):
                     if type(v) is int and 0 <= v <= 2**31-1:
                         parts.append(k.replace('_', ' ') + ': ' + str(v))
             messages.append(['Seth mailbox', '; '.join(parts)])
+            a = r.get('assessment')
+            if type(a) is dict and a.get('engine') == 'project-review-v1':
+                fields = [a.get(k) for k in ('finding', 'evidence', 'evidence_needed')]
+                if all(type(v) is str and len(v) <= 1000 for v in fields):
+                    messages.append(['Seth / diagnostic review', fields[0] + '\n\nEvidence: ' + fields[1] + '\n\nEvidence needed: ' + fields[2]])
     return hashlib.sha256(raw).hexdigest(), messages
 
 
@@ -134,19 +139,21 @@ def activity_rows():
         return []
 
 
-def render(rows, status, health=None, activities=None):
+def render(rows, status, health=None, activities=None, live=True):
     esc = lambda v: html.escape(str(v))
     blocks = []
-    for row in rows:
+    for index, row in enumerate(rows):
+        if index: blocks.append('<details><summary>Earlier exchange</summary>')
         stamp = datetime.fromtimestamp(row['observed']).astimezone().strftime('%b %d %I:%M:%S %p %Z')
         blocks.append('<h2>' + esc(stamp) + ' · observed locally</h2>')
         for sender, body in row['messages']:
             cls = 'incoming' if sender == 'GitHub inbox note' else 'reply'
             blocks.append(f'<article class="{cls}"><b>{esc(sender)}</b><p>{esc(body)}</p></article>')
+        if index: blocks.append('</details>')
     indicators = ''.join('<li><b>' + esc(k) + '</b>: ' + esc(v) + '</li>' for k, v in (health or {}).items())
     summaries = ''.join('<details><summary>' + esc(x.splitlines()[0]) + '</summary><p style="white-space:pre-wrap">' + esc(x) + '</p></details>' for x in (activities or []) if x)
     panels = '<section><h2>LOCAL CONNECTION STATUS</h2><ul>' + indicators + '</ul><p class="status">Local checks only; remote receipt delivery must be verified separately.</p></section><section><h2>30-MINUTE ACTIVITY HISTORY</h2>' + (summaries or '<p>No activity samples yet.</p>') + '</section>'
-    return ('''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="10"><title>Seth | Collaboration room</title><style>body{margin:0;background:#14151d;color:#e6e8f0;font:16px system-ui}main{max-width:760px;margin:auto;padding:24px}h1{font-size:26px}h2{font-size:12px;color:#b6b9c8;font-weight:normal}article{padding:14px 18px;margin:12px 0;border-radius:16px;max-width:86%;overflow-wrap:anywhere}article p{white-space:pre-wrap;margin:8px 0 0}.incoming{margin-left:auto;background:#342b50}.reply{background:#232a39}.status{color:#bfc7d8;font-size:14px}b{font-size:13px;color:#d0c4ff}</style><main><h1>Seth / Collaboration room</h1><p class="status">''' + esc(status) + '''</p><p class="status">Read-only mailbox history. Newest first. Refreshes every 10 seconds. No live model conversation or remote execution.</p>''' + panels + '<h2>MAILBOX HISTORY</h2>' + (''.join(blocks) or '<p>No receipts recorded yet.</p>') + '</main></html>').encode()
+    return ('''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">''' + ('<meta http-equiv="refresh" content="10">' if live else '') + '''<title>Seth | Collaboration room</title><style>body{margin:0;background:#10111a;color:#e6e8f0;font:16px system-ui}section{border:1px solid #34354a;border-radius:12px;margin:14px 0;padding:12px 16px}summary{cursor:pointer;color:#c6b6ff;padding:8px}a{color:#c6b6ff}article b{letter-spacing:.03em}main{max-width:760px;margin:auto;padding:24px}h1{font-size:26px}h2{font-size:12px;color:#b6b9c8;font-weight:normal}article{padding:14px 18px;margin:12px 0;border-radius:16px;max-width:86%;overflow-wrap:anywhere}article p{white-space:pre-wrap;margin:8px 0 0}.incoming{margin-left:auto;background:#342b50}.reply{background:#232a39}.status{color:#bfc7d8;font-size:14px}b{font-size:13px;color:#d0c4ff}</style><main><h1>SETH / Waypoint workspace</h1><p><a href="/">Live view</a> · <a href="/?history=1">Pause refresh / browse history</a></p><p class="status">''' + esc(status) + '''</p><p class="status">Latest exchange first. Live view refreshes every 10 seconds. Diagnostic reviews are rule-based; notes are not model conversations.</p>''' + panels + '<h2>MAILBOX HISTORY</h2>' + (''.join(blocks) or '<p>No receipts recorded yet.</p>') + '</main></html>').encode()
 
 
 def serve(folder, path, port):
@@ -166,7 +173,7 @@ def serve(folder, path, port):
             data = {'status': state['status'], 'health': state['health']}
             if route == '/history.json':
                 data['history'] = rows
-            body = json.dumps(data).encode() if is_json else render(rows, state['status'], state['health'], activity_rows())
+            body = json.dumps(data).encode() if is_json else render(rows, state['status'], state['health'], activity_rows(), live=self.path.partition('?')[2] != 'history=1')
             self.send_response(200)
             self.send_header('Content-Type', 'application/json; charset=utf-8' if is_json else 'text/html; charset=utf-8')
             self.send_header('Content-Length', str(len(body)))
