@@ -1,0 +1,134 @@
+"""Read-only GitHub requests and atomic Dropbox receipts. No remote code execution."""
+import argparse
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import subprocess
+import tempfile
+
+VERSION = '0.50'
+ENDPOINT = 'repos/Reblebro/Seth/contents/collaboration/inbox.json?ref=main'
+REPORTS = {'anubis', 'scale', 'scale-build'}
+LIMIT = 65536
+ID = re.compile(r'[a-z0-9][a-z0-9-]{0,63}', re.ASCII)
+
+
+def unique(pairs):
+    result = {}
+    for k, v in pairs:
+        if k in result:
+            raise ValueError('duplicate JSON key')
+        result[k] = v
+    return result
+
+
+def parse(raw):
+    if len(raw) > LIMIT:
+        raise ValueError('input too large')
+    return json.loads(raw, object_pairs_hook=unique)
+
+
+def read_file(path):
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, 'rb') as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            raise ValueError('not a regular file')
+        raw = f.read(LIMIT + 1)
+    if len(raw) > LIMIT:
+        raise ValueError('file too large')
+    return raw
+
+
+def fetch():
+    result = subprocess.run(['gh', 'api', '--hostname', 'github.com', '--method', 'GET', ENDPOINT],
+                            cwd=Path.home(), capture_output=True, timeout=20, check=True)
+    if len(result.stdout) > 2 * LIMIT:
+        raise ValueError('GitHub response too large')
+    envelope = json.loads(result.stdout, object_pairs_hook=unique)
+    if envelope.get('encoding') != 'base64' or envelope.get('type') != 'file':
+        raise ValueError('invalid GitHub file response')
+    return base64.b64decode(''.join(envelope['content'].split()), validate=True)
+
+
+def respond(raw, destination):
+    inbox = parse(raw)
+    if type(inbox) is not dict or set(inbox) != {'format', 'requests'} or inbox['format'] != 'seth-inbox-v1':
+        raise ValueError('invalid inbox schema')
+    requests = inbox['requests']
+    if type(requests) is not list or not 1 <= len(requests) <= 16:
+        raise ValueError('request count out of range')
+    seen = set()
+    for request in requests:
+        if type(request) is not dict or type(request.get('id')) is not str or not ID.fullmatch(request['id']):
+            raise ValueError('invalid request ID')
+        if request['id'] in seen:
+            raise ValueError('duplicate request ID')
+        seen.add(request['id'])
+        if request.get('action') == 'ping' and set(request) == {'id', 'action'}:
+            continue
+        if (request.get('action') == 'report_status' and set(request) == {'id', 'action', 'report'}
+                and type(request['report']) is str and request['report'] in REPORTS):
+            continue
+        raise ValueError('unsupported request')
+    replies = []
+    for request in requests:
+        reply = {'id': request['id'], 'action': request['action'], 'status': 'ok'}
+        if request['action'] == 'report_status':
+            report = request['report']
+            reply['report'] = report
+            try:
+                data = read_file(destination / (report + '.json'))
+                reply.update(bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+            except FileNotFoundError:
+                reply['status'] = 'missing'
+            except (OSError, ValueError):
+                reply['status'] = 'unavailable'
+        replies.append(reply)
+    return {'format': 'seth-receipt-v1', 'mailbox_version': VERSION,
+            'inbox_sha256': hashlib.sha256(raw).hexdigest(), 'replies': replies,
+            'scope': 'Receipt and selected report fingerprints only; no code execution or source changes.'}
+
+
+def publish(destination, receipt):
+    path = destination / 'mailbox-receipt.json'
+    raw = (json.dumps(receipt, sort_keys=True, indent=2) + '\n').encode()
+    try:
+        if read_file(path) == raw:
+            return False
+    except FileNotFoundError:
+        pass
+    fd, name = tempfile.mkstemp(prefix='.mailbox-', dir=destination)
+    try:
+        with os.fdopen(fd, 'wb') as f:
+            f.write(raw)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(name, path)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
+    return True
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--destination', required=True, type=Path)
+    p.add_argument('--inbox', type=Path, help='Local fixture instead of GitHub')
+    args = p.parse_args()
+    try:
+        dest = args.destination.expanduser().resolve(strict=True)
+        if not dest.is_dir():
+            raise ValueError('destination is not a directory')
+        raw = read_file(args.inbox) if args.inbox else fetch()
+        changed = publish(dest, respond(raw, dest))
+        print('Mailbox receipt updated' if changed else 'Mailbox receipt unchanged')
+    except (OSError, ValueError, TypeError, KeyError, RecursionError, subprocess.SubprocessError):
+        p.exit(1, 'Mailbox poll failed; previous receipt retained.\n')
+
+
+if __name__ == '__main__':
+    main()
