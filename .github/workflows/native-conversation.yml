@@ -1,0 +1,60 @@
+name: Seth native conversation training
+on:
+  push:
+    branches: [main]
+    paths:
+      - native_conversation68.py
+      - .github/workflows/native-conversation.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: native-conversation-training
+  cancel-in-progress: false
+jobs:
+  train:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install CPU PyTorch
+        run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - name: Train and gate native checkpoint
+        run: python3 native_conversation68.py
+      - name: Preserve evaluation and candidate
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-chat-candidate
+          path: |
+            chat-evaluation.json
+            chat-candidate.pt
+          if-no-files-found: warn
+  publish:
+    needs: train
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: native-chat-candidate
+      - name: Publish gated checkpoint without overwriting concurrent changes
+        run: |
+          set -eu
+          python3 -c "import json,hashlib; r=json.load(open('chat-evaluation.json')); assert r['passed'] is True; assert r['base_sha256']==hashlib.sha256(open('seed/best.pt','rb').read()).hexdigest()"
+          test -s chat-candidate.pt
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          mv chat-candidate.pt seed/best.pt
+          mv chat-evaluation.json seed/chat-evaluation-v68.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add seed/best.pt seed/chat-evaluation-v68.json
+          git commit -m 'Publish gated native conversational checkpoint v0.68'
+          git push origin HEAD:main
