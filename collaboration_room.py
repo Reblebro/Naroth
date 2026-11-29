@@ -748,27 +748,96 @@ class LocalChat:
                 self.next_probe = 0
 
 
+
+CHAT_THEME_ENDPOINT = 'repos/Reblebro/Seth/contents/website/chat-theme.json?ref=seth-extra%2Fworkspace-ui'
+
+
+def validate_chat_theme(raw):
+    if len(raw) > 65536:
+        raise ValueError('chat theme too large')
+    obj = json.loads(raw)
+    if type(obj) is not dict or set(obj) != {'format', 'revision', 'css'} or obj['format'] != 'seth-chat-theme-v1':
+        raise ValueError('invalid chat theme schema')
+    revision, css = obj['revision'], obj['css']
+    if type(revision) is not str or not 1 <= len(revision) <= 80 or any(ord(c) < 32 for c in revision):
+        raise ValueError('invalid chat theme revision')
+    if type(css) is not str or not 1 <= len(css) <= 40000 or any(c in css for c in '<>\\'):
+        raise ValueError('invalid chat stylesheet')
+    if '@import' in css.lower() or 'url(' in css.lower():
+        raise ValueError('external assets not allowed')
+    return obj
+
+
+class ChatTheme:
+    """Presentation only; no remote script or markup in the trusted chat page."""
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.current = None
+        self.digest = ''
+        self.status = 'Bundled design'
+        self.fetching = False
+        self.next_attempt = 0
+
+    def refresh(self):
+        with self.lock:
+            if self.fetching or time.monotonic() < self.next_attempt:
+                return
+            self.fetching = True
+        threading.Thread(target=self._fetch, daemon=True).start()
+
+    def _fetch(self):
+        try:
+            response = subprocess.run(
+                ['gh', 'api', '--method', 'GET', '-H', 'Accept: application/vnd.github.raw+json',
+                 CHAT_THEME_ENDPOINT], capture_output=True, timeout=4, check=True)
+            theme = validate_chat_theme(response.stdout)
+            digest = hashlib.sha256(response.stdout).hexdigest()
+            with self.lock:
+                self.current, self.digest = theme, digest
+                self.status = 'GitHub current'
+        except (OSError, ValueError, RecursionError, subprocess.SubprocessError):
+            with self.lock:
+                self.status = 'GitHub unavailable or invalid; using last valid design'
+        finally:
+            with self.lock:
+                self.fetching = False
+                self.next_attempt = time.monotonic() + 10
+
+    def snapshot(self):
+        self.refresh()
+        with self.lock:
+            return {'revision': self.current['revision'] if self.current else 'bundled',
+                    'css': self.current['css'] if self.current else '',
+                    'digest': self.digest, 'status': self.status}
+
+
 CHAT_SCRIPT = """(() => {
 'use strict';
 const by=id=>document.getElementById(id), select=by('model'), input=by('prompt'), send=by('send'), log=by('messages');
 let last='', loading=false, selected='', messageKey='', available=false, busy=false, submitting=false, manualChoice=false, connected=false;
-const token=document.body.dataset.token;
+const token=document.body.dataset.token, classic=document.body.dataset.classic==='1';
+let themeDigest='';
 function set(id,v){by(id).textContent=v;}
 async function refresh(){
  if(loading)return;loading=true;
  try{
   const r=await fetch('/local-chat-state.json',{cache:'no-store'});if(!r.ok)throw Error('state');
   const s=await r.json(), key=JSON.stringify(s.models);
+  const theme=s.chat_theme;
+  if(!classic&&theme&&typeof theme.css==='string'&&typeof theme.digest==='string'){
+   if(theme.digest!==themeDigest){by('live-chat-theme').textContent=theme.css;themeDigest=theme.digest;}
+   set('theme-version','Chat UI: '+theme.revision+' · '+theme.status);
+  }else if(classic)set('theme-version','Chat UI: bundled recovery design');
   if(last!==key){
    const previous=(manualChoice&&(select.value||selected))||s.model||s.default;
-   select.replaceChildren();for(const name of s.models){const o=document.createElement('option');o.value=name;o.textContent=name===s.default?'Seth Native · primary intelligence':name+' · external model';select.append(o);}
-   if(s.models.includes(previous))select.value=previous;last=key;
+   select.replaceChildren();if(!s.models.includes(s.default)){const o=document.createElement('option');o.value='';o.textContent='Seth Native unavailable · choose an external model';select.append(o);}for(const name of s.models){const o=document.createElement('option');o.value=name;o.textContent=name===s.default?'Seth Native · primary intelligence':name+' · external model';select.append(o);}
+   if(s.models.includes(previous))select.value=previous;else if(s.models.includes(s.default))select.value=s.default;else select.value='';last=key;
   }
-  connected=true;selected=select.value;const native=selected==='Seth Native · experimental completion';available=native?!!s.native_ready:!!s.reachable;busy=!!s.busy;
+  connected=true;selected=select.value;const native=selected==='Seth Native · experimental completion';available=native?!!s.native_ready:!!selected&&!!s.reachable;busy=!!s.busy;
   const loaded=s.loaded.includes(selected);
   document.body.dataset.runtime=s.busy?'busy':available?'ready':'offline';
-  set('engine',native?'SETH / MAIN':'EXTERNAL MODEL');
-  set('running',s.busy?'Generating response':native?(s.native_ready?'Native checkpoint available':'Native unavailable'):s.reachable===null?'Checking local service':!s.reachable?'Ollama unavailable':loaded?'Model loaded · idle':'Model not loaded');
+  set('engine',native||!selected?'SETH / MAIN':'EXTERNAL MODEL');
+  set('running',s.busy?'Generating response':!selected?'Native unavailable · select model':native?(s.native_ready?'Native checkpoint available':'Native unavailable'):s.reachable===null?'Checking local service':!s.reachable?'Ollama unavailable':loaded?'Model loaded · idle':'Model not loaded');
   set('cpu',native?'Not measured for native':s.cpu_pct===null?'Unavailable':s.cpu_pct+'%');
   set('context',s.model!==selected||s.context_pct===null?'Not measured':s.context_pct+'%');
   set('error',s.error||'');
@@ -794,7 +863,7 @@ refresh();setInterval(refresh,1500);
 })();"""
 
 
-def chat_document(token):
+def chat_document(token, classic=False):
     return ('''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Seth | Deep space</title>
 <style>
@@ -854,7 +923,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible
 .foot{margin-top:14px;text-align:center;font-size:11px;color:#a0acc4}
 @media(max-width:650px){main{padding:18px 13px}.hero{gap:14px}.orbit{width:55px;height:55px}.top{margin-bottom:20px}.controls{flex-wrap:wrap;padding:12px}.metrics div{padding:9px}.metrics b{font-size:11px}#messages{padding:12px;max-height:50vh}article{max-width:95%}.composer{padding:12px}button{padding:10px 12px}.signal{font-size:9px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style></head><body data-runtime="offline" data-token="''' + html.escape(token, quote=True) + '''"><main>
+</style><style id="live-chat-theme"></style></head><body data-runtime="offline" data-classic="''' + ('1' if classic else '0') + '''" data-token="''' + html.escape(token, quote=True) + '''"><main>
 <div class="top"><a class="back" href="/">← Waypoint</a><span class="signal">PRIVATE LOCAL CHANNEL</span></div>
 <div class="hero"><div class="orbit" aria-hidden="true"></div><div><p class="eyebrow" id="engine">SETH / MAIN</p><h1>Talk to Seth.</h1><p class="status">Your local intelligence, in its own corner of the universe.</p></div></div>
 <section class="deck" aria-label="Local chat">
@@ -862,7 +931,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible
 <div class="metrics"><div><small>Ollama CPU · whole laptop</small><b id="cpu">Unavailable</b></div><div><small>Context · last response estimate</small><b id="context">Not measured</b></div><div><small>Transport</small><b>Local only</b></div></div>
 <div id="messages" role="log" aria-label="Local conversation"></div>
 <div class="composer"><form id="chat-form"><textarea id="prompt" rows="3" maxlength="4000" placeholder="Send a transmission to your local AI…" aria-label="Message Seth"></textarea><button id="send" type="submit" disabled>Transmit ↑</button></form><p class="hint">Enter to send · Shift + Enter for a new line</p><p id="error" role="status"></p></div>
-</section><p class="foot">Seth Native is experimental single-prompt completion. External models support conversation. Local process memory only; no GitHub or Dropbox chat export. Native workload is not yet measured.</p>
+</section><p class="foot">Seth Native is experimental single-prompt completion. External models support conversation. Local process memory only; no GitHub or Dropbox chat export. Native workload is not yet measured.</p><p class="foot"><span id="theme-version">Chat UI: bundled</span> · <a href="/chat?classic=1">Recovery design</a> · <a href="/chat">Live design</a></p>
 </main><script>''' + CHAT_SCRIPT + '</script></body></html>').encode()
 
 
@@ -872,6 +941,7 @@ def serve(folder, path, port):
     website = WebsiteTheme()
     frontend = WebsiteFrontend()
     chat = LocalChat()
+    chat_theme = ChatTheme()
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -917,12 +987,15 @@ def serve(folder, path, port):
             route, _, query = self.path.partition('?')
             if route == '/chat':
                 chat.probe()
+                chat_theme.refresh()
                 policy = ("default-src 'none'; style-src 'unsafe-inline'; connect-src 'self'; "
                           "script-src 'sha256-" + script_hash(CHAT_SCRIPT) + "'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
-                self.respond(chat_document(chat.token), 'text/html; charset=utf-8', policy)
+                self.respond(chat_document(chat.token, classic=query == 'classic=1'), 'text/html; charset=utf-8', policy)
                 return
             if route == '/local-chat-state.json':
-                self.respond(json.dumps(chat.state()).encode(), 'application/json; charset=utf-8', "default-src 'none'; frame-ancestors 'none'")
+                data = chat.state()
+                data['chat_theme'] = chat_theme.snapshot()
+                self.respond(json.dumps(data).encode(), 'application/json; charset=utf-8', "default-src 'none'; frame-ancestors 'none'")
                 return
             if route not in ('/', '/activity', '/history.json', '/status.json', '/website-ui.html', '/website-state.json'):
                 self.send_error(404); return
