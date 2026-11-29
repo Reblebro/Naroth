@@ -80,12 +80,30 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(list(self.root.glob('.download-*')), [])
 
     def test_source_fallback(self):
-        with patch.object(u, 'gh_json', side_effect=[envelope(), subprocess.CalledProcessError(1, 'gh')]), patch.object(u.subprocess, 'run', side_effect=self.fake_transfer):
+        def stage(commit, target):
+            self.assertEqual(commit, 'a'*40)
+            target.write_bytes(self.raw)
+            return 'downloaded via Git'
+        with patch.object(u, 'gh_json', side_effect=[envelope(), subprocess.CalledProcessError(1, 'gh')]), patch.object(u, 'stage_source', side_effect=stage):
             self.assertEqual(u.poll(self.root, 56), 0)
         status = json.loads((self.root / 'status.json').read_text())
         self.assertEqual(status['state'], 'source staged')
         self.assertFalse(status['activated'])
         self.assertTrue((self.root / status['file']).is_file())
+
+    def test_source_reject_wrong_commit(self):
+        target = self.root / 'source.zip'
+        with patch.object(u.subprocess, 'run') as run:
+            run.side_effect = [subprocess.CompletedProcess([], 0),
+                               subprocess.CompletedProcess([], 0),
+                               subprocess.CompletedProcess([], 0, stdout='b'*40)]
+            with self.assertRaisesRegex(ValueError, 'commit mismatch'):
+                u.stage_source('a'*40, target)
+        self.assertFalse(target.exists())
+
+    def test_source_reject_bad_id(self):
+        with self.assertRaises(ValueError):
+            u.stage_source('main', self.root / 'source.zip')
 
     def test_package_poll(self):
         with patch.object(u, 'gh_json', side_effect=[envelope(), release(self.raw)]), patch.object(u.subprocess, 'run', side_effect=self.fake_transfer):
