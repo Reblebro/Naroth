@@ -1,5 +1,6 @@
 """Loopback-only mailbox journal. Messages are evidence, never executable."""
 import argparse
+import base64
 import contextlib
 import hashlib
 import html
@@ -12,6 +13,7 @@ import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
 
 LIMIT = 65536
 KEEP = 1000
@@ -84,10 +86,10 @@ def collect(folder, path, now=None):
     return 'Receipt readable; unchanged receipts do not establish live connectivity'
 
 
-def history(path):
+def history(path, limit=50, offset=0):
     with contextlib.closing(connect(path)) as db:
         return [{'observed': t, 'messages': json.loads(m)} for t, m in db.execute(
-            'SELECT observed,messages FROM room ORDER BY id DESC LIMIT 50')]
+            'SELECT observed,messages FROM room ORDER BY id DESC LIMIT ? OFFSET ?', (limit, offset))]
 
 
 def local_health():
@@ -132,32 +134,287 @@ def activity_rows():
         return []
     try:
         with contextlib.closing(sqlite3.connect(p.resolve().as_uri()+'?mode=ro', uri=True, timeout=1)) as db:
-            rows = db.execute('SELECT bucket,samples,changes,snapshot,last_seen FROM slots ORDER BY bucket DESC LIMIT 48').fetchall()
-        import activity_monitor
-        return [activity_monitor.describe(r) for r in rows]
+            rows = db.execute('SELECT bucket,samples,changes,snapshot,last_seen FROM slots ORDER BY bucket DESC LIMIT 672').fetchall()
+        return rows
     except (OSError, sqlite3.Error, ValueError, KeyError, TypeError):
         return []
 
 
-def render(rows, status, health=None, activities=None, live=True):
+def hourly_activity(rows):
+    """Combine existing half-hour observations without inventing missing samples."""
+    from activity_monitor import FILES, describe
+    hours = {}
+    for row in rows:
+        try:
+            bucket, samples, changes, snapshot, seen = row
+            if type(bucket) is not int or type(samples) is not int or samples < 1:
+                continue
+            counts = json.loads(changes)
+            if not isinstance(counts, dict):
+                continue
+            # describe validates the expected report entries and formats the evidence.
+            detail = describe(row)
+            local = datetime.fromtimestamp(bucket).astimezone()
+            key = bucket - local.minute * 60 - local.second
+            counts = {name: counts[name] for name in FILES
+                      if type(counts.get(name)) is int and counts[name] >= 0}
+        except (ValueError, TypeError, KeyError, OSError, OverflowError, AttributeError, RecursionError):
+            continue
+        hour = hours.setdefault(key, {'start': key, 'samples': 0, 'changes': {}, 'slots': []})
+        hour['samples'] += samples
+        for name, count in counts.items():
+            hour['changes'][name] = hour['changes'].get(name, 0) + count
+        hour['slots'].append((bucket, detail))
+    for hour in hours.values():
+        hour['slots'].sort()
+    return sorted(hours.values(), key=lambda h: h['start'], reverse=True)
+
+
+CSS = '''
+:root{color-scheme:dark;--bg:#10111a;--panel:#191d2a;--line:#34354a;--muted:#bfc7d8;--accent:#c6b6ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#e6e8f0;font:16px system-ui}
+a{color:var(--accent)}a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.shell{max-width:1420px;margin:auto;padding:24px 32px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-bottom:24px}
+h1{font-size:26px;margin:0 0 14px}h2{font-size:12px;color:#b6b9c8;font-weight:normal}
+nav{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px}
+nav a[aria-current=page]{color:#fff;text-decoration:none;font-weight:650;border-bottom:2px solid var(--accent)}
+.lcs{font-size:11px;line-height:1.55;color:var(--muted);max-width:370px;text-align:right}
+.lcs h2{font-size:11px;margin:0 0 4px;letter-spacing:.06em}
+.lcs dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;margin:0}
+.lcs dt{color:#d0c4ff}.lcs dd{margin:0;overflow-wrap:anywhere}.lcs small{display:block;margin-top:5px;font-size:10px}
+.mailbox{max-width:760px;margin:auto}summary{cursor:pointer;color:var(--accent);padding:8px}
+article{padding:14px 18px;margin:12px 0;border-radius:16px;max-width:86%;overflow-wrap:anywhere}
+article b{font-size:13px;color:#d0c4ff;letter-spacing:.03em}article p{white-space:pre-wrap;margin:8px 0 0}
+.incoming{margin-left:auto;background:#342b50}.reply{background:#232a39}
+.status{color:var(--muted);font-size:14px}
+.activity{display:grid;grid-template-columns:minmax(200px,290px) minmax(0,1fr);border:1px solid var(--line);border-radius:16px;overflow:hidden;min-height:55vh}
+.threads{border-right:1px solid var(--line);padding:12px;background:#151722;max-height:72vh;overflow:auto}
+.threads h2{margin:4px 6px 12px}.thread{display:block;padding:12px 14px;margin-bottom:6px;border-radius:12px;text-decoration:none;background:var(--panel);color:#e6e8f0;border:1px solid transparent}
+.thread:hover{border-color:var(--line)}.thread[aria-current=true]{background:#342b50;border-color:#7263ad}
+.thread-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.thread-head b{font-size:14px}.thread-head time{font-size:14px;color:#d0c4ff}
+.thread small{display:block;font-size:12px;margin-top:5px;color:var(--muted)}
+.thread-detail{padding:24px;min-width:0}.thread-detail h2{font-size:22px;color:#e6e8f0;margin:0 0 6px;font-weight:650}
+.hour-stats{display:flex;flex-wrap:wrap;gap:12px 24px;font-size:14px;margin:18px 0}
+.slot{padding:14px 18px;border-radius:14px;background:#232a39;margin:12px 0;overflow-wrap:anywhere}
+.slot h3{font-size:13px;color:#d0c4ff;margin:0 0 8px}.slot p{white-space:pre-wrap;margin:0;font-size:14px;line-height:1.5}
+@media(max-width:760px){.shell{padding:16px}header{flex-wrap:wrap;gap:16px}.lcs{text-align:left;max-width:100%}.activity{grid-template-columns:1fr}.threads{max-height:36vh;border-right:0;border-bottom:1px solid var(--line)}.thread-detail{padding:16px}}
+'''
+
+
+THEME_ENDPOINT = 'repos/Reblebro/Seth/contents/website/theme.json?ref=seth-extra%2Fworkspace-ui'
+THEME_LIMIT = 32768
+DEFAULT_THEME = {
+    'format': 'seth-website-v1',
+    'revision': 'extra-01-bundled',
+    'title': 'SETH / Waypoint workspace',
+    'mailbox_label': 'Mailbox',
+    'paused_label': 'Paused mailbox',
+    'activity_label': 'Activity history',
+    'css': CSS,
+}
+
+
+def validate_theme(raw):
+    """A website theme is data, not Python, JavaScript or a shell command."""
+    if len(raw) > THEME_LIMIT:
+        raise ValueError('theme too large')
+    obj = json.loads(raw)
+    if type(obj) is not dict or set(obj) != set(DEFAULT_THEME) or obj['format'] != 'seth-website-v1':
+        raise ValueError('invalid theme schema')
+    for key in ('revision', 'title', 'mailbox_label', 'paused_label', 'activity_label'):
+        v = obj[key]
+        if type(v) is not str or not v.strip() or len(v) > 100 or any(ord(c) < 32 for c in v):
+            raise ValueError('invalid theme label')
+    css = obj['css']
+    if type(css) is not str or not css.strip() or len(css) > 24000 or any(c in css for c in '<>\\'):
+        raise ValueError('invalid stylesheet')
+    if '@import' in css.lower() or 'url(' in css.lower():
+        raise ValueError('external assets not allowed')
+    return obj
+
+
+class WebsiteTheme:
+    """Fetch only one fixed private GitHub data file using existing gh authentication."""
+    def __init__(self):
+        self.theme = DEFAULT_THEME.copy()
+        self.status = 'Bundled website'
+        self.next_attempt = 0
+
+    def refresh(self):
+        if time.monotonic() < self.next_attempt:
+            return self.theme, self.status
+        try:
+            result = subprocess.run(
+                ['gh', 'api', '--method', 'GET', '-H', 'Accept: application/vnd.github.raw+json',
+                 THEME_ENDPOINT], capture_output=True, timeout=4, check=True)
+            self.theme = validate_theme(result.stdout)
+            self.status = 'GitHub theme current'
+            self.next_attempt = 0
+        except (OSError, ValueError, RecursionError, subprocess.SubprocessError):
+            self.status = 'GitHub theme unavailable; using last valid design'
+            self.next_attempt = time.monotonic() + 10
+        return self.theme, self.status
+
+
+def page_header(health, active, theme, theme_status):
+    esc = lambda v: html.escape(str(v))
+    links = []
+    for label, href, key in [(theme['mailbox_label'], '/', 'mailbox'), (theme['paused_label'], '/?history=1', 'paused'),
+                             (theme['activity_label'], '/activity', 'activity')]:
+        current = ' aria-current="page"' if active == key else ''
+        links.append(f'<a href="{href}"{current}>{esc(label)}</a>')
+    indicators = ''.join('<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>'
+                         for k, v in (health or {}).items())
+    return ('<header><div><h1>' + esc(theme['title']) + '</h1><nav aria-label="Workspace">'
+            + ''.join(links) + '</nav></div><aside class="lcs" aria-label="Local connection status">'
+            + '<h2>LOCAL CONNECTION STATUS</h2><dl>' + indicators
+            + '</dl>' + ('' if indicators else '<span>Local status not available yet.</span>')
+            + '<small>Local checks only; remote delivery is not verified here.</small>'
+            + '<small>UI: ' + esc(theme['revision']) + ' · ' + esc(theme_status) + '</small></aside></header>')
+
+
+# Fixed local viewer behavior; never fetched from the theme or mailbox.
+MAILBOX_SCRIPT = """(() => {
+const archive = document.getElementById('mailbox-archive');
+const preview = document.getElementById('live-preview');
+if (preview) {
+  const remaining = Math.max(0, Number(preview.dataset.expires) - Date.now());
+  setTimeout(() => {
+    preview.classList.add('expired');
+    setTimeout(() => preview.remove(), 400);
+  }, remaining);
+}
+setInterval(() => {
+  if (!archive.open && !document.hidden) location.reload();
+}, 10000);
+})();"""
+MAILBOX_SCRIPT_HASH = base64.b64encode(hashlib.sha256(MAILBOX_SCRIPT.encode()).digest()).decode()
+MAILBOX_CSS = """
+.mailbox .receipt-status{font-size:11px;text-align:center;margin:3px 0 12px}
+.mailbox .live-preview{overflow:hidden;opacity:1;transition:opacity .35s ease;min-width:0}
+.mailbox .live-preview.expired{opacity:0;pointer-events:none}
+.mailbox .exchange-stamp{font-size:11px;font-weight:500;color:var(--muted);text-align:center;margin:12px 0}
+.mailbox .exchange{min-width:0}
+.mailbox .archive{border:1px solid var(--line);border-radius:12px;margin:8px 0 0;background:var(--panel);overflow:hidden}
+.mailbox .archive summary{padding:12px 15px;color:var(--accent);font-weight:600;cursor:pointer}
+.mailbox .archive summary small{font-weight:400;color:var(--muted);margin-left:8px}
+.mailbox .archive[open] summary{border-bottom:1px solid var(--line)}
+.mailbox .archive-body{padding:8px 14px 14px}
+.mailbox .archived-exchange{border:0;border-bottom:1px solid var(--line);margin:0;padding:5px 0}
+.mailbox .archived-exchange summary{font-size:12px;font-weight:500;padding:9px 3px}
+.mailbox .archived-exchange[open] summary{border:0}
+.mailbox .archive-pages{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;margin:12px 0 0}
+.mailbox .mailbox-footnote{font-size:11px;text-align:center;color:var(--muted);margin:16px 0 0}
+@media(prefers-reduced-motion:reduce){.mailbox .live-preview{transition:none}}
+"""
+
+def page(content, health, active, live, theme=None, theme_status='Bundled website'):
+    theme = theme or DEFAULT_THEME
+    return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            + ('<meta http-equiv="refresh" content="10">' if live and active != 'mailbox' else '')
+            + '<title>Seth | Waypoint workspace</title><style>' + theme['css'] + MAILBOX_CSS
+            + '</style></head><body><div class="shell">' + page_header(health, active, theme, theme_status)
+            + content + '</div>' + ('<script>' + MAILBOX_SCRIPT + '</script>' if live and active == 'mailbox' else '')
+            + '</body></html>').encode()
+
+
+def exchange_markup(row):
     esc = lambda v: html.escape(str(v))
     blocks = []
-    for index, row in enumerate(rows):
-        if index: blocks.append('<details><summary>Earlier exchange</summary>')
-        stamp = datetime.fromtimestamp(row['observed']).astimezone().strftime('%b %d %I:%M:%S %p %Z')
-        blocks.append('<h2>' + esc(stamp) + ' · observed locally</h2>')
-        for sender, body in row['messages']:
-            cls = 'incoming' if sender == 'GitHub inbox note' else 'reply'
-            blocks.append(f'<article class="{cls}"><b>{esc(sender)}</b><p>{esc(body)}</p></article>')
-        if index: blocks.append('</details>')
-    indicators = ''.join('<li><b>' + esc(k) + '</b>: ' + esc(v) + '</li>' for k, v in (health or {}).items())
-    summaries = ''.join('<details><summary>' + esc(x.splitlines()[0]) + '</summary><p style="white-space:pre-wrap">' + esc(x) + '</p></details>' for x in (activities or []) if x)
-    panels = '<section><h2>LOCAL CONNECTION STATUS</h2><ul>' + indicators + '</ul><p class="status">Local checks only; remote receipt delivery must be verified separately.</p></section><section><h2>30-MINUTE ACTIVITY HISTORY</h2>' + (summaries or '<p>No activity samples yet.</p>') + '</section>'
-    return ('''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">''' + ('<meta http-equiv="refresh" content="10">' if live else '') + '''<title>Seth | Collaboration room</title><style>body{margin:0;background:#10111a;color:#e6e8f0;font:16px system-ui}section{border:1px solid #34354a;border-radius:12px;margin:14px 0;padding:12px 16px}summary{cursor:pointer;color:#c6b6ff;padding:8px}a{color:#c6b6ff}article b{letter-spacing:.03em}main{max-width:760px;margin:auto;padding:24px}h1{font-size:26px}h2{font-size:12px;color:#b6b9c8;font-weight:normal}article{padding:14px 18px;margin:12px 0;border-radius:16px;max-width:86%;overflow-wrap:anywhere}article p{white-space:pre-wrap;margin:8px 0 0}.incoming{margin-left:auto;background:#342b50}.reply{background:#232a39}.status{color:#bfc7d8;font-size:14px}b{font-size:13px;color:#d0c4ff}</style><main><h1>SETH / Waypoint workspace</h1><p><a href="/">Live view</a> · <a href="/?history=1">Pause refresh / browse history</a></p><p class="status">''' + esc(status) + '''</p><p class="status">Latest exchange first. Live view refreshes every 10 seconds. Diagnostic reviews are rule-based; notes are not model conversations.</p>''' + panels + '<h2>MAILBOX HISTORY</h2>' + (''.join(blocks) or '<p>No receipts recorded yet.</p>') + '</main></html>').encode()
+    for sender, body in row['messages']:
+        cls = 'incoming' if sender == 'GitHub inbox note' else 'reply'
+        blocks.append(f'<article class="{cls}"><b>{esc(sender)}</b><p>{esc(body)}</p></article>')
+    return '<div class="exchange">' + ''.join(blocks) + '</div>'
+
+
+def exchange_stamp(row):
+    return datetime.fromtimestamp(row['observed']).astimezone().strftime('%m/%d/%y · %H.%M.%S %Z')
+
+
+def render(rows, status, health=None, activities=None, live=True, theme=None,
+           theme_status='Bundled website', offset=0, more=False, now=None):
+    esc = lambda v: html.escape(str(v))
+    now = time.time() if now is None else now
+    preview = ''
+    if live and rows:
+        remaining = min(30, max(0, rows[0]['observed'] + 30 - now))
+        if remaining > 0:
+            expires = int((now + remaining) * 1000)
+            preview = (f'<section id="live-preview" class="live-preview" data-expires="{expires}">'
+                       + '<h3 class="exchange-stamp">New exchange · ' + esc(exchange_stamp(rows[0]))
+                       + '</h3>' + exchange_markup(rows[0]) + '</section>')
+    archive = []
+    for row in rows:
+        n = len(row['messages'])
+        archive.append('<details class="archived-exchange"><summary>' + esc(exchange_stamp(row))
+                       + ' · ' + str(n) + ' messages</summary>' + exchange_markup(row) + '</details>')
+    links = []
+    if live:
+        links.append('<a href="/?history=1">Browse all retained exchanges</a>')
+    else:
+        links.append('<a href="/">Return to live mailbox</a>')
+        if offset > 0:
+            links.append(f'<a href="/?history=1&amp;offset={max(0, offset-50)}">Newer exchanges</a>')
+        if more:
+            links.append(f'<a href="/?history=1&amp;offset={offset+50}">Older exchanges</a>')
+    archive_open = '' if live else ' open'
+    content = ('<main class="mailbox"><h2>MAILBOX HISTORY</h2><p class="receipt-status">' + esc(status)
+               + '</p>' + preview + f'<details id="mailbox-archive" class="archive"{archive_open}>'
+               + '<summary>Message archive <small>' + str(len(rows)) + ' exchanges on this page</small></summary>'
+               + '<div class="archive-body">' + (''.join(archive) or '<p>No receipts recorded yet.</p>')
+               + '<nav class="archive-pages" aria-label="Archive pages">' + ''.join(links) + '</nav></div></details>'
+               + '<p class="mailbox-footnote">New exchanges display for 30 seconds after local observation. '
+                 'Opening the archive pauses page refresh, not collection. Diagnostic reviews are rule-based; '
+                 'notes are not model conversations. Existing local retention applies.</p></main>')
+    return page(content, health, 'mailbox' if live else 'paused', live, theme, theme_status)
+
+
+def render_activity(rows, health=None, selected=None, theme=None, theme_status='Bundled website'):
+    esc = lambda v: html.escape(str(v))
+    hours = hourly_activity(rows)
+    chosen = next((h for h in hours if h['start'] == selected), None) if selected is not None else (hours[0] if hours else None)
+    threads = ['<h2>HOURLY HISTORY</h2>']
+    for hour in hours:
+        key = hour['start']
+        stamp = datetime.fromtimestamp(key).astimezone()
+        current = ' aria-current="true"' if hour is chosen else ''
+        count = sum(hour['changes'].values())
+        threads.append(f'<a class="thread" href="/activity?hour={key}"{current}>'
+                       f'<span class="thread-head"><b>{stamp:%m/%d/%y}</b><time>{stamp:%H.%M}</time></span>'
+                       f'<small>{hour["samples"]} samples · {count} changes · {len(hour["slots"])}/2 intervals</small></a>')
+    if not hours:
+        threads.append('<p class="status">No activity samples yet.</p>')
+    detail = ['<a href="/activity">Latest hour / live view</a>']
+    if chosen:
+        begin = datetime.fromtimestamp(chosen['start']).astimezone()
+        end = datetime.fromtimestamp(chosen['start'] + 3600).astimezone()
+        detail.append(f'<h2>{begin:%m/%d/%y} · {begin:%H.%M} to {end:%H.%M}</h2>')
+        detail.append(f'<p class="status">{esc(begin.tzname())} to {esc(end.tzname())} · observed locally</p>')
+        detail.append(f'<div class="hour-stats"><span>{chosen["samples"]} observed samples</span>'
+                      f'<span>{sum(chosen["changes"].values())} report changes</span>'
+                      f'<span>{len(chosen["slots"])}/2 half-hour intervals recorded</span></div>')
+        if len(chosen['slots']) < 2:
+            detail.append('<p class="status">Partial hour: an interval is not yet recorded. No missing activity is inferred.</p>')
+        changes = ', '.join(f'{name[:-5]} ({count})' for name, count in sorted(chosen['changes'].items()))
+        detail.append('<p class="status">Report changes: ' + esc(changes or 'none observed') + '</p>')
+        for bucket, body in chosen['slots']:
+            stamp = datetime.fromtimestamp(bucket).astimezone()
+            _, _, evidence = body.partition('\n\n')
+            detail.append(f'<section class="slot"><h3>{stamp:%H.%M} · checkpoint</h3><p>{esc(evidence)}</p></section>')
+    else:
+        detail.append('<p class="status">' + ('Selected hour is not available.' if selected is not None else 'No observations recorded yet.') + '</p>')
+    detail.append('<p class="status">Report evidence only. Samples and changes do not measure work time or completed upgrades.</p>')
+    return page('<main class="activity"><nav class="threads" aria-label="Hourly history" style="display:block">'
+                + ''.join(threads) + '</nav><section class="thread-detail">'
+                + ''.join(detail) + '</section></main>', health, 'activity', selected is None, theme, theme_status)
 
 
 def serve(folder, path, port):
     state = {'status': 'Starting', 'health': {}}
+    website = WebsiteTheme()
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -165,21 +422,48 @@ def serve(folder, path, port):
             valid = {f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'}
             if self.headers.get('Host') not in valid:
                 self.send_error(403); return
-            if self.path.partition('?')[0] not in ('/', '/history.json', '/status.json'):
+            if self.path.partition('?')[0] not in ('/', '/activity', '/history.json', '/status.json'):
                 self.send_error(404); return
-            rows = history(path)
-            route = self.path.partition('?')[0]
-            is_json = route != '/'
+            route, _, query = self.path.partition('?')
+            is_json = route in ('/history.json', '/status.json')
             data = {'status': state['status'], 'health': state['health']}
             if route == '/history.json':
-                data['history'] = rows
-            body = json.dumps(data).encode() if is_json else render(rows, state['status'], state['health'], activity_rows(), live=self.path.partition('?')[2] != 'history=1')
+                data['history'] = history(path)
+            if is_json:
+                body = json.dumps(data).encode()
+            elif route == '/activity':
+                try:
+                    values = parse_qs(query, keep_blank_values=True, max_num_fields=8)
+                    raw = values.get('hour', [None])
+                    if len(raw) != 1 or (raw[0] is not None and (not raw[0].isascii() or not raw[0].isdigit() or len(raw[0]) > 12)):
+                        raise ValueError('invalid hour')
+                    selected = int(raw[0]) if raw[0] is not None else None
+                except ValueError:
+                    self.send_error(400); return
+                theme, theme_status = website.refresh()
+                body = render_activity(activity_rows(), state['health'], selected, theme, theme_status)
+            else:
+                try:
+                    values = parse_qs(query, keep_blank_values=True, max_num_fields=8)
+                    live = values.get('history') != ['1']
+                    raw = values.get('offset', ['0'])
+                    if len(raw) != 1 or not raw[0].isascii() or not raw[0].isdigit() or len(raw[0]) > 4:
+                        raise ValueError('invalid offset')
+                    offset = int(raw[0]) if not live else 0
+                    if offset >= KEEP or offset % 50:
+                        raise ValueError('invalid offset')
+                except ValueError:
+                    self.send_error(400); return
+                rows = history(path, limit=51, offset=offset)
+                theme, theme_status = website.refresh()
+                body = render(rows[:50], state['status'], state['health'], live=live,
+                              theme=theme, theme_status=theme_status, offset=offset, more=len(rows)>50)
             self.send_response(200)
             self.send_header('Content-Type', 'application/json; charset=utf-8' if is_json else 'text/html; charset=utf-8')
             self.send_header('Content-Length', str(len(body)))
             self.send_header('Cache-Control', 'no-store')
             self.send_header('X-Content-Type-Options', 'nosniff')
-            self.send_header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+            self.send_header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-" + MAILBOX_SCRIPT_HASH + "'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
             self.end_headers(); self.wfile.write(body)
     class LocalServer(HTTPServer):
         def get_request(self):
