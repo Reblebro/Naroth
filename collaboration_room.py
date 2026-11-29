@@ -449,31 +449,66 @@ def script_hash(script):
 
 
 class WebsiteFrontend:
-    """One fixed private read-only release file, no Python imports from GitHub."""
+    """Read-only release cache; never wait for GitHub in the request handler."""
     def __init__(self):
+        self.lock = threading.Lock()
         self.current = None
         self.digest = ''
         self.bundles = {}
-        self.status = 'No frontend fetched'
+        self.status = 'Checking GitHub frontend'
         self.next_attempt = 0
+        self.fetching = False
 
-    def refresh(self, force=False):
-        if not force and time.monotonic() < self.next_attempt:
-            return
+    def refresh(self):
+        with self.lock:
+            if self.fetching or time.monotonic() < self.next_attempt:
+                return
+            self.fetching = True
+        threading.Thread(target=self._fetch, daemon=True).start()
+
+    def _fetch(self):
         try:
             response = subprocess.run(
                 ['gh', 'api', '--method', 'GET', '-H', 'Accept: application/vnd.github.raw+json',
                  FRONTEND_ENDPOINT], capture_output=True, timeout=4, check=True)
             bundle = validate_frontend(response.stdout)
             digest = hashlib.sha256(response.stdout).hexdigest()
-            self.current, self.digest = bundle, digest
-            self.bundles[digest] = bundle
-            while len(self.bundles) > 3:
-                del self.bundles[next(iter(self.bundles))]
-            self.status = 'GitHub frontend current'
+            with self.lock:
+                self.bundles.pop(digest, None)
+                self.bundles[digest] = bundle
+                self.current, self.digest = bundle, digest
+                while len(self.bundles) > 3:
+                    del self.bundles[next(iter(self.bundles))]
+                self.status = 'GitHub frontend current'
         except (OSError, ValueError, RecursionError, subprocess.SubprocessError):
-            self.status = 'GitHub unavailable or invalid; retaining cached frontend'
-        self.next_attempt = time.monotonic() + 10
+            with self.lock:
+                self.status = 'GitHub unavailable or invalid; retaining cached frontend'
+        finally:
+            with self.lock:
+                self.next_attempt = time.monotonic() + 10
+                self.fetching = False
+
+    def snapshot(self):
+        self.refresh()
+        with self.lock:
+            return self.current, self.digest, self.status, self.fetching
+
+    def bundle_for(self, digest):
+        with self.lock:
+            return self.bundles.get(digest)
+
+
+def pending_frontend():
+    # Only used on a cold start with no validated frontend. No remote script.
+    return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            '<meta http-equiv="refresh" content="2"><title>Seth | Waypoint</title>'
+            '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;'
+            'background:#03050d;color:#e4d8ff;font:14px system-ui}main{text-align:center}'
+            'a{color:#e4d8ff}p{color:#b5bfd7}</style></head><body><main>'
+            '<h1>SETH / Waypoint</h1><p>Connecting to the website release cache…</p>'
+            '<a href="/chat">Talk to Seth</a> · <a href="/?classic=1">Recovery view</a>'
+            '</main></body></html>').encode()
 
 
 # Trusted host script is fixed in the local installation. A sandboxed frontend may
@@ -990,12 +1025,12 @@ CHAT_SCRIPT = """(() => {
 const by=id=>document.getElementById(id), select=by('model'), input=by('prompt'), send=by('send'), log=by('messages');
 let last='', loading=false, selected='', messageKey='', available=false, busy=false, submitting=false, manualChoice=false, connected=false;
 const token=document.body.dataset.token, classic=document.body.dataset.classic==='1';
-let themeDigest='';
+let themeDigest=document.body.dataset.themeDigest||'';
 function set(id,v){by(id).textContent=v;}
 async function refresh(){
  if(loading)return;loading=true;
  try{
-  const r=await fetch('/local-chat-state.json',{cache:'no-store'});if(!r.ok)throw Error('state');
+  const r=await fetch('/local-chat-state.json',{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('state');
   const s=await r.json(), key=JSON.stringify([s.models,s.native_catalog]);
   const update=s.model_update||{};
   set('model-update',update.status||'Checking model update service');
@@ -1022,14 +1057,16 @@ async function refresh(){
   document.body.dataset.runtime=s.busy?'busy':available?'ready':'offline';
   set('engine',native||!selected?'SETH / MAIN':'EXTERNAL MODEL');
   set('running',s.busy?'Generating response':!selected?'Native unavailable · select model':native?(meta.ready?'Native checkpoint available':'Native unavailable'):s.reachable===null?'Checking local service':!s.reachable?'Ollama unavailable':loaded?'Model loaded · idle':'Model not loaded');
-  set('mode-detail',native?(meta.kind==='reading'?'Experimental multiple-choice code prediction (A/B/C/D).':meta.kind==='adaptive'?'Experimental routed code completion, not conversational.':'Automatically tracks the published Seth.main checkpoint. Experimental text completion.'):'External conversational model; not Seth.main.');
-  set('cpu',native?'Not measured for native':s.cpu_pct===null?'Unavailable':s.cpu_pct+'%');
+  set('mode-detail',!selected?'Waiting for a verified Seth.main checkpoint.':native?(meta.kind==='reading'?'Experimental multiple-choice code prediction (A/B/C/D).':meta.kind==='adaptive'?'Experimental routed code completion, not conversational.':'Automatically tracks the published Seth.main checkpoint. Experimental text completion.'):'External conversational model; not Seth.main.');
+  set('cpu',!selected?'Not measured':native?'Not measured for native':s.cpu_pct===null?'Unavailable':s.cpu_pct+'%');
   set('context',s.model!==selected||s.context_pct===null?'Not measured':s.context_pct+'%');
   set('error',s.error||'');
   const mkey=JSON.stringify(s.messages);
   if(mkey!==messageKey){
+   const follow=log.children.length===0||log.scrollHeight-log.scrollTop-log.clientHeight<48;
+   const oldScroll=log.scrollTop;
    log.replaceChildren();for(const m of s.messages){const a=document.createElement('article');a.className=m.role==='user'?'user':'assistant';const b=document.createElement('b');b.textContent=m.role==='user'?'You':(s.native_catalog||{})[s.model]?'Seth Native · '+s.native_catalog[s.model].label:'External · Ollama';const p=document.createElement('p');p.textContent=m.content;a.append(b,p);log.append(a);}
-   messageKey=mkey;log.scrollTop=log.scrollHeight;
+   messageKey=mkey;log.scrollTop=follow?log.scrollHeight:oldScroll;
   }
   select.disabled=s.busy;send.disabled=submitting||busy||!available||!selected||!input.value.trim();
   send.textContent=s.busy?'Thinking…':'Transmit ↑';
@@ -1048,7 +1085,10 @@ refresh();setInterval(refresh,1500);
 })();"""
 
 
-def chat_document(token, classic=False):
+def chat_document(token, classic=False, theme=None):
+    theme = theme or {}
+    initial_css = '' if classic else theme.get('css', '')
+    initial_digest = '' if classic else theme.get('digest', '')
     return ('''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Seth | Deep space</title>
 <style>
@@ -1108,7 +1148,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible
 .foot{margin-top:14px;text-align:center;font-size:11px;color:#a0acc4}
 @media(max-width:650px){main{padding:18px 13px}.hero{gap:14px}.orbit{width:55px;height:55px}.top{margin-bottom:20px}.controls{flex-wrap:wrap;padding:12px}.metrics div{padding:9px}.metrics b{font-size:11px}#messages{padding:12px;max-height:50vh}article{max-width:95%}.composer{padding:12px}button{padding:10px 12px}.signal{font-size:9px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style><style id="live-chat-theme"></style></head><body data-runtime="offline" data-classic="''' + ('1' if classic else '0') + '''" data-token="''' + html.escape(token, quote=True) + '''"><main>
+</style><style id="live-chat-theme">''' + initial_css + '''</style></head><body data-runtime="offline" data-theme-digest="''' + html.escape(initial_digest, quote=True) + '''" data-classic="''' + ('1' if classic else '0') + '''" data-token="''' + html.escape(token, quote=True) + '''"><main>
 <div class="top"><a class="back" href="/">← Waypoint</a><span class="signal">PRIVATE LOCAL CHANNEL</span></div>
 <div class="hero"><div class="orbit" aria-hidden="true"></div><div><p class="eyebrow" id="engine">SETH / MAIN</p><h1>Talk to Seth.</h1><p class="status">Your local intelligence, in its own corner of the universe.</p></div></div>
 <section class="deck" aria-label="Local chat">
@@ -1128,6 +1168,15 @@ def serve(folder, path, port):
     chat = LocalChat()
     chat_theme = ChatTheme()
     model_update = ModelUpdate()
+    # Local checks run separately from HTTP requests; one health worker at a time.
+    health_stop = threading.Event()
+    def health_worker():
+        while not health_stop.is_set():
+            try:
+                state['health'] = local_health()
+            except (OSError, ValueError, subprocess.SubprocessError):
+                state['health'] = {'Website': 'Local health unavailable'}
+            health_stop.wait(30)
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -1173,10 +1222,10 @@ def serve(folder, path, port):
             route, _, query = self.path.partition('?')
             if route == '/chat':
                 chat.probe()
-                chat_theme.refresh()
+                theme = chat_theme.snapshot()
                 policy = ("default-src 'none'; style-src 'unsafe-inline'; connect-src 'self'; "
                           "script-src 'sha256-" + script_hash(CHAT_SCRIPT) + "'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
-                self.respond(chat_document(chat.token, classic=query == 'classic=1'), 'text/html; charset=utf-8', policy)
+                self.respond(chat_document(chat.token, classic=query == 'classic=1', theme=theme), 'text/html; charset=utf-8', policy)
                 return
             if route == '/local-chat-state.json':
                 data = chat.state()
@@ -1192,7 +1241,7 @@ def serve(folder, path, port):
                 self.send_error(400); return
             if route == '/website-ui.html':
                 rev = params.get('rev', [''])
-                bundle = frontend.bundles.get(rev[0]) if len(rev) == 1 else None
+                bundle = frontend.bundle_for(rev[0]) if len(rev) == 1 else None
                 if bundle is None:
                     self.send_error(404); return
                 policy = ("sandbox allow-scripts; default-src 'none'; style-src 'unsafe-inline'; "
@@ -1205,12 +1254,12 @@ def serve(folder, path, port):
                     offset = archive_offset(params)
                 except ValueError:
                     self.send_error(400); return
-                frontend.refresh()
+                current, digest, update_status, _ = frontend.snapshot()
                 rows = history(path, limit=51, offset=offset)
                 data = {'status': state['status'], 'health': state['health'], 'history': rows[:50],
                         'more': len(rows)>50, 'offset': offset, 'hours': hourly_activity(activity_rows()),
-                        'digest': frontend.digest, 'revision': frontend.current['revision'] if frontend.current else 'none',
-                        'update_status': frontend.status, 'local_chat': chat.telemetry(),
+                        'digest': digest, 'revision': current['revision'] if current else 'none',
+                        'update_status': update_status, 'local_chat': chat.telemetry(),
                         'model_update': model_update.snapshot()}
                 self.respond(json.dumps(data).encode(), 'application/json; charset=utf-8',
                              "default-src 'none'; frame-ancestors 'none'")
@@ -1220,13 +1269,17 @@ def serve(folder, path, port):
                     offset = archive_offset(params) if params.get('history') == ['1'] else 0
                 except ValueError:
                     self.send_error(400); return
-                frontend.refresh(force=True)
-                if frontend.current is not None:
+                current, digest, update_status, fetching = frontend.snapshot()
+                if current is not None:
                     view = 'activity' if route == '/activity' else ('archive' if params.get('history') == ['1'] else 'live')
                     policy = ("default-src 'none'; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self'; "
                               "script-src 'sha256-" + script_hash(HOST_SCRIPT) + "'; "
                               "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
-                    self.respond(frontend_host(frontend.digest, view, offset), 'text/html; charset=utf-8', policy)
+                    self.respond(frontend_host(digest, view, offset), 'text/html; charset=utf-8', policy)
+                    return
+                if fetching:
+                    self.respond(pending_frontend(), 'text/html; charset=utf-8',
+                                 "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
                     return
             is_json = route in ('/history.json', '/status.json')
             data = {'status': state['status'], 'health': state['health']}
@@ -1243,7 +1296,7 @@ def serve(folder, path, port):
                     selected = int(raw[0]) if raw[0] is not None else None
                 except ValueError:
                     self.send_error(400); return
-                theme, theme_status = website.refresh()
+                theme, theme_status = (DEFAULT_THEME, update_status) if params.get('classic') != ['1'] else website.refresh()
                 body = render_activity(activity_rows(), state['health'], selected, theme, theme_status)
             else:
                 try:
@@ -1258,7 +1311,7 @@ def serve(folder, path, port):
                 except ValueError:
                     self.send_error(400); return
                 rows = history(path, limit=51, offset=offset)
-                theme, theme_status = website.refresh()
+                theme, theme_status = (DEFAULT_THEME, update_status) if params.get('classic') != ['1'] else website.refresh()
                 body = render(rows[:50], state['status'], state['health'], live=live,
                               theme=theme, theme_status=theme_status, offset=offset, more=len(rows)>50)
             self.send_response(200)
@@ -1274,17 +1327,20 @@ def serve(folder, path, port):
     with LocalServer(('127.0.0.1', port), Handler) as server:
         server.timeout = 1
         deadline = 0
-        health_deadline = 0
+        frontend.refresh()
+        chat_theme.refresh()
+        threading.Thread(target=health_worker, daemon=True).start()
         print(f'Collaboration room: http://127.0.0.1:{server.server_port}/', flush=True)
-        while True:
-            model_update.refresh()
-            if time.monotonic() >= deadline:
-                state['status'] = collect(folder, path)
-                deadline = time.monotonic() + 10
-            if time.monotonic() >= health_deadline:
-                state['health'] = local_health()
-                health_deadline = time.monotonic() + 30
-            server.handle_request()
+        try:
+            while True:
+                frontend.refresh()
+                model_update.refresh()
+                if time.monotonic() >= deadline:
+                    state['status'] = collect(folder, path)
+                    deadline = time.monotonic() + 10
+                server.handle_request()
+        finally:
+            health_stop.set()
 
 
 def main():
