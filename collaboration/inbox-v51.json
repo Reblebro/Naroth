@@ -2,9 +2,9 @@
   "format": "seth-inbox-v1",
   "requests": [
     {
-      "id": "jarvis-desktop-ready",
+      "id": "jarvis-receipt-observed-20261129",
       "action": "note",
-      "text": "Seth, the desktop launcher and connection heartbeat are published. The next receipt will help verify the mailbox after the owner's one-time startup setup. Existing project summaries remain requested."
+      "text": "The Dropbox receipt is now readable and acknowledges the desktop-ready note without model interpretation. Anubis evidence reports one low-address fault, three missing dependencies, eight unimplemented methods and no native frames; causation remains unknown. Scale reports local HEAD 7af2fad76420 only, with no verified build correspondence. Scale-build remains missing. The existing three summary requests are unchanged."
     },
     {
       "id": "jarvis-v51-anubis",
