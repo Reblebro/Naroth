@@ -594,7 +594,8 @@ CHAT_DEFAULT = NATIVE_MODEL
 NATIVE_CATALOG = {NATIVE_MODEL: ('Seth.main · current published model', 'completion', '')}
 MODEL_REPO = 'repos/Reblebro/Seth'
 MODEL_FILE = 'seed/best.pt'
-MODEL_LIMIT = 64 * 1024 * 1024
+MODEL_LIMIT = 100 * 1024 * 1024
+BOOTSTRAP_BLOB = '01333ed1a0ad961ef585a10c35fd882b6b28f697'
 MODEL_LOCK = threading.Lock()
 
 
@@ -635,7 +636,7 @@ def git_blob_hash(path):
 
 
 def gh_data(endpoint, jq=None):
-    args = ['gh', 'api', '--method', 'GET', endpoint]
+    args = ['gh', 'api', '--method', 'GET', '-H', 'Accept: application/vnd.github.object+json', endpoint]
     if jq is not None:
         args += ['--jq', jq]
     result = subprocess.run(args, capture_output=True, timeout=15, check=True)
@@ -656,6 +657,72 @@ def validate_model(path):
     # Also exercise the exact completion path with a fixed harmless prompt.
     subprocess.run([str(launcher), 'complete', '--model', str(path), '--tokens', '2', '--', 'Hello'],
                    capture_output=True, timeout=90, check=True)
+
+
+def published_checkpoint():
+    commit = gh_data(MODEL_REPO + '/commits/main', '.sha').decode('ascii').strip()
+    if not re.fullmatch(r'[0-9a-f]{40}', commit):
+        raise ValueError('invalid main commit')
+    endpoint = MODEL_REPO + '/contents/' + MODEL_FILE + '?ref=' + commit
+    meta = json.loads(gh_data(endpoint, '{sha,size,type}'))
+    if type(meta) is not dict:
+        raise ValueError('invalid checkpoint metadata')
+    sha, size = meta.get('sha'), meta.get('size')
+    if (meta.get('type') != 'file' or type(sha) is not str or not re.fullmatch(r'[0-9a-f]{40}', sha)
+            or type(size) is not int or not 0 < size <= MODEL_LIMIT):
+        raise ValueError('invalid checkpoint metadata or size')
+    return commit, sha, size, endpoint
+
+
+def checkpoint_matches(path, sha, size=None):
+    try:
+        return (not path.is_symlink() and path.is_file()
+                and (size is None or path.stat().st_size == size)
+                and git_blob_hash(path) == sha)
+    except (OSError, ValueError):
+        return False
+
+
+def copy_checkpoint_candidate(stage, sha, size):
+    # These are existing Seth package/runtime files, not a search of personal files.
+    # Never alter them; accept only a byte-for-byte match to a published Git blob.
+    _, app, state = native_paths()
+    package = Path(__file__).resolve().parent / 'seed'
+    for candidate in (state / 'development-v49/best.pt', package / 'best.pt',
+                      package / 'latest.pt', app / 'seed/best.pt', app / 'seed/latest.pt'):
+        if not checkpoint_matches(candidate, sha, size):
+            continue
+        with candidate.open('rb') as source, stage.open('wb') as dest:
+            remaining = MODEL_LIMIT + 1
+            while remaining:
+                block = source.read(min(1024 * 1024, remaining))
+                if not block:
+                    break
+                dest.write(block)
+                remaining -= len(block)
+            dest.flush()
+            os.fsync(dest.fileno())
+        if checkpoint_matches(stage, sha, size):
+            return True
+    return False
+
+
+def download_checkpoint(stage, sha, size, endpoint=None):
+    # Both routes are fixed to this private repository and validated Git objects.
+    blob = MODEL_REPO + '/git/blobs/' + sha
+    for route in ([endpoint, blob] if endpoint else [blob]):
+        try:
+            with stage.open('wb') as output:
+                subprocess.run(['gh', 'api', '--method', 'GET', '-H',
+                                'Accept: application/vnd.github.raw+json', route],
+                               stdout=output, stderr=subprocess.DEVNULL, timeout=180, check=True)
+                output.flush()
+                os.fsync(output.fileno())
+            if checkpoint_matches(stage, sha, size):
+                return
+        except (OSError, ValueError, subprocess.SubprocessError):
+            continue
+    raise ValueError('neither GitHub download returned the verified checkpoint')
 
 
 class ModelUpdate:
@@ -691,10 +758,13 @@ class ModelUpdate:
     def _fetch(self):
         stage = None
         recovery_stage = None
+        existing = ''
+        phase = 'runtime'
         try:
             if not native_runtime_ready():
                 self.mark('Native runtime not installed · initial setup required')
                 return
+            phase = 'local cache'
             folder = managed_models()
             folder.mkdir(mode=0o700, parents=True, exist_ok=True)
             if folder.is_symlink():
@@ -707,34 +777,38 @@ class ModelUpdate:
             except ValueError:
                 existing = ''
             self.mark('Checking Seth.main', existing)
-            commit = gh_data(MODEL_REPO + '/commits/main', '.sha').decode('ascii').strip()
-            if not re.fullmatch(r'[0-9a-f]{40}', commit):
-                raise ValueError('invalid main commit')
-            endpoint = MODEL_REPO + '/contents/' + MODEL_FILE + '?ref=' + commit
-            meta = json.loads(gh_data(endpoint, '{sha,size,type}'))
-            sha, size = meta.get('sha'), meta.get('size')
-            if (meta.get('type') != 'file' or type(sha) is not str or not re.fullmatch(r'[0-9a-f]{40}', sha)
-                    or type(size) is not int or not 0 < size <= MODEL_LIMIT):
-                raise ValueError('invalid checkpoint metadata')
+            phase = 'GitHub metadata'
+            try:
+                commit, sha, size, endpoint = published_checkpoint()
+                bootstrap = False
+            except (OSError, ValueError, TypeError, AttributeError, RecursionError, subprocess.SubprocessError):
+                if existing:
+                    self.mark('GitHub metadata unavailable · keeping installed model', existing)
+                    return
+                # First installation can use the exact, previously verified main blob.
+                # Do not describe it as current until main metadata is successfully checked.
+                commit, sha, size, endpoint = '', BOOTSTRAP_BLOB, None, None
+                bootstrap = True
             if existing == sha:
                 self.mark('Current · auto-update enabled', sha, commit)
                 return
-            self.mark('Downloading published checkpoint', existing)
+            phase = 'checkpoint staging'
             fd, name = tempfile.mkstemp(prefix='.incoming-', suffix='.pt', dir=folder)
+            os.close(fd)
             stage = Path(name)
-            # Metadata is size-limited; verify downloaded bytes before loading.
-            with os.fdopen(fd, 'wb') as output:
-                subprocess.run(['gh', 'api', '--method', 'GET', '-H',
-                                'Accept: application/vnd.github.raw+json', endpoint],
-                               stdout=output, stderr=subprocess.DEVNULL, timeout=180, check=True)
-                output.flush()
-                os.fsync(output.fileno())
-            if stage.stat().st_size != size or git_blob_hash(stage) != sha:
+            phase = 'checkpoint download'
+            self.mark('Looking for a verified local checkpoint', existing)
+            if not copy_checkpoint_candidate(stage, sha, size):
+                self.mark('Downloading published checkpoint', existing)
+                download_checkpoint(stage, sha, size, endpoint)
+            phase = 'checkpoint integrity'
+            if not checkpoint_matches(stage, sha, size):
                 raise ValueError('checkpoint checksum mismatch')
-            self.mark('Validating checkpoint · keeping current model', existing)
-            # Serialize validation and replacement with native inference.
+            phase = 'native runtime validation'
+            self.mark('Validating native inference', existing)
             with MODEL_LOCK:
                 validate_model(stage)
+                phase = 'cache activation'
                 if existing and current.is_file():
                     fd, name = tempfile.mkstemp(prefix='.recovery-', dir=folder)
                     os.close(fd)
@@ -745,9 +819,12 @@ class ModelUpdate:
                     recovery_stage = None
                 os.replace(stage, current)
                 stage = None
-            self.mark('Current · auto-update enabled', sha, commit)
+            self.mark('Installed · awaiting latest GitHub check' if bootstrap
+                      else 'Current · auto-update enabled', sha, commit)
         except (OSError, ValueError, TypeError, AttributeError, RecursionError, subprocess.SubprocessError):
-            self.mark('Update unavailable or incompatible · retaining current model')
+            # Fixed phase names only; no paths, tokens, subprocess output or raw logs.
+            self.mark(phase.capitalize() + ' failed · ' +
+                      ('keeping installed model' if existing else 'no verified model installed'), existing)
         finally:
             for p in (stage, recovery_stage):
                 if p is not None:
@@ -1041,7 +1118,7 @@ async function refresh(){
    set('theme-version','Chat UI: '+theme.revision+' · '+theme.status);
   }else if(classic)set('theme-version','Chat UI: bundled recovery design');
   if(last!==key){
-   const previous=(manualChoice&&(select.value||selected))||s.model||s.default;
+   const previous=(manualChoice&&(select.value||selected))||s.default;
    select.replaceChildren();const catalog=s.native_catalog||{};
    if(!s.models.includes(s.default)){const o=document.createElement('option');o.value='';o.textContent='Seth.main · waiting for installation';select.append(o);}
    const own=document.createElement('optgroup');own.label='Seth.main · automatic current model';
@@ -1056,8 +1133,8 @@ async function refresh(){
   const loaded=s.loaded.includes(selected);
   document.body.dataset.runtime=s.busy?'busy':available?'ready':'offline';
   set('engine',native||!selected?'SETH / MAIN':'EXTERNAL MODEL');
-  set('running',s.busy?'Generating response':!selected?'Native unavailable · select model':native?(meta.ready?'Native checkpoint available':'Native unavailable'):s.reachable===null?'Checking local service':!s.reachable?'Ollama unavailable':loaded?'Model loaded · idle':'Model not loaded');
-  set('mode-detail',!selected?'Waiting for a verified Seth.main checkpoint.':native?(meta.kind==='reading'?'Experimental multiple-choice code prediction (A/B/C/D).':meta.kind==='adaptive'?'Experimental routed code completion, not conversational.':'Automatically tracks the published Seth.main checkpoint. Experimental text completion.'):'External conversational model; not Seth.main.');
+  set('running',s.busy?'Generating response':!selected?(update.working?'Installing / checking Seth':'Native unavailable · see model status'):native?(meta.ready?'Native checkpoint available':'Native unavailable'):s.reachable===null?'Checking local service':!s.reachable?'Ollama unavailable':loaded?'Model loaded · idle':'Model not loaded');
+  set('mode-detail',!selected?'Seth.main will be selected automatically after validation.':native?(meta.kind==='reading'?'Experimental multiple-choice code prediction (A/B/C/D).':meta.kind==='adaptive'?'Experimental routed code completion, not conversational.':'Automatically tracks the published Seth.main checkpoint. Experimental text completion.'):'External conversational model; not Seth.main.');
   set('cpu',!selected?'Not measured':native?'Not measured for native':s.cpu_pct===null?'Unavailable':s.cpu_pct+'%');
   set('context',s.model!==selected||s.context_pct===null?'Not measured':s.context_pct+'%');
   set('error',s.error||'');
@@ -1078,7 +1155,7 @@ select.addEventListener('change',()=>{manualChoice=true;selected=select.value;av
 input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!send.disabled)by('chat-form').requestSubmit();}});
 by('chat-form').addEventListener('submit',async e=>{
  e.preventDefault();if(send.disabled)return;const prompt=input.value.trim();if(!prompt)return;submitting=true;send.disabled=true;
- try{const r=await fetch('/local-chat.json',{method:'POST',headers:{'Content-Type':'application/json','X-Seth-Chat':token},body:JSON.stringify({model:select.value,prompt})});const x=await r.json();if(!r.ok){set('error',x.error||'Request unavailable');return;}input.value='';}
+ try{const r=await fetch('/local-chat.json',{method:'POST',headers:{'Content-Type':'application/json','X-Seth-Chat':token},body:JSON.stringify({model:select.value,prompt})});const x=await r.json();if(!r.ok){set('error',x.error||'Request unavailable');return;}if(input.value.trim()===prompt)input.value='';}
  catch(e){set('error','Local request unavailable.');}finally{submitting=false;refresh();}
 });
 refresh();setInterval(refresh,1500);
