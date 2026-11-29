@@ -10,6 +10,8 @@ import sqlite3
 import stat
 import secrets
 import threading
+import tempfile
+import re
 import urllib.request
 import subprocess
 import time
@@ -554,14 +556,11 @@ def archive_offset(values):
 CHAT_LIMIT = 16384
 NATIVE_MODEL = 'Seth Native · experimental completion'
 CHAT_DEFAULT = NATIVE_MODEL
-NATIVE_CATALOG = {
-    NATIVE_MODEL: ('General · best checkpoint', 'completion', 'development-v49/best.pt'),
-    'Seth Native · general latest': ('General · latest training checkpoint', 'completion', 'development-v49/latest.pt'),
-    'Seth Native · composition best': ('Composition specialist · best', 'completion', 'composition-v49/best.pt'),
-    'Seth Native · composition latest': ('Composition specialist · latest', 'completion', 'composition-v49/latest.pt'),
-    'Seth Native · code reading': ('Code-reading specialist · A/B/C/D prediction', 'reading', 'seed/reading.pt'),
-    'Seth Native · adaptive': ('Adaptive routing · general + composition', 'adaptive', ''),
-}
+NATIVE_CATALOG = {NATIVE_MODEL: ('Seth.main · current published model', 'completion', '')}
+MODEL_REPO = 'repos/Reblebro/Seth'
+MODEL_FILE = 'seed/best.pt'
+MODEL_LIMIT = 64 * 1024 * 1024
+MODEL_LOCK = threading.Lock()
 
 
 def native_paths():
@@ -571,54 +570,171 @@ def native_paths():
     return launcher, app, state
 
 
-def native_inventory():
-    launcher, app, state = native_paths()
-    installed = launcher.is_file() and os.access(launcher, os.X_OK) and (app / 'native.py').is_file()
+def native_runtime_ready():
+    launcher, app, _ = native_paths()
+    if not launcher.is_file() or not os.access(launcher, os.X_OK) or not (app / 'native.py').is_file():
+        return False
     if (app / '.system-python').is_file():
         try:
             python = Path((app / '.system-python').read_text().strip())
-            installed = installed and python.is_file() and os.access(python, os.X_OK)
+            return python.is_file() and os.access(python, os.X_OK)
         except (OSError, ValueError):
-            installed = False
-    else:
-        installed = installed and os.access(app / '.venv/bin/python', os.X_OK)
-    result = {}
-    for key, (label, kind, relative) in NATIVE_CATALOG.items():
-        if kind == 'adaptive':
-            ready = installed and (app / 'adaptive.py').is_file() and all(
-                (state / p).is_file() for p in ('development-v49/best.pt', 'composition-v49/best.pt'))
-        elif kind == 'reading':
-            ready = installed and (app / 'code_reading.py').is_file() and (app / relative).is_file()
-        else:
-            ready = installed and (state / relative).is_file()
-        result[key] = {'label': label, 'kind': kind, 'ready': bool(ready)}
-    return result
+            return False
+    return os.access(app / '.venv/bin/python', os.X_OK)
+
+
+def managed_models():
+    return Path.home() / '.local/state/seth-room/model-cache'
+
+
+def git_blob_hash(path):
+    size = path.stat().st_size
+    if not 0 < size <= MODEL_LIMIT or path.is_symlink():
+        raise ValueError('invalid checkpoint size or path')
+    digest = hashlib.sha1()
+    digest.update(('blob ' + str(size) + '\0').encode('ascii'))
+    with path.open('rb') as f:
+        for block in iter(lambda: f.read(1024 * 1024), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def gh_data(endpoint, jq=None):
+    args = ['gh', 'api', '--method', 'GET', endpoint]
+    if jq is not None:
+        args += ['--jq', jq]
+    result = subprocess.run(args, capture_output=True, timeout=15, check=True)
+    if len(result.stdout) > 65536:
+        raise ValueError('metadata too large')
+    return result.stdout
+
+
+def validate_model(path):
+    launcher, _, _ = native_paths()
+    # The installed native loader uses torch.load(weights_only=True).
+    # Check compatibility without training or updating the user's runtime.
+    info = subprocess.run([str(launcher), 'info', '--model', str(path)],
+                          capture_output=True, text=True, timeout=90, check=True)
+    data = json.loads(info.stdout)
+    if type(data) is not dict or type(data.get('parameters')) is not int or data['parameters'] < 1:
+        raise ValueError('unexpected model information')
+    # Also exercise the exact completion path with a fixed harmless prompt.
+    subprocess.run([str(launcher), 'complete', '--model', str(path), '--tokens', '2', '--', 'Hello'],
+                   capture_output=True, timeout=90, check=True)
+
+
+class ModelUpdate:
+    """Only fixed checkpoint bytes from main; never installs code or alters training data."""
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.status = 'Checking native runtime'
+        self.sha = ''
+        self.commit = ''
+        self.next_attempt = 0
+        self.working = False
+
+    def snapshot(self):
+        with self.lock:
+            return {'status': self.status, 'sha': self.sha[:12], 'commit': self.commit[:12],
+                    'working': self.working}
+
+    def refresh(self):
+        with self.lock:
+            if self.working or time.monotonic() < self.next_attempt:
+                return
+            self.working = True
+        threading.Thread(target=self._fetch, daemon=True).start()
+
+    def mark(self, status, sha=None, commit=None):
+        with self.lock:
+            self.status = status
+            if sha is not None:
+                self.sha = sha
+            if commit is not None:
+                self.commit = commit
+
+    def _fetch(self):
+        stage = None
+        recovery_stage = None
+        try:
+            if not native_runtime_ready():
+                self.mark('Native runtime not installed · initial setup required')
+                return
+            folder = managed_models()
+            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if folder.is_symlink():
+                raise ValueError('invalid model cache')
+            current, previous = folder / 'current.pt', folder / 'previous.pt'
+            existing = git_blob_hash(current) if current.is_file() else ''
+            self.mark('Checking Seth.main', existing)
+            commit = gh_data(MODEL_REPO + '/commits/main', '.sha').decode('ascii').strip()
+            if not re.fullmatch(r'[0-9a-f]{40}', commit):
+                raise ValueError('invalid main commit')
+            endpoint = MODEL_REPO + '/contents/' + MODEL_FILE + '?ref=' + commit
+            meta = json.loads(gh_data(endpoint, '{sha,size,type}'))
+            sha, size = meta.get('sha'), meta.get('size')
+            if (meta.get('type') != 'file' or type(sha) is not str or not re.fullmatch(r'[0-9a-f]{40}', sha)
+                    or type(size) is not int or not 0 < size <= MODEL_LIMIT):
+                raise ValueError('invalid checkpoint metadata')
+            if existing == sha:
+                self.mark('Current · auto-update enabled', sha, commit)
+                return
+            self.mark('Downloading published checkpoint', existing)
+            fd, name = tempfile.mkstemp(prefix='.incoming-', suffix='.pt', dir=folder)
+            stage = Path(name)
+            # Download into a bounded temporary file; do not pass remote arguments except validated SHA.
+            with os.fdopen(fd, 'wb') as output:
+                subprocess.run(['gh', 'api', '--method', 'GET', '-H',
+                                'Accept: application/vnd.github.raw+json', endpoint],
+                               stdout=output, stderr=subprocess.DEVNULL, timeout=180, check=True)
+                output.flush()
+                os.fsync(output.fileno())
+            if stage.stat().st_size != size or git_blob_hash(stage) != sha:
+                raise ValueError('checkpoint checksum mismatch')
+            self.mark('Validating checkpoint · keeping current model', existing)
+            # Serialize validation and replacement with native inference.
+            with MODEL_LOCK:
+                validate_model(stage)
+                if current.is_file():
+                    fd, name = tempfile.mkstemp(prefix='.recovery-', dir=folder)
+                    os.close(fd)
+                    recovery_stage = Path(name)
+                    recovery_stage.unlink()
+                    os.link(current, recovery_stage)
+                    os.replace(recovery_stage, previous)
+                    recovery_stage = None
+                os.replace(stage, current)
+                stage = None
+            self.mark('Current · auto-update enabled', sha, commit)
+        except (OSError, ValueError, TypeError, AttributeError, RecursionError, subprocess.SubprocessError):
+            self.mark('Update unavailable or incompatible · retaining current model')
+        finally:
+            for p in (stage, recovery_stage):
+                if p is not None:
+                    try:
+                        p.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+            with self.lock:
+                self.next_attempt = time.monotonic() + 120
+                self.working = False
+
+
+def native_inventory():
+    ready = native_runtime_ready() and (managed_models() / 'current.pt').is_file()
+    return {NATIVE_MODEL: {'label': 'Seth.main · current published model',
+                           'kind': 'completion', 'ready': bool(ready)}}
 
 
 def native_completion(model, prompt):
-    launcher, app, state = native_paths()
-    if model not in NATIVE_CATALOG or not native_inventory()[model]['ready']:
-        raise ValueError('Native checkpoint or runtime missing')
-    _, kind, relative = NATIVE_CATALOG[model]
-    if kind == 'reading':
-        args = ['code-reading', 'predict', '--model', str(app / relative), '--', prompt]
-    elif kind == 'adaptive':
-        args = ['adaptive', '--general', str(state / 'development-v49/best.pt'),
-                '--specialist', str(state / 'composition-v49/best.pt'), 'complete', '--tokens', '48', '--', prompt]
-    else:
-        args = ['complete', '--model', str(state / relative), '--tokens', '160', '--', prompt]
-    result = subprocess.run([str(launcher), *args], capture_output=True, text=True,
-                            errors='replace', timeout=120, check=True)
-    body = result.stdout.strip()[:16000]
-    if kind == 'reading':
-        data = json.loads(body)
-        return 'Experimental prediction: ' + str(data['prediction']) + '\nScores: ' + json.dumps(data['scores']) + '\nNot independently verified.'
-    if kind == 'adaptive':
-        data = json.loads(body)
-        if data.get('status') == 'context_limit':
-            return 'The selected native model reports a context limit. No completion was generated.'
-        return 'Route: ' + str(data.get('route')) + '\n' + str(data.get('completion') or '(empty completion)') + '\nExperimental; not independently verified.'
-    return body
+    if model != NATIVE_MODEL or not native_inventory()[model]['ready']:
+        raise ValueError('Current native checkpoint or runtime missing')
+    launcher, _, _ = native_paths()
+    with MODEL_LOCK:
+        result = subprocess.run([str(launcher), 'complete', '--model',
+                                 str(managed_models() / 'current.pt'), '--tokens', '160', '--', prompt],
+                                capture_output=True, text=True, errors='replace', timeout=120, check=True)
+    return result.stdout.strip()[:16000]
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -875,6 +991,9 @@ async function refresh(){
  try{
   const r=await fetch('/local-chat-state.json',{cache:'no-store'});if(!r.ok)throw Error('state');
   const s=await r.json(), key=JSON.stringify([s.models,s.native_catalog]);
+  const update=s.model_update||{};
+  set('model-update',update.status||'Checking model update service');
+  set('model-revision',update.sha?'Checkpoint '+update.sha:'No verified checkpoint installed');
   const theme=s.chat_theme;
   if(!classic&&theme&&typeof theme.css==='string'&&typeof theme.digest==='string'){
    if(theme.digest!==themeDigest){by('live-chat-theme').textContent=theme.css;themeDigest=theme.digest;}
@@ -883,8 +1002,8 @@ async function refresh(){
   if(last!==key){
    const previous=(manualChoice&&(select.value||selected))||s.model||s.default;
    select.replaceChildren();const catalog=s.native_catalog||{};
-   if(!s.models.includes(s.default)){const o=document.createElement('option');o.value='';o.textContent='Choose a locally installed intelligence';select.append(o);}
-   const own=document.createElement('optgroup');own.label='Seth.main · native models';
+   if(!s.models.includes(s.default)){const o=document.createElement('option');o.value='';o.textContent='Seth.main · waiting for installation';select.append(o);}
+   const own=document.createElement('optgroup');own.label='Seth.main · automatic current model';
    for(const [name,meta] of Object.entries(catalog)){const o=document.createElement('option');o.value=name;o.textContent=meta.label+(meta.ready?'':' · not installed');o.disabled=!meta.ready;own.append(o);}
    select.append(own);
    const external=document.createElement('optgroup');external.label='External models · not Seth.main';
@@ -897,7 +1016,7 @@ async function refresh(){
   document.body.dataset.runtime=s.busy?'busy':available?'ready':'offline';
   set('engine',native||!selected?'SETH / MAIN':'EXTERNAL MODEL');
   set('running',s.busy?'Generating response':!selected?'Native unavailable · select model':native?(meta.ready?'Native checkpoint available':'Native unavailable'):s.reachable===null?'Checking local service':!s.reachable?'Ollama unavailable':loaded?'Model loaded · idle':'Model not loaded');
-  set('mode-detail',native?(meta.kind==='reading'?'Experimental multiple-choice code prediction (A/B/C/D).':meta.kind==='adaptive'?'Experimental routed code completion, not conversational.':'Native text completion using this checkpoint, not a chat-trained model.'):'External conversational model; not Seth.main.');
+  set('mode-detail',native?(meta.kind==='reading'?'Experimental multiple-choice code prediction (A/B/C/D).':meta.kind==='adaptive'?'Experimental routed code completion, not conversational.':'Automatically tracks the published Seth.main checkpoint. Experimental text completion.'):'External conversational model; not Seth.main.');
   set('cpu',native?'Not measured for native':s.cpu_pct===null?'Unavailable':s.cpu_pct+'%');
   set('context',s.model!==selected||s.context_pct===null?'Not measured':s.context_pct+'%');
   set('error',s.error||'');
@@ -987,11 +1106,11 @@ a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible
 <div class="top"><a class="back" href="/">← Waypoint</a><span class="signal">PRIVATE LOCAL CHANNEL</span></div>
 <div class="hero"><div class="orbit" aria-hidden="true"></div><div><p class="eyebrow" id="engine">SETH / MAIN</p><h1>Talk to Seth.</h1><p class="status">Your local intelligence, in its own corner of the universe.</p></div></div>
 <section class="deck" aria-label="Local chat">
-<div class="controls"><div class="model-control"><label for="model">Intelligence core</label><select id="model"></select><p id="mode-detail" class="hint" aria-live="polite"></p></div><div class="runtime"><span class="dot" aria-hidden="true"></span><b id="running">Checking…</b></div></div>
+<div class="controls"><div class="model-control"><label for="model">Intelligence core</label><select id="model"></select><p id="mode-detail" class="hint" aria-live="polite"></p><p id="model-update" class="hint" role="status">Checking model updates…</p><p id="model-revision" class="hint"></p></div><div class="runtime"><span class="dot" aria-hidden="true"></span><b id="running">Checking…</b></div></div>
 <div class="metrics"><div><small>Ollama CPU · whole laptop</small><b id="cpu">Unavailable</b></div><div><small>Context · last response estimate</small><b id="context">Not measured</b></div><div><small>Transport</small><b>Local only</b></div></div>
 <div id="messages" role="log" aria-label="Local conversation"></div>
 <div class="composer"><form id="chat-form"><textarea id="prompt" rows="3" maxlength="4000" placeholder="Send a transmission to your local AI…" aria-label="Message Seth"></textarea><button id="send" type="submit" disabled>Transmit ↑</button></form><p class="hint">Enter to send · Shift + Enter for a new line</p><p id="error" role="status"></p></div>
-</section><p class="foot">Seth.main models are experimental completion and code-reading checkpoints. External models support conversation. Local process memory only; no GitHub or Dropbox chat export. Native workload is not yet measured.</p><p class="foot"><span id="theme-version">Chat UI: bundled</span> · <a href="/chat?classic=1">Recovery design</a> · <a href="/chat">Live design</a></p>
+</section><p class="foot">Seth.main automatically tracks its published general checkpoint; one previous website-managed model is retained for recovery. External models support conversation. Local process memory only; no GitHub or Dropbox chat export. Native workload is not yet measured.</p><p class="foot"><span id="theme-version">Chat UI: bundled</span> · <a href="/chat?classic=1">Recovery design</a> · <a href="/chat">Live design</a></p>
 </main><script>''' + CHAT_SCRIPT + '</script></body></html>').encode()
 
 
@@ -1002,6 +1121,7 @@ def serve(folder, path, port):
     frontend = WebsiteFrontend()
     chat = LocalChat()
     chat_theme = ChatTheme()
+    model_update = ModelUpdate()
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -1055,6 +1175,7 @@ def serve(folder, path, port):
             if route == '/local-chat-state.json':
                 data = chat.state()
                 data['chat_theme'] = chat_theme.snapshot()
+                data['model_update'] = model_update.snapshot()
                 self.respond(json.dumps(data).encode(), 'application/json; charset=utf-8', "default-src 'none'; frame-ancestors 'none'")
                 return
             if route not in ('/', '/activity', '/history.json', '/status.json', '/website-ui.html', '/website-state.json'):
@@ -1083,7 +1204,8 @@ def serve(folder, path, port):
                 data = {'status': state['status'], 'health': state['health'], 'history': rows[:50],
                         'more': len(rows)>50, 'offset': offset, 'hours': hourly_activity(activity_rows()),
                         'digest': frontend.digest, 'revision': frontend.current['revision'] if frontend.current else 'none',
-                        'update_status': frontend.status, 'local_chat': chat.telemetry()}
+                        'update_status': frontend.status, 'local_chat': chat.telemetry(),
+                        'model_update': model_update.snapshot()}
                 self.respond(json.dumps(data).encode(), 'application/json; charset=utf-8',
                              "default-src 'none'; frame-ancestors 'none'")
                 return
@@ -1149,6 +1271,7 @@ def serve(folder, path, port):
         health_deadline = 0
         print(f'Collaboration room: http://127.0.0.1:{server.server_port}/', flush=True)
         while True:
+            model_update.refresh()
             if time.monotonic() >= deadline:
                 state['status'] = collect(folder, path)
                 deadline = time.monotonic() + 10
