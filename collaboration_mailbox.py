@@ -10,8 +10,8 @@ import stat
 import subprocess
 import tempfile
 
-VERSION = '0.50'
-ENDPOINT = 'repos/Reblebro/Seth/contents/collaboration/inbox.json?ref=main'
+VERSION = '0.51'
+ENDPOINT = 'repos/Reblebro/Seth/contents/collaboration/inbox-v51.json?ref=main'
 REPORTS = {'anubis', 'scale', 'scale-build'}
 LIMIT = 65536
 ID = re.compile(r'[a-z0-9][a-z0-9-]{0,63}', re.ASCII)
@@ -54,6 +54,37 @@ def fetch():
     return base64.b64decode(''.join(envelope['content'].split()), validate=True)
 
 
+def report_summary(data, project):
+    """Return only allowlisted numerical evidence and a validated revision."""
+    r = parse(data)
+    if type(r) is not dict or r.get('project') != project:
+        raise ValueError('report identity mismatch')
+    expected = 'seth-build-report-v1' if project == 'scale-build' else 'seth-report-bridge-v1'
+    if r.get('format') != expected:
+        raise ValueError('unknown report format')
+    out = {}
+    repo = r.get('repository')
+    if type(repo) is dict:
+        head = repo.get('head')
+        if type(head) is str and re.fullmatch(r'[0-9a-f]{40}|[0-9a-f]{64}', head):
+            out['head'] = head
+    d = r.get('diagnostics')
+    if type(d) is dict:
+        for k in ('lines', 'bytes', 'matched_lines', 'recognized_lines', 'low_address_faults', 'native_frame_count', 'omitted_events'):
+            n = d.get(k)
+            if type(n) is int and 0 <= n <= 2**31-1:
+                out[k] = n
+        kinds = d.get('kinds')
+        if type(kinds) is dict:
+            out['kinds'] = {k: n for k, n in kinds.items()
+                            if k in {'error', 'exception', 'missing_dependency', 'signal', 'unavailable', 'unimplemented', 'fatal error', 'warning', 'note', 'linker'}
+                            and type(n) is int and 0 <= n <= 2**31-1}
+    n = r.get('reported_exit_code')
+    if type(n) is int and 0 <= n <= 255:
+        out['reported_exit_code'] = n
+    return out
+
+
 def respond(raw, destination):
     inbox = parse(raw)
     if type(inbox) is not dict or set(inbox) != {'format', 'requests'} or inbox['format'] != 'seth-inbox-v1':
@@ -70,19 +101,26 @@ def respond(raw, destination):
         seen.add(request['id'])
         if request.get('action') == 'ping' and set(request) == {'id', 'action'}:
             continue
-        if (request.get('action') == 'report_status' and set(request) == {'id', 'action', 'report'}
+        if (request.get('action') in ('report_status', 'report_summary') and set(request) == {'id', 'action', 'report'}
                 and type(request['report']) is str and request['report'] in REPORTS):
+            continue
+        if (request.get('action') == 'note' and set(request) == {'id', 'action', 'text'}
+                and type(request['text']) is str and 1 <= len(request['text']) <= 1000):
             continue
         raise ValueError('unsupported request')
     replies = []
     for request in requests:
         reply = {'id': request['id'], 'action': request['action'], 'status': 'ok'}
-        if request['action'] == 'report_status':
+        if request['action'] == 'note':
+            reply.update(status='received_not_interpreted', note=request['text'])
+        if request['action'] in ('report_status', 'report_summary'):
             report = request['report']
             reply['report'] = report
             try:
                 data = read_file(destination / (report + '.json'))
                 reply.update(bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+                if request['action'] == 'report_summary':
+                    reply['summary'] = report_summary(data, report)
             except FileNotFoundError:
                 reply['status'] = 'missing'
             except (OSError, ValueError):
@@ -90,7 +128,7 @@ def respond(raw, destination):
         replies.append(reply)
     return {'format': 'seth-receipt-v1', 'mailbox_version': VERSION,
             'inbox_sha256': hashlib.sha256(raw).hexdigest(), 'replies': replies,
-            'scope': 'Receipt and selected report fingerprints only; no code execution or source changes.'}
+            'scope': 'Selected report summaries and inert notes only; no inference, code execution, or source changes.'}
 
 
 def publish(destination, receipt):
