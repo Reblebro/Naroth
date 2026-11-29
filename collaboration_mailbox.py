@@ -11,7 +11,9 @@ import subprocess
 import tempfile
 import time
 
-VERSION = '0.51'
+from project_review import assess
+
+VERSION = '0.52'
 ENDPOINT = 'repos/Reblebro/Seth/contents/collaboration/inbox-v51.json?ref=main'
 REPORTS = {'anubis', 'scale', 'scale-build'}
 LIMIT = 65536
@@ -109,6 +111,11 @@ def respond(raw, destination):
                 and type(request['text']) is str and 1 <= len(request['text']) <= 1000):
             continue
         raise ValueError('unsupported request')
+    scale_head = None
+    try:
+        scale_head = report_summary(read_file(destination / 'scale.json'), 'scale').get('head')
+    except (OSError, ValueError, RecursionError):
+        pass
     replies = []
     for request in requests:
         reply = {'id': request['id'], 'action': request['action'], 'status': 'ok'}
@@ -126,10 +133,12 @@ def respond(raw, destination):
                 reply['status'] = 'missing'
             except (OSError, ValueError):
                 reply['status'] = 'unavailable'
+        if request['action'] == 'report_summary':
+            reply['assessment'] = assess(reply['report'], reply['status'], reply.get('summary'), scale_head)
         replies.append(reply)
     return {'format': 'seth-receipt-v1', 'mailbox_version': VERSION,
             'inbox_sha256': hashlib.sha256(raw).hexdigest(), 'replies': replies,
-            'scope': 'Selected report summaries and inert notes only; no inference, code execution, or source changes.'}
+            'scope': 'Selected report summaries, rule-based assessments and inert notes; no model inference, code execution, or source changes.'}
 
 
 def publish(destination, receipt, name='mailbox-receipt.json'):
