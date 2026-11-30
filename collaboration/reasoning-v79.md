@@ -1,0 +1,2 @@
+# v0.79 transfer training
+Two independent 8,000-step continuations from the v75 Focused candidate (138/144 old arithmetic, 8/8 code). Retain compares the original four layers with deeper's six layers and 512-byte context, initialized by function-preserving expansion. Curriculum adds four-, five-, and six-step arithmetic and conditional branches. Shared 96 development and 192 held-out advanced prompts, plus prior test suites. No live weights are changed. New performance must be measured, not assumed from model size.
