@@ -256,10 +256,10 @@ class WebsiteTheme:
                  THEME_ENDPOINT], capture_output=True, timeout=4, check=True)
             self.theme = validate_theme(result.stdout)
             self.status = 'GitHub theme current'
-            self.next_attempt = 0
+            self.next_attempt = time.monotonic() + 60
         except (OSError, ValueError, RecursionError, subprocess.SubprocessError):
             self.status = 'GitHub theme unavailable; using last valid design'
-            self.next_attempt = time.monotonic() + 10
+            self.next_attempt = time.monotonic() + 60
         return self.theme, self.status
 
 
@@ -485,7 +485,7 @@ class WebsiteFrontend:
                 self.status = 'GitHub unavailable or invalid; retaining cached frontend'
         finally:
             with self.lock:
-                self.next_attempt = time.monotonic() + 10
+                self.next_attempt = time.monotonic() + 60
                 self.fetching = False
 
     def snapshot(self):
@@ -525,7 +525,7 @@ async function read(periodic=false){
   if(!ready)return;
   const token=++serial;
   try {
-    const response=await fetch('/website-state.json?offset='+offset,{cache:'no-store',signal:AbortSignal.timeout(12000)});
+    const response=await fetch('/website-state.json?offset='+offset+'&view='+encodeURIComponent(document.body.dataset.view),{cache:'no-store',signal:AbortSignal.timeout(12000)});
     if(!response.ok)throw Error('state unavailable');
     const state=await response.json();
     if(token!==serial)return;
@@ -1091,7 +1091,7 @@ class ChatTheme:
         finally:
             with self.lock:
                 self.fetching = False
-                self.next_attempt = time.monotonic() + 10
+                self.next_attempt = time.monotonic() + 60
 
     def snapshot(self):
         self.refresh()
@@ -1111,7 +1111,7 @@ function set(id,v){by(id).textContent=v;}
 async function refresh(){
  if(loading)return;loading=true;
  try{
-  const r=await fetch('/local-chat-state.json',{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('state');
+  const r=await fetch('/local-chat-state.json',{cache:'no-store',headers:{'X-Seth-Chat':token},signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('state');
   const s=await r.json(), key=JSON.stringify([s.models,s.native_catalog]);
   const update=s.model_update||{};
   set('model-update',update.status||'Checking model update service');
@@ -1250,6 +1250,23 @@ def allowed_local_hosts(port):
     return hosts
 
 
+def local_request_allowed(headers, port):
+    """Reject ambiguous hosts, browser cross-site requests and foreign origins."""
+    hosts = headers.get_all('Host', [])
+    if len(hosts) != 1 or hosts[0] not in allowed_local_hosts(port):
+        return False
+    sites = headers.get_all('Sec-Fetch-Site', [])
+    if len(sites) > 1 or (sites and sites[0] not in ('same-origin', 'none')):
+        return False
+    origins = headers.get_all('Origin', [])
+    return len(origins) <= 1 and (not origins or origins[0] == 'http://' + hosts[0])
+
+
+def valid_chat_token(headers, token):
+    values = headers.get_all('X-Seth-Chat', [])
+    return len(values) == 1 and secrets.compare_digest(values[0].encode('utf-8'), token.encode('ascii'))
+
+
 def serve(folder, path, port):
     state = {'status': 'Starting', 'health': {}}
     website = WebsiteTheme()
@@ -1269,28 +1286,63 @@ def serve(folder, path, port):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
-        def respond(self, body, content_type, policy):
-            self.send_response(200)
+        def send_response(self, code, message=None):
+            # Do not advertise the Python or HTTP server implementation.
+            self.send_response_only(code, message)
+            self.send_header('Date', self.date_time_string())
+
+        def end_headers(self):
+            # Apply to success, errors, HTML and API responses alike.
+            self.send_header('Cache-Control', 'no-store, max-age=0')
+            self.send_header('Pragma', 'no-cache')
+            self.send_header('Referrer-Policy', 'no-referrer')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
+            self.send_header('X-DNS-Prefetch-Control', 'off')
+            self.send_header('X-Robots-Tag', 'noindex, nofollow, noarchive')
+            self.send_header('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), browsing-topics=()')
+            # Preserve the deliberately sandboxed first-party frontend iframe.
+            frame = getattr(self, 'path', '').partition('?')[0] == '/website-ui.html'
+            self.send_header('X-Frame-Options', 'SAMEORIGIN' if frame else 'DENY')
+            if not frame:
+                self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
+            super().end_headers()
+
+        def respond(self, body, content_type, policy, code=200):
+            self.send_response(code)
             self.send_header('Content-Type', content_type)
             self.send_header('Content-Length', str(len(body)))
-            self.send_header('Cache-Control', 'no-store')
-            self.send_header('X-Content-Type-Options', 'nosniff')
-            self.send_header('Referrer-Policy', 'no-referrer')
             self.send_header('Content-Security-Policy', policy)
-            self.end_headers(); self.wfile.write(body)
+            self.end_headers()
+            if self.command != 'HEAD':
+                self.wfile.write(body)
+
+        def send_error(self, code, message=None, explain=None):
+            # Do not reflect URLs, malformed headers, methods or exception text.
+            self.close_connection = True
+            self.respond(b'Request unavailable.', 'text/plain; charset=utf-8',
+                         "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'", code)
 
         def do_POST(self):
-            valid = allowed_local_hosts(self.server.server_port)
             host = self.headers.get('Host')
-            if host not in valid or self.headers.get('Origin') != 'http://' + host or not secrets.compare_digest(self.headers.get('X-Seth-Chat', '').encode('utf-8'), chat.token.encode('ascii')):
+            if (not local_request_allowed(self.headers, self.server.server_port)
+                    or self.headers.get('Origin') != 'http://' + host
+                    or not valid_chat_token(self.headers, chat.token)):
                 self.send_error(403); return
             if self.path != '/local-chat.json' or self.headers.get_content_type() != 'application/json':
                 self.send_error(404); return
             try:
-                n = int(self.headers.get('Content-Length', '0'))
+                lengths = self.headers.get_all('Content-Length', [])
+                if (self.headers.get_all('Transfer-Encoding', []) or len(lengths) != 1
+                        or not lengths[0].isascii() or not lengths[0].isdigit() or len(lengths[0]) > 8):
+                    raise ValueError('invalid request framing')
+                n = int(lengths[0])
                 if not 1 <= n <= CHAT_LIMIT:
                     raise ValueError('invalid request size')
-                obj = json.loads(self.rfile.read(n))
+                raw = self.rfile.read(n)
+                if len(raw) != n:
+                    raise ValueError('incomplete request')
+                obj = json.loads(raw)
                 if type(obj) is not dict or set(obj) != {'model', 'prompt'}:
                     raise ValueError('invalid chat request')
                 chat.submit(obj['model'], obj['prompt'])
@@ -1298,16 +1350,14 @@ def serve(folder, path, port):
             except (ValueError, RecursionError, OSError):
                 result, code = {'error': 'Request unavailable: check model, service status, or active response.'}, 400
             body = json.dumps(result).encode()
-            self.send_response(code)
-            self.send_header('Content-Type', 'application/json; charset=utf-8')
-            self.send_header('Content-Length', str(len(body)))
-            self.send_header('Cache-Control', 'no-store')
-            self.end_headers(); self.wfile.write(body)
+            self.respond(body, 'application/json; charset=utf-8',
+                         "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'", code)
 
         def do_GET(self):
-            valid = allowed_local_hosts(self.server.server_port)
-            if self.headers.get('Host') not in valid:
+            if not local_request_allowed(self.headers, self.server.server_port):
                 self.send_error(403); return
+            if len(self.path) > 2048 or not self.path.startswith('/') or self.path.startswith('//'):
+                self.send_error(400); return
             route, _, query = self.path.partition('?')
             if route == '/chat':
                 chat.probe()
@@ -1317,6 +1367,8 @@ def serve(folder, path, port):
                 self.respond(chat_document(chat.token, classic=query == 'classic=1', theme=theme), 'text/html; charset=utf-8', policy)
                 return
             if route == '/local-chat-state.json':
+                if not valid_chat_token(self.headers, chat.token):
+                    self.send_error(403); return
                 data = chat.state()
                 data['chat_theme'] = chat_theme.snapshot()
                 data['model_update'] = model_update.snapshot()
@@ -1341,12 +1393,17 @@ def serve(folder, path, port):
             if route == '/website-state.json':
                 try:
                     offset = archive_offset(params)
+                    views = params.get('view', ['live'])
+                    if len(views) != 1 or views[0] not in ('live', 'archive', 'activity'):
+                        raise ValueError('invalid view')
+                    view = views[0]
                 except ValueError:
                     self.send_error(400); return
                 current, digest, update_status, _ = frontend.snapshot()
-                rows = history(path, limit=51, offset=offset)
+                rows = [] if view == 'activity' else history(path, limit=51, offset=offset)
                 data = {'status': state['status'], 'health': state['health'], 'history': rows[:50],
-                        'more': len(rows)>50, 'offset': offset, 'hours': hourly_activity(activity_rows()),
+                        'more': len(rows)>50, 'offset': offset,
+                        'hours': hourly_activity(activity_rows()) if view == 'activity' else [],
                         'digest': digest, 'revision': current['revision'] if current else 'none',
                         'update_status': update_status, 'local_chat': chat.telemetry(),
                         'model_update': model_update.snapshot()}
@@ -1403,13 +1460,8 @@ def serve(folder, path, port):
                 theme, theme_status = (DEFAULT_THEME, update_status) if params.get('classic') != ['1'] else website.refresh()
                 body = render(rows[:50], state['status'], state['health'], live=live,
                               theme=theme, theme_status=theme_status, offset=offset, more=len(rows)>50)
-            self.send_response(200)
-            self.send_header('Content-Type', 'application/json; charset=utf-8' if is_json else 'text/html; charset=utf-8')
-            self.send_header('Content-Length', str(len(body)))
-            self.send_header('Cache-Control', 'no-store')
-            self.send_header('X-Content-Type-Options', 'nosniff')
-            self.send_header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-" + MAILBOX_SCRIPT_HASH + "'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
-            self.end_headers(); self.wfile.write(body)
+            self.respond(body, 'application/json; charset=utf-8' if is_json else 'text/html; charset=utf-8',
+                         "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-" + MAILBOX_SCRIPT_HASH + "'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
     class LocalServer(HTTPServer):
         def get_request(self):
             conn, addr = super().get_request(); conn.settimeout(2); return conn, addr
