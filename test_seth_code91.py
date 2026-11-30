@@ -17,8 +17,9 @@ class CodeAgentTests(unittest.TestCase):
         self.source,self.head,self.dirty=snapshot(self.root,self.scratch)
         self.ws=Workspace(self.scratch)
     def test_multi_file_loop(self):
+        calls=iter(range(5))
         def model(messages):
-            i=len(messages)//2-1
+            i=next(calls)
             actions=[{"tool":"read","path":"calc.py"},
                      {"tool":"replace","path":"calc.py","sha256":sha((self.scratch/"calc.py").read_bytes()),"old":"a - b","new":"a + b"},
                      {"tool":"create","path":"test_calc.py","content":"from calc import add\nassert add(2,3)==5\n"},
@@ -66,6 +67,25 @@ class CodeAgentTests(unittest.TestCase):
         self.assertEqual(cmd[i-2:i+1],["--ro-bind",str(self.scratch/".git"),"/work/.git"])
         self.assertIn("--unshare-all",cmd)
         self.assertIn("--clearenv",cmd)
+    def test_retry_after_timeout(self):
+        actions=iter([TimeoutError("timed out"),{"tool":"read","path":"calc.py"},{"tool":"finish","summary":"No edit"}])
+        def model(messages):
+            a=next(actions)
+            if isinstance(a,Exception):raise a
+            return a
+        p,r=run_agent(self.ws,"inspect",model,5)
+        self.assertEqual(r["status"],"finished")
+        self.assertEqual(r["actions"][0]["status"],"retry")
+    def test_identical_read_stalls(self):
+        def model(messages):return {"tool":"read","path":"calc.py"}
+        p,r=run_agent(self.ws,"inspect",model,20)
+        self.assertEqual(r["status"],"stalled")
+        self.assertLess(len(r["actions"]),20)
+        self.assertEqual(p,b"")
+    def test_distinct_ranges_allowed(self):
+        actions=iter([{"tool":"read","path":"calc.py","start":1,"end":1},{"tool":"read","path":"calc.py","start":2,"end":2},{"tool":"finish","summary":"No edit"}])
+        _,r=run_agent(self.ws,"inspect",lambda m:next(actions),5)
+        self.assertEqual(r["actions"][1]["status"],"ok")
     def test_search(self):
         self.assertEqual(self.ws.dispatch({"tool":"search","query":"return"})["matches"][0]["path"],"calc.py")
 if __name__=="__main__":unittest.main()
