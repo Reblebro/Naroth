@@ -1,6 +1,6 @@
 # Seth
 
-**Seth main — v0.66 verification source baseline**
+**Seth main — v0.91 coding agent source baseline**
 
 Seth is an experimental local AI and project-assistance system. Its native models, Waypoint knowledge tools, static code analysis and diagnostic readers run on the owner's computer.
 
@@ -8,7 +8,7 @@ Seth is an experimental local AI and project-assistance system. Its native model
 
 See [Releases](https://github.com/Reblebro/Seth/releases) for published packages. The packaged release and current main source may differ. A commit is not a GitHub Release. The update announcement is in [update-channel.json](collaboration/update-channel.json).
 
-## What Seth can do
+## Seth Code: local coding agent\n\nThe v0.91 agent uses a separately labeled local Ollama model to explore a Git repository, edit several files in a scratch clone, run owner-approved tests in bubblewrap, and produce a reviewable patch. See [Seth Code usage](collaboration/coding-agent-v91.md). The original native neural development continues independently.\n\n## What Seth can do
 
 - Preserve selected project knowledge and source-revision references locally.
 - Inspect selected Python source and Android/C++ diagnostic logs.

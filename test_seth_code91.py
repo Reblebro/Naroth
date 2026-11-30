@@ -1,0 +1,61 @@
+import os,tempfile,unittest,subprocess
+from pathlib import Path
+from unittest.mock import patch
+from seth_code91 import Workspace,git,sha,snapshot,run_agent,relpath,sandbox_test
+
+class CodeAgentTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root=Path(self.tmp.name)/"original";self.root.mkdir()
+        git(self.root,"init")
+        (self.root/"calc.py").write_text("def add(a, b):\n    return a - b\n")
+        (self.root/"README.md").write_text("Example\n")
+        git(self.root,"add",".")
+        git(self.root,"-c","user.name=Test","-c","user.email=test@example.invalid","commit","-m","initial")
+        self.scratch=Path(self.tmp.name)/"scratch"
+        self.source,self.head,self.dirty=snapshot(self.root,self.scratch)
+        self.ws=Workspace(self.scratch)
+    def test_multi_file_loop(self):
+        def model(messages):
+            i=len(messages)//2-1
+            actions=[{"tool":"read","path":"calc.py"},
+                     {"tool":"replace","path":"calc.py","sha256":sha((self.scratch/"calc.py").read_bytes()),"old":"a - b","new":"a + b"},
+                     {"tool":"create","path":"test_calc.py","content":"from calc import add\nassert add(2,3)==5\n"},
+                     {"tool":"diff"},{"tool":"finish","summary":"Changed calculation and added a test"}]
+            return actions[i]
+        p,r=run_agent(self.ws,"repair add",model,10)
+        self.assertEqual(r["status"],"finished")
+        self.assertIn(b"a + b",p)
+        self.assertIn(b"test_calc.py",p)
+        self.assertEqual((self.root/"calc.py").read_text(),"def add(a, b):\n    return a - b\n")
+        self.assertFalse((self.root/"test_calc.py").exists())
+        self.assertFalse(r["all_approved_tests_passed_on_final_patch"])
+        patchfile=Path(self.tmp.name)/"change.patch";patchfile.write_bytes(p)
+        git(self.root,"apply","--check",str(patchfile))
+    def test_stale_and_paths(self):
+        with self.assertRaises(ValueError):
+            self.ws.dispatch({"tool":"replace","path":"calc.py","sha256":"wrong","old":"a - b","new":"a + b"})
+        for p in ("../outside","/etc/passwd",".git/config",".env.local","key.pem"):
+            with self.assertRaises(ValueError):relpath(p)
+        (self.scratch/"link").symlink_to(self.root/"calc.py")
+        self.ws.tracked.add("link")
+        with self.assertRaises(ValueError):self.ws.dispatch({"tool":"read","path":"link"})
+    def test_only_approved_test(self):
+        with self.assertRaises(ValueError):self.ws.dispatch({"tool":"test","index":0})
+        ws=Workspace(self.scratch,[["python3","-m","unittest"]])
+        with patch("seth_code91.sandbox_test",return_value={"status":"passed","command":["python3","-m","unittest"]}):
+            result=ws.dispatch({"tool":"test","index":0})
+        self.assertEqual(result["patch_sha256"],sha(ws.patch()))
+    def test_dirty_snapshot(self):
+        (self.root/"calc.py").write_text("dirty\n")
+        dest=Path(self.tmp.name)/"second"
+        _,_,dirty=snapshot(self.root,dest)
+        self.assertTrue(dirty)
+        self.assertIn("a - b",(dest/"calc.py").read_text())
+    def test_no_unsandboxed_execution(self):
+        with patch("seth_code91.shutil.which",return_value=None):
+            self.assertEqual(sandbox_test(self.scratch,["python3"],10)["status"],"unavailable")
+    def test_search(self):
+        self.assertEqual(self.ws.dispatch({"tool":"search","query":"return"})["matches"][0]["path"],"calc.py")
+if __name__=="__main__":unittest.main()

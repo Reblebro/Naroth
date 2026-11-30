@@ -1,0 +1,21 @@
+name: Seth Code agent v91
+on:
+  push:
+    branches: [main]
+    paths:
+      - seth_code91.py
+      - test_seth_code91.py
+      - .github/workflows/code91.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v test_seth_code91
+      - run: python3 seth_code91.py --help
