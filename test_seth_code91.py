@@ -56,6 +56,16 @@ class CodeAgentTests(unittest.TestCase):
     def test_no_unsandboxed_execution(self):
         with patch("seth_code91.shutil.which",return_value=None):
             self.assertEqual(sandbox_test(self.scratch,["python3"],10)["status"],"unavailable")
+    def test_git_metadata_readonly_mount(self):
+        from unittest.mock import MagicMock
+        proc=MagicMock();proc.returncode=0
+        with patch("seth_code91.shutil.which",return_value="/usr/bin/bwrap"), patch("seth_code91.subprocess.Popen",return_value=proc) as popen:
+            sandbox_test(self.scratch,["python3","--version"],10)
+        cmd=popen.call_args.args[0]
+        i=cmd.index("/work/.git")
+        self.assertEqual(cmd[i-2:i+1],["--ro-bind",str(self.scratch/".git"),"/work/.git"])
+        self.assertIn("--unshare-all",cmd)
+        self.assertIn("--clearenv",cmd)
     def test_search(self):
         self.assertEqual(self.ws.dispatch({"tool":"search","query":"return"})["matches"][0]["path"],"calc.py")
 if __name__=="__main__":unittest.main()

@@ -134,10 +134,11 @@ def sandbox_test(root,argv,timeout):
     bwrap=shutil.which("bwrap")
     if not bwrap:return {"status":"unavailable","reason":"bubblewrap is required for test execution; no unsafe fallback"}
     if not argv or len(argv)>64:raise ValueError("invalid approved test")
+    if not (root/".git").is_dir() or (root/".git").is_symlink():raise ValueError("invalid scratch Git metadata")
     cmd=[bwrap,"--unshare-all","--die-with-parent","--new-session","--clearenv",
          "--ro-bind","/usr","/usr","--proc","/proc","--dev","/dev",
          "--tmpfs","/tmp","--dir","/home","--dir","/etc",
-         "--bind",str(root),"/work","--chdir","/work",
+         "--bind",str(root),"/work","--ro-bind",str(root/".git"),"/work/.git","--chdir","/work",
          "--setenv","PATH","/usr/local/bin:/usr/bin:/bin","--setenv","HOME","/tmp",
          "--setenv","LANG","C.UTF-8","--setenv","PYTHONDONTWRITEBYTECODE","1"]
     for p in ("/bin","/sbin","/lib","/lib64"):
