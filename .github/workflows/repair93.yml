@@ -1,0 +1,28 @@
+name: Seth multi-edit neural repair v93
+on:
+  push:
+    branches: [main]
+    paths:
+      - native_repair93.py
+      - test_native_repair93.py
+      - .github/workflows/repair93.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - run: OMP_NUM_THREADS=2 python3 -m unittest -v test_native_repair93
+      - run: python3 native_repair93.py --steps 400 --out runs93
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: seth-native-repair93
+          path: runs93/
+          if-no-files-found: warn
