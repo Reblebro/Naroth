@@ -1,0 +1,2 @@
+# v0.78 continuation
+Two 12,000-step runs resume the v75 curriculum research candidate (131/144 arithmetic traces, 7/8 code, 3/12 held-out chat). Added 60 authored conversational prompts across 12 families, with distinct development and final test prompts. Both runs preserve arithmetic and code replay; one emphasizes language, one balances both. Candidate selection uses development metrics only and keeps the starting checkpoint as an option. Final tests are reported separately. No live checkpoint replacement.
