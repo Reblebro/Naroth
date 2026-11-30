@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import threading
+import pickle
 
 START=re.compile(r"Start (-?[0-9]{1,12})\.",re.ASCII|re.I)
 OP=re.compile(r"(Add|Subtract|Multiply by) (-?[0-9]{1,12})\.",re.ASCII|re.I)
@@ -90,5 +91,5 @@ def reply(message):
         return {"status":"ok","answer":", ".join(map(str,trace))+".","trace":trace,"verified":True,
                 "method":"neural-digit-composition81","neural":True,"neural_transitions":calls,
                 "checkpoint_sha256":sha,"scope":"Structured integer arithmetic; deterministic parsing and independent arithmetic verification."}
-    except (OSError,ValueError,RuntimeError,TypeError,KeyError,ImportError,EOFError):
+    except (OSError,ValueError,RuntimeError,TypeError,KeyError,ImportError,EOFError,pickle.UnpicklingError):
         return {"status":"abstained","answer":"Native arithmetic could not be verified. No alternative answer was substituted.","verified":False,"neural":False}

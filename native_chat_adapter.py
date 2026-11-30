@@ -72,7 +72,9 @@ def symbolic_for(message):
 
 
 def reply(message):
-    if not isinstance(message, str) or not message.strip() or len(message.encode('utf-8')) > LIMIT or '\x00' in message:
+    try: valid = isinstance(message, str) and bool(message.strip()) and len(message.encode('utf-8')) <= LIMIT and '\x00' not in message
+    except UnicodeError: valid = False
+    if not valid:
         return result('invalid', 'Send a nonempty message of at most 4096 UTF-8 bytes.')
     if message.strip().lower().rstrip('!.?') in {'hello', 'hi', 'hey', 'hello seth', 'hi seth', 'who are you'}:
         return result('interface', 'Hello! This is the native Seth interface. I can request Python code suggestions from the local experimental brain.', neural=False)

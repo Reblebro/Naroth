@@ -18,4 +18,13 @@ class Route(unittest.TestCase):
             self.assertEqual(x["status"],"abstained");self.assertFalse(x["verified"])
     def test_code_route(self):
         self.assertEqual(adapter.reply("count odd values in numbers")["method"],"symbolic65")
+
+
+    def test_corrupt_serialization_abstains(self):
+        import pickle
+        with patch.object(r,"config",return_value=("fake","0"*64)),patch.object(r,"load_verified",side_effect=pickle.UnpicklingError("invalid checkpoint")):
+            self.assertEqual(adapter.reply("Start 1. Add 2.")["status"],"abstained")
+
+    def test_invalid_unicode(self):
+        self.assertEqual(adapter.reply("\ud800")["status"],"invalid")
 if __name__=="__main__":unittest.main()

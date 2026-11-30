@@ -24,3 +24,18 @@ class GateTests(unittest.TestCase):
     def test_decorator(self):
         self.assertFalse(verify('@anything\ndef add(x,y): return x+y','add',('x','y'),SPECS[0][2]))
     def test_comprehension_budget(self): self.assertFalse(self.check(5,'[abs(x) for x in lengths for y in lengths]'))
+
+    def test_unvisited_unsupported_branch(self):
+        for body in ("x+y if True else __import__('os')",
+                     "x+y if True else missing",
+                     "x+y if True else (lambda: 1)()",
+                     "x+y if True else x**2",
+                     "x+y if True else [a for a in [] for b in []]"):
+            self.assertFalse(self.check(0,body),body)
+    def test_empty_comprehension_does_not_hide_unknown_name(self):
+        self.assertFalse(verify('def f(a): return [missing for x in a]','f',('a',),[(([],),[])]))
+    def test_lazy_arithmetic_still_supported(self):
+        self.assertTrue(verify('def f(a): return a and 1//a','f',('a',),[((0,),0)]))
+    def test_comprehension_scope(self):
+        self.assertFalse(verify('def f(a): return [x for x in a] if True else x','f',('a',),[(([1],),[1])]))
+        self.assertTrue(verify('def f(a): return [x*2 for x in [y+1 for y in a]]','f',('a',),[(([1,2],),[4,6])]))

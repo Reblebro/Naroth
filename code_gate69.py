@@ -88,6 +88,56 @@ def evaluate(node,env,fuel):
         return bounded(out)
     raise ValueError('unsupported syntax')
 
+def validate_expression(node,scope):
+    """Check every syntactic branch, including paths not exercised by examples.
+    This is an allowlist of the bounded interpreter's grammar, not a proof of
+    total correctness. Short-circuit arithmetic remains lazy at evaluation.
+    """
+    t=type(node)
+    check=lambda n:validate_expression(n,scope)
+    if t is ast.Name:
+        if node.id not in scope or type(node.ctx) is not ast.Load:raise ValueError('unknown name')
+        return
+    if t is ast.Constant:bounded(node.value);return
+    if t is ast.BinOp and type(node.op) in BIN:
+        check(node.left);check(node.right);return
+    if t is ast.UnaryOp and type(node.op) in UNARY:
+        check(node.operand);return
+    if t is ast.BoolOp and type(node.op) in (ast.And,ast.Or):
+        for n in node.values:check(n)
+        return
+    if t is ast.IfExp:
+        for n in (node.test,node.body,node.orelse):check(n)
+        return
+    if t is ast.Compare and all(type(op) in CMP for op in node.ops):
+        check(node.left)
+        for n in node.comparators:check(n)
+        return
+    if t in (ast.List,ast.Tuple):
+        if len(node.elts)>MAX_SEQ:raise ValueError('literal bound')
+        for n in node.elts:check(n)
+        return
+    if t is ast.Subscript:
+        check(node.value)
+        if type(node.slice) is ast.Slice:
+            for n in (node.slice.lower,node.slice.upper,node.slice.step):
+                if n is not None:check(n)
+        else:check(node.slice)
+        return
+    if t is ast.Call and not node.keywords:
+        if type(node.func) is ast.Name and node.func.id in FUN and node.func.id not in scope and len(node.args)==1:
+            check(node.args[0]);return
+        if type(node.func) is ast.Attribute and node.func.attr=='strip' and not node.args:
+            check(node.func.value);return
+    if t is ast.ListComp and len(node.generators)==1:
+        g=node.generators[0]
+        if g.is_async or type(g.target) is not ast.Name or len(g.ifs)>2:raise ValueError('unsupported comprehension')
+        check(g.iter)
+        child=scope|{g.target.id}
+        for n in g.ifs:validate_expression(n,child)
+        validate_expression(node.elt,child);return
+    raise ValueError('unsupported expression structure')
+
 def verify(source,name,args,cases):
     if not isinstance(source,str) or len(source)>4096: return False
     try:
@@ -100,6 +150,7 @@ def verify(source,name,args,cases):
         a=f.args
         if a.posonlyargs or a.kwonlyargs or a.vararg or a.kwarg or a.defaults or a.kw_defaults or any(x.annotation for x in a.args): return False
         if [x.arg for x in a.args]!=list(args) or len(f.body)!=1 or type(f.body[0]) is not ast.Return: return False
+        validate_expression(f.body[0].value,set(args))
         for values,expected in cases:
             if type(values) not in (list,tuple) or len(values)!=len(args): return False
             for v in values: bounded(v)
