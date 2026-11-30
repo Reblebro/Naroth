@@ -1,10 +1,13 @@
 {
   "format": "seth-site-activation-v1",
-  "sequence": 4,
+  "sequence": 5,
   "artwork": {
-    "sha": "c8e93914f7a26118a2a8746f98a845d08aac01ed",
-    "size": 325456
+    "sha": "94a0c214e8f095de738b4080bef678a850dc2da3",
+    "size": 302518
   },
-  "backend": null,
+  "backend": {
+    "sha": "c622229bd8cbc19777e3124d6d5c4ab7e1d214a2",
+    "size": 80360
+  },
   "public": null
 }
