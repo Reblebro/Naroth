@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Brain and updater regression
-        run: python3 -m unittest -v test_synthesis65 test_chat65 test_exploration_chat test_release_updater test_code_gate69 test_project_triage70 test_project_patch71 test_boundary72
+        run: python3 -m unittest -v test_synthesis65 test_chat65 test_exploration_chat test_release_updater test_code_gate69 test_project_triage70 test_project_patch71 test_boundary72 test_native_reason81
 
       - name: Discover actual expression boundaries
         run: python3 boundary_search72.py

@@ -1,0 +1,42 @@
+name: Seth verified native reasoning integration v81
+on:
+  push:
+    branches: [main]
+    paths:
+      - native_reason81.py
+      - native_chat_adapter.py
+      - test_native_reason81.py
+      - test_reason81_weights.py
+      - .github/workflows/reason81.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: seth-v76-neural-specialist
+          run-id: 46327977466
+          github-token: ${{ github.token }}
+          path: trained76
+      - name: Verify the actual native web adapter using trained weights
+        run: OMP_NUM_THREADS=2 python3 -m unittest -v test_native_reason81 test_reason81_weights test_chat65 test_exploration_chat
+      - name: Package verified research specialist
+        run: |
+          mkdir -p reason81-package
+          cp trained76/digit-brain.pt native_reason81.py neural76.py native_chat_adapter.py reason81-package/
+          cd reason81-package
+          sha256sum digit-brain.pt > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: seth-v81-verified-native-reasoning
+          path: reason81-package/
+          if-no-files-found: error

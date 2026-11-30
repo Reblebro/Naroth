@@ -32,7 +32,11 @@ def workshop():
 
 
 def status():
-    return {'model': MODEL, 'available': workshop() is not None, 'busy': LOCK.locked(),
+    import native_reason81
+    try: arithmetic = native_reason81.config() is not None
+    except ValueError: arithmetic = False
+    return {'model': MODEL, 'available': workshop() is not None or arithmetic, 'busy': LOCK.locked(),
+            'arithmetic_configured': arithmetic,
             'scope': 'Experimental neural and symbolic Python suggestions; not general conversation',
             'symbolic_available': True,
             'activation': 'Explicit local SETH_NATIVE_CHAT_DIR configuration required'}
@@ -72,13 +76,17 @@ def reply(message):
         return result('invalid', 'Send a nonempty message of at most 4096 UTF-8 bytes.')
     if message.strip().lower().rstrip('!.?') in {'hello', 'hi', 'hey', 'hello seth', 'hi seth', 'who are you'}:
         return result('interface', 'Hello! This is the native Seth interface. I can request Python code suggestions from the local experimental brain.', neural=False)
+    import native_reason81
+    arithmetic = native_reason81.reply(message)
+    if arithmetic is not None:
+        return dict(arithmetic, model=MODEL)
     symbolic = symbolic_for(message)
     if symbolic is not None:
         return result('suggestion', symbolic['code'], method='symbolic65',
                       neural=False, syntax_only=True, program=symbolic['program'])
     prompt = prompt_for(message)
     if prompt is None:
-        return result('unsupported', 'Native Seth cannot reliably answer general chat yet. For coding, use: write a function f(x, y) that sum of x and y. General chat can use your separately labeled Qwen model.', neural=False)
+        return result('unsupported', 'Native Seth cannot reliably answer general chat yet. Structured arithmetic uses Start 5. Add 2. Trace: when configured. For coding, use: write a function f(x, y) that sum of x and y. General chat can use your separately labeled Qwen model.', neural=False)
     root = workshop()
     if root is None:
         return result('unavailable', 'The native workshop is not configured on this computer.', neural=False)
