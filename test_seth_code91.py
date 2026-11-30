@@ -86,6 +86,27 @@ class CodeAgentTests(unittest.TestCase):
         actions=iter([{"tool":"read","path":"calc.py","start":1,"end":1},{"tool":"read","path":"calc.py","start":2,"end":2},{"tool":"finish","summary":"No edit"}])
         _,r=run_agent(self.ws,"inspect",lambda m:next(actions),5)
         self.assertEqual(r["actions"][1]["status"],"ok")
+    def test_read_only_loop_diffs_only_at_finalization(self):
+        actions=iter([{"tool":"read","path":"calc.py"},{"tool":"list"},{"tool":"search","query":"return"},{"tool":"finish","summary":"Inspected"}])
+        with patch.object(self.ws,"patch",wraps=self.ws.patch) as diff:
+            _,report=run_agent(self.ws,"inspect",lambda m:next(actions),8)
+        self.assertEqual(report["status"],"finished")
+        self.assertEqual(diff.call_count,1)
+    def test_timeout_allows_source_reread(self):
+        read={"tool":"read","path":"calc.py"}
+        actions=iter([read,TimeoutError("timed out"),read,{"tool":"finish","summary":"Inspected"}])
+        def model(messages):
+            a=next(actions)
+            if isinstance(a,Exception):raise a
+            return a
+        _,report=run_agent(self.ws,"inspect",model,8)
+        self.assertEqual(report["actions"][2]["status"],"ok")
+    def test_test_attempt_invalidates_observations(self):
+        read={"tool":"read","path":"calc.py"}
+        actions=iter([read,{"tool":"test","index":0},read,{"tool":"finish","summary":"Inspected"}])
+        _,report=run_agent(self.ws,"inspect",lambda m:next(actions),8)
+        self.assertEqual(report["actions"][1]["status"],"error")
+        self.assertEqual(report["actions"][2]["status"],"ok")
     def test_search(self):
         self.assertEqual(self.ws.dispatch({"tool":"search","query":"return"})["matches"][0]["path"],"calc.py")
 if __name__=="__main__":unittest.main()

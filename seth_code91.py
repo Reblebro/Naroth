@@ -293,6 +293,9 @@ def run_agent(ws,goal,model,rounds=30,emit=None):
         {"goal":goal,"approved_tests":[{"index":i,"argv":x} for i,x in enumerate(ws.tests)]})}]
     history=[];audit=[];summary="Round budget exhausted";status="budget"
     seen_reads=set();seen_other=set();stalled=0;failures=0;notice=""
+    # A scratch workspace changes only through edit/test operations. Invalidate
+    # observations after those operations, including partially failed tests.
+    # No full Git diff is necessary just to recognize repeated read requests.
     budget=max(3000,min(12000,int(getattr(model,"context",8192))*2-4000))
     for i in range(rounds):
         selected=[];size=0
@@ -315,25 +318,27 @@ def run_agent(ws,goal,model,rounds=30,emit=None):
                 status="model_error";summary=clip(str(e),500);break
             # Shrink accumulated prompt, retain newest source evidence when possible.
             history=history[-1:];budget=max(2500,budget//2)
+            seen_reads.clear();seen_other.clear()
             notice="Previous model request failed. Return one small JSON tool action only. Avoid broad reads."
             continue
         failures=0
         tool=action.get("tool") if isinstance(action,dict) else None
         path=action.get("path") if isinstance(action,dict) else None
-        revision=sha(ws.patch()) if tool in ("read","list","search","diff") else None
+        if tool in ("replace","create","test"):
+            seen_reads.clear();seen_other.clear()
         repeat=False
         try:
             if tool=="read":
                 start,end=action.get("start",1),action.get("end",100)
                 if type(start)!=int or type(end)!=int:raise ValueError("invalid line range")
-                key=(revision,path,start,end)
+                key=(path,start,end)
                 repeat=key in seen_reads
                 if repeat:
                     result={"status":"repeat","reason":"This exact unchanged range was already read. Search for a symbol, inspect a different relevant range, or edit using a fresh read."}
                 else:
                     result=ws.dispatch(action);seen_reads.add(key)
             elif tool in ("list","search","diff"):
-                key=(revision,json.dumps(action,sort_keys=True))
+                key=json.dumps(action,sort_keys=True)
                 repeat=key in seen_other
                 if repeat:result={"status":"repeat","reason":"Identical unchanged result already inspected. Use a different query or move to a targeted edit."}
                 else:result=ws.dispatch(action);seen_other.add(key)
