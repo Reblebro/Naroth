@@ -23,7 +23,7 @@ class Pointer(nn.Module):
         different=(keys!=query[:,None,:]).sum(-1).float()
         gap=1+F.softplus(self.raw_gap)
         recency=gap*(.05+.35*torch.sigmoid(self.raw_recency))
-        absent=-gap*(.5+.25*torch.sigmoid(self.raw_absent))
+        absent=-gap*(.15+.25*torch.sigmoid(self.raw_absent))
         scale=1+F.softplus(self.raw_scale)
         pos=torch.arange(MAX_RECORDS,device=keys.device).float()/(MAX_RECORDS-1)
         scores=(-gap*different+recency*pos)*scale

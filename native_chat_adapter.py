@@ -32,14 +32,15 @@ def workshop():
 
 
 def status():
-    import native_reason81
+    import native_reason81, language_runtime88
     try: arithmetic = native_reason81.config() is not None
     except ValueError: arithmetic = False
-    return {'model': MODEL, 'available': workshop() is not None or arithmetic, 'busy': LOCK.locked(),
+    return {'model': MODEL, 'available': True, 'busy': LOCK.locked(),
             'arithmetic_configured': arithmetic,
-            'scope': 'Experimental neural and symbolic Python suggestions; not general conversation',
+            'dialogue_knowledge_available': True, 'neural_language_configured': language_runtime88.configured(),
+            'scope': 'Native authored dialogue, optional gated neural dialogue, structured arithmetic and Python suggestions',
             'symbolic_available': True,
-            'activation': 'Explicit local SETH_NATIVE_CHAT_DIR configuration required'}
+            'activation': 'Authored dialogue built in; neural language and workshop require explicit local configuration'}
 
 
 def result(state, answer, **fields):
@@ -76,8 +77,6 @@ def reply(message):
     except UnicodeError: valid = False
     if not valid:
         return result('invalid', 'Send a nonempty message of at most 4096 UTF-8 bytes.')
-    if message.strip().lower().rstrip('!.?') in {'hello', 'hi', 'hey', 'hello seth', 'hi seth', 'who are you'}:
-        return result('interface', 'Hello! This is the native Seth interface. I can request Python code suggestions from the local experimental brain.', neural=False)
     import native_reason81
     arithmetic = native_reason81.reply(message)
     if arithmetic is not None:
@@ -88,7 +87,11 @@ def reply(message):
                       neural=False, syntax_only=True, program=symbolic['program'])
     prompt = prompt_for(message)
     if prompt is None:
-        return result('unsupported', 'Native Seth cannot reliably answer general chat yet. Structured arithmetic uses Start 5. Add 2. Trace: when configured. For coding, use: write a function f(x, y) that sum of x and y. General chat can use your separately labeled Qwen model.', neural=False)
+        import language_runtime88
+        language=language_runtime88.reply(message)
+        if language is not None:
+            return dict(language,model=MODEL,verified=False)
+        return result('unsupported', 'Native Seth does not recognize this request yet. Structured arithmetic uses Start 5. Add 2. Trace: when configured. For coding, use: write a function f(x, y) that sum of x and y. General chat can use your separately labeled Qwen model.', neural=False)
     root = workshop()
     if root is None:
         return result('unavailable', 'The native workshop is not configured on this computer.', neural=False)

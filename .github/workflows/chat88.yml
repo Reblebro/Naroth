@@ -1,0 +1,47 @@
+name: Seth native chat integration v88
+on:
+  push:
+    branches: [main]
+    paths:
+      - native_chat_adapter.py
+      - language_runtime88.py
+      - dialogue-knowledge88.json
+      - test_language_runtime88.py
+      - .github/workflows/chat88.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v test_language_runtime88 test_chat65 test_native_reason81
+      - run: |
+          printf '%s' '{"message":"What is gravity?"}' | python3 native_chat_adapter.py
+          printf '%s' '{"message":"How do you learn?"}' | python3 native_chat_adapter.py
+          printf '%s' '{"message":"Can you open a banking application"}' | python3 native_chat_adapter.py
+  memory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - run: OMP_NUM_THREADS=2 python3 -m unittest -v test_binding87
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: seth-v76-neural-specialist
+          run-id: 46327977466
+          github-token: ${{ github.token }}
+          path: digits76
+      - run: python3 binding87.py --digits digits76/digit-brain.pt --out runs88-memory
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: seth-v88-binding
+          path: runs88-memory/
+          if-no-files-found: warn
