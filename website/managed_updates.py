@@ -33,7 +33,13 @@ def managed_art_style():
         css, encoded = data['css'], data['scene']
         if type(css) is not str or len(css) > 65536 or any(c in css for c in '<>\\') or '@import' in css.lower():
             raise ValueError('invalid artwork CSS')
-        if 'url(' in css.lower().replace('url("@scene@")','') or css.count('@scene@') < 1:
+        def checked_inline(match):
+            image=base64.b64decode(match.group(1),validate=True)
+            if not 12<=len(image)<=65536 or image[:4]!=b'RIFF' or image[8:12]!=b'WEBP' or int.from_bytes(image[4:8],'little')+8!=len(image):
+                raise ValueError('invalid side artwork')
+            return ''
+        rest = re.sub(r'url\("data:image/webp;base64,([A-Za-z0-9+/=]+)"\)', checked_inline, css)
+        if 'url(' in rest.lower().replace('url("@scene@")','') or css.count('@scene@') < 1:
             raise ValueError('invalid artwork reference')
         raw = base64.b64decode(encoded, validate=True)
         if not 12 <= len(raw) <= 524288 or raw[:4] != b'RIFF' or raw[8:12] != b'WEBP' or int.from_bytes(raw[4:8],'little')+8 != len(raw):
@@ -147,6 +153,7 @@ def runtime():
     a=announcement('collaboration/runtime-activation.json','main','seth-runtime-activation-v1')
     if set(a)!={'format','sequence','commit','version'} or type(a['version']) is not str or not re.fullmatch(r'v0\.[0-9]{1,6}(?:-source)?',a['version']): raise ValueError('invalid runtime release')
     seq,old=current()
+    if type(a['commit']) is not str or not OID.fullmatch(a['commit']): raise ValueError('invalid runtime commit')
     if a['sequence']<seq: raise ValueError('runtime downgrade refused')
     if a['sequence']==seq:
         if old and old.name.split('-')[2]!=a['commit']: raise ValueError('sequence reused for different commit')
@@ -182,7 +189,13 @@ def artwork(raw):
     a=json.loads(raw)
     if type(a) is not dict or set(a)!={'format','css','scene'} or a['format']!='seth-art-v1': raise ValueError('invalid artwork')
     css,enc=a['css'],a['scene']
-    if type(css) is not str or len(css)>65536 or any(c in css for c in '<>\\') or '@import' in css.lower() or 'url(' in css.lower().replace('url("@scene@")','') or '@scene@' not in css: raise ValueError('invalid CSS')
+    if type(css) is not str or len(css)>65536 or any(c in css for c in '<>\\') or '@import' in css.lower() or '@scene@' not in css: raise ValueError('invalid CSS')
+    def checked_inline(match):
+        image=base64.b64decode(match.group(1),validate=True)
+        if not 12<=len(image)<=65536 or image[:4]!=b'RIFF' or image[8:12]!=b'WEBP' or int.from_bytes(image[4:8],'little')+8!=len(image): raise ValueError('invalid side artwork')
+        return ''
+    rest=re.sub(r'url\("data:image/webp;base64,([A-Za-z0-9+/=]+)"\)',checked_inline,css)
+    if 'url(' in rest.lower().replace('url("@scene@")',''): raise ValueError('external artwork URL')
     b=base64.b64decode(enc,validate=True)
     if not 12<=len(b)<=524288 or b[:4]!=b'RIFF' or b[8:12]!=b'WEBP' or int.from_bytes(b[4:8],'little')+8!=len(b): raise ValueError('invalid WebP')
     return raw
@@ -253,7 +266,7 @@ def website():
     if set(a)!={'format','sequence','artwork','backend','public'}: raise ValueError('invalid website release')
     receipt=ROOT/'website-status.json'
     prior=json.loads(read(receipt,65536)) if receipt.exists() else {}
-    if a['sequence']<prior.get('sequence',0): raise ValueError('website downgrade refused')
+    if a['sequence']<max(prior.get('sequence',0),prior.get('pending',0)): raise ValueError('website downgrade refused')
     if a['sequence']==prior.get('sequence',0):
         if a!=prior.get('announcement'): raise ValueError('website sequence reused')
         return 'current'
