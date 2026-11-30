@@ -1,0 +1,31 @@
+name: Seth native language checkpoint approval
+on:
+  workflow_run:
+    workflows: ["Seth weakest link repair v87"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: seth-v87-language
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          path: incoming-language
+      - run: python3 approve_language88.py --candidate incoming-language/candidate.pt --out approved-language
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: seth-native-language-approved
+          path: approved-language/
+          if-no-files-found: error
