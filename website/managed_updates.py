@@ -133,7 +133,7 @@ def interpreter():
 def smoke_runtime(stage):
     model=HOME/'.local/state/seth-room/model-cache/current.pt'
     if not model.is_file(): model=HOME/'.local/share/seth-native/development-v49/best.pt'
-    if not model.is_file() or model.stat().st_size>128*1024*1024: raise ValueError('no compatible installed checkpoint to test')
+    if model.is_symlink() or not model.is_file() or model.stat().st_size>128*1024*1024: raise ValueError('no compatible installed checkpoint to test')
     with tempfile.TemporaryDirectory(prefix='seth-smoke-') as tmp:
         p=Path(tmp)/'checkpoint.pt'; shutil.copyfile(model,p)
         env={'PATH':'/usr/bin:/bin','HOME':tmp,'SETH_NATIVE_HOME':tmp,'OMP_NUM_THREADS':'2','MKL_NUM_THREADS':'2','PYTHONDONTWRITEBYTECODE':'1','LANG':'C.UTF-8'}
@@ -203,7 +203,7 @@ def patch_room(source,fallback=None):
     if "img-src data:;" not in source: raise ValueError('expected data-only CSP')
     source=replace_once(source,'def frontend_document(bundle):',HOOK+'\ndef frontend_document(bundle):')
     source=replace_once(source,'+ waypoint_art_style()','+ bundle.get("_art_style", "")')
-    source=replace_once(source,'digest = hashlib.sha256(response.stdout).hexdigest()','bundle["_art_style"] = managed_art_style()\n            digest = hashlib.sha256(response.stdout + bundle["_art_style"].encode("utf-8")).hexdigest()')
+    source=replace_once(source,'bundle = validate_frontend(response.stdout)\n            digest = hashlib.sha256(response.stdout).hexdigest()','bundle = validate_frontend(response.stdout)\n            bundle["_art_style"] = managed_art_style()\n            digest = hashlib.sha256(response.stdout + b"\\0" + bundle["_art_style"].encode("utf-8")).hexdigest()')
     compile(source,'collaboration_room.py','exec')
     return source
 
@@ -223,8 +223,17 @@ def health(name,port,expected=None):
         try:
             with urllib.request.urlopen('http://127.0.0.1:'+str(port)+'/',timeout=2) as r:
                 raw=r.read(2*1024*1024)
-                if r.status==200 and (expected is None or raw==expected): return
-        except OSError: pass
+                ok=r.status==200 and (expected is None or raw==expected)
+            if ok and name=='seth-room.service':
+                with urllib.request.urlopen('http://127.0.0.1:8766/website-state.json',timeout=2) as r:
+                    data=json.loads(r.read(2*1024*1024))
+                digest=data.get('digest')
+                if type(digest) is str and re.fullmatch(r'[a-f0-9]{64}',digest):
+                    with urllib.request.urlopen('http://127.0.0.1:8766/website-ui.html?rev='+digest,timeout=2) as r:
+                        ok=r.status==200 and 'sandbox allow-scripts' in r.headers.get('Content-Security-Policy','') and 'img-src data:' in r.headers.get('Content-Security-Policy','')
+                    if ok: return
+            elif ok: return
+        except (OSError,ValueError,TypeError): pass
         time.sleep(1)
     raise ValueError('service health check failed')
 
@@ -249,6 +258,7 @@ def website():
         if a!=prior.get('announcement'): raise ValueError('website sequence reused')
         return 'current'
     # Independent per-component receipts allow a stopped service to defer only itself.
+    if prior.get('pending')==a['sequence'] and prior.get('pending_announcement')!=a: raise ValueError('pending website sequence reused')
     done=prior.get('done',{}) if prior.get('pending')==a['sequence'] else {}
     errors=[]
     for key,path in [('artwork',ART),('backend',ROOM),('public',PUBLIC)]:
@@ -276,7 +286,7 @@ def website():
                 replace_service(PUBLIC,raw,'reblebro-observatory.service',8780,raw)
             done[key]=spec['sha']
         except Exception as e: errors.append(key+': '+type(e).__name__)
-        record(receipt,{'sequence':prior.get('sequence',0),'announcement':prior.get('announcement'),'pending':a['sequence'],'done':done})
+        record(receipt,{'sequence':prior.get('sequence',0),'announcement':prior.get('announcement'),'pending':a['sequence'],'pending_announcement':a,'done':done})
     if errors: return 'deferred: '+', '.join(errors)
     record(receipt,{'sequence':a['sequence'],'announcement':a})
     return 'activated website sequence '+str(a['sequence'])
@@ -303,6 +313,10 @@ def install():
         l=replace_once(l,'py="$app/.venv/bin/python"','py="$base_app/.venv/bin/python"')
         l=replace_once(l,'if [[ -f "$app/.system-python" ]]; then IFS= read -r py < "$app/.system-python"; fi','if [[ -f "$base_app/.system-python" ]]; then IFS= read -r py < "$base_app/.system-python"; fi')
     run(['bash','-n'],input=l.encode(),capture_output=True)
+    # Do not overwrite unrelated user services.
+    for unit in ['seth-activation.service','seth-activation.timer']:
+        dest=HOME/'.config/systemd/user'/unit
+        if dest.exists() and not (ROOT/'managed_updates.py').is_file(): raise ValueError('existing activation unit; refusing overwrite')
     if not (ROOT/'original-room.py').exists(): atomic(ROOT/'original-room.py',original)
     if not (ROOT/'original-launcher').exists(): atomic(ROOT/'original-launcher',launcher,0o700)
     was_active=active('seth-room.service')
