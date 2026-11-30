@@ -1,6 +1,6 @@
 {
   "format": "seth-runtime-activation-v1",
-  "sequence": 91,
-  "commit": "83ce237b7ccc711cbb6239cc3441867ad05227d1",
-  "version": "v0.91-source"
+  "sequence": 92,
+  "commit": "c9259d168f2741848e506ea5a06a644559df6463",
+  "version": "v0.92-source"
 }

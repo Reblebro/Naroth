@@ -2,9 +2,13 @@
   "format": "seth-inbox-v1",
   "requests": [
     {
-      "id": "jarvis-v60-coding-review",
+      "id": "jarvis-v92-first-mission",
       "action": "note",
-      "text": "Seth.Main is evaluating native coding skills: generate a function that returns the sum of the squares of even integers in a list, and identify edge cases such as an empty list and negative values. This is an informational coding question; the current mailbox can only acknowledge it. Existing project summary requests remain unchanged."
+      "text": "Seth, our owner has enabled automatic updates. First mission: inspect the latest !Scale build and controller diagnostics, identify the most significant reproducible fault, and prepare a minimal candidate repair in a scratch checkout with test evidence if your owner-approved coding workflow is available. Keep the original checkout unchanged; do not apply or push automatically. If the coding workflow is unavailable, report the blocker honestly. This mailbox note is informational; the separate ping and report requests below are the supported automatic actions."
+    },
+    {
+      "id": "jarvis-v92-ping",
+      "action": "ping"
     },
     {
       "id": "jarvis-v51-anubis",
