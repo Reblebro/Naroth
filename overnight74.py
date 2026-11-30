@@ -199,7 +199,7 @@ def main():
     p.add_argument("--base",type=Path,default=ROOT/"seed/best.pt")
     p.add_argument("--state",type=Path,default=HOME/"overnight-v74")
     p.add_argument("--hours",type=float,default=8)
-    p.add_argument("--threads",type=int,default=2)
+    p.add_argument("--threads",type=int,default=min(6,len(os.sched_getaffinity(0))))
     p.add_argument("--batch",type=int,default=8)
     p.add_argument("--checkpoint-every",type=int,default=100)
     p.add_argument("--evaluate-every",type=int,default=800)
@@ -209,7 +209,7 @@ def main():
     a=p.parse_args()
     a.base=a.base.expanduser().resolve();a.state=a.state.expanduser().resolve()
     available=len(os.sched_getaffinity(0))
-    if not (0<a.hours<=24 and 1<=a.threads<=min(4,available) and 4<=a.batch<=24 and
+    if not (0<a.hours<=24 and 1<=a.threads<=min(8,available) and 4<=a.batch<=24 and
             1<=a.checkpoint_every<=1000 and 1<=a.evaluate_every<=10000 and 65<=a.max_temp<=90 and a.steps>=0):
         p.error("Invalid bounded CPU training settings")
     if a.evaluate_best:
