@@ -32,11 +32,11 @@ def workshop():
 
 
 def status():
-    import native_reason81, language_runtime88
+    import native_reason81, language_runtime88, context_runtime89
     try: arithmetic = native_reason81.config() is not None
     except ValueError: arithmetic = False
     return {'model': MODEL, 'available': True, 'busy': LOCK.locked(),
-            'arithmetic_configured': arithmetic,
+            'arithmetic_configured': arithmetic, 'context_configured': context_runtime89.configured(),
             'dialogue_knowledge_available': True, 'neural_language_configured': language_runtime88.configured(),
             'scope': 'Native authored dialogue, optional gated neural dialogue, structured arithmetic and Python suggestions',
             'symbolic_available': True,
@@ -77,7 +77,10 @@ def reply(message):
     except UnicodeError: valid = False
     if not valid:
         return result('invalid', 'Send a nonempty message of at most 4096 UTF-8 bytes.')
-    import native_reason81
+    import native_reason81, context_runtime89
+    context = context_runtime89.reply(message)
+    if context is not None:
+        return dict(context, model=MODEL)
     arithmetic = native_reason81.reply(message)
     if arithmetic is not None:
         return dict(arithmetic, model=MODEL)
