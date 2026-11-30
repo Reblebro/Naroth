@@ -1,0 +1,74 @@
+name: Seth parallel neural training v75
+on:
+  push:
+    branches: [main]
+    paths:
+      - parallel_train75.py
+      - test_parallel_train75.py
+      - .github/workflows/parallel-training75.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: seth-parallel-v75
+  cancel-in-progress: false
+jobs:
+  train:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        mode: [direct, curriculum, focused]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - run: python3 -m unittest -v test_parallel_train75 test_native_growth73
+      - name: Retrieve earlier native research candidate
+        if: matrix.mode == 'focused'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: seth-v73-reasoning-candidate
+          run-id: 46325587770
+          github-token: ${{ github.token }}
+          path: warm73
+      - name: Train independent native neural candidate
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          if [ "$MODE" = focused ]; then
+            python3 parallel_train75.py --mode "$MODE" --steps 12000 --warm warm73/reasoning-candidate.pt
+          else
+            python3 parallel_train75.py --mode "$MODE" --steps 12000
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: seth-v75-${{ matrix.mode }}
+          path: runs75/${{ matrix.mode }}/
+          if-no-files-found: warn
+  compare:
+    needs: train
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: seth-v75-*
+          path: candidates
+      - name: Report independent outcomes, no automatic activation
+        run: |
+          python3 - <<'PY'
+          import json,pathlib
+          reports=[json.loads(p.read_text()) for p in pathlib.Path("candidates").rglob("report.json")]
+          if not reports: raise SystemExit("No completed training reports")
+          for r in reports:
+              t=r["test"]
+              print(r["mode"],"steps",r["steps"],"trace",t["trace"],"/",t["total"],"levels",t["levels"],"code",t["code"],"chat",t["chat"],"gate",r["passed"])
+          print("Live seed unchanged; independent evaluation required before activation.")
+          PY

@@ -1,0 +1,2 @@
+# Parallel training v0.75
+Three independent candidates: direct mixed difficulty, gradual curriculum, and focused continued training from the archived v0.73 neural candidate. Each has 12,000 steps, separately stored weights, disjoint common evaluation prompts, code and conversation replay. No external model. The comparison job reports measured results; live seed is not automatically changed. The 40-minute cap bounds each runner; parallel availability is determined by GitHub.
