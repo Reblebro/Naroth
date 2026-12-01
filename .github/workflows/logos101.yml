@@ -1,0 +1,339 @@
+name: Naroth Logos native composition
+on:
+  push:
+    branches: [research/logos-101]
+    paths:
+      - 'logos*.py'
+      - test_logos101.py
+      - logos/plan.json
+      - logos/reserve-v5.json
+      - .github/workflows/logos101.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: logos-101
+  cancel-in-progress: false
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+  OMP_NUM_THREADS: '2'
+  MKL_NUM_THREADS: '2'
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /native.py
+            /settings.py
+            /multiplicity99.py
+            /multiplicity/plan.json
+            /multiplicity_worker99.py
+            /cognition_train97.py
+            /naroth_train98.py
+            /retrieval-train.jsonl
+            /praxis/plan.json
+            /praxis100.py
+            /logos/plan.json
+            /logos101.py
+            /logos_worker101.py
+            /logos_plan101.py
+            /logos_select101.py
+            /logos_resume101.py
+            /test_logos101.py
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 2b2153433d78e976defa3e5336c8683676e32d8e
+          persist-credentials: false
+          path: praxis-parent
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /research/praxis-100/
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 79fe30724f35ccdcbec5b4c44c6340eb4318c199
+          persist-credentials: false
+          path: v98-parent
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /research/multiplicity-99/parent/candidate.pt
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - run: cd praxis-parent/research/praxis-100 && sha256sum -c SHA256SUMS
+      - run: python3 -m unittest -v test_logos101
+      - run: |
+          test ! -e logos/reserve-v5.json
+          python3 logos_plan101.py --parent "$GITHUB_WORKSPACE/praxis-parent/research/praxis-100/copy/candidate.pt" --preferred "$GITHUB_WORKSPACE/v98-parent/research/multiplicity-99/parent/candidate.pt" --out "$RUNNER_TEMP/manifests" --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: logos-manifests
+          path: ${{ runner.temp }}/manifests/
+          retention-days: 90
+  workers:
+    needs: plan
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        arm: [control, binding, state]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /native.py
+            /settings.py
+            /multiplicity99.py
+            /multiplicity/plan.json
+            /multiplicity_worker99.py
+            /cognition_train97.py
+            /naroth_train98.py
+            /retrieval-train.jsonl
+            /praxis/plan.json
+            /praxis100.py
+            /logos/plan.json
+            /logos101.py
+            /logos_worker101.py
+            /logos_plan101.py
+            /logos_select101.py
+            /logos_resume101.py
+            /test_logos101.py
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 2b2153433d78e976defa3e5336c8683676e32d8e
+          persist-credentials: false
+          path: praxis-parent
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /research/praxis-100/copy/candidate.pt
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name logos-manifests --dir "$RUNNER_TEMP/manifests"
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - name: Train actual native model
+        env:
+          ARM: ${{ matrix.arm }}
+        run: |
+          test ! -e logos/reserve-v5.json
+          test ! -e praxis-parent/research/praxis-100/final/evaluation.json
+          timeout --kill-after=10s 540s python3 logos_worker101.py --parent "$GITHUB_WORKSPACE/praxis-parent/research/praxis-100/copy/candidate.pt" --manifest "$RUNNER_TEMP/manifests/$ARM.json" --out "$RUNNER_TEMP/result" --arm "$ARM" --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: logos-${{ matrix.arm }}
+          path: ${{ runner.temp }}/result/
+          retention-days: 90
+          if-no-files-found: warn
+  select:
+    needs: [plan, workers]
+    if: ${{ always() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /native.py
+            /settings.py
+            /multiplicity99.py
+            /multiplicity/plan.json
+            /multiplicity_worker99.py
+            /cognition_train97.py
+            /naroth_train98.py
+            /retrieval-train.jsonl
+            /praxis/plan.json
+            /praxis100.py
+            /logos/plan.json
+            /logos101.py
+            /logos_worker101.py
+            /logos_plan101.py
+            /logos_select101.py
+            /logos_resume101.py
+            /test_logos101.py
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 2b2153433d78e976defa3e5336c8683676e32d8e
+          persist-credentials: false
+          path: praxis-parent
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /research/praxis-100/copy/candidate.pt
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name logos-manifests --dir "$RUNNER_TEMP/manifests"
+          mkdir "$RUNNER_TEMP/arms"
+          for arm in control binding state; do
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "logos-$arm" --dir "$RUNNER_TEMP/arms/logos-$arm" || echo "Missing $arm"
+          done
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - run: |
+          test ! -e logos/reserve-v5.json
+          python3 logos_select101.py --parent "$GITHUB_WORKSPACE/praxis-parent/research/praxis-100/copy/candidate.pt" --manifests "$RUNNER_TEMP/manifests" --arms "$RUNNER_TEMP/arms" --out "$RUNNER_TEMP/selection" --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: logos-selection
+          path: ${{ runner.temp }}/selection/
+          retention-days: 90
+  resume:
+    needs: workers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /native.py
+            /settings.py
+            /multiplicity99.py
+            /multiplicity/plan.json
+            /multiplicity_worker99.py
+            /cognition_train97.py
+            /naroth_train98.py
+            /retrieval-train.jsonl
+            /praxis/plan.json
+            /praxis100.py
+            /logos/plan.json
+            /logos101.py
+            /logos_worker101.py
+            /logos_plan101.py
+            /logos_select101.py
+            /logos_resume101.py
+            /test_logos101.py
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 2b2153433d78e976defa3e5336c8683676e32d8e
+          persist-credentials: false
+          path: praxis-parent
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /research/praxis-100/copy/candidate.pt
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name logos-manifests --dir "$RUNNER_TEMP/manifests"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name logos-control --dir "$RUNNER_TEMP/original"
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - name: Resume actual completed prefix in new worker process
+        run: |
+          mkdir "$RUNNER_TEMP/resumed"
+          cp "$RUNNER_TEMP/original/mid.pt" "$RUNNER_TEMP/resumed/resume.pt"
+          cp "$RUNNER_TEMP/original/mid-candidate.pt" "$RUNNER_TEMP/resumed/candidate.pt"
+          timeout --kill-after=10s 540s python3 logos_worker101.py --parent "$GITHUB_WORKSPACE/praxis-parent/research/praxis-100/copy/candidate.pt" --manifest "$RUNNER_TEMP/manifests/control.json" --out "$RUNNER_TEMP/resumed" --arm control --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID" --resume
+          python3 logos_resume101.py --original "$RUNNER_TEMP/original" --resumed "$RUNNER_TEMP/resumed" --out "$RUNNER_TEMP/resume.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: logos-resume
+          path: |
+            ${{ runner.temp }}/resume.json
+            ${{ runner.temp }}/resumed/receipt.json
+          if-no-files-found: warn
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 -m unittest -v test_synthesis65 test_chat65 test_exploration_chat test_release_updater test_code_gate69 test_project_triage70 test_project_patch71 test_boundary72 test_native_reason81 test_self_evolve97 test_self_develop96 test_selfdev_rollback96 test_seth_code91 test_project_logs44 test_build_report49 test_project_review test_hardware_refactor test_selfdev_supervisor97
+  forge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git show 2b2153433d78e976defa3e5336c8683676e32d8e:research/praxis-100/forge-review/integration.bundle > "$RUNNER_TEMP/prior.bundle"
+          echo "e8a704b71946888b336158c291cb3764a7d5c28c726aea6e055fdf9b50978852  $RUNNER_TEMP/prior.bundle" | sha256sum -c
+          git bundle verify "$RUNNER_TEMP/prior.bundle"
+          gh run download 46566534314 --repo "$GITHUB_REPOSITORY" --name seth-evolution97-evidence --dir "$RUNNER_TEMP/forge"
+      - run: |
+          git clone --no-local --no-checkout "$GITHUB_WORKSPACE" "$RUNNER_TEMP/old"
+          git -C "$RUNNER_TEMP/old" checkout --detach c660d1e2cb6bf6db1b46b1e30f081b1ea7f0c495
+          git -C "$RUNNER_TEMP/old" remote remove origin
+          docker pull python:3.12-slim
+          docker pull python:3.12
+          python3 selfdev_transfer97.py --old "$RUNNER_TEMP/old" --fresh "$GITHUB_WORKSPACE" --artifact "$RUNNER_TEMP/forge" --dest "$RUNNER_TEMP/transfer" --digest 67c263c2d2339ae27119d863b56936f19999f871b87bb15ada8ae078b3d4bab7 --full-image "$(docker image inspect --format '{{.Id}}' python:3.12)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: logos-forge-review
+          path: |
+            ${{ runner.temp }}/transfer/transfer.json
+            ${{ runner.temp }}/transfer/integration.bundle
+            ${{ runner.temp }}/transfer/reviewed-files/
+          if-no-files-found: warn
+  repair:
+    needs: select
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Recover immutable checkpoints outside checkout
+        run: |
+          mkdir "$RUNNER_TEMP/parents"
+          git show 2b2153433d78e976defa3e5336c8683676e32d8e:research/praxis-100/copy/candidate.pt > "$RUNNER_TEMP/parents/copy.pt"
+          git show 79fe30724f35ccdcbec5b4c44c6340eb4318c199:research/multiplicity-99/parent/candidate.pt > "$RUNNER_TEMP/parents/v98.pt"
+          echo "edfefab5e1d000e8e9e153c1603b7a44898fa42ed3e3ba273919b5c098380f7b  $RUNNER_TEMP/parents/copy.pt" | sha256sum -c
+          echo "814bc35a930cf583de601eff0efaf2fa3bd6269e8aad75352eb926f5e0e40707  $RUNNER_TEMP/parents/v98.pt" | sha256sum -c
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name logos-selection --dir "$RUNNER_TEMP/selection"
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - run: docker pull python:3.12-slim
+      - run: python3 logos_repair101.py --repo "$GITHUB_WORKSPACE" --preferred "$RUNNER_TEMP/parents/v98.pt" --parent "$RUNNER_TEMP/parents/copy.pt" --selection "$RUNNER_TEMP/selection" --out "$RUNNER_TEMP/repair.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: logos-repair
+          path: ${{ runner.temp }}/repair.json
+          if-no-files-found: warn
+  evaluate:
+    needs: [select, repair, regression, forge]
+    if: ${{ always() && needs.select.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Recover immutable checkpoints outside checkout
+        run: |
+          mkdir "$RUNNER_TEMP/parents"
+          git show 2b2153433d78e976defa3e5336c8683676e32d8e:research/praxis-100/copy/candidate.pt > "$RUNNER_TEMP/parents/copy.pt"
+          git show 79fe30724f35ccdcbec5b4c44c6340eb4318c199:research/multiplicity-99/parent/candidate.pt > "$RUNNER_TEMP/parents/v98.pt"
+          echo "edfefab5e1d000e8e9e153c1603b7a44898fa42ed3e3ba273919b5c098380f7b  $RUNNER_TEMP/parents/copy.pt" | sha256sum -c
+          echo "814bc35a930cf583de601eff0efaf2fa3bd6269e8aad75352eb926f5e0e40707  $RUNNER_TEMP/parents/v98.pt" | sha256sum -c
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --exit-code 08532bf3f0b651010698c94c26cf7f6bedd9b962 HEAD -- logos/plan.json logos/reserve-v5.json
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name logos-selection --dir "$RUNNER_TEMP/selection"
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - run: python3 logos_eval101.py --preferred "$RUNNER_TEMP/parents/v98.pt" --parent "$RUNNER_TEMP/parents/copy.pt" --selection "$RUNNER_TEMP/selection" --out "$RUNNER_TEMP/final" --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: logos-final
+          path: ${{ runner.temp }}/final/
+          retention-days: 90
