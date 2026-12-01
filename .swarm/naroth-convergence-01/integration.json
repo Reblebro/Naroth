@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "session": "naroth-convergence-01",
+  "round": "Synchrony",
+  "revision": 1,
+  "updated_utc": "2026-12-01T23:12:16Z",
+  "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
+  "base_tree": "991f043a854d8d00b91424e2d5618d4f55131471",
+  "integration_branch": "swarm/naroth-convergence-01/integration",
+  "integration_head": "95e9f7e6aef82f79025659b17a54ed62ad985cc4",
+  "integration_tree": "cec2b0002ba23faa18b63eb86d8cc67294a29d96",
+  "state": "review_ready",
+  "accepted_lane_tips": [
+    {
+      "worker": 1,
+      "head": "71bafef9ddfe374caf9529111052e0685ebbbcf2",
+      "run": 46766805201,
+      "job": 143069573306
+    },
+    {
+      "worker": 2,
+      "head": "0f21b34fca5cd99fb2d8b2aeef10e0f22bdd1419",
+      "run": 46767061024,
+      "job": 143070478968
+    },
+    {
+      "worker": 3,
+      "head": "a649943cf30d6f0338fa465f41345d4f0e5e56d3",
+      "run": 46767023153,
+      "job": 143070355886
+    },
+    {
+      "worker": 4,
+      "head": "35848f627c2d165cef99f683592e894fdc252176",
+      "run": 46766880533,
+      "job": 143069842415
+    }
+  ],
+  "order": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "incompatibilities": [
+    "W2 discovery adapter not yet wired into normal installed worker; W3 public probe contract differs from W2 generic API observation contract; W4 signed behavior verdict not wired into activation. No protected evaluator in installed payload.",
+    "First import stopped on peer ref advance. Second attempt hit tool-call limit; SHA-only tree failed because connector returned invalid blob identifier. Recreated trees using exact fetched text on W1 tree; final compare 20 paths, raw commit verified all five parents; no forced updates."
+  ],
+  "excluded": [
+    {
+      "worker": 3,
+      "head": "9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8",
+      "reason": "arrived after pinned snapshot; next integration"
+    },
+    {
+      "worker": 4,
+      "head": "4185e3fda5ffa105c7beef9a942b5181da10885d",
+      "reason": "arrived after pinned snapshot; newer result not checked"
+    }
+  ],
+  "tests": [
+    {
+      "source": "95e9f7e6aef82f79025659b17a54ed62ad985cc4",
+      "run": 46767389566,
+      "job": 143071630378,
+      "result": "passed",
+      "lane_test_executions": 50,
+      "lane_unique_methods": "not established",
+      "core": {
+        "brain": 121,
+        "development": 30,
+        "diagnostics": 31,
+        "operations": 11
+      },
+      "crash_frames": 13,
+      "image": "sha256:9dd21fafb95870b99f9faa703a947d08feeb673048ad556e92ce503d0c086a95",
+      "run_created": "2026-12-01T23:11:45Z",
+      "run_completed": "2026-12-01T23:12:16Z",
+      "scope": "combined review source, public unit tests and inherited networkless regressions; not installed self-repair or independent behavioral acceptance"
+    }
+  ],
+  "milestones": {
+    "discovery": "partial; standalone exploratory behavior and independently reproduced natural baseline, no verified installed candidate",
+    "scheduling": "partial; direct Linux PID and lease tests pass; global budget and actual installed/systemd/container witness pending",
+    "cumulative": "review source integrated and public/inherited gates passed; actual unsigned runtime candidate package pending"
+  },
+  "new_runtime_originated_verified": 0,
+  "new_runtime_activated": 0,
+  "production_authorized": false,
+  "main": "6fc3affb740b849e1adc4ebc00d7cca4fde69577",
+  "rollback": "abbf57868a68b5f17503d8d499938df7a13c00cb",
+  "overall_intelligence_improvement": "Not measured",
+  "swarm_speedup": "Not measured; unmatched scope",
+  "next": "Import validated newer W2 entrypoint and W3/W4 contracts; package only public contract/probe, not judge; use normal supervisor fixture and independently signed candidate gate."
+}
