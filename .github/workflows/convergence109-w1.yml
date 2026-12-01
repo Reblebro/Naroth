@@ -1,0 +1,13 @@
+name: Convergence 109 W1
+on:
+  push:
+    branches: ['swarm/naroth-convergence-01/w1']
+permissions:
+  contents: read
+jobs:
+  control:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest -v test_continuance109_control
