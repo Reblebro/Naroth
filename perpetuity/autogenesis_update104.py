@@ -5,7 +5,7 @@ import argparse,fcntl,hashlib,json,os,shutil,sqlite3,subprocess,sys,tempfile,tim
 from pathlib import Path
 import verify as v,engine,install_review as installer,client,task_queue,node_status,inventory
 sys.path.insert(0,str(Path(__file__).resolve().parent.parent))
-import autogenesis_ledger104 as ledger
+import autogenesis_ledger104 as ledger,topics
 SHA="814bc35a930cf583de601eff0efaf2fa3bd6269e8aad75352eb926f5e0e40707"
 EXPECTED="94dfb23a04cd9e7ee85b48b991d83ed3f5df891ab2423141631a23c0f6aa1fcf"
 def main():
@@ -39,7 +39,8 @@ def main():
         root=home/".local/share/naroth-perpetuity";state=home/".local/state/naroth-perpetuity";control=root/"control"
         (state/"conversation.json").write_text('{"messages":["owner"]}')
         knowledge=state/"waypoints.sqlite"
-        with sqlite3.connect(knowledge) as db:db.execute("CREATE TABLE knowledge(digest TEXT PRIMARY KEY,body TEXT)");db.execute("INSERT INTO knowledge VALUES(?,?)",(v.sha(b"owner fixture knowledge"),"owner fixture knowledge"))
+        topics.create(knowledge,"Owner fixture")
+        original_note=topics.note(knowledge,"Owner fixture","note","Existing owner knowledge","owner fixture knowledge")
         backup=inventory.backup_sqlite(knowledge,home/"waypoints-backup.sqlite")
         ident=task_queue.enqueue(state/"tasks.sqlite","A short test:",8)
         dev_cmd=[sys.executable,"-B",str(q.repo/"autogenesis_worker104.py"),"--repo",str(q.repo),"--state",str(state),"--v98",str(q.model),"--copy",str(q.copy),"--image",q.image,"--seconds","600"]
@@ -108,7 +109,10 @@ def main():
             observed=node_status.observe(root);v.require(observed["process_live"] and observed["model_sha256"]==SHA,"node observation")
         finally:stop()
         v.require(v.sha(v.read(model))==SHA and (state/"conversation.json").read_text()=='{"messages":["owner"]}',"state preservation")
-        with sqlite3.connect(knowledge) as db:v.require(db.execute("SELECT body FROM knowledge").fetchall()==[("owner fixture knowledge",)],"knowledge preserved")
+        with topics.dbopen(knowledge) as db:
+            row=db.execute("SELECT b.body,b.digest FROM knowledge k JOIN blobs b ON k.digest=b.digest WHERE k.id=?",(original_note,)).fetchone()
+            v.require(row==("owner fixture knowledge",v.sha(b"owner fixture knowledge")),"owner knowledge preserved")
+            v.require(db.execute("SELECT count(*) FROM knowledge WHERE title LIKE 'Autogenesis %'").fetchone()==(3,),"three development Waypoints preserved")
         report=dict(format="autogenesis-cross-update-v1",source=commit,run=run,supervisor=supervisor,chain=[A,B,C],rollback=D,offline=offline,assets=[initial["bundle"]["asset_id"],b["bundle"]["asset_id"],c["bundle"]["asset_id"],d["bundle"]["asset_id"]],manifests=[v.sha(v.canon(x)) for x in (initial,b,c,d)],bundle_digests=[x["bundle"]["sha256"] for x in (initial,b,c,d)],model_sha256=SHA,state_preserved=True,knowledge_backup=backup,development=witness,node_observation=observed,transport="actual private GitHub Actions artifact API; local signed fixture approvals",owner_activated=False)
         v.record(q.out/"delivery.json",report);print("AUTOGENESIS_CROSS_UPDATE",v.canon(report).decode(),flush=True)
 if __name__=="__main__":main()
