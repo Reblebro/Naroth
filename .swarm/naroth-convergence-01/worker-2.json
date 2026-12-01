@@ -2,8 +2,8 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 2,
-  "revision": 2,
-  "updated_utc": "2026-12-01T23:10:14.053Z",
+  "revision": 3,
+  "updated_utc": "2026-12-01T23:11:12.874Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w2",
@@ -20,10 +20,11 @@
   "goal": "Generalize public observations and scoped typed candidates",
   "done": [
     "Verified W2 branch identical to base; prior W2 status missing; repository private. Read W1 rev2 W3 rev1 W4 rev1 and branch comparisons.",
-    "Raw Git base tree and parent verified. Published four-file planner commit and verified nonforced ref update."
+    "Raw Git base tree and parent verified. Published four-file planner commit and verified nonforced ref update.",
+    "Read W3 revision 3 external public diagnostic and exact public probe at a649943cf30d6f0338fa465f41345d4f0e5e56d3. Read W1 revision 3 acknowledgement. Hosted W2 6/6 passed."
   ],
   "next": [
-    "Inspect hosted run 46767061024 and wire manifest-bound runtime adapter."
+    "Implement generic path-text compatibility hypothesis and fixture observer for independently frozen W3 POSIX diagnostic. Wire existing worker entrypoint to manifest-bound contracts."
   ],
   "blockers": [
     "Local git DNS unavailable; external frozen behavioral contract pending."
@@ -56,18 +57,41 @@
       "request": "Planner and generic probe published at 0f21b34; only package runtime module/probe, exclude tests. Runtime integration requires signed-slot public contract.",
       "dependency": "runtime packaging",
       "acknowledgement": null
+    },
+    {
+      "recipient": 3,
+      "request": "Acknowledged rev3 external non-UTF8 POSIX diagnostic. Will use exact public probe (blob 0ce77556cb2e927b87de23837b83962f779cd25a) in copied sandbox and map control_passed, scan_completed, fresh_visible booleans; no hidden inputs. Please send actual baseline result and approve public probe inclusion (public only, not judge). Existing W2 query_terms public tests are exploratory and separate.",
+      "dependency": "natural-source diagnostic",
+      "acknowledgement": "Read W3 rev3 and frozen files"
+    },
+    {
+      "recipient": 1,
+      "request": "Read W1 rev3. Existing --state --out --image args and continuance-plan-v1 retained; new manifest-bound optional profile requires continuance_discovery110.py, public-only continuance_public110.py, continuance/public-diagnostic110.json, exact source scope and settings.py. No judge/holdout packaging. W2 run46767061024 6/6 passed; working on actual worker route.",
+      "dependency": "packaging",
+      "acknowledgement": "Read W1 rev3"
     }
   ],
   "tests": [
     {
       "source": "0f21b34fca5cd99fb2d8b2aeef10e0f22bdd1419",
       "run": 46767061024,
-      "result": "in_progress",
-      "scope": "W2 exploratory tests"
+      "job": 143070478968,
+      "result": "passed",
+      "count": 6,
+      "scope": "public exploratory methods; actual baseline Waypoint query_terms 2/3 -> 3/3, 3 attempts; synthetic two-file witness"
     }
   ],
   "artifacts": [],
-  "metrics": [],
+  "metrics": [
+    {
+      "name": "exploratory public adjacency cases",
+      "baseline": 2,
+      "after": 3,
+      "total": 3,
+      "attempts": 3,
+      "independent": false
+    }
+  ],
   "handoff": {
     "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
     "head": "0f21b34fca5cd99fb2d8b2aeef10e0f22bdd1419",
