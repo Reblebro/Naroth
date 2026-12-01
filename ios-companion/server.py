@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import sqlite3
 import re
 import stat
 import subprocess
@@ -18,7 +19,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from mimetypes import guess_type
 from urllib.parse import urlsplit, parse_qs
-from monitor import Monitor, validate_phone
+from monitor import Monitor, MobileDevQueue, validate_phone
 
 ROOT = Path(__file__).resolve().parent
 def detect_repo():
@@ -45,8 +46,10 @@ EVENT_FINGERPRINTS = {}
 EVENT_SEQUENCE = 0
 MAX_BODY = 16 * 1024
 STARTED = time.monotonic()
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 MONITOR = None
+DEV_QUEUE = None
+DEV_WORKER = None
 STATUS_CACHE_LOCK = threading.Lock()
 STATUS_CACHE = {"at": 0, "value": None}
 REPORT_CACHE_LOCK = threading.Lock()
@@ -448,9 +451,111 @@ def respond_chat(req):
         CHAT_LOCK.release()
 
 
+# The host is the source of truth. Reading a historic selfdev receipt does not
+# run inference or establish that an experiment is currently processing.
+SELFDEV_STATUSES = frozenset(('verified_candidate','no_measured_improvement','rejected',
+    'infrastructure_unavailable','no_defect_in_approved_probes','experimental_rollback',
+    'baseline_regression','candidate_failed','model_unavailable','worker_unavailable'))
+
+def self_development_evidence():
+    raw_path = os.environ.get('SETH_SELFDEV_STATE')
+    if not raw_path:
+        return {'state':'not_configured','source':'self_develop96', 'active':False}
+    folder=Path(raw_path).expanduser()
+    try:
+        # This location is selected by the local operator, not an HTTP request.
+        doc,stamp=bounded_document(folder/'last.json',limit=32768)
+        if doc.get('policy')!='selfdev-v1-review-only':
+            raise ValueError('unexpected controller policy')
+        status=doc.get('status')
+        if status not in SELFDEV_STATUSES:status='unrecognized'
+        summary={'state':'historical_receipt','source':'self_develop96',
+                 'status':status,'observed_at':int(stamp),'age_seconds':max(0,int(time.time()-stamp)),
+                 'active':False,'production_activated':doc.get('production_activated') is True}
+        checkpoint=doc.get('waypoint_checkpoint')
+        if type(checkpoint) is int and 0<checkpoint<2**31:
+            summary['waypoint_checkpoint']=checkpoint
+        for key in ('baseline','experimental_head'):
+            value=doc.get(key)
+            if type(value) is str and re.fullmatch('[0-9a-f]{40}',value):
+                summary[key]=value[:12]
+        return summary
+    except (OSError,ValueError,TypeError,UnicodeError):
+        return {'state':'unavailable','source':'self_develop96','active':False}
+
+
+def mobile_waypoint(kind,source_digest,summary):
+    """Use Seth.Main's existing topics/Waypoint implementation if configured.
+    Never store phone telemetry, prompts, tokens, raw logs or local filesystem paths.
+    """
+    db_path=os.environ.get('SETH_MOBILE_WAYPOINT_DB')
+    if not db_path:return {'state':'not_configured'}
+    if not (REPO/'topics.py').is_file():return {'state':'main_module_unavailable'}
+    try:
+        if str(REPO) not in sys.path:sys.path.insert(0,str(REPO))
+        import topics
+        db=Path(db_path).expanduser()
+        topic='Seth.Mobile development'
+        topics.create(db,topic)
+        body=json.dumps({'format':'seth-mobile-development-checkpoint-v1','kind':kind,
+                         'source_sha256':source_digest,'evidence':summary},sort_keys=True)
+        topics.note(db,topic,'test',kind+' '+source_digest[:12],body)
+        checkpoint=topics.checkpoint(db,topic,'Mobile '+kind+' '+source_digest[:12],
+                       'Inspect next verified evidence; do not treat observation as candidate approval')
+        return {'state':'recorded','checkpoint':checkpoint}
+    except (OSError,ValueError,TypeError,ImportError,RuntimeError,AttributeError):
+        return {'state':'unavailable'}
+
+
+def process_mobile_dev_task(kind):
+    """Fixed read-only host actions, never an arbitrary mobile command or model tool."""
+    if kind=='inspect_mobile_source':
+        import updater
+        inspection=updater.inspect_source(ROOT)
+        digest=hashlib.sha256(json.dumps({f['file']:f['sha256'] for f in inspection['files']},
+                                         sort_keys=True).encode()).hexdigest()
+        evidence={'version':inspection['version'],'sequence':inspection['sequence'],
+                  'integrity':inspection['integrity'],'file_count':len(inspection['files'])}
+    elif kind=='observe_self_development':
+        evidence=self_development_evidence()
+        digest=hashlib.sha256(json.dumps(evidence,sort_keys=True).encode()).hexdigest()
+    else:raise ValueError('unsupported task kind')
+    checkpoint=mobile_waypoint(kind,digest,evidence)
+    return {'source_sha256':digest,'evidence':evidence,'waypoint':checkpoint,
+            'scope':'Read-only verified observation; no candidate generation or activation'}
+
+
+def run_dev_worker(queue,stop):
+    next_cleanup=0
+    while not stop.is_set():
+        try:
+            if time.monotonic()>=next_cleanup:
+                queue.prune()
+                next_cleanup=time.monotonic()+600
+            item=queue.claim()
+            if item is None:
+                stop.wait(1.0);continue
+            try:
+                result=process_mobile_dev_task(item['kind'])
+                queue.finish(item['request_id'],'completed',result)
+            except (OSError,ValueError,TypeError,RuntimeError,ImportError,SyntaxError):
+                queue.finish(item['request_id'],'failed',{'reason':'trusted observation failed'})
+        except (OSError,ValueError,RuntimeError,sqlite3.Error):
+            stop.wait(2.0)
+
+
+def development_snapshot():
+    return {'format':'seth-mobile-dev-status-v1','version':VERSION,
+            'tasks':DEV_QUEUE.list_recent() if DEV_QUEUE else [],
+            'self_development':self_development_evidence(),
+            'capabilities':{'task_queue':DEV_QUEUE is not None,
+                'read_only_inspection':True,'candidate_execution':False,
+                'automatic_model_generation':False,'waypoints_configured':bool(os.environ.get('SETH_MOBILE_WAYPOINT_DB'))},
+            'observed_at':int(time.time()),'connection':'authenticated_http_not_inference'}
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    server_version = "Seth-iOS/0.6.0"
+    server_version = "Seth-iOS/0.7.0"
 
     def log_message(self, fmt, *args):
         # Never print authorization tokens, URL query strings or message contents.
@@ -507,10 +612,22 @@ class Handler(BaseHTTPRequestHandler):
             mime = "application/manifest+json" if path.endswith("webmanifest") else guess_type(file.name)[0] or "application/octet-stream"
             cache = "no-store" if path in ("/", "/index.html", "/sw.js", "/app.js", "/style.css") else "public, max-age=86400"
             return self.send_bytes(200, body, mime, cache)
-        if path not in ("/api/overview", "/api/diagnostics", "/api/version", "/api/projects", "/api/events", "/api/telemetry", "/api/snapshot", "/api/update", "/api/phone", "/api/readiness", "/api/self-audit"):
+        if path not in ("/api/overview", "/api/diagnostics", "/api/version", "/api/projects", "/api/events", "/api/telemetry", "/api/snapshot", "/api/update", "/api/phone", "/api/readiness", "/api/self-audit", "/api/dev/status", "/api/dev/task"):
             return self.send_json(404, {"error": "not found"})
         if not self.authorized():
             return self.send_json(401, {"error": "pairing token required"})
+        if path == "/api/dev/status":
+            try:return self.send_json(200,development_snapshot())
+            except (OSError,sqlite3.Error):return self.send_json(503,{'error':'development state unavailable'})
+        if path == "/api/dev/task":
+            if DEV_QUEUE is None:return self.send_json(503, {'error':'host task queue unavailable'})
+            values=parse_qs(parsed.query)
+            if set(values)!={'id'} or len(values['id'])!=1:
+                return self.send_json(400,{'error':'invalid task ID'})
+            try:entry=DEV_QUEUE.read(values['id'][0])
+            except ValueError:return self.send_json(400,{'error':'invalid task ID'})
+            except (OSError,sqlite3.Error):return self.send_json(503,{'error':'development state unavailable'})
+            return self.send_json(200,entry) if entry else self.send_json(404,{'error':'not found'})
         if path == "/api/readiness":
             readiness = readiness_snapshot()
             return self.send_json(200 if readiness["ready"] else 503, readiness)
@@ -526,7 +643,7 @@ class Handler(BaseHTTPRequestHandler):
                                            'version':VERSION,'integrity':'failed'})
             return self.send_json(200,report)
         if path == "/api/version":
-            return self.send_json(200, {"version": VERSION, "build": "seth-ios-v0.6.0", "update_channel":"GitHub via local updater"})
+            return self.send_json(200, {"version": VERSION, "build": "seth-ios-v0.7.0", "update_channel":"GitHub via local updater"})
         if path == "/api/overview":
             return self.send_json(200, live_overview())
         if path == "/api/telemetry":
@@ -565,7 +682,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
-        if path not in ("/api/chat", "/api/client-event", "/api/phone-sample", "/api/phone-clear", "/api/phone-consent"):
+        if path not in ("/api/chat", "/api/client-event", "/api/phone-sample", "/api/phone-clear", "/api/phone-consent", "/api/dev/task", "/api/dev/cancel"):
             return self.send_json(404, {"error": "not found"})
         if not self.authorized() or not self.safe_origin():
             return self.send_json(403, {"error": "not authorized"})
@@ -576,6 +693,19 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < n <= MAX_BODY:
                 return self.send_json(413, {"error": "request too large"})
             req = json.loads(self.rfile.read(n))
+            if path == "/api/dev/task":
+                if type(req) is not dict or set(req)!={'request_id','kind'}:
+                    raise ValueError('invalid task payload')
+                if DEV_QUEUE is None:return self.send_json(503,{'error':'host task queue unavailable'})
+                try:result=DEV_QUEUE.submit(req['request_id'],req['kind'])
+                except OverflowError:return self.send_json(429,{'error':'task queue full'})
+                return self.send_json(202,result)
+            if path == "/api/dev/cancel":
+                if type(req) is not dict or set(req)!={'request_id'}:
+                    raise ValueError('invalid cancel payload')
+                if DEV_QUEUE is None:return self.send_json(503,{'error':'host task queue unavailable'})
+                entry=DEV_QUEUE.cancel(req['request_id'])
+                return self.send_json(200,entry) if entry else self.send_json(404,{'error':'not found'})
             if path == "/api/phone-sample":
                 if n > 2048 or MONITOR is None:
                     return self.send_json(413 if n > 2048 else 503, {"error":"phone telemetry not accepted"})
@@ -603,11 +733,13 @@ class Handler(BaseHTTPRequestHandler):
                 result = respond_chat(req)
         except (ValueError, UnicodeError, TypeError):
             return self.send_json(400, {"error": "invalid request"})
+        except (OSError,sqlite3.Error):
+            return self.send_json(503, {"error": "development state unavailable"})
         self.send_json(200, result)
 
 
 def main(argv=None):
-    global MONITOR
+    global MONITOR, DEV_QUEUE, DEV_WORKER
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--host", default="127.0.0.1", help="Default loopback-only; use an authenticated HTTPS reverse proxy for iPhone")
     ap.add_argument("--port", type=int, default=8787)
@@ -620,6 +752,11 @@ def main(argv=None):
     state_dir = Path(os.environ.get('SETH_IOS_STATE_DIR','~/.local/share/seth-ios/state')).expanduser()
     MONITOR = Monitor(state_dir, monitor_sample, monitor_reports, monitor_events)
     MONITOR.start()
+    DEV_QUEUE = MobileDevQueue(MONITOR)
+    DEV_WORKER = threading.Event()
+    dev_thread = threading.Thread(target=run_dev_worker,args=(DEV_QUEUE,DEV_WORKER),
+                                  daemon=True,name='seth-mobile-observer')
+    dev_thread.start()
     with ThreadingHTTPServer((args.host, args.port), Handler) as httpd:
         httpd.auth_token = token
         print(f"Seth.iOS v{VERSION}: http://{args.host}:{args.port}/", flush=True)
@@ -627,6 +764,8 @@ def main(argv=None):
         try:
             httpd.serve_forever(poll_interval=0.5)
         finally:
+            DEV_WORKER.set()
+            dev_thread.join(timeout=3)
             MONITOR.stop()
 
 

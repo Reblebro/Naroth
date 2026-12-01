@@ -35,3 +35,18 @@
 .consent-toggle input{width:19px;height:19px;accent-color:#69d3e9;flex-shrink:0}
 .erase-phone{margin-top:13px;color:#e2a1a1}
 #phone-local,#phone-host{font-size:10px;line-height:1.5}
+
+/* Development connector: status is data-driven, never an artificial thinking animation. */
+.dev-console{border:1px solid #2c4162;background:linear-gradient(150deg,#131e34,#0a1121);border-radius:18px;padding:18px;margin:0 0 18px}
+.dev-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.dev-head h2{font-size:18px;letter-spacing:-.4px;margin:7px 0}
+.dev-console p{font-size:12px;color:var(--soft);line-height:1.55}
+.dev-cells{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:15px 0}
+.dev-cells>div{padding:12px;border:1px solid #223450;background:#0d1628;border-radius:11px;min-width:0}
+.dev-cells span{display:block;font-size:9px;letter-spacing:1px;color:var(--soft);margin-bottom:7px}
+.dev-cells strong{display:block;font-size:12px;overflow-wrap:anywhere}
+.dev-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.dev-actions #dev-inspect{grid-column:1/-1}
+.dev-actions button{min-height:42px;font-size:12px}
+.dev-last{font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #21314b;padding-top:12px;color:#b5c8df;line-height:1.5}
+@media (max-width:370px){.dev-cells{grid-template-columns:1fr}.dev-actions{grid-template-columns:1fr}.dev-actions #dev-inspect{grid-column:auto}}

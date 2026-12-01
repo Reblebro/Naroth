@@ -17,13 +17,19 @@ class DeploymentTests(TestCase):
             manifest=json.loads((base/up.MANIFEST).read_text())
             manifest['sequence']=2
             manifest['version']='0.6.0'
-            for name in up.ALLOWED:(old/name).write_bytes((base/name).read_bytes())
+            for name in up.ALLOWED:
+                raw=(base/name).read_bytes()
+                if name in ('server.py','app.js','sw.js'):
+                    raw=raw.replace(b'0.7.0',b'0.6.0')
+                (old/name).write_bytes(raw)
+                import hashlib
+                manifest['files'][name]=hashlib.sha256(raw).hexdigest()
             (old/up.MANIFEST).write_text(json.dumps(manifest))
             current=root/'current';current.symlink_to(old)
             new_manifest=(base/up.MANIFEST).read_bytes()
             def content_at(commit,filename,limit):
                 return new_manifest if filename==up.MANIFEST else (base/filename).read_bytes()
-            with mock.patch.object(up,'activation_announcement',return_value={'commit':'a'*40,'sequence':8,'version':'0.6.0'}),\
+            with mock.patch.object(up,'activation_announcement',return_value={'commit':'a'*40,'sequence':9,'version':'0.7.0'}),\
                  mock.patch.object(up,'content_at',side_effect=content_at),\
                  mock.patch.object(up,'restart_service',return_value=True) as restart,\
                  mock.patch.object(up,'probe',return_value=probe_works):
@@ -44,13 +50,19 @@ class DeploymentTests(TestCase):
             old=root/'old';old.mkdir(mode=0o700)
             manifest=json.loads((base/up.MANIFEST).read_text())
             manifest['sequence']=2;manifest['version']='0.6.0'
-            for name in up.ALLOWED:(old/name).write_bytes((base/name).read_bytes())
+            for name in up.ALLOWED:
+                raw=(base/name).read_bytes()
+                if name in ('server.py','app.js','sw.js'):
+                    raw=raw.replace(b'0.7.0',b'0.6.0')
+                (old/name).write_bytes(raw)
+                import hashlib
+                manifest['files'][name]=hashlib.sha256(raw).hexdigest()
             (old/up.MANIFEST).write_text(json.dumps(manifest))
             current=root/'current';current.symlink_to(old)
             new_manifest=(base/up.MANIFEST).read_bytes()
             def content_at(commit,filename,limit):
                 return new_manifest if filename==up.MANIFEST else (base/filename).read_bytes()
-            with mock.patch.object(up,'activation_announcement',return_value={'commit':'b'*40,'sequence':8,'version':'0.6.0'}), \
+            with mock.patch.object(up,'activation_announcement',return_value={'commit':'b'*40,'sequence':9,'version':'0.7.0'}), \
                  mock.patch.object(up,'content_at',side_effect=content_at), \
                  mock.patch.object(up,'restart_service',side_effect=[OSError('systemctl unavailable'),True]) as restart:
                 with self.assertRaisesRegex(RuntimeError,'rolled back'):

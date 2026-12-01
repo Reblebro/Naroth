@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Seth.iOS v0.6.0: user-initiated installation. Private loopback host, managed versioned releases.
+# Seth.iOS v0.7.0: user-initiated installation. Private loopback host, managed versioned releases.
 set -euo pipefail
 source_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 app="$HOME/.local/share/seth-ios"
@@ -7,7 +7,7 @@ units="$HOME/.config/systemd/user"
 mkdir -p "$app/releases" "$app/updates" "$units" "$HOME/.config/seth-ios"
 chmod 700 "$app" "$app/releases" "$app/updates" "$HOME/.config/seth-ios"
 # Update the installed managed release only after verifying every source hash.
-release="$app/releases/0.6.0-initial"
+release="$app/releases/0.7.0-initial"
 old_target=""
 if [[ -L "$app/current" ]]; then
   old_target="$(readlink -f "$app/current")"
@@ -30,7 +30,7 @@ if prior:
         raise SystemExit('Refusing to downgrade Seth.iOS')
 PYVALIDATE
 if [[ ! -d "$release" ]]; then
-  staging="$(mktemp -d "$app/releases/.stage-v05-XXXXXXXX")"
+  staging="$(mktemp -d "$app/releases/.stage-v07-XXXXXXXX")"
   chmod 700 "$staging"
   python3 - "$source_dir" "$staging" <<'PYCOPY'
 import sys
@@ -55,7 +55,7 @@ sys.path.insert(0,str(root))
 import updater
 incoming=updater.verify_manifest((root/updater.MANIFEST).read_bytes())
 existing=updater.verify_manifest((release/updater.MANIFEST).read_bytes())
-if incoming!=existing:raise SystemExit('Existing v0.6.0 release conflicts; preserving it')
+if incoming!=existing:raise SystemExit('Existing v0.7.0 release conflicts; preserving it')
 updater.verify_files(release,existing)
 PYEXISTING
 fi
@@ -81,7 +81,7 @@ import sys,json
 from pathlib import Path
 print(json.loads((Path(sys.argv[1])/'update-manifest.json').read_text())['sequence'])
 PYSEQ
-)" -lt 8 ]]; then
+)" -lt 9 ]]; then
   pointer="$app/.seth-next-$$"
   ln -s "$release" "$pointer"
   mv -Tf "$pointer" "$app/current"
@@ -89,7 +89,7 @@ PYSEQ
 fi
 cat > "$units/seth-ios.service" <<'UNIT'
 [Unit]
-Description=Seth.iOS v0.6.0 private bridge + host telemetry collector
+Description=Seth.iOS v0.7.0 private bridge + host telemetry collector
 After=network.target
 
 [Service]
@@ -142,12 +142,12 @@ from pathlib import Path
 folder=Path(sys.argv[1]).resolve()
 sys.path.insert(0,str(folder))
 import updater
-if not updater.probe('0.6.0'):
+if not updater.probe('0.7.0'):
     raise SystemExit('Seth.iOS bridge / collector did not pass readiness probes')
 PYPROBE
 changed=0
 trap - ERR
-printf 'Seth.iOS v0.6.0 installed on 127.0.0.1:8787; local host telemetry collects every 2s.\n'
+printf 'Seth.iOS v0.7.0 installed on 127.0.0.1:8787; local host telemetry collects every 2s.\n'
 printf 'A private HTTPS proxy is required for the iPhone; service worker updates its UI after host activation.\n'
 printf 'GitHub source updates run via gh authentication and a 15-minute user timer.\n'
 printf 'Pairing token: cat ~/.config/seth-ios/token (do not publish).\n'

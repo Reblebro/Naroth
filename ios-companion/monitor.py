@@ -302,3 +302,107 @@ class Monitor:
         self.stop_event.set()
         if self.thread is not None:
             self.thread.join(timeout=3)
+
+
+# Task receipts are deliberately not instructions to execute arbitrary code.
+# The trusted host processes only enumerated, read-only development observations.
+import json as _json
+import re as _re
+import uuid as _uuid
+
+DEV_KINDS = frozenset(('inspect_mobile_source', 'observe_self_development'))
+DEV_IDS = _re.compile(r'[0-9a-f]{32}\Z')
+DEV_TTL = 24 * 3600
+
+class MobileDevQueue:
+    """Durable idempotent requests. The bearer token authenticates the caller;
+    request IDs are correlation keys, not device authentication credentials.
+    The queue never stores prompts, phone telemetry, or executable commands.
+    """
+    def __init__(self, monitor):
+        self.monitor = monitor
+        with self._db() as db:
+            db.execute("""CREATE TABLE IF NOT EXISTS mobile_dev_tasks (
+                id TEXT PRIMARY KEY, kind TEXT NOT NULL, created INTEGER NOT NULL,
+                expires INTEGER NOT NULL, state TEXT NOT NULL, finished INTEGER,
+                result TEXT, CHECK(length(id)=32))""")
+            # A restarted worker must not imply that an abandoned task is running.
+            db.execute("UPDATE mobile_dev_tasks SET state='interrupted',finished=? WHERE state='processing'", (int(time.time()),))
+
+    @contextmanager
+    def _db(self):
+        with self.monitor._db() as db:
+            yield db
+
+    @staticmethod
+    def clean_id(value):
+        if type(value) is not str or not DEV_IDS.fullmatch(value):
+            raise ValueError('invalid request ID')
+        return value
+
+    @staticmethod
+    def row(value):
+        if value is None: return None
+        rid,kind,created,expires,state,finished,result=value
+        parsed=_json.loads(result) if result else None
+        return {'request_id':rid,'kind':kind,'created_at':created,'expires_at':expires,
+                'state':state,'finished_at':finished,'result':parsed}
+
+    def submit(self,request_id,kind,now=None):
+        rid=self.clean_id(request_id)
+        if type(kind) is not str or kind not in DEV_KINDS:raise ValueError('unsupported development task')
+        now=int(time.time() if now is None else now)
+        with self._db() as db:
+            row=db.execute('SELECT * FROM mobile_dev_tasks WHERE id=?',(rid,)).fetchone()
+            if row is not None:
+                if row[1]!=kind:raise ValueError('request ID already used for another task')
+                return dict(self.row(row),duplicate=True)
+            count=db.execute("SELECT count(*) FROM mobile_dev_tasks WHERE state IN ('queued','processing')").fetchone()[0]
+            if count>=24:raise OverflowError('queue capacity reached')
+            db.execute('INSERT INTO mobile_dev_tasks(id,kind,created,expires,state) VALUES (?,?,?,?,?)',
+                       (rid,kind,now,now+DEV_TTL,'queued'))
+            return dict(self.row(db.execute('SELECT * FROM mobile_dev_tasks WHERE id=?',(rid,)).fetchone()),duplicate=False)
+
+    def read(self,request_id):
+        rid=self.clean_id(request_id)
+        with self._db() as db:
+            return self.row(db.execute('SELECT * FROM mobile_dev_tasks WHERE id=?',(rid,)).fetchone())
+
+    def list_recent(self,limit=8):
+        if type(limit) is not int or not 1<=limit<=20:raise ValueError('invalid limit')
+        with self._db() as db:
+            return [self.row(r) for r in db.execute('SELECT * FROM mobile_dev_tasks ORDER BY created DESC,id DESC LIMIT ?', (limit,))]
+
+    def cancel(self,request_id):
+        rid=self.clean_id(request_id)
+        with self._db() as db:
+            db.execute("UPDATE mobile_dev_tasks SET state='cancelled',finished=? WHERE id=? AND state='queued'",
+                       (int(time.time()),rid))
+            return self.row(db.execute('SELECT * FROM mobile_dev_tasks WHERE id=?',(rid,)).fetchone())
+
+    def claim(self,now=None):
+        now=int(time.time() if now is None else now)
+        with self._db() as db:
+            db.execute("UPDATE mobile_dev_tasks SET state='expired',finished=? WHERE state='queued' AND expires<=?",(now,now))
+            row=db.execute("SELECT * FROM mobile_dev_tasks WHERE state='queued' ORDER BY created,id LIMIT 1").fetchone()
+            if row is None:return None
+            db.execute("UPDATE mobile_dev_tasks SET state='processing' WHERE id=? AND state='queued'",(row[0],))
+            return self.row(db.execute('SELECT * FROM mobile_dev_tasks WHERE id=?',(row[0],)).fetchone())
+
+    def finish(self,request_id,state,result,now=None):
+        rid=self.clean_id(request_id)
+        if state not in ('completed','failed'):raise ValueError('invalid terminal state')
+        if type(result) is not dict or len(_json.dumps(result))>2048:
+            raise ValueError('invalid bounded result')
+        now=int(time.time() if now is None else now)
+        with self._db() as db:
+            cursor=db.execute("UPDATE mobile_dev_tasks SET state=?,finished=?,result=? WHERE id=? AND state='processing'",
+                              (state,now,_json.dumps(result,sort_keys=True),rid))
+            if cursor.rowcount!=1:raise ValueError('task is not actively processing')
+            return self.row(db.execute('SELECT * FROM mobile_dev_tasks WHERE id=?',(rid,)).fetchone())
+
+    def prune(self,now=None):
+        now=int(time.time() if now is None else now)
+        with self._db() as db:
+            db.execute("UPDATE mobile_dev_tasks SET state='expired',finished=? WHERE state='queued' AND expires<=?",(now,now))
+            db.execute("DELETE FROM mobile_dev_tasks WHERE state NOT IN ('queued','processing') AND finished < ?",(now-7*86400,))

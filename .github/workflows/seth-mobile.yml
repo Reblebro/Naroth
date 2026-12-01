@@ -4,10 +4,12 @@ on:
   push:
     paths:
       - 'ios-companion/**'
+      - 'mobile_acceptance/**'
       - '.github/workflows/seth-mobile.yml'
   pull_request:
     paths:
       - 'ios-companion/**'
+      - 'mobile_acceptance/**'
       - '.github/workflows/seth-mobile.yml'
 
 permissions:
@@ -19,22 +21,25 @@ concurrency:
 
 jobs:
   mobile-regression:
-    name: Python, browser-shell and source integrity
+    name: Python, browser shell and independent acceptance
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ios-companion
     steps:
       - uses: actions/checkout@v4
       - name: Validate Python and app-shell syntax
+        working-directory: ios-companion
         run: |
           python3 -m py_compile server.py monitor.py updater.py
           node --check app.js
           node --check sw.js
           bash -n install_service.sh
-      - name: Regression suite
+      - name: Mobile regression suite
+        working-directory: ios-companion
         run: python3 -m unittest discover -s tests -q
+      - name: Independent owner-held mobile acceptance contract
+        run: python3 -m unittest discover -s mobile_acceptance -q
       - name: Offline service-worker integrity and recovery
+        working-directory: ios-companion
         run: node tests/smoke_sw.js
-      - name: Read-only release source inspection
+      - name: Verified release source inspection
+        working-directory: ios-companion
         run: python3 updater.py --inspect .

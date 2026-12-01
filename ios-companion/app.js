@@ -1,13 +1,14 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const APP_VERSION = '0.6.0';
+  const APP_VERSION = '0.7.0';
   const MODES = ['native', 'chat', 'explore', 'challenge'];
   const HISTORY_KEY = 'seth-ios-conversations-v2';
   const TOKEN_KEY = 'seth-ios-token';
   const MODE_KEY = 'seth-ios-selected-mode-v2';
   const TAB_KEY = 'seth-ios-selected-tab-v2';
   const PHONE_DIAG_KEY = 'seth-ios-phone-diagnostics-optin-v1';
+  const DEV_PENDING_KEY = 'seth-mobile-pending-observation-v1';
   const PHONE_SECONDS = 5000;
   const MAX_ENTRIES = 48;
   const MAX_SAVED_BYTES = 85000;
@@ -414,12 +415,102 @@
     const delay = document.visibilityState === 'hidden' ? 15000
       : !token ? 15000 : !navigator.onLine ? 15000
       : connected ? normal : Math.min(60000, 2000 * (2 ** Math.min(5,pollFailures)));
-    pollTimer = setTimeout(async () => { await poll(); schedulePoll(); }, delay);
+    pollTimer = setTimeout(async () => { await poll(); if(currentTab==='projects')refreshDevelopment(); schedulePoll(); }, delay);
   }
 
+  // The server owns task state. This device keeps only a single explicit,
+  // bounded request ID so an interrupted delivery can safely be retried.
+  let devInFlight = false;
+  let devLastPoll = 0;
+  function devPending() {
+    try {
+      const value=JSON.parse(safeGet(DEV_PENDING_KEY)||'null');
+      if (!value || !/^[0-9a-f]{32}$/.test(value.id) ||
+          !['inspect_mobile_source','observe_self_development'].includes(value.kind) ||
+          !Number.isFinite(value.at) || Date.now()-value.at>=86400000 || value.at>Date.now()+60000) {
+        safeRemove(DEV_PENDING_KEY);return null;
+      }
+      return value;
+    } catch {safeRemove(DEV_PENDING_KEY);return null;}
+  }
+  function devStatusLine(task) {
+    if (!task) return 'No task receipt';
+    const when=task.finished_at||task.created_at;
+    const date=when?new Date(when*1000).toLocaleString():'unknown time';
+    const e=task.result?.evidence;
+    const source=e?.integrity==='verified'?`Verified source ${e.version}`:
+      e?.state==='historical_receipt'?`Historical Seth.Main receipt: ${e.status}`:
+      e?.state||task.result?.reason||'No result yet';
+    return `${task.kind} · ${task.state}
+${date}
+${source}`;
+  }
+  async function refreshDevelopment(force=false) {
+    if(!token || document.visibilityState==='hidden' || (currentTab!=='projects' && !force))return;
+    if(devInFlight || (!force && Date.now()-devLastPoll<10000))return;
+    devInFlight=true;const epoch=identityEpoch;
+    try {
+      const result=await api('/api/dev/status');
+      if(epoch!==identityEpoch || !token)return;
+      devLastPoll=Date.now();
+      $('dev-link-state').textContent='AUTHENTICATED';
+      const self=result.self_development||{};
+      $('dev-controller').textContent=self.state==='historical_receipt' ? `Historic: ${self.status}` : (self.state||'Unavailable').replaceAll('_',' ');
+      $('dev-observed').textContent=self.observed_at?new Date(self.observed_at*1000).toLocaleString():'Not available';
+      $('dev-waypoint').textContent=result.capabilities?.waypoints_configured?'Configured on host':'Not configured';
+      let pending=devPending();
+      let active=pending ? result.tasks?.find(t=>t.request_id===pending.id) : result.tasks?.[0];
+      // If the response to an explicit request was lost, recover with the same
+      // ID, never create a second task or replay arbitrary chat content.
+      if(pending && !active && navigator.onLine) {
+        const recovered=await api('/api/dev/task',{method:'POST',body:JSON.stringify({request_id:pending.id,kind:pending.kind})});
+        if(epoch!==identityEpoch || !token)return;
+        active=recovered;
+      }
+      if(active){
+        $('dev-task-state').textContent=active.state||'Unknown';
+        $('dev-last').textContent=devStatusLine(active);
+        if(active.result?.waypoint?.state==='recorded')$('dev-waypoint').textContent=`Checkpoint ${active.result.waypoint.checkpoint}`;
+        if(['completed','failed','cancelled','expired','interrupted'].includes(active.state))safeRemove(DEV_PENDING_KEY);
+      } else {$('dev-task-state').textContent='None';$('dev-last').textContent='No verified development result received.';}
+    } catch(err){
+      if(epoch!==identityEpoch || !token)return;
+      $('dev-link-state').textContent=navigator.onLine?'UNAVAILABLE':'OFFLINE';
+      $('dev-feedback').textContent='Host observation unavailable. Pending requests retain their IDs for safe reconciliation.';
+    } finally {devInFlight=false;}
+  }
+  async function requestDevelopment(kind) {
+    if(!token){$('dev-feedback').textContent='Pair with Seth.Main before submitting a request.';return;}
+    if(devPending()){$('dev-feedback').textContent='An earlier request is unresolved; checking the receipt first.';refreshDevelopment(true);return;}
+    if(!globalThis.crypto?.getRandomValues){$('dev-feedback').textContent='Secure request IDs require HTTPS.';return;}
+    const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);
+    const id=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+    safeSet(DEV_PENDING_KEY,JSON.stringify({id,kind,at:Date.now()}));
+    $('dev-task-state').textContent='Delivery unconfirmed';
+    $('dev-feedback').textContent='Request stored locally. Contacting the host…';
+    const epoch=identityEpoch;
+    try {
+      const response=await api('/api/dev/task',{method:'POST',body:JSON.stringify({request_id:id,kind})});
+      if(epoch!==identityEpoch || !token)return;
+      $('dev-feedback').textContent=response.state==='queued'?'Host acknowledged the request.':'Host response: '+response.state;
+    } catch {if(epoch===identityEpoch)$('dev-feedback').textContent='Delivery unconfirmed. Reconnection will retry this same request ID, not duplicate it.';}
+    refreshDevelopment(true);
+  }
+  $('dev-inspect').addEventListener('click',()=>requestDevelopment('inspect_mobile_source'));
+  $('dev-observe').addEventListener('click',()=>requestDevelopment('observe_self_development'));
+  $('dev-cancel').addEventListener('click',async()=>{
+    const entry=devPending();if(!entry){$('dev-feedback').textContent='No pending request to cancel.';return;}
+    try {
+      const result=await api('/api/dev/cancel',{method:'POST',body:JSON.stringify({request_id:entry.id})});
+      if(result.state==='cancelled'){safeRemove(DEV_PENDING_KEY);$('dev-feedback').textContent='Queued request cancelled.';}
+      else $('dev-feedback').textContent=`Host reports ${result.state}; an active or finished request cannot be cancelled retroactively.`;
+    } catch {$('dev-feedback').textContent='Cancellation unconfirmed. The host may still process the request.';}
+    refreshDevelopment(true);
+  });
   function tab(name) {
     if (!['home','chat','projects','diag','settings'].includes(name)) name='home';
     currentTab=name;safeSet(TAB_KEY,name);schedulePoll();
+    if(name==='projects')refreshDevelopment(true);
     for(const t of ['home','chat','projects','diag','settings']) $('view-'+t).classList.toggle('active',t===name);
     document.querySelectorAll('[data-tab]').forEach(button=>button.classList.toggle('selected',button.dataset.tab===name));
   }
@@ -530,7 +621,7 @@
     identityEpoch++;sharingEpoch++;hostPhoneReady=false;
     const unpairEpoch=identityEpoch;
     const revoke=revokeHostConsent(priorToken);
-    safeRemove(TOKEN_KEY);safeRemove(HISTORY_KEY);safeRemove(PHONE_DIAG_KEY);token='';ready=false;
+    safeRemove(TOKEN_KEY);safeRemove(HISTORY_KEY);safeRemove(PHONE_DIAG_KEY);safeRemove(DEV_PENDING_KEY);token='';ready=false;
     phoneConsent=false;$('phone-optin').checked=false;renderPhoneHost(null);
     conversations=Object.fromEntries(MODES.map(m=>[m,emptySession()]));renderChat();
     connection('','Unpaired');clearPrivateView();
@@ -616,11 +707,12 @@
   // localStorage is shared between tabs of the same app origin. An older tab
   // must not keep talking or re-enabling collection after another tab unpairs.
   window.addEventListener('storage',event=>{
+    if(event.key===DEV_PENDING_KEY && currentTab==='projects')refreshDevelopment(true);
     if(event.key===TOKEN_KEY){
       identityEpoch++;sharingEpoch++;hostPhoneReady=false;
       token=event.newValue||'';
       if(!token){
-        phoneConsent=false;$('phone-optin').checked=false;
+        safeRemove(DEV_PENDING_KEY);phoneConsent=false;$('phone-optin').checked=false;
         conversationEpoch++;
         conversations=Object.fromEntries(MODES.map(mode=>[mode,emptySession()]));
         renderChat();renderPhoneHost(null);clearPrivateView();
@@ -639,7 +731,7 @@
       conversations=readConversations();renderChat();
     }
   });
-  window.addEventListener('online',()=>{poll();schedulePoll();clientEvent('online');});
+  window.addEventListener('online',()=>{poll();schedulePoll();clientEvent('online');refreshDevelopment(true);});
   window.addEventListener('offline',()=>{schedulePoll();clientEvent('offline');});
   window.addEventListener('error',()=>{phoneErrors++;clientEvent('app-error');});
   window.addEventListener('unhandledrejection',()=>{phoneErrors++;clientEvent('app-error');});

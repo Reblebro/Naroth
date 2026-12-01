@@ -1,3 +1,34 @@
+# Seth.Mobile v0.7.0 | Seth.Main development connector
+
+This release adds a **durable, authenticated, bounded development-observation handoff**. It does not grant the phone shell access or autonomous permission to generate/promote code. Existing v0.6 installation and previous update paths are retained, with the same 11-file release allowlist.
+
+## Trusted division of responsibility
+
+- **Phone PWA:** creates an explicit request ID; stores at most one retryable request ID locally; shows durable server receipts and real Seth.Main experimental status. No code execution, private files, offline fabricated inference or automatic sensitive-data upload.
+- **Seth.Mobile host bridge:** validates bearer authentication and strict task schemas; deduplicates requests transactionally in private SQLite; records queue, processing, completion, failure, cancellation, expiry and interrupted-after-restart states. The bridge worker supports exactly `inspect_mobile_source` and `observe_self_development`, both read-only observations.
+- **Seth.Main:** existing `self_develop96.py` performs candidate generation and independent sandbox evaluation separately. The mobile bridge only reads a configured `last.json` result and makes no claim of live reasoning or independent candidate improvement. Optional Waypoint recording uses Seth.Main's `topics.create/note/checkpoint` with content-addressed, sanitized evidence only.
+- **Releases:** GitHub's commit-pinned activation channel remains separate from `main`, staging, code tests and phone installation. No experimental receipt is promoted as a production update.
+
+### Integration configuration
+
+`SETH_SELFDEV_STATE` is an **optional local environment variable** pointing to Seth.Main's owner-selected experiment state folder. Without it, the dashboard honestly displays `not_configured`.
+
+`SETH_MOBILE_WAYPOINT_DB` is an **optional local environment variable** pointing to the owner's existing trusted Waypoint database. The host bridge writes notes through the existing `topics.py` implementation and records checkpoint identifiers. Without it, Waypoint recording is marked `not_configured`. Neither path can be supplied in an HTTP request.
+
+`GET /api/dev/status` returns capabilities, recent sanitized receipts and a historical Seth.Main controller observation. `GET /api/dev/task?id=<32 lowercase hex>` returns a single receipt. `POST /api/dev/task` accepts **only** `{ "request_id": "<32 lowercase hex>", "kind": "inspect_mobile_source"|"observe_self_development" }`; duplicate IDs return the existing receipt and a conflicting kind is rejected. `POST /api/dev/cancel` cancels **queued** requests only. All routes require the existing pairing bearer token. POSTs also enforce same-origin checks and strict JSON body sizes. Task receipt IDs are not passwords or device identity credentials; existing pairing is still a shared-token model.
+
+The worker executes read-only source inspection or reads a sanitized, historical existing `self_develop96` receipt. It never starts `self_develop96`, invokes Ollama, runs arbitrary user commands, modifies source, writes release manifests or changes active model settings.
+
+Tasks expire after 24 hours if not processed, and terminal receipts are pruned after seven days. Unexpected host restarts mark interrupted tasks as `interrupted` rather than silently replaying them. The PWA stores one unsensitive retryable request ID so an uncertain HTTP delivery can be retried with the same ID; unpairing removes local pending state. Offline cancellations cannot guarantee host-side cancellation until acknowledged.
+
+## Test and deployment truth
+
+The local suite includes HTTP and idempotency tests, controller receipt sanitation, opt-in Waypoint contract checks, update integrity, previous-updater compatibility, and source inventory verification. This is a manually developed connector, **not** a model-generated repair. Real coding-agent candidate evaluation, Docker/Bubblewrap sandbox execution, a live owner-host connection, and iPhone XR installation remain unverified. The PWA cannot run continuously while iOS suspends it. Private HTTPS exposure must be configured by the owner.
+
+Run the existing test commands in the prior README and the new `tests/test_development_bridge.py` coverage. An observed self-development receipt is historical evidence, not proof of current inference.
+
+---
+
 # Seth.Mobile / Seth.iOS v0.6.0: verified self-inspection and pinned release activation
 
 This is an experimental **private PWA companion**, not a native iOS app.
