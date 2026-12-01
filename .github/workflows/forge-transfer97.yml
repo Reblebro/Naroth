@@ -1,0 +1,46 @@
+name: Forge exact evidence transfer to current source
+on:
+  push:
+    branches: [main]
+    paths:
+      - selfdev_transfer97.py
+      - .github/workflows/forge-transfer97.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  transfer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      OLD_BASE: c660d1e2cb6bf6db1b46b1e30f081b1ea7f0c495
+      REVIEW_DIGEST: 67c263c2d2339ae27119d863b56936f19999f871b87bb15ada8ae078b3d4bab7
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Retrieve exact Forge evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 46566534314 --repo Reblebro/Seth --name seth-evolution97-evidence --dir "$RUNNER_TEMP/forge"
+      - name: Reconstruct and re-evaluate against fresh source
+        run: |
+          git clone --no-local --no-checkout "$GITHUB_WORKSPACE" "$RUNNER_TEMP/old"
+          git -C "$RUNNER_TEMP/old" checkout --detach "$OLD_BASE"
+          git -C "$RUNNER_TEMP/old" remote remove origin
+          docker pull python:3.12-slim
+          docker pull python:3.12
+          python3 selfdev_transfer97.py --old "$RUNNER_TEMP/old" --fresh "$GITHUB_WORKSPACE" --artifact "$RUNNER_TEMP/forge" --dest "$RUNNER_TEMP/transfer" --digest "$REVIEW_DIGEST" --full-image "$(docker image inspect --format '{{.Id}}' python:3.12)"
+          git diff --exit-code
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: forge-fresh-transfer
+          path: |
+            ${{ runner.temp }}/transfer/transfer.json
+            ${{ runner.temp }}/transfer/integration.bundle
+            ${{ runner.temp }}/transfer/reviewed-files/
+          if-no-files-found: warn
