@@ -1,0 +1,57 @@
+name: Preserve Genesis and prior final evidence
+on:
+  push:
+    branches: [research/genesis-105-archive]
+    paths: [.github/workflows/genesis-archive105.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  archive:
+    if: github.repository == 'Reblebro/Naroth'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY --jq .private)" = true
+          test "$GITHUB_REF" = refs/heads/research/genesis-105-archive
+          mkdir -p research/genesis-105
+          cd research/genesis-105
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15511384264 --jq .digest)" = sha256:107cd9b6cb200c2760fcca377be542f2deded055bbb3bba0f69ffce3cc7a3224
+          gh run download 46694780650 --repo "$GITHUB_REPOSITORY" --name autogenesis-native-evaluation --dir autogenesis-native-evaluation
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15513677336 --jq .digest)" = sha256:95c0f6898354dfec02748df9b4e38eef7c18cda0a6da9dfb89786d8152621085
+          gh run download 46695478548 --repo "$GITHUB_REPOSITORY" --name autogenesis-learned-repair --dir autogenesis-learned-repair
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15511409128 --jq .digest)" = sha256:612e6a3d69f4c431e5902fc15bb8526e4ccf1db83b65871dc28f70a0a2fa06a9
+          gh run download 46695800840 --repo "$GITHUB_REPOSITORY" --name autogenesis-cross-update --dir autogenesis-cross-update
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15519221176 --jq .digest)" = sha256:e7826ea944449b6b736059e20556e93a3b3895070bc6d36afb1572ccfe46a8a9
+          gh run download 46706626506 --repo "$GITHUB_REPOSITORY" --name genesis-deterministic --dir genesis-deterministic
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15519116072 --jq .digest)" = sha256:9981ee20f66fd58845493d59a57d2d94a60735a2e30e3d8e1a5fe6fcaf5f92d2
+          gh run download 46706626506 --repo "$GITHUB_REPOSITORY" --name genesis-ranker --dir genesis-ranker
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15518741483 --jq .digest)" = sha256:660a522592e2ce66e0e296c827efecd887e10f23f2cb7994d0c060b2bf68f3e7
+          gh run download 46706626506 --repo "$GITHUB_REPOSITORY" --name genesis-hybrid --dir genesis-hybrid
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15518722889 --jq .digest)" = sha256:0713b577082b656bbc6a53c7555eb1f1d83932243684cdf41d383b8ec715f186
+          gh run download 46706626506 --repo "$GITHUB_REPOSITORY" --name genesis-no-graph --dir genesis-no-graph
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15518371831 --jq .digest)" = sha256:4f089d3f91873a4bd1eea91fafd14e48c1c57b8de9dc4ac3950580e17cc223a8
+          gh run download 46706626506 --repo "$GITHUB_REPOSITORY" --name genesis-one-shot --dir genesis-one-shot
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15518182104 --jq .digest)" = sha256:12f17c3e93509727623664c157adbfe39f5becce66777f4fe2d4c405210c6a72
+          gh run download 46707021918 --repo "$GITHUB_REPOSITORY" --name genesis-recovery-evidence --dir genesis-recovery-evidence
+          test -z "$(find . -type l -print)"
+          test "$(du -sb . | cut -f1)" -lt 30000000
+          echo "fa91d98d4be66b78e2d8d3fb7321181beac66121bdfeb3eedd18a53e180eed64  genesis-ranker/rank.pt" | sha256sum -c
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "Naroth evidence archive"
+          git config user.email "naroth-archive@invalid"
+          git add -f research/genesis-105/
+          test -z "$(git diff --cached --name-only | grep -v '^research/genesis-105/' || true)"
+          git commit -m "Archive Genesis task evidence and final Autogenesis receipts"
+          gh auth setup-git
+          git push origin HEAD:refs/heads/research/genesis-105-archive
