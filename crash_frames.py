@@ -24,7 +24,7 @@ def frame(body):
         return None
     suffix = m[4] or ''
     builds = BUILD.findall(suffix)
-    if len(builds) > 1 or ('BuildId:' in suffix and not builds):
+    if (len(builds) > 1 or suffix.count('BuildId:') != len(builds)):
         return None
     return dict(index=int(m[1]), relative_pc=hex(int(m[2],16)), module=m[3],
                 build_id=builds[0].lower() if builds else None)
