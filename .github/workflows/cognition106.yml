@@ -1,0 +1,107 @@
+name: Cognition matched causal transfer
+on:
+  push:
+    branches: [review/cognition-106]
+    paths: ['cognition*106.py','test_cognition106.py','.github/workflows/cognition106.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: cognition106
+  cancel-in-progress: false
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+jobs:
+  mechanism:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest -v test_cognition106 test_genesis105 test_synthesis65 test_repair_review22
+      - run: python3 -B -m unittest -v test_synthesis65 test_chat65 test_exploration_chat test_release_updater test_code_gate69 test_project_triage70 test_project_patch71 test_boundary72 test_native_reason81 test_self_evolve97 test_self_develop96 test_selfdev_rollback96 test_seth_code91 test_project_logs44 test_build_report49 test_project_review test_hardware_refactor test_selfdev_supervisor97 test_crash_frames45
+  calibration:
+    needs: mechanism
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/cognition/holdout.json
+            !/cognition/public.json
+            !/cognition_judge106.py
+      - run: |
+          test ! -e cognition/holdout.json
+          test ! -e cognition/public.json
+          docker pull python:3.12
+          python3 -B cognition_runner106.py calibrate --source "$GITHUB_SHA" --image "$(docker image inspect --format '{{.Id}}' python:3.12)" --state "$RUNNER_TEMP/state" --out "$RUNNER_TEMP/calibration"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cognition-calibration
+          path: ${{ runner.temp }}/calibration/
+  plan:
+    needs: calibration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        mode: [cold, memory]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/cognition/holdout.json
+            !/cognition/calibration.json
+            !/cognition_judge106.py
+      - if: matrix.mode == 'memory'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name cognition-calibration --dir "$RUNNER_TEMP/calibration"
+      - env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          test ! -e cognition/holdout.json
+          test ! -e cognition/calibration.json
+          test ! -e cognition_judge106.py
+          docker pull python:3.12
+          mkdir "$RUNNER_TEMP/result"
+          python3 -B cognition_runner106.py run --source "$GITHUB_SHA" --image "$(docker image inspect --format '{{.Id}}' python:3.12)" --mode "$MODE" --state "$RUNNER_TEMP/result/state" --out "$RUNNER_TEMP/result" --calibration "$RUNNER_TEMP/calibration"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: cognition-${{ matrix.mode }}
+          path: ${{ runner.temp }}/result/
+          if-no-files-found: warn
+  judge:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir "$RUNNER_TEMP/plans"
+          for mode in cold memory; do gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "cognition-$mode" --dir "$RUNNER_TEMP/plans/cognition-$mode"; done
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name cognition-calibration --dir "$RUNNER_TEMP/calibration"
+      - run: |
+          docker pull python:3.12
+          python3 -B cognition_judge106.py --source "$GITHUB_SHA" --image "$(docker image inspect --format '{{.Id}}' python:3.12)" --plans "$RUNNER_TEMP/plans" --calibration "$RUNNER_TEMP/calibration" --out "$RUNNER_TEMP/review"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: cognition-independent-review
+          path: ${{ runner.temp }}/review/
+          if-no-files-found: warn
