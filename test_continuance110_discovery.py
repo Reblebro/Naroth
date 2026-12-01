@@ -38,6 +38,22 @@ class Discovery(unittest.TestCase):
         self.assertEqual(g.sha(g.read(ROOT,"waypoints.py")),out["sources"]["waypoints.py"])
         print("W2 public exploratory baseline 2/3 -> 3/3; attempts",len(out["attempts"]))
 
+    def test_sequence_order_preserves_admission_bound(self):
+        # Additional public controls, not hidden evaluator cases. A repeated
+        # prefix must not reduce the number of distinct admitted words.
+        unique=["w"+str(i) for i in range(17)]
+        text=" ".join(["w0"]*17+unique[1:])
+        expected=unique[:16]+["w0w0"]+[unique[i]+unique[i+1] for i in range(15)]
+        spec=dict(SPEC,public=SPEC["public"]+[dict(module="waypoints",api="query_terms",args=[text],expected=expected)])
+        out=d.search(ROOT,spec,BASE,IMAGE,trusted_observer)
+        self.assertEqual(out["status"],"public_candidate")
+        self.assertEqual(out["selected"]["operations"][0]["kind"],"sequence-consumer")
+        self.assertEqual(out["attempts"][-1]["observation"]["passed"],4)
+        # Long non-admitted token is not an excuse to invent adjacency.
+        text="left "+"x"*129+" right"
+        rows=[dict(module="waypoints",api="query_terms",args=[text],expected=["left","right"])]
+        self.assertEqual(trusted_observer(ROOT,IMAGE,rows,out["sources"],out["selected"]["changes"])["passed"],1)
+
     def test_correct_source_abstains(self):
         spec=dict(SPEC,public=SPEC["public"][1:])
         out=d.search(ROOT,spec,BASE,IMAGE,trusted_observer)

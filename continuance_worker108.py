@@ -41,7 +41,7 @@ def operations(root):
     return out
 def execute(q):
     m=manifest()
-    if "continuance/discovery.json" in m["files"] or "continuance/public-diagnostic110.json" in m["files"]:
+    if any(p in m["files"] for p in ("continuance/discovery.json","continuance/public-diagnostic110.json","continuance/public-discovery110.json")):
         need("continuance_discovery110.py" in m["files"],"discovery module not manifest-bound")
         import continuance_discovery110 as discovery
         return discovery.execute_installed(q,m,manifest)
