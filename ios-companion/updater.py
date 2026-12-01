@@ -190,7 +190,8 @@ def inspect_source(root, baseline=None, run_tests=False):
     # Candidate-authored tests cannot independently approve changes; this
     # flag is intentionally always false until a separate trusted gate exists.
     report['ready_for_independent_review']=bool(report['test_execution']=='passed'
-                                      and report.get('comparison',{}).get('sequence_increased',False))
+                                      and report.get('comparison',{}).get('sequence_increased',False)
+                                      and bool(report.get('comparison',{}).get('changed_files')))
     report['candidate_approved']=False
     return report
 

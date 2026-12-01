@@ -1,0 +1,40 @@
+name: Seth.Mobile independent regression gate
+
+on:
+  push:
+    paths:
+      - 'ios-companion/**'
+      - '.github/workflows/seth-mobile.yml'
+  pull_request:
+    paths:
+      - 'ios-companion/**'
+      - '.github/workflows/seth-mobile.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seth-mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mobile-regression:
+    name: Python, browser-shell and source integrity
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ios-companion
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Python and app-shell syntax
+        run: |
+          python3 -m py_compile server.py monitor.py updater.py
+          node --check app.js
+          node --check sw.js
+          bash -n install_service.sh
+      - name: Regression suite
+        run: python3 -m unittest discover -s tests -q
+      - name: Offline service-worker integrity and recovery
+        run: node tests/smoke_sw.js
+      - name: Read-only release source inspection
+        run: python3 updater.py --inspect .

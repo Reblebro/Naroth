@@ -56,10 +56,38 @@ class SourceInspectionTests(unittest.TestCase):
     def test_isolation_never_falls_back_to_host(self):
         with mock.patch.object(updater.shutil,'which',return_value=None):
             self.assertEqual(updater.isolated_tests(ROOT),'unavailable_no_bubblewrap')
-        with mock.patch.object(updater,'isolated_tests',return_value='passed'):
-            report=updater.inspect_source(ROOT,baseline=PREVIOUS,run_tests=True)
-            self.assertTrue(report['ready_for_independent_review'])
-            self.assertFalse(report['candidate_approved'])
+        # Portable synthetic baseline: tests do not depend on /mnt/data or on
+        # the previous release archive being present on the actual laptop.
+        with tempfile.TemporaryDirectory() as tmp:
+            target=Path(tmp)
+            for name in (*updater.ALLOWED,updater.MANIFEST):
+                shutil.copyfile(ROOT/name,target/name)
+            with (target/'style.css').open('a') as f:f.write('\n/* prior fixture */\n')
+            manifest=json.loads((target/updater.MANIFEST).read_text())
+            manifest['sequence']=7
+            manifest['files']['style.css']=hashlib.sha256((target/'style.css').read_bytes()).hexdigest()
+            (target/updater.MANIFEST).write_text(json.dumps(manifest))
+            with mock.patch.object(updater,'isolated_tests',return_value='passed'):
+                report=updater.inspect_source(ROOT,baseline=target,run_tests=True)
+                self.assertEqual(report['comparison']['changed_files'],['style.css'])
+                self.assertTrue(report['ready_for_independent_review'])
+                self.assertFalse(report['candidate_approved'])
+
+
+    def test_noop_update_cannot_be_review_ready(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target=Path(tmp)
+            for name in (*updater.ALLOWED,updater.MANIFEST):
+                shutil.copyfile(ROOT/name,target/name)
+            manifest=json.loads((target/updater.MANIFEST).read_text())
+            manifest['sequence']=7
+            (target/updater.MANIFEST).write_text(json.dumps(manifest))
+            with mock.patch.object(updater,'isolated_tests',return_value='passed'):
+                report=updater.inspect_source(ROOT,baseline=target,run_tests=True)
+                self.assertFalse(report['ready_for_independent_review'])
+                self.assertEqual(report['comparison']['changed_files'],[])
+                self.assertFalse(report['candidate_approved'])
+
 
 
 class PinnedActivationTests(unittest.TestCase):

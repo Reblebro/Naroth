@@ -13,6 +13,14 @@ The local Seth.Main host must be running and reachable over private HTTPS for th
 - **Explicit activation:** The v0.6 updater reads `ios-companion/activation-channel.json` on main and fetches the exact *announced commit*, verifying version and sequence plus all SHA-256 file hashes before activation. Unannounced GitHub commits are not new releases. The older v0.5.2 updater will still recognize the initial v0.6 manifest, after which further updates use the pinned channel. This relies on authenticated GitHub repository access, not an independent publisher signature.
 - **No intelligence substitution:** Native Seth and optional Ollama remain explicitly separate; nothing in this release upgrades neural weights or uses an external model silently.
 
+## Continuous integration
+
+The checked-in `.github/workflows/seth-mobile.yml` verifies the mobile source
+independently on GitHub runner(s) for changes to this subsystem. It runs the
+Python regression suite, JS syntax and offline-cache tests, and a read-only
+integrity inspection. A GitHub workflow configuration existing in source is not
+proof that a run was triggered or succeeded; check Actions separately.
+
 ## Acceptance criteria
 
 `python3 -m unittest discover -s tests -q`, `node --check app.js`,
