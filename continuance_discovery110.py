@@ -4,7 +4,7 @@ Reuses Genesis exact byte-span edits; candidate source runs only via Forge.
 An external frozen contract is required by the installed entrypoint. Public
 passing observations are not independent verification or permission to activate.
 """
-import ast, copy, re, shutil, symtable, tempfile, time
+import ast, copy, fcntl, json, os, re, shutil, symtable, tempfile, time
 from pathlib import Path
 import genesis_cogs105 as g
 import genesis_edits105 as e
@@ -12,7 +12,8 @@ import genesis_edits105 as e
 FORMAT = "naroth-public-discovery-v1"
 EDITABLE = frozenset({"waypoints.py", "topics.py", "project_structure.py", "task_memory.py"})
 READABLE = EDITABLE | {"settings.py"}
-KINDS = ("sequence-order", "comparison")
+KINDS = ("sequence-order", "comparison", "path-text-guard")
+PROFILE = "waypoint-nonutf8-path"
 COMPARE = (ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE)
 MAX_OPS = 32
 MAX_PLANS = 64
@@ -28,7 +29,9 @@ def contract(root, spec, base):
     rows = spec["public"]
     need(type(rows) is list and 1 <= len(rows) <= 16 and len(g.canonical(rows)) <= 12000, "public bounds")
     for row in rows:
-        need(type(row) is dict and set(row) == {"module", "api", "args", "expected"}, "observation schema")
+        need(type(row) is dict and set(row) in ({"module", "api", "args", "expected"}, {"module", "api", "args", "expected", "profile"}), "observation schema")
+        if "profile" in row:
+            need((row["profile"],row["module"],row["api"],row["args"]) == (PROFILE,"waypoints","index_in_transaction",[]), "unknown public fixture")
         need(type(row["module"]) is str and row["module"] + ".py" in spec["scope"], "public module")
         need(type(row["api"]) is str and re.fullmatch("[A-Za-z][A-Za-z0-9_]*", row["api"]) is not None, "public callable")
         need(type(row["args"]) is list and len(row["args"]) <= 8, "public arguments")
@@ -51,8 +54,6 @@ def lexical_roots(source, path):
     for f in tree.body:
         if not isinstance(f, ast.FunctionDef) or f.decorator_list:
             continue
-        if sum(isinstance(n, (ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef,ast.Lambda)) for n in ast.walk(f)) != 1:
-            continue
         tables = [t for t in symbols.get_children() if t.get_name() == f.name and t.get_lineno() == f.lineno]
         if len(tables) != 1 or sum(isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)) and n.name == f.name for n in tree.body) != 1:
             continue
@@ -68,6 +69,69 @@ def builtin_unshadowed(name, module, local):
                 return False
     return True
 
+def own_nodes(f):
+    """Traverse the function's lexical body, not nested definitions or comprehensions."""
+    stack=list(reversed(f.body))
+    while stack:
+        n=stack.pop()
+        if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef,ast.Lambda,ast.ListComp,ast.SetComp,ast.DictComp,ast.GeneratorExp)):
+            continue
+        yield n
+        stack.extend(reversed(list(ast.iter_child_nodes(n))))
+
+def path_guards(path,source,f,module,local):
+    # A path-to-text conversion followed by storage may reject non-UTF8
+    # filesystem names. Offer a validation-and-skip guard only at a loop's
+    # direct statement boundary, where skipping this item is well-defined.
+    if not builtin_unshadowed("UnicodeError",module,local):
+        return []
+    out=[]
+    for loop in own_nodes(f):
+        if not isinstance(loop,(ast.For,ast.While)):
+            continue
+        counters=set()
+        for n in ast.walk(loop):
+            if isinstance(n,(ast.If,ast.ExceptHandler)):
+                for i,a in enumerate(n.body):
+                    if (isinstance(a,ast.AugAssign) and isinstance(a.target,ast.Name)
+                        and isinstance(a.op,ast.Add) and isinstance(a.value,ast.Constant)
+                        and type(a.value.value) is int and a.value.value==1
+                        and any(isinstance(b,ast.Continue) for b in n.body[i+1:])):
+                        counters.add(a.target.id)
+        for i,n in enumerate(loop.body):
+            if not (isinstance(n,ast.Assign) and len(n.targets)==1 and isinstance(n.targets[0],ast.Name)
+                    and isinstance(n.value,ast.Call) and isinstance(n.value.func,ast.Attribute)
+                    and n.value.func.attr=="as_posix" and not n.value.args and not n.value.keywords):
+                continue
+            # Preserve other statements on the same physical line, rather
+            # than accidentally moving a semicolon suffix into the except arm.
+            if n.lineno!=n.end_lineno:
+                continue
+            tail=[]
+            for s in loop.body[i+1:]:
+                if s.lineno!=n.lineno:
+                    break
+                if s.end_lineno!=n.lineno:
+                    tail=None;break
+                tail.append(s)
+            if tail is None:
+                continue
+            span=ast.copy_location(ast.Pass(),n)
+            if tail:
+                span.end_lineno=tail[-1].end_lineno;span.end_col_offset=tail[-1].end_col_offset
+            indent=" "*n.col_offset;name=n.targets[0].id
+            choices=[None]
+            if len(counters)==1 and name not in counters:
+                choices=[next(iter(counters)),None]
+            for counter in choices:
+                lines=[ast.get_source_segment(source,n),"try:", "    "+name+".encode('utf-8')","except UnicodeError:"]
+                if counter is not None:
+                    lines.append("    "+counter+" += 1")
+                lines.append("    continue")
+                lines.extend(ast.get_source_segment(source,s) for s in tail)
+                out.append(e.operation(path,source,span,("\n"+indent).join(lines),"path-text-guard"))
+    return out
+
 def enumerate_ops(root, c, baseline):
     rows = c["public"]
     need(len(baseline["mask"]) == len(rows), "baseline size")
@@ -78,10 +142,11 @@ def enumerate_ops(root, c, baseline):
         for f, module, local in lexical_roots(source,path):
             if (path,f.name) not in failing:
                 continue
+            out.extend(path_guards(path,source,f,module,local))
             # Ordered traversal keeps construction reproducible. A unique-token
             # materialization before a later consumer may erase multiplicity.
             # Competing alternatives keep the original input or list materialization.
-            for n in ast.walk(f):
+            for n in own_nodes(f):
                 if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id == "list" and len(n.args) == 1 and not n.keywords:
                     a = n.args[0]
                     if (isinstance(a,ast.Call) and isinstance(a.func,ast.Attribute)
@@ -91,7 +156,7 @@ def enumerate_ops(root, c, baseline):
                             out.append(e.operation(path,source,n,replacement,"sequence-order"))
             # Comparisons are hypotheses, not inferred truth. Do not alter
             # nested lexical bindings or generate arbitrary code.
-            for n in ast.walk(f):
+            for n in own_nodes(f):
                 if isinstance(n,ast.Compare) and len(n.ops) == len(n.comparators) == 1 and type(n.ops[0]) in COMPARE:
                     for op in COMPARE:
                         if type(n.ops[0]) is op:
@@ -140,7 +205,10 @@ def observe(root,image,rows,sources,changes=None):
         for p,s in (changes or {}).items():
             need(p in sources and p in EDITABLE,"observation scope")
             (work/p).write_text(s,encoding="utf-8")
-        shutil.copyfile(Path(__file__).resolve().parent/"continuance_probe108.py",checks/"probe.py")
+        trusted=Path(__file__).resolve().parent
+        shutil.copyfile(trusted/"continuance_probe108.py",checks/"probe.py")
+        if any(r.get("profile")==PROFILE for r in rows):
+            shutil.copyfile(trusted/"continuance_public110.py",checks/"public_index_probe.py")
         (checks/"cases.json").write_text(g.canonical([{k:v for k,v in r.items() if k!="expected"} for r in rows]))
         r=d.sandbox(work,checks,"regression",image,timeout=15); x=r.get("receipt")
         need(r["status"]=="passed" and type(x) is dict and set(x)=={"suite","tests","passed","observed"}, "observer infrastructure")
@@ -149,18 +217,11 @@ def observe(root,image,rows,sources,changes=None):
         check_snapshot(root,sources)
         return dict(mask=mask,passed=sum(mask),total=len(rows),observed=x["observed"],sources={p:g.sha((work/p).read_bytes()) for p in sources},inputs=g.digest(rows),seconds=r["seconds"],image=image)
 
-def search(root,spec,base,image,observer=observe,seconds=75):
-    """Pure plan construction, never writes the source or authorizes delivery."""
-    start=time.monotonic()
-    c,sources=contract(root,spec,base)
-    graph=g.graph(root,list(c["scope"]))
-    baseline=observer(root,image,c["public"],sources)
-    need(baseline["total"]==len(c["public"]) and len(baseline["mask"])==baseline["total"] and baseline["passed"]==sum(baseline["mask"]),"baseline receipt")
-    allowed=enumerate_ops(root,c,baseline) if baseline["passed"]<baseline["total"] else []
+def test_candidates(root,c,sources,baseline,allowed,image,observer,deadline,paused=lambda:False):
     attempts=[]; selected=None
     for ops in transactions(allowed)[:c["budget"]]:
         # Each Forge call is independently bounded; caller must reserve enough.
-        if time.monotonic()-start >= seconds:
+        if paused() or time.monotonic() >= deadline:
             break
         changes=construct(root,c,sources,ops,allowed)
         obs=observer(root,image,c["public"],sources,changes)
@@ -173,4 +234,104 @@ def search(root,spec,base,image,observer=observe,seconds=75):
                 selected.update(operation=ops[0],sha256=selected["postimages"][ops[0]["path"]])
             break
     check_snapshot(root,sources)
-    return dict(contract=c,sources=sources,graph_sha256=g.digest(graph),graph_scope=graph["scope"],baseline=baseline,allowed=allowed,attempts=attempts,selected=selected,status="public_candidate" if selected else "abstained",attribution="deterministic typed construction; no native proposal",production_authorized=False,elapsed=round(time.monotonic()-start,6))
+    return dict(attempts=attempts,selected=selected,status="public_candidate" if selected else "abstained",reason=("selected" if selected else "all_public_pass" if baseline["passed"]==baseline["total"] else "budget_or_no_passing_hypothesis"))
+
+def search(root,spec,base,image,observer=observe,seconds=75):
+    """Pure plan construction, never writes the source or authorizes delivery."""
+    start=time.monotonic()
+    c,sources=contract(root,spec,base)
+    graph=g.graph(root,list(c["scope"]))
+    baseline=observer(root,image,c["public"],sources)
+    need(baseline["total"]==len(c["public"]) and len(baseline["mask"])==baseline["total"] and baseline["passed"]==sum(baseline["mask"]),"baseline receipt")
+    allowed=enumerate_ops(root,c,baseline) if baseline["passed"]<baseline["total"] else []
+    result=test_candidates(root,c,sources,baseline,allowed,image,observer,start+seconds)
+    return dict(contract=c,sources=sources,graph_sha256=g.digest(graph),graph_scope=graph["scope"],baseline=baseline,allowed=allowed,**result,attribution="deterministic typed construction; no native proposal",production_authorized=False,elapsed=round(time.monotonic()-start,6))
+
+def installed_specs(root,m):
+    """Only manifest-bound public contracts; text is evidence, not authority."""
+    files=m["files"];generic="continuance/discovery.json";diagnostic="continuance/public-diagnostic110.json"
+    need((generic in files) != (diagnostic in files), "exactly one public contract source")
+    for p in ("continuance_discovery110.py","continuance_probe108.py"):
+        need(p in files,"missing manifest-bound discovery dependency")
+    if generic in files:
+        doc=json.loads((root/generic).read_text())
+        need(type(doc) is dict and set(doc)=={"format","investigations"} and doc["format"]=="naroth-public-discovery-suite-v1","public suite")
+        specs=doc["investigations"]
+        need(type(specs) is list and 1<=len(specs)<=4,"investigation count")
+    else:
+        doc=json.loads((root/diagnostic).read_text())
+        need(doc.get("format")=="naroth-public-diagnostic-v1" and doc.get("id")==PROFILE
+             and doc.get("entry")==["waypoints.py","index_in_transaction"]
+             and set(doc.get("scope",{}))=={"waypoints.py"}
+             and doc.get("public_probe")=="continuance_public110.py","unrecognized frozen diagnostic")
+        specs=[dict(format=FORMAT,goal="A separate non-UTF8 filename must not prevent indexing valid files.",
+                    scope=["waypoints.py"],dependencies=["settings.py"],attempts=4,
+                    public=[dict(module="waypoints",api="index_in_transaction",args=[],profile=PROFILE,
+                                 expected=dict(control_passed=True,scan_completed=True,fresh_visible=True))])]
+    result=[]
+    for spec in specs:
+        c,sources=contract(root,spec,m["commit"])
+        required=set(sources)
+        if any(r.get("profile")==PROFILE for r in c["public"]):
+            required.add("continuance_public110.py")
+        need(required<=set(files),"unverified source dependency")
+        for p,h in sources.items():
+            need(files[p]["sha256"]==h,"manifest source drift")
+        result.append((spec,c,sources))
+    return result,g.digest(doc)
+
+def execute_installed(q,m,verify_manifest):
+    """Same installed worker command and durable stage ledger as Continuance108."""
+    import autogenesis_ledger104 as l
+    import self_develop96 as d
+    import topics
+    root=Path(__file__).resolve().parent
+    specs,freeze=installed_specs(root,m)
+    start=time.monotonic();deadline=start+75
+    paused=lambda:(q.state/"pause").exists()
+    last=None;prior=[]
+    with (q.state/"development.lock").open("a") as lock,(q.state/"work.lock").open("a") as lease:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB);fcntl.flock(lease,fcntl.LOCK_SH|fcntl.LOCK_NB)
+        with l.connect(q.state/"tasks.sqlite") as db:
+            for spec0,c,sources in specs:
+                if paused() or time.monotonic()>=deadline:
+                    return
+                policy=g.digest([freeze,g.sha(Path(__file__).read_bytes()),g.sha((root/"continuance_probe108.py").read_bytes())])
+                task_spec=dict(format="naroth-dev-task-v1",repo="Reblebro/Naroth",base=m["commit"],target="public-"+g.digest(spec0)[:24],source_sha256=g.digest([c,sources]),policy_sha256=policy,model_sha256=["0"*64],sandbox=q.image,budget_seconds=90,priority=1)
+                ident=l.submit(db,task_spec)
+                while True:
+                    _,phase,ev,chain=l.task(db,ident)
+                    if phase in l.TERMINAL:
+                        break
+                    if paused() or time.monotonic()>=deadline:
+                        return
+                    check_snapshot(root,sources)
+                    attempt=l.begin(db,ident)
+                    if attempt is None:
+                        break
+                    stage,n=attempt
+                    if stage=="reproduced":
+                        b=observe(root,q.image,c["public"],sources)
+                        result=dict(contract=c,baseline=b,sources=sources,public_freeze=freeze,observed_at=int(time.time()))
+                    elif stage=="planned":
+                        graph=g.graph(root,list(c["scope"]))
+                        result=dict(graph=g.digest(graph),graph_scope=graph["scope"],slice=g.relevant(graph,c["entry"]),hypotheses=["path text incompatibility","lost sequence order or multiplicity","incorrect comparison","no actionable discrepancy"],evidence=g.digest(ev["reproduced"]))
+                    elif stage=="proposed":
+                        b=ev["reproduced"]["baseline"]
+                        result=dict(operations=enumerate_ops(root,c,b) if b["passed"]<b["total"] else [],attribution="deterministic typed alternatives")
+                    elif stage=="tested":
+                        result=test_candidates(root,c,sources,ev["reproduced"]["baseline"],ev["proposed"]["operations"],q.image,observe,deadline-5,paused)
+                    else:
+                        topic="Continuance public development";dbpath=q.state/"waypoints.sqlite";topics.create(dbpath,topic)
+                        body=g.canonical(dict(task=ident,base=m["commit"],public_freeze=freeze,evidence=g.digest(ev["reproduced"]),alternatives=g.digest(ev["proposed"]),outcome=g.digest(ev["tested"]),verification="public only; not independent acceptance"))
+                        result=dict(waypoint=topics.note(dbpath,topic,"test","Experiment "+ident,body),body_sha256=g.sha(body.encode()))
+                    l.finish(db,ident,stage,n,result)
+                _,phase,ev,chain=l.task(db,ident)
+                if phase!="awaiting_review":
+                    return
+                last=dict(format="continuance-plan-v1",source=m["commit"],tree=m["tree"],slot=root.name,manifest_sha256=g.sha((root/"manifest.json").read_bytes()),worker_sha256=g.sha((root/"continuance_worker108.py").read_bytes()),discovery_sha256=g.sha(Path(__file__).read_bytes()),public_freeze=freeze,pid=os.getpid(),task=ident,phase=phase,chain=chain,events=ev,prior_tasks=list(prior),elapsed=round(time.monotonic()-start,6),production_authorized=False)
+                if ev["tested"]["selected"]:
+                    break
+                prior.append(ident)
+    need(last is not None and verify_manifest()==m,"installed source changed")
+    d.atomic(q.out,last)

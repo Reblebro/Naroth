@@ -14,3 +14,14 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m unittest -v test_continuance110_discovery
+      - name: Fetch exact public diagnostic and prepare bounded Forge image
+        run: |
+          git fetch --no-tags --depth=1 origin a649943cf30d6f0338fa465f41345d4f0e5e56d3
+          docker pull python:3.12-slim
+          echo "NAROTH_W2_IMAGE=$(docker image inspect --format '{{.Id}}' python:3.12-slim)" >> "$GITHUB_ENV"
+      - run: python test_continuance110_runtime.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: w2-public-runtime-witness
+          path: w2-evidence/
+          if-no-files-found: error
