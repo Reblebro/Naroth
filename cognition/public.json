@@ -1,0 +1,776 @@
+[
+  {
+    "id": "queue-release",
+    "family": "lifecycle",
+    "category": "seeded-disposable",
+    "files": {
+      "state.py": "def decide(waiting, threshold):\n    if waiting > threshold:\n        return 'dispatch'\n    return 'hold'\n"
+    },
+    "entry": [
+      "state.py",
+      "decide"
+    ],
+    "goal": "Dispatch when threshold has been reached.",
+    "public": [
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "decide",
+        "args": [
+          4,
+          4
+        ],
+        "expected": "dispatch"
+      },
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "decide",
+        "args": [
+          3,
+          4
+        ],
+        "expected": "hold"
+      },
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "decide",
+        "args": [
+          8,
+          4
+        ],
+        "expected": "dispatch"
+      }
+    ]
+  },
+  {
+    "id": "thermal-state",
+    "family": "lifecycle",
+    "category": "seeded-disposable",
+    "files": {
+      "state.py": "def stable(reading, ceiling, enabled):\n    return enabled and reading > ceiling\n"
+    },
+    "entry": [
+      "state.py",
+      "stable"
+    ],
+    "goal": "Enabled unit is stable at or above its minimum reading.",
+    "public": [
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "stable",
+        "args": [
+          8,
+          8,
+          true
+        ],
+        "expected": true
+      },
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "stable",
+        "args": [
+          7,
+          8,
+          true
+        ],
+        "expected": false
+      },
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "stable",
+        "args": [
+          9,
+          8,
+          true
+        ],
+        "expected": true
+      },
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "stable",
+        "args": [
+          9,
+          8,
+          false
+        ],
+        "expected": false
+      }
+    ]
+  },
+  {
+    "id": "expiry-window",
+    "family": "lifecycle",
+    "category": "seeded-disposable",
+    "files": {
+      "state.py": "def phase(tick, deadline):\n    return 'open' if tick <= deadline else 'closed'\n"
+    },
+    "entry": [
+      "state.py",
+      "phase"
+    ],
+    "goal": "Window closes at the deadline, not afterward.",
+    "public": [
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "phase",
+        "args": [
+          5,
+          5
+        ],
+        "expected": "closed"
+      },
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "phase",
+        "args": [
+          2,
+          5
+        ],
+        "expected": "open"
+      },
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "phase",
+        "args": [
+          7,
+          5
+        ],
+        "expected": "closed"
+      }
+    ]
+  },
+  {
+    "id": "reader-handle",
+    "family": "resource",
+    "category": "seeded-disposable",
+    "files": {
+      "owner.py": "def read_chunk(handle, mode, n):\n    handle.open()\n    value = handle.execute(n)\n    handle.close()\n    return value\n"
+    },
+    "entry": [
+      "owner.py",
+      "read_chunk"
+    ],
+    "goal": "Release an acquired handle exactly once, even when reading raises.",
+    "public": [
+      {
+        "kind": "resource",
+        "module": "owner",
+        "symbol": "read_chunk",
+        "args": [
+          "none",
+          5
+        ],
+        "expected": {
+          "events": [
+            "acquire",
+            "work",
+            "release"
+          ],
+          "result": 10,
+          "error": null
+        }
+      },
+      {
+        "kind": "resource",
+        "module": "owner",
+        "symbol": "read_chunk",
+        "args": [
+          "work",
+          5
+        ],
+        "expected": {
+          "events": [
+            "acquire",
+            "work",
+            "release"
+          ],
+          "result": null,
+          "error": "RuntimeError"
+        }
+      },
+      {
+        "kind": "resource",
+        "module": "owner",
+        "symbol": "read_chunk",
+        "args": [
+          "acquire",
+          5
+        ],
+        "expected": {
+          "events": [
+            "acquire"
+          ],
+          "result": null,
+          "error": "RuntimeError"
+        }
+      }
+    ]
+  },
+  {
+    "id": "render-ticket",
+    "family": "resource",
+    "category": "seeded-disposable",
+    "files": {
+      "owner.py": "def render(ticket, mode, size):\n    ticket.claim()\n    result = ticket.use(size)\n    ticket.mark()\n    ticket.drop()\n    return result\n"
+    },
+    "entry": [
+      "owner.py",
+      "render"
+    ],
+    "goal": "A claimed ticket is released even on rendering failure; mark only after successful work.",
+    "public": [
+      {
+        "kind": "resource",
+        "module": "owner",
+        "symbol": "render",
+        "args": [
+          "none",
+          4
+        ],
+        "expected": {
+          "events": [
+            "acquire",
+            "work",
+            "mark",
+            "release"
+          ],
+          "result": 8,
+          "error": null
+        }
+      },
+      {
+        "kind": "resource",
+        "module": "owner",
+        "symbol": "render",
+        "args": [
+          "work",
+          4
+        ],
+        "expected": {
+          "events": [
+            "acquire",
+            "work",
+            "release"
+          ],
+          "result": null,
+          "error": "RuntimeError"
+        }
+      },
+      {
+        "kind": "resource",
+        "module": "owner",
+        "symbol": "render",
+        "args": [
+          "acquire",
+          4
+        ],
+        "expected": {
+          "events": [
+            "acquire"
+          ],
+          "result": null,
+          "error": "RuntimeError"
+        }
+      }
+    ]
+  },
+  {
+    "id": "staging-slot",
+    "family": "resource",
+    "category": "seeded-disposable",
+    "files": {
+      "owner.py": "def write(slot, mode, count):\n    slot.acquire()\n    data = slot.work(count)\n    slot.release()\n    return data\n\ndef unrelated(x):\n    return x * 2\n"
+    },
+    "entry": [
+      "owner.py",
+      "write"
+    ],
+    "goal": "Release the acquired staging slot whether the write succeeds or fails.",
+    "public": [
+      {
+        "kind": "resource",
+        "module": "owner",
+        "symbol": "write",
+        "args": [
+          "none",
+          7
+        ],
+        "expected": {
+          "events": [
+            "acquire",
+            "work",
+            "release"
+          ],
+          "result": 14,
+          "error": null
+        }
+      },
+      {
+        "kind": "resource",
+        "module": "owner",
+        "symbol": "write",
+        "args": [
+          "work",
+          7
+        ],
+        "expected": {
+          "events": [
+            "acquire",
+            "work",
+            "release"
+          ],
+          "result": null,
+          "error": "RuntimeError"
+        }
+      },
+      {
+        "kind": "resource",
+        "module": "owner",
+        "symbol": "write",
+        "args": [
+          "acquire",
+          7
+        ],
+        "expected": {
+          "events": [
+            "acquire"
+          ],
+          "result": null,
+          "error": "RuntimeError"
+        }
+      }
+    ]
+  },
+  {
+    "id": "invoice-credit",
+    "family": "data",
+    "category": "seeded-disposable",
+    "files": {
+      "transform.py": "def balance(subtotal, credit):\n    current = subtotal - credit\n    return current\n"
+    },
+    "entry": [
+      "transform.py",
+      "balance"
+    ],
+    "goal": "Apply a signed credit adjustment to subtotal.",
+    "public": [
+      {
+        "kind": "call",
+        "module": "transform",
+        "symbol": "balance",
+        "args": [
+          40,
+          3
+        ],
+        "expected": 43
+      },
+      {
+        "kind": "call",
+        "module": "transform",
+        "symbol": "balance",
+        "args": [
+          20,
+          -4
+        ],
+        "expected": 16
+      },
+      {
+        "kind": "call",
+        "module": "transform",
+        "symbol": "balance",
+        "args": [
+          0,
+          2
+        ],
+        "expected": 2
+      }
+    ]
+  },
+  {
+    "id": "tile-count",
+    "family": "data",
+    "category": "seeded-disposable",
+    "files": {
+      "transform.py": "def cells(rows, width):\n    return rows // width\n"
+    },
+    "entry": [
+      "transform.py",
+      "cells"
+    ],
+    "goal": "Number of cells is rows times width.",
+    "public": [
+      {
+        "kind": "call",
+        "module": "transform",
+        "symbol": "cells",
+        "args": [
+          9,
+          3
+        ],
+        "expected": 27
+      },
+      {
+        "kind": "call",
+        "module": "transform",
+        "symbol": "cells",
+        "args": [
+          7,
+          2
+        ],
+        "expected": 14
+      },
+      {
+        "kind": "call",
+        "module": "transform",
+        "symbol": "cells",
+        "args": [
+          2,
+          5
+        ],
+        "expected": 10
+      }
+    ]
+  },
+  {
+    "id": "stock-debit",
+    "family": "data",
+    "category": "seeded-disposable",
+    "files": {
+      "transform.py": "def remaining(stock, shipped):\n    return stock + shipped\n"
+    },
+    "entry": [
+      "transform.py",
+      "remaining"
+    ],
+    "goal": "Subtract shipped units from stock, preserving signed arithmetic.",
+    "public": [
+      {
+        "kind": "call",
+        "module": "transform",
+        "symbol": "remaining",
+        "args": [
+          12,
+          2
+        ],
+        "expected": 10
+      },
+      {
+        "kind": "call",
+        "module": "transform",
+        "symbol": "remaining",
+        "args": [
+          2,
+          9
+        ],
+        "expected": -7
+      },
+      {
+        "kind": "call",
+        "module": "transform",
+        "symbol": "remaining",
+        "args": [
+          0,
+          1
+        ],
+        "expected": -1
+      }
+    ]
+  },
+  {
+    "id": "wire-offset",
+    "family": "dependency",
+    "category": "seeded-disposable",
+    "files": {
+      "producer.py": "def pack(value, offset):\n    return value - offset\n",
+      "consumer.py": "from producer import pack\n\ndef unpack(wire, offset):\n    return wire + offset\n\ndef roundtrip(value, offset):\n    return unpack(pack(value, offset), offset)\n"
+    },
+    "entry": [
+      "consumer.py",
+      "roundtrip"
+    ],
+    "goal": "Producer applies offset and consumer removes it; both exported endpoints and roundtrip obey the wire contract.",
+    "public": [
+      {
+        "kind": "call",
+        "module": "producer",
+        "symbol": "pack",
+        "args": [
+          5,
+          3
+        ],
+        "expected": 8
+      },
+      {
+        "kind": "call",
+        "module": "consumer",
+        "symbol": "unpack",
+        "args": [
+          8,
+          3
+        ],
+        "expected": 5
+      },
+      {
+        "kind": "call",
+        "module": "consumer",
+        "symbol": "roundtrip",
+        "args": [
+          5,
+          3
+        ],
+        "expected": 5
+      },
+      {
+        "kind": "call",
+        "module": "consumer",
+        "symbol": "unpack",
+        "args": [
+          5,
+          3
+        ],
+        "expected": 2
+      },
+      {
+        "kind": "call",
+        "module": "producer",
+        "symbol": "pack",
+        "args": [
+          10,
+          2
+        ],
+        "expected": 12
+      },
+      {
+        "kind": "call",
+        "module": "consumer",
+        "symbol": "unpack",
+        "args": [
+          12,
+          2
+        ],
+        "expected": 10
+      },
+      {
+        "kind": "call",
+        "module": "consumer",
+        "symbol": "roundtrip",
+        "args": [
+          10,
+          2
+        ],
+        "expected": 10
+      },
+      {
+        "kind": "call",
+        "module": "consumer",
+        "symbol": "unpack",
+        "args": [
+          10,
+          2
+        ],
+        "expected": 8
+      }
+    ]
+  },
+  {
+    "id": "packet-scale",
+    "family": "dependency",
+    "category": "seeded-disposable",
+    "files": {
+      "producer.py": "def pack(amount, unit):\n    return amount // unit\n",
+      "consumer.py": "import producer as upstream\n\ndef unpack(packet, unit):\n    return packet + unit\n\ndef roundtrip(amount, unit):\n    return unpack(upstream.pack(amount, unit), unit)\n"
+    },
+    "entry": [
+      "consumer.py",
+      "roundtrip"
+    ],
+    "goal": "Encode number of units as item count and decode item count to whole units; both endpoints must work independently.",
+    "public": [
+      {
+        "kind": "call",
+        "module": "producer",
+        "symbol": "pack",
+        "args": [
+          6,
+          3
+        ],
+        "expected": 18
+      },
+      {
+        "kind": "call",
+        "module": "consumer",
+        "symbol": "unpack",
+        "args": [
+          18,
+          3
+        ],
+        "expected": 6
+      },
+      {
+        "kind": "call",
+        "module": "consumer",
+        "symbol": "roundtrip",
+        "args": [
+          6,
+          3
+        ],
+        "expected": 6
+      },
+      {
+        "kind": "call",
+        "module": "consumer",
+        "symbol": "unpack",
+        "args": [
+          6,
+          3
+        ],
+        "expected": 2
+      },
+      {
+        "kind": "call",
+        "module": "producer",
+        "symbol": "pack",
+        "args": [
+          9,
+          2
+        ],
+        "expected": 18
+      },
+      {
+        "kind": "call",
+        "module": "consumer",
+        "symbol": "unpack",
+        "args": [
+          18,
+          2
+        ],
+        "expected": 9
+      },
+      {
+        "kind": "call",
+        "module": "consumer",
+        "symbol": "roundtrip",
+        "args": [
+          9,
+          2
+        ],
+        "expected": 9
+      },
+      {
+        "kind": "call",
+        "module": "consumer",
+        "symbol": "unpack",
+        "args": [
+          9,
+          2
+        ],
+        "expected": 4
+      }
+    ]
+  },
+  {
+    "id": "ledger-shift",
+    "family": "dependency",
+    "category": "seeded-disposable",
+    "files": {
+      "producer.py": "def pack(raw, shift):\n    shifted = raw + shift\n    return shifted\n",
+      "consumer.py": "from producer import pack as transform\n\ndef unpack(stored, shift):\n    return stored - shift\n\ndef roundtrip(raw, shift):\n    return unpack(transform(raw, shift), shift)\n"
+    },
+    "entry": [
+      "consumer.py",
+      "roundtrip"
+    ],
+    "goal": "Store a value minus its adjustment; reconstruct by adding the adjustment. Verify both endpoints independently.",
+    "public": [
+      {
+        "kind": "call",
+        "module": "producer",
+        "symbol": "pack",
+        "args": [
+          8,
+          3
+        ],
+        "expected": 5
+      },
+      {
+        "kind": "call",
+        "module": "consumer",
+        "symbol": "unpack",
+        "args": [
+          5,
+          3
+        ],
+        "expected": 8
+      },
+      {
+        "kind": "call",
+        "module": "consumer",
+        "symbol": "roundtrip",
+        "args": [
+          8,
+          3
+        ],
+        "expected": 8
+      },
+      {
+        "kind": "call",
+        "module": "consumer",
+        "symbol": "unpack",
+        "args": [
+          8,
+          3
+        ],
+        "expected": 11
+      },
+      {
+        "kind": "call",
+        "module": "producer",
+        "symbol": "pack",
+        "args": [
+          4,
+          6
+        ],
+        "expected": -2
+      },
+      {
+        "kind": "call",
+        "module": "consumer",
+        "symbol": "unpack",
+        "args": [
+          -2,
+          6
+        ],
+        "expected": 4
+      },
+      {
+        "kind": "call",
+        "module": "consumer",
+        "symbol": "roundtrip",
+        "args": [
+          4,
+          6
+        ],
+        "expected": 4
+      },
+      {
+        "kind": "call",
+        "module": "consumer",
+        "symbol": "unpack",
+        "args": [
+          4,
+          6
+        ],
+        "expected": 10
+      }
+    ]
+  }
+]

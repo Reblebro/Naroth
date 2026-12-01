@@ -1,0 +1,30 @@
+{
+  "format": "naroth-cognition-protocol-v1",
+  "parent": "a23da5f6280cefd20aed8f8defce874b353a77dd",
+  "parent_tree": "746f9847520fac068a1c35dd9ce2fb4972e65f06",
+  "seed": 106031,
+  "cohort": {
+    "calibration": 5,
+    "target": 12,
+    "families": [
+      "lifecycle",
+      "resource",
+      "data",
+      "dependency"
+    ],
+    "category": "all seeded disposable fixtures; no claim of natural discovery",
+    "unseen_family": "dependency; calibration has no cross-module transactions"
+  },
+  "arms": [
+    "cold",
+    "memory"
+  ],
+  "max_attempts": 32,
+  "task_seconds": 90,
+  "sandbox": "existing networkless self_develop96 sandbox; 512MiB/one CPU per invocation",
+  "selection": "first candidate satisfying all public behavior; no holdout feedback or reranking; no-memory and memory same enumerator and budget; order seeded per task; memory prioritizes structural roles learned on independently verified calibration projects",
+  "primary": "paired accepted count, wrong admissions, median attempts including abstention at observed attempts, family bootstrap uncertainty; 25% median reduction target, no decrease in accepted count",
+  "negative_controls": "irrelevant/stale patterns, partial cross-file transaction, baseline fails, mutation rejected",
+  "limitations": "curated synthetic tasks; transfer between projects and unseen dependency family only; not arbitrary software or intelligence; no production approval",
+  "model": "no native training or model replacement; historical native ranker not justified for pre-observation ranking"
+}

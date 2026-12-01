@@ -1,0 +1,1013 @@
+{
+  "queue-release": [
+    {
+      "kind": "call",
+      "module": "state",
+      "symbol": "decide",
+      "args": [
+        0,
+        0
+      ],
+      "expected": "dispatch"
+    },
+    {
+      "kind": "call",
+      "module": "state",
+      "symbol": "decide",
+      "args": [
+        -2,
+        -2
+      ],
+      "expected": "dispatch"
+    },
+    {
+      "kind": "call",
+      "module": "state",
+      "symbol": "decide",
+      "args": [
+        -3,
+        -2
+      ],
+      "expected": "hold"
+    },
+    {
+      "kind": "call",
+      "module": "state",
+      "symbol": "decide",
+      "args": [
+        19,
+        12
+      ],
+      "expected": "dispatch"
+    },
+    {
+      "kind": "call",
+      "module": "state",
+      "symbol": "decide",
+      "args": [
+        2,
+        9
+      ],
+      "expected": "hold"
+    }
+  ],
+  "thermal-state": [
+    {
+      "kind": "call",
+      "module": "state",
+      "symbol": "stable",
+      "args": [
+        0,
+        0,
+        true
+      ],
+      "expected": true
+    },
+    {
+      "kind": "call",
+      "module": "state",
+      "symbol": "stable",
+      "args": [
+        2,
+        4,
+        false
+      ],
+      "expected": false
+    },
+    {
+      "kind": "call",
+      "module": "state",
+      "symbol": "stable",
+      "args": [
+        13,
+        11,
+        true
+      ],
+      "expected": true
+    },
+    {
+      "kind": "call",
+      "module": "state",
+      "symbol": "stable",
+      "args": [
+        -6,
+        -5,
+        true
+      ],
+      "expected": false
+    },
+    {
+      "kind": "call",
+      "module": "state",
+      "symbol": "stable",
+      "args": [
+        3,
+        3,
+        false
+      ],
+      "expected": false
+    }
+  ],
+  "expiry-window": [
+    {
+      "kind": "call",
+      "module": "state",
+      "symbol": "phase",
+      "args": [
+        0,
+        0
+      ],
+      "expected": "closed"
+    },
+    {
+      "kind": "call",
+      "module": "state",
+      "symbol": "phase",
+      "args": [
+        12,
+        12
+      ],
+      "expected": "closed"
+    },
+    {
+      "kind": "call",
+      "module": "state",
+      "symbol": "phase",
+      "args": [
+        -1,
+        0
+      ],
+      "expected": "open"
+    },
+    {
+      "kind": "call",
+      "module": "state",
+      "symbol": "phase",
+      "args": [
+        30,
+        20
+      ],
+      "expected": "closed"
+    },
+    {
+      "kind": "call",
+      "module": "state",
+      "symbol": "phase",
+      "args": [
+        40,
+        41
+      ],
+      "expected": "open"
+    }
+  ],
+  "reader-handle": [
+    {
+      "kind": "resource",
+      "module": "owner",
+      "symbol": "read_chunk",
+      "args": [
+        "none",
+        18
+      ],
+      "expected": {
+        "events": [
+          "acquire",
+          "work",
+          "release"
+        ],
+        "result": 36,
+        "error": null
+      }
+    },
+    {
+      "kind": "resource",
+      "module": "owner",
+      "symbol": "read_chunk",
+      "args": [
+        "work",
+        -2
+      ],
+      "expected": {
+        "events": [
+          "acquire",
+          "work",
+          "release"
+        ],
+        "result": null,
+        "error": "RuntimeError"
+      }
+    },
+    {
+      "kind": "resource",
+      "module": "owner",
+      "symbol": "read_chunk",
+      "args": [
+        "acquire",
+        8
+      ],
+      "expected": {
+        "events": [
+          "acquire"
+        ],
+        "result": null,
+        "error": "RuntimeError"
+      }
+    },
+    {
+      "kind": "resource",
+      "module": "owner",
+      "symbol": "read_chunk",
+      "args": [
+        "none",
+        0
+      ],
+      "expected": {
+        "events": [
+          "acquire",
+          "work",
+          "release"
+        ],
+        "result": 0,
+        "error": null
+      }
+    }
+  ],
+  "render-ticket": [
+    {
+      "kind": "resource",
+      "module": "owner",
+      "symbol": "render",
+      "args": [
+        "none",
+        9
+      ],
+      "expected": {
+        "events": [
+          "acquire",
+          "work",
+          "mark",
+          "release"
+        ],
+        "result": 18,
+        "error": null
+      }
+    },
+    {
+      "kind": "resource",
+      "module": "owner",
+      "symbol": "render",
+      "args": [
+        "work",
+        10
+      ],
+      "expected": {
+        "events": [
+          "acquire",
+          "work",
+          "release"
+        ],
+        "result": null,
+        "error": "RuntimeError"
+      }
+    },
+    {
+      "kind": "resource",
+      "module": "owner",
+      "symbol": "render",
+      "args": [
+        "acquire",
+        -1
+      ],
+      "expected": {
+        "events": [
+          "acquire"
+        ],
+        "result": null,
+        "error": "RuntimeError"
+      }
+    },
+    {
+      "kind": "resource",
+      "module": "owner",
+      "symbol": "render",
+      "args": [
+        "none",
+        -7
+      ],
+      "expected": {
+        "events": [
+          "acquire",
+          "work",
+          "mark",
+          "release"
+        ],
+        "result": -14,
+        "error": null
+      }
+    }
+  ],
+  "staging-slot": [
+    {
+      "kind": "resource",
+      "module": "owner",
+      "symbol": "write",
+      "args": [
+        "none",
+        11
+      ],
+      "expected": {
+        "events": [
+          "acquire",
+          "work",
+          "release"
+        ],
+        "result": 22,
+        "error": null
+      }
+    },
+    {
+      "kind": "resource",
+      "module": "owner",
+      "symbol": "write",
+      "args": [
+        "work",
+        12
+      ],
+      "expected": {
+        "events": [
+          "acquire",
+          "work",
+          "release"
+        ],
+        "result": null,
+        "error": "RuntimeError"
+      }
+    },
+    {
+      "kind": "resource",
+      "module": "owner",
+      "symbol": "write",
+      "args": [
+        "acquire",
+        13
+      ],
+      "expected": {
+        "events": [
+          "acquire"
+        ],
+        "result": null,
+        "error": "RuntimeError"
+      }
+    },
+    {
+      "kind": "resource",
+      "module": "owner",
+      "symbol": "write",
+      "args": [
+        "none",
+        -1
+      ],
+      "expected": {
+        "events": [
+          "acquire",
+          "work",
+          "release"
+        ],
+        "result": -2,
+        "error": null
+      }
+    }
+  ],
+  "invoice-credit": [
+    {
+      "kind": "call",
+      "module": "transform",
+      "symbol": "balance",
+      "args": [
+        21,
+        9
+      ],
+      "expected": 30
+    },
+    {
+      "kind": "call",
+      "module": "transform",
+      "symbol": "balance",
+      "args": [
+        5,
+        -10
+      ],
+      "expected": -5
+    },
+    {
+      "kind": "call",
+      "module": "transform",
+      "symbol": "balance",
+      "args": [
+        -4,
+        9
+      ],
+      "expected": 5
+    },
+    {
+      "kind": "call",
+      "module": "transform",
+      "symbol": "balance",
+      "args": [
+        3,
+        0
+      ],
+      "expected": 3
+    },
+    {
+      "kind": "call",
+      "module": "transform",
+      "symbol": "balance",
+      "args": [
+        0,
+        0
+      ],
+      "expected": 0
+    }
+  ],
+  "tile-count": [
+    {
+      "kind": "call",
+      "module": "transform",
+      "symbol": "cells",
+      "args": [
+        13,
+        4
+      ],
+      "expected": 52
+    },
+    {
+      "kind": "call",
+      "module": "transform",
+      "symbol": "cells",
+      "args": [
+        0,
+        2
+      ],
+      "expected": 0
+    },
+    {
+      "kind": "call",
+      "module": "transform",
+      "symbol": "cells",
+      "args": [
+        15,
+        6
+      ],
+      "expected": 90
+    },
+    {
+      "kind": "call",
+      "module": "transform",
+      "symbol": "cells",
+      "args": [
+        1,
+        7
+      ],
+      "expected": 7
+    },
+    {
+      "kind": "call",
+      "module": "transform",
+      "symbol": "cells",
+      "args": [
+        23,
+        2
+      ],
+      "expected": 46
+    }
+  ],
+  "stock-debit": [
+    {
+      "kind": "call",
+      "module": "transform",
+      "symbol": "remaining",
+      "args": [
+        6,
+        0
+      ],
+      "expected": 6
+    },
+    {
+      "kind": "call",
+      "module": "transform",
+      "symbol": "remaining",
+      "args": [
+        13,
+        3
+      ],
+      "expected": 10
+    },
+    {
+      "kind": "call",
+      "module": "transform",
+      "symbol": "remaining",
+      "args": [
+        -5,
+        -6
+      ],
+      "expected": 1
+    },
+    {
+      "kind": "call",
+      "module": "transform",
+      "symbol": "remaining",
+      "args": [
+        1,
+        8
+      ],
+      "expected": -7
+    },
+    {
+      "kind": "call",
+      "module": "transform",
+      "symbol": "remaining",
+      "args": [
+        30,
+        7
+      ],
+      "expected": 23
+    }
+  ],
+  "wire-offset": [
+    {
+      "kind": "call",
+      "module": "producer",
+      "symbol": "pack",
+      "args": [
+        7,
+        4
+      ],
+      "expected": 11
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        11,
+        4
+      ],
+      "expected": 7
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "roundtrip",
+      "args": [
+        7,
+        4
+      ],
+      "expected": 7
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        7,
+        4
+      ],
+      "expected": 3
+    },
+    {
+      "kind": "call",
+      "module": "producer",
+      "symbol": "pack",
+      "args": [
+        -2,
+        5
+      ],
+      "expected": 3
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        3,
+        5
+      ],
+      "expected": -2
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "roundtrip",
+      "args": [
+        -2,
+        5
+      ],
+      "expected": -2
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        -2,
+        5
+      ],
+      "expected": -7
+    },
+    {
+      "kind": "call",
+      "module": "producer",
+      "symbol": "pack",
+      "args": [
+        0,
+        7
+      ],
+      "expected": 7
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        7,
+        7
+      ],
+      "expected": 0
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "roundtrip",
+      "args": [
+        0,
+        7
+      ],
+      "expected": 0
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        0,
+        7
+      ],
+      "expected": -7
+    },
+    {
+      "kind": "call",
+      "module": "producer",
+      "symbol": "pack",
+      "args": [
+        11,
+        1
+      ],
+      "expected": 12
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        12,
+        1
+      ],
+      "expected": 11
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "roundtrip",
+      "args": [
+        11,
+        1
+      ],
+      "expected": 11
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        11,
+        1
+      ],
+      "expected": 10
+    }
+  ],
+  "packet-scale": [
+    {
+      "kind": "call",
+      "module": "producer",
+      "symbol": "pack",
+      "args": [
+        7,
+        4
+      ],
+      "expected": 28
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        28,
+        4
+      ],
+      "expected": 7
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "roundtrip",
+      "args": [
+        7,
+        4
+      ],
+      "expected": 7
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        7,
+        4
+      ],
+      "expected": 1
+    },
+    {
+      "kind": "call",
+      "module": "producer",
+      "symbol": "pack",
+      "args": [
+        0,
+        3
+      ],
+      "expected": 0
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        0,
+        3
+      ],
+      "expected": 0
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "roundtrip",
+      "args": [
+        0,
+        3
+      ],
+      "expected": 0
+    },
+    {
+      "kind": "call",
+      "module": "producer",
+      "symbol": "pack",
+      "args": [
+        11,
+        5
+      ],
+      "expected": 55
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        55,
+        5
+      ],
+      "expected": 11
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "roundtrip",
+      "args": [
+        11,
+        5
+      ],
+      "expected": 11
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        11,
+        5
+      ],
+      "expected": 2
+    },
+    {
+      "kind": "call",
+      "module": "producer",
+      "symbol": "pack",
+      "args": [
+        20,
+        7
+      ],
+      "expected": 140
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        140,
+        7
+      ],
+      "expected": 20
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "roundtrip",
+      "args": [
+        20,
+        7
+      ],
+      "expected": 20
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        20,
+        7
+      ],
+      "expected": 2
+    }
+  ],
+  "ledger-shift": [
+    {
+      "kind": "call",
+      "module": "producer",
+      "symbol": "pack",
+      "args": [
+        12,
+        2
+      ],
+      "expected": 10
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        10,
+        2
+      ],
+      "expected": 12
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "roundtrip",
+      "args": [
+        12,
+        2
+      ],
+      "expected": 12
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        12,
+        2
+      ],
+      "expected": 14
+    },
+    {
+      "kind": "call",
+      "module": "producer",
+      "symbol": "pack",
+      "args": [
+        -3,
+        4
+      ],
+      "expected": -7
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        -7,
+        4
+      ],
+      "expected": -3
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "roundtrip",
+      "args": [
+        -3,
+        4
+      ],
+      "expected": -3
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        -3,
+        4
+      ],
+      "expected": 1
+    },
+    {
+      "kind": "call",
+      "module": "producer",
+      "symbol": "pack",
+      "args": [
+        0,
+        7
+      ],
+      "expected": -7
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        -7,
+        7
+      ],
+      "expected": 0
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "roundtrip",
+      "args": [
+        0,
+        7
+      ],
+      "expected": 0
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        0,
+        7
+      ],
+      "expected": 7
+    },
+    {
+      "kind": "call",
+      "module": "producer",
+      "symbol": "pack",
+      "args": [
+        19,
+        5
+      ],
+      "expected": 14
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        14,
+        5
+      ],
+      "expected": 19
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "roundtrip",
+      "args": [
+        19,
+        5
+      ],
+      "expected": 19
+    },
+    {
+      "kind": "call",
+      "module": "consumer",
+      "symbol": "unpack",
+      "args": [
+        19,
+        5
+      ],
+      "expected": 24
+    }
+  ]
+}

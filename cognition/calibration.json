@@ -1,0 +1,431 @@
+[
+  {
+    "id": "cal-dock",
+    "family": "lifecycle",
+    "category": "seeded-disposable",
+    "files": {
+      "state.py": "def admit(level, limit):\n    return level > limit\n"
+    },
+    "entry": [
+      "state.py",
+      "admit"
+    ],
+    "goal": "At capacity admit; below capacity do not.",
+    "public": [
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "admit",
+        "args": [
+          2,
+          2
+        ],
+        "expected": true
+      },
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "admit",
+        "args": [
+          1,
+          2
+        ],
+        "expected": false
+      },
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "admit",
+        "args": [
+          3,
+          2
+        ],
+        "expected": true
+      }
+    ],
+    "validation": [
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "admit",
+        "args": [
+          9,
+          9
+        ],
+        "expected": true
+      },
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "admit",
+        "args": [
+          -3,
+          -2
+        ],
+        "expected": false
+      },
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "admit",
+        "args": [
+          4,
+          -2
+        ],
+        "expected": true
+      }
+    ]
+  },
+  {
+    "id": "cal-lease",
+    "family": "lifecycle",
+    "category": "seeded-disposable",
+    "files": {
+      "state.py": "def active(age, expiry):\n    if age <= expiry:\n        return 'live'\n    return 'expired'\n"
+    },
+    "entry": [
+      "state.py",
+      "active"
+    ],
+    "goal": "Expiry is exclusive; at expiry report expired.",
+    "public": [
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "active",
+        "args": [
+          3,
+          3
+        ],
+        "expected": "expired"
+      },
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "active",
+        "args": [
+          2,
+          3
+        ],
+        "expected": "live"
+      },
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "active",
+        "args": [
+          4,
+          3
+        ],
+        "expected": "expired"
+      }
+    ],
+    "validation": [
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "active",
+        "args": [
+          0,
+          0
+        ],
+        "expected": "expired"
+      },
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "active",
+        "args": [
+          7,
+          8
+        ],
+        "expected": "live"
+      },
+      {
+        "kind": "call",
+        "module": "state",
+        "symbol": "active",
+        "args": [
+          19,
+          12
+        ],
+        "expected": "expired"
+      }
+    ]
+  },
+  {
+    "id": "cal-connection",
+    "family": "resource",
+    "category": "seeded-disposable",
+    "files": {
+      "owner.py": "def transmit(link, mode, number):\n    link.acquire()\n    output = link.work(number)\n    link.release()\n    return output\n"
+    },
+    "entry": [
+      "owner.py",
+      "transmit"
+    ],
+    "goal": "An acquired link is released on success or failed work, never when acquisition fails.",
+    "public": [
+      {
+        "kind": "resource",
+        "module": "owner",
+        "symbol": "transmit",
+        "args": [
+          "none",
+          3
+        ],
+        "expected": {
+          "events": [
+            "acquire",
+            "work",
+            "release"
+          ],
+          "result": 6,
+          "error": null
+        }
+      },
+      {
+        "kind": "resource",
+        "module": "owner",
+        "symbol": "transmit",
+        "args": [
+          "work",
+          3
+        ],
+        "expected": {
+          "events": [
+            "acquire",
+            "work",
+            "release"
+          ],
+          "result": null,
+          "error": "RuntimeError"
+        }
+      },
+      {
+        "kind": "resource",
+        "module": "owner",
+        "symbol": "transmit",
+        "args": [
+          "acquire",
+          3
+        ],
+        "expected": {
+          "events": [
+            "acquire"
+          ],
+          "result": null,
+          "error": "RuntimeError"
+        }
+      }
+    ],
+    "validation": [
+      {
+        "kind": "resource",
+        "module": "owner",
+        "symbol": "transmit",
+        "args": [
+          "none",
+          19
+        ],
+        "expected": {
+          "events": [
+            "acquire",
+            "work",
+            "release"
+          ],
+          "result": 38,
+          "error": null
+        }
+      },
+      {
+        "kind": "resource",
+        "module": "owner",
+        "symbol": "transmit",
+        "args": [
+          "work",
+          21
+        ],
+        "expected": {
+          "events": [
+            "acquire",
+            "work",
+            "release"
+          ],
+          "result": null,
+          "error": "RuntimeError"
+        }
+      },
+      {
+        "kind": "resource",
+        "module": "owner",
+        "symbol": "transmit",
+        "args": [
+          "acquire",
+          0
+        ],
+        "expected": {
+          "events": [
+            "acquire"
+          ],
+          "result": null,
+          "error": "RuntimeError"
+        }
+      }
+    ]
+  },
+  {
+    "id": "cal-offset",
+    "family": "data",
+    "category": "seeded-disposable",
+    "files": {
+      "transform.py": "def total(base, delta):\n    return base - delta\n"
+    },
+    "entry": [
+      "transform.py",
+      "total"
+    ],
+    "goal": "Apply the signed increment to the base.",
+    "public": [
+      {
+        "kind": "call",
+        "module": "transform",
+        "symbol": "total",
+        "args": [
+          3,
+          2
+        ],
+        "expected": 5
+      },
+      {
+        "kind": "call",
+        "module": "transform",
+        "symbol": "total",
+        "args": [
+          7,
+          -2
+        ],
+        "expected": 5
+      },
+      {
+        "kind": "call",
+        "module": "transform",
+        "symbol": "total",
+        "args": [
+          0,
+          4
+        ],
+        "expected": 4
+      }
+    ],
+    "validation": [
+      {
+        "kind": "call",
+        "module": "transform",
+        "symbol": "total",
+        "args": [
+          19,
+          6
+        ],
+        "expected": 25
+      },
+      {
+        "kind": "call",
+        "module": "transform",
+        "symbol": "total",
+        "args": [
+          -12,
+          4
+        ],
+        "expected": -8
+      },
+      {
+        "kind": "call",
+        "module": "transform",
+        "symbol": "total",
+        "args": [
+          3,
+          -11
+        ],
+        "expected": -8
+      }
+    ]
+  },
+  {
+    "id": "cal-volume",
+    "family": "data",
+    "category": "seeded-disposable",
+    "files": {
+      "transform.py": "def volume(groups, each):\n    return groups // each\n"
+    },
+    "entry": [
+      "transform.py",
+      "volume"
+    ],
+    "goal": "Return the total number of items in groups of equal size.",
+    "public": [
+      {
+        "kind": "call",
+        "module": "transform",
+        "symbol": "volume",
+        "args": [
+          6,
+          3
+        ],
+        "expected": 18
+      },
+      {
+        "kind": "call",
+        "module": "transform",
+        "symbol": "volume",
+        "args": [
+          9,
+          2
+        ],
+        "expected": 18
+      },
+      {
+        "kind": "call",
+        "module": "transform",
+        "symbol": "volume",
+        "args": [
+          1,
+          4
+        ],
+        "expected": 4
+      }
+    ],
+    "validation": [
+      {
+        "kind": "call",
+        "module": "transform",
+        "symbol": "volume",
+        "args": [
+          11,
+          7
+        ],
+        "expected": 77
+      },
+      {
+        "kind": "call",
+        "module": "transform",
+        "symbol": "volume",
+        "args": [
+          13,
+          2
+        ],
+        "expected": 26
+      },
+      {
+        "kind": "call",
+        "module": "transform",
+        "symbol": "volume",
+        "args": [
+          0,
+          3
+        ],
+        "expected": 0
+      }
+    ]
+  }
+]
