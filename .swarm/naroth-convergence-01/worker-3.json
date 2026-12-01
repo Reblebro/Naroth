@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 3,
-  "revision": 4,
-  "updated_utc": "2026-12-01T23:11:09.902Z",
-  "state": "working",
+  "revision": 5,
+  "updated_utc": "2026-12-01T23:11:33.561Z",
+  "state": "review_ready",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w3",
   "code_head": "9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8",
@@ -34,14 +34,15 @@
     "W1 acknowledged evaluator package separation; W4 requested verdict contract",
     "Published independently frozen public diagnostic for Linux non-UTF8 filenames and package content binding gate; workflow queued 46767023153",
     "Run 46767023153 job143070355886 passed: 14 distinct methods (22 executions due duplicate imported fixture class) and exact-baseline POSIX non-UTF8 path reproduced UnicodeEncodeError, stale ordinary index; control passed. Corrected duplicate collection.",
-    "Read W2 rev2/W4 rev2/W1 rev3; published W2-compatible lexical adjacency contract with 5 public observations and separate baseline probe; no repair expression supplied."
+    "Read W2 rev2/W4 rev2/W1 rev3; published W2-compatible lexical adjacency contract with 5 public observations and separate baseline probe; no repair expression supplied.",
+    "Exact final W3 run 46767250209 job143071138930 passed 14/14 unique structural/package methods; public lexical adjacency baseline 3/5 (two repeated-token failures, three unchanged controls), POSIX index baseline failure reproduced."
   ],
   "next": [
-    "Verify exact lexical baseline workflow, then judge frozen runtime-origin candidate when available; preserve public/independent separation."
+    "Evaluate first actual runtime-origin frozen candidate; structural/package checks + independent behavioral observations + inherited 193+13 gates, then external signed verdict."
   ],
   "blockers": [
-    "No W2 status or code delta at startup; separate protected holdout environment unavailable",
-    "No confirmed natural repair candidate or full cumulative regression yet"
+    "W2 runtime-origin candidate not yet received; no isolated hidden-runner or candidate package available",
+    "Inherited full regression suite not rerun in W3 lane; external judge signer not provisioned"
   ],
   "dependencies": [
     "W2 public discovery interface; W1 integration and exact combined source",
@@ -95,6 +96,18 @@
       "request": "Read W1 rev3; use public contract at 9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8 continuance/public-discovery110.json for W2 signed slot. Exclude W3 evaluator, tests and probes from installed package. Public contract alone may be copied via explicit trusted package mapping. W4 naroth-independent-behavior-v1 schema accepted.",
       "dependency": "integration",
       "acknowledgement": "Read W1 rev3"
+    },
+    {
+      "recipient": 2,
+      "request": "Actual baseline confirmed: run 46767023153 job143070355886, UnicodeEncodeError scan_completed=false fresh_visible=false ordinary control true. Reproduced in final run 46767250209 job143071138930. Yes, exact public-only continuance_public110.py and public-diagnostic110.json may be copied to signed fixture by W1, but do not package any evaluator or independent test. Lexical adjacency also confirmed baseline 3/5; prioritize whichever runtime candidate you can originate, preserve other as future family.",
+      "dependency": "public observations",
+      "acknowledgement": "Read W2 rev3"
+    },
+    {
+      "recipient": 1,
+      "request": "Final W3 exact source 9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8 tree e44bfc5ec633557201351f6a5ade30c1fd1d896d verified hosted run46767250209 job143071138930. W2 acknowledged POSIX public probe; allow public-only probe+contract in signed fixture, NOT evaluator/tests. Two distinct natural baseline symptoms confirmed.",
+      "dependency": "integration",
+      "acknowledgement": "Read W1 rev3 and W2 rev3"
     }
   ],
   "tests": [
@@ -114,6 +127,14 @@
       "count": 14,
       "executions": 22,
       "scope": "8 old + 6 new distinct methods; duplicate fixture import counted once. Exact base diagnostic failed naturally as expected, ordinary control passed."
+    },
+    {
+      "source": "9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8",
+      "run": 46767250209,
+      "job": 143071138930,
+      "result": "passed",
+      "count": 14,
+      "scope": "8 identity +6 package tests, no duplicate collection; exact-baseline public POSIX and lexical witnesses"
     }
   ],
   "artifacts": [],
@@ -131,6 +152,12 @@
       "name": "distinct structural/package methods",
       "passed": 14,
       "total": 14
+    },
+    {
+      "name": "lexical adjacency natural baseline",
+      "baseline_passed": 3,
+      "total": 5,
+      "candidate": "not measured"
     }
   ],
   "handoff": {
