@@ -1,0 +1,545 @@
+#!/usr/bin/env python3
+"""Seth.iOS local-only PWA bridge. No untrusted command execution or remote inference."""
+from __future__ import annotations
+
+import argparse
+from collections import deque
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import re
+import stat
+import subprocess
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from mimetypes import guess_type
+from urllib.parse import urlsplit, parse_qs
+from monitor import Monitor
+
+ROOT = Path(__file__).resolve().parent
+def detect_repo():
+    """Locate installed Seth without taking a path from an untrusted request."""
+    explicit = os.environ.get("SETH_IOS_REPO")
+    if explicit:
+        return Path(explicit).expanduser().resolve()
+    for directory in (ROOT.parent, Path.home() / "Seth-Code", Path.home() / "Seth"):
+        if (directory / "native_chat_adapter.py").is_file():
+            return directory.resolve()
+    return ROOT.parent
+
+
+REPO = detect_repo()
+REPORT_DIR = Path(os.environ.get("SETH_IOS_REPORT_DIR", "~/Dropbox/Seth-Bridge")).expanduser()
+PROJECT_FILES = {"anubis": "anubis.json", "scale": "scale.json", "scale-build": "scale-build.json"}
+PROJECT_FORMATS = {"anubis": "seth-report-bridge-v1", "scale": "seth-report-bridge-v1", "scale-build": "seth-build-report-v1"}
+PROJECT_FIELDS = ("lines", "bytes", "matched_lines", "recognized_lines", "low_address_faults", "native_frame_count", "omitted_events", "reported_exit_code")
+METRIC_LOCK = threading.Lock()
+METRICS = deque(maxlen=120)
+EVENT_LOCK = threading.Lock()
+EVENTS = deque(maxlen=80)
+EVENT_FINGERPRINTS = {}
+EVENT_SEQUENCE = 0
+MAX_BODY = 16 * 1024
+STARTED = time.monotonic()
+VERSION = "0.3.0"
+MONITOR = None
+STATUS_CACHE_LOCK = threading.Lock()
+STATUS_CACHE = {"at": 0, "value": None}
+ALLOWED_CLIENT_EVENTS = {"visible", "hidden", "online", "offline", "update-check", "update-ready", "update-applied", "slow-link", "app-error"}
+CLIENT_EVENTS = deque(maxlen=100)
+CLIENT_EVENT_LOCK = threading.Lock()
+LAST_CLIENT_EVENT = {}
+STATIC = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/style.css": "style.css", "/sw.js": "sw.js", "/manifest.webmanifest": "manifest.webmanifest", "/icon.svg": "icon.svg", "/icon-192.png": "icon-192.png", "/icon-512.png": "icon-512.png"}
+CPU_LOCK = threading.Lock()
+CPU_PREV = None
+CHAT_LOCK = threading.Lock()
+
+
+def token_file():
+    return Path(os.environ.get("SETH_IOS_TOKEN_FILE", "~/.config/seth-ios/token")).expanduser()
+
+
+def get_token():
+    env = os.environ.get("SETH_IOS_TOKEN")
+    if env:
+        if len(env) < 24:
+            raise ValueError("SETH_IOS_TOKEN must contain at least 24 characters")
+        return env
+    path = token_file()
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    # Exclusive creation prevents accidental token rotation during concurrent startup.
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        pass
+    else:
+        with os.fdopen(fd, "w") as f:
+            f.write(secrets.token_urlsafe(32) + "\n")
+    if path.is_symlink() or path.stat().st_mode & 0o077:
+        raise ValueError("token file permissions must be private (0600), and not a symlink")
+    value = path.read_text().strip()
+    if len(value) < 24:
+        raise ValueError("stored token is invalid")
+    return value
+
+
+def load_json(path: Path):
+    """Only allowlisted, bounded fields from a safe regular-file open."""
+    try:
+        raw, _ = bounded_document(path)
+        safe = {}
+        for field in ("state", "version", "installed_baseline", "announced_version", "status",
+                      "activated", "success", "passed", "failed", "checked_at", "last_checked"):
+            value = raw.get(field)
+            if type(value) in (int, float, bool):
+                safe[field] = value
+            elif type(value) is str and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9 _.:-]{0,59}', value):
+                safe[field] = value
+        return safe or {"present": True}
+    except (OSError, ValueError, UnicodeError, TypeError):
+        return None
+
+
+def bounded_document(path: Path, limit=128 * 1024):
+    """Open a small, regular file only, refusing symlinks and special files."""
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+    with os.fdopen(fd, "rb") as handle:
+        info = os.fstat(handle.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
+            raise ValueError("report not a bounded regular file")
+        raw = handle.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError("report exceeds limit")
+    document = json.loads(raw)
+    if type(document) is not dict:
+        raise ValueError("unexpected report type")
+    return document, info.st_mtime
+
+
+def bounded_int(value, max_value=2**31 - 1):
+    return value if type(value) is int and 0 <= value <= max_value else None
+
+
+def project_summary(project, folder=None, now=None):
+    """Read only selected report bridge fields, never raw log excerpts or paths."""
+    if project not in PROJECT_FILES:
+        raise ValueError("unknown project")
+    folder = REPORT_DIR if folder is None else Path(folder)
+    now = time.time() if now is None else now
+    try:
+        report, modified = bounded_document(folder / PROJECT_FILES[project])
+        if report.get("format") != PROJECT_FORMATS[project] or report.get("project") != project:
+            raise ValueError("incorrect report identity")
+        age = max(0, int(now-modified))
+        result = {"present": True, "updated_at": int(modified), "age_seconds": age,
+                  "freshness": "recent" if age <= 7200 else "stale"}
+        repo = report.get("repository")
+        if type(repo) is dict:
+            sha = repo.get("head")
+            if type(sha) is str and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", sha):
+                result["revision"] = sha[:10]
+        diag = report.get("diagnostics")
+        if type(diag) is dict:
+            fields = {k: bounded_int(diag[k]) for k in PROJECT_FIELDS if k in diag}
+            result["metrics"] = {k:v for k,v in fields.items() if v is not None}
+            kinds = diag.get("kinds")
+            if type(kinds) is dict:
+                allowed = {"error", "exception", "missing_dependency", "signal", "unavailable", "unimplemented", "fatal error", "warning", "note", "linker"}
+                result["kinds"] = {k:n for k,v in kinds.items() if k in allowed if (n := bounded_int(v)) is not None}
+        code = bounded_int(report.get("reported_exit_code"), 255)
+        if code is not None:
+            result["metrics"] = {**result.get("metrics", {}), "reported_exit_code": code}
+        return result
+    except (OSError, ValueError, UnicodeError, TypeError, RecursionError):
+        return {"present": False, "freshness": "unavailable"}
+
+
+def receipt_summary(folder=None, now=None):
+    folder = REPORT_DIR if folder is None else Path(folder)
+    now = time.time() if now is None else now
+    try:
+        doc, modified = bounded_document(folder / "mailbox-receipt.json")
+        if doc.get("format") != "seth-receipt-v1" or type(doc.get("replies")) is not list:
+            raise ValueError("unexpected receipt format")
+        statuses = {}
+        for entry in doc["replies"][:16]:
+            if type(entry) is not dict:
+                continue
+            status = entry.get("status")
+            if status in ("ok", "missing", "unavailable", "received_not_interpreted"):
+                statuses[status] = statuses.get(status, 0)+1
+        age = max(0, int(now-modified))
+        return {"present": True, "updated_at": int(modified), "age_seconds":age,
+                "freshness":"recent" if age <= 7200 else "stale",
+                "requests":sum(statuses.values()), "statuses":statuses}
+    except (OSError, ValueError, UnicodeError, TypeError, RecursionError):
+        return {"present": False, "freshness":"unavailable"}
+
+
+def snapshot_event(source, body, label=None):
+    """Track safe changes observed through API polls; no untrusted text is kept."""
+    global EVENT_SEQUENCE
+    stable = {k:body.get(k) for k in ("present", "state", "status", "version", "installed_baseline", "announced_version", "activated", "success", "passed", "failed", "updated_at", "revision", "metrics", "kinds", "statuses") if k in body}
+    digest = hashlib.sha256(json.dumps(stable, sort_keys=True).encode()).hexdigest()
+    with EVENT_LOCK:
+        previous = EVENT_FINGERPRINTS.get(source)
+        if previous == digest:
+            return
+        EVENT_FINGERPRINTS[source] = digest
+        EVENT_SEQUENCE += 1
+        kind = "first observed" if previous is None else "changed"
+        if body.get("present") is False:
+            kind = "unavailable" if previous is not None else "not found"
+        EVENTS.appendleft({"id":EVENT_SEQUENCE, "timestamp":int(time.time()), "source":source,
+                           "kind":kind, "detail":label or (str(body.get("status") or body.get("state") or body.get("freshness") or "updated")[:50])})
+
+
+def projects_snapshot():
+    projects = {key:project_summary(key) for key in PROJECT_FILES}
+    projects["mailbox"] = receipt_summary()
+    for name, payload in projects.items():
+        snapshot_event("project:"+name, payload, payload.get("freshness"))
+    return {"projects":projects, "scope":"Selected local project reports only; not live build or model activity", "time":int(time.time())}
+
+
+def diagnostics_snapshot():
+    home = Path.home()
+    records = {"updater":load_json(home / ".local/share/seth-updates/status.json"),
+               "verification":load_json(home / ".local/share/seth-updates/verification.json"),
+               "activation":load_json(REPO / "collaboration/runtime-activation.json")}
+    for name, report in records.items():
+        snapshot_event("system:"+name, report or {"present":False})
+    return {"scope":"Selected structured summary records only; no raw logs", **records, "time":int(time.time())}
+
+
+def record_telemetry(cpu, ram, video, stamp):
+    with METRIC_LOCK:
+        if not METRICS or stamp - METRICS[-1]["time"] >= 2:
+            METRICS.append({"time":stamp, "cpu":cpu,
+                            "ram":ram.get("percent") if ram else None,
+                            "gpu":video.get("percent") if video else None})
+
+
+def telemetry_history():
+    with METRIC_LOCK:
+        return {"points":list(METRICS), "scope":"Samples collected only while clients request live overview"}
+
+
+def monitor_sample(query_gpu=True):
+    return cpu_percent(), memory(), gpu() if query_gpu else None
+
+
+def monitor_reports():
+    projects_snapshot()
+    diagnostics_snapshot()
+
+
+def monitor_events():
+    with EVENT_LOCK:
+        return list(EVENTS)
+
+
+def live_overview():
+    if MONITOR is not None:
+        data = MONITOR.snapshot()
+        entry = data['sample'] or {'cpu_percent':None,'memory':None,'gpu':None,'time':None}
+        collecting = data['collection']
+    else:
+        # Unit tests or manual embedding without a started background collector.
+        cpu, ram, video = monitor_sample()
+        entry = {'cpu_percent':cpu,'memory':ram,'gpu':video,'time':int(time.time())}
+        collecting = {'mode':'on demand','last_sample_at':entry['time']}
+    return {'version':VERSION, 'uptime_seconds':round(time.monotonic()-STARTED),
+            **entry, 'chat':cached_chat_status(), 'host':'Seth.main host',
+            'device_scope':'Host diagnostics; not iPhone system diagnostics',
+            'collection':collecting}
+
+
+def cached_chat_status():
+    with STATUS_CACHE_LOCK:
+        if STATUS_CACHE['value'] is not None and time.monotonic()-STATUS_CACHE['at'] < 60:
+            return STATUS_CACHE['value']
+        value = chat_status()
+        STATUS_CACHE.update(at=time.monotonic(),value=value)
+        return value
+
+
+def client_event(name):
+    if type(name) is not str or name not in ALLOWED_CLIENT_EVENTS:
+        raise ValueError('invalid event')
+    now = int(time.time())
+    with CLIENT_EVENT_LOCK:
+        # No IDs, IPs, messages, user agents, stack traces or fingerprinting details.
+        if now-LAST_CLIENT_EVENT.get(name,0) < 10:
+            return False
+        LAST_CLIENT_EVENT[name] = now
+        CLIENT_EVENTS.appendleft({'timestamp':now, 'source':'phone:web', 'kind':name})
+    if MONITOR is not None:
+        try: MONITOR.append_event('phone:web',name)
+        except (OSError, RuntimeError, ValueError): pass
+    return True
+
+
+def cpu_percent():
+    global CPU_PREV
+    try:
+        fields = Path("/proc/stat").read_text().splitlines()[0].split()[1:9]
+        values = [int(v) for v in fields]
+        total, idle = sum(values), values[3] + values[4]
+        with CPU_LOCK:
+            prior = CPU_PREV
+            CPU_PREV = (total, idle)
+        if prior is None or total <= prior[0]:
+            return None
+        return round(max(0.0, min(100.0, 100 * (1 - (idle-prior[1])/(total-prior[0])))), 1)
+    except (OSError, ValueError, IndexError, ZeroDivisionError):
+        return None
+
+
+def memory():
+    try:
+        data = {}
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            key, rest = line.split(":", 1)
+            if key in {"MemTotal", "MemAvailable"}:
+                data[key] = int(rest.strip().split()[0]) * 1024
+        total = data["MemTotal"]
+        used = total-data["MemAvailable"]
+        return {"used_gib": round(used/2**30, 2), "total_gib": round(total/2**30, 2), "percent": round(100*used/total, 1)}
+    except (OSError, KeyError, ValueError, ZeroDivisionError):
+        return None
+
+
+def gpu():
+    try:
+        result = subprocess.run(["nvidia-smi", "--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu", "--format=csv,noheader,nounits"],
+                                capture_output=True, text=True, timeout=2, check=False)
+        if result.returncode:
+            return None
+        fields = result.stdout.splitlines()[0].split(",")
+        load, used, total, temp = [int(s.strip()) for s in fields[:4]]
+        return {"percent": load, "vram_used_mib": used, "vram_total_mib": total, "temp_c": temp}
+    except (OSError, subprocess.TimeoutExpired, IndexError, ValueError):
+        return None
+
+
+def chat_module(name):
+    if name not in ("native_chat_adapter", "exploration_chat"):
+        return None
+    if str(REPO) not in sys.path:
+        sys.path.insert(0, str(REPO))
+    try:
+        return __import__(name)
+    except (ImportError, OSError, RuntimeError, SyntaxError):
+        return None
+
+
+def chat_status():
+    native = chat_module("native_chat_adapter")
+    ollama = chat_module("exploration_chat")
+    status = {"native": {"available": False, "model": "seth-native-experimental"},
+              "ollama": {"available": False, "model": None}}
+    if native:
+        try:
+            s = native.status()
+            status["native"] = {"available": bool(s.get("available")), "model": str(s.get("model", "native"))[:100], "scope": str(s.get("scope", ""))[:160]}
+        except Exception:
+            pass
+    if ollama:
+        try:
+            s = ollama.status()
+            status["ollama"] = {"available": bool(s.get("available")), "model": s.get("model"), "state": s.get("state")}
+        except Exception:
+            pass
+    return status
+
+
+def respond_chat(req):
+    if type(req) is not dict:
+        raise ValueError("expected JSON object")
+    message = req.get("message")
+    mode = req.get("mode", "native")
+    history = req.get("history", [])
+    if not isinstance(message, str) or not message.strip() or len(message.encode("utf-8")) > 4096:
+        raise ValueError("message must be 1 to 4096 UTF-8 bytes")
+    if mode not in ("native", "chat", "explore", "challenge"):
+        raise ValueError("unknown mode")
+    if type(history) is not list or len(history) > 12:
+        raise ValueError("invalid history")
+    total = len(message.encode("utf-8"))
+    for item in history:
+        if type(item) is not dict or set(item.keys()) != {"role", "content"} or item["role"] not in ("user", "assistant") or not isinstance(item["content"], str):
+            raise ValueError("invalid history entry")
+        total += len(item["content"].encode("utf-8"))
+        if total > 12288:
+            raise ValueError("conversation too large")
+    if not CHAT_LOCK.acquire(blocking=False):
+        return {"status": "busy", "answer": "Seth is already working on another message.", "engine": "none"}
+    try:
+        if mode == "native":
+            mod = chat_module("native_chat_adapter")
+            if mod is None:
+                return {"status": "unavailable", "answer": "Native Seth adapter is not installed here.", "engine": "native"}
+            raw = mod.reply(message)
+            return {"engine": "native", "model": raw.get("model"), "status": raw.get("status", "unknown"), "answer": str(raw.get("answer", ""))[:32000], "verified": False}
+        mod = chat_module("exploration_chat")
+        if mod is None:
+            return {"status": "unavailable", "answer": "The conversational engine is not installed here.", "engine": "ollama"}
+        raw = mod.reply(message, history=history, mode=mode)
+        return {"engine": "ollama", "model": raw.get("model"), "status": raw.get("status", "unknown"), "answer": str(raw.get("answer", ""))[:32000], "verified": False}
+    except Exception:
+        return {"status": "error", "answer": "Seth encountered an internal inference error.", "engine": "native" if mode == "native" else "ollama"}
+    finally:
+        CHAT_LOCK.release()
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server_version = "Seth-iOS/0.3"
+
+    def log_message(self, fmt, *args):
+        # Never print authorization tokens, URL query strings or message contents.
+        pass
+
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(10)
+
+    def send_bytes(self, code, data, mime, cache="no-store"):
+        self.send_response(code)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", cache)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def send_json(self, code, obj):
+        self.send_bytes(code, json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode(), "application/json; charset=utf-8")
+
+    def authorized(self):
+        auth = self.headers.get("Authorization", "")
+        expected = "Bearer " + self.server.auth_token
+        return len(auth) <= 256 and secrets.compare_digest(auth, expected)
+
+    def safe_origin(self):
+        origin = self.headers.get("Origin")
+        if not origin:
+            return True  # Authorization header is non-simple; browser won't attach it cross-site.
+        return origin == "http://" + self.headers.get("Host", "") or origin == "https://" + self.headers.get("Host", "")
+
+    def do_GET(self):
+        parsed = urlsplit(self.path)
+        path = parsed.path
+        if path == '/api/healthz':
+            return self.send_json(200, {'status':'ok','version':VERSION})
+        if path in STATIC:
+            file = ROOT / STATIC[path]
+            try:
+                body = file.read_bytes()
+            except OSError:
+                return self.send_json(404, {"error": "asset missing"})
+            mime = "application/manifest+json" if path.endswith("webmanifest") else guess_type(file.name)[0] or "application/octet-stream"
+            cache = "no-store" if path in ("/", "/index.html", "/sw.js", "/app.js", "/style.css") else "public, max-age=86400"
+            return self.send_bytes(200, body, mime, cache)
+        if path not in ("/api/overview", "/api/diagnostics", "/api/version", "/api/projects", "/api/events", "/api/telemetry", "/api/snapshot", "/api/update"):
+            return self.send_json(404, {"error": "not found"})
+        if not self.authorized():
+            return self.send_json(401, {"error": "pairing token required"})
+        if path == "/api/version":
+            return self.send_json(200, {"version": VERSION, "build": "seth-ios-v0.3", "update_channel":"GitHub via local updater"})
+        if path == "/api/overview":
+            return self.send_json(200, live_overview())
+        if path == "/api/telemetry":
+            query = parse_qs(parsed.query)
+            hours = query.get('hours',['24'])[0]
+            if hours not in ('1','3','6','12','24'):
+                return self.send_json(400, {'error':'unsupported range'})
+            return self.send_json(200, MONITOR.history(int(hours)) if MONITOR else telemetry_history())
+        if path == "/api/projects":
+            return self.send_json(200, projects_snapshot())
+        if path == "/api/diagnostics":
+            return self.send_json(200, diagnostics_snapshot())
+        if path == "/api/update":
+            return self.send_json(200, {'installed':VERSION,'deployment':load_json(Path.home()/'.local/share/seth-ios/updates/status.json'),
+                            'auto_update':'systemd timer (if installed)', 'app_shell':'service worker (on open)'})
+        if path == '/api/snapshot':
+            overview = live_overview()
+            diagnostics = diagnostics_snapshot()
+            projects = projects_snapshot()
+            telemetry = MONITOR.history(1) if MONITOR else telemetry_history()
+            with EVENT_LOCK:
+                recent = list(EVENTS)
+            return self.send_json(200, {'overview':overview,'diagnostics':diagnostics,'projects':projects,
+                                       'telemetry':telemetry,'events':{'events':recent[:30]},
+                                       'update':{'installed':VERSION,'deployment':load_json(Path.home()/'.local/share/seth-ios/updates/status.json')},
+                                       'time':int(time.time())})
+        with EVENT_LOCK:
+            recent = list(EVENTS)
+        with CLIENT_EVENT_LOCK:
+            clients = list(CLIENT_EVENTS)
+        stored = MONITOR.recent_events(30) if MONITOR else []
+        return self.send_json(200, {"events":(clients+recent+stored)[:60],
+              "scope":"Recent structured observations; no messages, private paths or sensitive phone data"})
+
+    def do_POST(self):
+        path = urlsplit(self.path).path
+        if path not in ("/api/chat", "/api/client-event"):
+            return self.send_json(404, {"error": "not found"})
+        if not self.authorized() or not self.safe_origin():
+            return self.send_json(403, {"error": "not authorized"})
+        if self.headers.get("Content-Type", "").split(";")[0].strip().lower() != "application/json":
+            return self.send_json(415, {"error": "expected JSON"})
+        try:
+            n = int(self.headers.get("Content-Length", "-1"))
+            if not 0 < n <= MAX_BODY:
+                return self.send_json(413, {"error": "request too large"})
+            req = json.loads(self.rfile.read(n))
+            if path == "/api/client-event":
+                if type(req) is not dict or set(req) != {'event'}:
+                    raise ValueError('invalid event body')
+                client_event(req['event'])
+                result = {'status':'accepted'}
+            else:
+                result = respond_chat(req)
+        except (ValueError, UnicodeError, TypeError):
+            return self.send_json(400, {"error": "invalid chat request"})
+        self.send_json(200, result)
+
+
+def main(argv=None):
+    global MONITOR
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--host", default="127.0.0.1", help="Default loopback-only; use an authenticated HTTPS reverse proxy for iPhone")
+    ap.add_argument("--port", type=int, default=8787)
+    args = ap.parse_args(argv)
+    if not 1024 <= args.port <= 65535:
+        ap.error("port must be 1024-65535")
+    token = get_token()
+    if args.host not in ("127.0.0.1", "localhost", "::1"):
+        ap.error('The companion must bind to loopback; use private HTTPS reverse proxy for iPhone access')
+    state_dir = Path(os.environ.get('SETH_IOS_STATE_DIR','~/.local/share/seth-ios/state')).expanduser()
+    MONITOR = Monitor(state_dir, monitor_sample, monitor_reports, monitor_events)
+    MONITOR.start()
+    with ThreadingHTTPServer((args.host, args.port), Handler) as httpd:
+        httpd.auth_token = token
+        print(f"Seth.iOS v{VERSION}: http://{args.host}:{args.port}/", flush=True)
+        print("Pair locally with: cat ~/.config/seth-ios/token (never share it publicly)", flush=True)
+        try:
+            httpd.serve_forever(poll_interval=0.5)
+        finally:
+            MONITOR.stop()
+
+
+if __name__ == "__main__":
+    main()

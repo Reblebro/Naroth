@@ -1,0 +1,168 @@
+"""Private, bounded host-side observation loop for Seth.iOS.
+
+Never reads iPhone sensors; never collects prompts, raw logs, paths or credentials.
+Sqlite stores CPU/RAM/GPU percentages and a fixed allowlist of event labels.
+"""
+from __future__ import annotations
+from collections import deque
+from contextlib import contextmanager
+import os
+from pathlib import Path
+import sqlite3
+import stat
+import threading
+import time
+
+SAMPLE_SECONDS = 10
+GPU_SECONDS = 30
+REPORT_SECONDS = 30
+RETENTION_SECONDS = 7 * 86400
+MAX_EVENTS = 2000
+MAX_QUERY_POINTS = 240
+
+class Monitor:
+    def __init__(self, state_dir, sample, reports, event_snapshot, interval=SAMPLE_SECONDS):
+        self.root = Path(state_dir).expanduser()
+        self.sample = sample
+        self.reports = reports
+        self.event_snapshot = event_snapshot
+        self.interval = max(5, int(interval))
+        self.lock = threading.RLock()
+        self.current = None
+        self.points = deque(maxlen=120)
+        self.stop_event = threading.Event()
+        self.thread = None
+        self.errors = 0
+        self._last_event_id = 0
+        self.started_at = None
+
+    def _prepare(self):
+        self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if self.root.is_symlink() or self.root.stat().st_mode & 0o077:
+            raise ValueError('private state directory must be mode 0700 and not a symlink')
+        file = self.root / 'telemetry.sqlite3'
+        if file.is_symlink():
+            raise ValueError('refusing linked telemetry database')
+        if file.exists() and (not stat.S_ISREG(file.stat().st_mode) or file.stat().st_mode & 0o077):
+            raise ValueError('telemetry database must be a private regular file')
+        return file
+
+    @contextmanager
+    def _db(self):
+        path = self._prepare()
+        connection = sqlite3.connect(path, timeout=3)
+        os.chmod(path, 0o600)
+        connection.execute('PRAGMA journal_mode=WAL')
+        connection.execute('PRAGMA busy_timeout=3000')
+        connection.execute('CREATE TABLE IF NOT EXISTS samples (t INTEGER PRIMARY KEY, cpu REAL, ram REAL, gpu REAL)')
+        connection.execute('CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER, source TEXT, kind TEXT)')
+        try:
+            with connection:
+                yield connection
+        finally:
+            connection.close()
+
+    def start(self):
+        if self.thread is not None:
+            return
+        # Refuse to run without secured storage rather than quietly switching to plaintext logs.
+        with self._db() as con:
+            for row in con.execute('SELECT t, cpu, ram, gpu FROM samples ORDER BY t DESC LIMIT 120'):
+                self.points.appendleft({'time':row[0], 'cpu':row[1], 'ram':row[2], 'gpu':row[3]})
+        self.started_at = int(time.time())
+        self.thread = threading.Thread(target=self._run, daemon=True, name='seth-ios-monitor')
+        self.thread.start()
+
+    def _run(self):
+        last_gpu = 0
+        last_reports = 0
+        cached_gpu = None
+        previous_cleanup = 0
+        while not self.stop_event.is_set():
+            cycle = time.monotonic()
+            stamp = int(time.time())
+            try:
+                read_gpu = cycle - last_gpu >= GPU_SECONDS
+                cpu, ram, gpu = self.sample(read_gpu)
+                if read_gpu:
+                    cached_gpu = gpu
+                    last_gpu = cycle
+                else:
+                    gpu = cached_gpu
+                entry = {'time':stamp, 'cpu':cpu, 'ram':ram.get('percent') if ram else None,
+                         'gpu':gpu.get('percent') if gpu else None}
+                with self._db() as con:
+                    con.execute('INSERT OR REPLACE INTO samples(t,cpu,ram,gpu) VALUES (?,?,?,?)',
+                                (stamp, entry['cpu'], entry['ram'], entry['gpu']))
+                    if cycle - last_reports >= REPORT_SECONDS:
+                        self.reports()
+                        last_reports = cycle
+                        for e in sorted(self.event_snapshot(), key=lambda e:e["id"]):
+                            if e['id'] > self._last_event_id:
+                                self._last_event_id = max(self._last_event_id, e['id'])
+                                # Event bodies, private labels and raw diagnostics are never persisted.
+                                con.execute('INSERT INTO events(t,source,kind) VALUES (?,?,?)',
+                                            (int(e['timestamp']), str(e['source'])[:64], str(e['kind'])[:30]))
+                    if cycle-previous_cleanup >= 600:
+                        previous_cleanup = cycle
+                        con.execute('DELETE FROM samples WHERE t < ?', (stamp-RETENTION_SECONDS,))
+                        con.execute('DELETE FROM events WHERE t < ?', (stamp-RETENTION_SECONDS,))
+                        con.execute('DELETE FROM events WHERE id NOT IN (SELECT id FROM events ORDER BY id DESC LIMIT ?)', (MAX_EVENTS,))
+                with self.lock:
+                    self.current = {'cpu_percent':cpu, 'memory':ram, 'gpu':gpu, 'time':stamp}
+                    self.points.append(entry)
+            except (OSError, sqlite3.Error, ValueError, TypeError, RuntimeError):
+                with self.lock:
+                    self.errors += 1
+            self.stop_event.wait(max(0.1, self.interval-(time.monotonic()-cycle)))
+
+    def snapshot(self):
+        with self.lock:
+            current = dict(self.current) if self.current else None
+            return {'sample':current,'collection':{'mode':'host background','interval_seconds':self.interval,
+                'retention_days':RETENTION_SECONDS//86400,'monitor_started_at':self.started_at,
+                'errors':self.errors,'last_sample_at':current['time'] if current else None}}
+
+    def history(self, hours=24):
+        hours = max(1,min(24,int(hours)))
+        cutoff = int(time.time()) - hours*3600
+        # Group by time bucket in sqlite to avoid sending thousands of samples to a small screen.
+        seconds = max(10, (hours*3600)//MAX_QUERY_POINTS)
+        try:
+            with self._db() as con:
+                rows = con.execute('SELECT MAX(t),ROUND(AVG(cpu),1),ROUND(AVG(ram),1),ROUND(AVG(gpu),1) '
+                    'FROM samples WHERE t>=? GROUP BY CAST(t / ? AS INTEGER) ORDER BY 1 ASC LIMIT ?',
+                    (cutoff, seconds, MAX_QUERY_POINTS)).fetchall()
+        except (OSError, sqlite3.Error, ValueError):
+            rows = []
+        return {'points':[dict(time=t,cpu=cpu,ram=ram,gpu=gpu) for t,cpu,ram,gpu in rows],
+                'hours':hours, 'interval_seconds':self.interval, 'retention_days':RETENTION_SECONDS//86400,
+                'scope':'Host observation continues while the local service runs; never iPhone background execution'}
+
+    def append_event(self, source, kind):
+        """Store one prevalidated fixed classification, never arbitrary event text."""
+        if source != 'phone:web' or kind not in {
+            'visible','hidden','online','offline','update-check',
+            'update-ready','update-applied','slow-link','app-error'}:
+            raise ValueError('unknown client event')
+        try:
+            with self._db() as con:
+                con.execute('INSERT INTO events(t,source,kind) VALUES (?,?,?)',
+                            (int(time.time()), source, kind))
+        except (OSError, sqlite3.Error) as exc:
+            with self.lock:self.errors += 1
+            raise RuntimeError('unable to persist client status event') from exc
+
+    def recent_events(self, limit=40):
+        try:
+            with self._db() as con:
+                rows = con.execute('SELECT t,source,kind FROM events ORDER BY id DESC LIMIT ?',
+                                   (max(1,min(80,limit)),)).fetchall()
+            return [dict(timestamp=t,source=s,kind=k) for t,s,k in rows]
+        except (OSError, sqlite3.Error):
+            return []
+
+    def stop(self):
+        self.stop_event.set()
+        if self.thread is not None:
+            self.thread.join(timeout=3)
