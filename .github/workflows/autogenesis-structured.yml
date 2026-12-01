@@ -1,0 +1,144 @@
+name: Autogenesis structured edit native research
+on:
+  push:
+    branches: [research/autogenesis-structured]
+    paths: ['autogenesis_train104.py','autogenesis_reserve104.py','autogenesis_eval104.py','.github/workflows/autogenesis-structured.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: autogenesis-structured
+  cancel-in-progress: false
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+  OMP_NUM_THREADS: '2'
+  MKL_NUM_THREADS: '2'
+jobs:
+  reserve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: |
+          git diff --exit-code 6affb727485b9a07ccf56abb2e71977a45753bca HEAD -- autogenesis/reserve-v6.json autogenesis/structured-plan.json
+          python3 -B autogenesis_reserve104.py
+          sha256sum autogenesis/reserve-v6.json autogenesis/structured-plan.json autogenesis_reserve104.py
+  train:
+    needs: reserve
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        arm: [direct, structured]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /native.py
+            /settings.py
+            /praxis100.py
+            /praxis/plan.json
+            /multiplicity99.py
+            /multiplicity/plan.json
+            /multiplicity_worker99.py
+            /cognition_train97.py
+            /naroth_train98.py
+            /retrieval-train.jsonl
+            /autogenesis/structured-plan.json
+            /autogenesis_train104.py
+            /test_autogenesis_train104.py
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 2b2153433d78e976defa3e5336c8683676e32d8e
+          persist-credentials: false
+          path: parent-copy
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /research/praxis-100/copy/candidate.pt
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - run: |
+          test ! -e autogenesis/reserve-v6.json
+          test ! -e autogenesis_reserve104.py
+          python3 -B -m unittest -v test_autogenesis_train104
+      - env:
+          ARM: ${{ matrix.arm }}
+        run: |
+          timeout --kill-after=10s 480s python3 -B autogenesis_train104.py train --parent parent-copy/research/praxis-100/copy/candidate.pt --arm "$ARM" --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID" --out "$RUNNER_TEMP/result"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: edit-${{ matrix.arm }}
+          path: ${{ runner.temp }}/result/
+          if-no-files-found: warn
+  select:
+    needs: [reserve,train]
+    if: ${{ always() && needs.reserve.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /native.py
+            /settings.py
+            /praxis100.py
+            /praxis/plan.json
+            /multiplicity99.py
+            /multiplicity/plan.json
+            /multiplicity_worker99.py
+            /cognition_train97.py
+            /naroth_train98.py
+            /retrieval-train.jsonl
+            /autogenesis/structured-plan.json
+            /autogenesis_train104.py
+            /test_autogenesis_train104.py
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 2b2153433d78e976defa3e5336c8683676e32d8e
+          persist-credentials: false
+          path: parent-copy
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /research/praxis-100/copy/candidate.pt
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir "$RUNNER_TEMP/arms"
+          for arm in direct structured; do gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "edit-$arm" --dir "$RUNNER_TEMP/arms/edit-$arm" || echo "Unavailable $arm"; done
+          test ! -e autogenesis/reserve-v6.json
+          python3 -B autogenesis_train104.py select --parent parent-copy/research/praxis-100/copy/candidate.pt --arms "$RUNNER_TEMP/arms" --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID" --out "$RUNNER_TEMP/selection"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: edit-selection
+          path: ${{ runner.temp }}/selection/
+  evaluate:
+    needs: select
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git show 79fe30724f35ccdcbec5b4c44c6340eb4318c199:research/multiplicity-99/parent/candidate.pt > "$RUNNER_TEMP/v98.pt"
+          git show 2b2153433d78e976defa3e5336c8683676e32d8e:research/praxis-100/copy/candidate.pt > "$RUNNER_TEMP/copy.pt"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name edit-selection --dir "$RUNNER_TEMP/selection"
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - run: python3 -B autogenesis_eval104.py --v98 "$RUNNER_TEMP/v98.pt" --copy "$RUNNER_TEMP/copy.pt" --selection "$RUNNER_TEMP/selection" --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID" --out "$RUNNER_TEMP/evaluation"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: autogenesis-native-evaluation
+          path: ${{ runner.temp }}/evaluation/
