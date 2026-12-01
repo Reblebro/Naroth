@@ -5,6 +5,7 @@ Run under an owner-installed user service; no privilege or production authority.
 import argparse,base64,fcntl,json,os,resource,secrets,select,signal,subprocess,sys,tempfile,time
 from pathlib import Path
 import verify as v
+from continuance import Development
 PY=sys.executable
 STOP=False
 def stop(*_):
@@ -23,7 +24,7 @@ def run_json(cmd,timeout=15,engine=False):
         out.seek(0);return v.parse(out.read(512*1024+1))
 class Service:
     def __init__(self,root,state,channel,key):
-        self.root=root;self.state=state;self.channel=channel;self.key=key;self.proc=None;self.identity=None;self.health=None;self.contact=None;self.delivery_engine=None
+        self.root=root;self.state=state;self.channel=channel;self.key=key;self.proc=None;self.identity=None;self.health=None;self.contact=None;self.delivery_engine=None;self.development=Development(root,state,key)
     def slot(self,name):return v.installed(self.root,name,self.key)
     def status(self,phase,**fields):
         s=dict(format="naroth-perpetuity-status-v1",phase=phase,checked=int(time.time()),last_contact=self.contact,delivery_engine=self.delivery_engine,active=v.pointer(self.root,"current"),previous=v.pointer(self.root,"previous"),process=self.health if self.proc and self.proc.poll() is None else None,**fields)
@@ -180,11 +181,12 @@ class Service:
             try:
                 while not STOP:
                     self.poll()
+                    self.development.tick(self.health)
                     phase=v.get(self.root/"status.json",{}).get("phase")
                     failures=min(5,getattr(self,"failures",0)+1) if phase=="unavailable" else 0;self.failures=failures
                     end=time.monotonic()+min(3600,interval*2**failures)
                     while not STOP and time.monotonic()<end:time.sleep(min(.2,max(0,end-time.monotonic())))
-            finally:self.shutdown()
+            finally:self.development.stop();self.shutdown()
 def initial(root,state,raw,sig,bundle,key):
     root.mkdir(mode=0o700,parents=True,exist_ok=True);state.mkdir(mode=0o700,parents=True,exist_ok=True)
     for name in ("slots","cache"): (root/name).mkdir(mode=0o700,exist_ok=True)

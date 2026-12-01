@@ -11,7 +11,7 @@ def install(home,raw,sig,bundle,key,channel,interval=300,model_contract=None,fix
     root=home/".local/share/naroth-perpetuity";state=home/".local/state/naroth-perpetuity"
     control=root/"control";control.mkdir(parents=True,mode=0o700,exist_ok=True);state.mkdir(parents=True,mode=0o700,exist_ok=True)
     v.require(not root.is_symlink() and not state.is_symlink() and not control.is_symlink(),"root symlink")
-    for name in ("bootstrap.py","verify.py","client.py","task_queue.py","node_status.py","inventory.py"):
+    for name in ("bootstrap.py","verify.py","client.py","task_queue.py","node_status.py","inventory.py","continuance.py"):
         target=control/name;data=v.read(SOURCE/name)
         if target.exists():v.require(v.read(target)==data,"bootstrap replacement requires independent migration")
         else:v.atomic(target,data)
