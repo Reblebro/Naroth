@@ -11,6 +11,11 @@ class ObservationTests(unittest.TestCase):
         s,e=fixture();raw=json.dumps(s).encode();a=r.check(raw,e,101)
         self.assertTrue(a["recent_observation"]);self.assertFalse(a["live_inference"]);self.assertFalse(a["production_activated"])
         self.assertFalse(r.check(raw,e,5000)["recent_observation"])
+    def test_historical_v1_selection_field(self):
+        s,e=fixture();v=json.loads(e);v["benchmark"]="naroth-multiplicity-reserve-v3";v["selection"]="compose";v.pop("selected")
+        raw=json.dumps(v).encode()
+        s["format"]="naroth-research-observation-v1";s["benchmark"]=v["benchmark"];s["winner"]="compose";s["candidate_sha256"]=s.pop("checkpoint_sha256");s.pop("selected");s.pop("scope");s.pop("backend");s.pop("free_total");s["evaluation_sha256"]=r.sha(raw)
+        self.assertEqual(r.check(json.dumps(s).encode(),raw,101)["selected"],"compose")
     def test_invalid(self):
         for k,v in (("active",True),("before",True),("after",63),("scope","other"),("observed_at",1000),("extra","untrusted"),("candidate_sha256","wrong"),("production_activated",True)):
             s,e=fixture();s[k]=v

@@ -38,7 +38,7 @@ def check(status,evaluation,now,max_age=3600):
     require(r["preferred"] in ("parent",selected) and re.fullmatch(r"[0-9]{1,24}",r["run"]),"review identity")
     for h in (candidate,r["parent_sha256"],r["evaluation_sha256"]):require(type(h) is str and re.fullmatch(r"[a-f0-9]{64}",h),"digest")
     require(sha(evaluation)==r["evaluation_sha256"],"evaluation digest")
-    require(e["benchmark"]==r["benchmark"] and e["candidate_sha256"]==candidate and e["parent_sha256"]==r["parent_sha256"] and e["selected"]==selected and e["preferred"]==r["preferred"],"evidence identity")
+    require(e["benchmark"]==r["benchmark"] and e["candidate_sha256"]==candidate and e["parent_sha256"]==r["parent_sha256"] and e["selection" if version=="naroth-research-observation-v1" else "selected"]==selected and e["preferred"]==r["preferred"],"evidence identity")
     require(type(r["total"]) is int and r["total"]==240 and type(free_total) is int,"denominator")
     for k,field,limit in (("before","before",240),("after","after",240),("free_before","free_before",free_total),("free_after","free_after",free_total)):
         require(type(r[k]) is int and 0<=r[k]<=limit and e[field]["correct"]==r[k] and e[field]["total"]==limit,"score mismatch")
