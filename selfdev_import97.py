@@ -65,7 +65,9 @@ def chain(repo,a):
         after=d.code.git(repo,"show",x["commit"]+":"+t.path).decode()
         REQ(any(v==after for _,v in e.mutations(before,t)),"not a reproducible trusted mutation")
         compile(after,t.path,"exec")
-def full_tests(candidate,image):
+def full_tests(candidate,image,profile='historical'):
+    REQ(profile in ('historical','current'),'unsupported regression profile')
+    REQ(re.fullmatch(r'sha256:[0-9a-f]{64}',image),'test image identity')
     with tempfile.TemporaryDirectory() as tmp:
         t=Path(tmp);view=t/"view";view.mkdir();checks=t/"checks";checks.mkdir()
         archive=t/"src.tar"
@@ -77,10 +79,13 @@ def full_tests(candidate,image):
             REQ(len(members)<=5000 and all(x.isdir() or x.isfile() for x in members) and sum(x.size for x in members)<=128*1024*1024,"archive scope")
             f.extractall(view,filter="data")
         shutil.copyfile(ROOT/"selfdev_full_regression97.py",checks/"probe.py")
+        (checks/"profile.txt").write_text(profile)
         result=d.sandbox(view,checks,"regression",image,timeout=60)
         REQ(result["status"]=="passed","imported regression failed: "+result["output"][-4000:])
         counts=result["receipt"].get("counts",{})
-        REQ(set(counts)=={"brain","development","diagnostics"} and all(type(counts[k]) is int and counts[k]>=n for k,n in (("brain",120),("development",29),("diagnostics",24))),"incomplete tests")
+        required={"brain":120,"development":29,"diagnostics":31}
+        if profile=="current":required.update(development=30,operations=11)
+        REQ(set(counts)==set(required) and all(type(counts[k]) is int and counts[k]>=n for k,n in required.items()),"incomplete tests")
         return result
 def integrate(source,artifact,dest,expected,image,full_image):
     source=source.resolve();artifact=artifact.resolve();dest=dest.resolve()

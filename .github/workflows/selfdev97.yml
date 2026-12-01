@@ -9,6 +9,8 @@ on:
       - selfdev_discovery97.py
       - selfdev_resource97.py
       - selfdev_review97.py
+      - selfdev_import97.py
+      - selfdev_full_regression97.py
       - selfdev_harness97.py
       - test_self_evolve97.py
       - .github/workflows/selfdev97.yml
@@ -61,6 +63,29 @@ jobs:
         run: |
           git status --porcelain --untracked-files=all
           python3 selfdev_review97.py --repo "$GITHUB_WORKSPACE" --state "$RUNNER_TEMP/evolve97" --dest "$RUNNER_TEMP/review97"
+      - name: Full-source regression of freshly reconstructed review branch
+        run: |
+          docker pull python:3.12
+          python3 - <<'PY'
+          import os,subprocess
+          from pathlib import Path
+          import self_develop96 as d
+          import selfdev_import97 as i
+          root=Path(os.environ["RUNNER_TEMP"]);source=Path(os.environ["GITHUB_WORKSPACE"])
+          review=root/"review97";digest=d.digest((review/"review.json").read_bytes())
+          packet,_=i.packet(root,digest)
+          i.exact(source,packet);i.evidence(root/"evolve97",packet)
+          candidate=review/"integration";i.chain(candidate,packet)
+          assert d.oid(candidate)==packet["experimental_commit"]
+          assert d.git(candidate,"rev-parse",i.REF)==packet["experimental_commit"]
+          full_image=subprocess.check_output(["docker","image","inspect","--format","{{.Id}}","python:3.12"],text=True).strip()
+          result=i.full_tests(candidate,full_image,profile="current")
+          i.exact(source,packet)
+          assert d.clean(candidate) and d.oid(candidate)==packet["experimental_commit"] and d.git(candidate,"rev-parse",i.REF)==packet["experimental_commit"]
+          receipt=dict(format="seth-current-integration-v1",source=packet["original_commit"],candidate=packet["experimental_commit"],tree=packet["tree"],review_sha256=digest,targets=[x["target"] for x in packet["chain"]],test_counts=result["receipt"]["counts"],full_regression=result,eligibility="review_only",production_authorized=False,installed=False)
+          d.atomic(review/"full-source-regression.json",receipt)
+          print("CURRENT_INTEGRATION",d.canonical({k:v for k,v in receipt.items() if k!="full_regression"}))
+          PY
       - name: Evidence and review-only artifacts
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -76,4 +101,5 @@ jobs:
             ${{ runner.temp }}/review97/review.json
             ${{ runner.temp }}/review97/review-digest.json
             ${{ runner.temp }}/review97/integration.bundle
+            ${{ runner.temp }}/review97/full-source-regression.json
           if-no-files-found: warn
