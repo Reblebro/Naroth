@@ -19,7 +19,7 @@ CMPS=("<","<=",">",">=","==","!=")
 N=8
 BATCH=256
 PRESENTATIONS=5_000_000
-FEATURES=64
+FEATURES=2*5+6*N+3+8
 GROUPS=("arithmetic","conditional","locals","helper","unseen_composition")
 MAX_SITES=24
 LIMIT=1_000_000
