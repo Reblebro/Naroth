@@ -1,0 +1,93 @@
+name: Archive verified Praxis evidence
+on:
+  push:
+    branches: [research/praxis-100-archive]
+    paths: [.github/workflows/praxis-archive100.yml]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: praxis-100-archive
+  cancel-in-progress: false
+jobs:
+  archive:
+    if: github.repository == 'Reblebro/Naroth'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Download fixed artifacts from successful exact source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = true
+          test "$GITHUB_REF" = refs/heads/research/praxis-100-archive
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/46603780392" --jq .head_sha)" = 6fc3affb740b849e1adc4ebc00d7cca4fde69577
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/46603780392" --jq .conclusion)" = success
+          test ! -e research/praxis-100
+          mkdir -p research/praxis-100
+          cd research/praxis-100
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15465511067" --jq .digest)" = sha256:550c0f8cede233cf73a0c97b1e8ceb9215d61981de4f20ffcadff6c962e036e2
+          gh run download 46603780392 --repo "$GITHUB_REPOSITORY" --name praxis-generative --dir generative
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15465032462" --jq .digest)" = sha256:addd79ff9434b94424c1b90f090693d62d10f574e7b9b7c58519871b413e8e12
+          gh run download 46603780392 --repo "$GITHUB_REPOSITORY" --name praxis-copy --dir copy
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15464558411" --jq .digest)" = sha256:23d9699c4330ceb66e9b7ee505a5b3a7f90039d658402548445fc1f493642937
+          gh run download 46603780392 --repo "$GITHUB_REPOSITORY" --name praxis-contrast --dir contrast
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15464238773" --jq .digest)" = sha256:19f31a9efae484933f71de82c1926b9b28e895c0c0074c0c314d8c8c65b53da2
+          gh run download 46603780392 --repo "$GITHUB_REPOSITORY" --name praxis-manifests --dir manifests
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15464144442" --jq .digest)" = sha256:7c95171595c61cbe7319d678890039ec85905b014609a897e152fc21b53cc639
+          gh run download 46603780392 --repo "$GITHUB_REPOSITORY" --name praxis-selection --dir selection
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15464384282" --jq .digest)" = sha256:ff05fe7b4819de63e65d320773324c60a7f43d4e80d20bf2f8e5736067bb8415
+          gh run download 46603780392 --repo "$GITHUB_REPOSITORY" --name praxis-final --dir final
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15464918300" --jq .digest)" = sha256:d155b1bdf2b06d70964a5713e4c5280ff87e21fc22f1808863dc5a3ad281a739
+          gh run download 46603780392 --repo "$GITHUB_REPOSITORY" --name praxis-repair --dir repair
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15465107079" --jq .digest)" = sha256:ec4b173661d9df4db1e4eb2122d01902ffc4232c8c9480640b84ad9c50a7c2ec
+          gh run download 46603780392 --repo "$GITHUB_REPOSITORY" --name praxis-forge-review --dir forge-review
+          sha256sum -c <<'EOF'
+          3764e189184f4a8e39d5f59fe1116345380c3781f6b7c7e420da3045178f1fda  generative/candidate.pt
+          1f40ed78e39472e3aa7a7251b82faf8622174029507654560ec4931f535b7502  generative/resume.pt
+          363c8b787d463903575011133f1aedd9810a49fbd915320305e7f0488d5e0b59  generative/receipt.json
+          edfefab5e1d000e8e9e153c1603b7a44898fa42ed3e3ba273919b5c098380f7b  copy/candidate.pt
+          2a33cf48d44b61911018dfa03f9ec55a421fa65a9cb7b613106a8e22fb8c10df  copy/resume.pt
+          bed3ffbf738466b9cec723e998afdc9dff55b49a3c1e8ec39f8667c9e90f33a3  copy/receipt.json
+          814bc35a930cf583de601eff0efaf2fa3bd6269e8aad75352eb926f5e0e40707  contrast/candidate.pt
+          9c4d89579f6f15dddefdf22048c56dea7abc02bc6c018d45e5d9c25a2d9b3648  contrast/resume.pt
+          3b082b6b7d223648ec738a0c0d13fb8f4b08b58b0c98a8652886c3856c55abb3  contrast/receipt.json
+          edfefab5e1d000e8e9e153c1603b7a44898fa42ed3e3ba273919b5c098380f7b  selection/winner.pt
+          4076e7ba7d1990eead4094921c845bd944549ddd3370e942af71be3ec32fb6f3  selection/selection.json
+          76be39229e640e95edb3175fdd7d500fe5dccae5cc2b8a486549d0cd97131b80  selection/failure-isolation.json
+          af8044e2fa9c7afee22ccb92c60f76f4b749edf8325ff5fa4b2c84257d350f1f  final/evaluation.json
+          6fa3265c7c830c772923dfd7a7b73cb2bfb17abc322a6596c6d41c193fd30e24  final/review-status.json
+          67410c84990232dd8754040360fb56e5371093d47f127c3a8a84f4a6cc25295f  final/waypoints.sqlite
+          e8a704b71946888b336158c291cb3764a7d5c28c726aea6e055fdf9b50978852  forge-review/integration.bundle
+          EOF
+          test -z "$(find . -type l -print)"
+          test "$(du -sb . | cut -f1)" -lt 40000000
+          printf '%s\n' 'Review-only research. Preferred checkpoint remains v98; no deployment authority.' > README.txt
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Verify actual Praxis node observation
+        run: |
+          git show c5f07000f1d7bd0dd63113abef29e08470abc278:research_observation.py > "$RUNNER_TEMP/research_observation.py"
+          python3 -B "$RUNNER_TEMP/research_observation.py" --status research/praxis-100/final/review-status.json --evaluation research/praxis-100/final/evaluation.json
+          python3 - <<'PY'
+          import sqlite3
+          with sqlite3.connect("research/praxis-100/final/waypoints.sqlite") as db:
+              assert db.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
+              print("WAYPOINT_INTEGRITY_OK")
+          PY
+      - name: Preserve only reviewed research data in archive branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "Naroth research archive"
+          git config user.email "naroth-research@invalid"
+          git add -f -- research/praxis-100/
+          test -z "$(git diff --cached --name-only | grep -v '^research/praxis-100/' || true)"
+          git commit -m "Preserve verified Praxis experimental weights and receipts"
+          gh auth setup-git
+          git push origin HEAD:refs/heads/research/praxis-100-archive
+          git rev-parse HEAD
