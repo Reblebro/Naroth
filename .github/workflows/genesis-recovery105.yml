@@ -1,0 +1,37 @@
+name: Genesis actual in-stage recovery witness
+on:
+  push:
+    branches: [review/genesis-105-recovery]
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 79504c041b6dbd199519100ba8a9be05ef57a2d2
+          persist-credentials: false
+          path: exact
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /genesis_recovery105.py
+          path: witness
+      - run: docker pull python:3.12
+      - run: |
+          PYTHONPATH="$GITHUB_WORKSPACE/exact" python3 -B witness/genesis_recovery105.py --repo "$GITHUB_WORKSPACE/exact" --state "$RUNNER_TEMP/state" --image "$(docker image inspect --format '{{.Id}}' python:3.12)" --out "$RUNNER_TEMP/recovery"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: genesis-recovery-evidence
+          path: |
+            ${{ runner.temp }}/recovery/
+            ${{ runner.temp }}/state/tasks.sqlite*
+            ${{ runner.temp }}/state/waypoints.sqlite*
+          if-no-files-found: warn
