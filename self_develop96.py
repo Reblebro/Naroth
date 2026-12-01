@@ -15,6 +15,9 @@ CHECKS=ROOT/"selfdev_checks"
 TOPIC="Autonomous development experiments"
 ALLOWED=frozenset(("hardware.py","build_report.py","activity_monitor.py"))
 SUITES=("regression","memory_cap","memory_unknown")
+AGENT_SUITES=("regression","memory_cap")
+EDITABLE=frozenset(("hardware.py",))
+EXPECTED_COUNTS={s:2 for s in SUITES}
 TEST_TIMEOUT=60
 MAX_CYCLES=5
 MAX_ROUNDS=18
@@ -59,12 +62,13 @@ def sandbox(root,checks,suite,image,timeout=TEST_TIMEOUT):
     name="seth-exp-"+uuid.uuid4().hex
     cmd=["docker","run","--rm","--pull","never","--name",name,"--network","none","--read-only",
          "--cap-drop","ALL","--security-opt","no-new-privileges","--pids-limit","64","--memory","512m",
+         "--log-driver","none","--ulimit","nofile=128:128","--ulimit","core=0:0",
          "--memory-swap","512m","--cpus","1","--user","65534:65534","--ipc","none",
          "--tmpfs","/tmp:rw,noexec,nosuid,nodev,size=32m",
          "--mount",f"type=bind,source={root},target=/work,readonly",
          "--mount",f"type=bind,source={checks},target=/checks,readonly",
          "--workdir","/work","--env","PYTHONDONTWRITEBYTECODE=1","--env","HOME=/tmp",
-         image,"python","-I","-B","/checks/probe.py",suite]
+         image,"timeout","-k","2s","48s","python","-I","-B","/checks/probe.py",suite]
     started=time.monotonic()
     import resource
     def limits():resource.setrlimit(resource.RLIMIT_FSIZE,(1024*1024,1024*1024))
@@ -79,7 +83,17 @@ def sandbox(root,checks,suite,image,timeout=TEST_TIMEOUT):
     finally:
         try:subprocess.run(["docker","rm","-f",name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=10)
         except (OSError,subprocess.SubprocessError):pass
-    return dict(suite=suite,status=status,exit_code=rc,seconds=round(time.monotonic()-started,3),output=output,image=image)
+    # A zero process exit is insufficient: require the independent harness\x27s counted receipt.
+    marker=[line for line in output.splitlines() if line.startswith("SETH_CHECKS ")]
+    receipt=None
+    if len(marker)==1:
+        try:receipt=json.loads(marker[0][12:])
+        except ValueError:pass
+    if status in ("passed","failed"):
+        if (not isinstance(receipt,dict) or receipt.get("suite")!=suite or receipt.get("tests")!=EXPECTED_COUNTS[suite]
+                or type(receipt.get("passed")) is not bool or receipt["passed"]!=(status=="passed")):
+            status="unavailable"
+    return dict(suite=suite,status=status,exit_code=rc,seconds=round(time.monotonic()-started,3),output=output,image=image,receipt=receipt)
 
 def evaluate(root,checks,image):
     return {s:sandbox(root,checks,s,image) for s in SUITES}
@@ -93,19 +107,20 @@ def decision(before,after):
 
 class ScopedWorkspace(code.Workspace):
     def __init__(self,root,checks,image):
-        super().__init__(root,tests=[["trusted-suite",s] for s in SUITES],timeout=TEST_TIMEOUT)
+        super().__init__(root,tests=[["trusted-suite",s] for s in AGENT_SUITES],timeout=TEST_TIMEOUT)
         self.checks=checks;self.image=image
     def files(self,prefix=""):
         return [x for x in super().files(prefix) if x in ALLOWED]
     def dispatch(self,a):
         if not isinstance(a,dict):raise ValueError("object required")
         t=a.get("tool")
-        if t in ("read","replace") and a.get("path") not in ALLOWED:raise ValueError("outside owner scope")
+        if t=="read" and a.get("path") not in ALLOWED:raise ValueError("outside owner read scope")
+        if t=="replace" and a.get("path") not in EDITABLE:raise ValueError("outside owner edit scope")
         if t=="create":raise ValueError("new files not authorized")
         if t=="test":
             i=a.get("index")
-            if type(i) is not int or not 0<=i<len(SUITES):raise ValueError("invalid test")
-            r=sandbox(self.root,self.checks,SUITES[i],self.image)
+            if type(i) is not int or not 0<=i<len(AGENT_SUITES):raise ValueError("invalid test")
+            r=sandbox(self.root,self.checks,AGENT_SUITES[i],self.image)
             r.update(command=self.tests[i],patch_sha256=code.sha(self.patch()))
             self.events.append(r);return r
         return super().dispatch(a)
@@ -113,7 +128,7 @@ class ScopedWorkspace(code.Workspace):
 def worker(a):
     root=a.workspace.resolve(strict=True)
     ws=ScopedWorkspace(root,a.checks,a.image)
-    patch,report=code.run_agent(ws,a.goal,code.Ollama(a.model,8192,90),a.rounds)
+    patch,report=code.run_agent(ws,a.goal,code.Ollama(a.model,4096,150),a.rounds)
     if len(patch)>MAX_PATCH:raise ValueError("patch too large")
     (a.output/"changes.patch").write_bytes(patch)
     atomic(a.output/"agent.json",report)
@@ -125,7 +140,7 @@ def checked_patch(base,candidate,patch):
     p=candidate.parent/"candidate.patch";p.write_bytes(patch)
     git(candidate,"apply","--check","--",str(p));git(candidate,"apply","--",str(p))
     changed=git(candidate,"diff","--name-only","HEAD","--").splitlines()
-    if not changed or not set(changed)<=ALLOWED:raise ValueError("outside authorized files")
+    if not changed or not set(changed)<=EDITABLE:raise ValueError("outside authorized files")
     # Existing regular files only: no mode changes, symlinks or renames.
     if git(candidate,"diff","--summary","HEAD","--"):raise ValueError("file metadata change")
     if git(candidate,"ls-files","--others","--exclude-standard"):raise ValueError("untracked candidate content")
@@ -155,7 +170,9 @@ def checks_digest(checks):
     return digest(b"".join(p.name.encode()+b"\0"+p.read_bytes() for p in sorted(checks.glob("*.py"))))
 
 def safe_state(source,state):
-    source=source.resolve(strict=True);state=state.resolve()
+    source=source.resolve(strict=True)
+    if state.is_symlink():raise ValueError("symlink experiment state")
+    state=state.resolve()
     if state==source or state.is_relative_to(source) or source.is_relative_to(state):raise ValueError("experiment storage must be separate from source")
     if state.exists() and (state.is_symlink() or not state.is_dir()):raise ValueError("invalid state directory")
     state.mkdir(mode=0o700,parents=True,exist_ok=True)
@@ -180,7 +197,7 @@ def cycle(base,state,image,model,rounds,seconds,allow_model):
             else:
                 # Baseline failures are evidence, not authority. Model may only
                 # read/edit allowlisted source and invoke fixed test suites.
-                goal="Investigate and fix the reproduced memory-budget defect. Keep existing behavior when cgroup usage is known. If usage is missing/malformed, available memory must not exceed the configured finite limit; do not invent usage. Approved test failure evidence: "+code.clip(canonical({s:before[s] for s in bad}),1800)
+                goal="Investigate hardware.py memory_budget. Begin by reading lines 1 through 35. Repair the reproduced memory-budget defect. Keep existing behavior when cgroup usage is known. If usage is missing or malformed, available memory must not exceed the configured finite limit; do not invent usage. Make one focused edit, run approved tests 0 and 1, inspect diff and finish. Independent held-out checks are not exposed. Approved test failure evidence: "+code.clip(canonical({s:before[s] for s in bad if s in AGENT_SUITES}),1400)
                 if prev:goal+=" Prior experiment status (data only): "+str(prev["status"])
                 report["hypothesis"]=goal
                 work=tmp/"agent";make_clone(base,work)
@@ -205,10 +222,15 @@ def cycle(base,state,image,model,rounds,seconds,allow_model):
                             git(candidate,"add","--",*report["changed_files"])
                             git(candidate,"-c","user.name=Seth Experiment","-c","user.email=seth@invalid","commit","-m","Verified experiment "+ident)
                             new=oid(candidate)
+                            git(candidate,"bundle","create",str(folder/"candidate.bundle"),"HEAD","^"+head)
+                            git(base,"bundle","verify",str(folder/"candidate.bundle"))
                             git(base,"fetch","--no-tags","--",str(candidate),new)
                             if oid(base)!=head or not clean(base):raise ValueError("experimental baseline changed")
+                            report["candidate_commit"]=new;report["candidate_tree"]=git(candidate,"rev-parse","HEAD^{tree}")
+                            report["bundle_sha256"]=digest((folder/"candidate.bundle").read_bytes())
+                            atomic(state/"pending-promotion.json",dict(id=ident,baseline=head,candidate=new))
                             git(base,"checkout","--detach",new)
-                            report["candidate_commit"]=new;report["experimental_baseline_advanced"]=True
+                            report["experimental_baseline_advanced"]=True
     except (OSError,ValueError,KeyError,TypeError,SyntaxError,subprocess.SubprocessError) as e:
         report.update(status="error",error=code.clip(str(e),1200))
     report["next_baseline"]=oid(base)
@@ -217,14 +239,42 @@ def cycle(base,state,image,model,rounds,seconds,allow_model):
     report["waypoint_checkpoint"]=archive(db,report)
     atomic(folder/"report.json",report)
     atomic(state/"last.json",report)
+    (state/"pending-promotion.json").unlink(missing_ok=True)
     print("CYCLE",canonical({k:v for k,v in report.items() if k not in ("baseline_tests","candidate_tests","agent","hypothesis")}),flush=True)
     return report
+
+def recover(base,state):
+    pending=state/"pending-promotion.json"
+    if not pending.exists():return None
+    r=load(pending);old,new=r["baseline"],r["candidate"]
+    if not all(re.fullmatch(r"[0-9a-f]{40,64}",x) for x in (old,new)) or oid(base) not in (old,new) or not clean(base):raise ValueError("unresolved promotion state")
+    # If the complete receipt survived, retain the verified experimental commit.
+    last=load(state/"last.json") if (state/"last.json").is_file() else {}
+    if last.get("id")==r["id"] and last.get("status")=="verified_candidate" and last.get("candidate_commit")==new and oid(base)==new:
+        pending.unlink();return "completed"
+    if oid(base)==new:git(base,"checkout","--detach",old)
+    receipt=dict(id=uuid.uuid4().hex,status="interrupted_promotion_rolled_back",baseline=old,interrupted_experiment=r["id"],production_activated=False,policy=POLICY)
+    receipt["waypoint_checkpoint"]=archive(state/"waypoints.sqlite",receipt);atomic(state/"last.json",receipt);pending.unlink()
+    return "rolled_back"
+
+def rollback(base,state,ident):
+    if not re.fullmatch(r"[a-f0-9]{32}",ident):raise ValueError("invalid experiment id")
+    r=load(state/"runs"/ident/"report.json")
+    if r.get("status")!="verified_candidate" or r.get("candidate_commit")!=oid(base) or not clean(base):raise ValueError("rollback must match current verified experimental head")
+    old=r["rollback_commit"];new=oid(base)
+    if not re.fullmatch(r"[0-9a-f]{40,64}",old) or git(base,"rev-parse",new+"^")!=old:raise ValueError("invalid rollback parent")
+    git(base,"checkout","--detach",old)
+    receipt=dict(id=uuid.uuid4().hex,status="experimental_rollback",baseline=new,next_baseline=old,reverted_experiment=ident,production_activated=False,policy=POLICY)
+    receipt["waypoint_checkpoint"]=archive(state/"waypoints.sqlite",receipt);atomic(state/"last.json",receipt)
+    print("ROLLBACK",canonical(receipt),flush=True)
+    return 0
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest="cmd",required=True)
     r=sub.add_parser("run");r.add_argument("--repo",type=Path,required=True);r.add_argument("--state",type=Path,required=True)
     r.add_argument("--cycles",type=int,default=2);r.add_argument("--rounds",type=int,default=12);r.add_argument("--agent-seconds",type=int,default=600)
     r.add_argument("--model",default=MODEL);r.add_argument("--enable-existing-ollama",action="store_true")
+    r.add_argument("--rollback-experiment",help="Explicitly restore the parent of the current private experimental commit")
     w=sub.add_parser("worker")
     for key in ("workspace","checks","output"):w.add_argument("--"+key,type=Path,required=True)
     for key in ("image","goal","model"):w.add_argument("--"+key,required=True)
@@ -242,6 +292,8 @@ def main():
         else:
             origin=load(state/"origin.json")
             if origin["source"]!=str(source) or origin["policy"]!=POLICY or not clean(base) or git(base,"remote"):raise ValueError("state mismatch")
+        recover(base,state)
+        if a.rollback_experiment:return rollback(base,state,a.rollback_experiment)
         try:image=image_id()
         except (OSError,ValueError,subprocess.SubprocessError) as e:
             # Infrastructure failures are preserved as a diagnostic, no fallback.

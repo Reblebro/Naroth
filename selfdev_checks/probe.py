@@ -1,5 +1,5 @@
 """Independent, owner-controlled probes; mounted read-only outside candidate."""
-import sys,unittest
+import json,sys,unittest
 sys.path.insert(0,"/work")
 import hardware
 
@@ -43,4 +43,5 @@ class MemoryUnknown(unittest.TestCase):
 if __name__=="__main__":
     cls={"regression":Regression,"memory_cap":MemoryCap,"memory_unknown":MemoryUnknown}[sys.argv[1]]
     r=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(cls))
+    print('SETH_CHECKS '+json.dumps(dict(suite=sys.argv[1],tests=r.testsRun,passed=r.wasSuccessful())),flush=True)
     raise SystemExit(not r.wasSuccessful())

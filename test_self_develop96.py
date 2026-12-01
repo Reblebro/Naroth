@@ -24,4 +24,6 @@ class LoopTests(unittest.TestCase):
         self.assertNotIn("release_updater.py",d.ALLOWED)
         self.assertNotIn("self_develop96.py",d.ALLOWED)
         self.assertNotIn("test_hardware_refactor.py",d.ALLOWED)
+        self.assertEqual(d.EDITABLE,{"hardware.py"})
+        self.assertNotIn("memory_unknown",d.AGENT_SUITES)
 if __name__=="__main__":unittest.main()
