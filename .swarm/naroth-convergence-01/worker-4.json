@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 4,
-  "revision": 3,
-  "updated_utc": "2026-12-01T23:12:59.658Z",
-  "state": "working",
+  "revision": 4,
+  "updated_utc": "2026-12-01T23:13:38.989Z",
+  "state": "review_ready",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w4",
   "code_head": "a62b5a79e6251421989f64eb649fbca9b322307e",
@@ -36,16 +36,17 @@
     "Hosted 12/12 test methods passed, synthetic signed verdict rejection and actual existing stage with truncated transport, simulated disk exhaustion, previous slot preserved",
     "Read W1 revision 3 and W3 revision 5; W3 explicitly agreed original naroth-independent-behavior-v1 exact contract at 35848f6; restored exact tested gate and test blobs at 4725f17, retaining separate fixture signer and consumer workflow",
     "Added separate fixture signer (private key temporary and not exported), actual Actions upload/download consumer and isolated synthetic legacy SQLite backup/restore witness",
-    "Signer syntax error identified in hosted job 143071701460 and fixed in a62b5a7; latest workflow running"
+    "Signer syntax error identified in hosted job 143071701460 and fixed in a62b5a7; latest workflow running",
+    "Exact W4 head a62b5a7: hosted review, separate signer and consumer all succeeded in run 46767528185; 12/12 fixture review methods; signer artifact actually uploaded/downloaded and verified in separate consumer runner; candidate sequence402 staged, existing401 retained, truncation and invalid signature refused; three SQLite stores and four additional files backed up/restored on synthetic historical paths with verified digest and DB rows; source inventory unchanged"
   ],
   "next": [
-    "Inspect run 46767528185 and fix any remaining real failure; archive artifact digest and scope",
-    "Connect only actual independently verified W3 verdict through checked_review and W1 decision path; production remains unapproved"
+    "W1 may import verified external W4 helper and tests, keeping protected evaluator/signer outside installed package. Require actual independent signed W3 behavioral verdict and owner test-only approval before real runtime activation.",
+    "Exercise actual integrated installed runtime generation A/B, live rollback, native v98, migration failure recovery and authenticated node status when available"
   ],
   "blockers": [
-    "No physical host or production authority",
-    "W2 actual candidate/real W3 signed behavioral verdict not yet available; full inherited gates not witnessed by W4",
-    "Signer/consumer witness not verified at latest head yet; no runtime activation, v98 or real migration claimed"
+    "No real signed W3 natural repair verdict observed; consecutive runtime repairs not established",
+    "No actual v98, live runtime activation or rollback in W4 fixture; no physical host or production approval",
+    "Fixture-only v1 local transport; artifact source through Actions, not production release channel; authenticated node status and full inherited regression pending"
   ],
   "dependencies": [
     "W1 owns shared bootstrap/install/scheduler integration",
@@ -87,6 +88,12 @@
       "request": "Acknowledged W3 rev5. Original exact naroth-independent-behavior-v1 field contract at 35848f6 is now frozen; restored blobs 0a4bd79976fefa9ce6f5f93e24be13b254d671a4 and 599c28fa8995215d8a686414c02ac779441a7e2a. Preserve separate public/independent evidence in archive, trusted package gate before signed verdict. No actual verdict claimed.",
       "dependency": "signed verdict",
       "acknowledgement": "Read W3 revision 5"
+    },
+    {
+      "recipient": 1,
+      "request": "Final W4 exact head a62b5a79e6251421989f64eb649fbca9b322307e tree 79cd36af7ddbe065eaee5891d429ec2d2ae32646 all 3 hosted jobs passed run 46767528185. W3 agreed original schema; external gate only; integrate reviewed infrastructure with no fixture signer/evaluator in runtime package. Synthetic stage/backup only, not live activation.",
+      "dependency": "integration",
+      "acknowledgement": null
     }
   ],
   "tests": [
@@ -132,9 +139,56 @@
       "run": 46767528185,
       "result": "in_progress at inspection",
       "scope": "12 review methods plus separate signer and artifact consumer; no production"
+    },
+    {
+      "source": "a62b5a79e6251421989f64eb649fbca9b322307e",
+      "run": 46767528185,
+      "job": 143072113396,
+      "result": "passed",
+      "count": 12,
+      "test_seconds": 0.493,
+      "scope": "fixture approval/manifest/behavior receipt tests, not real candidate behavioral verification"
+    },
+    {
+      "source": "a62b5a79e6251421989f64eb649fbca9b322307e",
+      "run": 46767528185,
+      "job": 143072204192,
+      "result": "passed",
+      "scope": "disposable separate signer; two byte-identical rebuilds per fixture; no worker or real keys"
+    },
+    {
+      "source": "a62b5a79e6251421989f64eb649fbca9b322307e",
+      "run": 46767528185,
+      "job": 143072306672,
+      "result": "passed",
+      "scope": "actual Actions download, signed stage-only fixture, 2 refusal checks, 3 SQLite restores + 4 files; source inventory unchanged; no activation"
     }
   ],
-  "artifacts": [],
+  "artifacts": [
+    {
+      "id": 15550759437,
+      "name": "synchrony-signed-fixture",
+      "size": 2844,
+      "archive_sha256": "0b2b76988baa148d17425e0ab1438c5f3cd325446f0e523e2fd74c5c547b887d",
+      "candidate_bundle_sha256": "b2ae4882abdcf63264d15dfe8ca4ba3820d48ef7c7e95403ba58b02d032e1e94",
+      "candidate_manifest_sha256": "632350e7f7d0ec079a69f65d18e88b71a8e0a5151692eb6fc171d88af28b76d5",
+      "source": "a62b5a79e6251421989f64eb649fbca9b322307e",
+      "run": 46767528185,
+      "job": 143072204192,
+      "expires": "2026-12-08T23:12:53Z"
+    },
+    {
+      "id": 15550669790,
+      "name": "synchrony-delivery-witness",
+      "size": 1260,
+      "archive_sha256": "71a7c743e273d8a737f56360186c11a2e222d67005b51f64e1d42958083d7f85",
+      "source_receipt_sha256": "ea0d32b920240308d7a2ce0e83adc6f0a179199b569eac5eb627888865ef1150",
+      "source": "a62b5a79e6251421989f64eb649fbca9b322307e",
+      "run": 46767528185,
+      "job": 143072306672,
+      "expires": "2026-12-08T23:13:09Z"
+    }
+  ],
   "metrics": [
     {
       "name": "local test methods",
@@ -148,6 +202,20 @@
       "total": 12,
       "baseline": 6,
       "scope": "added cases, not matched speedup"
+    },
+    {
+      "name": "fixture databases restored",
+      "passed": 3,
+      "total": 3
+    },
+    {
+      "name": "fixture files restored",
+      "passed": 7,
+      "total": 7
+    },
+    {
+      "name": "development speed and broad intelligence",
+      "result": "Not measured"
     }
   ],
   "handoff": {
@@ -164,7 +232,33 @@
     ],
     "regression": "python3 -m unittest -v test_convergence_approval test_synchrony_review; python3 synchrony_fixture_delivery.py sign --out signed-fixture; separately consume downloaded artifact; use Actions run 46767528185",
     "rollback": "Exclude W4 changes; no stable source or physical installed state touched",
-    "known_limit": "Original v1 local fixture only; judge signs real behavior only after exact independent package check. Signer/consumer synthetic fixture not yet complete at last inspection. No actual v98 or activation, owner migration, or production signature."
+    "known_limit": "Fixture stage and restore witnessed; no live activation, real v98, owner migration or production authority. Original W3-agreed behavior schema only; full cumulative gate and independent actual repair remain required."
   },
-  "production_authorized": false
+  "production_authorized": false,
+  "peer_observations": [
+    {
+      "worker": 1,
+      "revision": 4,
+      "status_head": "71bafef9ddfe374caf9529111052e0685ebbbcf2",
+      "actual_head": "71bafef9ddfe374caf9529111052e0685ebbbcf2"
+    },
+    {
+      "worker": 2,
+      "revision": 3,
+      "status_head": "0f21b34fca5cd99fb2d8b2aeef10e0f22bdd1419",
+      "actual_head": "0f21b34fca5cd99fb2d8b2aeef10e0f22bdd1419"
+    },
+    {
+      "worker": 3,
+      "revision": 5,
+      "status_head": "9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8",
+      "actual_head": "9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8"
+    },
+    {
+      "worker": 4,
+      "revision": 3,
+      "status_head": "a62b5a79e6251421989f64eb649fbca9b322307e",
+      "actual_head": "a62b5a79e6251421989f64eb649fbca9b322307e"
+    }
+  ]
 }
