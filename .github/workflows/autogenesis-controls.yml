@@ -1,0 +1,41 @@
+name: Autogenesis combined repair review
+on:
+  push:
+    branches: [review/autogenesis-controls]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  combine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 63bfbae115016f2ca8e74d416acea7e9a1e19791
+          persist-credentials: false
+          fetch-depth: 0
+          path: exact
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /autogenesis_integrate104.py
+          path: controller
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15512053296 --jq .digest)" = sha256:9366785897f82bd3e5fe810d4a849296895a271e953375dacce8395baa1fe147
+          gh run download 46693272678 --repo "$GITHUB_REPOSITORY" --name autogenesis-development-evidence --dir "$RUNNER_TEMP/development"
+          docker pull python:3.12
+          cd exact
+          PYTHONPATH="$PWD" python3 -B ../controller/autogenesis_integrate104.py --repo "$PWD" --artifact "$RUNNER_TEMP/development" --out "$RUNNER_TEMP/integration" --image "$(docker image inspect --format '{{.Id}}' python:3.12)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: autogenesis-controls-review
+          path: ${{ runner.temp }}/integration/
+          if-no-files-found: warn
