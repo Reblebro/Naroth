@@ -1,0 +1,78 @@
+name: Archive Perpetuity and Logos evidence
+on:
+  push:
+    branches: [research/perpetuity-102-archive]
+    paths: [.github/workflows/perpetuity-archive.yml]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: perpetuity-evidence
+  cancel-in-progress: false
+jobs:
+  archive:
+    if: github.repository == 'Reblebro/Naroth'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Preserve fixed private artifact identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY --jq .private)" = true
+          test "$GITHUB_REF" = refs/heads/research/perpetuity-102-archive
+          test ! -e research/perpetuity-102
+          mkdir -p research/perpetuity-102
+          cd research/perpetuity-102
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15468315903 --jq .digest)" = sha256:cd431c89bd5be1df33cfa5783c757cd1c271a26b395cdc67e799ec6967e75bf1
+          gh run download 46610659754 --repo "$GITHUB_REPOSITORY" --name perpetuity-native-evidence --dir perpetuity-native-evidence
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15467881168 --jq .digest)" = sha256:9003e429aca13aa063976f8c27e1c7c67af623c3ff44c9afb07b965eb91381af
+          gh run download 46610659754 --repo "$GITHUB_REPOSITORY" --name perpetuity-native-unsigned --dir perpetuity-native-unsigned
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15468160053 --jq .digest)" = sha256:3d1654d1add0d86e0f80dd199a1aadc87067e69cfd2a7dd8b99e374de9af3a86
+          gh run download 46609757622 --repo "$GITHUB_REPOSITORY" --name perpetuity-unsigned-candidate --dir perpetuity-unsigned-candidate
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15467673513 --jq .digest)" = sha256:60585dfea25b69e7642c2a3cfdf762637077d5326f48d552c65421bdeee9699a
+          gh run download 46610051368 --repo "$GITHUB_REPOSITORY" --name perpetuity-exact-acceptance --dir perpetuity-exact-acceptance
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15468206046 --jq .digest)" = sha256:6dcfbf1d109f1182ceb28a713330b4d06f1517d414ddaa30cc231f769e32911b
+          gh run download 46610822410 --repo "$GITHUB_REPOSITORY" --name logos-repair-corrected --dir logos-repair-corrected
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15467670554 --jq .digest)" = sha256:de7555e7d42a9e300c4200b8acff65ae5155a5f985a1b934993bbe3d7483433e
+          gh run download 46607374195 --repo "$GITHUB_REPOSITORY" --name logos-binding --dir logos-binding
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15467570664 --jq .digest)" = sha256:1aa251260b463aaee5a1544a506a1c58444ae1d233c74edace3d0e268936300c
+          gh run download 46607374195 --repo "$GITHUB_REPOSITORY" --name logos-control --dir logos-control
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15466771930 --jq .digest)" = sha256:cb79de4967c276d8853a6701c5e7e6dec28d7bad66ec5ae71b8fe79416995d9a
+          gh run download 46607374195 --repo "$GITHUB_REPOSITORY" --name logos-forge-review --dir logos-forge-review
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15466657296 --jq .digest)" = sha256:4bc05947e599fdf9f6b88229ae9cd13a9fcfde2e3e4f5d5eb69695445fad4143
+          gh run download 46607374195 --repo "$GITHUB_REPOSITORY" --name logos-selection --dir logos-selection
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15466552297 --jq .digest)" = sha256:09ff743acf4d5a3f434a80cc7d52a4222f7ca7ad547224d647cb32023f998a58
+          gh run download 46607374195 --repo "$GITHUB_REPOSITORY" --name logos-state --dir logos-state
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15466072446 --jq .digest)" = sha256:3eff90e96bfffca5e0b575c11492c058390a1a19c953c263554a18ae9f177c35
+          gh run download 46607374195 --repo "$GITHUB_REPOSITORY" --name logos-manifests --dir logos-manifests
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15465868968 --jq .digest)" = sha256:73f1808bbd2531c6e02aaa768cd517f57e9415752c18d5655495df1786158961
+          gh run download 46607374195 --repo "$GITHUB_REPOSITORY" --name logos-resume --dir logos-resume
+          sha256sum -c <<'EOF'
+          1695b6ff4c8354337ea4a326dd07f1def053af84d5e874a129b4cfa78fb939b7  perpetuity-native-unsigned/manifest.json
+          cc9328ec76ea3f2fb063a90942f0fecdcf99f20a63f6bb8a4046ef1fa6b753fd  perpetuity-native-unsigned/bundle.zip
+          c7c55d5512588afdec89abae10553e613fa0b4caa2266a4fa5b0bbc1ed18238b  perpetuity-unsigned-candidate/manifest.json
+          8b9ed762b04a4c8f9359f53b866e503c4b85c6f4f3fc3761229b54c6898e9d99  perpetuity-unsigned-candidate/bundle.zip
+          edfefab5e1d000e8e9e153c1603b7a44898fa42ed3e3ba273919b5c098380f7b  logos-selection/winner.pt
+          EOF
+          test -z "$(find . -type l -print)"
+          test "$(du -sb . | cut -f1)" -lt 60000000
+          test -z "$(find . -type f \( -name '*.pem' -o -name 'key' -o -name '*.key' \) -print)"
+          printf '%s\n' 'Unsigned review-only packages and research evidence. No production authorization. Logos original run failed; corrected repair was separately evaluated.' > README.txt
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Commit data only to private archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "Naroth research archive"
+          git config user.email "naroth-research@invalid"
+          git add -f -- research/perpetuity-102/
+          test -z "$(git diff --cached --name-only | grep -v '^research/perpetuity-102/' || true)"
+          git commit -m "Preserve Perpetuity packages and Logos negative evidence"
+          gh auth setup-git
+          git push origin HEAD:refs/heads/research/perpetuity-102-archive
+          git rev-parse HEAD
