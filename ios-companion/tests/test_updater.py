@@ -12,7 +12,7 @@ updater=importlib.util.module_from_spec(spec);spec.loader.exec_module(updater)
 
 class UpdaterTests(TestCase):
     def test_bundled_release_verifies(self):
-        self.assertEqual(updater.verify_manifest((base/'update-manifest.json').read_bytes())['version'],'0.5.1')
+        self.assertEqual(updater.verify_manifest((base/'update-manifest.json').read_bytes())['version'],'0.5.2')
         updater.verify_files(base, updater.verify_manifest((base/'update-manifest.json').read_bytes()))
 
     def test_extra_files_and_path_traversal_not_accepted(self):

@@ -1,7 +1,7 @@
 /* Seth.iOS: only verified same-version app shell assets are stored offline.
  * Private API responses are always passed through and never cached. */
-const VERSION = '0.5.1';
-const CACHE = 'seth-ios-shell-v0.5.1';
+const VERSION = '0.5.2';
+const CACHE = 'seth-ios-shell-v0.5.2';
 const ASSETS = ['/', '/index.html', '/style.css', '/app.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/icon.svg'];
 
 async function verifiedShell(cache) {
@@ -37,11 +37,29 @@ self.addEventListener('activate', event => {
     self.clients.claim()
   ]));
 });
+// A browser may evict individual cached files. Recover only by verifying the
+// *entire* release again. Never silently substitute an unchecked network asset.
+let repairPromise = null;
+async function readShell(path) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(path);
+  if (cached) return cached;
+  if (!repairPromise) {
+    repairPromise = verifiedShell(cache).finally(() => { repairPromise = null; });
+  }
+  try {
+    await repairPromise;
+    const restored = await cache.match(path);
+    if (restored) return restored;
+  } catch { /* Offline or inconsistent release: refuse mixed shell. */ }
+  return new Response('Seth.iOS verified shell unavailable. Reconnect to repair.', {
+    status:503, headers:{'Content-Type':'text/plain; charset=utf-8', 'Cache-Control':'no-store'}
+  });
+}
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   if (!ASSETS.includes(url.pathname)) return;
-  // Read one consistent shell offline or online. Do not mix page script versions.
-  event.respondWith(caches.open(CACHE).then(cache =>
-    cache.match(url.pathname).then(cached => cached || fetch(event.request, {cache:'no-store'}))));
+  // No private API caching and no release mixing on cache eviction.
+  event.respondWith(readShell(url.pathname));
 });

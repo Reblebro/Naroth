@@ -1,6 +1,14 @@
-# Seth.iOS v0.5.1: regression repairs and privacy revocation
+# Seth.iOS v0.5.2: self-healing verified cache and privacy-safe pairing
 
 A private Progressive Web App companion for the existing Seth.main project. It is not a native iOS app and does not grant system-level iPhone access. All sensor sharing remains opt-in and only runs while the PWA is visible. Seth.main keeps collecting host measurements when the PWA is closed, provided its user service is running.
+
+## v0.5.2 repairs
+
+- **Verified cache self-repair:** if iOS evicts an offline app file, the service worker re-downloads and SHA-256-verifies the *complete* current release before using it; if verification fails or the host is offline, it returns a clear 503 rather than mixing unchecked assets with an older version. Concurrent repairs share one request sequence.
+- **Pairing race protection:** late replies from a pairing attempt can no longer restore a token after unpairing or after a newer pairing attempt. Failed pairing restores the previous connection state, rather than leaving the UI falsely paired.
+- **Private chat deletion:** clearing a conversation also invalidates any unanswered chat request; delayed responses do not recreate deleted entries.
+- **Honest host consent status:** disabling phone sharing and unpairing explicitly distinguish confirmed host-side revocation from a failed/offline request. Local collection stops immediately either way.
+- **Cross-tab privacy:** other open Seth.iOS tabs respond to localStorage unpair, consent and chat-deletion changes instead of continuing to collect or restoring a cleared session.
 
 ## v0.5.1 repairs
 

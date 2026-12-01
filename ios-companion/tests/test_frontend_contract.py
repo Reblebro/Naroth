@@ -31,7 +31,21 @@ class BrowserContractTests(TestCase):
         js=(ROOT/'app.js').read_text()
         self.assertIn('function clearPrivateView()',js)
         self.assertIn('if (identity !== identityEpoch || !token) return;',js)
-        self.assertIn('if (identity!==identityEpoch) return;',js)
+        self.assertIn('if (identity!==identityEpoch || conversation!==conversationEpoch) return;',js)
         self.assertIn('sharingEpoch++;hostPhoneReady=false;',js)
-        self.assertIn('revokeHostConsent(priorToken);',js)
+        self.assertIn('const revoke=revokeHostConsent(priorToken);',js)
         self.assertIn('clearPrivateView();',js)
+
+    def test_stale_pairing_and_deleted_chat_response_are_rejected(self):
+        js=(ROOT/'app.js').read_text()
+        self.assertIn('if (epoch!==identityEpoch || token!==candidate) return;',js)
+        self.assertIn('if (identity!==identityEpoch || conversation!==conversationEpoch) return;',js)
+        self.assertIn('conversationEpoch++;conversations[mode]=emptySession()',js)
+
+    def test_other_tabs_observe_revocation(self):
+        js=(ROOT/'app.js').read_text()
+        self.assertIn("window.addEventListener('storage',event=>{",js)
+        self.assertIn('if(event.key===PHONE_DIAG_KEY)',js)
+        self.assertIn('if(event.key===TOKEN_KEY)',js)
+        self.assertIn('if(event.key===HISTORY_KEY)',js)
+        self.assertIn('Host revocation was NOT confirmed',js)

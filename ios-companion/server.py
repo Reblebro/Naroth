@@ -45,7 +45,7 @@ EVENT_FINGERPRINTS = {}
 EVENT_SEQUENCE = 0
 MAX_BODY = 16 * 1024
 STARTED = time.monotonic()
-VERSION = "0.5.1"
+VERSION = "0.5.2"
 MONITOR = None
 STATUS_CACHE_LOCK = threading.Lock()
 STATUS_CACHE = {"at": 0, "value": None}
@@ -430,7 +430,7 @@ def respond_chat(req):
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    server_version = "Seth-iOS/0.5.1"
+    server_version = "Seth-iOS/0.5.2"
 
     def log_message(self, fmt, *args):
         # Never print authorization tokens, URL query strings or message contents.
@@ -495,7 +495,7 @@ class Handler(BaseHTTPRequestHandler):
             readiness = readiness_snapshot()
             return self.send_json(200 if readiness["ready"] else 503, readiness)
         if path == "/api/version":
-            return self.send_json(200, {"version": VERSION, "build": "seth-ios-v0.5.1", "update_channel":"GitHub via local updater"})
+            return self.send_json(200, {"version": VERSION, "build": "seth-ios-v0.5.2", "update_channel":"GitHub via local updater"})
         if path == "/api/overview":
             return self.send_json(200, live_overview())
         if path == "/api/telemetry":

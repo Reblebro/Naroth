@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const APP_VERSION = '0.5.1';
+  const APP_VERSION = '0.5.2';
   const MODES = ['native', 'chat', 'explore', 'challenge'];
   const HISTORY_KEY = 'seth-ios-conversations-v2';
   const TOKEN_KEY = 'seth-ios-token';
@@ -28,6 +28,7 @@
   let conversations = readConversations();
   let phoneConsent = safeGet(PHONE_DIAG_KEY) === 'yes';
   let identityEpoch = 0; // Old HTTP results must never re-pair or repopulate erased chats.
+  let conversationEpoch = 0; // Clearing a chat invalidates its in-flight response.
   let sharingEpoch = 0; // Cancel pending collection when consent changes.
   let hostPhoneReady = false;
   let hostPhoneEnabling = null;
@@ -167,15 +168,21 @@
         `Independent host sampling continues even if the phone is asleep.`
       : 'No opted-in phone observations received by Seth.main.';
   }
-  function revokeHostConsent(pairedToken){
-    if (!pairedToken) return Promise.resolve();
-    // Preserve the old pairing token when the owner unpairs while a request
-    // is in flight. Host permission is revoked independently of the UI.
-    return fetch('/api/phone-consent', {
-      method:'POST', cache:'no-store', credentials:'same-origin',
-      headers:{'Authorization':'Bearer '+pairedToken,'Content-Type':'application/json'},
-      body:JSON.stringify({enabled:false})
-    }).catch(()=>{});
+  async function revokeHostConsent(pairedToken){
+    if (!pairedToken) return true;
+    // Distinguish a confirmed host revocation from an offline/unreachable host.
+    // Keep the old token only within this request, never in an outgoing URL.
+    const controller = new AbortController();
+    const timeout = setTimeout(()=>controller.abort(),7000);
+    try {
+      const response = await fetch('/api/phone-consent', {
+        method:'POST', cache:'no-store', credentials:'same-origin', signal:controller.signal,
+        headers:{'Authorization':'Bearer '+pairedToken,'Content-Type':'application/json'},
+        body:JSON.stringify({enabled:false})
+      });
+      return response.ok;
+    } catch { return false; }
+    finally {clearTimeout(timeout);}
   }
   async function ensureHostConsent(){
     if (hostPhoneReady) return true;
@@ -461,13 +468,13 @@
     if (!token){tab('settings');$('pair-feedback').textContent='Pair the phone before sending messages.';return;}
     if (!ready){$('chat-note').textContent='Seth.main is offline. Your draft is preserved; nothing was sent.';return;}
     const history=contextFor(mode);
-    const identity=identityEpoch;
+    const identity=identityEpoch, conversation=conversationEpoch;
     sending=true;$('chat-send').disabled=true;$('chat-mode').disabled=true;
     const me={role:'user',content:message,time:Date.now(),metadata:'You',eligible:false};
     conversations[mode].entries.push(me);conversations[mode].draft='';input.value='';saveConversations();bubble(me);
     try {
       const response=await api('/api/chat',{method:'POST',body:JSON.stringify({message,mode,history})});
-      if (identity!==identityEpoch) return;
+      if (identity!==identityEpoch || conversation!==conversationEpoch) return;
       const answer=String(response.answer || 'No reply');
       const eligible=mode !== 'native' && response.status === 'ok';
       me.eligible=eligible;
@@ -475,7 +482,7 @@
       conversations[mode].entries.push(reply);bubble(reply);saveConversations();
       $('chat-note').textContent=`Last reply: ${friendlyMode(mode)}. Messages never execute automatically.`;
     } catch (err) {
-      if (identity!==identityEpoch) return;
+      if (identity!==identityEpoch || conversation!==conversationEpoch) return;
       const error={role:'error',content:'Delivery failed: '+err.message,time:Date.now(),metadata:'Not delivered'};
       conversations[mode].entries.push(error);bubble(error);saveConversations();
       $('chat-note').textContent='The message was not confirmed as delivered. Review before retrying.';
@@ -492,7 +499,7 @@
   }
   function clearChat() {
     const mode=selectedMode();if(!window.confirm(`Erase the ${friendlyMode(mode)} conversation and draft from this device?`))return;
-    conversations[mode]=emptySession();saveConversations();renderChat();
+    conversationEpoch++;conversations[mode]=emptySession();saveConversations();renderChat();
   }
   document.querySelectorAll('[data-tab]').forEach(el=>el.addEventListener('click',()=>tab(el.dataset.tab)));
   $('chat-form').addEventListener('submit',sendMessage);
@@ -501,24 +508,39 @@
   $('export-chat').addEventListener('click',exportChat);$('clear-chat').addEventListener('click',clearChat);
   $('pair-form').addEventListener('submit',async event=>{
     event.preventDefault();const candidate=$('pair-token').value.trim();if(!candidate)return;
-    const prior=token;identityEpoch++;sharingEpoch++;hostPhoneReady=false;token=candidate;
+    const prior=token;const epoch=++identityEpoch;
+    sharingEpoch++;hostPhoneReady=false;token=candidate;
     connection('', 'Pairing');clearPrivateView();
     try {
       await api('/api/version');
+      // Requests can finish after an unpair or a second pairing attempt.
+      if (epoch!==identityEpoch || token!==candidate) return;
       safeSet(TOKEN_KEY,candidate);$('pair-token').value='';$('pair-feedback').textContent='Paired. This device can reach the private Seth bridge.';
       poll();tab('home');clientEvent('online');
-    } catch(err) {token=prior;$('pair-feedback').textContent='Pairing failed: '+err.message;}
+    } catch(err) {
+      if (epoch!==identityEpoch || token!==candidate) return;
+      token=prior;
+      connection(prior?'offline':'',prior?'Previous connection restored':'Unpaired');
+      $('pair-feedback').textContent='Pairing failed: '+err.message;
+    }
   });
   $('unpair').addEventListener('click',()=>{
     if(!window.confirm('Forget pairing AND erase saved conversations on this device?'))return;
     const priorToken=token;
     identityEpoch++;sharingEpoch++;hostPhoneReady=false;
-    revokeHostConsent(priorToken);
+    const unpairEpoch=identityEpoch;
+    const revoke=revokeHostConsent(priorToken);
     safeRemove(TOKEN_KEY);safeRemove(HISTORY_KEY);safeRemove(PHONE_DIAG_KEY);token='';ready=false;
     phoneConsent=false;$('phone-optin').checked=false;renderPhoneHost(null);
     conversations=Object.fromEntries(MODES.map(m=>[m,emptySession()]));renderChat();
     connection('','Unpaired');clearPrivateView();
-    $('pair-feedback').textContent='Token and conversation history erased from this device.';
+    $('pair-feedback').textContent='Local token and chats erased. Checking host sharing revocation…';
+    revoke.then(ok=>{
+      if (identityEpoch===unpairEpoch && !token)
+        $('pair-feedback').textContent=ok
+          ? 'Local token and chats erased; host phone sharing disabled.'
+          : 'Local token and chats erased. Host revocation was NOT confirmed; reconnect to disable sharing there.';
+    });
   });
   async function checkUpdates(){
     if(!registration){$('update-feedback').textContent='Service workers require HTTPS or localhost.';return;}
@@ -532,8 +554,14 @@
     safeSet(PHONE_DIAG_KEY,phoneConsent?'yes':'no');
     if(phoneConsent){$('phone-feedback').textContent='Enabled. Samples send every 5s only while visible and paired.';phoneSend(true);}
     else{
-      revokeHostConsent(token);
-      $('phone-feedback').textContent='Stopped sending. Previous samples can be erased using the button below.';renderPhoneHost(null);
+      const revokedFor=sharingEpoch;
+      const revoke=revokeHostConsent(token);
+      $('phone-feedback').textContent='Stopped local sending. Confirming host revocation…';
+      renderPhoneHost(null);
+      revoke.then(ok=>{if(revokedFor===sharingEpoch && !phoneConsent)
+        $('phone-feedback').textContent=ok
+          ? 'Local sending stopped and host sharing disabled. Previous samples can be erased.'
+          : 'Local sending stopped; host revocation NOT confirmed. Retry when connected.';});
     }
   });
   $('motion-test').addEventListener('click',motionTest);
@@ -567,6 +595,32 @@
   setInterval(()=>{if(document.visibilityState==='visible'){sampleFrameRate();phoneSend();}},5000);
   sampleFrameRate();phoneMeasure().then(data=>{lastPhone=data;renderPhoneLocal(data);}).catch(()=>{});
   $('telemetry-hours').addEventListener('change',()=>{selectedHours=Number($('telemetry-hours').value)||1;poll();});
+  // localStorage is shared between tabs of the same app origin. An older tab
+  // must not keep talking or re-enabling collection after another tab unpairs.
+  window.addEventListener('storage',event=>{
+    if(event.key===TOKEN_KEY){
+      identityEpoch++;sharingEpoch++;hostPhoneReady=false;
+      token=event.newValue||'';
+      if(!token){
+        phoneConsent=false;$('phone-optin').checked=false;
+        conversationEpoch++;
+        conversations=Object.fromEntries(MODES.map(mode=>[mode,emptySession()]));
+        renderChat();renderPhoneHost(null);clearPrivateView();
+        connection('','Unpaired in another tab');
+        $('pair-feedback').textContent='Pairing was removed from another tab.';
+      }else{connection('offline','Pairing changed in another tab');poll();}
+    }
+    if(event.key===PHONE_DIAG_KEY){
+      sharingEpoch++;hostPhoneReady=false;
+      phoneConsent=event.newValue==='yes';
+      $('phone-optin').checked=phoneConsent;
+      if(!phoneConsent){renderPhoneHost(null);$('phone-feedback').textContent='Sharing disabled in another tab.';}
+    }
+    if(event.key===HISTORY_KEY){
+      conversationEpoch++;
+      conversations=readConversations();renderChat();
+    }
+  });
   window.addEventListener('online',()=>{poll();schedulePoll();clientEvent('online');});
   window.addEventListener('offline',()=>{schedulePoll();clientEvent('offline');});
   window.addEventListener('error',()=>{phoneErrors++;clientEvent('app-error');});
