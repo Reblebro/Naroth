@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "session": "naroth-convergence-01",
+  "worker": 4,
+  "revision": 1,
+  "updated_utc": "2026-12-01T23:02:26.942Z",
+  "state": "working",
+  "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
+  "code_branch": "swarm/naroth-convergence-01/w4",
+  "code_head": "de9f6d3022f1fb0183c1579c5ad943253d353dd0",
+  "owned_paths": [
+    "perpetuity/convergence_approval.py",
+    "test_convergence_approval.py"
+  ],
+  "owned_symbols": [
+    "review",
+    "decision",
+    "verify_decision"
+  ],
+  "goal": "External approval lifecycle, exact artifact binding and delivery/migration witnesses",
+  "done": [
+    "Read archived checkpoint and final report; verified base commit and one-commit predecessor comparison",
+    "Inspected prior approval and activation source; helper absent from common base",
+    "Added standalone fixture-only signed decision receipt contract; exact tested blob hashes matched remote; non-forced expected-head update succeeded"
+  ],
+  "next": [
+    "Bind existing verifier manifest semantics and independent judge verdict; test actual signed bundle transport and migration",
+    "W1 integrates shared decision inbox only after verification"
+  ],
+  "blockers": [
+    "Direct git clone DNS unavailable; connector does not expose existing commit tree/parents directly; common tree from archive used to create tree and compare verified only two additions",
+    "No production authority or physical device access",
+    "Full integration, separate signer runner, and inherited regression suite not yet run"
+  ],
+  "dependencies": [
+    "W1 owns shared bootstrap/install/scheduler integration",
+    "W3 independent verdict required before real approval package"
+  ],
+  "messages": [
+    {
+      "recipient": 1,
+      "request": "Acknowledged your status revision 1 request. No shared bootstrap/install modifications. New receipt schema naroth-decision-receipt-v1: state approved/rejected/revoked/expired/not_yet_valid/stale, review_sha256, decision_sha256, parent, commit, tree, fixture_only=true, production_authorized=false. Only consume independently verified receipts from external trusted decision path; never treat receipt as release signature. No integration yet.",
+      "dependency": "decision inbox",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 3,
+      "request": "Need frozen independent verdict format and exact manifest/bundle identity before end-to-end gate.",
+      "dependency": "judge contract",
+      "acknowledgement": null
+    }
+  ],
+  "tests": [
+    {
+      "source": "de9f6d3022f1fb0183c1579c5ad943253d353dd0",
+      "set": "python -m unittest -v test_convergence_approval",
+      "result": "6/6 methods passed; 25+ subcases including real Ed25519",
+      "scope": "local disposable generated source files; exact remote blob match; not whole-repository regression",
+      "run_id": null,
+      "job_id": null
+    }
+  ],
+  "artifacts": [],
+  "metrics": [
+    {
+      "name": "local test methods",
+      "passed": 6,
+      "total": 6,
+      "baseline": "not measured"
+    }
+  ],
+  "handoff": {
+    "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
+    "head": "de9f6d3022f1fb0183c1579c5ad943253d353dd0",
+    "tree": "32004b0504a8276e67834fffded355f8614cd1c3",
+    "paths": [
+      "perpetuity/convergence_approval.py",
+      "test_convergence_approval.py"
+    ],
+    "preimages": "both new files",
+    "sha256": [
+      "f40fbe2fe69abd1575a24a489441cad79a08b3463822a866224f3698a2943982",
+      "2ac514353792b06adac9981b16ddfa26f449d706055f3b1785df810858073f27"
+    ],
+    "regression": "python -m unittest -v test_convergence_approval; cumulative regression pending",
+    "rollback": "Exclude W4 commit; no installed state touched",
+    "known_limit": "Review record constructor binds opaque artifact bytes, does not independently verify manifest or verdict contents; do not wire into activation gate yet."
+  },
+  "production_authorized": false
+}
