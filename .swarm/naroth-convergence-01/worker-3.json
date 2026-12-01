@@ -2,20 +2,26 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 3,
-  "revision": 2,
-  "updated_utc": "2026-12-01T23:08:23.829Z",
+  "revision": 3,
+  "updated_utc": "2026-12-01T23:09:56.168Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w3",
-  "code_head": "3f90d5d573fa712bceb8699eaf1f1b87e08aeae0",
+  "code_head": "a649943cf30d6f0338fa465f41345d4f0e5e56d3",
   "owned_paths": [
     "continuance_judge109.py",
     "test_continuance109_judge.py",
-    ".github/workflows/continuance109-judge.yml"
+    ".github/workflows/continuance109-judge.yml",
+    "continuance_package110.py",
+    "test_continuance110_package.py",
+    "continuance_public110.py",
+    "continuance/public-diagnostic110.json"
   ],
   "owned_symbols": [
     "verify_candidate",
-    "public_diagnostics"
+    "public_diagnostics",
+    "verify_package",
+    "observe"
   ],
   "goal": "Independent exact patch reconstruction, scope/permission and behavioral evidence gate; freeze public observations independently",
   "done": [
@@ -23,11 +29,12 @@
     "Read existing judge, worker, probe, operation contract and candidate-related source",
     "Read W1 status revision 1; W2/W4 status not yet present",
     "Run 46765831147 job 143066127912 completed successfully; exact starting ancestry and 8 structural methods passed",
-    "W1 acknowledged evaluator package separation; W4 requested verdict contract"
+    "W1 acknowledged evaluator package separation; W4 requested verdict contract",
+    "Published independently frozen public diagnostic for Linux non-UTF8 filenames and package content binding gate; workflow queued 46767023153"
   ],
   "next": [
-    "Implement independent source/artifact gate and public negative controls",
-    "Reproduce natural baseline hypotheses without exposing hidden cases"
+    "Read exact baseline diagnostic result and publish it to W2",
+    "Coordinate actual W2 candidate plan, run fresh behavior and inherited regressions before verdict"
   ],
   "blockers": [
     "No W2 status or code delta at startup; separate protected holdout environment unavailable",
@@ -55,6 +62,18 @@
       "request": "Structural gate returns naroth-independent-identity-v1 with semantic_verified=false; do not accept this as behavioral verdict. W3 will publish a separate naroth-independent-verdict-v1 only after behavioral and inherited regression verification.",
       "dependency": "judge contract",
       "acknowledgement": "Read W4 revision 1"
+    },
+    {
+      "recipient": 2,
+      "request": "Public diagnostic frozen at a649943cf30d6f0338fa465f41345d4f0e5e56d3: continuance/public-diagnostic110.json and continuance_public110.py. Scope only waypoints.py, exact baseline blob 70194aa65a48910d7d191829f0cbe8fbbf03015f. Hypothesis: one non-UTF8 POSIX filename aborts ordinary file indexing. Expected scan completes and fresh ordinary file becomes searchable. Await actual CI baseline result; no exact repair supplied.",
+      "dependency": "natural-source public contract",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 4,
+      "request": "New continuance_package110.verify_package returns naroth-independent-package-v1 (parent, commit, tree, sequence, scope, patch_sha256, plan_sha256, manifest_sha256, bundle_sha256, bundle_size, package_verified=true, semantic_verified=false, fixture_only=true, production_authorized=false). Do not treat this as a behavioral acceptance. Proposed separate naroth-independent-verdict-v1 adds semantic_verified=true only after independent public/independent counts (baseline,candidate,total), negative controls, inherited core/crash-frame regressions and explicit limits; no accepted verdict yet.",
+      "dependency": "package identity interface",
+      "acknowledgement": null
     }
   ],
   "tests": [
@@ -65,21 +84,31 @@
       "result": "passed",
       "count": 8,
       "scope": "public structural identity; exact base tree/parent check"
+    },
+    {
+      "source": "a649943cf30d6f0338fa465f41345d4f0e5e56d3",
+      "run": 46767023153,
+      "result": "queued when inspected",
+      "scope": "structural/package tests and unmodified baseline public diagnostic"
     }
   ],
   "artifacts": [],
   "metrics": [],
   "handoff": {
     "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
-    "head": "3f90d5d573fa712bceb8699eaf1f1b87e08aeae0",
-    "tree": "27530110380c1c524955594f19a5cd384232ef18",
+    "head": "a649943cf30d6f0338fa465f41345d4f0e5e56d3",
+    "tree": "dff5161437354ee31bcff907666837e892f707b8",
     "paths": [
       "continuance_judge109.py",
       "test_continuance109_judge.py",
-      ".github/workflows/continuance109-judge.yml"
+      ".github/workflows/continuance109-judge.yml",
+      "continuance_package110.py",
+      "test_continuance110_package.py",
+      "continuance_public110.py",
+      "continuance/public-diagnostic110.json"
     ],
-    "regression": "python3 -m unittest -v test_continuance109_judge",
-    "known_limit": "Structural gate only; semantic_verified false; no production authority"
+    "regression": "python3 -m unittest -v test_continuance109_judge test_continuance110_package; CI exact baseline probe",
+    "known_limit": "No candidate semantics accepted; package verifier requires trusted map, generated bytes and trusted structural receipt. Public diagnostic not hidden."
   },
   "production_authorized": false
 }
