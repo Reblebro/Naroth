@@ -37,6 +37,8 @@ def domain_axes(axes, arity):
     return out
 
 def evaluate(params, expr, args):
+    if len(params) != len(args):
+        raise ValueError('Arity mismatch')
     try:
         return {'value': behavior.interpret(expr,dict(zip(params,args)))}
     except (ArithmeticError, ValueError, RecursionError) as e:

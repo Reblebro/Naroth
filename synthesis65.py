@@ -126,6 +126,6 @@ def describe(message, name='f'):
     if v['filter']: program.append('filter:'+v['filter'].lower())
     if v['map']: program.append('map:'+{'squares of':'square','doubles of':'double','absolute values of':'absolute','negations of':'negate','increments of':'increment'}[v['map'].lower()])
     if v['reduce']: program.append({'sum':'sum','total':'sum','count':'count','multiply':'product','product of':'product'}[v['reduce'].lower()])
-    try: code=source(program,name,v['arg'],loop='using ' in message.lower())
+    try: code=source(program,name,v['arg'],loop='using ' in message.strip().lower())
     except ValueError: return None
     return {'status':'candidate','program':program,'code':code,'verified':False}

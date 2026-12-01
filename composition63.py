@@ -26,7 +26,7 @@ def suggest(prompt):
         return None
     text, fn, args = match.groups()
     params = [s.strip() for s in args.split(',')]
-    if (keyword.iskeyword(fn) or not 1 <= len(params) <= 6 or len(set(params)) != len(params)
+    if ((keyword.iskeyword(fn) or fn in {'min', 'max'}) or not 1 <= len(params) <= 6 or len(set(params)) != len(params)
             or any(not NAME.fullmatch(p) or keyword.iskeyword(p) or p in {'min', 'max'} for p in params)):
         return None
     i = 0
