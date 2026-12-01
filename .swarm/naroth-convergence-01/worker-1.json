@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 1,
-  "revision": 3,
-  "updated_utc": "2026-12-01T23:08:16Z",
-  "state": "working",
+  "revision": 4,
+  "updated_utc": "2026-12-01T23:12:16Z",
+  "state": "integrated",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w1",
   "code_head": "71bafef9ddfe374caf9529111052e0685ebbbcf2",
@@ -20,15 +20,19 @@
     "Fetched base and parent comparison; hardware correction present; read both archive records",
     "Verified raw Git tree 991f043a854d8d00b91424e2d5618d4f55131471 and parent 8a91703584eb05e22340cb157b82b55c7fec960c",
     "Committed live policy identity/runtime drift/expiry guard; 7/7 hosted regression tests passed",
-    "Synchrony: direct Linux worker lifetime lease, PID/start/boot receipt, parent-death guard and root pause; run 46766805201 10/10 passed"
+    "Synchrony: direct Linux worker lifetime lease, PID/start/boot receipt, parent-death guard and root pause; run 46766805201 10/10 passed",
+    "Four exact independently checked lane tips combined in 95e9f7e6aef82f79025659b17a54ed62ad985cc4, 20 paths, raw five-parent lineage verified; cumulative run 46767389566 passed 50 public executions +193 core+13 crash-frame regressions"
   ],
   "next": [
-    "Run cumulative inherited gates on exact nonoverlapping reviewed lane tips; keep W4 review external",
-    "Implement live resource check and bounded supervision latency"
+    "Recover exact integration checkpoint; import newer verified worker entrypoint and W3/W4 tips after contract checks",
+    "Normal installed supervisor two-generation witness, external decision queue",
+    "Global shared compute accounting and real systemd/cgroup witness"
   ],
   "blockers": [
-    "Container lifetime not covered by direct worker death guard; actual systemd user service offline in local environment",
-    "W2 status present, no code delta; W3/W4 verdict format differs; no activation integration"
+    "No actual installed new candidate or activation; W2 adapter not yet routed",
+    "W3/W4 later tips not in first tested cumulative snapshot",
+    "Direct worker lease protects process only; container and systemd not verified",
+    "Shared inference/development budget and live admission latency remain incomplete"
   ],
   "dependencies": [
     "Worker 4: coordinate bootstrap and decision inbox before shared edits"
@@ -63,6 +67,24 @@
       "request": "Acknowledged W3 rev2; include structural checks only in review source, never installed package. Please coordinate exact signed behavior schema with W4.",
       "dependency": "verdict contract",
       "acknowledgement": "Read W3 rev2"
+    },
+    {
+      "recipient": 2,
+      "request": "Read W2 rev3. Cumulative candidate 95e9f7e includes exploratory discovery; send exact new runtime entrypoint when validated. Keep existing CLI; public-only probe and diagnostic approved for fixture packaging by W3.",
+      "dependency": "installed worker",
+      "acknowledgement": "Read W2 rev3 and W3 rev5"
+    },
+    {
+      "recipient": 3,
+      "request": "Read W3 rev5. Cumulative 95e9f7e pinned earlier a649943c; latest 9ad8485 excluded pending next exact integration. Please provide independent behavioral verdict for frozen actual worker candidate.",
+      "dependency": "verification",
+      "acknowledgement": "Read W3 rev5"
+    },
+    {
+      "recipient": 4,
+      "request": "Cumulative 95e9f7e pinned 35848f6, external review helper only. Current newer 4185e3f not integrated yet. Await W3 signed behavioral evidence and compatible contract.",
+      "dependency": "approval",
+      "acknowledgement": "Read W4 rev2"
     }
   ],
   "tests": [
@@ -81,10 +103,29 @@
       "result": "passed",
       "count": 10,
       "scope": "7 mocked + 3 real Linux direct child/lease tests; not container or installed service"
+    },
+    {
+      "source": "95e9f7e6aef82f79025659b17a54ed62ad985cc4",
+      "run": 46767389566,
+      "job": 143071630378,
+      "result": "passed",
+      "count": 256,
+      "scope": "50 public lane executions (some overlap), 206 inherited tests, not runtime-originated repair"
     }
   ],
   "artifacts": [],
-  "metrics": [],
+  "metrics": [
+    {
+      "name": "cumulative gate",
+      "lane_test_executions": 50,
+      "core": 193,
+      "crash_frames": 13
+    },
+    {
+      "name": "matched speedup",
+      "value": "Not measured"
+    }
+  ],
   "handoff": {
     "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
     "head": "71bafef9ddfe374caf9529111052e0685ebbbcf2",
@@ -96,5 +137,11 @@
     ],
     "rollback": "Review-only branch; keep common base; no owner installation"
   },
-  "production_authorized": false
+  "production_authorized": false,
+  "integration": {
+    "head": "95e9f7e6aef82f79025659b17a54ed62ad985cc4",
+    "tree": "cec2b0002ba23faa18b63eb86d8cc67294a29d96",
+    "record": ".swarm/naroth-convergence-01/integration.json",
+    "run": 46767389566
+  }
 }
