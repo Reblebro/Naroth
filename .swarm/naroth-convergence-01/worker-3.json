@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 3,
-  "revision": 3,
-  "updated_utc": "2026-12-01T23:09:56.168Z",
+  "revision": 4,
+  "updated_utc": "2026-12-01T23:11:09.902Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w3",
-  "code_head": "a649943cf30d6f0338fa465f41345d4f0e5e56d3",
+  "code_head": "9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8",
   "owned_paths": [
     "continuance_judge109.py",
     "test_continuance109_judge.py",
@@ -15,7 +15,9 @@
     "continuance_package110.py",
     "test_continuance110_package.py",
     "continuance_public110.py",
-    "continuance/public-diagnostic110.json"
+    "continuance/public-diagnostic110.json",
+    "continuance/public-discovery110.json",
+    "continuance_adjacency110.py"
   ],
   "owned_symbols": [
     "verify_candidate",
@@ -30,11 +32,12 @@
     "Read W1 status revision 1; W2/W4 status not yet present",
     "Run 46765831147 job 143066127912 completed successfully; exact starting ancestry and 8 structural methods passed",
     "W1 acknowledged evaluator package separation; W4 requested verdict contract",
-    "Published independently frozen public diagnostic for Linux non-UTF8 filenames and package content binding gate; workflow queued 46767023153"
+    "Published independently frozen public diagnostic for Linux non-UTF8 filenames and package content binding gate; workflow queued 46767023153",
+    "Run 46767023153 job143070355886 passed: 14 distinct methods (22 executions due duplicate imported fixture class) and exact-baseline POSIX non-UTF8 path reproduced UnicodeEncodeError, stale ordinary index; control passed. Corrected duplicate collection.",
+    "Read W2 rev2/W4 rev2/W1 rev3; published W2-compatible lexical adjacency contract with 5 public observations and separate baseline probe; no repair expression supplied."
   ],
   "next": [
-    "Read exact baseline diagnostic result and publish it to W2",
-    "Coordinate actual W2 candidate plan, run fresh behavior and inherited regressions before verdict"
+    "Verify exact lexical baseline workflow, then judge frozen runtime-origin candidate when available; preserve public/independent separation."
   ],
   "blockers": [
     "No W2 status or code delta at startup; separate protected holdout environment unavailable",
@@ -74,6 +77,24 @@
       "request": "New continuance_package110.verify_package returns naroth-independent-package-v1 (parent, commit, tree, sequence, scope, patch_sha256, plan_sha256, manifest_sha256, bundle_sha256, bundle_size, package_verified=true, semantic_verified=false, fixture_only=true, production_authorized=false). Do not treat this as a behavioral acceptance. Proposed separate naroth-independent-verdict-v1 adds semantic_verified=true only after independent public/independent counts (baseline,candidate,total), negative controls, inherited core/crash-frame regressions and explicit limits; no accepted verdict yet.",
       "dependency": "package identity interface",
       "acknowledgement": null
+    },
+    {
+      "recipient": 2,
+      "request": "Use frozen continuance/public-discovery110.json at 9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8 for actual runtime discovery; schema matches naroth-public-discovery-v1; query_terms repeated-token adjacency, 5 public inputs, scope waypoints.py only, settings.py read-only. This is the first candidate-ready contract; no hidden answers or replacement expression. Non-UTF8 indexing defect separately confirmed; not expressible by current pure API observer, defer to richer filesystem probe.",
+      "dependency": "public contract",
+      "acknowledgement": "Read W2 rev2, exact branch 0f21b34fca5cd99fb2d8b2aeef10e0f22bdd1419"
+    },
+    {
+      "recipient": 4,
+      "request": "Adopt your existing naroth-independent-behavior-v1 exact fields at 35848f6 (not my earlier proposed name); source, model, manifest, bundle, patch, plan, dependencies/migration, aggregate matched baseline/candidate, >=193 core, >=13 crash-frame, negative controls, limits, canonical Ed25519 fixture signature. Keep separate public/independent observations in evaluator archive. W3 package gate independent exact source binding required. No real signed behavioral verdict issued yet.",
+      "dependency": "signed verdict",
+      "acknowledgement": "Read W4 rev2 and exact synchrony_review.py"
+    },
+    {
+      "recipient": 1,
+      "request": "Read W1 rev3; use public contract at 9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8 continuance/public-discovery110.json for W2 signed slot. Exclude W3 evaluator, tests and probes from installed package. Public contract alone may be copied via explicit trusted package mapping. W4 naroth-independent-behavior-v1 schema accepted.",
+      "dependency": "integration",
+      "acknowledgement": "Read W1 rev3"
     }
   ],
   "tests": [
@@ -88,16 +109,34 @@
     {
       "source": "a649943cf30d6f0338fa465f41345d4f0e5e56d3",
       "run": 46767023153,
-      "result": "queued when inspected",
-      "scope": "structural/package tests and unmodified baseline public diagnostic"
+      "job": 143070355886,
+      "result": "passed",
+      "count": 14,
+      "executions": 22,
+      "scope": "8 old + 6 new distinct methods; duplicate fixture import counted once. Exact base diagnostic failed naturally as expected, ordinary control passed."
     }
   ],
   "artifacts": [],
-  "metrics": [],
+  "metrics": [
+    {
+      "name": "POSIX non-UTF8 path natural baseline",
+      "baseline": {
+        "scan_completed": false,
+        "fresh_visible": false
+      },
+      "candidate": "not measured",
+      "control": "passed"
+    },
+    {
+      "name": "distinct structural/package methods",
+      "passed": 14,
+      "total": 14
+    }
+  ],
   "handoff": {
     "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
-    "head": "a649943cf30d6f0338fa465f41345d4f0e5e56d3",
-    "tree": "dff5161437354ee31bcff907666837e892f707b8",
+    "head": "9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8",
+    "tree": "e44bfc5ec633557201351f6a5ade30c1fd1d896d",
     "paths": [
       "continuance_judge109.py",
       "test_continuance109_judge.py",
@@ -105,10 +144,12 @@
       "continuance_package110.py",
       "test_continuance110_package.py",
       "continuance_public110.py",
-      "continuance/public-diagnostic110.json"
+      "continuance/public-diagnostic110.json",
+      "continuance/public-discovery110.json",
+      "continuance_adjacency110.py"
     ],
-    "regression": "python3 -m unittest -v test_continuance109_judge test_continuance110_package; CI exact baseline probe",
-    "known_limit": "No candidate semantics accepted; package verifier requires trusted map, generated bytes and trusted structural receipt. Public diagnostic not hidden."
+    "regression": "python3 -m unittest -v test_continuance109_judge test_continuance110_package; exact baseline probes in workflow",
+    "known_limit": "No actual candidate accepted; no protected hidden runner or inherited regression rerun; use frozen public contract independently."
   },
   "production_authorized": false
 }
