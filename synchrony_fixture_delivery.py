@@ -30,8 +30,8 @@ def sign_fixture(out):
         pub=out/"public.pem"
         subprocess.run(["/usr/bin/openssl","pkey","-in",str(key),"-pubout","-out",str(pub)],check=True)
         for name,sequence,commit,tree,engine in (
-            ("parent",401,"a"*40,"b"*40",b"VALUE = 1\n"),
-            ("candidate",402,"c"*40,"d"*40",b"VALUE = 2\n")):
+            ("parent",401,"a"*40,"b"*40,b"VALUE = 1\n"),
+            ("candidate",402,"c"*40,"d"*40,b"VALUE = 2\n")):
             files={"runtime.py":b"pass\n","engine.py":engine}
             raw,bundle=build.build(files,sequence,commit,tree,now)
             v.require((raw,bundle)==build.build(files,sequence,commit,tree,now),"reproducible fixture")
