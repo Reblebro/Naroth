@@ -1,0 +1,91 @@
+"""Worker 2 public tests. Not independent holdout, not installed activation."""
+import tempfile, unittest
+from pathlib import Path
+import continuance_discovery110 as d
+import genesis_cogs105 as g
+
+BASE="abbf57868a68b5f17503d8d499938df7a13c00cb"
+ROOT=Path(__file__).resolve().parent
+IMAGE="sha256:"+"0"*64
+SPEC=dict(format=d.FORMAT,goal="Adjacent words must preserve their actual order and multiplicity.",scope=["waypoints.py"],dependencies=["settings.py"],attempts=4,public=[
+    dict(module="waypoints",api="query_terms",args=["alpha beta alpha gamma"],expected=["alpha","beta","gamma","alphabeta","betaalpha","alphagamma"]),
+    dict(module="waypoints",api="query_terms",args=["alpha beta"],expected=["alpha","beta","alphabeta"]),
+    dict(module="waypoints",api="query_terms",args=[""],expected=[]),
+])
+
+def trusted_observer(root,image,rows,sources,changes=None):
+    # Only trusted repository source and fixed typed alternatives in this
+    # local test. Production adapter uses Forge, not this test callback.
+    spaces={}
+    for row in rows:
+        mod=row["module"]
+        if mod not in spaces:
+            path=mod+".py";ns={"__name__":mod}
+            exec(compile((changes or {}).get(path,g.read(root,path).decode()),path,"exec"),ns)
+            spaces[mod]=ns
+    values=[spaces[r["module"]][r["api"]](*r["args"]) for r in rows]
+    mask=[v==r["expected"] for v,r in zip(values,rows)]
+    return dict(mask=mask,passed=sum(mask),total=len(rows),observed=values)
+
+class Discovery(unittest.TestCase):
+    def test_natural_adjacency_public_experiment(self):
+        out=d.search(ROOT,SPEC,BASE,IMAGE,trusted_observer)
+        self.assertEqual(out["baseline"]["passed"],2)
+        self.assertEqual(out["status"],"public_candidate")
+        self.assertEqual(out["attempts"][-1]["observation"]["passed"],3)
+        self.assertEqual(out["selected"]["scope"],["waypoints.py"])
+        self.assertFalse(out["production_authorized"])
+        self.assertEqual(g.sha(g.read(ROOT,"waypoints.py")),out["sources"]["waypoints.py"])
+        print("W2 public exploratory baseline 2/3 -> 3/3; attempts",len(out["attempts"]))
+
+    def test_correct_source_abstains(self):
+        spec=dict(SPEC,public=SPEC["public"][1:])
+        out=d.search(ROOT,spec,BASE,IMAGE,trusted_observer)
+        self.assertEqual(out["status"],"abstained")
+        self.assertEqual(out["attempts"],[])
+        self.assertIsNone(out["selected"])
+
+    def test_shadowed_builtin_no_sequence_hypothesis(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/"waypoints.py").write_text("def query_terms(x, list):\n    return list(dict.fromkeys(x))\n")
+            (root/"settings.py").write_text("")
+            c,_=d.contract(root,SPEC,BASE)
+            self.assertEqual(d.enumerate_ops(root,c,dict(mask=[False,True,True])),[])
+
+    def test_stale_read_dependency_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for p in SPEC["scope"]+SPEC["dependencies"]:
+                (root/p).write_bytes(g.read(ROOT,p))
+            c,sources=d.contract(root,SPEC,BASE)
+            ops=d.enumerate_ops(root,c,dict(mask=[False,True,True]))
+            self.assertTrue(ops)
+            (root/"settings.py").write_text("# drift\n")
+            with self.assertRaisesRegex(ValueError,"stale"):
+                d.construct(root,c,sources,[ops[0]],ops)
+
+    def test_contract_refusals(self):
+        for spec in (dict(SPEC,scope=["continuance_judge109.py"]),dict(SPEC,public=[SPEC["public"][0]]*2),dict(SPEC,attempts=99)):
+            with self.subTest(spec=spec),self.assertRaises(ValueError):
+                d.contract(ROOT,spec,BASE)
+
+    def test_cross_file_transaction_is_disposable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            src="def query_terms(x):\n    return list(dict.fromkeys(x))\n"
+            for p in ("waypoints.py","topics.py"):
+                (root/p).write_text(src)
+            spec=dict(SPEC,scope=["waypoints.py","topics.py"],dependencies=[],public=[
+                dict(module=m,api="query_terms",args=[[1,1]],expected=[1,1]) for m in ("waypoints","topics")])
+            c,sources=d.contract(root,spec,BASE)
+            ops=d.enumerate_ops(root,c,dict(mask=[False,False]))
+            pair=next(p for p in d.transactions(ops) if len(p)==2)
+            changes=d.construct(root,c,sources,pair,ops)
+            self.assertEqual(set(changes),set(spec["scope"]))
+            self.assertEqual(trusted_observer(root,IMAGE,spec["public"],sources,changes)["passed"],2)
+            self.assertEqual(trusted_observer(root,IMAGE,spec["public"],sources,{pair[0]["path"]:changes[pair[0]["path"]]})["passed"],1)
+            self.assertEqual(trusted_observer(root,IMAGE,spec["public"],sources,{pair[1]["path"]:changes[pair[1]["path"]]})["passed"],1)
+            self.assertTrue(all((root/p).read_text()==src for p in spec["scope"]))
+
+if __name__=="__main__":unittest.main()
