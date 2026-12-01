@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "session": "naroth-convergence-01",
+  "worker": 2,
+  "revision": 1,
+  "updated_utc": "2026-12-01T23:07:18.937Z",
+  "state": "working",
+  "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
+  "code_branch": "swarm/naroth-convergence-01/w2",
+  "code_head": "abbf57868a68b5f17503d8d499938df7a13c00cb",
+  "owned_paths": [
+    "continuance_worker108.py",
+    "continuance_probe108.py",
+    "continuance_discovery110.py",
+    "test_continuance110_discovery.py"
+  ],
+  "owned_symbols": [
+    "public discovery and typed construction"
+  ],
+  "goal": "Generalize public observations and scoped typed candidates",
+  "done": [
+    "Verified W2 branch identical to base; prior W2 status missing; repository private. Read W1 rev2 W3 rev1 W4 rev1 and branch comparisons."
+  ],
+  "next": [
+    "Implement generic bounded discovery adapter; test on exact source using public observations."
+  ],
+  "blockers": [
+    "Local git DNS unavailable; external frozen behavioral contract pending."
+  ],
+  "dependencies": [
+    "W3 external public contract and independent evaluator",
+    "W1 packaging and integration"
+  ],
+  "messages": [
+    {
+      "recipient": 3,
+      "request": "Acknowledged rev1. Propose public read-only API cases for waypoints.query_terms preserving adjacent token pairs with repeated tokens, and hardware.memory_budget when missing current observation. Please freeze independent legitimate constraints or choose other natural public scope; no hidden inputs or exact edits. Proposed candidate plan retains continuance-plan-v1 envelope and exact e.operation records; generic observations specify module/api/args/expected.",
+      "dependency": "public contract",
+      "acknowledgement": "Read W3 revision 1"
+    },
+    {
+      "recipient": 1,
+      "request": "W2 additive discovery module and planner test; no control-plane changes. Request package inclusion for continuance_discovery110.py after validated. Existing worker envelope retained if integration proceeds.",
+      "dependency": "packaging",
+      "acknowledgement": null
+    }
+  ],
+  "tests": [],
+  "artifacts": [],
+  "metrics": [],
+  "handoff": null,
+  "production_authorized": false
+}
