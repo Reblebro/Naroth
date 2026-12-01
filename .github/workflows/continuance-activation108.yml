@@ -1,0 +1,64 @@
+name: Continuance exact isolated fixture approval and activation
+on:
+  push:
+    branches: [review/continuance-108-activation]
+permissions:
+  contents: read
+  actions: read
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+jobs:
+  signer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15546813690 --jq .digest)" = sha256:2dcd83ec7ae1277fa01c9c2d1393889f1158c4c402997edcf916a6f498ac8e33
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15546519276 --jq .digest)" = sha256:5e37cde7856134e162bfe619b2e9f5bd252b6fd6be5d6644e9d6b1a98610e495
+          gh run download 46762076278 --repo "$GITHUB_REPOSITORY" --name continuance-service --dir "$RUNNER_TEMP/service"
+          gh run download 46762076278 --repo "$GITHUB_REPOSITORY" --name continuance-unsigned-review --dir "$RUNNER_TEMP/review"
+      - run: python3 -B continuance_sign108.py --service "$RUNNER_TEMP/service" --review "$RUNNER_TEMP/review" --out "$RUNNER_TEMP/signed"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: continuance-signed-fixture
+          path: ${{ runner.temp }}/signed/
+  activation:
+    needs: signer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 79fe30724f35ccdcbec5b4c44c6340eb4318c199
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /research/multiplicity-99/parent/candidate.pt
+          path: model-archive
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name continuance-signed-fixture --dir "$RUNNER_TEMP/signed"
+          gh run download 46762076278 --repo "$GITHUB_REPOSITORY" --name continuance-service --dir "$RUNNER_TEMP/service"
+          mv model-archive/research/multiplicity-99/parent/candidate.pt "$RUNNER_TEMP/model.pt"
+          rm -rf model-archive
+      - run: |
+          python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          docker pull python:3.12
+          python3 -B continuance_activate108.py --signed "$RUNNER_TEMP/signed" --service "$RUNNER_TEMP/service" --model "$RUNNER_TEMP/model.pt" --image "$(docker image inspect --format '{{.Id}}' python:3.12)" --out "$RUNNER_TEMP/activation"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: continuance-activation
+          path: ${{ runner.temp }}/activation/
+          if-no-files-found: warn
