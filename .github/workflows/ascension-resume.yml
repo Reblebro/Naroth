@@ -1,0 +1,50 @@
+name: Logos exact same-host resume review
+on:
+  push:
+    branches: [review/ascension-resume]
+permissions:
+  contents: read
+jobs:
+  resume:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: |
+          git show 2b2153433d78e976defa3e5336c8683676e32d8e:research/praxis-100/copy/candidate.pt > "$RUNNER_TEMP/copy.pt"
+          echo "edfefab5e1d000e8e9e153c1603b7a44898fa42ed3e3ba273919b5c098380f7b  $RUNNER_TEMP/copy.pt" | sha256sum -c
+          git show 86f1cb7ca60387036d8ca3f5c1700390142f4b0a:research/perpetuity-102/logos-resume/resumed/receipt.json > "$RUNNER_TEMP/historical-failed-resume.json"
+          echo "01e765f4e73f6b43bcc01376cd206d2cbd383569a654cfd5eb033afcfdfcca7c  $RUNNER_TEMP/historical-failed-resume.json" | sha256sum -c
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - name: Frozen deterministic backend and exact sample trace
+        run: |
+          python3 - <<'PY'
+          import os,logos101 as l,multiplicity99 as m
+          from pathlib import Path
+          m.save(Path(os.environ["RUNNER_TEMP"])/"manifest.json",l.manifest("control",os.environ["GITHUB_SHA"],os.environ["GITHUB_RUN_ID"]))
+          PY
+          lscpu | grep -E 'Architecture:|Model name:|CPU\(s\):'
+          args=(--parent "$RUNNER_TEMP/copy.pt" --manifest "$RUNNER_TEMP/manifest.json" --arm control --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID")
+          python3 -B logos_worker101.py "${args[@]}" --out "$RUNNER_TEMP/full"
+          mkdir "$RUNNER_TEMP/resumed"
+          cp "$RUNNER_TEMP/full/mid.pt" "$RUNNER_TEMP/resumed/resume.pt"
+          cp "$RUNNER_TEMP/full/mid-candidate.pt" "$RUNNER_TEMP/resumed/candidate.pt"
+          python3 -B logos_worker101.py "${args[@]}" --out "$RUNNER_TEMP/resumed" --resume
+          python3 -B ascension_resume103.py --original "$RUNNER_TEMP/full" --resumed "$RUNNER_TEMP/resumed" --out "$RUNNER_TEMP/comparison.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ascension-resume-witness
+          path: |
+            ${{ runner.temp }}/comparison.json
+            ${{ runner.temp }}/full/receipt.json
+            ${{ runner.temp }}/resumed/receipt.json
+            ${{ runner.temp }}/historical-failed-resume.json
+          if-no-files-found: warn
