@@ -1,8 +1,16 @@
-# Seth.iOS v0.5.0: verified updates and collector health
+# Seth.iOS v0.5.1: regression repairs and privacy revocation
 
 A private Progressive Web App companion for the existing Seth.main project. It is not a native iOS app and does not grant system-level iPhone access. All sensor sharing remains opt-in and only runs while the PWA is visible. Seth.main keeps collecting host measurements when the PWA is closed, provided its user service is running.
 
-## v0.5 changes
+## v0.5.1 repairs
+
+- `/api/healthz` now fails closed when the collector has not been started, instead of indicating readiness merely because the web process is alive.
+- Automatic release activation now restores the previous release even if restarting the service throws an exception or times out.
+- Phone diagnostics now require an explicit, persistent Seth.main-side consent gate. Revoking sharing disables further uploads, including requests sent by an out-of-date browser tab; erasing the record also revokes consent in the same SQLite transaction. After upgrading from v0.5, the new PWA re-enables host collection only when this device's saved sharing choice was opted in.
+- Late responses are discarded when the user unpairs or changes account/consent, avoiding stale dashboard reconnection and chat-history reappearance.
+- All permissions remain scoped to the PWA; no iOS system-wide access or unsanctioned background sensor collection was added.
+
+## Existing v0.5 capabilities
 
 - **Real readiness probes:** a valid web server response alone no longer establishes a healthy deployment. `/api/healthz` responds 503 when an installed collector is stalled; the new authenticated `/api/readiness` checks live collector samples and required app shell assets. The current updater verifies three consecutive readiness checks before activation, otherwise restores the previous release.
 - **Dynamic freshness, not cached optimism:** the host API measures the age of the latest CPU/RAM collection and NVIDIA GPU measurement on every request. A stopped collector is reported as stale even if the web server is still responding.
@@ -33,7 +41,7 @@ A Home Screen PWA must be served via HTTPS. Safari/iOS does not guarantee contin
 
 `GET /api/snapshot`: combined host overview, recent chart history, projects, updater, phone summary
 
-`GET /api/phone`, `POST /api/phone-sample`, `POST /api/phone-clear`: optional phone telemetry
+`GET /api/phone`, `POST /api/phone-consent`, `POST /api/phone-sample`, `POST /api/phone-clear`: optional phone telemetry
 
 `POST /api/chat`: named engine only, never execute the response
 

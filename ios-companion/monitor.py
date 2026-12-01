@@ -104,9 +104,11 @@ class Monitor:
         os.chmod(path, 0o600)
         connection.execute('PRAGMA journal_mode=WAL')
         connection.execute('PRAGMA busy_timeout=3000')
+        connection.execute('PRAGMA secure_delete=ON')  # Overwrite deleted phone rows where SQLite permits.
         connection.execute('CREATE TABLE IF NOT EXISTS samples (t INTEGER PRIMARY KEY, cpu REAL, ram REAL, gpu REAL)')
         connection.execute('CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER, source TEXT, kind TEXT)')
         connection.execute('CREATE TABLE IF NOT EXISTS phone_samples (t INTEGER PRIMARY KEY, data TEXT NOT NULL)')
+        connection.execute('CREATE TABLE IF NOT EXISTS phone_settings (name TEXT PRIMARY KEY, enabled INTEGER NOT NULL CHECK(enabled IN (0,1)))')
         try:
             with connection:
                 yield connection
@@ -238,13 +240,26 @@ class Monitor:
         except (OSError, sqlite3.Error):
             return []
 
+    def phone_consent(self, enabled):
+        """Persist an explicit host-side gate, so late/out-of-order uploads stay revoked."""
+        if type(enabled) is not bool:
+            raise ValueError('phone consent must be boolean')
+        with self.phone_lock:
+            with self._db() as con:
+                con.execute("INSERT INTO phone_settings(name,enabled) VALUES('phone',?) "
+                            "ON CONFLICT(name) DO UPDATE SET enabled=excluded.enabled", (int(enabled),))
+        return enabled
+
     def phone_record(self, data, now=None):
-        """Store a validated, opted-in aggregate, throttled to one record/5s."""
+        """Store an explicitly enabled aggregate, throttled to one record/5s."""
         import json
         sample = validate_phone(data)
         stamp = int(time.time() if now is None else now)
         with self.phone_lock:
             with self._db() as con:
+                gate = con.execute("SELECT enabled FROM phone_settings WHERE name='phone'").fetchone()
+                if not gate or gate[0] != 1:
+                    return None  # Host permission revoked. Never re-enable via an upload.
                 latest = con.execute('SELECT MAX(t) FROM phone_samples').fetchone()[0]
                 if latest is not None and stamp < latest + PHONE_INTERVAL:
                     return False
@@ -271,8 +286,17 @@ class Monitor:
     def phone_clear(self):
         with self.phone_lock:
             with self._db() as con:
+                con.execute("INSERT INTO phone_settings(name,enabled) VALUES('phone',0) "
+                            "ON CONFLICT(name) DO UPDATE SET enabled=0")
                 con.execute('DELETE FROM phone_samples')
             self.phone_latest = None
+            # The logical delete is committed before the WAL checkpoint. This
+            # also limits lingering deleted phone samples in the SQLite WAL.
+            # Other backups/filesystem snapshots are outside this app's reach.
+            with self._db() as con:
+                busy, _, _ = con.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()
+                if busy:
+                    raise RuntimeError('phone rows deleted; database checkpoint is busy')
 
     def stop(self):
         self.stop_event.set()

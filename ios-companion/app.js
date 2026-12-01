@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const APP_VERSION = '0.5.0';
+  const APP_VERSION = '0.5.1';
   const MODES = ['native', 'chat', 'explore', 'challenge'];
   const HISTORY_KEY = 'seth-ios-conversations-v2';
   const TOKEN_KEY = 'seth-ios-token';
@@ -27,6 +27,10 @@
   let currentTab = 'home';
   let conversations = readConversations();
   let phoneConsent = safeGet(PHONE_DIAG_KEY) === 'yes';
+  let identityEpoch = 0; // Old HTTP results must never re-pair or repopulate erased chats.
+  let sharingEpoch = 0; // Cancel pending collection when consent changes.
+  let hostPhoneReady = false;
+  let hostPhoneEnabling = null;
   let phoneInFlight = false;
   let phoneLastSent = 0;
   let phoneErrors = 0;
@@ -163,15 +167,52 @@
         `Independent host sampling continues even if the phone is asleep.`
       : 'No opted-in phone observations received by Seth.main.';
   }
+  function revokeHostConsent(pairedToken){
+    if (!pairedToken) return Promise.resolve();
+    // Preserve the old pairing token when the owner unpairs while a request
+    // is in flight. Host permission is revoked independently of the UI.
+    return fetch('/api/phone-consent', {
+      method:'POST', cache:'no-store', credentials:'same-origin',
+      headers:{'Authorization':'Bearer '+pairedToken,'Content-Type':'application/json'},
+      body:JSON.stringify({enabled:false})
+    }).catch(()=>{});
+  }
+  async function ensureHostConsent(){
+    if (hostPhoneReady) return true;
+    if (hostPhoneEnabling) return hostPhoneEnabling;
+    const identity = identityEpoch, sharing = sharingEpoch, pairedToken = token;
+    hostPhoneEnabling = (async()=>{
+      try {
+        await api('/api/phone-consent',{method:'POST',body:JSON.stringify({enabled:true})});
+        if (!phoneConsent || identity !== identityEpoch || sharing !== sharingEpoch) {
+          await revokeHostConsent(pairedToken);
+          return false;
+        }
+        hostPhoneReady = true;
+        return true;
+      } catch {return false;}
+      finally {hostPhoneEnabling = null;}
+    })();
+    return hostPhoneEnabling;
+  }
   async function phoneSend(force=false){
     if(!phoneConsent||!token||!ready||phoneInFlight||document.visibilityState!=='visible')return;
     if(!force && Date.now()-phoneLastSent<PHONE_SECONDS)return;
     phoneInFlight=true;phoneLastSent=Date.now();
+    const identity=identityEpoch, sharing=sharingEpoch;
     try{
-      const data=await phoneMeasure();lastPhone=data;renderPhoneLocal(data);
+      const data=await phoneMeasure();
+      if (identity!==identityEpoch || sharing!==sharingEpoch || !phoneConsent || !token || !ready) return;
+      lastPhone=data;renderPhoneLocal(data);
+      if (!await ensureHostConsent()) return;
+      if (identity!==identityEpoch || sharing!==sharingEpoch || !phoneConsent || !token || !ready) return;
       await api('/api/phone-sample',{method:'POST',body:JSON.stringify(data)});
-      $('phone-feedback').textContent='Limited, opted-in browser measurements shared while visible.';
-    }catch{phoneErrors++;$('phone-feedback').textContent='Phone diagnostics could not reach Seth.main.';}
+      if (identity===identityEpoch && sharing===sharingEpoch) $('phone-feedback').textContent='Limited, opted-in browser measurements shared while visible.';
+    }catch{
+      if (identity===identityEpoch && sharing===sharingEpoch) {
+        phoneErrors++;$('phone-feedback').textContent='Phone diagnostics could not reach Seth.main.';
+      }
+    }
     finally{phoneInFlight=false;}
   }
   async function motionTest(){
@@ -208,6 +249,29 @@
     $('host-status').textContent = state === 'online' ? '● LIVE HOST LINK' : state === 'offline' ? 'HOST UNREACHABLE' : 'AWAITING PAIRING';
     $('host-status').classList.toggle('live', state === 'online');
     ready = state === 'online';
+  }
+  function clearPrivateView() {
+    // When a user forgets pairing, old host readings must not remain on-screen.
+    for (const key of ['cpu', 'ram', 'gpu']) usage(key, null);
+    for (const key of ['cpu-spark', 'gpu-spark']) $(key).setAttribute('points','');
+    $('ram-sub').textContent = 'Memory unavailable';
+    $('gpu-sub').textContent = 'GPU unavailable';
+    $('uptime-num').textContent = '--';
+    $('uptime-fill').style.width = '0%';
+    $('collector-state').textContent = 'NOT CONNECTED';
+    $('link-latency').textContent = '--';
+    $('sample-count').textContent = 'Host telemetry requires private pairing.';
+    $('last-sync').textContent = 'Not synchronized';
+    for (const name of ['native','ollama']) engine(name,null);
+    for (const name of ['updater','verification','activation']) report(name,null);
+    for (const name of ['anubis','scale','scale-build','mailbox']) renderProject(name,null);
+    renderEvents([]);
+    $('deployment-state').textContent = 'UNKNOWN';
+    $('host-version').textContent = '--';
+    $('pair-state').textContent = 'Not paired';
+    $('home-hint').textContent = 'Pair in Settings to see live Seth.main telemetry.';
+    renderPhoneHost(null);
+    lastProbeMs = null;
   }
   function usage(id, value) {
     const num = $(id + '-num'), bar = $(id + '-fill');
@@ -282,11 +346,14 @@
   async function poll() {
     if (pollInFlight || !token || document.visibilityState === 'hidden') return;
     pollInFlight = true;
+    const identity = identityEpoch;
     try {
       // One lightweight request. Host-side monitor performs costly probes independently.
       const snapshot = await api('/api/snapshot');
+      if (identity !== identityEpoch || !token) return;
       const overview = snapshot.overview, diag = snapshot.diagnostics, projects = snapshot.projects;
       const telemetry = selectedHours === 1 ? snapshot.telemetry : await api(`/api/telemetry?hours=${selectedHours}`);
+      if (identity !== identityEpoch || !token) return;
       connection('online','Connected');
       pollFailures = 0;
       $('last-sync').textContent = 'Synced ' + new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -323,6 +390,7 @@
       phoneSend();
       if (Number.isFinite(lastProbeMs) && lastProbeMs > 2000) clientEvent('slow-link');
     } catch (err) {
+      if (identity !== identityEpoch || !token) return;
       pollFailures = Math.min(5, pollFailures + 1);
       connection('offline',err.message.includes('pairing token') ? 'Invalid token' : 'Offline');
       $('home-hint').textContent = err.message + '. The app shell and your saved chats remain available offline.';
@@ -393,11 +461,13 @@
     if (!token){tab('settings');$('pair-feedback').textContent='Pair the phone before sending messages.';return;}
     if (!ready){$('chat-note').textContent='Seth.main is offline. Your draft is preserved; nothing was sent.';return;}
     const history=contextFor(mode);
+    const identity=identityEpoch;
     sending=true;$('chat-send').disabled=true;$('chat-mode').disabled=true;
     const me={role:'user',content:message,time:Date.now(),metadata:'You',eligible:false};
     conversations[mode].entries.push(me);conversations[mode].draft='';input.value='';saveConversations();bubble(me);
     try {
       const response=await api('/api/chat',{method:'POST',body:JSON.stringify({message,mode,history})});
+      if (identity!==identityEpoch) return;
       const answer=String(response.answer || 'No reply');
       const eligible=mode !== 'native' && response.status === 'ok';
       me.eligible=eligible;
@@ -405,6 +475,7 @@
       conversations[mode].entries.push(reply);bubble(reply);saveConversations();
       $('chat-note').textContent=`Last reply: ${friendlyMode(mode)}. Messages never execute automatically.`;
     } catch (err) {
+      if (identity!==identityEpoch) return;
       const error={role:'error',content:'Delivery failed: '+err.message,time:Date.now(),metadata:'Not delivered'};
       conversations[mode].entries.push(error);bubble(error);saveConversations();
       $('chat-note').textContent='The message was not confirmed as delivered. Review before retrying.';
@@ -430,7 +501,8 @@
   $('export-chat').addEventListener('click',exportChat);$('clear-chat').addEventListener('click',clearChat);
   $('pair-form').addEventListener('submit',async event=>{
     event.preventDefault();const candidate=$('pair-token').value.trim();if(!candidate)return;
-    const prior=token;token=candidate;
+    const prior=token;identityEpoch++;sharingEpoch++;hostPhoneReady=false;token=candidate;
+    connection('', 'Pairing');clearPrivateView();
     try {
       await api('/api/version');
       safeSet(TOKEN_KEY,candidate);$('pair-token').value='';$('pair-feedback').textContent='Paired. This device can reach the private Seth bridge.';
@@ -439,10 +511,13 @@
   });
   $('unpair').addEventListener('click',()=>{
     if(!window.confirm('Forget pairing AND erase saved conversations on this device?'))return;
+    const priorToken=token;
+    identityEpoch++;sharingEpoch++;hostPhoneReady=false;
+    revokeHostConsent(priorToken);
     safeRemove(TOKEN_KEY);safeRemove(HISTORY_KEY);safeRemove(PHONE_DIAG_KEY);token='';ready=false;
     phoneConsent=false;$('phone-optin').checked=false;renderPhoneHost(null);
     conversations=Object.fromEntries(MODES.map(m=>[m,emptySession()]));renderChat();
-    connection('','Unpaired');$('pair-state').textContent='Not paired';
+    connection('','Unpaired');clearPrivateView();
     $('pair-feedback').textContent='Token and conversation history erased from this device.';
   });
   async function checkUpdates(){
@@ -453,14 +528,19 @@
   $('phone-optin').checked=phoneConsent;
   $('phone-optin').addEventListener('change',()=>{
     phoneConsent=$('phone-optin').checked;
+    sharingEpoch++;hostPhoneReady=false;
     safeSet(PHONE_DIAG_KEY,phoneConsent?'yes':'no');
     if(phoneConsent){$('phone-feedback').textContent='Enabled. Samples send every 5s only while visible and paired.';phoneSend(true);}
-    else{$('phone-feedback').textContent='Stopped sending. Previous samples can be erased using the button below.';renderPhoneHost(null);}
+    else{
+      revokeHostConsent(token);
+      $('phone-feedback').textContent='Stopped sending. Previous samples can be erased using the button below.';renderPhoneHost(null);
+    }
   });
   $('motion-test').addEventListener('click',motionTest);
   $('clear-phone').addEventListener('click',async()=>{
     if(!window.confirm('Erase all collected phone diagnostics from Seth.main and stop sharing?'))return;
     phoneConsent=false;$('phone-optin').checked=false;safeSet(PHONE_DIAG_KEY,'no');
+    sharingEpoch++;hostPhoneReady=false;
     if(!token){$('phone-feedback').textContent='Pair with Seth.main to erase host records.';return;}
     try{await api('/api/phone-clear',{method:'POST',body:JSON.stringify({confirm:true})});$('phone-feedback').textContent='Phone telemetry erased from Seth.main.';renderPhoneHost(null);}
     catch{$('phone-feedback').textContent='Unable to confirm erasure on Seth.main.';}

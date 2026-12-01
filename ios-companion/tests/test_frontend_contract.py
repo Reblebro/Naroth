@@ -26,3 +26,12 @@ class BrowserContractTests(TestCase):
         self.assertIn("document.visibilityState!=='visible'",js)
         self.assertNotIn('navigator.geolocation.getCurrentPosition(',js)
         self.assertNotIn('navigator.mediaDevices.getUserMedia(',js)
+
+    def test_unpair_blocks_late_results_and_clears_host_details(self):
+        js=(ROOT/'app.js').read_text()
+        self.assertIn('function clearPrivateView()',js)
+        self.assertIn('if (identity !== identityEpoch || !token) return;',js)
+        self.assertIn('if (identity!==identityEpoch) return;',js)
+        self.assertIn('sharingEpoch++;hostPhoneReady=false;',js)
+        self.assertIn('revokeHostConsent(priorToken);',js)
+        self.assertIn('clearPrivateView();',js)

@@ -76,6 +76,19 @@ class ReadinessHTTPTests(TestCase):
         conn.close()
         return code,data
 
+    def test_healthz_fails_closed_without_collector(self):
+        prior=server.MONITOR
+        try:
+            server.MONITOR=None
+            conn=http.client.HTTPConnection('127.0.0.1',self.web.server_port,timeout=3)
+            conn.request('GET','/api/healthz')
+            response=conn.getresponse()
+            self.assertEqual(response.status,503)
+            self.assertEqual(json.loads(response.read())['status'],'starting')
+            conn.close()
+        finally:
+            server.MONITOR=prior
+
     def test_requires_auth_and_refuses_stale_collector(self):
         original=server.MONITOR
         try:
@@ -92,7 +105,7 @@ class ReadinessHTTPTests(TestCase):
             server.MONITOR.snapshot.return_value={'collection':{'healthy':True}}
             code,data=self.request(True)
             self.assertEqual(code,200)
-            self.assertEqual(data['version'],'0.5.0')
+            self.assertEqual(data['version'],'0.5.1')
             self.assertTrue(data['ready'])
         finally:
             server.MONITOR=original
@@ -106,7 +119,7 @@ class UpdateProbeTests(TestCase):
             def log_message(self,*args): pass
             def do_GET(self):
                 calls.append((self.path,self.headers.get('Authorization')))
-                data=json.dumps({'version':'0.5.0','ready':True,'collector':'healthy','app_shell':'present'}).encode()
+                data=json.dumps({'version':'0.5.1','ready':True,'collector':'healthy','app_shell':'present'}).encode()
                 self.send_response(200)
                 self.send_header('Content-Length',str(len(data)))
                 self.end_headers();self.wfile.write(data)
@@ -114,7 +127,7 @@ class UpdateProbeTests(TestCase):
             thread=threading.Thread(target=web.serve_forever,daemon=True);thread.start()
             try:
                 with mock.patch.object(updater,'get_local_token',return_value='test-token-0000000000000000'):
-                    self.assertTrue(updater.probe('0.5.0',port=web.server_port,attempts=4))
+                    self.assertTrue(updater.probe('0.5.1',port=web.server_port,attempts=4))
                     self.assertFalse(updater.probe('0.6.0',port=web.server_port,attempts=2))
                 self.assertGreaterEqual(len(calls),5)
                 self.assertTrue(all(path=='/api/readiness' for path,_ in calls))

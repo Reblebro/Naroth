@@ -243,14 +243,24 @@ def update(root=None, port=8787, check_only=False):
             write_status(root,status='staged',version=manifest['version'],sequence=manifest['sequence'],commit=head)
             return 'staged (no managed service)'
         switch(current,release)
-        if restart_service() and probe(manifest['version'],port=port):
-            write_status(root,status='activated',version=manifest['version'],sequence=manifest['sequence'],commit=head)
-            return 'activated'
+        # The service restart itself can raise (missing systemctl, timeout, I/O
+        # errors). Regardless of how activation fails, restore the prior release.
+        try:
+            if restart_service() and probe(manifest['version'],port=port):
+                write_status(root,status='activated',version=manifest['version'],sequence=manifest['sequence'],commit=head)
+                return 'activated'
+        except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired):
+            pass
         if previous and previous.is_dir():
             switch(current,previous)
-            restart_service()
+            try:
+                restart_service()
+            except (OSError, subprocess.TimeoutExpired):
+                pass  # Leave the previous release selected for later recovery.
+        else:
+            current.unlink(missing_ok=True)
         write_status(root,status='rolled_back',version=manifest['version'],sequence=manifest['sequence'],commit=head)
-        raise RuntimeError('new app did not pass loopback health probe; rolled back')
+        raise RuntimeError('new app failed activation; rolled back to previous release')
 
 
 def main():

@@ -52,6 +52,8 @@ class PhoneSchemaTests(TestCase):
             root=Path(folder)/'private'
             monitor=Monitor(root,lambda x:(0,None,None),lambda:None,lambda:[])
             sample=fixture()
+            self.assertIsNone(monitor.phone_record(sample,now=999999))
+            monitor.phone_consent(True)
             self.assertTrue(monitor.phone_record(sample,now=1000000))
             self.assertFalse(monitor.phone_record(sample,now=1000001))
             self.assertTrue(monitor.phone_record(sample,now=1000005))
@@ -62,6 +64,9 @@ class PhoneSchemaTests(TestCase):
             self.assertEqual(new.phone_status(now=1000006)['sample']['link_rtt_ms'],25.4)
             new.phone_clear()
             self.assertFalse(new.phone_status()['present'])
+            with new._db() as con:
+                self.assertEqual(con.execute('PRAGMA secure_delete').fetchone()[0],1)
+                self.assertEqual(con.execute('SELECT COUNT(*) FROM phone_samples').fetchone()[0],0)
             self.assertEqual((root/'telemetry.sqlite3').stat().st_mode&0o077,0)
             raw=(root/'telemetry.sqlite3').read_bytes()
             self.assertNotIn(b'location',raw)  # no named fields containing location
@@ -99,6 +104,7 @@ class PhoneHTTPTests(TestCase):
         self.assertEqual(self.call('/api/phone-sample','POST',fixture(),headers={'Origin':'https://evil.example'})[0],403)
 
     def test_submit_and_summary(self):
+        self.assertEqual(self.call('/api/phone-consent','POST',{'enabled':True})[0],200)
         status,returned,_=self.call('/api/phone-sample','POST',fixture())
         self.assertEqual(status,200)
         self.assertIn(returned['status'],('accepted','throttled'))
@@ -123,3 +129,22 @@ class PhoneHTTPTests(TestCase):
         self.assertEqual(self.call('/api/phone-clear','POST',{'confirm':False})[0],400)
         self.assertEqual(self.call('/api/phone-clear','POST',{'confirm':True})[0],200)
         self.assertFalse(self.call('/api/phone')[1]['present'])
+        self.assertEqual(self.call('/api/phone-sample','POST',fixture())[0],409)
+
+    def test_host_revoke_prevents_delayed_uploads(self):
+        self.assertEqual(self.call('/api/phone-consent','POST',{'enabled':1})[0],400)
+        self.assertEqual(self.call('/api/phone-consent','POST',{'enabled':True})[0],200)
+        self.assertEqual(self.call('/api/phone-consent','POST',{'enabled':False})[0],200)
+        self.assertEqual(self.call('/api/phone-sample','POST',fixture())[0],409)
+        self.assertEqual(self.call('/api/phone-consent','POST',{'enabled':True},auth=False)[0],403)
+        self.assertEqual(self.call('/api/phone-consent','POST',{'enabled':True},headers={'Origin':'https://evil.example'})[0],403)
+
+    def test_consent_revocation_survives_restart(self):
+        with tempfile.TemporaryDirectory() as temp:
+            first=Monitor(Path(temp)/'private',lambda x:(0,None,None),lambda:None,lambda:[])
+            first.phone_consent(True)
+            self.assertTrue(first.phone_record(fixture(),now=1000000))
+            first.phone_clear()
+            second=Monitor(Path(temp)/'private',lambda x:(0,None,None),lambda:None,lambda:[])
+            self.assertIsNone(second.phone_record(fixture(),now=1000100))
+            self.assertFalse(second.phone_status()['present'])

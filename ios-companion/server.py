@@ -45,7 +45,7 @@ EVENT_FINGERPRINTS = {}
 EVENT_SEQUENCE = 0
 MAX_BODY = 16 * 1024
 STARTED = time.monotonic()
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 MONITOR = None
 STATUS_CACHE_LOCK = threading.Lock()
 STATUS_CACHE = {"at": 0, "value": None}
@@ -430,7 +430,7 @@ def respond_chat(req):
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    server_version = "Seth-iOS/0.5"
+    server_version = "Seth-iOS/0.5.1"
 
     def log_message(self, fmt, *args):
         # Never print authorization tokens, URL query strings or message contents.
@@ -475,7 +475,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/healthz':
             # Compatibility gate for v0.4's updater, which verifies this route.
             # It must not accept a release whose collector never started.
-            if MONITOR is not None and not readiness_snapshot()['ready']:
+            if not readiness_snapshot()['ready']:
                 return self.send_json(503, {'status':'starting','version':VERSION})
             return self.send_json(200, {'status':'ok','version':VERSION})
         if path in STATIC:
@@ -495,7 +495,7 @@ class Handler(BaseHTTPRequestHandler):
             readiness = readiness_snapshot()
             return self.send_json(200 if readiness["ready"] else 503, readiness)
         if path == "/api/version":
-            return self.send_json(200, {"version": VERSION, "build": "seth-ios-v0.5", "update_channel":"GitHub via local updater"})
+            return self.send_json(200, {"version": VERSION, "build": "seth-ios-v0.5.1", "update_channel":"GitHub via local updater"})
         if path == "/api/overview":
             return self.send_json(200, live_overview())
         if path == "/api/telemetry":
@@ -534,7 +534,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
-        if path not in ("/api/chat", "/api/client-event", "/api/phone-sample", "/api/phone-clear"):
+        if path not in ("/api/chat", "/api/client-event", "/api/phone-sample", "/api/phone-clear", "/api/phone-consent"):
             return self.send_json(404, {"error": "not found"})
         if not self.authorized() or not self.safe_origin():
             return self.send_json(403, {"error": "not authorized"})
@@ -549,7 +549,15 @@ class Handler(BaseHTTPRequestHandler):
                 if n > 2048 or MONITOR is None:
                     return self.send_json(413 if n > 2048 else 503, {"error":"phone telemetry not accepted"})
                 validate_phone(req)
-                result = {"status":"accepted" if MONITOR.phone_record(req) else "throttled"}
+                accepted = MONITOR.phone_record(req)
+                if accepted is None:
+                    return self.send_json(409, {"error":"phone sharing is disabled on Seth.main"})
+                result = {"status":"accepted" if accepted else "throttled"}
+            elif path == "/api/phone-consent":
+                if type(req) is not dict or set(req) != {"enabled"} or type(req["enabled"]) is not bool or MONITOR is None:
+                    raise ValueError("invalid phone consent")
+                MONITOR.phone_consent(req["enabled"])
+                result = {"status":"enabled" if req["enabled"] else "disabled"}
             elif path == "/api/phone-clear":
                 if req != {"confirm":True} or MONITOR is None:
                     raise ValueError("invalid clear request")
