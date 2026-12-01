@@ -1,0 +1,70 @@
+name: Praxis node observation and recovery review
+on:
+  push:
+    branches: [review/praxis-observation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  observation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 -B -m unittest -v test_research_observation
+      - name: Validate real archived Multiplicity observation and Waypoint storage
+        run: |
+          mkdir "$RUNNER_TEMP/old"
+          for file in evaluation.json review-status.json waypoints.sqlite; do
+            git show 79fe30724f35ccdcbec5b4c44c6340eb4318c199:research/multiplicity-99/final/$file > "$RUNNER_TEMP/old/$file"
+          done
+          python3 -B research_observation.py --status "$RUNNER_TEMP/old/review-status.json" --evaluation "$RUNNER_TEMP/old/evaluation.json"
+          python3 - <<'PY'
+          import os,sqlite3
+          from pathlib import Path
+          f=Path(os.environ["RUNNER_TEMP"])/"old/waypoints.sqlite"
+          with sqlite3.connect(f) as db:
+              assert db.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
+              print("WAYPOINT_TABLES",db.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").fetchall())
+          PY
+  supervisor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v test_selfdev_supervisor97 test_selfdev_rollback96
+      - name: Actual bounded supervised session and budget exhaustion
+        run: |
+          docker pull python:3.12-slim
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          root=Path(os.environ["RUNNER_TEMP"]);p=root/"supervisor.json"
+          p.write_text(json.dumps(dict(format="seth-development-supervisor-v1",enabled=True,repo=os.environ["GITHUB_WORKSPACE"],state=str(root/"supervised"),profile="laptop",session_seconds=180,daily_seconds=180,cycles=1)));p.chmod(0o600)
+          PY
+          python3 selfdev_supervisor97.py --config "$RUNNER_TEMP/supervisor.json" || test "$?" = 2
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          s=Path(os.environ["RUNNER_TEMP"])/"supervised";r=json.loads((s/"last.json").read_text());p=json.loads((s/"supervisor-status.json").read_text());b=json.loads((s/"compute-budget.json").read_text())
+          assert r["status"]=="verified_candidate" and p["phase"]=="awaiting_review" and p["child_observed"] is False and not p["production_activated"] and b["reserved_seconds"]==180
+          print("SUPERVISOR",json.dumps(dict(candidate=r["candidate_commit"],target=r["target"],status=p,ledger=b)))
+          PY
+          python3 selfdev_supervisor97.py --config "$RUNNER_TEMP/supervisor.json"
+          git diff --exit-code
+  runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 15832671e680865fe1aa8941d65a2ea91fb0579b
+          persist-credentials: false
+      - run: python3 -B website/test_runtime_health.py -v
