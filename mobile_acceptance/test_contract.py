@@ -67,6 +67,35 @@ class TrustedContract(unittest.TestCase):
         hashes={e['file']:e['sha256'] for e in report['files']}
         self.assertEqual(hashes,updater.verify_manifest((MOBILE/updater.MANIFEST).read_bytes())['files'])
         self.assertFalse(report['candidate_approved'])
+    def test_review_requests_disabled_by_default_and_no_execution(self):
+        rid='7'*32
+        code,reply=self.call('POST','/api/dev/task',{'request_id':rid,'kind':'request_development_review'})
+        self.assertEqual(code,403)
+        self.assertIn('disabled',reply['error'])
+        self.assertIsNone(self.queue.read(rid))
+
+    def test_review_request_when_allowed_is_only_durable_intent(self):
+        from unittest import mock
+        rid='8'*32
+        with mock.patch.object(server,'integration_preflight',return_value={'review_requests':True}):
+            code,reply=self.call('POST','/api/dev/task',{'request_id':rid,'kind':'request_development_review'})
+            self.assertEqual(code,202)
+            self.assertEqual(reply['state'],'queued')
+            code,again=self.call('POST','/api/dev/task',{'request_id':rid,'kind':'request_development_review'})
+            self.assertTrue(again['duplicate'])
+        task=self.queue.claim()
+        while task is not None and task['request_id']!=rid:
+            self.queue.finish(task['request_id'],'failed',{'reason':'independent test cleanup'})
+            task=self.queue.claim()
+        self.assertIsNotNone(task)
+        self.assertEqual(task['request_id'],rid)
+        observation=server.process_mobile_dev_task(task['kind'])
+        self.assertFalse(observation['executed'])
+        self.queue.finish(rid,'awaiting_authorization',observation)
+        receipt=self.call('GET','/api/dev/task?id='+rid)[1]
+        self.assertEqual(receipt['state'],'awaiting_authorization')
+        self.assertFalse(receipt['result']['executed'])
+
     def test_cancel_only_prior_to_processing(self):
         rid='6'*32
         self.call('POST','/api/dev/task',{'request_id':rid,'kind':'inspect_mobile_source'})

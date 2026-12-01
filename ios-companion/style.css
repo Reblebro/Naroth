@@ -50,3 +50,7 @@
 .dev-actions button{min-height:42px;font-size:12px}
 .dev-last{font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #21314b;padding-top:12px;color:#b5c8df;line-height:1.5}
 @media (max-width:370px){.dev-cells{grid-template-columns:1fr}.dev-actions{grid-template-columns:1fr}.dev-actions #dev-inspect{grid-column:auto}}
+
+/* Real evidence controls: hidden authorization never leaves a clickable ghost. */
+.dev-actions button[hidden]{display:none!important}
+.dev-cells strong{line-height:1.4;min-height:1.4em}

@@ -46,7 +46,7 @@ EVENT_FINGERPRINTS = {}
 EVENT_SEQUENCE = 0
 MAX_BODY = 16 * 1024
 STARTED = time.monotonic()
-VERSION = "0.7.1"
+VERSION = "0.7.2"
 MONITOR = None
 DEV_QUEUE = None
 DEV_WORKER = None
@@ -451,75 +451,259 @@ def respond_chat(req):
         CHAT_LOCK.release()
 
 
+# Managed releases consist only of the hash-verified allowlist. Operator-owned
+# integration settings live outside versioned release folders and survive rollback.
+INTEGRATION_FORMAT = 'seth-mobile-integration-v1'
+INTEGRATION_KEYS = {'format','main_repo','selfdev_state','waypoint_db','review_requests_enabled'}
+INTEGRATION_FILE = Path(os.environ.get('SETH_IOS_INTEGRATION_FILE',
+                           '~/.config/seth-ios/integration.json')).expanduser()
+
+def integration_config():
+    if not INTEGRATION_FILE.exists() and not INTEGRATION_FILE.is_symlink():
+        return {'state':'not_configured'}
+    try:
+        if INTEGRATION_FILE.is_symlink():raise ValueError('linked integration config')
+        meta=INTEGRATION_FILE.stat()
+        if not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.getuid() or meta.st_mode & 0o077:
+            raise ValueError('unsafe integration config permissions')
+        doc,_=bounded_document(INTEGRATION_FILE,limit=4096)
+        if set(doc)!=INTEGRATION_KEYS or doc.get('format')!=INTEGRATION_FORMAT or type(doc.get('review_requests_enabled')) is not bool:
+            raise ValueError('invalid integration config schema')
+        for key in ('main_repo','selfdev_state','waypoint_db'):
+            value=doc.get(key)
+            if type(value) is not str or len(value)>1024 or not value.startswith('/') or '\x00' in value:
+                raise ValueError('invalid configured path')
+            if Path(value).is_symlink():raise ValueError('linked configured path')
+        return dict(doc,state='configured')
+    except (OSError,ValueError,TypeError,UnicodeError):
+        return {'state':'invalid_configuration'}
+
+def operator_paths():
+    config=integration_config()
+    # Environment variables remain supported for existing installations. The
+    # persisted configuration is the default for a managed systemd service.
+    if config['state']=='configured':
+        return {'repo':Path(os.environ.get('SETH_IOS_REPO',config['main_repo'])).expanduser(),
+                'state':Path(os.environ.get('SETH_SELFDEV_STATE',config['selfdev_state'])).expanduser(),
+                'db':Path(os.environ.get('SETH_MOBILE_WAYPOINT_DB',config['waypoint_db'])).expanduser(),
+                'review':config['review_requests_enabled'],'config':config['state']}
+    return {'repo':Path(os.environ.get('SETH_IOS_REPO',str(REPO))).expanduser(),
+            'state':Path(os.environ['SETH_SELFDEV_STATE']).expanduser() if os.environ.get('SETH_SELFDEV_STATE') else None,
+            'db':Path(os.environ['SETH_MOBILE_WAYPOINT_DB']).expanduser() if os.environ.get('SETH_MOBILE_WAYPOINT_DB') else None,
+            'review':False,'config':config['state']}
+
+def integration_preflight():
+    paths=operator_paths();source=paths['repo'];state=paths['state'];database=paths['db']
+    if paths['config']=='invalid_configuration':return {'state':'invalid_configuration','main':'unavailable','waypoints':'unavailable','review_requests':False}
+    def trusted_main(root):
+        return bool(root and root.is_dir() and not root.is_symlink() and
+                    (root/'topics.py').is_file() and (root/'self_evolve97.py').is_file())
+    main='available' if trusted_main(source) else 'main_absent'
+    if state is None:controller='unconfigured'
+    elif state.is_symlink():controller='invalid_state'
+    elif not state.is_dir():controller='state_absent'
+    elif (state/'summary.json').is_file() or (state/'last.json').is_file():controller='evidence_present'
+    else:controller='no_evidence'
+    if database is None:waypoints='unconfigured'
+    elif database.is_symlink():waypoints='invalid_path'
+    elif main!='available':waypoints='main_unavailable'
+    elif not database.parent.is_dir():waypoints='directory_absent'
+    else:waypoints='configured'
+    return {'state':paths['config'],'main':main,'controller':controller,'waypoints':waypoints,
+            'review_requests':bool(paths['review'] and main=='available'),
+            'execution':'unavailable_no_trusted_supervisor'}
+
+def configure_integration(main_repo,state,database,allow_review=False):
+    paths=(Path(main_repo).expanduser().resolve(strict=True),
+           Path(state).expanduser().resolve(strict=True),Path(database).expanduser().absolute())
+    if not paths[0].is_dir() or any(not (paths[0]/f).is_file() for f in ('self_evolve97.py','topics.py','waypoints.py')):
+        raise ValueError('configured main repository lacks trusted modules')
+    if not paths[1].is_dir() or any(x.is_symlink() for x in paths[:2]) or paths[2].is_symlink():
+        raise ValueError('invalid state or Waypoint location')
+    if not paths[2].parent.is_dir():raise ValueError('Waypoint directory is absent')
+    value={'format':INTEGRATION_FORMAT,'main_repo':str(paths[0]),'selfdev_state':str(paths[1]),
+           'waypoint_db':str(paths[2]),'review_requests_enabled':bool(allow_review)}
+    path=INTEGRATION_FILE
+    path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+    if path.parent.is_symlink() or (path.exists() and path.is_symlink()):raise ValueError('unsafe integration config path')
+    if path.parent.stat().st_mode & 0o077:raise ValueError('integration config directory must be private')
+    import tempfile
+    with tempfile.NamedTemporaryFile(dir=path.parent,prefix='.integration-',mode='w',delete=False) as stream:
+        tmp=Path(stream.name);os.chmod(tmp,0o600)
+        json.dump(value,stream,sort_keys=True);stream.write('\n');stream.flush();os.fsync(stream.fileno())
+    os.replace(tmp,path)
+    return integration_preflight()
+
 # The host is the source of truth. Reading a historic selfdev receipt does not
 # run inference or establish that an experiment is currently processing.
 SELFDEV_STATUSES = frozenset(('verified_candidate','no_measured_improvement','rejected',
     'infrastructure_unavailable','no_defect_in_approved_probes','experimental_rollback',
-    'baseline_regression','candidate_failed','model_unavailable','worker_unavailable'))
+    'baseline_regression','candidate_failed','model_unavailable','worker_unavailable',
+    'no_eligible_opportunity','no_reproduced_public_defect','no_candidate','budget_exhausted',
+    'interrupted','error','paused','regression','target_unfixed'))
+OID40 = re.compile(r'[0-9a-f]{40}\Z')
+ID32 = re.compile(r'[0-9a-f]{32}\Z')
+LABEL = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}\Z')
 
-def self_development_evidence():
-    raw_path = os.environ.get('SETH_SELFDEV_STATE')
-    if not raw_path:
-        return {'state':'not_configured','source':'self_develop96', 'active':False}
-    folder=Path(raw_path).expanduser()
+def safe_label(value):
+    return value if type(value) is str and LABEL.fullmatch(value) else None
+
+def safe_sha(value):
+    return value[:12] if type(value) is str and OID40.fullmatch(value) else None
+
+def self_development_evidence(folder=None,now=None):
+    """Strict, historical, sanitized v96/v97 adapter. Not a liveness detector."""
+    configured=operator_paths()['state'] if folder is None else Path(folder)
+    if configured is None:return {'state':'not_configured','source':'Seth.Main','active':False}
+    folder=Path(configured);now=time.time() if now is None else now
+    if folder.is_symlink() or not folder.is_dir():
+        return {'state':'unavailable','source':'Seth.Main','active':False,'reason':'invalid_state'}
     try:
-        # This location is selected by the local operator, not an HTTP request.
-        doc,stamp=bounded_document(folder/'last.json',limit=32768)
+        summary,summary_stamp=bounded_document(folder/'summary.json',limit=131072)
+    except FileNotFoundError:
+        summary=None;summary_stamp=None
+    except (OSError,ValueError,TypeError,UnicodeError,RecursionError):
+        return {'state':'unavailable','source':'Seth.Main','active':False,'reason':'malformed_summary'}
+    if summary is not None and summary.get('format')=='seth-development-status-v2':
+        try:
+            if (type(summary.get('cycles')) is not int or not 0<=summary['cycles']<=8 or
+                type(summary.get('verified')) is not int or not 0<=summary['verified']<=summary['cycles'] or
+                type(summary.get('statuses')) is not list or len(summary['statuses'])!=summary['cycles'] or
+                any(type(x) is not str or x not in SELFDEV_STATUSES for x in summary['statuses']) or
+                summary.get('backend') not in ('mutation','ollama') or
+                type(summary.get('production_activated')) is not bool or
+                type(summary.get('source_advanced')) is not bool or
+                not OID40.fullmatch(summary.get('experimental_head',''))):
+                raise ValueError('unsupported summary')
+            doc,stamp=bounded_document(folder/'last.json',limit=131072)
+            if doc.get('policy')!='selfdev-v2-review-only' or doc.get('status') not in SELFDEV_STATUSES:
+                raise ValueError('unexpected v97 receipt')
+            ident=doc.get('id');finish=doc.get('finished_at')
+            if not (type(ident) is str and ID32.fullmatch(ident) and type(finish) is int and finish>0 and finish<=now+120):
+                raise ValueError('invalid v97 identity')
+            status=doc['status']
+            if (summary['statuses'] and summary['statuses'][-1]!=status and
+                    # The last receipt can describe a prior session if the newest
+                    # session deliberately ran no cycles.
+                    summary['cycles']>0):
+                return {'state':'inconsistent','source':'self_evolve97','active':False,'reason':'summary_receipt_status_mismatch'}
+            result={'state':'historical_receipt','source':'self_evolve97','controller':'v97','active':False,
+                'status':status,'backend':summary['backend'],'engine_origin':'deterministic_mutation' if summary['backend']=='mutation' else 'external_ollama',
+                'experiment_id':ident,'observed_at':finish,'age_seconds':max(0,int(now-finish)),
+                'cycles':summary['cycles'],'verified_cycles':summary['verified'],
+                'experimental_head':safe_sha(summary['experimental_head']),
+                'source_advanced':summary['source_advanced'],
+                'production_activated':False,'last_verified_outcome':status=='verified_candidate'}
+            for k in ('baseline','next_baseline','candidate_commit'):
+                v=safe_sha(doc.get(k))
+                if v:result[k]=v
+            for k in ('target','component'):
+                v=safe_label(doc.get(k))
+                if v:result[k]=v
+            cp=doc.get('waypoint_checkpoint')
+            if type(cp) is int and 0<cp<2**31:result['waypoint_checkpoint']=cp
+            try:
+                obs,_=bounded_document(folder/'observation.json',limit=8192)
+                if (obs.get('format')=='seth-development-observation-v2' and
+                    obs.get('policy')=='selfdev-v2-review-only' and
+                    obs.get('status')==status and safe_sha(obs.get('baseline'))==result.get('baseline')):
+                    phase=safe_label(obs.get('phase'))
+                    if phase:result['phase']=phase
+            except (OSError,ValueError,TypeError,UnicodeError):pass
+            # active.json is a marker only. Without an independently verified
+            # supervisor heartbeat, this MUST NOT imply live inference.
+            try:
+                marker,when=bounded_document(folder/'active.json',limit=8192)
+                if type(marker.get('id')) is str and ID32.fullmatch(marker['id']):
+                    result['activity']='unverified_marker' if now-when<=180 else 'stale_marker'
+            except (OSError,ValueError,TypeError,UnicodeError):pass
+            return result
+        except FileNotFoundError:
+            # A valid summary can exist without a last receipt for audit-only
+            # sessions. Do not manufacture a last experiment identity.
+            return {'state':'historical_summary','source':'self_evolve97','controller':'v97',
+                'active':False,'backend':summary.get('backend'),
+                'cycles':summary['cycles'],'verified_cycles':summary['verified'],
+                'observed_at':int(summary_stamp),'age_seconds':max(0,int(now-summary_stamp))}
+        except (OSError,ValueError,TypeError,UnicodeError,RecursionError):
+            return {'state':'unavailable','source':'self_evolve97','active':False,'reason':'malformed_v97_receipt'}
+    if summary is not None and summary.get('format') not in (None,'seth-development-status-v2'):
+        return {'state':'unsupported_schema','source':'Seth.Main','active':False}
+    try:
+        doc,stamp=bounded_document(folder/'last.json',limit=131072)
         if doc.get('policy')!='selfdev-v1-review-only':
-            raise ValueError('unexpected controller policy')
+            return {'state':'unsupported_schema','source':'Seth.Main','active':False}
         status=doc.get('status')
         if status not in SELFDEV_STATUSES:status='unrecognized'
-        summary={'state':'historical_receipt','source':'self_develop96',
-                 'status':status,'observed_at':int(stamp),'age_seconds':max(0,int(time.time()-stamp)),
-                 'active':False,'production_activated':doc.get('production_activated') is True}
-        checkpoint=doc.get('waypoint_checkpoint')
-        if type(checkpoint) is int and 0<checkpoint<2**31:
-            summary['waypoint_checkpoint']=checkpoint
-        for key in ('baseline','experimental_head'):
-            value=doc.get(key)
-            if type(value) is str and re.fullmatch('[0-9a-f]{40}',value):
-                summary[key]=value[:12]
-        return summary
-    except (OSError,ValueError,TypeError,UnicodeError):
-        return {'state':'unavailable','source':'self_develop96','active':False}
+        result={'state':'historical_receipt','source':'self_develop96','controller':'v96',
+                'status':status,'observed_at':int(stamp),'age_seconds':max(0,int(now-stamp)),
+                'active':False,'production_activated':False}
+        cp=doc.get('waypoint_checkpoint')
+        if type(cp) is int and 0<cp<2**31:result['waypoint_checkpoint']=cp
+        for k in ('baseline','experimental_head'):
+            v=safe_sha(doc.get(k))
+            if v:result[k]=v
+        return result
+    except FileNotFoundError:
+        return {'state':'no_evidence','source':'Seth.Main','active':False}
+    except (OSError,ValueError,TypeError,UnicodeError,RecursionError):
+        return {'state':'unavailable','source':'Seth.Main','active':False,'reason':'malformed_v96_receipt'}
 
 
 def mobile_waypoint(kind,source_digest,summary):
-    """Use Seth.Main's existing topics/Waypoint implementation if configured.
-    Never store phone telemetry, prompts, tokens, raw logs or local filesystem paths.
-    """
-    db_path=os.environ.get('SETH_MOBILE_WAYPOINT_DB')
-    if not db_path:return {'state':'not_configured'}
-    if not (REPO/'topics.py').is_file():return {'state':'main_module_unavailable'}
+    """Record compact, stable evidence in the actual Seth.Main topics DB."""
+    options=operator_paths();db_path=options['db'];main=options['repo']
+    if db_path is None:return {'state':'not_configured'}
+    if not (main/'topics.py').is_file() or not (main/'waypoints.py').is_file():
+        return {'state':'main_module_unavailable'}
+    if not re.fullmatch('[a-f0-9]{64}',source_digest):return {'state':'unavailable'}
     try:
-        if str(REPO) not in sys.path:sys.path.insert(0,str(REPO))
+        if str(main) not in sys.path:sys.path.insert(0,str(main))
         import topics
         db=Path(db_path).expanduser()
         topic='Seth.Mobile development'
         topics.create(db,topic)
+        # A verified mobile release source is the canonical evidence root.
+        # Register it once, avoiding full source reindexing on each poll.
+        if str(ROOT.resolve()) not in topics.show(db,topic)['roots']:
+            topics.register(db,topic,ROOT)
+        # Exclude volatile freshness fields; otherwise re-observing the same
+        # experiment would create a different canonical knowledge blob.
+        canonical_evidence={k:v for k,v in summary.items() if k not in
+                            ('age_seconds','observed_at','activity')}
         body=json.dumps({'format':'seth-mobile-development-checkpoint-v1','kind':kind,
-                         'source_sha256':source_digest,'evidence':summary},sort_keys=True)
-        topics.note(db,topic,'test',kind+' '+source_digest[:12],body)
+                         'source_sha256':source_digest,'evidence':canonical_evidence},sort_keys=True)
+        note_id=topics.note(db,topic,'test',kind+' '+source_digest[:12],body)
         checkpoint=topics.checkpoint(db,topic,'Mobile '+kind+' '+source_digest[:12],
-                       'Inspect next verified evidence; do not treat observation as candidate approval')
-        return {'state':'recorded','checkpoint':checkpoint}
-    except (OSError,ValueError,TypeError,ImportError,RuntimeError,AttributeError):
+                        'Inspect next verified evidence; do not treat observation as candidate approval')
+        # Verify readback from canonical storage before reporting success.
+        entry=topics.read_checkpoint(db,checkpoint)
+        if note_id not in entry['knowledge']:raise ValueError('checkpoint missing evidence')
+        return {'state':'recorded','checkpoint':checkpoint,'knowledge':note_id}
+    except (OSError,ValueError,TypeError,ImportError,RuntimeError,AttributeError,sqlite3.Error):
         return {'state':'unavailable'}
 
+def stable_evidence_digest(kind,evidence):
+    """Exclude observation age and timestamps unrelated to experiment identity."""
+    stable={k:v for k,v in evidence.items() if k not in ('age_seconds','observed_at','activity')}
+    return hashlib.sha256(json.dumps({'kind':kind,'evidence':stable},sort_keys=True).encode()).hexdigest()
 
 def process_mobile_dev_task(kind):
-    """Fixed read-only host actions, never an arbitrary mobile command or model tool."""
+    """Read-only tasks plus an inert, owner-authorized review request."""
+    if kind=='request_development_review':
+        # No trusted local supervisor accepts remote scheduling yet. Recording
+        # intent is not authorization to run a model, Docker or commands.
+        return {'handoff':'awaiting_host_authorization','executed':False,
+                'reason':'trusted_supervisor_not_configured','waypoint':{'state':'not_recorded'}}
     if kind=='inspect_mobile_source':
         import updater
         inspection=updater.inspect_source(ROOT)
-        digest=hashlib.sha256(json.dumps({f['file']:f['sha256'] for f in inspection['files']},
-                                         sort_keys=True).encode()).hexdigest()
         evidence={'version':inspection['version'],'sequence':inspection['sequence'],
                   'integrity':inspection['integrity'],'file_count':len(inspection['files'])}
     elif kind=='observe_self_development':
         evidence=self_development_evidence()
-        digest=hashlib.sha256(json.dumps(evidence,sort_keys=True).encode()).hexdigest()
     else:raise ValueError('unsupported task kind')
+    digest=stable_evidence_digest(kind,evidence)
     checkpoint=mobile_waypoint(kind,digest,evidence)
     return {'source_sha256':digest,'evidence':evidence,'waypoint':checkpoint,
             'scope':'Read-only verified observation; no candidate generation or activation'}
@@ -537,7 +721,7 @@ def run_dev_worker(queue,stop):
                 stop.wait(1.0);continue
             try:
                 result=process_mobile_dev_task(item['kind'])
-                queue.finish(item['request_id'],'completed',result)
+                queue.finish(item['request_id'],'awaiting_authorization' if item['kind']=='request_development_review' else 'completed',result)
             except (OSError,ValueError,TypeError,RuntimeError,ImportError,SyntaxError):
                 queue.finish(item['request_id'],'failed',{'reason':'trusted observation failed'})
         except (OSError,ValueError,RuntimeError,sqlite3.Error):
@@ -545,17 +729,20 @@ def run_dev_worker(queue,stop):
 
 
 def development_snapshot():
-    return {'format':'seth-mobile-dev-status-v1','version':VERSION,
+    integration=integration_preflight()
+    return {'format':'seth-mobile-dev-status-v2','version':VERSION,
             'tasks':DEV_QUEUE.list_recent() if DEV_QUEUE else [],
             'self_development':self_development_evidence(),
+            'integration':integration,
             'capabilities':{'task_queue':DEV_QUEUE is not None,
                 'read_only_inspection':True,'candidate_execution':False,
-                'automatic_model_generation':False,'waypoints_configured':bool(os.environ.get('SETH_MOBILE_WAYPOINT_DB'))},
+                'development_review_request':integration['review_requests'],
+                'automatic_model_generation':False,'waypoints_configured':integration['waypoints']=='configured'},
             'observed_at':int(time.time()),'connection':'authenticated_http_not_inference'}
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    server_version = "Seth-iOS/0.7.1"
+    server_version = "Seth-iOS/0.7.2"
 
     def log_message(self, fmt, *args):
         # Never print authorization tokens, URL query strings or message contents.
@@ -643,7 +830,7 @@ class Handler(BaseHTTPRequestHandler):
                                            'version':VERSION,'integrity':'failed'})
             return self.send_json(200,report)
         if path == "/api/version":
-            return self.send_json(200, {"version": VERSION, "build": "seth-ios-v0.7.1", "update_channel":"GitHub via local updater"})
+            return self.send_json(200, {"version": VERSION, "build": "seth-ios-v0.7.2", "update_channel":"GitHub via local updater"})
         if path == "/api/overview":
             return self.send_json(200, live_overview())
         if path == "/api/telemetry":
@@ -697,6 +884,8 @@ class Handler(BaseHTTPRequestHandler):
                 if type(req) is not dict or set(req)!={'request_id','kind'}:
                     raise ValueError('invalid task payload')
                 if DEV_QUEUE is None:return self.send_json(503,{'error':'host task queue unavailable'})
+                if req['kind']=='request_development_review' and not integration_preflight()['review_requests']:
+                    return self.send_json(403,{'error':'host development review requests are disabled'})
                 try:result=DEV_QUEUE.submit(req['request_id'],req['kind'])
                 except OverflowError:return self.send_json(429,{'error':'task queue full'})
                 return self.send_json(202,result)
@@ -739,11 +928,27 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main(argv=None):
-    global MONITOR, DEV_QUEUE, DEV_WORKER
+    global MONITOR, DEV_QUEUE, DEV_WORKER, REPO
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--host", default="127.0.0.1", help="Default loopback-only; use an authenticated HTTPS reverse proxy for iPhone")
     ap.add_argument("--port", type=int, default=8787)
+    ap.add_argument("--integration-status", action="store_true", help="Read-only local integration preflight")
+    ap.add_argument("--configure-integration", action="store_true", help="Owner-only: save trusted host paths")
+    ap.add_argument("--main-source",type=Path)
+    ap.add_argument("--selfdev-state",type=Path)
+    ap.add_argument("--waypoint-db",type=Path)
+    ap.add_argument("--allow-review-requests",action="store_true",help="Record owner review intent; never executes code")
     args = ap.parse_args(argv)
+    if args.configure_integration:
+        if not all((args.main_source,args.selfdev_state,args.waypoint_db)):
+            ap.error('configuration requires --main-source, --selfdev-state and --waypoint-db')
+        try:result=configure_integration(args.main_source,args.selfdev_state,args.waypoint_db,args.allow_review_requests)
+        except (OSError,ValueError) as exc:ap.error(str(exc))
+        print(json.dumps(result,sort_keys=True));return 0
+    if args.integration_status:
+        print(json.dumps(integration_preflight(),sort_keys=True));return 0
+    # This is a host-owned local decision. Phone requests cannot change it.
+    REPO=operator_paths()['repo']
     if not 1024 <= args.port <= 65535:
         ap.error("port must be 1024-65535")
     token = get_token()

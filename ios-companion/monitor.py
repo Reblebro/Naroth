@@ -310,7 +310,7 @@ import json as _json
 import re as _re
 import uuid as _uuid
 
-DEV_KINDS = frozenset(('inspect_mobile_source', 'observe_self_development'))
+DEV_KINDS = frozenset(('inspect_mobile_source', 'observe_self_development', 'request_development_review'))
 DEV_IDS = _re.compile(r'[0-9a-f]{32}\Z')
 DEV_TTL = 24 * 3600
 
@@ -391,7 +391,7 @@ class MobileDevQueue:
 
     def finish(self,request_id,state,result,now=None):
         rid=self.clean_id(request_id)
-        if state not in ('completed','failed'):raise ValueError('invalid terminal state')
+        if state not in ('completed','failed','awaiting_authorization'):raise ValueError('invalid terminal state')
         if type(result) is not dict or len(_json.dumps(result))>2048:
             raise ValueError('invalid bounded result')
         now=int(time.time() if now is None else now)

@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const APP_VERSION = '0.7.1';
+  const APP_VERSION = '0.7.2';
   const MODES = ['native', 'chat', 'explore', 'challenge'];
   const HISTORY_KEY = 'seth-ios-conversations-v2';
   const TOKEN_KEY = 'seth-ios-token';
@@ -282,6 +282,10 @@
     // Development receipts also belong to the authenticated host view.
     // Clearing only CPU/project cards would leave prior host evidence visible.
     $('dev-link-state').textContent = 'UNPAIRED';
+    $('dev-backend').textContent='Unknown';
+    $('dev-phase').textContent='No verified activity';
+    $('dev-target').textContent='None';
+    $('dev-review').hidden=true;
     $('dev-controller').textContent = 'Not connected';
     $('dev-observed').textContent = 'Unavailable';
     $('dev-waypoint').textContent = 'Not configured';
@@ -436,7 +440,7 @@
     try {
       const value=JSON.parse(safeGet(DEV_PENDING_KEY)||'null');
       if (!value || !/^[0-9a-f]{32}$/.test(value.id) ||
-          !['inspect_mobile_source','observe_self_development'].includes(value.kind) ||
+          !['inspect_mobile_source','observe_self_development','request_development_review'].includes(value.kind) ||
           !Number.isFinite(value.at) || Date.now()-value.at>=86400000 || value.at>Date.now()+60000) {
         safeRemove(DEV_PENDING_KEY);return null;
       }
@@ -449,7 +453,8 @@
     const date=when?new Date(when*1000).toLocaleString():'unknown time';
     const e=task.result?.evidence;
     const source=e?.integrity==='verified'?`Verified source ${e.version}`:
-      e?.state==='historical_receipt'?`Historical Seth.Main receipt: ${e.status}`:
+      e?.state==='historical_receipt'?`Historic ${e.controller||'Seth.Main'} ${e.status}`:
+      task.result?.handoff==='awaiting_host_authorization'?'Review recorded. No experiment started.':
       e?.state||task.result?.reason||'No result yet';
     return `${task.kind} · ${task.state}
 ${date}
@@ -463,11 +468,25 @@ ${source}`;
       const result=await api('/api/dev/status');
       if(epoch!==identityEpoch || !token)return;
       devLastPoll=Date.now();
-      $('dev-link-state').textContent='AUTHENTICATED';
+      const integration=result.integration||{};
+      $('dev-link-state').textContent='HTTP VERIFIED';
       const self=result.self_development||{};
-      $('dev-controller').textContent=self.state==='historical_receipt' ? `Historic: ${self.status}` : (self.state||'Unavailable').replaceAll('_',' ');
+      const historic=['historical_receipt','historical_summary'].includes(self.state);
+      $('dev-controller').textContent=historic?`${self.controller||self.source||'Seth.Main'} · ${self.status||'saved result'}`:(self.state||'Unavailable').replaceAll('_',' ');
+      $('dev-backend').textContent=self.engine_origin==='deterministic_mutation'?'Deterministic mutation':
+        self.engine_origin==='external_ollama'?'External Ollama (not Seth.Native)':(self.backend||'Unknown');
+      $('dev-target').textContent=self.target||'No reported target';
+      $('dev-phase').textContent=self.active===true?`Confirmed ${self.phase||'activity'}`:
+        self.activity==='stale_marker'?'Abandoned marker · historical':
+        self.activity==='unverified_marker'?'Activity unverified · historic receipt':
+        historic?`Historical · ${self.status||'summary'}`:(self.state||'Unavailable').replaceAll('_',' ');
       $('dev-observed').textContent=self.observed_at?new Date(self.observed_at*1000).toLocaleString():'Not available';
-      $('dev-waypoint').textContent=result.capabilities?.waypoints_configured?'Configured on host':'Not configured';
+      $('dev-waypoint').textContent=self.waypoint_checkpoint?`Seth.Main #${self.waypoint_checkpoint}`:
+        integration.waypoints==='configured'?'Configured on host':(integration.waypoints||'Not configured').replaceAll('_',' ');
+      $('dev-review').hidden=result.capabilities?.development_review_request!==true;
+      $('dev-scope').textContent=`Host: ${(integration.main||'unavailable').replaceAll('_',' ')} · `+
+        `Controller: ${(integration.controller||'unconfigured').replaceAll('_',' ')} · `+
+        'Only verified observations; no phone-triggered execution.';
       let pending=devPending();
       let active=pending ? result.tasks?.find(t=>t.request_id===pending.id) : result.tasks?.[0];
       // If the response to an explicit request was lost, recover with the same
@@ -481,7 +500,7 @@ ${source}`;
         $('dev-task-state').textContent=active.state||'Unknown';
         $('dev-last').textContent=devStatusLine(active);
         if(active.result?.waypoint?.state==='recorded')$('dev-waypoint').textContent=`Checkpoint ${active.result.waypoint.checkpoint}`;
-        if(['completed','failed','cancelled','expired','interrupted'].includes(active.state))safeRemove(DEV_PENDING_KEY);
+        if(['completed','failed','cancelled','expired','interrupted','awaiting_authorization'].includes(active.state))safeRemove(DEV_PENDING_KEY);
       } else {$('dev-task-state').textContent='None';$('dev-last').textContent='No verified development result received.';}
     } catch(err){
       if(epoch!==identityEpoch || !token)return;
@@ -508,6 +527,7 @@ ${source}`;
   }
   $('dev-inspect').addEventListener('click',()=>requestDevelopment('inspect_mobile_source'));
   $('dev-observe').addEventListener('click',()=>requestDevelopment('observe_self_development'));
+  $('dev-review').addEventListener('click',()=>requestDevelopment('request_development_review'));
   $('dev-cancel').addEventListener('click',async()=>{
     const entry=devPending();if(!entry){$('dev-feedback').textContent='No pending request to cancel.';return;}
     try {

@@ -138,3 +138,38 @@ bash -n install_service.sh
 ```
 
 Tests prove local behavior, not that this package is currently deployed to the user's laptop, linked to a private HTTPS endpoint, or running on their iPhone.
+
+
+## Seth.Main v97 managed integration (v0.7.2)
+
+The mobile install remains **loopback only** and a **PWA**, not a native iOS app.
+The managed release copies only the signed-off 11-file allowlist. A separate
+0600 operator-owned configuration survives both updates and rollback. No
+model downloads, Docker runs, arbitrary commands or public exposure occur when
+configuring the link.
+
+After Seth.Main is available locally, the owner may configure it once:
+
+```sh
+python3 ~/.local/share/seth-ios/current/server.py --configure-integration \
+  --main-source "$HOME/Seth" --selfdev-state "$HOME/seth-development" \
+  --waypoint-db "$HOME/.local/share/seth-native/source-waypoints.sqlite"
+python3 ~/.local/share/seth-ios/current/server.py --integration-status
+```
+
+These sample paths must be replaced with actual operator-selected paths.
+The read-only status command neither executes code nor scans sensitive files.
+Optional `--allow-review-requests` permits only an inert, durable review *intent*: 
+no trusted host supervisor has been configured to execute phone-submitted tasks.
+After changing the integration file, restart the user service to update the
+legacy chat module import path.
+
+The `GET /api/dev/status` contract distinguishes authenticated HTTP from model
+availability and treats v97's `last.json` plus `summary.json` as historical
+evidence. An `active.json` marker alone never establishes live activity.
+Real Waypoint writes use the configured Seth.Main topics/waypoints modules and
+read back the canonical checkpoint; the same stable evidence produces no new
+knowledge checkpoint on immediate retries. Missing modules fail closed.
+
+**Limits:** No independently supervised heartbeat; no native iPhone installation
+evidence; no unrestricted phone control; no direct mobile-triggered code execution.

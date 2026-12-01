@@ -43,3 +43,9 @@ jobs:
       - name: Verified release source inspection
         working-directory: ios-companion
         run: python3 updater.py --inspect .
+
+      - name: Independent Seth.Main Waypoint interoperability
+        working-directory: .
+        env:
+          PYTHONPATH: .
+        run: python3 -m unittest discover -s mobile_acceptance -p 'test_mobile_main_v97.py' -v
