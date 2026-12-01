@@ -1,0 +1,346 @@
+#!/usr/bin/env python3
+"""Persistent, bounded evidence-driven experimental development; no deployment.
+Reuses v96 isolation, Git snapshots, promotion journal and Waypoint storage.
+Default proposal engine is deterministic AST mutation search, not neural inference.
+An explicitly configured loopback Ollama backend is optional and never downloaded.
+"""
+import argparse,ast,collections,dataclasses,difflib,fcntl,json,os,re,shutil,subprocess,sys,tempfile,time,uuid
+from pathlib import Path
+import self_develop96 as d
+import seth_code91 as code
+import selfdev_policy97 as policy
+import topics
+
+ROOT=Path(__file__).resolve().parent
+VERSION="selfdev-v2-review-only"
+HARNESS=ROOT/"selfdev_harness97.py"
+MAX_ATTEMPTS=2
+MAX_HISTORY=200
+MAX_PATCH=32*1024
+MAX_CANDIDATES=6
+MAX_STATE=128*1024*1024
+
+def source_file(root,path):
+    if path not in policy.VIEW:raise ValueError("source outside diagnostic policy")
+    p=code.safe_path(root,path)
+    raw,text=code.read_text(p);return raw,text
+
+def run_probe(root,image,probe=None,hidden=False):
+    # Only explicitly selected modules are visible to candidate execution.
+    # Neither Git history, controller, nor nonselected tests are mounted.
+    with tempfile.TemporaryDirectory(prefix="seth-probe97-") as tmp:
+        tmp=Path(tmp);view=tmp/"view";checks=tmp/"checks";view.mkdir();checks.mkdir()
+        for name in policy.VIEW:
+            raw,_=source_file(root,name);(view/name).write_bytes(raw)
+        shutil.copyfile(HARNESS,checks/"probe.py")
+        if probe is None:
+            for name in policy.REGRESSION_MODULES:shutil.copyfile(ROOT/name,checks/name)
+            config=dict(regression=True,rows=[])
+        else:config=dict(regression=False,rows=probe.hidden if hidden else probe.public)
+        d.atomic(checks/"cases.json",config)
+        r=d.sandbox(view,checks,"regression",image)
+        r["probe"]=probe.id if probe else "existing-regression"
+        r["partition"]="heldout" if hidden else "public"
+        r["harness_sha256"]=d.digest((checks/"probe.py").read_bytes())
+        r["cases_sha256"]=d.digest((checks/"cases.json").read_bytes())
+        return r
+
+def observe(root,image):
+    out={"regression":run_probe(root,image),"public":{},"heldout":{},"source":{}}
+    for p in policy.PROBES:
+        raw,text=source_file(root,p.path)
+        out["source"][p.path]=d.digest(raw)
+        out["public"][p.id]=run_probe(root,image,p)
+        out["heldout"][p.id]=run_probe(root,image,p,True)
+    return out
+
+def all_results(obs):
+    return [obs["regression"],*obs["public"].values(),*obs["heldout"].values()]
+
+def history(db):
+    if not db.exists():return []
+    with topics.dbopen(db) as conn:
+        rows=conn.execute("SELECT b.body FROM topics t JOIN topic_knowledge tk ON tk.topic=t.id JOIN knowledge k ON k.id=tk.knowledge JOIN blobs b ON b.digest=k.digest WHERE t.name=? ORDER BY k.id DESC LIMIT ?",(d.TOPIC,MAX_HISTORY)).fetchall()
+    return [json.loads(x[0]) for x in rows]
+
+def discover(obs,records):
+    findings=[]
+    for p in policy.PROBES:
+        evidence=obs["public"][p.id]
+        hidden=obs["heldout"][p.id]
+        if evidence["status"]!="failed":continue
+        sha=obs["source"][p.path]
+        failures=[r for r in records if r.get("target")==p.id and r.get("source_sha256")==sha and r.get("status") in ("rejected","no_candidate","model_unavailable","interrupted")]
+        # Historical receipts inform eligibility, never supply executable instructions.
+        last=max([r.get("finished_at",0) for r in failures],default=0)
+        priority=p.value*10-p.risk*3-p.cost-15*len(failures)
+        findings.append(dict(id=p.id,component=p.path,symbol=p.symbol,observed=evidence["status"],
+            evidence_sha256=evidence["cases_sha256"],evidence_output=code.clip(evidence["output"],1400),
+            heldout_status=hidden["status"],hypothesis=p.description,benefit=p.benefit,
+            dependencies=list(p.dependencies),risk=p.risk,estimated_cost=p.cost,confidence="reproduced",
+            verification=["existing regression",p.id+" public",p.id+" heldout","previously passing probes"],
+            source_sha256=sha,priority=priority,previous_failed_attempts=len(failures),last_failure=last,
+            eligible=len(failures)<MAX_ATTEMPTS))
+    return sorted(findings,key=lambda x:(-x["priority"],x["id"]))
+
+def rewrite(text,node,replacement):
+    # AST offsets are UTF-8 bytes. Only a single source span is rewritten.
+    data=text.encode("utf-8");lines=data.splitlines(keepends=True)
+    start=sum(map(len,lines[:node.lineno-1]))+node.col_offset
+    end=sum(map(len,lines[:node.end_lineno-1]))+node.end_col_offset
+    if not 0<=start<end<=len(data):raise ValueError("source span")
+    out=(data[:start]+replacement.encode()+data[end:]).decode("utf-8")
+    compile(out,"candidate.py","exec",dont_inherit=True)
+    return out
+
+def mutations(text,p):
+    """Generate candidate strategies from source AST and public evidence only.
+    No full expected patches or hidden fixtures enter this function.
+    """
+    tree=ast.parse(text);out=[]
+    if p.strategy=="regex-boundary":
+        for stmt in tree.body:
+            if type(stmt) is not ast.Assign or len(stmt.targets)!=1 or type(stmt.targets[0]) is not ast.Name or stmt.targets[0].id!=p.symbol:continue
+            call=stmt.value
+            if type(call) is not ast.Call or not call.args:continue
+            node=call.args[0]
+            if type(node) is not ast.Constant or type(node.value) is not str:continue
+            original=node.value
+            # Explore alternative right-edge assertions. Keep left edge unchanged.
+            if original.endswith(r"\b"):
+                for tail in (r"(?!\w)","",r"(?=\s|$)",r"(?=\W|$)"):
+                    revised=original[:-2]+tail
+                    try:re.compile(revised)
+                    except re.error:continue
+                    out.append((tail or "remove-right-boundary",rewrite(text,node,repr(revised))))
+    elif p.strategy=="membership-extension":
+        # Infer one-token phrase alternatives from positive public diagnostics.
+        # Preserve the existing match and propose the observed variant as an OR.
+        wanted=[row[2][0].lower() for row in p.public if row[-1]=="missing_file"]
+        functions=[n for n in tree.body if type(n) is ast.FunctionDef and n.name==p.symbol]
+        ranked=[]
+        for fn in functions:
+            for node in ast.walk(fn):
+                if type(node) is not ast.Compare or len(node.ops)!=1 or type(node.ops[0]) is not ast.In or len(node.comparators)!=1:continue
+                if type(node.left) is not ast.Constant or type(node.left.value) is not str or type(node.comparators[0]) is not ast.Name:continue
+                original=node.left.value;words=original.split()
+                if len(words)<3:continue
+                for sample in wanted:
+                    tokens=re.findall(r"[a-z]+",sample)
+                    for i in range(len(tokens)-len(words)+1):
+                        alt=tokens[i:i+len(words)]
+                        if sum(a!=b for a,b in zip(words,alt))!=1:continue
+                        phrase=" ".join(alt);rhs=node.comparators[0].id
+                        revised=f"({original!r} in {rhs} or {phrase!r} in {rhs})"
+                        ranked.append((len(phrase),phrase,rewrite(text,node,revised)))
+        out.extend((phrase,source) for _,phrase,source in sorted(ranked,key=lambda x:(-x[0],x[1])))
+    seen=set()
+    for strategy,source in out:
+        h=d.digest(source.encode())
+        if h not in seen:
+            seen.add(h);yield strategy,source
+
+def patch_for(root,p,text):
+    raw,old=source_file(root,p.path)
+    if old==text:raise ValueError("unchanged candidate")
+    # Existing source files use a terminating newline. Reject other formats
+    # rather than generating a malformed diff.
+    if not old.endswith("\n") or not text.endswith("\n"):raise ValueError("unsupported newline format")
+    raw="".join(difflib.unified_diff(old.splitlines(True),text.splitlines(True),fromfile="a/"+p.path,tofile="b/"+p.path)).encode()
+    if not 0<len(raw)<=MAX_PATCH:raise ValueError("patch size")
+    return raw
+
+def apply(root,p,patch):
+    if not d.clean(root) or not 0<len(patch)<=MAX_PATCH:raise ValueError("dirty or oversized candidate")
+    with tempfile.TemporaryDirectory() as tmp:
+        path=Path(tmp)/"change.patch";path.write_bytes(patch)
+        d.git(root,"apply","--check","--",str(path));d.git(root,"apply","--",str(path))
+    if d.git(root,"diff","--name-only","HEAD","--").splitlines()!=[p.path] or p.path not in policy.EDITABLE:raise ValueError("scope violation")
+    if d.git(root,"diff","--summary","HEAD","--") or d.git(root,"ls-files","--others","--exclude-standard"):raise ValueError("metadata or untracked changes")
+    raw,_=source_file(root,p.path);compile(raw,p.path,"exec",dont_inherit=True)
+
+def compare(before,after,target):
+    if any(r["status"] not in ("passed","failed") for r in all_results(before)+all_results(after)):return "infrastructure_unavailable"
+    if after["regression"]["status"]!="passed":return "regression"
+    for partition in ("public","heldout"):
+        if after[partition][target]["status"]!="passed":return "target_unfixed"
+        for name,row in before[partition].items():
+            if row["status"]=="passed" and after[partition][name]["status"]!="passed":return "regression"
+    if before["public"][target]["status"]!="failed":return "no_improvement"
+    return "verified_candidate"
+
+class ScopedAgent(code.Workspace):
+    def __init__(self,root,p,image):
+        super().__init__(root,tests=[["trusted","regression"],["trusted",p.id]])
+        self.p=p;self.image=image
+    def files(self,prefix=""):return [x for x in super().files(prefix) if x in policy.VIEW]
+    def dispatch(self,a):
+        if not isinstance(a,dict):raise ValueError("object expected")
+        t=a.get("tool")
+        if t=="read" and a.get("path") not in policy.VIEW:raise ValueError("read scope")
+        if t=="replace" and a.get("path")!=self.p.path:raise ValueError("edit scope")
+        if t=="create":raise ValueError("no new files")
+        if t=="test":
+            i=a.get("index")
+            if type(i) is not int or i not in (0,1):raise ValueError("test scope")
+            r=run_probe(self.root,self.image,self.p if i==1 else None)
+            r.update(command=self.tests[i],patch_sha256=code.sha(self.patch()))
+            self.events.append(r);return r
+        return super().dispatch(a)
+
+def worker(a):
+    p=policy.BY_ID[a.target]
+    w=ScopedAgent(a.repo.resolve(strict=True),p,a.image)
+    goal="Investigate "+p.path+" "+p.symbol+". Reproduced observation: "+p.description+" Preserve existing behavior. Use tests 0 and 1, inspect diff and finish."
+    raw,receipt=code.run_agent(w,goal,code.Ollama(a.model,4096,90),a.rounds)
+    if len(raw)>MAX_PATCH:raise ValueError("patch size")
+    (a.state/"model.patch").write_bytes(raw);d.atomic(a.state/"model.json",receipt)
+    return 0
+
+def candidates(base,p,image,folder,engine,model,seconds,rounds):
+    _,text=source_file(base,p.path)
+    if engine=="mutation":
+        for strategy,source in list(mutations(text,p))[:MAX_CANDIDATES]:
+            yield strategy,patch_for(base,p,source)
+    else:
+        with tempfile.TemporaryDirectory(prefix="seth-agent97-") as tmp:
+            work=Path(tmp)/"work";d.make_clone(base,work)
+            cmd=[sys.executable,str(Path(__file__).resolve()),"worker","--repo",str(work),"--state",str(folder),"--target",p.id,"--image",image,"--model",model,"--rounds",str(rounds)]
+            try:
+                proc=subprocess.run(cmd,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=seconds)
+                if proc.returncode==0 and (folder/"model.patch").is_file():
+                    patch=(folder/"model.patch").read_bytes()
+                    if patch:yield "external-model",patch
+            except (OSError,subprocess.SubprocessError):return
+
+def promote(base,work,state,folder,report,patch):
+    old=report["baseline"]
+    if d.oid(base)!=old or not d.clean(base):raise ValueError("stale experimental baseline")
+    d.git(work,"add","--",report["component"])
+    d.git(work,"-c","user.name=Seth Experiment","-c","user.email=seth@invalid","commit","-m","Verified experiment "+report["id"])
+    new=d.oid(work);bundle=folder/"candidate.bundle"
+    d.git(work,"bundle","create",str(bundle),"HEAD","^"+old)
+    d.git(base,"bundle","verify",str(bundle))
+    d.git(base,"fetch","--no-tags","--",str(bundle),"HEAD")
+    (folder/"changes.patch").write_bytes(patch)
+    report.update(candidate_commit=new,candidate_tree=d.git(work,"rev-parse","HEAD^{tree}"),patch_sha256=d.digest(patch),
+                  bundle_sha256=d.digest(bundle.read_bytes()),rollback_commit=old)
+    d.atomic(state/"pending-promotion.json",dict(id=report["id"],baseline=old,candidate=new))
+    d.git(base,"checkout","--detach",new)
+    report.update(status="verified_candidate",experimental_baseline_advanced=True)
+    # A review-only handoff, not a release announcement or an installation receipt.
+    d.atomic(folder/"integration-review.json",dict(format="seth-integration-review-v1",base=old,candidate=new,
+        patch_sha256=report["patch_sha256"],bundle_sha256=report["bundle_sha256"],required=["integration branch","full regression and security review","authenticated release","verified staging","authorized activation","health checks and rollback"],authorized=False,installed=False))
+
+def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline):
+    ident=uuid.uuid4().hex;folder=state/"runs"/ident;folder.mkdir(parents=True,mode=0o700)
+    db=state/"waypoints.sqlite";records=history(db);prev=records[0] if records else None
+    head=d.oid(base);report=dict(id=ident,policy=VERSION,baseline=head,previous_experiment=prev.get("id") if prev else None,
+        previous_status=prev.get("status") if prev else None,previous_candidate=prev.get("candidate_commit") if prev else None,
+        previous_records_consulted=len(records),backend=engine,native_neural_inference=False,production_activated=False,status="error",
+        harness_sha256=d.digest(HARNESS.read_bytes()),policy_sha256=d.digest(Path(policy.__file__).read_bytes()),image=image)
+    d.atomic(state/"active.json",dict(id=ident,baseline=head,started=int(time.time()),backend=engine))
+    try:
+        before=observe(base,image);report["observation"]=before
+        if any(x["status"] not in ("passed","failed") for x in all_results(before)):report["status"]="infrastructure_unavailable"
+        elif before["regression"]["status"]!="passed":report["status"]="baseline_regression"
+        else:
+            findings=discover(before,records);report["discoveries"]=findings
+            eligible=[r for r in findings if r["eligible"] and time.time()-r["last_failure"]>=backoff]
+            if not eligible:report["status"]="no_eligible_opportunity" if findings else "no_reproduced_public_defect"
+            elif time.monotonic()>=deadline:report["status"]="budget_exhausted"
+            else:
+                chosen=eligible[0];p=policy.BY_ID[chosen["id"]]
+                report.update(target=p.id,component=p.path,source_sha256=chosen["source_sha256"],hypothesis=chosen["hypothesis"],candidates=[])
+                d.atomic(state/"active.json",dict(id=ident,baseline=head,target=p.id,source_sha256=chosen["source_sha256"],started=int(time.time()),backend=engine))
+                with tempfile.TemporaryDirectory(prefix="seth-candidates97-") as tmp:
+                    tmp=Path(tmp);accepted=[]
+                    for i,(strategy,patch) in enumerate(candidates(base,p,image,folder,engine,model,seconds,rounds)):
+                        if i>=MAX_CANDIDATES or time.monotonic()>=deadline:break
+                        work=tmp/f"c{i}";d.make_clone(base,work)
+                        attempt=dict(index=i,strategy=strategy,patch_sha256=d.digest(patch),status="error")
+                        try:
+                            apply(work,p,patch)
+                            public=run_probe(work,image,p);attempt["public"]=public
+                            if public["status"]=="passed":
+                                # Evaluate every passing candidate on separate cases and
+                                # all accumulated regressions, then compare verified ones.
+                                after=observe(work,image);attempt["evaluation"]=after
+                                attempt["status"]=compare(before,after,p.id)
+                                if attempt["status"]=="verified_candidate":
+                                    passes=sum(x["status"]=="passed" for x in all_results(after))
+                                    accepted.append(((-passes,len(patch),i),work,patch,attempt))
+                            else:attempt["status"]="rejected"
+                        except (OSError,ValueError,TypeError,SyntaxError,subprocess.SubprocessError) as e:attempt.update(status="error",error=code.clip(str(e),1000))
+                        report["candidates"].append(attempt)
+                        d.atomic(folder/"progress.json",report)
+                    if accepted:
+                        _,work,patch,attempt=min(accepted,key=lambda x:x[0])
+                        report["selected_candidate"]=attempt["index"];report["evaluation"]=attempt["evaluation"]
+                        promote(base,work,state,folder,report,patch)
+                    else:report["status"]="rejected" if report["candidates"] else "model_unavailable" if engine=="ollama" else "no_candidate"
+    except (OSError,ValueError,KeyError,TypeError,SyntaxError,subprocess.SubprocessError) as e:
+        report.update(status="error",error=code.clip(str(e),1000))
+        if (state/"pending-promotion.json").exists():raise
+    report.update(next_baseline=d.oid(base),finished_at=int(time.time()))
+    report["waypoint_checkpoint"]=d.archive(db,report)
+    d.atomic(folder/"report.json",report);d.atomic(state/"last.json",report)
+    (state/"pending-promotion.json").unlink(missing_ok=True);(state/"active.json").unlink(missing_ok=True)
+    print("CYCLE97",d.canonical({k:report.get(k) for k in ("id","baseline","target","status","next_baseline","previous_experiment","previous_candidate","previous_records_consulted","waypoint_checkpoint")}),flush=True)
+    return report
+
+def resume(base,state):
+    d.recover(base,state)
+    active=state/"active.json"
+    if not active.exists():return
+    r=d.load(active);last=d.load(state/"last.json") if (state/"last.json").exists() else {}
+    if last.get("id")!=r["id"]:
+        if not re.fullmatch(r"[0-9a-f]{32}",r["id"]) or r["baseline"]!=d.oid(base):raise ValueError("corrupted active experiment")
+        receipt=dict(id=uuid.uuid4().hex,status="interrupted",interrupted_experiment=r["id"],baseline=d.oid(base),
+                     target=r.get("target"),source_sha256=r.get("source_sha256"),finished_at=int(time.time()),production_activated=False)
+        receipt["waypoint_checkpoint"]=d.archive(state/"waypoints.sqlite",receipt);d.atomic(state/"last.json",receipt)
+    active.unlink()
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest="cmd",required=True)
+    r=sub.add_parser("run");r.add_argument("--repo",type=Path,required=True);r.add_argument("--state",type=Path,required=True)
+    r.add_argument("--cycles",type=int,default=4);r.add_argument("--session-seconds",type=int,default=900)
+    r.add_argument("--engine",choices=("mutation","ollama"),default="mutation");r.add_argument("--model")
+    r.add_argument("--agent-seconds",type=int,default=180);r.add_argument("--rounds",type=int,default=12);r.add_argument("--backoff",type=int,default=300)
+    r.add_argument("--rollback-experiment");r.add_argument("--audit-only",action="store_true")
+    w=sub.add_parser("worker");w.add_argument("--repo",type=Path,required=True);w.add_argument("--state",type=Path,required=True)
+    for k in ("target","image","model"):w.add_argument("--"+k,required=True)
+    w.add_argument("--rounds",type=int,required=True)
+    a=p.parse_args()
+    if a.cmd=="worker":return worker(a)
+    if not 1<=a.cycles<=8 or not 60<=a.session_seconds<=3600 or not 30<=a.agent_seconds<=600 or not 1<=a.rounds<=18 or not 0<=a.backoff<=86400:p.error("session budget")
+    if a.engine=="ollama" and (not a.model or not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,128}",a.model)):p.error("explicit existing model required")
+    source,state=d.safe_state(a.repo,a.state)
+    with (state/"lock").open("a") as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        base=state/"experimental-repo";origin_path=state/"origin.json"
+        if not base.exists():
+            old,dirty=d.make_clone(source,base);d.atomic(origin_path,dict(source=str(source),commit=old,policy=VERSION,source_was_dirty=dirty))
+        origin=d.load(origin_path)
+        if origin["source"]!=str(source) or origin["policy"]!=VERSION or d.git(base,"remote") or not d.clean(base):raise ValueError("persistent state mismatch")
+        if d.git(base,"merge-base",origin["commit"],d.oid(base))!=origin["commit"]:raise ValueError("unexpected experimental ancestry")
+        resume(base,state)
+        if a.rollback_experiment:return d.rollback(base,state,a.rollback_experiment)
+        try:image=d.image_id()
+        except (OSError,ValueError,subprocess.SubprocessError) as e:
+            receipt=dict(id=uuid.uuid4().hex,status="infrastructure_unavailable",baseline=d.oid(base),error=str(e),production_activated=False,finished_at=int(time.time()))
+            receipt["waypoint_checkpoint"]=d.archive(state/"waypoints.sqlite",receipt);d.atomic(state/"last.json",receipt);print("BLOCKED",d.canonical(receipt),flush=True);return 2
+        deadline=time.monotonic()+a.session_seconds;reports=[]
+        if not a.audit_only:
+            for _ in range(a.cycles):
+                if time.monotonic()>=deadline or sum(x.stat().st_size for x in (state/"runs").rglob("*") if x.is_file())>MAX_STATE:break
+                result=cycle(base,state,image,a.engine,a.model,a.agent_seconds,a.rounds,a.backoff,deadline);reports.append(result)
+                if result["status"] in ("no_eligible_opportunity","no_reproduced_public_defect","infrastructure_unavailable","baseline_regression","error","budget_exhausted"):break
+        audit=observe(base,image)
+        summary=dict(format="seth-development-status-v2",cycles=len(reports),verified=sum(r["status"]=="verified_candidate" for r in reports),
+            targets=[r.get("target") for r in reports],statuses=[r["status"] for r in reports],initial_source=origin["commit"],
+            experimental_head=d.oid(base),audit=audit,backend=a.engine,production_activated=False,overall_intelligence="not measured",
+            all_probes_passed=all(x["status"]=="passed" for x in all_results(audit)))
+        d.atomic(state/"summary.json",summary);print("SUMMARY97",d.canonical({k:v for k,v in summary.items() if k!="audit"}),flush=True)
+        return 0 if summary["all_probes_passed"] else 2
+if __name__=="__main__":raise SystemExit(main())

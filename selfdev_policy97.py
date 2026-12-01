@@ -1,0 +1,68 @@
+"""Owner-controlled evidence probes and diagnostic source policy.
+These are regression specifications, not injected faults or prewritten patches.
+"""
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class Probe:
+    id:str
+    path:str
+    symbol:str
+    description:str
+    benefit:str
+    dependencies:tuple
+    value:int
+    risk:int
+    public:tuple
+    hidden:tuple
+    strategy:str
+    cost:int=1
+
+# Each observation has an expected result and two separate test partitions.
+def log(body,expected,level="",tag=""):
+    return ("project_logs","classify",[level,body,tag],expected)
+def build(body,expected,kind="fatal error"):
+    return ("build_report","classify",[body,kind],expected)
+
+PROBES=(
+    Probe("python-traceback","project_logs.py","EXCEPTION",
+          "Plain Python traceback headers are omitted from diagnostic counts.",
+          "Recognize runtime exceptions even without an error-level prefix.",
+          ("crash_frames.py","report_bridge.py"),9,2,
+          (log("Traceback (most recent call last):","exception"),
+           log("Traceback (most recent call last)extra",None)),
+          (log("Traceback (most recent call last)","exception"),
+           log("prefix Traceback (most recent call last): details","exception"),
+           log("ValueErrorException: failed","exception"),
+           log("notTraceback (most recent call last):",None)),
+          "regex-boundary"),
+    Probe("compiler-source-file","build_report.py","classify",
+          "A compiler cannot-open-source-file diagnostic is not classified with missing/unavailable file diagnostics.",
+          "Improve file-related build triage for MSVC-style messages.",
+          ("report_bridge.py","project_review.py"),8,2,
+          (build("Cannot open source file: 'main.cpp'","missing_file"),
+           build("Cannot open include file: 'header.h'","missing_file"),
+           build("cannot open source window","other_fatal_error")),
+          (build("cannot open source file: 'other.c'","missing_file","error"),
+           build("cannot open include file: 'another.h'","missing_file"),
+           build("cannot open source directory","other_fatal_error"),
+           build("syntax error","syntax")),
+          "membership-extension"),
+    Probe("panic-punctuation","project_logs.py","PANIC",
+          "Panic markers ending in punctuation can disappear from diagnostics.",
+          "Preserve panic/abort event counts in unlevelled runtime logs.",
+          ("crash_frames.py","report_bridge.py"),7,2,
+          (log("panic: initialization failed","panic_or_abort"),
+           log("companic: initialization failed",None)),
+          (log("panic!","panic_or_abort"),
+           log("panic:","panic_or_abort"),
+           log("thread 'main' panicked at src/lib.rs:2","panic_or_abort"),
+           log("panic!extra",None)),
+          "regex-boundary"),
+)
+BY_ID={p.id:p for p in PROBES}
+# Only these non-orchestrator files may be changed; all tests and control
+# modules are outside the experimental write boundary.
+EDITABLE=frozenset(p.path for p in PROBES)
+VIEW=("project_logs.py","build_report.py","report_bridge.py","crash_frames.py")
+REGRESSION_MODULES=("test_project_logs44.py","test_build_report49.py")
