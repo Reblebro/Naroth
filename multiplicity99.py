@@ -73,7 +73,7 @@ def data(split):
     for g in groups:
         added=0;attempt=0
         while added<target:
-            attempt+=1;require(attempt<100000,"dataset exhaustion")
+            attempt+=1;require(attempt<100000,f"dataset exhaustion: {split}, group={g}, added={added}")
             f=added%4;a=rng.randrange(2,41) if split=="train" else rng.randrange(101,181);b=rng.randrange(2,10);c=rng.randrange(1,8)
             n=("tr" if split=="train" else "dv")+str(g)+str(attempt)
             if g==0:
@@ -100,7 +100,7 @@ def data(split):
                 if f==0:q=f"Python: x={a}; x*=2; x+={c}. x?";v=2*a+c;w=[2*a,a+c,2*a-c]
                 elif f==1:q=f"Python: [{a},{b},{c}][1]?";v=b;w=[a,c,b+1]
                 elif f==2:q=f"Python: {a} // {b}?";v=a//b;w=[a%b,a+b,a]
-                else:q=f"Python: fix to add {c} to x. Expression?";v=f"x+{c}";w=[f"x-{c}",f"x*{c}",f"x//{c}"]
+                else:q=f"Python: multiply x by {a}, then add {c}. Expression?";v=f"x*{a}+{c}";w=[f"x+{a}+{c}",f"x*{a}-{c}",f"(x+{c})*{a}"]
             else:
                 if f==0:q=f"Need {a} units, have {b}. Buy minimum?";v=max(0,a-b);w=[a,a+b,b]
                 elif f==1:q=f"ID {n}: Charge before boot. First?";v="charge";w=["boot","erase","wait"]
@@ -110,7 +110,7 @@ def data(split):
             while len(opts)<3:
                 x=str(rng.randrange(300,999))
                 if x!=v and x not in opts:opts.append(x)
-            opts.append(v);key=canonical([q,sorted(opts)])
+            opts.append(v);key=" ".join(q.split())
             if key in seen:continue
             seen.add(key);rng.shuffle(opts)
             prompt=q+"\n"+" ".join("ABCD"[i]+")"+x for i,x in enumerate(opts))+"\nAnswer:"
@@ -137,6 +137,8 @@ def datasets():
     tr,tf=data("train");dv,df=data("dev")
     t={split_key(x) for x in tr};v={split_key(x) for x in dv}
     require(len(t)==len(tr) and len(v)==len(dv) and not t&v,"duplicate development split")
+    tq={x[0].split("\n",1)[0] for x in tr};vq={x[0].split("\n",1)[0] for x in dv}
+    require(len(tq)==len(tr) and len(vq)==len(dv) and not tq&vq,"duplicate question split")
     require(not {x["prompt"] for x in tf}&{x["prompt"] for x in df},"free split overlap")
     return tr,tf,dv,df
 def dataset_hashes():
