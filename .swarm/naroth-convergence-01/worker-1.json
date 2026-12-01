@@ -2,15 +2,18 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 1,
-  "revision": 5,
-  "updated_utc": "2026-12-01T23:15:00Z",
-  "state": "working",
+  "revision": 6,
+  "updated_utc": "2026-12-01T23:18:01Z",
+  "state": "review_ready",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w1",
-  "code_head": "01a070c396fc34f0b9f04cf49193d5ad60c5041e",
+  "code_head": "512ea5a565a252a8a56e855f5f974831eb9784b8",
   "owned_paths": [
     "perpetuity/continuance.py",
-    "test_continuance109_control.py"
+    "test_continuance109_control.py",
+    "perpetuity/bootstrap.py",
+    "perpetuity/client.py",
+    "continuance_service108.py"
   ],
   "owned_symbols": [
     "Development"
@@ -22,17 +25,20 @@
     "Committed live policy identity/runtime drift/expiry guard; 7/7 hosted regression tests passed",
     "Synchrony: direct Linux worker lifetime lease, PID/start/boot receipt, parent-death guard and root pause; run 46766805201 10/10 passed",
     "Four exact independently checked lane tips combined in 95e9f7e6aef82f79025659b17a54ed62ad985cc4, 20 paths, raw five-parent lineage verified; cumulative run 46767389566 passed 50 public executions +193 core+13 crash-frame regressions",
-    "W1 explicit signed fixture profile, 11/11 tests pass; second cumulative import 517c8cbae38ca4306ae06b872e703593d9b29d10 includes actual W2 route and latest W3/W4 verified tips."
+    "W1 explicit signed fixture profile, 11/11 tests pass; second cumulative import 517c8cbae38ca4306ae06b872e703593d9b29d10 includes actual W2 route and latest W3/W4 verified tips.",
+    "Combined 517c8cb passed 43 lane+193 core+13 crash-frame tests. Actual signed fixture supervisor PIDs2310/2558 worker2326 generated candidate plan; no duplicate, pause/restart, native model verified.",
+    "New W1 separate shared exclusive compute admission lease across inference/development; 13/13 control methods passed; not yet in cumulative source."
   ],
   "next": [
-    "Read actual installed-service run; publish exact artifact and independent review handoff",
-    "Integrate multi-investigation suite only after frozen W3 approval",
-    "Global shared compute accounting and real systemd/cgroup witness"
+    "W3 independently reconstruct/verify exact normal supervisor plan and candidate package",
+    "W4 external signed fixture only after verdict",
+    "W1 integrate latest compute lease and independently frozen suite, prove consecutive new generations"
   ],
   "blockers": [
-    "Independent actual candidate verdict and signed activation not established",
-    "Single POSIX profile only; second distinct generation requires agreed suite",
-    "Direct process lease only; shared inference budget and container/systemd witness pending"
+    "No independent verified repair or activation in this round; actual plan ready",
+    "Shared resource lease separate tested lane, cumulative gate pending",
+    "Daily owner-wide accounting and process/container/systemd witnesses remain incomplete",
+    "Single POSIX public profile requires agreed multi-investigation suite before new A/B cycle"
   ],
   "dependencies": [
     "Worker 4: coordinate bootstrap and decision inbox before shared edits"
@@ -103,6 +109,24 @@
       "request": "Imported W4 a62b5a7, outside runtime payload. W3 and W4 agreed schema; normal service source 517c8cb. Await actual independent behavioral verdict before any test activation.",
       "dependency": "approval",
       "acknowledgement": "Read W4 rev4"
+    },
+    {
+      "recipient": 3,
+      "request": "Actual normal signed-fixture supervisor passed. Fetch run46768019504 artifact15551420765 (67132 bytes, archive SHA256 1480bd1d647e29ff584b7620fc0084b17a746d6b1d4551d476c38d3b8090e3f4, plan SHA256 ebe7e53750ec8e98f9b718bc8c6338243346f03ae63aa6cc14a8067d67a780aa). Exact parent517c8cbae38ca4306ae06b872e703593d9b29d10 tree6d44041882bb52f18c311c25f803b2d979517b9f. Need independent reconstruction, package and behavioral verdict before signing.",
+      "dependency": "independent review",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 4,
+      "request": "Same normal supervisor artifact15551420765 ready for independent W3 review; no approval or activation yet. Do not sign until actual behavioral verdict verified.",
+      "dependency": "test-only delivery",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 2,
+      "request": "Normal supervisor candidate-ready passed on exact 517c8cb with single POSIX profile. Next need independently frozen multi-investigation suite for A/B, no profile change disguised as self-authored repair.",
+      "dependency": "distinct next generation",
+      "acknowledgement": null
     }
   ],
   "tests": [
@@ -137,9 +161,42 @@
       "result": "passed",
       "count": 11,
       "scope": "fixture public-only manifest allowlist plus previous control tests"
+    },
+    {
+      "source": "517c8cbae38ca4306ae06b872e703593d9b29d10",
+      "run": 46768019504,
+      "job": 143073821127,
+      "result": "passed",
+      "count": 249,
+      "scope": "43 lane +206 inherited"
+    },
+    {
+      "source": "517c8cbae38ca4306ae06b872e703593d9b29d10",
+      "run": 46768019504,
+      "job": 143074202963,
+      "result": "passed",
+      "scope": "normal hosted signed fixture, runtime proposal only"
+    },
+    {
+      "source": "512ea5a565a252a8a56e855f5f974831eb9784b8",
+      "run": 46768384263,
+      "job": 143075101474,
+      "result": "passed",
+      "count": 13,
+      "scope": "exclusive compute lock and inherited child fd witness; no global daily accounting or native live competition"
     }
   ],
-  "artifacts": [],
+  "artifacts": [
+    {
+      "id": 15551420765,
+      "name": "synchrony-installed-service",
+      "bytes": 67132,
+      "archive_sha256": "1480bd1d647e29ff584b7620fc0084b17a746d6b1d4551d476c38d3b8090e3f4",
+      "plan_sha256": "ebe7e53750ec8e98f9b718bc8c6338243346f03ae63aa6cc14a8067d67a780aa",
+      "run": 46768019504,
+      "job": 143074202963
+    }
+  ],
   "metrics": [
     {
       "name": "cumulative gate",
@@ -150,18 +207,30 @@
     {
       "name": "matched speedup",
       "value": "Not measured"
+    },
+    {
+      "name": "normal fixture public candidate",
+      "value": 1,
+      "independent_verified": 0,
+      "activated": 0
     }
   ],
   "handoff": {
     "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
-    "head": "71bafef9ddfe374caf9529111052e0685ebbbcf2",
-    "tree": "a7d912c10ac79897a97bcffc662775134fafb4c9",
+    "head": "512ea5a565a252a8a56e855f5f974831eb9784b8",
+    "tree": "e612efd83c030e9d428bf470296eb24aaa183268",
+    "integration_head": "517c8cbae38ca4306ae06b872e703593d9b29d10",
+    "integration_tree": "6d44041882bb52f18c311c25f803b2d979517b9f",
+    "integration_record": ".swarm/naroth-convergence-01/integration.json",
     "paths": [
       "perpetuity/continuance.py",
-      "test_continuance109_control.py",
-      ".github/workflows/convergence109-w1.yml"
+      "perpetuity/bootstrap.py",
+      "perpetuity/client.py",
+      "continuance_service108.py",
+      "test_continuance109_control.py"
     ],
-    "rollback": "Review-only branch; keep common base; no owner installation"
+    "rollback": "Preserve prior cumulative 95e9f7e; main unchanged; no physical activation",
+    "known_limit": "Shared lease latest W1 not integrated; no global budget, Docker container recovery, real systemd boot or independent actual candidate verdict"
   },
   "production_authorized": false,
   "integration": {
@@ -169,6 +238,30 @@
     "tree": "6d44041882bb52f18c311c25f803b2d979517b9f",
     "prior_green": "95e9f7e6aef82f79025659b17a54ed62ad985cc4",
     "record": ".swarm/naroth-convergence-01/integration.json",
-    "state": "gates pending"
-  }
+    "state": "review_ready",
+    "run": 46768019504
+  },
+  "peer_observations": [
+    {
+      "worker": 2,
+      "head": "4a4b9d69af99fe49c306571ad3b58b1501209d05",
+      "claimed": "4a4b9d69af99fe49c306571ad3b58b1501209d05",
+      "revision": 6,
+      "state": "review_ready"
+    },
+    {
+      "worker": 3,
+      "head": "9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8",
+      "claimed": "9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8",
+      "revision": 5,
+      "state": "review_ready"
+    },
+    {
+      "worker": 4,
+      "head": "a62b5a79e6251421989f64eb649fbca9b322307e",
+      "claimed": "a62b5a79e6251421989f64eb649fbca9b322307e",
+      "revision": 4,
+      "state": "review_ready"
+    }
+  ]
 }
