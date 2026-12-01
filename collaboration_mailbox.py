@@ -14,7 +14,7 @@ import time
 from project_review import assess
 
 VERSION = '0.52'
-ENDPOINT = 'repos/Reblebro/Seth/contents/collaboration/inbox-v51.json?ref=main'
+ENDPOINT = 'repos/Reblebro/Naroth/contents/collaboration/inbox-v51.json?ref=main'
 REPORTS = {'anubis', 'scale', 'scale-build'}
 LIMIT = 65536
 ID = re.compile(r'[a-z0-9][a-z0-9-]{0,63}', re.ASCII)

@@ -14,6 +14,9 @@ class MailboxTests(unittest.TestCase):
     def request(self, *requests):
         return json.dumps({'format': 'seth-inbox-v1', 'requests': requests}).encode()
 
+    def test_canonical_repository(self):
+        self.assertEqual(m.ENDPOINT, 'repos/Reblebro/Naroth/contents/collaboration/inbox-v51.json?ref=main')
+
     def test_ping(self):
         r = m.respond(self.request({'id': 'first', 'action': 'ping'}), self.dest)
         self.assertEqual(r['replies'][0]['status'], 'ok')

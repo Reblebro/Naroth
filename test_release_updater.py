@@ -36,6 +36,10 @@ class UpdateTests(unittest.TestCase):
         self.root = Path(tmp.name)
         self.raw = archive()
 
+    def test_canonical_repository(self):
+        self.assertEqual(u.REPO, 'repos/Reblebro/Naroth')
+        self.assertEqual(u.CHANNEL, u.REPO + '/contents/collaboration/update-channel.json?ref=main')
+
     def test_version(self):
         self.assertGreater(u.version('v0.100'), u.version('v0.99'))
         for v in ('v0.057', 'v0.57-beta', '../v0.57', 'v1.0'):

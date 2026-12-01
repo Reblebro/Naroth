@@ -12,7 +12,7 @@ import tempfile
 import time
 import zipfile
 
-REPO = 'repos/Reblebro/Seth'
+REPO = 'repos/Reblebro/Naroth'
 CHANNEL = REPO + '/contents/collaboration/update-channel.json?ref=main'
 MAX = 128 * 1024 * 1024
 VERSION = re.compile(r'v0\.(0|[1-9][0-9]{0,5})', re.ASCII)
@@ -149,7 +149,7 @@ def stage_source(commit, target):
         bare = str(Path(work) / 'objects.git')
         git(['init', '--bare', '--template=', bare], capture_output=True)
         git(['--git-dir', bare, 'fetch', '--depth=1', '--no-tags',
-             '--no-recurse-submodules', 'https://github.com/Reblebro/Seth.git', commit],
+             '--no-recurse-submodules', 'https://github.com/Reblebro/Naroth.git', commit],
             capture_output=True)
         actual = git(['--git-dir', bare, 'rev-parse', 'FETCH_HEAD'],
                      capture_output=True, text=True).stdout.strip()
