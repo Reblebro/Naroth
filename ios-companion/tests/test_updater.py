@@ -12,7 +12,7 @@ updater=importlib.util.module_from_spec(spec);spec.loader.exec_module(updater)
 
 class UpdaterTests(TestCase):
     def test_bundled_release_verifies(self):
-        self.assertEqual(updater.verify_manifest((base/'update-manifest.json').read_bytes())['version'],'0.3.0')
+        self.assertEqual(updater.verify_manifest((base/'update-manifest.json').read_bytes())['version'],'0.4.0')
         updater.verify_files(base, updater.verify_manifest((base/'update-manifest.json').read_bytes()))
 
     def test_extra_files_and_path_traversal_not_accepted(self):
@@ -56,3 +56,16 @@ class UpdaterTests(TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder)/'open';root.mkdir(mode=0o755)
             with self.assertRaises(ValueError):updater.update(root,check_only=True)
+
+class PreviousUpdaterCompatibilityTests(TestCase):
+    def test_previous_published_updater_can_validate_new_release(self):
+        old=Path('/mnt/data/seth-ios-v0.3/ios-companion/updater.py')
+        if not old.exists():
+            self.skipTest('prior release source not available in isolated package')
+        import importlib.util
+        spec=importlib.util.spec_from_file_location('old_updater_03',old)
+        previous=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(previous)
+        self.assertEqual(set(previous.ALLOWED),set(updater.ALLOWED))
+        doc=previous.verify_manifest((base/updater.MANIFEST).read_bytes())
+        previous.verify_files(base,doc)

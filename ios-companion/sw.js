@@ -1,5 +1,5 @@
 /* Only the app shell is cached. Never cache private API responses. */
-const CACHE = 'seth-ios-shell-v0.3.0';
+const CACHE = 'seth-ios-shell-v0.4.0';
 const ASSETS = ['/', '/index.html', '/style.css', '/app.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/icon.svg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));

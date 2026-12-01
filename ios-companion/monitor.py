@@ -5,6 +5,7 @@ Sqlite stores CPU/RAM/GPU percentages and a fixed allowlist of event labels.
 """
 from __future__ import annotations
 from collections import deque
+import math
 from contextlib import contextmanager
 import os
 from pathlib import Path
@@ -13,12 +14,57 @@ import stat
 import threading
 import time
 
-SAMPLE_SECONDS = 10
-GPU_SECONDS = 30
+"""Phone schema: bounded, permission-aware, no identifiers or raw sensor streams."""
+PHONE_SCHEMA_VERSION = 1
+SAMPLE_KEYS = {'schema', 'visible', 'online', 'standalone', 'viewport_w', 'viewport_h',
+               'pixel_ratio', 'link_rtt_ms', 'frame_rate_hz', 'storage_used_mib',
+               'storage_quota_mib', 'service_worker', 'failures', 'motion_api',
+               'battery_api', 'connection_api', 'storage_api', 'camera_api', 'location_api', 'motion_rms', 'motion_samples'}
+BOOLEAN_FIELDS = {'visible', 'online', 'standalone', 'service_worker', 'motion_api',
+                  'battery_api', 'connection_api', 'storage_api', 'camera_api', 'location_api'}
+RANGES = {'viewport_w': (200, 8192), 'viewport_h': (200, 8192),
+          'pixel_ratio': (0.5, 8), 'link_rtt_ms': (0, 60000),
+          'frame_rate_hz': (0, 240), 'storage_used_mib': (0, 131072),
+          'storage_quota_mib': (0, 131072), 'failures': (0, 1000000), 'motion_rms': (0, 50), 'motion_samples': (0, 1000)}
+
+
+def validate_phone(raw):
+    if type(raw) is not dict or set(raw) != SAMPLE_KEYS or type(raw.get('schema')) is not int or raw['schema'] != PHONE_SCHEMA_VERSION:
+        raise ValueError('invalid phone diagnostics schema')
+    clean = {'schema': PHONE_SCHEMA_VERSION}
+    for field in BOOLEAN_FIELDS:
+        if type(raw[field]) is not bool:
+            raise ValueError('invalid phone boolean')
+        clean[field] = raw[field]
+    for field, (low, high) in RANGES.items():
+        value = raw[field]
+        if value is None:
+            clean[field] = None
+            continue
+        if type(value) not in (int, float) or not math.isfinite(value) or not low <= value <= high:
+            raise ValueError('invalid phone metric')
+        clean[field] = round(float(value), 1)
+    return clean
+
+
+def public_summary(data, now=None):
+    if not data:
+        return {'present':False, 'status':'No opted-in phone measurements received'}
+    now = int(time.time() if now is None else now)
+    age = max(0, now-int(data['received_at']))
+    return {'present':True, 'fresh':age <= 20, 'age_seconds':age,
+            'received_at':int(data['received_at']),
+            'sample':{key:data[key] for key in SAMPLE_KEYS if key != 'schema'},
+            'source':'Visible paired PWA; no phone system telemetry or background sampling guarantee'}
+
+
+SAMPLE_SECONDS = 2
+GPU_SECONDS = 10
 REPORT_SECONDS = 30
 RETENTION_SECONDS = 7 * 86400
 MAX_EVENTS = 2000
 MAX_QUERY_POINTS = 240
+PHONE_INTERVAL = 5
 
 class Monitor:
     def __init__(self, state_dir, sample, reports, event_snapshot, interval=SAMPLE_SECONDS):
@@ -26,7 +72,7 @@ class Monitor:
         self.sample = sample
         self.reports = reports
         self.event_snapshot = event_snapshot
-        self.interval = max(5, int(interval))
+        self.interval = max(2, int(interval))
         self.lock = threading.RLock()
         self.current = None
         self.points = deque(maxlen=120)
@@ -35,6 +81,8 @@ class Monitor:
         self.errors = 0
         self._last_event_id = 0
         self.started_at = None
+        self.phone_lock = threading.RLock()
+        self.phone_latest = None
 
     def _prepare(self):
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -56,6 +104,7 @@ class Monitor:
         connection.execute('PRAGMA busy_timeout=3000')
         connection.execute('CREATE TABLE IF NOT EXISTS samples (t INTEGER PRIMARY KEY, cpu REAL, ram REAL, gpu REAL)')
         connection.execute('CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER, source TEXT, kind TEXT)')
+        connection.execute('CREATE TABLE IF NOT EXISTS phone_samples (t INTEGER PRIMARY KEY, data TEXT NOT NULL)')
         try:
             with connection:
                 yield connection
@@ -77,6 +126,7 @@ class Monitor:
         last_gpu = 0
         last_reports = 0
         cached_gpu = None
+        gpu_sample_at = None
         previous_cleanup = 0
         while not self.stop_event.is_set():
             cycle = time.monotonic()
@@ -87,10 +137,11 @@ class Monitor:
                 if read_gpu:
                     cached_gpu = gpu
                     last_gpu = cycle
+                    gpu_sample_at = stamp if gpu is not None else None
                 else:
                     gpu = cached_gpu
                 entry = {'time':stamp, 'cpu':cpu, 'ram':ram.get('percent') if ram else None,
-                         'gpu':gpu.get('percent') if gpu else None}
+                         'gpu':gpu.get('percent') if read_gpu and gpu else None}
                 with self._db() as con:
                     con.execute('INSERT OR REPLACE INTO samples(t,cpu,ram,gpu) VALUES (?,?,?,?)',
                                 (stamp, entry['cpu'], entry['ram'], entry['gpu']))
@@ -107,9 +158,12 @@ class Monitor:
                         previous_cleanup = cycle
                         con.execute('DELETE FROM samples WHERE t < ?', (stamp-RETENTION_SECONDS,))
                         con.execute('DELETE FROM events WHERE t < ?', (stamp-RETENTION_SECONDS,))
+                        con.execute('DELETE FROM phone_samples WHERE t < ?', (stamp-RETENTION_SECONDS,))
                         con.execute('DELETE FROM events WHERE id NOT IN (SELECT id FROM events ORDER BY id DESC LIMIT ?)', (MAX_EVENTS,))
                 with self.lock:
-                    self.current = {'cpu_percent':cpu, 'memory':ram, 'gpu':gpu, 'time':stamp}
+                    self.current = {'cpu_percent':cpu, 'memory':ram, 'gpu':gpu, 'time':stamp,
+                                    'gpu_measured_at':gpu_sample_at, 'gpu_age_seconds':
+                                        max(0,stamp-gpu_sample_at) if gpu_sample_at is not None else None}
                     self.points.append(entry)
             except (OSError, sqlite3.Error, ValueError, TypeError, RuntimeError):
                 with self.lock:
@@ -161,6 +215,42 @@ class Monitor:
             return [dict(timestamp=t,source=s,kind=k) for t,s,k in rows]
         except (OSError, sqlite3.Error):
             return []
+
+    def phone_record(self, data, now=None):
+        """Store a validated, opted-in aggregate, throttled to one record/5s."""
+        import json
+        sample = validate_phone(data)
+        stamp = int(time.time() if now is None else now)
+        with self.phone_lock:
+            with self._db() as con:
+                latest = con.execute('SELECT MAX(t) FROM phone_samples').fetchone()[0]
+                if latest is not None and stamp < latest + PHONE_INTERVAL:
+                    return False
+                con.execute('INSERT OR REPLACE INTO phone_samples(t,data) VALUES(?,?)',
+                            (stamp, json.dumps(sample,sort_keys=True,separators=(",",":"))))
+            self.phone_latest = dict(received_at=stamp, **sample)
+        return True
+
+    def phone_status(self, now=None):
+        import json
+        with self.phone_lock:
+            latest = self.phone_latest
+            if latest is None:
+                try:
+                    with self._db() as con:
+                        row = con.execute('SELECT t,data FROM phone_samples ORDER BY t DESC LIMIT 1').fetchone()
+                    if row:
+                        latest = dict(received_at=row[0],**json.loads(row[1]))
+                        self.phone_latest = latest
+                except (OSError, sqlite3.Error, ValueError):
+                    latest = None
+            return public_summary(latest, now=now)
+
+    def phone_clear(self):
+        with self.phone_lock:
+            with self._db() as con:
+                con.execute('DELETE FROM phone_samples')
+            self.phone_latest = None
 
     def stop(self):
         self.stop_event.set()

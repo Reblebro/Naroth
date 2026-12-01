@@ -1,0 +1,28 @@
+"""Cheap checks for app shell wiring and privacy before an iOS-specific run."""
+from pathlib import Path
+import re
+from unittest import TestCase
+
+ROOT=Path(__file__).resolve().parents[1]
+
+class BrowserContractTests(TestCase):
+    def test_all_direct_dom_references_exist(self):
+        html=(ROOT/'index.html').read_text()
+        js=(ROOT/'app.js').read_text()
+        declared=set(re.findall(r'id="([^"]+)"',html))
+        referenced=set(re.findall(r"\$\('([^']+)'\)",js))
+        self.assertEqual(referenced-declared,set())
+
+    def test_updater_label_name_is_intentionally_mapped(self):
+        html=(ROOT/'index.html').read_text();js=(ROOT/'app.js').read_text()
+        self.assertIn('id="update-status"',html)
+        self.assertIn("id === 'updater' ? 'update-status'",js)
+
+    def test_telemetry_is_explicitly_disabled_by_default(self):
+        html=(ROOT/'index.html').read_text();js=(ROOT/'app.js').read_text()
+        self.assertIn('id="phone-optin"',html)
+        self.assertNotIn('id="phone-optin" checked',html)
+        self.assertIn("safeGet(PHONE_DIAG_KEY) === 'yes'",js)
+        self.assertIn("document.visibilityState!=='visible'",js)
+        self.assertNotIn('navigator.geolocation.getCurrentPosition(',js)
+        self.assertNotIn('navigator.mediaDevices.getUserMedia(',js)

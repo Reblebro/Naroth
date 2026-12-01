@@ -28,3 +28,10 @@
 .collector-banner>div{display:flex;flex-direction:column;gap:6px;min-width:0}.collector-banner b{font-size:9px;letter-spacing:1px;color:#8ca4c3}.collector-banner span{font-size:12px;color:#79ddb5;font-weight:700;overflow:hidden;text-overflow:ellipsis}
 .telemetry-control{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:16px 2px 0}.telemetry-control label{font-size:9px;font-weight:700;color:#8ca4c3;letter-spacing:1px}.telemetry-control select{height:36px;width:138px;font-size:11px}
 .deployment-meta{font-size:11px;color:#9fbaeb;line-height:1.5;overflow-wrap:anywhere;margin:6px 0 12px}
+
+/* v0.4: precise diagnostics without a prominent modal or extra navigation. */
+.phone-stat-grid .stat strong{font-size:23px;margin:13px 0 9px}
+.consent-toggle{display:flex;align-items:center;gap:10px;font-size:12px;color:#c9dcf0;line-height:1.45;margin:12px 0}
+.consent-toggle input{width:19px;height:19px;accent-color:#69d3e9;flex-shrink:0}
+.erase-phone{margin-top:13px;color:#e2a1a1}
+#phone-local,#phone-host{font-size:10px;line-height:1.5}

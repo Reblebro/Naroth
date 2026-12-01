@@ -18,7 +18,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from mimetypes import guess_type
 from urllib.parse import urlsplit, parse_qs
-from monitor import Monitor
+from monitor import Monitor, validate_phone
 
 ROOT = Path(__file__).resolve().parent
 def detect_repo():
@@ -45,10 +45,12 @@ EVENT_FINGERPRINTS = {}
 EVENT_SEQUENCE = 0
 MAX_BODY = 16 * 1024
 STARTED = time.monotonic()
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 MONITOR = None
 STATUS_CACHE_LOCK = threading.Lock()
 STATUS_CACHE = {"at": 0, "value": None}
+REPORT_CACHE_LOCK = threading.Lock()
+REPORT_CACHE = {"at": 0, "projects":None, "diagnostics":None}
 ALLOWED_CLIENT_EVENTS = {"visible", "hidden", "online", "offline", "update-check", "update-ready", "update-applied", "slow-link", "app-error"}
 CLIENT_EVENTS = deque(maxlen=100)
 CLIENT_EVENT_LOCK = threading.Lock()
@@ -234,8 +236,20 @@ def monitor_sample(query_gpu=True):
 
 
 def monitor_reports():
-    projects_snapshot()
-    diagnostics_snapshot()
+    projects = projects_snapshot()
+    diagnostics = diagnostics_snapshot()
+    with REPORT_CACHE_LOCK:
+        REPORT_CACHE.update(at=time.monotonic(),projects=projects,diagnostics=diagnostics)
+
+
+def cached_reports():
+    with REPORT_CACHE_LOCK:
+        fresh = REPORT_CACHE['projects'] is not None and time.monotonic()-REPORT_CACHE['at']<35
+        if fresh:
+            return REPORT_CACHE['projects'], REPORT_CACHE['diagnostics']
+    monitor_reports()
+    with REPORT_CACHE_LOCK:
+        return REPORT_CACHE['projects'], REPORT_CACHE['diagnostics']
 
 
 def monitor_events():
@@ -399,7 +413,7 @@ def respond_chat(req):
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    server_version = "Seth-iOS/0.3"
+    server_version = "Seth-iOS/0.4"
 
     def log_message(self, fmt, *args):
         # Never print authorization tokens, URL query strings or message contents.
@@ -416,7 +430,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), display-capture=()")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
@@ -452,12 +466,12 @@ class Handler(BaseHTTPRequestHandler):
             mime = "application/manifest+json" if path.endswith("webmanifest") else guess_type(file.name)[0] or "application/octet-stream"
             cache = "no-store" if path in ("/", "/index.html", "/sw.js", "/app.js", "/style.css") else "public, max-age=86400"
             return self.send_bytes(200, body, mime, cache)
-        if path not in ("/api/overview", "/api/diagnostics", "/api/version", "/api/projects", "/api/events", "/api/telemetry", "/api/snapshot", "/api/update"):
+        if path not in ("/api/overview", "/api/diagnostics", "/api/version", "/api/projects", "/api/events", "/api/telemetry", "/api/snapshot", "/api/update", "/api/phone"):
             return self.send_json(404, {"error": "not found"})
         if not self.authorized():
             return self.send_json(401, {"error": "pairing token required"})
         if path == "/api/version":
-            return self.send_json(200, {"version": VERSION, "build": "seth-ios-v0.3", "update_channel":"GitHub via local updater"})
+            return self.send_json(200, {"version": VERSION, "build": "seth-ios-v0.4", "update_channel":"GitHub via local updater"})
         if path == "/api/overview":
             return self.send_json(200, live_overview())
         if path == "/api/telemetry":
@@ -466,23 +480,25 @@ class Handler(BaseHTTPRequestHandler):
             if hours not in ('1','3','6','12','24'):
                 return self.send_json(400, {'error':'unsupported range'})
             return self.send_json(200, MONITOR.history(int(hours)) if MONITOR else telemetry_history())
+        if path == "/api/phone":
+            return self.send_json(200, MONITOR.phone_status() if MONITOR else {"present":False})
         if path == "/api/projects":
-            return self.send_json(200, projects_snapshot())
+            return self.send_json(200, cached_reports()[0])
         if path == "/api/diagnostics":
-            return self.send_json(200, diagnostics_snapshot())
+            return self.send_json(200, cached_reports()[1])
         if path == "/api/update":
             return self.send_json(200, {'installed':VERSION,'deployment':load_json(Path.home()/'.local/share/seth-ios/updates/status.json'),
                             'auto_update':'systemd timer (if installed)', 'app_shell':'service worker (on open)'})
         if path == '/api/snapshot':
             overview = live_overview()
-            diagnostics = diagnostics_snapshot()
-            projects = projects_snapshot()
+            projects, diagnostics = cached_reports()
             telemetry = MONITOR.history(1) if MONITOR else telemetry_history()
             with EVENT_LOCK:
                 recent = list(EVENTS)
             return self.send_json(200, {'overview':overview,'diagnostics':diagnostics,'projects':projects,
                                        'telemetry':telemetry,'events':{'events':recent[:30]},
                                        'update':{'installed':VERSION,'deployment':load_json(Path.home()/'.local/share/seth-ios/updates/status.json')},
+                                       'phone':MONITOR.phone_status() if MONITOR else {'present':False},
                                        'time':int(time.time())})
         with EVENT_LOCK:
             recent = list(EVENTS)
@@ -494,7 +510,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
-        if path not in ("/api/chat", "/api/client-event"):
+        if path not in ("/api/chat", "/api/client-event", "/api/phone-sample", "/api/phone-clear"):
             return self.send_json(404, {"error": "not found"})
         if not self.authorized() or not self.safe_origin():
             return self.send_json(403, {"error": "not authorized"})
@@ -505,7 +521,17 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < n <= MAX_BODY:
                 return self.send_json(413, {"error": "request too large"})
             req = json.loads(self.rfile.read(n))
-            if path == "/api/client-event":
+            if path == "/api/phone-sample":
+                if n > 2048 or MONITOR is None:
+                    return self.send_json(413 if n > 2048 else 503, {"error":"phone telemetry not accepted"})
+                validate_phone(req)
+                result = {"status":"accepted" if MONITOR.phone_record(req) else "throttled"}
+            elif path == "/api/phone-clear":
+                if req != {"confirm":True} or MONITOR is None:
+                    raise ValueError("invalid clear request")
+                MONITOR.phone_clear()
+                result = {"status":"cleared"}
+            elif path == "/api/client-event":
                 if type(req) is not dict or set(req) != {'event'}:
                     raise ValueError('invalid event body')
                 client_event(req['event'])
@@ -513,7 +539,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 result = respond_chat(req)
         except (ValueError, UnicodeError, TypeError):
-            return self.send_json(400, {"error": "invalid chat request"})
+            return self.send_json(400, {"error": "invalid request"})
         self.send_json(200, result)
 
 

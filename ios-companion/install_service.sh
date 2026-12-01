@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Seth.iOS v0.3: user-initiated installation. Private loopback host, managed versioned releases.
+# Seth.iOS v0.4: user-initiated installation. Private loopback host, managed versioned releases.
 set -euo pipefail
 source_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 app="$HOME/.local/share/seth-ios"
@@ -7,7 +7,7 @@ units="$HOME/.config/systemd/user"
 mkdir -p "$app/releases" "$app/updates" "$units" "$HOME/.config/seth-ios"
 chmod 700 "$app" "$app/releases" "$app/updates" "$HOME/.config/seth-ios"
 # Update the installed managed release only after verifying every source hash.
-release="$app/releases/0.3.0-initial"
+release="$app/releases/0.4.0-initial"
 mkdir -p "$release"
 python3 - "$source_dir" "$release" <<'PY'
 import sys
@@ -33,7 +33,7 @@ else
 fi
 cat > "$units/seth-ios.service" <<'UNIT'
 [Unit]
-Description=Seth.iOS v0.3 private bridge + host telemetry collector
+Description=Seth.iOS v0.4 private bridge + host telemetry collector
 After=network.target
 
 [Service]
@@ -80,7 +80,7 @@ systemctl --user daemon-reload
 systemctl --user enable --now seth-ios.service
 systemctl --user restart seth-ios.service
 systemctl --user enable --now seth-ios-updater.timer
-printf 'Seth.iOS v0.3 installed on 127.0.0.1:8787; local host telemetry collects every 10s.\n'
+printf 'Seth.iOS v0.4 installed on 127.0.0.1:8787; local host telemetry collects every 2s.\n'
 printf 'A private HTTPS proxy is required for the iPhone; service worker updates its UI after host activation.\n'
 printf 'GitHub source updates run via gh authentication and a 15-minute user timer.\n'
 printf 'Pairing token: cat ~/.config/seth-ios/token (do not publish).\n'

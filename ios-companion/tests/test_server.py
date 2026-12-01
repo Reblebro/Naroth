@@ -139,19 +139,19 @@ class HTTPTests(TestCase):
         return status,content,fields
 
     def test_api_requires_authentication(self):
-        for path in ('/api/overview','/api/projects','/api/diagnostics','/api/events','/api/telemetry','/api/version','/api/snapshot','/api/update'):
+        for path in ('/api/overview','/api/projects','/api/diagnostics','/api/events','/api/telemetry','/api/version','/api/snapshot','/api/update','/api/phone'):
             code,body,_=self.fetch(path)
             self.assertEqual(code,401,path)
             self.assertNotIn(b'PRIVATE',body)
 
     def test_authenticated_endpoints_are_json_and_uncached(self):
-        for path in ('/api/version','/api/projects','/api/events','/api/telemetry','/api/snapshot','/api/update'):
+        for path in ('/api/version','/api/projects','/api/events','/api/telemetry','/api/snapshot','/api/update','/api/phone'):
             code,body,headers=self.fetch(path,self.token)
             self.assertEqual(code,200,path)
             self.assertEqual(headers['Cache-Control'],'no-store')
             self.assertIsInstance(json.loads(body),dict)
         code,body,_=self.fetch('/api/version',self.token)
-        self.assertEqual(json.loads(body)['version'],'0.3.0')
+        self.assertEqual(json.loads(body)['version'],'0.4.0')
 
     def test_static_assets_do_not_expose_filesystem(self):
         code,body,headers=self.fetch('/index.html')
@@ -165,7 +165,7 @@ class HTTPTests(TestCase):
     def test_healthz_exposes_no_sensitive_data(self):
         code,body,_=self.fetch('/api/healthz')
         self.assertEqual(code,200)
-        self.assertEqual(json.loads(body),{'status':'ok','version':'0.3.0'})
+        self.assertEqual(json.loads(body),{'status':'ok','version':'0.4.0'})
 
     def test_client_events_are_strict_allowlist(self):
         code,body,_=self.fetch('/api/client-event',self.token,'POST',json.dumps({'event':'visible'}))

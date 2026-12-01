@@ -6,6 +6,8 @@
   const TOKEN_KEY = 'seth-ios-token';
   const MODE_KEY = 'seth-ios-selected-mode-v2';
   const TAB_KEY = 'seth-ios-selected-tab-v2';
+  const PHONE_DIAG_KEY = 'seth-ios-phone-diagnostics-optin-v1';
+  const PHONE_SECONDS = 5000;
   const MAX_ENTRIES = 48;
   const MAX_SAVED_BYTES = 85000;
   const MAX_CONTEXT_BYTES = 11000;
@@ -20,6 +22,15 @@
   let lastProbeMs = null;
   let currentTab = 'home';
   let conversations = readConversations();
+  let phoneConsent = safeGet(PHONE_DIAG_KEY) === 'yes';
+  let phoneInFlight = false;
+  let phoneLastSent = 0;
+  let phoneErrors = 0;
+  let fpsLatest = null;
+  let motionSummary = {motion_rms:null, motion_samples:null};
+  let lastPhone = null;
+  let sampleFrameInProgress = false;
+  let lastFpsAt = 0;
   const friendlyMode = mode => mode === 'native' ? 'Native Seth' : `Ollama / ${mode}`;
 
   function safeGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
@@ -61,7 +72,7 @@
     const start = performance.now();
     try {
       const res = await fetch(path, {...options, headers, signal:controller.signal, credentials:'same-origin', cache:'no-store'});
-      lastProbeMs = Math.round(performance.now()-start);
+      if(path==='/api/snapshot' || path==='/api/version') lastProbeMs = Math.round(performance.now()-start);
       if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'Incorrect pairing token' : `Bridge returned HTTP ${res.status}`);
       return res.json();
     } finally {clearTimeout(timeout);}
@@ -75,6 +86,118 @@
     api('/api/client-event',{method:'POST',body:JSON.stringify({event})}).catch(()=>{});
   }
 
+  function sampleFrameRate() {
+    if (sampleFrameInProgress || document.visibilityState !== 'visible' ||
+        Date.now() - lastFpsAt < 30000 || !window.requestAnimationFrame) return;
+    lastFpsAt=Date.now();sampleFrameInProgress=true;
+    let first=null,frames=0;
+    const tick=t=>{
+      if (first===null) first=t;
+      frames++;
+      if (t-first >= 1000 || document.visibilityState!=='visible') {
+        if (t-first >= 700) fpsLatest=Math.min(240,Math.round(frames*1000/(t-first)*10)/10);
+        sampleFrameInProgress=false;
+      } else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  function safeMetric(x, lo, hi, places=1) {
+    return Number.isFinite(x) && x>=lo && x<=hi ? Number(x.toFixed(places)) : null;
+  }
+  async function phoneMeasure() {
+    let storageUsed=null,storageQuota=null;
+    if(navigator.storage?.estimate) {
+      try {
+        const estimate = await navigator.storage.estimate();
+        storageUsed=safeMetric(estimate.usage/1048576,0,131072);
+        storageQuota=safeMetric(estimate.quota/1048576,0,131072);
+      } catch { /* Unsupported or restricted: never fabricate data. */ }
+    }
+    return {
+      schema:1, visible:document.visibilityState==='visible', online:navigator.onLine===true,
+      standalone:window.matchMedia('(display-mode: standalone)').matches || navigator.standalone===true,
+      viewport_w:Math.max(200,Math.min(8192,Math.round(window.innerWidth))),
+      viewport_h:Math.max(200,Math.min(8192,Math.round(window.innerHeight))),
+      pixel_ratio:safeMetric(window.devicePixelRatio,0.5,8),
+      link_rtt_ms:safeMetric(lastProbeMs,0,60000),frame_rate_hz:safeMetric(fpsLatest,0,240),
+      storage_used_mib:storageUsed,storage_quota_mib:storageQuota,
+      service_worker:Boolean(navigator.serviceWorker?.controller),
+      failures:Math.min(phoneErrors,1000000),
+      motion_api:typeof DeviceMotionEvent !== 'undefined',
+      battery_api:typeof navigator.getBattery === 'function',
+      connection_api:!!navigator.connection,
+      storage_api:typeof navigator.storage?.estimate==='function',
+      camera_api:typeof navigator.mediaDevices?.getUserMedia==='function',
+      location_api:typeof navigator.geolocation?.getCurrentPosition==='function',
+      motion_rms:motionSummary.motion_rms,motion_samples:motionSummary.motion_samples
+    };
+  }
+  function renderPhoneLocal(sample){
+    if(!sample)return;
+    $('phone-rtt').replaceChildren(document.createTextNode(sample.link_rtt_ms===null?'--':String(Math.round(sample.link_rtt_ms))),Object.assign(document.createElement('small'),{textContent:'ms'}));
+    $('phone-viewport').textContent=sample.viewport_w+'×'+sample.viewport_h;
+    $('phone-local').textContent = [
+      `Viewport: ${sample.viewport_w} × ${sample.viewport_h} CSS pixels @ ${sample.pixel_ratio ?? '?'} DPR`,
+      `Home Screen mode: ${sample.standalone ? 'yes':'no'} · Network: ${sample.online ? 'online':'offline'}`,
+      `Observed API request time: ${sample.link_rtt_ms ?? 'unavailable'} ms`,
+      `Frame callback estimate: ${sample.frame_rate_hz ?? 'unavailable'} Hz (not panel hardware refresh)`,
+      `Site storage estimate: ${sample.storage_used_mib ?? '?'} / ${sample.storage_quota_mib ?? '?'} MiB`,
+      `Service worker controlling page: ${sample.service_worker ? 'yes':'no'}`,
+      `Available APIs: motion ${sample.motion_api?'yes':'no'}, battery ${sample.battery_api?'yes':'no'}, network info ${sample.connection_api?'yes':'no'}`,
+      `Camera API ${sample.camera_api?'available (permission required)':'unavailable'}, location API ${sample.location_api?'available (permission required)':'unavailable'}`,
+      `Motion test RMS: ${sample.motion_rms ?? 'not tested'} m/s² over ${sample.motion_samples ?? 0} events`,
+      `Observed app/network failures: ${sample.failures} · No private sensor streams collected`
+    ].join('\n');
+  }
+  function renderPhoneHost(phone){
+    $('phone-state').textContent = !phoneConsent?'DISABLED':phone?.fresh?'REPORTING':phone?.present?'STALE':'AWAITING';
+    $('phone-age').textContent = phone?.present?ageText(phone.age_seconds):'--';
+    $('phone-diag-state').textContent = !phoneConsent?'LOCAL ONLY':phone?.fresh?'RECEIVED':phone?.present?'STALE':'AWAITING';
+    $('phone-host').textContent = phone?.present
+      ? `Last received on Seth.main: ${ageText(phone.age_seconds)} · ${phone.fresh?'fresh':'stale'}\n`+
+        `Browser link: ${phone.sample?.link_rtt_ms ?? 'unknown'} ms · Browser frame estimate: ${phone.sample?.frame_rate_hz ?? 'unknown'} Hz\n`+
+        `Independent host sampling continues even if the phone is asleep.`
+      : 'No opted-in phone observations received by Seth.main.';
+  }
+  async function phoneSend(force=false){
+    if(!phoneConsent||!token||!ready||phoneInFlight||document.visibilityState!=='visible')return;
+    if(!force && Date.now()-phoneLastSent<PHONE_SECONDS)return;
+    phoneInFlight=true;phoneLastSent=Date.now();
+    try{
+      const data=await phoneMeasure();lastPhone=data;renderPhoneLocal(data);
+      await api('/api/phone-sample',{method:'POST',body:JSON.stringify(data)});
+      $('phone-feedback').textContent='Limited, opted-in browser measurements shared while visible.';
+    }catch{phoneErrors++;$('phone-feedback').textContent='Phone diagnostics could not reach Seth.main.';}
+    finally{phoneInFlight=false;}
+  }
+  async function motionTest(){
+    if(!phoneConsent) {$('phone-feedback').textContent='Enable phone diagnostics sharing first.';return;}
+    if(typeof DeviceMotionEvent==='undefined'){$('phone-feedback').textContent='Motion sensors unavailable in this browser.';return;}
+    const button=$('motion-test');button.disabled=true;
+    try{
+      if(typeof DeviceMotionEvent.requestPermission==='function'){
+        const permission=await DeviceMotionEvent.requestPermission();
+        if(permission!=='granted')throw Error('Permission not granted');
+      }
+      let sum=0, count=0;
+      await new Promise(resolve=>{
+        const sample=e=>{
+          if(document.visibilityState!=='visible')return;
+          const a=e.acceleration;
+          if(!a||!Number.isFinite(a.x)||!Number.isFinite(a.y)||!Number.isFinite(a.z))return;
+          if(count>=1000)return;
+          const m=a.x*a.x+a.y*a.y+a.z*a.z;
+          if(m<=2500){sum+=m;count++;}
+        };
+        window.addEventListener('devicemotion',sample,{passive:true});
+        setTimeout(()=>{window.removeEventListener('devicemotion',sample);resolve();},10000);
+      });
+      motionSummary={motion_rms:count?Math.round(Math.sqrt(sum/count)*10)/10:null,motion_samples:count};
+      $('phone-feedback').textContent=count?`Motion test complete: ${count} aggregated samples, no raw motion stored.`:'No acceleration events exposed.';
+      const data=await phoneMeasure();lastPhone=data;renderPhoneLocal(data);phoneSend(true);
+    }catch{$('phone-feedback').textContent='Motion test unavailable or permission denied.';}
+    finally{button.disabled=false;}
+  }
   function connection(state, text) {
     $('connection').className = 'connection ' + state;
     $('connection-text').textContent = text;
@@ -96,7 +219,7 @@
   }
   function report(id, data) {
     $(id + '-details').textContent = data ? JSON.stringify(data, null, 2) : 'No report available yet';
-    $(id + '-status').textContent = data ? 'FOUND' : 'NOT FOUND';
+    $(id === 'updater' ? 'update-status' : id + '-status').textContent = data ? 'FOUND' : 'NOT FOUND';
   }
   function sparkline(id, points, key) {
     const valid = (points || []).filter(x => Number.isFinite(x?.[key])).slice(-48);
@@ -164,7 +287,7 @@
       $('last-sync').textContent = 'Synced ' + new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
       usage('cpu',overview.cpu_percent);usage('ram',overview.memory?.percent);usage('gpu',overview.gpu?.percent);
       $('ram-sub').textContent = overview.memory ? `${overview.memory.used_gib} / ${overview.memory.total_gib} GiB` : 'Memory unavailable';
-      $('gpu-sub').textContent = overview.gpu ? `${overview.gpu.vram_used_mib} / ${overview.gpu.vram_total_mib} MiB VRAM` : 'GPU unavailable';
+      $('gpu-sub').textContent = overview.gpu ? `${overview.gpu.vram_used_mib} / ${overview.gpu.vram_total_mib} MiB VRAM · ${overview.gpu_age_seconds ?? '?'}s old` : 'GPU unavailable';
       const uptime = overview.uptime_seconds;
       $('uptime-num').replaceChildren(document.createTextNode(uptime < 3600 ? String(Math.floor(uptime/60)) : String(Math.floor(uptime/3600))),
         Object.assign(document.createElement('small'), {textContent:uptime < 3600 ? 'm' : 'h'}));
@@ -182,6 +305,8 @@
       $('host-version').textContent = snapshot.update?.installed || 'unknown';
       $('home-hint').textContent='Host telemetry runs while Seth.main is on, even if the iPhone app is closed. iOS may suspend web-app background activity.';
       $('pair-state').textContent = 'Paired';
+      renderPhoneHost(snapshot.phone);
+      phoneSend();
       if (Number.isFinite(lastProbeMs) && lastProbeMs > 2000) clientEvent('slow-link');
     } catch (err) {
       connection('offline',err.message.includes('pairing token') ? 'Invalid token' : 'Offline');
@@ -287,7 +412,8 @@
   });
   $('unpair').addEventListener('click',()=>{
     if(!window.confirm('Forget pairing AND erase saved conversations on this device?'))return;
-    safeRemove(TOKEN_KEY);safeRemove(HISTORY_KEY);token='';ready=false;
+    safeRemove(TOKEN_KEY);safeRemove(HISTORY_KEY);safeRemove(PHONE_DIAG_KEY);token='';ready=false;
+    phoneConsent=false;$('phone-optin').checked=false;renderPhoneHost(null);
     conversations=Object.fromEntries(MODES.map(m=>[m,emptySession()]));renderChat();
     connection('','Unpaired');$('pair-state').textContent='Not paired';
     $('pair-feedback').textContent='Token and conversation history erased from this device.';
@@ -297,6 +423,21 @@
     try{await registration.update();$('update-feedback').textContent='Update checked. New interface files activate automatically when the host serves them.';}
     catch{$('update-feedback').textContent='Update check failed. It will retry later.';}
   }
+  $('phone-optin').checked=phoneConsent;
+  $('phone-optin').addEventListener('change',()=>{
+    phoneConsent=$('phone-optin').checked;
+    safeSet(PHONE_DIAG_KEY,phoneConsent?'yes':'no');
+    if(phoneConsent){$('phone-feedback').textContent='Enabled. Samples send every 5s only while visible and paired.';phoneSend(true);}
+    else{$('phone-feedback').textContent='Stopped sending. Previous samples can be erased using the button below.';renderPhoneHost(null);}
+  });
+  $('motion-test').addEventListener('click',motionTest);
+  $('clear-phone').addEventListener('click',async()=>{
+    if(!window.confirm('Erase all collected phone diagnostics from Seth.main and stop sharing?'))return;
+    phoneConsent=false;$('phone-optin').checked=false;safeSet(PHONE_DIAG_KEY,'no');
+    if(!token){$('phone-feedback').textContent='Pair with Seth.main to erase host records.';return;}
+    try{await api('/api/phone-clear',{method:'POST',body:JSON.stringify({confirm:true})});$('phone-feedback').textContent='Phone telemetry erased from Seth.main.';renderPhoneHost(null);}
+    catch{$('phone-feedback').textContent='Unable to confirm erasure on Seth.main.';}
+  });
   $('check-updates').addEventListener('click',checkUpdates);
   if('serviceWorker' in navigator){
     navigator.serviceWorker.addEventListener('controllerchange',()=>{
@@ -314,11 +455,14 @@
   const lastMode=safeGet(MODE_KEY);if(MODES.includes(lastMode))$('chat-mode').value=lastMode;
   renderChat();tab(safeGet(TAB_KEY)||'home');
   if(token){connection('offline','Connecting');poll();}else connection('','Unpaired');
-  setInterval(poll,10000);
+  // Fast foreground refresh; iOS suspends execution when this web app is backgrounded.
+  setInterval(poll,3000);
+  setInterval(()=>{if(document.visibilityState==='visible'){sampleFrameRate();phoneSend();}},5000);
+  sampleFrameRate();phoneMeasure().then(data=>{lastPhone=data;renderPhoneLocal(data);}).catch(()=>{});
   $('telemetry-hours').addEventListener('change',()=>{selectedHours=Number($('telemetry-hours').value)||1;poll();});
   window.addEventListener('online',()=>{poll();clientEvent('online');});
   window.addEventListener('offline',()=>clientEvent('offline'));
-  window.addEventListener('error',()=>clientEvent('app-error'));
-  window.addEventListener('unhandledrejection',()=>clientEvent('app-error'));
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){poll();clientEvent('visible');if(registration)registration.update().catch(()=>{});}});
+  window.addEventListener('error',()=>{phoneErrors++;clientEvent('app-error');});
+  window.addEventListener('unhandledrejection',()=>{phoneErrors++;clientEvent('app-error');});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){poll();sampleFrameRate();phoneSend(true);clientEvent('visible');if(registration)registration.update().catch(()=>{});}});
 })();
