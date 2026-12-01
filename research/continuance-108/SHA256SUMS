@@ -1,0 +1,9 @@
+8ecde336388a2aabcb87332c5d4112f73441780b2eedcc3cdfd89b9517fe62aa  ./review/approval.json
+c7544bab468da64d51e319dc25f25ff0d4956fc671a2e3c607350834729c13f3  ./review/bundle.zip
+d25206d383f564209247a8a5b8633c16c695568cda535a2785c80d5f16ae33e4  ./review/candidate.bundle
+16f07f9506967bce3d022a31009005730c31ac378b17a72e44948b4a8bf25f99  ./review/candidate.patch
+7cfd33db013516837ddbd71cb3d31d5b1ba2bd936e04f038974ef3783374099f  ./review/manifest.json
+d1a398bd295d4fee1eddb5705f9ed5e1917cfb6036e95185f78b87ceaba2f5cf  ./service/initial-bundle.zip
+9c79d97fd17de945ca627d307d4f6820c0b770c2a927955166c9dc2b8d836d39  ./service/initial-manifest.json
+8839801f1bae9aa42befad11fd275b8428672269c9bc88352e1f1452ec32fc4c  ./service/plan.json
+b64df03daf810e18aa51985ba53e6bab1995ad7bad39e9bd3abf99ae4dc43bb9  ./service/service.json
