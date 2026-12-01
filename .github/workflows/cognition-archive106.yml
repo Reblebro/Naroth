@@ -1,0 +1,52 @@
+name: Preserve Cognition verified evidence
+on:
+  push:
+    branches: [research/cognition-106-archive]
+    paths: [.github/workflows/cognition-archive106.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  archive:
+    if: github.repository == 'Reblebro/Naroth'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY --jq .private)" = true
+          test "$GITHUB_REF" = refs/heads/research/cognition-106-archive
+          mkdir -p research/cognition-106
+          cd research/cognition-106
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15520046035 --jq .digest)" = sha256:b85af1b958cacae8d0958290107cd6e5c050e4786cdc68e122898151569acec8
+          gh run download 46707329201 --repo "$GITHUB_REPOSITORY" --name genesis-independent-review --dir genesis-independent-review
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15531039989 --jq .digest)" = sha256:dae4b5e0166e3b98a78c74a43ed0f77f2cdf3ef635475597fa654ec8c0649be8
+          gh run download 46730960573 --repo "$GITHUB_REPOSITORY" --name cognition-calibration --dir cognition-calibration
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15532839786 --jq .digest)" = sha256:e9922611c989d09c5c390281d9441e322e1b8b71a65c9bc08d4983c31c806cfa
+          gh run download 46730960573 --repo "$GITHUB_REPOSITORY" --name cognition-cold --dir cognition-cold
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15533775685 --jq .digest)" = sha256:04c9f7415ad6a6bd2a3de015ab8dc56a6546b95b94e6eab37d9bf3394e0a3625
+          gh run download 46730960573 --repo "$GITHUB_REPOSITORY" --name cognition-memory --dir cognition-memory
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15534111328 --jq .digest)" = sha256:7829522ed16b1b8203d41ec394468d36e3db7c4b380d9af6093cb2a194d8d1d4
+          gh run download 46730960573 --repo "$GITHUB_REPOSITORY" --name cognition-independent-review --dir cognition-independent-review
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15534600076 --jq .digest)" = sha256:f29764a47aebc64d138d524b4f127ce2b2e514d29254a607ec070e8298ada8df
+          gh run download 46731254128 --repo "$GITHUB_REPOSITORY" --name cognition-recovery --dir cognition-recovery
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15534490084 --jq .digest)" = sha256:4a03db70103995aaa2d601bbd56e43eba812092454d416931646f5680657cace
+          gh run download 46731254128 --repo "$GITHUB_REPOSITORY" --name cognition-cumulative-review --dir cognition-cumulative-review
+          test -z "$(find . -type l -print)"
+          test "$(du -sb . | cut -f1)" -lt 10000000
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "Naroth evidence archive"
+          git config user.email "naroth-archive@invalid"
+          git add -f research/cognition-106/
+          test -z "$(git diff --cached --name-only | grep -v '^research/cognition-106/' || true)"
+          git commit -m "Archive verified Cognition experiments and exact Genesis repair evidence"
+          gh auth setup-git
+          git push origin HEAD:refs/heads/research/cognition-106-archive
