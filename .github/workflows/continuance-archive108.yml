@@ -1,0 +1,57 @@
+name: Preserve Continuance independent review
+on:
+  push:
+    branches: [research/continuance-108-archive]
+    paths: [.github/workflows/continuance-archive108.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  archive:
+    if: github.repository == 'Reblebro/Naroth'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY --jq .private)" = true
+          test "$GITHUB_REF" = refs/heads/research/continuance-108-archive
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15546813690 --jq .digest)" = sha256:2dcd83ec7ae1277fa01c9c2d1393889f1158c4c402997edcf916a6f498ac8e33
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15546519276 --jq .digest)" = sha256:5e37cde7856134e162bfe619b2e9f5bd252b6fd6be5d6644e9d6b1a98610e495
+          mkdir -p research/continuance-108
+          gh run download 46762076278 --repo "$GITHUB_REPOSITORY" --name continuance-service --dir research/continuance-108/service
+          gh run download 46762076278 --repo "$GITHUB_REPOSITORY" --name continuance-unsigned-review --dir research/continuance-108/review
+          cd research/continuance-108
+          echo "8839801f1bae9aa42befad11fd275b8428672269c9bc88352e1f1452ec32fc4c  service/plan.json" | sha256sum -c
+          echo "7cfd33db013516837ddbd71cb3d31d5b1ba2bd936e04f038974ef3783374099f  review/manifest.json" | sha256sum -c
+          echo "c7544bab468da64d51e319dc25f25ff0d4956fc671a2e3c607350834729c13f3  review/bundle.zip" | sha256sum -c
+          echo "16f07f9506967bce3d022a31009005730c31ac378b17a72e44948b4a8bf25f99  review/candidate.patch" | sha256sum -c
+          test -z "$(find . -type l -print)"
+          test "$(du -sb . | cut -f1)" -lt 10000000
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          git fetch origin refs/heads/review/continuance-108-candidate:refs/heads/local-continuance-base
+          test "$(git rev-parse local-continuance-base)" = 8a91703584eb05e22340cb157b82b55c7fec960c
+          git bundle verify research/continuance-108/review/candidate.bundle
+          git fetch research/continuance-108/review/candidate.bundle refs/heads/review/continuance-candidate:refs/heads/local-continuance-candidate
+          test "$(git rev-parse local-continuance-candidate)" = abbf57868a68b5f17503d8d499938df7a13c00cb
+          test "$(git rev-parse local-continuance-candidate^)" = 8a91703584eb05e22340cb157b82b55c7fec960c
+          test "$(git rev-parse local-continuance-candidate^{tree})" = 991f043a854d8d00b91424e2d5618d4f55131471
+          test "$(git diff --name-only 8a91703584eb05e22340cb157b82b55c7fec960c local-continuance-candidate)" = hardware.py
+          test "$(gh api repos/$GITHUB_REPOSITORY/git/ref/heads/review/continuance-108-candidate --jq .object.sha)" = 8a91703584eb05e22340cb157b82b55c7fec960c
+          git push origin refs/heads/local-continuance-candidate:refs/heads/review/continuance-108-candidate
+          git config user.name "Naroth evidence archive"
+          git config user.email "naroth-archive@invalid"
+          git add -f research/continuance-108/
+          test -z "$(git diff --cached --name-only | grep -v '^research/continuance-108/' || true)"
+          git commit -m "Archive exact Continuance candidate and recurring service evidence"
+          git push origin HEAD:refs/heads/research/continuance-108-archive
