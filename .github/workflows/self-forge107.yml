@@ -1,0 +1,59 @@
+name: Self-Forge natural-source development and signed activation
+on:
+  push:
+    branches: [review/self-forge-107]
+    paths: ['self_forge*107.py','test_self_forge107.py','.github/workflows/self-forge107.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: self-forge107
+  cancel-in-progress: false
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  CUDA_VISIBLE_DEVICES: ''
+jobs:
+  mechanism:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest -v test_self_forge107 test_genesis105 test_cognition106 test_repair_review22 test_synthesis65
+      - run: python3 -B -m unittest -v test_synthesis65 test_chat65 test_exploration_chat test_release_updater test_code_gate69 test_project_triage70 test_project_patch71 test_boundary72 test_native_reason81 test_self_evolve97 test_self_develop96 test_selfdev_rollback96 test_seth_code91 test_project_logs44 test_build_report49 test_project_review test_hardware_refactor test_selfdev_supervisor97 test_crash_frames45
+  hosted:
+    needs: mechanism
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 79fe30724f35ccdcbec5b4c44c6340eb4318c199
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /research/multiplicity-99/parent/candidate.pt
+          path: model-archive
+      - run: |
+          mv model-archive/research/multiplicity-99/parent/candidate.pt "$RUNNER_TEMP/model.pt"
+          rm -rf model-archive
+          echo "814bc35a930cf583de601eff0efaf2fa3bd6269e8aad75352eb926f5e0e40707  $RUNNER_TEMP/model.pt" | sha256sum -c
+          git status --porcelain
+          test -z "$(git status --porcelain)"
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - run: docker pull python:3.12
+      - run: |
+          python3 -B self_forge_accept107.py --repo "$GITHUB_WORKSPACE" --model "$RUNNER_TEMP/model.pt" --image "$(docker image inspect --format '{{.Id}}' python:3.12)" --out "$RUNNER_TEMP/self-forge"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: self-forge-evidence
+          path: ${{ runner.temp }}/self-forge/
+          if-no-files-found: warn
