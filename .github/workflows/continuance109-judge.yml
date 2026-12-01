@@ -30,3 +30,9 @@ jobs:
           cp continuance_public110.py "$RUNNER_TEMP/naroth-baseline/"
           cd "$RUNNER_TEMP/naroth-baseline"
           python3 -I -c 'import sys; sys.path.insert(0,"."); import runpy; sys.argv=["continuance_public110.py","--expect","baseline-failure"]; runpy.run_path("continuance_public110.py",run_name="__main__")'
+      - name: Independent public lexical adjacency observation
+        run: |
+          cp continuance_adjacency110.py "$RUNNER_TEMP/naroth-baseline/"
+          cp continuance/public-discovery110.json "$RUNNER_TEMP/naroth-baseline/contract.json"
+          cd "$RUNNER_TEMP/naroth-baseline"
+          python3 -I -c 'import sys; sys.path.insert(0,"."); import runpy; sys.argv=["continuance_adjacency110.py","--contract","contract.json","--expect","baseline-failure"]; runpy.run_path("continuance_adjacency110.py",run_name="__main__")'

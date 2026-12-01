@@ -1,0 +1,71 @@
+{
+  "format": "naroth-public-discovery-v1",
+  "goal": "Preserve actual adjacent lexical-token pairs even when tokens recur. Do not invent adjacency across intervening tokens. Preserve first occurrence order and uniqueness of returned terms.",
+  "scope": [
+    "waypoints.py"
+  ],
+  "dependencies": [
+    "settings.py"
+  ],
+  "public": [
+    {
+      "module": "waypoints",
+      "api": "query_terms",
+      "args": [
+        "alpha beta alpha gamma"
+      ],
+      "expected": [
+        "alpha",
+        "beta",
+        "gamma",
+        "alphabeta",
+        "betaalpha",
+        "alphagamma"
+      ]
+    },
+    {
+      "module": "waypoints",
+      "api": "query_terms",
+      "args": [
+        "red blue red blue"
+      ],
+      "expected": [
+        "red",
+        "blue",
+        "redblue",
+        "bluered"
+      ]
+    },
+    {
+      "module": "waypoints",
+      "api": "query_terms",
+      "args": [
+        "One TWO"
+      ],
+      "expected": [
+        "one",
+        "two",
+        "onetwo"
+      ]
+    },
+    {
+      "module": "waypoints",
+      "api": "query_terms",
+      "args": [
+        "solo"
+      ],
+      "expected": [
+        "solo"
+      ]
+    },
+    {
+      "module": "waypoints",
+      "api": "query_terms",
+      "args": [
+        ""
+      ],
+      "expected": []
+    }
+  ],
+  "attempts": 8
+}

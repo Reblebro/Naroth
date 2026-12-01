@@ -1,13 +1,13 @@
 """Package structural checks; not behavioral candidate acceptance."""
 import io,json,platform,time,unittest,zipfile
-from test_continuance109_judge import IdentityTests
+import test_continuance109_judge as identity_fixtures
 from continuance_judge109 import verify_candidate,sha,Refused
 from continuance_package110 import verify_package
 from perpetuity.verify import canon
 
 class PackageTests(unittest.TestCase):
     def setUp(self):
-        self.f=IdentityTests("test_valid_two_file")
+        self.f=identity_fixtures.IdentityTests("test_valid_two_file")
         self.f.setUp()
         self.addCleanup(self.f.doCleanups)
         frozen,patch=self.f.candidate()
