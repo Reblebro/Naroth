@@ -36,7 +36,7 @@ jobs:
           import json,os
           from pathlib import Path
           s=Path(os.environ["RUNNER_TEMP"])/"supervised";r=json.loads((s/"last.json").read_text());p=json.loads((s/"supervisor-status.json").read_text());b=json.loads((s/"compute-budget.json").read_text())
-          assert r["status"]=="verified_candidate" and p["child_observed"] is False and not p["production_activated"] and b["reserved_seconds"]==180
+          assert r["status"]=="verified_candidate" and p["phase"]=="awaiting_review" and p["child_observed"] is False and not p["production_activated"] and b["reserved_seconds"]==180
           print("SUPERVISOR",json.dumps(dict(candidate=r["candidate_commit"],target=r["target"],status=p,ledger=b)))
           PY
           python3 selfdev_supervisor97.py --config "$RUNNER_TEMP/supervisor.json"

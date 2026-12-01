@@ -74,6 +74,22 @@ def authorized(path,original,state):
     try:return not STOP and not (state/"pause").exists() and config(path)==original
     except (OSError,ValueError,TypeError):return False
 
+def session_outcome(state,ledger,rc,reason):
+    summary={};verified=False
+    try:
+        data=d.load(state/"summary.json")
+        if data.get("format")=="seth-development-status-v2" and type(data.get("all_probes_passed")) is bool:
+            summary={"audit_passed":data["all_probes_passed"],"summary_historical":True}
+            last=d.load(state/"last.json")
+            verified=(last.get("policy")=="selfdev-v2-review-only" and last.get("status")=="verified_candidate"
+                      and type(last.get("finished_at")) is int and last["finished_at"]>=ledger["last_start"]
+                      and last.get("candidate_commit")==data.get("experimental_head")
+                      and type(data.get("verified")) is int and data["verified"]>0)
+            if verified:summary.update(last_verified_candidate=last["candidate_commit"],waypoint_checkpoint=last.get("waypoint_checkpoint"))
+    except (OSError,ValueError,TypeError,KeyError):pass
+    phase="paused" if reason=="authorization_or_pause" else "completed" if rc==0 and reason=="child_exit" else "awaiting_review" if rc==2 and reason=="child_exit" and verified else "blocked"
+    return phase,summary
+
 def run(path):
     a=config(path)
     if not a["enabled"]:return 0
@@ -107,15 +123,9 @@ def run(path):
                         elapsed_seconds=int(time.monotonic()-start))
                 time.sleep(2)
             rc=proc.wait(timeout=5)
-            summary={}
-            try:
-                s=d.load(state/"summary.json")
-                if s.get("format")=="seth-development-status-v2" and type(s.get("all_probes_passed")) is bool:
-                    summary={"audit_passed":s["all_probes_passed"],"summary_historical":True}
-            except (OSError,ValueError,TypeError):pass
-            phase="paused" if reason=="authorization_or_pause" else "completed" if rc==0 and reason=="child_exit" else "blocked"
+            phase,summary=session_outcome(state,ledger,rc,reason)
             publish(state,phase,reason=reason,source_commit=baseline,exit_code=rc,elapsed_seconds=round(time.monotonic()-start,3),child_observed=False,**summary)
-            return 0 if phase in ("completed","paused") else 2
+            return 0 if phase in ("completed","paused","awaiting_review") else 2
         finally:
             if proc is not None:terminate(proc)
 

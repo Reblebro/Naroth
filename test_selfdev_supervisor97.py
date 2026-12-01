@@ -36,6 +36,19 @@ class SupervisorTests(unittest.TestCase):
         r=s.publish(self.state,"observing",child_observed=False)
         self.assertFalse(r["production_activated"]);self.assertFalse(r["live_inference"])
         self.assertNotIn(str(self.root),json.dumps(r))
+    def test_partial_success_requires_fresh_matching_receipt(self):
+        import self_develop96 as d
+        ledger={"last_start":100}
+        summary=dict(format="seth-development-status-v2",all_probes_passed=False,verified=1,experimental_head="a"*40)
+        last=dict(policy="selfdev-v2-review-only",status="verified_candidate",finished_at=101,candidate_commit="a"*40,waypoint_checkpoint=3)
+        d.atomic(self.state/"summary.json",summary);d.atomic(self.state/"last.json",last)
+        phase,detail=s.session_outcome(self.state,ledger,2,"child_exit")
+        self.assertEqual(phase,"awaiting_review");self.assertEqual(detail["last_verified_candidate"],"a"*40)
+        last["finished_at"]=99;d.atomic(self.state/"last.json",last)
+        self.assertEqual(s.session_outcome(self.state,ledger,2,"child_exit")[0],"blocked")
+        last["finished_at"]=101;last["candidate_commit"]="b"*40;d.atomic(self.state/"last.json",last)
+        self.assertEqual(s.session_outcome(self.state,ledger,2,"child_exit")[0],"blocked")
+        self.assertEqual(s.session_outcome(self.state,ledger,2,"authorization_or_pause")[0],"paused")
     def test_state_symlink(self):
         (self.state/"link").symlink_to(self.conf)
         with self.assertRaises(ValueError):s.usage(self.state)
