@@ -31,11 +31,18 @@ class Service:
         return run_json([PY,"-B",str(slot/"engine.py"),action,"--channel",self.channel,*args],timeout=timeout,engine=True)
     def check_engine(self,name):
         r=self.engine(name,"selftest");v.require(r.get("protocol")==1 and r.get("engine")=="perpetuity","engine protocol")
+    def contract_args(self,m):
+        c=v.model_contract(self.root)
+        if c:
+            v.require({"native.py","settings.py"}<=set(m["files"]),"native runtime incomplete")
+            return ["--model-contract",str(self.root/"control/model.json")],dict(backend="native-neural",model_sha256=c["sha256"],probe_output_sha256=c["probe_output_sha256"])
+        return [],dict(backend="diagnostic-only")
     def preflight(self,name):
         slot,m=self.slot(name);self.check_engine(name)
+        args,health=self.contract_args(m)
         with tempfile.TemporaryDirectory() as t:
-            r=run_json([PY,"-B",str(slot/"runtime.py"),"--state",t,"--identity",name,"--preflight"])
-        v.require(r==dict(protocol=1,source=m["files"]["runtime.py"]["sha256"],ready=True),"preflight health")
+            r=run_json([PY,"-B",str(slot/"runtime.py"),"--state",t,"--identity",name,"--preflight",*args],timeout=30)
+        v.require(r==dict(protocol=1,source=m["files"]["runtime.py"]["sha256"],ready=True,**(health if args else {})),"preflight health")
     def shutdown(self):
         if self.proc:
             if self.proc.poll() is None:
@@ -47,7 +54,8 @@ class Service:
         self.proc=None;self.identity=None;self.health=None
     def start(self,name):
         self.shutdown();slot,m=self.slot(name)
-        self.proc=subprocess.Popen([PY,"-B",str(slot/"runtime.py"),"--state",str(self.state),"--identity",name],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,env=env(),cwd=slot,start_new_session=True,bufsize=0)
+        args,_=self.contract_args(m)
+        self.proc=subprocess.Popen([PY,"-B",str(slot/"runtime.py"),"--state",str(self.state),"--identity",name,*args],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,env=env(),cwd=slot,start_new_session=True,bufsize=0)
         self.identity=name
         self.probe(name);self.probe(name)
     def probe(self,name):
@@ -55,20 +63,21 @@ class Service:
         v.require(p and p.poll() is None and self.identity==name,"runtime not running")
         nonce=secrets.token_hex(16)
         p.stdin.write(v.canon({"nonce":nonce}));p.stdin.flush()
-        deadline=time.monotonic()+5;buf=b""
+        args,health=self.contract_args(m)
+        deadline=time.monotonic()+(20 if args else 5);buf=b""
         while not buf.endswith(b"\n"):
             remaining=deadline-time.monotonic();v.require(remaining>0,"health timeout")
             ready,_,_=select.select([p.stdout],[],[],remaining);v.require(ready,"health timeout")
             x=os.read(p.stdout.fileno(),1);v.require(x and len(buf)<8192,"health protocol");buf+=x
         r=v.parse(buf)
-        expected=dict(protocol=1,pid=p.pid,identity=name,source=m["files"]["runtime.py"]["sha256"],nonce=nonce,ready=True,sqlite=True,backend="diagnostic-only")
+        expected=dict(protocol=1,pid=p.pid,identity=name,source=m["files"]["runtime.py"]["sha256"],nonce=nonce,ready=True,sqlite=True,**health)
         v.require(r==expected and p.poll() is None,"runtime health mismatch")
         exe=Path("/proc")/str(p.pid)/"exe"
         v.require(exe.resolve(strict=True)==Path(PY).resolve(strict=True),"interpreter identity")
         cmd=(Path("/proc")/str(p.pid)/"cmdline").read_bytes().split(b"\0")
         v.require(os.fsencode(slot/"runtime.py") in cmd and os.fsencode(name) in cmd,"process identity")
         v.require(v.pointer(self.root,"current")==name,"pointer moved")
-        self.health=dict(pid=p.pid,slot=name,source=r["source"],backend=r["backend"],ready=True,sqlite=True,checked=int(time.time()))
+        self.health=dict(pid=p.pid,slot=name,source=r["source"],ready=True,sqlite=True,checked=int(time.time()),**health)
         return self.health
     def quarantine(self,name,halt=False):
         l=v.ledger(self.root)
@@ -79,6 +88,7 @@ class Service:
         if j is None:return False
         v.require(set(j)=={"format","old","previous","candidate"} and j["format"]=="perpetuity-pending-v1","journal")
         v.require(all(x is None or type(x) is str and v.SLOT.fullmatch(x) for x in (j["old"],j["previous"],j["candidate"])) and j["old"] and j["candidate"],"journal identity")
+        v.require((self.root/"ledger.json").is_file(),"release ledger missing")
         if v.ledger(self.root)["halted"]:raise ValueError("unresolved rollback")
         try:
             v.require(v.pointer(self.root,"current") in (j["old"],j["candidate"]),"concurrent pointer change")
@@ -166,14 +176,18 @@ def initial(root,state,raw,sig,bundle,key):
     with (root/"control.lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         if v.pointer(root,"current"):
-            slot,m=v.installed(root,v.pointer(root,"current"),key);return slot.name
+            slot,m=v.installed(root,v.pointer(root,"current"),key);l=v.ledger(root)
+            v.require(l["high"]>=m["sequence"] and l["seen"].get(str(m["sequence"]))==slot.name.split("-",2)[2],"installed ledger mismatch");return slot.name
         dest=v.stage(root,raw,sig,bundle,key);s=Service(root,state,"",key)
-        s.preflight(dest.name);v.set_pointer(root,"current",dest.name)
+        s.preflight(dest.name)
+        m=v.parse(raw);l=v.ledger(root);v.require(l["high"] in (0,m["sequence"]) and l["seen"].get(str(m["sequence"]),v.sha(raw))==v.sha(raw),"initial ledger conflict")
+        v.record(root/"ledger.json",dict(high=m["sequence"],seen={str(m["sequence"]):v.sha(raw)},quarantined=[],halted=False))
+        v.set_pointer(root,"current",dest.name)
         try:s.start(dest.name);s.status("healthy",health_verified=True)
         except Exception:v.set_pointer(root,"current",None);raise
         finally:s.shutdown()
         s.status("installed_offline",health_verified=True)
-        m=v.parse(raw);v.record(root/"ledger.json",dict(high=m["sequence"],seen={str(m["sequence"]):v.sha(raw)},quarantined=[],halted=False));return dest.name
+        return dest.name
 def main():
     p=argparse.ArgumentParser();p.add_argument("--root",type=Path,required=True);p.add_argument("--state",type=Path,required=True);p.add_argument("--key",type=Path,required=True);p.add_argument("--channel",required=True);p.add_argument("--interval",type=int,default=300);a=p.parse_args()
     v.require(1<=a.interval<=3600,"poll interval")

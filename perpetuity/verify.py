@@ -124,4 +124,18 @@ def ledger(root):
     a=get(root/"ledger.json",{"high":0,"seen":{},"quarantined":[],"halted":False})
     require(type(a) is dict and set(a)=={"high","seen","quarantined","halted"} and type(a["high"]) is int and type(a["seen"]) is dict and type(a["quarantined"]) is list and type(a["halted"]) is bool,"ledger schema")
     return a
+def model_contract(root):
+    """Local owner policy, never supplied by a release bundle."""
+    control=root/"control";cfg=get(control/"install.json",{})
+    digest=cfg.get("model_contract_sha256")
+    path=control/"model.json"
+    if digest is None:
+        require(not path.exists() and not path.is_symlink(),"unexpected model contract")
+        return None
+    raw=read(path,8192);require(HEX.fullmatch(digest) and sha(raw)==digest,"model contract digest")
+    c=parse(raw)
+    require(type(c) is dict and set(c)=={"format","checkpoint","sha256","probe_output_sha256","architecture","torch"} and c["format"]=="perpetuity-native-contract-v1" and c["architecture"]=="byte" and c["torch"]=="2.6.0+cpu","model contract")
+    require(type(c["checkpoint"]) is str and Path(c["checkpoint"]).is_absolute() and all(type(c[k]) is str and HEX.fullmatch(c[k]) for k in ("sha256","probe_output_sha256")),"model identity")
+    p=Path(c["checkpoint"]);require(not p.resolve().is_relative_to(root.resolve()),"checkpoint must be outside release store")
+    return c
 def identify(m,raw):return dict(sequence=m["sequence"],manifest_sha256=sha(raw),commit=m["commit"],tree=m["tree"])
