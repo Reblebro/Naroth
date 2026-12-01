@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
+  const APP_VERSION = '0.5.0';
   const MODES = ['native', 'chat', 'explore', 'challenge'];
   const HISTORY_KEY = 'seth-ios-conversations-v2';
   const TOKEN_KEY = 'seth-ios-token';
@@ -14,8 +15,11 @@
   let token = safeGet(TOKEN_KEY) || '';
   let ready = false;
   let pollInFlight = false;
+  let pollTimer = null;
+  let pollFailures = 0;
   let sending = false;
   let pendingReload = false;
+  let lastVersionCheck = 0;
   let registration;
   let lastClientEvent = 0;
   let selectedHours = 1;
@@ -284,6 +288,7 @@
       const overview = snapshot.overview, diag = snapshot.diagnostics, projects = snapshot.projects;
       const telemetry = selectedHours === 1 ? snapshot.telemetry : await api(`/api/telemetry?hours=${selectedHours}`);
       connection('online','Connected');
+      pollFailures = 0;
       $('last-sync').textContent = 'Synced ' + new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
       usage('cpu',overview.cpu_percent);usage('ram',overview.memory?.percent);usage('gpu',overview.gpu?.percent);
       $('ram-sub').textContent = overview.memory ? `${overview.memory.used_gib} / ${overview.memory.total_gib} GiB` : 'Memory unavailable';
@@ -295,29 +300,51 @@
       sparkline('cpu-spark',telemetry.points,'cpu');sparkline('gpu-spark',telemetry.points,'gpu');
       $('sample-count').textContent = `Host collects every ${overview.collection?.interval_seconds || '?'}s while Seth.main runs · ${telemetry.points?.length || 0} chart buckets · 7-day local retention.`;
       $('link-latency').textContent = Number.isFinite(lastProbeMs) ? `${lastProbeMs} ms` : 'Unknown';
-      $('collector-state').textContent = overview.collection?.last_sample_at
-        ? `ACTIVE · ${ageText(Math.max(0,Date.now()/1000-overview.collection.last_sample_at))}` : 'AWAITING SAMPLE';
+      const collector = overview.collection || {};
+      $('collector-state').textContent = collector.healthy
+        ? `ACTIVE · ${collector.sample_age_seconds ?? '?'}s since sample`
+        : collector.last_sample_at ? `STALE · ${collector.sample_age_seconds ?? '?'}s since sample` : 'AWAITING SAMPLE';
       engine('native', overview.chat?.native);engine('ollama',overview.chat?.ollama);
       report('updater',diag.updater);report('verification',diag.verification);report('activation',diag.activation);
       for (const key of ['anubis','scale','scale-build','mailbox']) renderProject(key,projects.projects?.[key]);
       renderEvents(snapshot.events?.events || []);
       $('deployment-state').textContent = snapshot.update?.deployment?.status || 'NOT INSTALLED';
-      $('host-version').textContent = snapshot.update?.installed || 'unknown';
+      const hostVersion = snapshot.update?.installed || 'unknown';
+      $('host-version').textContent = `${hostVersion} · phone UI ${APP_VERSION}`;
+      if (hostVersion !== 'unknown' && hostVersion !== APP_VERSION) {
+        $('update-feedback').textContent = `Host ${hostVersion}, phone shell ${APP_VERSION}. Checking for an update…`;
+        if (registration && Date.now() - lastVersionCheck > 30000) {
+          lastVersionCheck = Date.now(); registration.update().catch(() => {});
+        }
+      }
       $('home-hint').textContent='Host telemetry runs while Seth.main is on, even if the iPhone app is closed. iOS may suspend web-app background activity.';
       $('pair-state').textContent = 'Paired';
       renderPhoneHost(snapshot.phone);
       phoneSend();
       if (Number.isFinite(lastProbeMs) && lastProbeMs > 2000) clientEvent('slow-link');
     } catch (err) {
+      pollFailures = Math.min(5, pollFailures + 1);
       connection('offline',err.message.includes('pairing token') ? 'Invalid token' : 'Offline');
       $('home-hint').textContent = err.message + '. The app shell and your saved chats remain available offline.';
       $('last-sync').textContent = 'Waiting for bridge';
     } finally {pollInFlight = false;}
   }
 
+  function schedulePoll() {
+    // One scheduled refresh at a time. Fast while viewing host metrics, slower
+    // for background tabs and with capped backoff after a broken connection.
+    if (pollTimer !== null) clearTimeout(pollTimer);
+    const connected = Boolean(token && navigator.onLine && ready);
+    const normal = currentTab === 'home' ? 2000 : currentTab === 'diag' ? 4000 : 8000;
+    const delay = document.visibilityState === 'hidden' ? 15000
+      : !token ? 15000 : !navigator.onLine ? 15000
+      : connected ? normal : Math.min(60000, 2000 * (2 ** Math.min(5,pollFailures)));
+    pollTimer = setTimeout(async () => { await poll(); schedulePoll(); }, delay);
+  }
+
   function tab(name) {
     if (!['home','chat','projects','diag','settings'].includes(name)) name='home';
-    currentTab=name;safeSet(TAB_KEY,name);
+    currentTab=name;safeSet(TAB_KEY,name);schedulePoll();
     for(const t of ['home','chat','projects','diag','settings']) $('view-'+t).classList.toggle('active',t===name);
     document.querySelectorAll('[data-tab]').forEach(button=>button.classList.toggle('selected',button.dataset.tab===name));
   }
@@ -456,13 +483,13 @@
   renderChat();tab(safeGet(TAB_KEY)||'home');
   if(token){connection('offline','Connecting');poll();}else connection('','Unpaired');
   // Fast foreground refresh; iOS suspends execution when this web app is backgrounded.
-  setInterval(poll,3000);
+  schedulePoll();
   setInterval(()=>{if(document.visibilityState==='visible'){sampleFrameRate();phoneSend();}},5000);
   sampleFrameRate();phoneMeasure().then(data=>{lastPhone=data;renderPhoneLocal(data);}).catch(()=>{});
   $('telemetry-hours').addEventListener('change',()=>{selectedHours=Number($('telemetry-hours').value)||1;poll();});
-  window.addEventListener('online',()=>{poll();clientEvent('online');});
-  window.addEventListener('offline',()=>clientEvent('offline'));
+  window.addEventListener('online',()=>{poll();schedulePoll();clientEvent('online');});
+  window.addEventListener('offline',()=>{schedulePoll();clientEvent('offline');});
   window.addEventListener('error',()=>{phoneErrors++;clientEvent('app-error');});
   window.addEventListener('unhandledrejection',()=>{phoneErrors++;clientEvent('app-error');});
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){poll();sampleFrameRate();phoneSend(true);clientEvent('visible');if(registration)registration.update().catch(()=>{});}});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){poll();schedulePoll();sampleFrameRate();phoneSend(true);clientEvent('visible');if(registration)registration.update().catch(()=>{});}});
 })();

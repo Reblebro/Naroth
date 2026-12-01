@@ -79,6 +79,8 @@ class Monitor:
         self.stop_event = threading.Event()
         self.thread = None
         self.errors = 0
+        self.last_error_at = None
+        self.last_success_at = None
         self._last_event_id = 0
         self.started_at = None
         self.phone_lock = threading.RLock()
@@ -165,17 +167,37 @@ class Monitor:
                                     'gpu_measured_at':gpu_sample_at, 'gpu_age_seconds':
                                         max(0,stamp-gpu_sample_at) if gpu_sample_at is not None else None}
                     self.points.append(entry)
+                    self.last_success_at = stamp
             except (OSError, sqlite3.Error, ValueError, TypeError, RuntimeError):
                 with self.lock:
                     self.errors += 1
+                    self.last_error_at = int(time.time())
             self.stop_event.wait(max(0.1, self.interval-(time.monotonic()-cycle)))
 
-    def snapshot(self):
+    def snapshot(self, now=None):
+        """Show current observation age, not an old precomputed 'fresh' label.
+
+        A running HTTP server does not imply a functioning collector. The UI and
+        updater use this freshness gate to distinguish those states.
+        """
+        now = int(time.time() if now is None else now)
         with self.lock:
             current = dict(self.current) if self.current else None
-            return {'sample':current,'collection':{'mode':'host background','interval_seconds':self.interval,
+            last = self.last_success_at
+            if last is None and current is not None:
+                last = current['time']
+            age = max(0, now-last) if last is not None else None
+            alive = bool(self.thread is not None and self.thread.is_alive() and not self.stop_event.is_set())
+            healthy = bool(alive and age is not None and age <= max(10, self.interval*4))
+            if current is not None:
+                measured = current.get('gpu_measured_at')
+                current['gpu_age_seconds'] = max(0, now-measured) if measured is not None else None
+            return {'sample':current, 'collection':{
+                'mode':'host background', 'interval_seconds':self.interval,
                 'retention_days':RETENTION_SECONDS//86400,'monitor_started_at':self.started_at,
-                'errors':self.errors,'last_sample_at':current['time'] if current else None}}
+                'errors':self.errors,'last_error_at':self.last_error_at,
+                'last_sample_at':last,'sample_age_seconds':age,
+                'thread_alive':alive,'healthy':healthy}}
 
     def history(self, hours=24):
         hours = max(1,min(24,int(hours)))

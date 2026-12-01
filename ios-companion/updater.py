@@ -128,24 +128,51 @@ def installed_sequence(current):
         return 0
 
 
-def probe(version, port=8787, attempts=12):
+def probe(version, port=8787, attempts=18):
+    """Verify *this release* is running AND its collector is producing samples.
+
+    The readiness endpoint is authenticated; a responding HTTP process alone is
+    insufficient to activate an update. Three consecutive healthy probes help
+    guard against momentary success during startup.
+    """
     successes = 0
     for _ in range(attempts):
         try:
-            conn = http.client.HTTPConnection('127.0.0.1',port,timeout=1)
-            conn.request('GET','/api/healthz')
-            response=conn.getresponse()
-            data=response.read(1024)
-            conn.close()
-            if response.status==200 and json.loads(data).get('version')==version:
-                successes += 1
-                if successes >= 3: return True
-            else:
-                successes = 0
+            token = get_local_token()
+            conn = http.client.HTTPConnection('127.0.0.1', port, timeout=1.2)
+            try:
+                conn.request('GET', '/api/readiness', headers={'Authorization':'Bearer '+token})
+                response = conn.getresponse()
+                data = response.read(1024)
+                if response.status == 200:
+                    result = json.loads(data)
+                    valid = (type(result) is dict and result.get('version') == version and
+                             result.get('ready') is True and result.get('collector') == 'healthy' and
+                             result.get('app_shell') == 'present')
+                else:
+                    valid = False
+            finally:
+                conn.close()
+            successes = successes + 1 if valid else 0
+            if successes >= 3:
+                return True
         except (OSError, ValueError, http.client.HTTPException):
             successes = 0
         time.sleep(0.5)
     return False
+
+
+def get_local_token():
+    """Use only the locally configured secret, never a GitHub-supplied value."""
+    value = os.environ.get('SETH_IOS_TOKEN')
+    if value is None:
+        path = Path(os.environ.get('SETH_IOS_TOKEN_FILE', '~/.config/seth-ios/token')).expanduser()
+        if path.is_symlink() or path.stat().st_mode & 0o077:
+            raise ValueError('unsafe local pairing token file')
+        value = path.read_text(encoding='utf-8').strip()
+    if not isinstance(value, str) or not 24 <= len(value) <= 249 or '\n' in value:
+        raise ValueError('invalid local pairing token')
+    return value
 
 
 def restart_service():

@@ -1,58 +1,51 @@
-# Seth.iOS v0.4.0 · private, fast companion
+# Seth.iOS v0.5.0: verified updates and collector health
 
-A Home Screen progressive web app (PWA), **not** a native iOS app or a jailbreak. This version extends v0.3 rather than replacing conversations or changing the updater's file allowlist. It connects to the existing local Seth.main chat adapters and displays bounded status summaries.
+A private Progressive Web App companion for the existing Seth.main project. It is not a native iOS app and does not grant system-level iPhone access. All sensor sharing remains opt-in and only runs while the PWA is visible. Seth.main keeps collecting host measurements when the PWA is closed, provided its user service is running.
 
-## What's improved
+## v0.5 changes
 
-- **Faster host data with honest timestamps:** CPU and RAM every **2 seconds**, NVIDIA GPU every **10 seconds**, structured project reports every **30 seconds** while the Pop!_OS service is running. GPU history stores a reading only when actually sampled; live GPU values show the age of their last measurement. These are *host* readings, not iPhone CPU/GPU metrics.
-- **Lower frontend overhead:** while visible, the iPhone requests a consolidated dashboard about every **3 seconds**. Seth.main caches report summaries for 35 seconds, reuses its GPU readings, and returns chart history in no more than 240 buckets. No synthetic missing values.
-- **Opt-in phone observations:** after pairing, enabling **Settings → Phone diagnostics sharing** lets the visible PWA upload aggregate readings at most every **5 seconds**: CSS viewport size, pixel ratio, Home Screen mode, online status, measured API request duration, approximate browser frame callback frequency, site-storage quota/usage estimates, service-worker status, fixed capability *availability* booleans, and counts of observed errors. These aren't system process metrics, precise broadband throughput, or guaranteed hardware specifications.
-- **Optional short motion test:** one user-initiated, ten-second test asks iOS for sensor permission when required, computes an aggregate acceleration RMS on the phone, and sends only that aggregate/count if sharing stays enabled. No raw motion sequence is transmitted or stored. No background sensor capture.
-- **Private, revocable telemetry:** off by default, strict JSON schema, no raw user agent, identity, IP address, GPS, camera, microphone, messages, photo library, other apps' data or paths in the telemetry payload. SQLite local to Seth.main with a seven-day retention policy; a Settings action stops sharing and erases saved phone samples. One paired phone is supported; latest sample wins if multiple share the token.
-- **Auto-update compatibility:** version 0.4 keeps the exact v0.3 release file allowlist and manifest schema so the **already installed v0.3 updater can fetch and activate this release**. New server files are not introduced as runtime dependencies. Updater stages pinned GitHub commit files with SHA-256 validation, syntax checks and rollback after failed health probes. The 15-minute timer still must be installed and running on Seth.main.
+- **Real readiness probes:** a valid web server response alone no longer establishes a healthy deployment. `/api/healthz` responds 503 when an installed collector is stalled; the new authenticated `/api/readiness` checks live collector samples and required app shell assets. The current updater verifies three consecutive readiness checks before activation, otherwise restores the previous release.
+- **Dynamic freshness, not cached optimism:** the host API measures the age of the latest CPU/RAM collection and NVIDIA GPU measurement on every request. A stopped collector is reported as stale even if the web server is still responding.
+- **Atomic offline shell:** the service worker downloads the entire same-version app shell, verifies every browser asset against the release manifest SHA-256 digests before activation, keeps old caches until the new worker is ready, and serves coherent cached assets rather than mixing HTML/JS from different releases. No private API responses are cached.
+- **Adaptive mobile refresh:** host dashboard every ~2 seconds while visible, diagnostics ~4 seconds, other tabs ~8 seconds; automatic retry backs off to at most one minute on failure. Refreshes pause while iOS suspends the page. UI compares its own version to the reported Seth.main version and attempts a service worker update when mismatched.
+- **Repair-friendly installer:** locally installed files are SHA-256 verified before switching, existing release files are not overwritten, accidental downgrades are blocked, and failed startup readiness restores the prior managed release.
+- **Existing v0.4 compatibility:** release file allowlist and manifest schema are unchanged. The published v0.4 updater can stage and activate v0.5, using the v0.5 `/api/healthz` health gate to detect collector failures. Subsequent releases use the stronger authenticated readiness probe.
 
-## Installation and connectivity
+## Existing features preserved
 
-On the Pop!_OS computer hosting Seth.main, from this directory:
+- Host CPU and RAM samples every 2 seconds, NVIDIA GPU every 10 seconds, project report refresh every 30 seconds.
+- Bounded, seven-day local SQLite telemetry with chart downsampling and measured timestamps.
+- Phone-side performance/viewport/connection observations only when the owner enables sharing; raw phone data such as photos, location, messages, or other apps is not collected.
+- Separate local saved histories and drafts for native Seth and optional Ollama chat; conversations stay stored on the phone across ordinary service worker updates.
+- Private pairing via a locally stored token, same-origin POST checks, fixed allowed endpoints, and no automatic execution of chat messages.
 
-```bash
-bash install_service.sh
-```
+## Installation
 
-This installs a loopback-only (`127.0.0.1:8787`) user service and a GitHub-backed 15-minute update timer. It is a **one-time local action**, not something ChatGPT can remotely run on your PC. Existing v0.3 managed installs should upgrade through the GitHub updater, if installed and healthy. Current updates do **not** add or configure the private HTTPS endpoint needed by an iPhone.
+The local Linux owner may run `bash install_service.sh` from the `ios-companion` directory to install a loopback-only user service (`127.0.0.1:8787`) and 15-minute GitHub update timer. Authentication to the private GitHub repository using the GitHub CLI is required for that timer. The installer does **not** create the private HTTPS reverse proxy or automatically install the PWA on the iPhone XR; those require separate owner-controlled setup. The updater downloads pinned source at a Git commit, checks the release SHA-256 manifest, stages files privately, runs syntax checks, restarts the service, and rolls back when readiness fails. Digest checks protect against accidental mismatch, not against a compromised repository publisher.
 
-The XR must reach the bridge using a **private HTTPS endpoint** (e.g. a properly authenticated private tunnel), not an open unauthenticated Internet port. Pair using the local token stored at `~/.config/seth-ios/token` (permissions 0600); do not put that token on GitHub or in screenshots. Open the private URL in Safari and use **Add to Home Screen**. HTTPS is required for installable PWA behavior. Saved chats remain on the phone across normal service-worker updates but could be lost if the user clears site data.
+A Home Screen PWA must be served via HTTPS. Safari/iOS does not guarantee continuous phone-side background collection. Phone telemetry is opt-in, revocable, and stored locally on Seth.main. The bridge cannot access full iOS system telemetry or the user's other apps without a supported separate signed/native component and appropriate permissions.
 
-## Phone observability boundaries
+## API
 
-| Reading | PWA v0.4 | Notes |
-|---|---|---|
-| Browser viewport, display scaling, standalone mode | Yes | While visible; no unique identifier |
-| Request duration, connection status, update state | Yes | Real request timing, not guaranteed ICMP ping |
-| PWA storage usage/quota | When supported | Estimates for this origin, not whole-device disk use |
-| Browser render callback frequency | When supported | Estimate, not a hardware refresh-rate promise |
-| Camera/location/motion API availability | Yes | Availability only; actual access requires permission |
-| Motion acceleration aggregate | Optional | Explicit 10-second permission-based session |
-| Other app data, iOS system CPU, message history, iOS background daemon | No | Requires different supported iOS capability or separate signed native app; not unlocked by a website |
+`GET /api/healthz`: minimal unpaired health (503 if installed collector is stale)
 
-Safari and iOS can suspend a PWA in the background. **Five-second phone sharing and 3-second UI refresh run only while the page is visible**, not 24/7. Seth.main's independent host collector continues while the PC and service are running. A separate native iOS companion with explicit user permissions would be necessary for more reliable phone-side background operation.
+`GET /api/readiness`: authenticated activation readiness (503 if collector/assets unhealthy)
 
-## API (bearer token, same-origin for POST)
+`GET /api/snapshot`: combined host overview, recent chart history, projects, updater, phone summary
 
-- `GET /api/snapshot`: cached host overview + projects + status + phone summary; no raw logs.
-- `GET /api/phone`: latest opted-in phone aggregate and server-receipt age.
-- `POST /api/phone-sample`: 2 KB closed-schema limited phone measurements, one accepted at most every five seconds.
-- `POST /api/phone-clear`: explicit `{ "confirm": true }` deletes saved phone samples.
-- Existing chat, diagnostic, event, updater, telemetry and static routes remain.
+`GET /api/phone`, `POST /api/phone-sample`, `POST /api/phone-clear`: optional phone telemetry
 
-`/api/healthz` intentionally returns minimal unpaired loopback health to validate rollbacks. Browser storage and permissions are not remotely inspectable by ChatGPT unless you intentionally share the observations or provide a connected source. The phone data stays in your Seth.main environment.
+`POST /api/chat`: named engine only, never execute the response
 
-## Validation
+All other existing telemetry, project, version, and diagnostics routes remain compatible.
+
+## Tests
 
 ```bash
 python3 -m unittest discover -s tests -v
 node --check app.js
 node --check sw.js
+bash -n install_service.sh
 ```
 
-Automated tests include malformed samples, authenticated endpoints, storage erase, pinned updater rollback, and compatibility with the previous release. These tests and a local server check do **not** prove iPhone XR deployment, physical iOS permissions, a live HTTPS tunnel, or live Seth inference.
+Tests prove local behavior, not that this package is currently deployed to the user's laptop, linked to a private HTTPS endpoint, or running on their iPhone.

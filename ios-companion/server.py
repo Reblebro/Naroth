@@ -45,7 +45,7 @@ EVENT_FINGERPRINTS = {}
 EVENT_SEQUENCE = 0
 MAX_BODY = 16 * 1024
 STARTED = time.monotonic()
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 MONITOR = None
 STATUS_CACHE_LOCK = threading.Lock()
 STATUS_CACHE = {"at": 0, "value": None}
@@ -55,7 +55,7 @@ ALLOWED_CLIENT_EVENTS = {"visible", "hidden", "online", "offline", "update-check
 CLIENT_EVENTS = deque(maxlen=100)
 CLIENT_EVENT_LOCK = threading.Lock()
 LAST_CLIENT_EVENT = {}
-STATIC = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/style.css": "style.css", "/sw.js": "sw.js", "/manifest.webmanifest": "manifest.webmanifest", "/icon.svg": "icon.svg", "/icon-192.png": "icon-192.png", "/icon-512.png": "icon-512.png"}
+STATIC = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/style.css": "style.css", "/sw.js": "sw.js", "/manifest.webmanifest": "manifest.webmanifest", "/icon.svg": "icon.svg", "/icon-192.png": "icon-192.png", "/icon-512.png": "icon-512.png", "/update-manifest.json": "update-manifest.json"}
 CPU_LOCK = threading.Lock()
 CPU_PREV = None
 CHAT_LOCK = threading.Lock()
@@ -257,6 +257,23 @@ def monitor_events():
         return list(EVENTS)
 
 
+def readiness_snapshot():
+    """Authenticated activation gate: verifies live sampling and essential app files.
+
+    This is a local service check, not proof the phone has received an update.
+    """
+    assets = ('index.html', 'app.js', 'style.css', 'sw.js', 'manifest.webmanifest')
+    try:
+        files_ok = all((ROOT / asset).is_file() and (ROOT / asset).stat().st_size > 0 for asset in assets)
+    except OSError:
+        files_ok = False
+    collecting = MONITOR.snapshot()['collection'] if MONITOR is not None else None
+    healthy = bool(collecting is not None and collecting.get('healthy'))
+    return {'version': VERSION, 'ready': bool(files_ok and healthy),
+            'collector': 'healthy' if healthy else 'unavailable',
+            'app_shell': 'present' if files_ok else 'incomplete'}
+
+
 def live_overview():
     if MONITOR is not None:
         data = MONITOR.snapshot()
@@ -413,7 +430,7 @@ def respond_chat(req):
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    server_version = "Seth-iOS/0.4"
+    server_version = "Seth-iOS/0.5"
 
     def log_message(self, fmt, *args):
         # Never print authorization tokens, URL query strings or message contents.
@@ -456,6 +473,10 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlsplit(self.path)
         path = parsed.path
         if path == '/api/healthz':
+            # Compatibility gate for v0.4's updater, which verifies this route.
+            # It must not accept a release whose collector never started.
+            if MONITOR is not None and not readiness_snapshot()['ready']:
+                return self.send_json(503, {'status':'starting','version':VERSION})
             return self.send_json(200, {'status':'ok','version':VERSION})
         if path in STATIC:
             file = ROOT / STATIC[path]
@@ -466,12 +487,15 @@ class Handler(BaseHTTPRequestHandler):
             mime = "application/manifest+json" if path.endswith("webmanifest") else guess_type(file.name)[0] or "application/octet-stream"
             cache = "no-store" if path in ("/", "/index.html", "/sw.js", "/app.js", "/style.css") else "public, max-age=86400"
             return self.send_bytes(200, body, mime, cache)
-        if path not in ("/api/overview", "/api/diagnostics", "/api/version", "/api/projects", "/api/events", "/api/telemetry", "/api/snapshot", "/api/update", "/api/phone"):
+        if path not in ("/api/overview", "/api/diagnostics", "/api/version", "/api/projects", "/api/events", "/api/telemetry", "/api/snapshot", "/api/update", "/api/phone", "/api/readiness"):
             return self.send_json(404, {"error": "not found"})
         if not self.authorized():
             return self.send_json(401, {"error": "pairing token required"})
+        if path == "/api/readiness":
+            readiness = readiness_snapshot()
+            return self.send_json(200 if readiness["ready"] else 503, readiness)
         if path == "/api/version":
-            return self.send_json(200, {"version": VERSION, "build": "seth-ios-v0.4", "update_channel":"GitHub via local updater"})
+            return self.send_json(200, {"version": VERSION, "build": "seth-ios-v0.5", "update_channel":"GitHub via local updater"})
         if path == "/api/overview":
             return self.send_json(200, live_overview())
         if path == "/api/telemetry":

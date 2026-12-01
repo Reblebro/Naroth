@@ -151,12 +151,15 @@ class HTTPTests(TestCase):
             self.assertEqual(headers['Cache-Control'],'no-store')
             self.assertIsInstance(json.loads(body),dict)
         code,body,_=self.fetch('/api/version',self.token)
-        self.assertEqual(json.loads(body)['version'],'0.4.0')
+        self.assertEqual(json.loads(body)['version'],'0.5.0')
 
     def test_static_assets_do_not_expose_filesystem(self):
         code,body,headers=self.fetch('/index.html')
         self.assertEqual(code,200)
         self.assertIn(b'Projects',body)
+        code,manifest,_=self.fetch('/update-manifest.json')
+        self.assertEqual(code,200)
+        self.assertEqual(json.loads(manifest)['version'],'0.5.0')
         code,body,_=self.fetch('/../server.py')
         self.assertEqual(code,404)
         code,body,_=self.fetch('/api/projects/../../server.py',self.token)
@@ -165,7 +168,7 @@ class HTTPTests(TestCase):
     def test_healthz_exposes_no_sensitive_data(self):
         code,body,_=self.fetch('/api/healthz')
         self.assertEqual(code,200)
-        self.assertEqual(json.loads(body),{'status':'ok','version':'0.4.0'})
+        self.assertEqual(json.loads(body),{'status':'ok','version':'0.5.0'})
 
     def test_client_events_are_strict_allowlist(self):
         code,body,_=self.fetch('/api/client-event',self.token,'POST',json.dumps({'event':'visible'}))
