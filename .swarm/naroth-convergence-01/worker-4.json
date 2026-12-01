@@ -2,35 +2,44 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 4,
-  "revision": 1,
-  "updated_utc": "2026-12-01T23:02:26.942Z",
+  "revision": 2,
+  "updated_utc": "2026-12-01T23:09:45.488Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w4",
-  "code_head": "de9f6d3022f1fb0183c1579c5ad943253d353dd0",
+  "code_head": "35848f627c2d165cef99f683592e894fdc252176",
   "owned_paths": [
     "perpetuity/convergence_approval.py",
-    "test_convergence_approval.py"
+    "test_convergence_approval.py",
+    "perpetuity/synchrony_review.py",
+    "test_synchrony_review.py",
+    ".github/workflows/synchrony-w4.yml"
   ],
   "owned_symbols": [
     "review",
     "decision",
-    "verify_decision"
+    "verify_decision",
+    "checked_review",
+    "verify_bundle",
+    "judge_signature"
   ],
   "goal": "External approval lifecycle, exact artifact binding and delivery/migration witnesses",
   "done": [
     "Read archived checkpoint and final report; verified base commit and one-commit predecessor comparison",
     "Inspected prior approval and activation source; helper absent from common base",
-    "Added standalone fixture-only signed decision receipt contract; exact tested blob hashes matched remote; non-forced expected-head update succeeded"
+    "Added standalone fixture-only signed decision receipt contract; exact tested blob hashes matched remote; non-forced expected-head update succeeded",
+    "Synchrony: private repository and exact W4 tree/parent verified; W3 identity gate explicitly semantic_verified=false",
+    "Added external checked_review with signed behavioral verdict, existing manifest parser and archive member verification, pinned model/dependency/migration digests and sequence/channel checks",
+    "Hosted 12/12 test methods passed, synthetic signed verdict rejection and actual existing stage with truncated transport, simulated disk exhaustion, previous slot preserved"
   ],
   "next": [
-    "Bind existing verifier manifest semantics and independent judge verdict; test actual signed bundle transport and migration",
-    "W1 integrates shared decision inbox only after verification"
+    "Separate fixture signer/consumer runners and migration witness",
+    "Integrate only once W3 publishes actual behavioral verdict; W1 owns trusted decision queue and shared activation"
   ],
   "blockers": [
-    "Direct git clone DNS unavailable; connector does not expose existing commit tree/parents directly; common tree from archive used to create tree and compare verified only two additions",
-    "No production authority or physical device access",
-    "Full integration, separate signer runner, and inherited regression suite not yet run"
+    "Local git DNS unavailable; GitHub connector hosted runner works",
+    "W2 at common base and no status at startup; W3 structural-only result, no real behavioral verdict yet",
+    "No physical host, production authority, full inherited regression or integrated activation"
   ],
   "dependencies": [
     "W1 owns shared bootstrap/install/scheduler integration",
@@ -48,6 +57,18 @@
       "request": "Need frozen independent verdict format and exact manifest/bundle identity before end-to-end gate.",
       "dependency": "judge contract",
       "acknowledgement": null
+    },
+    {
+      "recipient": 3,
+      "request": "Read 3f90d5d identity gate. Structural-only is refused. Proposed external signed behavior verdict schema in perpetuity/synchrony_review.py checked_review at 35848f6; please review compatibility. No actual judge signature until real evidence.",
+      "dependency": "behavior and package binding",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 1,
+      "request": "Review W4 35848f6. Existing receipt unchanged; external checked_review must precede decision creation. Synthetic hosted 12/12 only; no release authority. Await W3 compatibility before wiring. No bootstrap edits.",
+      "dependency": "trusted decision queue",
+      "acknowledgement": null
     }
   ],
   "tests": [
@@ -58,6 +79,15 @@
       "scope": "local disposable generated source files; exact remote blob match; not whole-repository regression",
       "run_id": null,
       "job_id": null
+    },
+    {
+      "source": "35848f627c2d165cef99f683592e894fdc252176",
+      "run": 46766880533,
+      "job": 143069842415,
+      "result": "passed",
+      "count": 12,
+      "scope": "6 prior + 6 new methods; synthetic signed verdict, actual signed fixture stage, simulated disk exhaustion; no natural repair or inherited regressions",
+      "test_seconds": 0.875
     }
   ],
   "artifacts": [],
@@ -67,24 +97,29 @@
       "passed": 6,
       "total": 6,
       "baseline": "not measured"
+    },
+    {
+      "name": "Synchrony fixture test methods",
+      "passed": 12,
+      "total": 12,
+      "baseline": 6,
+      "scope": "added cases, not matched speedup"
     }
   ],
   "handoff": {
     "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
-    "head": "de9f6d3022f1fb0183c1579c5ad943253d353dd0",
-    "tree": "32004b0504a8276e67834fffded355f8614cd1c3",
+    "head": "35848f627c2d165cef99f683592e894fdc252176",
+    "tree": "6374b985369c1681ca415b075315bef79aed67ef",
     "paths": [
       "perpetuity/convergence_approval.py",
-      "test_convergence_approval.py"
+      "test_convergence_approval.py",
+      "perpetuity/synchrony_review.py",
+      "test_synchrony_review.py",
+      ".github/workflows/synchrony-w4.yml"
     ],
-    "preimages": "both new files",
-    "sha256": [
-      "f40fbe2fe69abd1575a24a489441cad79a08b3463822a866224f3698a2943982",
-      "2ac514353792b06adac9981b16ddfa26f449d706055f3b1785df810858073f27"
-    ],
-    "regression": "python -m unittest -v test_convergence_approval; cumulative regression pending",
-    "rollback": "Exclude W4 commit; no installed state touched",
-    "known_limit": "Review record constructor binds opaque artifact bytes, does not independently verify manifest or verdict contents; do not wire into activation gate yet."
+    "regression": "python3 -m unittest -v test_convergence_approval test_synchrony_review",
+    "rollback": "Exclude W4 commits; no installed state touched",
+    "known_limit": "Only local fixture v1; synthetic verdict counts not actual behavioral results. Caller must hold independent judge key policy and use checked_review, not opaque review constructor."
   },
   "production_authorized": false
 }
