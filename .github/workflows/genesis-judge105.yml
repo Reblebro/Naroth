@@ -1,0 +1,47 @@
+name: Genesis frozen-plan deduplicated independent judge
+on:
+  push:
+    branches: [review/genesis-105-judge]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  judge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 79504c041b6dbd199519100ba8a9be05ef57a2d2
+          persist-credentials: false
+          fetch-depth: 0
+          path: exact
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /genesis_judge105.py
+          path: judge
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir "$RUNNER_TEMP/plans"
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15519221176 --jq .digest)" = sha256:e7826ea944449b6b736059e20556e93a3b3895070bc6d36afb1572ccfe46a8a9
+          gh run download 46706626506 --repo "$GITHUB_REPOSITORY" --name genesis-deterministic --dir "$RUNNER_TEMP/plans/genesis-deterministic"
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15518741483 --jq .digest)" = sha256:660a522592e2ce66e0e296c827efecd887e10f23f2cb7994d0c060b2bf68f3e7
+          gh run download 46706626506 --repo "$GITHUB_REPOSITORY" --name genesis-hybrid --dir "$RUNNER_TEMP/plans/genesis-hybrid"
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15518722889 --jq .digest)" = sha256:0713b577082b656bbc6a53c7555eb1f1d83932243684cdf41d383b8ec715f186
+          gh run download 46706626506 --repo "$GITHUB_REPOSITORY" --name genesis-no-graph --dir "$RUNNER_TEMP/plans/genesis-no-graph"
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15518371831 --jq .digest)" = sha256:4f089d3f91873a4bd1eea91fafd14e48c1c57b8de9dc4ac3950580e17cc223a8
+          gh run download 46706626506 --repo "$GITHUB_REPOSITORY" --name genesis-one-shot --dir "$RUNNER_TEMP/plans/genesis-one-shot"
+          docker pull python:3.12
+          PYTHONPATH="$GITHUB_WORKSPACE/exact" python3 -B judge/genesis_judge105.py --repo "$GITHUB_WORKSPACE/exact" --plans "$RUNNER_TEMP/plans" --image "$(docker image inspect --format '{{.Id}}' python:3.12)" --out "$RUNNER_TEMP/review"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: genesis-independent-review
+          path: ${{ runner.temp }}/review/
+          if-no-files-found: warn

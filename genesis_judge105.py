@@ -14,11 +14,11 @@ def checked(root,plan,image):
         key=t["key"];ev=t["events"];c=p.contract(root,base,key);g.need(t["phase"]=="awaiting_review" and ev["reproduced"]["contract"]==c,"contract drift")
         graph=g.graph(root,c["scope"]);ops,_=e.propose(root,c,graph,mode!="no-graph")
         g.need(ev["proposed"]["operations"]==ops and ev["planned"]["graph_sha256"]==g.digest(graph),"source graph drift")
-        held=h.rows(key);g.need(not {g.digest(x[:2]) for x in c["public"]}&{g.digest(x[:2]) for x in held},"overlapping public and final inputs")
+        raw=h.rows(key);public_ids={g.digest(x[:2]) for x in c["public"]};held=[x for x in raw if g.digest(x[:2]) not in public_ids];excluded=[g.digest(x[:2]) for x in raw if g.digest(x[:2]) in public_ids];g.need(len(held)>=8 and len({g.digest(x[:2]) for x in held})==len(held),"independent input count")
         before=s.observe(root,image,c["public"]);before_hidden=s.observe(root,image,held)
         g.need(before["passed"]<before["total"],"baseline unexpectedly passes")
         selected=ev["tested"]["selected"]
-        row=dict(key=key,selected=selected,attempts=ev["tested"]["attempts"],before=before,before_hidden=before_hidden,status="unsatisfied")
+        row=dict(key=key,selected=selected,attempts=ev["tested"]["attempts"],before=before,before_hidden=before_hidden,excluded_duplicate_inputs=excluded,status="unsatisfied")
         # Wrong alternatives remain evidence; no hidden retry.
         rejected=[r for r in ev["tested"]["results"] if r["status"]=="tested" and r["observation"]["passed"]<r["observation"]["total"]]
         row["public_mutants_rejected"]=len(rejected)
@@ -54,7 +54,7 @@ def main():
     out=dict(format="genesis-independent-review-v1",source=d.oid(q.repo),modes=rows,scope="three authored natural-defect contracts; held-out inputs, not held-out defect families",production_authorized=False)
     d.atomic(q.out/"review.json",out)
     for mode,row in rows.items():
-        print("GENESIS_JUDGE",g.canonical(dict(mode=mode,verified=row["verified"],attempts=row["attempts"],regression=row["regression"],results=[dict(key=r["key"],status=r["status"],before=[r["before"]["passed"],r["before"]["total"]],hidden_before=[r["before_hidden"]["passed"],r["before_hidden"]["total"]],after=[r["after"]["passed"],r["after"]["total"]] if "after" in r else None,hidden_after=[r["after_hidden"]["passed"],r["after_hidden"]["total"]] if "after_hidden" in r else None,rejected_mutants=r["public_mutants_rejected"]) for r in row["results"]])),flush=True)
+        print("GENESIS_JUDGE",g.canonical(dict(mode=mode,verified=row["verified"],attempts=row["attempts"],regression=row["regression"],results=[dict(key=r["key"],status=r["status"],before=[r["before"]["passed"],r["before"]["total"]],hidden_before=[r["before_hidden"]["passed"],r["before_hidden"]["total"]],after=[r["after"]["passed"],r["after"]["total"]] if "after" in r else None,hidden_after=[r["after_hidden"]["passed"],r["after_hidden"]["total"]] if "after_hidden" in r else None,rejected_mutants=r["public_mutants_rejected"],excluded_duplicates=len(r["excluded_duplicate_inputs"])) for r in row["results"]])),flush=True)
     # Export exact deterministic review-only files. No branch or main changes.
     export=q.out/"reviewed-files";export.mkdir()
     for path,src in rows["deterministic"]["files"].items():(export/path).write_text(src)
