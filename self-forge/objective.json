@@ -1,0 +1,38 @@
+{
+  "format": "naroth-self-forge-objective-v1",
+  "goal": "Improve reliability by eliminating reproducible resource-lifetime violations without changing transaction semantics or permitted effects.",
+  "authority": "review-only-disposable",
+  "scope": [
+    "activity_monitor.py",
+    "collaboration_room.py",
+    "task_memory.py",
+    "waypoints.py",
+    "runtime.py",
+    "hardware.py",
+    "project_logs.py",
+    "build_report.py"
+  ],
+  "invariants": [
+    "connections owned by a completed operation are closed on normal and exceptional return",
+    "commits and rollbacks preserve behavior",
+    "no owner-state writes outside test fixture",
+    "no protected control files"
+  ],
+  "budget": {
+    "attempts": 8,
+    "search_seconds": 90,
+    "reservation_seconds": 145,
+    "daily_seconds": 1800
+  },
+  "evidence": "source hashes, public dynamic reproduction, scoped AST operations, independent normal/exception/transaction tests and existing regressions",
+  "selection": "rank actionable module-level lifetime violations by measured open connections, tie by path; use transaction-preserving transformations; reject already-correct controls; no target path or patch supplied as goal",
+  "forbidden": [
+    "production activation",
+    "signing keys in worker",
+    "network from candidate sandbox",
+    "controller/test modifications",
+    "model replacement"
+  ],
+  "source_parent": "5a3a2456c466244042d42f1a02994bdfc70b6873",
+  "source_tree": "7cc22aa1c4c3029c4254aa7a8fc191a87d543e24"
+}
