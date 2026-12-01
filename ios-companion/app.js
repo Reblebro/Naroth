@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const APP_VERSION = '0.7.0';
+  const APP_VERSION = '0.7.1';
   const MODES = ['native', 'chat', 'explore', 'challenge'];
   const HISTORY_KEY = 'seth-ios-conversations-v2';
   const TOKEN_KEY = 'seth-ios-token';
@@ -279,6 +279,16 @@
     $('pair-state').textContent = 'Not paired';
     $('home-hint').textContent = 'Pair in Settings to see live Seth.main telemetry.';
     renderPhoneHost(null);
+    // Development receipts also belong to the authenticated host view.
+    // Clearing only CPU/project cards would leave prior host evidence visible.
+    $('dev-link-state').textContent = 'UNPAIRED';
+    $('dev-controller').textContent = 'Not connected';
+    $('dev-observed').textContent = 'Unavailable';
+    $('dev-waypoint').textContent = 'Not configured';
+    $('dev-task-state').textContent = 'None';
+    $('dev-last').textContent = 'No verified development result received.';
+    $('dev-feedback').textContent = 'Only authenticated, allowlisted requests are accepted.';
+    devLastPoll = 0;
     lastProbeMs = null;
   }
   function usage(id, value) {

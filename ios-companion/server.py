@@ -46,7 +46,7 @@ EVENT_FINGERPRINTS = {}
 EVENT_SEQUENCE = 0
 MAX_BODY = 16 * 1024
 STARTED = time.monotonic()
-VERSION = "0.7.0"
+VERSION = "0.7.1"
 MONITOR = None
 DEV_QUEUE = None
 DEV_WORKER = None
@@ -555,7 +555,7 @@ def development_snapshot():
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    server_version = "Seth-iOS/0.7.0"
+    server_version = "Seth-iOS/0.7.1"
 
     def log_message(self, fmt, *args):
         # Never print authorization tokens, URL query strings or message contents.
@@ -643,7 +643,7 @@ class Handler(BaseHTTPRequestHandler):
                                            'version':VERSION,'integrity':'failed'})
             return self.send_json(200,report)
         if path == "/api/version":
-            return self.send_json(200, {"version": VERSION, "build": "seth-ios-v0.7.0", "update_channel":"GitHub via local updater"})
+            return self.send_json(200, {"version": VERSION, "build": "seth-ios-v0.7.1", "update_channel":"GitHub via local updater"})
         if path == "/api/overview":
             return self.send_json(200, live_overview())
         if path == "/api/telemetry":

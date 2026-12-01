@@ -1,7 +1,7 @@
 /* Seth.iOS: only verified same-version app shell assets are stored offline.
  * Private API responses are always passed through and never cached. */
-const VERSION = '0.7.0';
-const CACHE = 'seth-ios-shell-v0.7.0';
+const VERSION = '0.7.1';
+const CACHE = 'seth-ios-shell-v0.7.1';
 const ASSETS = ['/', '/index.html', '/style.css', '/app.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/icon.svg'];
 
 async function verifiedShell(cache) {

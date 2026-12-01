@@ -42,6 +42,12 @@ class BrowserContractTests(TestCase):
         self.assertIn('if (identity!==identityEpoch || conversation!==conversationEpoch) return;',js)
         self.assertIn('conversationEpoch++;conversations[mode]=emptySession()',js)
 
+    def test_unpair_clears_mobile_development_evidence(self):
+        js=(ROOT/'app.js').read_text()
+        self.assertIn("$('dev-controller').textContent = 'Not connected';",js)
+        self.assertIn("$('dev-last').textContent = 'No verified development result received.';",js)
+        self.assertIn("safeRemove(DEV_PENDING_KEY);token='';ready=false;",js)
+
     def test_other_tabs_observe_revocation(self):
         js=(ROOT/'app.js').read_text()
         self.assertIn("window.addEventListener('storage',event=>{",js)

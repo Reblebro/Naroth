@@ -22,8 +22,8 @@ class SourceInspectionTests(unittest.TestCase):
     def test_source_inventory_and_commitment(self):
         report=updater.inspect_source(ROOT)
         self.assertEqual(report['integrity'],'verified')
-        self.assertEqual(report['version'],'0.7.0')
-        self.assertEqual(report['sequence'],9)
+        self.assertEqual(report['version'],'0.7.1')
+        self.assertEqual(report['sequence'],10)
         self.assertEqual({x['file'] for x in report['files']},set(updater.ALLOWED))
         self.assertEqual(report['candidate_approved'],False)
         source=next(x for x in report['files'] if x['file']=='server.py')
@@ -92,7 +92,7 @@ class SourceInspectionTests(unittest.TestCase):
 
 class PinnedActivationTests(unittest.TestCase):
     def channel(self,**changes):
-        doc={'format':'seth-ios-activation-v1','sequence':9,'version':'0.7.0','commit':'a'*40}
+        doc={'format':'seth-ios-activation-v1','sequence':10,'version':'0.7.1','commit':'a'*40}
         doc.update(changes)
         raw=base64.b64encode(json.dumps(doc).encode()).decode()
         return {'type':'file','encoding':'base64','content':raw}

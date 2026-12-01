@@ -1,4 +1,4 @@
-# Seth.Mobile v0.7.0 | Seth.Main development connector
+# Seth.Mobile v0.7.1 | Seth.Main development connector
 
 This release adds a **durable, authenticated, bounded development-observation handoff**. It does not grant the phone shell access or autonomous permission to generate/promote code. Existing v0.6 installation and previous update paths are retained, with the same 11-file release allowlist.
 
