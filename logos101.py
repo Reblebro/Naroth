@@ -63,6 +63,8 @@ def load(path,sha=None):
     require(all(torch.isfinite(x).all() for x in net.parameters()),"finite");return net,c
 
 def topo(nodes,edges):
+    require(1<=len(nodes)<=12 and len(set(nodes))==len(nodes) and all(re.fullmatch("[A-Z]",n) for n in nodes),"plan nodes")
+    require(len(edges)<=64 and all(a in nodes and b in nodes for a,b in edges),"plan edges")
     remaining=set(nodes);out=[]
     while remaining:
         ready=sorted(n for n in remaining if all(b!=n or a not in remaining for a,b in edges))
@@ -96,9 +98,11 @@ def pairs(split):
                     return row(f,prompt,str(val))
                 x,y=make(b),make(alt)
             elif f=="construction":
-                digit=a;cnt=7+style%2 if dev else 2+b%5
+                digit=a;cnt=11+style%2 if dev else 2+b%8
+                variant=rng.randrange(12)
                 def make(k):
-                    prompt=f"Exact {k} instances of digit {digit}; add them, expression only:" if dev else (f"SUM repeat {digit} count {k}:" if style%2 else f"Use {k} copies of {digit}, joined with +:")
+                    templates=(f"SUM repeat {digit} count {k}:",f"Use {k} copies of {digit}, joined with +:",f"Addition expression: {k} copies of digit {digit}:",f"Write {digit} {k} times with plus signs:",f"Build sum from {k} instances of {digit}:",f"REPEAT {digit} {k} times using +:",f"Join {k} digits {digit} by addition:",f"Add {digit} to itself; {k} terms total:",f"Expression with {k} occurrences of {digit}, plus only:",f"Construct {digit*k} using {k} copies of {digit} and +:",f"Operands: {digit}; multiplicity: {k}; operation: +:",f"Represent sum of {k} terms equal to {digit}:")
+                    prompt=f"Exact {k} instances of digit {digit}; add them, expression only:" if dev else templates[variant]
                     return row(f,prompt,"+".join([str(digit)]*k),"construct",digit=digit,count=k,target=digit*k)
                 x,y=make(cnt),make(cnt+1)
             elif f=="code":
@@ -127,7 +131,7 @@ def pairs(split):
                     return row(f,prompt,",".join(order) if order else "impossible","plan",nodes=nodes,edges=es)
                 # Change exactly one edge, either reversing it or creating a cycle.
                 changed=list(edges);changed[0]=(edges[0][1],edges[0][0]) if style%3 else (nodes[-1],nodes[0])
-                if style%3==0:changed=edges[:-1]+[(nodes[-1],nodes[0])] # may be feasible; validator is authoritative
+                if style%3==0:changed=edges[:-1]+[(nodes[1],nodes[0])] # create a cycle by changing one edge
                 x,y=make(edges),make(changed)
                 if x["answer"]==y["answer"]:continue
             else:
