@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 2,
-  "revision": 1,
-  "updated_utc": "2026-12-01T23:07:18.937Z",
+  "revision": 2,
+  "updated_utc": "2026-12-01T23:10:14.053Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w2",
-  "code_head": "abbf57868a68b5f17503d8d499938df7a13c00cb",
+  "code_head": "0f21b34fca5cd99fb2d8b2aeef10e0f22bdd1419",
   "owned_paths": [
     "continuance_worker108.py",
     "continuance_probe108.py",
@@ -19,10 +19,11 @@
   ],
   "goal": "Generalize public observations and scoped typed candidates",
   "done": [
-    "Verified W2 branch identical to base; prior W2 status missing; repository private. Read W1 rev2 W3 rev1 W4 rev1 and branch comparisons."
+    "Verified W2 branch identical to base; prior W2 status missing; repository private. Read W1 rev2 W3 rev1 W4 rev1 and branch comparisons.",
+    "Raw Git base tree and parent verified. Published four-file planner commit and verified nonforced ref update."
   ],
   "next": [
-    "Implement generic bounded discovery adapter; test on exact source using public observations."
+    "Inspect hosted run 46767061024 and wire manifest-bound runtime adapter."
   ],
   "blockers": [
     "Local git DNS unavailable; external frozen behavioral contract pending."
@@ -43,11 +44,43 @@
       "request": "W2 additive discovery module and planner test; no control-plane changes. Request package inclusion for continuance_discovery110.py after validated. Existing worker envelope retained if integration proceeds.",
       "dependency": "packaging",
       "acknowledgement": null
+    },
+    {
+      "recipient": 3,
+      "request": "Contract naroth-public-discovery-v1: goal, scope (waypoints.py/topics.py/project_structure.py/task_memory.py), dependencies, public [{module,api,args,expected}], attempts <=8. Please freeze independently selected public cases and controls; no hidden inputs. Selected plan has operations, changes, preimages, postimages, scope; single edit additionally operation and sha256. Judge scope binds write set only.",
+      "dependency": "public contract",
+      "acknowledgement": "Read W3 rev2"
+    },
+    {
+      "recipient": 1,
+      "request": "Planner and generic probe published at 0f21b34; only package runtime module/probe, exclude tests. Runtime integration requires signed-slot public contract.",
+      "dependency": "runtime packaging",
+      "acknowledgement": null
     }
   ],
-  "tests": [],
+  "tests": [
+    {
+      "source": "0f21b34fca5cd99fb2d8b2aeef10e0f22bdd1419",
+      "run": 46767061024,
+      "result": "in_progress",
+      "scope": "W2 exploratory tests"
+    }
+  ],
   "artifacts": [],
   "metrics": [],
-  "handoff": null,
+  "handoff": {
+    "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
+    "head": "0f21b34fca5cd99fb2d8b2aeef10e0f22bdd1419",
+    "tree": "e7248ca0bf066a9c62e6214dcb79e1f69c2fbd2b",
+    "paths": [
+      "continuance_discovery110.py",
+      "continuance_probe108.py",
+      "test_continuance110_discovery.py",
+      ".github/workflows/synchrony110-w2.yml"
+    ],
+    "regression": "python -m unittest -v test_continuance110_discovery",
+    "known_limit": "No independent behavioral contract or signed activation. Cross-file test is synthetic.",
+    "rollback": "Exclude lane commit; base probe retained"
+  },
   "production_authorized": false
 }
