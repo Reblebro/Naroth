@@ -31,7 +31,7 @@ def health_block(state,p):
     return None
 class Development:
     def __init__(self,root,state,key):
-        self.root=root;self.state=state;self.key=key;self.dir=state/"continuance";self.proc=None
+        self.root=root;self.state=state;self.key=key;self.dir=state/"continuance";self.proc=None;self.admitted_policy=None
     def status(self,phase,**kw):
         r=dict(format="naroth-development-status-v1",phase=phase,checked=int(time.time()),authority="review-only",**kw);v.record(self.dir/"status.json",r);return r
     def stop(self):
@@ -39,7 +39,7 @@ class Development:
             os.killpg(self.proc.pid,signal.SIGTERM)
             try:self.proc.wait(timeout=4)
             except subprocess.TimeoutExpired:os.killpg(self.proc.pid,signal.SIGKILL);self.proc.wait(timeout=4)
-        self.proc=None
+        self.proc=None;self.admitted_policy=None
     def tick(self,health):
         self.dir.mkdir(mode=0o700,exist_ok=True)
         try:
@@ -52,13 +52,20 @@ class Development:
         p=policy(self.root/"control/development.json")
         if not p or not p["enabled"] or (self.state/"pause").exists():
             self.stop();return self.status("paused" if p and p["enabled"] else "disabled")
+        # Bind each launch to the exact validated policy; changes revoke its admission.
+        policy_id=v.sha(v.canon(p))
+        if self.proc and self.proc.poll() is None and self.admitted_policy!=policy_id:
+            self.stop();return self.status("deferred",reason="policy_changed")
+        if self.proc and self.proc.poll() is None and (not health or not health.get("ready") or health.get("slot")!=self.name or (self.root/"pending.json").exists()):
+            self.stop();return self.status("deferred",reason="runtime_changed")
         now=int(time.time());day=datetime.datetime.now(datetime.timezone.utc).date().isoformat()
         book=v.get(self.dir/"scheduler.json",dict(format="continuance-scheduler-v1",day=day,reserved=0,sessions=0,next=0,records={}))
         v.require(book["format"]=="continuance-scheduler-v1" and len(book["records"])<=24,"scheduler state")
         if book["day"]!=day:book.update(day=day,reserved=0,sessions=0)
         if self.proc:
             if self.proc.poll() is None:
-                if time.monotonic()-self.started>=self.duration:self.stop()
+                if time.monotonic()-self.started>=self.duration:
+                    self.stop();return self.status("deferred",reason="session_expired")
                 else:return self.status("running",slot=self.name,pid=self.proc.pid,reserved_seconds=book["reserved"])
             else:self.proc=None
         if not health or not health.get("ready") or (self.root/"pending.json").exists():return self.status("deferred",reason="runtime_not_ready")
@@ -97,5 +104,5 @@ class Development:
         def bounds():
             resource.setrlimit(resource.RLIMIT_FSIZE,(MAX,MAX));resource.setrlimit(resource.RLIMIT_CPU,(p["session_seconds"],p["session_seconds"]+1))
         self.proc=subprocess.Popen([sys.executable,"-B",str(slot/"continuance_worker108.py"),"--state",str(self.state),"--out",str(dest),"--image",p["image"]],cwd=slot,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True,preexec_fn=bounds)
-        self.name=name;self.started=time.monotonic();self.duration=p["session_seconds"]
+        self.name=name;self.started=time.monotonic();self.duration=p["session_seconds"];self.admitted_policy=policy_id
         return self.status("running",source=m["commit"],slot=name,pid=self.proc.pid,reserved_seconds=book["reserved"])
