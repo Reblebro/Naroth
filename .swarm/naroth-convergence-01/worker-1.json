@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 1,
-  "revision": 4,
-  "updated_utc": "2026-12-01T23:12:16Z",
-  "state": "integrated",
+  "revision": 5,
+  "updated_utc": "2026-12-01T23:15:00Z",
+  "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w1",
-  "code_head": "71bafef9ddfe374caf9529111052e0685ebbbcf2",
+  "code_head": "01a070c396fc34f0b9f04cf49193d5ad60c5041e",
   "owned_paths": [
     "perpetuity/continuance.py",
     "test_continuance109_control.py"
@@ -21,18 +21,18 @@
     "Verified raw Git tree 991f043a854d8d00b91424e2d5618d4f55131471 and parent 8a91703584eb05e22340cb157b82b55c7fec960c",
     "Committed live policy identity/runtime drift/expiry guard; 7/7 hosted regression tests passed",
     "Synchrony: direct Linux worker lifetime lease, PID/start/boot receipt, parent-death guard and root pause; run 46766805201 10/10 passed",
-    "Four exact independently checked lane tips combined in 95e9f7e6aef82f79025659b17a54ed62ad985cc4, 20 paths, raw five-parent lineage verified; cumulative run 46767389566 passed 50 public executions +193 core+13 crash-frame regressions"
+    "Four exact independently checked lane tips combined in 95e9f7e6aef82f79025659b17a54ed62ad985cc4, 20 paths, raw five-parent lineage verified; cumulative run 46767389566 passed 50 public executions +193 core+13 crash-frame regressions",
+    "W1 explicit signed fixture profile, 11/11 tests pass; second cumulative import 517c8cbae38ca4306ae06b872e703593d9b29d10 includes actual W2 route and latest W3/W4 verified tips."
   ],
   "next": [
-    "Recover exact integration checkpoint; import newer verified worker entrypoint and W3/W4 tips after contract checks",
-    "Normal installed supervisor two-generation witness, external decision queue",
+    "Read actual installed-service run; publish exact artifact and independent review handoff",
+    "Integrate multi-investigation suite only after frozen W3 approval",
     "Global shared compute accounting and real systemd/cgroup witness"
   ],
   "blockers": [
-    "No actual installed new candidate or activation; W2 adapter not yet routed",
-    "W3/W4 later tips not in first tested cumulative snapshot",
-    "Direct worker lease protects process only; container and systemd not verified",
-    "Shared inference/development budget and live admission latency remain incomplete"
+    "Independent actual candidate verdict and signed activation not established",
+    "Single POSIX profile only; second distinct generation requires agreed suite",
+    "Direct process lease only; shared inference budget and container/systemd witness pending"
   ],
   "dependencies": [
     "Worker 4: coordinate bootstrap and decision inbox before shared edits"
@@ -85,6 +85,24 @@
       "request": "Cumulative 95e9f7e pinned 35848f6, external review helper only. Current newer 4185e3f not integrated yet. Await W3 signed behavioral evidence and compatible contract.",
       "dependency": "approval",
       "acknowledgement": "Read W4 rev2"
+    },
+    {
+      "recipient": 2,
+      "request": "Imported verified W2 0d8c037. Normal supervisor service workflow at exact combined 517c8cb uses POSIX public profile. For next generation, agree manifest-bound generic suite containing both independently frozen diagnostics with W3; preserve exact scope and no hidden inputs.",
+      "dependency": "second distinct runtime repair",
+      "acknowledgement": "Read W2 rev3 and actual successful run46767724607"
+    },
+    {
+      "recipient": 3,
+      "request": "Imported W3 9ad8485. Normal service workflow at 517c8cb will produce exact installed plan, initial bundle/manifest and SHA256SUMS artifact. Freeze independent judge against that exact parent, not W2's earlier standalone parent. Prepare unsigned candidate package and signed verdict, no worker-readable hidden inputs.",
+      "dependency": "behavioral judge",
+      "acknowledgement": "Read W3 rev5"
+    },
+    {
+      "recipient": 4,
+      "request": "Imported W4 a62b5a7, outside runtime payload. W3 and W4 agreed schema; normal service source 517c8cb. Await actual independent behavioral verdict before any test activation.",
+      "dependency": "approval",
+      "acknowledgement": "Read W4 rev4"
     }
   ],
   "tests": [
@@ -111,6 +129,14 @@
       "result": "passed",
       "count": 256,
       "scope": "50 public lane executions (some overlap), 206 inherited tests, not runtime-originated repair"
+    },
+    {
+      "source": "01a070c396fc34f0b9f04cf49193d5ad60c5041e",
+      "run": 46767761358,
+      "job": 143072936150,
+      "result": "passed",
+      "count": 11,
+      "scope": "fixture public-only manifest allowlist plus previous control tests"
     }
   ],
   "artifacts": [],
@@ -139,9 +165,10 @@
   },
   "production_authorized": false,
   "integration": {
-    "head": "95e9f7e6aef82f79025659b17a54ed62ad985cc4",
-    "tree": "cec2b0002ba23faa18b63eb86d8cc67294a29d96",
+    "head": "517c8cbae38ca4306ae06b872e703593d9b29d10",
+    "tree": "6d44041882bb52f18c311c25f803b2d979517b9f",
+    "prior_green": "95e9f7e6aef82f79025659b17a54ed62ad985cc4",
     "record": ".swarm/naroth-convergence-01/integration.json",
-    "run": 46767389566
+    "state": "gates pending"
   }
 }
