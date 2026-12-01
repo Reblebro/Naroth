@@ -77,6 +77,38 @@ def code_row(prompt,a,b,op):
     else:answer=f"x*{a}-{b}";expected=[x*a-b for x in inputs]
     return construct_row("code",prompt,answer,"code",inputs=inputs,expected=expected)
 
+def guard_eval(expr,environment):
+    require(len(expr)<=160,"guard size");root=ast.parse(expr,mode="eval")
+    require(sum(1 for _ in ast.walk(root))<=48,"guard nodes")
+    def run(n):
+        if type(n) is ast.Name and n.id in environment:return environment[n.id]
+        if type(n) is ast.Constant and type(n.value) in (int,str,bool) and len(str(n.value))<=64:return n.value
+        if type(n) is ast.Call and type(n.func) is ast.Name and n.func.id=="len" and len(n.args)==1 and not n.keywords:
+            return len(run(n.args[0]))
+        if type(n) is ast.Subscript and type(n.slice) is ast.Constant and type(n.slice.value) is int and 0<=n.slice.value<=16:
+            return run(n.value)[n.slice.value]
+        if type(n) is ast.BoolOp and type(n.op) is ast.And:return all(run(x) for x in n.values)
+        if type(n) is ast.BoolOp and type(n.op) is ast.Or:return any(run(x) for x in n.values)
+        if type(n) is ast.Compare and len(n.ops)==len(n.comparators)==1:
+            a,b=run(n.left),run(n.comparators[0]);op=type(n.ops[0])
+            if op is ast.Eq:return a==b
+            if op is ast.In:return a in b
+            if op is ast.GtE:return a>=b
+        raise ValueError("guard syntax")
+    return run(root.body)
+def grade(row,answer):
+    if row["kind"]!="guard":return m.grade(row,answer)
+    try:
+        values=[guard_eval(answer.strip(),env) for env in row["inputs"]]
+        good=all(type(x) is bool for x in values) and values==row["expected"]
+        return dict(correct=good,syntax=True,constraint=all(type(x) is bool for x in values),outcome=good)
+    except (ValueError,SyntaxError,IndexError,TypeError,ZeroDivisionError):
+        return dict(correct=False,syntax=False,constraint=False,outcome=False)
+def guard_row(prompt,n,marker):
+    fields=["v"]*n;fields[-1]=marker
+    return construct_row("code",prompt,f"len(fields)=={n} and fields[{n-1}]=='{marker}'","guard",
+      inputs=[{"fields":x} for x in (fields,fields[:-1]+["wrong"],fields+["extra"],fields[:-1],["other"]*n)],expected=[True,False,False,False,False])
+
 def pairs(split):
     """Bounded, paired inputs with changed correct outputs, no constant targets.
     Dev uses longer chains, distinct operations and independently worded tasks.
@@ -108,13 +140,24 @@ def pairs(split):
                     return construct_row(f,p,"+".join([str(digit)]*n),"construct",digit=digit,count=n,target=digit*n)
                 r,s=row(cnt),row(cnt+1)
             elif f=="code":
-                op="muladd" if dev else ("add","mul","muladd")[style%3]
+                variant=rng.randrange(6)
+                op="muladd" if dev else ("add" if style==0 else "mul" if style==1 else "muladd")
                 def row(v):
+                    if not dev and style==5:
+                        n=2+a%5;marker=rng_marker[v-1]
+                        p=(f"Python guard: fields length {n}, last token '{marker}'. Expr:" if variant%2==0 else f"Validate fields: exactly {n} entries, entry {n-1} is '{marker}'. Return condition:")
+                        return guard_row(p,n,marker)
+                    if not dev and style==4:
+                        phrase=phrases[(a-1)*9+v-1]
+                        p=(f"Python condition: text s contains '{phrase}':" if variant%2==0 else f"Return membership test for '{phrase}' in variable s:")
+                        return construct_row(f,p,repr(phrase)+" in s","guard",inputs=[{"s":phrase},{"s":"prefix "+phrase+" suffix"},{"s":"other"}],expected=[True,True,False])
                     if dev:p=f"Return the Python formula: scale x by {a}, increase by {v}:"
-                    elif op=="add":p=f"CODE add {v}; x:" if style<3 else f"Python expression adding {v} to x:"
-                    elif op=="mul":p=f"CODE mul {v}; x:" if style<3 else f"Python expression multiplying x by {v}:"
-                    else:p=f"CODE mul {a} add {v}; x:" if style<3 else f"Python: multiply x by {a}, add {v}. Expression:"
+                    elif op=="add":p=(f"CODE add {v}; x:",f"Python expression adding {v} to x:",f"Formula: increase x by {v}:")[variant%3]
+                    elif op=="mul":p=(f"CODE mul {v}; x:",f"Python expression multiplying x by {v}:",f"Formula: scale x by {v}:")[variant%3]
+                    else:p=(f"CODE mul {a} add {v}; x:",f"Python: multiply x by {a}, add {v}. Expression:",f"Return x scaled by {a} plus {v}:",f"Formula for {a} times x, then add {v}:",f"Compute {a} times x plus {v}; code only:",f"Expression x times {a} then +{v}:")[variant]
                     return code_row(p,v if op=="mul" else a,v,op)
+                rng_marker=("red","xy","end","go","abc","tag","ok","off","yes")
+                phrases=[x+" "+y for x in ("invalid","missing","bad","unexpected","failed","unreadable","empty","unknown","broken") for y in ("token","record","value","entry","header","key","name","state","field")]
                 r,s=row(b),row(alt)
             elif f=="retrieval":
                 names=rng.sample(list("abcdefghjklmnpqrstuvwxyz"),3)
@@ -147,7 +190,7 @@ def pairs(split):
                 r,s=row(newval),row(altval)
             keys={r["prompt"],s["prompt"]}
             if len(keys)!=2 or keys&seen or r["answer"]==s["answer"]:continue
-            if not all(m.grade(x,x["answer"])["correct"] for x in (r,s)):raise ValueError("invalid authored target")
+            if not all(grade(x,x["answer"])["correct"] for x in (r,s)):raise ValueError("invalid authored target")
             for j,x in enumerate((r,s)):x["id"]=f"{split}-{f}-{added}-{j}"
             result.append((r,s));seen|=keys;added+=1
         require(added==need,f"finite capacity {split} {f}: {added}/{need}")
@@ -207,8 +250,8 @@ def generate(net,rows,budget=40,batch=8):
                 else:ids[i].append(t);answers[i].append(t)
             if all(s!="budget" for s in stops):break
         for row,tokens,stop in zip(sub,answers,stops):
-            ans=native.decode(tokens);grade=m.grade(row,ans)
-            results.append(dict(id=row["id"],family=row["family"],answer=ans,stop=stop,**grade))
+            ans=native.decode(tokens);score=grade(row,ans)
+            results.append(dict(id=row["id"],family=row["family"],answer=ans,stop=stop,**score))
     return results
 def summarize(results):
     groups={f:sum(r["correct"] for r in results if r["family"]==f) for f in FAMILIES}
