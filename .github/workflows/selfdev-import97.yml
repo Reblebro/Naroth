@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - selfdev_import97.py
+      - selfdev_historical97.py
       - selfdev_full_regression97.py
       - test_selfdev_import97.py
       - .github/workflows/selfdev-import97.yml
@@ -39,10 +40,10 @@ jobs:
           docker pull python:3.12-slim
           docker pull python:3.12
       - name: Reject tampered or stale evidence
-        run: python3 test_selfdev_import97.py --artifact "$RUNNER_TEMP/artifact97" --source "$RUNNER_TEMP/base97" --digest "$REVIEW_DIGEST"
+        run: python3 selfdev_historical97.py "$RUNNER_TEMP/base97" test_selfdev_import97.py --artifact "$RUNNER_TEMP/artifact97" --source "$RUNNER_TEMP/base97" --digest "$REVIEW_DIGEST"
       - name: Reconstruct original chain and test cumulative source
         run: |
-          python3 selfdev_import97.py --repo "$RUNNER_TEMP/base97" --artifact "$RUNNER_TEMP/artifact97" --dest "$RUNNER_TEMP/import97" --digest "$REVIEW_DIGEST" --full-image "$(docker image inspect --format '{{.Id}}' python:3.12)"
+          python3 selfdev_historical97.py "$RUNNER_TEMP/base97" selfdev_import97.py --repo "$RUNNER_TEMP/base97" --artifact "$RUNNER_TEMP/artifact97" --dest "$RUNNER_TEMP/import97" --digest "$REVIEW_DIGEST" --full-image "$(docker image inspect --format '{{.Id}}' python:3.12)"
           git -C "$RUNNER_TEMP/base97" diff --exit-code
           git diff --exit-code
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

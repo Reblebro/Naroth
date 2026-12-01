@@ -7,6 +7,7 @@ on:
       - selfdev_policy97.py
       - selfdev_behavior97.py
       - selfdev_discovery97.py
+      - selfdev_resource97.py
       - selfdev_review97.py
       - selfdev_harness97.py
       - test_self_evolve97.py
@@ -34,7 +35,7 @@ jobs:
           python3 self_evolve97.py run --repo "$GITHUB_WORKSPACE" --state "$RUNNER_TEMP/evolve97" --cycles 1 --backoff 0 || test "$?" = 2
           python3 -c 'import json,os; from pathlib import Path; s=Path(os.environ["RUNNER_TEMP"])/"evolve97"; r=json.loads((s/"last.json").read_text()); print(r["status"],r.get("target")); assert r["status"]=="verified_candidate" and len(r["discoveries"])>=2'
       - name: Resume with different targets and audit accumulated changes
-        run: python3 self_evolve97.py run --repo "$GITHUB_WORKSPACE" --state "$RUNNER_TEMP/evolve97" --cycles 4 --backoff 0
+        run: python3 self_evolve97.py run --repo "$GITHUB_WORKSPACE" --state "$RUNNER_TEMP/evolve97" --cycles 6 --backoff 0
       - name: Assert real chained source improvements
         run: |
           git diff --exit-code HEAD --
@@ -44,7 +45,7 @@ jobs:
           s=Path(os.environ["RUNNER_TEMP"])/"evolve97"
           rows=[json.loads(p.read_text()) for p in (s/"runs").glob("*/report.json")]
           accepted=[r for r in rows if r["status"]=="verified_candidate"]
-          assert len(accepted)>=4 and len({r["target"] for r in accepted})>=4 and any(r["target"]=="python-builtins-errors" for r in accepted)
+          assert len(accepted)>=5 and len({r["target"] for r in accepted})>=5 and any(r["target"]=="meminfo-unit-integrity" for r in accepted) and any(r["target"]=="python-builtins-errors" for r in accepted)
           bybase={r["baseline"]:r for r in accepted}
           origin=json.loads((s/"origin.json").read_text())["commit"]
           cursor=origin;chain=[]

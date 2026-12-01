@@ -9,6 +9,7 @@ from pathlib import Path
 import self_develop96 as d
 import seth_code91 as code
 import selfdev_policy97 as policy
+import selfdev_resource97 as resource_contract
 import topics
 
 ROOT=Path(__file__).resolve().parent
@@ -16,6 +17,7 @@ VERSION="selfdev-v2-review-only"
 HARNESS=ROOT/"selfdev_harness97.py"
 BEHAVIOR=ROOT/"selfdev_behavior97.py"
 DISCOVERY=ROOT/"selfdev_discovery97.py"
+RESOURCE=ROOT/"selfdev_resource97.py"
 MAX_ATTEMPTS=2
 MAX_HISTORY=200
 MAX_PATCH=32*1024
@@ -28,7 +30,11 @@ def source_file(root,path):
     raw,text=code.read_text(p);return raw,text
 
 def trusted_digests():
-    return {f.name:d.digest(f.read_bytes()) for f in (HARNESS,BEHAVIOR,DISCOVERY,Path(policy.__file__),Path(__file__),Path(d.__file__),ROOT/"seth_code91.py",*(ROOT/n for n in policy.REGRESSION_MODULES))}
+    return {f.name:d.digest(f.read_bytes()) for f in (HARNESS,BEHAVIOR,DISCOVERY,RESOURCE,Path(policy.__file__),Path(__file__),Path(d.__file__),ROOT/"seth_code91.py",*(ROOT/n for n in policy.REGRESSION_MODULES))}
+
+def valid_observation(v):
+    return (v is None or (type(v) is str and len(v)<=128) or
+            (type(v) is dict and len(v)<=8 and all(type(k) is str and len(k)<=64 and type(n) is int and 0<=n<=2**63-1 for k,n in v.items())))
 
 def verify_observations(transport,rows):
     # No expected values or pass/fail criteria enter the observation container.
@@ -36,7 +42,7 @@ def verify_observations(transport,rows):
     lines=r.get("output","").splitlines()
     if (r.get("status")!="passed" or type(receipt) is not dict or set(receipt)!={"suite","tests","passed","observed"}
         or len(lines)!=1 or not lines[0].startswith("SETH_CHECKS ") or type(observed) is not list
-        or len(observed)!=len(rows) or any(v is not None and (type(v) is not str or len(v)>128) for v in observed)):
+        or len(observed)!=len(rows) or any(not valid_observation(v) for v in observed)):
         r["status"]="unavailable" if r.get("status") not in ("timeout","budget_exhausted") else r["status"]
         return r
     try:
@@ -172,6 +178,8 @@ def mutations(text,p):
                     revised=original.replace("Exception","(?:Exception|"+suffix+end+")",1)
                     re.compile(revised)
                     out.append(("class-suffix:"+suffix+end,rewrite(text,node,repr(revised))))
+    elif p.strategy=="unit-guard":
+        out.extend(resource_contract.guard_mutations(text,p,rewrite))
     elif p.strategy=="membership-extension":
         # Infer one-token phrase alternatives from positive public diagnostics.
         # Preserve the existing match and propose the observed variant as an OR.

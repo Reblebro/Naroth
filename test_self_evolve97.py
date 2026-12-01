@@ -51,6 +51,15 @@ class EvolutionTests(unittest.TestCase):
         a={row[2][1].split(":")[0] for row in probe.public if row[-1]=="exception"}
         b={row[2][1].split(":")[0] for row in probe.hidden if row[-1]=="exception"}
         self.assertGreater(len(a),3);self.assertGreater(len(b),3);self.assertFalse(a&b)
+    def test_resource_contract_and_proposal(self):
+        probe=p.BY_ID["meminfo-unit-integrity"]
+        self.assertEqual(probe.path,"hardware.py")
+        self.assertTrue(any(row[-1]=={} for row in probe.public))
+        src="def memory_values(text):\n    fields=text.split()\n    if len(fields)>=2: return {fields[0]:int(fields[1])*1024}\n    return {}\n"
+        self.assertEqual(len(list(e.mutations(src,probe))),4)
+        self.assertTrue(e.valid_observation({"MemTotal":1024}))
+        self.assertFalse(e.valid_observation({"MemTotal":True}))
+        self.assertFalse(e.valid_observation({"MemTotal":-1}))
     def test_no_controller_edit(self):
         self.assertFalse({"self_evolve97.py","selfdev_policy97.py","release_updater.py","seth_code91.py"}&p.EDITABLE)
 if __name__=="__main__":unittest.main()

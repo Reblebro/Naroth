@@ -11,6 +11,6 @@ if not 1<=len(rows)<=64:raise ValueError("request count")
 out=[]
 for module,fn,args in rows:
     value=getattr(importlib.import_module(module),fn)(*args)
-    if value is not None and (type(value) is not str or len(value)>128):raise ValueError("invalid observation")
+    if not (value is None or (type(value) is str and len(value)<=128) or (type(value) is dict and len(value)<=8 and all(type(k) is str and len(k)<=64 and type(n) is int and 0<=n<=2**63-1 for k,n in value.items()))):raise ValueError("invalid observation")
     out.append(value)
 print("SETH_CHECKS "+json.dumps(dict(suite="regression",tests=2,passed=True,observed=out),separators=(",",":")),flush=True)

@@ -21,7 +21,9 @@ class Regression(unittest.TestCase):
         result=unittest.TextTestRunner(verbosity=1).run(unittest.TestSuite(tests))
         self.assertTrue(result.wasSuccessful())
     def test_logs(self):self.run_group("test_project_logs44")
-    def test_build(self):self.run_group("test_build_report49",("test_snapshot_and_publish",))
+    def test_build(self):
+        self.run_group("test_build_report49",("test_snapshot_and_publish",))
+        self.run_group("test_hardware_refactor")
 if __name__=="__main__":
     cls=Regression if CONFIG["regression"] else Cases
     r=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(cls))

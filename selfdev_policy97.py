@@ -3,6 +3,7 @@ These are regression specifications, not injected faults or prewritten patches.
 """
 from dataclasses import dataclass
 from selfdev_discovery97 import python_error_cases
+from selfdev_resource97 import meminfo_cases
 
 @dataclass(frozen=True)
 class Probe:
@@ -72,9 +73,14 @@ PROBES += (Probe("python-builtins-errors","project_logs.py","EXCEPTION",
     "Recover exception evidence from Python logs without severity prefixes.",
     ("crash_frames.py","report_bridge.py"),6,3,_error_public,_error_hidden,
     "regex-type-suffix",2),)
+_mem_public,_mem_hidden=meminfo_cases()
+PROBES += (Probe("meminfo-unit-integrity","hardware.py","memory_values",
+    "Memory accounting accepts unsupported or missing units as kB.",
+    "Prevent malformed resource reports from producing incorrect byte counts.",
+    ("runtime_profile.py","selfdev_supervisor97.py"),8,2,_mem_public,_mem_hidden,"unit-guard",2),)
 BY_ID={p.id:p for p in PROBES}
 # Only these non-orchestrator files may be changed; all tests and control
 # modules are outside the experimental write boundary.
 EDITABLE=frozenset(p.path for p in PROBES)
-VIEW=("project_logs.py","build_report.py","report_bridge.py","crash_frames.py")
-REGRESSION_MODULES=("test_project_logs44.py","test_build_report49.py")
+VIEW=("project_logs.py","build_report.py","report_bridge.py","crash_frames.py","hardware.py")
+REGRESSION_MODULES=("test_project_logs44.py","test_build_report49.py","test_hardware_refactor.py")
