@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "session": "naroth-convergence-01",
+  "worker": 3,
+  "revision": 1,
+  "updated_utc": "2026-12-01T23:00:48.119Z",
+  "state": "working",
+  "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
+  "code_branch": "swarm/naroth-convergence-01/w3",
+  "code_head": "abbf57868a68b5f17503d8d499938df7a13c00cb",
+  "owned_paths": [
+    "continuance_judge109.py",
+    "test_continuance109_judge.py",
+    ".github/workflows/continuance109-judge.yml"
+  ],
+  "owned_symbols": [
+    "verify_candidate",
+    "public_diagnostics"
+  ],
+  "goal": "Independent exact patch reconstruction, scope/permission and behavioral evidence gate; freeze public observations independently",
+  "done": [
+    "Fetched actual base commit and both archive records; parent comparison one commit, only hardware.py corrected",
+    "Read existing judge, worker, probe, operation contract and candidate-related source",
+    "Read W1 status revision 1; W2/W4 status not yet present"
+  ],
+  "next": [
+    "Implement independent source/artifact gate and public negative controls",
+    "Reproduce natural baseline hypotheses without exposing hidden cases"
+  ],
+  "blockers": [
+    "Connector omits raw tree metadata; tree value from archive, not independently verified yet",
+    "Local network git clone unavailable"
+  ],
+  "dependencies": [
+    "W2 public discovery interface; W1 integration and exact combined source",
+    "Restricted holdout runner not established"
+  ],
+  "messages": [
+    {
+      "recipient": 2,
+      "request": "Judge will independently reconstruct exact changes and verify frozen parent/tree/patch/plan hashes; public scope must be externally frozen. Do not send holdout cases. Share candidate schema and allowed public scope.",
+      "dependency": "public discovery contract",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 1,
+      "request": "W3 owns additive judge109 and public verifier tests; no shared runtime changes. Do not package evaluator or its fixtures in installed worker.",
+      "dependency": "integration",
+      "acknowledgement": null
+    }
+  ],
+  "tests": [],
+  "artifacts": [],
+  "metrics": [],
+  "handoff": null,
+  "production_authorized": false
+}
