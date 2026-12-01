@@ -1,0 +1,63 @@
+name: Continuance recurring development and independent review
+on:
+  push:
+    branches: [review/continuance-108]
+    paths: ['continuance*108.py','perpetuity/continuance.py','.github/workflows/continuance108.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+jobs:
+  service:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 79fe30724f35ccdcbec5b4c44c6340eb4318c199
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /research/multiplicity-99/parent/candidate.pt
+          path: model-archive
+      - run: |
+          mv model-archive/research/multiplicity-99/parent/candidate.pt "$RUNNER_TEMP/model.pt"
+          rm -rf model-archive
+          echo "814bc35a930cf583de601eff0efaf2fa3bd6269e8aad75352eb926f5e0e40707  $RUNNER_TEMP/model.pt" | sha256sum -c
+          python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          docker pull python:3.12
+          python3 -B continuance_service108.py --repo "$GITHUB_WORKSPACE" --model "$RUNNER_TEMP/model.pt" --out "$RUNNER_TEMP/evidence" --image "$(docker image inspect --format '{{.Id}}' python:3.12)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: continuance-service
+          path: ${{ runner.temp }}/evidence/
+          if-no-files-found: warn
+  judge:
+    needs: service
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name continuance-service --dir "$RUNNER_TEMP/service"
+      - run: |
+          docker pull python:3.12
+          python3 -B continuance_judge108.py --repo "$GITHUB_WORKSPACE" --artifact "$RUNNER_TEMP/service" --out "$RUNNER_TEMP/review" --image "$(docker image inspect --format '{{.Id}}' python:3.12)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: continuance-unsigned-review
+          path: ${{ runner.temp }}/review/
+          if-no-files-found: warn
