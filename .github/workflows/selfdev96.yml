@@ -1,0 +1,59 @@
+name: Seth autonomous development loop v96
+on:
+  push:
+    branches: [main]
+    paths:
+      - self_develop96.py
+      - selfdev_checks/**
+      - test_self_develop96.py
+      - .github/workflows/selfdev96.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: seth-selfdev96
+  cancel-in-progress: true
+jobs:
+  experiment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Controller policy and memory tests
+        run: python3 -m unittest -v test_self_develop96 test_seth_code91
+      - name: Prepare independent execution image
+        run: docker pull python:3.12-slim
+      - name: Reproduce the actual defect without inference
+        run: |
+          python3 self_develop96.py run --repo "$GITHUB_WORKSPACE" --state "$RUNNER_TEMP/selfdev" --cycles 1 || test "$?" = 2
+          python3 -c 'import json,os; from pathlib import Path; r=json.loads((Path(os.environ["RUNNER_TEMP"])/"selfdev/last.json").read_text()); print(r["status"]); assert r["status"]=="model_unavailable" and r["baseline_tests"]["regression"]["status"]=="passed" and r["baseline_tests"]["memory_cap"]["status"]=="failed"'
+      - name: Start isolated existing coding backend
+        run: |
+          docker pull ollama/ollama:latest
+          docker image inspect --format '{{.Id}}' ollama/ollama:latest
+          docker run -d --name seth-ollama -p 127.0.0.1:11434:11434 --memory 10g --cpus 3 ollama/ollama:latest
+          docker exec seth-ollama ollama pull qwen3.5:4b-q4_K_M
+          docker exec seth-ollama ollama list
+      - name: Real model candidate and repeat cycle
+        run: python3 self_develop96.py run --repo "$GITHUB_WORKSPACE" --state "$RUNNER_TEMP/selfdev" --cycles 2 --rounds 18 --agent-seconds 600 --enable-existing-ollama
+      - name: Verify chained evidence and unchanged source
+        run: |
+          git diff --exit-code HEAD --
+          python3 -c 'import json,os; from pathlib import Path; s=Path(os.environ["RUNNER_TEMP"])/"selfdev"; a=json.loads((s/"summary.json").read_text()); r=json.loads((s/"last.json").read_text()); print(a); assert a["cycles"]==2 and a["verified"]>=1 and r["previous_experiment"] and not a["production_activated"]'
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: seth-selfdev96-evidence
+          path: |
+            ${{ runner.temp }}/selfdev/runs/
+            ${{ runner.temp }}/selfdev/last.json
+            ${{ runner.temp }}/selfdev/summary.json
+            ${{ runner.temp }}/selfdev/origin.json
+            ${{ runner.temp }}/selfdev/waypoints.sqlite*
+          if-no-files-found: warn
+      - name: Stop coding backend
+        if: always()
+        run: docker rm -f seth-ollama || true
