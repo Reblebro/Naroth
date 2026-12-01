@@ -1,0 +1,25 @@
+name: Seth frozen cognition baseline v1
+on:
+  push:
+    branches: [main]
+    paths:
+      - cognition-broad-v1.json
+      - cognition_eval97.py
+      - .github/workflows/cognition-baseline.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - run: python3 cognition_eval97.py --model seed/composition-best.pt --out baseline.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cognition-baseline-v1
+          path: baseline.json
