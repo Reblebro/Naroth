@@ -1,0 +1,55 @@
+name: Archive Ascension verified evidence
+on:
+  push:
+    branches: [research/ascension-103-archive]
+    paths: [.github/workflows/ascension-archive.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  archive:
+    if: github.repository == 'Reblebro/Naroth'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Archive private fixed artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY --jq .private)" = true
+          test "$GITHUB_REF" = refs/heads/research/ascension-103-archive
+          mkdir -p research/ascension-103
+          cd research/ascension-103
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15511090815 --jq .digest)" = sha256:f5a4f4a84f6b10f2c772454829ca9288e7e93c2593214901762875db6dbed915
+          gh run download 46686976004 --repo "$GITHUB_REPOSITORY" --name ascension-delivery-evidence --dir ascension-delivery-evidence
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15508961875 --jq .digest)" = sha256:e8f884c89bc5d331abd00bb032c9d7e6e31d5b60808db246e1a0dddf8f74782d
+          gh run download 46686976004 --repo "$GITHUB_REPOSITORY" --name ascension-fixture-201 --dir ascension-fixture-201
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15508752264 --jq .digest)" = sha256:2633292bd97dd379409b64b7b16da407cbfea91ebccb2a820931e7051c74b614
+          gh run download 46686976004 --repo "$GITHUB_REPOSITORY" --name ascension-fixture-202 --dir ascension-fixture-202
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15508792244 --jq .digest)" = sha256:6df75aa0b202c979ec479168b305845683e72d61bf79060238ff58b876bc7f2d
+          gh run download 46686976004 --repo "$GITHUB_REPOSITORY" --name ascension-fixture-203 --dir ascension-fixture-203
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15508612380 --jq .digest)" = sha256:fa41a7e1ff2f7786a27033a5ab579c0bb822b687859aed7bc905bfbd9c7465b0
+          gh run download 46686976004 --repo "$GITHUB_REPOSITORY" --name ascension-fixture-204 --dir ascension-fixture-204
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15508892152 --jq .digest)" = sha256:c4abc65dd5b42b883c5c968a2d1f3db2ae3f710847304cb1031ac992636f4f41
+          gh run download 46686976004 --repo "$GITHUB_REPOSITORY" --name ascension-templates --dir ascension-templates
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15510401251 --jq .digest)" = sha256:f117862e45dc5845ac9017560e8e580bd5a46455d40403ef840db1649cc0e58f
+          gh run download 46687555209 --repo "$GITHUB_REPOSITORY" --name ascension-migration-review --dir ascension-migration-review
+          echo "826e64edc511f45dceea2e5d15b0a7fd331260067de41827da2d17e059579653  ascension-migration-review/Naroth-Ascension-Migration-REVIEW.zip" | sha256sum -c
+          test -z "$(find . -type l -print)"
+          test "$(du -sb . | cut -f1)" -lt 10000000
+          printf '%s\n' 'Review-only fixture artifacts; no release authority. Initial evidence asset ID typo corrected in continuation.' > README.txt
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "Naroth archive"
+          git config user.email "naroth-archive@invalid"
+          git add -f research/ascension-103/
+          test -z "$(git diff --cached --name-only | grep -v '^research/ascension-103/' || true)"
+          git commit -m "Preserve independently verified Ascension delivery fixtures and review package"
+          gh auth setup-git
+          git push origin HEAD:refs/heads/research/ascension-103-archive
