@@ -78,7 +78,7 @@ def run(q):
     if q.mode=="hybrid":
         import genesis_rank105 as rank
         model_sha=g.sha(q.model.read_bytes());model=rank.load(q.model)
-    policy=g.digest({n:g.sha((ROOT/n).read_bytes()) for n in ("genesis_cogs105.py","genesis_edits105.py","genesis_public105.py","genesis_observer105.py","genesis_search105.py")})
+    policy=g.digest(dict(mode=q.mode,sources={n:g.sha((ROOT/n).read_bytes()) for n in ("genesis_cogs105.py","genesis_edits105.py","genesis_public105.py","genesis_observer105.py","genesis_search105.py","genesis_rank105.py")}))
     reports=[];started=time.monotonic()
     with (q.state/"development.lock").open("a") as lock,(q.state/"work.lock").open("a") as lease:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB);fcntl.flock(lease,fcntl.LOCK_SH|fcntl.LOCK_NB)

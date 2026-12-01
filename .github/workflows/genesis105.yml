@@ -1,0 +1,111 @@
+name: Genesis of Reason typed cog experiment
+on:
+  push:
+    branches: [review/genesis-105]
+    paths: ['genesis*105.py','test_genesis105.py','.github/workflows/genesis105.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: genesis105
+  cancel-in-progress: false
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+  OMP_NUM_THREADS: '2'
+  MKL_NUM_THREADS: '2'
+jobs:
+  mechanism:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest -v test_genesis105 test_autogenesis104 test_synthesis65 test_repair_review22
+      - run: python3 -B -m unittest -v test_synthesis65 test_chat65 test_exploration_chat test_release_updater test_code_gate69 test_project_triage70 test_project_patch71 test_boundary72 test_native_reason81 test_self_evolve97 test_self_develop96 test_selfdev_rollback96 test_seth_code91 test_project_logs44 test_build_report49 test_project_review test_hardware_refactor test_selfdev_supervisor97 test_crash_frames45
+  train:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /genesis_rank105.py
+            /native.py
+            /settings.py
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - run: python3 -B genesis_rank105.py --out "$RUNNER_TEMP/ranker"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: genesis-ranker
+          path: ${{ runner.temp }}/ranker/
+  plan:
+    needs: [mechanism,train]
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        mode: [deterministic,hybrid,no-graph,one-shot]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/genesis_holdout105.py
+            !/genesis_judge105.py
+      - if: matrix.mode == 'hybrid'
+        run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - if: matrix.mode == 'hybrid'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name genesis-ranker --dir "$RUNNER_TEMP/ranker"
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          p=Path(os.environ["RUNNER_TEMP"])/"ranker"
+          assert hashlib.sha256((p/"rank.pt").read_bytes()).hexdigest()==json.loads((p/"training.json").read_text())["sha256"]
+          PY
+      - run: docker pull python:3.12
+      - env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          test ! -e genesis_holdout105.py
+          test ! -e genesis_judge105.py
+          mkdir "$RUNNER_TEMP/result"
+          python3 -B genesis_search105.py --repo "$GITHUB_WORKSPACE" --state "$RUNNER_TEMP/result/state" --mode "$MODE" --model "$RUNNER_TEMP/ranker/rank.pt" --image "$(docker image inspect --format '{{.Id}}' python:3.12)" --out "$RUNNER_TEMP/result/plan.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: genesis-${{ matrix.mode }}
+          path: ${{ runner.temp }}/result/
+          if-no-files-found: warn
+  judge:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir "$RUNNER_TEMP/plans"
+          for mode in deterministic hybrid no-graph one-shot; do gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "genesis-$mode" --dir "$RUNNER_TEMP/plans/genesis-$mode"; done
+          docker pull python:3.12
+          python3 -B genesis_judge105.py --repo "$GITHUB_WORKSPACE" --plans "$RUNNER_TEMP/plans" --image "$(docker image inspect --format '{{.Id}}' python:3.12)" --out "$RUNNER_TEMP/review"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: genesis-independent-review
+          path: ${{ runner.temp }}/review/
+          if-no-files-found: warn
