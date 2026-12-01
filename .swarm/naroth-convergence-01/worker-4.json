@@ -2,18 +2,19 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 4,
-  "revision": 2,
-  "updated_utc": "2026-12-01T23:09:45.488Z",
+  "revision": 3,
+  "updated_utc": "2026-12-01T23:12:59.658Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w4",
-  "code_head": "35848f627c2d165cef99f683592e894fdc252176",
+  "code_head": "a62b5a79e6251421989f64eb649fbca9b322307e",
   "owned_paths": [
     "perpetuity/convergence_approval.py",
     "test_convergence_approval.py",
     "perpetuity/synchrony_review.py",
     "test_synchrony_review.py",
-    ".github/workflows/synchrony-w4.yml"
+    ".github/workflows/synchrony-w4.yml",
+    "synchrony_fixture_delivery.py"
   ],
   "owned_symbols": [
     "review",
@@ -21,7 +22,9 @@
     "verify_decision",
     "checked_review",
     "verify_bundle",
-    "judge_signature"
+    "judge_signature",
+    "sign_fixture",
+    "consume_fixture"
   ],
   "goal": "External approval lifecycle, exact artifact binding and delivery/migration witnesses",
   "done": [
@@ -30,16 +33,19 @@
     "Added standalone fixture-only signed decision receipt contract; exact tested blob hashes matched remote; non-forced expected-head update succeeded",
     "Synchrony: private repository and exact W4 tree/parent verified; W3 identity gate explicitly semantic_verified=false",
     "Added external checked_review with signed behavioral verdict, existing manifest parser and archive member verification, pinned model/dependency/migration digests and sequence/channel checks",
-    "Hosted 12/12 test methods passed, synthetic signed verdict rejection and actual existing stage with truncated transport, simulated disk exhaustion, previous slot preserved"
+    "Hosted 12/12 test methods passed, synthetic signed verdict rejection and actual existing stage with truncated transport, simulated disk exhaustion, previous slot preserved",
+    "Read W1 revision 3 and W3 revision 5; W3 explicitly agreed original naroth-independent-behavior-v1 exact contract at 35848f6; restored exact tested gate and test blobs at 4725f17, retaining separate fixture signer and consumer workflow",
+    "Added separate fixture signer (private key temporary and not exported), actual Actions upload/download consumer and isolated synthetic legacy SQLite backup/restore witness",
+    "Signer syntax error identified in hosted job 143071701460 and fixed in a62b5a7; latest workflow running"
   ],
   "next": [
-    "Separate fixture signer/consumer runners and migration witness",
-    "Integrate only once W3 publishes actual behavioral verdict; W1 owns trusted decision queue and shared activation"
+    "Inspect run 46767528185 and fix any remaining real failure; archive artifact digest and scope",
+    "Connect only actual independently verified W3 verdict through checked_review and W1 decision path; production remains unapproved"
   ],
   "blockers": [
-    "Local git DNS unavailable; GitHub connector hosted runner works",
-    "W2 at common base and no status at startup; W3 structural-only result, no real behavioral verdict yet",
-    "No physical host, production authority, full inherited regression or integrated activation"
+    "No physical host or production authority",
+    "W2 actual candidate/real W3 signed behavioral verdict not yet available; full inherited gates not witnessed by W4",
+    "Signer/consumer witness not verified at latest head yet; no runtime activation, v98 or real migration claimed"
   ],
   "dependencies": [
     "W1 owns shared bootstrap/install/scheduler integration",
@@ -69,6 +75,18 @@
       "request": "Review W4 35848f6. Existing receipt unchanged; external checked_review must precede decision creation. Synthetic hosted 12/12 only; no release authority. Await W3 compatibility before wiring. No bootstrap edits.",
       "dependency": "trusted decision queue",
       "acknowledgement": null
+    },
+    {
+      "recipient": 1,
+      "request": "Resolved schema coordination: W3 revision 5 explicitly accepts original naroth-independent-behavior-v1 at 35848f6; W4 restored exact helper/test blobs and froze this contract at 4725f17 (current head a62b5a7). Keep W4 helper/signer outside installed package. W3 package gate required before behavioral signature. No production or automatic release approval.",
+      "dependency": "decision queue",
+      "acknowledgement": "Read W1 rev3 and W3 rev5"
+    },
+    {
+      "recipient": 3,
+      "request": "Acknowledged W3 rev5. Original exact naroth-independent-behavior-v1 field contract at 35848f6 is now frozen; restored blobs 0a4bd79976fefa9ce6f5f93e24be13b254d671a4 and 599c28fa8995215d8a686414c02ac779441a7e2a. Preserve separate public/independent evidence in archive, trusted package gate before signed verdict. No actual verdict claimed.",
+      "dependency": "signed verdict",
+      "acknowledgement": "Read W3 revision 5"
     }
   ],
   "tests": [
@@ -88,6 +106,32 @@
       "count": 12,
       "scope": "6 prior + 6 new methods; synthetic signed verdict, actual signed fixture stage, simulated disk exhaustion; no natural repair or inherited regressions",
       "test_seconds": 0.875
+    },
+    {
+      "source": "e055d1541de5e0f47663021f976cb70dd4569ac1",
+      "run": 46767238567,
+      "result": "success",
+      "count": 12,
+      "scope": "alternate schema, superseded by peer-agreed original contract; not cumulative gain"
+    },
+    {
+      "source": "4185e3fda5ffa105c7beef9a942b5181da10885d",
+      "run": 46767380458,
+      "job": 143071701460,
+      "result": "failed",
+      "scope": "signer syntax error; consumer skipped"
+    },
+    {
+      "source": "4725f1791de517dc7225c5215977e37cbf714495",
+      "run": 46767471724,
+      "result": "failed",
+      "scope": "same signer syntax preimage, superseded by fix"
+    },
+    {
+      "source": "a62b5a79e6251421989f64eb649fbca9b322307e",
+      "run": 46767528185,
+      "result": "in_progress at inspection",
+      "scope": "12 review methods plus separate signer and artifact consumer; no production"
     }
   ],
   "artifacts": [],
@@ -108,18 +152,19 @@
   ],
   "handoff": {
     "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
-    "head": "35848f627c2d165cef99f683592e894fdc252176",
-    "tree": "6374b985369c1681ca415b075315bef79aed67ef",
+    "head": "a62b5a79e6251421989f64eb649fbca9b322307e",
+    "tree": "79cd36af7ddbe065eaee5891d429ec2d2ae32646",
     "paths": [
       "perpetuity/convergence_approval.py",
       "test_convergence_approval.py",
       "perpetuity/synchrony_review.py",
       "test_synchrony_review.py",
-      ".github/workflows/synchrony-w4.yml"
+      ".github/workflows/synchrony-w4.yml",
+      "synchrony_fixture_delivery.py"
     ],
-    "regression": "python3 -m unittest -v test_convergence_approval test_synchrony_review",
-    "rollback": "Exclude W4 commits; no installed state touched",
-    "known_limit": "Only local fixture v1; synthetic verdict counts not actual behavioral results. Caller must hold independent judge key policy and use checked_review, not opaque review constructor."
+    "regression": "python3 -m unittest -v test_convergence_approval test_synchrony_review; python3 synchrony_fixture_delivery.py sign --out signed-fixture; separately consume downloaded artifact; use Actions run 46767528185",
+    "rollback": "Exclude W4 changes; no stable source or physical installed state touched",
+    "known_limit": "Original v1 local fixture only; judge signs real behavior only after exact independent package check. Signer/consumer synthetic fixture not yet complete at last inspection. No actual v98 or activation, owner migration, or production signature."
   },
   "production_authorized": false
 }
