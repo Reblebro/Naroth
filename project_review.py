@@ -30,8 +30,8 @@ def assess(project, status, summary=None, scale_head=None):
         code = number(s.get('reported_exit_code'))
         errors = count('error') + count('fatal error') + count('linker')
         head = s.get('head')
-        same = isinstance(head, str) and isinstance(scale_head, str) and head == scale_head
-        different = isinstance(head, str) and isinstance(scale_head, str) and head != scale_head
+        same = ((bool(isinstance(head, str) and isinstance(scale_head, str) and re.fullmatch('[0-9a-f]{40}|[0-9a-f]{64}', head) and re.fullmatch('[0-9a-f]{40}|[0-9a-f]{64}', scale_head))) and (head == scale_head))
+        different = ((bool(isinstance(head, str) and isinstance(scale_head, str) and re.fullmatch('[0-9a-f]{40}|[0-9a-f]{64}', head) and re.fullmatch('[0-9a-f]{40}|[0-9a-f]{64}', scale_head))) and (head != scale_head))
         revision = ' Local HEAD reports differ.' if different else (' Local HEAD reports agree; this is not proof of the compiled revision.' if same else ' Revision correspondence is unverified.')
         evidence = f'Caller-reported exit code: {code if code is not None else "unknown"}; {errors} recognized error/linker lines.' + revision
         if code not in (None, 0) or errors:
