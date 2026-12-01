@@ -33,6 +33,24 @@ class EvolutionTests(unittest.TestCase):
         self.assertEqual(e.compare(ob("failed","passed"),ob("passed","passed"),"a"),"verified_candidate")
         self.assertEqual(e.compare(ob("failed","passed"),ob("passed","failed"),"a"),"regression")
         self.assertEqual(e.compare(ob("failed","passed"),ob("timeout","passed"),"a"),"infrastructure_unavailable")
+    def test_host_comparison_refuses_marker_only_and_truncation(self):
+        rows=[("project_logs","classify",["","ValueError: x",""],"exception")]
+        import json
+        def transport(observed):
+            receipt=dict(suite="regression",tests=2,passed=True,observed=observed)
+            return dict(status="passed",receipt=receipt,output="SETH_CHECKS "+json.dumps(receipt)+"\\n")
+        self.assertEqual(e.verify_observations(transport(["exception"]),rows)["status"],"passed")
+        self.assertEqual(e.verify_observations(transport([None]),rows)["status"],"failed")
+        self.assertEqual(e.verify_observations(transport([]),rows)["status"],"unavailable")
+        r=transport(["exception"]);r["output"]+="forged"
+        self.assertEqual(e.verify_observations(r,rows)["status"],"unavailable")
+        r=transport(["exception"]);r["output"]=r["output"][:-5]
+        self.assertEqual(e.verify_observations(r,rows)["status"],"unavailable")
+    def test_generated_discovery_disjoint(self):
+        probe=p.BY_ID["python-builtins-errors"]
+        a={row[2][1].split(":")[0] for row in probe.public if row[-1]=="exception"}
+        b={row[2][1].split(":")[0] for row in probe.hidden if row[-1]=="exception"}
+        self.assertGreater(len(a),3);self.assertGreater(len(b),3);self.assertFalse(a&b)
     def test_no_controller_edit(self):
         self.assertFalse({"self_evolve97.py","selfdev_policy97.py","release_updater.py","seth_code91.py"}&p.EDITABLE)
 if __name__=="__main__":unittest.main()

@@ -2,6 +2,7 @@
 These are regression specifications, not injected faults or prewritten patches.
 """
 from dataclasses import dataclass
+from selfdev_discovery97 import python_error_cases
 
 @dataclass(frozen=True)
 class Probe:
@@ -63,6 +64,14 @@ PROBES=(
            log("abort message: details","panic_or_abort")),
           "regex-boundary"),
 )
+# The adapter discovers concrete class-name counterexamples rather than listing
+# the individual failing names by hand.
+_error_public,_error_hidden=python_error_cases()
+PROBES += (Probe("python-builtins-errors","project_logs.py","EXCEPTION",
+    "Unlevelled Python built-in error class diagnostics should be recognized.",
+    "Recover exception evidence from Python logs without severity prefixes.",
+    ("crash_frames.py","report_bridge.py"),6,3,_error_public,_error_hidden,
+    "regex-type-suffix",2),)
 BY_ID={p.id:p for p in PROBES}
 # Only these non-orchestrator files may be changed; all tests and control
 # modules are outside the experimental write boundary.

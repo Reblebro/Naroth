@@ -14,6 +14,8 @@ import topics
 ROOT=Path(__file__).resolve().parent
 VERSION="selfdev-v2-review-only"
 HARNESS=ROOT/"selfdev_harness97.py"
+BEHAVIOR=ROOT/"selfdev_behavior97.py"
+DISCOVERY=ROOT/"selfdev_discovery97.py"
 MAX_ATTEMPTS=2
 MAX_HISTORY=200
 MAX_PATCH=32*1024
@@ -25,6 +27,26 @@ def source_file(root,path):
     p=code.safe_path(root,path)
     raw,text=code.read_text(p);return raw,text
 
+def trusted_digests():
+    return {f.name:d.digest(f.read_bytes()) for f in (HARNESS,BEHAVIOR,DISCOVERY,Path(policy.__file__),Path(__file__),Path(d.__file__),ROOT/"seth_code91.py",*(ROOT/n for n in policy.REGRESSION_MODULES))}
+
+def verify_observations(transport,rows):
+    # No expected values or pass/fail criteria enter the observation container.
+    r=dict(transport);receipt=r.get("receipt");observed=receipt.get("observed") if isinstance(receipt,dict) else None
+    lines=r.get("output","").splitlines()
+    if (r.get("status")!="passed" or type(receipt) is not dict or set(receipt)!={"suite","tests","passed","observed"}
+        or len(lines)!=1 or not lines[0].startswith("SETH_CHECKS ") or type(observed) is not list
+        or len(observed)!=len(rows) or any(v is not None and (type(v) is not str or len(v)>128) for v in observed)):
+        r["status"]="unavailable" if r.get("status") not in ("timeout","budget_exhausted") else r["status"]
+        return r
+    try:
+        if json.loads(lines[0][12:])!=receipt:raise ValueError("receipt mismatch")
+    except (ValueError,TypeError):r["status"]="unavailable";return r
+    failures=[dict(index=i,actual=v,expected=row[-1]) for i,(v,row) in enumerate(zip(observed,rows)) if type(v) is not type(row[-1]) or v!=row[-1]]
+    r.update(status="failed" if failures else "passed",checked_cases=len(rows),failed_cases=len(failures),
+        output=d.canonical(dict(observed=observed,failures=failures)),verification="host-comparison-v1")
+    return r
+
 def run_probe(root,image,probe=None,hidden=False,deadline=None):
     if deadline is not None and time.monotonic()>=deadline:
         return dict(status="budget_exhausted",probe=probe.id if probe else "existing-regression",partition="heldout" if hidden else "public")
@@ -34,23 +56,27 @@ def run_probe(root,image,probe=None,hidden=False,deadline=None):
         tmp=Path(tmp);view=tmp/"view";checks=tmp/"checks";view.mkdir();checks.mkdir()
         for name in policy.VIEW:
             raw,_=source_file(root,name);(view/name).write_bytes(raw)
-        shutil.copyfile(HARNESS,checks/"probe.py")
+        shutil.copyfile(HARNESS if probe is None else BEHAVIOR,checks/"probe.py")
         if probe is None:
             for name in policy.REGRESSION_MODULES:shutil.copyfile(ROOT/name,checks/name)
             config=dict(regression=True,rows=[])
-        else:config=dict(regression=False,rows=probe.hidden if hidden else probe.public)
+        else:
+            rows=probe.hidden if hidden else probe.public
+            config=dict(requests=[row[:3] for row in rows])
         d.atomic(checks/"cases.json",config)
         (checks/"cases.json").chmod(0o644)
         budget=lambda:60 if deadline is None else max(1,min(60,int(deadline-time.monotonic())))
         r=d.sandbox(view,checks,"regression",image,timeout=budget())
         # Retry infrastructure failures once, never retry a valid failed assertion.
+        if probe is not None:r=verify_observations(r,rows)
         if r["status"]=="unavailable" and (deadline is None or time.monotonic()+5<deadline):
             r=d.sandbox(view,checks,"regression",image,timeout=budget())
+            if probe is not None:r=verify_observations(r,rows)
             r["infrastructure_retry"]=True
         r["probe"]=probe.id if probe else "existing-regression"
         r["partition"]="heldout" if hidden else "public"
         r["harness_sha256"]=d.digest((checks/"probe.py").read_bytes())
-        r["cases_sha256"]=d.digest((checks/"cases.json").read_bytes())
+        r["cases_sha256"]=d.digest((checks/"cases.json").read_bytes()) if probe is None else d.digest(d.canonical(rows).encode())
         return r
 
 def observe(root,image,deadline=None):
@@ -88,6 +114,7 @@ def discover(obs,records):
             dependencies=list(p.dependencies),risk=p.risk,estimated_cost=p.cost,confidence="reproduced",
             verification=["existing regression",p.id+" public",p.id+" heldout","previously passing probes"],
             source_sha256=sha,priority=priority,previous_failed_attempts=len(failures),last_failure=last,
+            expected_behavior_source="trusted diagnostic contract",evidence_expires_on_source_or_policy_change=True,
             eligible=len(failures)<MAX_ATTEMPTS))
     return sorted(findings,key=lambda x:(-x["priority"],x["id"]))
 
@@ -122,6 +149,29 @@ def mutations(text,p):
                 try:re.compile(revised)
                 except re.error:continue
                 out.append((tail or "remove-right-boundary",rewrite(text,node,repr(revised))))
+    elif p.strategy=="regex-type-suffix":
+        # Infer a missing class-name suffix from public counterexamples. Explore
+        # strict colon termination and a more general variant; held-out cases
+        # never enter the generator.
+        suffixes=set()
+        for row in p.public:
+            if row[-1]!="exception":continue
+            name=row[2][1].split(":",1)[0]
+            match=re.search(r"[A-Z][a-z]+$",name)
+            if match:suffixes.add(match.group())
+        for stmt in tree.body:
+            if type(stmt) is not ast.Assign or len(stmt.targets)!=1 or type(stmt.targets[0]) is not ast.Name or stmt.targets[0].id!=p.symbol:continue
+            if type(stmt.value) is not ast.Call or not stmt.value.args:continue
+            node=stmt.value.args[0]
+            if type(node) is not ast.Constant or type(node.value) is not str:continue
+            original=node.value
+            if original.count("Exception")!=1:continue
+            for suffix in sorted(suffixes-{"Exception"}):
+                if not re.fullmatch(r"[A-Za-z]+",suffix):continue
+                for end in ("(?=:)", ""):
+                    revised=original.replace("Exception","(?:Exception|"+suffix+end+")",1)
+                    re.compile(revised)
+                    out.append(("class-suffix:"+suffix+end,rewrite(text,node,repr(revised))))
     elif p.strategy=="membership-extension":
         # Infer one-token phrase alternatives from positive public diagnostics.
         # Preserve the existing match and propose the observed variant as an OR.
@@ -247,8 +297,9 @@ def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline):
     head=d.oid(base);report=dict(id=ident,policy=VERSION,baseline=head,previous_experiment=prev.get("id") if prev else None,
         previous_status=prev.get("status") if prev else None,previous_candidate=prev.get("candidate_commit") if prev else None,
         previous_records_consulted=len(records),backend=engine,native_neural_inference=False,production_activated=False,status="error",
-        harness_sha256=d.digest(HARNESS.read_bytes()),policy_sha256=d.digest(Path(policy.__file__).read_bytes()),image=image)
+        harness_sha256=d.digest(HARNESS.read_bytes()),policy_sha256=d.digest(Path(policy.__file__).read_bytes()),trusted_digests=trusted_digests(),image=image)
     d.atomic(state/"active.json",dict(id=ident,baseline=head,started=int(time.time()),backend=engine))
+    publish_status(state,report,"observing")
     try:
         before=observe(base,image,deadline);report["observation"]=before
         if any(x["status"]=="budget_exhausted" for x in all_results(before)):report["status"]="budget_exhausted"
@@ -263,13 +314,15 @@ def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline):
                 chosen=eligible[0];p=policy.BY_ID[chosen["id"]]
                 report.update(target=p.id,component=p.path,source_sha256=chosen["source_sha256"],hypothesis=chosen["hypothesis"],candidates=[])
                 d.atomic(state/"active.json",dict(id=ident,baseline=head,target=p.id,source_sha256=chosen["source_sha256"],started=int(time.time()),backend=engine))
+                publish_status(state,report,"proposing")
                 with tempfile.TemporaryDirectory(prefix="seth-candidates97-") as tmp:
                     tmp=Path(tmp);accepted=[]
                     for i,(strategy,patch) in enumerate(candidates(base,p,image,folder,engine,model,max(1,min(seconds,int(deadline-time.monotonic()))),rounds)):
                         if i>=MAX_CANDIDATES or time.monotonic()>=deadline:break
                         work=tmp/f"c{i}";d.make_clone(base,work)
-                        attempt=dict(index=i,strategy=strategy,patch_sha256=d.digest(patch),status="error")
+                        attempt=dict(index=i,strategy=strategy,patch_sha256=d.digest(patch),baseline=head,backend=engine,model=model if engine=="ollama" else None,allowed_files=[p.path],status="error")
                         try:
+                            publish_status(state,report,"verifying")
                             apply(work,p,patch)
                             public=run_probe(work,image,p,deadline=deadline);attempt["public"]=public
                             if public["status"]=="passed":
@@ -287,6 +340,7 @@ def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline):
                     if accepted:
                         _,work,patch,attempt=min(accepted,key=lambda x:x[0])
                         report["selected_candidate"]=attempt["index"];report["evaluation"]=attempt["evaluation"]
+                        publish_status(state,report,"experimental_promotion")
                         promote(base,work,state,folder,report,patch)
                     else:
                         if time.monotonic()>=deadline:report["status"]="budget_exhausted"
@@ -299,8 +353,19 @@ def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline):
     report["waypoint_checkpoint"]=d.archive(db,report)
     d.atomic(folder/"report.json",report);d.atomic(state/"last.json",report)
     (state/"pending-promotion.json").unlink(missing_ok=True);(state/"active.json").unlink(missing_ok=True)
+    publish_status(state,report,"awaiting_review" if report["status"]=="verified_candidate" else "completed" if report["status"]=="no_reproduced_public_defect" else "blocked")
     print("CYCLE97",d.canonical({k:report.get(k) for k in ("id","baseline","target","status","next_baseline","previous_experiment","previous_candidate","previous_records_consulted","waypoint_checkpoint")}),flush=True)
     return report
+
+def publish_status(state,report,phase):
+    # Redacted state only. A phase receipt is an observation, not live liveness.
+    payload=dict(format="seth-development-observation-v2",policy=VERSION,phase=phase,
+        status=report.get("status"),target=report.get("target"),backend=report.get("backend"),
+        baseline=report.get("baseline"),experimental_head=report.get("next_baseline") or report.get("baseline"),
+        last_verified_candidate=report.get("candidate_commit") or report.get("previous_candidate"),
+        waypoint_checkpoint=report.get("waypoint_checkpoint"),observed_at=int(time.time()),active=False,
+        production_activated=False)
+    d.atomic(state/"observation.json",payload)
 
 def resume(base,state):
     d.recover(base,state)
@@ -350,6 +415,8 @@ def main():
         deadline=time.monotonic()+a.session_seconds;reports=[]
         if not a.audit_only:
             for _ in range(a.cycles):
+                if (state/"pause").exists():
+                    publish_status(state,dict(baseline=d.oid(base),backend=a.engine,status="paused"),"paused");break
                 if time.monotonic()>=deadline or sum(x.stat().st_size for x in (state/"runs").rglob("*") if x.is_file())>MAX_STATE:break
                 result=cycle(base,state,image,a.engine,a.model,a.agent_seconds,a.rounds,a.backoff,deadline);reports.append(result)
                 if result["status"] in ("no_eligible_opportunity","no_reproduced_public_defect","infrastructure_unavailable","baseline_regression","error","budget_exhausted"):break
