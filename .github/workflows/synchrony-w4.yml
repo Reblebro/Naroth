@@ -13,3 +13,37 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest -v test_convergence_approval test_synchrony_review
+  signer:
+    needs: review
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 synchrony_fixture_delivery.py sign --out signed-fixture
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synchrony-signed-fixture
+          path: signed-fixture/
+          retention-days: 7
+          if-no-files-found: error
+  consumer:
+    needs: signer
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: synchrony-signed-fixture
+          path: signed-fixture
+      - run: python3 synchrony_fixture_delivery.py consume --source signed-fixture --out delivery-witness
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synchrony-delivery-witness
+          path: delivery-witness/
+          retention-days: 7
+          if-no-files-found: error
