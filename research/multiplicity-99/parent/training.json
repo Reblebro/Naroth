@@ -1,0 +1,118 @@
+{
+  "parent_sha256": "adcd6ebc28c9dc78aa3c06ce145bbb4d70a8f30692e8de097462f7f1c997ec3f",
+  "candidate_sha256": "814bc35a930cf583de601eff0efaf2fa3bd6269e8aad75352eb926f5e0e40707",
+  "selected_step": 1000,
+  "steps": 1000,
+  "train_rows": 12000,
+  "dev_rows": 600,
+  "parent_dev": {
+    "correct_both": 166,
+    "total": 600,
+    "domains": [
+      5,
+      37,
+      37,
+      24,
+      29,
+      34
+    ],
+    "consistent": 227
+  },
+  "parent_replay_loss": 0.610765814781189,
+  "history": [
+    {
+      "step": 200,
+      "dev": {
+        "correct_both": 210,
+        "total": 600,
+        "domains": [
+          10,
+          55,
+          49,
+          23,
+          34,
+          39
+        ],
+        "consistent": 259
+      },
+      "replay_loss": 0.6106934001048406,
+      "selected": true
+    },
+    {
+      "step": 400,
+      "dev": {
+        "correct_both": 292,
+        "total": 600,
+        "domains": [
+          7,
+          69,
+          88,
+          31,
+          36,
+          61
+        ],
+        "consistent": 337
+      },
+      "replay_loss": 0.6114840308825175,
+      "selected": true
+    },
+    {
+      "step": 600,
+      "dev": {
+        "correct_both": 373,
+        "total": 600,
+        "domains": [
+          9,
+          70,
+          100,
+          67,
+          44,
+          83
+        ],
+        "consistent": 417
+      },
+      "replay_loss": 0.6136255363623301,
+      "selected": true
+    },
+    {
+      "step": 800,
+      "dev": {
+        "correct_both": 389,
+        "total": 600,
+        "domains": [
+          9,
+          77,
+          100,
+          78,
+          43,
+          82
+        ],
+        "consistent": 434
+      },
+      "replay_loss": 0.6119391123453776,
+      "selected": true
+    },
+    {
+      "step": 1000,
+      "dev": {
+        "correct_both": 403,
+        "total": 600,
+        "domains": [
+          10,
+          81,
+          100,
+          80,
+          44,
+          88
+        ],
+        "consistent": 444
+      },
+      "replay_loss": 0.6117026309172312,
+      "selected": true
+    }
+  ],
+  "training_source_sha256": "54905ce02c3e140a0aa4ac8469867e54148de282b620e797a9ac2ada92a9e653",
+  "curriculum_sha256": "5ff0af06bdd8ec8f6a61e53186a4677940a8d43102d9842ac457b326c2bd5a5c",
+  "replay_sha256": "44e197af9f5a9e6e8a6c308a92e1cdd783e040a0fa6e1049385e45f2b1074780",
+  "seconds": 92.74604498
+}
