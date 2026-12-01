@@ -1,0 +1,65 @@
+name: Preserve verified Multiplicity research evidence
+on:
+  push:
+    branches: [research/multiplicity-99-archive]
+    paths: [.github/workflows/multiplicity-archive99.yml]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: multiplicity-99-archive
+  cancel-in-progress: false
+jobs:
+  archive:
+    if: github.repository == 'Reblebro/Naroth'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Download fixed research artifacts into dedicated private archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = true
+          test "$GITHUB_REF" = refs/heads/research/multiplicity-99-archive
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/46596345644" --jq .head_sha)" = 21bcd416be62306cf77de4ee6d013e7eb0f10783
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/46596345644" --jq .conclusion)" = success
+          test ! -e research/multiplicity-99
+          mkdir -p research/multiplicity-99
+          cd research/multiplicity-99
+          gh run download 46582076865 --repo "$GITHUB_REPOSITORY" --name naroth-native98-frozen --dir parent
+          for item in control depth compose selection final manifests proposals forge-review; do
+            gh run download 46596345644 --repo "$GITHUB_REPOSITORY" --name "multiplicity-$item" --dir "$item"
+          done
+          sha256sum -c <<'EOF'
+          814bc35a930cf583de601eff0efaf2fa3bd6269e8aad75352eb926f5e0e40707  parent/candidate.pt
+          f04e7e7942e881ec41d1a6e584536583bcb39face998bf6a51100cf5dfb07342  control/candidate.pt
+          cca9eadcfb23b813fdcd89979c50645c34a48315d1ca76a1219c887211c47eec  control/resume.pt
+          b7902a98f9fb349ed7345a24b368f91739538c73034ce5f8276b6eb37100df70  control/receipt.json
+          673849933d71b3691a4a7dc1b5ee0d863e5169663b6cd30c486fceff418b3557  depth/candidate.pt
+          f1aaa0e8b1a376b22bedd0227ec0f801e29b9badae5012b72f6d25802e49cb98  depth/resume.pt
+          c2753f4444c337645a17ea076d3c139e60960fe838e98c6c41840c0aa84340f5  depth/receipt.json
+          01ce49814e27eb1850aee2393a3ee619466546049c85b677617fa75bb24ee731  compose/candidate.pt
+          7cf015a071064429fccd9b9b815a1a9547347f7d3bb42e966fb3f4ed83cb0680  compose/resume.pt
+          8b5100801dafa75d611690ae3f9b696e927d6223b48b49ce5f640274f57b0e22  compose/receipt.json
+          01ce49814e27eb1850aee2393a3ee619466546049c85b677617fa75bb24ee731  selection/winner.pt
+          5cc87150cbed07284c69c5d0e321a07749ce8cbd1ab2e39118967a55650a362a  selection/selection.json
+          48290160f1877f7a22741d6da095b088a177dd4dfffee6321ec2d8faa8bd5d8b  selection/failure-isolation.json
+          af1fd208f6868e420858634635a7dc3db03b7d4e23e24f065ad71fe1cb306755  final/evaluation.json
+          43ee7ce5250f4fc2e6ed5345660d56338bebf59621a80daeedac2ffeb78cf886  final/review-status.json
+          bf174a024b0d55ff0d32ef2c18b7789d6db12d75cb0f3e48cba11edec28224e1  final/waypoints.sqlite
+          472481ec21a35e99292d150eab809ea2287fb572dc6126a08bbdc85376b4270f  forge-review/integration.bundle
+          EOF
+          test -z "$(find . -type l -print)"
+          test "$(du -sb . | cut -f1)" -lt 40000000
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          printf '%s\n' 'Research only. v98 parent remains preferred. No activation authorization.' > README.txt
+      - name: Commit data only to dedicated archive branch
+        run: |
+          git config user.name "Naroth research archive"
+          git config user.email "naroth-research@invalid"
+          git add -f -- research/multiplicity-99/
+          test -z "$(git diff --cached --name-only | grep -v '^research/multiplicity-99/' || true)"
+          git commit -m "Preserve immutable Multiplicity parent, alternatives and evaluation receipts"
+          git push origin HEAD:refs/heads/research/multiplicity-99-archive
+          git rev-parse HEAD
