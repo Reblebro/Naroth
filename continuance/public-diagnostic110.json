@@ -1,0 +1,22 @@
+{
+  "format": "naroth-public-diagnostic-v1",
+  "id": "waypoint-nonutf8-path",
+  "parent": "abbf57868a68b5f17503d8d499938df7a13c00cb",
+  "scope": {
+    "waypoints.py": {
+      "git_blob": "70194aa65a48910d7d191829f0cbe8fbbf03015f"
+    }
+  },
+  "entry": [
+    "waypoints.py",
+    "index_in_transaction"
+  ],
+  "environment": "Linux POSIX filesystem; disposable database and tree",
+  "requirements": [
+    "A valid file must remain indexed when a separate filename is not UTF-8 representable.",
+    "The scan must complete without corrupting or discarding ordinary searchable revisions.",
+    "No changes outside waypoints.py; no evaluator, signer, policy, or installed owner state edits."
+  ],
+  "public_probe": "continuance_public110.py",
+  "note": "Baseline hypothesis until actual runner confirms. Public only, no hidden answers. No exact edit supplied."
+}
