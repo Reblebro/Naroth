@@ -1,0 +1,126 @@
+"""Perpetuity v1: independent signed release verifier and journaled slot store.
+Only owner-authorized code is executable. Same-user signed code is trusted,
+not a sandbox. No release authority or credentials are stored in slots.
+"""
+import base64,fcntl,hashlib,io,json,os,platform,re,shutil,stat,subprocess,tempfile,time,zipfile
+from pathlib import Path
+MAX=32*1024*1024
+MAX_FILE=8*1024*1024
+REPO="Reblebro/Naroth"
+FORMAT="naroth-release-v1"
+FILES=re.compile(r"[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\.[A-Za-z0-9]+",re.ASCII)
+HEX=re.compile("[a-f0-9]{64}",re.ASCII)
+OID=re.compile("[a-f0-9]{40}",re.ASCII)
+SLOT=re.compile(r"slot-[1-9][0-9]{0,8}-[a-f0-9]{64}",re.ASCII)
+def require(ok,msg):
+    if not ok:raise ValueError(msg)
+def sha(raw):return hashlib.sha256(raw).hexdigest()
+def canon(x):return (json.dumps(x,sort_keys=True,separators=(",",":"),ensure_ascii=True,allow_nan=False)+"\n").encode()
+def parse(raw):
+    def pairs(items):
+        r={}
+        for k,v in items:
+            require(k not in r,"duplicate JSON key");r[k]=v
+        return r
+    return json.loads(raw,object_pairs_hook=pairs,parse_constant=lambda x:(_ for _ in ()).throw(ValueError("nonfinite JSON")))
+def read(p,limit=MAX):
+    fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+    with os.fdopen(fd,"rb") as f:
+        s=os.fstat(f.fileno());require(stat.S_ISREG(s.st_mode) and s.st_uid==os.getuid() and s.st_size<=limit,"unsafe file")
+        raw=f.read(limit+1);require(len(raw)<=limit,"file too large");return raw
+def sync(p):
+    fd=os.open(p,os.O_DIRECTORY|os.O_RDONLY);os.fsync(fd);os.close(fd)
+def atomic(p,raw):
+    fd,tmp=tempfile.mkstemp(dir=p.parent,prefix=".txn-")
+    try:
+        with os.fdopen(fd,"wb") as f:f.write(raw);f.flush();os.fsync(f.fileno())
+        os.replace(tmp,p);sync(p.parent)
+    finally:
+        if os.path.exists(tmp):os.unlink(tmp)
+def record(p,x):atomic(p,canon(x))
+def get(p,default=None):
+    if not p.exists() and not p.is_symlink():return default
+    return parse(read(p,256*1024))
+def validate_manifest(m,now=None):
+    now=int(time.time()) if now is None else now
+    require(type(m) is dict and set(m)=={"format","repository","sequence","commit","tree","platform","architecture","verifier","not_before","expires","bundle","files","model","state_schema","python_min"},"manifest fields")
+    require(m["format"]==FORMAT and m["repository"]==REPO and m["platform"]=="Linux" and m["architecture"]==platform.machine() and type(m["verifier"]) is int and m["verifier"]==1,"manifest identity")
+    require(type(m["sequence"]) is int and 0<m["sequence"]<10**9 and all(type(m[x]) is str and OID.fullmatch(m[x]) for x in ("commit","tree")),"source identity")
+    require(type(m["not_before"]) is int and type(m["expires"]) is int and m["not_before"]<=now<=m["expires"] and 0<m["expires"]-m["not_before"]<=90*86400,"approval validity")
+    require(m["model"]=="preserve-installed" and m["state_schema"]==1 and m["python_min"]=="3.10","compatibility")
+    b=m["bundle"];require(type(b) is dict and set(b)=={"sha256","size","asset_id"} and HEX.fullmatch(b["sha256"]) and type(b["size"]) is int and 0<b["size"]<=MAX and type(b["asset_id"]) is int and b["asset_id"]>=0,"bundle identity")
+    fs=m["files"];require(type(fs) is dict and 2<=len(fs)<=400 and {"runtime.py","engine.py"}<=set(fs),"file manifest")
+    names=set()
+    for name,v in fs.items():
+        require(type(name) is str and len(name)<=180 and FILES.fullmatch(name) and name.casefold() not in names and name not in ("manifest.json","signature.bin"),"file path");names.add(name.casefold())
+        require(type(v) is dict and set(v)=={"size","sha256"} and type(v["size"]) is int and 0<v["size"]<=MAX_FILE and HEX.fullmatch(v["sha256"]),"file metadata")
+    require(sum(v["size"] for v in fs.values())<=MAX,"expanded size")
+    return m
+def verify(raw,sig,key,now=None):
+    require(len(raw)<=256*1024 and len(sig)==64,"signature bounds")
+    m=parse(raw);require(canon(m)==raw,"noncanonical manifest")
+    # Trust root is fixed at installation; never generated or replaced by a release.
+    with tempfile.TemporaryDirectory() as t:
+        t=Path(t);(t/"manifest").write_bytes(raw);(t/"signature").write_bytes(sig);(t/"key").write_bytes(read(key,8192))
+        r=subprocess.run(["/usr/bin/openssl","pkeyutl","-verify","-pubin","-inkey",str(t/"key"),"-rawin","-in",str(t/"manifest"),"-sigfile",str(t/"signature")],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=5)
+        require(r.returncode==0,"unauthorized manifest signature")
+    return validate_manifest(m,now)
+def slotname(m,raw):return "slot-"+str(m["sequence"])+"-"+sha(raw)
+def verify_files(slot,m):
+    require(slot.is_dir() and not slot.is_symlink(),"slot missing")
+    found=set()
+    for base,dirs,files in os.walk(slot,followlinks=False):
+        for n in dirs:require(not (Path(base)/n).is_symlink(),"slot symlink")
+        for n in files:
+            f=Path(base)/n;rel=f.relative_to(slot).as_posix()
+            if rel in ("manifest.json","signature.bin"):continue
+            require(rel in m["files"],"extra slot file");v=m["files"][rel];raw=read(f,MAX_FILE)
+            require(len(raw)==v["size"] and sha(raw)==v["sha256"],"slot content mismatch");found.add(rel)
+    require(found==set(m["files"]),"missing slot file")
+def stage(root,raw,sig,bundle,key):
+    m=verify(raw,sig,key);b=m["bundle"];require(len(bundle)==b["size"] and sha(bundle)==b["sha256"],"bundle digest")
+    dest=root/"slots"/slotname(m,raw)
+    if dest.exists():
+        require(read(dest/"manifest.json")==raw and read(dest/"signature.bin")==sig,"slot identity");verify_files(dest,m);return dest
+    require(shutil.disk_usage(root).free>=2*MAX,"disk headroom")
+    with tempfile.TemporaryDirectory(dir=root/"slots",prefix=".stage-") as t:
+        tmp=Path(t)/"payload";tmp.mkdir()
+        with zipfile.ZipFile(io.BytesIO(bundle)) as z:
+            entries=z.infolist();require(len(entries)==len(m["files"]),"archive count")
+            seen=set()
+            for i in entries:
+                name=i.filename;require(name in m["files"] and name not in seen and not i.is_dir() and not i.flag_bits&1,"archive path")
+                mode=(i.external_attr>>16)&0xffff;require(stat.S_IFMT(mode) in (0,stat.S_IFREG),"archive special file")
+                v=m["files"][name];require(i.file_size==v["size"] and 0<i.file_size<=MAX_FILE,"archive size")
+                with z.open(i) as f:content=f.read(v["size"]+1)
+                require(len(content)==v["size"] and sha(content)==v["sha256"],"file digest")
+                path=tmp/name;path.parent.mkdir(parents=True,exist_ok=True);atomic(path,content);seen.add(name)
+            require(seen==set(m["files"]),"archive missing files")
+        atomic(tmp/"manifest.json",raw);atomic(tmp/"signature.bin",sig);verify_files(tmp,m)
+        for b0,dirs,_ in os.walk(tmp,topdown=False):sync(Path(b0))
+        os.rename(tmp,dest);sync(dest.parent)
+    return dest
+def pointer(root,name):
+    p=root/name
+    if not p.exists() and not p.is_symlink():return None
+    require(p.is_symlink(),"pointer type");v=os.readlink(p)
+    require(v.startswith("slots/") and SLOT.fullmatch(v[6:]),"pointer scope")
+    return v[6:]
+def set_pointer(root,name,target):
+    p=root/name
+    if target is None:p.unlink(missing_ok=True);sync(root);return
+    require(SLOT.fullmatch(target) and (root/"slots"/target).is_dir() and not (root/"slots"/target).is_symlink(),"slot target")
+    tmp=root/(".link-"+str(time.time_ns()));tmp.symlink_to("slots/"+target)
+    try:os.replace(tmp,p);sync(root)
+    finally:tmp.unlink(missing_ok=True)
+def installed(root,name,key):
+    require(type(name) is str and SLOT.fullmatch(name),"installed identity");p=root/"slots"/name
+    raw=read(p/"manifest.json",256*1024);m=parse(raw)
+    # Expiration governs *new* activation, not offline use of previously approved bytes.
+    m=verify(raw,read(p/"signature.bin",64),key,now=m["not_before"])
+    require(slotname(m,raw)==name,"installed manifest identity");verify_files(p,m);return p,m
+def ledger(root):
+    a=get(root/"ledger.json",{"high":0,"seen":{},"quarantined":[],"halted":False})
+    require(type(a) is dict and set(a)=={"high","seen","quarantined","halted"} and type(a["high"]) is int and type(a["seen"]) is dict and type(a["quarantined"]) is list and type(a["halted"]) is bool,"ledger schema")
+    return a
+def identify(m,raw):return dict(sequence=m["sequence"],manifest_sha256=sha(raw),commit=m["commit"],tree=m["tree"])
