@@ -36,7 +36,7 @@ rev_hidden=[]
 for n in (40,64):
     a="".join(rng.choice("0123456789abcdef") for _ in range(n))
     b=("1" if a[0]=="0" else "0")+a[1:]
-    for x,y in ((a,a),(a,b),(a[:-1],a[:-1]),(a,a.upper()),("?"*n,"?"*n"),(None,a),(a,None),(a,"bad")):rev_hidden.append(revrow(x,y))
+    for x,y in ((a,a),(a,b),(a[:-1],a[:-1]),(a,a.upper()),("?"*n,"?"*n),(None,a),(a,None),(a,"bad")):rev_hidden.append(revrow(x,y))
 frame_hidden=[]
 for i in range(10):
     s="".join(rng.choice("0123456789ABCDEF") for _ in range(8+i))
