@@ -167,4 +167,39 @@ def channel_policy(root,channel,m):
 def verify_policy(root,key,channel):
     cfg=get(root/"control/install.json")
     require(type(cfg) is dict and cfg["channel"]==channel and cfg["trust_sha256"]==sha(read(key,8192)) and Path(cfg["root"])==root,"installed trust policy")
+def collect(root,key,extra=()):
+    """Called only under the control lock and exclusive work lease.
+    Retain active, rollback, pending, and all quarantined slots. Preserve signed
+    identities of retired healthy slots before removing their reproducible bytes.
+    """
+    l=ledger(root);pending=get(root/"pending.json",{})
+    protect={x for x in (pointer(root,"current"),pointer(root,"previous"),*pending.values(),*l["quarantined"],*extra) if isinstance(x,str) and SLOT.fullmatch(x)}
+    evidence=root/"retired";evidence.mkdir(mode=0o700,exist_ok=True)
+    require(not evidence.is_symlink(),"retention root")
+    removed=[];keep_cache=set()
+    for p in sorted((root/"slots").iterdir()):
+        if not SLOT.fullmatch(p.name):continue
+        require(p.is_dir() and not p.is_symlink(),"retention slot")
+        slot,m=installed(root,p.name,key)
+        if p.name in protect:
+            keep_cache.add(m["bundle"]["sha256"]);continue
+        raw=read(slot/"manifest.json",262144);sig=read(slot/"signature.bin",64)
+        require(len(list(evidence.glob("*.json")))<4096,"retention receipt budget")
+        record(evidence/(p.name+".json"),dict(manifest=base64.b64encode(raw).decode(),signature=base64.b64encode(sig).decode(),retired_at=int(time.time())))
+        # Rename out of the live slot namespace before removing verified bytes.
+        trash=root/"slots"/(".retire-"+p.name);require(not trash.exists() and not trash.is_symlink(),"retirement conflict")
+        os.rename(p,trash);sync(trash.parent);shutil.rmtree(trash);sync(trash.parent);removed.append(p.name)
+    for p in (root/"slots").glob(".retire-slot-*"):
+        name=p.name.removeprefix(".retire-")
+        require(SLOT.fullmatch(name) and name not in protect and (evidence/(name+".json")).is_file() and p.is_dir() and not p.is_symlink(),"interrupted retirement")
+        # Never traverse a symlink or hardlink when cleaning an interrupted slot.
+        for directory,dirs,files in os.walk(p,followlinks=False):
+            for n in dirs:require(not (Path(directory)/n).is_symlink(),"retire symlink")
+            for n in files:read(Path(directory)/n)
+        shutil.rmtree(p);sync(p.parent)
+    for p in (root/"cache").glob("*.zip"):
+        require(HEX.fullmatch(p.stem) and not p.is_symlink(),"cache identity")
+        if p.stem not in keep_cache:
+            require(sha(read(p))==p.stem,"cache integrity");p.unlink();sync(p.parent)
+    return removed
 def identify(m,raw):return dict(sequence=m["sequence"],manifest_sha256=sha(raw),commit=m["commit"],tree=m["tree"])

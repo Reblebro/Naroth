@@ -143,7 +143,11 @@ class Service:
     def poll(self):
         v.verify_policy(self.root,self.key,self.channel)
         if v.ledger(self.root)["halted"]:return self.status("failed",reason="rollback_unverified")
-        if self.recover():return
+        if (self.root/"pending.json").exists():
+            with (self.state/"work.lock").open("a") as lease:
+                try:fcntl.flock(lease,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                except BlockingIOError:return self.status("deferred",reason="recovery_waiting_for_work")
+                if self.recover():return
         old=v.pointer(self.root,"current");v.require(old,"initial installation required")
         if not self.proc or self.proc.poll() is not None:self.start(old)
         else:self.probe(old)
@@ -156,6 +160,10 @@ class Service:
         if name==old:return self.status("healthy",health_verified=True)
         l["high"]=max(l["high"],seq);l["seen"][str(seq)]=ident;v.record(self.root/"ledger.json",l)
         try:
+            with (self.state/"work.lock").open("a") as lease:
+                try:fcntl.flock(lease,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                except BlockingIOError:return self.status("deferred",reason="work_busy",candidate=name)
+                v.collect(self.root,self.key,extra=(name,))
             candidate=self.stage(old,raw,sig,m)
         except (OSError,ValueError,TypeError,KeyError,subprocess.SubprocessError,RuntimeError) as e:return self.status("rejected",reason=type(e).__name__,candidate=name)
         # Cooperative shared lease: only Naroth jobs using this contract are drained.
