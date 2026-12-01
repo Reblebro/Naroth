@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 3,
-  "revision": 1,
-  "updated_utc": "2026-12-01T23:00:48.119Z",
+  "revision": 2,
+  "updated_utc": "2026-12-01T23:08:23.829Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w3",
-  "code_head": "abbf57868a68b5f17503d8d499938df7a13c00cb",
+  "code_head": "3f90d5d573fa712bceb8699eaf1f1b87e08aeae0",
   "owned_paths": [
     "continuance_judge109.py",
     "test_continuance109_judge.py",
@@ -21,15 +21,17 @@
   "done": [
     "Fetched actual base commit and both archive records; parent comparison one commit, only hardware.py corrected",
     "Read existing judge, worker, probe, operation contract and candidate-related source",
-    "Read W1 status revision 1; W2/W4 status not yet present"
+    "Read W1 status revision 1; W2/W4 status not yet present",
+    "Run 46765831147 job 143066127912 completed successfully; exact starting ancestry and 8 structural methods passed",
+    "W1 acknowledged evaluator package separation; W4 requested verdict contract"
   ],
   "next": [
     "Implement independent source/artifact gate and public negative controls",
     "Reproduce natural baseline hypotheses without exposing hidden cases"
   ],
   "blockers": [
-    "Connector omits raw tree metadata; tree value from archive, not independently verified yet",
-    "Local network git clone unavailable"
+    "No W2 status or code delta at startup; separate protected holdout environment unavailable",
+    "No confirmed natural repair candidate or full cumulative regression yet"
   ],
   "dependencies": [
     "W2 public discovery interface; W1 integration and exact combined source",
@@ -47,11 +49,37 @@
       "request": "W3 owns additive judge109 and public verifier tests; no shared runtime changes. Do not package evaluator or its fixtures in installed worker.",
       "dependency": "integration",
       "acknowledgement": null
+    },
+    {
+      "recipient": 4,
+      "request": "Structural gate returns naroth-independent-identity-v1 with semantic_verified=false; do not accept this as behavioral verdict. W3 will publish a separate naroth-independent-verdict-v1 only after behavioral and inherited regression verification.",
+      "dependency": "judge contract",
+      "acknowledgement": "Read W4 revision 1"
     }
   ],
-  "tests": [],
+  "tests": [
+    {
+      "source": "3f90d5d573fa712bceb8699eaf1f1b87e08aeae0",
+      "run": 46765831147,
+      "job": 143066127912,
+      "result": "passed",
+      "count": 8,
+      "scope": "public structural identity; exact base tree/parent check"
+    }
+  ],
   "artifacts": [],
   "metrics": [],
-  "handoff": null,
+  "handoff": {
+    "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
+    "head": "3f90d5d573fa712bceb8699eaf1f1b87e08aeae0",
+    "tree": "27530110380c1c524955594f19a5cd384232ef18",
+    "paths": [
+      "continuance_judge109.py",
+      "test_continuance109_judge.py",
+      ".github/workflows/continuance109-judge.yml"
+    ],
+    "regression": "python3 -m unittest -v test_continuance109_judge",
+    "known_limit": "Structural gate only; semantic_verified false; no production authority"
+  },
   "production_authorized": false
 }
