@@ -22,7 +22,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: python3 -B -m unittest -v test_genesis105 test_autogenesis104 test_synthesis65 test_repair_review22
+      - run: python3 -B -m unittest -v test_genesis105 test_repair_review22
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 63bfbae115016f2ca8e74d416acea7e9a1e19791
+          persist-credentials: false
+          path: historical
+      - run: python3 -B -m unittest -v test_autogenesis104
+        working-directory: historical
       - run: python3 -B -m unittest -v test_synthesis65 test_chat65 test_exploration_chat test_release_updater test_code_gate69 test_project_triage70 test_project_patch71 test_boundary72 test_native_reason81 test_self_evolve97 test_self_develop96 test_selfdev_rollback96 test_seth_code91 test_project_logs44 test_build_report49 test_project_review test_hardware_refactor test_selfdev_supervisor97 test_crash_frames45
   train:
     runs-on: ubuntu-24.04
