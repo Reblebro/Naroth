@@ -9,7 +9,7 @@ def read(path):
 def limit_cpu(affinity,quota):
     if quota:
         try:
-            q,p=quota.split();return max(1,min(affinity,math.ceil(int(q)/int(p)))) if q!='max' else affinity
+            q,p=quota.split();return (max(1, min(affinity, math.ceil(int(q) / int(p)))) if q != 'max' and int(q) > 0 and int(p) > 0 else max(1, affinity))
         except (ValueError,ZeroDivisionError):pass
     return max(1,affinity)
 
