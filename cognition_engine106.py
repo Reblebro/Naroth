@@ -97,14 +97,11 @@ def apply(root,c,plan,allowed):
     # Existing Genesis validates identity, path, source digest, overlap and compilation.
     # Extend its operation vocabulary locally without modifying global runtime permissions.
     # These are exact trusted enumerator outputs, not untrusted generated replacements.
-    original=e.KINDS
-    try:
-        e.KINDS=original+KINDS
-        for path,h in c["scope"].items():need(g.sha(g.read(root,path))==h,"stale project snapshot")
-        edits=e.apply(root,c,[x["operation"] for x in plan["members"]],[x["operation"] for x in allowed])
-        need(set(edits)=={x["operation"]["path"] for x in plan["members"]},"write set")
-        return edits
-    finally:e.KINDS=original
+    for path,h in c["scope"].items():need(g.sha(g.read(root,path))==h,"stale project snapshot")
+    edits=e.apply(root,c,[x["operation"] for x in plan["members"]],[x["operation"] for x in allowed],kinds=e.KINDS+KINDS)
+    need(set(edits)=={x["operation"]["path"] for x in plan["members"]},"write set")
+    return edits
+
 def symptom(rows,obs):
     # Observable mismatch types, not hidden oracle or family labels.
     result=set()

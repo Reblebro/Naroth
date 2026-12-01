@@ -48,13 +48,13 @@ def propose(root,c,graph,use_graph=True):
                         text="if len("+a+") "+cmp+" len("+b+"):\n"+indent+"    raise ValueError('Arity mismatch')\n"+indent+ast.get_source_segment(src,first)
                         out.append(operation(path,src,first,text,"peer-arity" if peer and cmp=="!=" else "arity-guard"))
     return list({o["id"]:o for o in out}.values()),peer
-def apply(root,c,ops,allowed):
+def apply(root,c,ops,allowed,*,kinds=KINDS):
     g.validate(c);g.need(type(ops) is list and 1<=len(ops)<=4,"operation count")
     # Only exact operations emitted by the trusted enumerator are accepted.
     permitted={o["id"]:o for o in allowed};changed={}
     for o in ops:
         g.need(o["id"] in permitted and o==permitted[o["id"]],"operation identity")
-        g.need(o["path"] in c["scope"] and o["source_sha256"]==c["scope"][o["path"]] and o["kind"] in KINDS,"operation scope")
+        g.need(o["path"] in c["scope"] and o["source_sha256"]==c["scope"][o["path"]] and o["kind"] in kinds,"operation scope")
         changed.setdefault(o["path"],[]).append(o)
     result={}
     for path,items in changed.items():
