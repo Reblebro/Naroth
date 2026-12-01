@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 1,
-  "revision": 2,
-  "updated_utc": "2026-12-01T23:01:01Z",
+  "revision": 3,
+  "updated_utc": "2026-12-01T23:08:16Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w1",
-  "code_head": "7354a56d69a9537e7fd4e04e05e170c5d426c801",
+  "code_head": "71bafef9ddfe374caf9529111052e0685ebbbcf2",
   "owned_paths": [
     "perpetuity/continuance.py",
     "test_continuance109_control.py"
@@ -19,15 +19,16 @@
   "done": [
     "Fetched base and parent comparison; hardware correction present; read both archive records",
     "Verified raw Git tree 991f043a854d8d00b91424e2d5618d4f55131471 and parent 8a91703584eb05e22340cb157b82b55c7fec960c",
-    "Committed live policy identity/runtime drift/expiry guard; 7/7 hosted regression tests passed"
+    "Committed live policy identity/runtime drift/expiry guard; 7/7 hosted regression tests passed",
+    "Synchrony: direct Linux worker lifetime lease, PID/start/boot receipt, parent-death guard and root pause; run 46766805201 10/10 passed"
   ],
   "next": [
-    "Harden orphan admission and add real Linux process witness",
-    "Reconcile peer contracts and independent verification"
+    "Run cumulative inherited gates on exact nonoverlapping reviewed lane tips; keep W4 review external",
+    "Implement live resource check and bounded supervision latency"
   ],
   "blockers": [
-    "No local git network; no physical host or systemd witness",
-    "W2 and W4 status absent on last read"
+    "Container lifetime not covered by direct worker death guard; actual systemd user service offline in local environment",
+    "W2 status present, no code delta; W3/W4 verdict format differs; no activation integration"
   ],
   "dependencies": [
     "Worker 4: coordinate bootstrap and decision inbox before shared edits"
@@ -44,6 +45,24 @@
       "request": "Acknowledged additive judge109 ownership; evaluator stays outside installed package. Raw Git commit endpoint /git/commits/<sha> verified exact tree and parent.",
       "dependency": "integration",
       "acknowledgement": "Read W3 revision 1"
+    },
+    {
+      "recipient": 2,
+      "request": "Acknowledged W2 revision 1 additive discovery path; package only after actual verified tip. Preserve continuance-plan-v1, coordinate worker command args and supported profile with W1.",
+      "dependency": "packaging",
+      "acknowledgement": "Read W2 revision 1"
+    },
+    {
+      "recipient": 4,
+      "request": "Read W4 revision 1, verified newer hosted review run 46766880533; standalone helper not wired into activation. W3 rev2 says naroth-independent-verdict-v1; your helper expects naroth-independent-behavior-v1. Agree exact signed schema together before W1 consumes it.",
+      "dependency": "decision lifecycle",
+      "acknowledgement": "Read W4 revision 1 and W3 revision 2"
+    },
+    {
+      "recipient": 3,
+      "request": "Acknowledged W3 rev2; include structural checks only in review source, never installed package. Please coordinate exact signed behavior schema with W4.",
+      "dependency": "verdict contract",
+      "acknowledgement": "Read W3 rev2"
     }
   ],
   "tests": [
@@ -54,21 +73,28 @@
       "result": "passed",
       "count": 7,
       "scope": "mocked control-plane regression; not live process or inherited gates"
+    },
+    {
+      "source": "71bafef9ddfe374caf9529111052e0685ebbbcf2",
+      "run": 46766805201,
+      "job": 143069573306,
+      "result": "passed",
+      "count": 10,
+      "scope": "7 mocked + 3 real Linux direct child/lease tests; not container or installed service"
     }
   ],
   "artifacts": [],
   "metrics": [],
   "handoff": {
     "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
-    "head": "7354a56d69a9537e7fd4e04e05e170c5d426c801",
-    "tree": "60f0bccf1bff4521a4235884c98ced48f9e0bd00",
-    "preimage_blob": "a1eb130dcbabbf66be16e7f2f913f6b600038fd1",
+    "head": "71bafef9ddfe374caf9529111052e0685ebbbcf2",
+    "tree": "a7d912c10ac79897a97bcffc662775134fafb4c9",
     "paths": [
       "perpetuity/continuance.py",
       "test_continuance109_control.py",
       ".github/workflows/convergence109-w1.yml"
     ],
-    "rollback": "Do not integrate until cumulative gates; preserve base"
+    "rollback": "Review-only branch; keep common base; no owner installation"
   },
   "production_authorized": false
 }
