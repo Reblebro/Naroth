@@ -8,6 +8,11 @@ class EvolutionTests(unittest.TestCase):
         options=list(e.mutations(src,p.BY_ID["python-traceback"]))
         self.assertGreaterEqual(len(options),3)
         self.assertTrue(any("(?!\\\\w)" in s for _,s in options))
+    def test_missing_regex_boundary(self):
+        src="import re\nPANIC = re.compile(r'panic[:!]')\n"
+        opts=list(e.mutations(src,p.BY_ID["panic-punctuation"]))
+        self.assertGreaterEqual(len(opts),3)
+        self.assertTrue(all(s!=src for _,s in opts))
     def test_mutation_membership(self):
         src="def classify(message,kind):\n    s=message.lower()\n    if 'cannot open include file' in s: return 'missing_file'\n"
         opts=list(e.mutations(src,p.BY_ID["compiler-source-file"]))

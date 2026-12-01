@@ -1,5 +1,7 @@
 """Trusted runner copied outside the candidate view for each test."""
-import importlib,json,sys,unittest
+import importlib,json,os,sys,unittest
+# Docker multiplexes stdout and stderr; use one stream so the receipt is atomic.
+os.dup2(1,2)
 from pathlib import Path
 sys.path.insert(0,"/work")
 sys.path.insert(0,"/checks")

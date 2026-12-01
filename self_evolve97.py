@@ -25,7 +25,9 @@ def source_file(root,path):
     p=code.safe_path(root,path)
     raw,text=code.read_text(p);return raw,text
 
-def run_probe(root,image,probe=None,hidden=False):
+def run_probe(root,image,probe=None,hidden=False,deadline=None):
+    if deadline is not None and time.monotonic()>=deadline:
+        return dict(status="budget_exhausted",probe=probe.id if probe else "existing-regression",partition="heldout" if hidden else "public")
     # Only explicitly selected modules are visible to candidate execution.
     # Neither Git history, controller, nor nonselected tests are mounted.
     with tempfile.TemporaryDirectory(prefix="seth-probe97-") as tmp:
@@ -39,20 +41,25 @@ def run_probe(root,image,probe=None,hidden=False):
         else:config=dict(regression=False,rows=probe.hidden if hidden else probe.public)
         d.atomic(checks/"cases.json",config)
         (checks/"cases.json").chmod(0o644)
-        r=d.sandbox(view,checks,"regression",image)
+        budget=lambda:60 if deadline is None else max(1,min(60,int(deadline-time.monotonic())))
+        r=d.sandbox(view,checks,"regression",image,timeout=budget())
+        # Retry infrastructure failures once, never retry a valid failed assertion.
+        if r["status"]=="unavailable" and (deadline is None or time.monotonic()+5<deadline):
+            r=d.sandbox(view,checks,"regression",image,timeout=budget())
+            r["infrastructure_retry"]=True
         r["probe"]=probe.id if probe else "existing-regression"
         r["partition"]="heldout" if hidden else "public"
         r["harness_sha256"]=d.digest((checks/"probe.py").read_bytes())
         r["cases_sha256"]=d.digest((checks/"cases.json").read_bytes())
         return r
 
-def observe(root,image):
-    out={"regression":run_probe(root,image),"public":{},"heldout":{},"source":{}}
+def observe(root,image,deadline=None):
+    out={"regression":run_probe(root,image,deadline=deadline),"public":{},"heldout":{},"source":{}}
     for p in policy.PROBES:
         raw,text=source_file(root,p.path)
         out["source"][p.path]=d.digest(raw)
-        out["public"][p.id]=run_probe(root,image,p)
-        out["heldout"][p.id]=run_probe(root,image,p,True)
+        out["public"][p.id]=run_probe(root,image,p,deadline=deadline)
+        out["heldout"][p.id]=run_probe(root,image,p,True,deadline)
     return out
 
 def all_results(obs):
@@ -108,12 +115,13 @@ def mutations(text,p):
             if type(node) is not ast.Constant or type(node.value) is not str:continue
             original=node.value
             # Explore alternative right-edge assertions. Keep left edge unchanged.
-            if original.endswith(r"\b"):
-                for tail in (r"(?!\w)","",r"(?=\s|$)",r"(?=\W|$)"):
-                    revised=original[:-2]+tail
-                    try:re.compile(revised)
-                    except re.error:continue
-                    out.append((tail or "remove-right-boundary",rewrite(text,node,repr(revised))))
+            stem=original[:-2] if original.endswith(r"\b") else original
+            for tail in (r"(?!\w)","",r"(?=\s|$)",r"(?=\W|$)",r"\b"):
+                revised=stem+tail
+                if revised==original:continue
+                try:re.compile(revised)
+                except re.error:continue
+                out.append((tail or "remove-right-boundary",rewrite(text,node,repr(revised))))
     elif p.strategy=="membership-extension":
         # Infer one-token phrase alternatives from positive public diagnostics.
         # Preserve the existing match and propose the observed variant as an OR.
@@ -242,8 +250,9 @@ def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline):
         harness_sha256=d.digest(HARNESS.read_bytes()),policy_sha256=d.digest(Path(policy.__file__).read_bytes()),image=image)
     d.atomic(state/"active.json",dict(id=ident,baseline=head,started=int(time.time()),backend=engine))
     try:
-        before=observe(base,image);report["observation"]=before
-        if any(x["status"] not in ("passed","failed") for x in all_results(before)):report["status"]="infrastructure_unavailable"
+        before=observe(base,image,deadline);report["observation"]=before
+        if any(x["status"]=="budget_exhausted" for x in all_results(before)):report["status"]="budget_exhausted"
+        elif any(x["status"] not in ("passed","failed") for x in all_results(before)):report["status"]="infrastructure_unavailable"
         elif before["regression"]["status"]!="passed":report["status"]="baseline_regression"
         else:
             findings=discover(before,records);report["discoveries"]=findings
@@ -256,22 +265,22 @@ def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline):
                 d.atomic(state/"active.json",dict(id=ident,baseline=head,target=p.id,source_sha256=chosen["source_sha256"],started=int(time.time()),backend=engine))
                 with tempfile.TemporaryDirectory(prefix="seth-candidates97-") as tmp:
                     tmp=Path(tmp);accepted=[]
-                    for i,(strategy,patch) in enumerate(candidates(base,p,image,folder,engine,model,seconds,rounds)):
+                    for i,(strategy,patch) in enumerate(candidates(base,p,image,folder,engine,model,max(1,min(seconds,int(deadline-time.monotonic()))),rounds)):
                         if i>=MAX_CANDIDATES or time.monotonic()>=deadline:break
                         work=tmp/f"c{i}";d.make_clone(base,work)
                         attempt=dict(index=i,strategy=strategy,patch_sha256=d.digest(patch),status="error")
                         try:
                             apply(work,p,patch)
-                            public=run_probe(work,image,p);attempt["public"]=public
+                            public=run_probe(work,image,p,deadline=deadline);attempt["public"]=public
                             if public["status"]=="passed":
                                 # Evaluate every passing candidate on separate cases and
                                 # all accumulated regressions, then compare verified ones.
-                                after=observe(work,image);attempt["evaluation"]=after
+                                after=observe(work,image,deadline);attempt["evaluation"]=after
                                 attempt["status"]=compare(before,after,p.id)
                                 if attempt["status"]=="verified_candidate":
                                     passes=sum(x["status"]=="passed" for x in all_results(after))
                                     accepted.append(((-passes,len(patch),i),work,patch,attempt))
-                            else:attempt["status"]="rejected"
+                            else:attempt["status"]="rejected" if public["status"]=="failed" else "infrastructure_unavailable"
                         except (OSError,ValueError,TypeError,SyntaxError,subprocess.SubprocessError) as e:attempt.update(status="error",error=code.clip(str(e),1000))
                         report["candidates"].append(attempt)
                         d.atomic(folder/"progress.json",report)
@@ -279,7 +288,10 @@ def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline):
                         _,work,patch,attempt=min(accepted,key=lambda x:x[0])
                         report["selected_candidate"]=attempt["index"];report["evaluation"]=attempt["evaluation"]
                         promote(base,work,state,folder,report,patch)
-                    else:report["status"]="rejected" if report["candidates"] else "model_unavailable" if engine=="ollama" else "no_candidate"
+                    else:
+                        if time.monotonic()>=deadline:report["status"]="budget_exhausted"
+                        elif any(x["status"]=="infrastructure_unavailable" for x in report["candidates"]):report["status"]="infrastructure_unavailable"
+                        else:report["status"]="rejected" if report["candidates"] else "model_unavailable" if engine=="ollama" else "no_candidate"
     except (OSError,ValueError,KeyError,TypeError,SyntaxError,subprocess.SubprocessError) as e:
         report.update(status="error",error=code.clip(str(e),1000))
         if (state/"pending-promotion.json").exists():raise
@@ -322,10 +334,14 @@ def main():
         base=state/"experimental-repo";origin_path=state/"origin.json"
         if not base.exists():
             old,dirty=d.make_clone(source,base);d.atomic(origin_path,dict(source=str(source),commit=old,policy=VERSION,source_was_dirty=dirty))
+        if base.is_symlink() or (base/".git").is_symlink() or not (base/".git").is_dir():raise ValueError("invalid experimental clone")
         origin=d.load(origin_path)
         if origin["source"]!=str(source) or origin["policy"]!=VERSION or d.git(base,"remote") or not d.clean(base):raise ValueError("persistent state mismatch")
         if d.git(base,"merge-base",origin["commit"],d.oid(base))!=origin["commit"]:raise ValueError("unexpected experimental ancestry")
         resume(base,state)
+        last=d.load(state/"last.json") if (state/"last.json").exists() else None
+        expected=(last.get("next_baseline") or last.get("baseline")) if last else origin["commit"]
+        if expected!=d.oid(base):raise ValueError("experimental head not bound to last receipt")
         if a.rollback_experiment:return d.rollback(base,state,a.rollback_experiment)
         try:image=d.image_id()
         except (OSError,ValueError,subprocess.SubprocessError) as e:
@@ -337,10 +353,10 @@ def main():
                 if time.monotonic()>=deadline or sum(x.stat().st_size for x in (state/"runs").rglob("*") if x.is_file())>MAX_STATE:break
                 result=cycle(base,state,image,a.engine,a.model,a.agent_seconds,a.rounds,a.backoff,deadline);reports.append(result)
                 if result["status"] in ("no_eligible_opportunity","no_reproduced_public_defect","infrastructure_unavailable","baseline_regression","error","budget_exhausted"):break
-        audit=observe(base,image)
+        audit=observe(base,image,deadline)
         summary=dict(format="seth-development-status-v2",cycles=len(reports),verified=sum(r["status"]=="verified_candidate" for r in reports),
             targets=[r.get("target") for r in reports],statuses=[r["status"] for r in reports],initial_source=origin["commit"],
-            experimental_head=d.oid(base),audit=audit,backend=a.engine,production_activated=False,overall_intelligence="not measured",
+            experimental_head=d.oid(base),current_source=d.oid(source),source_advanced=d.oid(source)!=origin["commit"],audit=audit,backend=a.engine,production_activated=False,overall_intelligence="not measured",
             all_probes_passed=all(x["status"]=="passed" for x in all_results(audit)))
         d.atomic(state/"summary.json",summary);print("SUMMARY97",d.canonical({k:v for k,v in summary.items() if k!="audit"}),flush=True)
         return 0 if summary["all_probes_passed"] else 2
