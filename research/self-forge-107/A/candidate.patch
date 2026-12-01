@@ -1,0 +1,30 @@
+diff --git a/activity_monitor.py b/activity_monitor.py
+index e8f7eb2..a439866 100644
+--- a/activity_monitor.py
++++ b/activity_monitor.py
+@@ -3,6 +3,7 @@
+ No remote requests, source edits, model calls, or command execution.
+ Collector and viewer are separate so closing the window does not stop history.
+ """
++import contextlib
+ import argparse
+ import hashlib
+ import json
+@@ -73,7 +74,7 @@ def collect(folder, path, now=None):
+     now = int(time.time() if now is None else now)
+     bucket = now // INTERVAL * INTERVAL
+     current = snapshot(folder)
+-    with connect(path) as db:
++    with contextlib.closing(connect(path)) as db, db:
+         db.execute('BEGIN IMMEDIATE')
+         prev = db.execute('SELECT snapshot FROM slots WHERE last_seen <= ? ORDER BY last_seen DESC LIMIT 1', (now,)).fetchone()
+         old = json.loads(prev[0]) if prev else None
+@@ -91,7 +92,7 @@ def collect(folder, path, now=None):
+ 
+ 
+ def history(path):
+-    with connect(path) as db:
++    with contextlib.closing(connect(path)) as db, db:
+         return db.execute('SELECT bucket, samples, changes, snapshot, last_seen FROM slots ORDER BY bucket DESC LIMIT ?', (KEEP,)).fetchall()
+ 
+ 

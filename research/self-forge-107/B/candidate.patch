@@ -1,0 +1,27 @@
+diff --git a/perpetuity/runtime.py b/perpetuity/runtime.py
+index 98a3755..a5cec6e 100644
+--- a/perpetuity/runtime.py
++++ b/perpetuity/runtime.py
+@@ -2,6 +2,7 @@
+ No external inference and no model downloads. A bounded completion CLI is
+ available under the same verified slot; existing desktop adapters are separate.
+ """
++import contextlib
+ import argparse,hashlib,io,json,os,re,sqlite3,stat,sys
+ from pathlib import Path
+ def load_model(path):
+@@ -32,12 +33,12 @@ def main():
+         if net is None or not 1<=a.tokens<=64 or not 0<len(a.prompt.encode())<=4096 or len(a.prompt.encode())+a.tokens+1>net.config["context"]:raise ValueError("completion bounds")
+         print(json.dumps(dict(answer=net.generate_baseline(a.prompt,a.tokens),**health)));return
+     if a.preflight:
+-        with sqlite3.connect(":memory:") as db:
++        with contextlib.closing(sqlite3.connect(":memory:")) as db, db:
+             db.execute("create table health(value integer)");db.execute("insert into health values(42)");assert db.execute("select value from health").fetchone()[0]==42
+         print(json.dumps(dict(protocol=1,source=source,ready=True,**(health if net is not None else {}))));return
+     a.state.mkdir(exist_ok=True)
+     # Real process responsiveness and transaction health in a dedicated DB.
+-    with sqlite3.connect(a.state/"perpetuity-health.sqlite") as db:
++    with contextlib.closing(sqlite3.connect(a.state/"perpetuity-health.sqlite")) as db, db:
+         db.execute("create table if not exists health(id integer primary key, nonce text)");db.commit()
+         for line in sys.stdin:
+             try:
