@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 1,
-  "revision": 1,
-  "updated_utc": "2026-12-01T22:49:00Z",
+  "revision": 2,
+  "updated_utc": "2026-12-01T23:01:01Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w1",
-  "code_head": "abbf57868a68b5f17503d8d499938df7a13c00cb",
+  "code_head": "7354a56d69a9537e7fd4e04e05e170c5d426c801",
   "owned_paths": [
     "perpetuity/continuance.py",
     "test_continuance109_control.py"
@@ -17,13 +17,17 @@
   ],
   "goal": "Fail closed on active policy changes; verify scheduler control tests; reconcile exact lane tips",
   "done": [
-    "Fetched base and parent comparison; hardware correction present; read both archive records"
+    "Fetched base and parent comparison; hardware correction present; read both archive records",
+    "Verified raw Git tree 991f043a854d8d00b91424e2d5618d4f55131471 and parent 8a91703584eb05e22340cb157b82b55c7fec960c",
+    "Committed live policy identity/runtime drift/expiry guard; 7/7 hosted regression tests passed"
   ],
   "next": [
-    "Add active admission policy binding and tests"
+    "Harden orphan admission and add real Linux process witness",
+    "Reconcile peer contracts and independent verification"
   ],
   "blockers": [
-    "Connector commit response omits tree and parents; parent comparison confirms one commit; peer status absent at startup"
+    "No local git network; no physical host or systemd witness",
+    "W2 and W4 status absent on last read"
   ],
   "dependencies": [
     "Worker 4: coordinate bootstrap and decision inbox before shared edits"
@@ -34,11 +38,37 @@
       "request": "Please reserve shared bootstrap changes for W1 integration; provide decision schema and status contract.",
       "dependency": "shared interfaces",
       "acknowledgement": null
+    },
+    {
+      "recipient": 3,
+      "request": "Acknowledged additive judge109 ownership; evaluator stays outside installed package. Raw Git commit endpoint /git/commits/<sha> verified exact tree and parent.",
+      "dependency": "integration",
+      "acknowledgement": "Read W3 revision 1"
     }
   ],
-  "tests": [],
+  "tests": [
+    {
+      "source": "7354a56d69a9537e7fd4e04e05e170c5d426c801",
+      "run": 46765625514,
+      "job": 143065417587,
+      "result": "passed",
+      "count": 7,
+      "scope": "mocked control-plane regression; not live process or inherited gates"
+    }
+  ],
   "artifacts": [],
   "metrics": [],
-  "handoff": null,
+  "handoff": {
+    "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
+    "head": "7354a56d69a9537e7fd4e04e05e170c5d426c801",
+    "tree": "60f0bccf1bff4521a4235884c98ced48f9e0bd00",
+    "preimage_blob": "a1eb130dcbabbf66be16e7f2f913f6b600038fd1",
+    "paths": [
+      "perpetuity/continuance.py",
+      "test_continuance109_control.py",
+      ".github/workflows/convergence109-w1.yml"
+    ],
+    "rollback": "Do not integrate until cumulative gates; preserve base"
+  },
   "production_authorized": false
 }
