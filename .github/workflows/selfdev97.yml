@@ -21,6 +21,8 @@ jobs:
   chain:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -55,7 +57,9 @@ jobs:
           print("CHAIN",json.dumps(dict(targets=chain,verified=len(accepted),source=origin,experimental=cursor,all_probes_passed=True)))
           PY
       - name: Recreate cumulative candidate on review branch
-        run: python3 selfdev_review97.py --repo "$GITHUB_WORKSPACE" --state "$RUNNER_TEMP/evolve97" --dest "$RUNNER_TEMP/review97"
+        run: |
+          git status --porcelain --untracked-files=all
+          python3 selfdev_review97.py --repo "$GITHUB_WORKSPACE" --state "$RUNNER_TEMP/evolve97" --dest "$RUNNER_TEMP/review97"
       - name: Evidence and review-only artifacts
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
