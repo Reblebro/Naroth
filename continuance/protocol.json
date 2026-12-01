@@ -1,0 +1,63 @@
+{
+  "format": "continuance-108-v1",
+  "base": "6d09019e9f808c05a406972bc8104c1d1d0305ce",
+  "tree": "58ebfc0efaae9ec684a3f718008b3ded7c051240",
+  "archive": "19e9b183f032c2c662d8268f1dfb1ae674ea872c",
+  "scope": [
+    "hardware.py"
+  ],
+  "goal": "CPU and memory inventory must maintain exact integer resource bounds for valid Linux numeric fields",
+  "public": [
+    {
+      "api": "limit_cpu",
+      "args": [
+        8,
+        "9007199254740993 9007199254740992"
+      ],
+      "expected": 2
+    },
+    {
+      "api": "limit_cpu",
+      "args": [
+        4,
+        "150000 100000"
+      ],
+      "expected": 2
+    },
+    {
+      "api": "limit_cpu",
+      "args": [
+        4,
+        "max 100000"
+      ],
+      "expected": 4
+    },
+    {
+      "api": "limit_cpu",
+      "args": [
+        4,
+        "-1 100000"
+      ],
+      "expected": 4
+    },
+    {
+      "api": "limit_cpu",
+      "args": [
+        4,
+        "1000 0"
+      ],
+      "expected": 4
+    },
+    {
+      "api": "memory_values",
+      "args": [
+        "MemTotal: 1024 kB\nMemAvailable: 512 kB"
+      ],
+      "expected": {
+        "MemTotal": 1048576,
+        "MemAvailable": 524288
+      }
+    }
+  ],
+  "scope_note": "Fresh narrow integer precision hypothesis on actual cumulative source; no claim of broad discovery. Hidden cases separately frozen; no production activation."
+}

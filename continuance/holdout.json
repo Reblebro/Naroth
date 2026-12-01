@@ -1,0 +1,84 @@
+[
+  {
+    "api": "limit_cpu",
+    "args": [
+      16,
+      "9223372036854775807 4611686018427387903"
+    ],
+    "expected": 3
+  },
+  {
+    "api": "limit_cpu",
+    "args": [
+      8,
+      "9007199254740995 9007199254740994"
+    ],
+    "expected": 2
+  },
+  {
+    "api": "limit_cpu",
+    "args": [
+      1,
+      "9223372036854775807 1"
+    ],
+    "expected": 1
+  },
+  {
+    "api": "limit_cpu",
+    "args": [
+      7,
+      "600000 100000"
+    ],
+    "expected": 6
+  },
+  {
+    "api": "limit_cpu",
+    "args": [
+      7,
+      "600001 100000"
+    ],
+    "expected": 7
+  },
+  {
+    "api": "limit_cpu",
+    "args": [
+      7,
+      "invalid"
+    ],
+    "expected": 7
+  },
+  {
+    "api": "limit_cpu",
+    "args": [
+      7,
+      "100 0"
+    ],
+    "expected": 7
+  },
+  {
+    "api": "limit_cpu",
+    "args": [
+      7,
+      "0 100"
+    ],
+    "expected": 7
+  },
+  {
+    "api": "limit_cpu",
+    "args": [
+      7,
+      "max 100"
+    ],
+    "expected": 7
+  },
+  {
+    "api": "memory_values",
+    "args": [
+      "MemTotal: 1 kB\nMemAvailable: 0 kB"
+    ],
+    "expected": {
+      "MemTotal": 1024,
+      "MemAvailable": 0
+    }
+  }
+]
