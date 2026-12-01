@@ -2,6 +2,7 @@
 import importlib,json,sys,unittest
 from pathlib import Path
 sys.path.insert(0,"/work")
+sys.path.insert(0,"/checks")
 CONFIG=json.loads((Path(__file__).parent/"cases.json").read_text())
 class Cases(unittest.TestCase):
     def test_first(self):self.check(CONFIG["rows"][::2])

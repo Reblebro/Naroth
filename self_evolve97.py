@@ -38,6 +38,7 @@ def run_probe(root,image,probe=None,hidden=False):
             config=dict(regression=True,rows=[])
         else:config=dict(regression=False,rows=probe.hidden if hidden else probe.public)
         d.atomic(checks/"cases.json",config)
+        (checks/"cases.json").chmod(0o644)
         r=d.sandbox(view,checks,"regression",image)
         r["probe"]=probe.id if probe else "existing-regression"
         r["partition"]="heldout" if hidden else "public"

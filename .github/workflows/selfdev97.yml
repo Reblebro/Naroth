@@ -13,7 +13,7 @@ permissions:
   contents: read
 concurrency:
   group: seth-selfdev97
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   chain:
     runs-on: ubuntu-24.04
