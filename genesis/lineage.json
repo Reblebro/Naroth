@@ -1,0 +1,25 @@
+{
+  "format": "naroth-genesis-lineage-v1",
+  "main": "6fc3affb740b849e1adc4ebc00d7cca4fde69577",
+  "common": "63bfbae115016f2ca8e74d416acea7e9a1e19791",
+  "controls": "abe849d69d02d85bdc1d3ab9082c9996970b51d9",
+  "lifecycle": "b7f5dc7304001acec14a3bba0bb16d482d366a10",
+  "research": "94aed1293fcc8491dc4a9ad21f25768238d8cf3f",
+  "research_policy": "independent research; not merged or activated",
+  "preferred_model": "814bc35a930cf583de601eff0efaf2fa3bd6269e8aad75352eb926f5e0e40707",
+  "owner_activated": false,
+  "imported": [
+    {
+      "path": ".github/workflows/autogenesis-update.yml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "72976982b3fc4b31a419bf97a9e3cd085354e174"
+    },
+    {
+      "path": "perpetuity/autogenesis_update104.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c775c7051010a8f3eb96bba70ff6527697b38dfe"
+    }
+  ]
+}
