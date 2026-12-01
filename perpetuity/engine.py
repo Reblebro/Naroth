@@ -66,7 +66,7 @@ def fixture_bytes(m):
     a=meta("actions/artifacts/"+str(asset))
     need(a["id"]==asset and a["name"]==d["name"] and a["expired"] is False and a["digest"]=="sha256:"+d["archive_sha256"] and a["size_in_bytes"]==d["archive_size"],"fixture asset identity")
     w=a["workflow_run"];need(w["id"]==d["run_id"] and w["head_sha"]==m["commit"],"fixture run identity")
-    raw=fetch("actions/artifacts/"+str(asset)+"/zip",d["archive_size"],"application/octet-stream")
+    raw=fetch("actions/artifacts/"+str(asset)+"/zip",d["archive_size"],"application/vnd.github+json")
     need(len(raw)==d["archive_size"] and sha(raw)==d["archive_sha256"],"fixture archive digest")
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         need(z.namelist()==["bundle.zip"] and z.getinfo("bundle.zip").file_size==b["size"],"fixture archive shape")

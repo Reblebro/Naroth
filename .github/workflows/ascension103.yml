@@ -1,7 +1,7 @@
 name: Ascension GitHub delivery acceptance
 on:
   push:
-    branches: [review/ascension-103]
+    branches: [review/ascension-103, review/ascension-integrated]
     paths: ['perpetuity/**','.github/workflows/ascension103.yml']
   workflow_dispatch:
 permissions:
@@ -83,3 +83,17 @@ jobs:
           if systemctl --user show-environment >/dev/null 2>&1; then echo USER_MANAGER_AVAILABLE; else echo USER_MANAGER_UNAVAILABLE; fi
           python3 --version
           openssl version
+  systemd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          if systemctl --user show-environment >/dev/null 2>&1; then
+            PYTHONPATH=perpetuity python3 -B -m unittest -v ascension_systemd_test
+          else
+            echo USER_MANAGER_UNAVAILABLE
+            exit 78
+          fi

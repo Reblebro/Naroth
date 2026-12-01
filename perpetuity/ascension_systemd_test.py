@@ -16,7 +16,7 @@ class UnitTest(Integration):
             a=self.healthy(1);pid=sysctl("show",unit,"-p","MainPID","--value");self.assertGreater(int(pid),1)
             self.publish(self.b);b=self.healthy(2);self.assertNotEqual(a["process"]["pid"],b["process"]["pid"])
             self.assertEqual(sysctl("show",unit,"-p","MainPID","--value"),pid)
-            sysctl("restart",unit);c=self.healthy(2)
+            sysctl("restart",unit);c=self.wait(lambda r:r["phase"]=="healthy" and r["active"].startswith("slot-2-") and r["process"] and r["process"]["pid"]!=b["process"]["pid"])
             self.assertNotEqual(sysctl("show",unit,"-p","MainPID","--value"),pid)
             self.assertNotEqual(c["process"]["pid"],b["process"]["pid"])
             print("SYSTEMD_WITNESS",dict(unit=unit,supervisor=pid,old_child=a["process"]["pid"],new_child=b["process"]["pid"],restarted_child=c["process"]["pid"]))
