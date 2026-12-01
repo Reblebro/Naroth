@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "session": "naroth-convergence-01",
+  "worker": 1,
+  "revision": 1,
+  "updated_utc": "2026-12-01T22:49:00Z",
+  "state": "working",
+  "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
+  "code_branch": "swarm/naroth-convergence-01/w1",
+  "code_head": "abbf57868a68b5f17503d8d499938df7a13c00cb",
+  "owned_paths": [
+    "perpetuity/continuance.py",
+    "test_continuance109_control.py"
+  ],
+  "owned_symbols": [
+    "Development"
+  ],
+  "goal": "Fail closed on active policy changes; verify scheduler control tests; reconcile exact lane tips",
+  "done": [
+    "Fetched base and parent comparison; hardware correction present; read both archive records"
+  ],
+  "next": [
+    "Add active admission policy binding and tests"
+  ],
+  "blockers": [
+    "Connector commit response omits tree and parents; parent comparison confirms one commit; peer status absent at startup"
+  ],
+  "dependencies": [
+    "Worker 4: coordinate bootstrap and decision inbox before shared edits"
+  ],
+  "messages": [
+    {
+      "recipient": 4,
+      "request": "Please reserve shared bootstrap changes for W1 integration; provide decision schema and status contract.",
+      "dependency": "shared interfaces",
+      "acknowledgement": null
+    }
+  ],
+  "tests": [],
+  "artifacts": [],
+  "metrics": [],
+  "handoff": null,
+  "production_authorized": false
+}
