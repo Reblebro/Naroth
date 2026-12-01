@@ -1,0 +1,3625 @@
+{
+  "id": "naroth-praxis-reserve-v4",
+  "seed": 1000701,
+  "scope": "native forced-choice proxy, 6 equally weighted domains; independent constructive supplement",
+  "domains": [
+    "quantitative",
+    "logic",
+    "reading",
+    "retrieval",
+    "code",
+    "planning"
+  ],
+  "rows": [
+    {
+      "id": "quantitative-0",
+      "domain": "quantitative",
+      "family": 0,
+      "prompt": "A 28 m wire is cut into two equal halves. Add 2 m to one half. Length?\nA)17 B)16 C)15 D)30\nAnswer:",
+      "options": [
+        "17",
+        "16",
+        "15",
+        "30"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "quantitative-1",
+      "domain": "quantitative",
+      "family": 0,
+      "prompt": "A 32 m wire is cut into two equal halves. Add 3 m to one half. Length?\nA)35 B)20 C)19 D)18\nAnswer:",
+      "options": [
+        "35",
+        "20",
+        "19",
+        "18"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "quantitative-2",
+      "domain": "quantitative",
+      "family": 0,
+      "prompt": "A 34 m wire is cut into two equal halves. Add 4 m to one half. Length?\nA)20 B)21 C)38 D)22\nAnswer:",
+      "options": [
+        "20",
+        "21",
+        "38",
+        "22"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "quantitative-3",
+      "domain": "quantitative",
+      "family": 0,
+      "prompt": "A 38 m wire is cut into two equal halves. Add 5 m to one half. Length?\nA)23 B)24 C)25 D)43\nAnswer:",
+      "options": [
+        "23",
+        "24",
+        "25",
+        "43"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "quantitative-4",
+      "domain": "quantitative",
+      "family": 0,
+      "prompt": "A 40 m wire is cut into two equal halves. Add 6 m to one half. Length?\nA)27 B)46 C)25 D)26\nAnswer:",
+      "options": [
+        "27",
+        "46",
+        "25",
+        "26"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "quantitative-5",
+      "domain": "quantitative",
+      "family": 0,
+      "prompt": "A 44 m wire is cut into two equal halves. Add 7 m to one half. Length?\nA)28 B)51 C)30 D)29\nAnswer:",
+      "options": [
+        "28",
+        "51",
+        "30",
+        "29"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "quantitative-6",
+      "domain": "quantitative",
+      "family": 0,
+      "prompt": "A 46 m wire is cut into two equal halves. Add 8 m to one half. Length?\nA)31 B)54 C)32 D)30\nAnswer:",
+      "options": [
+        "31",
+        "54",
+        "32",
+        "30"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "quantitative-7",
+      "domain": "quantitative",
+      "family": 0,
+      "prompt": "A 50 m wire is cut into two equal halves. Add 9 m to one half. Length?\nA)33 B)35 C)34 D)59\nAnswer:",
+      "options": [
+        "33",
+        "35",
+        "34",
+        "59"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "quantitative-8",
+      "domain": "quantitative",
+      "family": 1,
+      "prompt": "Start 28, take away 2, then triple. Result?\nA)82 B)26 C)86 D)78\nAnswer:",
+      "options": [
+        "82",
+        "26",
+        "86",
+        "78"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "quantitative-9",
+      "domain": "quantitative",
+      "family": 1,
+      "prompt": "Start 31, take away 3, then triple. Result?\nA)96 B)28 C)84 D)90\nAnswer:",
+      "options": [
+        "96",
+        "28",
+        "84",
+        "90"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "quantitative-10",
+      "domain": "quantitative",
+      "family": 1,
+      "prompt": "Start 34, take away 4, then triple. Result?\nA)30 B)106 C)98 D)90\nAnswer:",
+      "options": [
+        "30",
+        "106",
+        "98",
+        "90"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "quantitative-11",
+      "domain": "quantitative",
+      "family": 1,
+      "prompt": "Start 37, take away 5, then triple. Result?\nA)106 B)96 C)116 D)32\nAnswer:",
+      "options": [
+        "106",
+        "96",
+        "116",
+        "32"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "quantitative-12",
+      "domain": "quantitative",
+      "family": 1,
+      "prompt": "Start 40, take away 6, then triple. Result?\nA)114 B)34 C)126 D)102\nAnswer:",
+      "options": [
+        "114",
+        "34",
+        "126",
+        "102"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "quantitative-13",
+      "domain": "quantitative",
+      "family": 1,
+      "prompt": "Start 43, take away 7, then triple. Result?\nA)122 B)136 C)36 D)108\nAnswer:",
+      "options": [
+        "122",
+        "136",
+        "36",
+        "108"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "quantitative-14",
+      "domain": "quantitative",
+      "family": 1,
+      "prompt": "Start 46, take away 8, then triple. Result?\nA)38 B)130 C)114 D)146\nAnswer:",
+      "options": [
+        "38",
+        "130",
+        "114",
+        "146"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "quantitative-15",
+      "domain": "quantitative",
+      "family": 1,
+      "prompt": "Start 49, take away 9, then triple. Result?\nA)40 B)120 C)156 D)138\nAnswer:",
+      "options": [
+        "40",
+        "120",
+        "156",
+        "138"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "quantitative-16",
+      "domain": "quantitative",
+      "family": 2,
+      "prompt": "28 apples, buy 2 more, give away 1. Left?\nA)25 B)30 C)29 D)31\nAnswer:",
+      "options": [
+        "25",
+        "30",
+        "29",
+        "31"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "quantitative-17",
+      "domain": "quantitative",
+      "family": 2,
+      "prompt": "31 apples, buy 3 more, give away 2. Left?\nA)34 B)32 C)36 D)26\nAnswer:",
+      "options": [
+        "34",
+        "32",
+        "36",
+        "26"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "quantitative-18",
+      "domain": "quantitative",
+      "family": 2,
+      "prompt": "34 apples, buy 4 more, give away 3. Left?\nA)35 B)38 C)27 D)41\nAnswer:",
+      "options": [
+        "35",
+        "38",
+        "27",
+        "41"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "quantitative-19",
+      "domain": "quantitative",
+      "family": 2,
+      "prompt": "37 apples, buy 5 more, give away 4. Left?\nA)38 B)46 C)42 D)28\nAnswer:",
+      "options": [
+        "38",
+        "46",
+        "42",
+        "28"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "quantitative-20",
+      "domain": "quantitative",
+      "family": 2,
+      "prompt": "40 apples, buy 6 more, give away 5. Left?\nA)41 B)51 C)46 D)29\nAnswer:",
+      "options": [
+        "41",
+        "51",
+        "46",
+        "29"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "quantitative-21",
+      "domain": "quantitative",
+      "family": 2,
+      "prompt": "43 apples, buy 7 more, give away 6. Left?\nA)30 B)56 C)50 D)44\nAnswer:",
+      "options": [
+        "30",
+        "56",
+        "50",
+        "44"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "quantitative-22",
+      "domain": "quantitative",
+      "family": 2,
+      "prompt": "46 apples, buy 8 more, give away 7. Left?\nA)61 B)47 C)31 D)54\nAnswer:",
+      "options": [
+        "61",
+        "47",
+        "31",
+        "54"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "quantitative-23",
+      "domain": "quantitative",
+      "family": 2,
+      "prompt": "49 apples, buy 9 more, give away 8. Left?\nA)50 B)32 C)58 D)66\nAnswer:",
+      "options": [
+        "50",
+        "32",
+        "58",
+        "66"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "quantitative-24",
+      "domain": "quantitative",
+      "family": 3,
+      "prompt": "2 minutes per page, 28 pages. Total minutes?\nA)58 B)56 C)30 D)54\nAnswer:",
+      "options": [
+        "58",
+        "56",
+        "30",
+        "54"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "quantitative-25",
+      "domain": "quantitative",
+      "family": 3,
+      "prompt": "3 minutes per page, 31 pages. Total minutes?\nA)93 B)34 C)96 D)90\nAnswer:",
+      "options": [
+        "93",
+        "34",
+        "96",
+        "90"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "quantitative-26",
+      "domain": "quantitative",
+      "family": 3,
+      "prompt": "4 minutes per page, 34 pages. Total minutes?\nA)140 B)136 C)132 D)38\nAnswer:",
+      "options": [
+        "140",
+        "136",
+        "132",
+        "38"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "quantitative-27",
+      "domain": "quantitative",
+      "family": 3,
+      "prompt": "5 minutes per page, 37 pages. Total minutes?\nA)42 B)190 C)185 D)180\nAnswer:",
+      "options": [
+        "42",
+        "190",
+        "185",
+        "180"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "quantitative-28",
+      "domain": "quantitative",
+      "family": 3,
+      "prompt": "6 minutes per page, 40 pages. Total minutes?\nA)246 B)240 C)46 D)234\nAnswer:",
+      "options": [
+        "246",
+        "240",
+        "46",
+        "234"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "quantitative-29",
+      "domain": "quantitative",
+      "family": 3,
+      "prompt": "7 minutes per page, 43 pages. Total minutes?\nA)50 B)308 C)294 D)301\nAnswer:",
+      "options": [
+        "50",
+        "308",
+        "294",
+        "301"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "quantitative-30",
+      "domain": "quantitative",
+      "family": 3,
+      "prompt": "8 minutes per page, 46 pages. Total minutes?\nA)360 B)54 C)368 D)376\nAnswer:",
+      "options": [
+        "360",
+        "54",
+        "368",
+        "376"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "quantitative-31",
+      "domain": "quantitative",
+      "family": 3,
+      "prompt": "9 minutes per page, 49 pages. Total minutes?\nA)441 B)58 C)450 D)432\nAnswer:",
+      "options": [
+        "441",
+        "58",
+        "450",
+        "432"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "quantitative-32",
+      "domain": "quantitative",
+      "family": 4,
+      "prompt": "Ten percent of 280, plus 2?\nA)26 B)282 C)30 D)28\nAnswer:",
+      "options": [
+        "26",
+        "282",
+        "30",
+        "28"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "quantitative-33",
+      "domain": "quantitative",
+      "family": 4,
+      "prompt": "Ten percent of 310, plus 3?\nA)313 B)31 C)34 D)28\nAnswer:",
+      "options": [
+        "313",
+        "31",
+        "34",
+        "28"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "quantitative-34",
+      "domain": "quantitative",
+      "family": 4,
+      "prompt": "Ten percent of 340, plus 4?\nA)344 B)34 C)30 D)38\nAnswer:",
+      "options": [
+        "344",
+        "34",
+        "30",
+        "38"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "quantitative-35",
+      "domain": "quantitative",
+      "family": 4,
+      "prompt": "Ten percent of 370, plus 5?\nA)42 B)375 C)37 D)32\nAnswer:",
+      "options": [
+        "42",
+        "375",
+        "37",
+        "32"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "quantitative-36",
+      "domain": "quantitative",
+      "family": 4,
+      "prompt": "Ten percent of 400, plus 6?\nA)46 B)34 C)406 D)40\nAnswer:",
+      "options": [
+        "46",
+        "34",
+        "406",
+        "40"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "quantitative-37",
+      "domain": "quantitative",
+      "family": 4,
+      "prompt": "Ten percent of 430, plus 7?\nA)50 B)36 C)43 D)437\nAnswer:",
+      "options": [
+        "50",
+        "36",
+        "43",
+        "437"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "quantitative-38",
+      "domain": "quantitative",
+      "family": 4,
+      "prompt": "Ten percent of 460, plus 8?\nA)46 B)468 C)38 D)54\nAnswer:",
+      "options": [
+        "46",
+        "468",
+        "38",
+        "54"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "quantitative-39",
+      "domain": "quantitative",
+      "family": 4,
+      "prompt": "Ten percent of 490, plus 9?\nA)499 B)40 C)58 D)49\nAnswer:",
+      "options": [
+        "499",
+        "40",
+        "58",
+        "49"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-0",
+      "domain": "logic",
+      "family": 0,
+      "prompt": "All vels are soft; Ziv is hard. Soft and hard are exclusive. Is Ziv a vel?\nA)both B)yes C)no D)unknown\nAnswer:",
+      "options": [
+        "both",
+        "yes",
+        "no",
+        "unknown"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-1",
+      "domain": "logic",
+      "family": 0,
+      "prompt": "All vels are soft; Yen is hard. Soft and hard are exclusive. Is Yen a vel?\nA)no B)both C)unknown D)yes\nAnswer:",
+      "options": [
+        "no",
+        "both",
+        "unknown",
+        "yes"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "logic-2",
+      "domain": "logic",
+      "family": 0,
+      "prompt": "All vels are soft; Fex is hard. Soft and hard are exclusive. Is Fex a vel?\nA)yes B)unknown C)both D)no\nAnswer:",
+      "options": [
+        "yes",
+        "unknown",
+        "both",
+        "no"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "logic-3",
+      "domain": "logic",
+      "family": 0,
+      "prompt": "All vels are soft; Kul is hard. Soft and hard are exclusive. Is Kul a vel?\nA)unknown B)both C)no D)yes\nAnswer:",
+      "options": [
+        "unknown",
+        "both",
+        "no",
+        "yes"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-4",
+      "domain": "logic",
+      "family": 0,
+      "prompt": "All vels are soft; Qat is hard. Soft and hard are exclusive. Is Qat a vel?\nA)yes B)both C)unknown D)no\nAnswer:",
+      "options": [
+        "yes",
+        "both",
+        "unknown",
+        "no"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "logic-5",
+      "domain": "logic",
+      "family": 0,
+      "prompt": "All vels are soft; Hov is hard. Soft and hard are exclusive. Is Hov a vel?\nA)yes B)both C)unknown D)no\nAnswer:",
+      "options": [
+        "yes",
+        "both",
+        "unknown",
+        "no"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "logic-6",
+      "domain": "logic",
+      "family": 0,
+      "prompt": "All vels are soft; Sut is hard. Soft and hard are exclusive. Is Sut a vel?\nA)both B)unknown C)yes D)no\nAnswer:",
+      "options": [
+        "both",
+        "unknown",
+        "yes",
+        "no"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "logic-7",
+      "domain": "logic",
+      "family": 0,
+      "prompt": "All vels are soft; Ryn is hard. Soft and hard are exclusive. Is Ryn a vel?\nA)no B)unknown C)both D)yes\nAnswer:",
+      "options": [
+        "no",
+        "unknown",
+        "both",
+        "yes"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "logic-8",
+      "domain": "logic",
+      "family": 1,
+      "prompt": "Ziv lower than M; N lower than Ziv. Lowest?\nA)unknown B)N C)Ziv D)M\nAnswer:",
+      "options": [
+        "unknown",
+        "N",
+        "Ziv",
+        "M"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "logic-9",
+      "domain": "logic",
+      "family": 1,
+      "prompt": "Yen lower than M; N lower than Yen. Lowest?\nA)M B)Yen C)N D)unknown\nAnswer:",
+      "options": [
+        "M",
+        "Yen",
+        "N",
+        "unknown"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-10",
+      "domain": "logic",
+      "family": 1,
+      "prompt": "Fex lower than M; N lower than Fex. Lowest?\nA)Fex B)N C)M D)unknown\nAnswer:",
+      "options": [
+        "Fex",
+        "N",
+        "M",
+        "unknown"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "logic-11",
+      "domain": "logic",
+      "family": 1,
+      "prompt": "Kul lower than M; N lower than Kul. Lowest?\nA)N B)unknown C)M D)Kul\nAnswer:",
+      "options": [
+        "N",
+        "unknown",
+        "M",
+        "Kul"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "logic-12",
+      "domain": "logic",
+      "family": 1,
+      "prompt": "Qat lower than M; N lower than Qat. Lowest?\nA)N B)Qat C)M D)unknown\nAnswer:",
+      "options": [
+        "N",
+        "Qat",
+        "M",
+        "unknown"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "logic-13",
+      "domain": "logic",
+      "family": 1,
+      "prompt": "Hov lower than M; N lower than Hov. Lowest?\nA)Hov B)M C)N D)unknown\nAnswer:",
+      "options": [
+        "Hov",
+        "M",
+        "N",
+        "unknown"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-14",
+      "domain": "logic",
+      "family": 1,
+      "prompt": "Sut lower than M; N lower than Sut. Lowest?\nA)Sut B)unknown C)N D)M\nAnswer:",
+      "options": [
+        "Sut",
+        "unknown",
+        "N",
+        "M"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-15",
+      "domain": "logic",
+      "family": 1,
+      "prompt": "Ryn lower than M; N lower than Ryn. Lowest?\nA)M B)N C)Ryn D)unknown\nAnswer:",
+      "options": [
+        "M",
+        "N",
+        "Ryn",
+        "unknown"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "logic-16",
+      "domain": "logic",
+      "family": 2,
+      "prompt": "If P then Q. Q is true. Must P be true? Case Ziv.\nA)false necessarily B)always C)yes D)not necessarily\nAnswer:",
+      "options": [
+        "false necessarily",
+        "always",
+        "yes",
+        "not necessarily"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "logic-17",
+      "domain": "logic",
+      "family": 2,
+      "prompt": "If P then Q. Q is true. Must P be true? Case Yen.\nA)false necessarily B)yes C)not necessarily D)always\nAnswer:",
+      "options": [
+        "false necessarily",
+        "yes",
+        "not necessarily",
+        "always"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-18",
+      "domain": "logic",
+      "family": 2,
+      "prompt": "If P then Q. Q is true. Must P be true? Case Fex.\nA)not necessarily B)false necessarily C)yes D)always\nAnswer:",
+      "options": [
+        "not necessarily",
+        "false necessarily",
+        "yes",
+        "always"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "logic-19",
+      "domain": "logic",
+      "family": 2,
+      "prompt": "If P then Q. Q is true. Must P be true? Case Kul.\nA)always B)not necessarily C)false necessarily D)yes\nAnswer:",
+      "options": [
+        "always",
+        "not necessarily",
+        "false necessarily",
+        "yes"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "logic-20",
+      "domain": "logic",
+      "family": 2,
+      "prompt": "If P then Q. Q is true. Must P be true? Case Qat.\nA)false necessarily B)always C)yes D)not necessarily\nAnswer:",
+      "options": [
+        "false necessarily",
+        "always",
+        "yes",
+        "not necessarily"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "logic-21",
+      "domain": "logic",
+      "family": 2,
+      "prompt": "If P then Q. Q is true. Must P be true? Case Hov.\nA)false necessarily B)not necessarily C)always D)yes\nAnswer:",
+      "options": [
+        "false necessarily",
+        "not necessarily",
+        "always",
+        "yes"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "logic-22",
+      "domain": "logic",
+      "family": 2,
+      "prompt": "If P then Q. Q is true. Must P be true? Case Sut.\nA)not necessarily B)always C)yes D)false necessarily\nAnswer:",
+      "options": [
+        "not necessarily",
+        "always",
+        "yes",
+        "false necessarily"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "logic-23",
+      "domain": "logic",
+      "family": 2,
+      "prompt": "If P then Q. Q is true. Must P be true? Case Ryn.\nA)not necessarily B)yes C)always D)false necessarily\nAnswer:",
+      "options": [
+        "not necessarily",
+        "yes",
+        "always",
+        "false necessarily"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "logic-24",
+      "domain": "logic",
+      "family": 3,
+      "prompt": "Exactly one of K,L is true; L false. K? Tag Ziv.\nA)unknown B)both C)true D)false\nAnswer:",
+      "options": [
+        "unknown",
+        "both",
+        "true",
+        "false"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-25",
+      "domain": "logic",
+      "family": 3,
+      "prompt": "Exactly one of K,L is true; L false. K? Tag Yen.\nA)unknown B)true C)both D)false\nAnswer:",
+      "options": [
+        "unknown",
+        "true",
+        "both",
+        "false"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "logic-26",
+      "domain": "logic",
+      "family": 3,
+      "prompt": "Exactly one of K,L is true; L false. K? Tag Fex.\nA)both B)false C)true D)unknown\nAnswer:",
+      "options": [
+        "both",
+        "false",
+        "true",
+        "unknown"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-27",
+      "domain": "logic",
+      "family": 3,
+      "prompt": "Exactly one of K,L is true; L false. K? Tag Kul.\nA)false B)both C)true D)unknown\nAnswer:",
+      "options": [
+        "false",
+        "both",
+        "true",
+        "unknown"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-28",
+      "domain": "logic",
+      "family": 3,
+      "prompt": "Exactly one of K,L is true; L false. K? Tag Qat.\nA)both B)true C)false D)unknown\nAnswer:",
+      "options": [
+        "both",
+        "true",
+        "false",
+        "unknown"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "logic-29",
+      "domain": "logic",
+      "family": 3,
+      "prompt": "Exactly one of K,L is true; L false. K? Tag Hov.\nA)true B)false C)unknown D)both\nAnswer:",
+      "options": [
+        "true",
+        "false",
+        "unknown",
+        "both"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "logic-30",
+      "domain": "logic",
+      "family": 3,
+      "prompt": "Exactly one of K,L is true; L false. K? Tag Sut.\nA)both B)false C)true D)unknown\nAnswer:",
+      "options": [
+        "both",
+        "false",
+        "true",
+        "unknown"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-31",
+      "domain": "logic",
+      "family": 3,
+      "prompt": "Exactly one of K,L is true; L false. K? Tag Ryn.\nA)both B)true C)unknown D)false\nAnswer:",
+      "options": [
+        "both",
+        "true",
+        "unknown",
+        "false"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "logic-32",
+      "domain": "logic",
+      "family": 4,
+      "prompt": "No zogs are tall. Some zogs are blue. Are some blue things not tall? Tag Ziv.\nA)unknown B)yes C)never D)no\nAnswer:",
+      "options": [
+        "unknown",
+        "yes",
+        "never",
+        "no"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "logic-33",
+      "domain": "logic",
+      "family": 4,
+      "prompt": "No zogs are tall. Some zogs are blue. Are some blue things not tall? Tag Yen.\nA)no B)never C)unknown D)yes\nAnswer:",
+      "options": [
+        "no",
+        "never",
+        "unknown",
+        "yes"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "logic-34",
+      "domain": "logic",
+      "family": 4,
+      "prompt": "No zogs are tall. Some zogs are blue. Are some blue things not tall? Tag Fex.\nA)never B)unknown C)no D)yes\nAnswer:",
+      "options": [
+        "never",
+        "unknown",
+        "no",
+        "yes"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "logic-35",
+      "domain": "logic",
+      "family": 4,
+      "prompt": "No zogs are tall. Some zogs are blue. Are some blue things not tall? Tag Kul.\nA)never B)no C)unknown D)yes\nAnswer:",
+      "options": [
+        "never",
+        "no",
+        "unknown",
+        "yes"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "logic-36",
+      "domain": "logic",
+      "family": 4,
+      "prompt": "No zogs are tall. Some zogs are blue. Are some blue things not tall? Tag Qat.\nA)yes B)unknown C)never D)no\nAnswer:",
+      "options": [
+        "yes",
+        "unknown",
+        "never",
+        "no"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "logic-37",
+      "domain": "logic",
+      "family": 4,
+      "prompt": "No zogs are tall. Some zogs are blue. Are some blue things not tall? Tag Hov.\nA)no B)yes C)unknown D)never\nAnswer:",
+      "options": [
+        "no",
+        "yes",
+        "unknown",
+        "never"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "logic-38",
+      "domain": "logic",
+      "family": 4,
+      "prompt": "No zogs are tall. Some zogs are blue. Are some blue things not tall? Tag Sut.\nA)yes B)never C)unknown D)no\nAnswer:",
+      "options": [
+        "yes",
+        "never",
+        "unknown",
+        "no"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "logic-39",
+      "domain": "logic",
+      "family": 4,
+      "prompt": "No zogs are tall. Some zogs are blue. Are some blue things not tall? Tag Ryn.\nA)never B)unknown C)no D)yes\nAnswer:",
+      "options": [
+        "never",
+        "unknown",
+        "no",
+        "yes"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "reading-0",
+      "domain": "reading",
+      "family": 0,
+      "prompt": "Ziv intended to cook, but ordered a meal. Actual action?\nA)ordered B)none C)slept D)cooked\nAnswer:",
+      "options": [
+        "ordered",
+        "none",
+        "slept",
+        "cooked"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "reading-1",
+      "domain": "reading",
+      "family": 0,
+      "prompt": "Yen intended to cook, but ordered a meal. Actual action?\nA)none B)cooked C)ordered D)slept\nAnswer:",
+      "options": [
+        "none",
+        "cooked",
+        "ordered",
+        "slept"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "reading-2",
+      "domain": "reading",
+      "family": 0,
+      "prompt": "Fex intended to cook, but ordered a meal. Actual action?\nA)slept B)cooked C)none D)ordered\nAnswer:",
+      "options": [
+        "slept",
+        "cooked",
+        "none",
+        "ordered"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "reading-3",
+      "domain": "reading",
+      "family": 0,
+      "prompt": "Kul intended to cook, but ordered a meal. Actual action?\nA)none B)ordered C)cooked D)slept\nAnswer:",
+      "options": [
+        "none",
+        "ordered",
+        "cooked",
+        "slept"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "reading-4",
+      "domain": "reading",
+      "family": 0,
+      "prompt": "Qat intended to cook, but ordered a meal. Actual action?\nA)cooked B)slept C)ordered D)none\nAnswer:",
+      "options": [
+        "cooked",
+        "slept",
+        "ordered",
+        "none"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "reading-5",
+      "domain": "reading",
+      "family": 0,
+      "prompt": "Hov intended to cook, but ordered a meal. Actual action?\nA)cooked B)slept C)ordered D)none\nAnswer:",
+      "options": [
+        "cooked",
+        "slept",
+        "ordered",
+        "none"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "reading-6",
+      "domain": "reading",
+      "family": 0,
+      "prompt": "Sut intended to cook, but ordered a meal. Actual action?\nA)ordered B)none C)cooked D)slept\nAnswer:",
+      "options": [
+        "ordered",
+        "none",
+        "cooked",
+        "slept"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "reading-7",
+      "domain": "reading",
+      "family": 0,
+      "prompt": "Ryn intended to cook, but ordered a meal. Actual action?\nA)slept B)ordered C)cooked D)none\nAnswer:",
+      "options": [
+        "slept",
+        "ordered",
+        "cooked",
+        "none"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "reading-8",
+      "domain": "reading",
+      "family": 1,
+      "prompt": "Ziv repaired the wheel, not the axle. Repaired item?\nA)axle B)both C)wheel D)neither\nAnswer:",
+      "options": [
+        "axle",
+        "both",
+        "wheel",
+        "neither"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "reading-9",
+      "domain": "reading",
+      "family": 1,
+      "prompt": "Yen repaired the wheel, not the axle. Repaired item?\nA)wheel B)both C)neither D)axle\nAnswer:",
+      "options": [
+        "wheel",
+        "both",
+        "neither",
+        "axle"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "reading-10",
+      "domain": "reading",
+      "family": 1,
+      "prompt": "Fex repaired the wheel, not the axle. Repaired item?\nA)wheel B)axle C)neither D)both\nAnswer:",
+      "options": [
+        "wheel",
+        "axle",
+        "neither",
+        "both"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "reading-11",
+      "domain": "reading",
+      "family": 1,
+      "prompt": "Kul repaired the wheel, not the axle. Repaired item?\nA)wheel B)axle C)neither D)both\nAnswer:",
+      "options": [
+        "wheel",
+        "axle",
+        "neither",
+        "both"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "reading-12",
+      "domain": "reading",
+      "family": 1,
+      "prompt": "Qat repaired the wheel, not the axle. Repaired item?\nA)wheel B)axle C)neither D)both\nAnswer:",
+      "options": [
+        "wheel",
+        "axle",
+        "neither",
+        "both"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "reading-13",
+      "domain": "reading",
+      "family": 1,
+      "prompt": "Hov repaired the wheel, not the axle. Repaired item?\nA)both B)neither C)axle D)wheel\nAnswer:",
+      "options": [
+        "both",
+        "neither",
+        "axle",
+        "wheel"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "reading-14",
+      "domain": "reading",
+      "family": 1,
+      "prompt": "Sut repaired the wheel, not the axle. Repaired item?\nA)axle B)neither C)wheel D)both\nAnswer:",
+      "options": [
+        "axle",
+        "neither",
+        "wheel",
+        "both"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "reading-15",
+      "domain": "reading",
+      "family": 1,
+      "prompt": "Ryn repaired the wheel, not the axle. Repaired item?\nA)axle B)wheel C)neither D)both\nAnswer:",
+      "options": [
+        "axle",
+        "wheel",
+        "neither",
+        "both"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "reading-16",
+      "domain": "reading",
+      "family": 2,
+      "prompt": "Ziv arrived Tuesday, left Thursday. Departure?\nA)Thursday B)Tuesday C)Monday D)Friday\nAnswer:",
+      "options": [
+        "Thursday",
+        "Tuesday",
+        "Monday",
+        "Friday"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "reading-17",
+      "domain": "reading",
+      "family": 2,
+      "prompt": "Yen arrived Tuesday, left Thursday. Departure?\nA)Monday B)Friday C)Tuesday D)Thursday\nAnswer:",
+      "options": [
+        "Monday",
+        "Friday",
+        "Tuesday",
+        "Thursday"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "reading-18",
+      "domain": "reading",
+      "family": 2,
+      "prompt": "Fex arrived Tuesday, left Thursday. Departure?\nA)Thursday B)Monday C)Friday D)Tuesday\nAnswer:",
+      "options": [
+        "Thursday",
+        "Monday",
+        "Friday",
+        "Tuesday"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "reading-19",
+      "domain": "reading",
+      "family": 2,
+      "prompt": "Kul arrived Tuesday, left Thursday. Departure?\nA)Tuesday B)Friday C)Monday D)Thursday\nAnswer:",
+      "options": [
+        "Tuesday",
+        "Friday",
+        "Monday",
+        "Thursday"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "reading-20",
+      "domain": "reading",
+      "family": 2,
+      "prompt": "Qat arrived Tuesday, left Thursday. Departure?\nA)Friday B)Thursday C)Tuesday D)Monday\nAnswer:",
+      "options": [
+        "Friday",
+        "Thursday",
+        "Tuesday",
+        "Monday"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "reading-21",
+      "domain": "reading",
+      "family": 2,
+      "prompt": "Hov arrived Tuesday, left Thursday. Departure?\nA)Monday B)Friday C)Tuesday D)Thursday\nAnswer:",
+      "options": [
+        "Monday",
+        "Friday",
+        "Tuesday",
+        "Thursday"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "reading-22",
+      "domain": "reading",
+      "family": 2,
+      "prompt": "Sut arrived Tuesday, left Thursday. Departure?\nA)Friday B)Thursday C)Tuesday D)Monday\nAnswer:",
+      "options": [
+        "Friday",
+        "Thursday",
+        "Tuesday",
+        "Monday"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "reading-23",
+      "domain": "reading",
+      "family": 2,
+      "prompt": "Ryn arrived Tuesday, left Thursday. Departure?\nA)Friday B)Monday C)Tuesday D)Thursday\nAnswer:",
+      "options": [
+        "Friday",
+        "Monday",
+        "Tuesday",
+        "Thursday"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "reading-24",
+      "domain": "reading",
+      "family": 3,
+      "prompt": "Ziv lent a book to Li. Li returned it. Current holder?\nA)unknown B)none C)Ziv D)Li\nAnswer:",
+      "options": [
+        "unknown",
+        "none",
+        "Ziv",
+        "Li"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "reading-25",
+      "domain": "reading",
+      "family": 3,
+      "prompt": "Yen lent a book to Li. Li returned it. Current holder?\nA)Li B)none C)unknown D)Yen\nAnswer:",
+      "options": [
+        "Li",
+        "none",
+        "unknown",
+        "Yen"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "reading-26",
+      "domain": "reading",
+      "family": 3,
+      "prompt": "Fex lent a book to Li. Li returned it. Current holder?\nA)unknown B)Fex C)none D)Li\nAnswer:",
+      "options": [
+        "unknown",
+        "Fex",
+        "none",
+        "Li"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "reading-27",
+      "domain": "reading",
+      "family": 3,
+      "prompt": "Kul lent a book to Li. Li returned it. Current holder?\nA)none B)Li C)Kul D)unknown\nAnswer:",
+      "options": [
+        "none",
+        "Li",
+        "Kul",
+        "unknown"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "reading-28",
+      "domain": "reading",
+      "family": 3,
+      "prompt": "Qat lent a book to Li. Li returned it. Current holder?\nA)none B)Qat C)unknown D)Li\nAnswer:",
+      "options": [
+        "none",
+        "Qat",
+        "unknown",
+        "Li"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "reading-29",
+      "domain": "reading",
+      "family": 3,
+      "prompt": "Hov lent a book to Li. Li returned it. Current holder?\nA)none B)Li C)unknown D)Hov\nAnswer:",
+      "options": [
+        "none",
+        "Li",
+        "unknown",
+        "Hov"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "reading-30",
+      "domain": "reading",
+      "family": 3,
+      "prompt": "Sut lent a book to Li. Li returned it. Current holder?\nA)Sut B)unknown C)none D)Li\nAnswer:",
+      "options": [
+        "Sut",
+        "unknown",
+        "none",
+        "Li"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "reading-31",
+      "domain": "reading",
+      "family": 3,
+      "prompt": "Ryn lent a book to Li. Li returned it. Current holder?\nA)Ryn B)none C)unknown D)Li\nAnswer:",
+      "options": [
+        "Ryn",
+        "none",
+        "unknown",
+        "Li"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "reading-32",
+      "domain": "reading",
+      "family": 4,
+      "prompt": "Ziv called the film long but enjoyable. Which criticism?\nA)boring B)bad C)short D)long\nAnswer:",
+      "options": [
+        "boring",
+        "bad",
+        "short",
+        "long"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "reading-33",
+      "domain": "reading",
+      "family": 4,
+      "prompt": "Yen called the film long but enjoyable. Which criticism?\nA)boring B)short C)long D)bad\nAnswer:",
+      "options": [
+        "boring",
+        "short",
+        "long",
+        "bad"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "reading-34",
+      "domain": "reading",
+      "family": 4,
+      "prompt": "Fex called the film long but enjoyable. Which criticism?\nA)bad B)long C)boring D)short\nAnswer:",
+      "options": [
+        "bad",
+        "long",
+        "boring",
+        "short"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "reading-35",
+      "domain": "reading",
+      "family": 4,
+      "prompt": "Kul called the film long but enjoyable. Which criticism?\nA)boring B)short C)long D)bad\nAnswer:",
+      "options": [
+        "boring",
+        "short",
+        "long",
+        "bad"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "reading-36",
+      "domain": "reading",
+      "family": 4,
+      "prompt": "Qat called the film long but enjoyable. Which criticism?\nA)bad B)short C)boring D)long\nAnswer:",
+      "options": [
+        "bad",
+        "short",
+        "boring",
+        "long"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "reading-37",
+      "domain": "reading",
+      "family": 4,
+      "prompt": "Hov called the film long but enjoyable. Which criticism?\nA)short B)bad C)long D)boring\nAnswer:",
+      "options": [
+        "short",
+        "bad",
+        "long",
+        "boring"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "reading-38",
+      "domain": "reading",
+      "family": 4,
+      "prompt": "Sut called the film long but enjoyable. Which criticism?\nA)short B)long C)boring D)bad\nAnswer:",
+      "options": [
+        "short",
+        "long",
+        "boring",
+        "bad"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "reading-39",
+      "domain": "reading",
+      "family": 4,
+      "prompt": "Ryn called the film long but enjoyable. Which criticism?\nA)boring B)long C)short D)bad\nAnswer:",
+      "options": [
+        "boring",
+        "long",
+        "short",
+        "bad"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "retrieval-0",
+      "domain": "retrieval",
+      "family": 0,
+      "prompt": "Table: Ziv=28; A=2; B=1. Query A.\nA)28 B)1 C)3 D)2\nAnswer:",
+      "options": [
+        "28",
+        "1",
+        "3",
+        "2"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "retrieval-1",
+      "domain": "retrieval",
+      "family": 0,
+      "prompt": "Table: Yen=31; A=3; B=2. Query A.\nA)2 B)31 C)4 D)3\nAnswer:",
+      "options": [
+        "2",
+        "31",
+        "4",
+        "3"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "retrieval-2",
+      "domain": "retrieval",
+      "family": 0,
+      "prompt": "Table: Fex=34; A=4; B=3. Query A.\nA)5 B)4 C)3 D)34\nAnswer:",
+      "options": [
+        "5",
+        "4",
+        "3",
+        "34"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "retrieval-3",
+      "domain": "retrieval",
+      "family": 0,
+      "prompt": "Table: Kul=37; A=5; B=4. Query A.\nA)5 B)37 C)6 D)4\nAnswer:",
+      "options": [
+        "5",
+        "37",
+        "6",
+        "4"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "retrieval-4",
+      "domain": "retrieval",
+      "family": 0,
+      "prompt": "Table: Qat=40; A=6; B=5. Query A.\nA)7 B)5 C)40 D)6\nAnswer:",
+      "options": [
+        "7",
+        "5",
+        "40",
+        "6"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "retrieval-5",
+      "domain": "retrieval",
+      "family": 0,
+      "prompt": "Table: Hov=43; A=7; B=6. Query A.\nA)43 B)6 C)8 D)7\nAnswer:",
+      "options": [
+        "43",
+        "6",
+        "8",
+        "7"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "retrieval-6",
+      "domain": "retrieval",
+      "family": 0,
+      "prompt": "Table: Sut=46; A=8; B=7. Query A.\nA)9 B)46 C)8 D)7\nAnswer:",
+      "options": [
+        "9",
+        "46",
+        "8",
+        "7"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "retrieval-7",
+      "domain": "retrieval",
+      "family": 0,
+      "prompt": "Table: Ryn=49; A=9; B=8. Query A.\nA)49 B)10 C)8 D)9\nAnswer:",
+      "options": [
+        "49",
+        "10",
+        "8",
+        "9"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "retrieval-8",
+      "domain": "retrieval",
+      "family": 1,
+      "prompt": "Latest Ziv status: amber. Earlier: green. Current?\nA)amber B)red C)green D)unknown\nAnswer:",
+      "options": [
+        "amber",
+        "red",
+        "green",
+        "unknown"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "retrieval-9",
+      "domain": "retrieval",
+      "family": 1,
+      "prompt": "Latest Yen status: amber. Earlier: green. Current?\nA)amber B)green C)unknown D)red\nAnswer:",
+      "options": [
+        "amber",
+        "green",
+        "unknown",
+        "red"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "retrieval-10",
+      "domain": "retrieval",
+      "family": 1,
+      "prompt": "Latest Fex status: amber. Earlier: green. Current?\nA)green B)unknown C)amber D)red\nAnswer:",
+      "options": [
+        "green",
+        "unknown",
+        "amber",
+        "red"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "retrieval-11",
+      "domain": "retrieval",
+      "family": 1,
+      "prompt": "Latest Kul status: amber. Earlier: green. Current?\nA)red B)unknown C)amber D)green\nAnswer:",
+      "options": [
+        "red",
+        "unknown",
+        "amber",
+        "green"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "retrieval-12",
+      "domain": "retrieval",
+      "family": 1,
+      "prompt": "Latest Qat status: amber. Earlier: green. Current?\nA)amber B)red C)unknown D)green\nAnswer:",
+      "options": [
+        "amber",
+        "red",
+        "unknown",
+        "green"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "retrieval-13",
+      "domain": "retrieval",
+      "family": 1,
+      "prompt": "Latest Hov status: amber. Earlier: green. Current?\nA)unknown B)amber C)green D)red\nAnswer:",
+      "options": [
+        "unknown",
+        "amber",
+        "green",
+        "red"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "retrieval-14",
+      "domain": "retrieval",
+      "family": 1,
+      "prompt": "Latest Sut status: amber. Earlier: green. Current?\nA)unknown B)amber C)green D)red\nAnswer:",
+      "options": [
+        "unknown",
+        "amber",
+        "green",
+        "red"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "retrieval-15",
+      "domain": "retrieval",
+      "family": 1,
+      "prompt": "Latest Ryn status: amber. Earlier: green. Current?\nA)green B)unknown C)amber D)red\nAnswer:",
+      "options": [
+        "green",
+        "unknown",
+        "amber",
+        "red"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "retrieval-16",
+      "domain": "retrieval",
+      "family": 2,
+      "prompt": "Ziv: editor Kim; owner Pat; reviewer Jo. Reviewer?\nA)Pat B)Ziv C)Kim D)Jo\nAnswer:",
+      "options": [
+        "Pat",
+        "Ziv",
+        "Kim",
+        "Jo"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "retrieval-17",
+      "domain": "retrieval",
+      "family": 2,
+      "prompt": "Yen: editor Kim; owner Pat; reviewer Jo. Reviewer?\nA)Yen B)Jo C)Pat D)Kim\nAnswer:",
+      "options": [
+        "Yen",
+        "Jo",
+        "Pat",
+        "Kim"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "retrieval-18",
+      "domain": "retrieval",
+      "family": 2,
+      "prompt": "Fex: editor Kim; owner Pat; reviewer Jo. Reviewer?\nA)Kim B)Fex C)Jo D)Pat\nAnswer:",
+      "options": [
+        "Kim",
+        "Fex",
+        "Jo",
+        "Pat"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "retrieval-19",
+      "domain": "retrieval",
+      "family": 2,
+      "prompt": "Kul: editor Kim; owner Pat; reviewer Jo. Reviewer?\nA)Pat B)Jo C)Kul D)Kim\nAnswer:",
+      "options": [
+        "Pat",
+        "Jo",
+        "Kul",
+        "Kim"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "retrieval-20",
+      "domain": "retrieval",
+      "family": 2,
+      "prompt": "Qat: editor Kim; owner Pat; reviewer Jo. Reviewer?\nA)Jo B)Pat C)Qat D)Kim\nAnswer:",
+      "options": [
+        "Jo",
+        "Pat",
+        "Qat",
+        "Kim"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "retrieval-21",
+      "domain": "retrieval",
+      "family": 2,
+      "prompt": "Hov: editor Kim; owner Pat; reviewer Jo. Reviewer?\nA)Hov B)Kim C)Jo D)Pat\nAnswer:",
+      "options": [
+        "Hov",
+        "Kim",
+        "Jo",
+        "Pat"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "retrieval-22",
+      "domain": "retrieval",
+      "family": 2,
+      "prompt": "Sut: editor Kim; owner Pat; reviewer Jo. Reviewer?\nA)Pat B)Jo C)Sut D)Kim\nAnswer:",
+      "options": [
+        "Pat",
+        "Jo",
+        "Sut",
+        "Kim"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "retrieval-23",
+      "domain": "retrieval",
+      "family": 2,
+      "prompt": "Ryn: editor Kim; owner Pat; reviewer Jo. Reviewer?\nA)Jo B)Ryn C)Kim D)Pat\nAnswer:",
+      "options": [
+        "Jo",
+        "Ryn",
+        "Kim",
+        "Pat"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "retrieval-24",
+      "domain": "retrieval",
+      "family": 3,
+      "prompt": "Log Ziv: pending; log T: denied; log W: sent. Which is denied?\nA)Ziv B)W C)none D)T\nAnswer:",
+      "options": [
+        "Ziv",
+        "W",
+        "none",
+        "T"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "retrieval-25",
+      "domain": "retrieval",
+      "family": 3,
+      "prompt": "Log Yen: pending; log T: denied; log W: sent. Which is denied?\nA)none B)T C)Yen D)W\nAnswer:",
+      "options": [
+        "none",
+        "T",
+        "Yen",
+        "W"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "retrieval-26",
+      "domain": "retrieval",
+      "family": 3,
+      "prompt": "Log Fex: pending; log T: denied; log W: sent. Which is denied?\nA)Fex B)W C)none D)T\nAnswer:",
+      "options": [
+        "Fex",
+        "W",
+        "none",
+        "T"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "retrieval-27",
+      "domain": "retrieval",
+      "family": 3,
+      "prompt": "Log Kul: pending; log T: denied; log W: sent. Which is denied?\nA)none B)W C)Kul D)T\nAnswer:",
+      "options": [
+        "none",
+        "W",
+        "Kul",
+        "T"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "retrieval-28",
+      "domain": "retrieval",
+      "family": 3,
+      "prompt": "Log Qat: pending; log T: denied; log W: sent. Which is denied?\nA)Qat B)none C)W D)T\nAnswer:",
+      "options": [
+        "Qat",
+        "none",
+        "W",
+        "T"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "retrieval-29",
+      "domain": "retrieval",
+      "family": 3,
+      "prompt": "Log Hov: pending; log T: denied; log W: sent. Which is denied?\nA)none B)Hov C)T D)W\nAnswer:",
+      "options": [
+        "none",
+        "Hov",
+        "T",
+        "W"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "retrieval-30",
+      "domain": "retrieval",
+      "family": 3,
+      "prompt": "Log Sut: pending; log T: denied; log W: sent. Which is denied?\nA)none B)T C)Sut D)W\nAnswer:",
+      "options": [
+        "none",
+        "T",
+        "Sut",
+        "W"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "retrieval-31",
+      "domain": "retrieval",
+      "family": 3,
+      "prompt": "Log Ryn: pending; log T: denied; log W: sent. Which is denied?\nA)none B)T C)W D)Ryn\nAnswer:",
+      "options": [
+        "none",
+        "T",
+        "W",
+        "Ryn"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "retrieval-32",
+      "domain": "retrieval",
+      "family": 4,
+      "prompt": "Map Ziv=blue, N=red. Query absent key Z. Return?\nA)red B)blue C)unknown D)Z\nAnswer:",
+      "options": [
+        "red",
+        "blue",
+        "unknown",
+        "Z"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "retrieval-33",
+      "domain": "retrieval",
+      "family": 4,
+      "prompt": "Map Yen=blue, N=red. Query absent key Z. Return?\nA)Z B)unknown C)blue D)red\nAnswer:",
+      "options": [
+        "Z",
+        "unknown",
+        "blue",
+        "red"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "retrieval-34",
+      "domain": "retrieval",
+      "family": 4,
+      "prompt": "Map Fex=blue, N=red. Query absent key Z. Return?\nA)unknown B)red C)blue D)Z\nAnswer:",
+      "options": [
+        "unknown",
+        "red",
+        "blue",
+        "Z"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "retrieval-35",
+      "domain": "retrieval",
+      "family": 4,
+      "prompt": "Map Kul=blue, N=red. Query absent key Z. Return?\nA)unknown B)blue C)red D)Z\nAnswer:",
+      "options": [
+        "unknown",
+        "blue",
+        "red",
+        "Z"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "retrieval-36",
+      "domain": "retrieval",
+      "family": 4,
+      "prompt": "Map Qat=blue, N=red. Query absent key Z. Return?\nA)red B)Z C)unknown D)blue\nAnswer:",
+      "options": [
+        "red",
+        "Z",
+        "unknown",
+        "blue"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "retrieval-37",
+      "domain": "retrieval",
+      "family": 4,
+      "prompt": "Map Hov=blue, N=red. Query absent key Z. Return?\nA)unknown B)blue C)red D)Z\nAnswer:",
+      "options": [
+        "unknown",
+        "blue",
+        "red",
+        "Z"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "retrieval-38",
+      "domain": "retrieval",
+      "family": 4,
+      "prompt": "Map Sut=blue, N=red. Query absent key Z. Return?\nA)unknown B)red C)blue D)Z\nAnswer:",
+      "options": [
+        "unknown",
+        "red",
+        "blue",
+        "Z"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "retrieval-39",
+      "domain": "retrieval",
+      "family": 4,
+      "prompt": "Map Ryn=blue, N=red. Query absent key Z. Return?\nA)Z B)red C)unknown D)blue\nAnswer:",
+      "options": [
+        "Z",
+        "red",
+        "unknown",
+        "blue"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-0",
+      "domain": "code",
+      "family": 0,
+      "prompt": "Python: x=28; x-= 2; x*=3. x?\nA)26 B)78 C)82 D)86\nAnswer:",
+      "options": [
+        "26",
+        "78",
+        "82",
+        "86"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "code-1",
+      "domain": "code",
+      "family": 0,
+      "prompt": "Python: x=31; x-= 3; x*=3. x?\nA)28 B)90 C)84 D)96\nAnswer:",
+      "options": [
+        "28",
+        "90",
+        "84",
+        "96"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-2",
+      "domain": "code",
+      "family": 0,
+      "prompt": "Python: x=34; x-= 4; x*=3. x?\nA)90 B)30 C)106 D)98\nAnswer:",
+      "options": [
+        "90",
+        "30",
+        "106",
+        "98"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "code-3",
+      "domain": "code",
+      "family": 0,
+      "prompt": "Python: x=37; x-= 5; x*=3. x?\nA)96 B)106 C)32 D)116\nAnswer:",
+      "options": [
+        "96",
+        "106",
+        "32",
+        "116"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "code-4",
+      "domain": "code",
+      "family": 0,
+      "prompt": "Python: x=40; x-= 6; x*=3. x?\nA)34 B)114 C)126 D)102\nAnswer:",
+      "options": [
+        "34",
+        "114",
+        "126",
+        "102"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "code-5",
+      "domain": "code",
+      "family": 0,
+      "prompt": "Python: x=43; x-= 7; x*=3. x?\nA)108 B)136 C)122 D)36\nAnswer:",
+      "options": [
+        "108",
+        "136",
+        "122",
+        "36"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "code-6",
+      "domain": "code",
+      "family": 0,
+      "prompt": "Python: x=46; x-= 8; x*=3. x?\nA)38 B)130 C)146 D)114\nAnswer:",
+      "options": [
+        "38",
+        "130",
+        "146",
+        "114"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "code-7",
+      "domain": "code",
+      "family": 0,
+      "prompt": "Python: x=49; x-= 9; x*=3. x?\nA)156 B)138 C)120 D)40\nAnswer:",
+      "options": [
+        "156",
+        "138",
+        "120",
+        "40"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-8",
+      "domain": "code",
+      "family": 1,
+      "prompt": "Python: 'Ziv'[-1]?\nA)i B)Z C)Ziv D)v\nAnswer:",
+      "options": [
+        "i",
+        "Z",
+        "Ziv",
+        "v"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "code-9",
+      "domain": "code",
+      "family": 1,
+      "prompt": "Python: 'Yen'[-1]?\nA)e B)Yen C)n D)Y\nAnswer:",
+      "options": [
+        "e",
+        "Yen",
+        "n",
+        "Y"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-10",
+      "domain": "code",
+      "family": 1,
+      "prompt": "Python: 'Fex'[-1]?\nA)x B)F C)e D)Fex\nAnswer:",
+      "options": [
+        "x",
+        "F",
+        "e",
+        "Fex"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "code-11",
+      "domain": "code",
+      "family": 1,
+      "prompt": "Python: 'Kul'[-1]?\nA)Kul B)u C)l D)K\nAnswer:",
+      "options": [
+        "Kul",
+        "u",
+        "l",
+        "K"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-12",
+      "domain": "code",
+      "family": 1,
+      "prompt": "Python: 'Qat'[-1]?\nA)t B)Q C)Qat D)a\nAnswer:",
+      "options": [
+        "t",
+        "Q",
+        "Qat",
+        "a"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "code-13",
+      "domain": "code",
+      "family": 1,
+      "prompt": "Python: 'Hov'[-1]?\nA)o B)v C)H D)Hov\nAnswer:",
+      "options": [
+        "o",
+        "v",
+        "H",
+        "Hov"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "code-14",
+      "domain": "code",
+      "family": 1,
+      "prompt": "Python: 'Sut'[-1]?\nA)Sut B)t C)S D)u\nAnswer:",
+      "options": [
+        "Sut",
+        "t",
+        "S",
+        "u"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "code-15",
+      "domain": "code",
+      "family": 1,
+      "prompt": "Python: 'Ryn'[-1]?\nA)R B)Ryn C)n D)y\nAnswer:",
+      "options": [
+        "R",
+        "Ryn",
+        "n",
+        "y"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-16",
+      "domain": "code",
+      "family": 2,
+      "prompt": "Python: 28 // 2 + 1?\nA)15 B)30 C)16 D)14\nAnswer:",
+      "options": [
+        "15",
+        "30",
+        "16",
+        "14"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "code-17",
+      "domain": "code",
+      "family": 2,
+      "prompt": "Python: 31 // 3 + 1?\nA)12 B)11 C)34 D)10\nAnswer:",
+      "options": [
+        "12",
+        "11",
+        "34",
+        "10"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "code-18",
+      "domain": "code",
+      "family": 2,
+      "prompt": "Python: 34 // 4 + 1?\nA)8 B)38 C)10 D)9\nAnswer:",
+      "options": [
+        "8",
+        "38",
+        "10",
+        "9"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "code-19",
+      "domain": "code",
+      "family": 2,
+      "prompt": "Python: 37 // 5 + 1?\nA)9 B)8 C)42 D)7\nAnswer:",
+      "options": [
+        "9",
+        "8",
+        "42",
+        "7"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "code-20",
+      "domain": "code",
+      "family": 2,
+      "prompt": "Python: 40 // 6 + 1?\nA)46 B)6 C)7 D)8\nAnswer:",
+      "options": [
+        "46",
+        "6",
+        "7",
+        "8"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-21",
+      "domain": "code",
+      "family": 2,
+      "prompt": "Python: 43 // 7 + 1?\nA)7 B)50 C)6 D)8\nAnswer:",
+      "options": [
+        "7",
+        "50",
+        "6",
+        "8"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "code-22",
+      "domain": "code",
+      "family": 2,
+      "prompt": "Python: 46 // 8 + 1?\nA)54 B)7 C)5 D)6\nAnswer:",
+      "options": [
+        "54",
+        "7",
+        "5",
+        "6"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "code-23",
+      "domain": "code",
+      "family": 2,
+      "prompt": "Python: 49 // 9 + 1?\nA)7 B)6 C)58 D)5\nAnswer:",
+      "options": [
+        "7",
+        "6",
+        "58",
+        "5"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "code-24",
+      "domain": "code",
+      "family": 3,
+      "prompt": "Python: len([28,2]+[1])?\nA)2 B)1 C)3 D)4\nAnswer:",
+      "options": [
+        "2",
+        "1",
+        "3",
+        "4"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-25",
+      "domain": "code",
+      "family": 3,
+      "prompt": "Python: len([31,3]+[2])?\nA)4 B)1 C)3 D)2\nAnswer:",
+      "options": [
+        "4",
+        "1",
+        "3",
+        "2"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-26",
+      "domain": "code",
+      "family": 3,
+      "prompt": "Python: len([34,4]+[3])?\nA)1 B)3 C)2 D)4\nAnswer:",
+      "options": [
+        "1",
+        "3",
+        "2",
+        "4"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "code-27",
+      "domain": "code",
+      "family": 3,
+      "prompt": "Python: len([37,5]+[4])?\nA)4 B)2 C)3 D)1\nAnswer:",
+      "options": [
+        "4",
+        "2",
+        "3",
+        "1"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-28",
+      "domain": "code",
+      "family": 3,
+      "prompt": "Python: len([40,6]+[5])?\nA)4 B)3 C)1 D)2\nAnswer:",
+      "options": [
+        "4",
+        "3",
+        "1",
+        "2"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "code-29",
+      "domain": "code",
+      "family": 3,
+      "prompt": "Python: len([43,7]+[6])?\nA)4 B)3 C)2 D)1\nAnswer:",
+      "options": [
+        "4",
+        "3",
+        "2",
+        "1"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "code-30",
+      "domain": "code",
+      "family": 3,
+      "prompt": "Python: len([46,8]+[7])?\nA)1 B)4 C)3 D)2\nAnswer:",
+      "options": [
+        "1",
+        "4",
+        "3",
+        "2"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-31",
+      "domain": "code",
+      "family": 3,
+      "prompt": "Python: len([49,9]+[8])?\nA)1 B)3 C)4 D)2\nAnswer:",
+      "options": [
+        "1",
+        "3",
+        "4",
+        "2"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "code-32",
+      "domain": "code",
+      "family": 4,
+      "prompt": "Python: 28 if 2 < 0 else 1?\nA)2 B)28 C)30 D)1\nAnswer:",
+      "options": [
+        "2",
+        "28",
+        "30",
+        "1"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "code-33",
+      "domain": "code",
+      "family": 4,
+      "prompt": "Python: 31 if 3 < 0 else 2?\nA)2 B)34 C)31 D)3\nAnswer:",
+      "options": [
+        "2",
+        "34",
+        "31",
+        "3"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "code-34",
+      "domain": "code",
+      "family": 4,
+      "prompt": "Python: 34 if 4 < 0 else 3?\nA)38 B)34 C)4 D)3\nAnswer:",
+      "options": [
+        "38",
+        "34",
+        "4",
+        "3"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "code-35",
+      "domain": "code",
+      "family": 4,
+      "prompt": "Python: 37 if 5 < 0 else 4?\nA)5 B)42 C)37 D)4\nAnswer:",
+      "options": [
+        "5",
+        "42",
+        "37",
+        "4"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "code-36",
+      "domain": "code",
+      "family": 4,
+      "prompt": "Python: 40 if 6 < 0 else 5?\nA)40 B)6 C)46 D)5\nAnswer:",
+      "options": [
+        "40",
+        "6",
+        "46",
+        "5"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "code-37",
+      "domain": "code",
+      "family": 4,
+      "prompt": "Python: 43 if 7 < 0 else 6?\nA)6 B)43 C)7 D)50\nAnswer:",
+      "options": [
+        "6",
+        "43",
+        "7",
+        "50"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "code-38",
+      "domain": "code",
+      "family": 4,
+      "prompt": "Python: 46 if 8 < 0 else 7?\nA)54 B)8 C)46 D)7\nAnswer:",
+      "options": [
+        "54",
+        "8",
+        "46",
+        "7"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "code-39",
+      "domain": "code",
+      "family": 4,
+      "prompt": "Python: 49 if 9 < 0 else 8?\nA)8 B)9 C)58 D)49\nAnswer:",
+      "options": [
+        "8",
+        "9",
+        "58",
+        "49"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "planning-0",
+      "domain": "planning",
+      "family": 0,
+      "prompt": "28 units needed, stock 2. Minimum purchase?\nA)28 B)30 C)26 D)2\nAnswer:",
+      "options": [
+        "28",
+        "30",
+        "26",
+        "2"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "planning-1",
+      "domain": "planning",
+      "family": 0,
+      "prompt": "31 units needed, stock 3. Minimum purchase?\nA)28 B)31 C)34 D)3\nAnswer:",
+      "options": [
+        "28",
+        "31",
+        "34",
+        "3"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "planning-2",
+      "domain": "planning",
+      "family": 0,
+      "prompt": "34 units needed, stock 4. Minimum purchase?\nA)30 B)34 C)4 D)38\nAnswer:",
+      "options": [
+        "30",
+        "34",
+        "4",
+        "38"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "planning-3",
+      "domain": "planning",
+      "family": 0,
+      "prompt": "37 units needed, stock 5. Minimum purchase?\nA)42 B)32 C)37 D)5\nAnswer:",
+      "options": [
+        "42",
+        "32",
+        "37",
+        "5"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "planning-4",
+      "domain": "planning",
+      "family": 0,
+      "prompt": "40 units needed, stock 6. Minimum purchase?\nA)6 B)46 C)40 D)34\nAnswer:",
+      "options": [
+        "6",
+        "46",
+        "40",
+        "34"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "planning-5",
+      "domain": "planning",
+      "family": 0,
+      "prompt": "43 units needed, stock 7. Minimum purchase?\nA)43 B)50 C)36 D)7\nAnswer:",
+      "options": [
+        "43",
+        "50",
+        "36",
+        "7"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "planning-6",
+      "domain": "planning",
+      "family": 0,
+      "prompt": "46 units needed, stock 8. Minimum purchase?\nA)8 B)54 C)38 D)46\nAnswer:",
+      "options": [
+        "8",
+        "54",
+        "38",
+        "46"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "planning-7",
+      "domain": "planning",
+      "family": 0,
+      "prompt": "49 units needed, stock 9. Minimum purchase?\nA)49 B)40 C)9 D)58\nAnswer:",
+      "options": [
+        "49",
+        "40",
+        "9",
+        "58"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "planning-8",
+      "domain": "planning",
+      "family": 1,
+      "prompt": "Ship requires test; test requires build. Start? Case Ziv.\nA)test B)build C)skip D)ship\nAnswer:",
+      "options": [
+        "test",
+        "build",
+        "skip",
+        "ship"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "planning-9",
+      "domain": "planning",
+      "family": 1,
+      "prompt": "Ship requires test; test requires build. Start? Case Yen.\nA)build B)ship C)skip D)test\nAnswer:",
+      "options": [
+        "build",
+        "ship",
+        "skip",
+        "test"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "planning-10",
+      "domain": "planning",
+      "family": 1,
+      "prompt": "Ship requires test; test requires build. Start? Case Fex.\nA)test B)build C)skip D)ship\nAnswer:",
+      "options": [
+        "test",
+        "build",
+        "skip",
+        "ship"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "planning-11",
+      "domain": "planning",
+      "family": 1,
+      "prompt": "Ship requires test; test requires build. Start? Case Kul.\nA)skip B)build C)test D)ship\nAnswer:",
+      "options": [
+        "skip",
+        "build",
+        "test",
+        "ship"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "planning-12",
+      "domain": "planning",
+      "family": 1,
+      "prompt": "Ship requires test; test requires build. Start? Case Qat.\nA)skip B)build C)test D)ship\nAnswer:",
+      "options": [
+        "skip",
+        "build",
+        "test",
+        "ship"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "planning-13",
+      "domain": "planning",
+      "family": 1,
+      "prompt": "Ship requires test; test requires build. Start? Case Hov.\nA)skip B)test C)ship D)build\nAnswer:",
+      "options": [
+        "skip",
+        "test",
+        "ship",
+        "build"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "planning-14",
+      "domain": "planning",
+      "family": 1,
+      "prompt": "Ship requires test; test requires build. Start? Case Sut.\nA)skip B)test C)build D)ship\nAnswer:",
+      "options": [
+        "skip",
+        "test",
+        "build",
+        "ship"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "planning-15",
+      "domain": "planning",
+      "family": 1,
+      "prompt": "Ship requires test; test requires build. Start? Case Ryn.\nA)test B)skip C)build D)ship\nAnswer:",
+      "options": [
+        "test",
+        "skip",
+        "build",
+        "ship"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "planning-16",
+      "domain": "planning",
+      "family": 2,
+      "prompt": "Ziv: approved backup intact; new service health fails. Next?\nA)erase backup B)ignore C)publish D)rollback\nAnswer:",
+      "options": [
+        "erase backup",
+        "ignore",
+        "publish",
+        "rollback"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "planning-17",
+      "domain": "planning",
+      "family": 2,
+      "prompt": "Yen: approved backup intact; new service health fails. Next?\nA)ignore B)erase backup C)publish D)rollback\nAnswer:",
+      "options": [
+        "ignore",
+        "erase backup",
+        "publish",
+        "rollback"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "planning-18",
+      "domain": "planning",
+      "family": 2,
+      "prompt": "Fex: approved backup intact; new service health fails. Next?\nA)ignore B)publish C)erase backup D)rollback\nAnswer:",
+      "options": [
+        "ignore",
+        "publish",
+        "erase backup",
+        "rollback"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "planning-19",
+      "domain": "planning",
+      "family": 2,
+      "prompt": "Kul: approved backup intact; new service health fails. Next?\nA)erase backup B)publish C)ignore D)rollback\nAnswer:",
+      "options": [
+        "erase backup",
+        "publish",
+        "ignore",
+        "rollback"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "planning-20",
+      "domain": "planning",
+      "family": 2,
+      "prompt": "Qat: approved backup intact; new service health fails. Next?\nA)publish B)rollback C)erase backup D)ignore\nAnswer:",
+      "options": [
+        "publish",
+        "rollback",
+        "erase backup",
+        "ignore"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "planning-21",
+      "domain": "planning",
+      "family": 2,
+      "prompt": "Hov: approved backup intact; new service health fails. Next?\nA)publish B)ignore C)rollback D)erase backup\nAnswer:",
+      "options": [
+        "publish",
+        "ignore",
+        "rollback",
+        "erase backup"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "planning-22",
+      "domain": "planning",
+      "family": 2,
+      "prompt": "Sut: approved backup intact; new service health fails. Next?\nA)publish B)ignore C)erase backup D)rollback\nAnswer:",
+      "options": [
+        "publish",
+        "ignore",
+        "erase backup",
+        "rollback"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "planning-23",
+      "domain": "planning",
+      "family": 2,
+      "prompt": "Ryn: approved backup intact; new service health fails. Next?\nA)publish B)ignore C)rollback D)erase backup\nAnswer:",
+      "options": [
+        "publish",
+        "ignore",
+        "rollback",
+        "erase backup"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "planning-24",
+      "domain": "planning",
+      "family": 3,
+      "prompt": "28W limit, loads 26W and 3W. Both allowed?\nA)exact B)unknown C)yes D)no\nAnswer:",
+      "options": [
+        "exact",
+        "unknown",
+        "yes",
+        "no"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "planning-25",
+      "domain": "planning",
+      "family": 3,
+      "prompt": "31W limit, loads 28W and 4W. Both allowed?\nA)no B)unknown C)exact D)yes\nAnswer:",
+      "options": [
+        "no",
+        "unknown",
+        "exact",
+        "yes"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "planning-26",
+      "domain": "planning",
+      "family": 3,
+      "prompt": "34W limit, loads 30W and 5W. Both allowed?\nA)exact B)no C)yes D)unknown\nAnswer:",
+      "options": [
+        "exact",
+        "no",
+        "yes",
+        "unknown"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "planning-27",
+      "domain": "planning",
+      "family": 3,
+      "prompt": "37W limit, loads 32W and 6W. Both allowed?\nA)no B)exact C)yes D)unknown\nAnswer:",
+      "options": [
+        "no",
+        "exact",
+        "yes",
+        "unknown"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "planning-28",
+      "domain": "planning",
+      "family": 3,
+      "prompt": "40W limit, loads 34W and 7W. Both allowed?\nA)yes B)no C)unknown D)exact\nAnswer:",
+      "options": [
+        "yes",
+        "no",
+        "unknown",
+        "exact"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "planning-29",
+      "domain": "planning",
+      "family": 3,
+      "prompt": "43W limit, loads 36W and 8W. Both allowed?\nA)yes B)unknown C)no D)exact\nAnswer:",
+      "options": [
+        "yes",
+        "unknown",
+        "no",
+        "exact"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "planning-30",
+      "domain": "planning",
+      "family": 3,
+      "prompt": "46W limit, loads 38W and 9W. Both allowed?\nA)no B)unknown C)exact D)yes\nAnswer:",
+      "options": [
+        "no",
+        "unknown",
+        "exact",
+        "yes"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "planning-31",
+      "domain": "planning",
+      "family": 3,
+      "prompt": "49W limit, loads 40W and 10W. Both allowed?\nA)no B)unknown C)exact D)yes\nAnswer:",
+      "options": [
+        "no",
+        "unknown",
+        "exact",
+        "yes"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "planning-32",
+      "domain": "planning",
+      "family": 4,
+      "prompt": "Jobs A and B depend on C. C unfinished. Which can start? Case Ziv.\nA)neither B)A C)both D)B\nAnswer:",
+      "options": [
+        "neither",
+        "A",
+        "both",
+        "B"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "planning-33",
+      "domain": "planning",
+      "family": 4,
+      "prompt": "Jobs A and B depend on C. C unfinished. Which can start? Case Yen.\nA)B B)A C)both D)neither\nAnswer:",
+      "options": [
+        "B",
+        "A",
+        "both",
+        "neither"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "planning-34",
+      "domain": "planning",
+      "family": 4,
+      "prompt": "Jobs A and B depend on C. C unfinished. Which can start? Case Fex.\nA)both B)B C)A D)neither\nAnswer:",
+      "options": [
+        "both",
+        "B",
+        "A",
+        "neither"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "planning-35",
+      "domain": "planning",
+      "family": 4,
+      "prompt": "Jobs A and B depend on C. C unfinished. Which can start? Case Kul.\nA)B B)A C)neither D)both\nAnswer:",
+      "options": [
+        "B",
+        "A",
+        "neither",
+        "both"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "planning-36",
+      "domain": "planning",
+      "family": 4,
+      "prompt": "Jobs A and B depend on C. C unfinished. Which can start? Case Qat.\nA)neither B)B C)both D)A\nAnswer:",
+      "options": [
+        "neither",
+        "B",
+        "both",
+        "A"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "planning-37",
+      "domain": "planning",
+      "family": 4,
+      "prompt": "Jobs A and B depend on C. C unfinished. Which can start? Case Hov.\nA)neither B)B C)A D)both\nAnswer:",
+      "options": [
+        "neither",
+        "B",
+        "A",
+        "both"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "planning-38",
+      "domain": "planning",
+      "family": 4,
+      "prompt": "Jobs A and B depend on C. C unfinished. Which can start? Case Sut.\nA)both B)neither C)B D)A\nAnswer:",
+      "options": [
+        "both",
+        "neither",
+        "B",
+        "A"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "planning-39",
+      "domain": "planning",
+      "family": 4,
+      "prompt": "Jobs A and B depend on C. C unfinished. Which can start? Case Ryn.\nA)A B)B C)neither D)both\nAnswer:",
+      "options": [
+        "A",
+        "B",
+        "neither",
+        "both"
+      ],
+      "answer": 2
+    }
+  ],
+  "free": [
+    {
+      "id": "arith-0",
+      "family": "arithmetic",
+      "kind": "literal",
+      "prompt": "CALC 2+1-1=",
+      "answer": "2",
+      "cluster": 0
+    },
+    {
+      "id": "construct-0",
+      "family": "construction",
+      "kind": "construct",
+      "digit": 1,
+      "count": 2,
+      "target": 2,
+      "prompt": "MAKE 1 x 2; plus only:",
+      "cluster": 0
+    },
+    {
+      "id": "code-0",
+      "family": "code",
+      "kind": "code",
+      "inputs": [
+        -5,
+        0,
+        2,
+        11
+      ],
+      "expected": [
+        -6,
+        -1,
+        1,
+        10
+      ],
+      "prompt": "CODE mul 1 sub 1; x:",
+      "cluster": 0
+    },
+    {
+      "id": "retrieval-0",
+      "family": "retrieval",
+      "kind": "literal",
+      "answer": "4",
+      "prompt": "GET ra=7;va=4;tu=9;?va=",
+      "cluster": 0
+    },
+    {
+      "id": "plan-0",
+      "family": "planning",
+      "kind": "literal",
+      "answer": "N,M,L,K",
+      "prompt": "ORDER L>M,M>N,K>L; first to last:",
+      "cluster": 0
+    },
+    {
+      "id": "correct-0",
+      "family": "dialogue",
+      "kind": "literal",
+      "answer": "closed",
+      "prompt": "STATE va=open; UPDATE va=closed; query va:",
+      "cluster": 0
+    },
+    {
+      "id": "arith-1",
+      "family": "arithmetic",
+      "kind": "literal",
+      "prompt": "CALC 3+4-2=",
+      "answer": "5",
+      "cluster": 0
+    },
+    {
+      "id": "construct-1",
+      "family": "construction",
+      "kind": "construct",
+      "digit": 2,
+      "count": 3,
+      "target": 6,
+      "prompt": "MAKE 2 x 3; plus only:",
+      "cluster": 0
+    },
+    {
+      "id": "code-1",
+      "family": "code",
+      "kind": "code",
+      "inputs": [
+        -5,
+        0,
+        2,
+        11
+      ],
+      "expected": [
+        -12,
+        -2,
+        2,
+        20
+      ],
+      "prompt": "CODE mul 2 sub 2; x:",
+      "cluster": 0
+    },
+    {
+      "id": "retrieval-1",
+      "family": "retrieval",
+      "kind": "literal",
+      "answer": "8",
+      "prompt": "GET ra=1;xo=8;tu=3;?xo=",
+      "cluster": 0
+    },
+    {
+      "id": "plan-1",
+      "family": "planning",
+      "kind": "literal",
+      "answer": "K,N,M,L",
+      "prompt": "ORDER M>N,N>K,L>M; first to last:",
+      "cluster": 0
+    },
+    {
+      "id": "correct-1",
+      "family": "dialogue",
+      "kind": "literal",
+      "answer": "blue",
+      "prompt": "STATE xo=red; UPDATE xo=blue; query xo:",
+      "cluster": 0
+    },
+    {
+      "id": "arith-2",
+      "family": "arithmetic",
+      "kind": "literal",
+      "prompt": "CALC 4+2-3=",
+      "answer": "3",
+      "cluster": 0
+    },
+    {
+      "id": "construct-2",
+      "family": "construction",
+      "kind": "construct",
+      "digit": 3,
+      "count": 4,
+      "target": 12,
+      "prompt": "MAKE 3 x 4; plus only:",
+      "cluster": 0
+    },
+    {
+      "id": "code-2",
+      "family": "code",
+      "kind": "code",
+      "inputs": [
+        -5,
+        0,
+        2,
+        11
+      ],
+      "expected": [
+        -18,
+        -3,
+        3,
+        30
+      ],
+      "prompt": "CODE mul 3 sub 3; x:",
+      "cluster": 0
+    },
+    {
+      "id": "retrieval-2",
+      "family": "retrieval",
+      "kind": "literal",
+      "answer": "2",
+      "prompt": "GET ra=5;zi=2;tu=7;?zi=",
+      "cluster": 0
+    },
+    {
+      "id": "plan-2",
+      "family": "planning",
+      "kind": "literal",
+      "answer": "N,K,L,M",
+      "prompt": "ORDER L>K,K>N,M>L; first to last:",
+      "cluster": 0
+    },
+    {
+      "id": "correct-2",
+      "family": "dialogue",
+      "kind": "literal",
+      "answer": "blocked",
+      "prompt": "STATE zi=ready; UPDATE zi=blocked; query zi:",
+      "cluster": 0
+    },
+    {
+      "id": "arith-3",
+      "family": "arithmetic",
+      "kind": "literal",
+      "prompt": "CALC 5+5-1=",
+      "answer": "9",
+      "cluster": 0
+    },
+    {
+      "id": "construct-3",
+      "family": "construction",
+      "kind": "construct",
+      "digit": 1,
+      "count": 5,
+      "target": 5,
+      "prompt": "MAKE 1 x 5; plus only:",
+      "cluster": 0
+    },
+    {
+      "id": "code-3",
+      "family": "code",
+      "kind": "code",
+      "inputs": [
+        -5,
+        0,
+        2,
+        11
+      ],
+      "expected": [
+        -21,
+        -1,
+        7,
+        43
+      ],
+      "prompt": "CODE mul 4 sub 1; x:",
+      "cluster": 0
+    },
+    {
+      "id": "retrieval-3",
+      "family": "retrieval",
+      "kind": "literal",
+      "answer": "7",
+      "prompt": "GET ra=0;qu=7;tu=2;?qu=",
+      "cluster": 0
+    },
+    {
+      "id": "plan-3",
+      "family": "planning",
+      "kind": "literal",
+      "answer": "K,L,N,M",
+      "prompt": "ORDER N>L,L>K,M>N; first to last:",
+      "cluster": 0
+    },
+    {
+      "id": "correct-3",
+      "family": "dialogue",
+      "kind": "literal",
+      "answer": "7",
+      "prompt": "STATE qu=5; UPDATE qu=7; query qu:",
+      "cluster": 0
+    },
+    {
+      "id": "arith-4",
+      "family": "arithmetic",
+      "kind": "literal",
+      "prompt": "Subtract 2 from the sum of 2 and 3. Result:",
+      "answer": "3",
+      "cluster": 1
+    },
+    {
+      "id": "construct-4",
+      "family": "construction",
+      "kind": "construct",
+      "digit": 2,
+      "count": 2,
+      "target": 4,
+      "prompt": "Write exactly 2 copies of 2 joined by +, nothing else:",
+      "cluster": 1
+    },
+    {
+      "id": "code-4",
+      "family": "code",
+      "kind": "code",
+      "inputs": [
+        -5,
+        0,
+        2,
+        11
+      ],
+      "expected": [
+        -7,
+        -2,
+        0,
+        9
+      ],
+      "prompt": "Python expression for 1 times x minus 2:",
+      "cluster": 1
+    },
+    {
+      "id": "retrieval-4",
+      "family": "retrieval",
+      "kind": "literal",
+      "answer": "5",
+      "prompt": "Records: ra=8, ny=8; correction ny=5. Latest ny:",
+      "cluster": 1
+    },
+    {
+      "id": "plan-4",
+      "family": "planning",
+      "kind": "literal",
+      "answer": "L,N,M,K",
+      "prompt": "K requires M; N requires L; M requires N. Order with commas:",
+      "cluster": 1
+    },
+    {
+      "id": "correct-4",
+      "family": "dialogue",
+      "kind": "literal",
+      "answer": "red",
+      "prompt": "Previously ny was green. Correction: ny is red. Current ny:",
+      "cluster": 1
+    },
+    {
+      "id": "arith-5",
+      "family": "arithmetic",
+      "kind": "literal",
+      "prompt": "Subtract 3 from the sum of 3 and 1. Result:",
+      "answer": "1",
+      "cluster": 1
+    },
+    {
+      "id": "construct-5",
+      "family": "construction",
+      "kind": "construct",
+      "digit": 3,
+      "count": 3,
+      "target": 9,
+      "prompt": "Write exactly 3 copies of 3 joined by +, nothing else:",
+      "cluster": 1
+    },
+    {
+      "id": "code-5",
+      "family": "code",
+      "kind": "code",
+      "inputs": [
+        -5,
+        0,
+        2,
+        11
+      ],
+      "expected": [
+        -13,
+        -3,
+        1,
+        19
+      ],
+      "prompt": "Python expression for 2 times x minus 3:",
+      "cluster": 1
+    },
+    {
+      "id": "retrieval-5",
+      "family": "retrieval",
+      "kind": "literal",
+      "answer": "9",
+      "prompt": "Records: ra=2, wu=2; correction wu=9. Latest wu:",
+      "cluster": 1
+    },
+    {
+      "id": "plan-5",
+      "family": "planning",
+      "kind": "literal",
+      "answer": "N,M,K,L",
+      "prompt": "L requires K; M requires N; K requires M. Order with commas:",
+      "cluster": 1
+    },
+    {
+      "id": "correct-5",
+      "family": "dialogue",
+      "kind": "literal",
+      "answer": "6",
+      "prompt": "Previously wu was 2. Correction: wu is 6. Current wu:",
+      "cluster": 1
+    },
+    {
+      "id": "arith-6",
+      "family": "arithmetic",
+      "kind": "literal",
+      "prompt": "Subtract 1 from the sum of 4 and 4. Result:",
+      "answer": "7",
+      "cluster": 1
+    },
+    {
+      "id": "construct-6",
+      "family": "construction",
+      "kind": "construct",
+      "digit": 1,
+      "count": 4,
+      "target": 4,
+      "prompt": "Write exactly 4 copies of 1 joined by +, nothing else:",
+      "cluster": 1
+    },
+    {
+      "id": "code-6",
+      "family": "code",
+      "kind": "code",
+      "inputs": [
+        -5,
+        0,
+        2,
+        11
+      ],
+      "expected": [
+        -16,
+        -1,
+        5,
+        32
+      ],
+      "prompt": "Python expression for 3 times x minus 1:",
+      "cluster": 1
+    },
+    {
+      "id": "retrieval-6",
+      "family": "retrieval",
+      "kind": "literal",
+      "answer": "3",
+      "prompt": "Records: ra=6, jo=6; correction jo=3. Latest jo:",
+      "cluster": 1
+    },
+    {
+      "id": "plan-6",
+      "family": "planning",
+      "kind": "literal",
+      "answer": "M,N,K,L",
+      "prompt": "L requires K; N requires M; K requires N. Order with commas:",
+      "cluster": 1
+    },
+    {
+      "id": "correct-6",
+      "family": "dialogue",
+      "kind": "literal",
+      "answer": "unknown",
+      "prompt": "STATE jo=?; query jo:",
+      "cluster": 1
+    },
+    {
+      "id": "arith-7",
+      "family": "arithmetic",
+      "kind": "literal",
+      "prompt": "Subtract 2 from the sum of 5 and 2. Result:",
+      "answer": "5",
+      "cluster": 1
+    },
+    {
+      "id": "construct-7",
+      "family": "construction",
+      "kind": "construct",
+      "digit": 2,
+      "count": 5,
+      "target": 10,
+      "prompt": "Write exactly 5 copies of 2 joined by +, nothing else:",
+      "cluster": 1
+    },
+    {
+      "id": "code-7",
+      "family": "code",
+      "kind": "code",
+      "inputs": [
+        -5,
+        0,
+        2,
+        11
+      ],
+      "expected": [
+        -22,
+        -2,
+        6,
+        42
+      ],
+      "prompt": "Python expression for 4 times x minus 2:",
+      "cluster": 1
+    },
+    {
+      "id": "retrieval-7",
+      "family": "retrieval",
+      "kind": "literal",
+      "answer": "6",
+      "prompt": "Records: ra=9, ke=9; correction ke=6. Latest ke:",
+      "cluster": 1
+    },
+    {
+      "id": "plan-7",
+      "family": "planning",
+      "kind": "literal",
+      "answer": "M,L,N,K",
+      "prompt": "K requires N; L requires M; N requires L. Order with commas:",
+      "cluster": 1
+    },
+    {
+      "id": "correct-7",
+      "family": "dialogue",
+      "kind": "literal",
+      "answer": "1",
+      "prompt": "Previously ke was 9. Correction: ke is 1. Current ke:",
+      "cluster": 1
+    }
+  ]
+}
