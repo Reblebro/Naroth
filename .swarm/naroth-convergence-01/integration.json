@@ -2,14 +2,14 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "round": "Synchrony",
-  "revision": 2,
-  "updated_utc": "2026-12-01T23:16:20Z",
+  "revision": 3,
+  "updated_utc": "2026-12-01T23:17:36Z",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "base_tree": "991f043a854d8d00b91424e2d5618d4f55131471",
   "integration_branch": "swarm/naroth-convergence-01/integration",
   "integration_head": "517c8cbae38ca4306ae06b872e703593d9b29d10",
   "integration_tree": "6d44041882bb52f18c311c25f803b2d979517b9f",
-  "state": "review_ready_service_pending",
+  "state": "review_ready",
   "accepted_lane_tips": [
     {
       "worker": 1,
@@ -68,14 +68,22 @@
       "source": "517c8cbae38ca4306ae06b872e703593d9b29d10",
       "run": 46768019504,
       "job": 143074202963,
-      "result": "in_progress at inspection",
-      "scope": "normal signed-fixture installed supervisor, native model v98, public candidate or honest abstention"
+      "result": "passed",
+      "scope": "normal signed-fixture supervisor, public candidate; default-disabled, enabled, restart, pause, no duplicate; v98 native health; not independent behavioral verdict",
+      "supervisor_pids": [
+        2310,
+        2558
+      ],
+      "worker_pid": 2326,
+      "reserved": 120,
+      "sessions": 1,
+      "candidate_plan_sha256": "ebe7e53750ec8e98f9b718bc8c6338243346f03ae63aa6cc14a8067d67a780aa"
     }
   ],
   "milestones": {
-    "discovery": "partial; standalone exploratory behavior and independently reproduced natural baseline, no verified installed candidate",
-    "scheduling": "partial; direct Linux PID and lease tests pass; global budget and actual installed/systemd/container witness pending",
-    "cumulative": "review source integrated and public/inherited gates passed; actual unsigned runtime candidate package pending"
+    "discovery": "partial: runtime public candidate produced, independent verdict pending",
+    "scheduling": "validated for hosted signed fixture recurring supervisor; global budget/systemd/container witness pending",
+    "cumulative": "combined 43+206 tests passed, normal installed service candidate produced; actual repair package/activation pending"
   },
   "new_runtime_originated_verified": 0,
   "new_runtime_activated": 0,
@@ -84,7 +92,7 @@
   "rollback": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "overall_intelligence_improvement": "Not measured",
   "swarm_speedup": "Not measured; unmatched scope",
-  "next": "Read installed-service result and exact artifact; independent W3 reconstruction/package/behavior and W4 external signed fixture approval; agree suite and actual second generation. No owner deployment.",
+  "next": "W3 fetch exact artifact15551420765, verify archive and inner digests; reconstruct candidate against parent517c8cb, independently freeze behavioral/negative cases and package; W4 only accept signed behavioral verdict. W1 next suite and A/B witness.",
   "history": [
     {
       "schema": 1,
@@ -196,5 +204,19 @@
     "independent_verified": false,
     "activated": false,
     "scope": "W2 unsigned disposable manifest-bound worker, distinct from normal signed supervisor"
-  }
+  },
+  "artifacts": [
+    {
+      "id": 15551420765,
+      "name": "synchrony-installed-service",
+      "bytes": 67132,
+      "archive_sha256": "1480bd1d647e29ff584b7620fc0084b17a746d6b1d4551d476c38d3b8090e3f4",
+      "plan_sha256": "ebe7e53750ec8e98f9b718bc8c6338243346f03ae63aa6cc14a8067d67a780aa",
+      "source": "517c8cbae38ca4306ae06b872e703593d9b29d10",
+      "run": 46768019504,
+      "job": 143074202963,
+      "scope": "initial signed fixture manifest/bundle, worker-origin plan, service and SHA256SUMS; unsigned repair candidate not independently accepted"
+    }
+  ],
+  "new_runtime_originated_public_candidates": 1
 }
