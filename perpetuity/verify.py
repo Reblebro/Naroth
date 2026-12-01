@@ -47,7 +47,7 @@ def validate_manifest(m,now=None):
     require(m["format"]==FORMAT and m["repository"]==REPO and m["platform"]=="Linux" and m["architecture"]==platform.machine() and type(m["verifier"]) is int and m["verifier"]==1,"manifest identity")
     require(type(m["sequence"]) is int and 0<m["sequence"]<10**9 and all(type(m[x]) is str and OID.fullmatch(m[x]) for x in ("commit","tree")),"source identity")
     require(type(m["not_before"]) is int and type(m["expires"]) is int and m["not_before"]<=now<=m["expires"] and 0<m["expires"]-m["not_before"]<=90*86400,"approval validity")
-    require(m["model"]=="preserve-installed" and m["state_schema"]==1 and m["python_min"]=="3.10","compatibility")
+    require(m["model"]=="preserve-installed" and type(m["state_schema"]) is int and m["state_schema"]==1 and m["python_min"]=="3.10","compatibility")
     b=m["bundle"];require(type(b) is dict and set(b)=={"sha256","size","asset_id"} and HEX.fullmatch(b["sha256"]) and type(b["size"]) is int and 0<b["size"]<=MAX and type(b["asset_id"]) is int and b["asset_id"]>=0,"bundle identity")
     fs=m["files"];require(type(fs) is dict and 2<=len(fs)<=400 and {"runtime.py","engine.py"}<=set(fs),"file manifest")
     names=set()
@@ -82,6 +82,7 @@ def stage(root,raw,sig,bundle,key):
     dest=root/"slots"/slotname(m,raw)
     if dest.exists():
         require(read(dest/"manifest.json")==raw and read(dest/"signature.bin")==sig,"slot identity");verify_files(dest,m);return dest
+    require(len([x for x in (root/"slots").iterdir() if SLOT.fullmatch(x.name)])<8,"slot capacity; review required")
     require(shutil.disk_usage(root).free>=2*MAX,"disk headroom")
     with tempfile.TemporaryDirectory(dir=root/"slots",prefix=".stage-") as t:
         tmp=Path(t)/"payload";tmp.mkdir()

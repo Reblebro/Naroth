@@ -21,10 +21,10 @@ def run_json(cmd,timeout=15,engine=False):
         out.seek(0);return v.parse(out.read(512*1024+1))
 class Service:
     def __init__(self,root,state,channel,key):
-        self.root=root;self.state=state;self.channel=channel;self.key=key;self.proc=None;self.identity=None;self.health=None;self.contact=None
+        self.root=root;self.state=state;self.channel=channel;self.key=key;self.proc=None;self.identity=None;self.health=None;self.contact=None;self.delivery_engine=None
     def slot(self,name):return v.installed(self.root,name,self.key)
     def status(self,phase,**fields):
-        s=dict(format="naroth-perpetuity-status-v1",phase=phase,checked=int(time.time()),last_contact=self.contact,active=v.pointer(self.root,"current"),previous=v.pointer(self.root,"previous"),process=self.health if self.proc and self.proc.poll() is None else None,**fields)
+        s=dict(format="naroth-perpetuity-status-v1",phase=phase,checked=int(time.time()),last_contact=self.contact,delivery_engine=self.delivery_engine,active=v.pointer(self.root,"current"),previous=v.pointer(self.root,"previous"),process=self.health if self.proc and self.proc.poll() is None else None,**fields)
         v.record(self.root/"status.json",s);return s
     def engine(self,name,action,*args,timeout=100):
         slot,m=self.slot(name)
@@ -90,6 +90,7 @@ class Service:
         except Exception:
             self.quarantine(j["candidate"],True);self.status("failed",reason="rollback_unverified",health_verified=False);raise
     def offer(self,name):
+        slot,manifest=self.slot(name);self.delivery_engine=dict(slot=name,sha256=manifest["files"]["engine.py"]["sha256"])
         r=self.engine(name,"offer")
         v.require(type(r) is dict and set(r)=={"manifest","signature"},"offer fields")
         raw=base64.b64decode(r["manifest"],validate=True);sig=base64.b64decode(r["signature"],validate=True)
@@ -103,6 +104,7 @@ class Service:
             except (ValueError,OSError):cache.unlink();bundle=None
         else:bundle=None
         if bundle is None:
+            v.require(len(list((self.root/"cache").glob("*.zip")))<8,"cache capacity; review required")
             with tempfile.TemporaryDirectory(dir=self.root/"cache") as t:
                 path=Path(t)/"bundle.zip"
                 slot,_=self.slot(name)
@@ -170,6 +172,7 @@ def initial(root,state,raw,sig,bundle,key):
         try:s.start(dest.name);s.status("healthy",health_verified=True)
         except Exception:v.set_pointer(root,"current",None);raise
         finally:s.shutdown()
+        s.status("installed_offline",health_verified=True)
         m=v.parse(raw);v.record(root/"ledger.json",dict(high=m["sequence"],seen={str(m["sequence"]):v.sha(raw)},quarantined=[],halted=False));return dest.name
 def main():
     p=argparse.ArgumentParser();p.add_argument("--root",type=Path,required=True);p.add_argument("--state",type=Path,required=True);p.add_argument("--key",type=Path,required=True);p.add_argument("--channel",required=True);p.add_argument("--interval",type=int,default=300);a=p.parse_args()
