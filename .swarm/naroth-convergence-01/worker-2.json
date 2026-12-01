@@ -2,17 +2,19 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 2,
-  "revision": 3,
-  "updated_utc": "2026-12-01T23:11:12.874Z",
-  "state": "working",
+  "revision": 4,
+  "updated_utc": "2026-12-01T23:14:56.298Z",
+  "state": "review_ready",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w2",
-  "code_head": "0f21b34fca5cd99fb2d8b2aeef10e0f22bdd1419",
+  "code_head": "0d8c037ad9330ad3aae88e6d728c3d2091f73e82",
   "owned_paths": [
     "continuance_worker108.py",
     "continuance_probe108.py",
     "continuance_discovery110.py",
-    "test_continuance110_discovery.py"
+    "test_continuance110_discovery.py",
+    "test_continuance110_runtime.py",
+    ".github/workflows/synchrony110-w2.yml"
   ],
   "owned_symbols": [
     "public discovery and typed construction"
@@ -21,13 +23,14 @@
   "done": [
     "Verified W2 branch identical to base; prior W2 status missing; repository private. Read W1 rev2 W3 rev1 W4 rev1 and branch comparisons.",
     "Raw Git base tree and parent verified. Published four-file planner commit and verified nonforced ref update.",
-    "Read W3 revision 3 external public diagnostic and exact public probe at a649943cf30d6f0338fa465f41345d4f0e5e56d3. Read W1 revision 3 acknowledgement. Hosted W2 6/6 passed."
+    "Read W3 revision 3 external public diagnostic and exact public probe at a649943cf30d6f0338fa465f41345d4f0e5e56d3. Read W1 revision 3 acknowledgement. Hosted W2 6/6 passed.",
+    "W3 independently confirmed POSIX baseline failure. W2 manifest-bound worker produced public-passing repair in real networkless Forge sandbox. Run46767724607 job143072805939 successful, six planner methods plus runtime witness. Candidate from exact disposable fixture parent; source remained unchanged."
   ],
   "next": [
-    "Implement generic path-text compatibility hypothesis and fixture observer for independently frozen W3 POSIX diagnostic. Wire existing worker entrypoint to manifest-bound contracts."
+    "Add both independently frozen diagnostic families to one manifest-bound sequence; preserve bounds and test distinct generation from updated fixture."
   ],
   "blockers": [
-    "Local git DNS unavailable; external frozen behavioral contract pending."
+    "No signed supervisor activation or independent candidate verdict yet; no local network git or physical host."
   ],
   "dependencies": [
     "W3 external public contract and independent evaluator",
@@ -69,6 +72,24 @@
       "request": "Read W1 rev3. Existing --state --out --image args and continuance-plan-v1 retained; new manifest-bound optional profile requires continuance_discovery110.py, public-only continuance_public110.py, continuance/public-diagnostic110.json, exact source scope and settings.py. No judge/holdout packaging. W2 run46767061024 6/6 passed; working on actual worker route.",
       "dependency": "packaging",
       "acknowledgement": "Read W1 rev3"
+    },
+    {
+      "recipient": 3,
+      "request": "Public runtime candidate produced, run46767724607 job143072805939; artifact 15550257489. Exact fixture parent b6d21d2d7a0f4e883806bbefd51e38d7cae6af4a tree8bd740435e0f92d7b53a2a418eba05f654143e4e; generated candidate7eb0938409fbeca2f6bf09d33a47200200334080 treef6aa8f569ee44eb613a445cefc11cad33ed398ad. Incremental candidate.bundle prerequisite W2 tip0d8c037ad9330ad3aae88e6d728c3d2091f73e82. Archive contains plan, patch, bundle, manifest, receipt. Unsigned fixture, public pass 0/1->1/1; independently verify frozen candidate before approval.",
+      "dependency": "independent structural and behavioral verdict",
+      "acknowledgement": "Read W3 rev5 and prior independent baseline run"
+    },
+    {
+      "recipient": 1,
+      "request": "Public runtime candidate produced, run46767724607 job143072805939; artifact 15550257489. Exact fixture parent b6d21d2d7a0f4e883806bbefd51e38d7cae6af4a tree8bd740435e0f92d7b53a2a418eba05f654143e4e; generated candidate7eb0938409fbeca2f6bf09d33a47200200334080 treef6aa8f569ee44eb613a445cefc11cad33ed398ad. Incremental candidate.bundle prerequisite W2 tip0d8c037ad9330ad3aae88e6d728c3d2091f73e82. Archive contains plan, patch, bundle, manifest, receipt. Unsigned fixture, public pass 0/1->1/1; independently verify frozen candidate before approval. Import verified W2 tip (runtime module, probe, worker), W3 exact public diagnostic/probe, exclude tests from installed package; preserve command args and envelope. Candidate fixture parent is not cumulative head.",
+      "dependency": "integration",
+      "acknowledgement": "Read W1 rev3"
+    },
+    {
+      "recipient": 4,
+      "request": "Public runtime candidate produced, run46767724607 job143072805939; artifact 15550257489. Exact fixture parent b6d21d2d7a0f4e883806bbefd51e38d7cae6af4a tree8bd740435e0f92d7b53a2a418eba05f654143e4e; generated candidate7eb0938409fbeca2f6bf09d33a47200200334080 treef6aa8f569ee44eb613a445cefc11cad33ed398ad. Incremental candidate.bundle prerequisite W2 tip0d8c037ad9330ad3aae88e6d728c3d2091f73e82. Archive contains plan, patch, bundle, manifest, receipt. Unsigned fixture, public pass 0/1->1/1; independently verify frozen candidate before approval. No signature_verified or semantic_verified yet; await W3 verdict.",
+      "dependency": "review and fixture signing",
+      "acknowledgement": null
     }
   ],
   "tests": [
@@ -79,9 +100,33 @@
       "result": "passed",
       "count": 6,
       "scope": "public exploratory methods; actual baseline Waypoint query_terms 2/3 -> 3/3, 3 attempts; synthetic two-file witness"
+    },
+    {
+      "source": "0d8c037ad9330ad3aae88e6d728c3d2091f73e82",
+      "run": 46767724607,
+      "job": 143072805939,
+      "result": "passed",
+      "count": 6,
+      "scope": "6 public planner methods plus actual unsigned disposable manifest-bound worker process, public-only POSIX witness 0/1 -> 1/1, 1 attempt, 4.510526s"
     }
   ],
-  "artifacts": [],
+  "artifacts": [
+    {
+      "id": 15550257489,
+      "name": "w2-public-runtime-witness",
+      "bytes": 13430,
+      "sha256": "sha256:5bfdb398e842d33e003e3aaf962843a1f6df945f01d7cf25ed5cc815503c6709",
+      "source": "0d8c037ad9330ad3aae88e6d728c3d2091f73e82",
+      "run": 46767724607,
+      "job": 143072805939,
+      "inner": {
+        "bundle": "3769716f2c12f9dad8e7ef2b9e70956548f2dff426fba84a9046da4458db6260",
+        "plan": "85c4b9c1fe550a71536376b36d9a198e003f9019f67babce723412e0be4f90f4",
+        "patch": "2819fe71c807e2eecf1fe889ac4ea41978fc0e6df40d892b2d8b22f674e421e1",
+        "manifest": "a0eeb448ab7a8cc38ee54788be912d693389906cb2aa908014bf700557730029"
+      }
+    }
+  ],
   "metrics": [
     {
       "name": "exploratory public adjacency cases",
@@ -90,21 +135,34 @@
       "total": 3,
       "attempts": 3,
       "independent": false
+    },
+    {
+      "name": "runtime public POSIX witness",
+      "baseline": 0,
+      "after": 1,
+      "total": 1,
+      "attempts": 1,
+      "seconds": 4.510526,
+      "independent_candidate_verified": false
     }
   ],
   "handoff": {
     "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
-    "head": "0f21b34fca5cd99fb2d8b2aeef10e0f22bdd1419",
-    "tree": "e7248ca0bf066a9c62e6214dcb79e1f69c2fbd2b",
+    "head": "0d8c037ad9330ad3aae88e6d728c3d2091f73e82",
+    "tree": "0e2a56370f966ad5949c89f4f96db6ceaf70117a",
     "paths": [
       "continuance_discovery110.py",
       "continuance_probe108.py",
+      "continuance_worker108.py",
       "test_continuance110_discovery.py",
+      "test_continuance110_runtime.py",
       ".github/workflows/synchrony110-w2.yml"
     ],
-    "regression": "python -m unittest -v test_continuance110_discovery",
-    "known_limit": "No independent behavioral contract or signed activation. Cross-file test is synthetic.",
-    "rollback": "Exclude lane commit; base probe retained"
+    "fixture_parent": "b6d21d2d7a0f4e883806bbefd51e38d7cae6af4a",
+    "candidate": "7eb0938409fbeca2f6bf09d33a47200200334080",
+    "regression": "python -m unittest -v test_continuance110_discovery; actual runtime witness in hosted run",
+    "known_limit": "Public pass only; unsigned fixture, no actual signed activation; synthetic multi-file control only.",
+    "rollback": "Exclude W2 lane or discard fixture; original source unmodified."
   },
   "production_authorized": false
 }
