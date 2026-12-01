@@ -1,0 +1,76 @@
+name: Autogenesis durable native development witness
+on:
+  push:
+    branches: [review/autogenesis-104]
+    paths: ['autogenesis*104.py','test_autogenesis104.py','.github/workflows/autogenesis104.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: autogenesis104
+  cancel-in-progress: false
+jobs:
+  mechanism:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest -v test_autogenesis104
+  development:
+    needs: mechanism
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify archives and exact prior checkpoints
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git archive b4b538ccea5bafd5b63b32427a5ff9c49aedc7ac research/ascension-103 | tar -x -C "$RUNNER_TEMP"
+          (cd "$RUNNER_TEMP/research/ascension-103" && sha256sum -c SHA256SUMS)
+          gh run download 46687239681 --repo "$GITHUB_REPOSITORY" --name ascension-resume-witness --dir "$RUNNER_TEMP/resume-witness"
+          python3 - <<'PY'
+          import os,json
+          from pathlib import Path
+          p=list((Path(os.environ["RUNNER_TEMP"])/"resume-witness").rglob("comparison.json"))
+          assert len(p)==1
+          d=json.loads(p[0].read_text());assert d["pass_gate"] and d["tolerance"]==0 and all(d["results"].values())
+          print("RESUME_PRIOR",d["results"])
+          PY
+          git show 79fe30724f35ccdcbec5b4c44c6340eb4318c199:research/multiplicity-99/parent/candidate.pt > "$RUNNER_TEMP/v98.pt"
+          git show 2b2153433d78e976defa3e5336c8683676e32d8e:research/praxis-100/copy/candidate.pt > "$RUNNER_TEMP/copy.pt"
+          echo "814bc35a930cf583de601eff0efaf2fa3bd6269e8aad75352eb926f5e0e40707  $RUNNER_TEMP/v98.pt" | sha256sum -c
+          echo "edfefab5e1d000e8e9e153c1603b7a44898fa42ed3e3ba273919b5c098380f7b  $RUNNER_TEMP/copy.pt" | sha256sum -c
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - run: docker pull python:3.12
+      - name: Real interrupted development witness
+        run: |
+          mkdir "$RUNNER_TEMP/evidence"
+          python3 -B autogenesis_witness104.py --repo "$GITHUB_WORKSPACE" --state "$RUNNER_TEMP/dev" --v98 "$RUNNER_TEMP/v98.pt" --copy "$RUNNER_TEMP/copy.pt" --image "$(docker image inspect --format '{{.Id}}' python:3.12)" --out "$RUNNER_TEMP/evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: autogenesis-development-evidence
+          path: |
+            ${{ runner.temp }}/evidence/
+            ${{ runner.temp }}/dev/tasks.sqlite*
+            ${{ runner.temp }}/dev/waypoints.sqlite*
+          if-no-files-found: warn
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest -v test_synthesis65 test_chat65 test_exploration_chat test_release_updater test_code_gate69 test_project_triage70 test_project_patch71 test_boundary72 test_native_reason81 test_self_evolve97 test_self_develop96 test_selfdev_rollback96 test_seth_code91 test_project_logs44 test_build_report49 test_project_review test_hardware_refactor test_selfdev_supervisor97 test_crash_frames45
