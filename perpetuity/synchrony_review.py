@@ -12,7 +12,7 @@ from pathlib import Path
 from . import convergence_approval as a
 from . import verify as v
 
-VERDICT_FORMAT = "naroth-independent-behavior-v1"
+VERDICT_FORMAT = "naroth-independent-verdict-v1"
 POLICY_FORMAT = "naroth-fixture-review-policy-v1"
 
 
@@ -97,38 +97,48 @@ def checked_review(policy, manifest, bundle, dependencies, migration, verdict,
         v.require(v.sha(raw) == policy[field], "local dependency or migration policy drift")
     q = canonical_object(verdict)
     judge_signature(verdict, verdict_signature, judge_public_key, policy["judge"])
-    fields = {"format", "parent", "parent_tree", "candidate", "candidate_tree",
+    # Preserve Worker 3's package receipt identities and add behavioral evidence.
+    fields = {"format", "parent", "parent_tree", "commit", "tree", "bundle_size",
               "patch_sha256", "plan_sha256", "scope", "structural_verified",
-              "semantic_verified", "production_authorized", "manifest_sha256",
-              "bundle_sha256", "model_sha256", "dependencies_sha256",
-              "migration_sha256", "sequence", "baseline", "candidate_result",
+              "package_verified", "fixture_only", "semantic_verified", "production_authorized",
+              "manifest_sha256", "bundle_sha256", "model_sha256", "dependencies_sha256",
+              "migration_sha256", "sequence", "public", "independent",
               "regressions", "crash_frames", "negative_controls", "limits"}
     v.require(set(q) == fields and q["format"] == VERDICT_FORMAT and
-              q["structural_verified"] is True and q["semantic_verified"] is True and
+              q["structural_verified"] is True and q["package_verified"] is True and
+              q["fixture_only"] is True and q["semantic_verified"] is True and
               q["production_authorized"] is False, "behavior verdict required")
     expected = dict(parent=policy["parent"], parent_tree=policy["parent_tree"],
-                    candidate=m["commit"], candidate_tree=m["tree"], sequence=m["sequence"],
+                    commit=m["commit"], tree=m["tree"], sequence=m["sequence"],
+                    bundle_size=len(bundle),
                     manifest_sha256=v.sha(manifest), bundle_sha256=v.sha(bundle),
                     model_sha256=policy["model_sha256"],
                     dependencies_sha256=policy["dependencies_sha256"],
                     migration_sha256=policy["migration_sha256"])
     v.require(all(q[k] == val and type(q[k]) is type(val) for k,val in expected.items()) and
-              q["parent"] != q["candidate"] and q["parent_tree"] != q["candidate_tree"] and
+              q["parent"] != q["commit"] and q["parent_tree"] != q["tree"] and
               all(a.hexid(q[k]) for k in ("patch_sha256", "plan_sha256")), "verdict identity")
     scope = q["scope"]
+    # Source paths may map to different installed archive names. The independent
+    # package verifier attests that mapping; do not guess it here.
     v.require(type(scope) is list and 0 < len(scope) <= 16 and
-              all(type(x) is str and x in m["files"] for x in scope) and
+              all(type(x) is str and len(x) <= 180 and v.FILES.fullmatch(x) for x in scope) and
               len(set(scope)) == len(scope), "verdict scope")
-    for field in ("baseline", "candidate_result", "regressions", "crash_frames",
-                  "negative_controls"):
+    for field in ("public", "independent"):
+        item = q[field]
+        v.require(type(item) is dict and set(item) == {"baseline", "candidate", "total"} and
+                  all(type(item[k]) is int for k in item) and
+                  0 <= item["baseline"] <= item["candidate"] == item["total"] and
+                  item["total"] > 0, "behavior cohort")
+    v.require(q["public"]["baseline"] < q["public"]["total"] or
+              q["independent"]["baseline"] < q["independent"]["total"],
+              "no observed baseline failure")
+    for field in ("regressions", "crash_frames", "negative_controls"):
         item = q[field]
         v.require(type(item) is dict and set(item) == {"passed", "total"} and
                   all(type(item[k]) is int for k in item) and
                   0 <= item["passed"] <= item["total"] and item["total"] > 0,
                   "behavior counts")
-    b, c = q["baseline"], q["candidate_result"]
-    v.require(b["total"] == c["total"] and b["passed"] < b["total"] == c["passed"] and
-              c["passed"] == c["total"], "observed failure and corrected behavior")
     for field, minimum in (("regressions", 193), ("crash_frames", 13), ("negative_controls", 1)):
         item = q[field]
         v.require(item["passed"] == item["total"] >= minimum, "incomplete independent gates")

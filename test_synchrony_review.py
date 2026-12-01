@@ -32,11 +32,13 @@ class SynchronyReviewTests(unittest.TestCase):
         self.files = {"runtime.py": b"pass\n", "engine.py": b"pass\n"}
         self.raw, self.bundle = build.build(self.files, 402, "e"*40, "f"*40, self.now)
         self.q = dict(format=s.VERDICT_FORMAT,parent="a"*40,parent_tree="b"*40,
-            candidate="e"*40,candidate_tree="f"*40,patch_sha256="1"*64,plan_sha256="2"*64,
-            scope=["engine.py"],structural_verified=True,semantic_verified=True,
+            commit="e"*40,tree="f"*40,patch_sha256="1"*64,plan_sha256="2"*64,
+            scope=["engine.py"],structural_verified=True,package_verified=True,fixture_only=True,
+            semantic_verified=True,bundle_size=len(self.bundle),
             production_authorized=False,manifest_sha256=v.sha(self.raw),bundle_sha256=v.sha(self.bundle),
             model_sha256="d"*64,dependencies_sha256=v.sha(self.deps),migration_sha256=v.sha(self.migration),
-            sequence=402,baseline=dict(passed=1,total=2),candidate_result=dict(passed=2,total=2),
+            sequence=402,public=dict(baseline=1,candidate=2,total=2),
+            independent=dict(baseline=1,candidate=2,total=2),
             regressions=dict(passed=193,total=193),crash_frames=dict(passed=13,total=13),
             negative_controls=dict(passed=1,total=1),limits=["synthetic receipt; not actual behavior runs"])
     def key(self, name):
@@ -61,14 +63,18 @@ class SynchronyReviewTests(unittest.TestCase):
         self.assertFalse(record["production_authorized"])
     def test_structural_only_and_failed_behavior_refused(self):
         for changes in ({"semantic_verified":False},{"structural_verified":False},
+            {"package_verified":False},{"fixture_only":False},{"bundle_size":1},
             {"production_authorized":True},{"format":"naroth-independent-identity-v1"},
-            {"baseline":{"passed":2,"total":2}},{"candidate_result":{"passed":1,"total":2}},
+            {"format":"naroth-independent-package-v1"},
+            {"public":{"baseline":2,"candidate":2,"total":2},
+             "independent":{"baseline":2,"candidate":2,"total":2}},
+            {"independent":{"baseline":1,"candidate":1,"total":2}},
             {"regressions":{"passed":192,"total":192}},{"crash_frames":{"passed":12,"total":13}},
-            {"negative_controls":{"passed":0,"total":1}},{"scope":["missing.py"]}):
+            {"negative_controls":{"passed":0,"total":1}},{"scope":["../protected.py"]}):
             with self.subTest(changes=changes),self.assertRaises(ValueError):
                 self.check(self.q|changes)
     def test_signed_but_wrong_identity_refused(self):
-        for field in ("parent","parent_tree","candidate","candidate_tree","manifest_sha256",
+        for field in ("parent","parent_tree","commit","tree","manifest_sha256",
                       "bundle_sha256","model_sha256","dependencies_sha256","migration_sha256"):
             with self.subTest(field=field),self.assertRaises(ValueError):
                 self.check(self.q|{field:"0"*len(self.q[field])})
@@ -91,7 +97,7 @@ class SynchronyReviewTests(unittest.TestCase):
         m["bundle"].update(size=len(data),sha256=v.sha(data))
         raw=v.canon(m)
         with self.assertRaises(ValueError):
-            self.check(self.q|{"manifest_sha256":v.sha(raw),"bundle_sha256":v.sha(data)},
+            self.check(self.q|{"manifest_sha256":v.sha(raw),"bundle_sha256":v.sha(data),"bundle_size":len(data)},
                        manifest=raw,bundle=data)
     def test_existing_stage_refusals_preserve_previous_slot(self):
         pub=self.root/"owner.pub"
