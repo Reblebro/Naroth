@@ -1,0 +1,61 @@
+name: Archive exact Self-Forge candidate chain
+on:
+  push:
+    branches: [research/self-forge-107-archive]
+    paths: [.github/workflows/self-forge-archive107.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  archive:
+    if: github.repository == 'Reblebro/Naroth'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY --jq .private)" = true
+          test "$GITHUB_REF" = refs/heads/research/self-forge-107-archive
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15540100395 --jq .digest)" = sha256:7e0209f3db786acdc1ed99c16137947d8584778beb90f1a1da91ff706dd3f967
+          mkdir -p research/self-forge-107
+          gh run download 46744332238 --repo "$GITHUB_REPOSITORY" --name self-forge-evidence --dir research/self-forge-107
+          cd research/self-forge-107
+          test -z "$(find . -type l -print)"
+          test "$(du -sb . | cut -f1)" -lt 10000000
+          echo "54a55bb008dd58afb2fd8e11c647932d2b2ddf752b862c65ba9fceba281cceae  candidate-chain.bundle" | sha256sum -c
+          echo "ce0bdef05f24a5fde822bd605765ce7f7c15a54791adcd2046acf8b12878342a  A/candidate.patch" | sha256sum -c
+          echo "a50c828201e4962b240355afdf63eda9b5b670bb6cdf0be7ed5de50c15567671  B/candidate.patch" | sha256sum -c
+          echo "df566eb87a8d5e6a1e323916abd2854fa4d6ce82a2fe28a9beae4cacdb025bf0  A/bundle.zip" | sha256sum -c
+          echo "6339c1e2b1ad8319b1292d6c80fdbc7c4bd939a3782aa24c80f2f294fd6436ce  B/bundle.zip" | sha256sum -c
+          test "$(jq -r .production_authorized acceptance.json)" = false
+          test "$(jq -r .owner_activated acceptance.json)" = false
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          git fetch origin refs/heads/review/self-forge-107-candidates:refs/heads/local-self-forge-base
+          test "$(git rev-parse local-self-forge-base)" = 939239b93980f302d1cac1ff578b66e7688df1a5
+          git bundle verify research/self-forge-107/candidate-chain.bundle
+          git fetch research/self-forge-107/candidate-chain.bundle refs/heads/review/self-forge-candidates:refs/heads/local-self-forge-chain
+          test "$(git rev-parse local-self-forge-chain)" = 6d09019e9f808c05a406972bc8104c1d1d0305ce
+          test "$(git rev-parse local-self-forge-chain^)" = 524796709a2731c38c90d5093898411497209dfa
+          test "$(git rev-parse local-self-forge-chain^^)" = 939239b93980f302d1cac1ff578b66e7688df1a5
+          test "$(git rev-parse local-self-forge-chain^{tree})" = 58ebfc0efaae9ec684a3f718008b3ded7c051240
+          test "$(git rev-parse local-self-forge-chain^^{tree})" = ecc0fa5926b1b4081a846793a5eb8e48e5256d00
+          test "$(git diff --name-only 939239b93980f302d1cac1ff578b66e7688df1a5 local-self-forge-chain^)" = activity_monitor.py
+          test "$(git diff --name-only local-self-forge-chain^ local-self-forge-chain)" = perpetuity/runtime.py
+          test "$(gh api repos/$GITHUB_REPOSITORY/git/ref/heads/review/self-forge-107-candidates --jq .object.sha)" = 939239b93980f302d1cac1ff578b66e7688df1a5
+          git push origin refs/heads/local-self-forge-chain:refs/heads/review/self-forge-107-candidates
+          git config user.name "Naroth evidence archive"
+          git config user.email "naroth-archive@invalid"
+          git add -f research/self-forge-107/
+          test -z "$(git diff --cached --name-only | grep -v '^research/self-forge-107/' || true)"
+          git commit -m "Archive exact self-authored review candidates and activation receipts"
+          git push origin HEAD:refs/heads/research/self-forge-107-archive
