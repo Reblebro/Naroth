@@ -45,7 +45,7 @@ EVENT_FINGERPRINTS = {}
 EVENT_SEQUENCE = 0
 MAX_BODY = 16 * 1024
 STARTED = time.monotonic()
-VERSION = "0.5.2"
+VERSION = "0.6.0"
 MONITOR = None
 STATUS_CACHE_LOCK = threading.Lock()
 STATUS_CACHE = {"at": 0, "value": None}
@@ -257,21 +257,41 @@ def monitor_events():
         return list(EVENTS)
 
 
+def runtime_release_integrity(root=None):
+    """Check real release bytes, not merely whether files exist.
+
+    Intentionally cheap: the allowlisted release is only ~120 KB, so hashing
+    it requires no GPU query, subprocess, or database I/O. Called by both the
+    updater readiness probe and Seth.Main's diagnostic inventory.
+    """
+    import updater
+    root = ROOT if root is None else Path(root)
+    try:
+        manifest=updater.verify_manifest((root/updater.MANIFEST).read_bytes())
+        if manifest['version'] != VERSION:return False
+        for name,expected in manifest['files'].items():
+            path=root/name
+            if path.is_symlink() or not path.is_file() or path.stat().st_size > updater.LIMITS[name]:
+                return False
+            if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+                return False
+        return True
+    except (OSError,ValueError,KeyError,TypeError,UnicodeError):
+        return False
+
+
 def readiness_snapshot():
-    """Authenticated activation gate: verifies live sampling and essential app files.
+    """Live collector AND authenticated-release integrity must both be healthy.
 
     This is a local service check, not proof the phone has received an update.
     """
-    assets = ('index.html', 'app.js', 'style.css', 'sw.js', 'manifest.webmanifest')
-    try:
-        files_ok = all((ROOT / asset).is_file() and (ROOT / asset).stat().st_size > 0 for asset in assets)
-    except OSError:
-        files_ok = False
+    files_ok = runtime_release_integrity()
     collecting = MONITOR.snapshot()['collection'] if MONITOR is not None else None
     healthy = bool(collecting is not None and collecting.get('healthy'))
     return {'version': VERSION, 'ready': bool(files_ok and healthy),
             'collector': 'healthy' if healthy else 'unavailable',
-            'app_shell': 'present' if files_ok else 'incomplete'}
+            'app_shell': 'present' if files_ok else 'incomplete',
+            'release_integrity': 'verified' if files_ok else 'failed'}
 
 
 def live_overview():
@@ -430,7 +450,7 @@ def respond_chat(req):
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    server_version = "Seth-iOS/0.5.2"
+    server_version = "Seth-iOS/0.6.0"
 
     def log_message(self, fmt, *args):
         # Never print authorization tokens, URL query strings or message contents.
@@ -487,15 +507,26 @@ class Handler(BaseHTTPRequestHandler):
             mime = "application/manifest+json" if path.endswith("webmanifest") else guess_type(file.name)[0] or "application/octet-stream"
             cache = "no-store" if path in ("/", "/index.html", "/sw.js", "/app.js", "/style.css") else "public, max-age=86400"
             return self.send_bytes(200, body, mime, cache)
-        if path not in ("/api/overview", "/api/diagnostics", "/api/version", "/api/projects", "/api/events", "/api/telemetry", "/api/snapshot", "/api/update", "/api/phone", "/api/readiness"):
+        if path not in ("/api/overview", "/api/diagnostics", "/api/version", "/api/projects", "/api/events", "/api/telemetry", "/api/snapshot", "/api/update", "/api/phone", "/api/readiness", "/api/self-audit"):
             return self.send_json(404, {"error": "not found"})
         if not self.authorized():
             return self.send_json(401, {"error": "pairing token required"})
         if path == "/api/readiness":
             readiness = readiness_snapshot()
             return self.send_json(200 if readiness["ready"] else 503, readiness)
+        if path == "/api/self-audit":
+            # A read-only, authenticated source checkpoint for Seth.Main and
+            # the local owner. Never exposes files, tokens, paths, or tests.
+            import updater
+            try:
+                report=updater.inspect_source(ROOT)
+                report['runtime']=readiness_snapshot()
+            except (OSError,ValueError,SyntaxError,RuntimeError):
+                return self.send_json(503,{'format':'seth-ios-source-inspection-v1',
+                                           'version':VERSION,'integrity':'failed'})
+            return self.send_json(200,report)
         if path == "/api/version":
-            return self.send_json(200, {"version": VERSION, "build": "seth-ios-v0.5.2", "update_channel":"GitHub via local updater"})
+            return self.send_json(200, {"version": VERSION, "build": "seth-ios-v0.6.0", "update_channel":"GitHub via local updater"})
         if path == "/api/overview":
             return self.send_json(200, live_overview())
         if path == "/api/telemetry":

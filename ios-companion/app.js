@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const APP_VERSION = '0.5.2';
+  const APP_VERSION = '0.6.0';
   const MODES = ['native', 'chat', 'explore', 'challenge'];
   const HISTORY_KEY = 'seth-ios-conversations-v2';
   const TOKEN_KEY = 'seth-ios-token';
@@ -574,6 +574,24 @@
     catch{$('phone-feedback').textContent='Unable to confirm erasure on Seth.main.';}
   });
   $('check-updates').addEventListener('click',checkUpdates);
+  $('run-self-audit').addEventListener('click',async()=>{
+    const label=$('self-audit-status'), details=$('self-audit-details');
+    if(!token){label.textContent='UNPAIRED';details.textContent='Pair with Seth.main to inspect the release.';return;}
+    const epoch=identityEpoch;
+    label.textContent='CHECKING';details.textContent='Verifying release files and inspecting source structure…';
+    try {
+      const result=await api('/api/self-audit');
+      if(epoch!==identityEpoch || !token)return;
+      label.textContent=result.integrity==='verified'?'VERIFIED':'FAILED';
+      const modules=(result.files||[]).filter(f=>f.file.endsWith('.py'));
+      details.textContent=`Release ${result.version} · checkpoint ${result.sequence}\n`+
+        `${result.files?.length||0} allowlisted files · ${result.total_bytes||0} bytes\n`+
+        `${modules.length} Python modules · ${modules.reduce((n,m)=>n+(m.top_level_functions?.length||0),0)} top-level functions\n`+
+        `Runtime collector: ${result.runtime?.collector||'unknown'}\n`+
+        `Release integrity: ${result.runtime?.release_integrity||'unknown'}\n`+
+        'Source inventory only. Candidate changes require independent tests and owner-approved activation.';
+    } catch(e){if(epoch!==identityEpoch||!token)return;label.textContent='UNAVAILABLE';details.textContent='Source inspection failed or the host is offline.';}
+  });
   if('serviceWorker' in navigator){
     navigator.serviceWorker.addEventListener('controllerchange',()=>{
       if(!navigator.serviceWorker.controller || sessionStorage.getItem('seth-reloading'))return;

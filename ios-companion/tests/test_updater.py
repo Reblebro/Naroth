@@ -12,7 +12,7 @@ updater=importlib.util.module_from_spec(spec);spec.loader.exec_module(updater)
 
 class UpdaterTests(TestCase):
     def test_bundled_release_verifies(self):
-        self.assertEqual(updater.verify_manifest((base/'update-manifest.json').read_bytes())['version'],'0.5.2')
+        self.assertEqual(updater.verify_manifest((base/'update-manifest.json').read_bytes())['version'],'0.6.0')
         updater.verify_files(base, updater.verify_manifest((base/'update-manifest.json').read_bytes()))
 
     def test_extra_files_and_path_traversal_not_accepted(self):
@@ -36,9 +36,11 @@ class UpdaterTests(TestCase):
             root=Path(folder)/'private'
             root.mkdir(mode=0o700)
             target=root/'release';target.mkdir(mode=0o700)
+            for name in updater.ALLOWED:
+                (target/name).write_bytes((base/name).read_bytes())
             (target/updater.MANIFEST).write_bytes((base/updater.MANIFEST).read_bytes())
             (root/'current').symlink_to(target)
-            with mock.patch.object(updater,'resolve_head',return_value='b'*40),mock.patch.object(updater,'content_at',return_value=(base/updater.MANIFEST).read_bytes()):
+            with mock.patch.object(updater,'activation_announcement',return_value={'commit':'b'*40,'sequence':8,'version':'0.6.0'}),mock.patch.object(updater,'content_at',return_value=(base/updater.MANIFEST).read_bytes()):
                 self.assertEqual(updater.update(root,check_only=True),'current')
             status=json.loads((root/'updates'/'status.json').read_text())
             self.assertEqual(status['status'],'current')
@@ -48,7 +50,7 @@ class UpdaterTests(TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder)/'private';root.mkdir(mode=0o700)
             data=(base/updater.MANIFEST).read_bytes()
-            with mock.patch.object(updater,'resolve_head',return_value='b'*40),mock.patch.object(updater,'content_at',return_value=data):
+            with mock.patch.object(updater,'activation_announcement',return_value={'commit':'b'*40,'sequence':8,'version':'0.6.0'}),mock.patch.object(updater,'content_at',return_value=data):
                 self.assertEqual(updater.update(root,check_only=True),'available')
             self.assertFalse((root/'current').exists())
 

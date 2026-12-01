@@ -1,3 +1,37 @@
+# Seth.Mobile / Seth.iOS v0.6.0: verified self-inspection and pinned release activation
+
+This is an experimental **private PWA companion**, not a native iOS app.
+It cannot read private data from other iPhone applications, control iOS, or run continuously while suspended.
+The local Seth.Main host must be running and reachable over private HTTPS for the phone to connect.
+
+## Architecture improvement
+
+- **Self-inspection:** `python3 updater.py --inspect . --baseline /path/to/known/source` produces an auditable, machine-readable, SHA-256-bound inventory of allowed source files, top-level Python functions/classes, dependencies, and a baseline diff. It does not run or promote generated modifications.
+- **Candidate test gate:** `--isolated-tests` *only* runs the candidate-owned regression suite inside Linux Bubblewrap with no network or home directory. With no Bubblewrap, reports `unavailable_no_bubblewrap`; there is no unsandboxed fallback. Candidate tests are not independent held-out acceptance tests, and a passing suite is not authorization to deploy.
+- **Read-only phone diagnostics:** Authenticated `GET /api/self-audit` exposes the verified release checkpoint and collector readiness for eventual Seth.Main/Waypoint consumers. No arbitrary source files, credentials, private paths, or remote commands are served.
+- **Runtime integrity:** The health/readiness gates verify the hashes of every allowlisted app file against its release manifest, rather than merely checking file presence. The check is CPU-only and does not launch GPU tools or run tests on each request.
+- **Explicit activation:** The v0.6 updater reads `ios-companion/activation-channel.json` on main and fetches the exact *announced commit*, verifying version and sequence plus all SHA-256 file hashes before activation. Unannounced GitHub commits are not new releases. The older v0.5.2 updater will still recognize the initial v0.6 manifest, after which further updates use the pinned channel. This relies on authenticated GitHub repository access, not an independent publisher signature.
+- **No intelligence substitution:** Native Seth and optional Ollama remain explicitly separate; nothing in this release upgrades neural weights or uses an external model silently.
+
+## Acceptance criteria
+
+`python3 -m unittest discover -s tests -q`, `node --check app.js`,
+`node --check sw.js`, and `bash -n install_service.sh`. The source-audit
+CLI also verifies the manifest and can compare the previous release.
+A verified candidate, healthy runtime, source update, and installed iPhone
+are four distinct states. No phone installation or local live engine integration
+has been confirmed in this environment.
+
+## Limitations
+
+`GET /api/self-audit` is observation, not autonomous code generation. The next
+step for self-development is to integrate it with Seth.Main's existing local
+coding-agent experiments, independent test suites, Waypoints, and a reviewed
+promotion policy. Do not treat candidate-owned tests as independent proof of
+correctness. See the version history below.
+
+---
+
 # Seth.iOS v0.5.2: self-healing verified cache and privacy-safe pairing
 
 A private Progressive Web App companion for the existing Seth.main project. It is not a native iOS app and does not grant system-level iPhone access. All sensor sharing remains opt-in and only runs while the PWA is visible. Seth.main keeps collecting host measurements when the PWA is closed, provided its user service is running.

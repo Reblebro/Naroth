@@ -14,6 +14,7 @@ import hashlib
 import http.client
 import json
 import os
+import resource
 from pathlib import Path
 import re
 import shutil
@@ -27,6 +28,7 @@ PATH = 'ios-companion'
 ALLOWED = ('server.py','monitor.py','updater.py','index.html','app.js','style.css','sw.js',
            'manifest.webmanifest','icon.svg','icon-192.png','icon-512.png')
 MANIFEST = 'update-manifest.json'
+CHANNEL = f'repos/{REPO}/contents/{PATH}/activation-channel.json?ref=main'
 LIMITS = {'server.py':150000,'monitor.py':100000,'updater.py':150000,'index.html':100000,'app.js':160000,
           'style.css':120000,'sw.js':25000,'manifest.webmanifest':6000,
           'icon.svg':20000,'icon-192.png':100000,'icon-512.png':150000}
@@ -55,11 +57,37 @@ def json_api(path):
 
 
 def resolve_head():
+    """Kept for compatibility/debugging; no longer used for activation."""
     head = json_api(f'repos/{REPO}/git/ref/heads/main')
     sha = head.get('object',{}).get('sha')
     if not isinstance(sha,str) or not SHA.fullmatch(sha):
         raise RuntimeError('invalid branch SHA')
     return sha
+
+
+def activation_announcement():
+    """Only the reviewed, commit-pinned channel can activate a new release.
+
+    Unannounced commits to main are *not* automatically executable updates.
+    GitHub authentication establishes repository provenance, not a separate
+    cryptographic publisher signature or independent test attestation.
+    """
+    envelope = json_api(CHANNEL)
+    if type(envelope) is not dict or envelope.get('type') != 'file' or envelope.get('encoding') != 'base64':
+        raise RuntimeError('invalid activation channel envelope')
+    try:
+        raw = base64.b64decode(''.join(envelope['content'].split()), validate=True)
+        if len(raw)>4096:raise ValueError('oversized channel')
+        entry=json.loads(raw)
+    except (ValueError,TypeError,KeyError,UnicodeError) as exc:
+        raise RuntimeError('invalid activation channel encoding') from exc
+    if (type(entry) is not dict or set(entry) != {'format','version','sequence','commit'}
+        or entry['format'] != 'seth-ios-activation-v1'
+        or type(entry['sequence']) is not int or entry['sequence'] < 1
+        or type(entry['version']) is not str or not VERSION.fullmatch(entry['version'])
+        or type(entry['commit']) is not str or not SHA.fullmatch(entry['commit'])):
+        raise RuntimeError('invalid activation channel')
+    return entry
 
 
 def content_at(commit, filename, limit):
@@ -107,12 +135,91 @@ def verify_files(root, manifest):
         ast.parse((root/name).read_text(encoding='utf-8'), filename=name)
     if f'VERSION = "{manifest["version"]}"' not in (root/'server.py').read_text():
         raise ValueError('server release identity mismatch')
+    # Prevent a correctly hashed but internally mismatched browser bundle.
+    if f"const APP_VERSION = '{manifest['version']}'" not in (root/'app.js').read_text():
+        raise ValueError('browser release identity mismatch')
+    if (f"const VERSION = '{manifest['version']}'" not in (root/'sw.js').read_text()
+            or f"seth-ios-shell-v{manifest['version']}" not in (root/'sw.js').read_text()):
+        raise ValueError('offline shell release identity mismatch')
     node = shutil.which('node')
     if node:
         for name in ('app.js','sw.js'):
             cmd = subprocess.run([node,'--check',str(root/name)],capture_output=True,timeout=8)
             if cmd.returncode:
                 raise ValueError('JavaScript syntax check failed: '+name)
+
+
+def inspect_source(root, baseline=None, run_tests=False):
+    """Read-only, machine-readable source checkpoint for future Seth agents.
+
+    This gives Seth.Main a reusable inventory and exact changed-file evidence.
+    Nothing here modifies source, runs a model, or promotes a release. Tests
+    only run in an opt-in Bubblewrap isolation (no unsandboxed fallback).
+    """
+    root=Path(root).expanduser().resolve(strict=True)
+    manifest=verify_manifest((root/MANIFEST).read_bytes())
+    verify_files(root,manifest)
+    inventory=[]
+    for name in ALLOWED:
+        raw=(root/name).read_bytes()
+        item={'file':name,'sha256':hashlib.sha256(raw).hexdigest(),'bytes':len(raw)}
+        if name.endswith('.py'):
+            tree=ast.parse(raw,filename=name)
+            item['top_level_functions']=[node.name for node in tree.body if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef))]
+            item['top_level_classes']=[node.name for node in tree.body if isinstance(node,ast.ClassDef)]
+            item['imports']=sorted({name for node in ast.walk(tree) for name in
+                                    ([node.module.split('.')[0]] if isinstance(node,ast.ImportFrom) and node.module
+                                     else [a.name.split('.')[0] for a in node.names] if isinstance(node,ast.Import) else [])})
+        inventory.append(item)
+    report={'format':'seth-ios-source-inspection-v1','version':manifest['version'],
+            'sequence':manifest['sequence'],'integrity':'verified',
+            'scope':'Read-only, source-hash-bound inspection. Not proof of correctness, live inference, or overall intelligence.',
+            'files':inventory,'total_bytes':sum(item['bytes'] for item in inventory),
+            'test_execution':'not_requested'}
+    if baseline is not None:
+        baseline=Path(baseline).expanduser().resolve(strict=True)
+        before=verify_manifest((baseline/MANIFEST).read_bytes())
+        verify_files(baseline,before)
+        report['comparison']={
+            'baseline_version':before['version'],'baseline_sequence':before['sequence'],
+            'changed_files':sorted(n for n in ALLOWED if before['files'][n]!=manifest['files'][n]),
+            'sequence_increased':manifest['sequence']>before['sequence'],
+            'baseline_integrity':'verified'}
+    if run_tests:
+        report['test_execution']=isolated_tests(root)
+    # Candidate-authored tests cannot independently approve changes; this
+    # flag is intentionally always false until a separate trusted gate exists.
+    report['ready_for_independent_review']=bool(report['test_execution']=='passed'
+                                      and report.get('comparison',{}).get('sequence_increased',False))
+    report['candidate_approved']=False
+    return report
+
+
+def isolated_tests(root, timeout=90):
+    """Run *candidate-owned* regression tests without home/network access.
+
+    Candidate tests can be misleading; a true independent acceptance gate must
+    also use separately held, owner-approved tests. Thus passing here alone
+    never activates a release, and it is not claimed as model self-improvement.
+    """
+    if not (root/'tests').is_dir():return 'unavailable_no_candidate_tests'
+    bwrap=shutil.which('bwrap')
+    if not bwrap:return 'unavailable_no_bubblewrap'
+    cmd=[bwrap,'--unshare-all','--die-with-parent','--new-session','--clearenv',
+         '--setenv','HOME','/tmp','--setenv','PYTHONDONTWRITEBYTECODE','1',
+         '--setenv','PATH','/usr/bin:/bin','--proc','/proc','--dev','/dev','--tmpfs','/tmp']
+    for directory in ('/usr','/bin','/lib','/lib64'):
+        if Path(directory).exists():cmd.extend(['--ro-bind',directory,directory])
+    cmd.extend(['--ro-bind',str(root),'/work','--chdir','/work','/usr/bin/python3',
+                '-m','unittest','discover','-s','tests','-q'])
+    def limits():
+        resource.setrlimit(resource.RLIMIT_CPU,(min(timeout,120),min(timeout,120)))
+        resource.setrlimit(resource.RLIMIT_FSIZE,(1024*1024,1024*1024))
+    try:
+        result=subprocess.run(cmd,stdin=subprocess.DEVNULL,capture_output=True,
+                              timeout=timeout,preexec_fn=limits,check=False)
+    except (OSError,subprocess.TimeoutExpired):return 'unavailable_or_timeout'
+    return 'passed' if result.returncode==0 else 'failed'
 
 
 def private_directory(root):
@@ -122,10 +229,16 @@ def private_directory(root):
 
 
 def installed_sequence(current):
-    try:
-        return verify_manifest((current/MANIFEST).read_bytes())['sequence']
-    except (OSError,ValueError):
+    if not current.exists() and not current.is_symlink():
         return 0
+    try:
+        doc=verify_manifest((current/MANIFEST).read_bytes())
+        # Never trust a manifest sequence without checking the installed bytes.
+        # Otherwise a corrupt release can be reported as 'current' forever.
+        verify_files(current,doc)
+        return doc['sequence']
+    except (OSError,ValueError,SyntaxError) as exc:
+        raise RuntimeError('installed release is corrupt or incomplete; refusing activation') from exc
 
 
 def probe(version, port=8787, attempts=18):
@@ -211,9 +324,12 @@ def update(root=None, port=8787, check_only=False):
         current=root/'current'
         previous=current.resolve() if current.is_symlink() else None
         seq=installed_sequence(current)
-        head=resolve_head()
+        announcement=activation_announcement()
+        head=announcement['commit']
         manifest_data=content_at(head,MANIFEST,20000)
         manifest=verify_manifest(manifest_data)
+        if manifest['sequence'] != announcement['sequence'] or manifest['version'] != announcement['version']:
+            raise RuntimeError('activation announcement does not match pinned release')
         if manifest['sequence'] <= seq:
             write_status(root,status='current',version=manifest['version'],sequence=seq,commit=head)
             return 'current'
@@ -266,10 +382,18 @@ def update(root=None, port=8787, check_only=False):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check-only',action='store_true')
+    parser.add_argument('--inspect',type=Path,help='Read-only candidate source inspection (no activation)')
+    parser.add_argument('--baseline',type=Path,help='Optional verified source baseline to compare')
+    parser.add_argument('--isolated-tests',action='store_true',help='Run candidate suite only when Bubblewrap is available')
     parser.add_argument('--root',type=Path)
     parser.add_argument('--port',type=int,default=8787)
     args=parser.parse_args()
     try:
+        if args.inspect is not None:
+            print(json.dumps(inspect_source(args.inspect,args.baseline,args.isolated_tests),
+                             sort_keys=True,indent=2))
+            return 0
+        if args.baseline or args.isolated_tests:parser.error('--baseline/--isolated-tests require --inspect')
         result=update(args.root,args.port,args.check_only)
         print('Seth.iOS updater:',result)
         return 0
