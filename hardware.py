@@ -17,7 +17,7 @@ def memory_values(text):
     values={}
     for line in (text or '').splitlines():
         fields=line.split()
-        if len(fields)>=2 and fields[0] in ('MemTotal:','MemAvailable:'):
+        if (len(fields) == 3 and fields[2] == 'kB') and fields[0] in ('MemTotal:','MemAvailable:'):
             try:
                 n=int(fields[1])
             except ValueError:
