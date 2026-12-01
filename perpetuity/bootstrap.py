@@ -10,14 +10,16 @@ STOP=False
 def stop(*_):
     global STOP
     STOP=True
-def env():
+def env(engine=False):
     # Runtime receives no inherited GitHub or shell tokens. Engine uses the
     # owner's explicitly configured gh CLI identity when GitHub mode is enabled.
-    return {"PATH":"/usr/bin:/bin","HOME":str(Path.home()),"LANG":"C.UTF-8","PYTHONDONTWRITEBYTECODE":"1","CUDA_VISIBLE_DEVICES":"","OMP_NUM_THREADS":"1","MKL_NUM_THREADS":"1"}
+    e={"PATH":"/usr/bin:/bin","HOME":str(Path.home()),"LANG":"C.UTF-8","PYTHONDONTWRITEBYTECODE":"1","CUDA_VISIBLE_DEVICES":"","OMP_NUM_THREADS":"1","MKL_NUM_THREADS":"1","GH_PROMPT_DISABLED":"1"}
+    if engine and os.environ.get("GH_TOKEN"):e["GH_TOKEN"]=os.environ["GH_TOKEN"]
+    return e
 def run_json(cmd,timeout=15,engine=False):
     def bound():resource.setrlimit(resource.RLIMIT_FSIZE,(512*1024,512*1024))
     with tempfile.TemporaryFile() as out:
-        subprocess.run(cmd,stdin=subprocess.DEVNULL,stdout=out,stderr=subprocess.DEVNULL,env=env(),cwd=Path.home(),timeout=timeout,check=True,preexec_fn=bound)
+        subprocess.run(cmd,stdin=subprocess.DEVNULL,stdout=out,stderr=subprocess.DEVNULL,env=env(engine),cwd=Path.home(),timeout=timeout,check=True,preexec_fn=bound)
         out.seek(0);return v.parse(out.read(512*1024+1))
 class Service:
     def __init__(self,root,state,channel,key):
@@ -40,6 +42,8 @@ class Service:
     def preflight(self,name):
         slot,m=self.slot(name);self.check_engine(name)
         args,health=self.contract_args(m)
+        if m["format"]=="naroth-release-v2":
+            lock=v.get(slot/"dependency-lock.json");v.require(lock=={"python_abi":sys.implementation.cache_tag,"torch":"2.6.0+cpu" if args else None},"dependency compatibility")
         with tempfile.TemporaryDirectory() as t:
             r=run_json([PY,"-B",str(slot/"runtime.py"),"--state",t,"--identity",name,"--preflight",*args],timeout=30)
         v.require(r==dict(protocol=1,source=m["files"]["runtime.py"]["sha256"],ready=True,**(health if args else {})),"preflight health")
@@ -104,7 +108,7 @@ class Service:
         r=self.engine(name,"offer")
         v.require(type(r) is dict and set(r)=={"manifest","signature"},"offer fields")
         raw=base64.b64decode(r["manifest"],validate=True);sig=base64.b64decode(r["signature"],validate=True)
-        m=v.verify(raw,sig,self.key);self.contact=int(time.time())
+        m=v.verify(raw,sig,self.key);v.channel_policy(self.root,self.channel,m);self.contact=int(time.time())
         return raw,sig,m
     def stage(self,name,raw,sig,m):
         b=m["bundle"];cache=self.root/"cache"/(b["sha256"]+".zip")
@@ -116,10 +120,10 @@ class Service:
         if bundle is None:
             v.require(len(list((self.root/"cache").glob("*.zip")))<8,"cache capacity; review required")
             with tempfile.TemporaryDirectory(dir=self.root/"cache") as t:
-                path=Path(t)/"bundle.zip"
+                path=Path(t)/"bundle.zip";manifest_path=Path(t)/"manifest.json";v.atomic(manifest_path,raw)
                 slot,_=self.slot(name)
                 def bound():resource.setrlimit(resource.RLIMIT_FSIZE,(v.MAX,v.MAX))
-                subprocess.run([PY,"-B",str(slot/"engine.py"),"bundle","--channel",self.channel,"--out",str(path),"--digest",b["sha256"],"--asset",str(b["asset_id"])],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,env=env(),cwd=Path.home(),timeout=100,check=True,preexec_fn=bound)
+                subprocess.run([PY,"-B",str(slot/"engine.py"),"bundle","--channel",self.channel,"--out",str(path),"--digest",b["sha256"],"--asset",str(b["asset_id"]),"--manifest",str(manifest_path)],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,env=env(True),cwd=Path.home(),timeout=100,check=True,preexec_fn=bound)
                 bundle=v.read(path);v.require(len(bundle)==b["size"] and v.sha(bundle)==b["sha256"],"download digest");v.atomic(cache,bundle)
         return v.stage(self.root,raw,sig,bundle,self.key).name
     def activate(self,old,candidate):
@@ -137,6 +141,7 @@ class Service:
         except Exception:
             self.recover()
     def poll(self):
+        v.verify_policy(self.root,self.key,self.channel)
         if v.ledger(self.root)["halted"]:return self.status("failed",reason="rollback_unverified")
         if self.recover():return
         old=v.pointer(self.root,"current");v.require(old,"initial installation required")
@@ -167,7 +172,9 @@ class Service:
             try:
                 while not STOP:
                     self.poll()
-                    end=time.monotonic()+interval
+                    phase=v.get(self.root/"status.json",{}).get("phase")
+                    failures=min(5,getattr(self,"failures",0)+1) if phase=="unavailable" else 0;self.failures=failures
+                    end=time.monotonic()+min(3600,interval*2**failures)
                     while not STOP and time.monotonic()<end:time.sleep(min(.2,max(0,end-time.monotonic())))
             finally:self.shutdown()
 def initial(root,state,raw,sig,bundle,key):
@@ -178,7 +185,8 @@ def initial(root,state,raw,sig,bundle,key):
         if v.pointer(root,"current"):
             slot,m=v.installed(root,v.pointer(root,"current"),key);l=v.ledger(root)
             v.require(l["high"]>=m["sequence"] and l["seen"].get(str(m["sequence"]))==slot.name.split("-",2)[2],"installed ledger mismatch");return slot.name
-        dest=v.stage(root,raw,sig,bundle,key);s=Service(root,state,"",key)
+        cfg=v.get(root/"control/install.json",{});v.channel_policy(root,cfg.get("channel",""),v.verify(raw,sig,key))
+        dest=v.stage(root,raw,sig,bundle,key);s=Service(root,state,cfg.get("channel",""),key)
         s.preflight(dest.name)
         m=v.parse(raw);l=v.ledger(root);v.require(l["high"] in (0,m["sequence"]) and l["seen"].get(str(m["sequence"]),v.sha(raw))==v.sha(raw),"initial ledger conflict")
         v.record(root/"ledger.json",dict(high=m["sequence"],seen={str(m["sequence"]):v.sha(raw)},quarantined=[],halted=False))

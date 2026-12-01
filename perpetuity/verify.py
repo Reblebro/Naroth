@@ -2,7 +2,7 @@
 Only owner-authorized code is executable. Same-user signed code is trusted,
 not a sandbox. No release authority or credentials are stored in slots.
 """
-import base64,fcntl,hashlib,io,json,os,platform,re,shutil,stat,subprocess,tempfile,time,zipfile
+import base64,fcntl,hashlib,io,json,os,platform,re,shutil,stat,subprocess,sys,tempfile,time,zipfile
 from pathlib import Path
 MAX=32*1024*1024
 MAX_FILE=8*1024*1024
@@ -26,7 +26,7 @@ def parse(raw):
 def read(p,limit=MAX):
     fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
     with os.fdopen(fd,"rb") as f:
-        s=os.fstat(f.fileno());require(stat.S_ISREG(s.st_mode) and s.st_uid==os.getuid() and s.st_size<=limit,"unsafe file")
+        s=os.fstat(f.fileno());require(stat.S_ISREG(s.st_mode) and s.st_nlink==1 and s.st_uid==os.getuid() and s.st_size<=limit,"unsafe file")
         raw=f.read(limit+1);require(len(raw)<=limit,"file too large");return raw
 def sync(p):
     fd=os.open(p,os.O_DIRECTORY|os.O_RDONLY);os.fsync(fd);os.close(fd)
@@ -43,8 +43,11 @@ def get(p,default=None):
     return parse(read(p,256*1024))
 def validate_manifest(m,now=None):
     now=int(time.time()) if now is None else now
-    require(type(m) is dict and set(m)=={"format","repository","sequence","commit","tree","platform","architecture","verifier","not_before","expires","bundle","files","model","state_schema","python_min"},"manifest fields")
-    require(m["format"]==FORMAT and m["repository"]==REPO and m["platform"]=="Linux" and m["architecture"]==platform.machine() and type(m["verifier"]) is int and m["verifier"]==1,"manifest identity")
+    base={"format","repository","sequence","commit","tree","platform","architecture","verifier","not_before","expires","bundle","files","model","state_schema","python_min"}
+    require(type(m) is dict,"manifest object")
+    v2=m.get("format")=="naroth-release-v2"
+    require(set(m)==(base|{"delivery","signer","abi","dependency_lock_sha256","checkpoint_sha256"} if v2 else base),"manifest fields")
+    require(m["format"] in (FORMAT,"naroth-release-v2") and m["repository"]==REPO and m["platform"]=="Linux" and m["architecture"]==platform.machine() and type(m["verifier"]) is int and m["verifier"]==1,"manifest identity")
     require(type(m["sequence"]) is int and 0<m["sequence"]<10**9 and all(type(m[x]) is str and OID.fullmatch(m[x]) for x in ("commit","tree")),"source identity")
     require(type(m["not_before"]) is int and type(m["expires"]) is int and m["not_before"]<=now<=m["expires"] and 0<m["expires"]-m["not_before"]<=90*86400,"approval validity")
     require(m["model"]=="preserve-installed" and type(m["state_schema"]) is int and m["state_schema"]==1 and m["python_min"]=="3.10","compatibility")
@@ -55,6 +58,16 @@ def validate_manifest(m,now=None):
         require(type(name) is str and len(name)<=180 and FILES.fullmatch(name) and name.casefold() not in names and name not in ("manifest.json","signature.bin"),"file path");names.add(name.casefold())
         require(type(v) is dict and set(v)=={"size","sha256"} and type(v["size"]) is int and 0<v["size"]<=MAX_FILE and HEX.fullmatch(v["sha256"]),"file metadata")
     require(sum(v["size"] for v in fs.values())<=MAX,"expanded size")
+    if v2:
+        require(type(m["signer"]) is str and HEX.fullmatch(m["signer"]) and m["abi"]==sys.implementation.cache_tag,"signer/ABI")
+        require(type(m["dependency_lock_sha256"]) is str and fs.get("dependency-lock.json",{}).get("sha256")==m["dependency_lock_sha256"],"dependency lock")
+        require(m["checkpoint_sha256"] is None or type(m["checkpoint_sha256"]) is str and HEX.fullmatch(m["checkpoint_sha256"]),"checkpoint identity")
+        d=m["delivery"];require(type(d) is dict and b["asset_id"]>0,"delivery identity")
+        require(type(d.get("name")) is str and re.fullmatch("[A-Za-z0-9_.-]{1,100}",d["name"]),"asset name")
+        if d.get("kind")=="release":
+            require(set(d)=={"kind","release_id","tag","name"} and type(d["release_id"]) is int and d["release_id"]>0 and type(d["tag"]) is str and re.fullmatch("[A-Za-z0-9_.-]{1,100}",d["tag"]),"release delivery")
+        else:
+            require(set(d)=={"kind","run_id","name","archive_sha256","archive_size"} and d["kind"]=="actions-fixture" and type(d["run_id"]) is int and d["run_id"]>0 and HEX.fullmatch(d["archive_sha256"]) and type(d["archive_size"]) is int and 0<d["archive_size"]<=MAX+1024*1024,"fixture delivery")
     return m
 def verify(raw,sig,key,now=None):
     require(len(raw)<=256*1024 and len(sig)==64,"signature bounds")
@@ -64,6 +77,7 @@ def verify(raw,sig,key,now=None):
         t=Path(t);(t/"manifest").write_bytes(raw);(t/"signature").write_bytes(sig);(t/"key").write_bytes(read(key,8192))
         r=subprocess.run(["/usr/bin/openssl","pkeyutl","-verify","-pubin","-inkey",str(t/"key"),"-rawin","-in",str(t/"manifest"),"-sigfile",str(t/"signature")],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=5)
         require(r.returncode==0,"unauthorized manifest signature")
+    if m.get("format")=="naroth-release-v2":require(m["signer"]==sha(read(key,8192)),"signer fingerprint")
     return validate_manifest(m,now)
 def slotname(m,raw):return "slot-"+str(m["sequence"])+"-"+sha(raw)
 def verify_files(slot,m):
@@ -138,4 +152,19 @@ def model_contract(root):
     require(type(c["checkpoint"]) is str and Path(c["checkpoint"]).is_absolute() and all(type(c[k]) is str and HEX.fullmatch(c[k]) for k in ("sha256","probe_output_sha256")),"model identity")
     p=Path(c["checkpoint"]);require(not p.resolve().is_relative_to(root.resolve()),"checkpoint must be outside release store")
     return c
+def channel_policy(root,channel,m):
+    cfg=get(root/"control/install.json",{})
+    if channel=="github" or channel.startswith("github-fixture:"):
+        require(m["format"]=="naroth-release-v2","v2 required for network delivery")
+        fixture=channel.startswith("github-fixture:")
+        require(m["delivery"]["kind"]==("actions-fixture" if fixture else "release"),"channel authority")
+        if fixture:
+            require(cfg.get("fixture_mode") is True and root.resolve().is_relative_to(Path(tempfile.gettempdir()).resolve()),"fixture scope")
+        else:require(not cfg.get("fixture_mode"),"fixture trust cannot authorize production")
+        c=model_contract(root);require(m["checkpoint_sha256"]==(c["sha256"] if c else None),"checkpoint policy")
+    elif m["format"]=="naroth-release-v2":
+        require(False,"v2 network envelope on local-only channel")
+def verify_policy(root,key,channel):
+    cfg=get(root/"control/install.json")
+    require(type(cfg) is dict and cfg["channel"]==channel and cfg["trust_sha256"]==sha(read(key,8192)) and Path(cfg["root"])==root,"installed trust policy")
 def identify(m,raw):return dict(sequence=m["sequence"],manifest_sha256=sha(raw),commit=m["commit"],tree=m["tree"])
