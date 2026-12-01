@@ -1,0 +1,87 @@
+name: Cognition recovery and exact cumulative review
+on:
+  push:
+    branches: [review/cognition-106-integration]
+permissions:
+  contents: read
+  actions: read
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 9c22d25232a56d846dd6bdcba3ed62437cbee334
+          persist-credentials: false
+          path: exact
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /cognition_recovery106.py
+          path: witness
+      - run: |
+          docker pull python:3.12
+          PYTHONPATH="$GITHUB_WORKSPACE/exact" python3 -B witness/cognition_recovery106.py --repo "$GITHUB_WORKSPACE/exact" --state "$RUNNER_TEMP/state" --out "$RUNNER_TEMP/recovery" --image "$(docker image inspect --format '{{.Id}}' python:3.12)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: cognition-recovery
+          path: |
+            ${{ runner.temp }}/recovery/
+            ${{ runner.temp }}/state/tasks.sqlite*
+          if-no-files-found: warn
+  cumulative:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 9c22d25232a56d846dd6bdcba3ed62437cbee334
+          persist-credentials: false
+          fetch-depth: 0
+          path: exact
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 79504c041b6dbd199519100ba8a9be05ef57a2d2
+          persist-credentials: false
+          path: historical
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /cognition_integrate106.py
+          path: witness
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15520046035 --jq .digest)" = sha256:b85af1b958cacae8d0958290107cd6e5c050e4786cdc68e122898151569acec8
+          gh run download 46707329201 --repo "$GITHUB_REPOSITORY" --name genesis-independent-review --dir "$RUNNER_TEMP/genesis"
+      - run: |
+          docker pull python:3.12
+          PYTHONPATH="$GITHUB_WORKSPACE/exact" python3 -B witness/cognition_integrate106.py --historical "$GITHUB_WORKSPACE/historical" --fresh "$GITHUB_WORKSPACE/exact" --artifact "$RUNNER_TEMP/genesis" --out "$RUNNER_TEMP/integration" --image "$(docker image inspect --format '{{.Id}}' python:3.12)"
+          cd exact
+          python3 -B -m unittest -v test_cognition106 test_repair_review22 test_synthesis65
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY --jq .private)" = true
+          test "$GITHUB_REF" = refs/heads/review/cognition-106-integration
+          test "$(gh api repos/$GITHUB_REPOSITORY/git/ref/heads/review/cognition-106-cumulative --jq .object.sha)" = 9c22d25232a56d846dd6bdcba3ed62437cbee334
+          cd exact
+          gh auth setup-git
+          git push origin HEAD:refs/heads/review/cognition-106-cumulative
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: cognition-cumulative-review
+          path: ${{ runner.temp }}/integration/
+          if-no-files-found: warn
