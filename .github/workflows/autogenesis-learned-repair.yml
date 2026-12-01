@@ -1,0 +1,35 @@
+name: Autogenesis learned structured real repair witness
+on:
+  push:
+    branches: [review/autogenesis-learned-repair]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  repair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15511608350 --jq .digest)" = sha256:4208448e6621b7de5ecf30670e9581a51986d1a63567666b69674e047012a072
+          gh run download 46694780650 --repo "$GITHUB_REPOSITORY" --name edit-structured --dir "$RUNNER_TEMP/structured"
+          echo "82dd6a8e06c9da6c71f5454f99948f09b2f98dd32b94e77e497aeea9c83fa1dd  $RUNNER_TEMP/structured/candidate.pt" | sha256sum -c
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - run: docker pull python:3.12
+      - run: python3 -B autogenesis_learned_repair104.py --repo "$GITHUB_WORKSPACE" --model "$RUNNER_TEMP/structured/candidate.pt" --image "$(docker image inspect --format '{{.Id}}' python:3.12)" --out "$RUNNER_TEMP/repair.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: autogenesis-learned-repair
+          path: ${{ runner.temp }}/repair.json
+          if-no-files-found: warn
