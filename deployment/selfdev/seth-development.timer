@@ -1,0 +1,11 @@
+[Unit]
+Description=Run authorized Seth development sessions at bounded intervals
+
+[Timer]
+OnBootSec=10min
+OnUnitInactiveSec=30min
+Persistent=false
+Unit=seth-development.service
+
+[Install]
+WantedBy=timers.target

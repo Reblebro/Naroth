@@ -1,0 +1,52 @@
+name: Seth development supervisor regression
+on:
+  push:
+    branches: [main]
+    paths:
+      - selfdev_supervisor97.py
+      - test_selfdev_supervisor97.py
+      - deployment/selfdev/**
+      - .github/workflows/selfdev-supervisor97.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  supervisor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v test_selfdev_supervisor97 test_selfdev_rollback96
+      - name: Real supervised session in disposable state
+        run: |
+          docker pull python:3.12-slim
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          root=Path(os.environ["RUNNER_TEMP"]);p=root/"supervisor.json"
+          p.write_text(json.dumps(dict(format="seth-development-supervisor-v1",enabled=True,repo=os.environ["GITHUB_WORKSPACE"],state=str(root/"supervised"),profile="laptop",session_seconds=180,daily_seconds=180,cycles=1)))
+          p.chmod(0o600)
+          PY
+          python3 selfdev_supervisor97.py --config "$RUNNER_TEMP/supervisor.json" || test "$?" = 2
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          s=Path(os.environ["RUNNER_TEMP"])/"supervised";r=json.loads((s/"last.json").read_text());p=json.loads((s/"supervisor-status.json").read_text());b=json.loads((s/"compute-budget.json").read_text())
+          assert r["status"]=="verified_candidate" and p["child_observed"] is False and not p["production_activated"] and b["reserved_seconds"]==180
+          print("SUPERVISOR",json.dumps(dict(candidate=r["candidate_commit"],target=r["target"],status=p,ledger=b)))
+          PY
+          python3 selfdev_supervisor97.py --config "$RUNNER_TEMP/supervisor.json"
+          git diff --exit-code HEAD --
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: seth-supervisor-evidence
+          path: |
+            ${{ runner.temp }}/supervised/supervisor-status.json
+            ${{ runner.temp }}/supervised/compute-budget.json
+            ${{ runner.temp }}/supervised/last.json
+          if-no-files-found: warn
