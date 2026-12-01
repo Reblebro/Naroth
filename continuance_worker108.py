@@ -40,7 +40,12 @@ def operations(root):
                 out.append(e.operation("hardware.py",src,n,replacement,KIND))
     return out
 def execute(q):
-    m=manifest();spec0=read(ROOT/"continuance/protocol.json")
+    m=manifest()
+    if "continuance/discovery.json" in m["files"] or "continuance/public-diagnostic110.json" in m["files"]:
+        need("continuance_discovery110.py" in m["files"],"discovery module not manifest-bound")
+        import continuance_discovery110 as discovery
+        return discovery.execute_installed(q,m,manifest)
+    spec0=read(ROOT/"continuance/protocol.json")
     rows=spec0["public"];need(spec0["scope"]==["hardware.py"],"scope")
     c=g.contract(spec0["goal"],{"hardware.py":g.sha(g.read(ROOT,"hardware.py"))},["hardware.py","limit_cpu"],["exact integer CPU quota bound","unchanged valid fallback and memory semantics"],rows,m["commit"],8)
     policy=g.digest([spec0,g.sha(Path(__file__).read_bytes()),g.sha((ROOT/"continuance_probe108.py").read_bytes())])

@@ -4,6 +4,7 @@ on:
     branches: ['swarm/naroth-convergence-01/integration']
 permissions:
   contents: read
+  actions: read
 jobs:
   combined:
     runs-on: ubuntu-latest
@@ -20,6 +21,10 @@ jobs:
           git merge-base --is-ancestor 0f21b34fca5cd99fb2d8b2aeef10e0f22bdd1419 HEAD
           git merge-base --is-ancestor a649943cf30d6f0338fa465f41345d4f0e5e56d3 HEAD
           git merge-base --is-ancestor 35848f627c2d165cef99f683592e894fdc252176 HEAD
+          git merge-base --is-ancestor 01a070c396fc34f0b9f04cf49193d5ad60c5041e HEAD
+          git merge-base --is-ancestor 0d8c037ad9330ad3aae88e6d728c3d2091f73e82 HEAD
+          git merge-base --is-ancestor 9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8 HEAD
+          git merge-base --is-ancestor a62b5a79e6251421989f64eb649fbca9b322307e HEAD
       - name: Public lane tests
         run: python3 -m unittest -v test_continuance109_control test_continuance110_discovery test_continuance109_judge test_continuance110_package test_convergence_approval test_synchrony_review
       - name: Inherited networkless regression gates
@@ -36,3 +41,35 @@ jobs:
           print("SYNCHRONY_INHERITED",json.dumps(dict(counts=counts,crash=extra,image=image),sort_keys=True))
           assert sum(counts.values())>=193 and extra["count"]>=13
           PY
+
+  installed-service:
+    needs: combined
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 79fe30724f35ccdcbec5b4c44c6340eb4318c199
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /research/multiplicity-99/parent/candidate.pt
+          path: model-archive
+      - run: |
+          mv model-archive/research/multiplicity-99/parent/candidate.pt "$RUNNER_TEMP/model.pt"
+          rm -rf model-archive
+          echo "814bc35a930cf583de601eff0efaf2fa3bd6269e8aad75352eb926f5e0e40707  $RUNNER_TEMP/model.pt" | sha256sum -c
+          python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          docker pull python:3.12
+          python3 -B continuance_service108.py --profile synchrony --repo "$GITHUB_WORKSPACE" --model "$RUNNER_TEMP/model.pt" --out "$RUNNER_TEMP/evidence" --image "$(docker image inspect --format '{{.Id}}' python:3.12)"
+          (cd "$RUNNER_TEMP/evidence" && sha256sum *.json *.zip > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: synchrony-installed-service
+          path: ${{ runner.temp }}/evidence/
+          if-no-files-found: warn

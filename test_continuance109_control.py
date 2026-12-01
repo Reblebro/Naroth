@@ -104,4 +104,13 @@ time.sleep(60)
                 if sup.poll() is None:sup.kill();sup.wait()
                 sup.stdout.close()
 
+class FixtureProfileTests(unittest.TestCase):
+    def test_public_only_manifest_scope(self):
+        import continuance_service108 as h
+        old=h.payload_paths("legacy")
+        new=h.payload_paths("synchrony")
+        self.assertEqual(set(new)-set(old),{"continuance_discovery110.py","continuance_public110.py","continuance/public-diagnostic110.json"})
+        self.assertEqual({k:new[k] for k in old},old)
+        self.assertFalse(any("judge" in k or "holdout" in k or "signer" in k or "approval" in k or k.startswith("test_") for k in new))
+        with self.assertRaises(ValueError):h.payload_paths("unrecognized")
 if __name__=="__main__":unittest.main()
