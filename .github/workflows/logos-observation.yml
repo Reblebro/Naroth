@@ -1,0 +1,31 @@
+name: Logos read-only node and process boundary review
+on:
+  push:
+    branches: [review/logos-observation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 -B -m unittest -v test_research_observation test_logos_supervisor101 test_selfdev_supervisor97 test_selfdev_rollback96
+      - name: Check real historical observations and Waypoint API
+        run: |
+          mkdir "$RUNNER_TEMP/old"
+          for file in evaluation.json review-status.json waypoints.sqlite; do
+            git show 2b2153433d78e976defa3e5336c8683676e32d8e:research/praxis-100/final/$file > "$RUNNER_TEMP/old/$file"
+          done
+          python3 -B research_observation.py --status "$RUNNER_TEMP/old/review-status.json" --evaluation "$RUNNER_TEMP/old/evaluation.json"
+          python3 - <<'PY'
+          import os,topics
+          from pathlib import Path
+          p=Path(os.environ["RUNNER_TEMP"])/"old/waypoints.sqlite"
+          print("WAYPOINT_VERIFY",topics.verify(p))
+          print("WAYPOINT_CHECKPOINT",topics.read_checkpoint(p,1))
+          PY

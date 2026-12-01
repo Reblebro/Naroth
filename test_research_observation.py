@@ -16,6 +16,17 @@ class ObservationTests(unittest.TestCase):
         raw=json.dumps(v).encode()
         s["format"]="naroth-research-observation-v1";s["benchmark"]=v["benchmark"];s["winner"]="compose";s["candidate_sha256"]=s.pop("checkpoint_sha256");s.pop("selected");s.pop("scope");s.pop("backend");s.pop("free_total");s["evaluation_sha256"]=r.sha(raw)
         self.assertEqual(r.check(json.dumps(s).encode(),raw,101)["selected"],"compose")
+    def test_logos_v3(self):
+        scores={k:dict(choice=60,total=240,free=i,free_total=48) for i,k in enumerate(("v98","praxis","logos"))}
+        fields=dict(candidate_sha256="a"*64,parent_sha256="b"*64,preferred_sha256="c"*64,selected="binding",benchmark="naroth-logos-reserve-v5",scope="synthetic")
+        e=dict(format="logos-final-v1",**fields,preferred="v98",installed=False,production_authorized=False,scores={k:dict(choice=dict(correct=v["choice"],total=240),free=dict(correct=v["free"],total=48)) for k,v in scores.items()})
+        raw=json.dumps(e).encode()
+        s=dict(format="naroth-research-observation-v3",**fields,run="123",phase="review_only",active=False,backend="native-neural",scores=scores,evaluation_sha256=r.sha(raw),observed_at=100,waypoint_checkpoint=1,production_activated=False)
+        a=r.check(json.dumps(s).encode(),raw,101)
+        self.assertEqual(a["scores"]["logos"]["free"],2);self.assertFalse(a["live_inference"])
+        self.assertFalse(r.check(json.dumps(s).encode(),raw,5000)["recent_observation"])
+        s["scores"]["logos"]["free"]=3
+        with self.assertRaises(ValueError):r.check(json.dumps(s).encode(),raw,101)
     def test_invalid(self):
         for k,v in (("active",True),("before",True),("after",63),("scope","other"),("observed_at",1000),("extra","untrusted"),("candidate_sha256","wrong"),("production_activated",True)):
             s,e=fixture();s[k]=v

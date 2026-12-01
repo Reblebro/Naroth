@@ -24,6 +24,7 @@ def check(status,evaluation,now,max_age=3600):
     r=parse(status);e=parse(evaluation)
     require(type(r) is dict and type(e) is dict,"object required")
     version=r.get("format")
+    if version=="naroth-research-observation-v3":return check_logos(r,e,evaluation,now,max_age)
     common={"format","run","phase","active","parent_sha256","preferred","benchmark","before","after","total","free_before","free_after","evaluation_sha256","waypoint_checkpoint","observed_at","production_activated"}
     if version=="naroth-research-observation-v1":
         require(set(r)==common|{"candidate_sha256","winner"} and r["benchmark"]=="naroth-multiplicity-reserve-v3","v1 schema")
@@ -45,6 +46,21 @@ def check(status,evaluation,now,max_age=3600):
     require(type(now) is int and type(max_age) is int and 1<=max_age<=86400 and type(r["observed_at"]) is int and 0<r["observed_at"]<=now and type(r["waypoint_checkpoint"]) is int and r["waypoint_checkpoint"]>0,"time/waypoint bounds")
     age=now-r["observed_at"]
     return dict(format="naroth-node-observation-v1",origin="native-neural",run=r["run"],benchmark=r["benchmark"],scope="forced-choice proxy; constructive supplement",phase="review_only",live_inference=False,production_activated=False,selected=selected,preferred=r["preferred"],parent_sha256=r["parent_sha256"],candidate_sha256=candidate,evaluation_sha256=r["evaluation_sha256"],before=r["before"],after=r["after"],total=240,free_before=r["free_before"],free_after=r["free_after"],free_total=free_total,observed_at=r["observed_at"],age_seconds=age,recent_observation=age<=max_age,waypoint_checkpoint=r["waypoint_checkpoint"])
+def check_logos(r,e,raw,now,max_age):
+    keys={"format","run","phase","active","backend","candidate_sha256","parent_sha256","preferred_sha256","selected","benchmark","scope","scores","evaluation_sha256","observed_at","waypoint_checkpoint","production_activated"}
+    require(set(r)==keys and r["benchmark"]=="naroth-logos-reserve-v5" and r["phase"]=="review_only" and r["backend"]=="native-neural" and r["active"] is False and r["production_activated"] is False,"v3 schema")
+    require(e["format"]=="logos-final-v1" and e["preferred"]=="v98" and e["production_authorized"] is False and e["installed"] is False,"review authority")
+    require(r["selected"] in ("parent","control","binding","state") and re.fullmatch("[0-9]{1,24}",r["run"]),"identity")
+    for k in ("candidate_sha256","parent_sha256","preferred_sha256","benchmark","scope","selected"):require(r[k]==e[k],"receipt field "+k)
+    for k in ("candidate_sha256","parent_sha256","preferred_sha256","evaluation_sha256"):require(type(r[k]) is str and re.fullmatch("[a-f0-9]{64}",r[k]),"digest")
+    require(sha(raw)==r["evaluation_sha256"],"evaluation digest")
+    require(set(r["scores"])==set(e["scores"])=={"v98","praxis","logos"},"model identities")
+    for name,score in r["scores"].items():
+        require(set(score)=={"choice","total","free","free_total"} and all(type(x) is int for x in score.values()) and score["total"]==240 and score["free_total"]==48 and 0<=score["choice"]<=240 and 0<=score["free"]<=48,"score bounds")
+        v=e["scores"][name];require(v["choice"]["correct"]==score["choice"] and v["choice"]["total"]==240 and v["free"]["correct"]==score["free"] and v["free"]["total"]==48,"score mismatch")
+    require(type(now) is int and type(max_age) is int and 1<=max_age<=86400 and type(r["observed_at"]) is int and 0<r["observed_at"]<=now and type(r["waypoint_checkpoint"]) is int and r["waypoint_checkpoint"]>0,"time bounds")
+    age=now-r["observed_at"]
+    return dict(format="naroth-node-observation-v2",origin="native-neural",run=r["run"],benchmark=r["benchmark"],scope="forced-choice proxy; constructive supplement",phase="review_only",live_inference=False,production_activated=False,selected=r["selected"],preferred="v98",preferred_sha256=r["preferred_sha256"],parent_sha256=r["parent_sha256"],candidate_sha256=r["candidate_sha256"],evaluation_sha256=r["evaluation_sha256"],scores=r["scores"],observed_at=r["observed_at"],age_seconds=age,recent_observation=age<=max_age,waypoint_checkpoint=r["waypoint_checkpoint"])
 def main():
     p=argparse.ArgumentParser();p.add_argument("--status",type=Path,required=True);p.add_argument("--evaluation",type=Path,required=True);p.add_argument("--max-age",type=int,default=3600);a=p.parse_args()
     print(json.dumps(check(read(a.status,16384),read(a.evaluation,2*1024*1024),int(time.time()),a.max_age),sort_keys=True))
