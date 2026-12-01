@@ -1,0 +1,40 @@
+name: Logos corrected repair witness
+on:
+  push:
+    branches: [review/logos-repair]
+    paths: ['logos_repair101.py','logos_cap_observer101.py','test_logos_cap101.py','.github/workflows/logos-repair-review.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  repair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Retrieve frozen selection and immutable parents
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir "$RUNNER_TEMP/parents"
+          git show 79fe30724f35ccdcbec5b4c44c6340eb4318c199:research/multiplicity-99/parent/candidate.pt > "$RUNNER_TEMP/parents/v98.pt"
+          git show 2b2153433d78e976defa3e5336c8683676e32d8e:research/praxis-100/copy/candidate.pt > "$RUNNER_TEMP/parents/copy.pt"
+          gh run download 46607374195 --repo "$GITHUB_REPOSITORY" --name logos-selection --dir "$RUNNER_TEMP/selection"
+          echo "814bc35a930cf583de601eff0efaf2fa3bd6269e8aad75352eb926f5e0e40707  $RUNNER_TEMP/parents/v98.pt" | sha256sum -c
+          echo "edfefab5e1d000e8e9e153c1603b7a44898fa42ed3e3ba273919b5c098380f7b  $RUNNER_TEMP/parents/copy.pt" | sha256sum -c
+          echo "edfefab5e1d000e8e9e153c1603b7a44898fa42ed3e3ba273919b5c098380f7b  $RUNNER_TEMP/selection/winner.pt" | sha256sum -c
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - run: python3 -B -m unittest -v test_logos_cap101
+      - run: docker pull python:3.12-slim
+      - run: python3 -B logos_repair101.py --repo "$GITHUB_WORKSPACE" --preferred "$RUNNER_TEMP/parents/v98.pt" --parent "$RUNNER_TEMP/parents/copy.pt" --selection "$RUNNER_TEMP/selection" --out "$RUNNER_TEMP/repair.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: logos-repair-corrected
+          path: ${{ runner.temp }}/repair.json
+          if-no-files-found: warn
