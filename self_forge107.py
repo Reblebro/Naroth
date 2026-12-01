@@ -45,7 +45,10 @@ def discover(root,scope):
                 item=n.items[0];call=item.context_expr;var=item.optional_vars
                 if not isinstance(call,ast.Call) or not isinstance(var,ast.Name) or ast.unparse(call.func) not in factories:continue
                 if isinstance(call.func,ast.Name) and call.func.id in local:continue
-                if any(isinstance(x,ast.Name) and isinstance(x.ctx,ast.Load) and x.id==var.id and x.lineno>n.end_lineno for x in ast.walk(f)):continue
+                # A later context may rebind the same name. Refuse an intervening read.
+                positions=[x.lineno for x in ast.walk(f) if isinstance(x,ast.Name) and isinstance(x.ctx,ast.Store) and x.id==var.id and x.lineno>n.end_lineno]
+                limit=min(positions,default=10**9)
+                if any(isinstance(x,ast.Name) and isinstance(x.ctx,ast.Load) and x.id==var.id and n.end_lineno<x.lineno<=limit for x in ast.walk(f)):continue
                 if any(isinstance(x,ast.Return) and isinstance(x.value,ast.Name) and x.value.id==var.id for x in ast.walk(n)):continue
                 if any(isinstance(x,(ast.Yield,ast.YieldFrom)) for x in ast.walk(n)):continue
                 sites.append(dict(function=f.name,line=n.lineno,factory=ast.unparse(call.func),binding=var.id,span=[call.lineno,call.col_offset,var.end_lineno,var.end_col_offset],invariant="owned connection closes after transaction context exits",confidence="static candidate, requires runtime observation"))
