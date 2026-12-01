@@ -1,0 +1,38 @@
+name: Synchrony cumulative review gate
+on:
+  push:
+    branches: ['swarm/naroth-convergence-01/integration']
+permissions:
+  contents: read
+jobs:
+  combined:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact starting ancestry
+        run: |
+          test "$(git rev-parse abbf57868a68b5f17503d8d499938df7a13c00cb^{tree})" = "991f043a854d8d00b91424e2d5618d4f55131471"
+          git merge-base --is-ancestor 71bafef9ddfe374caf9529111052e0685ebbbcf2 HEAD
+          git merge-base --is-ancestor 0f21b34fca5cd99fb2d8b2aeef10e0f22bdd1419 HEAD
+          git merge-base --is-ancestor a649943cf30d6f0338fa465f41345d4f0e5e56d3 HEAD
+          git merge-base --is-ancestor 35848f627c2d165cef99f683592e894fdc252176 HEAD
+      - name: Public lane tests
+        run: python3 -m unittest -v test_continuance109_control test_continuance110_discovery test_continuance109_judge test_continuance110_package test_convergence_approval test_synchrony_review
+      - name: Inherited networkless regression gates
+        run: |
+          docker pull python:3.12
+          export NAROTH_TEST_IMAGE="$(docker image inspect --format '{{.Id}}' python:3.12)"
+          python3 -B - <<'PY'
+          import json, os
+          from pathlib import Path
+          import selfdev_import97 as forge, autogenesis_worker104 as inherited
+          image=os.environ["NAROTH_TEST_IMAGE"]
+          counts=forge.full_tests(Path.cwd(),image,profile="current")["receipt"]["counts"]
+          extra=inherited.extra_regression(Path.cwd(),image)
+          print("SYNCHRONY_INHERITED",json.dumps(dict(counts=counts,crash=extra,image=image),sort_keys=True))
+          assert sum(counts.values())>=193 and extra["count"]>=13
+          PY

@@ -1,0 +1,15 @@
+name: Synchrony W4 fixture review
+on:
+  push:
+    branches: [swarm/naroth-convergence-01/w4]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v test_convergence_approval test_synchrony_review

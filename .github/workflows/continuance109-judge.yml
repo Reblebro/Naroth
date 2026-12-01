@@ -1,0 +1,32 @@
+name: Continuance 109 W3 public structural gate
+on:
+  push:
+    branches: ['swarm/naroth-convergence-01/w3']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  judge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact starting ancestry
+        run: |
+          test "$(git rev-parse abbf57868a68b5f17503d8d499938df7a13c00cb^{tree})" = "991f043a854d8d00b91424e2d5618d4f55131471"
+          test "$(git rev-parse abbf57868a68b5f17503d8d499938df7a13c00cb^)" = "8a91703584eb05e22340cb157b82b55c7fec960c"
+          git merge-base --is-ancestor abbf57868a68b5f17503d8d499938df7a13c00cb HEAD
+      - name: Public independent structural checks
+        run: python3 -m unittest -v test_continuance109_judge test_continuance110_package
+      - name: Independent public natural baseline observation
+        run: |
+          mkdir -p "$RUNNER_TEMP/naroth-baseline"
+          for p in waypoints.py settings.py; do
+            git show abbf57868a68b5f17503d8d499938df7a13c00cb:"$p" > "$RUNNER_TEMP/naroth-baseline/$p"
+          done
+          cp continuance_public110.py "$RUNNER_TEMP/naroth-baseline/"
+          cd "$RUNNER_TEMP/naroth-baseline"
+          python3 -I -c 'import sys; sys.path.insert(0,"."); import runpy; sys.argv=["continuance_public110.py","--expect","baseline-failure"]; runpy.run_path("continuance_public110.py",run_name="__main__")'
