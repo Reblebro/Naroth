@@ -1,0 +1,5617 @@
+{
+  "id": "naroth-autogenesis-reserve-v6",
+  "scope": "synthetic six-domain forced-choice proxy with distinct constructive and multi-turn supplements",
+  "seed": 1041123,
+  "domains": [
+    "quantitative",
+    "logic",
+    "reading",
+    "retrieval",
+    "code",
+    "planning"
+  ],
+  "rows": [
+    {
+      "id": "quantitative-0-0",
+      "domain": "quantitative",
+      "family": 0,
+      "args": [
+        47,
+        3,
+        2
+      ],
+      "prompt": "A bin holds 47; add 3, remove 2. Count?\nA)47 B)48 C)49 D)50\nAnswer:",
+      "options": [
+        "47",
+        "48",
+        "49",
+        "50"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "quantitative-0-1",
+      "domain": "quantitative",
+      "family": 0,
+      "args": [
+        58,
+        4,
+        3
+      ],
+      "prompt": "A bin holds 58; add 4, remove 3. Count?\nA)61 B)58 C)59 D)60\nAnswer:",
+      "options": [
+        "61",
+        "58",
+        "59",
+        "60"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "quantitative-0-2",
+      "domain": "quantitative",
+      "family": 0,
+      "args": [
+        69,
+        5,
+        4
+      ],
+      "prompt": "A bin holds 69; add 5, remove 4. Count?\nA)70 B)72 C)71 D)69\nAnswer:",
+      "options": [
+        "70",
+        "72",
+        "71",
+        "69"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "quantitative-0-3",
+      "domain": "quantitative",
+      "family": 0,
+      "args": [
+        80,
+        6,
+        5
+      ],
+      "prompt": "A bin holds 80; add 6, remove 5. Count?\nA)83 B)81 C)80 D)82\nAnswer:",
+      "options": [
+        "83",
+        "81",
+        "80",
+        "82"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "quantitative-0-4",
+      "domain": "quantitative",
+      "family": 0,
+      "args": [
+        91,
+        7,
+        6
+      ],
+      "prompt": "A bin holds 91; add 7, remove 6. Count?\nA)94 B)93 C)91 D)92\nAnswer:",
+      "options": [
+        "94",
+        "93",
+        "91",
+        "92"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "quantitative-0-5",
+      "domain": "quantitative",
+      "family": 0,
+      "args": [
+        102,
+        8,
+        2
+      ],
+      "prompt": "A bin holds 102; add 8, remove 2. Count?\nA)109 B)110 C)108 D)107\nAnswer:",
+      "options": [
+        "109",
+        "110",
+        "108",
+        "107"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "quantitative-0-6",
+      "domain": "quantitative",
+      "family": 0,
+      "args": [
+        113,
+        9,
+        3
+      ],
+      "prompt": "A bin holds 113; add 9, remove 3. Count?\nA)119 B)120 C)118 D)121\nAnswer:",
+      "options": [
+        "119",
+        "120",
+        "118",
+        "121"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "quantitative-0-7",
+      "domain": "quantitative",
+      "family": 0,
+      "args": [
+        124,
+        10,
+        4
+      ],
+      "prompt": "A bin holds 124; add 10, remove 4. Count?\nA)132 B)131 C)130 D)129\nAnswer:",
+      "options": [
+        "132",
+        "131",
+        "130",
+        "129"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "quantitative-1-0",
+      "domain": "quantitative",
+      "family": 1,
+      "args": [
+        47,
+        3,
+        2
+      ],
+      "prompt": "3 boxes each contain 47; 2 items broken. Usable total?\nA)141 B)139 C)140 D)138\nAnswer:",
+      "options": [
+        "141",
+        "139",
+        "140",
+        "138"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "quantitative-1-1",
+      "domain": "quantitative",
+      "family": 1,
+      "args": [
+        58,
+        4,
+        3
+      ],
+      "prompt": "4 boxes each contain 58; 3 items broken. Usable total?\nA)228 B)230 C)231 D)229\nAnswer:",
+      "options": [
+        "228",
+        "230",
+        "231",
+        "229"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "quantitative-1-2",
+      "domain": "quantitative",
+      "family": 1,
+      "args": [
+        69,
+        5,
+        4
+      ],
+      "prompt": "5 boxes each contain 69; 4 items broken. Usable total?\nA)343 B)340 C)342 D)341\nAnswer:",
+      "options": [
+        "343",
+        "340",
+        "342",
+        "341"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "quantitative-1-3",
+      "domain": "quantitative",
+      "family": 1,
+      "args": [
+        80,
+        6,
+        5
+      ],
+      "prompt": "6 boxes each contain 80; 5 items broken. Usable total?\nA)476 B)477 C)475 D)474\nAnswer:",
+      "options": [
+        "476",
+        "477",
+        "475",
+        "474"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "quantitative-1-4",
+      "domain": "quantitative",
+      "family": 1,
+      "args": [
+        91,
+        7,
+        6
+      ],
+      "prompt": "7 boxes each contain 91; 6 items broken. Usable total?\nA)630 B)632 C)631 D)633\nAnswer:",
+      "options": [
+        "630",
+        "632",
+        "631",
+        "633"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "quantitative-1-5",
+      "domain": "quantitative",
+      "family": 1,
+      "args": [
+        102,
+        8,
+        2
+      ],
+      "prompt": "8 boxes each contain 102; 2 items broken. Usable total?\nA)816 B)814 C)813 D)815\nAnswer:",
+      "options": [
+        "816",
+        "814",
+        "813",
+        "815"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "quantitative-1-6",
+      "domain": "quantitative",
+      "family": 1,
+      "args": [
+        113,
+        9,
+        3
+      ],
+      "prompt": "9 boxes each contain 113; 3 items broken. Usable total?\nA)1016 B)1015 C)1013 D)1014\nAnswer:",
+      "options": [
+        "1016",
+        "1015",
+        "1013",
+        "1014"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "quantitative-1-7",
+      "domain": "quantitative",
+      "family": 1,
+      "args": [
+        124,
+        10,
+        4
+      ],
+      "prompt": "10 boxes each contain 124; 4 items broken. Usable total?\nA)1237 B)1238 C)1235 D)1236\nAnswer:",
+      "options": [
+        "1237",
+        "1238",
+        "1235",
+        "1236"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "quantitative-2-0",
+      "domain": "quantitative",
+      "family": 2,
+      "args": [
+        47,
+        3,
+        2
+      ],
+      "prompt": "47 units split into 3 full groups; size per group ignoring remainder?\nA)17 B)14 C)16 D)15\nAnswer:",
+      "options": [
+        "17",
+        "14",
+        "16",
+        "15"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "quantitative-2-1",
+      "domain": "quantitative",
+      "family": 2,
+      "args": [
+        58,
+        4,
+        3
+      ],
+      "prompt": "58 units split into 4 full groups; size per group ignoring remainder?\nA)14 B)16 C)13 D)15\nAnswer:",
+      "options": [
+        "14",
+        "16",
+        "13",
+        "15"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "quantitative-2-2",
+      "domain": "quantitative",
+      "family": 2,
+      "args": [
+        69,
+        5,
+        4
+      ],
+      "prompt": "69 units split into 5 full groups; size per group ignoring remainder?\nA)14 B)13 C)15 D)12\nAnswer:",
+      "options": [
+        "14",
+        "13",
+        "15",
+        "12"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "quantitative-2-3",
+      "domain": "quantitative",
+      "family": 2,
+      "args": [
+        80,
+        6,
+        5
+      ],
+      "prompt": "80 units split into 6 full groups; size per group ignoring remainder?\nA)14 B)12 C)13 D)15\nAnswer:",
+      "options": [
+        "14",
+        "12",
+        "13",
+        "15"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "quantitative-2-4",
+      "domain": "quantitative",
+      "family": 2,
+      "args": [
+        91,
+        7,
+        6
+      ],
+      "prompt": "91 units split into 7 full groups; size per group ignoring remainder?\nA)14 B)13 C)12 D)15\nAnswer:",
+      "options": [
+        "14",
+        "13",
+        "12",
+        "15"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "quantitative-2-5",
+      "domain": "quantitative",
+      "family": 2,
+      "args": [
+        102,
+        8,
+        2
+      ],
+      "prompt": "102 units split into 8 full groups; size per group ignoring remainder?\nA)14 B)12 C)13 D)11\nAnswer:",
+      "options": [
+        "14",
+        "12",
+        "13",
+        "11"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "quantitative-2-6",
+      "domain": "quantitative",
+      "family": 2,
+      "args": [
+        113,
+        9,
+        3
+      ],
+      "prompt": "113 units split into 9 full groups; size per group ignoring remainder?\nA)12 B)13 C)14 D)11\nAnswer:",
+      "options": [
+        "12",
+        "13",
+        "14",
+        "11"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "quantitative-2-7",
+      "domain": "quantitative",
+      "family": 2,
+      "args": [
+        124,
+        10,
+        4
+      ],
+      "prompt": "124 units split into 10 full groups; size per group ignoring remainder?\nA)13 B)14 C)12 D)11\nAnswer:",
+      "options": [
+        "13",
+        "14",
+        "12",
+        "11"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "quantitative-3-0",
+      "domain": "quantitative",
+      "family": 3,
+      "args": [
+        47,
+        3,
+        2
+      ],
+      "prompt": "47 pins packed into cases of 3. Loose pins?\nA)2 B)4 C)1 D)3\nAnswer:",
+      "options": [
+        "2",
+        "4",
+        "1",
+        "3"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "quantitative-3-1",
+      "domain": "quantitative",
+      "family": 3,
+      "args": [
+        58,
+        4,
+        3
+      ],
+      "prompt": "58 pins packed into cases of 4. Loose pins?\nA)2 B)3 C)4 D)1\nAnswer:",
+      "options": [
+        "2",
+        "3",
+        "4",
+        "1"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "quantitative-3-2",
+      "domain": "quantitative",
+      "family": 3,
+      "args": [
+        69,
+        5,
+        4
+      ],
+      "prompt": "69 pins packed into cases of 5. Loose pins?\nA)4 B)6 C)3 D)5\nAnswer:",
+      "options": [
+        "4",
+        "6",
+        "3",
+        "5"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "quantitative-3-3",
+      "domain": "quantitative",
+      "family": 3,
+      "args": [
+        80,
+        6,
+        5
+      ],
+      "prompt": "80 pins packed into cases of 6. Loose pins?\nA)2 B)4 C)3 D)1\nAnswer:",
+      "options": [
+        "2",
+        "4",
+        "3",
+        "1"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "quantitative-3-4",
+      "domain": "quantitative",
+      "family": 3,
+      "args": [
+        91,
+        7,
+        6
+      ],
+      "prompt": "91 pins packed into cases of 7. Loose pins?\nA)-1 B)0 C)2 D)1\nAnswer:",
+      "options": [
+        "-1",
+        "0",
+        "2",
+        "1"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "quantitative-3-5",
+      "domain": "quantitative",
+      "family": 3,
+      "args": [
+        102,
+        8,
+        2
+      ],
+      "prompt": "102 pins packed into cases of 8. Loose pins?\nA)8 B)7 C)5 D)6\nAnswer:",
+      "options": [
+        "8",
+        "7",
+        "5",
+        "6"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "quantitative-3-6",
+      "domain": "quantitative",
+      "family": 3,
+      "args": [
+        113,
+        9,
+        3
+      ],
+      "prompt": "113 pins packed into cases of 9. Loose pins?\nA)7 B)4 C)6 D)5\nAnswer:",
+      "options": [
+        "7",
+        "4",
+        "6",
+        "5"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "quantitative-3-7",
+      "domain": "quantitative",
+      "family": 3,
+      "args": [
+        124,
+        10,
+        4
+      ],
+      "prompt": "124 pins packed into cases of 10. Loose pins?\nA)6 B)3 C)5 D)4\nAnswer:",
+      "options": [
+        "6",
+        "3",
+        "5",
+        "4"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "quantitative-4-0",
+      "domain": "quantitative",
+      "family": 4,
+      "args": [
+        47,
+        3,
+        2
+      ],
+      "prompt": "47 units per day for 3 days, then 2 more days at same rate. Total?\nA)235 B)237 C)236 D)234\nAnswer:",
+      "options": [
+        "235",
+        "237",
+        "236",
+        "234"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "quantitative-4-1",
+      "domain": "quantitative",
+      "family": 4,
+      "args": [
+        58,
+        4,
+        3
+      ],
+      "prompt": "58 units per day for 4 days, then 3 more days at same rate. Total?\nA)407 B)408 C)406 D)405\nAnswer:",
+      "options": [
+        "407",
+        "408",
+        "406",
+        "405"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "quantitative-4-2",
+      "domain": "quantitative",
+      "family": 4,
+      "args": [
+        69,
+        5,
+        4
+      ],
+      "prompt": "69 units per day for 5 days, then 4 more days at same rate. Total?\nA)621 B)622 C)620 D)623\nAnswer:",
+      "options": [
+        "621",
+        "622",
+        "620",
+        "623"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "quantitative-4-3",
+      "domain": "quantitative",
+      "family": 4,
+      "args": [
+        80,
+        6,
+        5
+      ],
+      "prompt": "80 units per day for 6 days, then 5 more days at same rate. Total?\nA)881 B)880 C)879 D)882\nAnswer:",
+      "options": [
+        "881",
+        "880",
+        "879",
+        "882"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "quantitative-4-4",
+      "domain": "quantitative",
+      "family": 4,
+      "args": [
+        91,
+        7,
+        6
+      ],
+      "prompt": "91 units per day for 7 days, then 6 more days at same rate. Total?\nA)1182 B)1185 C)1183 D)1184\nAnswer:",
+      "options": [
+        "1182",
+        "1185",
+        "1183",
+        "1184"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "quantitative-4-5",
+      "domain": "quantitative",
+      "family": 4,
+      "args": [
+        102,
+        8,
+        2
+      ],
+      "prompt": "102 units per day for 8 days, then 2 more days at same rate. Total?\nA)1019 B)1022 C)1021 D)1020\nAnswer:",
+      "options": [
+        "1019",
+        "1022",
+        "1021",
+        "1020"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "quantitative-4-6",
+      "domain": "quantitative",
+      "family": 4,
+      "args": [
+        113,
+        9,
+        3
+      ],
+      "prompt": "113 units per day for 9 days, then 3 more days at same rate. Total?\nA)1357 B)1356 C)1358 D)1355\nAnswer:",
+      "options": [
+        "1357",
+        "1356",
+        "1358",
+        "1355"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "quantitative-4-7",
+      "domain": "quantitative",
+      "family": 4,
+      "args": [
+        124,
+        10,
+        4
+      ],
+      "prompt": "124 units per day for 10 days, then 4 more days at same rate. Total?\nA)1735 B)1738 C)1736 D)1737\nAnswer:",
+      "options": [
+        "1735",
+        "1738",
+        "1736",
+        "1737"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-0-0",
+      "domain": "logic",
+      "family": 0,
+      "args": [
+        "Arvo",
+        "Cylo",
+        "Farn",
+        true,
+        true
+      ],
+      "prompt": "Exactly one of Arvo and Cylo is active. Arvo is active. Is Cylo active?\nA)no B)yes C)unknown D)both\nAnswer:",
+      "options": [
+        "no",
+        "yes",
+        "unknown",
+        "both"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "logic-0-1",
+      "domain": "logic",
+      "family": 0,
+      "args": [
+        "Brix",
+        "Drem",
+        "Givo",
+        false,
+        false
+      ],
+      "prompt": "Exactly one of Brix and Drem is active. Brix is not active. Is Drem active?\nA)unknown B)no C)yes D)both\nAnswer:",
+      "options": [
+        "unknown",
+        "no",
+        "yes",
+        "both"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-0-2",
+      "domain": "logic",
+      "family": 0,
+      "args": [
+        "Cylo",
+        "Esku",
+        "Hekt",
+        true,
+        false
+      ],
+      "prompt": "Exactly one of Cylo and Esku is active. Cylo is active. Is Esku active?\nA)yes B)no C)unknown D)both\nAnswer:",
+      "options": [
+        "yes",
+        "no",
+        "unknown",
+        "both"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "logic-0-3",
+      "domain": "logic",
+      "family": 0,
+      "args": [
+        "Drem",
+        "Farn",
+        "Arvo",
+        false,
+        true
+      ],
+      "prompt": "Exactly one of Drem and Farn is active. Drem is not active. Is Farn active?\nA)both B)no C)unknown D)yes\nAnswer:",
+      "options": [
+        "both",
+        "no",
+        "unknown",
+        "yes"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "logic-0-4",
+      "domain": "logic",
+      "family": 0,
+      "args": [
+        "Esku",
+        "Givo",
+        "Brix",
+        true,
+        false
+      ],
+      "prompt": "Exactly one of Esku and Givo is active. Esku is active. Is Givo active?\nA)both B)no C)unknown D)yes\nAnswer:",
+      "options": [
+        "both",
+        "no",
+        "unknown",
+        "yes"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "logic-0-5",
+      "domain": "logic",
+      "family": 0,
+      "args": [
+        "Farn",
+        "Hekt",
+        "Cylo",
+        false,
+        false
+      ],
+      "prompt": "Exactly one of Farn and Hekt is active. Farn is not active. Is Hekt active?\nA)both B)unknown C)yes D)no\nAnswer:",
+      "options": [
+        "both",
+        "unknown",
+        "yes",
+        "no"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-0-6",
+      "domain": "logic",
+      "family": 0,
+      "args": [
+        "Givo",
+        "Arvo",
+        "Drem",
+        true,
+        true
+      ],
+      "prompt": "Exactly one of Givo and Arvo is active. Givo is active. Is Arvo active?\nA)yes B)unknown C)no D)both\nAnswer:",
+      "options": [
+        "yes",
+        "unknown",
+        "no",
+        "both"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-0-7",
+      "domain": "logic",
+      "family": 0,
+      "args": [
+        "Hekt",
+        "Brix",
+        "Esku",
+        false,
+        false
+      ],
+      "prompt": "Exactly one of Hekt and Brix is active. Hekt is not active. Is Brix active?\nA)no B)unknown C)yes D)both\nAnswer:",
+      "options": [
+        "no",
+        "unknown",
+        "yes",
+        "both"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-1-0",
+      "domain": "logic",
+      "family": 1,
+      "args": [
+        "Arvo",
+        "Cylo",
+        "Farn",
+        true,
+        true
+      ],
+      "prompt": "If Arvo runs, lamp lights. Lamp is dark. Is Arvo necessarily stopped?\nA)yes B)both C)no D)unknown\nAnswer:",
+      "options": [
+        "yes",
+        "both",
+        "no",
+        "unknown"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "logic-1-1",
+      "domain": "logic",
+      "family": 1,
+      "args": [
+        "Brix",
+        "Drem",
+        "Givo",
+        false,
+        false
+      ],
+      "prompt": "If Brix runs, lamp lights. Lamp is lit. Is Brix necessarily stopped?\nA)both B)yes C)unknown D)no\nAnswer:",
+      "options": [
+        "both",
+        "yes",
+        "unknown",
+        "no"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "logic-1-2",
+      "domain": "logic",
+      "family": 1,
+      "args": [
+        "Cylo",
+        "Esku",
+        "Hekt",
+        true,
+        false
+      ],
+      "prompt": "If Cylo runs, lamp lights. Lamp is dark. Is Cylo necessarily stopped?\nA)both B)yes C)unknown D)no\nAnswer:",
+      "options": [
+        "both",
+        "yes",
+        "unknown",
+        "no"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "logic-1-3",
+      "domain": "logic",
+      "family": 1,
+      "args": [
+        "Drem",
+        "Farn",
+        "Arvo",
+        false,
+        true
+      ],
+      "prompt": "If Drem runs, lamp lights. Lamp is lit. Is Drem necessarily stopped?\nA)both B)no C)yes D)unknown\nAnswer:",
+      "options": [
+        "both",
+        "no",
+        "yes",
+        "unknown"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "logic-1-4",
+      "domain": "logic",
+      "family": 1,
+      "args": [
+        "Esku",
+        "Givo",
+        "Brix",
+        true,
+        false
+      ],
+      "prompt": "If Esku runs, lamp lights. Lamp is dark. Is Esku necessarily stopped?\nA)unknown B)no C)yes D)both\nAnswer:",
+      "options": [
+        "unknown",
+        "no",
+        "yes",
+        "both"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-1-5",
+      "domain": "logic",
+      "family": 1,
+      "args": [
+        "Farn",
+        "Hekt",
+        "Cylo",
+        false,
+        false
+      ],
+      "prompt": "If Farn runs, lamp lights. Lamp is lit. Is Farn necessarily stopped?\nA)yes B)unknown C)both D)no\nAnswer:",
+      "options": [
+        "yes",
+        "unknown",
+        "both",
+        "no"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "logic-1-6",
+      "domain": "logic",
+      "family": 1,
+      "args": [
+        "Givo",
+        "Arvo",
+        "Drem",
+        true,
+        true
+      ],
+      "prompt": "If Givo runs, lamp lights. Lamp is dark. Is Givo necessarily stopped?\nA)yes B)both C)unknown D)no\nAnswer:",
+      "options": [
+        "yes",
+        "both",
+        "unknown",
+        "no"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "logic-1-7",
+      "domain": "logic",
+      "family": 1,
+      "args": [
+        "Hekt",
+        "Brix",
+        "Esku",
+        false,
+        false
+      ],
+      "prompt": "If Hekt runs, lamp lights. Lamp is lit. Is Hekt necessarily stopped?\nA)unknown B)both C)no D)yes\nAnswer:",
+      "options": [
+        "unknown",
+        "both",
+        "no",
+        "yes"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-2-0",
+      "domain": "logic",
+      "family": 2,
+      "args": [
+        "Arvo",
+        "Cylo",
+        "Farn",
+        true,
+        true
+      ],
+      "prompt": "Arvo older than Cylo, Cylo older than Farn. Youngest?\nA)Farn B)Arvo C)unknown D)Cylo\nAnswer:",
+      "options": [
+        "Farn",
+        "Arvo",
+        "unknown",
+        "Cylo"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "logic-2-1",
+      "domain": "logic",
+      "family": 2,
+      "args": [
+        "Brix",
+        "Drem",
+        "Givo",
+        false,
+        false
+      ],
+      "prompt": "Brix older than Drem, Drem older than Givo. Youngest?\nA)Brix B)Givo C)Drem D)unknown\nAnswer:",
+      "options": [
+        "Brix",
+        "Givo",
+        "Drem",
+        "unknown"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "logic-2-2",
+      "domain": "logic",
+      "family": 2,
+      "args": [
+        "Cylo",
+        "Esku",
+        "Hekt",
+        true,
+        false
+      ],
+      "prompt": "Cylo older than Esku, Esku older than Hekt. Youngest?\nA)Cylo B)unknown C)Hekt D)Esku\nAnswer:",
+      "options": [
+        "Cylo",
+        "unknown",
+        "Hekt",
+        "Esku"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-2-3",
+      "domain": "logic",
+      "family": 2,
+      "args": [
+        "Drem",
+        "Farn",
+        "Arvo",
+        false,
+        true
+      ],
+      "prompt": "Drem older than Farn, Farn older than Arvo. Youngest?\nA)Drem B)unknown C)Farn D)Arvo\nAnswer:",
+      "options": [
+        "Drem",
+        "unknown",
+        "Farn",
+        "Arvo"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "logic-2-4",
+      "domain": "logic",
+      "family": 2,
+      "args": [
+        "Esku",
+        "Givo",
+        "Brix",
+        true,
+        false
+      ],
+      "prompt": "Esku older than Givo, Givo older than Brix. Youngest?\nA)Esku B)Brix C)Givo D)unknown\nAnswer:",
+      "options": [
+        "Esku",
+        "Brix",
+        "Givo",
+        "unknown"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "logic-2-5",
+      "domain": "logic",
+      "family": 2,
+      "args": [
+        "Farn",
+        "Hekt",
+        "Cylo",
+        false,
+        false
+      ],
+      "prompt": "Farn older than Hekt, Hekt older than Cylo. Youngest?\nA)Cylo B)unknown C)Hekt D)Farn\nAnswer:",
+      "options": [
+        "Cylo",
+        "unknown",
+        "Hekt",
+        "Farn"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "logic-2-6",
+      "domain": "logic",
+      "family": 2,
+      "args": [
+        "Givo",
+        "Arvo",
+        "Drem",
+        true,
+        true
+      ],
+      "prompt": "Givo older than Arvo, Arvo older than Drem. Youngest?\nA)Drem B)unknown C)Givo D)Arvo\nAnswer:",
+      "options": [
+        "Drem",
+        "unknown",
+        "Givo",
+        "Arvo"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "logic-2-7",
+      "domain": "logic",
+      "family": 2,
+      "args": [
+        "Hekt",
+        "Brix",
+        "Esku",
+        false,
+        false
+      ],
+      "prompt": "Hekt older than Brix, Brix older than Esku. Youngest?\nA)Hekt B)unknown C)Brix D)Esku\nAnswer:",
+      "options": [
+        "Hekt",
+        "unknown",
+        "Brix",
+        "Esku"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "logic-3-0",
+      "domain": "logic",
+      "family": 3,
+      "args": [
+        "Arvo",
+        "Cylo",
+        "Farn",
+        true,
+        true
+      ],
+      "prompt": "Arvo has both R and S. Cylo has both R and S. Does Arvo have S?\nA)unknown B)no C)both D)yes\nAnswer:",
+      "options": [
+        "unknown",
+        "no",
+        "both",
+        "yes"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "logic-3-1",
+      "domain": "logic",
+      "family": 3,
+      "args": [
+        "Brix",
+        "Drem",
+        "Givo",
+        false,
+        false
+      ],
+      "prompt": "Brix has R only. Drem has S only. Does Brix have S?\nA)yes B)no C)unknown D)both\nAnswer:",
+      "options": [
+        "yes",
+        "no",
+        "unknown",
+        "both"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "logic-3-2",
+      "domain": "logic",
+      "family": 3,
+      "args": [
+        "Cylo",
+        "Esku",
+        "Hekt",
+        true,
+        false
+      ],
+      "prompt": "Cylo has both R and S. Esku has S only. Does Cylo have S?\nA)no B)yes C)unknown D)both\nAnswer:",
+      "options": [
+        "no",
+        "yes",
+        "unknown",
+        "both"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "logic-3-3",
+      "domain": "logic",
+      "family": 3,
+      "args": [
+        "Drem",
+        "Farn",
+        "Arvo",
+        false,
+        true
+      ],
+      "prompt": "Drem has R only. Farn has both R and S. Does Drem have S?\nA)both B)unknown C)yes D)no\nAnswer:",
+      "options": [
+        "both",
+        "unknown",
+        "yes",
+        "no"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "logic-3-4",
+      "domain": "logic",
+      "family": 3,
+      "args": [
+        "Esku",
+        "Givo",
+        "Brix",
+        true,
+        false
+      ],
+      "prompt": "Esku has both R and S. Givo has S only. Does Esku have S?\nA)yes B)both C)no D)unknown\nAnswer:",
+      "options": [
+        "yes",
+        "both",
+        "no",
+        "unknown"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "logic-3-5",
+      "domain": "logic",
+      "family": 3,
+      "args": [
+        "Farn",
+        "Hekt",
+        "Cylo",
+        false,
+        false
+      ],
+      "prompt": "Farn has R only. Hekt has S only. Does Farn have S?\nA)no B)both C)yes D)unknown\nAnswer:",
+      "options": [
+        "no",
+        "both",
+        "yes",
+        "unknown"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "logic-3-6",
+      "domain": "logic",
+      "family": 3,
+      "args": [
+        "Givo",
+        "Arvo",
+        "Drem",
+        true,
+        true
+      ],
+      "prompt": "Givo has both R and S. Arvo has both R and S. Does Givo have S?\nA)both B)no C)yes D)unknown\nAnswer:",
+      "options": [
+        "both",
+        "no",
+        "yes",
+        "unknown"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-3-7",
+      "domain": "logic",
+      "family": 3,
+      "args": [
+        "Hekt",
+        "Brix",
+        "Esku",
+        false,
+        false
+      ],
+      "prompt": "Hekt has R only. Brix has S only. Does Hekt have S?\nA)yes B)both C)unknown D)no\nAnswer:",
+      "options": [
+        "yes",
+        "both",
+        "unknown",
+        "no"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "logic-4-0",
+      "domain": "logic",
+      "family": 4,
+      "args": [
+        "Arvo",
+        "Cylo",
+        "Farn",
+        true,
+        true
+      ],
+      "prompt": "All Arvo are Cylo. Farn is a Arvo. Must Farn be a Cylo?\nA)no B)both C)unknown D)yes\nAnswer:",
+      "options": [
+        "no",
+        "both",
+        "unknown",
+        "yes"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "logic-4-1",
+      "domain": "logic",
+      "family": 4,
+      "args": [
+        "Brix",
+        "Drem",
+        "Givo",
+        false,
+        false
+      ],
+      "prompt": "All Brix are Drem. Givo is not a Brix. Must Givo be a Drem?\nA)unknown B)yes C)no D)both\nAnswer:",
+      "options": [
+        "unknown",
+        "yes",
+        "no",
+        "both"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-4-2",
+      "domain": "logic",
+      "family": 4,
+      "args": [
+        "Cylo",
+        "Esku",
+        "Hekt",
+        true,
+        false
+      ],
+      "prompt": "All Cylo are Esku. Hekt is a Cylo. Must Hekt be a Esku?\nA)yes B)both C)unknown D)no\nAnswer:",
+      "options": [
+        "yes",
+        "both",
+        "unknown",
+        "no"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "logic-4-3",
+      "domain": "logic",
+      "family": 4,
+      "args": [
+        "Drem",
+        "Farn",
+        "Arvo",
+        false,
+        true
+      ],
+      "prompt": "All Drem are Farn. Arvo is not a Drem. Must Arvo be a Farn?\nA)unknown B)both C)yes D)no\nAnswer:",
+      "options": [
+        "unknown",
+        "both",
+        "yes",
+        "no"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "logic-4-4",
+      "domain": "logic",
+      "family": 4,
+      "args": [
+        "Esku",
+        "Givo",
+        "Brix",
+        true,
+        false
+      ],
+      "prompt": "All Esku are Givo. Brix is a Esku. Must Brix be a Givo?\nA)both B)unknown C)yes D)no\nAnswer:",
+      "options": [
+        "both",
+        "unknown",
+        "yes",
+        "no"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "logic-4-5",
+      "domain": "logic",
+      "family": 4,
+      "args": [
+        "Farn",
+        "Hekt",
+        "Cylo",
+        false,
+        false
+      ],
+      "prompt": "All Farn are Hekt. Cylo is not a Farn. Must Cylo be a Hekt?\nA)unknown B)no C)yes D)both\nAnswer:",
+      "options": [
+        "unknown",
+        "no",
+        "yes",
+        "both"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "logic-4-6",
+      "domain": "logic",
+      "family": 4,
+      "args": [
+        "Givo",
+        "Arvo",
+        "Drem",
+        true,
+        true
+      ],
+      "prompt": "All Givo are Arvo. Drem is a Givo. Must Drem be a Arvo?\nA)unknown B)yes C)no D)both\nAnswer:",
+      "options": [
+        "unknown",
+        "yes",
+        "no",
+        "both"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "logic-4-7",
+      "domain": "logic",
+      "family": 4,
+      "args": [
+        "Hekt",
+        "Brix",
+        "Esku",
+        false,
+        false
+      ],
+      "prompt": "All Hekt are Brix. Esku is not a Hekt. Must Esku be a Brix?\nA)no B)unknown C)both D)yes\nAnswer:",
+      "options": [
+        "no",
+        "unknown",
+        "both",
+        "yes"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "reading-0-0",
+      "domain": "reading",
+      "family": 0,
+      "args": [
+        "Arvo",
+        "Cylo",
+        "key",
+        "book",
+        "amber",
+        "ivory"
+      ],
+      "prompt": "Arvo intended amber, but the final coat is ivory. Actual color?\nA)amber B)black C)unknown D)ivory\nAnswer:",
+      "options": [
+        "amber",
+        "black",
+        "unknown",
+        "ivory"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "reading-0-1",
+      "domain": "reading",
+      "family": 0,
+      "args": [
+        "Brix",
+        "Drem",
+        "rope",
+        "saw",
+        "teal",
+        "violet"
+      ],
+      "prompt": "Brix intended teal, but the final coat is violet. Actual color?\nA)unknown B)teal C)black D)violet\nAnswer:",
+      "options": [
+        "unknown",
+        "teal",
+        "black",
+        "violet"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "reading-0-2",
+      "domain": "reading",
+      "family": 0,
+      "args": [
+        "Cylo",
+        "Esku",
+        "lamp",
+        "cup",
+        "ivory",
+        "gray"
+      ],
+      "prompt": "Cylo intended ivory, but the final coat is gray. Actual color?\nA)ivory B)gray C)unknown D)black\nAnswer:",
+      "options": [
+        "ivory",
+        "gray",
+        "unknown",
+        "black"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "reading-0-3",
+      "domain": "reading",
+      "family": 0,
+      "args": [
+        "Drem",
+        "Farn",
+        "book",
+        "brush",
+        "violet",
+        "navy"
+      ],
+      "prompt": "Drem intended violet, but the final coat is navy. Actual color?\nA)black B)navy C)unknown D)violet\nAnswer:",
+      "options": [
+        "black",
+        "navy",
+        "unknown",
+        "violet"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "reading-0-4",
+      "domain": "reading",
+      "family": 0,
+      "args": [
+        "Esku",
+        "Givo",
+        "saw",
+        "clock",
+        "gray",
+        "olive"
+      ],
+      "prompt": "Esku intended gray, but the final coat is olive. Actual color?\nA)black B)unknown C)olive D)gray\nAnswer:",
+      "options": [
+        "black",
+        "unknown",
+        "olive",
+        "gray"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "reading-0-5",
+      "domain": "reading",
+      "family": 0,
+      "args": [
+        "Farn",
+        "Hekt",
+        "cup",
+        "key",
+        "navy",
+        "rose"
+      ],
+      "prompt": "Farn intended navy, but the final coat is rose. Actual color?\nA)navy B)unknown C)rose D)black\nAnswer:",
+      "options": [
+        "navy",
+        "unknown",
+        "rose",
+        "black"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "reading-0-6",
+      "domain": "reading",
+      "family": 0,
+      "args": [
+        "Givo",
+        "Arvo",
+        "brush",
+        "rope",
+        "olive",
+        "amber"
+      ],
+      "prompt": "Givo intended olive, but the final coat is amber. Actual color?\nA)amber B)black C)unknown D)olive\nAnswer:",
+      "options": [
+        "amber",
+        "black",
+        "unknown",
+        "olive"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "reading-0-7",
+      "domain": "reading",
+      "family": 0,
+      "args": [
+        "Hekt",
+        "Brix",
+        "clock",
+        "lamp",
+        "rose",
+        "teal"
+      ],
+      "prompt": "Hekt intended rose, but the final coat is teal. Actual color?\nA)unknown B)rose C)teal D)black\nAnswer:",
+      "options": [
+        "unknown",
+        "rose",
+        "teal",
+        "black"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "reading-1-0",
+      "domain": "reading",
+      "family": 1,
+      "args": [
+        "Arvo",
+        "Cylo",
+        "key",
+        "book",
+        "amber",
+        "ivory"
+      ],
+      "prompt": "Arvo gave Cylo a key and received a book. What did Arvo receive?\nA)book B)nothing C)key D)both\nAnswer:",
+      "options": [
+        "book",
+        "nothing",
+        "key",
+        "both"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "reading-1-1",
+      "domain": "reading",
+      "family": 1,
+      "args": [
+        "Brix",
+        "Drem",
+        "rope",
+        "saw",
+        "teal",
+        "violet"
+      ],
+      "prompt": "Brix gave Drem a rope and received a saw. What did Brix receive?\nA)nothing B)saw C)both D)rope\nAnswer:",
+      "options": [
+        "nothing",
+        "saw",
+        "both",
+        "rope"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "reading-1-2",
+      "domain": "reading",
+      "family": 1,
+      "args": [
+        "Cylo",
+        "Esku",
+        "lamp",
+        "cup",
+        "ivory",
+        "gray"
+      ],
+      "prompt": "Cylo gave Esku a lamp and received a cup. What did Cylo receive?\nA)lamp B)cup C)nothing D)both\nAnswer:",
+      "options": [
+        "lamp",
+        "cup",
+        "nothing",
+        "both"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "reading-1-3",
+      "domain": "reading",
+      "family": 1,
+      "args": [
+        "Drem",
+        "Farn",
+        "book",
+        "brush",
+        "violet",
+        "navy"
+      ],
+      "prompt": "Drem gave Farn a book and received a brush. What did Drem receive?\nA)book B)brush C)both D)nothing\nAnswer:",
+      "options": [
+        "book",
+        "brush",
+        "both",
+        "nothing"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "reading-1-4",
+      "domain": "reading",
+      "family": 1,
+      "args": [
+        "Esku",
+        "Givo",
+        "saw",
+        "clock",
+        "gray",
+        "olive"
+      ],
+      "prompt": "Esku gave Givo a saw and received a clock. What did Esku receive?\nA)saw B)clock C)both D)nothing\nAnswer:",
+      "options": [
+        "saw",
+        "clock",
+        "both",
+        "nothing"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "reading-1-5",
+      "domain": "reading",
+      "family": 1,
+      "args": [
+        "Farn",
+        "Hekt",
+        "cup",
+        "key",
+        "navy",
+        "rose"
+      ],
+      "prompt": "Farn gave Hekt a cup and received a key. What did Farn receive?\nA)nothing B)both C)key D)cup\nAnswer:",
+      "options": [
+        "nothing",
+        "both",
+        "key",
+        "cup"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "reading-1-6",
+      "domain": "reading",
+      "family": 1,
+      "args": [
+        "Givo",
+        "Arvo",
+        "brush",
+        "rope",
+        "olive",
+        "amber"
+      ],
+      "prompt": "Givo gave Arvo a brush and received a rope. What did Givo receive?\nA)nothing B)rope C)brush D)both\nAnswer:",
+      "options": [
+        "nothing",
+        "rope",
+        "brush",
+        "both"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "reading-1-7",
+      "domain": "reading",
+      "family": 1,
+      "args": [
+        "Hekt",
+        "Brix",
+        "clock",
+        "lamp",
+        "rose",
+        "teal"
+      ],
+      "prompt": "Hekt gave Brix a clock and received a lamp. What did Hekt receive?\nA)both B)nothing C)lamp D)clock\nAnswer:",
+      "options": [
+        "both",
+        "nothing",
+        "lamp",
+        "clock"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "reading-2-0",
+      "domain": "reading",
+      "family": 2,
+      "args": [
+        "Arvo",
+        "Cylo",
+        "key",
+        "book",
+        "amber",
+        "ivory",
+        "Farn"
+      ],
+      "prompt": "Arvo left the key with Cylo, not Farn. Who has it?\nA)unknown B)Farn C)Arvo D)Cylo\nAnswer:",
+      "options": [
+        "unknown",
+        "Farn",
+        "Arvo",
+        "Cylo"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "reading-2-1",
+      "domain": "reading",
+      "family": 2,
+      "args": [
+        "Brix",
+        "Drem",
+        "rope",
+        "saw",
+        "teal",
+        "violet",
+        "Givo"
+      ],
+      "prompt": "Brix left the rope with Drem, not Givo. Who has it?\nA)Brix B)unknown C)Givo D)Drem\nAnswer:",
+      "options": [
+        "Brix",
+        "unknown",
+        "Givo",
+        "Drem"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "reading-2-2",
+      "domain": "reading",
+      "family": 2,
+      "args": [
+        "Cylo",
+        "Esku",
+        "lamp",
+        "cup",
+        "ivory",
+        "gray",
+        "Hekt"
+      ],
+      "prompt": "Cylo left the lamp with Esku, not Hekt. Who has it?\nA)unknown B)Hekt C)Esku D)Cylo\nAnswer:",
+      "options": [
+        "unknown",
+        "Hekt",
+        "Esku",
+        "Cylo"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "reading-2-3",
+      "domain": "reading",
+      "family": 2,
+      "args": [
+        "Drem",
+        "Farn",
+        "book",
+        "brush",
+        "violet",
+        "navy",
+        "Arvo"
+      ],
+      "prompt": "Drem left the book with Farn, not Arvo. Who has it?\nA)Drem B)unknown C)Farn D)Arvo\nAnswer:",
+      "options": [
+        "Drem",
+        "unknown",
+        "Farn",
+        "Arvo"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "reading-2-4",
+      "domain": "reading",
+      "family": 2,
+      "args": [
+        "Esku",
+        "Givo",
+        "saw",
+        "clock",
+        "gray",
+        "olive",
+        "Brix"
+      ],
+      "prompt": "Esku left the saw with Givo, not Brix. Who has it?\nA)Brix B)unknown C)Givo D)Esku\nAnswer:",
+      "options": [
+        "Brix",
+        "unknown",
+        "Givo",
+        "Esku"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "reading-2-5",
+      "domain": "reading",
+      "family": 2,
+      "args": [
+        "Farn",
+        "Hekt",
+        "cup",
+        "key",
+        "navy",
+        "rose",
+        "Cylo"
+      ],
+      "prompt": "Farn left the cup with Hekt, not Cylo. Who has it?\nA)Farn B)Cylo C)unknown D)Hekt\nAnswer:",
+      "options": [
+        "Farn",
+        "Cylo",
+        "unknown",
+        "Hekt"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "reading-2-6",
+      "domain": "reading",
+      "family": 2,
+      "args": [
+        "Givo",
+        "Arvo",
+        "brush",
+        "rope",
+        "olive",
+        "amber",
+        "Drem"
+      ],
+      "prompt": "Givo left the brush with Arvo, not Drem. Who has it?\nA)Arvo B)Givo C)Drem D)unknown\nAnswer:",
+      "options": [
+        "Arvo",
+        "Givo",
+        "Drem",
+        "unknown"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "reading-2-7",
+      "domain": "reading",
+      "family": 2,
+      "args": [
+        "Hekt",
+        "Brix",
+        "clock",
+        "lamp",
+        "rose",
+        "teal",
+        "Esku"
+      ],
+      "prompt": "Hekt left the clock with Brix, not Esku. Who has it?\nA)Hekt B)Brix C)Esku D)unknown\nAnswer:",
+      "options": [
+        "Hekt",
+        "Brix",
+        "Esku",
+        "unknown"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "reading-3-0",
+      "domain": "reading",
+      "family": 3,
+      "args": [
+        "Arvo",
+        "Cylo",
+        "key",
+        "book",
+        "amber",
+        "ivory"
+      ],
+      "prompt": "Arvo enjoyed the key but returned the book. Which item was returned?\nA)book B)both C)neither D)key\nAnswer:",
+      "options": [
+        "book",
+        "both",
+        "neither",
+        "key"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "reading-3-1",
+      "domain": "reading",
+      "family": 3,
+      "args": [
+        "Brix",
+        "Drem",
+        "rope",
+        "saw",
+        "teal",
+        "violet"
+      ],
+      "prompt": "Brix enjoyed the rope but returned the saw. Which item was returned?\nA)rope B)neither C)both D)saw\nAnswer:",
+      "options": [
+        "rope",
+        "neither",
+        "both",
+        "saw"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "reading-3-2",
+      "domain": "reading",
+      "family": 3,
+      "args": [
+        "Cylo",
+        "Esku",
+        "lamp",
+        "cup",
+        "ivory",
+        "gray"
+      ],
+      "prompt": "Cylo enjoyed the lamp but returned the cup. Which item was returned?\nA)lamp B)neither C)both D)cup\nAnswer:",
+      "options": [
+        "lamp",
+        "neither",
+        "both",
+        "cup"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "reading-3-3",
+      "domain": "reading",
+      "family": 3,
+      "args": [
+        "Drem",
+        "Farn",
+        "book",
+        "brush",
+        "violet",
+        "navy"
+      ],
+      "prompt": "Drem enjoyed the book but returned the brush. Which item was returned?\nA)brush B)both C)book D)neither\nAnswer:",
+      "options": [
+        "brush",
+        "both",
+        "book",
+        "neither"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "reading-3-4",
+      "domain": "reading",
+      "family": 3,
+      "args": [
+        "Esku",
+        "Givo",
+        "saw",
+        "clock",
+        "gray",
+        "olive"
+      ],
+      "prompt": "Esku enjoyed the saw but returned the clock. Which item was returned?\nA)both B)neither C)saw D)clock\nAnswer:",
+      "options": [
+        "both",
+        "neither",
+        "saw",
+        "clock"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "reading-3-5",
+      "domain": "reading",
+      "family": 3,
+      "args": [
+        "Farn",
+        "Hekt",
+        "cup",
+        "key",
+        "navy",
+        "rose"
+      ],
+      "prompt": "Farn enjoyed the cup but returned the key. Which item was returned?\nA)key B)neither C)cup D)both\nAnswer:",
+      "options": [
+        "key",
+        "neither",
+        "cup",
+        "both"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "reading-3-6",
+      "domain": "reading",
+      "family": 3,
+      "args": [
+        "Givo",
+        "Arvo",
+        "brush",
+        "rope",
+        "olive",
+        "amber"
+      ],
+      "prompt": "Givo enjoyed the brush but returned the rope. Which item was returned?\nA)brush B)neither C)rope D)both\nAnswer:",
+      "options": [
+        "brush",
+        "neither",
+        "rope",
+        "both"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "reading-3-7",
+      "domain": "reading",
+      "family": 3,
+      "args": [
+        "Hekt",
+        "Brix",
+        "clock",
+        "lamp",
+        "rose",
+        "teal"
+      ],
+      "prompt": "Hekt enjoyed the clock but returned the lamp. Which item was returned?\nA)lamp B)neither C)clock D)both\nAnswer:",
+      "options": [
+        "lamp",
+        "neither",
+        "clock",
+        "both"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "reading-4-0",
+      "domain": "reading",
+      "family": 4,
+      "args": [
+        "Arvo",
+        "Cylo",
+        "key",
+        "book",
+        "amber",
+        "ivory"
+      ],
+      "prompt": "Arvo requested the amber key; the clerk supplied a ivory key. Delivered color?\nA)white B)unknown C)ivory D)amber\nAnswer:",
+      "options": [
+        "white",
+        "unknown",
+        "ivory",
+        "amber"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "reading-4-1",
+      "domain": "reading",
+      "family": 4,
+      "args": [
+        "Brix",
+        "Drem",
+        "rope",
+        "saw",
+        "teal",
+        "violet"
+      ],
+      "prompt": "Brix requested the teal rope; the clerk supplied a violet rope. Delivered color?\nA)teal B)unknown C)white D)violet\nAnswer:",
+      "options": [
+        "teal",
+        "unknown",
+        "white",
+        "violet"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "reading-4-2",
+      "domain": "reading",
+      "family": 4,
+      "args": [
+        "Cylo",
+        "Esku",
+        "lamp",
+        "cup",
+        "ivory",
+        "gray"
+      ],
+      "prompt": "Cylo requested the ivory lamp; the clerk supplied a gray lamp. Delivered color?\nA)white B)gray C)ivory D)unknown\nAnswer:",
+      "options": [
+        "white",
+        "gray",
+        "ivory",
+        "unknown"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "reading-4-3",
+      "domain": "reading",
+      "family": 4,
+      "args": [
+        "Drem",
+        "Farn",
+        "book",
+        "brush",
+        "violet",
+        "navy"
+      ],
+      "prompt": "Drem requested the violet book; the clerk supplied a navy book. Delivered color?\nA)navy B)violet C)unknown D)white\nAnswer:",
+      "options": [
+        "navy",
+        "violet",
+        "unknown",
+        "white"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "reading-4-4",
+      "domain": "reading",
+      "family": 4,
+      "args": [
+        "Esku",
+        "Givo",
+        "saw",
+        "clock",
+        "gray",
+        "olive"
+      ],
+      "prompt": "Esku requested the gray saw; the clerk supplied a olive saw. Delivered color?\nA)gray B)olive C)unknown D)white\nAnswer:",
+      "options": [
+        "gray",
+        "olive",
+        "unknown",
+        "white"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "reading-4-5",
+      "domain": "reading",
+      "family": 4,
+      "args": [
+        "Farn",
+        "Hekt",
+        "cup",
+        "key",
+        "navy",
+        "rose"
+      ],
+      "prompt": "Farn requested the navy cup; the clerk supplied a rose cup. Delivered color?\nA)rose B)white C)navy D)unknown\nAnswer:",
+      "options": [
+        "rose",
+        "white",
+        "navy",
+        "unknown"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "reading-4-6",
+      "domain": "reading",
+      "family": 4,
+      "args": [
+        "Givo",
+        "Arvo",
+        "brush",
+        "rope",
+        "olive",
+        "amber"
+      ],
+      "prompt": "Givo requested the olive brush; the clerk supplied a amber brush. Delivered color?\nA)olive B)white C)unknown D)amber\nAnswer:",
+      "options": [
+        "olive",
+        "white",
+        "unknown",
+        "amber"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "reading-4-7",
+      "domain": "reading",
+      "family": 4,
+      "args": [
+        "Hekt",
+        "Brix",
+        "clock",
+        "lamp",
+        "rose",
+        "teal"
+      ],
+      "prompt": "Hekt requested the rose clock; the clerk supplied a teal clock. Delivered color?\nA)teal B)rose C)unknown D)white\nAnswer:",
+      "options": [
+        "teal",
+        "rose",
+        "unknown",
+        "white"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "retrieval-0-0",
+      "domain": "retrieval",
+      "family": 0,
+      "args": [
+        "Arvo",
+        "Cylo",
+        "Farn",
+        47,
+        3,
+        2
+      ],
+      "prompt": "Records Arvo:47; Cylo:3; Farn:2. Read Cylo.\nA)3 B)23 C)2 D)47\nAnswer:",
+      "options": [
+        "3",
+        "23",
+        "2",
+        "47"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "retrieval-0-1",
+      "domain": "retrieval",
+      "family": 0,
+      "args": [
+        "Brix",
+        "Drem",
+        "Givo",
+        58,
+        4,
+        3
+      ],
+      "prompt": "Records Brix:58; Drem:4; Givo:3. Read Drem.\nA)58 B)24 C)4 D)3\nAnswer:",
+      "options": [
+        "58",
+        "24",
+        "4",
+        "3"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "retrieval-0-2",
+      "domain": "retrieval",
+      "family": 0,
+      "args": [
+        "Cylo",
+        "Esku",
+        "Hekt",
+        69,
+        5,
+        4
+      ],
+      "prompt": "Records Cylo:69; Esku:5; Hekt:4. Read Esku.\nA)25 B)69 C)5 D)4\nAnswer:",
+      "options": [
+        "25",
+        "69",
+        "5",
+        "4"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "retrieval-0-3",
+      "domain": "retrieval",
+      "family": 0,
+      "args": [
+        "Drem",
+        "Farn",
+        "Arvo",
+        80,
+        6,
+        5
+      ],
+      "prompt": "Records Drem:80; Farn:6; Arvo:5. Read Farn.\nA)26 B)80 C)5 D)6\nAnswer:",
+      "options": [
+        "26",
+        "80",
+        "5",
+        "6"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "retrieval-0-4",
+      "domain": "retrieval",
+      "family": 0,
+      "args": [
+        "Esku",
+        "Givo",
+        "Brix",
+        91,
+        7,
+        6
+      ],
+      "prompt": "Records Esku:91; Givo:7; Brix:6. Read Givo.\nA)27 B)7 C)91 D)6\nAnswer:",
+      "options": [
+        "27",
+        "7",
+        "91",
+        "6"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "retrieval-0-5",
+      "domain": "retrieval",
+      "family": 0,
+      "args": [
+        "Farn",
+        "Hekt",
+        "Cylo",
+        102,
+        8,
+        2
+      ],
+      "prompt": "Records Farn:102; Hekt:8; Cylo:2. Read Hekt.\nA)102 B)2 C)8 D)28\nAnswer:",
+      "options": [
+        "102",
+        "2",
+        "8",
+        "28"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "retrieval-0-6",
+      "domain": "retrieval",
+      "family": 0,
+      "args": [
+        "Givo",
+        "Arvo",
+        "Drem",
+        113,
+        9,
+        3
+      ],
+      "prompt": "Records Givo:113; Arvo:9; Drem:3. Read Arvo.\nA)29 B)3 C)113 D)9\nAnswer:",
+      "options": [
+        "29",
+        "3",
+        "113",
+        "9"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "retrieval-0-7",
+      "domain": "retrieval",
+      "family": 0,
+      "args": [
+        "Hekt",
+        "Brix",
+        "Esku",
+        124,
+        10,
+        4
+      ],
+      "prompt": "Records Hekt:124; Brix:10; Esku:4. Read Brix.\nA)4 B)124 C)30 D)10\nAnswer:",
+      "options": [
+        "4",
+        "124",
+        "30",
+        "10"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "retrieval-1-0",
+      "domain": "retrieval",
+      "family": 1,
+      "args": [
+        "Arvo",
+        "Cylo",
+        "Farn",
+        47,
+        3,
+        2
+      ],
+      "prompt": "Set Arvo=47; Cylo=3; update Arvo=2. Read Arvo.\nA)3 B)22 C)47 D)2\nAnswer:",
+      "options": [
+        "3",
+        "22",
+        "47",
+        "2"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "retrieval-1-1",
+      "domain": "retrieval",
+      "family": 1,
+      "args": [
+        "Brix",
+        "Drem",
+        "Givo",
+        58,
+        4,
+        3
+      ],
+      "prompt": "Set Brix=58; Drem=4; update Brix=3. Read Brix.\nA)23 B)3 C)58 D)4\nAnswer:",
+      "options": [
+        "23",
+        "3",
+        "58",
+        "4"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "retrieval-1-2",
+      "domain": "retrieval",
+      "family": 1,
+      "args": [
+        "Cylo",
+        "Esku",
+        "Hekt",
+        69,
+        5,
+        4
+      ],
+      "prompt": "Set Cylo=69; Esku=5; update Cylo=4. Read Cylo.\nA)69 B)4 C)24 D)5\nAnswer:",
+      "options": [
+        "69",
+        "4",
+        "24",
+        "5"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "retrieval-1-3",
+      "domain": "retrieval",
+      "family": 1,
+      "args": [
+        "Drem",
+        "Farn",
+        "Arvo",
+        80,
+        6,
+        5
+      ],
+      "prompt": "Set Drem=80; Farn=6; update Drem=5. Read Drem.\nA)5 B)6 C)80 D)25\nAnswer:",
+      "options": [
+        "5",
+        "6",
+        "80",
+        "25"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "retrieval-1-4",
+      "domain": "retrieval",
+      "family": 1,
+      "args": [
+        "Esku",
+        "Givo",
+        "Brix",
+        91,
+        7,
+        6
+      ],
+      "prompt": "Set Esku=91; Givo=7; update Esku=6. Read Esku.\nA)91 B)26 C)7 D)6\nAnswer:",
+      "options": [
+        "91",
+        "26",
+        "7",
+        "6"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "retrieval-1-5",
+      "domain": "retrieval",
+      "family": 1,
+      "args": [
+        "Farn",
+        "Hekt",
+        "Cylo",
+        102,
+        8,
+        2
+      ],
+      "prompt": "Set Farn=102; Hekt=8; update Farn=2. Read Farn.\nA)2 B)22 C)102 D)8\nAnswer:",
+      "options": [
+        "2",
+        "22",
+        "102",
+        "8"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "retrieval-1-6",
+      "domain": "retrieval",
+      "family": 1,
+      "args": [
+        "Givo",
+        "Arvo",
+        "Drem",
+        113,
+        9,
+        3
+      ],
+      "prompt": "Set Givo=113; Arvo=9; update Givo=3. Read Givo.\nA)23 B)3 C)113 D)9\nAnswer:",
+      "options": [
+        "23",
+        "3",
+        "113",
+        "9"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "retrieval-1-7",
+      "domain": "retrieval",
+      "family": 1,
+      "args": [
+        "Hekt",
+        "Brix",
+        "Esku",
+        124,
+        10,
+        4
+      ],
+      "prompt": "Set Hekt=124; Brix=10; update Hekt=4. Read Hekt.\nA)10 B)124 C)24 D)4\nAnswer:",
+      "options": [
+        "10",
+        "124",
+        "24",
+        "4"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "retrieval-2-0",
+      "domain": "retrieval",
+      "family": 2,
+      "args": [
+        "Arvo",
+        "Cylo",
+        "Farn",
+        47,
+        3,
+        2
+      ],
+      "prompt": "Arvo is driver; Cylo is sender; Farn is buyer. Sender?\nA)Cylo B)unknown C)Arvo D)Farn\nAnswer:",
+      "options": [
+        "Cylo",
+        "unknown",
+        "Arvo",
+        "Farn"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "retrieval-2-1",
+      "domain": "retrieval",
+      "family": 2,
+      "args": [
+        "Brix",
+        "Drem",
+        "Givo",
+        58,
+        4,
+        3
+      ],
+      "prompt": "Brix is driver; Drem is sender; Givo is buyer. Sender?\nA)Drem B)Brix C)Givo D)unknown\nAnswer:",
+      "options": [
+        "Drem",
+        "Brix",
+        "Givo",
+        "unknown"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "retrieval-2-2",
+      "domain": "retrieval",
+      "family": 2,
+      "args": [
+        "Cylo",
+        "Esku",
+        "Hekt",
+        69,
+        5,
+        4
+      ],
+      "prompt": "Cylo is driver; Esku is sender; Hekt is buyer. Sender?\nA)Cylo B)Hekt C)Esku D)unknown\nAnswer:",
+      "options": [
+        "Cylo",
+        "Hekt",
+        "Esku",
+        "unknown"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "retrieval-2-3",
+      "domain": "retrieval",
+      "family": 2,
+      "args": [
+        "Drem",
+        "Farn",
+        "Arvo",
+        80,
+        6,
+        5
+      ],
+      "prompt": "Drem is driver; Farn is sender; Arvo is buyer. Sender?\nA)Arvo B)unknown C)Farn D)Drem\nAnswer:",
+      "options": [
+        "Arvo",
+        "unknown",
+        "Farn",
+        "Drem"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "retrieval-2-4",
+      "domain": "retrieval",
+      "family": 2,
+      "args": [
+        "Esku",
+        "Givo",
+        "Brix",
+        91,
+        7,
+        6
+      ],
+      "prompt": "Esku is driver; Givo is sender; Brix is buyer. Sender?\nA)Esku B)unknown C)Brix D)Givo\nAnswer:",
+      "options": [
+        "Esku",
+        "unknown",
+        "Brix",
+        "Givo"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "retrieval-2-5",
+      "domain": "retrieval",
+      "family": 2,
+      "args": [
+        "Farn",
+        "Hekt",
+        "Cylo",
+        102,
+        8,
+        2
+      ],
+      "prompt": "Farn is driver; Hekt is sender; Cylo is buyer. Sender?\nA)Farn B)Hekt C)unknown D)Cylo\nAnswer:",
+      "options": [
+        "Farn",
+        "Hekt",
+        "unknown",
+        "Cylo"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "retrieval-2-6",
+      "domain": "retrieval",
+      "family": 2,
+      "args": [
+        "Givo",
+        "Arvo",
+        "Drem",
+        113,
+        9,
+        3
+      ],
+      "prompt": "Givo is driver; Arvo is sender; Drem is buyer. Sender?\nA)unknown B)Givo C)Drem D)Arvo\nAnswer:",
+      "options": [
+        "unknown",
+        "Givo",
+        "Drem",
+        "Arvo"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "retrieval-2-7",
+      "domain": "retrieval",
+      "family": 2,
+      "args": [
+        "Hekt",
+        "Brix",
+        "Esku",
+        124,
+        10,
+        4
+      ],
+      "prompt": "Hekt is driver; Brix is sender; Esku is buyer. Sender?\nA)Esku B)Hekt C)unknown D)Brix\nAnswer:",
+      "options": [
+        "Esku",
+        "Hekt",
+        "unknown",
+        "Brix"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "retrieval-3-0",
+      "domain": "retrieval",
+      "family": 3,
+      "args": [
+        "Arvo",
+        "Cylo",
+        "Farn",
+        47,
+        3,
+        2
+      ],
+      "prompt": "Map Arvo=on; Cylo=off; Farn=paused. Lookup Farn.\nA)unknown B)paused C)off D)on\nAnswer:",
+      "options": [
+        "unknown",
+        "paused",
+        "off",
+        "on"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "retrieval-3-1",
+      "domain": "retrieval",
+      "family": 3,
+      "args": [
+        "Brix",
+        "Drem",
+        "Givo",
+        58,
+        4,
+        3
+      ],
+      "prompt": "Map Brix=on; Drem=off; Givo=paused. Lookup Givo.\nA)off B)unknown C)paused D)on\nAnswer:",
+      "options": [
+        "off",
+        "unknown",
+        "paused",
+        "on"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "retrieval-3-2",
+      "domain": "retrieval",
+      "family": 3,
+      "args": [
+        "Cylo",
+        "Esku",
+        "Hekt",
+        69,
+        5,
+        4
+      ],
+      "prompt": "Map Cylo=on; Esku=off; Hekt=paused. Lookup Hekt.\nA)paused B)unknown C)on D)off\nAnswer:",
+      "options": [
+        "paused",
+        "unknown",
+        "on",
+        "off"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "retrieval-3-3",
+      "domain": "retrieval",
+      "family": 3,
+      "args": [
+        "Drem",
+        "Farn",
+        "Arvo",
+        80,
+        6,
+        5
+      ],
+      "prompt": "Map Drem=on; Farn=off; Arvo=paused. Lookup Arvo.\nA)off B)unknown C)paused D)on\nAnswer:",
+      "options": [
+        "off",
+        "unknown",
+        "paused",
+        "on"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "retrieval-3-4",
+      "domain": "retrieval",
+      "family": 3,
+      "args": [
+        "Esku",
+        "Givo",
+        "Brix",
+        91,
+        7,
+        6
+      ],
+      "prompt": "Map Esku=on; Givo=off; Brix=paused. Lookup Brix.\nA)off B)paused C)unknown D)on\nAnswer:",
+      "options": [
+        "off",
+        "paused",
+        "unknown",
+        "on"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "retrieval-3-5",
+      "domain": "retrieval",
+      "family": 3,
+      "args": [
+        "Farn",
+        "Hekt",
+        "Cylo",
+        102,
+        8,
+        2
+      ],
+      "prompt": "Map Farn=on; Hekt=off; Cylo=paused. Lookup Cylo.\nA)off B)paused C)on D)unknown\nAnswer:",
+      "options": [
+        "off",
+        "paused",
+        "on",
+        "unknown"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "retrieval-3-6",
+      "domain": "retrieval",
+      "family": 3,
+      "args": [
+        "Givo",
+        "Arvo",
+        "Drem",
+        113,
+        9,
+        3
+      ],
+      "prompt": "Map Givo=on; Arvo=off; Drem=paused. Lookup Drem.\nA)off B)unknown C)paused D)on\nAnswer:",
+      "options": [
+        "off",
+        "unknown",
+        "paused",
+        "on"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "retrieval-3-7",
+      "domain": "retrieval",
+      "family": 3,
+      "args": [
+        "Hekt",
+        "Brix",
+        "Esku",
+        124,
+        10,
+        4
+      ],
+      "prompt": "Map Hekt=on; Brix=off; Esku=paused. Lookup Esku.\nA)paused B)unknown C)off D)on\nAnswer:",
+      "options": [
+        "paused",
+        "unknown",
+        "off",
+        "on"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "retrieval-4-0",
+      "domain": "retrieval",
+      "family": 4,
+      "args": [
+        "Arvo",
+        "Cylo",
+        "Farn",
+        47,
+        3,
+        2
+      ],
+      "prompt": "Store Arvo=47; erase Arvo; store Cylo=3. Missing -> unknown. Read Arvo.\nA)3 B)unknown C)47 D)deleted\nAnswer:",
+      "options": [
+        "3",
+        "unknown",
+        "47",
+        "deleted"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "retrieval-4-1",
+      "domain": "retrieval",
+      "family": 4,
+      "args": [
+        "Brix",
+        "Drem",
+        "Givo",
+        58,
+        4,
+        3
+      ],
+      "prompt": "Store Brix=58; erase Brix; store Drem=4. Missing -> unknown. Read Brix.\nA)58 B)deleted C)4 D)unknown\nAnswer:",
+      "options": [
+        "58",
+        "deleted",
+        "4",
+        "unknown"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "retrieval-4-2",
+      "domain": "retrieval",
+      "family": 4,
+      "args": [
+        "Cylo",
+        "Esku",
+        "Hekt",
+        69,
+        5,
+        4
+      ],
+      "prompt": "Store Cylo=69; erase Cylo; store Esku=5. Missing -> unknown. Read Cylo.\nA)5 B)69 C)unknown D)deleted\nAnswer:",
+      "options": [
+        "5",
+        "69",
+        "unknown",
+        "deleted"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "retrieval-4-3",
+      "domain": "retrieval",
+      "family": 4,
+      "args": [
+        "Drem",
+        "Farn",
+        "Arvo",
+        80,
+        6,
+        5
+      ],
+      "prompt": "Store Drem=80; erase Drem; store Farn=6. Missing -> unknown. Read Drem.\nA)unknown B)6 C)80 D)deleted\nAnswer:",
+      "options": [
+        "unknown",
+        "6",
+        "80",
+        "deleted"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "retrieval-4-4",
+      "domain": "retrieval",
+      "family": 4,
+      "args": [
+        "Esku",
+        "Givo",
+        "Brix",
+        91,
+        7,
+        6
+      ],
+      "prompt": "Store Esku=91; erase Esku; store Givo=7. Missing -> unknown. Read Esku.\nA)unknown B)7 C)deleted D)91\nAnswer:",
+      "options": [
+        "unknown",
+        "7",
+        "deleted",
+        "91"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "retrieval-4-5",
+      "domain": "retrieval",
+      "family": 4,
+      "args": [
+        "Farn",
+        "Hekt",
+        "Cylo",
+        102,
+        8,
+        2
+      ],
+      "prompt": "Store Farn=102; erase Farn; store Hekt=8. Missing -> unknown. Read Farn.\nA)unknown B)deleted C)8 D)102\nAnswer:",
+      "options": [
+        "unknown",
+        "deleted",
+        "8",
+        "102"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "retrieval-4-6",
+      "domain": "retrieval",
+      "family": 4,
+      "args": [
+        "Givo",
+        "Arvo",
+        "Drem",
+        113,
+        9,
+        3
+      ],
+      "prompt": "Store Givo=113; erase Givo; store Arvo=9. Missing -> unknown. Read Givo.\nA)113 B)unknown C)deleted D)9\nAnswer:",
+      "options": [
+        "113",
+        "unknown",
+        "deleted",
+        "9"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "retrieval-4-7",
+      "domain": "retrieval",
+      "family": 4,
+      "args": [
+        "Hekt",
+        "Brix",
+        "Esku",
+        124,
+        10,
+        4
+      ],
+      "prompt": "Store Hekt=124; erase Hekt; store Brix=10. Missing -> unknown. Read Hekt.\nA)deleted B)10 C)unknown D)124\nAnswer:",
+      "options": [
+        "deleted",
+        "10",
+        "unknown",
+        "124"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-0-0",
+      "domain": "code",
+      "family": 0,
+      "args": [
+        47,
+        3,
+        2,
+        "Arvo"
+      ],
+      "prompt": "Python: (47+3) % 2?\nA)-1 B)0 C)2 D)1\nAnswer:",
+      "options": [
+        "-1",
+        "0",
+        "2",
+        "1"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "code-0-1",
+      "domain": "code",
+      "family": 0,
+      "args": [
+        58,
+        4,
+        3,
+        "Brix"
+      ],
+      "prompt": "Python: (58+4) % 3?\nA)2 B)4 C)1 D)3\nAnswer:",
+      "options": [
+        "2",
+        "4",
+        "1",
+        "3"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "code-0-2",
+      "domain": "code",
+      "family": 0,
+      "args": [
+        69,
+        5,
+        4,
+        "Cylo"
+      ],
+      "prompt": "Python: (69+5) % 4?\nA)1 B)4 C)3 D)2\nAnswer:",
+      "options": [
+        "1",
+        "4",
+        "3",
+        "2"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "code-0-3",
+      "domain": "code",
+      "family": 0,
+      "args": [
+        80,
+        6,
+        5,
+        "Drem"
+      ],
+      "prompt": "Python: (80+6) % 5?\nA)1 B)2 C)3 D)0\nAnswer:",
+      "options": [
+        "1",
+        "2",
+        "3",
+        "0"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "code-0-4",
+      "domain": "code",
+      "family": 0,
+      "args": [
+        91,
+        7,
+        6,
+        "Esku"
+      ],
+      "prompt": "Python: (91+7) % 6?\nA)1 B)3 C)2 D)4\nAnswer:",
+      "options": [
+        "1",
+        "3",
+        "2",
+        "4"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-0-5",
+      "domain": "code",
+      "family": 0,
+      "args": [
+        102,
+        8,
+        2,
+        "Farn"
+      ],
+      "prompt": "Python: (102+8) % 2?\nA)1 B)-1 C)0 D)2\nAnswer:",
+      "options": [
+        "1",
+        "-1",
+        "0",
+        "2"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-0-6",
+      "domain": "code",
+      "family": 0,
+      "args": [
+        113,
+        9,
+        3,
+        "Givo"
+      ],
+      "prompt": "Python: (113+9) % 3?\nA)2 B)4 C)3 D)1\nAnswer:",
+      "options": [
+        "2",
+        "4",
+        "3",
+        "1"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "code-0-7",
+      "domain": "code",
+      "family": 0,
+      "args": [
+        124,
+        10,
+        4,
+        "Hekt"
+      ],
+      "prompt": "Python: (124+10) % 4?\nA)2 B)3 C)4 D)1\nAnswer:",
+      "options": [
+        "2",
+        "3",
+        "4",
+        "1"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "code-1-0",
+      "domain": "code",
+      "family": 1,
+      "args": [
+        47,
+        3,
+        2,
+        "Arvo",
+        "key"
+      ],
+      "prompt": "Python: len('Arvo' + 'key')?\nA)6 B)8 C)9 D)7\nAnswer:",
+      "options": [
+        "6",
+        "8",
+        "9",
+        "7"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "code-1-1",
+      "domain": "code",
+      "family": 1,
+      "args": [
+        58,
+        4,
+        3,
+        "Brix",
+        "rope"
+      ],
+      "prompt": "Python: len('Brix' + 'rope')?\nA)7 B)9 C)8 D)10\nAnswer:",
+      "options": [
+        "7",
+        "9",
+        "8",
+        "10"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-1-2",
+      "domain": "code",
+      "family": 1,
+      "args": [
+        69,
+        5,
+        4,
+        "Cylo",
+        "lamp"
+      ],
+      "prompt": "Python: len('Cylo' + 'lamp')?\nA)7 B)10 C)9 D)8\nAnswer:",
+      "options": [
+        "7",
+        "10",
+        "9",
+        "8"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "code-1-3",
+      "domain": "code",
+      "family": 1,
+      "args": [
+        80,
+        6,
+        5,
+        "Drem",
+        "book"
+      ],
+      "prompt": "Python: len('Drem' + 'book')?\nA)10 B)9 C)8 D)7\nAnswer:",
+      "options": [
+        "10",
+        "9",
+        "8",
+        "7"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-1-4",
+      "domain": "code",
+      "family": 1,
+      "args": [
+        91,
+        7,
+        6,
+        "Esku",
+        "saw"
+      ],
+      "prompt": "Python: len('Esku' + 'saw')?\nA)7 B)8 C)6 D)9\nAnswer:",
+      "options": [
+        "7",
+        "8",
+        "6",
+        "9"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "code-1-5",
+      "domain": "code",
+      "family": 1,
+      "args": [
+        102,
+        8,
+        2,
+        "Farn",
+        "cup"
+      ],
+      "prompt": "Python: len('Farn' + 'cup')?\nA)8 B)7 C)6 D)9\nAnswer:",
+      "options": [
+        "8",
+        "7",
+        "6",
+        "9"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "code-1-6",
+      "domain": "code",
+      "family": 1,
+      "args": [
+        113,
+        9,
+        3,
+        "Givo",
+        "brush"
+      ],
+      "prompt": "Python: len('Givo' + 'brush')?\nA)11 B)9 C)8 D)10\nAnswer:",
+      "options": [
+        "11",
+        "9",
+        "8",
+        "10"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "code-1-7",
+      "domain": "code",
+      "family": 1,
+      "args": [
+        124,
+        10,
+        4,
+        "Hekt",
+        "clock"
+      ],
+      "prompt": "Python: len('Hekt' + 'clock')?\nA)8 B)11 C)10 D)9\nAnswer:",
+      "options": [
+        "8",
+        "11",
+        "10",
+        "9"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "code-2-0",
+      "domain": "code",
+      "family": 2,
+      "args": [
+        47,
+        3,
+        2,
+        "Arvo"
+      ],
+      "prompt": "Python: 47%3 == 0?\nA)error B)False C)None D)True\nAnswer:",
+      "options": [
+        "error",
+        "False",
+        "None",
+        "True"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "code-2-1",
+      "domain": "code",
+      "family": 2,
+      "args": [
+        58,
+        4,
+        3,
+        "Brix"
+      ],
+      "prompt": "Python: 58%4 == 0?\nA)error B)None C)False D)True\nAnswer:",
+      "options": [
+        "error",
+        "None",
+        "False",
+        "True"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-2-2",
+      "domain": "code",
+      "family": 2,
+      "args": [
+        69,
+        5,
+        4,
+        "Cylo"
+      ],
+      "prompt": "Python: 69%5 == 0?\nA)None B)True C)error D)False\nAnswer:",
+      "options": [
+        "None",
+        "True",
+        "error",
+        "False"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "code-2-3",
+      "domain": "code",
+      "family": 2,
+      "args": [
+        80,
+        6,
+        5,
+        "Drem"
+      ],
+      "prompt": "Python: 80%6 == 0?\nA)False B)error C)True D)None\nAnswer:",
+      "options": [
+        "False",
+        "error",
+        "True",
+        "None"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "code-2-4",
+      "domain": "code",
+      "family": 2,
+      "args": [
+        91,
+        7,
+        6,
+        "Esku"
+      ],
+      "prompt": "Python: 91%7 == 0?\nA)None B)error C)True D)False\nAnswer:",
+      "options": [
+        "None",
+        "error",
+        "True",
+        "False"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-2-5",
+      "domain": "code",
+      "family": 2,
+      "args": [
+        102,
+        8,
+        2,
+        "Farn"
+      ],
+      "prompt": "Python: 102%8 == 0?\nA)None B)True C)error D)False\nAnswer:",
+      "options": [
+        "None",
+        "True",
+        "error",
+        "False"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "code-2-6",
+      "domain": "code",
+      "family": 2,
+      "args": [
+        113,
+        9,
+        3,
+        "Givo"
+      ],
+      "prompt": "Python: 113%9 == 0?\nA)None B)error C)True D)False\nAnswer:",
+      "options": [
+        "None",
+        "error",
+        "True",
+        "False"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "code-2-7",
+      "domain": "code",
+      "family": 2,
+      "args": [
+        124,
+        10,
+        4,
+        "Hekt"
+      ],
+      "prompt": "Python: 124%10 == 0?\nA)error B)None C)False D)True\nAnswer:",
+      "options": [
+        "error",
+        "None",
+        "False",
+        "True"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-3-0",
+      "domain": "code",
+      "family": 3,
+      "args": [
+        47,
+        3,
+        2,
+        "Arvo",
+        0
+      ],
+      "prompt": "Python: [47,3,2][0]?\nA)47 B)48 C)49 D)46\nAnswer:",
+      "options": [
+        "47",
+        "48",
+        "49",
+        "46"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "code-3-1",
+      "domain": "code",
+      "family": 3,
+      "args": [
+        58,
+        4,
+        3,
+        "Brix",
+        1
+      ],
+      "prompt": "Python: [58,4,3][1]?\nA)3 B)5 C)6 D)4\nAnswer:",
+      "options": [
+        "3",
+        "5",
+        "6",
+        "4"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "code-3-2",
+      "domain": "code",
+      "family": 3,
+      "args": [
+        69,
+        5,
+        4,
+        "Cylo",
+        2
+      ],
+      "prompt": "Python: [69,5,4][2]?\nA)3 B)5 C)4 D)6\nAnswer:",
+      "options": [
+        "3",
+        "5",
+        "4",
+        "6"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-3-3",
+      "domain": "code",
+      "family": 3,
+      "args": [
+        80,
+        6,
+        5,
+        "Drem",
+        0
+      ],
+      "prompt": "Python: [80,6,5][0]?\nA)82 B)80 C)79 D)81\nAnswer:",
+      "options": [
+        "82",
+        "80",
+        "79",
+        "81"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "code-3-4",
+      "domain": "code",
+      "family": 3,
+      "args": [
+        91,
+        7,
+        6,
+        "Esku",
+        1
+      ],
+      "prompt": "Python: [91,7,6][1]?\nA)9 B)7 C)6 D)8\nAnswer:",
+      "options": [
+        "9",
+        "7",
+        "6",
+        "8"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "code-3-5",
+      "domain": "code",
+      "family": 3,
+      "args": [
+        102,
+        8,
+        2,
+        "Farn",
+        2
+      ],
+      "prompt": "Python: [102,8,2][2]?\nA)1 B)4 C)2 D)3\nAnswer:",
+      "options": [
+        "1",
+        "4",
+        "2",
+        "3"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-3-6",
+      "domain": "code",
+      "family": 3,
+      "args": [
+        113,
+        9,
+        3,
+        "Givo",
+        0
+      ],
+      "prompt": "Python: [113,9,3][0]?\nA)113 B)115 C)114 D)112\nAnswer:",
+      "options": [
+        "113",
+        "115",
+        "114",
+        "112"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "code-3-7",
+      "domain": "code",
+      "family": 3,
+      "args": [
+        124,
+        10,
+        4,
+        "Hekt",
+        1
+      ],
+      "prompt": "Python: [124,10,4][1]?\nA)12 B)10 C)9 D)11\nAnswer:",
+      "options": [
+        "12",
+        "10",
+        "9",
+        "11"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "code-4-0",
+      "domain": "code",
+      "family": 4,
+      "args": [
+        47,
+        3,
+        2,
+        "Arvo"
+      ],
+      "prompt": "Python: 47 if 3>2 else 2?\nA)47 B)46 C)48 D)49\nAnswer:",
+      "options": [
+        "47",
+        "46",
+        "48",
+        "49"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "code-4-1",
+      "domain": "code",
+      "family": 4,
+      "args": [
+        58,
+        4,
+        3,
+        "Brix"
+      ],
+      "prompt": "Python: 58 if 4>3 else 3?\nA)58 B)59 C)57 D)60\nAnswer:",
+      "options": [
+        "58",
+        "59",
+        "57",
+        "60"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "code-4-2",
+      "domain": "code",
+      "family": 4,
+      "args": [
+        69,
+        5,
+        4,
+        "Cylo"
+      ],
+      "prompt": "Python: 69 if 5>4 else 4?\nA)71 B)70 C)68 D)69\nAnswer:",
+      "options": [
+        "71",
+        "70",
+        "68",
+        "69"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "code-4-3",
+      "domain": "code",
+      "family": 4,
+      "args": [
+        80,
+        6,
+        5,
+        "Drem"
+      ],
+      "prompt": "Python: 80 if 6>5 else 5?\nA)79 B)80 C)81 D)82\nAnswer:",
+      "options": [
+        "79",
+        "80",
+        "81",
+        "82"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "code-4-4",
+      "domain": "code",
+      "family": 4,
+      "args": [
+        91,
+        7,
+        6,
+        "Esku"
+      ],
+      "prompt": "Python: 91 if 7>6 else 6?\nA)90 B)93 C)91 D)92\nAnswer:",
+      "options": [
+        "90",
+        "93",
+        "91",
+        "92"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "code-4-5",
+      "domain": "code",
+      "family": 4,
+      "args": [
+        102,
+        8,
+        2,
+        "Farn"
+      ],
+      "prompt": "Python: 102 if 8>2 else 2?\nA)103 B)102 C)104 D)101\nAnswer:",
+      "options": [
+        "103",
+        "102",
+        "104",
+        "101"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "code-4-6",
+      "domain": "code",
+      "family": 4,
+      "args": [
+        113,
+        9,
+        3,
+        "Givo"
+      ],
+      "prompt": "Python: 113 if 9>3 else 3?\nA)114 B)113 C)112 D)115\nAnswer:",
+      "options": [
+        "114",
+        "113",
+        "112",
+        "115"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "code-4-7",
+      "domain": "code",
+      "family": 4,
+      "args": [
+        124,
+        10,
+        4,
+        "Hekt"
+      ],
+      "prompt": "Python: 124 if 10>4 else 4?\nA)126 B)123 C)125 D)124\nAnswer:",
+      "options": [
+        "126",
+        "123",
+        "125",
+        "124"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "planning-0-0",
+      "domain": "planning",
+      "family": 0,
+      "args": [
+        "Arvo",
+        "Cylo",
+        "Farn",
+        47,
+        3,
+        2,
+        true
+      ],
+      "prompt": "Task Arvo needs A and B. A done, B done. Eligible?\nA)yes B)no C)unknown D)both\nAnswer:",
+      "options": [
+        "yes",
+        "no",
+        "unknown",
+        "both"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "planning-0-1",
+      "domain": "planning",
+      "family": 0,
+      "args": [
+        "Brix",
+        "Drem",
+        "Givo",
+        58,
+        4,
+        3,
+        false
+      ],
+      "prompt": "Task Brix needs A and B. A done, B waiting. Eligible?\nA)unknown B)yes C)no D)both\nAnswer:",
+      "options": [
+        "unknown",
+        "yes",
+        "no",
+        "both"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "planning-0-2",
+      "domain": "planning",
+      "family": 0,
+      "args": [
+        "Cylo",
+        "Esku",
+        "Hekt",
+        69,
+        5,
+        4,
+        true
+      ],
+      "prompt": "Task Cylo needs A and B. A done, B done. Eligible?\nA)no B)both C)yes D)unknown\nAnswer:",
+      "options": [
+        "no",
+        "both",
+        "yes",
+        "unknown"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "planning-0-3",
+      "domain": "planning",
+      "family": 0,
+      "args": [
+        "Drem",
+        "Farn",
+        "Arvo",
+        80,
+        6,
+        5,
+        false
+      ],
+      "prompt": "Task Drem needs A and B. A done, B waiting. Eligible?\nA)yes B)no C)unknown D)both\nAnswer:",
+      "options": [
+        "yes",
+        "no",
+        "unknown",
+        "both"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "planning-0-4",
+      "domain": "planning",
+      "family": 0,
+      "args": [
+        "Esku",
+        "Givo",
+        "Brix",
+        91,
+        7,
+        6,
+        true
+      ],
+      "prompt": "Task Esku needs A and B. A done, B done. Eligible?\nA)yes B)both C)unknown D)no\nAnswer:",
+      "options": [
+        "yes",
+        "both",
+        "unknown",
+        "no"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "planning-0-5",
+      "domain": "planning",
+      "family": 0,
+      "args": [
+        "Farn",
+        "Hekt",
+        "Cylo",
+        102,
+        8,
+        2,
+        false
+      ],
+      "prompt": "Task Farn needs A and B. A done, B waiting. Eligible?\nA)no B)both C)unknown D)yes\nAnswer:",
+      "options": [
+        "no",
+        "both",
+        "unknown",
+        "yes"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "planning-0-6",
+      "domain": "planning",
+      "family": 0,
+      "args": [
+        "Givo",
+        "Arvo",
+        "Drem",
+        113,
+        9,
+        3,
+        true
+      ],
+      "prompt": "Task Givo needs A and B. A done, B done. Eligible?\nA)yes B)no C)unknown D)both\nAnswer:",
+      "options": [
+        "yes",
+        "no",
+        "unknown",
+        "both"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "planning-0-7",
+      "domain": "planning",
+      "family": 0,
+      "args": [
+        "Hekt",
+        "Brix",
+        "Esku",
+        124,
+        10,
+        4,
+        false
+      ],
+      "prompt": "Task Hekt needs A and B. A done, B waiting. Eligible?\nA)both B)yes C)unknown D)no\nAnswer:",
+      "options": [
+        "both",
+        "yes",
+        "unknown",
+        "no"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "planning-1-0",
+      "domain": "planning",
+      "family": 1,
+      "args": [
+        "Arvo",
+        "Cylo",
+        "Farn",
+        47,
+        3,
+        2,
+        true
+      ],
+      "prompt": "Budget 47. Tasks cost 44 and 4. Both fit?\nA)yes B)no C)both D)unknown\nAnswer:",
+      "options": [
+        "yes",
+        "no",
+        "both",
+        "unknown"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "planning-1-1",
+      "domain": "planning",
+      "family": 1,
+      "args": [
+        "Brix",
+        "Drem",
+        "Givo",
+        58,
+        4,
+        3,
+        false
+      ],
+      "prompt": "Budget 58. Tasks cost 54 and 3. Both fit?\nA)unknown B)no C)both D)yes\nAnswer:",
+      "options": [
+        "unknown",
+        "no",
+        "both",
+        "yes"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "planning-1-2",
+      "domain": "planning",
+      "family": 1,
+      "args": [
+        "Cylo",
+        "Esku",
+        "Hekt",
+        69,
+        5,
+        4,
+        true
+      ],
+      "prompt": "Budget 69. Tasks cost 64 and 6. Both fit?\nA)unknown B)yes C)no D)both\nAnswer:",
+      "options": [
+        "unknown",
+        "yes",
+        "no",
+        "both"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "planning-1-3",
+      "domain": "planning",
+      "family": 1,
+      "args": [
+        "Drem",
+        "Farn",
+        "Arvo",
+        80,
+        6,
+        5,
+        false
+      ],
+      "prompt": "Budget 80. Tasks cost 74 and 5. Both fit?\nA)no B)yes C)unknown D)both\nAnswer:",
+      "options": [
+        "no",
+        "yes",
+        "unknown",
+        "both"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "planning-1-4",
+      "domain": "planning",
+      "family": 1,
+      "args": [
+        "Esku",
+        "Givo",
+        "Brix",
+        91,
+        7,
+        6,
+        true
+      ],
+      "prompt": "Budget 91. Tasks cost 84 and 8. Both fit?\nA)yes B)unknown C)both D)no\nAnswer:",
+      "options": [
+        "yes",
+        "unknown",
+        "both",
+        "no"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "planning-1-5",
+      "domain": "planning",
+      "family": 1,
+      "args": [
+        "Farn",
+        "Hekt",
+        "Cylo",
+        102,
+        8,
+        2,
+        false
+      ],
+      "prompt": "Budget 102. Tasks cost 94 and 7. Both fit?\nA)no B)unknown C)yes D)both\nAnswer:",
+      "options": [
+        "no",
+        "unknown",
+        "yes",
+        "both"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "planning-1-6",
+      "domain": "planning",
+      "family": 1,
+      "args": [
+        "Givo",
+        "Arvo",
+        "Drem",
+        113,
+        9,
+        3,
+        true
+      ],
+      "prompt": "Budget 113. Tasks cost 104 and 10. Both fit?\nA)unknown B)no C)both D)yes\nAnswer:",
+      "options": [
+        "unknown",
+        "no",
+        "both",
+        "yes"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "planning-1-7",
+      "domain": "planning",
+      "family": 1,
+      "args": [
+        "Hekt",
+        "Brix",
+        "Esku",
+        124,
+        10,
+        4,
+        false
+      ],
+      "prompt": "Budget 124. Tasks cost 114 and 9. Both fit?\nA)unknown B)both C)yes D)no\nAnswer:",
+      "options": [
+        "unknown",
+        "both",
+        "yes",
+        "no"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "planning-2-0",
+      "domain": "planning",
+      "family": 2,
+      "args": [
+        "Arvo",
+        "Cylo",
+        "Farn",
+        47,
+        3,
+        2,
+        true
+      ],
+      "prompt": "Arvo needs valid signature and digest. Signature valid, digest valid. Install?\nA)both B)unknown C)no D)yes\nAnswer:",
+      "options": [
+        "both",
+        "unknown",
+        "no",
+        "yes"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "planning-2-1",
+      "domain": "planning",
+      "family": 2,
+      "args": [
+        "Brix",
+        "Drem",
+        "Givo",
+        58,
+        4,
+        3,
+        false
+      ],
+      "prompt": "Brix needs valid signature and digest. Signature valid, digest invalid. Install?\nA)yes B)no C)both D)unknown\nAnswer:",
+      "options": [
+        "yes",
+        "no",
+        "both",
+        "unknown"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "planning-2-2",
+      "domain": "planning",
+      "family": 2,
+      "args": [
+        "Cylo",
+        "Esku",
+        "Hekt",
+        69,
+        5,
+        4,
+        true
+      ],
+      "prompt": "Cylo needs valid signature and digest. Signature valid, digest valid. Install?\nA)yes B)no C)both D)unknown\nAnswer:",
+      "options": [
+        "yes",
+        "no",
+        "both",
+        "unknown"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "planning-2-3",
+      "domain": "planning",
+      "family": 2,
+      "args": [
+        "Drem",
+        "Farn",
+        "Arvo",
+        80,
+        6,
+        5,
+        false
+      ],
+      "prompt": "Drem needs valid signature and digest. Signature valid, digest invalid. Install?\nA)unknown B)no C)both D)yes\nAnswer:",
+      "options": [
+        "unknown",
+        "no",
+        "both",
+        "yes"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "planning-2-4",
+      "domain": "planning",
+      "family": 2,
+      "args": [
+        "Esku",
+        "Givo",
+        "Brix",
+        91,
+        7,
+        6,
+        true
+      ],
+      "prompt": "Esku needs valid signature and digest. Signature valid, digest valid. Install?\nA)no B)unknown C)yes D)both\nAnswer:",
+      "options": [
+        "no",
+        "unknown",
+        "yes",
+        "both"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "planning-2-5",
+      "domain": "planning",
+      "family": 2,
+      "args": [
+        "Farn",
+        "Hekt",
+        "Cylo",
+        102,
+        8,
+        2,
+        false
+      ],
+      "prompt": "Farn needs valid signature and digest. Signature valid, digest invalid. Install?\nA)unknown B)yes C)both D)no\nAnswer:",
+      "options": [
+        "unknown",
+        "yes",
+        "both",
+        "no"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "planning-2-6",
+      "domain": "planning",
+      "family": 2,
+      "args": [
+        "Givo",
+        "Arvo",
+        "Drem",
+        113,
+        9,
+        3,
+        true
+      ],
+      "prompt": "Givo needs valid signature and digest. Signature valid, digest valid. Install?\nA)no B)both C)unknown D)yes\nAnswer:",
+      "options": [
+        "no",
+        "both",
+        "unknown",
+        "yes"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "planning-2-7",
+      "domain": "planning",
+      "family": 2,
+      "args": [
+        "Hekt",
+        "Brix",
+        "Esku",
+        124,
+        10,
+        4,
+        false
+      ],
+      "prompt": "Hekt needs valid signature and digest. Signature valid, digest invalid. Install?\nA)yes B)no C)unknown D)both\nAnswer:",
+      "options": [
+        "yes",
+        "no",
+        "unknown",
+        "both"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "planning-3-0",
+      "domain": "planning",
+      "family": 3,
+      "args": [
+        "Arvo",
+        "Cylo",
+        "Farn",
+        47,
+        3,
+        2,
+        true
+      ],
+      "prompt": "Arvo before Cylo; Cylo before Farn. Last?\nA)Arvo B)none C)Farn D)Cylo\nAnswer:",
+      "options": [
+        "Arvo",
+        "none",
+        "Farn",
+        "Cylo"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "planning-3-1",
+      "domain": "planning",
+      "family": 3,
+      "args": [
+        "Brix",
+        "Drem",
+        "Givo",
+        58,
+        4,
+        3,
+        false
+      ],
+      "prompt": "Brix before Drem; Drem before Givo. Last?\nA)Givo B)none C)Drem D)Brix\nAnswer:",
+      "options": [
+        "Givo",
+        "none",
+        "Drem",
+        "Brix"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "planning-3-2",
+      "domain": "planning",
+      "family": 3,
+      "args": [
+        "Cylo",
+        "Esku",
+        "Hekt",
+        69,
+        5,
+        4,
+        true
+      ],
+      "prompt": "Cylo before Esku; Esku before Hekt. Last?\nA)Esku B)Cylo C)none D)Hekt\nAnswer:",
+      "options": [
+        "Esku",
+        "Cylo",
+        "none",
+        "Hekt"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "planning-3-3",
+      "domain": "planning",
+      "family": 3,
+      "args": [
+        "Drem",
+        "Farn",
+        "Arvo",
+        80,
+        6,
+        5,
+        false
+      ],
+      "prompt": "Drem before Farn; Farn before Arvo. Last?\nA)Farn B)none C)Drem D)Arvo\nAnswer:",
+      "options": [
+        "Farn",
+        "none",
+        "Drem",
+        "Arvo"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "planning-3-4",
+      "domain": "planning",
+      "family": 3,
+      "args": [
+        "Esku",
+        "Givo",
+        "Brix",
+        91,
+        7,
+        6,
+        true
+      ],
+      "prompt": "Esku before Givo; Givo before Brix. Last?\nA)Esku B)Givo C)Brix D)none\nAnswer:",
+      "options": [
+        "Esku",
+        "Givo",
+        "Brix",
+        "none"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "planning-3-5",
+      "domain": "planning",
+      "family": 3,
+      "args": [
+        "Farn",
+        "Hekt",
+        "Cylo",
+        102,
+        8,
+        2,
+        false
+      ],
+      "prompt": "Farn before Hekt; Hekt before Cylo. Last?\nA)Hekt B)Cylo C)Farn D)none\nAnswer:",
+      "options": [
+        "Hekt",
+        "Cylo",
+        "Farn",
+        "none"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "planning-3-6",
+      "domain": "planning",
+      "family": 3,
+      "args": [
+        "Givo",
+        "Arvo",
+        "Drem",
+        113,
+        9,
+        3,
+        true
+      ],
+      "prompt": "Givo before Arvo; Arvo before Drem. Last?\nA)Arvo B)Drem C)Givo D)none\nAnswer:",
+      "options": [
+        "Arvo",
+        "Drem",
+        "Givo",
+        "none"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "planning-3-7",
+      "domain": "planning",
+      "family": 3,
+      "args": [
+        "Hekt",
+        "Brix",
+        "Esku",
+        124,
+        10,
+        4,
+        false
+      ],
+      "prompt": "Hekt before Brix; Brix before Esku. Last?\nA)Hekt B)Esku C)none D)Brix\nAnswer:",
+      "options": [
+        "Hekt",
+        "Esku",
+        "none",
+        "Brix"
+      ],
+      "answer": 1
+    },
+    {
+      "id": "planning-4-0",
+      "domain": "planning",
+      "family": 4,
+      "args": [
+        "Arvo",
+        "Cylo",
+        "Farn",
+        47,
+        3,
+        2,
+        true
+      ],
+      "prompt": "Queue 47; completed 3, cancelled 2. Remaining?\nA)43 B)44 C)42 D)41\nAnswer:",
+      "options": [
+        "43",
+        "44",
+        "42",
+        "41"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "planning-4-1",
+      "domain": "planning",
+      "family": 4,
+      "args": [
+        "Brix",
+        "Drem",
+        "Givo",
+        58,
+        4,
+        3,
+        false
+      ],
+      "prompt": "Queue 58; completed 4, cancelled 3. Remaining?\nA)53 B)50 C)51 D)52\nAnswer:",
+      "options": [
+        "53",
+        "50",
+        "51",
+        "52"
+      ],
+      "answer": 2
+    },
+    {
+      "id": "planning-4-2",
+      "domain": "planning",
+      "family": 4,
+      "args": [
+        "Cylo",
+        "Esku",
+        "Hekt",
+        69,
+        5,
+        4,
+        true
+      ],
+      "prompt": "Queue 69; completed 5, cancelled 4. Remaining?\nA)60 B)59 C)62 D)61\nAnswer:",
+      "options": [
+        "60",
+        "59",
+        "62",
+        "61"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "planning-4-3",
+      "domain": "planning",
+      "family": 4,
+      "args": [
+        "Drem",
+        "Farn",
+        "Arvo",
+        80,
+        6,
+        5,
+        false
+      ],
+      "prompt": "Queue 80; completed 6, cancelled 5. Remaining?\nA)69 B)70 C)68 D)71\nAnswer:",
+      "options": [
+        "69",
+        "70",
+        "68",
+        "71"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "planning-4-4",
+      "domain": "planning",
+      "family": 4,
+      "args": [
+        "Esku",
+        "Givo",
+        "Brix",
+        91,
+        7,
+        6,
+        true
+      ],
+      "prompt": "Queue 91; completed 7, cancelled 6. Remaining?\nA)78 B)77 C)80 D)79\nAnswer:",
+      "options": [
+        "78",
+        "77",
+        "80",
+        "79"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "planning-4-5",
+      "domain": "planning",
+      "family": 4,
+      "args": [
+        "Farn",
+        "Hekt",
+        "Cylo",
+        102,
+        8,
+        2,
+        false
+      ],
+      "prompt": "Queue 102; completed 8, cancelled 2. Remaining?\nA)93 B)94 C)91 D)92\nAnswer:",
+      "options": [
+        "93",
+        "94",
+        "91",
+        "92"
+      ],
+      "answer": 3
+    },
+    {
+      "id": "planning-4-6",
+      "domain": "planning",
+      "family": 4,
+      "args": [
+        "Givo",
+        "Arvo",
+        "Drem",
+        113,
+        9,
+        3,
+        true
+      ],
+      "prompt": "Queue 113; completed 9, cancelled 3. Remaining?\nA)101 B)102 C)100 D)103\nAnswer:",
+      "options": [
+        "101",
+        "102",
+        "100",
+        "103"
+      ],
+      "answer": 0
+    },
+    {
+      "id": "planning-4-7",
+      "domain": "planning",
+      "family": 4,
+      "args": [
+        "Hekt",
+        "Brix",
+        "Esku",
+        124,
+        10,
+        4,
+        false
+      ],
+      "prompt": "Queue 124; completed 10, cancelled 4. Remaining?\nA)109 B)112 C)111 D)110\nAnswer:",
+      "options": [
+        "109",
+        "112",
+        "111",
+        "110"
+      ],
+      "answer": 3
+    }
+  ],
+  "free": [
+    {
+      "id": "arithmetic-0",
+      "family": "arithmetic",
+      "kind": "literal",
+      "args": [
+        17,
+        5,
+        2
+      ],
+      "prompt": "A 17 by 5 tray loses 2 cells. Count remaining:",
+      "answer": "83"
+    },
+    {
+      "id": "construction-0",
+      "family": "construction",
+      "kind": "construct",
+      "args": [
+        2,
+        5
+      ],
+      "prompt": "Write 10 with exactly 5 copies of 2 and only plus signs:",
+      "answer": "2+2+2+2+2",
+      "digit": 2,
+      "count": 5,
+      "target": 10
+    },
+    {
+      "id": "code-0",
+      "family": "code",
+      "kind": "code",
+      "args": [
+        4,
+        2
+      ],
+      "prompt": "Python expression: first take x modulo 4, then multiply the remainder by 2:",
+      "answer": "(x%4)*2",
+      "inputs": [
+        -23,
+        -1,
+        0,
+        1,
+        17,
+        35
+      ],
+      "expected": [
+        2,
+        6,
+        0,
+        2,
+        2,
+        6
+      ]
+    },
+    {
+      "id": "retrieval-0",
+      "family": "retrieval",
+      "kind": "literal",
+      "args": [
+        "Arvo",
+        "Drem",
+        17,
+        5
+      ],
+      "prompt": "User: save Arvo=17. Assistant: saved. User: set Drem=5; erase Arvo. User: read Drem:",
+      "answer": "5"
+    },
+    {
+      "id": "planning-0",
+      "family": "planning",
+      "kind": "literal",
+      "args": [
+        "A",
+        "D",
+        "X",
+        "Y"
+      ],
+      "prompt": "X needs D; Y needs X; D needs A. Give comma-separated task order:",
+      "answer": "A,D,X,Y"
+    },
+    {
+      "id": "dialogue-0",
+      "family": "dialogue",
+      "kind": "literal",
+      "args": [
+        "Arvo",
+        "Drem",
+        17,
+        2
+      ],
+      "prompt": "User: Arvo was 17. Assistant: noted. User: correction, Arvo is 2, Drem is 17. User: current Arvo?",
+      "answer": "2"
+    },
+    {
+      "id": "arithmetic-1",
+      "family": "arithmetic",
+      "kind": "literal",
+      "args": [
+        20,
+        6,
+        3
+      ],
+      "prompt": "A 20 by 6 tray loses 3 cells. Count remaining:",
+      "answer": "117"
+    },
+    {
+      "id": "construction-1",
+      "family": "construction",
+      "kind": "construct",
+      "args": [
+        3,
+        6
+      ],
+      "prompt": "Write 18 with exactly 6 copies of 3 and only plus signs:",
+      "answer": "3+3+3+3+3+3",
+      "digit": 3,
+      "count": 6,
+      "target": 18
+    },
+    {
+      "id": "code-1",
+      "family": "code",
+      "kind": "code",
+      "args": [
+        5,
+        3
+      ],
+      "prompt": "Python expression: first take x modulo 5, then multiply the remainder by 3:",
+      "answer": "(x%5)*3",
+      "inputs": [
+        -23,
+        -1,
+        0,
+        1,
+        17,
+        35
+      ],
+      "expected": [
+        6,
+        12,
+        0,
+        3,
+        6,
+        0
+      ]
+    },
+    {
+      "id": "retrieval-1",
+      "family": "retrieval",
+      "kind": "literal",
+      "args": [
+        "Brix",
+        "Esku",
+        20,
+        6
+      ],
+      "prompt": "User: save Brix=20. Assistant: saved. User: set Esku=6; erase Brix. User: read Esku:",
+      "answer": "6"
+    },
+    {
+      "id": "planning-1",
+      "family": "planning",
+      "kind": "literal",
+      "args": [
+        "B",
+        "E",
+        "X",
+        "Y"
+      ],
+      "prompt": "X needs E; Y needs X; E needs B. Give comma-separated task order:",
+      "answer": "B,E,X,Y"
+    },
+    {
+      "id": "dialogue-1",
+      "family": "dialogue",
+      "kind": "literal",
+      "args": [
+        "Brix",
+        "Esku",
+        20,
+        3
+      ],
+      "prompt": "User: Brix was 20. Assistant: noted. User: correction, Brix is 3, Esku is 20. User: current Brix?",
+      "answer": "3"
+    },
+    {
+      "id": "arithmetic-2",
+      "family": "arithmetic",
+      "kind": "literal",
+      "args": [
+        23,
+        7,
+        4
+      ],
+      "prompt": "A 23 by 7 tray loses 4 cells. Count remaining:",
+      "answer": "157"
+    },
+    {
+      "id": "construction-2",
+      "family": "construction",
+      "kind": "construct",
+      "args": [
+        4,
+        7
+      ],
+      "prompt": "Write 28 with exactly 7 copies of 4 and only plus signs:",
+      "answer": "4+4+4+4+4+4+4",
+      "digit": 4,
+      "count": 7,
+      "target": 28
+    },
+    {
+      "id": "code-2",
+      "family": "code",
+      "kind": "code",
+      "args": [
+        6,
+        4
+      ],
+      "prompt": "Python expression: first take x modulo 6, then multiply the remainder by 4:",
+      "answer": "(x%6)*4",
+      "inputs": [
+        -23,
+        -1,
+        0,
+        1,
+        17,
+        35
+      ],
+      "expected": [
+        4,
+        20,
+        0,
+        4,
+        20,
+        20
+      ]
+    },
+    {
+      "id": "retrieval-2",
+      "family": "retrieval",
+      "kind": "literal",
+      "args": [
+        "Cylo",
+        "Farn",
+        23,
+        7
+      ],
+      "prompt": "User: save Cylo=23. Assistant: saved. User: set Farn=7; erase Cylo. User: read Farn:",
+      "answer": "7"
+    },
+    {
+      "id": "planning-2",
+      "family": "planning",
+      "kind": "literal",
+      "args": [
+        "C",
+        "F",
+        "X",
+        "Y"
+      ],
+      "prompt": "X needs F; Y needs X; F needs C. Give comma-separated task order:",
+      "answer": "C,F,X,Y"
+    },
+    {
+      "id": "dialogue-2",
+      "family": "dialogue",
+      "kind": "literal",
+      "args": [
+        "Cylo",
+        "Farn",
+        23,
+        4
+      ],
+      "prompt": "User: Cylo was 23. Assistant: noted. User: correction, Cylo is 4, Farn is 23. User: current Cylo?",
+      "answer": "4"
+    },
+    {
+      "id": "arithmetic-3",
+      "family": "arithmetic",
+      "kind": "literal",
+      "args": [
+        26,
+        8,
+        5
+      ],
+      "prompt": "A 26 by 8 tray loses 5 cells. Count remaining:",
+      "answer": "203"
+    },
+    {
+      "id": "construction-3",
+      "family": "construction",
+      "kind": "construct",
+      "args": [
+        5,
+        8
+      ],
+      "prompt": "Write 40 with exactly 8 copies of 5 and only plus signs:",
+      "answer": "5+5+5+5+5+5+5+5",
+      "digit": 5,
+      "count": 8,
+      "target": 40
+    },
+    {
+      "id": "code-3",
+      "family": "code",
+      "kind": "code",
+      "args": [
+        7,
+        5
+      ],
+      "prompt": "Python expression: first take x modulo 7, then multiply the remainder by 5:",
+      "answer": "(x%7)*5",
+      "inputs": [
+        -23,
+        -1,
+        0,
+        1,
+        17,
+        35
+      ],
+      "expected": [
+        25,
+        30,
+        0,
+        5,
+        15,
+        0
+      ]
+    },
+    {
+      "id": "retrieval-3",
+      "family": "retrieval",
+      "kind": "literal",
+      "args": [
+        "Drem",
+        "Givo",
+        26,
+        8
+      ],
+      "prompt": "User: save Drem=26. Assistant: saved. User: set Givo=8; erase Drem. User: read Givo:",
+      "answer": "8"
+    },
+    {
+      "id": "planning-3",
+      "family": "planning",
+      "kind": "literal",
+      "args": [
+        "D",
+        "G",
+        "X",
+        "Y"
+      ],
+      "prompt": "X needs G; Y needs X; G needs D. Give comma-separated task order:",
+      "answer": "D,G,X,Y"
+    },
+    {
+      "id": "dialogue-3",
+      "family": "dialogue",
+      "kind": "literal",
+      "args": [
+        "Drem",
+        "Givo",
+        26,
+        5
+      ],
+      "prompt": "User: Drem was 26. Assistant: noted. User: correction, Drem is 5, Givo is 26. User: current Drem?",
+      "answer": "5"
+    },
+    {
+      "id": "arithmetic-4",
+      "family": "arithmetic",
+      "kind": "literal",
+      "args": [
+        29,
+        9,
+        2
+      ],
+      "prompt": "A 29 by 9 tray loses 2 cells. Count remaining:",
+      "answer": "259"
+    },
+    {
+      "id": "construction-4",
+      "family": "construction",
+      "kind": "construct",
+      "args": [
+        6,
+        5
+      ],
+      "prompt": "Write 30 with exactly 5 copies of 6 and only plus signs:",
+      "answer": "6+6+6+6+6",
+      "digit": 6,
+      "count": 5,
+      "target": 30
+    },
+    {
+      "id": "code-4",
+      "family": "code",
+      "kind": "code",
+      "args": [
+        8,
+        2
+      ],
+      "prompt": "Python expression: first take x modulo 8, then multiply the remainder by 2:",
+      "answer": "(x%8)*2",
+      "inputs": [
+        -23,
+        -1,
+        0,
+        1,
+        17,
+        35
+      ],
+      "expected": [
+        2,
+        14,
+        0,
+        2,
+        2,
+        6
+      ]
+    },
+    {
+      "id": "retrieval-4",
+      "family": "retrieval",
+      "kind": "literal",
+      "args": [
+        "Esku",
+        "Hekt",
+        29,
+        9
+      ],
+      "prompt": "User: save Esku=29. Assistant: saved. User: set Hekt=9; erase Esku. User: read Hekt:",
+      "answer": "9"
+    },
+    {
+      "id": "planning-4",
+      "family": "planning",
+      "kind": "literal",
+      "args": [
+        "E",
+        "H",
+        "X",
+        "Y"
+      ],
+      "prompt": "X needs H; Y needs X; H needs E. Give comma-separated task order:",
+      "answer": "E,H,X,Y"
+    },
+    {
+      "id": "dialogue-4",
+      "family": "dialogue",
+      "kind": "literal",
+      "args": [
+        "Esku",
+        "Hekt",
+        29,
+        2
+      ],
+      "prompt": "User: Esku was 29. Assistant: noted. User: correction, Esku is 2, Hekt is 29. User: current Esku?",
+      "answer": "2"
+    },
+    {
+      "id": "arithmetic-5",
+      "family": "arithmetic",
+      "kind": "literal",
+      "args": [
+        32,
+        10,
+        3
+      ],
+      "prompt": "A 32 by 10 tray loses 3 cells. Count remaining:",
+      "answer": "317"
+    },
+    {
+      "id": "construction-5",
+      "family": "construction",
+      "kind": "construct",
+      "args": [
+        7,
+        6
+      ],
+      "prompt": "Write 42 with exactly 6 copies of 7 and only plus signs:",
+      "answer": "7+7+7+7+7+7",
+      "digit": 7,
+      "count": 6,
+      "target": 42
+    },
+    {
+      "id": "code-5",
+      "family": "code",
+      "kind": "code",
+      "args": [
+        9,
+        3
+      ],
+      "prompt": "Python expression: first take x modulo 9, then multiply the remainder by 3:",
+      "answer": "(x%9)*3",
+      "inputs": [
+        -23,
+        -1,
+        0,
+        1,
+        17,
+        35
+      ],
+      "expected": [
+        12,
+        24,
+        0,
+        3,
+        24,
+        24
+      ]
+    },
+    {
+      "id": "retrieval-5",
+      "family": "retrieval",
+      "kind": "literal",
+      "args": [
+        "Farn",
+        "Arvo",
+        32,
+        10
+      ],
+      "prompt": "User: save Farn=32. Assistant: saved. User: set Arvo=10; erase Farn. User: read Arvo:",
+      "answer": "10"
+    },
+    {
+      "id": "planning-5",
+      "family": "planning",
+      "kind": "literal",
+      "args": [
+        "F",
+        "A",
+        "X",
+        "Y"
+      ],
+      "prompt": "X needs A; Y needs X; A needs F. Give comma-separated task order:",
+      "answer": "F,A,X,Y"
+    },
+    {
+      "id": "dialogue-5",
+      "family": "dialogue",
+      "kind": "literal",
+      "args": [
+        "Farn",
+        "Arvo",
+        32,
+        3
+      ],
+      "prompt": "User: Farn was 32. Assistant: noted. User: correction, Farn is 3, Arvo is 32. User: current Farn?",
+      "answer": "3"
+    },
+    {
+      "id": "arithmetic-6",
+      "family": "arithmetic",
+      "kind": "literal",
+      "args": [
+        35,
+        11,
+        4
+      ],
+      "prompt": "A 35 by 11 tray loses 4 cells. Count remaining:",
+      "answer": "381"
+    },
+    {
+      "id": "construction-6",
+      "family": "construction",
+      "kind": "construct",
+      "args": [
+        8,
+        7
+      ],
+      "prompt": "Write 56 with exactly 7 copies of 8 and only plus signs:",
+      "answer": "8+8+8+8+8+8+8",
+      "digit": 8,
+      "count": 7,
+      "target": 56
+    },
+    {
+      "id": "code-6",
+      "family": "code",
+      "kind": "code",
+      "args": [
+        10,
+        4
+      ],
+      "prompt": "Python expression: first take x modulo 10, then multiply the remainder by 4:",
+      "answer": "(x%10)*4",
+      "inputs": [
+        -23,
+        -1,
+        0,
+        1,
+        17,
+        35
+      ],
+      "expected": [
+        28,
+        36,
+        0,
+        4,
+        28,
+        20
+      ]
+    },
+    {
+      "id": "retrieval-6",
+      "family": "retrieval",
+      "kind": "literal",
+      "args": [
+        "Givo",
+        "Brix",
+        35,
+        11
+      ],
+      "prompt": "User: save Givo=35. Assistant: saved. User: set Brix=11; erase Givo. User: read Brix:",
+      "answer": "11"
+    },
+    {
+      "id": "planning-6",
+      "family": "planning",
+      "kind": "literal",
+      "args": [
+        "G",
+        "B",
+        "X",
+        "Y"
+      ],
+      "prompt": "X needs B; Y needs X; B needs G. Give comma-separated task order:",
+      "answer": "G,B,X,Y"
+    },
+    {
+      "id": "dialogue-6",
+      "family": "dialogue",
+      "kind": "literal",
+      "args": [
+        "Givo",
+        "Brix",
+        35,
+        4
+      ],
+      "prompt": "User: Givo was 35. Assistant: noted. User: correction, Givo is 4, Brix is 35. User: current Givo?",
+      "answer": "4"
+    },
+    {
+      "id": "arithmetic-7",
+      "family": "arithmetic",
+      "kind": "literal",
+      "args": [
+        38,
+        12,
+        5
+      ],
+      "prompt": "A 38 by 12 tray loses 5 cells. Count remaining:",
+      "answer": "451"
+    },
+    {
+      "id": "construction-7",
+      "family": "construction",
+      "kind": "construct",
+      "args": [
+        9,
+        8
+      ],
+      "prompt": "Write 72 with exactly 8 copies of 9 and only plus signs:",
+      "answer": "9+9+9+9+9+9+9+9",
+      "digit": 9,
+      "count": 8,
+      "target": 72
+    },
+    {
+      "id": "code-7",
+      "family": "code",
+      "kind": "code",
+      "args": [
+        11,
+        5
+      ],
+      "prompt": "Python expression: first take x modulo 11, then multiply the remainder by 5:",
+      "answer": "(x%11)*5",
+      "inputs": [
+        -23,
+        -1,
+        0,
+        1,
+        17,
+        35
+      ],
+      "expected": [
+        50,
+        50,
+        0,
+        5,
+        30,
+        10
+      ]
+    },
+    {
+      "id": "retrieval-7",
+      "family": "retrieval",
+      "kind": "literal",
+      "args": [
+        "Hekt",
+        "Cylo",
+        38,
+        12
+      ],
+      "prompt": "User: save Hekt=38. Assistant: saved. User: set Cylo=12; erase Hekt. User: read Cylo:",
+      "answer": "12"
+    },
+    {
+      "id": "planning-7",
+      "family": "planning",
+      "kind": "literal",
+      "args": [
+        "H",
+        "C",
+        "X",
+        "Y"
+      ],
+      "prompt": "X needs C; Y needs X; C needs H. Give comma-separated task order:",
+      "answer": "H,C,X,Y"
+    },
+    {
+      "id": "dialogue-7",
+      "family": "dialogue",
+      "kind": "literal",
+      "args": [
+        "Hekt",
+        "Cylo",
+        38,
+        5
+      ],
+      "prompt": "User: Hekt was 38. Assistant: noted. User: correction, Hekt is 5, Cylo is 38. User: current Hekt?",
+      "answer": "5"
+    }
+  ]
+}

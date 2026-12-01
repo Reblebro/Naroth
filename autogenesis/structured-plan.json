@@ -1,0 +1,19 @@
+{
+  "id": "autogenesis-structured-edit-v1",
+  "parent_sha256": "edfefab5e1d000e8e9e153c1603b7a44898fa42ed3e3ba273919b5c098380f7b",
+  "preferred_sha256": "814bc35a930cf583de601eff0efaf2fa3bd6269e8aad75352eb926f5e0e40707",
+  "steps": 360,
+  "checkpoint_every": 180,
+  "seed": 1041147,
+  "train_seed": 1041148,
+  "dev_seed": 1041149,
+  "threads": 2,
+  "wall_seconds": 480,
+  "ram_mib": 4096,
+  "arms": [
+    "direct",
+    "structured"
+  ],
+  "selection": "Dev only, compare strict behavior across both output formats and replay/choice retention. Require at least +2 strict dev successes and <=0.25 replay-loss increase, no >8/240 choice loss. Fallback unchanged Copy if incomplete or neither eligible. Final reserve is never mounted in training jobs. No model or production promotion.",
+  "eval": "Fixed 240 four-choice cases, 48 greedy strict responses, 40 byte output cap, no truncation, six domains; separate family cluster uncertainty and historical retention. Synthetic proxy only."
+}
