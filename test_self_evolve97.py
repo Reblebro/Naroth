@@ -38,7 +38,7 @@ class EvolutionTests(unittest.TestCase):
         import json
         def transport(observed):
             receipt=dict(suite="regression",tests=2,passed=True,observed=observed)
-            return dict(status="passed",receipt=receipt,output="SETH_CHECKS "+json.dumps(receipt)+"\\n")
+            return dict(status="passed",receipt=receipt,output="SETH_CHECKS "+json.dumps(receipt)+"\n")
         self.assertEqual(e.verify_observations(transport(["exception"]),rows)["status"],"passed")
         self.assertEqual(e.verify_observations(transport([None]),rows)["status"],"failed")
         self.assertEqual(e.verify_observations(transport([]),rows)["status"],"unavailable")
