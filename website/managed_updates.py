@@ -149,11 +149,142 @@ def smoke_runtime(stage):
         if type(data.get('parameters')) is not int or data['parameters']<1: raise ValueError('invalid model smoke result')
         run(cmd+['complete','--model',str(p),'--tokens','2','--','Hello'],env=env,cwd=stage,capture_output=True,timeout=90)
 
+# Forge review: journaled pointer activation and independently observed
+# post-switch process health. Existing announcement authority is unchanged.
+RUNTIME_TARGET=re.compile(r'runtime-(\d+)-([a-f0-9]{40})-[0-9]+',re.ASCII)
+
+def sync_runtime_root():
+    fd=os.open(ROOT,os.O_RDONLY|os.O_DIRECTORY)
+    try:os.fsync(fd)
+    finally:os.close(fd)
+
+def target_name(name):
+    if name is None:return None
+    if type(name) is not str or not RUNTIME_TARGET.fullmatch(name):
+        raise ValueError('invalid journal runtime target')
+    p=ROOT/name
+    if not p.is_dir() or p.is_symlink():raise ValueError('missing journal runtime target')
+    return p
+
+def named_pointer(name):
+    p=ROOT/name
+    if p.is_symlink():return target_name(os.readlink(p))
+    if p.exists():raise ValueError('invalid runtime pointer')
+    return None
+
+def restore_pointer(name,target):
+    if target is None:
+        p=ROOT/name
+        if p.exists() and not p.is_symlink():raise ValueError('unexpected runtime pointer')
+        p.unlink(missing_ok=True)
+    else:pointer(name,target)
+    sync_runtime_root()
+
+def runtime_identity(target):
+    if target is None:return 0,None
+    m=RUNTIME_TARGET.fullmatch(target.name)
+    if not m:raise ValueError('invalid runtime identity')
+    return int(m[1]),m[2]
+
+def runtime_record(journal,status,healthy):
+    installed=named_pointer('current');seq,commit=runtime_identity(installed)
+    data=dict(format='seth-runtime-health-v1',status=status,
+        candidate_sequence=journal['sequence'],candidate_commit=journal['commit'],
+        installed_sequence=seq,installed_commit=commit,health_verified=healthy,
+        checked=int(time.time()),scope='selected runtime pointer and subprocess smoke; not persistent service or model intelligence')
+    record(ROOT/'runtime-health.json',data);sync_runtime_root()
+    return data
+
+def read_runtime_journal():
+    p=ROOT/'runtime-pending.json'
+    if not p.exists() and not p.is_symlink():return None
+    data=json.loads(read(p,8192))
+    if type(data) is not dict or set(data)!={'format','old','previous','candidate','sequence','commit'} or data['format']!='seth-runtime-pending-v1':
+        raise ValueError('invalid runtime journal')
+    old=target_name(data['old']);previous=target_name(data['previous']);candidate=target_name(data['candidate'])
+    if candidate is None or type(data['sequence']) is not int or not OID.fullmatch(data['commit']) or runtime_identity(candidate)!=(data['sequence'],data['commit']) or runtime_identity(old)[0]>=data['sequence']:
+        raise ValueError('journal identity mismatch')
+    return data,old,previous,candidate
+
+def read_runtime_health():
+    p=ROOT/'runtime-health.json'
+    if not p.exists() and not p.is_symlink():return None
+    data=json.loads(read(p,8192))
+    if (type(data) is not dict or data.get('format')!='seth-runtime-health-v1'
+        or data.get('status') not in ('confirmed','rolled_back','rollback_unverified')
+        or type(data.get('candidate_sequence')) is not int or not 0<data['candidate_sequence']<=1000000
+        or type(data.get('candidate_commit')) is not str or not OID.fullmatch(data['candidate_commit'])
+        or type(data.get('health_verified')) is not bool):
+        raise ValueError('invalid runtime health receipt')
+    return data
+
+def rollback_runtime():
+    item=read_runtime_journal()
+    if item is None:return None
+    journal,old,previous,candidate=item
+    # Refuse to overwrite an independently moved pointer.
+    if named_pointer('current') not in (old,candidate):raise ValueError('runtime changed during activation')
+    restore_pointer('current',old);restore_pointer('previous',previous)
+    try:
+        smoke_runtime(ROOT/'current' if old else APP)
+        if named_pointer('current')!=old:raise ValueError('runtime changed during rollback health')
+    except Exception:
+        runtime_record(journal,'rollback_unverified',False)
+        raise
+    runtime_record(journal,'rolled_back',True)
+    (ROOT/'runtime-pending.json').unlink();sync_runtime_root()
+    return 'rolled back '+journal['commit'][:12]
+
+def recover_runtime():
+    item=read_runtime_journal()
+    if item is None:return None
+    journal,_,_,_=item
+    health=read_runtime_health()
+    if health and health['status']=='rollback_unverified' and health['candidate_commit']==journal['commit']:
+        raise ValueError('previous rollback health unresolved; review required')
+    # Even a crash after switching but before clearing the journal rolls back
+    # conservatively. No remote announcement or network is needed for recovery.
+    return rollback_runtime()
+
+def verify_runtime_files(target,entries):
+    for entry in entries:
+        raw=read(target/entry['path'])
+        if len(raw)!=entry['size'] or sha(raw)!=entry['sha']:
+            raise ValueError('selected runtime file integrity mismatch')
+
+def activate_runtime(target,old,announcement,entries):
+    if named_pointer('current')!=old:raise ValueError('runtime changed during staging')
+    previous=named_pointer('previous')
+    journal=dict(format='seth-runtime-pending-v1',old=old.name if old else None,
+        previous=previous.name if previous else None,candidate=target.name,
+        sequence=announcement['sequence'],commit=announcement['commit'])
+    record(ROOT/'runtime-pending.json',journal);sync_runtime_root()
+    try:
+        restore_pointer('current',target)
+        if named_pointer('current')!=target:raise ValueError('wrong selected runtime')
+        verify_runtime_files(target,entries)
+        # Execute the real selected runtime path, not merely the stage.
+        smoke_runtime(ROOT/'current')
+        if named_pointer('current')!=target:raise ValueError('runtime pointer moved during health')
+        verify_runtime_files(target,entries)
+        if old:restore_pointer('previous',old)
+        runtime_record(journal,'confirmed',True)
+    except Exception:
+        rollback_runtime()
+        return 'rolled back unhealthy '+announcement['commit'][:12]
+    (ROOT/'runtime-pending.json').unlink();sync_runtime_root()
+    return 'activated '+announcement['version']+' '+announcement['commit'][:12]
+
 def runtime():
+    recovered=recover_runtime()
+    if recovered:return recovered
     a=announcement('collaboration/runtime-activation.json','main','seth-runtime-activation-v1')
     if set(a)!={'format','sequence','commit','version'} or type(a['version']) is not str or not re.fullmatch(r'v0\.[0-9]{1,6}(?:-source)?',a['version']): raise ValueError('invalid runtime release')
     seq,old=current()
     if type(a['commit']) is not str or not OID.fullmatch(a['commit']): raise ValueError('invalid runtime commit')
+    failed=read_runtime_health()
+    if failed and failed['status'] in ('rolled_back','rollback_unverified') and a['sequence']<=failed['candidate_sequence']:
+        return 'deferred: quarantined runtime sequence'
     if a['sequence']<seq: raise ValueError('runtime downgrade refused')
     if a['sequence']==seq:
         if old and old.name.split('-')[2]!=a['commit']: raise ValueError('sequence reused for different commit')
@@ -178,9 +309,7 @@ def runtime():
         if (APP/'seed').is_dir(): (stage/'seed').symlink_to(APP/'seed',target_is_directory=True)
         target=ROOT/('runtime-'+str(a['sequence'])+'-'+a['commit']+'-'+str(time.time_ns()))
         os.rename(stage,target)
-        if old: pointer('previous',old)
-        pointer('current',target)
-        return 'activated '+a['version']+' '+a['commit'][:12]
+        return activate_runtime(target,old,a,entries)
     finally:
         if stage.exists(): shutil.rmtree(stage)
 
