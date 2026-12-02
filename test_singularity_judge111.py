@@ -61,12 +61,12 @@ class ReusableJudge(unittest.TestCase):
             with self.assertRaises(Refused):j.packet(p,raw,sha(raw))
     def test_activated_parent_binding(self):
         m=dict(sequence=402,commit=self.freeze["parent"],files={"continuance_worker108.py":{"sha256":"1"*64}})
-        raw=v.canon(m);slot=v.slotname(m,raw);p=dict(task="next",slot=slot,manifest_sha256=sha(raw),worker_sha256="1"*64,prior_tasks=["earlier"])
+        raw=v.canon(m);slot=v.slotname(m,raw);p=dict(task="next",slot=slot,manifest_sha256=sha(raw),worker_sha256="1"*64,prior_tasks=["earlier"],pid=123)
         f=dict(self.freeze,plan_sha256="2"*64)
         a=dict(format="naroth-synchrony-activation-v1",fixture_only=True,production_authorized=False,owner_activated=False,
                retained_state=True,candidate=f["parent"],next_plan_sha256=f["plan_sha256"],next_task="next",
-               activated=dict(phase="healthy",active=slot,process=dict(ready=True,model_sha256=r.MODEL)),
-               next=dict(phase="candidate_ready",source=f["parent"]))
+               first=dict(task="earlier"),activated=dict(phase="healthy",active=slot,health_verified=True,process=dict(ready=True,model_sha256=r.MODEL,slot=slot)),
+               next=dict(phase="candidate_ready",source=f["parent"],candidate=f["plan_sha256"],task=p["task"],slot=slot,worker_pid=123))
         j.activation_binding(a,p,m,raw,f)
         for change in (dict(next_plan_sha256="3"*64),dict(retained_state=False),dict(candidate="0"*40),dict(owner_activated=True)):
             with self.subTest(change=change),self.assertRaises(Refused):j.activation_binding(dict(a,**change),p,m,raw,f)

@@ -94,6 +94,10 @@ def activation_binding(a,p,m,parent_manifest,freeze):
             p["slot"]==slot and p["manifest_sha256"]==sha(parent_manifest) and
             p["worker_sha256"]==m["files"]["continuance_worker108.py"]["sha256"],"activated worker binding")
     require(type(p.get("prior_tasks")) is list and len(p["prior_tasks"])>0,"retained previous investigation")
+    require(nxt["candidate"]==freeze["plan_sha256"] and nxt["task"]==p["task"] and
+            nxt["slot"]==slot and nxt["worker_pid"]==p["pid"] and
+            a["first"]["task"]!=p["task"] and active["health_verified"] is True and
+            active["process"]["slot"]==slot,"exact runtime task and process evidence")
 
 def review(repo,folder,envelope_raw,expected_digest,image):
     start=time.monotonic()
@@ -123,6 +127,11 @@ def review(repo,folder,envelope_raw,expected_digest,image):
         # Historical signature verification only, not authorization to activate.
         v.verify(raw["parent-manifest.json"],raw["parent.sig"],key,now=pm["not_before"])
     activation_binding(a,p,pm,raw["parent-manifest.json"],f)
+    signing=a["signing_receipt"]
+    require(signing["commit"]==pm["commit"] and signing["tree"]==pm["tree"] and signing["sequence"]==pm["sequence"] and
+            signing["manifest_sha256"]==sha(raw["parent-manifest.json"]) and signing["bundle_sha256"]==sha(raw["parent-bundle.zip"]) and
+            signing["signature_sha256"]==sha(raw["parent.sig"]) and signing["release_key_sha256"]==sha(raw["release.pub"]) and
+            signing["fixture_only"] is True and signing["production_authorized"] is False,"exact prior signing receipt")
     require(pm["sequence"]==402 and cm["sequence"]==403 and cm["state_schema"]==pm["state_schema"] and cm["model"]==pm["model"],"successor sequence and model/state")
     lock=v.canon(dict(python_abi=__import__("sys").implementation.cache_tag,torch="2.6.0+cpu"))
     generated={"dependency-lock.json":lock}
