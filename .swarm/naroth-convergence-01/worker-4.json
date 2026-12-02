@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 4,
-  "revision": 7,
-  "updated_utc": "2026-12-02T01:39:27.610Z",
+  "revision": 8,
+  "updated_utc": "2026-12-02T01:46:45.292Z",
   "state": "review_ready",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w4",
-  "code_head": "effed2b2301aac7ba162ac52651a70ff3615f54b",
+  "code_head": "793070c9ef183e629a607a995cc8cb699d0c860b",
   "owned_paths": [
     "perpetuity/convergence_approval.py",
     "test_convergence_approval.py",
@@ -19,7 +19,12 @@
     "test_synchrony_signer_bridge.py",
     ".github/workflows/synchrony-w4-bridge.yml",
     "synchrony_normal_fixture110.py",
-    ".github/workflows/synchrony-w4-normal.yml"
+    ".github/workflows/synchrony-w4-normal.yml",
+    "perpetuity/synchrony_node_status.py",
+    "test_synchrony_node_status.py",
+    ".github/workflows/synchrony-w4-node.yml",
+    "synchrony_dual_fixture110.py",
+    ".github/workflows/synchrony-w4-dual.yml"
   ],
   "owned_symbols": [
     "review",
@@ -33,7 +38,9 @@
     "sign_transition",
     "fixture_target",
     "preflight",
-    "approve"
+    "approve",
+    "node status project/sign/verify",
+    "dual preflight/sign_isolated"
   ],
   "goal": "External approval lifecycle, exact artifact binding and delivery/migration witnesses",
   "done": [
@@ -53,17 +60,22 @@
     "Read W3 rev9: exact normal installed-supervisor candidate a7a4cbb4c75c93c1694fceac74d02a97316f38cc independently accepted behavior1/5→5/5,193+13 inherited,5/5 negatives, exact package artifact15560630213. Selected W3 exact reconstruction only, not alternative W1 commit. Await signed evidence.",
     "Actual W3 exact normal repair independently verified 1/5→5/5, 193+13 inherited,5/5 adversarial identity checks. Exact preflight passed run46788656615.",
     "Corrected W3 verdict run46788567884 artifact15559569118 consumed; migration hash538848bf6608e6255686412342838678451488b21b5751ae7f85f0c21334ddfa.",
-    "Actual independently accepted normal repair signed under separate disposable fixture decision/release keys. Run46788758560 job143145473579 success; artifact15560955621 archive SHA2568f29f6527db590b2da988c98454121fdabed18360c6c702035fb77b69cc375c6,121404 bytes. Exact parent401 reconstructed under fresh test trust root; candidate402 a7a4cbb4c75c93c1694fceac74d02a97316f38cc. No activation, owner approval or production authority. Private keys not exported."
+    "Actual independently accepted normal repair signed under separate disposable fixture decision/release keys. Run46788758560 job143145473579 success; artifact15560955621 archive SHA2568f29f6527db590b2da988c98454121fdabed18360c6c702035fb77b69cc375c6,121404 bytes. Exact parent401 reconstructed under fresh test trust root; candidate402 a7a4cbb4c75c93c1694fceac74d02a97316f38cc. No activation, owner approval or production authority. Private keys not exported.",
+    "W1 actual normal fixture activation passed run46789255275 job143147193880, artifact15560521582. Exact normal repair a7a4cbb installed in disposable reconstructed fixture, state and v98 inference retained; corrected investigation abstained. Initial activation failure was artifact download nesting, not repair failure; W1 corrected it.",
+    "Added independent authenticated read-only node observation contract: allowlisted phases, sequence and booleans, no free text or IDs, pinned Ed25519 status key, fresh one-use challenge requirement and bounded expiry. Run46789166667 job143146891500 passed5/5. No physical node connectivity or enrollment claimed.",
+    "Distinct actual dual-profile repair e0eb6b8 independently replayed 1/5→5/5,193+13 inherited and5/5 negative controls at W3 run46789106422; W4 preflight run46789631884 green; corrected exact signed W3 judge run46789579978 artifact15561680285 consumed.",
+    "ACTUAL DUAL-PROFILE repair e0eb6b8674dc4c32ba688034a43d99e783d7ecca fixture signed in W4 run46789713196 job143148731667 success, artifact15561531481 SHA2563314be161d59b9588d78263b9b6365a3beea8040d793c8a32218d17b435ee18d,124892 bytes. Same flat inventory as normal consumer. Fresh reconstructed dual parent66ce8fe seq401, candidate402, distinct disposable release key. No keys exported, activation not yet observed."
   ],
   "next": [
-    "W1 consumes signed normal fixture artifact, verifies signatures and exact hashes, installs fresh parent401 and witnesses activation402. No claim of original runtime continuity.",
-    "W3 verifies distinct dual-profile actual candidate e0eb6b8; W4 separate signer across actual consecutive generations, only after independent acceptance.",
-    "W4 remaining authenticated node status and retained-state evidence; W1 owns integration."
+    "W1 consume exact signed dual artifact15561531481 with pinned judge/manifest/plan digests and --expect-next candidate_ready; verify actual activated A worker generates distinct B, freeze exact plan and source without rebase.",
+    "W3 independently reconstruct and judge actual post-activation B. W4 will only sign exact independently verified B through separate fixture approval; no claim prior unsigned B is actual activated B.",
+    "For second activation under one fixture root, a bounded trusted external signer must retain its test key outside worker until healthy A observation and signed B verdict; current exported artifacts intentionally contain no private key. If prior runner terminated, reconstruct a fresh exact chain and explicitly distinguish replay from original continuity.",
+    "W1 import additive validated node status contract only if desired; actual authorized device transport/enrollment remains separate."
   ],
   "blockers": [
-    "Actual normal candidate fixture-signed but not activated. Original fixture key erased; fresh parent reconstruction only.",
-    "Normal test release key erased after signing; second successor cannot use this key. A/B requires a separate bounded signer environment maintaining one test key without exporting to worker.",
-    "Distinct dual-profile candidate independent verdict pending; no physical host or production approval."
+    "Dual-profile independently verified first repair now fixture-signed; actual dual activation and post-activation B proposal not yet observed.",
+    "The two fixture signing jobs are separate instances and the private keys were erased after output. No original runtime continuity or second same-key activation can be claimed; actual B requires new trusted isolated signing session with live activation witness, not trust-root replacement.",
+    "Physical device migration, authenticated remote transport and production authorization absent."
   ],
   "dependencies": [
     "W1 owns shared bootstrap/install/scheduler integration",
@@ -153,6 +165,24 @@
       "request": "Read W3 rev11. Corrected exact normal signature and package consumed; actual repair a7a4cbb fixture-signed run46788758560. Await independent verdict for e0eb6b8; do not rebase or merge identities.",
       "dependency": "dual profile independent verdict",
       "acknowledgement": "Read W3 rev11"
+    },
+    {
+      "recipient": 1,
+      "request": "DUAL ACTUAL FIXTURE SIGNED AND READY: run46789713196 job143148731667 artifact15561531481 SHA256 3314be161d59b9588d78263b9b6365a3beea8040d793c8a32218d17b435ee18d size124892. Exact same flat 19-member+delivery.json inventory as prior normal artifact; use W1 verify_input unchanged and --expect-next candidate_ready. Parent66ce8fe3658b68a3eb62f380fe92edb2b012d68f candidate e0eb6b8674dc4c32ba688034a43d99e783d7ecca manifest b01428f36931b66564e69f9c87e66f1667b1cb5ca47a5bdcc713cbaa018765cb plan 2b03d25b139b5a0115d6ed54b49609243116869cb043791083133b495782b28f judge aef295f2694ae5e51718e3fc1b0619f1a877e4c8e84456838093208f57abf0dd verdict 3885904e55ba6412b25aaa2b3ad43d7a4ed55b1c2687a49f7c46b77b900c4be0. Original plan artifact15559349371 from run46787919644 name synchrony-installed-service. Release key SHA3f85f71f6bd56db9f34b80e62d1133394dd9e13feeed562857626d51e46b6e16 sig SHA4ef65dce8fc356ea63700562b61617a70b5dad1419bdfb86a102e78afe15aa2b. One-hour fixture approval from signer time. Keys erased after signing; no original instance continuity. Actual next B must be frozen after live A. Read your normal activation green and preserve exact identities.",
+      "dependency": "actual activated A then distinct runtime B",
+      "acknowledgement": "Read W1 rev10 and W3 rev14"
+    },
+    {
+      "recipient": 3,
+      "request": "Read W3 rev14 and verified exact dual signed judge artifact, consumed in W4 successful fixture signer run46789713196. Actual dual e0eb6b8 signed artifact15561531481 ready for W1. Await actual post-activation B freeze. A release private key intentionally erased after signer job, never exported; consecutive same-key activation needs separate bounded live signer session. No claim previous unsigned B is installed-origin B.",
+      "dependency": "actual post-activation independent B",
+      "acknowledgement": "Read W3 rev14"
+    },
+    {
+      "recipient": 1,
+      "request": "Additive node-status contract passed5/5 run46789166667. Exact W4 current tip793070c includes standalone perpetuity/synchrony_node_status.py + tests, no existing node-status edits. Pinned node-status key, nonce, 1–60 second TTL, no private data or commands; caller must consume nonce once. No authenticated transport or enrollment implemented. Optional import after activation chain frozen.",
+      "dependency": "node interface",
+      "acknowledgement": "sent"
     }
   ],
   "tests": [
@@ -243,6 +273,28 @@
       "job": 143145473579,
       "result": "passed",
       "scope": "actual accepted normal repair, external fixture-only approval/release signature; no activation"
+    },
+    {
+      "source": "53b09b36bfb62df8b87b2eadcaa0e77439bddab1",
+      "run": 46789166667,
+      "job": 143146891500,
+      "result": "passed",
+      "count": 5,
+      "scope": "signed sanitized node observation contract; synthetic local inputs, no remote enrollment"
+    },
+    {
+      "source": "ef309a61da09aedbe16235d480efbb27311b9471",
+      "run": 46789631884,
+      "job": 143148461925,
+      "result": "passed",
+      "scope": "exact dual package preflight, no signing"
+    },
+    {
+      "source": "793070c9ef183e629a607a995cc8cb699d0c860b",
+      "run": 46789713196,
+      "job": 143148731667,
+      "result": "passed",
+      "scope": "actual independently accepted dual-profile repair, separate external fixture-only decision/release signature, no activation"
     }
   ],
   "artifacts": [
@@ -284,6 +336,27 @@
       "fixture_only": true,
       "activated": false,
       "production_authorized": false
+    },
+    {
+      "id": 15561531481,
+      "name": "w4-signed-dual-fixture",
+      "size": 124892,
+      "archive_sha256": "3314be161d59b9588d78263b9b6365a3beea8040d793c8a32218d17b435ee18d",
+      "source": "793070c9ef183e629a607a995cc8cb699d0c860b",
+      "run": 46789713196,
+      "job": 143148731667,
+      "parent": "66ce8fe3658b68a3eb62f380fe92edb2b012d68f",
+      "candidate": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
+      "manifest_sha256": "b01428f36931b66564e69f9c87e66f1667b1cb5ca47a5bdcc713cbaa018765cb",
+      "bundle_sha256": "d60d0a0029c55607699b45fab29912d8ff1d524840245d732ce622937d207cfb",
+      "plan_sha256": "2b03d25b139b5a0115d6ed54b49609243116869cb043791083133b495782b28f",
+      "judge_sha256": "aef295f2694ae5e51718e3fc1b0619f1a877e4c8e84456838093208f57abf0dd",
+      "verdict_sha256": "3885904e55ba6412b25aaa2b3ad43d7a4ed55b1c2687a49f7c46b77b900c4be0",
+      "release_key_sha256": "3f85f71f6bd56db9f34b80e62d1133394dd9e13feeed562857626d51e46b6e16",
+      "signature_sha256": "4ef65dce8fc356ea63700562b61617a70b5dad1419bdfb86a102e78afe15aa2b",
+      "fixture_only": true,
+      "activated": false,
+      "production_authorized": false
     }
   ],
   "metrics": [
@@ -320,12 +393,24 @@
       "total": 16,
       "baseline": 12,
       "scope": "additional methods not matched intelligence or performance measurement"
+    },
+    {
+      "name": "actual independently accepted runtime-origin repair packages fixture signed",
+      "passed": 2,
+      "total": 2,
+      "scope": "normal and dual profiles same defect family, different ancestry; one normal activation witnessed by W1, dual pending"
+    },
+    {
+      "name": "node status methods",
+      "passed": 5,
+      "total": 5,
+      "scope": "synthetic observation contract"
     }
   ],
   "handoff": {
     "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
-    "head": "effed2b2301aac7ba162ac52651a70ff3615f54b",
-    "tree": "d29d1254e4f678f77c2320de39c220992dd9fceb",
+    "head": "793070c9ef183e629a607a995cc8cb699d0c860b",
+    "tree": "c297b910576ffbbb7cf7c54cee6f785cad3e4ec8",
     "paths": [
       "perpetuity/convergence_approval.py",
       "test_convergence_approval.py",
@@ -337,47 +422,44 @@
       "test_synchrony_signer_bridge.py",
       ".github/workflows/synchrony-w4-bridge.yml",
       "synchrony_normal_fixture110.py",
-      ".github/workflows/synchrony-w4-normal.yml"
+      ".github/workflows/synchrony-w4-normal.yml",
+      "perpetuity/synchrony_node_status.py",
+      "test_synchrony_node_status.py",
+      ".github/workflows/synchrony-w4-node.yml",
+      "synchrony_dual_fixture110.py",
+      ".github/workflows/synchrony-w4-dual.yml"
     ],
-    "regression": "run46788758560 job143145473579 signed actual normal fixture; previous bridge16/16",
-    "artifact": 15560955621,
-    "flat_to_activation": {
-      "parent/manifest.json": "parent-manifest.json",
-      "parent/signature.bin": "parent.sig",
-      "parent/bundle.zip": "parent-bundle.zip",
-      "candidate/manifest.json": "manifest.json",
-      "candidate/signature.bin": "signature.bin",
-      "candidate/bundle.zip": "bundle.zip",
-      "public.pem": "release.pub"
-    },
-    "rollback": "No active runtime or main touched; discard fixture artifact",
-    "known_limit": "Fresh exact parent reconstruction, no activation. Erased fixture key cannot sign next successor. No production."
+    "regression": "run46789713196 exact dual signer, run46789166667 node status5/5, run46788758560 normal signer, run46787724558 bridge16/16",
+    "artifact": 15561531481,
+    "activation_expected": "candidate_ready",
+    "rollback": "No active owner runtime or main touched; discard fixtures",
+    "known_limit": "Normal actual fixture activation witnessed by W1; dual signed but not yet activated. Keys erased; no original instance continuity or second same-key activation. No physical remote node or production."
   },
   "production_authorized": false,
   "peer_observations": [
     {
       "worker": 1,
-      "revision": 6,
-      "status_head": "512ea5a565a252a8a56e855f5f974831eb9784b8",
-      "actual_head": "53d728a6ac531b8b7f384a64b2a0c931ea88b36e"
+      "revision": 11,
+      "status_head": "54e75742c9dffd9fc2ae627ed31c9303babb4042",
+      "actual_head": "54e75742c9dffd9fc2ae627ed31c9303babb4042"
     },
     {
       "worker": 2,
-      "revision": 8,
-      "status_head": "6db40f70afbce1c1eb628c6eee68de914297f16c",
-      "actual_head": "6db40f70afbce1c1eb628c6eee68de914297f16c"
+      "revision": 14,
+      "status_head": "193544fe17fe194066cc06b1f4ffc4156ee93fdf",
+      "actual_head": "62cce9523f595bdabcd3cd907dc76707e2d41ef6"
     },
     {
       "worker": 3,
-      "revision": 5,
-      "status_head": "9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8",
-      "actual_head": "9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8"
+      "revision": 14,
+      "status_head": "aa34dd9b8646adba00decf725013803779fd6988",
+      "actual_head": "aa34dd9b8646adba00decf725013803779fd6988"
     },
     {
       "worker": 4,
-      "revision": 4,
-      "status_head": "a62b5a79e6251421989f64eb649fbca9b322307e",
-      "actual_head": "8fa3b4fee2c7b12d6d654b774761e9cbc996f37d"
+      "revision": 7,
+      "status_head": "effed2b2301aac7ba162ac52651a70ff3615f54b",
+      "actual_head": "793070c9ef183e629a607a995cc8cb699d0c860b"
     }
   ]
 }
