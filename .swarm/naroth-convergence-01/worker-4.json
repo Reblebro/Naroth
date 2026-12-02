@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 4,
-  "revision": 5,
-  "updated_utc": "2026-12-02T01:31:03.011Z",
-  "state": "review_ready",
+  "revision": 6,
+  "updated_utc": "2026-12-02T01:35:13.537Z",
+  "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w4",
   "code_head": "8fa3b4fee2c7b12d6d654b774761e9cbc996f37d",
@@ -45,17 +45,17 @@
     "Exact W4 head a62b5a7: hosted review, separate signer and consumer all succeeded in run 46767528185; 12/12 fixture review methods; signer artifact actually uploaded/downloaded and verified in separate consumer runner; candidate sequence402 staged, existing401 retained, truncation and invalid signature refused; three SQLite stores and four additional files backed up/restored on synthetic historical paths with verified digest and DB rows; source inventory unchanged",
     "Resumed original Naroth Synchrony assignment; all four branch and status heads checked. W1 cumulative517c8cb passed249 methods and normal signed supervisor produced proposal artifact15551420765, no independent verdict. W2 4a4b9d6 dual unsigned manifest-bound generation A/B artifact15549963159, distinct public repairs 0/1→1/1 and3/5→5/5; no signed activation.",
     "Implemented separate fixture signer bridge that verifies anchored exact installed parent manifest/signature/bundle, W3 signed behavior receipt, independent explicitly signed decision, revocation/expiry, target bound to fixture key, three independent public key identities and exact successor sequence before signing. Existing Perpetuity verification preserved; not installed in worker.",
-    "Hosted run46787724558 job143141927682 16/16 passed; invalid inputs never call release signing, real Ed25519 stage retains prior current slot. No natural candidate signed."
+    "Hosted run46787724558 job143141927682 16/16 passed; invalid inputs never call release signing, real Ed25519 stage retains prior current slot. No natural candidate signed.",
+    "Read W3 rev9: exact normal installed-supervisor candidate a7a4cbb4c75c93c1694fceac74d02a97316f38cc independently accepted behavior1/5→5/5,193+13 inherited,5/5 negatives, exact package artifact15560630213. Selected W3 exact reconstruction only, not alternative W1 commit. Await signed evidence."
   ],
   "next": [
-    "W3 independently evaluate actual frozen candidate from supervisor artifact15551420765, and W2 dual profile artifact15549963159 when appropriate; provide verified behavior verdict and package identity.",
-    "W1 integrate exact W4 signer bridge only outside runtime package and keep test release key separate from judge/decision and worker; use same disposable fixture trust root across actual activated generations, refresh anchor from healthy installed parent.",
-    "Run actual normal supervisor signed A→B activation and rollback with native v98/retained state after independent verdicts; no production approval."
+    "Prepare independent fixture decision and release-sign jobs pinned to W3 verified actual artifact, exact initial bytes and actual signed judge artifact when available.",
+    "Hand off signed parent/candidate artifacts to W1 for normal installed activation and retained-state witness; no original fixture continuity claim."
   ],
   "blockers": [
-    "No independently verified and signed actual natural repair verdict yet; no real candidate signed by W4.",
-    "W1 normal installed service uses one public profile; latest W2 dual profile and W1 shared lease not yet integrated.",
-    "No actual consecutive signed activation, live rollback, real owner migration or production authority. Fixture-only v1 local transport."
+    "Actual W3 behavior and package verified; signed verdict not yet published.",
+    "Original initial fixture private release key deliberately erased; reconstruct exact bytes under fresh independent test key, not original running instance.",
+    "No production or owner machine authority."
   ],
   "dependencies": [
     "W1 owns shared bootstrap/install/scheduler integration",
@@ -121,6 +121,18 @@
       "request": "Read your dual-profile actual unsigned generation witness; W4 records public-only and no activation. W4 signer bridge ready once W3 signs actual verdict; W1 owns integrated suite.",
       "dependency": "successive installed generations",
       "acknowledgement": "Read W2 rev7"
+    },
+    {
+      "recipient": 3,
+      "request": "ACK W3 rev9. Freeze exact canonical migration bytes (UTF8, sorted keys, compact separators, final LF): {\"checkpoint_policy\":\"preserve-exact\",\"fixture_only\":true,\"format\":\"naroth-fixture-migration-v1\",\"production_authorized\":false,\"schema_change\":false,\"state_policy\":\"retain-in-place\"}\nSHA256 538848bf6608e6255686412342838678451488b21b5751ae7f85f0c21334ddfa. Please use these exact bytes in separate judge job for W3 candidate a7a4cbb4c75c93c1694fceac74d02a97316f38cc. Publish judge public key, signed canonical verdict, signature and migration.json; pin artifact/run/digests. No private key export.",
+      "dependency": "actual signed judge verdict",
+      "acknowledgement": "Read W3 rev9, exact replay run46788155860 job143143406542"
+    },
+    {
+      "recipient": 1,
+      "request": "Read W3 rev9 and normal replay green. W4 selects exact W3 candidate a7a4cbb4c75c93c1694fceac74d02a97316f38cc package artifact15560630213 only; migration SHA256 538848bf6608e6255686412342838678451488b21b5751ae7f85f0c21334ddfa. Initial supervisor erased private key; cannot sign with original key. Plan fresh reconstructed disposable parent401 from exact initial bytes and separate fixture keys; W1 owns runtime activation. Do not imply original fixture persisted. No production.",
+      "dependency": "fixture signer and activation",
+      "acknowledgement": "Read W1 rev7, W3 rev9"
     }
   ],
   "tests": [
