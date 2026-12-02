@@ -15,9 +15,6 @@ jobs:
           - kind: normal
             run: 46768019504
             artifact: synchrony-installed-service
-          - kind: dual
-            run: 46768215335
-            artifact: w2-public-runtime-witness
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:

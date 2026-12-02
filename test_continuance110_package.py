@@ -2,7 +2,7 @@
 import io,json,platform,time,unittest,zipfile
 import test_continuance109_judge as identity_fixtures
 from continuance_judge109 import verify_candidate,sha,Refused
-from continuance_package110 import verify_package
+from continuance_package110 import verify_package, package_source
 from perpetuity.verify import canon
 
 class PackageTests(unittest.TestCase):
@@ -55,6 +55,18 @@ class PackageTests(unittest.TestCase):
         data=dict(self.data,**{"holdout.json":b"{}"})
         with self.assertRaises(Refused):
             self.verify(*self.artifact(data),generated=dict(self.generated,**{"holdout.json":b"{}"}))
+    def test_unchanged_native_executable_only(self):
+        # This exception is for trusted package source, not candidate edit scope.
+        native=self.f.repo/"native.py"
+        native.write_bytes(b"unchanged\n");native.chmod(0o755)
+        self.f.git("add","native.py");self.f.git("commit","-qm","trusted native source")
+        parent=self.f.git("rev-parse","HEAD").decode().strip()
+        self.assertEqual(package_source(self.f.repo,parent,parent,"native.py"),b"unchanged\n")
+        native.write_bytes(b"changed\n")
+        self.f.git("add","native.py");self.f.git("commit","-qm","changed native source")
+        candidate=self.f.git("rev-parse","HEAD").decode().strip()
+        with self.assertRaises(Refused):
+            package_source(self.f.repo,parent,candidate,"native.py")
     def test_partial_scope(self):
         with self.assertRaises(Refused):
             self.verify(*self.artifact(),paths={"runtime.py":"a.py","engine.py":"a.py"})

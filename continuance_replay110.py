@@ -2,7 +2,7 @@
 import argparse,difflib,hashlib,io,json,os,shutil,subprocess,sys,tempfile,zipfile
 from pathlib import Path
 from continuance_judge109 import git,blob,verify_candidate,sha,require,Refused
-from continuance_package110 import verify_package
+from continuance_package110 import verify_package, package_source
 from perpetuity import verify as v
 import selfdev_import97 as forge, autogenesis_worker104 as inherited
 ROOT=Path(__file__).resolve().parent
@@ -99,7 +99,7 @@ def normal(repo,folder,out,probe,image):
     require(service["source"]==PARENT and service["candidate"]==sha(raw) and service["worker_pid"]==p["pid"] and service["production_authorized"] is False,"supervisor identity")
     m=obj(ir);require(m["commit"]==PARENT and m["tree"]==PTREE and p["manifest_sha256"]==sha(ir) and m["sequence"]==401 and p["worker_sha256"]==m["files"]["continuance_worker108.py"]["sha256"],"initial slot identity")
     require(oid(repo,PARENT+"^{tree}")==PTREE,"initial source tree")
-    files={n:blob(repo,PARENT,path) for n,path in PACKAGE.items()}
+    files={n:package_source(repo,PARENT,PARENT,path) for n,path in PACKAGE.items()}
     # The initial dependency lock is generated from the trusted runtime ABI.
     lock=v.canon(dict(python_abi=sys.implementation.cache_tag,torch="2.6.0+cpu"))
     files["dependency-lock.json"]=lock
@@ -113,7 +113,7 @@ def normal(repo,folder,out,probe,image):
             git(work,"-c","user.name=Naroth independent review","-c","user.email=review@invalid","commit","--no-gpg-sign","-m","Reconstruct frozen installed-worker proposal "+sha(raw))
             cand=oid(work)
             ident,negative=structural(repo,PARENT,cand,raw,patch,s)
-            cfiles={n:blob(repo,cand,path) for n,path in PACKAGE.items()}|{"dependency-lock.json":lock}
+            cfiles={n:package_source(repo,PARENT,cand,path) for n,path in PACKAGE.items()}|{"dependency-lock.json":lock}
             manifest,bundle=build.build(cfiles,402,cand,ident["candidate_tree"],m["not_before"])
             pkg=verify_package(repo,ident,manifest,bundle,PACKAGE,{"dependency-lock.json":lock},m["not_before"])
             require(build.build(cfiles,402,cand,ident["candidate_tree"],m["not_before"])==(manifest,bundle),"candidate reproducibility")
