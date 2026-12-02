@@ -205,10 +205,90 @@ def path_guards(path,source,f,module,local):
                 out.append(e.operation(path,source,span,("\n"+indent).join(lines),"path-text-guard"))
     return out
 
+TRACE_FORMAT="naroth-public-trace-v1"
+TRACE_CAPS={"functions":64,"edges":64,"lines":160,"errors":16}
+
+def validate_trace(trace,rows,sources,work):
+    need(type(trace) is dict and set(trace)=={"format","paths","cases"} and trace["format"]==TRACE_FORMAT,"trace schema")
+    paths=trace["paths"]
+    need(paths==sorted(sources) and type(trace["cases"]) is list and len(trace["cases"])==len(rows),"trace scope")
+    bounds=[max(1,len(g.read(work,p).splitlines())) for p in paths]
+    counts={k:0 for k in TRACE_CAPS}
+    def coordinate(i,line):
+        return type(i) is int and type(line) is int and 0<=i<len(bounds) and 1<=line<=bounds[i]
+    for case in trace["cases"]:
+        need(type(case) is dict and set(case)==set(TRACE_CAPS)|{"truncated"} and type(case["truncated"]) is bool,"trace case")
+        for k,cap in TRACE_CAPS.items():
+            seq=case[k];need(type(seq) is list,"trace entries");counts[k]+=len(seq)
+            need(counts[k]<=cap and len({g.digest(x) for x in seq})==len(seq),"trace bound")
+            for x in seq:
+                need(type(x) is list and len(x)=={"functions":2,"edges":4,"lines":3,"errors":4}[k] and coordinate(x[0],x[1]),"trace coordinate")
+                if k=="edges":
+                    need(coordinate(x[2],x[3]),"trace edge")
+                elif k in ("lines","errors"):
+                    need(coordinate(x[0],x[2]),"trace line")
+                    if k=="errors":
+                        need(type(x[3]) is str and re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]{0,63}",x[3]),"trace exception")
+    return trace
+
+def dynamic_scope(root,c,baseline):
+    """Bind observed call edges to exact AST identities in editable sources.
+
+    Only failed public cases can expand the investigation. An observed edge
+    is evidence of one execution, not proof of all dynamic paths. Missing or
+    truncated trace never proves a function was not involved.
+    """
+    mask=validate_observation(c["public"],baseline)
+    direct={(r["module"]+".py",r["api"]) for r,ok in zip(c["public"],mask) if not ok}
+    trace=baseline.get("trace")
+    if not trace:
+        return dict(roots=[list(x) for x in sorted(direct)],reachable=[],edges=[],failed_cases=[i for i,ok in enumerate(mask) if not ok],trace="unavailable")
+    paths=trace["paths"];ids={}
+    for path in c["scope"]:
+        for f,_,_ in lexical_roots(g.read(root,path).decode(),path):
+            if path in paths:
+                ids[(paths.index(path),f.lineno)]=(path,f.name)
+    reachable=set();edges=set();failed=[];truncated=False
+    for i,(row,ok,case) in enumerate(zip(c["public"],mask,trace["cases"])):
+        if ok:
+            continue
+        failed.append(i);truncated=truncated or case["truncated"]
+        entry=(row["module"]+".py",row["api"])
+        seen={key for key,name in ids.items() if name==entry}
+        actual={tuple(x) for x in case["functions"]}
+        seen&=actual
+        links={(tuple(x[:2]),tuple(x[2:])) for x in case["edges"] if tuple(x[:2]) in ids and tuple(x[2:]) in ids}
+        # Follow observed edges only, and only through explicitly editable
+        # top-level functions. No traversal through a read-only dependency.
+        frontier=set(seen)
+        while frontier:
+            following={b for a,b in links if a in frontier and b not in seen}
+            seen|=following;frontier=following
+        reachable|={ids[k] for k in seen}
+        edges|={(ids[a],ids[b]) for a,b in links if a in seen and b in seen}
+    return dict(roots=[list(x) for x in sorted(direct)],reachable=[list(x) for x in sorted(reachable-direct)],
+                edges=[[list(a),list(b)] for a,b in sorted(edges)],failed_cases=failed,
+                trace="partial" if truncated else "observed",trace_sha256=g.digest(trace),
+                attribution="public execution only; no hidden behavioral verdict")
+
+def operation_binding(root,c,baseline,op):
+    trace=baseline.get("trace")
+    if not trace or op["path"] not in trace["paths"]:
+        return dict(operation=op["id"],cases=[],status="unobserved")
+    idx=trace["paths"].index(op["path"]);first=op["line"]
+    last=first+op["preimage"].count("\n")
+    cases=[i for i,(ok,case) in enumerate(zip(baseline["mask"],trace["cases"])) if not ok
+           and any(x[0]==idx and first<=x[2]<=last for x in case["lines"])]
+    return dict(operation=op["id"],cases=cases,status="executed-span" if cases else "unobserved",
+                trace_sha256=g.digest(trace))
+
 def enumerate_ops(root, c, baseline):
     rows = c["public"]
     need(len(baseline["mask"]) == len(rows), "baseline size")
     failing = {(r["module"] + ".py", r["api"]) for r, ok in zip(rows,baseline["mask"]) if not ok}
+    if baseline.get("trace"):
+        scope=dynamic_scope(root,c,baseline)
+        failing|={tuple(x) for x in scope["reachable"]}
     out = []
     for path in sorted(c["scope"]):
         source = g.read(root,path).decode()
@@ -284,12 +364,14 @@ def observe(root,image,rows,sources,changes=None):
         if any(r.get("profile")==PROFILE for r in rows):
             shutil.copyfile(trusted/"continuance_public110.py",checks/"public_index_probe.py")
         (checks/"cases.json").write_text(g.canonical([{k:v for k,v in r.items() if k!="expected"} for r in rows]))
+        (checks/"trace.json").write_text(g.canonical(dict(paths=sorted(sources))))
         r=d.sandbox(work,checks,"regression",image,timeout=15); x=r.get("receipt")
-        need(r["status"]=="passed" and type(x) is dict and set(x)=={"suite","tests","passed","observed"}, "observer infrastructure")
+        need(r["status"]=="passed" and type(x) is dict and set(x)=={"suite","tests","passed","observed","trace"}, "observer infrastructure")
+        trace=validate_trace(x["trace"],rows,sources,work)
         need(type(x["observed"]) is list and len(x["observed"])==len(rows),"observation size")
         mask=[g.canonical(a)==g.canonical(b["expected"]) for a,b in zip(x["observed"],rows)]
         check_snapshot(root,sources)
-        return dict(mask=mask,passed=sum(mask),total=len(rows),observed=x["observed"],sources={p:g.sha((work/p).read_bytes()) for p in sources},inputs=g.digest(rows),seconds=r["seconds"],image=image)
+        return dict(mask=mask,passed=sum(mask),total=len(rows),observed=x["observed"],trace=trace,sources={p:g.sha((work/p).read_bytes()) for p in sources},inputs=g.digest(rows),seconds=r["seconds"],image=image)
 
 def validate_observation(rows, obs):
     need(type(obs) is dict and type(obs.get("observed")) is list and len(obs["observed"])==len(rows),"observation rows")
@@ -479,6 +561,12 @@ def test_candidates(root,c,sources,baseline,allowed,image,observer,deadline,paus
         check_snapshot(root,control["sources"])
     attempts=[]; selected=None; interrupted=False
     ranked=rank_transactions(transactions(allowed),c,baseline,memory)
+    bindings={o["id"]:operation_binding(root,c,baseline,o) for o in allowed}
+    # Prefer actual executed spans within the existing evidence rank, not
+    # instead of validating the candidate. Unobserved alternatives stay in
+    # the pool: traces can be incomplete.
+    rank_value={"supported":1,"unmatched":0,"conflicted":0,"disconfirmed":-1}
+    ranked.sort(key=lambda x:(-rank_value[x[1]["status"]],-sum(bool(bindings[o["id"]]["cases"]) for o in x[0])))
     for ops,ranking in ranked[:c["budget"]]:
         if paused() or time.monotonic() >= deadline:
             interrupted=True;break
@@ -505,7 +593,7 @@ def test_candidates(root,c,sources,baseline,allowed,image,observer,deadline,paus
                 if not good:
                     break
         accepted=improved and preserved
-        attempts.append(dict(operations=[o["id"] for o in ops],observation=obs,controls=receipts,ranking=ranking,status="public-pass" if accepted else "interrupted" if interrupted else "control-regression" if improved else "rejected"))
+        attempts.append(dict(operations=[o["id"] for o in ops],observation=obs,controls=receipts,ranking=ranking,bindings=[bindings[o["id"]] for o in ops],status="public-pass" if accepted else "interrupted" if interrupted else "control-regression" if improved else "rejected"))
         if accepted:
             selected=dict(operations=ops,changes=changes,preimages={p:sources[p] for p in changes},postimages={p:g.sha(s.encode()) for p,s in changes.items()},predicted_public="all public observations pass",rollback="discard disposable changes; installed source unchanged",scope=sorted(changes),production_authorized=False)
             if len(ops)==1:
@@ -527,7 +615,7 @@ def search(root,spec,base,image,observer=observe,seconds=75,controls=(),memory=(
     validate_observation(c["public"],baseline)
     allowed=enumerate_ops(root,c,baseline) if baseline["passed"]<baseline["total"] else []
     result=test_candidates(root,c,sources,baseline,allowed,image,observer,start+seconds,controls=controls,memory=memory,memory_state="loaded" if memory else "disabled")
-    return dict(contract=c,sources=sources,graph_sha256=g.digest(graph),graph_scope=graph["scope"],baseline=baseline,allowed=allowed,**result,attribution="deterministic typed construction; no native proposal",production_authorized=False,elapsed=round(time.monotonic()-start,6))
+    return dict(contract=c,sources=sources,graph_sha256=g.digest(graph),graph_scope=graph["scope"],causal=dynamic_scope(root,c,baseline),baseline=baseline,allowed=allowed,**result,attribution="deterministic typed construction; no native proposal",production_authorized=False,elapsed=round(time.monotonic()-start,6))
 
 def installed_specs(root,m):
     """Only manifest-bound public contracts; text is evidence, not authority."""
@@ -604,7 +692,7 @@ def execute_installed(q,m,verify_manifest):
                         result=dict(contract=c,baseline=b,sources=sources,public_freeze=freeze,observed_at=int(time.time()))
                     elif stage=="planned":
                         graph=g.graph(root,list(c["scope"]))
-                        result=dict(graph=g.digest(graph),graph_scope=graph["scope"],slice=g.relevant(graph,c["entry"]),hypotheses=["path text incompatibility","lost sequence order or multiplicity","incorrect comparison","no actionable discrepancy"],evidence=g.digest(ev["reproduced"]))
+                        result=dict(graph=g.digest(graph),graph_scope=graph["scope"],slice=g.relevant(graph,c["entry"]),causal=dynamic_scope(root,c,ev["reproduced"]["baseline"]),hypotheses=["path text incompatibility","lost sequence order or multiplicity","incorrect comparison","no actionable discrepancy"],evidence=g.digest(ev["reproduced"]))
                     elif stage=="proposed":
                         b=ev["reproduced"]["baseline"]
                         result=dict(operations=enumerate_ops(root,c,b) if b["passed"]<b["total"] else [],attribution="deterministic typed alternatives")
