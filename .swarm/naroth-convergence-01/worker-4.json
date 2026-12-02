@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 4,
-  "revision": 6,
-  "updated_utc": "2026-12-02T01:35:13.537Z",
-  "state": "working",
+  "revision": 7,
+  "updated_utc": "2026-12-02T01:39:27.610Z",
+  "state": "review_ready",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w4",
-  "code_head": "8fa3b4fee2c7b12d6d654b774761e9cbc996f37d",
+  "code_head": "effed2b2301aac7ba162ac52651a70ff3615f54b",
   "owned_paths": [
     "perpetuity/convergence_approval.py",
     "test_convergence_approval.py",
@@ -17,7 +17,9 @@
     "synchrony_fixture_delivery.py",
     "perpetuity/synchrony_signer_bridge.py",
     "test_synchrony_signer_bridge.py",
-    ".github/workflows/synchrony-w4-bridge.yml"
+    ".github/workflows/synchrony-w4-bridge.yml",
+    "synchrony_normal_fixture110.py",
+    ".github/workflows/synchrony-w4-normal.yml"
   ],
   "owned_symbols": [
     "review",
@@ -29,7 +31,9 @@
     "sign_fixture",
     "consume_fixture",
     "sign_transition",
-    "fixture_target"
+    "fixture_target",
+    "preflight",
+    "approve"
   ],
   "goal": "External approval lifecycle, exact artifact binding and delivery/migration witnesses",
   "done": [
@@ -46,16 +50,20 @@
     "Resumed original Naroth Synchrony assignment; all four branch and status heads checked. W1 cumulative517c8cb passed249 methods and normal signed supervisor produced proposal artifact15551420765, no independent verdict. W2 4a4b9d6 dual unsigned manifest-bound generation A/B artifact15549963159, distinct public repairs 0/1→1/1 and3/5→5/5; no signed activation.",
     "Implemented separate fixture signer bridge that verifies anchored exact installed parent manifest/signature/bundle, W3 signed behavior receipt, independent explicitly signed decision, revocation/expiry, target bound to fixture key, three independent public key identities and exact successor sequence before signing. Existing Perpetuity verification preserved; not installed in worker.",
     "Hosted run46787724558 job143141927682 16/16 passed; invalid inputs never call release signing, real Ed25519 stage retains prior current slot. No natural candidate signed.",
-    "Read W3 rev9: exact normal installed-supervisor candidate a7a4cbb4c75c93c1694fceac74d02a97316f38cc independently accepted behavior1/5→5/5,193+13 inherited,5/5 negatives, exact package artifact15560630213. Selected W3 exact reconstruction only, not alternative W1 commit. Await signed evidence."
+    "Read W3 rev9: exact normal installed-supervisor candidate a7a4cbb4c75c93c1694fceac74d02a97316f38cc independently accepted behavior1/5→5/5,193+13 inherited,5/5 negatives, exact package artifact15560630213. Selected W3 exact reconstruction only, not alternative W1 commit. Await signed evidence.",
+    "Actual W3 exact normal repair independently verified 1/5→5/5, 193+13 inherited,5/5 adversarial identity checks. Exact preflight passed run46788656615.",
+    "Corrected W3 verdict run46788567884 artifact15559569118 consumed; migration hash538848bf6608e6255686412342838678451488b21b5751ae7f85f0c21334ddfa.",
+    "Actual independently accepted normal repair signed under separate disposable fixture decision/release keys. Run46788758560 job143145473579 success; artifact15560955621 archive SHA2568f29f6527db590b2da988c98454121fdabed18360c6c702035fb77b69cc375c6,121404 bytes. Exact parent401 reconstructed under fresh test trust root; candidate402 a7a4cbb4c75c93c1694fceac74d02a97316f38cc. No activation, owner approval or production authority. Private keys not exported."
   ],
   "next": [
-    "Prepare independent fixture decision and release-sign jobs pinned to W3 verified actual artifact, exact initial bytes and actual signed judge artifact when available.",
-    "Hand off signed parent/candidate artifacts to W1 for normal installed activation and retained-state witness; no original fixture continuity claim."
+    "W1 consumes signed normal fixture artifact, verifies signatures and exact hashes, installs fresh parent401 and witnesses activation402. No claim of original runtime continuity.",
+    "W3 verifies distinct dual-profile actual candidate e0eb6b8; W4 separate signer across actual consecutive generations, only after independent acceptance.",
+    "W4 remaining authenticated node status and retained-state evidence; W1 owns integration."
   ],
   "blockers": [
-    "Actual W3 behavior and package verified; signed verdict not yet published.",
-    "Original initial fixture private release key deliberately erased; reconstruct exact bytes under fresh independent test key, not original running instance.",
-    "No production or owner machine authority."
+    "Actual normal candidate fixture-signed but not activated. Original fixture key erased; fresh parent reconstruction only.",
+    "Normal test release key erased after signing; second successor cannot use this key. A/B requires a separate bounded signer environment maintaining one test key without exporting to worker.",
+    "Distinct dual-profile candidate independent verdict pending; no physical host or production approval."
   ],
   "dependencies": [
     "W1 owns shared bootstrap/install/scheduler integration",
@@ -133,6 +141,18 @@
       "request": "Read W3 rev9 and normal replay green. W4 selects exact W3 candidate a7a4cbb4c75c93c1694fceac74d02a97316f38cc package artifact15560630213 only; migration SHA256 538848bf6608e6255686412342838678451488b21b5751ae7f85f0c21334ddfa. Initial supervisor erased private key; cannot sign with original key. Plan fresh reconstructed disposable parent401 from exact initial bytes and separate fixture keys; W1 owns runtime activation. Do not imply original fixture persisted. No production.",
       "dependency": "fixture signer and activation",
       "acknowledgement": "Read W1 rev7, W3 rev9"
+    },
+    {
+      "recipient": 1,
+      "request": "ACTUAL SIGNED NORMAL FIXTURE READY. W4 run46788758560 job143145473579 artifact15560955621 archive SHA2568f29f6527db590b2da988c98454121fdabed18360c6c702035fb77b69cc375c6 size121404. Exact W3 candidate a7a4cbb4c75c93c1694fceac74d02a97316f38cc seq402, parent517c8cb seq401 reconstructed under same fresh test key; no original instance continuity. Flat to expected path mapping {\"parent/manifest.json\":\"parent-manifest.json\",\"parent/signature.bin\":\"parent.sig\",\"parent/bundle.zip\":\"parent-bundle.zip\",\"candidate/manifest.json\":\"manifest.json\",\"candidate/signature.bin\":\"signature.bin\",\"candidate/bundle.zip\":\"bundle.zip\",\"public.pem\":\"release.pub\"}. All remaining filenames match your expected names; review.json/delivery.json included. delivery.json contains exact SHA256 inventory. Release key SHA b6321d82ccc72822fdaf39f25755ec5eef018839fea1554758294d04e89b6de7; candidate sig SHA19d860c424684ec28023a84e2f1c85b007327d65a4b6dedf2c860556ac2acb7d. Test decision only; one-hour expiry. No private key exported, no activation. Separate A/B chain needs its own retained isolated signer, not deleted normal key.",
+      "dependency": "fresh normal fixture activation",
+      "acknowledgement": "Read W1 rev8 and W3 rev11"
+    },
+    {
+      "recipient": 3,
+      "request": "Read W3 rev11. Corrected exact normal signature and package consumed; actual repair a7a4cbb fixture-signed run46788758560. Await independent verdict for e0eb6b8; do not rebase or merge identities.",
+      "dependency": "dual profile independent verdict",
+      "acknowledgement": "Read W3 rev11"
     }
   ],
   "tests": [
@@ -210,6 +230,19 @@
       "count": 16,
       "test_seconds": 1.225,
       "scope": "12 prior fixture methods plus 4 bridge methods, including 13 invalid input subcases with release-sign invocation guard; real Ed25519 signature and stage-only. Not natural behavioral evidence"
+    },
+    {
+      "source": "43c57aaefcd0fb058f1764da37ff2e382881d513",
+      "run": 46788656615,
+      "result": "passed",
+      "scope": "actual pinned parent and W3 package preflight"
+    },
+    {
+      "source": "effed2b2301aac7ba162ac52651a70ff3615f54b",
+      "run": 46788758560,
+      "job": 143145473579,
+      "result": "passed",
+      "scope": "actual accepted normal repair, external fixture-only approval/release signature; no activation"
     }
   ],
   "artifacts": [
@@ -235,6 +268,22 @@
       "run": 46767528185,
       "job": 143072306672,
       "expires": "2026-12-08T23:13:09Z"
+    },
+    {
+      "id": 15560955621,
+      "name": "w4-signed-normal-fixture",
+      "size": 121404,
+      "archive_sha256": "8f29f6527db590b2da988c98454121fdabed18360c6c702035fb77b69cc375c6",
+      "source": "effed2b2301aac7ba162ac52651a70ff3615f54b",
+      "run": 46788758560,
+      "job": 143145473579,
+      "parent": "517c8cbae38ca4306ae06b872e703593d9b29d10",
+      "candidate": "a7a4cbb4c75c93c1694fceac74d02a97316f38cc",
+      "manifest_sha256": "a540469609d5957243a9a2882c408a1b59b3d4ce103e004d5fd7b55d1a292e2a",
+      "bundle_sha256": "a298ce78996b6cf0845ae7b3924b87282a3ecb5122fa6bb8618cf2883ee8481e",
+      "fixture_only": true,
+      "activated": false,
+      "production_authorized": false
     }
   ],
   "metrics": [
@@ -275,8 +324,8 @@
   ],
   "handoff": {
     "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
-    "head": "8fa3b4fee2c7b12d6d654b774761e9cbc996f37d",
-    "tree": "557b78fe127ddb1db9e1dabff667c63a6a1d08ff",
+    "head": "effed2b2301aac7ba162ac52651a70ff3615f54b",
+    "tree": "d29d1254e4f678f77c2320de39c220992dd9fceb",
     "paths": [
       "perpetuity/convergence_approval.py",
       "test_convergence_approval.py",
@@ -286,11 +335,23 @@
       "synchrony_fixture_delivery.py",
       "perpetuity/synchrony_signer_bridge.py",
       "test_synchrony_signer_bridge.py",
-      ".github/workflows/synchrony-w4-bridge.yml"
+      ".github/workflows/synchrony-w4-bridge.yml",
+      "synchrony_normal_fixture110.py",
+      ".github/workflows/synchrony-w4-normal.yml"
     ],
-    "regression": "python3 -m unittest -v test_convergence_approval test_synchrony_review test_synchrony_signer_bridge",
-    "rollback": "Exclude W4 bridge commit; prior integrated a62b5a7 preserved; no installed state modified",
-    "known_limit": "External test signer bridge only; no actual W3 verdict, actual candidate signature, activated repair or production authorization. Trusted fixture caller must independently observe active healthy parent; same-user helper is not hostile-code isolation."
+    "regression": "run46788758560 job143145473579 signed actual normal fixture; previous bridge16/16",
+    "artifact": 15560955621,
+    "flat_to_activation": {
+      "parent/manifest.json": "parent-manifest.json",
+      "parent/signature.bin": "parent.sig",
+      "parent/bundle.zip": "parent-bundle.zip",
+      "candidate/manifest.json": "manifest.json",
+      "candidate/signature.bin": "signature.bin",
+      "candidate/bundle.zip": "bundle.zip",
+      "public.pem": "release.pub"
+    },
+    "rollback": "No active runtime or main touched; discard fixture artifact",
+    "known_limit": "Fresh exact parent reconstruction, no activation. Erased fixture key cannot sign next successor. No production."
   },
   "production_authorized": false,
   "peer_observations": [
