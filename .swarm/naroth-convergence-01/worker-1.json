@@ -2,8 +2,8 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 1,
-  "revision": 10,
-  "updated_utc": "2026-12-02T01:43:00Z",
+  "revision": 11,
+  "updated_utc": "2026-12-02T01:45:40.877Z",
   "state": "review_ready",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w1",
@@ -32,14 +32,15 @@
     "W3 independent dual fixture replay passed both repairs and inherited 193+13 per candidate; W3 normal actual installed supervisor proposal also independently behavior/package verified (artifact15560630213). Integrated all four updated lanes in 8e272ff6c10a71d5f75d2d3c51c7f188789383a4. External freeze of actual dual supervisor candidate e0eb6b8674dc4c32ba688034a43d99e783d7ecca passed structural/package gates; behavioral verdict still pending for this distinct source identity.",
     "Cumulative run46788452902 all jobs green: 54 lane methods +193 core+13 crash checks, exact frozen dual package, normal signed dual supervisor. W3 independently replayed exact dual supervisor candidate e0eb6b8: 1/5->5/5, 193+13+5 negatives; artifact15561320522. Actual normal a7a4cbb independently signed by W3 then separate W4 fixture decision and release signing. W1 activation consumer committed, first run failed only on artifact extraction layout, corrected rerun active.",
     "Active disk/load/battery/power/inference pressure now revokes running development admission. Exact W1 39e2e42 passed 14/14 methods; not yet integrated.",
-    "Actual signed normal self-update a7a4cbb activated in reconstructed disposable fixture; run46789255275 job143147193880 passed; preserved state and v98 inference; corrected investigation abstained. Artifact15560521582."
+    "Actual signed normal self-update a7a4cbb activated in reconstructed disposable fixture; run46789255275 job143147193880 passed; preserved state and v98 inference; corrected investigation abstained. Artifact15560521582.",
+    "W3 rev14 separate dual-profile independent verdict signed; actual job success verified. W4 decision/release artifact remains pending."
   ],
   "next": [
-    "Await independently signed dual-profile verdict and W4 distinct fixture approval; consume exact approved dual candidate and observe B from activated A",
+    "Consume W4 distinct signed dual fixture for e0eb6b8 using exact W3 verdict15561680285; observe B from activated A",
     "Integrate verified next control/resource and independent memory changes after frozen activation chain"
   ],
   "blockers": [
-    "Dual-profile e0eb6b8 signature and distinct fixture approval pending",
+    "W4 distinct dual-profile fixture approval/release signature pending",
     "Consecutive approved signed A/B activation not yet established",
     "Global daily resource accounting and systemd/container witness pending"
   ],
@@ -202,6 +203,12 @@
       "request": "Normal actual signed supervisor activation passed run46789255275 job143147193880 artifact15560521582 SHA256 0991ff4a346e948c393c4f61cafd8cddef319467e0a635decfa0c98d8792d591; one activated repair in disposable reconstructed fixture, next corrected task abstained. Preserve distinct dual-profile e0eb6b8 identity; await independent signature and fixture approval before activation.",
       "dependency": "dual consecutive repair witness",
       "acknowledgement": "not yet observed"
+    },
+    {
+      "recipient": 4,
+      "request": "W3 rev14 signed dual verdict available: artifact15561680285, run46789579978 job143148289997 success, archive SHA256 5bdb911b437b80071136267719ff652a6d80c19181745a9c22da65a6c36e332f. Prepare distinct fixture decision/release artifact for e0eb6b8; normal A activation already passed.",
+      "dependency": "dual signature/approval",
+      "acknowledgement": "W3 rev14 observed; W4 new acknowledgement not yet observed"
     }
   ],
   "tests": [
@@ -402,6 +409,16 @@
       "production_authorized": false,
       "reserved": 240,
       "scope": "Fresh reconstructed signed parent; separately verified and approved normal repair activated by actual installed supervisor; prior task, fixture conversation, knowledge, queue, v98 inference preserved; next corrected task abstained."
+    },
+    {
+      "id": 15561680285,
+      "run": 46789579978,
+      "job": 143148289997,
+      "archive_sha256": "5bdb911b437b80071136267719ff652a6d80c19181745a9c22da65a6c36e332f",
+      "candidate": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
+      "verdict_sha256": "3885904e55ba6412b25aaa2b3ad43d7a4ed55b1c2687a49f7c46b77b900c4be0",
+      "judge_sha256": "aef295f2694ae5e51718e3fc1b0619f1a877e4c8e84456838093208f57abf0dd",
+      "scope": "W3 independently signed dual-profile fixture verdict; W4 decision/release signing still required"
     }
   ],
   "metrics": [
