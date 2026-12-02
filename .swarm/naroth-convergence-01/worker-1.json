@@ -2,8 +2,8 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 1,
-  "revision": 14,
-  "updated_utc": "2026-12-02T02:19:06.601Z",
+  "revision": 15,
+  "updated_utc": "2026-12-02T02:25:59.244Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w1",
@@ -36,16 +36,19 @@
     "W3 rev14 separate dual-profile independent verdict signed; actual job success verified. W4 decision/release artifact remains pending.",
     "Singularity resumed, exact four worker heads and signed dual artifact15561531481 reconciled; launched dedicated dual activation job consuming exact signed artifact without rebuilding A.",
     "P0 PASS: exact signed dual A e0eb6b8 activated, installed A generated new distinct B task 7bd179c2b68a8a051dbdf1a7a00138a5e1814d6f3d3f313b09bd25ca34ab56ad, retained state. Actual B frozen as f89347b6bcbc1928b93e07c245a71bc25c6ddd91 exact parent e0eb6b8, structural/package passes. Not yet behavior verified.",
-    "Added external public-only runtime runner singularity_live111.py to keep one actual supervisor/owner fixture state through A→B under one pinned public root; includes exact W3 envelope and B freeze, external signed B receipt verification, third-cycle corrected-family abstention, restart/offline. Not yet live-tested."
+    "Added external public-only runtime runner singularity_live111.py to keep one actual supervisor/owner fixture state through A→B under one pinned public root; includes exact W3 envelope and B freeze, external signed B receipt verification, third-cycle corrected-family abstention, restart/offline. Not yet live-tested.",
+    "Actual B independent acceptance run46793868764 7/15→15/15, A5/5 preserved, 193+13 inherited and five negatives; independent B judge signature run46794342019 artifact15564260068. No B release signature or activation.",
+    "Cumulative integration c57042d3b148a4bc2e1a3499baa54c79f15591a9 tree98b2aa6eccc37b4daa2b8f18841b4ea6467176a9 imported exact W1 30d5db4, W2 611cffd, W3 051ac7f, W4 last green793070c. Byte-exact A then B worker postimage imported (genesis blob70194aa -> A ac7b8a63171915e4314a2b8b07abad27374b755a -> B ceca28961df7ab8b07346f33e02d56907d9798ce); original immutable A/B lineage retained separately. No rebase. Combined job143166234608 passed 59 current tests +17 historical baseline tests +193 core +13 crash +20 preservation cases; installed service/local review package pending."
   ],
   "next": [
-    "Coordinate retained-root live A/B runtime runner with W4 and W3",
-    "Integrate verified reserves and boot/control gates"
+    "Observe exact integrated installed-service and unsigned review artifact",
+    "W4 fix controller test and orchestrate fresh same-root live A/B with W3 reusable judge; never substitute original B plan",
+    "Import later verified third natural cross-file work only after independent verification"
   ],
   "blockers": [
-    "B independent behavioral review pending",
-    "Previous exact artifact's release key destroyed; fresh bounded same-root chain still required",
-    "No physical deployment authorization"
+    "W4 same-root retained key controller test failed; new external signer coordination not yet verified",
+    "No actual B release signature or activation; original release private key erased",
+    "Physical deployment not authorized; systemd boot and global shared accounting not established"
   ],
   "dependencies": [
     "Worker 4: coordinate bootstrap and decision inbox before shared edits"
@@ -254,6 +257,24 @@
       "request": "W1 30d5db4 singularity_live111.py emits exact W3 MEMBERS review-b directory and envelope.json in fresh live chain; no extra inventory, external envelope digest in b-ready.json. W3 independent reusable review can consume after pinned runtime artifact transport. Exact previous actual B artifact15562039600 is distinct from future live re-created B envelope; do not substitute previous B plan.",
       "dependency": "live independent judge",
       "acknowledgement": null
+    },
+    {
+      "recipient": 4,
+      "request": "Actual B independently verified and signed by W3: exact f89347b6bcbc1928b93e07c245a71bc25c6ddd91 artifact15562368095, signed verdict15564260068 run46794342019. W4 f57e2f0 run46793389129 failed one synthetic test due duplicate challenge arg, status rev8 stale. W1 will not override delivery authority or reuse destroyed keys. Fix/test retained-key controller and orchestrate fresh bounded independent runtime/judge/signer environments using W1 public-only live runner 30d5db4.",
+      "dependency": "Level 2 same-root activation",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 2,
+      "request": "Integrated exact prior green611cffd, both actual A/B target postimages preserved; cumulative combined 302 checks passed. Natural typed-ID C profile approved for investigation by W3; latest new W2 not imported yet, preserve original frozen lineage.",
+      "dependency": "future cumulative C",
+      "acknowledgement": "Read W2 rev20"
+    },
+    {
+      "recipient": 3,
+      "request": "Read W3 rev18, independently verified actual B and signature. Cumulative c57042d combined passed all 20 A/B behavioral preservation rows and 206 inherited; future fresh chain must independently judge its own plan; no B activation yet.",
+      "dependency": "live chain",
+      "acknowledgement": "Read W3 rev18"
     }
   ],
   "tests": [
@@ -424,6 +445,21 @@
       "semantic_verified": false,
       "result": "passed",
       "scope": "exact B structural/package freeze only"
+    },
+    {
+      "source": "a9fad58080a4ee707568c19b04b96a25d3eb0442",
+      "run": 46793868764,
+      "job": 143162932027,
+      "result": "passed",
+      "scope": "actual B independent exact replay; 15/15 behavior, A5/5 preserved, 206 inherited, five negative controls"
+    },
+    {
+      "source": "c57042d3b148a4bc2e1a3499baa54c79f15591a9",
+      "run": 46794831962,
+      "job": 143166234608,
+      "result": "passed",
+      "scope": "76 lane +206 inherited +20 behavior preservation",
+      "count": 302
     }
   ],
   "artifacts": [
@@ -522,6 +558,23 @@
       "patch_sha256": "329d299701d1175922d3b7785082360ac286a678d8321d3b8a5d55ee32e2e6c4",
       "activation_sha256": "bdd11c26d420c04be4ebddebb0bfb450cc0fc685346997b707bb6c04b46c2e71",
       "semantic_verified": false
+    },
+    {
+      "id": 15562368095,
+      "run": 46793868764,
+      "job": 143162932027,
+      "archive_sha256": "c5617917c964f17b6c2b80c2dead4dbefe3363266be2bd1eb4206bac38d5d537",
+      "candidate": "f89347b6bcbc1928b93e07c245a71bc25c6ddd91",
+      "semantic_verified": true
+    },
+    {
+      "id": 15564260068,
+      "run": 46794342019,
+      "job": 143164565455,
+      "archive_sha256": "90197b2ec0799f3639013cdbae31f0759ebaebe739232c71498783515fccfe29",
+      "verdict_sha256": "db7577a4940c86acfd3a916a175a283c803d79740ac02dd6683e7d98b66d72e2",
+      "judge_sha256": "8ae49d9e74d7f54a72cc83c3c7a135b62d6f1a881e8445e0a1f071367fb56ecd",
+      "scope": "W3 judge only, no B release approval"
     }
   ],
   "metrics": [
@@ -569,12 +622,12 @@
   },
   "production_authorized": false,
   "integration": {
-    "head": "8e272ff6c10a71d5f75d2d3c51c7f188789383a4",
-    "tree": "6809d2ffc20d5ed390e7eb63bd079122033e0705",
-    "prior_green": "66ce8fe3658b68a3eb62f380fe92edb2b012d68f",
+    "head": "c57042d3b148a4bc2e1a3499baa54c79f15591a9",
+    "tree": "98b2aa6eccc37b4daa2b8f18841b4ea6467176a9",
+    "prior_green": "8e272ff6c10a71d5f75d2d3c51c7f188789383a4",
     "record": ".swarm/naroth-convergence-01/integration.json",
-    "run": 46788452902,
-    "state": "review_ready; all three cumulative jobs passed"
+    "run": 46794831962,
+    "state": "combined green; installed service and local review package pending"
   },
   "peer_observations": [
     {
