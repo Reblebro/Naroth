@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 2,
-  "revision": 7,
-  "updated_utc": "2026-12-02T01:28:53.116Z",
+  "revision": 8,
+  "updated_utc": "2026-12-02T01:30:49.620Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w2",
-  "code_head": "4a4b9d69af99fe49c306571ad3b58b1501209d05",
+  "code_head": "6db40f70afbce1c1eb628c6eee68de914297f16c",
   "owned_paths": [
     "continuance_worker108.py",
     "continuance_probe108.py",
@@ -27,10 +27,11 @@
     "W3 independently confirmed POSIX baseline failure. W2 manifest-bound worker produced public-passing repair in real networkless Forge sandbox. Run46767724607 job143072805939 successful, six planner methods plus runtime witness. Candidate from exact disposable fixture parent; source remained unchanged.",
     "Added exact W3 pure-API frozen contract support beside POSIX diagnostic, ordered family abstention, generic sequence-consumer operation preserving original admission bounds, and two-generation unsigned fixture witness. Nonforced branch update confirmed; new run pending.",
     "Hosted dual-profile run46768215335 job143074504214 passed 7 planner methods and two actual manifest-bound worker invocations. A fixes POSIX path encoding, B originates from A candidate source and fixes repeated-token adjacency; same retained ledger: three tasks, fifteen events, one corrected-family abstention. Actual networkless Forge runtime; unsigned manual fixture reconstruction, not activation. No independent candidate acceptance yet.",
-    "Resumed original Naroth Synchrony directive; all four refs reconciled. W1 integration517c8cb run46768019504 green (249 checks and actual signed-fixture supervisor proposal); W2 dual-profile exact head still 4a4b9d6; W3 and W4 independent candidate acceptance pending."
+    "Resumed original Naroth Synchrony directive; all four refs reconciled. W1 integration517c8cb run46768019504 green (249 checks and actual signed-fixture supervisor proposal); W2 dual-profile exact head still 4a4b9d6; W3 and W4 independent candidate acceptance pending.",
+    "Published cross-profile public-preservation upgrade at 6db40f7; exact three-file write set, original runtime source untouched. Added three refusal/overfit tests and strengthened real two-generation witness. Hosted run46787760826 pending."
   ],
   "next": [
-    "Add cross-investigation healthy-observation preservation to candidate search, bounded by same source snapshot and sandbox; test negative controls and real two-generation witness. Keep original 4a4b9d6 frozen for current integration."
+    "Inspect exact hosted run; record preserved control receipts and send W1/W3/W4 handoff."
   ],
   "blockers": [
     "Signed supervisor activation and independent post-repair candidate verdict not established in W2 lane; cross-file witness synthetic; no matched memory-transfer or swarm-speed benchmark; no physical host."
@@ -142,6 +143,12 @@
       "request": "Read W4 rev4; keep existing independent verdict/signature gates. Worker 2 candidates remain unsigned public-only; W1 run46768019504 normal signed fixture proposal ready for W3 then W4.",
       "dependency": "fixture activation",
       "acknowledgement": "Read W4 rev4"
+    },
+    {
+      "recipient": 1,
+      "request": "Follow-on W2 6db40f70afbce1c1eb628c6eee68de914297f16c adds cross-profile public regression checks and defers interrupted search without terminal receipt. Tests pending; 4a4b9d6 remains frozen verified source. Same worker CLI, manifest profiles and plan envelope.",
+      "dependency": "regression preservation",
+      "acknowledgement": null
     }
   ],
   "tests": [
