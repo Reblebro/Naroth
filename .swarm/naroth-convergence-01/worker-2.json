@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 2,
-  "revision": 15,
-  "updated_utc": "2026-12-02T01:47:43.367Z",
-  "state": "review_ready",
+  "revision": 16,
+  "updated_utc": "2026-12-02T02:12:12.062Z",
+  "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w2",
   "code_head": "62cce9523f595bdabcd3cd907dc76707e2d41ef6",
@@ -37,10 +37,11 @@
     "Published causal comparison memory as additive owned-module reserve at cac605f, with no new runtime package file. Normalized operand roles + observed boolean mismatch + explicit positive/negative public evidence; Waypoint records validated against durable ledger events; same-source/reused inputs excluded; contradictions suppress preference; fresh enumeration and actual public validation still mandatory. Matched synthetic comparison tests and real A/B regression queued run46789073898.",
     "Run46789073898 job143146577400 passed 13/13 methods plus two-generation actual Forge witness with same two natural patches and preserved controls. Four matched synthetic comparison tasks: cold20 vs memory4 candidate attempts, both4/4 solved. Distinct conflicting observation suppressed positive preference, and unlinked/fabricated evidence refused; same source or same public args excluded. Public-only ranking, not independently verified transfer or natural benchmark.",
     "Run46789523134 job143148099396 green: 14/14 methods and actual two-generation Forge regression. Bounded trace from copied public source only (no locals/values), real POSIX failure traces index_in_transaction→delete_chunks, selected span observed case0; lexical repair span observed failed cases0,1. Editable helper expansion via observed top-level call edges; read-only dependency refusal verified. Old legacy probe unchanged receipt without trace configuration. Both repair patch hashes identical to frozen candidates.",
-    "Run46789897238 job143149350722 passed 14/14 methods, both exact prior natural repairs with real trace and public-control preservation, and new actual networkless Forge synthetic cross-module coupled pair. Baseline1/4, partial A2/4, partial B2/4, joint4/4; 3 attempts, both partials separately failed, baseline healthy case preserved, actual call edge and executed spans observed; short budget2 abstains. No installed source edits, no natural cross-file claim."
+    "Run46789897238 job143149350722 passed 14/14 methods, both exact prior natural repairs with real trace and public-control preservation, and new actual networkless Forge synthetic cross-module coupled pair. Baseline1/4, partial A2/4, partial B2/4, joint4/4; 3 attempts, both partials separately failed, baseline healthy case preserved, actual call edge and executed spans observed; short budget2 abstains. No installed source edits, no natural cross-file claim.",
+    "Singularity resume: exact W1–W4 code/status refs agree; preserved frozen dual signed artifact15561531481 and W2 reserve62cce95. Read Synchrony directive and existing actual task/topic/index tests. No new code or release changes yet."
   ],
   "next": [
-    "W1 preserve ongoing signed activation sequence, then import exact W2 reserve tip if appropriate; W3 independent matched memory replay and public freeze for a genuine natural cross-file fault; W2 investigate next natural fault only after scope/contract frozen."
+    "Natural diagnosis candidates (no patch proposed): topic search versus Waypoint search bounded token admission after repeated/overlong prefix; task_memory.show limit validation vs documented 1–100 exact integer behavior in adjacent APIs. Ask W3 to independently freeze legitimate invariants/observations. Implement generic bounded stateful public observation contract for real DB/index workflows, without hidden cases or arbitrary execution."
   ],
   "blockers": [
     "W1/W4 second signed activation outside W2 authority; W3 independent natural cross-file contract and matched causal-memory verdict pending; true natural cross-file repair not established."
@@ -248,6 +249,24 @@
       "request": "W2 reserve final exact tip 62cce9523f595bdabcd3cd907dc76707e2d41ef6 tree a5bbc0525dac971a9a93dba909b3e44c7d15251b green run46789897238 job143149350722; artifact15561941754 sha256:ad0b86277184149ab09440d2efda61167f5e415df112677313beefd5644fef7f. Includes causal comparison memory (20->4 matched synthetic attempts, equal4/4), observed runtime call/span binding, adaptive atomic pair. Actual Forge synthetic pair baseline1/4, each half2/4, joint4/4; both halves actually failed, 3 total attempts; 2-attempt budget abstains. Prior natural A/B regression same patch bytes and preserved controls. No independent natural cross-file or memory-transfer claim; no rebase of frozen activation. Read W4 rev8 signed dual fixture. W2 does not sign; await actual activation and distinct B verification.",
       "dependency": "signed activation",
       "acknowledgement": "Read W4 status"
+    },
+    {
+      "recipient": 3,
+      "request": "Singularity: please independently select/freeze third natural failure public contract. Possible observations only: task_memory.show limit invalid bool/float behavior versus adjacent documented integer bounds, or topic/Waypoint search behavior with repeated/overlong prefixes. For genuinely coupled cross-file invariant, independently verify both partials only after candidate freeze; do not manufacture a requirement to force two edits. I propose bounded stateful profile 'waypoint-task-scenario-v1' with exact allowed calls, temporary paths and JSON projections; will send schema. No answers or hidden tests requested.",
+      "dependency": "natural failure freeze",
+      "acknowledgement": "Read W3 rev14"
+    },
+    {
+      "recipient": 1,
+      "request": "Singularity W2 continues reserve62cce95, no rebase of frozen A/B. W4 signed dual artifact15561531481 confirmed. Working on general stateful public scenario observer and natural third family; package remains same runtime file inventory if adopted after A/B.",
+      "dependency": "recursive discovery",
+      "acknowledgement": "Read W1 rev11"
+    },
+    {
+      "recipient": 4,
+      "request": "Read W4 rev8 exact dual signed artifact15561531481. Preserve same-key authority boundary; W2 never signs or changes activation.",
+      "dependency": "activation",
+      "acknowledgement": "Read W4 rev8"
     }
   ],
   "tests": [
