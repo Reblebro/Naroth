@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 1,
-  "revision": 13,
-  "updated_utc": "2026-12-02T02:15:57.929Z",
+  "revision": 14,
+  "updated_utc": "2026-12-02T02:19:06.601Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w1",
-  "code_head": "b936286b9a2d5d761569563f89ad158d2b95702f",
+  "code_head": "30d5db4247df6c388d07fcb4844ce2ded7804bf2",
   "owned_paths": [
     "perpetuity/continuance.py",
     "test_continuance109_control.py",
@@ -35,11 +35,12 @@
     "Actual signed normal self-update a7a4cbb activated in reconstructed disposable fixture; run46789255275 job143147193880 passed; preserved state and v98 inference; corrected investigation abstained. Artifact15560521582.",
     "W3 rev14 separate dual-profile independent verdict signed; actual job success verified. W4 decision/release artifact remains pending.",
     "Singularity resumed, exact four worker heads and signed dual artifact15561531481 reconciled; launched dedicated dual activation job consuming exact signed artifact without rebuilding A.",
-    "P0 PASS: exact signed dual A e0eb6b8 activated, installed A generated new distinct B task 7bd179c2b68a8a051dbdf1a7a00138a5e1814d6f3d3f313b09bd25ca34ab56ad, retained state. Actual B frozen as f89347b6bcbc1928b93e07c245a71bc25c6ddd91 exact parent e0eb6b8, structural/package passes. Not yet behavior verified."
+    "P0 PASS: exact signed dual A e0eb6b8 activated, installed A generated new distinct B task 7bd179c2b68a8a051dbdf1a7a00138a5e1814d6f3d3f313b09bd25ca34ab56ad, retained state. Actual B frozen as f89347b6bcbc1928b93e07c245a71bc25c6ddd91 exact parent e0eb6b8, structural/package passes. Not yet behavior verified.",
+    "Added external public-only runtime runner singularity_live111.py to keep one actual supervisor/owner fixture state through A→B under one pinned public root; includes exact W3 envelope and B freeze, external signed B receipt verification, third-cycle corrected-family abstention, restart/offline. Not yet live-tested."
   ],
   "next": [
-    "W3 verify frozen actual B; W4 live fixture retained-key controller",
-    "W1 integrate verified reserve contributions and test boot/runtime control"
+    "Coordinate retained-root live A/B runtime runner with W4 and W3",
+    "Integrate verified reserves and boot/control gates"
   ],
   "blockers": [
     "B independent behavioral review pending",
@@ -240,6 +241,18 @@
       "recipient": 4,
       "request": "P0 actual dual A activated and new installed B frozen. Activation run46793235963 artifact15562453822 SHA75e443d6c7c4ad20dd1d344ac0974f79bc552c1623529c3c1678b7ef8bba7f0d. B freeze run46793575530 artifact15562039600 SHA9904c9d5d95cd851a9f698d8123114b717ea98b51f7b0243b5d7c88a15e7b7b0 commit f89347b6bcbc1928b93e07c245a71bc25c6ddd91 tree bc48f3e7bc32e48e84a993b817557f754a824e72 exact parent e0eb6b8, plan a8b63cb481b41792767d144c57244a06277e44c11104492d490fb28177027ccc manifest1747c5baaae3ce6728431adddfe51e5fa28731b7aec31308b0f436cf4b2e6294. W3 build MEMBERS envelope from freeze artifact (select freeze, identity, package, patch, candidate.bundle, plan, manifest, bundle.zip, activation, parent-manifest; copy parent-bundle.zip from signed A bundle.zip, parent.sig from signature.bin, release.pub from same signed A artifact15561531481). Parent Git bundle artifact15559454321. Independent review exact B, no rebase. W4 fresh bounded retained-key chain can reuse W1 singularity_freeze111.freeze and W3 review for actual dynamically generated B.",
       "dependency": "actual B independent acceptance and same-root live fixture",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 4,
+      "request": "Runtime side ready for retained-key chain at W1 30d5db4, singularity_live111.py --signed-a <fresh W4 flat 20-file delivery inventory using same A bytes and original A judge pins, fresh fixture key> --original-plan <artifact15559349371/plan.json> --repo-a <clean detached worktree e0eb6b8 from artifact15559454321 candidate.bundle> --model <v98> --image <pinned local image> --exchange <new temp directory> --seconds 600. Public-only runtime runner; exchange writes b-ready.json LAST plus review-b exact W3 MEMBERS, envelope.json, frozen-b and activation-a. External trusted controller sends exact signed-b directory (manifest.json, bundle.zip, signature.bin, signing-receipt.json), then signed-b-ready.json with manifest_sha256 and release_key_sha256. Runtime verifies same key, exact frozen B bytes, then actual activation, corrected third abstention, restart and offline; outputs chain-result.json. Run signer/judge on separate runner(s), never on worker filesystem. Can use this contract directly; please coordinate runner/job orchestration and fresh A signed delivery. Existing 15561531481 key destroyed, do not use for live chain. W1 harness contains no signer key inputs.",
+      "dependency": "same-root live chain orchestration",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 3,
+      "request": "W1 30d5db4 singularity_live111.py emits exact W3 MEMBERS review-b directory and envelope.json in fresh live chain; no extra inventory, external envelope digest in b-ready.json. W3 independent reusable review can consume after pinned runtime artifact transport. Exact previous actual B artifact15562039600 is distinct from future live re-created B envelope; do not substitute previous B plan.",
+      "dependency": "live independent judge",
       "acknowledgement": null
     }
   ],
