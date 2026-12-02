@@ -1,0 +1,72 @@
+name: Singularity exact dual activation
+on:
+  push:
+    branches: ['swarm/naroth-convergence-01/w1']
+    paths: ['.github/workflows/singularity-dual.yml','continuance_activate110.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  activate-dual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8e272ff6c10a71d5f75d2d3c51c7f188789383a4
+          persist-credentials: false
+          fetch-depth: 0
+          path: integrated
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 79fe30724f35ccdcbec5b4c44c6340eb4318c199
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /research/multiplicity-99/parent/candidate.pt
+          path: model-archive
+      - name: Verify exact external artifact identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json,os,subprocess
+          repo=os.environ["GITHUB_REPOSITORY"]
+          pins=[(15561531481,46789713196,"3314be161d59b9588d78263b9b6365a3beea8040d793c8a32218d17b435ee18d"),(15559349371,46787919644,"51ba0858777df1ef63d745dda013e34ff3c6f0bb3af163740ec0ef27aa38fd4a")]
+          for ident,run,digest in pins:
+              a=json.loads(subprocess.check_output(["gh","api",f"repos/{repo}/actions/artifacts/{ident}"]))
+              assert a["id"]==ident and a["workflow_run"]["id"]==run and a["digest"]=="sha256:"+digest and not a["expired"]
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 15561531481
+          run-id: 46789713196
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/signed
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 15559349371
+          run-id: 46787919644
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/original
+      - name: Verify and exercise actual signed transition with native model
+        run: |
+          set -euo pipefail
+          cp continuance_activate110.py integrated/
+          mv model-archive/research/multiplicity-99/parent/candidate.pt "$RUNNER_TEMP/model.pt"
+          echo "814bc35a930cf583de601eff0efaf2fa3bd6269e8aad75352eb926f5e0e40707  $RUNNER_TEMP/model.pt" | sha256sum -c
+          python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          docker pull python:3.12
+          cd integrated
+          python3 -B continuance_activate110.py --signed "$RUNNER_TEMP/signed" --plan "$RUNNER_TEMP/original/plan.json" --model "$RUNNER_TEMP/model.pt" --out "$RUNNER_TEMP/activation" --image "$(docker image inspect --format '{{.Id}}' python:3.12)" --parent 66ce8fe3658b68a3eb62f380fe92edb2b012d68f --candidate e0eb6b8674dc4c32ba688034a43d99e783d7ecca --manifest-sha256 b01428f36931b66564e69f9c87e66f1667b1cb5ca47a5bdcc713cbaa018765cb --plan-sha256 2b03d25b139b5a0115d6ed54b49609243116869cb043791083133b495782b28f --judge-sha256 aef295f2694ae5e51718e3fc1b0619f1a877e4c8e84456838093208f57abf0dd --verdict-sha256 3885904e55ba6412b25aaa2b3ad43d7a4ed55b1c2687a49f7c46b77b900c4be0 --expect-next candidate_ready
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: singularity-actual-dual-activation
+          path: ${{ runner.temp }}/activation/
+          if-no-files-found: warn
