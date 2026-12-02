@@ -58,7 +58,7 @@ def main():
             v.atomic(channel/(v.sha(bundle)+".zip"),bundle)
             v.atomic(channel/"approved.sig",sig);v.atomic(channel/"approved.json",raw)
         announce(parent)
-        installer.install(home,*parent[:3],q.signed/"public.pem",str(channel),1,model_contract=dict(format="perpetuity-native-contract-v1",checkpoint=str(model),sha256=service.SHA,probe_output_sha256=service.EXPECTED,architecture="byte",torch="2.6.0+cpu"),fixture_mode=True)
+        installer.install(home,*parent[:3],q.signed/"public.pem",str(channel),1,model_contract=dict(format="perpetuity-native-contract-v1",checkpoint=str(model),sha256=service.SHA,probe_output_sha256=service.EXPECTED,architecture="byte",torch="2.6.0+cpu"),fixture_mode=False)
         root=home/".local/share/naroth-perpetuity";state=home/".local/state/naroth-perpetuity";control=root/"control";dev=state/"continuance"
         conv=state/"conversation.json";conv.write_bytes(b'{"messages":["isolated fixture note"]}')
         conv_hash=v.sha(conv.read_bytes())
