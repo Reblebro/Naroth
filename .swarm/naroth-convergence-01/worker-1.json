@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 1,
-  "revision": 12,
-  "updated_utc": "2026-12-02T02:12:40.708Z",
+  "revision": 13,
+  "updated_utc": "2026-12-02T02:15:57.929Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w1",
-  "code_head": "fa621a2f801e1689ae75a14efdc929486c28e2af",
+  "code_head": "b936286b9a2d5d761569563f89ad158d2b95702f",
   "owned_paths": [
     "perpetuity/continuance.py",
     "test_continuance109_control.py",
@@ -34,16 +34,17 @@
     "Active disk/load/battery/power/inference pressure now revokes running development admission. Exact W1 39e2e42 passed 14/14 methods; not yet integrated.",
     "Actual signed normal self-update a7a4cbb activated in reconstructed disposable fixture; run46789255275 job143147193880 passed; preserved state and v98 inference; corrected investigation abstained. Artifact15560521582.",
     "W3 rev14 separate dual-profile independent verdict signed; actual job success verified. W4 decision/release artifact remains pending.",
-    "Singularity resumed, exact four worker heads and signed dual artifact15561531481 reconciled; launched dedicated dual activation job consuming exact signed artifact without rebuilding A."
+    "Singularity resumed, exact four worker heads and signed dual artifact15561531481 reconciled; launched dedicated dual activation job consuming exact signed artifact without rebuilding A.",
+    "P0 PASS: exact signed dual A e0eb6b8 activated, installed A generated new distinct B task 7bd179c2b68a8a051dbdf1a7a00138a5e1814d6f3d3f313b09bd25ca34ab56ad, retained state. Actual B frozen as f89347b6bcbc1928b93e07c245a71bc25c6ddd91 exact parent e0eb6b8, structural/package passes. Not yet behavior verified."
   ],
   "next": [
-    "Verify exact dual activation then freeze actual B from installed source A",
-    "W3 independently judge B; W4 retained fixture root controller",
-    "Integrate verified reserves separately and cumulative gate"
+    "W3 verify frozen actual B; W4 live fixture retained-key controller",
+    "W1 integrate verified reserve contributions and test boot/runtime control"
   ],
   "blockers": [
-    "Previous fixture key destroyed; dual A/B same-root chain requires fresh bounded fixture with explicit external signer",
-    "Physical deployment not authorized"
+    "B independent behavioral review pending",
+    "Previous exact artifact's release key destroyed; fresh bounded same-root chain still required",
+    "No physical deployment authorization"
   ],
   "dependencies": [
     "Worker 4: coordinate bootstrap and decision inbox before shared edits"
@@ -228,6 +229,18 @@
       "request": "Read W2 rev15, exact 62cce95 run green. Keep frozen A/B identity. Prepare natural third family using independently frozen W3 contract. W1 will integrate verified reserve engine separately from actual activation lineage.",
       "dependency": "next natural contract",
       "acknowledgement": "Read W2 rev15"
+    },
+    {
+      "recipient": 3,
+      "request": "P0 actual dual A activated and new installed B frozen. Activation run46793235963 artifact15562453822 SHA75e443d6c7c4ad20dd1d344ac0974f79bc552c1623529c3c1678b7ef8bba7f0d. B freeze run46793575530 artifact15562039600 SHA9904c9d5d95cd851a9f698d8123114b717ea98b51f7b0243b5d7c88a15e7b7b0 commit f89347b6bcbc1928b93e07c245a71bc25c6ddd91 tree bc48f3e7bc32e48e84a993b817557f754a824e72 exact parent e0eb6b8, plan a8b63cb481b41792767d144c57244a06277e44c11104492d490fb28177027ccc manifest1747c5baaae3ce6728431adddfe51e5fa28731b7aec31308b0f436cf4b2e6294. W3 build MEMBERS envelope from freeze artifact (select freeze, identity, package, patch, candidate.bundle, plan, manifest, bundle.zip, activation, parent-manifest; copy parent-bundle.zip from signed A bundle.zip, parent.sig from signature.bin, release.pub from same signed A artifact15561531481). Parent Git bundle artifact15559454321. Independent review exact B, no rebase. W4 fresh bounded retained-key chain can reuse W1 singularity_freeze111.freeze and W3 review for actual dynamically generated B.",
+      "dependency": "actual B independent acceptance and same-root live fixture",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 4,
+      "request": "P0 actual dual A activated and new installed B frozen. Activation run46793235963 artifact15562453822 SHA75e443d6c7c4ad20dd1d344ac0974f79bc552c1623529c3c1678b7ef8bba7f0d. B freeze run46793575530 artifact15562039600 SHA9904c9d5d95cd851a9f698d8123114b717ea98b51f7b0243b5d7c88a15e7b7b0 commit f89347b6bcbc1928b93e07c245a71bc25c6ddd91 tree bc48f3e7bc32e48e84a993b817557f754a824e72 exact parent e0eb6b8, plan a8b63cb481b41792767d144c57244a06277e44c11104492d490fb28177027ccc manifest1747c5baaae3ce6728431adddfe51e5fa28731b7aec31308b0f436cf4b2e6294. W3 build MEMBERS envelope from freeze artifact (select freeze, identity, package, patch, candidate.bundle, plan, manifest, bundle.zip, activation, parent-manifest; copy parent-bundle.zip from signed A bundle.zip, parent.sig from signature.bin, release.pub from same signed A artifact15561531481). Parent Git bundle artifact15559454321. Independent review exact B, no rebase. W4 fresh bounded retained-key chain can reuse W1 singularity_freeze111.freeze and W3 review for actual dynamically generated B.",
+      "dependency": "actual B independent acceptance and same-root live fixture",
+      "acknowledgement": null
     }
   ],
   "tests": [
@@ -367,6 +380,37 @@
       "owner_activated": false,
       "production_authorized": false,
       "reserved": 240
+    },
+    {
+      "id": 15562453822,
+      "run": 46793235963,
+      "job": 143160737941,
+      "archive_sha256": "75e443d6c7c4ad20dd1d344ac0974f79bc552c1623529c3c1678b7ef8bba7f0d",
+      "candidate": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
+      "next_phase": "candidate_ready",
+      "next_task": "7bd179c2b68a8a051dbdf1a7a00138a5e1814d6f3d3f313b09bd25ca34ab56ad",
+      "fixture_only": true,
+      "production_authorized": false,
+      "result": "passed",
+      "scope": "exact signed dual A activation and distinct installed B proposal"
+    },
+    {
+      "id": 15562039600,
+      "run": 46793575530,
+      "job": 143161931544,
+      "archive_sha256": "9904c9d5d95cd851a9f698d8123114b717ea98b51f7b0243b5d7c88a15e7b7b0",
+      "candidate": "f89347b6bcbc1928b93e07c245a71bc25c6ddd91",
+      "parent": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
+      "tree": "bc48f3e7bc32e48e84a993b817557f754a824e72",
+      "manifest_sha256": "1747c5baaae3ce6728431adddfe51e5fa28731b7aec31308b0f436cf4b2e6294",
+      "bundle_sha256": "56101ef94c38f6ad044ef943f17af593b8dfbab71a5a52891661291daec01b09",
+      "git_bundle_sha256": "528c215f613fa1819ed821e6473481c273f2f01cbdb86e35a90a8a17ddb77e91",
+      "plan_sha256": "a8b63cb481b41792767d144c57244a06277e44c11104492d490fb28177027ccc",
+      "patch_sha256": "329d299701d1175922d3b7785082360ac286a678d8321d3b8a5d55ee32e2e6c4",
+      "activation_sha256": "bdd11c26d420c04be4ebddebb0bfb450cc0fc685346997b707bb6c04b46c2e71",
+      "semantic_verified": false,
+      "result": "passed",
+      "scope": "exact B structural/package freeze only"
     }
   ],
   "artifacts": [
@@ -438,6 +482,33 @@
       "verdict_sha256": "3885904e55ba6412b25aaa2b3ad43d7a4ed55b1c2687a49f7c46b77b900c4be0",
       "judge_sha256": "aef295f2694ae5e51718e3fc1b0619f1a877e4c8e84456838093208f57abf0dd",
       "scope": "W3 independently signed dual-profile fixture verdict; W4 decision/release signing still required"
+    },
+    {
+      "id": 15562453822,
+      "run": 46793235963,
+      "job": 143160737941,
+      "archive_sha256": "75e443d6c7c4ad20dd1d344ac0974f79bc552c1623529c3c1678b7ef8bba7f0d",
+      "candidate": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
+      "next_phase": "candidate_ready",
+      "next_task": "7bd179c2b68a8a051dbdf1a7a00138a5e1814d6f3d3f313b09bd25ca34ab56ad",
+      "fixture_only": true,
+      "production_authorized": false
+    },
+    {
+      "id": 15562039600,
+      "run": 46793575530,
+      "job": 143161931544,
+      "archive_sha256": "9904c9d5d95cd851a9f698d8123114b717ea98b51f7b0243b5d7c88a15e7b7b0",
+      "candidate": "f89347b6bcbc1928b93e07c245a71bc25c6ddd91",
+      "parent": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
+      "tree": "bc48f3e7bc32e48e84a993b817557f754a824e72",
+      "manifest_sha256": "1747c5baaae3ce6728431adddfe51e5fa28731b7aec31308b0f436cf4b2e6294",
+      "bundle_sha256": "56101ef94c38f6ad044ef943f17af593b8dfbab71a5a52891661291daec01b09",
+      "git_bundle_sha256": "528c215f613fa1819ed821e6473481c273f2f01cbdb86e35a90a8a17ddb77e91",
+      "plan_sha256": "a8b63cb481b41792767d144c57244a06277e44c11104492d490fb28177027ccc",
+      "patch_sha256": "329d299701d1175922d3b7785082360ac286a678d8321d3b8a5d55ee32e2e6c4",
+      "activation_sha256": "bdd11c26d420c04be4ebddebb0bfb450cc0fc685346997b707bb6c04b46c2e71",
+      "semantic_verified": false
     }
   ],
   "metrics": [
