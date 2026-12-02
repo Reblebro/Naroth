@@ -1,0 +1,29 @@
+name: Singularity W3 actual B independent fixture verdict
+on:
+  push:
+    branches: ['swarm/naroth-convergence-01/w3']
+    paths: ['singularity_sign_b111.py','.github/workflows/singularity-w3-b-verdict.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  judge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: w3-independent-singularity-b
+          run-id: 46793868764
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/independent
+      - name: Sign exact independent evidence in separate test-only judge process
+        run: python3 -B singularity_sign_b111.py --artifact "$RUNNER_TEMP/independent" --out "$RUNNER_TEMP/verdict"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: w3-signed-singularity-b-verdict
+          path: ${{ runner.temp }}/verdict/
+          if-no-files-found: error
