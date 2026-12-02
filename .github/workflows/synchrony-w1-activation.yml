@@ -1,0 +1,70 @@
+name: Synchrony actual isolated activation witness
+on:
+  push:
+    branches: ['swarm/naroth-convergence-01/w1']
+    paths: ['.github/workflows/synchrony-w1-activation.yml','continuance_activate110.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  activate-normal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8e272ff6c10a71d5f75d2d3c51c7f188789383a4
+          persist-credentials: false
+          fetch-depth: 0
+          path: integrated
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 79fe30724f35ccdcbec5b4c44c6340eb4318c199
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /research/multiplicity-99/parent/candidate.pt
+          path: model-archive
+      - name: Verify exact external artifact identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json,os,subprocess
+          repo=os.environ["GITHUB_REPOSITORY"]
+          pins=[(15560955621,46788758560,"8f29f6527db590b2da988c98454121fdabed18360c6c702035fb77b69cc375c6"),(15551420765,46768019504,"1480bd1d647e29ff584b7620fc0084b17a746d6b1d4551d476c38d3b8090e3f4")]
+          for ident,run,digest in pins:
+              a=json.loads(subprocess.check_output(["gh","api",f"repos/{repo}/actions/artifacts/{ident}"]))
+              assert a["id"]==ident and a["workflow_run"]["id"]==run and a["digest"]=="sha256:"+digest and not a["expired"]
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 15560955621
+          run-id: 46788758560
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/signed
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 15551420765
+          run-id: 46768019504
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/original
+      - name: Verify and exercise actual signed transition with native model
+        run: |
+          set -euo pipefail
+          cp continuance_activate110.py integrated/
+          mv model-archive/research/multiplicity-99/parent/candidate.pt "$RUNNER_TEMP/model.pt"
+          echo "814bc35a930cf583de601eff0efaf2fa3bd6269e8aad75352eb926f5e0e40707  $RUNNER_TEMP/model.pt" | sha256sum -c
+          python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          docker pull python:3.12
+          cd integrated
+          python3 -B continuance_activate110.py --signed "$RUNNER_TEMP/signed" --plan "$RUNNER_TEMP/original/plan.json" --model "$RUNNER_TEMP/model.pt" --out "$RUNNER_TEMP/activation" --image "$(docker image inspect --format '{{.Id}}' python:3.12)" --parent 517c8cbae38ca4306ae06b872e703593d9b29d10 --candidate a7a4cbb4c75c93c1694fceac74d02a97316f38cc --manifest-sha256 a540469609d5957243a9a2882c408a1b59b3d4ce103e004d5fd7b55d1a292e2a --plan-sha256 ebe7e53750ec8e98f9b718bc8c6338243346f03ae63aa6cc14a8067d67a780aa --judge-sha256 b5252dd91df20ca995b38e5980947e2e34dd344672d6927e990d149b52ec8fc0 --verdict-sha256 bc6bfdf6bd11b0cfea038449704f1e7933a54d06588da1d7005ea1a0e92713bb --expect-next abstained
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: synchrony-actual-normal-activation
+          path: ${{ runner.temp }}/activation/
+          if-no-files-found: warn
