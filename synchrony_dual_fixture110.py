@@ -34,7 +34,7 @@ REPLAY_ARTIFACT=15561320522
 INITIAL_ARTIFACT=15559349371
 FROZEN_ARTIFACT=15559454321
 # Populated only after a separately verified W3 signed-artifact handoff.
-JUDGE_PINS=None
+JUDGE_PINS={"run":46789579978,"artifact":15561680285,"evidence":"1fa0fc67147d4c69f3670bc873b98ce5118c7da49aaa19cad006fee1dc51b66d","observations":"19abf0d8f989e6f61c5d4dc3dd28678dd6da1ab7bf6db95e9e1e7faf5506a02c","judge":"aef295f2694ae5e51718e3fc1b0619f1a877e4c8e84456838093208f57abf0dd","verdict":"3885904e55ba6412b25aaa2b3ad43d7a4ed55b1c2687a49f7c46b77b900c4be0","signature":"98cc6096b7eccbe9f75a2d382458a11a7143e1b627c020047469dc1ba53eca76"}
 
 
 def read_pinned(folder,n):
