@@ -89,7 +89,7 @@ def scenario_validate(row,available):
 class ScenarioMissing(Exception):
     pass
 
-def scenario_execute(row):
+def scenario_execute(row,trace_hook=None):
     doc=scenario_validate(row,{p.name for p in Path("/work").glob("*.py")})
     with tempfile.TemporaryDirectory(prefix="naroth-public-") as tmp:
         root=Path(tmp);values=[]
@@ -114,8 +114,14 @@ def scenario_execute(row):
             try:args=[str(root/v["path"]) if j in positions else resolve(v) for j,v in enumerate(step["args"])]
             except ScenarioMissing:return {"scenario_error":"missing-reference","step":i}
             target=importlib.import_module(key[0])
+            focus=trace_hook is not None and key==(row["module"],row["api"])
+            if focus:sys.settrace(trace_hook)
             try:result=getattr(target,key[1])(*args)
             except Exception as exc:result={"error":type(exc).__name__}
+            finally:
+                if focus:
+                    if sys.gettrace() is not trace_hook:trace_hook(None,"invalidated",None)
+                    sys.settrace(None)
             # Materialize JSON only; no object handles, arbitrary attribute
             # access, or callable results may pass between scenario steps.
             try:
@@ -160,6 +166,8 @@ def traced_case(r):
             data["truncated"]=True;return
         seen[k].add(key);data[k].append(v);remaining[k]-=1
     def trace(frame,event,arg):
+        if event=="invalidated":
+            data["truncated"]=True;return None
         i=index.get(frame.f_code.co_filename)
         if i is None:
             return None
@@ -178,6 +186,9 @@ def traced_case(r):
             if re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]{0,63}",name):
                 add("errors",[i,first,frame.f_lineno,name])
         return trace
+    if r.get("profile")==SCENARIO:
+        try:return scenario_execute(r,trace),data
+        finally:sys.settrace(None)
     sys.settrace(trace)
     try:
         result=run_case(r)

@@ -764,6 +764,34 @@ def adaptive_next(ranked,attempts,baseline,bindings,budget):
         return pairs[0]
     return None
 
+def preflight_plans(root,c,sources,ranked,allowed):
+    """Compile exact candidates and deduplicate byte-identical single images.
+
+    No semantic equivalence guesses. Candidate syntax failures are recorded
+    as rejected hypotheses; stale snapshots/authority failures still abort.
+    A pair containing an excluded half cannot acquire a false partial witness.
+    """
+    valid=[];excluded=set();seen={};receipts=[]
+    for ops,ranking in ranked:
+        if len(ops)!=1:
+            continue
+        op=ops[0]
+        try:
+            changes=construct(root,c,sources,ops,allowed)
+        except SyntaxError:
+            excluded.add(op["id"]);receipts.append(dict(operation=op["id"],status="invalid-syntax"))
+            continue
+        image=g.digest({p:g.sha(s.encode()) for p,s in changes.items()})
+        if image in seen:
+            excluded.add(op["id"]);receipts.append(dict(operation=op["id"],status="exact-duplicate",
+                equivalent_operation=seen[image],postimages_sha256=image))
+            continue
+        seen[image]=op["id"]
+    for ops,ranking in ranked:
+        if not any(o["id"] in excluded for o in ops):
+            valid.append((ops,ranking))
+    return valid,receipts
+
 def test_candidates(root,c,sources,baseline,allowed,image,observer,deadline,paused=lambda:False,controls=(),memory=(),memory_state="disabled"):
     validate_observation(c["public"],baseline)
     need(len(controls)<=3,"control profile bound")
@@ -778,6 +806,7 @@ def test_candidates(root,c,sources,baseline,allowed,image,observer,deadline,paus
     # the pool: traces can be incomplete.
     rank_value={"supported":1,"unmatched":0,"conflicted":0,"disconfirmed":-1}
     ranked.sort(key=lambda x:(-rank_value[x[1]["status"]],-sum(bool(bindings[o["id"]]["cases"]) for o in x[0])))
+    ranked,preflight=preflight_plans(root,c,sources,ranked,allowed)
     while len(attempts)<c["budget"]:
         nxt=adaptive_next(ranked,attempts,baseline,bindings,c["budget"])
         if nxt is None:
@@ -822,7 +851,7 @@ def test_candidates(root,c,sources,baseline,allowed,image,observer,deadline,paus
     check_snapshot(root,sources)
     for control in controls:
         check_snapshot(root,control["sources"])
-    return dict(attempts=attempts,selected=selected,memory=dict(state=memory_state,records=len(memory),order_sha256=g.digest([r for _,r in ranked]),positive_preferences=sum(r["status"]=="supported" for _,r in ranked),contradictions=sum(r["status"]=="conflicted" for _,r in ranked)),status="public_candidate" if selected else "interrupted" if interrupted else "abstained",reason=("selected" if selected else "interrupted_before_complete" if interrupted else "all_public_pass" if baseline["passed"]==baseline["total"] else "budget_or_no_passing_hypothesis"),controls=[{k:v for k,v in control.items() if k!="rows"} for control in controls])
+    return dict(attempts=attempts,selected=selected,preflight=preflight,memory=dict(state=memory_state,records=len(memory),order_sha256=g.digest([r for _,r in ranked]),positive_preferences=sum(r["status"]=="supported" for _,r in ranked),contradictions=sum(r["status"]=="conflicted" for _,r in ranked)),status="public_candidate" if selected else "interrupted" if interrupted else "abstained",reason=("selected" if selected else "interrupted_before_complete" if interrupted else "all_public_pass" if baseline["passed"]==baseline["total"] else "budget_or_no_passing_hypothesis"),controls=[{k:v for k,v in control.items() if k!="rows"} for control in controls])
 
 def search(root,spec,base,image,observer=observe,seconds=75,controls=(),memory=()):
     """Pure plan construction, never writes the source or authorizes delivery."""

@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m unittest -v test_continuance110_discovery test_continuance110_memory test_continuance110_scenario
+      - run: python -m unittest -v test_continuance110_discovery test_continuance110_memory test_continuance110_scenario test_continuance110_explore
       - name: Fetch exact public diagnostic and prepare bounded Forge image
         run: |
           git fetch --no-tags --depth=1 origin 9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8
@@ -22,6 +22,7 @@ jobs:
       - run: python test_continuance110_runtime.py
       - run: python test_continuance110_atomic.py
       - run: python test_continuance110_scenario.py
+      - run: python test_continuance110_explore.py
       - uses: actions/upload-artifact@v4
         with:
           name: w2-public-runtime-witness
