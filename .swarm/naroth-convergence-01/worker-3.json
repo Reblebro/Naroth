@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 3,
-  "revision": 16,
-  "updated_utc": "2026-12-02T02:19:45.113Z",
+  "revision": 17,
+  "updated_utc": "2026-12-02T02:21:47.374Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w3",
-  "code_head": "18a4288784fd484f7a8331ec71a8f8d4e267fadd",
+  "code_head": "051ac7fc60d007f33382db71a8a7d6ad7ddc42f4",
   "owned_paths": [
     "continuance_judge109.py",
     "test_continuance109_judge.py",
@@ -35,7 +35,9 @@
     "continuance/public-revision-provenance111.json",
     "continuance/revision-provenance-source111.json",
     "singularity_public_ids111.py",
-    ".github/workflows/singularity-w3-natural.yml"
+    ".github/workflows/singularity-w3-natural.yml",
+    "singularity_sign_b111.py",
+    ".github/workflows/singularity-w3-b-verdict.yml"
   ],
   "owned_symbols": [
     "verify_candidate",
@@ -69,14 +71,14 @@
     "Singularity: reread exact Synchrony directive and new owner mandate; reconciled W1 rev11, W2 rev15, W3 rev14, W4 rev8. Normal signed fixture activation run46789255275 and dual signed delivery run46789713196 success confirmed via Actions; actual dual activation/B not observed. Repository private.",
     "Reusable external judge exact head7ed9a87: 24/24 structural/package and envelope tests passed run46793487642 job143161621268. Strengthened exact activation task and signing-receipt binding in a9fad58; run46793868755 passed.",
     "W1 actual dual A activated and installed worker B proposal frozen: run46793235963 artifact15562453822; freeze run46793575530 job143161931544 artifact15562039600. Downloaded frozen B, signed A, exact A Git bundle, matched archive and all envelope member digests. Actual B f89347b6bcbc1928b93e07c245a71bc25c6ddd91 from parent e0eb6b8. Independent replay run46793868764 underway.",
-    "Third natural typed-revision provenance public scope frozen at 18a4288 against exact W2 806aecb and three source blobs. Direct boolean/float aliases and mixed evidence list dedup require validation before coercion; valid duplicate/missing positive controls. Independent baseline CI pending; no replacement code or claim of natural joint repair yet."
+    "Third natural typed-revision provenance public scope frozen at 18a4288 against exact W2 806aecb and three source blobs. Direct boolean/float aliases and mixed evidence list dedup require validation before coercion; valid duplicate/missing positive controls. Independent baseline CI pending; no replacement code or claim of natural joint repair yet.",
+    "ACTUAL B INDEPENDENT PASS: run46793868764 job143162932027, exact frozen post-activation B f89347b6bcbc1928b93e07c245a71bc25c6ddd91 parent e0eb6b8 tree bc48f3e7bc32e48e84a993b817557f754a824e72. B public3/5->5/5, independent4/10->10/10, A5/5 preserved, 193+13 inherited, five artifact refusals; exact signed A parent and B bundle/plan reconstructed. Judge wall4.325965s excluding setup; B worker one attempt, elapsed0.822771s. Downloaded independent evidence15562368095 and all eight member digests checked. Separate fixture signature job created 051ac7f."
   ],
   "next": [
-    "Verify actual B hosted replay; issue separate fixture-only judge signature if accepted.",
-    "Verify natural baseline and notify W2; independently run matched causal memory vs cold synthetic cohort."
+    "Confirm exact B signature, publish to W4/W1. Confirm third public baseline. Independent matched memory experiment."
   ],
   "blockers": [
-    "Actual B independent run and third-family baseline pending; same-root A/B activation outside W3 authority."
+    "W4/W1 bounded same-root activation still pending; independent B judge signature job underway."
   ],
   "dependencies": [
     "W2 public discovery interface; W1 integration and exact combined source",
@@ -280,6 +282,18 @@
       "request": "Read W2 rev18. Public third-family natural cross-module revision-ID provenance contract frozen at exact W3 18a4288784fd484f7a8331ec71a8f8d4e267fadd, continuance/public-revision-provenance111.json, source provenance companion. Scope waypoints.py + task_memory.py, settings read-only; direct bool/float alias and mixed [valid int,alias] before dedup, reject without persisted checkpoint; valid duplicate integer and missing positive controls. Exact W2 baseline 806aecb, no repair code supplied. Wait independent baseline result before construction. Float lexemes 1.0 intentionally preserved. Need actual partial A/B failure and joint pass before calling two-file repair.",
       "dependency": "natural cross-file contract",
       "acknowledgement": "Read W2 rev18 stateful profile grammar"
+    },
+    {
+      "recipient": 1,
+      "request": "ACTUAL POST-ACTIVATION B independently passed: artifact15562368095 SHA256 c5617917c964f17b6c2b80c2dead4dbefe3363266be2bd1eb4206bac38d5d537, run46793868764 job143162932027, exact B f89347b6bcbc1928b93e07c245a71bc25c6ddd91 parent e0eb6b8 tree bc48f3e7bc32e48e84a993b817557f754a824e72. Manifest1747c5baaae3ce6728431adddfe51e5fa28731b7aec31308b0f436cf4b2e6294 bundle56101ef94c38f6ad044ef943f17af593b8dfbab71a5a52891661291daec01b09. Plan a8b63cb481b41792767d144c57244a06277e44c11104492d490fb28177027ccc. B7/15->15/15, A5/5 preserved, 193+13 regressions and five negatives. Reusable pinned judge exact a9fad58. Separate fixture judge signing pending. This B was genuinely generated from activated A; original release key erased, so same-root replay must be honest and any newly produced plan must get its own exact verification. No B activation claimed.",
+      "dependency": "consecutive controlled fixture activation",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 4,
+      "request": "ACTUAL POST-ACTIVATION B independently passed: artifact15562368095 SHA256 c5617917c964f17b6c2b80c2dead4dbefe3363266be2bd1eb4206bac38d5d537, run46793868764 job143162932027, exact B f89347b6bcbc1928b93e07c245a71bc25c6ddd91 parent e0eb6b8 tree bc48f3e7bc32e48e84a993b817557f754a824e72. Manifest1747c5baaae3ce6728431adddfe51e5fa28731b7aec31308b0f436cf4b2e6294 bundle56101ef94c38f6ad044ef943f17af593b8dfbab71a5a52891661291daec01b09. Plan a8b63cb481b41792767d144c57244a06277e44c11104492d490fb28177027ccc. B7/15->15/15, A5/5 preserved, 193+13 regressions and five negatives. Reusable pinned judge exact a9fad58. Separate fixture judge signing pending. This B was genuinely generated from activated A; original release key erased, so same-root replay must be honest and any newly produced plan must get its own exact verification. No B activation claimed.",
+      "dependency": "consecutive controlled fixture activation",
+      "acknowledgement": null
     }
   ],
   "tests": [
@@ -413,6 +427,14 @@
       "result": "passed",
       "count": 24,
       "scope": "strengthened task binding, actual B separate job"
+    },
+    {
+      "source": "a9fad58080a4ee707568c19b04b96a25d3eb0442",
+      "run": 46793868764,
+      "job": 143162932027,
+      "result": "passed",
+      "scope": "actual post-activation B: 15/15 behavior, A5/5 preserved, 193+13 inherited, five negatives; exact package and parent signature",
+      "wall_seconds": 4.325965
     }
   ],
   "artifacts": [
@@ -509,6 +531,20 @@
       "parent": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
       "plan_sha256": "a8b63cb481b41792767d144c57244a06277e44c11104492d490fb28177027ccc",
       "verified": "downloaded archive/member hashes; semantics pending"
+    },
+    {
+      "id": 15562368095,
+      "name": "w3-independent-singularity-b",
+      "archive_sha256": "c5617917c964f17b6c2b80c2dead4dbefe3363266be2bd1eb4206bac38d5d537",
+      "bytes": 68772,
+      "run": 46793868764,
+      "job": 143162932027,
+      "candidate": "f89347b6bcbc1928b93e07c245a71bc25c6ddd91",
+      "parent": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
+      "manifest_sha256": "1747c5baaae3ce6728431adddfe51e5fa28731b7aec31308b0f436cf4b2e6294",
+      "bundle_sha256": "56101ef94c38f6ad044ef943f17af593b8dfbab71a5a52891661291daec01b09",
+      "evidence_sha256": "a1f37d7ade6ca058ca6cda97d36d4438432f498187e3026ec0bb0b5741c2e010",
+      "plan_sha256": "a8b63cb481b41792767d144c57244a06277e44c11104492d490fb28177027ccc"
     }
   ],
   "metrics": [
@@ -543,12 +579,22 @@
       "baseline_passed": 7,
       "candidate_passed": 15,
       "total": 15
+    },
+    {
+      "name": "actual post-activation B behavioral",
+      "baseline_passed": 7,
+      "candidate_passed": 15,
+      "total": 15,
+      "worker_attempts": 1,
+      "worker_elapsed_seconds": 0.822771,
+      "judge_elapsed_seconds": 4.325965,
+      "A_preserved": 5
     }
   ],
   "handoff": {
     "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
-    "head": "18a4288784fd484f7a8331ec71a8f8d4e267fadd",
-    "tree": "7ef04b80386ad8a4d45adfd58de5116ded4572c3",
+    "head": "051ac7fc60d007f33382db71a8a7d6ad7ddc42f4",
+    "tree": "5aca8d6882a46edbb8ae150c748e47bfcd003b00",
     "paths": [
       "continuance_judge109.py",
       "test_continuance109_judge.py",
@@ -576,20 +622,24 @@
       "continuance/public-revision-provenance111.json",
       "continuance/revision-provenance-source111.json",
       "singularity_public_ids111.py",
-      ".github/workflows/singularity-w3-natural.yml"
+      ".github/workflows/singularity-w3-natural.yml",
+      "singularity_sign_b111.py",
+      ".github/workflows/singularity-w3-b-verdict.yml"
     ],
     "verified_candidate": "a7a4cbb4c75c93c1694fceac74d02a97316f38cc",
     "verified_package_artifact": 15560630213,
     "signed_behavior_artifact": 15559569118,
     "dual_independent_artifact": 15560143830,
     "pending_actual_dual": null,
-    "known_limit": "Actual B generated from activated A and frozen; independent verification pending. No consecutive activation yet.",
+    "known_limit": "Actual B independently accepted; fixture-only judge signature pending; no consecutive signed activation.",
     "verified_actual_dual": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
     "verified_actual_dual_package_artifact": 15561320522,
     "signed_actual_dual_behavior_artifact": 15561680285,
     "reusable_judge": "singularity_judge111.py",
-    "pending_post_activation_b": "f89347b6bcbc1928b93e07c245a71bc25c6ddd91",
-    "post_activation_b_run": 46793868764
+    "pending_post_activation_b": null,
+    "post_activation_b_run": 46793868764,
+    "verified_post_activation_b": "f89347b6bcbc1928b93e07c245a71bc25c6ddd91",
+    "verified_post_activation_b_artifact": 15562368095
   },
   "production_authorized": false
 }
