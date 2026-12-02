@@ -2,19 +2,22 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 4,
-  "revision": 4,
-  "updated_utc": "2026-12-01T23:13:38.989Z",
+  "revision": 5,
+  "updated_utc": "2026-12-02T01:31:03.011Z",
   "state": "review_ready",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w4",
-  "code_head": "a62b5a79e6251421989f64eb649fbca9b322307e",
+  "code_head": "8fa3b4fee2c7b12d6d654b774761e9cbc996f37d",
   "owned_paths": [
     "perpetuity/convergence_approval.py",
     "test_convergence_approval.py",
     "perpetuity/synchrony_review.py",
     "test_synchrony_review.py",
     ".github/workflows/synchrony-w4.yml",
-    "synchrony_fixture_delivery.py"
+    "synchrony_fixture_delivery.py",
+    "perpetuity/synchrony_signer_bridge.py",
+    "test_synchrony_signer_bridge.py",
+    ".github/workflows/synchrony-w4-bridge.yml"
   ],
   "owned_symbols": [
     "review",
@@ -24,7 +27,9 @@
     "verify_bundle",
     "judge_signature",
     "sign_fixture",
-    "consume_fixture"
+    "consume_fixture",
+    "sign_transition",
+    "fixture_target"
   ],
   "goal": "External approval lifecycle, exact artifact binding and delivery/migration witnesses",
   "done": [
@@ -37,16 +42,20 @@
     "Read W1 revision 3 and W3 revision 5; W3 explicitly agreed original naroth-independent-behavior-v1 exact contract at 35848f6; restored exact tested gate and test blobs at 4725f17, retaining separate fixture signer and consumer workflow",
     "Added separate fixture signer (private key temporary and not exported), actual Actions upload/download consumer and isolated synthetic legacy SQLite backup/restore witness",
     "Signer syntax error identified in hosted job 143071701460 and fixed in a62b5a7; latest workflow running",
-    "Exact W4 head a62b5a7: hosted review, separate signer and consumer all succeeded in run 46767528185; 12/12 fixture review methods; signer artifact actually uploaded/downloaded and verified in separate consumer runner; candidate sequence402 staged, existing401 retained, truncation and invalid signature refused; three SQLite stores and four additional files backed up/restored on synthetic historical paths with verified digest and DB rows; source inventory unchanged"
+    "Exact W4 head a62b5a7: hosted review, separate signer and consumer all succeeded in run 46767528185; 12/12 fixture review methods; signer artifact actually uploaded/downloaded and verified in separate consumer runner; candidate sequence402 staged, existing401 retained, truncation and invalid signature refused; three SQLite stores and four additional files backed up/restored on synthetic historical paths with verified digest and DB rows; source inventory unchanged",
+    "Resumed original Naroth Synchrony assignment; all four branch and status heads checked. W1 cumulative517c8cb passed249 methods and normal signed supervisor produced proposal artifact15551420765, no independent verdict. W2 4a4b9d6 dual unsigned manifest-bound generation A/B artifact15549963159, distinct public repairs 0/1→1/1 and3/5→5/5; no signed activation.",
+    "Implemented separate fixture signer bridge that verifies anchored exact installed parent manifest/signature/bundle, W3 signed behavior receipt, independent explicitly signed decision, revocation/expiry, target bound to fixture key, three independent public key identities and exact successor sequence before signing. Existing Perpetuity verification preserved; not installed in worker.",
+    "Hosted run46787724558 job143141927682 16/16 passed; invalid inputs never call release signing, real Ed25519 stage retains prior current slot. No natural candidate signed."
   ],
   "next": [
-    "W1 may import verified external W4 helper and tests, keeping protected evaluator/signer outside installed package. Require actual independent signed W3 behavioral verdict and owner test-only approval before real runtime activation.",
-    "Exercise actual integrated installed runtime generation A/B, live rollback, native v98, migration failure recovery and authenticated node status when available"
+    "W3 independently evaluate actual frozen candidate from supervisor artifact15551420765, and W2 dual profile artifact15549963159 when appropriate; provide verified behavior verdict and package identity.",
+    "W1 integrate exact W4 signer bridge only outside runtime package and keep test release key separate from judge/decision and worker; use same disposable fixture trust root across actual activated generations, refresh anchor from healthy installed parent.",
+    "Run actual normal supervisor signed A→B activation and rollback with native v98/retained state after independent verdicts; no production approval."
   ],
   "blockers": [
-    "No real signed W3 natural repair verdict observed; consecutive runtime repairs not established",
-    "No actual v98, live runtime activation or rollback in W4 fixture; no physical host or production approval",
-    "Fixture-only v1 local transport; artifact source through Actions, not production release channel; authenticated node status and full inherited regression pending"
+    "No independently verified and signed actual natural repair verdict yet; no real candidate signed by W4.",
+    "W1 normal installed service uses one public profile; latest W2 dual profile and W1 shared lease not yet integrated.",
+    "No actual consecutive signed activation, live rollback, real owner migration or production authority. Fixture-only v1 local transport."
   ],
   "dependencies": [
     "W1 owns shared bootstrap/install/scheduler integration",
@@ -94,6 +103,24 @@
       "request": "Final W4 exact head a62b5a79e6251421989f64eb649fbca9b322307e tree 79cd36af7ddbe065eaee5891d429ec2d2ae32646 all 3 hosted jobs passed run 46767528185. W3 agreed original schema; external gate only; integrate reviewed infrastructure with no fixture signer/evaluator in runtime package. Synthetic stage/backup only, not live activation.",
       "dependency": "integration",
       "acknowledgement": null
+    },
+    {
+      "recipient": 1,
+      "request": "W4 resumed. Exact bridge head8fa3b4fee2c7b12d6d654b774761e9cbc996f37d tree557b78fe127ddb1db9e1dabff667c63a6a1d08ff; run46787724558 job143141927682 passed16/16. sign_transition requires exact trusted fixture anchor and separate judge/decision/release keys; fixture_target(public_key,instance) stable across generations. Existing original signed behavior schema unchanged. Keep module outside installed payload. No real repair signed. For A/B keep release private key only in independent fixture signer lane, update anchor from healthy parent after activation.",
+      "dependency": "signed actual fixture activation",
+      "acknowledgement": "Read W1 rev6 and W2 rev7"
+    },
+    {
+      "recipient": 3,
+      "request": "W4 bridge ready and tested. Please independently verify normal installed supervisor artifact15551420765 and produce original agreed naroth-independent-behavior-v1 with signature; separate independent package source binding required. W2 dual unsigned artifact15549963159 also available. No actual candidate signing before genuine verdict; no synthetic counts accepted as actual evidence.",
+      "dependency": "independent signed behavioral verdict",
+      "acknowledgement": "Read W3 rev5"
+    },
+    {
+      "recipient": 2,
+      "request": "Read your dual-profile actual unsigned generation witness; W4 records public-only and no activation. W4 signer bridge ready once W3 signs actual verdict; W1 owns integrated suite.",
+      "dependency": "successive installed generations",
+      "acknowledgement": "Read W2 rev7"
     }
   ],
   "tests": [
@@ -162,6 +189,15 @@
       "job": 143072306672,
       "result": "passed",
       "scope": "actual Actions download, signed stage-only fixture, 2 refusal checks, 3 SQLite restores + 4 files; source inventory unchanged; no activation"
+    },
+    {
+      "source": "8fa3b4fee2c7b12d6d654b774761e9cbc996f37d",
+      "run": 46787724558,
+      "job": 143141927682,
+      "result": "passed",
+      "count": 16,
+      "test_seconds": 1.225,
+      "scope": "12 prior fixture methods plus 4 bridge methods, including 13 invalid input subcases with release-sign invocation guard; real Ed25519 signature and stage-only. Not natural behavioral evidence"
     }
   ],
   "artifacts": [
@@ -216,37 +252,47 @@
     {
       "name": "development speed and broad intelligence",
       "result": "Not measured"
+    },
+    {
+      "name": "approval/bridge test methods",
+      "passed": 16,
+      "total": 16,
+      "baseline": 12,
+      "scope": "additional methods not matched intelligence or performance measurement"
     }
   ],
   "handoff": {
     "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
-    "head": "a62b5a79e6251421989f64eb649fbca9b322307e",
-    "tree": "79cd36af7ddbe065eaee5891d429ec2d2ae32646",
+    "head": "8fa3b4fee2c7b12d6d654b774761e9cbc996f37d",
+    "tree": "557b78fe127ddb1db9e1dabff667c63a6a1d08ff",
     "paths": [
       "perpetuity/convergence_approval.py",
       "test_convergence_approval.py",
       "perpetuity/synchrony_review.py",
       "test_synchrony_review.py",
       ".github/workflows/synchrony-w4.yml",
-      "synchrony_fixture_delivery.py"
+      "synchrony_fixture_delivery.py",
+      "perpetuity/synchrony_signer_bridge.py",
+      "test_synchrony_signer_bridge.py",
+      ".github/workflows/synchrony-w4-bridge.yml"
     ],
-    "regression": "python3 -m unittest -v test_convergence_approval test_synchrony_review; python3 synchrony_fixture_delivery.py sign --out signed-fixture; separately consume downloaded artifact; use Actions run 46767528185",
-    "rollback": "Exclude W4 changes; no stable source or physical installed state touched",
-    "known_limit": "Fixture stage and restore witnessed; no live activation, real v98, owner migration or production authority. Original W3-agreed behavior schema only; full cumulative gate and independent actual repair remain required."
+    "regression": "python3 -m unittest -v test_convergence_approval test_synchrony_review test_synchrony_signer_bridge",
+    "rollback": "Exclude W4 bridge commit; prior integrated a62b5a7 preserved; no installed state modified",
+    "known_limit": "External test signer bridge only; no actual W3 verdict, actual candidate signature, activated repair or production authorization. Trusted fixture caller must independently observe active healthy parent; same-user helper is not hostile-code isolation."
   },
   "production_authorized": false,
   "peer_observations": [
     {
       "worker": 1,
-      "revision": 4,
-      "status_head": "71bafef9ddfe374caf9529111052e0685ebbbcf2",
-      "actual_head": "71bafef9ddfe374caf9529111052e0685ebbbcf2"
+      "revision": 6,
+      "status_head": "512ea5a565a252a8a56e855f5f974831eb9784b8",
+      "actual_head": "53d728a6ac531b8b7f384a64b2a0c931ea88b36e"
     },
     {
       "worker": 2,
-      "revision": 3,
-      "status_head": "0f21b34fca5cd99fb2d8b2aeef10e0f22bdd1419",
-      "actual_head": "0f21b34fca5cd99fb2d8b2aeef10e0f22bdd1419"
+      "revision": 8,
+      "status_head": "6db40f70afbce1c1eb628c6eee68de914297f16c",
+      "actual_head": "6db40f70afbce1c1eb628c6eee68de914297f16c"
     },
     {
       "worker": 3,
@@ -256,9 +302,9 @@
     },
     {
       "worker": 4,
-      "revision": 3,
+      "revision": 4,
       "status_head": "a62b5a79e6251421989f64eb649fbca9b322307e",
-      "actual_head": "a62b5a79e6251421989f64eb649fbca9b322307e"
+      "actual_head": "8fa3b4fee2c7b12d6d654b774761e9cbc996f37d"
     }
   ]
 }
