@@ -1,0 +1,27 @@
+name: Singularity W3 independent matched memory
+on:
+  push:
+    branches: ['swarm/naroth-convergence-01/w3']
+    paths: ['singularity_memory_eval111.py','.github/workflows/singularity-w3-memory.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Evaluate exact W2 engine on independently frozen matched synthetic cohort
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/w2" 62cce9523f595bdabcd3cd907dc76707e2d41ef6
+          docker pull python:3.12
+          python3 -B singularity_memory_eval111.py --engine "$RUNNER_TEMP/w2" --image "$(docker image inspect --format '{{.Id}}' python:3.12)" --out "$RUNNER_TEMP/evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: w3-independent-matched-memory
+          path: ${{ runner.temp }}/evidence/
+          if-no-files-found: warn
