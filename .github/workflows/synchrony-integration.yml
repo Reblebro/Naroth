@@ -27,8 +27,12 @@ jobs:
           git merge-base --is-ancestor a62b5a79e6251421989f64eb649fbca9b322307e HEAD
           git merge-base --is-ancestor 53d728a6ac531b8b7f384a64b2a0c931ea88b36e HEAD
           git merge-base --is-ancestor 4a4b9d69af99fe49c306571ad3b58b1501209d05 HEAD
+          git merge-base --is-ancestor a7d253d5e291b427c68b1e9bc1e3fbda3ac19945 HEAD
+          git merge-base --is-ancestor 6db40f70afbce1c1eb628c6eee68de914297f16c HEAD
+          git merge-base --is-ancestor 04780c0539ce136c36394596dba2e45ff5be169f HEAD
+          git merge-base --is-ancestor 8fa3b4fee2c7b12d6d654b774761e9cbc996f37d HEAD
       - name: Public lane tests
-        run: python3 -m unittest -v test_continuance109_control test_continuance110_discovery test_continuance109_judge test_continuance110_package test_convergence_approval test_synchrony_review
+        run: python3 -m unittest -v test_continuance109_control test_continuance110_discovery test_continuance109_judge test_continuance110_package test_convergence_approval test_synchrony_review test_synchrony_signer_bridge
       - name: Inherited networkless regression gates
         run: |
           docker pull python:3.12
@@ -76,7 +80,7 @@ jobs:
           path: ${{ runner.temp }}/evidence/
           if-no-files-found: warn
 
-  freeze-prior-supervisor:
+  freeze-dual-supervisor:
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
@@ -84,28 +88,28 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Recover immutable prior normal-supervisor evidence
+      - name: Recover immutable dual-profile supervisor evidence
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15551420765" > "$RUNNER_TEMP/artifact-meta.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15559349371" > "$RUNNER_TEMP/artifact-meta.json"
           python3 - "$RUNNER_TEMP/artifact-meta.json" <<'PY'
           import json,sys
           a=json.load(open(sys.argv[1]))
-          assert a["id"]==15551420765 and a["name"]=="synchrony-installed-service" and a["size_in_bytes"]==67132
-          assert a["digest"]=="sha256:1480bd1d647e29ff584b7620fc0084b17a746d6b1d4551d476c38d3b8090e3f4"
-          assert a["workflow_run"]["id"]==46768019504 and a["workflow_run"]["head_sha"]=="517c8cbae38ca4306ae06b872e703593d9b29d10"
+          assert a["id"]==15559349371 and a["name"]=="synchrony-installed-service" and a["size_in_bytes"]==68877
+          assert a["digest"]=="sha256:51ba0858777df1ef63d745dda013e34ff3c6f0bb3af163740ec0ef27aa38fd4a"
+          assert a["workflow_run"]["id"]==46787919644 and a["workflow_run"]["head_sha"]=="66ce8fe3658b68a3eb62f380fe92edb2b012d68f"
           assert not a["expired"]
           PY
-          gh run download 46768019504 --repo "$GITHUB_REPOSITORY" --name synchrony-installed-service --dir "$RUNNER_TEMP/prior-evidence"
+          gh run download 46787919644 --repo "$GITHUB_REPOSITORY" --name synchrony-installed-service --dir "$RUNNER_TEMP/prior-evidence"
           (cd "$RUNNER_TEMP/prior-evidence" && sha256sum -c SHA256SUMS)
-          git worktree add --detach "$RUNNER_TEMP/frozen-parent" 517c8cbae38ca4306ae06b872e703593d9b29d10
-          python3 -B continuance_freeze110.py --profile synchrony --repo "$RUNNER_TEMP/frozen-parent" --artifact "$RUNNER_TEMP/prior-evidence" --out "$RUNNER_TEMP/frozen" --parent 517c8cbae38ca4306ae06b872e703593d9b29d10 --plan-sha256 ebe7e53750ec8e98f9b718bc8c6338243346f03ae63aa6cc14a8067d67a780aa
+          git worktree add --detach "$RUNNER_TEMP/frozen-parent" 66ce8fe3658b68a3eb62f380fe92edb2b012d68f
+          python3 -B continuance_freeze110.py --profile synchrony-dual --repo "$RUNNER_TEMP/frozen-parent" --artifact "$RUNNER_TEMP/prior-evidence" --out "$RUNNER_TEMP/frozen" --parent 66ce8fe3658b68a3eb62f380fe92edb2b012d68f --plan-sha256 2b03d25b139b5a0115d6ed54b49609243116869cb043791083133b495782b28f
           (cd "$RUNNER_TEMP/frozen" && sha256sum *.json *.bundle *.patch *.zip > SHA256SUMS)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: synchrony-frozen-prior-candidate
+          name: synchrony-frozen-dual-candidate
           path: ${{ runner.temp }}/frozen/
           if-no-files-found: warn

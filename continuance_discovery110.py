@@ -291,34 +291,82 @@ def observe(root,image,rows,sources,changes=None):
         check_snapshot(root,sources)
         return dict(mask=mask,passed=sum(mask),total=len(rows),observed=x["observed"],sources={p:g.sha((work/p).read_bytes()) for p in sources},inputs=g.digest(rows),seconds=r["seconds"],image=image)
 
-def test_candidates(root,c,sources,baseline,allowed,image,observer,deadline,paused=lambda:False):
-    attempts=[]; selected=None
+def validate_observation(rows, obs):
+    need(type(obs) is dict and type(obs.get("observed")) is list and len(obs["observed"])==len(rows),"observation rows")
+    mask=[g.canonical(a)==g.canonical(r["expected"]) for a,r in zip(obs["observed"],rows)]
+    need(type(obs.get("mask")) is list and all(type(x) is bool for x in obs["mask"]) and obs["mask"]==mask
+         and type(obs.get("total")) is int and obs["total"]==len(rows)
+         and type(obs.get("passed")) is int and obs["passed"]==sum(mask),"observation receipt")
+    if "inputs" in obs:
+        need(obs["inputs"]==g.digest(rows),"observation input drift")
+    return mask
+
+def healthy_control(c,sources,baseline):
+    """Only observations that actually passed on this parent become controls.
+    A failing observation is neither a preserved invariant nor an answer.
+    """
+    mask=validate_observation(c["public"],baseline)
+    rows=[r for r,ok in zip(c["public"],mask) if ok]
+    if not rows:
+        return None
+    return dict(contract_sha256=g.digest(c),baseline_sha256=g.digest(baseline),
+                rows_sha256=g.digest(rows),rows=rows,sources=dict(sources))
+
+def test_candidates(root,c,sources,baseline,allowed,image,observer,deadline,paused=lambda:False,controls=()):
+    validate_observation(c["public"],baseline)
+    need(len(controls)<=3,"control profile bound")
+    for control in controls:
+        need(control["rows_sha256"]==g.digest(control["rows"]) and 1<=len(control["rows"])<=16,"control drift")
+        check_snapshot(root,control["sources"])
+    attempts=[]; selected=None; interrupted=False
     for ops in transactions(allowed)[:c["budget"]]:
-        # Each Forge call is independently bounded; caller must reserve enough.
         if paused() or time.monotonic() >= deadline:
-            break
+            interrupted=True;break
         changes=construct(root,c,sources,ops,allowed)
         obs=observer(root,image,c["public"],sources,changes)
-        need(obs["total"]==baseline["total"] and len(obs["mask"])==obs["total"] and obs["passed"]==sum(obs["mask"]),"candidate receipt")
+        validate_observation(c["public"],obs)
         improved=obs["passed"]==obs["total"] and obs["passed"]>baseline["passed"]
-        attempts.append(dict(operations=[o["id"] for o in ops],observation=obs,status="public-pass" if improved else "rejected"))
+        receipts=[];preserved=True
         if improved:
+            for control in controls:
+                # Only changed files in the declared dependency snapshot may
+                # be substituted. Never expand candidate write authority.
+                affected={p:s for p,s in changes.items() if p in control["sources"]}
+                if not affected:
+                    receipts.append(dict(contract_sha256=control["contract_sha256"],rows_sha256=control["rows_sha256"],baseline_sha256=control["baseline_sha256"],status="unchanged-declared-source",passed=len(control["rows"]),total=len(control["rows"])))
+                    continue
+                if paused() or time.monotonic()>=deadline:
+                    interrupted=True;preserved=False;break
+                control_obs=observer(root,image,control["rows"],control["sources"],affected)
+                validate_observation(control["rows"],control_obs)
+                good=control_obs["passed"]==control_obs["total"]
+                receipts.append(dict(contract_sha256=control["contract_sha256"],rows_sha256=control["rows_sha256"],baseline_sha256=control["baseline_sha256"],status="preserved" if good else "regressed",passed=control_obs["passed"],total=control_obs["total"],observation=control_obs))
+                preserved=preserved and good
+                if not good:
+                    break
+        accepted=improved and preserved
+        attempts.append(dict(operations=[o["id"] for o in ops],observation=obs,controls=receipts,status="public-pass" if accepted else "interrupted" if interrupted else "control-regression" if improved else "rejected"))
+        if accepted:
             selected=dict(operations=ops,changes=changes,preimages={p:sources[p] for p in changes},postimages={p:g.sha(s.encode()) for p,s in changes.items()},predicted_public="all public observations pass",rollback="discard disposable changes; installed source unchanged",scope=sorted(changes),production_authorized=False)
             if len(ops)==1:
                 selected.update(operation=ops[0],sha256=selected["postimages"][ops[0]["path"]])
             break
+        if interrupted:
+            break
     check_snapshot(root,sources)
-    return dict(attempts=attempts,selected=selected,status="public_candidate" if selected else "abstained",reason=("selected" if selected else "all_public_pass" if baseline["passed"]==baseline["total"] else "budget_or_no_passing_hypothesis"))
+    for control in controls:
+        check_snapshot(root,control["sources"])
+    return dict(attempts=attempts,selected=selected,status="public_candidate" if selected else "interrupted" if interrupted else "abstained",reason=("selected" if selected else "interrupted_before_complete" if interrupted else "all_public_pass" if baseline["passed"]==baseline["total"] else "budget_or_no_passing_hypothesis"),controls=[{k:v for k,v in control.items() if k!="rows"} for control in controls])
 
-def search(root,spec,base,image,observer=observe,seconds=75):
+def search(root,spec,base,image,observer=observe,seconds=75,controls=()):
     """Pure plan construction, never writes the source or authorizes delivery."""
     start=time.monotonic()
     c,sources=contract(root,spec,base)
     graph=g.graph(root,list(c["scope"]))
     baseline=observer(root,image,c["public"],sources)
-    need(baseline["total"]==len(c["public"]) and len(baseline["mask"])==baseline["total"] and baseline["passed"]==sum(baseline["mask"]),"baseline receipt")
+    validate_observation(c["public"],baseline)
     allowed=enumerate_ops(root,c,baseline) if baseline["passed"]<baseline["total"] else []
-    result=test_candidates(root,c,sources,baseline,allowed,image,observer,start+seconds)
+    result=test_candidates(root,c,sources,baseline,allowed,image,observer,start+seconds,controls=controls)
     return dict(contract=c,sources=sources,graph_sha256=g.digest(graph),graph_scope=graph["scope"],baseline=baseline,allowed=allowed,**result,attribution="deterministic typed construction; no native proposal",production_authorized=False,elapsed=round(time.monotonic()-start,6))
 
 def installed_specs(root,m):
@@ -369,7 +417,7 @@ def execute_installed(q,m,verify_manifest):
     specs,freeze=installed_specs(root,m)
     start=time.monotonic();deadline=start+75
     paused=lambda:(q.state/"pause").exists()
-    last=None;prior=[]
+    last=None;prior=[];baselines={}
     with (q.state/"development.lock").open("a") as lock,(q.state/"work.lock").open("a") as lease:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB);fcntl.flock(lease,fcntl.LOCK_SH|fcntl.LOCK_NB)
         with l.connect(q.state/"tasks.sqlite") as db:
@@ -392,6 +440,7 @@ def execute_installed(q,m,verify_manifest):
                     stage,n=attempt
                     if stage=="reproduced":
                         b=observe(root,q.image,c["public"],sources)
+                        validate_observation(c["public"],b)
                         result=dict(contract=c,baseline=b,sources=sources,public_freeze=freeze,observed_at=int(time.time()))
                     elif stage=="planned":
                         graph=g.graph(root,list(c["scope"]))
@@ -400,7 +449,26 @@ def execute_installed(q,m,verify_manifest):
                         b=ev["reproduced"]["baseline"]
                         result=dict(operations=enumerate_ops(root,c,b) if b["passed"]<b["total"] else [],attribution="deterministic typed alternatives")
                     elif stage=="tested":
-                        result=test_candidates(root,c,sources,ev["reproduced"]["baseline"],ev["proposed"]["operations"],q.image,observe,deadline-5,paused)
+                        # Freeze other public profiles' already healthy
+                        # behavior on this same installed parent. No hidden
+                        # inputs or independently accepted verdicts are used.
+                        controls=[]
+                        if ev["proposed"]["operations"]:
+                            for _,other,other_sources in specs:
+                                key=g.digest(other)
+                                if key==g.digest(c):
+                                    continue
+                                if paused() or time.monotonic()>=deadline-5:
+                                    return
+                                check_snapshot(root,other_sources)
+                                if key not in baselines:
+                                    baselines[key]=observe(root,q.image,other["public"],other_sources)
+                                control=healthy_control(other,other_sources,baselines[key])
+                                if control:
+                                    controls.append(control)
+                        result=test_candidates(root,c,sources,ev["reproduced"]["baseline"],ev["proposed"]["operations"],q.image,observe,deadline-5,paused,controls)
+                        if result["status"]=="interrupted":
+                            return
                     else:
                         topic="Continuance public development";dbpath=q.state/"waypoints.sqlite";topics.create(dbpath,topic)
                         body=g.canonical(dict(task=ident,base=m["commit"],public_freeze=freeze,evidence=g.digest(ev["reproduced"]),alternatives=g.digest(ev["proposed"]),outcome=g.digest(ev["tested"]),verification="public only; not independent acceptance"))
@@ -409,6 +477,7 @@ def execute_installed(q,m,verify_manifest):
                 _,phase,ev,chain=l.task(db,ident)
                 if phase!="awaiting_review":
                     return
+                baselines[g.digest(c)]=ev["reproduced"]["baseline"]
                 last=dict(format="continuance-plan-v1",source=m["commit"],tree=m["tree"],slot=root.name,manifest_sha256=g.sha((root/"manifest.json").read_bytes()),worker_sha256=g.sha((root/"continuance_worker108.py").read_bytes()),discovery_sha256=g.sha(Path(__file__).read_bytes()),public_freeze=freeze,pid=os.getpid(),task=ident,phase=phase,chain=chain,events=ev,prior_tasks=list(prior),elapsed=round(time.monotonic()-start,6),production_authorized=False)
                 if ev["tested"]["selected"]:
                     break

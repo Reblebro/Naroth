@@ -6,6 +6,21 @@ import io, stat, zipfile
 from continuance_judge109 import require, sha, git, blob, safe_path, Refused
 from perpetuity import verify as v
 
+def package_source(repo,parent,candidate,path):
+    """Permit only explicitly known unchanged executable source; ZIP is nonexec.
+    Candidate edit scope remains existing 100644 files, no mode changes allowed.
+    """
+    safe_path(path)
+    if path!="native.py":
+        return blob(repo,candidate,path)
+    a=git(repo,"ls-tree","-z",parent,"--",path)
+    b=git(repo,"ls-tree","-z",candidate,"--",path)
+    require(a==b and b.count(b"\0")==1,"native source changed")
+    meta,name=b[:-1].split(b"\t",1)
+    mode,kind,object_id=meta.split(b" ")
+    require(name==b"native.py" and mode in (b"100644",b"100755") and kind==b"blob","native source type")
+    return git(repo,"cat-file","blob",object_id.decode("ascii"))
+
 def verify_package(repo, identity, raw, bundle, expected_paths, generated, now):
     require(identity.get("format")=="naroth-independent-identity-v1" and
             identity.get("structural_verified") is True and
@@ -39,7 +54,7 @@ def verify_package(repo, identity, raw, bundle, expected_paths, generated, now):
                         stat.S_IFMT(mode) in (0,stat.S_IFREG) and
                         not mode&0o111 and i.file_size==meta["size"],"archive entry")
                 if name in expected_paths:
-                    expected=blob(repo,identity["candidate"],safe_path(expected_paths[name]))
+                    expected=package_source(repo,identity["parent"],identity["candidate"],expected_paths[name])
                 else:
                     expected=generated[name]
                 require(type(expected) is bytes and sha(expected)==meta["sha256"] and

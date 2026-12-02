@@ -1,0 +1,19 @@
+name: Synchrony W4 signer bridge
+on:
+  push:
+    branches: [swarm/naroth-convergence-01/w4]
+    paths:
+      - 'perpetuity/synchrony_signer_bridge.py'
+      - 'test_synchrony_signer_bridge.py'
+      - '.github/workflows/synchrony-w4-bridge.yml'
+permissions:
+  contents: read
+jobs:
+  bridge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v test_convergence_approval test_synchrony_review test_synchrony_signer_bridge

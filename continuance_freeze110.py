@@ -1,7 +1,7 @@
 """Freeze a supervisor-originated plan into an unsigned review package.
 Trusted external orchestration only. No signing, activation or behavioral verdict.
 """
-import argparse,sys,tempfile
+import argparse,subprocess,sys,tempfile
 from pathlib import Path
 import continuance_service108 as service
 import self_develop96 as d
@@ -42,18 +42,28 @@ def main():
         v.require(d.git(work,"diff","--name-only").splitlines()==sorted(scope) and not d.git(work,"diff","--summary"),"write set")
         patch=d.code.git(work,"diff","--binary","--",*sorted(scope))
         d.git(work,"add","--",*sorted(scope))
-        d.git(work,"-c","user.name=Naroth external review fixture","-c","user.email=review@invalid","commit","--no-gpg-sign","-m","Freeze exact installed worker proposal "+q.plan_sha256)
+        env=d.code.git_env()
+        stamp="@"+str(m["not_before"])+" +0000"
+        env.update(GIT_AUTHOR_DATE=stamp,GIT_COMMITTER_DATE=stamp)
+        subprocess.run(["git","-C",str(work),"-c","user.name=Naroth external review fixture","-c","user.email=review@invalid","-c","core.hooksPath=/dev/null","commit","--no-gpg-sign","-m","Freeze exact installed worker proposal "+q.plan_sha256],env=env,check=True,stdout=subprocess.DEVNULL,timeout=30)
         cand=d.oid(work);ct=d.git(work,"rev-parse","HEAD^{tree}")
         frozen=dict(parent=base,parent_tree=tree,candidate=cand,candidate_tree=ct,scope=selected["preimages"],patch_sha256=v.sha(patch),plan_sha256=q.plan_sha256)
         identity=judge.verify_candidate(work,frozen,patch,plan_bytes)
         mraw,mbundle=service.payload(work,402,m["not_before"],q.profile)
         generated={"dependency-lock.json":v.canon(dict(python_abi=sys.implementation.cache_tag,torch="2.6.0+cpu"))}
-        receipt=package.verify_package(work,identity,mraw,mbundle,service.payload_paths(q.profile),generated,m["not_before"])
+        # Freeze structural evidence first, even when the independent package
+        # gate refuses a legacy source mode. It is never an approval.
         d.git(work,"branch","review/synchrony-frozen",cand)
         d.git(work,"bundle","create",str(q.out/"candidate.bundle"),"refs/heads/review/synchrony-frozen","^"+base)
         for name,content in (("manifest.json",mraw),("bundle.zip",mbundle),("candidate.patch",patch),("plan.json",plan_bytes)):
             (q.out/name).write_bytes(content)
-        v.record(q.out/"freeze.json",frozen);v.record(q.out/"identity.json",identity);v.record(q.out/"package.json",receipt)
+        v.record(q.out/"freeze.json",frozen);v.record(q.out/"identity.json",identity)
+        try:
+            receipt=package.verify_package(work,identity,mraw,mbundle,service.payload_paths(q.profile),generated,m["not_before"])
+        except Exception as exc:
+            v.record(q.out/"package-rejection.json",dict(format="naroth-package-rejection-v1",parent=base,commit=cand,tree=ct,reason=str(exc),package_verified=False,semantic_verified=False,production_authorized=False))
+            raise
+        v.record(q.out/"package.json",receipt)
         print("SYNCHRONY_FROZEN",v.canon(dict(receipt,git_bundle_sha256=v.sha((q.out/"candidate.bundle").read_bytes()))).decode(),flush=True)
     v.require(d.oid(q.repo)==base and d.clean(q.repo),"source unchanged")
 if __name__=="__main__":main()
