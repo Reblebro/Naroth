@@ -1,0 +1,16 @@
+name: Synchrony W4 authenticated status contract
+on:
+  push:
+    branches: [swarm/naroth-convergence-01/w4]
+    paths: ['perpetuity/synchrony_node_status.py', 'test_synchrony_node_status.py', '.github/workflows/synchrony-w4-node.yml']
+permissions:
+  contents: read
+jobs:
+  status:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v test_synchrony_node_status

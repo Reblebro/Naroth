@@ -1,0 +1,45 @@
+name: Synchrony W4 exact normal fixture delivery
+on:
+  push:
+    branches: [swarm/naroth-convergence-01/w4]
+    paths:
+      - 'synchrony_normal_fixture110.py'
+      - '.github/workflows/synchrony-w4-normal.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  fixture-signer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: synchrony-installed-service
+          run-id: 46768019504
+          github-token: ${{ github.token }}
+          path: initial
+      - uses: actions/download-artifact@v4
+        with:
+          name: w3-independent-normal
+          run-id: 46788155860
+          github-token: ${{ github.token }}
+          path: candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: w3-signed-actual-fixture-verdict
+          run-id: 46788567884
+          github-token: ${{ github.token }}
+          path: judge
+      - name: Approve only the exact independently verified disposable fixture
+        run: |
+          python3 -B synchrony_normal_fixture110.py sign-isolated-fixture --initial initial --candidate candidate --judge judge --out delivery --judge-key-sha256 b5252dd91df20ca995b38e5980947e2e34dd344672d6927e990d149b52ec8fc0 --verdict-sha256 bc6bfdf6bd11b0cfea038449704f1e7933a54d06588da1d7005ea1a0e92713bb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: w4-signed-normal-fixture
+          path: delivery/
+          retention-days: 7
+          if-no-files-found: error

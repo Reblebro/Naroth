@@ -99,6 +99,30 @@ class Discovery(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"stale"):
                 d.search(root,SPEC,BASE,IMAGE,trusted_observer,controls=[control])
 
+    def test_observed_cross_module_helper_scope(self):
+        # Synthetic trace contract test only; actual trace is exercised by
+        # the hosted networkless runtime witness. A direct public call into
+        # a helper may expand editable scope, but a read-only dependency may not.
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/"waypoints.py").write_text("import topics\ndef query_terms(n):\n    return topics.bound(n)\n")
+            (root/"topics.py").write_text("def bound(n):\n    return n > 2\n")
+            spec=dict(SPEC,scope=["waypoints.py","topics.py"],dependencies=[],public=[dict(module="waypoints",api="query_terms",args=[2],expected=True)])
+            c,sources=d.contract(root,spec,BASE)
+            trace=dict(format=d.TRACE_FORMAT,paths=["topics.py","waypoints.py"],cases=[dict(functions=[[1,2],[0,1]],edges=[[1,2,0,1]],lines=[[1,2,3],[0,1,2]],errors=[],truncated=False)])
+            d.validate_trace(trace,c["public"],sources,root)
+            baseline=dict(mask=[False],passed=0,total=1,observed=[False],trace=trace)
+            self.assertEqual(d.dynamic_scope(root,c,baseline)["reachable"],[["topics.py","bound"]])
+            ops=d.enumerate_ops(root,c,baseline)
+            self.assertTrue(ops);self.assertEqual({x["path"] for x in ops},{"topics.py"})
+            self.assertTrue(all(d.operation_binding(root,c,baseline,o)["status"]=="executed-span" for o in ops))
+            read_only=dict(spec,scope=["waypoints.py"],dependencies=["topics.py"])
+            c,_=d.contract(root,read_only,BASE)
+            self.assertEqual(d.dynamic_scope(root,c,baseline)["reachable"],[])
+            self.assertEqual(d.enumerate_ops(root,c,baseline),[])
+            with self.assertRaisesRegex(ValueError,"trace"):
+                d.validate_trace(dict(trace,paths=["waypoints.py","topics.py"]),spec["public"],sources,root)
+
     def test_correct_source_abstains(self):
         spec=dict(SPEC,public=SPEC["public"][1:])
         out=d.search(ROOT,spec,BASE,IMAGE,trusted_observer)

@@ -1,0 +1,46 @@
+name: Singularity W3 natural revision provenance baseline
+on:
+  push:
+    branches: ['swarm/naroth-convergence-01/w3']
+    paths: ['continuance/public-revision-provenance111.json','continuance/revision-provenance-source111.json','singularity_public_ids111.py','.github/workflows/singularity-w3-natural.yml']
+permissions:
+  contents: read
+jobs:
+  natural-baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Exact natural-source baseline in networkless sandbox
+        run: |
+          set -eu
+          mkdir "$RUNNER_TEMP/source" "$RUNNER_TEMP/checks"
+          for path in waypoints.py task_memory.py settings.py; do git show 806aecb0bc884278623c3ed2e0b28871fbfba940:"$path" > "$RUNNER_TEMP/source/$path"; done
+          test "$(git hash-object "$RUNNER_TEMP/source/waypoints.py")" = 70194aa65a48910d7d191829f0cbe8fbbf03015f
+          test "$(git hash-object "$RUNNER_TEMP/source/task_memory.py")" = 6bde77b2d7b0e4bb3de791ef5293860f96306013
+          test "$(git hash-object "$RUNNER_TEMP/source/settings.py")" = fb5a676423caa7fdc41875a9706e51847bc289dc
+          cp singularity_public_ids111.py "$RUNNER_TEMP/checks/probe.py"
+          cp continuance/public-revision-provenance111.json "$RUNNER_TEMP/checks/public.json"
+          docker pull python:3.12
+          image="$(docker image inspect --format '{{.Id}}' python:3.12)"
+          echo "W3_NATURAL_IMAGE $image"
+          docker run --rm --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 64 --memory 256m --memory-swap 256m --cpus 1 --user 65534:65534 --ipc none --tmpfs /tmp:rw,noexec,nosuid,nodev,size=32m --mount "type=bind,source=$RUNNER_TEMP/source,target=/work,readonly" --mount "type=bind,source=$RUNNER_TEMP/checks,target=/checks,readonly" "$image" timeout -k 2s 30s python -I -B /checks/probe.py
+      - name: Confirm frozen public scenario compatibility without construction
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/w2" 806aecb0bc884278623c3ed2e0b28871fbfba940
+          cp "$GITHUB_WORKSPACE/continuance/public-revision-provenance111.json" "$RUNNER_TEMP/public.json"
+          cd "$RUNNER_TEMP/w2"
+          IMAGE="$(docker image inspect --format '{{.Id}}' python:3.12)" SPEC="$RUNNER_TEMP/public.json" python3 -B - <<'PY'
+          import json,os
+          from pathlib import Path
+          import continuance_discovery110 as d
+          root=Path.cwd()
+          spec=json.loads(Path(os.environ["SPEC"]).read_text())
+          c,sources=d.contract(root,spec,"806aecb0bc884278623c3ed2e0b28871fbfba940")
+          b=d.observe(root,os.environ["IMAGE"],c["public"],sources)
+          assert b["mask"]==[False,False,True,True],b["mask"]
+          print("W3_SCENARIO_COMPAT "+json.dumps(dict(mask=b["mask"],passed=b["passed"],total=b["total"],contract_sha256=d.g.digest(c),source_digests=sources)),flush=True)
+          PY

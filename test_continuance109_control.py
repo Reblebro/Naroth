@@ -22,8 +22,8 @@ class AdmissionTests(unittest.TestCase):
         self.stop=Mock(side_effect=lambda:setattr(self.d,"proc",None))
         self.d.stop=self.stop
         self.d.status=Mock(side_effect=lambda phase,**kw:dict(phase=phase,**kw))
-    def tick(self,p,health):
-        with patch.object(c,"policy",return_value=p):
+    def tick(self,p,health,block=None):
+        with patch.object(c,"policy",return_value=p),patch.object(c,"health_block",return_value=block):
             return self.d._tick(health)
     def test_changed_policy(self):
         self.assertEqual(self.tick(dict(self.p,daily_seconds=120),self.health)["reason"],"policy_changed")
@@ -46,6 +46,13 @@ class AdmissionTests(unittest.TestCase):
         self.d.started-=121
         self.assertEqual(self.tick(self.p,self.health)["reason"],"session_expired")
         self.stop.assert_called_once()
+    def test_active_resource_preemption(self):
+        for reason in ("disk_headroom","interactive_load","battery","power_unknown","inference_pending"):
+            with self.subTest(reason=reason):
+                self.d.proc=Mock();self.d.proc.poll.return_value=None;self.stop.reset_mock()
+                r=self.tick(self.p,self.health,reason)
+                self.assertEqual((r["phase"],r["reason"]),("deferred",reason))
+                self.stop.assert_called_once()
     def test_unchanged(self):
         self.assertEqual(self.tick(self.p,self.health)["phase"],"running")
         self.stop.assert_not_called()

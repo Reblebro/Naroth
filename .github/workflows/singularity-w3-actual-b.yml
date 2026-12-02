@@ -1,0 +1,59 @@
+name: Singularity W3 actual post-activation B
+on:
+  push:
+    branches: ['swarm/naroth-convergence-01/w3']
+    paths: ['.github/workflows/singularity-w3-actual-b.yml','continuance/singularity-actual-b-envelope111.json']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  judge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: singularity-frozen-actual-b
+          run-id: 46793575530
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/b
+      - uses: actions/download-artifact@v4
+        with:
+          name: w4-signed-dual-fixture
+          run-id: 46789713196
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/signed-a
+      - uses: actions/download-artifact@v4
+        with:
+          name: synchrony-frozen-dual-candidate
+          run-id: 46788452902
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/git-a
+      - name: Assemble exact immutable candidate packet
+        run: |
+          set -eu
+          mkdir "$RUNNER_TEMP/packet"
+          for n in freeze.json identity.json package.json candidate.patch candidate.bundle plan.json manifest.json bundle.zip parent-manifest.json activation.json; do cp "$RUNNER_TEMP/b/$n" "$RUNNER_TEMP/packet/$n"; done
+          cmp "$RUNNER_TEMP/signed-a/manifest.json" "$RUNNER_TEMP/packet/parent-manifest.json"
+          cp "$RUNNER_TEMP/signed-a/bundle.zip" "$RUNNER_TEMP/packet/parent-bundle.zip"
+          cp "$RUNNER_TEMP/signed-a/signature.bin" "$RUNNER_TEMP/packet/parent.sig"
+          cp "$RUNNER_TEMP/signed-a/release.pub" "$RUNNER_TEMP/packet/release.pub"
+          echo "16032ef25253ef4d4c8bae5bc768a7b38f303b988f12965dd2f0adf0f34b0dc4  $RUNNER_TEMP/git-a/candidate.bundle" | sha256sum -c
+          git bundle verify "$RUNNER_TEMP/git-a/candidate.bundle"
+          test "$(git bundle list-heads "$RUNNER_TEMP/git-a/candidate.bundle")" = "e0eb6b8674dc4c32ba688034a43d99e783d7ecca refs/heads/review/synchrony-frozen"
+          git fetch --no-tags "$RUNNER_TEMP/git-a/candidate.bundle" refs/heads/review/synchrony-frozen
+          test "$(git rev-parse FETCH_HEAD)" = e0eb6b8674dc4c32ba688034a43d99e783d7ecca
+      - name: Independently review exact installed-origin B
+        run: |
+          docker pull python:3.12
+          python3 -B singularity_judge111.py --repo "$GITHUB_WORKSPACE" --artifact "$RUNNER_TEMP/packet" --envelope continuance/singularity-actual-b-envelope111.json --envelope-sha256 51ed598260051c9e3af68c459e20ddd12808c27b452ad997c42d91c497afd967 --image "$(docker image inspect --format '{{.Id}}' python:3.12)" --out "$RUNNER_TEMP/review"
+          for n in manifest.json bundle.zip candidate.bundle candidate.patch plan.json; do cp "$RUNNER_TEMP/packet/$n" "$RUNNER_TEMP/review/$n"; done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: w3-independent-singularity-b
+          path: ${{ runner.temp }}/review/
+          if-no-files-found: error

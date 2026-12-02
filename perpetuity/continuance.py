@@ -91,7 +91,10 @@ class Development:
             if self.proc.poll() is None:
                 if time.monotonic()-self.started>=self.duration:
                     self.stop();return self.status("deferred",reason="session_expired")
-                else:return self.status("running",slot=self.name,pid=self.proc.pid,reserved_seconds=book["reserved"])
+                block=health_block(self.state,p)
+                if block:
+                    self.stop();return self.status("deferred",reason=block,reserved_seconds=book["reserved"])
+                return self.status("running",slot=self.name,pid=self.proc.pid,reserved_seconds=book["reserved"])
             else:self.proc=None
         if not health or not health.get("ready") or (self.root/"pending.json").exists():return self.status("deferred",reason="runtime_not_ready")
         name=v.pointer(self.root,"current");slot,m=v.installed(self.root,name,self.key)

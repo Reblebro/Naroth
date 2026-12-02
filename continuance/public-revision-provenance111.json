@@ -1,0 +1,462 @@
+{
+  "format": "naroth-public-discovery-v1",
+  "goal": "Preserve exact positive integer revision identity across direct Waypoint retrieval and durable task evidence. Reject boolean and floating aliases before SQLite coercion or evidence deduplication; rejected saves must leave no checkpoint. Preserve valid integer lookup, idempotent duplicate integer evidence and missing-positive-ID refusal.",
+  "scope": [
+    "waypoints.py",
+    "task_memory.py"
+  ],
+  "dependencies": [
+    "settings.py"
+  ],
+  "attempts": 8,
+  "public": [
+    {
+      "module": "waypoints",
+      "api": "revision",
+      "profile": "waypoint-task-scenario-v1",
+      "args": [
+        {
+          "dirs": [],
+          "files": {
+            "project/source.py": "alpha = 7\n"
+          },
+          "steps": [
+            {
+              "module": "waypoints",
+              "api": "index",
+              "args": [
+                {
+                  "path": "index.db"
+                },
+                {
+                  "path": "project"
+                }
+              ]
+            },
+            {
+              "module": "waypoints",
+              "api": "revision",
+              "args": [
+                {
+                  "path": "index.db"
+                },
+                true
+              ]
+            },
+            {
+              "module": "waypoints",
+              "api": "revision",
+              "args": [
+                {
+                  "path": "index.db"
+                },
+                1.0
+              ]
+            },
+            {
+              "module": "waypoints",
+              "api": "revision",
+              "args": [
+                {
+                  "path": "index.db"
+                },
+                1
+              ]
+            },
+            {
+              "module": "waypoints",
+              "api": "revision",
+              "args": [
+                {
+                  "path": "index.db"
+                },
+                99
+              ]
+            }
+          ],
+          "result": [
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3,
+              "body"
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "error": "ValueError"
+        },
+        {
+          "error": "ValueError"
+        },
+        "alpha = 7\n",
+        {
+          "error": "KeyError"
+        }
+      ]
+    },
+    {
+      "module": "task_memory",
+      "api": "save",
+      "profile": "waypoint-task-scenario-v1",
+      "args": [
+        {
+          "dirs": [],
+          "files": {
+            "project/source.py": "alpha = 7\n"
+          },
+          "steps": [
+            {
+              "module": "waypoints",
+              "api": "index",
+              "args": [
+                {
+                  "path": "index.db"
+                },
+                {
+                  "path": "project"
+                }
+              ]
+            },
+            {
+              "module": "task_memory",
+              "api": "create",
+              "args": [
+                {
+                  "path": "tasks.db"
+                },
+                {
+                  "path": "project"
+                },
+                "Evidence validation",
+                "Preserve exact source references"
+              ]
+            },
+            {
+              "module": "task_memory",
+              "api": "save",
+              "args": [
+                {
+                  "path": "tasks.db"
+                },
+                {
+                  "path": "index.db"
+                },
+                {
+                  "ref": [
+                    1
+                  ]
+                },
+                "Record",
+                "Continue",
+                [
+                  1,
+                  true
+                ]
+              ]
+            },
+            {
+              "module": "task_memory",
+              "api": "save",
+              "args": [
+                {
+                  "path": "tasks.db"
+                },
+                {
+                  "path": "index.db"
+                },
+                {
+                  "ref": [
+                    1
+                  ]
+                },
+                "Record",
+                "Continue",
+                [
+                  1,
+                  1.0
+                ]
+              ]
+            },
+            {
+              "module": "task_memory",
+              "api": "show",
+              "args": [
+                {
+                  "path": "tasks.db"
+                },
+                {
+                  "path": "index.db"
+                },
+                {
+                  "ref": [
+                    1
+                  ]
+                }
+              ]
+            }
+          ],
+          "result": [
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4,
+              "checkpoints"
+            ]
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "error": "ValueError"
+        },
+        {
+          "error": "ValueError"
+        },
+        []
+      ]
+    },
+    {
+      "module": "task_memory",
+      "api": "save",
+      "profile": "waypoint-task-scenario-v1",
+      "args": [
+        {
+          "dirs": [],
+          "files": {
+            "project/source.py": "alpha = 7\n"
+          },
+          "steps": [
+            {
+              "module": "waypoints",
+              "api": "index",
+              "args": [
+                {
+                  "path": "index.db"
+                },
+                {
+                  "path": "project"
+                }
+              ]
+            },
+            {
+              "module": "task_memory",
+              "api": "create",
+              "args": [
+                {
+                  "path": "tasks.db"
+                },
+                {
+                  "path": "project"
+                },
+                "Evidence validation",
+                "Preserve exact source references"
+              ]
+            },
+            {
+              "module": "task_memory",
+              "api": "save",
+              "args": [
+                {
+                  "path": "tasks.db"
+                },
+                {
+                  "path": "index.db"
+                },
+                {
+                  "ref": [
+                    1
+                  ]
+                },
+                "Record",
+                "Continue",
+                [
+                  1,
+                  1
+                ]
+              ]
+            },
+            {
+              "module": "task_memory",
+              "api": "save",
+              "args": [
+                {
+                  "path": "tasks.db"
+                },
+                {
+                  "path": "index.db"
+                },
+                {
+                  "ref": [
+                    1
+                  ]
+                },
+                "Record",
+                "Continue",
+                [
+                  1
+                ]
+              ]
+            },
+            {
+              "module": "task_memory",
+              "api": "show",
+              "args": [
+                {
+                  "path": "tasks.db"
+                },
+                {
+                  "path": "index.db"
+                },
+                {
+                  "ref": [
+                    1
+                  ]
+                }
+              ]
+            }
+          ],
+          "result": [
+            [
+              2
+            ],
+            [
+              3
+            ],
+            [
+              4,
+              "checkpoints",
+              0,
+              "evidence",
+              0,
+              "revision"
+            ],
+            [
+              4,
+              "checkpoints",
+              0,
+              "evidence",
+              0,
+              "indexed_status"
+            ]
+          ]
+        }
+      ],
+      "expected": [
+        1,
+        1,
+        1,
+        "same_content"
+      ]
+    },
+    {
+      "module": "task_memory",
+      "api": "save",
+      "profile": "waypoint-task-scenario-v1",
+      "args": [
+        {
+          "dirs": [],
+          "files": {
+            "project/source.py": "alpha = 7\n"
+          },
+          "steps": [
+            {
+              "module": "waypoints",
+              "api": "index",
+              "args": [
+                {
+                  "path": "index.db"
+                },
+                {
+                  "path": "project"
+                }
+              ]
+            },
+            {
+              "module": "task_memory",
+              "api": "create",
+              "args": [
+                {
+                  "path": "tasks.db"
+                },
+                {
+                  "path": "project"
+                },
+                "Evidence validation",
+                "Preserve exact source references"
+              ]
+            },
+            {
+              "module": "task_memory",
+              "api": "save",
+              "args": [
+                {
+                  "path": "tasks.db"
+                },
+                {
+                  "path": "index.db"
+                },
+                {
+                  "ref": [
+                    1
+                  ]
+                },
+                "Record",
+                "Continue",
+                [
+                  1,
+                  99
+                ]
+              ]
+            },
+            {
+              "module": "task_memory",
+              "api": "show",
+              "args": [
+                {
+                  "path": "tasks.db"
+                },
+                {
+                  "path": "index.db"
+                },
+                {
+                  "ref": [
+                    1
+                  ]
+                }
+              ]
+            }
+          ],
+          "result": [
+            [
+              2
+            ],
+            [
+              3,
+              "checkpoints"
+            ]
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "error": "KeyError"
+        },
+        []
+      ]
+    }
+  ]
+}

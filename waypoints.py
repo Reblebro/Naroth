@@ -49,7 +49,13 @@ def index_in_transaction(db,root):
     for p in files():
         rel=p.relative_to(root)
         if p.is_symlink() or not p.is_file() or (p.suffix.lower() not in EXT and p.name not in EXACT):continue
-        name=rel.as_posix();seen.add(name)
+        name=rel.as_posix()
+        try:
+            name.encode('utf-8')
+        except UnicodeError:
+            skipped += 1
+            continue
+        seen.add(name)
         try:
             if p.stat().st_size>256*1024:skipped+=1;unavailable.append(name);continue
             with p.open('rb') as f:raw=f.read(256*1024+1)
@@ -71,9 +77,10 @@ def index_in_transaction(db,root):
 
 def query_terms(query):
     """Bounded lexical queries; support identifier names expressed as adjacent words."""
-    raw=list(dict.fromkeys(re.findall(r'\w+',query.casefold(),flags=re.UNICODE)))[:16]
-    terms=[t for t in raw if len(t)<=128]
-    return list(dict.fromkeys(terms+[a+b for a,b in zip(terms,terms[1:]) if len(a+b)<=128]))
+    _naroth_ordered = list(re.findall('\\w+', query.casefold(), flags=re.UNICODE))
+    raw = list(dict.fromkeys(_naroth_ordered))[:16]
+    terms = [t for t in raw if len(t) <= 128]
+    return list(dict.fromkeys(terms + [a + b for a, b in zip(_naroth_ordered, _naroth_ordered[1:]) if a in terms if b in terms if len(a + b) <= 128]))
 
 def ranked_search(db,root,query,limit=5,distinct=False):
     """Prefer different source revisions before additional chunks from the same file.

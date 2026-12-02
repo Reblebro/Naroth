@@ -1,0 +1,75 @@
+name: Singularity freeze actual B
+on:
+  push:
+    branches: ['swarm/naroth-convergence-01/w1']
+    paths: ['.github/workflows/singularity-freeze.yml','singularity_freeze111.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  freeze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8e272ff6c10a71d5f75d2d3c51c7f188789383a4
+          persist-credentials: false
+          fetch-depth: 0
+          path: integrated
+      - name: Check frozen artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json,os,subprocess
+          pins=[(15562453822,46793235963,"75e443d6c7c4ad20dd1d344ac0974f79bc552c1623529c3c1678b7ef8bba7f0d"),(15559454321,46788452902,"d1b9c6fa1f9bfbc3c7206012420fd7537edf0d3dfee632b8749028ee1f9a0e95"),(15561531481,46789713196,"3314be161d59b9588d78263b9b6365a3beea8040d793c8a32218d17b435ee18d")]
+          for ident,run,digest in pins:
+              a=json.loads(subprocess.check_output(["gh","api",f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{ident}"]))
+              assert a["id"]==ident and a["workflow_run"]["id"]==run and a["digest"]=="sha256:"+digest and not a["expired"]
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 15562453822
+          run-id: 46793235963
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/activation
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 15559454321
+          run-id: 46788452902
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/frozen-a
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 15561531481
+          run-id: 46789713196
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/signed-a
+      - name: Reconstruct exact A Git identity and freeze actual B
+        run: |
+          set -euo pipefail
+          cd integrated
+          echo "16032ef25253ef4d4c8bae5bc768a7b38f303b988f12965dd2f0adf0f34b0dc4  $RUNNER_TEMP/frozen-a/candidate.bundle" | sha256sum -c
+          echo "b01428f36931b66564e69f9c87e66f1667b1cb5ca47a5bdcc713cbaa018765cb  $RUNNER_TEMP/signed-a/manifest.json" | sha256sum -c
+          echo "d60d0a0029c55607699b45fab29912d8ff1d524840245d732ce622937d207cfb  $RUNNER_TEMP/signed-a/bundle.zip" | sha256sum -c
+          git bundle verify "$RUNNER_TEMP/frozen-a/candidate.bundle"
+          git fetch --no-tags "$RUNNER_TEMP/frozen-a/candidate.bundle" refs/heads/review/synchrony-frozen
+          test "$(git rev-parse FETCH_HEAD)" = e0eb6b8674dc4c32ba688034a43d99e783d7ecca
+          git worktree add --detach "$RUNNER_TEMP/parent-a" FETCH_HEAD
+          cp ../singularity_freeze111.py .
+          plan_sha="$(sha256sum "$RUNNER_TEMP/activation/next-plan.json" | cut -d' ' -f1)"
+          python3 -B singularity_freeze111.py --repo "$RUNNER_TEMP/parent-a" --activation "$RUNNER_TEMP/activation" --parent-manifest "$RUNNER_TEMP/signed-a/manifest.json" --parent-bundle "$RUNNER_TEMP/signed-a/bundle.zip" --out "$RUNNER_TEMP/frozen-b" --parent e0eb6b8674dc4c32ba688034a43d99e783d7ecca --plan-sha256 "$plan_sha"
+          (cd "$RUNNER_TEMP/frozen-b" && sha256sum *.json *.patch *.bundle *.zip > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: singularity-frozen-actual-b
+          path: ${{ runner.temp }}/frozen-b/
+          if-no-files-found: warn

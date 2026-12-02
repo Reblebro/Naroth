@@ -2,6 +2,7 @@ name: Continuance 109 W3 public structural gate
 on:
   push:
     branches: ['swarm/naroth-convergence-01/w3']
+    paths: ['continuance_judge109.py','continuance_package110.py','test_continuance109_judge.py','test_continuance110_package.py','continuance_public110.py','continuance_adjacency110.py','continuance/public-diagnostic110.json','continuance/public-discovery110.json']
   workflow_dispatch:
 permissions:
   contents: read

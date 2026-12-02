@@ -1,4 +1,4 @@
-name: Synchrony cumulative review gate
+name: Singularity cumulative review gate
 on:
   push:
     branches: ['swarm/naroth-convergence-01/integration']
@@ -31,14 +31,30 @@ jobs:
           git merge-base --is-ancestor 6db40f70afbce1c1eb628c6eee68de914297f16c HEAD
           git merge-base --is-ancestor 04780c0539ce136c36394596dba2e45ff5be169f HEAD
           git merge-base --is-ancestor 8fa3b4fee2c7b12d6d654b774761e9cbc996f37d HEAD
+          git merge-base --is-ancestor 30d5db4247df6c388d07fcb4844ce2ded7804bf2 HEAD
+          git merge-base --is-ancestor 611cffd394a8d1b7375f5a5cb75727ce50cd3454 HEAD
+          git merge-base --is-ancestor 051ac7fc60d007f33382db71a8a7d6ad7ddc42f4 HEAD
+          git merge-base --is-ancestor 793070c9ef183e629a607a995cc8cb699d0c860b HEAD
+          test "$(git rev-parse HEAD:waypoints.py)" = ceca28961df7ab8b07346f33e02d56907d9798ce
       - name: Public lane tests
-        run: python3 -m unittest -v test_continuance109_control test_continuance110_discovery test_continuance109_judge test_continuance110_package test_convergence_approval test_synchrony_review test_synchrony_signer_bridge
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest -v test_continuance109_control test_continuance109_judge test_continuance110_package test_singularity_judge111 test_convergence_approval test_synchrony_review test_synchrony_signer_bridge test_synchrony_node_status
+          # The discovery experiments require their actual failing baseline, not
+          # a fabricated defect in the newly repaired cumulative runtime.
+          git worktree add --detach "$RUNNER_TEMP/discovery-baseline" HEAD
+          git show abbf57868a68b5f17503d8d499938df7a13c00cb:waypoints.py > "$RUNNER_TEMP/discovery-baseline/waypoints.py"
+          test "$(git hash-object "$RUNNER_TEMP/discovery-baseline/waypoints.py")" = 70194aa65a48910d7d191829f0cbe8fbbf03015f
+          (cd "$RUNNER_TEMP/discovery-baseline" && python3 -B -m unittest -v test_continuance110_discovery test_continuance110_memory test_continuance110_scenario test_continuance110_explore)
+          git worktree remove --force "$RUNNER_TEMP/discovery-baseline"
+          python3 -B -m py_compile singularity_live111.py singularity_freeze111.py
+          rm -f __pycache__/singularity_live111.*.pyc __pycache__/singularity_freeze111.*.pyc
       - name: Inherited networkless regression gates
         run: |
           docker pull python:3.12
           export NAROTH_TEST_IMAGE="$(docker image inspect --format '{{.Id}}' python:3.12)"
           python3 -B - <<'PY'
-          import json, os
+          import json, os, tempfile, shutil
           from pathlib import Path
           import selfdev_import97 as forge, autogenesis_worker104 as inherited
           image=os.environ["NAROTH_TEST_IMAGE"]
@@ -46,6 +62,16 @@ jobs:
           extra=inherited.extra_regression(Path.cwd(),image)
           print("SYNCHRONY_INHERITED",json.dumps(dict(counts=counts,crash=extra,image=image),sort_keys=True))
           assert sum(counts.values())>=193 and extra["count"]>=13
+          import continuance_replay110 as replay
+          from continuance_judge109 import blob
+          with tempfile.TemporaryDirectory() as t:
+              checks=Path(t);checks.chmod(0o755)
+              shutil.copyfile("continuance_independent110.py",checks/"probe.py")
+              for n,p in (("continuance_public110.py","continuance_public110.py"),("public-discovery110.json","continuance/public-discovery110.json")):
+                  (checks/n).write_bytes(blob(Path.cwd(),replay.W3,p))
+              observations=replay.independent(Path.cwd(),replay.oid(Path.cwd()),checks,image)
+              assert all(all(rows) for rows in observations.values())
+              print("SINGULARITY_REPAIR_PRESERVATION",json.dumps(observations,sort_keys=True))
           PY
 
   installed-service:
@@ -72,44 +98,53 @@ jobs:
           python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
           docker pull python:3.12
           python3 -B continuance_service108.py --profile synchrony-dual --repo "$GITHUB_WORKSPACE" --model "$RUNNER_TEMP/model.pt" --out "$RUNNER_TEMP/evidence" --image "$(docker image inspect --format '{{.Id}}' python:3.12)"
+          python3 - <<'PY'
+          import json,os
+          r=json.load(open(os.environ["RUNNER_TEMP"]+"/evidence/service.json"))
+          assert r["outcome"]=="abstained" and r["production_authorized"] is False
+          PY
           (cd "$RUNNER_TEMP/evidence" && sha256sum *.json *.zip > SHA256SUMS)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: synchrony-installed-service
+          name: singularity-cumulative-installed-service
           path: ${{ runner.temp }}/evidence/
           if-no-files-found: warn
 
-  freeze-dual-supervisor:
+  local-review-package:
+    needs: [combined, installed-service]
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Recover immutable dual-profile supervisor evidence
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Build exact unsigned local review candidate
         run: |
-          set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15559349371" > "$RUNNER_TEMP/artifact-meta.json"
-          python3 - "$RUNNER_TEMP/artifact-meta.json" <<'PY'
-          import json,sys
-          a=json.load(open(sys.argv[1]))
-          assert a["id"]==15559349371 and a["name"]=="synchrony-installed-service" and a["size_in_bytes"]==68877
-          assert a["digest"]=="sha256:51ba0858777df1ef63d745dda013e34ff3c6f0bb3af163740ec0ef27aa38fd4a"
-          assert a["workflow_run"]["id"]==46787919644 and a["workflow_run"]["head_sha"]=="66ce8fe3658b68a3eb62f380fe92edb2b012d68f"
-          assert not a["expired"]
+          python3 -B - <<'PY'
+          import os,sys,zipfile,subprocess
+          from pathlib import Path
+          import continuance_service108 as service
+          from perpetuity import verify as v
+          root=Path.cwd();out=Path(os.environ["RUNNER_TEMP"])/"local-review";out.mkdir()
+          epoch=int(subprocess.check_output(["git","show","-s","--format=%ct","HEAD"]))
+          raw,bundle=service.payload(root,404,epoch,"synchrony-dual")
+          assert (raw,bundle)==service.payload(root,404,epoch,"synchrony-dual")
+          m=v.parse(raw)
+          assert m["files"]["waypoints.py"]["sha256"]=="c36e1e1c446be3e8d6046df480bca0858d3456866d3452fb608fd4b679b9c0ee"
+          (out/"manifest.json").write_bytes(raw);(out/"bundle.zip").write_bytes(bundle)
+          control=("install_review.py","bootstrap.py","verify.py","client.py","task_queue.py","node_status.py","inventory.py","continuance.py")
+          files={"control/"+p:(root/"perpetuity"/p).read_bytes() for p in control}
+          with zipfile.ZipFile(out/"control-review.zip","w",compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+              for name,data in sorted(files.items()):
+                  info=zipfile.ZipInfo(name,(2026,1,1,0,0,0));info.external_attr=0o100600<<16;info.compress_type=zipfile.ZIP_DEFLATED;z.writestr(info,data)
+          v.record(out/"review.json",dict(format="naroth-local-deployment-review-v1",commit=m["commit"],tree=m["tree"],manifest_sha256=v.sha(raw),bundle_sha256=v.sha(bundle),control_archive_sha256=v.sha((out/"control-review.zip").read_bytes()),control_files={k:v.sha(x) for k,x in files.items()},model_sha256=service.SHA,repair_lineage=["66ce8fe3658b68a3eb62f380fe92edb2b012d68f","e0eb6b8674dc4c32ba688034a43d99e783d7ecca","f89347b6bcbc1928b93e07c245a71bc25c6ddd91"],waypoints_sha256=m["files"]["waypoints.py"]["sha256"],independent_b_artifact=15562368095,source_artifact=15562039600,sequence=404,review_only=True,production_authorized=False,owner_activated=False,activation_ready=False,limits=["Unsigned review package, not a release or owner-approved migration.","Fixture sequence is not a production update sequence.","Exact dependency ABI and owner migration preflight still required.","Control files require independently authorized installation; preserve existing owner state and trust root."]))
+          print("SINGULARITY_LOCAL_REVIEW",v.canon(v.get(out/"review.json")).decode(),flush=True)
           PY
-          gh run download 46787919644 --repo "$GITHUB_REPOSITORY" --name synchrony-installed-service --dir "$RUNNER_TEMP/prior-evidence"
-          (cd "$RUNNER_TEMP/prior-evidence" && sha256sum -c SHA256SUMS)
-          git worktree add --detach "$RUNNER_TEMP/frozen-parent" 66ce8fe3658b68a3eb62f380fe92edb2b012d68f
-          python3 -B continuance_freeze110.py --profile synchrony-dual --repo "$RUNNER_TEMP/frozen-parent" --artifact "$RUNNER_TEMP/prior-evidence" --out "$RUNNER_TEMP/frozen" --parent 66ce8fe3658b68a3eb62f380fe92edb2b012d68f --plan-sha256 2b03d25b139b5a0115d6ed54b49609243116869cb043791083133b495782b28f
-          (cd "$RUNNER_TEMP/frozen" && sha256sum *.json *.bundle *.patch *.zip > SHA256SUMS)
+          (cd "$RUNNER_TEMP/local-review" && sha256sum *.json *.zip > SHA256SUMS)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
         with:
-          name: synchrony-frozen-dual-candidate
-          path: ${{ runner.temp }}/frozen/
-          if-no-files-found: warn
+          name: singularity-local-review
+          path: ${{ runner.temp }}/local-review/
+          if-no-files-found: error

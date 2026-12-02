@@ -1,0 +1,38 @@
+name: Synchrony W3 exact dual supervisor candidate review
+on:
+  push:
+    branches: ['swarm/naroth-convergence-01/w3']
+    paths: ['continuance_dual_supervisor_review110.py','.github/workflows/synchrony-w3-dual-supervisor.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: synchrony-installed-service
+          run-id: 46787919644
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/initial
+      - uses: actions/download-artifact@v4
+        with:
+          name: synchrony-frozen-dual-candidate
+          run-id: 46788452902
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate
+      - name: Replay exact actual dual-profile candidate independently
+        run: |
+          docker pull python:3.12
+          python3 -B continuance_dual_supervisor_review110.py --repo "$GITHUB_WORKSPACE" --initial "$RUNNER_TEMP/initial" --artifact "$RUNNER_TEMP/candidate" --out "$RUNNER_TEMP/review" --image "$(docker image inspect --format '{{.Id}}' python:3.12)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: w3-independent-actual-dual
+          path: ${{ runner.temp }}/review/
+          if-no-files-found: error
