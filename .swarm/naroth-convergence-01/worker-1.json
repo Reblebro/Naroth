@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 1,
-  "revision": 15,
-  "updated_utc": "2026-12-02T02:25:59.244Z",
-  "state": "working",
+  "revision": 16,
+  "updated_utc": "2026-12-02T02:28:15.593Z",
+  "state": "review_ready",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w1",
   "code_head": "30d5db4247df6c388d07fcb4844ce2ded7804bf2",
@@ -38,17 +38,19 @@
     "P0 PASS: exact signed dual A e0eb6b8 activated, installed A generated new distinct B task 7bd179c2b68a8a051dbdf1a7a00138a5e1814d6f3d3f313b09bd25ca34ab56ad, retained state. Actual B frozen as f89347b6bcbc1928b93e07c245a71bc25c6ddd91 exact parent e0eb6b8, structural/package passes. Not yet behavior verified.",
     "Added external public-only runtime runner singularity_live111.py to keep one actual supervisor/owner fixture state through A→B under one pinned public root; includes exact W3 envelope and B freeze, external signed B receipt verification, third-cycle corrected-family abstention, restart/offline. Not yet live-tested.",
     "Actual B independent acceptance run46793868764 7/15→15/15, A5/5 preserved, 193+13 inherited and five negatives; independent B judge signature run46794342019 artifact15564260068. No B release signature or activation.",
-    "Cumulative integration c57042d3b148a4bc2e1a3499baa54c79f15591a9 tree98b2aa6eccc37b4daa2b8f18841b4ea6467176a9 imported exact W1 30d5db4, W2 611cffd, W3 051ac7f, W4 last green793070c. Byte-exact A then B worker postimage imported (genesis blob70194aa -> A ac7b8a63171915e4314a2b8b07abad27374b755a -> B ceca28961df7ab8b07346f33e02d56907d9798ce); original immutable A/B lineage retained separately. No rebase. Combined job143166234608 passed 59 current tests +17 historical baseline tests +193 core +13 crash +20 preservation cases; installed service/local review package pending."
+    "Cumulative integration c57042d3b148a4bc2e1a3499baa54c79f15591a9 tree98b2aa6eccc37b4daa2b8f18841b4ea6467176a9 imported exact W1 30d5db4, W2 611cffd, W3 051ac7f, W4 last green793070c. Byte-exact A then B worker postimage imported (genesis blob70194aa -> A ac7b8a63171915e4314a2b8b07abad27374b755a -> B ceca28961df7ab8b07346f33e02d56907d9798ce); original immutable A/B lineage retained separately. No rebase. Combined job143166234608 passed 59 current tests +17 historical baseline tests +193 core +13 crash +20 preservation cases; installed service/local review package pending.",
+    "All cumulative Singularity jobs green; 302 checks, actual corrected dual-profile runtime abstention/restart/pause/no duplicate, verified reproducible unsigned local review package. Downloaded ZIP and checked every nested SHA256 and inventory. Exact independently measured synthetic memory 18→6 attempts and 5.163975→2.349539 seconds; natural cross-file C public2/4→4/4 (each partial3/4) pending independent verdict."
   ],
   "next": [
-    "Observe exact integrated installed-service and unsigned review artifact",
-    "W4 fix controller test and orchestrate fresh same-root live A/B with W3 reusable judge; never substitute original B plan",
-    "Import later verified third natural cross-file work only after independent verification"
+    "W4 fix failed retained-key test and run separate bounded signer/judge/runtime chain using singularity_live111.py; independently judge actual new B, then activate same root",
+    "W3 independently verify frozen C and W1 integrate verified subsequent engine/profile only after evidence",
+    "Owner-approved migration with ABI/backup and independent authorization; no physical deployment yet"
   ],
   "blockers": [
-    "W4 same-root retained key controller test failed; new external signer coordination not yet verified",
-    "No actual B release signature or activation; original release private key erased",
-    "Physical deployment not authorized; systemd boot and global shared accounting not established"
+    "W4 retained-key controller test remains failed at f57e2f0; status rev8 stale; no same-root second activation",
+    "Actual B independently judge-signed but no B release signature/activation; earlier A private key destroyed",
+    "Third natural cross-file candidate public pass only; not activated B origin or independently accepted",
+    "Physical deployment, systemd boot, full owner-wide daily accounting remain unverified"
   ],
   "dependencies": [
     "Worker 4: coordinate bootstrap and decision inbox before shared edits"
@@ -460,6 +462,33 @@
       "result": "passed",
       "scope": "76 lane +206 inherited +20 behavior preservation",
       "count": 302
+    },
+    {
+      "source": "c57042d3b148a4bc2e1a3499baa54c79f15591a9",
+      "run": 46794831962,
+      "job": 143166519826,
+      "result": "passed",
+      "artifact": 15562853006,
+      "archive_sha256": "2c70e59079136ea546aee65d4dd0105980a154cd27be1ee728ec4665d6324792",
+      "plan_sha256": "6f9e6de6d82d39c19d77f0d36df8116c5fd07686e73ca1babf03d4224067577c",
+      "scope": "Actual installed native v98 supervisor, corrected dual profiles abstained, no duplicate, pause/restart continuity; reconstructed fixture only."
+    },
+    {
+      "source": "c57042d3b148a4bc2e1a3499baa54c79f15591a9",
+      "tree": "98b2aa6eccc37b4daa2b8f18841b4ea6467176a9",
+      "run": 46794831962,
+      "job": 143167048737,
+      "result": "passed",
+      "artifact": 15564485153,
+      "archive_sha256": "b16ff5e56c9470577a6717568a7e70243067f80cb6f131fe8c35de707c6989e5",
+      "manifest_sha256": "a89e263c6f4fdc9a23572fe511d256f6bcba24d396d626551dd86d490610df6a",
+      "bundle_sha256": "f3cb9f32a9a8a590604706a20d3287b8d885be4bbff541dbed32cf01948429d5",
+      "control_archive_sha256": "72b7bed2fddc7f8782200fc3b5ac9b38b2315b9a17bf45155e3d23f253f3ae79",
+      "bytes": 92298,
+      "verified": "Downloaded archive and all inner hashes/inventories independently checked locally; 21 runtime and 8 control files",
+      "review_only": true,
+      "activation_ready": false,
+      "production_authorized": false
     }
   ],
   "artifacts": [
@@ -575,6 +604,64 @@
       "verdict_sha256": "db7577a4940c86acfd3a916a175a283c803d79740ac02dd6683e7d98b66d72e2",
       "judge_sha256": "8ae49d9e74d7f54a72cc83c3c7a135b62d6f1a881e8445e0a1f071367fb56ecd",
       "scope": "W3 judge only, no B release approval"
+    },
+    {
+      "source": "c57042d3b148a4bc2e1a3499baa54c79f15591a9",
+      "run": 46794831962,
+      "job": 143166519826,
+      "result": "passed",
+      "artifact": 15562853006,
+      "archive_sha256": "2c70e59079136ea546aee65d4dd0105980a154cd27be1ee728ec4665d6324792",
+      "plan_sha256": "6f9e6de6d82d39c19d77f0d36df8116c5fd07686e73ca1babf03d4224067577c",
+      "scope": "Actual installed native v98 supervisor, corrected dual profiles abstained, no duplicate, pause/restart continuity; reconstructed fixture only."
+    },
+    {
+      "source": "c57042d3b148a4bc2e1a3499baa54c79f15591a9",
+      "tree": "98b2aa6eccc37b4daa2b8f18841b4ea6467176a9",
+      "run": 46794831962,
+      "job": 143167048737,
+      "result": "passed",
+      "artifact": 15564485153,
+      "archive_sha256": "b16ff5e56c9470577a6717568a7e70243067f80cb6f131fe8c35de707c6989e5",
+      "manifest_sha256": "a89e263c6f4fdc9a23572fe511d256f6bcba24d396d626551dd86d490610df6a",
+      "bundle_sha256": "f3cb9f32a9a8a590604706a20d3287b8d885be4bbff541dbed32cf01948429d5",
+      "control_archive_sha256": "72b7bed2fddc7f8782200fc3b5ac9b38b2315b9a17bf45155e3d23f253f3ae79",
+      "bytes": 92298,
+      "verified": "Downloaded archive and all inner hashes/inventories independently checked locally; 21 runtime and 8 control files",
+      "review_only": true,
+      "activation_ready": false,
+      "production_authorized": false
+    },
+    {
+      "source": "57bb3dcb5d9c9d6a44366e7e798282b46bf7beaa",
+      "run": 46795002317,
+      "job": 143166797404,
+      "result": "passed",
+      "artifact": 15563851383,
+      "scope": "Independent fresh matched synthetic cohort only, not broad intelligence or natural repair",
+      "cold": {
+        "attempts": 18,
+        "wall_seconds": 5.163975,
+        "solved": 4,
+        "independent": 32
+      },
+      "memory": {
+        "attempts": 6,
+        "wall_seconds": 2.349539,
+        "solved": 4,
+        "independent": 32
+      },
+      "training_seconds": 1.516587
+    },
+    {
+      "source": "0dc172d2e53b083335820f8210f7fd70474c8e27",
+      "run": 46794683929,
+      "job": 143165730267,
+      "artifact": 15563222067,
+      "archive_sha256": "bcb54538de3bff3acc42bdc1be3948100c1b2971680a1e0c6b2b8ac8803532d7",
+      "scope": "actual natural cross-file revision provenance public candidate; baseline2/4, either partial3/4, joint4/4, five attempts. Unsigned disposable W2 fixture, independent acceptance and actual activated-B origin absent.",
+      "semantic_verified": false,
+      "integrated": false
     }
   ],
   "metrics": [
@@ -605,10 +692,10 @@
   ],
   "handoff": {
     "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
-    "head": "54e75742c9dffd9fc2ae627ed31c9303babb4042",
+    "head": "30d5db4247df6c388d07fcb4844ce2ded7804bf2",
     "tree": "e612efd83c030e9d428bf470296eb24aaa183268",
-    "integration_head": "8e272ff6c10a71d5f75d2d3c51c7f188789383a4",
-    "integration_tree": "6809d2ffc20d5ed390e7eb63bd079122033e0705",
+    "integration_head": "c57042d3b148a4bc2e1a3499baa54c79f15591a9",
+    "integration_tree": "98b2aa6eccc37b4daa2b8f18841b4ea6467176a9",
     "integration_record": ".swarm/naroth-convergence-01/integration.json",
     "paths": [
       "perpetuity/continuance.py",
@@ -618,7 +705,7 @@
       "test_continuance109_control.py"
     ],
     "rollback": "Preserve prior cumulative 95e9f7e; main unchanged; no physical activation",
-    "known_limit": "Normal signed activation passed; dual signature/approval and consecutive A/B activation pending; latest active-pressure control tests not integrated; no global budget or systemd/container witness"
+    "known_limit": "W4 retained-key controller test remains failed at f57e2f0; status rev8 stale; no same-root second activation; Actual B independently judge-signed but no B release signature/activation; earlier A private key destroyed; Third natural cross-file candidate public pass only; not activated B origin or independently accepted; Physical deployment, systemd boot, full owner-wide daily accounting remain unverified"
   },
   "production_authorized": false,
   "integration": {
@@ -627,7 +714,7 @@
     "prior_green": "8e272ff6c10a71d5f75d2d3c51c7f188789383a4",
     "record": ".swarm/naroth-convergence-01/integration.json",
     "run": 46794831962,
-    "state": "combined green; installed service and local review package pending"
+    "state": "all jobs green; unsigned review candidate verified"
   },
   "peer_observations": [
     {
