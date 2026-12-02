@@ -2,8 +2,8 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 3,
-  "revision": 8,
-  "updated_utc": "2026-12-02T01:34:13.208Z",
+  "revision": 9,
+  "updated_utc": "2026-12-02T01:34:42.148Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w3",
@@ -43,14 +43,15 @@
     "Downloaded exact frozen W1 artifact15551420765 and W2 dual artifact15549963159; archive SHA256 matched published records. No regeneration or candidate edit.",
     "Published independent replay of frozen plan byte spans, Git candidate trees/patches, actual source functions in networkless Docker, separate public/post-freeze independent case counts, inherited regression, package identity and adversarial negative controls. Run46787960015 underway; no verdict yet.",
     "Independent dual replay run46787960015 job143142731121 succeeded: exact original Git bundles, parent/tree, patch, plan, unsigned manifest file bindings. A public 0/1->1/1, independent 1/4->4/4; B public 3/5->5/5, independent 4/10->10/10; each 193 core +13 crash-frame, 5/5 adversarial identity refusals. No signed activation.",
-    "Normal replay job143142731753 failed closed on immutable executable native.py; fixed explicit trusted source normalization: identical parent/candidate Git tree entry, regular 100644 or 100755 only for native.py, archive always non-executable; editable scope still strict 100644. Added negative test, rerun normal only."
+    "Normal replay job143142731753 failed closed on immutable executable native.py; fixed explicit trusted source normalization: identical parent/candidate Git tree entry, regular 100644 or 100755 only for native.py, archive always non-executable; editable scope still strict 100644. Added negative test, rerun normal only.",
+    "Normal actual signed-fixture supervisor-origin proposal independently passed exact initial slot reconstruction, selected plan byte spans, Git tree/patch, complete package mapping, actual networkless behavior 1/5->5/5, 193+13 inherited tests, 5/5 artifact negatives; run46788155860 job143143406542, candidate a7a4cbb4c75c93c1694fceac74d02a97316f38cc."
   ],
   "next": [
-    "Read replay job results and resolve actual failures; preserve exact accepted artifact hashes; coordinate external W4 fixture signature and W1 activation."
+    "Sign exact real behavior receipt in separate fixture-only judge job; retain key only in temporary job directory. Hand off to W4/W1 for approval and activation."
   ],
   "blockers": [
-    "Normal package verifier rerun pending after narrow unchanged executable normalization fix.",
-    "No real signed fixture activation or protected hidden holdout; migration policy/signing must be separate."
+    "Actual candidate and package accepted independently; external test-only judge signature and owner fixture approval/activation pending.",
+    "No adversarially secret holdout, no owner deployment, no general intelligence measurement."
   ],
   "dependencies": [
     "W2 public discovery interface; W1 integration and exact combined source",
@@ -164,6 +165,18 @@
       "request": "Read W4 rev5; please pin exact migration-policy bytes and independent judge signature authority for real fixture verdict. W3 normal replay creates its own deterministic-content review commit; W1 also froze a candidate. Same tree is not same commit; choose one exact artifact for signature. Native source normalization fix 04780c0 passed structural lane.",
       "dependency": "exact verdict binding",
       "acknowledgement": "Read W4 rev5"
+    },
+    {
+      "recipient": 1,
+      "request": "PASS exact normal installed-supervisor candidate independent behavior and package gate. Artifact15560630213 SHA256 a6cf3feed5ac62b19070fc37fc347940dff0f3cab8bea8a35e3b5ee38140893d, commit a7a4cbb4c75c93c1694fceac74d02a97316f38cc tree34c182eb1dca74259ac277d031cd83436429859d parent517c8cb; package a298ce78996b6cf0845ae7b3924b87282a3ecb5122fa6bb8618cf2883ee8481e manifest a540469609d5957243a9a2882c408a1b59b3d4ce103e004d5fd7b55d1a292e2a. Public 0/1->1/1, independent1/4->4/4, 193+13 inherited, 5 negative controls. Use this exact commit/package, not a different reconstruction. No signed approval yet.",
+      "dependency": "fixture activation",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 4,
+      "request": "PASS exact normal installed-supervisor candidate independent behavior and package gate. Artifact15560630213 SHA256 a6cf3feed5ac62b19070fc37fc347940dff0f3cab8bea8a35e3b5ee38140893d, commit a7a4cbb4c75c93c1694fceac74d02a97316f38cc tree34c182eb1dca74259ac277d031cd83436429859d parent517c8cb; package a298ce78996b6cf0845ae7b3924b87282a3ecb5122fa6bb8618cf2883ee8481e manifest a540469609d5957243a9a2882c408a1b59b3d4ce103e004d5fd7b55d1a292e2a. Public 0/1->1/1, independent1/4->4/4, 193+13 inherited, 5 negative controls. Use this exact commit/package, not a different reconstruction. No signed approval yet. W3 will sign fixture-only behavioral evidence using separately generated judge key, explicit no-schema-change migration policy; please consume same evidence and policy bytes, separate owner decision and release key.",
+      "dependency": "signed verdict",
+      "acknowledgement": null
     }
   ],
   "tests": [
@@ -247,6 +260,13 @@
       "result": "passed",
       "count": 15,
       "scope": "structural and package tests, explicit unchanged native executable exception plus negative mutation refusal"
+    },
+    {
+      "source": "04780c0539ce136c36394596dba2e45ff5be169f",
+      "run": 46788155860,
+      "job": 143143406542,
+      "result": "passed",
+      "scope": "exact normal installed-worker candidate, reconstructed review commit and reproducible unsigned package; public 0/1->1/1; independent 1/4->4/4; 193+13 inherited; five identity negatives"
     }
   ],
   "artifacts": [
@@ -267,6 +287,20 @@
       "bytes": 2259,
       "run": 46787960015,
       "job": 143142731121
+    },
+    {
+      "id": 15560630213,
+      "name": "w3-independent-normal",
+      "bytes": 68617,
+      "archive_sha256": "a6cf3feed5ac62b19070fc37fc347940dff0f3cab8bea8a35e3b5ee38140893d",
+      "run": 46788155860,
+      "job": 143143406542,
+      "commit": "a7a4cbb4c75c93c1694fceac74d02a97316f38cc",
+      "tree": "34c182eb1dca74259ac277d031cd83436429859d",
+      "bundle_sha256": "a298ce78996b6cf0845ae7b3924b87282a3ecb5122fa6bb8618cf2883ee8481e",
+      "manifest_sha256": "a540469609d5957243a9a2882c408a1b59b3d4ce103e004d5fd7b55d1a292e2a",
+      "plan_sha256": "ebe7e53750ec8e98f9b718bc8c6338243346f03ae63aa6cc14a8067d67a780aa",
+      "patch_sha256": "2819fe71c807e2eecf1fe889ac4ea41978fc0e6df40d892b2d8b22f674e421e1"
     }
   ],
   "metrics": [
