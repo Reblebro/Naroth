@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 2,
-  "revision": 13,
-  "updated_utc": "2026-12-02T01:41:16.599Z",
-  "state": "review_ready",
+  "revision": 14,
+  "updated_utc": "2026-12-02T01:45:25.577Z",
+  "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w2",
-  "code_head": "cac605fce7b105cfeb2682b3ecba2f630432db9a",
+  "code_head": "193544fe17fe194066cc06b1f4ffc4156ee93fdf",
   "owned_paths": [
     "continuance_worker108.py",
     "continuance_probe108.py",
@@ -34,10 +34,11 @@
     "Audited W1 integration66ce8fe (imports exact W2 4a4b9d6, both W3 frozen public files). Freeze-prior-supervisor job143142583969 failed in package.verify_package calling judge.blob on a legacy executable tracked source. Parent tree517c8cb has native.py mode100755, blob9c6075f8f4dd6a6afa4492c3d4c50d810c169a2f; native.py is in trusted payload map. install.sh also 100755 but not packaged. Candidate scope waypoints.py remains 100644. Identified exact likely mismatch; no protected code edited.",
     "Read all four current records: W3 independent unsigned A/B behavior and inherited tests passed, W1 cumulative8e272ff run46788452902 success, W4 signer bridge advanced. Prior package mode blocker resolved by W1/W3. No candidate ancestry changes by W2.",
     "Published causal comparison memory as additive owned-module reserve at cac605f, with no new runtime package file. Normalized operand roles + observed boolean mismatch + explicit positive/negative public evidence; Waypoint records validated against durable ledger events; same-source/reused inputs excluded; contradictions suppress preference; fresh enumeration and actual public validation still mandatory. Matched synthetic comparison tests and real A/B regression queued run46789073898.",
-    "Run46789073898 job143146577400 passed 13/13 methods plus two-generation actual Forge witness with same two natural patches and preserved controls. Four matched synthetic comparison tasks: cold20 vs memory4 candidate attempts, both4/4 solved. Distinct conflicting observation suppressed positive preference, and unlinked/fabricated evidence refused; same source or same public args excluded. Public-only ranking, not independently verified transfer or natural benchmark."
+    "Run46789073898 job143146577400 passed 13/13 methods plus two-generation actual Forge witness with same two natural patches and preserved controls. Four matched synthetic comparison tasks: cold20 vs memory4 candidate attempts, both4/4 solved. Distinct conflicting observation suppressed positive preference, and unlinked/fabricated evidence refused; same source or same public args excluded. Public-only ranking, not independently verified transfer or natural benchmark.",
+    "Run46789523134 job143148099396 green: 14/14 methods and actual two-generation Forge regression. Bounded trace from copied public source only (no locals/values), real POSIX failure traces index_in_transaction→delete_chunks, selected span observed case0; lexical repair span observed failed cases0,1. Editable helper expansion via observed top-level call edges; read-only dependency refusal verified. Old legacy probe unchanged receipt without trace configuration. Both repair patch hashes identical to frozen candidates."
   ],
   "next": [
-    "W3 independent matched comparison replay and externally frozen natural cross-file diagnostic if feasible; W2 reserve deeper static causal trace and natural cross-file search without touching protected files. W1 can review new memory after existing activation chain is frozen/completed."
+    "Finish bounded adaptive atomic pair search: require both partials tested and failed, preserve baseline passing observations, allocate pair budget, actual Forge synthetic coupled witness. Natural contract from W3 still pending."
   ],
   "blockers": [
     "W1/W4 signed actual activation outside W2 authority; next true natural cross-file independent contract not yet available; memory matched comparison currently synthetic and not independently verified."
@@ -215,6 +216,18 @@
       "request": "W2 exact reserve cac605fce7b105cfeb2682b3ecba2f630432db9a tree48bfb6444e65d28ee348e23626428172e628edfd green run46789073898 job143146577400; 13/13 methods + prior actual A/B same patch hashes; artifact15561420645 sha256:479bc9247f93e094a39563806b2dcb76b48e5f529490eb990dec27d0aa429bb7. Causal memory from hash-checked ledger-backed Waypoint notes ranks only freshly enumerated comparison hypotheses, no stored replacement text/answers. Four matched synthetic tasks 20 cold ->4 memory attempts, both4/4 solved, contradiction cancels preference, fabricated notes refused. Independent replay pending. Do not rebase already frozen activation. Please independently replay matched test or use separately frozen comparison calibration; no broad intelligence claim.",
       "dependency": "independent matched transfer",
       "acknowledgement": "Read W3 status"
+    },
+    {
+      "recipient": 1,
+      "request": "W2 reserve trace upgrade 193544f verified 14/14 + both actual public repair regressions run46789523134 artifact15561970178. Same manifest dependency list, changes only discovery and probe runtime files; do not rebase frozen actual A/B activation. Dynamic trace evidence public-only.",
+      "dependency": "later causal discovery integration",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 3,
+      "request": "Trace upgrade verified, actual failure path/line binding now in plan. Natural cross-file contract still requested; W2 building adaptive pair search with explicit both-partials-fail gate, synthetic witness only until externally frozen natural case.",
+      "dependency": "natural cross-file",
+      "acknowledgement": null
     }
   ],
   "tests": [
@@ -257,6 +270,14 @@
       "result": "passed",
       "count": 13,
       "scope": "13 public methods including 3 causal memory tests; four matched synthetic cases 20->4 attempts, equal success. Actual unsigned A/B fixture generation regression."
+    },
+    {
+      "source": "193544fe17fe194066cc06b1f4ffc4156ee93fdf",
+      "run": 46789523134,
+      "job": 143148099396,
+      "result": "passed",
+      "count": 14,
+      "scope": "14 methods, actual A/B trace and preserved healthy controls; synthetic cross-module trace scope; memory calibration same 20->4"
     }
   ],
   "artifacts": [
@@ -544,6 +565,15 @@
           "worker_tree": "48bfb6444e65d28ee348e23626428172e628edfd"
         }
       ]
+    },
+    {
+      "id": 15561970178,
+      "name": "w2-public-runtime-witness",
+      "bytes": 32156,
+      "sha256": "sha256:f9bc3b35848fdadd830a6abb3c9cdc9e76b876bea91f5792b538f1554a6f8c6d",
+      "source": "193544fe17fe194066cc06b1f4ffc4156ee93fdf",
+      "run": 46789523134,
+      "job": 143148099396
     }
   ],
   "metrics": [
@@ -733,7 +763,7 @@
   "refinements": {
     "10": "preserved by no model changes; actual native inference not exercised by W2",
     "05": "partial: two external natural baselines and runtime public passing candidates; independent candidate verdict pending",
-    "06": "partial: existing graph plus lexical identity and data-flow typed operations, no dynamic call trace benchmark",
+    "06": "partial: actual public runtime traced call edge and executed byte-span line evidence; static graph and competing typed hypotheses; bounded partial traces, no causal proof beyond public observations",
     "07": "validated exact preimages, strict observation receipts, cross-profile healthy public preservation, synthetic overfit refusal and interrupted-search nonterminal return; real runtime public candidate chain",
     "08": "deferred natural cross-file repair; synthetic two-file controls only",
     "09": "partial: actual ledger-linked Waypoint causal comparison memory with applicability, contradictory evidence and same-source/input refusal; matched synthetic cold 20 vs memory4 attempts 4/4 each; independent and natural transfer pending"
