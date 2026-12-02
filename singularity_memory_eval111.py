@@ -9,7 +9,7 @@ import argparse,hashlib,json,subprocess,sys,tempfile,time
 from pathlib import Path
 BASE="62cce9523f595bdabcd3cd907dc76707e2d41ef6"
 COHORT=[
-    ("origin_gate","load",13,">"),
+    ("origin_gate","load",17,">"),
     ("permit_packet","quantity",37,">"),
     ("capacity_reached","units",117,">"),
     ("quota_met","amount",291,">"),
