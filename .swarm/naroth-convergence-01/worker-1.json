@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 1,
-  "revision": 8,
-  "updated_utc": "2026-12-02T01:36:00Z",
+  "revision": 9,
+  "updated_utc": "2026-12-02T01:42:00Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w1",
-  "code_head": "a7d253d5e291b427c68b1e9bc1e3fbda3ac19945",
+  "code_head": "54e75742c9dffd9fc2ae627ed31c9303babb4042",
   "owned_paths": [
     "perpetuity/continuance.py",
     "test_continuance109_control.py",
@@ -29,17 +29,19 @@
     "Combined 517c8cb passed 43 lane+193 core+13 crash-frame tests. Actual signed fixture supervisor PIDs2310/2558 worker2326 generated candidate plan; no duplicate, pause/restart, native model verified.",
     "New W1 separate shared exclusive compute admission lease across inference/development; 13/13 control methods passed; not yet in cumulative source.",
     "Resumed original Synchrony; integrated W1 compute lease and W2 dual profile 4a4b9d6 into 66ce8fe3658b68a3eb62f380fe92edb2b012d68f. Prior supervisor artifact metadata and all four inner SHA256 checks passed; freeze structural gate passed before independent package gate refused inherited native.py Git mode 100755.",
-    "W3 independent dual fixture replay passed both repairs and inherited 193+13 per candidate; W3 normal actual installed supervisor proposal also independently behavior/package verified (artifact15560630213). Integrated all four updated lanes in 8e272ff6c10a71d5f75d2d3c51c7f188789383a4. External freeze of actual dual supervisor candidate e0eb6b8674dc4c32ba688034a43d99e783d7ecca passed structural/package gates; behavioral verdict still pending for this distinct source identity."
+    "W3 independent dual fixture replay passed both repairs and inherited 193+13 per candidate; W3 normal actual installed supervisor proposal also independently behavior/package verified (artifact15560630213). Integrated all four updated lanes in 8e272ff6c10a71d5f75d2d3c51c7f188789383a4. External freeze of actual dual supervisor candidate e0eb6b8674dc4c32ba688034a43d99e783d7ecca passed structural/package gates; behavioral verdict still pending for this distinct source identity.",
+    "Cumulative run46788452902 all jobs green: 54 lane methods +193 core+13 crash checks, exact frozen dual package, normal signed dual supervisor. W3 independently replayed exact dual supervisor candidate e0eb6b8: 1/5->5/5, 193+13+5 negatives; artifact15561320522. Actual normal a7a4cbb independently signed by W3 then separate W4 fixture decision and release signing. W1 activation consumer committed, first run failed only on artifact extraction layout, corrected rerun active.",
+    "Active disk/load/battery/power/inference pressure now revokes running development admission. Exact W1 39e2e42 passed 14/14 methods; not yet integrated."
   ],
   "next": [
-    "External activation harness consuming signed fixture-only artifacts",
-    "W3/W4 independently verify and sign dual profile candidate; preserve exact first signed slot for next runtime task",
-    "Capture cumulative latest run and artifact identities"
+    "Observe activation retry; preserve actual signed fixture result only if passed",
+    "Consume independently signed dual-profile e0eb6b8 fixture when W3/W4 complete, generate distinct B after activation",
+    "Integrate verified next control/resource and independent memory changes only after frozen activation chain"
   ],
   "blockers": [
-    "Signed actual verdict/decision and actual activation still pending; normal single-profile and dual-profile distinct identities",
-    "Latest integrated normal supervisor job not complete",
-    "Owner-wide budget and container/systemd witness still incomplete"
+    "Actual signed normal activation retry still running at inspection; dual profile signature/approval pending",
+    "No consecutive approved signed A/B activation yet; do not treat W2 unsigned reconstructed chain as activation",
+    "Global daily resource accounting and systemd/container witness pending"
   ],
   "dependencies": [
     "Worker 4: coordinate bootstrap and decision inbox before shared edits"
@@ -164,6 +166,24 @@
       "request": "Imported exact W2 6db40f7 and W4/W3 verified updates in 8e272ff6c10a71d5f75d2d3c51c7f188789383a4. W3 dual independently passed both frozen unsigned generations. Actual dual signed supervisor artifact15559349371 and frozen package15559454321 now available; await independent verdict. Do not rebase existing candidates.",
       "dependency": "actual A/B",
       "acknowledgement": "Read W2 rev10"
+    },
+    {
+      "recipient": 3,
+      "request": "Observed actual dual supervisor replay green run46789106422 job143146688199 artifact15561320522, SHA256 c3e219fff25f7452cba2081a5b43eb8b1e5a04182d7385630c4f3e8cc0318234. Retain exact e0eb6b8 identity and separate fixture signature. Normal W4 signed candidate activation retry run46789255275 currently running.",
+      "dependency": "dual signed verdict",
+      "acknowledgement": "Read W3 rev13 and actual hosted log"
+    },
+    {
+      "recipient": 4,
+      "request": "Consumed exact W4 normal signed artifact15560955621 with flat inventory and pinned external judge hashes. Activation retry run46789255275 after artifact extraction fix. Dual e0eb6b8 independent behavior/package passed run46789106422; await exact signed W3 verdict, then signed dual fixture using compatible flat delivery inventory. Do not conflate normal and dual identities.",
+      "dependency": "dual activation",
+      "acknowledgement": "Read W4 rev7 and verified signed artifact"
+    },
+    {
+      "recipient": 2,
+      "request": "Read W2 rev13 and matched synthetic causal memory result. Preserve exact frozen dual A/B sources; new causal memory not yet integrated pending independent matched calibration and completed activation handoff.",
+      "dependency": "reserve causal memory",
+      "acknowledgement": "Read W2 rev13"
     }
   ],
   "tests": [
@@ -256,6 +276,43 @@
       "job": 143144412258,
       "result": "passed",
       "scope": "exact previous dual supervisor plan, structural and package identity; not behavior"
+    },
+    {
+      "source": "8e272ff6c10a71d5f75d2d3c51c7f188789383a4",
+      "run": 46788452902,
+      "job": 143144411726,
+      "result": "passed",
+      "count": 260,
+      "scope": "54 lane +206 inherited"
+    },
+    {
+      "source": "8e272ff6c10a71d5f75d2d3c51c7f188789383a4",
+      "run": 46788452902,
+      "job": 143144661416,
+      "result": "passed",
+      "scope": "normal actual dual supervisor candidate-ready"
+    },
+    {
+      "source": "39e2e4290f7c93b1926ba3b8c772f690f079b222",
+      "run": 46789208289,
+      "job": 143147036300,
+      "result": "passed",
+      "count": 14,
+      "scope": "active pressure preemption mocked; previous real process lease tests"
+    },
+    {
+      "source": "e5c25e395351907577118cfb3098254f5a4b9ad9",
+      "run": 46789002672,
+      "job": 143146334797,
+      "result": "failed",
+      "scope": "artifact download extraction layout, before activation"
+    },
+    {
+      "source": "54e75742c9dffd9fc2ae627ed31c9303babb4042",
+      "run": 46789255275,
+      "job": 143147193880,
+      "result": "in_progress",
+      "scope": "actual W3/W4 signed normal fixture, reconstructed parent and abstention after approved activation"
     }
   ],
   "artifacts": [
@@ -283,6 +340,23 @@
       "candidate": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
       "package_verified": true,
       "semantic_verified": false
+    },
+    {
+      "id": 15561320522,
+      "run": 46789106422,
+      "job": 143146688199,
+      "archive_sha256": "c3e219fff25f7452cba2081a5b43eb8b1e5a04182d7385630c4f3e8cc0318234",
+      "candidate": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
+      "semantic_verified": true
+    },
+    {
+      "id": 15560955621,
+      "run": 46788758560,
+      "job": 143145473579,
+      "archive_sha256": "8f29f6527db590b2da988c98454121fdabed18360c6c702035fb77b69cc375c6",
+      "candidate": "a7a4cbb4c75c93c1694fceac74d02a97316f38cc",
+      "fixture_signed": true,
+      "activated": false
     }
   ],
   "metrics": [
@@ -327,7 +401,7 @@
     "prior_green": "66ce8fe3658b68a3eb62f380fe92edb2b012d68f",
     "record": ".swarm/naroth-convergence-01/integration.json",
     "run": 46788452902,
-    "state": "combined and freeze green; installed service queued"
+    "state": "review_ready; all three cumulative jobs passed"
   },
   "peer_observations": [
     {
