@@ -1,38 +1,35 @@
 {
   "schema": 1,
   "session": "naroth-convergence-01",
-  "round": "Synchrony",
-  "revision": 6,
-  "updated_utc": "2026-12-02T01:45:44.791Z",
+  "round": "Singularity",
+  "revision": 7,
+  "updated_utc": "2026-12-02T02:26:51.857Z",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "base_tree": "991f043a854d8d00b91424e2d5618d4f55131471",
   "integration_branch": "swarm/naroth-convergence-01/integration",
-  "integration_head": "8e272ff6c10a71d5f75d2d3c51c7f188789383a4",
-  "integration_tree": "6809d2ffc20d5ed390e7eb63bd079122033e0705",
-  "state": "review_ready",
+  "integration_head": "c57042d3b148a4bc2e1a3499baa54c79f15591a9",
+  "integration_tree": "98b2aa6eccc37b4daa2b8f18841b4ea6467176a9",
+  "state": "combined_green_pending_installed_service",
   "accepted_lane_tips": [
     {
       "worker": 1,
-      "head": "a7d253d5e291b427c68b1e9bc1e3fbda3ac19945",
-      "run": 46788116996
+      "head": "30d5db4247df6c388d07fcb4844ce2ded7804bf2",
+      "run": 46794064615
     },
     {
       "worker": 2,
-      "head": "6db40f70afbce1c1eb628c6eee68de914297f16c",
-      "run": 46787760826,
-      "job": 143142045240
+      "head": "611cffd394a8d1b7375f5a5cb75727ce50cd3454",
+      "run": 46794025861
     },
     {
       "worker": 3,
-      "head": "04780c0539ce136c36394596dba2e45ff5be169f",
-      "run": 46788155860,
-      "job": 143143406542
+      "head": "051ac7fc60d007f33382db71a8a7d6ad7ddc42f4",
+      "run": 46794342019
     },
     {
       "worker": 4,
-      "head": "8fa3b4fee2c7b12d6d654b774761e9cbc996f37d",
-      "run": 46787724558,
-      "job": 143141927682
+      "head": "793070c9ef183e629a607a995cc8cb699d0c860b",
+      "run": 46789713196
     }
   ],
   "order": [
@@ -48,63 +45,26 @@
   "excluded": [],
   "tests": [
     {
-      "source": "8e272ff6c10a71d5f75d2d3c51c7f188789383a4",
-      "run": 46788452902,
-      "job": 143144411726,
+      "source": "c57042d3b148a4bc2e1a3499baa54c79f15591a9",
+      "run": 46794831962,
+      "job": 143166234608,
       "result": "passed",
-      "lane_tests": 54,
+      "lane_tests": 76,
       "core": {
         "brain": 121,
         "development": 30,
         "diagnostics": 31,
         "operations": 11
       },
-      "crash_frames": 13
-    },
-    {
-      "source": "8e272ff6c10a71d5f75d2d3c51c7f188789383a4",
-      "run": 46788452902,
-      "job": 143144412258,
-      "result": "passed",
-      "scope": "freeze exact earlier dual supervisor proposal; structural and package only"
-    },
-    {
-      "source": "8e272ff6c10a71d5f75d2d3c51c7f188789383a4",
-      "run": 46788452902,
-      "job": 143144661416,
-      "result": "passed",
-      "scope": "actual installed dual profile supervisor; candidate-ready, restart, pause, no duplicate, v98"
-    },
-    {
-      "source": "54e75742c9dffd9fc2ae627ed31c9303babb4042",
-      "run": 46789255275,
-      "job": 143147193880,
-      "result": "passed",
-      "artifact": 15560521582,
-      "archive_sha256": "0991ff4a346e948c393c4f61cafd8cddef319467e0a635decfa0c98d8792d591",
-      "candidate": "a7a4cbb4c75c93c1694fceac74d02a97316f38cc",
-      "parent": "517c8cbae38ca4306ae06b872e703593d9b29d10",
-      "next_phase": "abstained",
-      "next_task": "e3093b8a0842785f22abed32c3a8f3c64c37781ebf1cd538da586c53b967a33f",
-      "fixture_only": true,
-      "owner_activated": false,
-      "production_authorized": false,
-      "reserved": 240,
-      "scope": "Fresh reconstructed signed parent; separately verified and approved normal repair activated by actual installed supervisor; prior task, fixture conversation, knowledge, queue, v98 inference preserved; next corrected task abstained."
-    },
-    {
-      "source": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
-      "run": 46789106422,
-      "job": 143146688199,
-      "result": "passed",
-      "scope": "Independent exact dual supervisor replay: 1/5 to 5/5, 193 core, 13 crash, five negative controls; signature/approval pending"
+      "crash_frames": 13,
+      "behavior_preservation": 20,
+      "total": 302
     }
   ],
   "milestones": {
-    "discovery": "two distinct independently verified runtime-originated fault families in unsigned dual fixture; exact normal installed supervisor A independently verified and signed for disposable approval",
-    "scheduling": "normal signed fixture dual proposal, shared compute admission, restart/pause/no duplicate, v98 preserved; global budget/systemd/container not established",
-    "cumulative": "54 lane +193 core+13 crash checks; all jobs green 46788452902; new W3/W4 actual signer scripts and W1 activation witness still external, not included in tested integration tree",
-    "activation": "One normal independently approved signed repair activated by actual installed supervisor in disposable reconstructed fixture; corrected task abstained; state and v98 inference preserved"
+    "discovery": "Actual installed updated A originated distinct B; independent replay B 7/15→15/15, A preserved 5/5.",
+    "activation": "Actual signed dual A activation and next proposal passed run46793235963; original release key erased. Same-root B activation pending.",
+    "cumulative": "302 checks passed on exact integrated source, installed-runtime and local review package jobs pending."
   },
   "new_runtime_originated_verified": 2,
   "new_runtime_activated": 1,
@@ -113,7 +73,7 @@
   "rollback": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "overall_intelligence_improvement": "Not measured",
   "swarm_speedup": "Not measured; unmatched scope",
-  "next": "W4 distinct fixture decision/release signature required for exact independently signed dual A; then witness B from activated A. No production deployment.",
+  "next": "Verify remaining cumulative jobs; W4 retained-key controller fix and live separate-runner orchestration with W1 singularity_live111.py and W3 reusable independent judge; no production deployment.",
   "history": [
     {
       "schema": 1,
@@ -558,6 +518,252 @@
         "run": 46789002672,
         "scope": "actual W4 signed normal single-profile fixture; reconstructed parent, expected honest abstention after activation; not dual A/B"
       }
+    },
+    {
+      "schema": 1,
+      "session": "naroth-convergence-01",
+      "round": "Synchrony",
+      "revision": 6,
+      "updated_utc": "2026-12-02T01:45:44.791Z",
+      "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
+      "base_tree": "991f043a854d8d00b91424e2d5618d4f55131471",
+      "integration_branch": "swarm/naroth-convergence-01/integration",
+      "integration_head": "8e272ff6c10a71d5f75d2d3c51c7f188789383a4",
+      "integration_tree": "6809d2ffc20d5ed390e7eb63bd079122033e0705",
+      "state": "review_ready",
+      "accepted_lane_tips": [
+        {
+          "worker": 1,
+          "head": "a7d253d5e291b427c68b1e9bc1e3fbda3ac19945",
+          "run": 46788116996
+        },
+        {
+          "worker": 2,
+          "head": "6db40f70afbce1c1eb628c6eee68de914297f16c",
+          "run": 46787760826,
+          "job": 143142045240
+        },
+        {
+          "worker": 3,
+          "head": "04780c0539ce136c36394596dba2e45ff5be169f",
+          "run": 46788155860,
+          "job": 143143406542
+        },
+        {
+          "worker": 4,
+          "head": "8fa3b4fee2c7b12d6d654b774761e9cbc996f37d",
+          "run": 46787724558,
+          "job": 143141927682
+        }
+      ],
+      "order": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "incompatibilities": [
+        "W3 and W4 agreed external naroth-independent-behavior-v1; not wired into production or auto activation.",
+        "Normal signed activation passed. Dual exact candidate separately behavior-verified and W3 verdict signed; W4 distinct fixture approval pending."
+      ],
+      "excluded": [],
+      "tests": [
+        {
+          "source": "8e272ff6c10a71d5f75d2d3c51c7f188789383a4",
+          "run": 46788452902,
+          "job": 143144411726,
+          "result": "passed",
+          "lane_tests": 54,
+          "core": {
+            "brain": 121,
+            "development": 30,
+            "diagnostics": 31,
+            "operations": 11
+          },
+          "crash_frames": 13
+        },
+        {
+          "source": "8e272ff6c10a71d5f75d2d3c51c7f188789383a4",
+          "run": 46788452902,
+          "job": 143144412258,
+          "result": "passed",
+          "scope": "freeze exact earlier dual supervisor proposal; structural and package only"
+        },
+        {
+          "source": "8e272ff6c10a71d5f75d2d3c51c7f188789383a4",
+          "run": 46788452902,
+          "job": 143144661416,
+          "result": "passed",
+          "scope": "actual installed dual profile supervisor; candidate-ready, restart, pause, no duplicate, v98"
+        },
+        {
+          "source": "54e75742c9dffd9fc2ae627ed31c9303babb4042",
+          "run": 46789255275,
+          "job": 143147193880,
+          "result": "passed",
+          "artifact": 15560521582,
+          "archive_sha256": "0991ff4a346e948c393c4f61cafd8cddef319467e0a635decfa0c98d8792d591",
+          "candidate": "a7a4cbb4c75c93c1694fceac74d02a97316f38cc",
+          "parent": "517c8cbae38ca4306ae06b872e703593d9b29d10",
+          "next_phase": "abstained",
+          "next_task": "e3093b8a0842785f22abed32c3a8f3c64c37781ebf1cd538da586c53b967a33f",
+          "fixture_only": true,
+          "owner_activated": false,
+          "production_authorized": false,
+          "reserved": 240,
+          "scope": "Fresh reconstructed signed parent; separately verified and approved normal repair activated by actual installed supervisor; prior task, fixture conversation, knowledge, queue, v98 inference preserved; next corrected task abstained."
+        },
+        {
+          "source": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
+          "run": 46789106422,
+          "job": 143146688199,
+          "result": "passed",
+          "scope": "Independent exact dual supervisor replay: 1/5 to 5/5, 193 core, 13 crash, five negative controls; signature/approval pending"
+        }
+      ],
+      "milestones": {
+        "discovery": "two distinct independently verified runtime-originated fault families in unsigned dual fixture; exact normal installed supervisor A independently verified and signed for disposable approval",
+        "scheduling": "normal signed fixture dual proposal, shared compute admission, restart/pause/no duplicate, v98 preserved; global budget/systemd/container not established",
+        "cumulative": "54 lane +193 core+13 crash checks; all jobs green 46788452902; new W3/W4 actual signer scripts and W1 activation witness still external, not included in tested integration tree",
+        "activation": "One normal independently approved signed repair activated by actual installed supervisor in disposable reconstructed fixture; corrected task abstained; state and v98 inference preserved"
+      },
+      "new_runtime_originated_verified": 2,
+      "new_runtime_activated": 1,
+      "production_authorized": false,
+      "main": "6fc3affb740b849e1adc4ebc00d7cca4fde69577",
+      "rollback": "abbf57868a68b5f17503d8d499938df7a13c00cb",
+      "overall_intelligence_improvement": "Not measured",
+      "swarm_speedup": "Not measured; unmatched scope",
+      "next": "W4 distinct fixture decision/release signature required for exact independently signed dual A; then witness B from activated A. No production deployment.",
+      "public_runtime_candidate": {
+        "worker": 2,
+        "artifact": 15550257489,
+        "archive_sha256": "5bfdb398e842d33e003e3aaf962843a1f6df945f01d7cf25ed5cc815503c6709",
+        "parent": "b6d21d2d7a0f4e883806bbefd51e38d7cae6af4a",
+        "candidate": "7eb0938409fbeca2f6bf09d33a47200200334080",
+        "baseline": 0,
+        "after": 1,
+        "total": 1,
+        "attempts": 1,
+        "elapsed": 4.510526,
+        "independent_verified": false,
+        "activated": false,
+        "scope": "W2 unsigned disposable manifest-bound worker, distinct from normal signed supervisor"
+      },
+      "artifacts": [
+        {
+          "id": 15561045087,
+          "run": 46788452902,
+          "job": 143144661416,
+          "archive_sha256": "66fa0cfc829f3d8a6fe198d49348b7ceadc21f48515d55b90f4127cd2ac173ed",
+          "plan_sha256": "1c30a85ff77158139e751530fa8c2297279a94071f1e4dedd6ca62142c18d8c8",
+          "scope": "latest dual supervisor proposal only"
+        },
+        {
+          "id": 15559454321,
+          "run": 46788452902,
+          "job": 143144412258,
+          "archive_sha256": "d1b9c6fa1f9bfbc3c7206012420fd7537edf0d3dfee632b8749028ee1f9a0e95",
+          "candidate": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
+          "parent": "66ce8fe3658b68a3eb62f380fe92edb2b012d68f",
+          "tree": "8fd33843157a64b9618c8216e6230c89b48c64a9",
+          "manifest_sha256": "b01428f36931b66564e69f9c87e66f1667b1cb5ca47a5bdcc713cbaa018765cb",
+          "bundle_sha256": "d60d0a0029c55607699b45fab29912d8ff1d524840245d732ce622937d207cfb",
+          "semantic_verified": false
+        },
+        {
+          "id": 15560143830,
+          "run": 46787960015,
+          "job": 143142731121,
+          "archive_sha256": "7b7e1e6f064789ea90a606b7a28a1e430437239d6aae45bdf268ed60e288751a",
+          "scope": "independent replay of two distinct W2 unsigned runtime-originated repairs; no activation"
+        },
+        {
+          "id": 15560630213,
+          "run": 46788155860,
+          "job": 143143406542,
+          "archive_sha256": "a6cf3feed5ac62b19070fc37fc347940dff0f3cab8bea8a35e3b5ee38140893d",
+          "candidate": "a7a4cbb4c75c93c1694fceac74d02a97316f38cc",
+          "parent": "517c8cbae38ca4306ae06b872e703593d9b29d10",
+          "tree": "34c182eb1dca74259ac277d031cd83436429859d",
+          "scope": "independently verified normal installed supervisor repair and exact unsigned package"
+        },
+        {
+          "id": 15559569118,
+          "run": 46788567884,
+          "job": 143144808873,
+          "archive_sha256": "0abab6c4d4d6e9638532dc8f7db5d561d222856108d570eb3cd9f66f494ddd4e",
+          "scope": "actual independent signed W3 fixture verdict, not decision"
+        },
+        {
+          "id": 15560955621,
+          "run": 46788758560,
+          "job": 143145473579,
+          "archive_sha256": "8f29f6527db590b2da988c98454121fdabed18360c6c702035fb77b69cc375c6",
+          "scope": "actual W4 fixture-only approved signed parent and candidate; no owner approval or activation"
+        },
+        {
+          "source": "54e75742c9dffd9fc2ae627ed31c9303babb4042",
+          "run": 46789255275,
+          "job": 143147193880,
+          "result": "passed",
+          "artifact": 15560521582,
+          "archive_sha256": "0991ff4a346e948c393c4f61cafd8cddef319467e0a635decfa0c98d8792d591",
+          "candidate": "a7a4cbb4c75c93c1694fceac74d02a97316f38cc",
+          "parent": "517c8cbae38ca4306ae06b872e703593d9b29d10",
+          "next_phase": "abstained",
+          "next_task": "e3093b8a0842785f22abed32c3a8f3c64c37781ebf1cd538da586c53b967a33f",
+          "fixture_only": true,
+          "owner_activated": false,
+          "production_authorized": false,
+          "reserved": 240,
+          "scope": "Fresh reconstructed signed parent; separately verified and approved normal repair activated by actual installed supervisor; prior task, fixture conversation, knowledge, queue, v98 inference preserved; next corrected task abstained."
+        },
+        {
+          "id": 15561320522,
+          "run": 46789106422,
+          "job": 143146688199,
+          "archive_sha256": "c3e219fff25f7452cba2081a5b43eb8b1e5a04182d7385630c4f3e8cc0318234",
+          "candidate": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
+          "semantic_verified": true
+        },
+        {
+          "id": 15561680285,
+          "run": 46789579978,
+          "job": 143148289997,
+          "archive_sha256": "5bdb911b437b80071136267719ff652a6d80c19181745a9c22da65a6c36e332f",
+          "candidate": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
+          "verdict_sha256": "3885904e55ba6412b25aaa2b3ad43d7a4ed55b1c2687a49f7c46b77b900c4be0",
+          "judge_sha256": "aef295f2694ae5e51718e3fc1b0619f1a877e4c8e84456838093208f57abf0dd",
+          "scope": "W3 independently signed dual-profile fixture verdict; W4 decision/release signing still required"
+        }
+      ],
+      "new_runtime_originated_public_candidates": 2,
+      "failed_prior_gate": {
+        "source": "66ce8fe3658b68a3eb62f380fe92edb2b012d68f",
+        "run": 46787919644,
+        "job": 143142583969,
+        "reason": "unchanged native.py Git executable mode rejected by independent package verifier",
+        "resolution": "W3 04780c checks exact same parent/candidate Git entry for native.py, preserves nonexec ZIP and candidate edit scope; independent normal replay and dual freeze passed"
+      },
+      "verified_count_explanation": "two distinct repair families; the normal A and W2 A are same family, not counted twice",
+      "pending_activation": {
+        "source": "54e75742c9dffd9fc2ae627ed31c9303babb4042",
+        "run": 46789255275,
+        "job": 143147193880,
+        "result": "passed",
+        "artifact": 15560521582,
+        "archive_sha256": "0991ff4a346e948c393c4f61cafd8cddef319467e0a635decfa0c98d8792d591",
+        "candidate": "a7a4cbb4c75c93c1694fceac74d02a97316f38cc",
+        "parent": "517c8cbae38ca4306ae06b872e703593d9b29d10",
+        "next_phase": "abstained",
+        "next_task": "e3093b8a0842785f22abed32c3a8f3c64c37781ebf1cd538da586c53b967a33f",
+        "fixture_only": true,
+        "owner_activated": false,
+        "production_authorized": false,
+        "reserved": 240,
+        "scope": "Fresh reconstructed signed parent; separately verified and approved normal repair activated by actual installed supervisor; prior task, fixture conversation, knowledge, queue, v98 inference preserved; next corrected task abstained."
+      }
     }
   ],
   "public_runtime_candidate": {
@@ -661,6 +867,35 @@
       "verdict_sha256": "3885904e55ba6412b25aaa2b3ad43d7a4ed55b1c2687a49f7c46b77b900c4be0",
       "judge_sha256": "aef295f2694ae5e51718e3fc1b0619f1a877e4c8e84456838093208f57abf0dd",
       "scope": "W3 independently signed dual-profile fixture verdict; W4 decision/release signing still required"
+    },
+    {
+      "id": 15562453822,
+      "run": 46793235963,
+      "job": 143160737941,
+      "archive_sha256": "75e443d6c7c4ad20dd1d344ac0974f79bc552c1623529c3c1678b7ef8bba7f0d",
+      "scope": "actual signed A activated and B proposed"
+    },
+    {
+      "id": 15562039600,
+      "run": 46793575530,
+      "job": 143161931544,
+      "archive_sha256": "9904c9d5d95cd851a9f698d8123114b717ea98b51f7b0243b5d7c88a15e7b7b0",
+      "candidate": "f89347b6bcbc1928b93e07c245a71bc25c6ddd91",
+      "plan_sha256": "a8b63cb481b41792767d144c57244a06277e44c11104492d490fb28177027ccc"
+    },
+    {
+      "id": 15562368095,
+      "run": 46793868764,
+      "job": 143162932027,
+      "archive_sha256": "c5617917c964f17b6c2b80c2dead4dbefe3363266be2bd1eb4206bac38d5d537",
+      "scope": "actual B independent semantic and package verification"
+    },
+    {
+      "id": 15564260068,
+      "run": 46794342019,
+      "job": 143164565455,
+      "archive_sha256": "90197b2ec0799f3639013cdbae31f0759ebaebe739232c71498783515fccfe29",
+      "scope": "actual B signed independent judge verdict only"
     }
   ],
   "new_runtime_originated_public_candidates": 2,
@@ -671,7 +906,7 @@
     "reason": "unchanged native.py Git executable mode rejected by independent package verifier",
     "resolution": "W3 04780c checks exact same parent/candidate Git entry for native.py, preserves nonexec ZIP and candidate edit scope; independent normal replay and dual freeze passed"
   },
-  "verified_count_explanation": "two distinct repair families; the normal A and W2 A are same family, not counted twice",
+  "verified_count_explanation": "Two distinct repair families; A activated in multiple reconstructed fixtures, counted once. B actually originated from healthy activated A, independently verified and judge-signed; B has not been activated.",
   "pending_activation": {
     "source": "54e75742c9dffd9fc2ae627ed31c9303babb4042",
     "run": 46789255275,
@@ -688,5 +923,19 @@
     "production_authorized": false,
     "reserved": 240,
     "scope": "Fresh reconstructed signed parent; separately verified and approved normal repair activated by actual installed supervisor; prior task, fixture conversation, knowledge, queue, v98 inference preserved; next corrected task abstained."
-  }
+  },
+  "repair_lineage": {
+    "genesis": "66ce8fe3658b68a3eb62f380fe92edb2b012d68f",
+    "a": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
+    "b": "f89347b6bcbc1928b93e07c245a71bc25c6ddd91",
+    "b_tree": "bc48f3e7bc32e48e84a993b817557f754a824e72",
+    "exact_import_blob": "ceca28961df7ab8b07346f33e02d56907d9798ce",
+    "exact_import_sha256": "c36e1e1c446be3e8d6046df480bca0858d3456866d3452fb608fd4b679b9c0ee",
+    "no_rebase": true
+  },
+  "blockers": [
+    "W4 latest retained-key controller run46793389129 failed test harness; status rev8 stale. Last verified W4 tip integrated, new controller excluded.",
+    "Original A fixture key destroyed; bounded fresh same-root chain needs independent authority and fresh B verdict.",
+    "Actual systemd boot and physical owner deployment unverified."
+  ]
 }
