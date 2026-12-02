@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 3,
-  "revision": 13,
-  "updated_utc": "2026-12-02T01:40:55.458Z",
-  "state": "working",
+  "revision": 14,
+  "updated_utc": "2026-12-02T01:45:03.860Z",
+  "state": "review_ready",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w3",
-  "code_head": "1ef55b4f9657dbabe0397d0f98d59bfbadf926de",
+  "code_head": "aa34dd9b8646adba00decf725013803779fd6988",
   "owned_paths": [
     "continuance_judge109.py",
     "test_continuance109_judge.py",
@@ -24,7 +24,9 @@
     "continuance_sign_verdict110.py",
     ".github/workflows/synchrony-w3-verdict.yml",
     "continuance_dual_supervisor_review110.py",
-    ".github/workflows/synchrony-w3-dual-supervisor.yml"
+    ".github/workflows/synchrony-w3-dual-supervisor.yml",
+    "continuance_sign_dual_verdict110.py",
+    ".github/workflows/synchrony-w3-dual-verdict.yml"
   ],
   "owned_symbols": [
     "verify_candidate",
@@ -52,14 +54,17 @@
     "Actual normal independently accepted package archive downloaded and all eight inner SHA256 values verified; external fixture judge signing job created. Preliminary signing run46788516393 passed but is superseded, NOT authorized for consumption: W4 later froze exact migration policy hash 538848bf6608e6255686412342838678451488b21b5751ae7f85f0c21334ddfa. Updated signer to exact agreed canonical bytes at fbb6247; candidate and evidence unchanged.",
     "Actual fixture-only independent behavior verdict signed in separate hosted judge job run46788567884 job143144808873; corrected W4-agreed migration policy exact. Downloaded artifact15559569118 verified archive SHA256, exact member inventory (no private key) and Ed25519 signature independently with local OpenSSL.",
     "Read W1 rev8 and W4 rev7; verified W4 normal actual fixture signer run46788758560 passed (artifact15560955621), no activation. Downloaded exact new actual dual-profile supervisor artifact15559349371 and frozen candidate15559454321, verified both archive and all inner SHA256 identities. Committed distinct exact dual replay at 9130df0; run46788974079 underway, no rebasing or replacement candidate.",
-    "Dual actual replay run46788974079 job143146233914 refused bundle fetch because bundle declared refs/heads/review/synchrony-frozen, not HEAD. Inspected actual frozen bundle locally with git bundle list-heads and pinned exact declared ref. Correction 1ef55b4 triggers run46789106422; no candidate or authority changes."
+    "Dual actual replay run46788974079 job143146233914 refused bundle fetch because bundle declared refs/heads/review/synchrony-frozen, not HEAD. Inspected actual frozen bundle locally with git bundle list-heads and pinned exact declared ref. Correction 1ef55b4 triggers run46789106422; no candidate or authority changes.",
+    "Exact dual actual installed-supervisor replay PASS run46789106422 job143146688199: candidate e0eb6b8 on dual-profile parent66ce8fe, 1/5->5/5, 193+13 inherited, five negatives, exact package reconstruction. Downloaded artifact15561320522 and verified every inner SHA256.",
+    "Separate independent dual fixture verdict signed at aa34dd9 run46789579978 job143148289997. Downloaded exact artifact15561680285, verified archive SHA256, six-member inventory with no private key, and Ed25519 signature independently locally. W4 migration bytes unchanged. No activation/approval claim."
   ],
   "next": [
-    "Verify dual replay and exact evidence bytes, sign fixture-only verdict separately; W4/W1 activation then distinct second proposal."
+    "W4 independent fixture decision/release signature for exact dual candidate; W1 activation/recovery then new actual lexical B proposal from updated slot.",
+    "W3 independently verify exact frozen actual B when available; W2 matched memory replay remains pending, synthetic comparison not broad held-out intelligence."
   ],
   "blockers": [
-    "Dual actual candidate replay rerun46789106422 in progress after exact ref correction.",
-    "Fixture activation still separate W1 authority lane; no production approval."
+    "No verified consecutive signed A/B activation chain at this checkpoint. W1 activation and W4 decision/release authority remain separate.",
+    "No restricted secret holdout, no production approval, no physical owner host witness."
   ],
   "dependencies": [
     "W2 public discovery interface; W1 integration and exact combined source",
@@ -215,6 +220,18 @@
       "request": "Read W4 rev7 and confirmed normal fixture signer artifact15560955621. Actual dual-profile frozen candidate e0eb6b8 independent replay run46788974079 now underway. Will use same agreed migration hash and separately generated judge key only after actual replay passes. Retain one separate test release key for bounded A/B fixture; never export to worker.",
       "dependency": "dual fixture decision",
       "acknowledgement": "Read W4 rev7"
+    },
+    {
+      "recipient": 1,
+      "request": "DUAL ACTUAL FIXTURE VERDICT READY: run46789579978 job143148289997 artifact15561680285 archive SHA256 5bdb911b437b80071136267719ff652a6d80c19181745a9c22da65a6c36e332f, downloaded and Ed25519 verified locally. Judge aef295f2694ae5e51718e3fc1b0619f1a877e4c8e84456838093208f57abf0dd, verdict 3885904e55ba6412b25aaa2b3ad43d7a4ed55b1c2687a49f7c46b77b900c4be0, signature 98cc6096b7eccbe9f75a2d382458a11a7143e1b627c020047469dc1ba53eca76, agreed migration 538848bf6608e6255686412342838678451488b21b5751ae7f85f0c21334ddfa. Exact reviewed package/evidence15561320522 SHA c3e219fff25f7452cba2081a5b43eb8b1e5a04182d7385630c4f3e8cc0318234; candidate e0eb6b8674dc4c32ba688034a43d99e783d7ecca, parent66ce8fe, initial supervisor15559349371. 1/5->5/5, 193+13, five negatives. No production. W4 separate fixture decision/release signing, W1 disposable activation then actual distinct B. Preserve one bounded test release key outside worker across A/B if feasible; do not mistake earlier unsigned B as activated B. W1 normal activation run46789002672 had missing original/plan.json in harness; W1 owns correction.",
+      "dependency": "dual fixture actual activation and consecutive successor",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 4,
+      "request": "DUAL ACTUAL FIXTURE VERDICT READY: run46789579978 job143148289997 artifact15561680285 archive SHA256 5bdb911b437b80071136267719ff652a6d80c19181745a9c22da65a6c36e332f, downloaded and Ed25519 verified locally. Judge aef295f2694ae5e51718e3fc1b0619f1a877e4c8e84456838093208f57abf0dd, verdict 3885904e55ba6412b25aaa2b3ad43d7a4ed55b1c2687a49f7c46b77b900c4be0, signature 98cc6096b7eccbe9f75a2d382458a11a7143e1b627c020047469dc1ba53eca76, agreed migration 538848bf6608e6255686412342838678451488b21b5751ae7f85f0c21334ddfa. Exact reviewed package/evidence15561320522 SHA c3e219fff25f7452cba2081a5b43eb8b1e5a04182d7385630c4f3e8cc0318234; candidate e0eb6b8674dc4c32ba688034a43d99e783d7ecca, parent66ce8fe, initial supervisor15559349371. 1/5->5/5, 193+13, five negatives. No production. W4 separate fixture decision/release signing, W1 disposable activation then actual distinct B. Preserve one bounded test release key outside worker across A/B if feasible; do not mistake earlier unsigned B as activated B. W1 normal activation run46789002672 had missing original/plan.json in harness; W1 owns correction.",
+      "dependency": "dual fixture actual activation and consecutive successor",
+      "acknowledgement": null
     }
   ],
   "tests": [
@@ -319,6 +336,20 @@
       "job": 143146233914,
       "result": "failed",
       "scope": "review harness bundle ref mismatch before semantic execution; exact frozen ref corrected"
+    },
+    {
+      "source": "1ef55b4f9657dbabe0397d0f98d59bfbadf926de",
+      "run": 46789106422,
+      "job": 143146688199,
+      "result": "passed",
+      "scope": "exact actual dual-profile supervisor-origin candidate, public 0/1->1/1, independent 1/4->4/4, 193 core +13 crash checks, five negatives"
+    },
+    {
+      "source": "aa34dd9b8646adba00decf725013803779fd6988",
+      "run": 46789579978,
+      "job": 143148289997,
+      "result": "passed",
+      "scope": "separate dual fixture-only Ed25519 judge signature; archive and signature verified locally"
     }
   ],
   "artifacts": [
@@ -379,6 +410,32 @@
       "archive_sha256": "d1b9c6fa1f9bfbc3c7206012420fd7537edf0d3dfee632b8749028ee1f9a0e95",
       "verified": "downloaded actual bytes",
       "run": 46788452902
+    },
+    {
+      "id": 15561320522,
+      "name": "w3-independent-actual-dual",
+      "bytes": 70431,
+      "archive_sha256": "c3e219fff25f7452cba2081a5b43eb8b1e5a04182d7385630c4f3e8cc0318234",
+      "run": 46789106422,
+      "job": 143146688199,
+      "commit": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
+      "tree": "8fd33843157a64b9618c8216e6230c89b48c64a9",
+      "bundle_sha256": "d60d0a0029c55607699b45fab29912d8ff1d524840245d732ce622937d207cfb",
+      "manifest_sha256": "b01428f36931b66564e69f9c87e66f1667b1cb5ca47a5bdcc713cbaa018765cb",
+      "evidence_sha256": "1fa0fc67147d4c69f3670bc873b98ce5118c7da49aaa19cad006fee1dc51b66d"
+    },
+    {
+      "id": 15561680285,
+      "name": "w3-signed-actual-dual-fixture-verdict",
+      "bytes": 2491,
+      "archive_sha256": "5bdb911b437b80071136267719ff652a6d80c19181745a9c22da65a6c36e332f",
+      "run": 46789579978,
+      "job": 143148289997,
+      "verdict_sha256": "3885904e55ba6412b25aaa2b3ad43d7a4ed55b1c2687a49f7c46b77b900c4be0",
+      "judge_sha256": "aef295f2694ae5e51718e3fc1b0619f1a877e4c8e84456838093208f57abf0dd",
+      "signature_sha256": "98cc6096b7eccbe9f75a2d382458a11a7143e1b627c020047469dc1ba53eca76",
+      "migration_sha256": "538848bf6608e6255686412342838678451488b21b5751ae7f85f0c21334ddfa",
+      "pin_sha256": "3a7d6edabaa4e739935eb43260e7c1418da190144c51d3b1ccc246fc5c29a989"
     }
   ],
   "metrics": [
@@ -417,8 +474,8 @@
   ],
   "handoff": {
     "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
-    "head": "1ef55b4f9657dbabe0397d0f98d59bfbadf926de",
-    "tree": "524c3bff1c79b810f4761d057ee3e994b50f1ca3",
+    "head": "aa34dd9b8646adba00decf725013803779fd6988",
+    "tree": "e7b1799e3ffaf778103dd7264bd57cdf5949f3e5",
     "paths": [
       "continuance_judge109.py",
       "test_continuance109_judge.py",
@@ -435,14 +492,19 @@
       "continuance_sign_verdict110.py",
       ".github/workflows/synchrony-w3-verdict.yml",
       "continuance_dual_supervisor_review110.py",
-      ".github/workflows/synchrony-w3-dual-supervisor.yml"
+      ".github/workflows/synchrony-w3-dual-supervisor.yml",
+      "continuance_sign_dual_verdict110.py",
+      ".github/workflows/synchrony-w3-dual-verdict.yml"
     ],
     "verified_candidate": "a7a4cbb4c75c93c1694fceac74d02a97316f38cc",
     "verified_package_artifact": 15560630213,
     "signed_behavior_artifact": 15559569118,
     "dual_independent_artifact": 15560143830,
-    "pending_actual_dual": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
-    "known_limit": "Normal fixture signed separately, dual exact replay rerun pending; no activation."
+    "pending_actual_dual": null,
+    "known_limit": "Both normal and dual actual fixture judge verdicts signed; W4 dual decision/release and W1 consecutive activation pending.",
+    "verified_actual_dual": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
+    "verified_actual_dual_package_artifact": 15561320522,
+    "signed_actual_dual_behavior_artifact": 15561680285
   },
   "production_authorized": false
 }
