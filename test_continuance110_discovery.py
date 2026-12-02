@@ -54,6 +54,51 @@ class Discovery(unittest.TestCase):
         rows=[dict(module="waypoints",api="query_terms",args=[text],expected=["left","right"])]
         self.assertEqual(trusted_observer(ROOT,IMAGE,rows,out["sources"],out["selected"]["changes"])["passed"],1)
 
+    def test_preserve_other_profile_rejects_overfit(self):
+        # Synthetic competing hypotheses. The first public-passing
+        # alternative fixes the new boundary but breaks an existing one.
+        # Cross-profile preservation rejects it and finds a viable alternative.
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/"waypoints.py").write_text("def check(n):\n    return n > 2\n")
+            old=dict(SPEC,dependencies=[],public=[dict(module="waypoints",api="check",args=[3],expected=True),dict(module="waypoints",api="check",args=[1],expected=False)],attempts=8)
+            new=dict(old,public=[dict(module="waypoints",api="check",args=[2],expected=True)])
+            c,sources=d.contract(root,old,BASE)
+            control=d.healthy_control(c,sources,trusted_observer(root,IMAGE,c["public"],sources))
+            cold=d.search(root,new,BASE,IMAGE,trusted_observer)
+            self.assertEqual(cold["status"],"public_candidate")
+            self.assertLess(trusted_observer(root,IMAGE,c["public"],sources,cold["selected"]["changes"])["passed"],2)
+            guarded=d.search(root,new,BASE,IMAGE,trusted_observer,controls=[control])
+            self.assertEqual(guarded["status"],"public_candidate")
+            self.assertTrue(any(a["status"]=="control-regression" for a in guarded["attempts"]))
+            self.assertEqual(guarded["attempts"][-1]["controls"][0]["passed"],2)
+            self.assertEqual(guarded["attempts"][-1]["controls"][0]["status"],"preserved")
+            self.assertEqual(trusted_observer(root,IMAGE,c["public"],sources,guarded["selected"]["changes"])["passed"],2)
+            self.assertEqual((root/"waypoints.py").read_text(),"def check(n):\n    return n > 2\n")
+
+    def test_control_only_preserves_passing_observations(self):
+        c,sources=d.contract(ROOT,SPEC,BASE)
+        baseline=trusted_observer(ROOT,IMAGE,c["public"],sources)
+        control=d.healthy_control(c,sources,baseline)
+        self.assertEqual(len(control["rows"]),2)
+        self.assertEqual(control["rows"],SPEC["public"][1:])
+        with self.assertRaisesRegex(ValueError,"receipt"):
+            d.healthy_control(c,sources,dict(baseline,passed=3))
+        with self.assertRaisesRegex(ValueError,"receipt"):
+            d.healthy_control(c,sources,dict(baseline,mask=[True,True,True]))
+
+    def test_control_scope_and_stale_dependency(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for p in SPEC["scope"]+SPEC["dependencies"]:
+                (root/p).write_bytes(g.read(ROOT,p))
+            c,sources=d.contract(root,SPEC,BASE)
+            control=d.healthy_control(c,sources,trusted_observer(root,IMAGE,c["public"],sources))
+            # Snapshot from another source generation must not be used.
+            (root/"settings.py").write_text("# drift\n")
+            with self.assertRaisesRegex(ValueError,"stale"):
+                d.search(root,SPEC,BASE,IMAGE,trusted_observer,controls=[control])
+
     def test_correct_source_abstains(self):
         spec=dict(SPEC,public=SPEC["public"][1:])
         out=d.search(ROOT,spec,BASE,IMAGE,trusted_observer)

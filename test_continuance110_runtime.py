@@ -35,6 +35,11 @@ def generation(repo,slot,state,out,initial,expected,prior):
     assert (baseline["passed"],baseline["total"])==expected and len(plan["prior_tasks"])==prior
     selected=tested["selected"];assert selected and selected["scope"]==["waypoints.py"]
     assert tested["attempts"][-1]["observation"]["passed"]==expected[1]
+    # A preserves B's three healthy controls; B preserves A's now-healthy
+    # filesystem diagnostic using the same networkless observer.
+    controls=tested["attempts"][-1]["controls"]
+    assert len(controls)==1 and controls[0]["status"]=="preserved"
+    assert controls[0]["passed"]==controls[0]["total"]==(3 if prior==0 else 1)
     assert set(plan["events"])=={"reproduced","planned","proposed","tested","awaiting_review"}
     assert all(sha((slot/p).read_bytes())==h["sha256"] for p,h in files.items())
     patch=[]
@@ -51,7 +56,7 @@ def generation(repo,slot,state,out,initial,expected,prior):
     assert git(repo,"diff","--name-only",parent,candidate).decode().splitlines()==selected["scope"]
     git(repo,"bundle","create",str(out/"candidate.bundle"),"HEAD","^"+initial[0])
     git(ROOT,"bundle","verify",str(out/"candidate.bundle"))
-    receipt=dict(format="naroth-w2-public-runtime-witness-v1",worker_source=initial[0],worker_tree=initial[1],parent=parent,parent_tree=tree,candidate=candidate,candidate_tree=candidate_tree,public_probe_commit=W3,public_blobs=PUBLIC,plan_sha256=sha(raw),patch_sha256=sha(patch_bytes),bundle_sha256=sha((out/"candidate.bundle").read_bytes()),manifest_sha256=sha((slot/"manifest.json").read_bytes()),scope=selected["preimages"],baseline=baseline["passed"],after=tested["attempts"][-1]["observation"]["passed"],total=expected[1],attempts=len(tested["attempts"]),worker_pid=plan["pid"],task=plan["task"],prior_tasks=plan["prior_tasks"],operation_kind=selected["operations"][0]["kind"],elapsed=plan["elapsed"],image=image,fixture_only=True,signature_verified=False,semantic_verified=False,production_authorized=False)
+    receipt=dict(format="naroth-w2-public-runtime-witness-v1",worker_source=initial[0],worker_tree=initial[1],parent=parent,parent_tree=tree,candidate=candidate,candidate_tree=candidate_tree,public_probe_commit=W3,public_blobs=PUBLIC,plan_sha256=sha(raw),patch_sha256=sha(patch_bytes),bundle_sha256=sha((out/"candidate.bundle").read_bytes()),manifest_sha256=sha((slot/"manifest.json").read_bytes()),scope=selected["preimages"],baseline=baseline["passed"],after=tested["attempts"][-1]["observation"]["passed"],total=expected[1],attempts=len(tested["attempts"]),worker_pid=plan["pid"],task=plan["task"],prior_tasks=plan["prior_tasks"],operation_kind=selected["operations"][0]["kind"],preserved_public_controls=[{k:v for k,v in x.items() if k!="observation"} for x in controls],elapsed=plan["elapsed"],image=image,fixture_only=True,signature_verified=False,semantic_verified=False,production_authorized=False)
     (out/"receipt.json").write_text(json.dumps(receipt,sort_keys=True,indent=2)+"\n")
     shutil.copyfile(slot/"manifest.json",out/"manifest.json")
     print("W2_RUNTIME_WITNESS "+json.dumps(receipt,sort_keys=True),flush=True)
