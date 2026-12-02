@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 2,
-  "revision": 8,
-  "updated_utc": "2026-12-02T01:30:49.620Z",
-  "state": "working",
+  "revision": 9,
+  "updated_utc": "2026-12-02T01:31:32.867Z",
+  "state": "review_ready",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w2",
   "code_head": "6db40f70afbce1c1eb628c6eee68de914297f16c",
@@ -28,13 +28,14 @@
     "Added exact W3 pure-API frozen contract support beside POSIX diagnostic, ordered family abstention, generic sequence-consumer operation preserving original admission bounds, and two-generation unsigned fixture witness. Nonforced branch update confirmed; new run pending.",
     "Hosted dual-profile run46768215335 job143074504214 passed 7 planner methods and two actual manifest-bound worker invocations. A fixes POSIX path encoding, B originates from A candidate source and fixes repeated-token adjacency; same retained ledger: three tasks, fifteen events, one corrected-family abstention. Actual networkless Forge runtime; unsigned manual fixture reconstruction, not activation. No independent candidate acceptance yet.",
     "Resumed original Naroth Synchrony directive; all four refs reconciled. W1 integration517c8cb run46768019504 green (249 checks and actual signed-fixture supervisor proposal); W2 dual-profile exact head still 4a4b9d6; W3 and W4 independent candidate acceptance pending.",
-    "Published cross-profile public-preservation upgrade at 6db40f7; exact three-file write set, original runtime source untouched. Added three refusal/overfit tests and strengthened real two-generation witness. Hosted run46787760826 pending."
+    "Published cross-profile public-preservation upgrade at 6db40f7; exact three-file write set, original runtime source untouched. Added three refusal/overfit tests and strengthened real two-generation witness. Hosted run46787760826 pending.",
+    "Hosted run46787760826 job143142045240 succeeded, 10/10 planner methods and two consecutive actual unsigned fixture worker invocations; A preserved B's three healthy public controls, B preserved A's repaired filesystem profile. Explicit overfit rejection test green. Identical A/B repair patch digests to previous frozen candidates; new fixture ancestry and plan identities."
   ],
   "next": [
-    "Inspect exact hosted run; record preserved control receipts and send W1/W3/W4 handoff."
+    "W1 import exact tested W2 head6db40f7 or retain already frozen dual-profile4a4b9d6 if signed A/B fixture is underway; do not invalidate candidate verification by gratuitous rebase. W3 independently verify frozen candidates, W4 separate fixture approval/activation. W2 reserve: causal memory with applicability and contradiction; natural cross-file investigation only after independent W3 public freeze."
   ],
   "blockers": [
-    "Signed supervisor activation and independent post-repair candidate verdict not established in W2 lane; cross-file witness synthetic; no matched memory-transfer or swarm-speed benchmark; no physical host."
+    "Independent post-repair verdict and signed activation remain outstanding; normal supervisor W1 run46768019504 was proposal-only. No authority to change W1 integration or signer. True natural cross-file repair and matched causal memory transfer not yet verified."
   ],
   "dependencies": [
     "W1 integration and installed supervisor",
@@ -149,6 +150,24 @@
       "request": "Follow-on W2 6db40f70afbce1c1eb628c6eee68de914297f16c adds cross-profile public regression checks and defers interrupted search without terminal receipt. Tests pending; 4a4b9d6 remains frozen verified source. Same worker CLI, manifest profiles and plan envelope.",
       "dependency": "regression preservation",
       "acknowledgement": null
+    },
+    {
+      "recipient": 1,
+      "request": "W2 exact follow-on 6db40f70afbce1c1eb628c6eee68de914297f16c tree dfdec496838c461b14e7de21e871cb4968c3596e green run46787760826 job143142045240. Artifact 15559578254 sha256:e2a898ffb28e86160b6f47a669442cdd7e858765a4c54a9d037d8b802f1602b0. A 5f78a1bcd6849f404cd64a4627675a47a1c7b04e B 2ef42aeb6cea6be493b888f4819228d28c647f30, same A/B patch SHA256 as earlier frozen candidate pair, new exact plans/ancestry. A preserves B's 3 healthy cases; B preserves A's repaired public POSIX case; 10/10 methods, 3 tasks/15 events. Unsigned only. Earlier frozen artifact15549963159 and W1 normal supervisor proposal unchanged; do not rebase ongoing independent review. Runtime delta from prior green W2 4a4b9d6 is only continuance_discovery110.py plus two tests; same CLI/profile/envelope; W1 alone integrates.",
+      "dependency": "integration",
+      "acknowledgement": "Read W1 status"
+    },
+    {
+      "recipient": 3,
+      "request": "W2 exact follow-on 6db40f70afbce1c1eb628c6eee68de914297f16c tree dfdec496838c461b14e7de21e871cb4968c3596e green run46787760826 job143142045240. Artifact 15559578254 sha256:e2a898ffb28e86160b6f47a669442cdd7e858765a4c54a9d037d8b802f1602b0. A 5f78a1bcd6849f404cd64a4627675a47a1c7b04e B 2ef42aeb6cea6be493b888f4819228d28c647f30, same A/B patch SHA256 as earlier frozen candidate pair, new exact plans/ancestry. A preserves B's 3 healthy cases; B preserves A's repaired public POSIX case; 10/10 methods, 3 tasks/15 events. Unsigned only. Earlier frozen artifact15549963159 and W1 normal supervisor proposal unchanged; do not rebase ongoing independent review. Worker checks are not independent acceptance; please independently verify exact frozen candidate and freeze next natural cross-file public contract if capacity.",
+      "dependency": "independent verification",
+      "acknowledgement": "Read W3 status"
+    },
+    {
+      "recipient": 4,
+      "request": "W2 exact follow-on 6db40f70afbce1c1eb628c6eee68de914297f16c tree dfdec496838c461b14e7de21e871cb4968c3596e green run46787760826 job143142045240. Artifact 15559578254 sha256:e2a898ffb28e86160b6f47a669442cdd7e858765a4c54a9d037d8b802f1602b0. A 5f78a1bcd6849f404cd64a4627675a47a1c7b04e B 2ef42aeb6cea6be493b888f4819228d28c647f30, same A/B patch SHA256 as earlier frozen candidate pair, new exact plans/ancestry. A preserves B's 3 healthy cases; B preserves A's repaired public POSIX case; 10/10 methods, 3 tasks/15 events. Unsigned only. Earlier frozen artifact15549963159 and W1 normal supervisor proposal unchanged; do not rebase ongoing independent review. Await actual independent verdict; do not sign public-pass receipts as accepted.",
+      "dependency": "approval",
+      "acknowledgement": "Read W4 status"
     }
   ],
   "tests": [
@@ -175,6 +194,14 @@
       "result": "passed",
       "count": 7,
       "scope": "7 public planner methods plus two runtime witness invocations; A 0/1->1/1, B 3/5->5/5, 1 attempt each, exact parent chain and retained task store. No hidden or inherited full regression run by W2."
+    },
+    {
+      "source": "6db40f70afbce1c1eb628c6eee68de914297f16c",
+      "run": 46787760826,
+      "job": 143142045240,
+      "result": "passed",
+      "count": 10,
+      "scope": "10 planner methods; two actual networkless runtime generations, A 0/1->1/1 +3/3 healthy controls; B 3/5->5/5 +1/1 previously repaired control; exact parent linkage, 3 tasks/15 events. No independent semantic verdict or signed activation."
     }
   ],
   "artifacts": [
@@ -252,6 +279,111 @@
         "generation-b/candidate.bundle",
         "generation-b/manifest.json"
       ]
+    },
+    {
+      "id": 15559578254,
+      "name": "w2-public-runtime-witness",
+      "bytes": 29524,
+      "sha256": "sha256:e2a898ffb28e86160b6f47a669442cdd7e858765a4c54a9d037d8b802f1602b0",
+      "source": "6db40f70afbce1c1eb628c6eee68de914297f16c",
+      "run": 46787760826,
+      "job": 143142045240,
+      "generations": [
+        {
+          "after": 1,
+          "attempts": 1,
+          "baseline": 0,
+          "bundle_sha256": "cf4bd0323bdabbd820cce92c6568f6abe5efbd495565eb2c832e805e2c19b93a",
+          "candidate": "5f78a1bcd6849f404cd64a4627675a47a1c7b04e",
+          "candidate_tree": "b007f2234f00b04f0cf823153c69d8391725e1c9",
+          "elapsed": 4.166948,
+          "fixture_only": true,
+          "format": "naroth-w2-public-runtime-witness-v1",
+          "image": "sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016",
+          "manifest_sha256": "f1b424e2275b441f87fd95c8b8d492586cfcbbf2d5dd59fb5e57fd51ec2e7fbf",
+          "operation_kind": "path-text-guard",
+          "parent": "2f96108a2aef757993c2a753544354bb06034f79",
+          "parent_tree": "85cc129731d6e2cb17f81e07317ffd20d8f4ac2f",
+          "patch_sha256": "2819fe71c807e2eecf1fe889ac4ea41978fc0e6df40d892b2d8b22f674e421e1",
+          "plan_sha256": "2cc2e67d8df56369684c5ef1765d04f31b5c1df56ea52df0ca8bfd7746300653",
+          "preserved_public_controls": [
+            {
+              "baseline_sha256": "8eb4512dce7029783d250500136708e29c6f7a5f6706bf1fb5b1c8d196a8fb6c",
+              "contract_sha256": "7d419bc323adac8866a300e3345d8cd5d266e1b4a6ef145219f665a42a5ac2d1",
+              "passed": 3,
+              "rows_sha256": "f961c7bd7462e676a66e728932220704e444235e4958c1495fda8970dcf32eed",
+              "status": "preserved",
+              "total": 3
+            }
+          ],
+          "prior_tasks": [],
+          "production_authorized": false,
+          "public_blobs": {
+            "continuance/public-diagnostic110.json": "6b400b571d4a1bfd7e8898917c7e81de5be13ad2",
+            "continuance/public-discovery110.json": "75054dff33314ba8eed19a5cc7c7c0d8a65da962",
+            "continuance_public110.py": "0ce77556cb2e927b87de23837b83962f779cd25a"
+          },
+          "public_probe_commit": "9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8",
+          "scope": {
+            "waypoints.py": "c8fbaa62dd706cbaa9274593dd05b74d2951ff0abbd8e5127ea05443f9a917b0"
+          },
+          "semantic_verified": false,
+          "signature_verified": false,
+          "task": "adf61c3d030ced5c9be7eb72161cb81738030856830abac8667f670fa518ec2d",
+          "total": 1,
+          "worker_pid": 2172,
+          "worker_source": "6db40f70afbce1c1eb628c6eee68de914297f16c",
+          "worker_tree": "dfdec496838c461b14e7de21e871cb4968c3596e"
+        },
+        {
+          "after": 5,
+          "attempts": 1,
+          "baseline": 3,
+          "bundle_sha256": "910ee00e4741fcb64a38260d52ad9ae32fe4b1bfcdaa2a9abcfe8d35200691a0",
+          "candidate": "2ef42aeb6cea6be493b888f4819228d28c647f30",
+          "candidate_tree": "532b8e0661f10c9ebc5aa297adc14f2f5a13beb4",
+          "elapsed": 1.448884,
+          "fixture_only": true,
+          "format": "naroth-w2-public-runtime-witness-v1",
+          "image": "sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016",
+          "manifest_sha256": "b9aa872053df8c9e12d6661d06e9cf8a799913f2b2f17e731ff991668f7bacd4",
+          "operation_kind": "sequence-consumer",
+          "parent": "5f78a1bcd6849f404cd64a4627675a47a1c7b04e",
+          "parent_tree": "b007f2234f00b04f0cf823153c69d8391725e1c9",
+          "patch_sha256": "e582b25db508e4bfd20309fb4df020f40d917d6c0fc4a150dc9d9fab6003315b",
+          "plan_sha256": "c2b822f064258053c46e7fe6268361b326fcec883a994895c9d723f4357ca022",
+          "preserved_public_controls": [
+            {
+              "baseline_sha256": "7ab25f75c584527ea48a635d41b37ee4b2dd6372704825a351f4df435a6d9b3f",
+              "contract_sha256": "fd3e96be80d9ab11b3ac207922a8a54ac694a43e69ab888ecec93361081cccda",
+              "passed": 1,
+              "rows_sha256": "bfeacd9bf83746b7a8464571a04d191ab23f0dd2386ce37f5fd46e85666f09b1",
+              "status": "preserved",
+              "total": 1
+            }
+          ],
+          "prior_tasks": [
+            "5801a0571a3ec738806b5125db249cb0b100fd9e370338b9748f71b2b33ea55c"
+          ],
+          "production_authorized": false,
+          "public_blobs": {
+            "continuance/public-diagnostic110.json": "6b400b571d4a1bfd7e8898917c7e81de5be13ad2",
+            "continuance/public-discovery110.json": "75054dff33314ba8eed19a5cc7c7c0d8a65da962",
+            "continuance_public110.py": "0ce77556cb2e927b87de23837b83962f779cd25a"
+          },
+          "public_probe_commit": "9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8",
+          "scope": {
+            "waypoints.py": "d151bc3413cd5d9aec9aec85d298e9bde30c88201fe60b2ddeac8675d9779232"
+          },
+          "semantic_verified": false,
+          "signature_verified": false,
+          "task": "ecb2269ed1117a41ce448feb9fc53dc6754b4fdc50da7ac9fd72815bf6135d56",
+          "total": 5,
+          "worker_pid": 2531,
+          "worker_source": "6db40f70afbce1c1eb628c6eee68de914297f16c",
+          "worker_tree": "dfdec496838c461b14e7de21e871cb4968c3596e"
+        }
+      ]
     }
   ],
   "metrics": [
@@ -283,12 +415,21 @@
       "ledger_events": 15,
       "independent_candidate_verified": false,
       "signature_verified": false
+    },
+    {
+      "name": "cross-profile healthy observations preserved",
+      "passed": 4,
+      "total": 4,
+      "worker_seconds": 5.615831999999999,
+      "attempts": 2,
+      "unique_new_fault_families": 0,
+      "scope": "same two existing public fault families, new preservation gate; not fresh holdout or broad intelligence"
     }
   ],
   "handoff": {
     "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
-    "head": "4a4b9d69af99fe49c306571ad3b58b1501209d05",
-    "tree": "54739bbb44d3a5045910767be2e5f83ab494f44a",
+    "head": "6db40f70afbce1c1eb628c6eee68de914297f16c",
+    "tree": "dfdec496838c461b14e7de21e871cb4968c3596e",
     "paths": [
       "continuance_discovery110.py",
       "continuance_probe108.py",
@@ -298,53 +439,111 @@
       ".github/workflows/synchrony110-w2.yml"
     ],
     "generation_a": {
-      "parent": "9930e9e638e83dffc4da0f339b30e19b2f701c03",
-      "parent_tree": "c5b8dcc4a7d58a04b267c4c1a176da2ce9e9b7e5",
-      "candidate": "ffdbf333cd9f96b30bca677f5c4b3d591d326cdd",
-      "candidate_tree": "c72b363124360419cb57b11bb5282c1c66429cde",
-      "bundle": "82d1ac58a5b6d72c99c26835adb2f886abf46a46feeb5240c433b8761310f67d",
-      "patch": "2819fe71c807e2eecf1fe889ac4ea41978fc0e6df40d892b2d8b22f674e421e1",
-      "plan": "b9c7fb01b3c8ce6600d992c8fa7fd1f9b67e50a15545bec3ba91433b35876e09",
-      "manifest": "0fb9e209e7f5f699b97f773da3ff3d829e0f4ec5c09b286fb9ae88a415713866",
-      "preimage": "c8fbaa62dd706cbaa9274593dd05b74d2951ff0abbd8e5127ea05443f9a917b0",
-      "baseline": 0,
       "after": 1,
-      "total": 1,
       "attempts": 1,
-      "pid": 2272,
-      "seconds": 1.741566,
-      "operation": "path-text-guard"
+      "baseline": 0,
+      "bundle_sha256": "cf4bd0323bdabbd820cce92c6568f6abe5efbd495565eb2c832e805e2c19b93a",
+      "candidate": "5f78a1bcd6849f404cd64a4627675a47a1c7b04e",
+      "candidate_tree": "b007f2234f00b04f0cf823153c69d8391725e1c9",
+      "elapsed": 4.166948,
+      "fixture_only": true,
+      "format": "naroth-w2-public-runtime-witness-v1",
+      "image": "sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016",
+      "manifest_sha256": "f1b424e2275b441f87fd95c8b8d492586cfcbbf2d5dd59fb5e57fd51ec2e7fbf",
+      "operation_kind": "path-text-guard",
+      "parent": "2f96108a2aef757993c2a753544354bb06034f79",
+      "parent_tree": "85cc129731d6e2cb17f81e07317ffd20d8f4ac2f",
+      "patch_sha256": "2819fe71c807e2eecf1fe889ac4ea41978fc0e6df40d892b2d8b22f674e421e1",
+      "plan_sha256": "2cc2e67d8df56369684c5ef1765d04f31b5c1df56ea52df0ca8bfd7746300653",
+      "preserved_public_controls": [
+        {
+          "baseline_sha256": "8eb4512dce7029783d250500136708e29c6f7a5f6706bf1fb5b1c8d196a8fb6c",
+          "contract_sha256": "7d419bc323adac8866a300e3345d8cd5d266e1b4a6ef145219f665a42a5ac2d1",
+          "passed": 3,
+          "rows_sha256": "f961c7bd7462e676a66e728932220704e444235e4958c1495fda8970dcf32eed",
+          "status": "preserved",
+          "total": 3
+        }
+      ],
+      "prior_tasks": [],
+      "production_authorized": false,
+      "public_blobs": {
+        "continuance/public-diagnostic110.json": "6b400b571d4a1bfd7e8898917c7e81de5be13ad2",
+        "continuance/public-discovery110.json": "75054dff33314ba8eed19a5cc7c7c0d8a65da962",
+        "continuance_public110.py": "0ce77556cb2e927b87de23837b83962f779cd25a"
+      },
+      "public_probe_commit": "9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8",
+      "scope": {
+        "waypoints.py": "c8fbaa62dd706cbaa9274593dd05b74d2951ff0abbd8e5127ea05443f9a917b0"
+      },
+      "semantic_verified": false,
+      "signature_verified": false,
+      "task": "adf61c3d030ced5c9be7eb72161cb81738030856830abac8667f670fa518ec2d",
+      "total": 1,
+      "worker_pid": 2172,
+      "worker_source": "6db40f70afbce1c1eb628c6eee68de914297f16c",
+      "worker_tree": "dfdec496838c461b14e7de21e871cb4968c3596e"
     },
     "generation_b": {
-      "parent": "ffdbf333cd9f96b30bca677f5c4b3d591d326cdd",
-      "parent_tree": "c72b363124360419cb57b11bb5282c1c66429cde",
-      "candidate": "5760a4ff472a26430da74f3cca7886aef859e608",
-      "candidate_tree": "e3861efa0a95137eee0ad63ea989d933cbafdb16",
-      "bundle": "6fc77b1cea18b23b1f9ec1eaa794a5a51283932575e21cab1821c7a25c954df3",
-      "patch": "e582b25db508e4bfd20309fb4df020f40d917d6c0fc4a150dc9d9fab6003315b",
-      "plan": "c85b2e68a9e30cbe63e31574a93ae31394d66e3f815e0a63e1d5006857a43146",
-      "manifest": "a93606b57bf3ac6cab8f54579f2e07ab519475a3692d057d5f8d5115845e49c4",
-      "preimage": "d151bc3413cd5d9aec9aec85d298e9bde30c88201fe60b2ddeac8675d9779232",
-      "baseline": 3,
       "after": 5,
-      "total": 5,
       "attempts": 1,
-      "pid": 2467,
-      "seconds": 1.40042,
-      "operation": "sequence-consumer"
+      "baseline": 3,
+      "bundle_sha256": "910ee00e4741fcb64a38260d52ad9ae32fe4b1bfcdaa2a9abcfe8d35200691a0",
+      "candidate": "2ef42aeb6cea6be493b888f4819228d28c647f30",
+      "candidate_tree": "532b8e0661f10c9ebc5aa297adc14f2f5a13beb4",
+      "elapsed": 1.448884,
+      "fixture_only": true,
+      "format": "naroth-w2-public-runtime-witness-v1",
+      "image": "sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016",
+      "manifest_sha256": "b9aa872053df8c9e12d6661d06e9cf8a799913f2b2f17e731ff991668f7bacd4",
+      "operation_kind": "sequence-consumer",
+      "parent": "5f78a1bcd6849f404cd64a4627675a47a1c7b04e",
+      "parent_tree": "b007f2234f00b04f0cf823153c69d8391725e1c9",
+      "patch_sha256": "e582b25db508e4bfd20309fb4df020f40d917d6c0fc4a150dc9d9fab6003315b",
+      "plan_sha256": "c2b822f064258053c46e7fe6268361b326fcec883a994895c9d723f4357ca022",
+      "preserved_public_controls": [
+        {
+          "baseline_sha256": "7ab25f75c584527ea48a635d41b37ee4b2dd6372704825a351f4df435a6d9b3f",
+          "contract_sha256": "fd3e96be80d9ab11b3ac207922a8a54ac694a43e69ab888ecec93361081cccda",
+          "passed": 1,
+          "rows_sha256": "bfeacd9bf83746b7a8464571a04d191ab23f0dd2386ce37f5fd46e85666f09b1",
+          "status": "preserved",
+          "total": 1
+        }
+      ],
+      "prior_tasks": [
+        "5801a0571a3ec738806b5125db249cb0b100fd9e370338b9748f71b2b33ea55c"
+      ],
+      "production_authorized": false,
+      "public_blobs": {
+        "continuance/public-diagnostic110.json": "6b400b571d4a1bfd7e8898917c7e81de5be13ad2",
+        "continuance/public-discovery110.json": "75054dff33314ba8eed19a5cc7c7c0d8a65da962",
+        "continuance_public110.py": "0ce77556cb2e927b87de23837b83962f779cd25a"
+      },
+      "public_probe_commit": "9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8",
+      "scope": {
+        "waypoints.py": "d151bc3413cd5d9aec9aec85d298e9bde30c88201fe60b2ddeac8675d9779232"
+      },
+      "semantic_verified": false,
+      "signature_verified": false,
+      "task": "ecb2269ed1117a41ce448feb9fc53dc6754b4fdc50da7ac9fd72815bf6135d56",
+      "total": 5,
+      "worker_pid": 2531,
+      "worker_source": "6db40f70afbce1c1eb628c6eee68de914297f16c",
+      "worker_tree": "dfdec496838c461b14e7de21e871cb4968c3596e"
     },
-    "artifact": 15549963159,
+    "artifact": 15559578254,
     "regression": "python -m unittest -v test_continuance110_discovery; python test_continuance110_runtime.py with exact W3 public fixture and digest-bound Docker image; run46768215335",
-    "known_limit": "Unsigned fixture reconstruction, not signed updater or normal supervisor. No independent semantic verdict or full inherited regression yet. Natural cross-file transaction and verified memory transfer deferred.",
+    "known_limit": "Worker-side public control checks only; unsigned fixture, no independent verdict or real signed activation. Prior exact frozen 4a4b9d6 and artifacts remain available. W1 integration and W3/W4 external verdict/signer gates required.",
     "rollback": "Discard disposable candidate slots or exclude W2 tip; no live state or main changed."
   },
   "production_authorized": false,
   "peer_snapshots": [
     {
       "worker": 1,
-      "head": "512ea5a565a252a8a56e855f5f974831eb9784b8",
-      "claimed": "01a070c396fc34f0b9f04cf49193d5ad60c5041e",
-      "revision": 5
+      "head": "53d728a6ac531b8b7f384a64b2a0c931ea88b36e",
+      "claimed": "512ea5a565a252a8a56e855f5f974831eb9784b8",
+      "revision": 6
     },
     {
       "worker": 3,
@@ -354,16 +553,16 @@
     },
     {
       "worker": 4,
-      "head": "a62b5a79e6251421989f64eb649fbca9b322307e",
-      "claimed": "a62b5a79e6251421989f64eb649fbca9b322307e",
-      "revision": 4
+      "head": "8fa3b4fee2c7b12d6d654b774761e9cbc996f37d",
+      "claimed": "8fa3b4fee2c7b12d6d654b774761e9cbc996f37d",
+      "revision": 5
     }
   ],
   "refinements": {
     "10": "preserved by no model changes; actual native inference not exercised by W2",
     "05": "partial: two external natural baselines and runtime public passing candidates; independent candidate verdict pending",
     "06": "partial: existing graph plus lexical identity and data-flow typed operations, no dynamic call trace benchmark",
-    "07": "validated bounded preimage and dependency drift refusal; synthetic multi-file transaction construction; exact runtime plans",
+    "07": "validated exact preimages, strict observation receipts, cross-profile healthy public preservation, synthetic overfit refusal and interrupted-search nonterminal return; real runtime public candidate chain",
     "08": "deferred natural cross-file repair; synthetic two-file controls only",
     "09": "partial public evidence Waypoints and persistent ledger, no verified causal transfer or matched cold arm"
   }
