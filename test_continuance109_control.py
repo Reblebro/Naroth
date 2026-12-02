@@ -111,6 +111,41 @@ class FixtureProfileTests(unittest.TestCase):
         new=h.payload_paths("synchrony")
         self.assertEqual(set(new)-set(old),{"continuance_discovery110.py","continuance_public110.py","continuance/public-diagnostic110.json"})
         self.assertEqual({k:new[k] for k in old},old)
+        dual=h.payload_paths("synchrony-dual")
+        self.assertEqual(set(dual)-set(new),{"continuance/public-discovery110.json"})
+        self.assertEqual({k:dual[k] for k in new},new)
+        self.assertFalse(any("judge" in k or "holdout" in k or "signer" in k or "approval" in k or k.startswith("test_") for k in dual))
         self.assertFalse(any("judge" in k or "holdout" in k or "signer" in k or "approval" in k or k.startswith("test_") for k in new))
         with self.assertRaises(ValueError):h.payload_paths("unrecognized")
+class SharedComputeTests(unittest.TestCase):
+    def test_completion_child_inherits_exclusive_compute_lease(self):
+        import bootstrap as b
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"compute.lock"
+            with path.open("a") as lease:
+                fcntl.flock(lease,fcntl.LOCK_EX)
+                script="""import fcntl,json,sys
+with open(sys.argv[1],'a') as f:
+    try:fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except BlockingIOError:print(json.dumps({'blocked':True}))
+    else:print(json.dumps({'blocked':False}))
+"""
+                self.assertEqual(b.run_json([sys.executable,"-c",script,str(path)],compute_fd=lease.fileno()),{"blocked":True})
+            with path.open("a") as f:
+                fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    def test_client_holds_compute_until_completion_receipt(self):
+        import client
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);state=root
+            model={"sha256":"model","probe_output_sha256":"probe"}
+            result={"answer":"test","backend":"native-neural","model_sha256":"model","probe_output_sha256":"probe"}
+            def check(*args,**kw):
+                self.assertIsInstance(kw.get("compute_fd"),int)
+                with (state/"compute.lock").open("a") as other:
+                    with self.assertRaises(BlockingIOError):fcntl.flock(other,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                return result
+            with patch.object(client.v,"ledger",return_value={"halted":False}),patch.object(client.v,"pointer",return_value="slot"),patch.object(client.v,"installed",return_value=(root,{"files":["native.py","settings.py"]})),patch.object(client.v,"model_contract",return_value=model),patch.object(client.b,"run_json",side_effect=check):
+                self.assertEqual(client.complete(root,state,"test",1),result)
+            with (state/"compute.lock").open("a") as other:
+                fcntl.flock(other,fcntl.LOCK_EX|fcntl.LOCK_NB)
 if __name__=="__main__":unittest.main()

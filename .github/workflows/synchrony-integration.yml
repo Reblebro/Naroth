@@ -25,6 +25,8 @@ jobs:
           git merge-base --is-ancestor 0d8c037ad9330ad3aae88e6d728c3d2091f73e82 HEAD
           git merge-base --is-ancestor 9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8 HEAD
           git merge-base --is-ancestor a62b5a79e6251421989f64eb649fbca9b322307e HEAD
+          git merge-base --is-ancestor 53d728a6ac531b8b7f384a64b2a0c931ea88b36e HEAD
+          git merge-base --is-ancestor 4a4b9d69af99fe49c306571ad3b58b1501209d05 HEAD
       - name: Public lane tests
         run: python3 -m unittest -v test_continuance109_control test_continuance110_discovery test_continuance109_judge test_continuance110_package test_convergence_approval test_synchrony_review
       - name: Inherited networkless regression gates
@@ -65,11 +67,45 @@ jobs:
           echo "814bc35a930cf583de601eff0efaf2fa3bd6269e8aad75352eb926f5e0e40707  $RUNNER_TEMP/model.pt" | sha256sum -c
           python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
           docker pull python:3.12
-          python3 -B continuance_service108.py --profile synchrony --repo "$GITHUB_WORKSPACE" --model "$RUNNER_TEMP/model.pt" --out "$RUNNER_TEMP/evidence" --image "$(docker image inspect --format '{{.Id}}' python:3.12)"
+          python3 -B continuance_service108.py --profile synchrony-dual --repo "$GITHUB_WORKSPACE" --model "$RUNNER_TEMP/model.pt" --out "$RUNNER_TEMP/evidence" --image "$(docker image inspect --format '{{.Id}}' python:3.12)"
           (cd "$RUNNER_TEMP/evidence" && sha256sum *.json *.zip > SHA256SUMS)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: synchrony-installed-service
           path: ${{ runner.temp }}/evidence/
+          if-no-files-found: warn
+
+  freeze-prior-supervisor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Recover immutable prior normal-supervisor evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15551420765" > "$RUNNER_TEMP/artifact-meta.json"
+          python3 - "$RUNNER_TEMP/artifact-meta.json" <<'PY'
+          import json,sys
+          a=json.load(open(sys.argv[1]))
+          assert a["id"]==15551420765 and a["name"]=="synchrony-installed-service" and a["size_in_bytes"]==67132
+          assert a["digest"]=="sha256:1480bd1d647e29ff584b7620fc0084b17a746d6b1d4551d476c38d3b8090e3f4"
+          assert a["workflow_run"]["id"]==46768019504 and a["workflow_run"]["head_sha"]=="517c8cbae38ca4306ae06b872e703593d9b29d10"
+          assert not a["expired"]
+          PY
+          gh run download 46768019504 --repo "$GITHUB_REPOSITORY" --name synchrony-installed-service --dir "$RUNNER_TEMP/prior-evidence"
+          (cd "$RUNNER_TEMP/prior-evidence" && sha256sum -c SHA256SUMS)
+          git worktree add --detach "$RUNNER_TEMP/frozen-parent" 517c8cbae38ca4306ae06b872e703593d9b29d10
+          python3 -B continuance_freeze110.py --profile synchrony --repo "$RUNNER_TEMP/frozen-parent" --artifact "$RUNNER_TEMP/prior-evidence" --out "$RUNNER_TEMP/frozen" --parent 517c8cbae38ca4306ae06b872e703593d9b29d10 --plan-sha256 ebe7e53750ec8e98f9b718bc8c6338243346f03ae63aa6cc14a8067d67a780aa
+          (cd "$RUNNER_TEMP/frozen" && sha256sum *.json *.bundle *.patch *.zip > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: synchrony-frozen-prior-candidate
+          path: ${{ runner.temp }}/frozen/
           if-no-files-found: warn

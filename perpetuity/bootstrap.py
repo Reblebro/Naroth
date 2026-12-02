@@ -5,7 +5,7 @@ Run under an owner-installed user service; no privilege or production authority.
 import argparse,base64,fcntl,json,os,resource,secrets,select,signal,subprocess,sys,tempfile,time
 from pathlib import Path
 import verify as v
-from continuance import Development
+from continuance import Development,parent_death_guard
 PY=sys.executable
 STOP=False
 def stop(*_):
@@ -17,10 +17,13 @@ def env(engine=False):
     e={"PATH":"/usr/bin:/bin","HOME":str(Path.home()),"LANG":"C.UTF-8","PYTHONDONTWRITEBYTECODE":"1","CUDA_VISIBLE_DEVICES":"","OMP_NUM_THREADS":"1","MKL_NUM_THREADS":"1","GH_PROMPT_DISABLED":"1"}
     if engine and os.environ.get("GH_TOKEN"):e["GH_TOKEN"]=os.environ["GH_TOKEN"]
     return e
-def run_json(cmd,timeout=15,engine=False):
-    def bound():resource.setrlimit(resource.RLIMIT_FSIZE,(512*1024,512*1024))
+def run_json(cmd,timeout=15,engine=False,compute_fd=None):
+    parent=os.getpid()
+    def bound():
+        if compute_fd is not None:parent_death_guard(parent)
+        resource.setrlimit(resource.RLIMIT_FSIZE,(512*1024,512*1024))
     with tempfile.TemporaryFile() as out:
-        subprocess.run(cmd,stdin=subprocess.DEVNULL,stdout=out,stderr=subprocess.DEVNULL,env=env(engine),cwd=Path.home(),timeout=timeout,check=True,preexec_fn=bound)
+        subprocess.run(cmd,stdin=subprocess.DEVNULL,stdout=out,stderr=subprocess.DEVNULL,env=env(engine),cwd=Path.home(),timeout=timeout,check=True,preexec_fn=bound,pass_fds=() if compute_fd is None else (compute_fd,))
         out.seek(0);return v.parse(out.read(512*1024+1))
 class Service:
     def __init__(self,root,state,channel,key):

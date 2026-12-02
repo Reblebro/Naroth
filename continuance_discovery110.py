@@ -12,7 +12,7 @@ import genesis_edits105 as e
 FORMAT = "naroth-public-discovery-v1"
 EDITABLE = frozenset({"waypoints.py", "topics.py", "project_structure.py", "task_memory.py"})
 READABLE = EDITABLE | {"settings.py"}
-KINDS = ("sequence-order", "comparison", "path-text-guard")
+KINDS = ("sequence-order", "sequence-consumer", "comparison", "path-text-guard")
 PROFILE = "waypoint-nonutf8-path"
 COMPARE = (ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE)
 MAX_OPS = 32
@@ -79,6 +79,79 @@ def own_nodes(f):
         yield n
         stack.extend(reversed(list(ast.iter_child_nodes(n))))
 
+def sequence_consumers(path,source,f,module,local):
+    """Preserve unique admission bounds while deriving adjacency from real order.
+
+    Recognize an explicit three-stage data dependency, not a filename or
+    replacement lookup: bounded unique tokens -> admitted items -> adjacent
+    pair consumer. Materialize the producer once; keep the existing bounds and
+    consumer filters. Refuse ambiguous bindings or a different statement shape.
+    """
+    if not all(builtin_unshadowed(k,module,local) for k in ("list","dict","zip")):
+        return []
+    out=[]
+    for i in range(len(f.body)-2):
+        raw,terms,ret=f.body[i:i+3]
+        if not (isinstance(raw,ast.Assign) and len(raw.targets)==1 and isinstance(raw.targets[0],ast.Name)
+                and isinstance(raw.value,ast.Subscript) and isinstance(raw.value.slice,ast.Slice)
+                and raw.value.slice.lower is None and raw.value.slice.step is None
+                and isinstance(raw.value.slice.upper,ast.Constant) and type(raw.value.slice.upper.value) is int
+                and 0<raw.value.slice.upper.value<=128):
+            continue
+        outer=raw.value.value
+        if not (isinstance(outer,ast.Call) and isinstance(outer.func,ast.Name) and outer.func.id=="list"
+                and len(outer.args)==1 and not outer.keywords):
+            continue
+        inner=outer.args[0]
+        if not (isinstance(inner,ast.Call) and isinstance(inner.func,ast.Attribute)
+                and isinstance(inner.func.value,ast.Name) and inner.func.value.id=="dict"
+                and inner.func.attr=="fromkeys" and len(inner.args)==1 and not inner.keywords):
+            continue
+        if not (isinstance(terms,ast.Assign) and len(terms.targets)==1 and isinstance(terms.targets[0],ast.Name)
+                and isinstance(terms.value,ast.ListComp) and len(terms.value.generators)==1
+                and isinstance(terms.value.generators[0].iter,ast.Name)
+                and terms.value.generators[0].iter.id==raw.targets[0].id and isinstance(ret,ast.Return)):
+            continue
+        t=terms.targets[0].id
+        # The admitted value must be the original element, not a mapping.
+        tc=terms.value
+        if not (isinstance(tc.elt,ast.Name) and isinstance(tc.generators[0].target,ast.Name)
+                and tc.elt.id==tc.generators[0].target.id):
+            continue
+        matches=[]
+        for n in ast.walk(ret):
+            if not (isinstance(n,ast.ListComp) and len(n.generators)==1):
+                continue
+            gen=n.generators[0];z=gen.iter
+            if not (isinstance(z,ast.Call) and isinstance(z.func,ast.Name) and z.func.id=="zip"
+                    and len(z.args)==2 and not z.keywords and isinstance(z.args[0],ast.Name)
+                    and z.args[0].id==t and isinstance(z.args[1],ast.Subscript)
+                    and isinstance(z.args[1].value,ast.Name) and z.args[1].value.id==t
+                    and isinstance(z.args[1].slice,ast.Slice) and isinstance(z.args[1].slice.lower,ast.Constant)
+                    and z.args[1].slice.lower.value==1 and z.args[1].slice.upper is None and z.args[1].slice.step is None
+                    and isinstance(gen.target,ast.Tuple) and len(gen.target.elts)==2
+                    and all(isinstance(x,ast.Name) for x in gen.target.elts)
+                    and len({x.id for x in gen.target.elts}|{t})==3):
+                continue
+            matches.append((n.lineno,n.col_offset))
+        if len(matches)!=1:
+            continue
+        new=copy.deepcopy(f)
+        names={n.id for n in ast.walk(f) if isinstance(n,ast.Name)}|set(local.get_identifiers())|set(module.get_identifiers())
+        name="_naroth_ordered"
+        while name in names:
+            name+="_"
+        producer=new.body[i].value.value.args[0]
+        init=ast.Assign(targets=[ast.Name(id=name,ctx=ast.Store())],value=ast.Call(func=ast.Name(id="list",ctx=ast.Load()),args=[producer.args[0]],keywords=[]))
+        producer.args=[ast.Name(id=name,ctx=ast.Load())]
+        match=[n for n in ast.walk(new.body[i+2]) if isinstance(n,ast.ListComp) and (n.lineno,n.col_offset)==matches[0]][0]
+        gen=match.generators[0]
+        gen.iter.args=[ast.Name(id=name,ctx=ast.Load()),ast.Subscript(value=ast.Name(id=name,ctx=ast.Load()),slice=ast.Slice(lower=ast.Constant(value=1)),ctx=ast.Load())]
+        gen.ifs=[ast.Compare(left=ast.Name(id=x.id,ctx=ast.Load()),ops=[ast.In()],comparators=[ast.Name(id=t,ctx=ast.Load())]) for x in gen.target.elts]+gen.ifs
+        new.body.insert(i,init)
+        out.append(e.operation(path,source,f,ast.unparse(ast.fix_missing_locations(new)),"sequence-consumer"))
+    return out
+
 def path_guards(path,source,f,module,local):
     # A path-to-text conversion followed by storage may reject non-UTF8
     # filesystem names. Offer a validation-and-skip guard only at a loop's
@@ -143,6 +216,7 @@ def enumerate_ops(root, c, baseline):
             if (path,f.name) not in failing:
                 continue
             out.extend(path_guards(path,source,f,module,local))
+            out.extend(sequence_consumers(path,source,f,module,local))
             # Ordered traversal keeps construction reproducible. A unique-token
             # materialization before a later consumer may erase multiplicity.
             # Competing alternatives keep the original input or list materialization.
@@ -249,25 +323,31 @@ def search(root,spec,base,image,observer=observe,seconds=75):
 
 def installed_specs(root,m):
     """Only manifest-bound public contracts; text is evidence, not authority."""
-    files=m["files"];generic="continuance/discovery.json";diagnostic="continuance/public-diagnostic110.json"
-    need((generic in files) != (diagnostic in files), "exactly one public contract source")
+    files=m["files"];generic="continuance/discovery.json";diagnostic="continuance/public-diagnostic110.json";direct="continuance/public-discovery110.json"
+    need((generic in files) != (diagnostic in files or direct in files), "choose generic suite or frozen public files")
     for p in ("continuance_discovery110.py","continuance_probe108.py"):
         need(p in files,"missing manifest-bound discovery dependency")
+    docs=[];specs=[]
     if generic in files:
-        doc=json.loads((root/generic).read_text())
+        doc=json.loads((root/generic).read_text());docs.append(doc)
         need(type(doc) is dict and set(doc)=={"format","investigations"} and doc["format"]=="naroth-public-discovery-suite-v1","public suite")
         specs=doc["investigations"]
         need(type(specs) is list and 1<=len(specs)<=4,"investigation count")
     else:
-        doc=json.loads((root/diagnostic).read_text())
-        need(doc.get("format")=="naroth-public-diagnostic-v1" and doc.get("id")==PROFILE
-             and doc.get("entry")==["waypoints.py","index_in_transaction"]
-             and set(doc.get("scope",{}))=={"waypoints.py"}
-             and doc.get("public_probe")=="continuance_public110.py","unrecognized frozen diagnostic")
-        specs=[dict(format=FORMAT,goal="A separate non-UTF8 filename must not prevent indexing valid files.",
-                    scope=["waypoints.py"],dependencies=["settings.py"],attempts=4,
-                    public=[dict(module="waypoints",api="index_in_transaction",args=[],profile=PROFILE,
-                                 expected=dict(control_passed=True,scan_completed=True,fresh_visible=True))])]
+        # Stable order: the filesystem witness first, then the independent
+        # pure-API contract. Corrected families abstain and the next is tried.
+        if diagnostic in files:
+            doc=json.loads((root/diagnostic).read_text());docs.append(doc)
+            need(doc.get("format")=="naroth-public-diagnostic-v1" and doc.get("id")==PROFILE
+                 and doc.get("entry")==["waypoints.py","index_in_transaction"]
+                 and set(doc.get("scope",{}))=={"waypoints.py"}
+                 and doc.get("public_probe")=="continuance_public110.py","unrecognized frozen diagnostic")
+            specs.append(dict(format=FORMAT,goal="A separate non-UTF8 filename must not prevent indexing valid files.",
+                         scope=["waypoints.py"],dependencies=["settings.py"],attempts=4,
+                         public=[dict(module="waypoints",api="index_in_transaction",args=[],profile=PROFILE,
+                                      expected=dict(control_passed=True,scan_completed=True,fresh_visible=True))]))
+        if direct in files:
+            doc=json.loads((root/direct).read_text());docs.append(doc);specs.append(doc)
     result=[]
     for spec in specs:
         c,sources=contract(root,spec,m["commit"])
@@ -278,7 +358,7 @@ def installed_specs(root,m):
         for p,h in sources.items():
             need(files[p]["sha256"]==h,"manifest source drift")
         result.append((spec,c,sources))
-    return result,g.digest(doc)
+    return result,g.digest(docs)
 
 def execute_installed(q,m,verify_manifest):
     """Same installed worker command and durable stage ledger as Continuance108."""

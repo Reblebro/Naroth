@@ -16,7 +16,7 @@ jobs:
       - run: python -m unittest -v test_continuance110_discovery
       - name: Fetch exact public diagnostic and prepare bounded Forge image
         run: |
-          git fetch --no-tags --depth=1 origin a649943cf30d6f0338fa465f41345d4f0e5e56d3
+          git fetch --no-tags --depth=1 origin 9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8
           docker pull python:3.12-slim
           echo "NAROTH_W2_IMAGE=$(docker image inspect --format '{{.Id}}' python:3.12-slim)" >> "$GITHUB_ENV"
       - run: python test_continuance110_runtime.py

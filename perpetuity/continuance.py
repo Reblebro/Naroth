@@ -121,20 +121,24 @@ class Development:
         with (self.state/"work.lock").open("a") as lease:
             try:fcntl.flock(lease,fcntl.LOCK_EX|fcntl.LOCK_NB)
             except BlockingIOError:return self.status("deferred",reason="work_busy")
-        book["reserved"]+=p["session_seconds"];book["sessions"]+=1;book["next"]=now+p["interval_seconds"]
-        book["records"][ident]=dict(launches=(old or {}).get("launches",0)+1)
-        v.record(self.dir/"scheduler.json",book)
-        home=self.dir/"worker-home";home.mkdir(mode=0o700,exist_ok=True)
-        env={"PATH":"/usr/bin:/bin","HOME":str(home),"LANG":"C.UTF-8","PYTHONDONTWRITEBYTECODE":"1","CUDA_VISIBLE_DEVICES":"","OMP_NUM_THREADS":"1","MKL_NUM_THREADS":"1"}
-        v.require(self.launch_lease is not None,'missing worker lifetime lease')
-        parent=os.getpid()
-        def bounds():
-            parent_death_guard(parent)
-            resource.setrlimit(resource.RLIMIT_FSIZE,(MAX,MAX));resource.setrlimit(resource.RLIMIT_CPU,(p["session_seconds"],p["session_seconds"]+1))
-        self.proc=subprocess.Popen([sys.executable,"-B",str(slot/"continuance_worker108.py"),"--state",str(self.state),"--out",str(dest),"--image",p["image"]],cwd=slot,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True,preexec_fn=bounds,pass_fds=(self.launch_lease,))
-        self.name=name;self.started=time.monotonic();self.duration=p["session_seconds"];self.admitted_policy=policy_id
-        try:self.identity=process_identity(self.proc.pid)
-        except (OSError,ValueError,IndexError):
-            self.proc.kill();self.proc.wait(timeout=4);self.proc=None;raise ValueError("worker identity unavailable")
-        v.record(self.dir/"worker-receipt.json",dict(format="continuance-worker-lease-v1",process=self.identity,source=m["commit"],slot=name,reservation=book["reserved"],policy=policy_id,admitted=now,expires=now+self.duration))
-        return self.status("running",source=m["commit"],slot=name,pid=self.proc.pid,reserved_seconds=book["reserved"])
+        # Shared exclusive compute admission: distinct from the activation lease.
+        with (self.state/"compute.lock").open("a") as compute:
+            try:fcntl.flock(compute,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:return self.status("deferred",reason="compute_busy")
+            book["reserved"]+=p["session_seconds"];book["sessions"]+=1;book["next"]=now+p["interval_seconds"]
+            book["records"][ident]=dict(launches=(old or {}).get("launches",0)+1)
+            v.record(self.dir/"scheduler.json",book)
+            home=self.dir/"worker-home";home.mkdir(mode=0o700,exist_ok=True)
+            env={"PATH":"/usr/bin:/bin","HOME":str(home),"LANG":"C.UTF-8","PYTHONDONTWRITEBYTECODE":"1","CUDA_VISIBLE_DEVICES":"","OMP_NUM_THREADS":"1","MKL_NUM_THREADS":"1"}
+            v.require(self.launch_lease is not None,'missing worker lifetime lease')
+            parent=os.getpid()
+            def bounds():
+                parent_death_guard(parent)
+                resource.setrlimit(resource.RLIMIT_FSIZE,(MAX,MAX));resource.setrlimit(resource.RLIMIT_CPU,(p["session_seconds"],p["session_seconds"]+1))
+            self.proc=subprocess.Popen([sys.executable,"-B",str(slot/"continuance_worker108.py"),"--state",str(self.state),"--out",str(dest),"--image",p["image"]],cwd=slot,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True,preexec_fn=bounds,pass_fds=(self.launch_lease,compute.fileno()))
+            self.name=name;self.started=time.monotonic();self.duration=p["session_seconds"];self.admitted_policy=policy_id
+            try:self.identity=process_identity(self.proc.pid)
+            except (OSError,ValueError,IndexError):
+                self.proc.kill();self.proc.wait(timeout=4);self.proc=None;raise ValueError("worker identity unavailable")
+            v.record(self.dir/"worker-receipt.json",dict(format="continuance-worker-lease-v1",process=self.identity,source=m["commit"],slot=name,reservation=book["reserved"],policy=policy_id,admitted=now,expires=now+self.duration))
+            return self.status("running",source=m["commit"],slot=name,pid=self.proc.pid,reserved_seconds=book["reserved"])
