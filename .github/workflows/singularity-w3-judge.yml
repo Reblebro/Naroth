@@ -1,0 +1,16 @@
+name: Singularity W3 reusable independent judge
+on:
+  push:
+    branches: ['swarm/naroth-convergence-01/w3']
+    paths: ['singularity_judge111.py','test_singularity_judge111.py','.github/workflows/singularity-w3-judge.yml']
+permissions:
+  contents: read
+jobs:
+  judge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest -v test_continuance109_judge test_continuance110_package test_singularity_judge111
