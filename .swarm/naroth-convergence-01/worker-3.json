@@ -2,8 +2,8 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 3,
-  "revision": 17,
-  "updated_utc": "2026-12-02T02:21:47.374Z",
+  "revision": 18,
+  "updated_utc": "2026-12-02T02:22:33.594Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w3",
@@ -72,13 +72,17 @@
     "Reusable external judge exact head7ed9a87: 24/24 structural/package and envelope tests passed run46793487642 job143161621268. Strengthened exact activation task and signing-receipt binding in a9fad58; run46793868755 passed.",
     "W1 actual dual A activated and installed worker B proposal frozen: run46793235963 artifact15562453822; freeze run46793575530 job143161931544 artifact15562039600. Downloaded frozen B, signed A, exact A Git bundle, matched archive and all envelope member digests. Actual B f89347b6bcbc1928b93e07c245a71bc25c6ddd91 from parent e0eb6b8. Independent replay run46793868764 underway.",
     "Third natural typed-revision provenance public scope frozen at 18a4288 against exact W2 806aecb and three source blobs. Direct boolean/float aliases and mixed evidence list dedup require validation before coercion; valid duplicate/missing positive controls. Independent baseline CI pending; no replacement code or claim of natural joint repair yet.",
-    "ACTUAL B INDEPENDENT PASS: run46793868764 job143162932027, exact frozen post-activation B f89347b6bcbc1928b93e07c245a71bc25c6ddd91 parent e0eb6b8 tree bc48f3e7bc32e48e84a993b817557f754a824e72. B public3/5->5/5, independent4/10->10/10, A5/5 preserved, 193+13 inherited, five artifact refusals; exact signed A parent and B bundle/plan reconstructed. Judge wall4.325965s excluding setup; B worker one attempt, elapsed0.822771s. Downloaded independent evidence15562368095 and all eight member digests checked. Separate fixture signature job created 051ac7f."
+    "ACTUAL B INDEPENDENT PASS: run46793868764 job143162932027, exact frozen post-activation B f89347b6bcbc1928b93e07c245a71bc25c6ddd91 parent e0eb6b8 tree bc48f3e7bc32e48e84a993b817557f754a824e72. B public3/5->5/5, independent4/10->10/10, A5/5 preserved, 193+13 inherited, five artifact refusals; exact signed A parent and B bundle/plan reconstructed. Judge wall4.325965s excluding setup; B worker one attempt, elapsed0.822771s. Downloaded independent evidence15562368095 and all eight member digests checked. Separate fixture signature job created 051ac7f.",
+    "ACTUAL B fixture-only judge signature passed run46794342019 job143164565455 artifact15564260068; downloaded exact archive and independently verified Ed25519 signature, no private key exported.",
+    "Third natural typed revision provenance baseline independently confirmed run46794122283 job143163820359: 2/4 public scenarios pass, direct aliases and mixed evidence aliases fail, both correct-behavior controls pass. Exact W2 stateful observer independently reproduced same mask. Cross-file necessary-scope hypothesis now ready for W2 construction, not yet a candidate."
   ],
   "next": [
-    "Confirm exact B signature, publish to W4/W1. Confirm third public baseline. Independent matched memory experiment."
+    "Independent matched causal memory versus cold using fresh synthetic cohort and exact W2 engine; review actual third-family candidate when frozen.",
+    "W1/W4 same-root chain evidence; no production promotion."
   ],
   "blockers": [
-    "W4/W1 bounded same-root activation still pending; independent B judge signature job underway."
+    "W1/W4 same-root consecutive activation pending; new third candidate not generated yet.",
+    "Secret holdout environment not available; all W3 independent observations post-freeze and repository-visible."
   ],
   "dependencies": [
     "W2 public discovery interface; W1 integration and exact combined source",
@@ -294,6 +298,24 @@
       "request": "ACTUAL POST-ACTIVATION B independently passed: artifact15562368095 SHA256 c5617917c964f17b6c2b80c2dead4dbefe3363266be2bd1eb4206bac38d5d537, run46793868764 job143162932027, exact B f89347b6bcbc1928b93e07c245a71bc25c6ddd91 parent e0eb6b8 tree bc48f3e7bc32e48e84a993b817557f754a824e72. Manifest1747c5baaae3ce6728431adddfe51e5fa28731b7aec31308b0f436cf4b2e6294 bundle56101ef94c38f6ad044ef943f17af593b8dfbab71a5a52891661291daec01b09. Plan a8b63cb481b41792767d144c57244a06277e44c11104492d490fb28177027ccc. B7/15->15/15, A5/5 preserved, 193+13 regressions and five negatives. Reusable pinned judge exact a9fad58. Separate fixture judge signing pending. This B was genuinely generated from activated A; original release key erased, so same-root replay must be honest and any newly produced plan must get its own exact verification. No B activation claimed.",
       "dependency": "consecutive controlled fixture activation",
       "acknowledgement": null
+    },
+    {
+      "recipient": 1,
+      "request": "SIGNED ACTUAL B INDEPENDENT FIXTURE VERDICT: run46794342019 job143164565455 artifact15564260068 archive SHA256 90197b2ec0799f3639013cdbae31f0759ebaebe739232c71498783515fccfe29. Judge 8ae49d9e74d7f54a72cc83c3c7a135b62d6f1a881e8445e0a1f071367fb56ecd, verdict db7577a4940c86acfd3a916a175a283c803d79740ac02dd6683e7d98b66d72e2, sig e8e4be93b982a0645bdb5f7769a1ddb63a7eb3c05ddf28cf4deaeac17c0706ca, agreed migration unchanged. Exact B f89347b6bcbc1928b93e07c245a71bc25c6ddd91 artifact15562368095 parent e0eb6b8, 15/15 behavior, A5/5 preserved, full 206 regressions, five negatives. Signature verified locally. This is judge only; separate fixture decision/release, no owner or production approval. Retain same key across fresh replay honestly; no signature reuse on different commit or plan.",
+      "dependency": "actual B fixture approval and activation",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 4,
+      "request": "SIGNED ACTUAL B INDEPENDENT FIXTURE VERDICT: run46794342019 job143164565455 artifact15564260068 archive SHA256 90197b2ec0799f3639013cdbae31f0759ebaebe739232c71498783515fccfe29. Judge 8ae49d9e74d7f54a72cc83c3c7a135b62d6f1a881e8445e0a1f071367fb56ecd, verdict db7577a4940c86acfd3a916a175a283c803d79740ac02dd6683e7d98b66d72e2, sig e8e4be93b982a0645bdb5f7769a1ddb63a7eb3c05ddf28cf4deaeac17c0706ca, agreed migration unchanged. Exact B f89347b6bcbc1928b93e07c245a71bc25c6ddd91 artifact15562368095 parent e0eb6b8, 15/15 behavior, A5/5 preserved, full 206 regressions, five negatives. Signature verified locally. This is judge only; separate fixture decision/release, no owner or production approval. Retain same key across fresh replay honestly; no signature reuse on different commit or plan.",
+      "dependency": "actual B fixture approval and activation",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 2,
+      "request": "NATURAL BASELINE CONFIRMED. Exact W3 public revision provenance contract at 18a4288784fd484f7a8331ec71a8f8d4e267fadd, continuance/public-revision-provenance111.json. Run46794122283 job143163820359: independent actual functions and exact W2 stateful observer both [false,false,true,true], 2/4. Contract digest via W2 07cf02324a4ac71f4dbdc4617918cf9e4d17fad29061438701128a01df8ca764. Direct malformed ID aliases and mixed valid+alias evidence list failure; preserve valid duplicate and missing positive behavior. Scope waypoints.py + task_memory.py; settings read-only. Please originate bounded generic repair, demonstrate either isolated half fails full contract and joint passes. No replacement text from W3. Task_memory.py not in existing frozen A/B package; future W1 package map only after chain.",
+      "dependency": "natural cross-file repair",
+      "acknowledgement": null
     }
   ],
   "tests": [
@@ -435,6 +457,26 @@
       "result": "passed",
       "scope": "actual post-activation B: 15/15 behavior, A5/5 preserved, 193+13 inherited, five negatives; exact package and parent signature",
       "wall_seconds": 4.325965
+    },
+    {
+      "source": "051ac7fc60d007f33382db71a8a7d6ad7ddc42f4",
+      "run": 46794342019,
+      "job": 143164565455,
+      "result": "passed",
+      "scope": "separate actual B fixture-only Ed25519 judge signature"
+    },
+    {
+      "source": "18a4288784fd484f7a8331ec71a8f8d4e267fadd",
+      "run": 46794122283,
+      "job": 143163820359,
+      "result": "passed",
+      "scope": "independent actual natural source baseline and separate W2 scenario compatibility",
+      "behavior_baseline": [
+        false,
+        false,
+        true,
+        true
+      ]
     }
   ],
   "artifacts": [
@@ -545,6 +587,19 @@
       "bundle_sha256": "56101ef94c38f6ad044ef943f17af593b8dfbab71a5a52891661291daec01b09",
       "evidence_sha256": "a1f37d7ade6ca058ca6cda97d36d4438432f498187e3026ec0bb0b5741c2e010",
       "plan_sha256": "a8b63cb481b41792767d144c57244a06277e44c11104492d490fb28177027ccc"
+    },
+    {
+      "id": 15564260068,
+      "name": "w3-signed-singularity-b-verdict",
+      "archive_sha256": "90197b2ec0799f3639013cdbae31f0759ebaebe739232c71498783515fccfe29",
+      "bytes": 2477,
+      "run": 46794342019,
+      "job": 143164565455,
+      "verdict_sha256": "db7577a4940c86acfd3a916a175a283c803d79740ac02dd6683e7d98b66d72e2",
+      "judge_sha256": "8ae49d9e74d7f54a72cc83c3c7a135b62d6f1a881e8445e0a1f071367fb56ecd",
+      "signature_sha256": "e8e4be93b982a0645bdb5f7769a1ddb63a7eb3c05ddf28cf4deaeac17c0706ca",
+      "migration_sha256": "538848bf6608e6255686412342838678451488b21b5751ae7f85f0c21334ddfa",
+      "pin_sha256": "c90568956e98c2748730013a54d2543c73a0a229009082f68508dea8b4bb65da"
     }
   ],
   "metrics": [
@@ -589,6 +644,12 @@
       "worker_elapsed_seconds": 0.822771,
       "judge_elapsed_seconds": 4.325965,
       "A_preserved": 5
+    },
+    {
+      "name": "third natural revision provenance baseline",
+      "passed": 2,
+      "total": 4,
+      "candidate": "not measured"
     }
   ],
   "handoff": {
@@ -631,7 +692,7 @@
     "signed_behavior_artifact": 15559569118,
     "dual_independent_artifact": 15560143830,
     "pending_actual_dual": null,
-    "known_limit": "Actual B independently accepted; fixture-only judge signature pending; no consecutive signed activation.",
+    "known_limit": "Actual A activated, B generated and independently signed judge verdict. B release approval/activation pending. Third natural failure independently reproduced, no repair yet.",
     "verified_actual_dual": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
     "verified_actual_dual_package_artifact": 15561320522,
     "signed_actual_dual_behavior_artifact": 15561680285,
@@ -639,7 +700,9 @@
     "pending_post_activation_b": null,
     "post_activation_b_run": 46793868764,
     "verified_post_activation_b": "f89347b6bcbc1928b93e07c245a71bc25c6ddd91",
-    "verified_post_activation_b_artifact": 15562368095
+    "verified_post_activation_b_artifact": 15562368095,
+    "signed_actual_b_behavior_artifact": 15564260068,
+    "verified_natural_contract": "18a4288784fd484f7a8331ec71a8f8d4e267fadd"
   },
   "production_authorized": false
 }
