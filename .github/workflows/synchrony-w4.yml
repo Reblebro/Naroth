@@ -2,6 +2,7 @@ name: Synchrony W4 fixture review
 on:
   push:
     branches: [swarm/naroth-convergence-01/w4]
+    paths: ['perpetuity/convergence_approval.py', 'perpetuity/synchrony_review.py', 'test_convergence_approval.py', 'test_synchrony_review.py', 'synchrony_fixture_delivery.py']
 permissions:
   contents: read
 jobs:

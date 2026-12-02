@@ -1,0 +1,31 @@
+name: Synchrony W4 exact normal fixture delivery
+on:
+  push:
+    branches: [swarm/naroth-convergence-01/w4]
+    paths:
+      - 'synchrony_normal_fixture110.py'
+      - '.github/workflows/synchrony-w4-normal.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: synchrony-installed-service
+          run-id: 46768019504
+          github-token: ${{ github.token }}
+          path: initial
+      - uses: actions/download-artifact@v4
+        with:
+          name: w3-independent-normal
+          run-id: 46788155860
+          github-token: ${{ github.token }}
+          path: candidate
+      - run: python3 -B synchrony_normal_fixture110.py preflight --initial initial --candidate candidate
