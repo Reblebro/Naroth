@@ -1,0 +1,32 @@
+name: Singularity W3 independent natural transaction
+on:
+  push:
+    branches: ['swarm/naroth-convergence-01/w3']
+    paths: ['singularity_natural_judge111.py','.github/workflows/singularity-w3-natural-judge.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  judge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: w2-public-runtime-witness
+          run-id: 46794683929
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/witness
+      - name: Independent exact joint and partial replays
+        run: |
+          docker pull python:3.12
+          python3 -B singularity_natural_judge111.py --repo "$GITHUB_WORKSPACE" --folder "$RUNNER_TEMP/witness/natural-provenance" --image "$(docker image inspect --format '{{.Id}}' python:3.12)" --out "$RUNNER_TEMP/evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: w3-independent-natural-transaction
+          path: ${{ runner.temp }}/evidence/
+          if-no-files-found: error
