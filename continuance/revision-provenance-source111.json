@@ -1,0 +1,21 @@
+{
+  "format": "naroth-public-natural-source-freeze-v1",
+  "id": "revision-id-type-provenance",
+  "baseline_commit": "806aecb0bc884278623c3ed2e0b28871fbfba940",
+  "source_blobs": {
+    "waypoints.py": "70194aa65a48910d7d191829f0cbe8fbbf03015f",
+    "task_memory.py": "6bde77b2d7b0e4bb3de791ef5293860f96306013",
+    "settings.py": "fb5a676423caa7fdc41875a9706e51847bc289dc"
+  },
+  "contract": "continuance/public-revision-provenance111.json",
+  "requirements": [
+    "Existing integer revision identity is not interchangeable with boolean or floating-point values.",
+    "Refuse malformed evidence before deduplication; no checkpoint created by a rejected transaction.",
+    "Valid duplicate integer evidence remains idempotent; missing positive ID remains a KeyError.",
+    "Both direct retrieval and durable save invariants must pass; no prescribed replacement code."
+  ],
+  "limits": [
+    "Public cohort only; natural defect hypothesis until execution.",
+    "Two-file necessity must be established by actual isolated partial and joint candidate replays, not inferred from scope."
+  ]
+}
