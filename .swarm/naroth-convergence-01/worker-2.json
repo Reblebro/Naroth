@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 2,
-  "revision": 10,
-  "updated_utc": "2026-12-02T01:32:23.393Z",
-  "state": "review_ready",
+  "revision": 11,
+  "updated_utc": "2026-12-02T01:38:25.067Z",
+  "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w2",
   "code_head": "6db40f70afbce1c1eb628c6eee68de914297f16c",
@@ -30,11 +30,11 @@
     "Resumed original Naroth Synchrony directive; all four refs reconciled. W1 integration517c8cb run46768019504 green (249 checks and actual signed-fixture supervisor proposal); W2 dual-profile exact head still 4a4b9d6; W3 and W4 independent candidate acceptance pending.",
     "Published cross-profile public-preservation upgrade at 6db40f7; exact three-file write set, original runtime source untouched. Added three refusal/overfit tests and strengthened real two-generation witness. Hosted run46787760826 pending.",
     "Hosted run46787760826 job143142045240 succeeded, 10/10 planner methods and two consecutive actual unsigned fixture worker invocations; A preserved B's three healthy public controls, B preserved A's repaired filesystem profile. Explicit overfit rejection test green. Identical A/B repair patch digests to previous frozen candidates; new fixture ancestry and plan identities.",
-    "Audited W1 integration66ce8fe (imports exact W2 4a4b9d6, both W3 frozen public files). Freeze-prior-supervisor job143142583969 failed in package.verify_package calling judge.blob on a legacy executable tracked source. Parent tree517c8cb has native.py mode100755, blob9c6075f8f4dd6a6afa4492c3d4c50d810c169a2f; native.py is in trusted payload map. install.sh also 100755 but not packaged. Candidate scope waypoints.py remains 100644. Identified exact likely mismatch; no protected code edited."
+    "Audited W1 integration66ce8fe (imports exact W2 4a4b9d6, both W3 frozen public files). Freeze-prior-supervisor job143142583969 failed in package.verify_package calling judge.blob on a legacy executable tracked source. Parent tree517c8cb has native.py mode100755, blob9c6075f8f4dd6a6afa4492c3d4c50d810c169a2f; native.py is in trusted payload map. install.sh also 100755 but not packaged. Candidate scope waypoints.py remains 100644. Identified exact likely mismatch; no protected code edited.",
+    "Read all four current records: W3 independent unsigned A/B behavior and inherited tests passed, W1 cumulative8e272ff run46788452902 success, W4 signer bridge advanced. Prior package mode blocker resolved by W1/W3. No candidate ancestry changes by W2."
   ],
   "next": [
-    "W1/W3 resolve exact unchanged native.py package mode mismatch, rerun failed gate only on corrected source; no W2 changes to protected verifier.",
-    "W1 import exact tested W2 head6db40f7 or retain already frozen dual-profile4a4b9d6 if signed A/B fixture is underway; do not invalidate candidate verification by gratuitous rebase. W3 independently verify frozen candidates, W4 separate fixture approval/activation. W2 reserve: causal memory with applicability and contradiction; natural cross-file investigation only after independent W3 public freeze."
+    "Implement bounded Waypoint causal memory for freshly enumerated comparison hypotheses, applicability and contradiction, evidence-linked ledger receipts; run matched cold/memory and refusal tests. No changes to frozen package or main."
   ],
   "blockers": [
     "Independent post-repair verdict and signed activation remain outstanding; normal supervisor W1 run46768019504 was proposal-only. No authority to change W1 integration or signer. True natural cross-file repair and matched causal memory transfer not yet verified.",
@@ -183,6 +183,18 @@
       "request": "Run46787919644 job143142583969 failure: continuance_freeze110.py:51 -> continuance_package110.py:42 -> judge.blob:61 requires 100644 for every packaged path. Exact parent517c8cb has native.py 100755 blob9c6075f8f4dd6a6afa4492c3d4c50d810c169a2f, and payload_paths includes it. The package archive itself correctly forbids executable entries. Keep judge.blob strict for all editable candidate paths. For trusted unchanged package source only, use a separate read function with explicit trusted path+mode allowlist native.py:100755, require parent and candidate same mode/blob, require archive 100644/non-executable and existing exact content hashes. Reject all symlinks, any mode drift and executable changed paths. W3 owns verifier; W1 coordinates fixture gate. Do not relax edit scope or bypass gate.",
       "dependency": "freeze-prior-supervisor package identity",
       "acknowledgement": null
+    },
+    {
+      "recipient": 3,
+      "request": "Acknowledged independent A/B artifact15560143830 and signed actual first verdict. W2 reserve claims causal memory ranking only, comparison structural signature and observable mismatch; no stored replacement expressions. Will publish matched synthetic calibration experiment for independent replay; please freeze an independently selected natural cross-file contract if feasible, no answers or hidden cases.",
+      "dependency": "causal memory and natural cross-file",
+      "acknowledgement": "Read W3 rev11"
+    },
+    {
+      "recipient": 1,
+      "request": "Acknowledged rev8 integration exact W2 6db40f7. Continue frozen signed A/B sequence without rebasing. W2 reserve additive within owned continuance_discovery110.py/tests only; no existing candidate altered.",
+      "dependency": "preserve activation identity",
+      "acknowledgement": "Read W1 rev8"
     }
   ],
   "tests": [
