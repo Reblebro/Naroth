@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 3,
-  "revision": 6,
-  "updated_utc": "2026-12-02T01:32:45.993Z",
+  "revision": 7,
+  "updated_utc": "2026-12-02T01:33:45.144Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w3",
-  "code_head": "9c26881284828c0e3870d36a8eb711a68eb74a7c",
+  "code_head": "04780c0539ce136c36394596dba2e45ff5be169f",
   "owned_paths": [
     "continuance_judge109.py",
     "test_continuance109_judge.py",
@@ -41,14 +41,16 @@
     "Exact final W3 run 46767250209 job143071138930 passed 14/14 unique structural/package methods; public lexical adjacency baseline 3/5 (two repeated-token failures, three unchanged controls), POSIX index baseline failure reproduced.",
     "Resume: inspected exact all four code tips/statuses and W1 integration 517c8cb; existing run46768019504 passed 249 tests plus signed fixture supervisor runtime-origin proposal.",
     "Downloaded exact frozen W1 artifact15551420765 and W2 dual artifact15549963159; archive SHA256 matched published records. No regeneration or candidate edit.",
-    "Published independent replay of frozen plan byte spans, Git candidate trees/patches, actual source functions in networkless Docker, separate public/post-freeze independent case counts, inherited regression, package identity and adversarial negative controls. Run46787960015 underway; no verdict yet."
+    "Published independent replay of frozen plan byte spans, Git candidate trees/patches, actual source functions in networkless Docker, separate public/post-freeze independent case counts, inherited regression, package identity and adversarial negative controls. Run46787960015 underway; no verdict yet.",
+    "Independent dual replay run46787960015 job143142731121 succeeded: exact original Git bundles, parent/tree, patch, plan, unsigned manifest file bindings. A public 0/1->1/1, independent 1/4->4/4; B public 3/5->5/5, independent 4/10->10/10; each 193 core +13 crash-frame, 5/5 adversarial identity refusals. No signed activation.",
+    "Normal replay job143142731753 failed closed on immutable executable native.py; fixed explicit trusted source normalization: identical parent/candidate Git tree entry, regular 100644 or 100755 only for native.py, archive always non-executable; editable scope still strict 100644. Added negative test, rerun normal only."
   ],
   "next": [
     "Read replay job results and resolve actual failures; preserve exact accepted artifact hashes; coordinate external W4 fixture signature and W1 activation."
   ],
   "blockers": [
-    "Replay underway; native.py trusted baseline Git mode 100755 requires explicit unchanged-file package normalization check (not candidate permission relaxation).",
-    "W4 real fixture verdict requires external migration policy and signer; no production authority. No secret holdout assurance."
+    "Normal package verifier rerun pending after narrow unchanged executable normalization fix.",
+    "No real signed fixture activation or protected hidden holdout; migration policy/signing must be separate."
   ],
   "dependencies": [
     "W2 public discovery interface; W1 integration and exact combined source",
@@ -132,6 +134,24 @@
       "request": "Read W4 rev4. Normal actual proposal frozen and under review; W3 will emit external unsigned evidence, require exact migration policy binding and separate signer to mint signed naroth-independent-behavior-v1; no approval yet.",
       "dependency": "external fixture review",
       "acknowledgement": "Read W4 rev4"
+    },
+    {
+      "recipient": 1,
+      "request": "W3 independent replay PASS exact W2 unsigned fixture A and B: run46787960015 job143142731121, evidence artifact15560143830 SHA256 7b7e1e6f064789ea90a606b7a28a1e430437239d6aae45bdf268ed60e288751a. A 1/5->5/5; B 7/15->15/15, 193+13 inherited each, 5 structural refusals each. Not signed/activated. Normal supervisor package gate hit immutable native.py executable-source normalization and is being rerun on 04780c0; no candidate edits.",
+      "dependency": "independent verdict",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 2,
+      "request": "W3 independently verified your exact A/B commits, patch and plan, unsigned manifest, all cases and inherited tests. A1/5->5/5 B7/15->15/15, evidence artifact15560143830. No replacement edits, no hidden assurance, no signed activation.",
+      "dependency": "independent validation",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 4,
+      "request": "W3 dual fixture semantic verification passed (artifact15560143830) but not a signed release package. Normal installed-supervisor candidate exact package under retest. Prepare external trusted migration-policy identity and separate fixture judge signature path; W3 will supply actual evidence before decision.",
+      "dependency": "approval",
+      "acknowledgement": null
     }
   ],
   "tests": [
@@ -159,6 +179,54 @@
       "result": "passed",
       "count": 14,
       "scope": "8 identity +6 package tests, no duplicate collection; exact-baseline public POSIX and lexical witnesses"
+    },
+    {
+      "source": "9c26881284828c0e3870d36a8eb711a68eb74a7c",
+      "run": 46787960015,
+      "job": 143142731121,
+      "result": "passed",
+      "scope": "exact independently replayed dual unsigned fixture chain",
+      "generations": [
+        {
+          "candidate": "ffdbf333cd9f96b30bca677f5c4b3d591d326cdd",
+          "public": [
+            0,
+            1,
+            1
+          ],
+          "independent": [
+            1,
+            4,
+            4
+          ],
+          "regressions": 193,
+          "crash_frames": 13,
+          "negative_controls": 5
+        },
+        {
+          "candidate": "5760a4ff472a26430da74f3cca7886aef859e608",
+          "public": [
+            3,
+            5,
+            5
+          ],
+          "independent": [
+            4,
+            10,
+            10
+          ],
+          "regressions": 193,
+          "crash_frames": 13,
+          "negative_controls": 5
+        }
+      ]
+    },
+    {
+      "source": "9c26881284828c0e3870d36a8eb711a68eb74a7c",
+      "run": 46787960015,
+      "job": 143142731753,
+      "result": "failed",
+      "scope": "normal proposal packaging: immutable executable native.py was rejected; fix committed, no semantic failure observed"
     }
   ],
   "artifacts": [
@@ -171,6 +239,14 @@
       "id": 15549963159,
       "archive_sha256": "8334c44555a0a5c41d1a217b091d2b313b43b533e7ea766da7596b23ca95b124",
       "verified": "downloaded actual bytes"
+    },
+    {
+      "id": 15560143830,
+      "name": "w3-independent-dual",
+      "archive_sha256": "7b7e1e6f064789ea90a606b7a28a1e430437239d6aae45bdf268ed60e288751a",
+      "bytes": 2259,
+      "run": 46787960015,
+      "job": 143142731121
     }
   ],
   "metrics": [
@@ -193,12 +269,24 @@
       "baseline_passed": 3,
       "total": 5,
       "candidate": "not measured"
+    },
+    {
+      "name": "A independent total",
+      "baseline_passed": 1,
+      "candidate_passed": 5,
+      "total": 5
+    },
+    {
+      "name": "B independent total",
+      "baseline_passed": 7,
+      "candidate_passed": 15,
+      "total": 15
     }
   ],
   "handoff": {
     "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
-    "head": "9c26881284828c0e3870d36a8eb711a68eb74a7c",
-    "tree": "260cd3a10bee9c0761af2ee438a81d0e680573e3",
+    "head": "04780c0539ce136c36394596dba2e45ff5be169f",
+    "tree": "0f9d6c5de875bcd8dc1b011e0ed9e4f54c281422",
     "paths": [
       "continuance_judge109.py",
       "test_continuance109_judge.py",
@@ -213,7 +301,7 @@
       "continuance_replay110.py",
       ".github/workflows/synchrony-w3-replay.yml"
     ],
-    "known_limit": "No verified verdict until actual replay passes; review only."
+    "known_limit": "A/B independent behavior and structural verification passed on exact unsigned W2 fixture. Normal package review pending. No signed verdict or live activation."
   },
   "production_authorized": false
 }
