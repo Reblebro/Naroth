@@ -1,0 +1,26 @@
+name: Singularity W4 bounded fixture authority
+on:
+  push:
+    branches: [swarm/naroth-convergence-01/w4]
+    paths: ['perpetuity/singularity_chain.py','test_singularity_chain.py','.github/workflows/singularity-w4-chain.yml']
+permissions:
+  contents: read
+jobs:
+  chain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest -v test_singularity_chain test_synchrony_signer_bridge
+      - name: Witness distinct UID cannot read disposable signer key
+        run: |
+          set -eu
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          chmod 700 "$d"
+          openssl genpkey -algorithm ED25519 -out "$d/key.pem"
+          chmod 600 "$d/key.pem"
+          if sudo -u nobody -- cat "$d/key.pem" >/dev/null 2>&1; then exit 1; fi
+          echo "Different unprivileged UID cannot read fixture key; this is not an integrated worker sandbox."
