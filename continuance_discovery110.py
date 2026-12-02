@@ -328,16 +328,23 @@ def enumerate_ops(root, c, baseline):
     return list({o["id"]:o for o in out[:MAX_OPS]}.values())
 
 def transactions(ops):
-    # Single edits first, then bounded pairs in distinct files. No partial
-    # application to source; the judge must independently test both halves.
+    # Bounded candidate universe, balanced across distinct path pairs.
+    # A pair is not executed or selected until both single halves have
+    # independently failed the same public contract on the exact parent.
     need(len(ops) <= MAX_OPS, "operation bound")
-    out = [[o] for o in ops]
+    out=[[o] for o in ops];groups={}
     for i,a in enumerate(ops):
         for b in ops[i+1:]:
-            if len(out) >= MAX_PLANS:
-                return out
-            if a["path"] != b["path"]:
-                out.append([a,b])
+            if a["path"]!=b["path"]:
+                key=tuple(sorted((a["path"],b["path"])))
+                groups.setdefault(key,[]).append([a,b])
+    while groups and len(out)<MAX_PLANS:
+        for key in list(groups):
+            if len(out)>=MAX_PLANS:
+                break
+            out.append(groups[key].pop(0))
+            if not groups[key]:
+                del groups[key]
     return out
 
 def construct(root,c,sources,ops,allowed):
@@ -553,6 +560,76 @@ def rank_transactions(plans,c,baseline,memory):
     scored.sort(key=lambda x:-x[0])
     return [(ops,receipt) for _,ops,receipt in scored]
 
+def partial_witness(pair,attempts,baseline,bindings):
+    """A pair may compete only after both exact singles fail separately.
+    Public necessity evidence, not proof of semantic correctness.
+    """
+    by_id={a["operations"][0]:a for a in attempts if len(a["operations"])==1}
+    halves=[]
+    for op in pair:
+        a=by_id.get(op["id"])
+        if not a or a["status"]!="rejected":
+            return None
+        mask=a["observation"]["mask"]
+        if all(mask) or any(old and not new for old,new in zip(baseline["mask"],mask)):
+            return None
+        improved=[i for i,(old,new) in enumerate(zip(baseline["mask"],mask)) if not old and new]
+        halves.append(dict(operation=op["id"],attempt_sha256=g.digest(a),
+                           observation_sha256=g.digest(a["observation"]),passed=a["observation"]["passed"],
+                           total=a["observation"]["total"],failed_cases=[i for i,ok in enumerate(mask) if not ok],
+                           improved_cases=improved))
+    left,right=map(lambda h:set(h["improved_cases"]),halves)
+    failures={i for i,ok in enumerate(baseline["mask"]) if not ok}
+    shared=set(bindings[pair[0]["id"]]["cases"])&set(bindings[pair[1]["id"]]["cases"])
+    return dict(halves=halves,combined_partial_coverage=sorted(left|right),
+                complementary=bool(left-right and right-left and left|right==failures),
+                shared_failed_trace=sorted(shared),individually_failed=True)
+
+def adaptive_next(ranked,attempts,baseline,bindings,budget):
+    """Choose the next exact plan under the original global attempt cap.
+
+    Preserve single-file order. For a multi-file pool, balance early singles
+    across files; reserve a final attempt for a justified pair. Never infer
+    that a partial passed from combined output.
+    """
+    tried={tuple(a["operations"]) for a in attempts}
+    singles=[(p,r) for p,r in ranked if len(p)==1 and tuple(o["id"] for o in p) not in tried]
+    pairs=[]
+    for p,r in ranked:
+        if len(p)!=2 or tuple(o["id"] for o in p) in tried:
+            continue
+        witness=partial_witness(p,attempts,baseline,bindings)
+        if witness:
+            pairs.append((p,r,witness))
+    pairs.sort(key=lambda x:(-int(x[2]["complementary"]),-len(x[2]["shared_failed_trace"]),
+                             -len(x[2]["combined_partial_coverage"])))
+    remaining=budget-len(attempts)
+    if remaining<=0:
+        return None
+    if pairs:
+        p,r,w=pairs[0]
+        # A genuinely coupled fault can fail on both partials with little
+        # improvement; a shared executed failure path warrants an early
+        # joint hypothesis. Otherwise keep probing singles until the reserve.
+        if w["complementary"] or w["shared_failed_trace"] or remaining==1 or not singles:
+            return p,r,w
+    if singles:
+        attempted_paths={}
+        for a in attempts:
+            if len(a["operations"])==1:
+                for p,_ in ranked:
+                    if len(p)==1 and p[0]["id"]==a["operations"][0]:
+                        path=p[0]["path"];attempted_paths[path]=attempted_paths.get(path,0)+1
+                        break
+        if len({p[0]["path"] for p,_ in singles})>1 and remaining>=2:
+            # Stable evidence order among paths with equal observation counts.
+            singles.sort(key=lambda x:attempted_paths.get(x[0][0]["path"],0))
+        p,r=singles[0]
+        return p,r,None
+    if pairs:
+        return pairs[0]
+    return None
+
 def test_candidates(root,c,sources,baseline,allowed,image,observer,deadline,paused=lambda:False,controls=(),memory=(),memory_state="disabled"):
     validate_observation(c["public"],baseline)
     need(len(controls)<=3,"control profile bound")
@@ -567,7 +644,11 @@ def test_candidates(root,c,sources,baseline,allowed,image,observer,deadline,paus
     # the pool: traces can be incomplete.
     rank_value={"supported":1,"unmatched":0,"conflicted":0,"disconfirmed":-1}
     ranked.sort(key=lambda x:(-rank_value[x[1]["status"]],-sum(bool(bindings[o["id"]]["cases"]) for o in x[0])))
-    for ops,ranking in ranked[:c["budget"]]:
+    while len(attempts)<c["budget"]:
+        nxt=adaptive_next(ranked,attempts,baseline,bindings,c["budget"])
+        if nxt is None:
+            break
+        ops,ranking,partials=nxt
         if paused() or time.monotonic() >= deadline:
             interrupted=True;break
         changes=construct(root,c,sources,ops,allowed)
@@ -593,11 +674,14 @@ def test_candidates(root,c,sources,baseline,allowed,image,observer,deadline,paus
                 if not good:
                     break
         accepted=improved and preserved
-        attempts.append(dict(operations=[o["id"] for o in ops],observation=obs,controls=receipts,ranking=ranking,bindings=[bindings[o["id"]] for o in ops],status="public-pass" if accepted else "interrupted" if interrupted else "control-regression" if improved else "rejected"))
+        attempts.append(dict(operations=[o["id"] for o in ops],observation=obs,controls=receipts,ranking=ranking,bindings=[bindings[o["id"]] for o in ops],partials=partials,status="public-pass" if accepted else "interrupted" if interrupted else "control-regression" if improved else "rejected"))
         if accepted:
             selected=dict(operations=ops,changes=changes,preimages={p:sources[p] for p in changes},postimages={p:g.sha(s.encode()) for p,s in changes.items()},predicted_public="all public observations pass",rollback="discard disposable changes; installed source unchanged",scope=sorted(changes),production_authorized=False)
             if len(ops)==1:
                 selected.update(operation=ops[0],sha256=selected["postimages"][ops[0]["path"]])
+            else:
+                need(partials is not None and partials["individually_failed"],"unwitnessed pair")
+                selected["partial_witnesses"]=partials
             break
         if interrupted:
             break
