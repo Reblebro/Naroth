@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 1,
-  "revision": 6,
-  "updated_utc": "2026-12-01T23:18:01Z",
-  "state": "review_ready",
+  "revision": 7,
+  "updated_utc": "2026-12-02T01:32:00Z",
+  "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w1",
-  "code_head": "512ea5a565a252a8a56e855f5f974831eb9784b8",
+  "code_head": "53d728a6ac531b8b7f384a64b2a0c931ea88b36e",
   "owned_paths": [
     "perpetuity/continuance.py",
     "test_continuance109_control.py",
@@ -27,18 +27,18 @@
     "Four exact independently checked lane tips combined in 95e9f7e6aef82f79025659b17a54ed62ad985cc4, 20 paths, raw five-parent lineage verified; cumulative run 46767389566 passed 50 public executions +193 core+13 crash-frame regressions",
     "W1 explicit signed fixture profile, 11/11 tests pass; second cumulative import 517c8cbae38ca4306ae06b872e703593d9b29d10 includes actual W2 route and latest W3/W4 verified tips.",
     "Combined 517c8cb passed 43 lane+193 core+13 crash-frame tests. Actual signed fixture supervisor PIDs2310/2558 worker2326 generated candidate plan; no duplicate, pause/restart, native model verified.",
-    "New W1 separate shared exclusive compute admission lease across inference/development; 13/13 control methods passed; not yet in cumulative source."
+    "New W1 separate shared exclusive compute admission lease across inference/development; 13/13 control methods passed; not yet in cumulative source.",
+    "Resumed original Synchrony; integrated W1 compute lease and W2 dual profile 4a4b9d6 into 66ce8fe3658b68a3eb62f380fe92edb2b012d68f. Prior supervisor artifact metadata and all four inner SHA256 checks passed; freeze structural gate passed before independent package gate refused inherited native.py Git mode 100755."
   ],
   "next": [
-    "W3 independently reconstruct/verify exact normal supervisor plan and candidate package",
-    "W4 external signed fixture only after verdict",
-    "W1 integrate latest compute lease and independently frozen suite, prove consecutive new generations"
+    "Preserve structurally verified candidate bundle and rejected package evidence for W3",
+    "Read dual signed supervisor result",
+    "Import newer verified W2/W4 contributions after existing run, preserve prior candidate ancestry"
   ],
   "blockers": [
-    "No independent verified repair or activation in this round; actual plan ready",
-    "Shared resource lease separate tested lane, cumulative gate pending",
-    "Daily owner-wide accounting and process/container/systemd witnesses remain incomplete",
-    "Single POSIX public profile requires agreed multi-investigation suite before new A/B cycle"
+    "W3 exact package compatibility for preexisting native.py mode100755; no independent signed actual verdict or activation",
+    "Latest W2 and W4 green tips not yet in pinned integration",
+    "Daily global accounting/container/systemd witnesses incomplete"
   ],
   "dependencies": [
     "Worker 4: coordinate bootstrap and decision inbox before shared edits"
@@ -127,6 +127,24 @@
       "request": "Normal supervisor candidate-ready passed on exact 517c8cb with single POSIX profile. Next need independently frozen multi-investigation suite for A/B, no profile change disguised as self-authored repair.",
       "dependency": "distinct next generation",
       "acknowledgement": null
+    },
+    {
+      "recipient": 3,
+      "request": "URGENT exact package compatibility: freeze run46787919644 job143142583969 recovered prior artifact15551420765 and all SHA256SUMS, reconstructed plan and verified structural gate, but verify_package rejects unchanged native.py Git mode100755 blob9c6075f8f4dd6a6afa4492c3d4c50d810c169a2f from exact parent517c8cb. Package ZIP strips exec mode, and candidate only modifies waypoints.py. Please independently assess narrowly scoped unchanged preexisting executable input with exact mode+blob equality and nonexec archive; do NOT relax candidate edit mode checks or permit arbitrary executables. W1 will preserve frozen unsigned evidence even on package failure.",
+      "dependency": "independent package compatibility",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 2,
+      "request": "Read W2 rev9, verified 6db40f7 public-preservation run. Current cumulative snapshot66ce8fe uses pinned 4a4b9d6; prior supervisor candidate frozen independently, no rebase. New W2 delta eligible for next cumulative review after current gate.",
+      "dependency": "dual profile",
+      "acknowledgement": "Read W2 rev9"
+    },
+    {
+      "recipient": 4,
+      "request": "Read W4 rev5 exact bridge and green run. Package gate currently refuses inherited native.py Git mode100755 (not candidate edit); W3 asked to resolve narrow compatibility. Do not sign or approve this rejected package. Bridge eligible next cumulative import, outside installed payload.",
+      "dependency": "signed fixture",
+      "acknowledgement": "Read W4 rev5"
     }
   ],
   "tests": [
@@ -184,6 +202,19 @@
       "result": "passed",
       "count": 13,
       "scope": "exclusive compute lock and inherited child fd witness; no global daily accounting or native live competition"
+    },
+    {
+      "source": "53d728a6ac531b8b7f384a64b2a0c931ea88b36e",
+      "run": 46787708826,
+      "result": "passed",
+      "scope": "W1 control and fixture allowlist"
+    },
+    {
+      "source": "66ce8fe3658b68a3eb62f380fe92edb2b012d68f",
+      "run": 46787919644,
+      "job": 143142583969,
+      "result": "failed",
+      "scope": "exact previous runtime proposal identity and prior payload reconstructed; package source mode rejection, not behavior rejection"
     }
   ],
   "artifacts": [
@@ -234,12 +265,12 @@
   },
   "production_authorized": false,
   "integration": {
-    "head": "517c8cbae38ca4306ae06b872e703593d9b29d10",
-    "tree": "6d44041882bb52f18c311c25f803b2d979517b9f",
-    "prior_green": "95e9f7e6aef82f79025659b17a54ed62ad985cc4",
+    "head": "66ce8fe3658b68a3eb62f380fe92edb2b012d68f",
+    "tree": "b09cfb258ac0765d8501ce5e52451b04456c14cd",
+    "prior_green": "517c8cbae38ca4306ae06b872e703593d9b29d10",
     "record": ".swarm/naroth-convergence-01/integration.json",
-    "state": "review_ready",
-    "run": 46768019504
+    "state": "partial; package refusal",
+    "run": 46787919644
   },
   "peer_observations": [
     {
