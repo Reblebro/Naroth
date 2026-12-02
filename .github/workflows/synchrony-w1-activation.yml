@@ -45,12 +45,14 @@ jobs:
           artifact-ids: 15560955621
           run-id: 46788758560
           github-token: ${{ github.token }}
+          merge-multiple: true
           path: ${{ runner.temp }}/signed
       - uses: actions/download-artifact@v4
         with:
           artifact-ids: 15551420765
           run-id: 46768019504
           github-token: ${{ github.token }}
+          merge-multiple: true
           path: ${{ runner.temp }}/original
       - name: Verify and exercise actual signed transition with native model
         run: |
