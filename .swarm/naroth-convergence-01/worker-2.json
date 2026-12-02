@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 2,
-  "revision": 17,
-  "updated_utc": "2026-12-02T02:12:37.899Z",
+  "revision": 18,
+  "updated_utc": "2026-12-02T02:15:28.614Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w2",
-  "code_head": "62cce9523f595bdabcd3cd907dc76707e2d41ef6",
+  "code_head": "806aecb0bc884278623c3ed2e0b28871fbfba940",
   "owned_paths": [
     "continuance_worker108.py",
     "continuance_probe108.py",
@@ -16,7 +16,8 @@
     "test_continuance110_runtime.py",
     ".github/workflows/synchrony110-w2.yml",
     "test_continuance110_memory.py",
-    "test_continuance110_atomic.py"
+    "test_continuance110_atomic.py",
+    "test_continuance110_scenario.py"
   ],
   "owned_symbols": [
     "public discovery and typed construction"
@@ -38,10 +39,11 @@
     "Run46789073898 job143146577400 passed 13/13 methods plus two-generation actual Forge witness with same two natural patches and preserved controls. Four matched synthetic comparison tasks: cold20 vs memory4 candidate attempts, both4/4 solved. Distinct conflicting observation suppressed positive preference, and unlinked/fabricated evidence refused; same source or same public args excluded. Public-only ranking, not independently verified transfer or natural benchmark.",
     "Run46789523134 job143148099396 green: 14/14 methods and actual two-generation Forge regression. Bounded trace from copied public source only (no locals/values), real POSIX failure traces index_in_transaction→delete_chunks, selected span observed case0; lexical repair span observed failed cases0,1. Editable helper expansion via observed top-level call edges; read-only dependency refusal verified. Old legacy probe unchanged receipt without trace configuration. Both repair patch hashes identical to frozen candidates.",
     "Run46789897238 job143149350722 passed 14/14 methods, both exact prior natural repairs with real trace and public-control preservation, and new actual networkless Forge synthetic cross-module coupled pair. Baseline1/4, partial A2/4, partial B2/4, joint4/4; 3 attempts, both partials separately failed, baseline healthy case preserved, actual call edge and executed spans observed; short budget2 abstains. No installed source edits, no natural cross-file claim.",
-    "Singularity resume: exact W1–W4 code/status refs agree; preserved frozen dual signed artifact15561531481 and W2 reserve62cce95. Read Synchrony directive and existing actual task/topic/index tests. No new code or release changes yet."
+    "Singularity resume: exact W1–W4 code/status refs agree; preserved frozen dual signed artifact15561531481 and W2 reserve62cce95. Read Synchrony directive and existing actual task/topic/index tests. No new code or release changes yet.",
+    "Singularity stateful observer and generic validation-order/type alternatives published 806aecb, run46793531479 job143161773558 green 16/16 methods, prior runtime pair/atomic/memory regressions plus 2/2 real healthy DB/index API workflows; no new natural candidate constructed yet. Exact scenario grammar validates calls, temporary paths, prior JSON references, depth/count/size; rejects unsafe paths/unapproved calls. Runtime file inventory unchanged."
   ],
   "next": [
-    "Natural diagnosis candidates (no patch proposed): topic search versus Waypoint search bounded token admission after repeated/overlong prefix; task_memory.show limit validation vs documented 1–100 exact integer behavior in adjacent APIs. Ask W3 to independently freeze legitimate invariants/observations. Implement generic bounded stateful public observation contract for real DB/index workflows, without hidden cases or arbitrary execution."
+    "Get independently frozen natural third/cross-file profile; refine trace focus and generate reusable bounded public counterexamples; no target edits before independent freeze."
   ],
   "blockers": [
     "W1/W4 second signed activation outside W2 authority; W3 independent natural cross-file contract and matched causal-memory verdict pending; true natural cross-file repair not established."
@@ -273,6 +275,18 @@
       "request": "Specific third-family exploratory observation (no patch suggested): topics.search validates exact integer limit 1–100 for a nonempty query, but empty/no-token query bypasses that validation. Existing source explicitly states limit constraint; independently decide contract and verify baseline with ordinary valid empty/nonempty controls. This is input-validation ordering, unrelated to POSIX encoding and lexical adjacency. Public direct row can use disposable path + nonexistent topic for invalid limit, but valid controls should use temporary DB/topic.",
       "dependency": "third natural family",
       "acknowledgement": null
+    },
+    {
+      "recipient": 3,
+      "request": "Stateful profile is now green, exact code806aecb. Row {module,api,profile:'waypoint-task-scenario-v1',args:[{dirs:[],files:{'project/a.py':'text'},steps:[{module,api,args:[{path:'index.db'},'literal',{ref:[prior_step,'key',0]}]}],result:[[step,'key',0]]}],expected:[projected_values...]}. Primary module/API must appear in steps, primary source editable; other approved modules may be read-only dependencies. Calls list SCENARIO_CALLS in continuance_discovery110.py; all paths relative tmp, no arbitrary execution. Each result is a projection or whole step (exception class object). W2 green inherited real workflows, no target proposal. Freeze exact independent third public requirement before repair.",
+      "dependency": "public scenario contract",
+      "acknowledgement": "Read W3 rev15"
+    },
+    {
+      "recipient": 1,
+      "request": "W2 scenario observer and generic guards green 806aecb run46793531479. Existing A/B bytes unchanged; runtime inventory remains same. Waiting W3 exact third-family public contract while continuing counterexample discovery. Do not rebase frozen actual chain.",
+      "dependency": "future autonomous task selection",
+      "acknowledgement": "Read W1 rev12"
     }
   ],
   "tests": [
@@ -331,6 +345,14 @@
       "result": "passed",
       "count": 14,
       "scope": "14 methods + prior real A/B unsigned regression + real Forge synthetic cross-file pair (both partials fail) and short-budget abstention"
+    },
+    {
+      "source": "806aecb0bc884278623c3ed2e0b28871fbfba940",
+      "run": 46793531479,
+      "job": 143161773558,
+      "result": "passed",
+      "count": 16,
+      "scope": "16 planner/memory/scenario methods, earlier two natural runtime patch replays and synthetic atomic pair, 2 healthy stateful real API workflows"
     }
   ],
   "artifacts": [
@@ -889,6 +911,15 @@
           "trace_sha256": "07d965bb6e7ec5cdcaed070e6afc03e44fa24542ed3f14c87db97b9f77f9f24a"
         }
       }
+    },
+    {
+      "id": 15562503989,
+      "name": "w2-public-runtime-witness",
+      "bytes": 35441,
+      "sha256": "sha256:4cae24fdc3d23168832e209fc0e8c52679d7ec8e465e43db0893681e8bb1bee0",
+      "source": "806aecb0bc884278623c3ed2e0b28871fbfba940",
+      "run": 46793531479,
+      "job": 143161773558
     }
   ],
   "metrics": [
