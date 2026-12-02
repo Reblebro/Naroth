@@ -2,14 +2,14 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "round": "Singularity",
-  "revision": 7,
-  "updated_utc": "2026-12-02T02:26:51.857Z",
+  "revision": 8,
+  "updated_utc": "2026-12-02T02:28:18.215Z",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "base_tree": "991f043a854d8d00b91424e2d5618d4f55131471",
   "integration_branch": "swarm/naroth-convergence-01/integration",
   "integration_head": "c57042d3b148a4bc2e1a3499baa54c79f15591a9",
   "integration_tree": "98b2aa6eccc37b4daa2b8f18841b4ea6467176a9",
-  "state": "combined_green_pending_installed_service",
+  "state": "review_ready",
   "accepted_lane_tips": [
     {
       "worker": 1,
@@ -59,12 +59,39 @@
       "crash_frames": 13,
       "behavior_preservation": 20,
       "total": 302
+    },
+    {
+      "source": "c57042d3b148a4bc2e1a3499baa54c79f15591a9",
+      "run": 46794831962,
+      "job": 143166519826,
+      "result": "passed",
+      "artifact": 15562853006,
+      "archive_sha256": "2c70e59079136ea546aee65d4dd0105980a154cd27be1ee728ec4665d6324792",
+      "plan_sha256": "6f9e6de6d82d39c19d77f0d36df8116c5fd07686e73ca1babf03d4224067577c",
+      "scope": "Actual installed native v98 supervisor, corrected dual profiles abstained, no duplicate, pause/restart continuity; reconstructed fixture only."
+    },
+    {
+      "source": "c57042d3b148a4bc2e1a3499baa54c79f15591a9",
+      "tree": "98b2aa6eccc37b4daa2b8f18841b4ea6467176a9",
+      "run": 46794831962,
+      "job": 143167048737,
+      "result": "passed",
+      "artifact": 15564485153,
+      "archive_sha256": "b16ff5e56c9470577a6717568a7e70243067f80cb6f131fe8c35de707c6989e5",
+      "manifest_sha256": "a89e263c6f4fdc9a23572fe511d256f6bcba24d396d626551dd86d490610df6a",
+      "bundle_sha256": "f3cb9f32a9a8a590604706a20d3287b8d885be4bbff541dbed32cf01948429d5",
+      "control_archive_sha256": "72b7bed2fddc7f8782200fc3b5ac9b38b2315b9a17bf45155e3d23f253f3ae79",
+      "bytes": 92298,
+      "verified": "Downloaded archive and all inner hashes/inventories independently checked locally; 21 runtime and 8 control files",
+      "review_only": true,
+      "activation_ready": false,
+      "production_authorized": false
     }
   ],
   "milestones": {
     "discovery": "Actual installed updated A originated distinct B; independent replay B 7/15→15/15, A preserved 5/5.",
     "activation": "Actual signed dual A activation and next proposal passed run46793235963; original release key erased. Same-root B activation pending.",
-    "cumulative": "302 checks passed on exact integrated source, installed-runtime and local review package jobs pending."
+    "cumulative": "All cumulative jobs green: 302 checks; actual installed supervisor abstained on corrected profiles; native v98, restart/pause/no duplicate preserved; reproducible unsigned review package locally verified."
   },
   "new_runtime_originated_verified": 2,
   "new_runtime_activated": 1,
@@ -73,7 +100,7 @@
   "rollback": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "overall_intelligence_improvement": "Not measured",
   "swarm_speedup": "Not measured; unmatched scope",
-  "next": "Verify remaining cumulative jobs; W4 retained-key controller fix and live separate-runner orchestration with W1 singularity_live111.py and W3 reusable independent judge; no production deployment.",
+  "next": "Same-root B activation remains blocked on W4 retained-key controller and independent live fixture approval; next operation W4 fix/test then run W1 public-only live runner and W3 independent judge. No production deployment.",
   "history": [
     {
       "schema": 1,
@@ -896,6 +923,64 @@
       "job": 143164565455,
       "archive_sha256": "90197b2ec0799f3639013cdbae31f0759ebaebe739232c71498783515fccfe29",
       "scope": "actual B signed independent judge verdict only"
+    },
+    {
+      "source": "c57042d3b148a4bc2e1a3499baa54c79f15591a9",
+      "run": 46794831962,
+      "job": 143166519826,
+      "result": "passed",
+      "artifact": 15562853006,
+      "archive_sha256": "2c70e59079136ea546aee65d4dd0105980a154cd27be1ee728ec4665d6324792",
+      "plan_sha256": "6f9e6de6d82d39c19d77f0d36df8116c5fd07686e73ca1babf03d4224067577c",
+      "scope": "Actual installed native v98 supervisor, corrected dual profiles abstained, no duplicate, pause/restart continuity; reconstructed fixture only."
+    },
+    {
+      "source": "c57042d3b148a4bc2e1a3499baa54c79f15591a9",
+      "tree": "98b2aa6eccc37b4daa2b8f18841b4ea6467176a9",
+      "run": 46794831962,
+      "job": 143167048737,
+      "result": "passed",
+      "artifact": 15564485153,
+      "archive_sha256": "b16ff5e56c9470577a6717568a7e70243067f80cb6f131fe8c35de707c6989e5",
+      "manifest_sha256": "a89e263c6f4fdc9a23572fe511d256f6bcba24d396d626551dd86d490610df6a",
+      "bundle_sha256": "f3cb9f32a9a8a590604706a20d3287b8d885be4bbff541dbed32cf01948429d5",
+      "control_archive_sha256": "72b7bed2fddc7f8782200fc3b5ac9b38b2315b9a17bf45155e3d23f253f3ae79",
+      "bytes": 92298,
+      "verified": "Downloaded archive and all inner hashes/inventories independently checked locally; 21 runtime and 8 control files",
+      "review_only": true,
+      "activation_ready": false,
+      "production_authorized": false
+    },
+    {
+      "source": "57bb3dcb5d9c9d6a44366e7e798282b46bf7beaa",
+      "run": 46795002317,
+      "job": 143166797404,
+      "result": "passed",
+      "artifact": 15563851383,
+      "scope": "Independent fresh matched synthetic cohort only, not broad intelligence or natural repair",
+      "cold": {
+        "attempts": 18,
+        "wall_seconds": 5.163975,
+        "solved": 4,
+        "independent": 32
+      },
+      "memory": {
+        "attempts": 6,
+        "wall_seconds": 2.349539,
+        "solved": 4,
+        "independent": 32
+      },
+      "training_seconds": 1.516587
+    },
+    {
+      "source": "0dc172d2e53b083335820f8210f7fd70474c8e27",
+      "run": 46794683929,
+      "job": 143165730267,
+      "artifact": 15563222067,
+      "archive_sha256": "bcb54538de3bff3acc42bdc1be3948100c1b2971680a1e0c6b2b8ac8803532d7",
+      "scope": "actual natural cross-file revision provenance public candidate; baseline2/4, either partial3/4, joint4/4, five attempts. Unsigned disposable W2 fixture, independent acceptance and actual activated-B origin absent.",
+      "semantic_verified": false,
+      "integrated": false
     }
   ],
   "new_runtime_originated_public_candidates": 2,
@@ -934,8 +1019,55 @@
     "no_rebase": true
   },
   "blockers": [
-    "W4 latest retained-key controller run46793389129 failed test harness; status rev8 stale. Last verified W4 tip integrated, new controller excluded.",
-    "Original A fixture key destroyed; bounded fresh same-root chain needs independent authority and fresh B verdict.",
-    "Actual systemd boot and physical owner deployment unverified."
-  ]
+    "W4 controller test failed, last green W4 tip integrated; previous test release key destroyed; no same-root B activation",
+    "C independent verification pending; physical owner deployment, actual systemd boot and global resource accounting not established"
+  ],
+  "local_review": {
+    "source": "c57042d3b148a4bc2e1a3499baa54c79f15591a9",
+    "tree": "98b2aa6eccc37b4daa2b8f18841b4ea6467176a9",
+    "run": 46794831962,
+    "job": 143167048737,
+    "result": "passed",
+    "artifact": 15564485153,
+    "archive_sha256": "b16ff5e56c9470577a6717568a7e70243067f80cb6f131fe8c35de707c6989e5",
+    "manifest_sha256": "a89e263c6f4fdc9a23572fe511d256f6bcba24d396d626551dd86d490610df6a",
+    "bundle_sha256": "f3cb9f32a9a8a590604706a20d3287b8d885be4bbff541dbed32cf01948429d5",
+    "control_archive_sha256": "72b7bed2fddc7f8782200fc3b5ac9b38b2315b9a17bf45155e3d23f253f3ae79",
+    "bytes": 92298,
+    "verified": "Downloaded archive and all inner hashes/inventories independently checked locally; 21 runtime and 8 control files",
+    "review_only": true,
+    "activation_ready": false,
+    "production_authorized": false
+  },
+  "matched_memory": {
+    "source": "57bb3dcb5d9c9d6a44366e7e798282b46bf7beaa",
+    "run": 46795002317,
+    "job": 143166797404,
+    "result": "passed",
+    "artifact": 15563851383,
+    "scope": "Independent fresh matched synthetic cohort only, not broad intelligence or natural repair",
+    "cold": {
+      "attempts": 18,
+      "wall_seconds": 5.163975,
+      "solved": 4,
+      "independent": 32
+    },
+    "memory": {
+      "attempts": 6,
+      "wall_seconds": 2.349539,
+      "solved": 4,
+      "independent": 32
+    },
+    "training_seconds": 1.516587
+  },
+  "third_public_candidate": {
+    "source": "0dc172d2e53b083335820f8210f7fd70474c8e27",
+    "run": 46794683929,
+    "job": 143165730267,
+    "artifact": 15563222067,
+    "archive_sha256": "bcb54538de3bff3acc42bdc1be3948100c1b2971680a1e0c6b2b8ac8803532d7",
+    "scope": "actual natural cross-file revision provenance public candidate; baseline2/4, either partial3/4, joint4/4, five attempts. Unsigned disposable W2 fixture, independent acceptance and actual activated-B origin absent.",
+    "semantic_verified": false,
+    "integrated": false
+  }
 }
