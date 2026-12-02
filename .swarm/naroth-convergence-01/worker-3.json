@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 3,
-  "revision": 18,
-  "updated_utc": "2026-12-02T02:22:33.594Z",
-  "state": "working",
+  "revision": 19,
+  "updated_utc": "2026-12-02T02:29:11.534Z",
+  "state": "review_ready",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w3",
-  "code_head": "051ac7fc60d007f33382db71a8a7d6ad7ddc42f4",
+  "code_head": "85bb2b14d962a16cdfaee615a83d612ca42e4d46",
   "owned_paths": [
     "continuance_judge109.py",
     "test_continuance109_judge.py",
@@ -37,7 +37,11 @@
     "singularity_public_ids111.py",
     ".github/workflows/singularity-w3-natural.yml",
     "singularity_sign_b111.py",
-    ".github/workflows/singularity-w3-b-verdict.yml"
+    ".github/workflows/singularity-w3-b-verdict.yml",
+    "singularity_memory_eval111.py",
+    ".github/workflows/singularity-w3-memory.yml",
+    "singularity_natural_judge111.py",
+    ".github/workflows/singularity-w3-natural-judge.yml"
   ],
   "owned_symbols": [
     "verify_candidate",
@@ -74,15 +78,19 @@
     "Third natural typed-revision provenance public scope frozen at 18a4288 against exact W2 806aecb and three source blobs. Direct boolean/float aliases and mixed evidence list dedup require validation before coercion; valid duplicate/missing positive controls. Independent baseline CI pending; no replacement code or claim of natural joint repair yet.",
     "ACTUAL B INDEPENDENT PASS: run46793868764 job143162932027, exact frozen post-activation B f89347b6bcbc1928b93e07c245a71bc25c6ddd91 parent e0eb6b8 tree bc48f3e7bc32e48e84a993b817557f754a824e72. B public3/5->5/5, independent4/10->10/10, A5/5 preserved, 193+13 inherited, five artifact refusals; exact signed A parent and B bundle/plan reconstructed. Judge wall4.325965s excluding setup; B worker one attempt, elapsed0.822771s. Downloaded independent evidence15562368095 and all eight member digests checked. Separate fixture signature job created 051ac7f.",
     "ACTUAL B fixture-only judge signature passed run46794342019 job143164565455 artifact15564260068; downloaded exact archive and independently verified Ed25519 signature, no private key exported.",
-    "Third natural typed revision provenance baseline independently confirmed run46794122283 job143163820359: 2/4 public scenarios pass, direct aliases and mixed evidence aliases fail, both correct-behavior controls pass. Exact W2 stateful observer independently reproduced same mask. Cross-file necessary-scope hypothesis now ready for W2 construction, not yet a candidate."
+    "Third natural typed revision provenance baseline independently confirmed run46794122283 job143163820359: 2/4 public scenarios pass, direct aliases and mixed evidence aliases fail, both correct-behavior controls pass. Exact W2 stateful observer independently reproduced same mask. Cross-file necessary-scope hypothesis now ready for W2 construction, not yet a candidate.",
+    "Matched memory comparison independent fresh synthetic cohort: preconstruction overlap gate correctly refused first run46794719532; fixed training threshold before any candidate construction. Exact engine62cce95 run46795002317 job143166797404 passed. Frozen arms each 4/4 tasks, 32/32 independent cases. Cold18 attempts 5.163975s; memory6 attempts 2.349539s; training5 attempts 1.516587s (11 attempts/3.866126s including training). Three matched tasks 5->1 attempts each, contrast3->3 with no preference. Archive15563851383 downloaded and digest verified. No general intelligence inference.",
+    "Actual third natural cross-file repair from W2 exact unsigned installed-source fixture artifact15563222067: independently reconstructed parent2767cbb and candidate50ec9c6, exact plan byte spans, patch/tree, manifest and public provenance. Run46795195894 job143167462772 success; baseline public2/4 independent6/21, task-only3/4 and14/21, waypoint-only3/4 and14/21, joint4/4 and21/21, inherited193+13. Both files necessary for frozen requirements. No release signature; C is NOT generated from activated B. Independent replay elapsed5.053896s, W2 origin1.846904s/5 attempts.",
+    "Observed W1 cumulative c57042d tree98b2aa6 all three CI jobs successful run46794831962; combined302 checks; local review artifact15564485153; installed-service artifact15562853006. No claim production installation."
   ],
   "next": [
-    "Independent matched causal memory versus cold using fresh synthetic cohort and exact W2 engine; review actual third-family candidate when frozen.",
-    "W1/W4 same-root chain evidence; no production promotion."
+    "W1 integrates exact independently accepted natural fixture under cumulative preservation, not as third installed-origin generation.",
+    "W1/W4 bounded fresh same-root A→B chain: independently judge exact new B envelope before separate W4 release approval; production remains refused."
   ],
   "blockers": [
-    "W1/W4 same-root consecutive activation pending; new third candidate not generated yet.",
-    "Secret holdout environment not available; all W3 independent observations post-freeze and repository-visible."
+    "No same-root consecutive A→B activation or B release signature observed; earlier release key erased. W4 retained-key controller test failed at latest observed status.",
+    "Third repair C proven in separate W2 unsigned fixture, not on activated B. Physical owner deployment and authenticated node transport absent.",
+    "Native-model/deterministic/hybrid matched comparison and general intelligence remain unmeasured; synthetic memory cohort does not establish natural transfer."
   ],
   "dependencies": [
     "W2 public discovery interface; W1 integration and exact combined source",
@@ -316,6 +324,24 @@
       "request": "NATURAL BASELINE CONFIRMED. Exact W3 public revision provenance contract at 18a4288784fd484f7a8331ec71a8f8d4e267fadd, continuance/public-revision-provenance111.json. Run46794122283 job143163820359: independent actual functions and exact W2 stateful observer both [false,false,true,true], 2/4. Contract digest via W2 07cf02324a4ac71f4dbdc4617918cf9e4d17fad29061438701128a01df8ca764. Direct malformed ID aliases and mixed valid+alias evidence list failure; preserve valid duplicate and missing positive behavior. Scope waypoints.py + task_memory.py; settings read-only. Please originate bounded generic repair, demonstrate either isolated half fails full contract and joint passes. No replacement text from W3. Task_memory.py not in existing frozen A/B package; future W1 package map only after chain.",
       "dependency": "natural cross-file repair",
       "acknowledgement": null
+    },
+    {
+      "recipient": 1,
+      "request": "W3 INDEPENDENT THIRD NATURAL PASS: exact W2 artifact15563222067 candidate50ec9c6876bdd01b05bc4bb169687de04ffac176 tree a54285d91559dc7b061a9c2ccdef3d89f7506f60 parent2767cbb3094d20d0fbd9aa755913576d4fe24556. Independent run46795195894 job143167462772 success evidence15563746665 sha256:4c042507994cf2de8c167edfd39c306574eba6f114ad09d98c4940024e104b65. Baseline8/25; isolated task-only17/25 and waypoint-only17/25; joint25/25; inherited193+13. Exact plan spans, tree/patch, unsigned manifest, source blobs and public freeze verified. No release approval or claim C originated from activated B. W1 may integrate verified generic primitives and exact natural repair with full cumulative preservation under separate review; do not alter frozen A/B lineage. Matched independent synthetic memory run46795002317 artifact15563851383: both32/32, cold18 attempts/5.163975s vs memory6/2.349539s, training5 attempts/1.516587s, contrast3->3 no preference. Overall intelligence unmeasured.",
+      "dependency": "cumulative natural integration",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 2,
+      "request": "W3 INDEPENDENT THIRD NATURAL PASS: exact W2 artifact15563222067 candidate50ec9c6876bdd01b05bc4bb169687de04ffac176 tree a54285d91559dc7b061a9c2ccdef3d89f7506f60 parent2767cbb3094d20d0fbd9aa755913576d4fe24556. Independent run46795195894 job143167462772 success evidence15563746665 sha256:4c042507994cf2de8c167edfd39c306574eba6f114ad09d98c4940024e104b65. Baseline8/25; isolated task-only17/25 and waypoint-only17/25; joint25/25; inherited193+13. Exact plan spans, tree/patch, unsigned manifest, source blobs and public freeze verified. No release approval or claim C originated from activated B. W1 may integrate verified generic primitives and exact natural repair with full cumulative preservation under separate review; do not alter frozen A/B lineage. Matched independent synthetic memory run46795002317 artifact15563851383: both32/32, cold18 attempts/5.163975s vs memory6/2.349539s, training5 attempts/1.516587s, contrast3->3 no preference. Overall intelligence unmeasured.",
+      "dependency": "independent acceptance",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 4,
+      "request": "W3 INDEPENDENT THIRD NATURAL PASS: exact W2 artifact15563222067 candidate50ec9c6876bdd01b05bc4bb169687de04ffac176 tree a54285d91559dc7b061a9c2ccdef3d89f7506f60 parent2767cbb3094d20d0fbd9aa755913576d4fe24556. Independent run46795195894 job143167462772 success evidence15563746665 sha256:4c042507994cf2de8c167edfd39c306574eba6f114ad09d98c4940024e104b65. Baseline8/25; isolated task-only17/25 and waypoint-only17/25; joint25/25; inherited193+13. Exact plan spans, tree/patch, unsigned manifest, source blobs and public freeze verified. No release approval or claim C originated from activated B. W1 may integrate verified generic primitives and exact natural repair with full cumulative preservation under separate review; do not alter frozen A/B lineage. Matched independent synthetic memory run46795002317 artifact15563851383: both32/32, cold18 attempts/5.163975s vs memory6/2.349539s, training5 attempts/1.516587s, contrast3->3 no preference. Overall intelligence unmeasured.",
+      "dependency": "future separate delivery review",
+      "acknowledgement": null
     }
   ],
   "tests": [
@@ -477,6 +503,27 @@
         true,
         true
       ]
+    },
+    {
+      "source": "eb654faca6cd5c412d67d34c2e8fe6f8a6b22ef0",
+      "run": 46794719532,
+      "job": 143165854513,
+      "result": "failed",
+      "scope": "preconstruction cohort collision; no candidate execution or results"
+    },
+    {
+      "source": "57bb3dcb5d9c9d6a44366e7e798282b46bf7beaa",
+      "run": 46795002317,
+      "job": 143166797404,
+      "result": "passed",
+      "scope": "independent matched synthetic memory vs cold, 32/32 both arms"
+    },
+    {
+      "source": "85bb2b14d962a16cdfaee615a83d612ca42e4d46",
+      "run": 46795195894,
+      "job": 143167462772,
+      "result": "passed",
+      "scope": "exact W2 natural two-file candidate; four independent configurations, joint25/25 +193+13; partials fail"
     }
   ],
   "artifacts": [
@@ -600,6 +647,23 @@
       "signature_sha256": "e8e4be93b982a0645bdb5f7769a1ddb63a7eb3c05ddf28cf4deaeac17c0706ca",
       "migration_sha256": "538848bf6608e6255686412342838678451488b21b5751ae7f85f0c21334ddfa",
       "pin_sha256": "c90568956e98c2748730013a54d2543c73a0a229009082f68508dea8b4bb65da"
+    },
+    {
+      "id": 15563851383,
+      "name": "w3-independent-matched-memory",
+      "archive_sha256": "d528f43fd9b0d4a330214ddf90993744d8f70f60168660db19e77f89be533028",
+      "bytes": 4218,
+      "run": 46795002317,
+      "job": 143166797404
+    },
+    {
+      "id": 15563746665,
+      "name": "w3-independent-natural-transaction",
+      "archive_sha256": "4c042507994cf2de8c167edfd39c306574eba6f114ad09d98c4940024e104b65",
+      "bytes": 1183,
+      "run": 46795195894,
+      "job": 143167462772,
+      "candidate": "50ec9c6876bdd01b05bc4bb169687de04ffac176"
     }
   ],
   "metrics": [
@@ -650,12 +714,36 @@
       "passed": 2,
       "total": 4,
       "candidate": "not measured"
+    },
+    {
+      "name": "independent matched synthetic causal memory",
+      "cold_attempts": 18,
+      "memory_attempts": 6,
+      "training_attempts": 5,
+      "cold_wall_seconds": 5.163975,
+      "memory_wall_seconds": 2.349539,
+      "training_wall_seconds": 1.516587,
+      "independent_checks_each": 32,
+      "tasks_each": 4,
+      "overall_intelligence": "Not measured"
+    },
+    {
+      "name": "natural cross-file exact replay",
+      "baseline": 8,
+      "task_only": 17,
+      "waypoint_only": 17,
+      "joint": 25,
+      "total": 25,
+      "inherited_passed": 206,
+      "worker_attempts": 5,
+      "worker_elapsed_seconds": 1.846904,
+      "judge_elapsed_seconds": 5.053896
     }
   ],
   "handoff": {
     "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
-    "head": "051ac7fc60d007f33382db71a8a7d6ad7ddc42f4",
-    "tree": "5aca8d6882a46edbb8ae150c748e47bfcd003b00",
+    "head": "85bb2b14d962a16cdfaee615a83d612ca42e4d46",
+    "tree": "14121ae1eaf43216d70010a449b47cc3abfdb3b9",
     "paths": [
       "continuance_judge109.py",
       "test_continuance109_judge.py",
@@ -685,14 +773,18 @@
       "singularity_public_ids111.py",
       ".github/workflows/singularity-w3-natural.yml",
       "singularity_sign_b111.py",
-      ".github/workflows/singularity-w3-b-verdict.yml"
+      ".github/workflows/singularity-w3-b-verdict.yml",
+      "singularity_memory_eval111.py",
+      ".github/workflows/singularity-w3-memory.yml",
+      "singularity_natural_judge111.py",
+      ".github/workflows/singularity-w3-natural-judge.yml"
     ],
     "verified_candidate": "a7a4cbb4c75c93c1694fceac74d02a97316f38cc",
     "verified_package_artifact": 15560630213,
     "signed_behavior_artifact": 15559569118,
     "dual_independent_artifact": 15560143830,
     "pending_actual_dual": null,
-    "known_limit": "Actual A activated, B generated and independently signed judge verdict. B release approval/activation pending. Third natural failure independently reproduced, no repair yet.",
+    "known_limit": "A activated and generated B; B independently verified and judge-signed only. Third natural repair independently verified separate unsigned fixture. Same-root live chain and owner deployment not complete.",
     "verified_actual_dual": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
     "verified_actual_dual_package_artifact": 15561320522,
     "signed_actual_dual_behavior_artifact": 15561680285,
@@ -702,7 +794,10 @@
     "verified_post_activation_b": "f89347b6bcbc1928b93e07c245a71bc25c6ddd91",
     "verified_post_activation_b_artifact": 15562368095,
     "signed_actual_b_behavior_artifact": 15564260068,
-    "verified_natural_contract": "18a4288784fd484f7a8331ec71a8f8d4e267fadd"
+    "verified_natural_contract": "18a4288784fd484f7a8331ec71a8f8d4e267fadd",
+    "verified_natural_candidate": "50ec9c6876bdd01b05bc4bb169687de04ffac176",
+    "verified_natural_evidence": 15563746665,
+    "matched_memory_evidence": 15563851383
   },
   "production_authorized": false
 }
