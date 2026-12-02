@@ -12,12 +12,82 @@ import genesis_edits105 as e
 FORMAT = "naroth-public-discovery-v1"
 EDITABLE = frozenset({"waypoints.py", "topics.py", "project_structure.py", "task_memory.py"})
 READABLE = EDITABLE | {"settings.py"}
-KINDS = ("sequence-order", "sequence-consumer", "comparison", "path-text-guard")
+KINDS = ("sequence-order", "sequence-consumer", "comparison", "path-text-guard", "guard-order", "guard-type")
 PROFILE = "waypoint-nonutf8-path"
 COMPARE = (ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE)
 MAX_OPS = 32
 MAX_PLANS = 64
 need = g.need
+
+SCENARIO="waypoint-task-scenario-v1"
+SCENARIO_CALLS={
+    ("waypoints","index"):(0,1),("waypoints","search"):(0,1),("waypoints","revision"):(0,),
+    ("waypoints","query_terms"):(),
+    ("topics","create"):(0,),("topics","register"):(0,2),("topics","refresh"):(0,),
+    ("topics","search"):(0,),("topics","note"):(0,),("topics","link_revision"):(0,),
+    ("topics","checkpoint"):(0,),("topics","read_checkpoint"):(0,),("topics","show"):(0,),
+    ("topics","stats"):(0,),("topics","verify"):(0,),
+    ("task_memory","create"):(0,1),("task_memory","save"):(0,1),
+    ("task_memory","show"):(0,1),("task_memory","list_tasks"):(0,),
+}
+def scenario_need(ok,msg):
+    if not ok:raise ValueError("scenario "+msg)
+
+def scenario_path(value):
+    scenario_need(type(value) is str and 1<=len(value)<=128 and
+        all(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}",p) for p in value.split("/")),"relative path")
+    return value
+
+def scenario_ref(value,prior):
+    scenario_need(type(value) is list and 1<=len(value)<=6 and type(value[0]) is int and 0<=value[0]<prior,"reference")
+    scenario_need(all(type(k) is int and 0<=k<=100 or type(k) is str and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}",k) for k in value[1:]),"projection")
+
+def scenario_value(v,prior,depth=0):
+    scenario_need(depth<=4,"value depth")
+    if type(v) is dict:
+        scenario_need(set(v)=={"ref"},"value reference only")
+        scenario_ref(v["ref"],prior)
+    elif type(v) is list:
+        scenario_need(len(v)<=16,"list bound")
+        for x in v:scenario_value(x,prior,depth+1)
+    elif type(v) is str:
+        scenario_need(len(v)<=4096,"string bound")
+    elif type(v) is int:
+        scenario_need(abs(v)<=2**53,"integer bound")
+    else:
+        scenario_need(v is None or type(v) in (bool,float),"scalar")
+
+def scenario_validate(row,available):
+    scenario_need(type(row["args"]) is list and len(row["args"])==1,"argument envelope")
+    doc=row["args"][0]
+    scenario_need(type(doc) is dict and set(doc)=={"dirs","files","steps","result"},"schema")
+    scenario_need(len(json.dumps(doc,ensure_ascii=True,allow_nan=False).encode())<=10000,"byte bound")
+    dirs,files,steps,results=(doc[k] for k in ("dirs","files","steps","result"))
+    scenario_need(type(dirs) is list and len(dirs)<=8 and len(set(dirs))==len(dirs),"directories")
+    for p in dirs:scenario_path(p)
+    scenario_need(type(files) is dict and len(files)<=8,"files")
+    for p,body in files.items():
+        scenario_path(p);scenario_need(type(body) is str and len(body.encode("utf-8"))<=4096,"fixture body")
+        scenario_need(p not in dirs,"file/directory overlap")
+    scenario_need(type(steps) is list and 1<=len(steps)<=12,"step count")
+    primary=(row["module"],row["api"]);observed=False
+    for i,step in enumerate(steps):
+        scenario_need(type(step) is dict and set(step)=={"module","api","args"},"step schema")
+        scenario_need(type(step["module"]) is str and type(step["api"]) is str,"call name")
+        key=(step["module"],step["api"])
+        scenario_need(key in SCENARIO_CALLS and key[0]+".py" in available,"call scope")
+        observed=observed or key==primary
+        args=step["args"];positions=SCENARIO_CALLS[key]
+        scenario_need(type(args) is list and len(args)<=8 and all(p<len(args) for p in positions),"call arguments")
+        for j,v in enumerate(args):
+            if j in positions:
+                scenario_need(type(v) is dict and set(v)=={"path"},"path argument")
+                scenario_path(v["path"])
+            else:scenario_value(v,i)
+    scenario_need(observed,"missing primary call")
+    scenario_need(type(results) is list and 1<=len(results)<=8,"result count")
+    for v in results:scenario_ref(v,len(steps))
+    return doc
 
 def contract(root, spec, base):
     need(type(spec) is dict and set(spec) == {"format", "goal", "scope", "dependencies", "public", "attempts"}, "public schema")
@@ -30,7 +100,9 @@ def contract(root, spec, base):
     need(type(rows) is list and 1 <= len(rows) <= 16 and len(g.canonical(rows)) <= 12000, "public bounds")
     for row in rows:
         need(type(row) is dict and set(row) in ({"module", "api", "args", "expected"}, {"module", "api", "args", "expected", "profile"}), "observation schema")
-        if "profile" in row:
+        if row.get("profile")==SCENARIO:
+            scenario_validate(row,set(spec["scope"]+spec["dependencies"]))
+        elif "profile" in row:
             need((row["profile"],row["module"],row["api"],row["args"]) == (PROFILE,"waypoints","index_in_transaction",[]), "unknown public fixture")
         need(type(row["module"]) is str and row["module"] + ".py" in spec["scope"], "public module")
         need(type(row["api"]) is str and re.fullmatch("[A-Za-z][A-Za-z0-9_]*", row["api"]) is not None, "public callable")
@@ -282,6 +354,67 @@ def operation_binding(root,c,baseline,op):
     return dict(operation=op["id"],cases=cases,status="executed-span" if cases else "unobserved",
                 trace_sha256=g.digest(trace))
 
+def validation_guards(path,source,f,module,local):
+    """Generic structural alternatives for early return and input admission.
+    Preserve the raised exception and original predicate; no target constants
+    or replacement source obtained from tests.
+    """
+    out=[]
+    def raise_guard(n):
+        return (isinstance(n,ast.If) and not n.orelse and len(n.body)==1
+                and isinstance(n.body[0],ast.Raise) and isinstance(n.body[0].exc,ast.Call)
+                and isinstance(n.body[0].exc.func,ast.Name)
+                and n.body[0].exc.func.id in ("ValueError","TypeError")
+                and builtin_unshadowed(n.body[0].exc.func.id,module,local))
+    def safe_test(n):
+        # Simple built-in predicates only: no calls into candidate helpers,
+        # attribute access, mutation, comprehensions or arbitrary evaluation.
+        for x in ast.walk(n):
+            if isinstance(x,ast.Call):
+                if not (isinstance(x.func,ast.Name) and x.func.id in ("type","len","isinstance")
+                        and builtin_unshadowed(x.func.id,module,local) and not x.keywords):
+                    return False
+            elif not isinstance(x,(ast.Name,ast.Load,ast.Constant,ast.Tuple,ast.BoolOp,ast.UnaryOp,ast.Compare,
+                                    ast.And,ast.Or,ast.Not,ast.cmpop)):
+                return False
+        return True
+    for i,n in enumerate(f.body):
+        if raise_guard(n) and safe_test(n.test):
+            # Adjacent no-effect early return must not necessarily bypass
+            # argument validation. Offer both original and swapped order.
+            if i and isinstance(f.body[i-1],ast.If):
+                prev=f.body[i-1]
+                if (not prev.orelse and len(prev.body)==1 and isinstance(prev.body[0],ast.Return)
+                    and isinstance(prev.body[0].value,(ast.Constant,ast.List,ast.Tuple,ast.Dict))
+                    and not any(isinstance(x,ast.Call) for x in ast.walk(prev.body[0]))
+                    and safe_test(prev.test) and prev.end_lineno<n.lineno):
+                    a,b=e.span(source,prev);c,d=e.span(source,n)
+                    if not source.encode()[b:c].strip():
+                        span=ast.copy_location(ast.Pass(),prev)
+                        span.end_lineno=n.end_lineno;span.end_col_offset=n.end_col_offset
+                        text=ast.get_source_segment(source,n)+"\n"+" "*prev.col_offset+ast.get_source_segment(source,prev)
+                        out.append(e.operation(path,source,span,text,"guard-order"))
+            # A bounded exact-integer parameter may need validation before
+            # numerical comparison (bool is an int subclass). Both exact-type
+            # and isinstance alternatives are hypotheses, not requirements.
+            test=n.test
+            if not (isinstance(test,ast.UnaryOp) and isinstance(test.op,ast.Not)
+                    and isinstance(test.operand,ast.Compare)):
+                continue
+            cmp=test.operand
+            if not (len(cmp.ops)==len(cmp.comparators)==2 and all(isinstance(x,(ast.Lt,ast.LtE)) for x in cmp.ops)
+                    and isinstance(cmp.comparators[0],ast.Name) and isinstance(cmp.left,ast.Constant)
+                    and isinstance(cmp.comparators[1],ast.Constant)
+                    and type(cmp.left.value) is type(cmp.comparators[1].value) is int):
+                continue
+            name=cmp.comparators[0].id
+            args={a.arg for a in f.args.posonlyargs+f.args.args+f.args.kwonlyargs}
+            if name not in args or not all(builtin_unshadowed(k,module,local) for k in ("type","int","isinstance")):
+                continue
+            for guard in ("type("+name+") is not int","not isinstance("+name+", int)"):
+                out.append(e.operation(path,source,test,guard+" or "+ast.unparse(test),"guard-type"))
+    return out
+
 def enumerate_ops(root, c, baseline):
     rows = c["public"]
     need(len(baseline["mask"]) == len(rows), "baseline size")
@@ -295,6 +428,7 @@ def enumerate_ops(root, c, baseline):
         for f, module, local in lexical_roots(source,path):
             if (path,f.name) not in failing:
                 continue
+            out.extend(validation_guards(path,source,f,module,local))
             out.extend(path_guards(path,source,f,module,local))
             out.extend(sequence_consumers(path,source,f,module,local))
             # Ordered traversal keeps construction reproducible. A unique-token
