@@ -4,7 +4,7 @@ Reuses Genesis exact byte-span edits; candidate source runs only via Forge.
 An external frozen contract is required by the installed entrypoint. Public
 passing observations are not independent verification or permission to activate.
 """
-import ast, copy, fcntl, json, os, re, shutil, symtable, tempfile, time
+import ast, copy, fcntl, json, os, re, shutil, sqlite3, symtable, tempfile, time
 from pathlib import Path
 import genesis_cogs105 as g
 import genesis_edits105 as e
@@ -312,14 +312,174 @@ def healthy_control(c,sources,baseline):
     return dict(contract_sha256=g.digest(c),baseline_sha256=g.digest(baseline),
                 rows_sha256=g.digest(rows),rows=rows,sources=dict(sources))
 
-def test_candidates(root,c,sources,baseline,allowed,image,observer,deadline,paused=lambda:False,controls=()):
+MEMORY_TOPIC="Continuance causal comparison experience"
+MEMORY_SCHEMA="naroth-causal-comparison-v1"
+MAX_MEMORY=256
+
+def comparison_signature(op):
+    # No replacement code, identifiers, constants, task text or answers are
+    # stored in a reusable memory note. Only conservative structural roles.
+    if op["kind"]!="comparison":
+        return None
+    try:
+        before=ast.parse(op["preimage"],mode="eval").body
+        after=ast.parse(op["replacement"],mode="eval").body
+    except (SyntaxError,ValueError):
+        return None
+    if not all(isinstance(x,ast.Compare) and len(x.ops)==len(x.comparators)==1 and type(x.ops[0]) in COMPARE for x in (before,after)):
+        return None
+    if type(before.ops[0]) is type(after.ops[0]):
+        return None
+    def role(n):
+        if isinstance(n,ast.Name):
+            return "name"
+        if isinstance(n,ast.Constant) and type(n.value) in (bool,int,float,str):
+            return "literal:"+type(n.value).__name__
+        return None
+    operands=[before.left,before.comparators[0]]
+    if [ast.dump(x) for x in operands]!=[ast.dump(after.left),ast.dump(after.comparators[0])]:
+        return None
+    roles=[role(x) for x in operands]
+    if not all(roles) or "name" not in roles:
+        return None
+    if isinstance(operands[0],ast.Name) and isinstance(operands[1],ast.Name) and operands[0].id==operands[1].id:
+        return None
+    return dict(before=type(before.ops[0]).__name__,after=type(after.ops[0]).__name__,roles=roles)
+
+def comparison_context(c,baseline,op):
+    sig=comparison_signature(op)
+    if sig is None:
+        return None
+    mask=validate_observation(c["public"],baseline)
+    roots={(r["module"]+".py",r["api"]) for r,ok in zip(c["public"],mask) if not ok}
+    # No attribution across multiple failing entrypoints or other paths.
+    if len(roots)!=1 or next(iter(roots))[0]!=op["path"]:
+        return None
+    api=next(iter(roots))[1]
+    if any(r["api"]!=api or r["module"]+".py"!=op["path"] or "profile" in r for r in c["public"]):
+        return None
+    symptoms=set()
+    for row,a,ok in zip(c["public"],baseline["observed"],mask):
+        if not ok:
+            if type(a) is not bool or type(row["expected"]) is not bool:
+                return None
+            symptoms.add("true-to-false" if a else "false-to-true")
+    if not symptoms:
+        return None
+    # Ignore API spelling when detecting reused inputs. Values appear only
+    # in this one-way digest, never in a transferable note.
+    return dict(signature=sig,symptoms=sorted(symptoms),source=op["source_sha256"],
+                inputs=g.digest(sorted(g.digest(r["args"]) for r in c["public"])))
+
+def experience(task,events):
+    """Derive narrow public evidence from actual durable stage receipts."""
+    r=events["reproduced"];c=r["contract"];g.validate(c)
+    b=r["baseline"];validate_observation(c["public"],b)
+    tested=events["tested"];allowed=events["proposed"]["operations"]
+    by_id={o["id"]:o for o in allowed}
+    out=[]
+    if tested["status"]=="interrupted":
+        return out
+    for attempt in tested["attempts"]:
+        ids=attempt.get("operations",[])
+        if len(ids)!=1 or ids[0] not in by_id:
+            continue
+        op=by_id[ids[0]]
+        need(g.digest({k:v for k,v in op.items() if k!="id"})==op["id"] and c["scope"].get(op["path"])==op["source_sha256"],"memory operation identity")
+        context=comparison_context(c,b,op)
+        if context is None:
+            continue
+        mask=validate_observation(c["public"],attempt["observation"])
+        status=attempt["status"]
+        if status=="public-pass":
+            selected=tested.get("selected")
+            need(all(mask) and selected and selected["operations"]==[op] and tested["status"]=="public_candidate","memory positive receipt")
+            polarity="supports"
+        elif status=="rejected":
+            need(not all(mask),"memory rejection receipt");polarity="disconfirms"
+        elif status=="control-regression":
+            need(all(mask) and any(x["status"]=="regressed" for x in attempt.get("controls",[])),"memory control receipt");polarity="disconfirms"
+        else:
+            continue
+        out.append(dict(schema=MEMORY_SCHEMA,task=task,contract=g.digest(c),tested=g.digest(tested),
+                        attempt=g.digest(attempt),polarity=polarity,**context,
+                        authority="public-observation-only"))
+    return out
+
+def remember(path,task,events):
+    import topics
+    rows=experience(task,events)
+    if not rows:
+        return []
+    topics.create(path,MEMORY_TOPIC)
+    return [topics.note(path,MEMORY_TOPIC,"finding" if r["polarity"]=="supports" else "failure",
+                        "Causal evidence "+g.digest(r),g.canonical(r)) for r in rows]
+
+def read_memory(path,ledger_db):
+    """Reject unlinked or altered notes. Evidence has no approval authority."""
+    import topics,autogenesis_ledger104 as ledger
+    path=Path(path)
+    if not path.exists():
+        return [],"empty"
+    try:
+        with topics.dbopen(path) as db:
+            rows=db.execute("""SELECT k.id,b.body,b.digest FROM topics t JOIN topic_knowledge tk ON t.id=tk.topic
+                JOIN knowledge k ON k.id=tk.knowledge JOIN blobs b ON b.digest=k.digest
+                WHERE t.name=? ORDER BY k.id LIMIT ?""",(MEMORY_TOPIC,MAX_MEMORY+1)).fetchall()
+        need(len(rows)<=MAX_MEMORY,"memory capacity")
+        cache={};out=[]
+        for kid,body,h in rows:
+            need(type(body) is str and len(body)<=8192 and g.sha(body.encode())==h,"memory digest")
+            note=json.loads(body)
+            need(type(note) is dict and note.get("schema")==MEMORY_SCHEMA and g.canonical(note)==body,"memory schema")
+            task=note["task"]
+            if task not in cache:
+                _,phase,events,_=ledger.task(ledger_db,task)
+                cache[task]=experience(task,events) if phase=="awaiting_review" else None
+            # A crash between Waypoint insertion and ledger completion is
+            # not evidence. Ignore until the task is durably review-ready.
+            if cache[task] is None:
+                continue
+            need(note in cache[task],"memory provenance")
+            out.append(dict(waypoint=kid,sha256=h,pattern=note))
+        return out,"loaded" if out else "empty"
+    except (ValueError,KeyError,TypeError,OSError,sqlite3.Error):
+        return [],"refused"
+
+def rank_transactions(plans,c,baseline,memory):
+    need(len(memory)<=MAX_MEMORY,"memory bound")
+    scored=[]
+    for ops in plans:
+        context=comparison_context(c,baseline,ops[0]) if len(ops)==1 else None
+        supports=[];disconfirms=[]
+        if context:
+            for row in memory:
+                p=row["pattern"]
+                if (p["schema"]!=MEMORY_SCHEMA or p["authority"]!="public-observation-only"
+                    or p["source"]==context["source"] or p["inputs"]==context["inputs"]
+                    or p["contract"]==g.digest(c) or p["signature"]!=context["signature"]
+                    or p["symptoms"]!=context["symptoms"]):
+                    continue
+                (supports if p["polarity"]=="supports" else disconfirms).append(row["sha256"])
+        supports=sorted(set(supports));disconfirms=sorted(set(disconfirms))
+        status="conflicted" if supports and disconfirms else "supported" if supports else "disconfirmed" if disconfirms else "unmatched"
+        rank=1 if status=="supported" else -1 if status=="disconfirmed" else 0
+        scored.append((rank,ops,dict(plan=g.digest([o["id"] for o in ops]),status=status,
+                                     supports=supports,disconfirms=disconfirms)))
+    # Stable cold order within a rank; contradictory evidence removes the
+    # positive preference, and negative evidence never deletes candidates.
+    scored.sort(key=lambda x:-x[0])
+    return [(ops,receipt) for _,ops,receipt in scored]
+
+def test_candidates(root,c,sources,baseline,allowed,image,observer,deadline,paused=lambda:False,controls=(),memory=(),memory_state="disabled"):
     validate_observation(c["public"],baseline)
     need(len(controls)<=3,"control profile bound")
     for control in controls:
         need(control["rows_sha256"]==g.digest(control["rows"]) and 1<=len(control["rows"])<=16,"control drift")
         check_snapshot(root,control["sources"])
     attempts=[]; selected=None; interrupted=False
-    for ops in transactions(allowed)[:c["budget"]]:
+    ranked=rank_transactions(transactions(allowed),c,baseline,memory)
+    for ops,ranking in ranked[:c["budget"]]:
         if paused() or time.monotonic() >= deadline:
             interrupted=True;break
         changes=construct(root,c,sources,ops,allowed)
@@ -345,7 +505,7 @@ def test_candidates(root,c,sources,baseline,allowed,image,observer,deadline,paus
                 if not good:
                     break
         accepted=improved and preserved
-        attempts.append(dict(operations=[o["id"] for o in ops],observation=obs,controls=receipts,status="public-pass" if accepted else "interrupted" if interrupted else "control-regression" if improved else "rejected"))
+        attempts.append(dict(operations=[o["id"] for o in ops],observation=obs,controls=receipts,ranking=ranking,status="public-pass" if accepted else "interrupted" if interrupted else "control-regression" if improved else "rejected"))
         if accepted:
             selected=dict(operations=ops,changes=changes,preimages={p:sources[p] for p in changes},postimages={p:g.sha(s.encode()) for p,s in changes.items()},predicted_public="all public observations pass",rollback="discard disposable changes; installed source unchanged",scope=sorted(changes),production_authorized=False)
             if len(ops)==1:
@@ -356,9 +516,9 @@ def test_candidates(root,c,sources,baseline,allowed,image,observer,deadline,paus
     check_snapshot(root,sources)
     for control in controls:
         check_snapshot(root,control["sources"])
-    return dict(attempts=attempts,selected=selected,status="public_candidate" if selected else "interrupted" if interrupted else "abstained",reason=("selected" if selected else "interrupted_before_complete" if interrupted else "all_public_pass" if baseline["passed"]==baseline["total"] else "budget_or_no_passing_hypothesis"),controls=[{k:v for k,v in control.items() if k!="rows"} for control in controls])
+    return dict(attempts=attempts,selected=selected,memory=dict(state=memory_state,records=len(memory),order_sha256=g.digest([r for _,r in ranked]),positive_preferences=sum(r["status"]=="supported" for _,r in ranked),contradictions=sum(r["status"]=="conflicted" for _,r in ranked)),status="public_candidate" if selected else "interrupted" if interrupted else "abstained",reason=("selected" if selected else "interrupted_before_complete" if interrupted else "all_public_pass" if baseline["passed"]==baseline["total"] else "budget_or_no_passing_hypothesis"),controls=[{k:v for k,v in control.items() if k!="rows"} for control in controls])
 
-def search(root,spec,base,image,observer=observe,seconds=75,controls=()):
+def search(root,spec,base,image,observer=observe,seconds=75,controls=(),memory=()):
     """Pure plan construction, never writes the source or authorizes delivery."""
     start=time.monotonic()
     c,sources=contract(root,spec,base)
@@ -366,7 +526,7 @@ def search(root,spec,base,image,observer=observe,seconds=75,controls=()):
     baseline=observer(root,image,c["public"],sources)
     validate_observation(c["public"],baseline)
     allowed=enumerate_ops(root,c,baseline) if baseline["passed"]<baseline["total"] else []
-    result=test_candidates(root,c,sources,baseline,allowed,image,observer,start+seconds,controls=controls)
+    result=test_candidates(root,c,sources,baseline,allowed,image,observer,start+seconds,controls=controls,memory=memory,memory_state="loaded" if memory else "disabled")
     return dict(contract=c,sources=sources,graph_sha256=g.digest(graph),graph_scope=graph["scope"],baseline=baseline,allowed=allowed,**result,attribution="deterministic typed construction; no native proposal",production_authorized=False,elapsed=round(time.monotonic()-start,6))
 
 def installed_specs(root,m):
@@ -466,13 +626,14 @@ def execute_installed(q,m,verify_manifest):
                                 control=healthy_control(other,other_sources,baselines[key])
                                 if control:
                                     controls.append(control)
-                        result=test_candidates(root,c,sources,ev["reproduced"]["baseline"],ev["proposed"]["operations"],q.image,observe,deadline-5,paused,controls)
+                        patterns,memory_state=read_memory(q.state/"waypoints.sqlite",db)
+                        result=test_candidates(root,c,sources,ev["reproduced"]["baseline"],ev["proposed"]["operations"],q.image,observe,deadline-5,paused,controls,patterns,memory_state)
                         if result["status"]=="interrupted":
                             return
                     else:
                         topic="Continuance public development";dbpath=q.state/"waypoints.sqlite";topics.create(dbpath,topic)
                         body=g.canonical(dict(task=ident,base=m["commit"],public_freeze=freeze,evidence=g.digest(ev["reproduced"]),alternatives=g.digest(ev["proposed"]),outcome=g.digest(ev["tested"]),verification="public only; not independent acceptance"))
-                        result=dict(waypoint=topics.note(dbpath,topic,"test","Experiment "+ident,body),body_sha256=g.sha(body.encode()))
+                        result=dict(waypoint=topics.note(dbpath,topic,"test","Experiment "+ident,body),body_sha256=g.sha(body.encode()),causal_waypoints=remember(dbpath,ident,ev))
                     l.finish(db,ident,stage,n,result)
                 _,phase,ev,chain=l.task(db,ident)
                 if phase!="awaiting_review":
