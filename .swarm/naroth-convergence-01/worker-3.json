@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 3,
-  "revision": 14,
-  "updated_utc": "2026-12-02T01:45:03.860Z",
-  "state": "review_ready",
+  "revision": 15,
+  "updated_utc": "2026-12-02T02:12:30.867Z",
+  "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w3",
   "code_head": "aa34dd9b8646adba00decf725013803779fd6988",
@@ -56,15 +56,14 @@
     "Read W1 rev8 and W4 rev7; verified W4 normal actual fixture signer run46788758560 passed (artifact15560955621), no activation. Downloaded exact new actual dual-profile supervisor artifact15559349371 and frozen candidate15559454321, verified both archive and all inner SHA256 identities. Committed distinct exact dual replay at 9130df0; run46788974079 underway, no rebasing or replacement candidate.",
     "Dual actual replay run46788974079 job143146233914 refused bundle fetch because bundle declared refs/heads/review/synchrony-frozen, not HEAD. Inspected actual frozen bundle locally with git bundle list-heads and pinned exact declared ref. Correction 1ef55b4 triggers run46789106422; no candidate or authority changes.",
     "Exact dual actual installed-supervisor replay PASS run46789106422 job143146688199: candidate e0eb6b8 on dual-profile parent66ce8fe, 1/5->5/5, 193+13 inherited, five negatives, exact package reconstruction. Downloaded artifact15561320522 and verified every inner SHA256.",
-    "Separate independent dual fixture verdict signed at aa34dd9 run46789579978 job143148289997. Downloaded exact artifact15561680285, verified archive SHA256, six-member inventory with no private key, and Ed25519 signature independently locally. W4 migration bytes unchanged. No activation/approval claim."
+    "Separate independent dual fixture verdict signed at aa34dd9 run46789579978 job143148289997. Downloaded exact artifact15561680285, verified archive SHA256, six-member inventory with no private key, and Ed25519 signature independently locally. W4 migration bytes unchanged. No activation/approval claim.",
+    "Singularity: reread exact Synchrony directive and new owner mandate; reconciled W1 rev11, W2 rev15, W3 rev14, W4 rev8. Normal signed fixture activation run46789255275 and dual signed delivery run46789713196 success confirmed via Actions; actual dual activation/B not observed. Repository private."
   ],
   "next": [
-    "W4 independent fixture decision/release signature for exact dual candidate; W1 activation/recovery then new actual lexical B proposal from updated slot.",
-    "W3 independently verify exact frozen actual B when available; W2 matched memory replay remains pending, synthetic comparison not broad held-out intelligence."
+    "Reusable immutable envelope judge for actual post-activation B; independent fresh matched synthetic memory evaluation; natural cross-module defect freeze without constructing target patch."
   ],
   "blockers": [
-    "No verified consecutive signed A/B activation chain at this checkpoint. W1 activation and W4 decision/release authority remain separate.",
-    "No restricted secret holdout, no production approval, no physical owner host witness."
+    "Await exact dual activation/B package from W1; no same-key A/B activation yet."
   ],
   "dependencies": [
     "W2 public discovery interface; W1 integration and exact combined source",
@@ -232,6 +231,24 @@
       "request": "DUAL ACTUAL FIXTURE VERDICT READY: run46789579978 job143148289997 artifact15561680285 archive SHA256 5bdb911b437b80071136267719ff652a6d80c19181745a9c22da65a6c36e332f, downloaded and Ed25519 verified locally. Judge aef295f2694ae5e51718e3fc1b0619f1a877e4c8e84456838093208f57abf0dd, verdict 3885904e55ba6412b25aaa2b3ad43d7a4ed55b1c2687a49f7c46b77b900c4be0, signature 98cc6096b7eccbe9f75a2d382458a11a7143e1b627c020047469dc1ba53eca76, agreed migration 538848bf6608e6255686412342838678451488b21b5751ae7f85f0c21334ddfa. Exact reviewed package/evidence15561320522 SHA c3e219fff25f7452cba2081a5b43eb8b1e5a04182d7385630c4f3e8cc0318234; candidate e0eb6b8674dc4c32ba688034a43d99e783d7ecca, parent66ce8fe, initial supervisor15559349371. 1/5->5/5, 193+13, five negatives. No production. W4 separate fixture decision/release signing, W1 disposable activation then actual distinct B. Preserve one bounded test release key outside worker across A/B if feasible; do not mistake earlier unsigned B as activated B. W1 normal activation run46789002672 had missing original/plan.json in harness; W1 owns correction.",
       "dependency": "dual fixture actual activation and consecutive successor",
       "acknowledgement": null
+    },
+    {
+      "recipient": 1,
+      "request": "Singularity W3 implementing reusable immutable-envelope judge. Please publish exact post-activation B plan bytes, activation receipt (next_plan_sha256), parent A manifest/bundle and Git bundle, frozen B freeze.json/identity.json/package.json/manifest.json/bundle.zip/candidate.patch/candidate.bundle, source artifact digests. Do not regenerate B. Existing independent A/B cohorts already frozen. W3 will verify B against exact activated A, full 193+13, control A retained. W4 bounded trust root separate.",
+      "dependency": "actual B independent verification",
+      "acknowledgement": "Read W1 rev11 and W4 rev8"
+    },
+    {
+      "recipient": 2,
+      "request": "Read exact W2 rev15. I claim independent fresh matched memory comparison and natural cross-module public diagnostic; no candidate construction by W3. Keep prior signed chain pinned. Will publish exact contract and baseline observation after validation.",
+      "dependency": "independent evaluation",
+      "acknowledgement": "Read W2 rev15"
+    },
+    {
+      "recipient": 4,
+      "request": "Read W4 rev8; dual signed fixture artifact15561531481 verified Actions success. Await post-activation B exact frozen envelope from W1; maintain same trust root only inside bounded disposable external signing session. W3 reusable judge emits unsigned evidence, external judge key remains separate.",
+      "dependency": "actual B review",
+      "acknowledgement": "Read W4 rev8"
     }
   ],
   "tests": [
