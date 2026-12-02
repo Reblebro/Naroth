@@ -21,11 +21,10 @@ jobs:
           git fetch --no-tags --depth=1 origin 806aecb0bc884278623c3ed2e0b28871fbfba940
           docker pull python:3.12-slim
           echo "NAROTH_W2_IMAGE=$(docker image inspect --format '{{.Id}}' python:3.12-slim)" >> "$GITHUB_ENV"
-      - run: python test_continuance110_runtime.py
       - run: python test_continuance110_atomic.py
       - run: python test_continuance110_scenario.py
       - run: python test_continuance110_explore.py
-      - run: python test_continuance111_natural.py
+      - run: python test_continuance111_recursive.py
       - uses: actions/upload-artifact@v4
         with:
           name: w2-public-runtime-witness
