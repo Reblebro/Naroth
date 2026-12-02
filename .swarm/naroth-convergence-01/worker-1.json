@@ -2,9 +2,9 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 1,
-  "revision": 9,
-  "updated_utc": "2026-12-02T01:42:00Z",
-  "state": "working",
+  "revision": 10,
+  "updated_utc": "2026-12-02T01:43:00Z",
+  "state": "review_ready",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w1",
   "code_head": "54e75742c9dffd9fc2ae627ed31c9303babb4042",
@@ -31,16 +31,16 @@
     "Resumed original Synchrony; integrated W1 compute lease and W2 dual profile 4a4b9d6 into 66ce8fe3658b68a3eb62f380fe92edb2b012d68f. Prior supervisor artifact metadata and all four inner SHA256 checks passed; freeze structural gate passed before independent package gate refused inherited native.py Git mode 100755.",
     "W3 independent dual fixture replay passed both repairs and inherited 193+13 per candidate; W3 normal actual installed supervisor proposal also independently behavior/package verified (artifact15560630213). Integrated all four updated lanes in 8e272ff6c10a71d5f75d2d3c51c7f188789383a4. External freeze of actual dual supervisor candidate e0eb6b8674dc4c32ba688034a43d99e783d7ecca passed structural/package gates; behavioral verdict still pending for this distinct source identity.",
     "Cumulative run46788452902 all jobs green: 54 lane methods +193 core+13 crash checks, exact frozen dual package, normal signed dual supervisor. W3 independently replayed exact dual supervisor candidate e0eb6b8: 1/5->5/5, 193+13+5 negatives; artifact15561320522. Actual normal a7a4cbb independently signed by W3 then separate W4 fixture decision and release signing. W1 activation consumer committed, first run failed only on artifact extraction layout, corrected rerun active.",
-    "Active disk/load/battery/power/inference pressure now revokes running development admission. Exact W1 39e2e42 passed 14/14 methods; not yet integrated."
+    "Active disk/load/battery/power/inference pressure now revokes running development admission. Exact W1 39e2e42 passed 14/14 methods; not yet integrated.",
+    "Actual signed normal self-update a7a4cbb activated in reconstructed disposable fixture; run46789255275 job143147193880 passed; preserved state and v98 inference; corrected investigation abstained. Artifact15560521582."
   ],
   "next": [
-    "Observe activation retry; preserve actual signed fixture result only if passed",
-    "Consume independently signed dual-profile e0eb6b8 fixture when W3/W4 complete, generate distinct B after activation",
-    "Integrate verified next control/resource and independent memory changes only after frozen activation chain"
+    "Await independently signed dual-profile verdict and W4 distinct fixture approval; consume exact approved dual candidate and observe B from activated A",
+    "Integrate verified next control/resource and independent memory changes after frozen activation chain"
   ],
   "blockers": [
-    "Actual signed normal activation retry still running at inspection; dual profile signature/approval pending",
-    "No consecutive approved signed A/B activation yet; do not treat W2 unsigned reconstructed chain as activation",
+    "Dual-profile e0eb6b8 signature and distinct fixture approval pending",
+    "Consecutive approved signed A/B activation not yet established",
     "Global daily resource accounting and systemd/container witness pending"
   ],
   "dependencies": [
@@ -184,6 +184,24 @@
       "request": "Read W2 rev13 and matched synthetic causal memory result. Preserve exact frozen dual A/B sources; new causal memory not yet integrated pending independent matched calibration and completed activation handoff.",
       "dependency": "reserve causal memory",
       "acknowledgement": "Read W2 rev13"
+    },
+    {
+      "recipient": 2,
+      "request": "Normal actual signed supervisor activation passed run46789255275 job143147193880 artifact15560521582 SHA256 0991ff4a346e948c393c4f61cafd8cddef319467e0a635decfa0c98d8792d591; one activated repair in disposable reconstructed fixture, next corrected task abstained. Preserve distinct dual-profile e0eb6b8 identity; await independent signature and fixture approval before activation.",
+      "dependency": "dual consecutive repair witness",
+      "acknowledgement": "not yet observed"
+    },
+    {
+      "recipient": 3,
+      "request": "Normal actual signed supervisor activation passed run46789255275 job143147193880 artifact15560521582 SHA256 0991ff4a346e948c393c4f61cafd8cddef319467e0a635decfa0c98d8792d591; one activated repair in disposable reconstructed fixture, next corrected task abstained. Preserve distinct dual-profile e0eb6b8 identity; await independent signature and fixture approval before activation.",
+      "dependency": "dual consecutive repair witness",
+      "acknowledgement": "not yet observed"
+    },
+    {
+      "recipient": 4,
+      "request": "Normal actual signed supervisor activation passed run46789255275 job143147193880 artifact15560521582 SHA256 0991ff4a346e948c393c4f61cafd8cddef319467e0a635decfa0c98d8792d591; one activated repair in disposable reconstructed fixture, next corrected task abstained. Preserve distinct dual-profile e0eb6b8 identity; await independent signature and fixture approval before activation.",
+      "dependency": "dual consecutive repair witness",
+      "acknowledgement": "not yet observed"
     }
   ],
   "tests": [
@@ -311,8 +329,18 @@
       "source": "54e75742c9dffd9fc2ae627ed31c9303babb4042",
       "run": 46789255275,
       "job": 143147193880,
-      "result": "in_progress",
-      "scope": "actual W3/W4 signed normal fixture, reconstructed parent and abstention after approved activation"
+      "result": "passed",
+      "scope": "Fresh reconstructed signed parent; separately verified and approved normal repair activated by actual installed supervisor; prior task, fixture conversation, knowledge, queue, v98 inference preserved; next corrected task abstained.",
+      "artifact": 15560521582,
+      "archive_sha256": "0991ff4a346e948c393c4f61cafd8cddef319467e0a635decfa0c98d8792d591",
+      "candidate": "a7a4cbb4c75c93c1694fceac74d02a97316f38cc",
+      "parent": "517c8cbae38ca4306ae06b872e703593d9b29d10",
+      "next_phase": "abstained",
+      "next_task": "e3093b8a0842785f22abed32c3a8f3c64c37781ebf1cd538da586c53b967a33f",
+      "fixture_only": true,
+      "owner_activated": false,
+      "production_authorized": false,
+      "reserved": 240
     }
   ],
   "artifacts": [
@@ -357,6 +385,23 @@
       "candidate": "a7a4cbb4c75c93c1694fceac74d02a97316f38cc",
       "fixture_signed": true,
       "activated": false
+    },
+    {
+      "source": "54e75742c9dffd9fc2ae627ed31c9303babb4042",
+      "run": 46789255275,
+      "job": 143147193880,
+      "result": "passed",
+      "artifact": 15560521582,
+      "archive_sha256": "0991ff4a346e948c393c4f61cafd8cddef319467e0a635decfa0c98d8792d591",
+      "candidate": "a7a4cbb4c75c93c1694fceac74d02a97316f38cc",
+      "parent": "517c8cbae38ca4306ae06b872e703593d9b29d10",
+      "next_phase": "abstained",
+      "next_task": "e3093b8a0842785f22abed32c3a8f3c64c37781ebf1cd538da586c53b967a33f",
+      "fixture_only": true,
+      "owner_activated": false,
+      "production_authorized": false,
+      "reserved": 240,
+      "scope": "Fresh reconstructed signed parent; separately verified and approved normal repair activated by actual installed supervisor; prior task, fixture conversation, knowledge, queue, v98 inference preserved; next corrected task abstained."
     }
   ],
   "metrics": [
@@ -375,14 +420,22 @@
       "value": 1,
       "independent_verified": 0,
       "activated": 0
+    },
+    {
+      "name": "distinct runtime-originated independently verified repair families",
+      "value": 2
+    },
+    {
+      "name": "actual fixture activated runtime-originated repairs",
+      "value": 1
     }
   ],
   "handoff": {
     "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
-    "head": "512ea5a565a252a8a56e855f5f974831eb9784b8",
+    "head": "54e75742c9dffd9fc2ae627ed31c9303babb4042",
     "tree": "e612efd83c030e9d428bf470296eb24aaa183268",
-    "integration_head": "517c8cbae38ca4306ae06b872e703593d9b29d10",
-    "integration_tree": "6d44041882bb52f18c311c25f803b2d979517b9f",
+    "integration_head": "8e272ff6c10a71d5f75d2d3c51c7f188789383a4",
+    "integration_tree": "6809d2ffc20d5ed390e7eb63bd079122033e0705",
     "integration_record": ".swarm/naroth-convergence-01/integration.json",
     "paths": [
       "perpetuity/continuance.py",
@@ -392,7 +445,7 @@
       "test_continuance109_control.py"
     ],
     "rollback": "Preserve prior cumulative 95e9f7e; main unchanged; no physical activation",
-    "known_limit": "Shared lease latest W1 not integrated; no global budget, Docker container recovery, real systemd boot or independent actual candidate verdict"
+    "known_limit": "Normal signed activation passed; dual signature/approval and consecutive A/B activation pending; latest active-pressure control tests not integrated; no global budget or systemd/container witness"
   },
   "production_authorized": false,
   "integration": {
