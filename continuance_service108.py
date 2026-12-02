@@ -11,9 +11,10 @@ EXPECTED="94dfb23a04cd9e7ee85b48b991d83ed3f5df891ab2423141631a23c0f6aa1fcf"
 NAMES=("continuance_worker108.py","continuance_probe108.py","continuance/protocol.json","autogenesis_ledger104.py","genesis_cogs105.py","genesis_edits105.py","project_structure.py","self_develop96.py","seth_code91.py","topics.py","waypoints.py","settings.py","native.py","hardware.py")
 PATHS={n:n for n in NAMES}|{"runtime.py":"perpetuity/runtime.py","engine.py":"perpetuity/engine.py"}
 def payload_paths(profile):
-    v.require(profile in ("legacy","synchrony"),"fixture profile")
+    v.require(profile in ("legacy","synchrony","synchrony-dual"),"fixture profile")
     public=("continuance_discovery110.py","continuance_public110.py","continuance/public-diagnostic110.json")
-    return PATHS | ({n:n for n in public} if profile=="synchrony" else {})
+    if profile=="synchrony-dual":public+=("continuance/public-discovery110.json",)
+    return PATHS | ({n:n for n in public} if profile!="legacy" else {})
 def payload(repo,seq,epoch,profile="legacy"):
     commit=d.oid(repo);tree=d.git(repo,"rev-parse","HEAD^{tree}")
     files={n:d.code.git(repo,"show",commit+":"+p) for n,p in payload_paths(profile).items()}
@@ -24,7 +25,7 @@ def payload(repo,seq,epoch,profile="legacy"):
 def main():
     p=argparse.ArgumentParser()
     for k in ("repo","model","out"):p.add_argument("--"+k,type=Path,required=True)
-    p.add_argument("--image",required=True);p.add_argument("--profile",choices=("legacy","synchrony"),default="legacy");q=p.parse_args();q.out.mkdir()
+    p.add_argument("--image",required=True);p.add_argument("--profile",choices=("legacy","synchrony","synchrony-dual"),default="legacy");q=p.parse_args();q.out.mkdir()
     v.require(v.sha(q.model.read_bytes())==SHA,"model hash")
     with tempfile.TemporaryDirectory(prefix="continuance-hosted-") as t:
         t=Path(t);home=t/"home";home.mkdir();channel=home/"channel";channel.mkdir();keys=t/"test-key";keys.mkdir()

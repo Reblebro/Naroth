@@ -111,6 +111,10 @@ class FixtureProfileTests(unittest.TestCase):
         new=h.payload_paths("synchrony")
         self.assertEqual(set(new)-set(old),{"continuance_discovery110.py","continuance_public110.py","continuance/public-diagnostic110.json"})
         self.assertEqual({k:new[k] for k in old},old)
+        dual=h.payload_paths("synchrony-dual")
+        self.assertEqual(set(dual)-set(new),{"continuance/public-discovery110.json"})
+        self.assertEqual({k:dual[k] for k in new},new)
+        self.assertFalse(any("judge" in k or "holdout" in k or "signer" in k or "approval" in k or k.startswith("test_") for k in dual))
         self.assertFalse(any("judge" in k or "holdout" in k or "signer" in k or "approval" in k or k.startswith("test_") for k in new))
         with self.assertRaises(ValueError):h.payload_paths("unrecognized")
 class SharedComputeTests(unittest.TestCase):
