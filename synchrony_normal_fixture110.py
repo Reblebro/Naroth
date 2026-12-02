@@ -32,6 +32,8 @@ PINS = {
     "candidate.patch": "2819fe71c807e2eecf1fe889ac4ea41978fc0e6df40d892b2d8b22f674e421e1",
     "candidate.bundle": "01df0a8ed38d49f0c502453d7e156a6ed57497217f2f1dc6b1f4ee065929ded6",
     "dependency-lock.json": "c05a9caa840b17fddcceead70b1280647f2b2bab47c8144c055ef41e7599bd5f",
+    "evidence.json": "79b468f17eb76f8b28bfce44bae5652ef19616f4e9552896233ed35c9d3da9c9",
+    "observations.json": "19abf0d8f989e6f61c5d4dc3dd28678dd6da1ab7bf6db95e9e1e7faf5506a02c",
 }
 
 
@@ -66,7 +68,8 @@ def preflight(initial, candidate, now):
     v.require(pm["files"]["dependency-lock.json"]["sha256"] ==
               cm["files"]["dependency-lock.json"]["sha256"] == PINS["dependency-lock.json"],
               "retained dependency lock")
-    e = review.canonical_object(v.read(candidate/"evidence.json",256*1024))
+    e = review.canonical_object(pinned(candidate,"evidence.json"))
+    pinned(candidate,"observations.json")
     expected = dict(format="naroth-independent-evidence-v1",parent=PARENT,parent_tree=PARENT_TREE,
         candidate=CANDIDATE,candidate_tree=TREE,patch_sha256=PINS["candidate.patch"],
         plan_sha256=PINS["plan.json"],scope=["waypoints.py"],structural_verified=True,
@@ -112,7 +115,10 @@ def approve(initial,candidate,judge,out,judge_key_sha,verdict_sha,now):
     verdict=v.read(judge/"verdict.json",256*1024)
     vsig=v.read(judge/"verdict.sig",64)
     migration=v.read(judge/"migration.json",8192)
-    v.require(v.sha(public)==judge_key_sha and v.sha(verdict)==verdict_sha and migration==MIGRATION,
+    v.require(v.sha(public)==judge_key_sha=="b5252dd91df20ca995b38e5980947e2e34dd344672d6927e990d149b52ec8fc0" and
+              v.sha(verdict)==verdict_sha=="bc6bfdf6bd11b0cfea038449704f1e7933a54d06588da1d7005ea1a0e92713bb" and
+              v.sha(vsig)=="80de73a8106ae5c7a06d4dd992c702ea13a7d47ac7e9642c88597e12df52f3ce" and
+              migration==MIGRATION and v.read(judge/"dependency-lock.json",8192)==c["dependency-lock.json"],
               "trusted judge and migration pins")
     q=review.canonical_object(verdict)
     fields=("parent","parent_tree","candidate","candidate_tree","patch_sha256","plan_sha256",
@@ -164,6 +170,7 @@ def approve(initial,candidate,judge,out,judge_key_sha,verdict_sha,now):
     for name,data in files.items():v.atomic(out/name,data)
     result=dict(format="naroth-normal-fixture-delivery-v1",source_replay_run=46788155860,
         source_replay_artifact=15560630213,source_supervisor_artifact=15551420765,
+        source_judge_run=46788567884,source_judge_artifact=15559569118,
         parent=PARENT,candidate=CANDIDATE,files={n:v.sha(x) for n,x in files.items()},
         fixture_only=True,production_authorized=False,owner_approved=False,
         reconstructed_parent=True,original_runtime_continuity=False,activated=False,
