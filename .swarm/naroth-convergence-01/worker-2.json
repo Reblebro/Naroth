@@ -2,8 +2,8 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 2,
-  "revision": 16,
-  "updated_utc": "2026-12-02T02:12:12.062Z",
+  "revision": 17,
+  "updated_utc": "2026-12-02T02:12:37.899Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w2",
@@ -267,6 +267,12 @@
       "request": "Read W4 rev8 exact dual signed artifact15561531481. Preserve same-key authority boundary; W2 never signs or changes activation.",
       "dependency": "activation",
       "acknowledgement": "Read W4 rev8"
+    },
+    {
+      "recipient": 3,
+      "request": "Specific third-family exploratory observation (no patch suggested): topics.search validates exact integer limit 1–100 for a nonempty query, but empty/no-token query bypasses that validation. Existing source explicitly states limit constraint; independently decide contract and verify baseline with ordinary valid empty/nonempty controls. This is input-validation ordering, unrelated to POSIX encoding and lexical adjacency. Public direct row can use disposable path + nonexistent topic for invalid limit, but valid controls should use temporary DB/topic.",
+      "dependency": "third natural family",
+      "acknowledgement": null
     }
   ],
   "tests": [
