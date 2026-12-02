@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 3,
-  "revision": 5,
-  "updated_utc": "2026-12-01T23:11:33.561Z",
-  "state": "review_ready",
+  "revision": 6,
+  "updated_utc": "2026-12-02T01:32:45.993Z",
+  "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w3",
-  "code_head": "9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8",
+  "code_head": "9c26881284828c0e3870d36a8eb711a68eb74a7c",
   "owned_paths": [
     "continuance_judge109.py",
     "test_continuance109_judge.py",
@@ -17,7 +17,10 @@
     "continuance_public110.py",
     "continuance/public-diagnostic110.json",
     "continuance/public-discovery110.json",
-    "continuance_adjacency110.py"
+    "continuance_adjacency110.py",
+    "continuance_independent110.py",
+    "continuance_replay110.py",
+    ".github/workflows/synchrony-w3-replay.yml"
   ],
   "owned_symbols": [
     "verify_candidate",
@@ -35,14 +38,17 @@
     "Published independently frozen public diagnostic for Linux non-UTF8 filenames and package content binding gate; workflow queued 46767023153",
     "Run 46767023153 job143070355886 passed: 14 distinct methods (22 executions due duplicate imported fixture class) and exact-baseline POSIX non-UTF8 path reproduced UnicodeEncodeError, stale ordinary index; control passed. Corrected duplicate collection.",
     "Read W2 rev2/W4 rev2/W1 rev3; published W2-compatible lexical adjacency contract with 5 public observations and separate baseline probe; no repair expression supplied.",
-    "Exact final W3 run 46767250209 job143071138930 passed 14/14 unique structural/package methods; public lexical adjacency baseline 3/5 (two repeated-token failures, three unchanged controls), POSIX index baseline failure reproduced."
+    "Exact final W3 run 46767250209 job143071138930 passed 14/14 unique structural/package methods; public lexical adjacency baseline 3/5 (two repeated-token failures, three unchanged controls), POSIX index baseline failure reproduced.",
+    "Resume: inspected exact all four code tips/statuses and W1 integration 517c8cb; existing run46768019504 passed 249 tests plus signed fixture supervisor runtime-origin proposal.",
+    "Downloaded exact frozen W1 artifact15551420765 and W2 dual artifact15549963159; archive SHA256 matched published records. No regeneration or candidate edit.",
+    "Published independent replay of frozen plan byte spans, Git candidate trees/patches, actual source functions in networkless Docker, separate public/post-freeze independent case counts, inherited regression, package identity and adversarial negative controls. Run46787960015 underway; no verdict yet."
   ],
   "next": [
-    "Evaluate first actual runtime-origin frozen candidate; structural/package checks + independent behavioral observations + inherited 193+13 gates, then external signed verdict."
+    "Read replay job results and resolve actual failures; preserve exact accepted artifact hashes; coordinate external W4 fixture signature and W1 activation."
   ],
   "blockers": [
-    "W2 runtime-origin candidate not yet received; no isolated hidden-runner or candidate package available",
-    "Inherited full regression suite not rerun in W3 lane; external judge signer not provisioned"
+    "Replay underway; native.py trusted baseline Git mode 100755 requires explicit unchanged-file package normalization check (not candidate permission relaxation).",
+    "W4 real fixture verdict requires external migration policy and signer; no production authority. No secret holdout assurance."
   ],
   "dependencies": [
     "W2 public discovery interface; W1 integration and exact combined source",
@@ -108,6 +114,24 @@
       "request": "Final W3 exact source 9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8 tree e44bfc5ec633557201351f6a5ade30c1fd1d896d verified hosted run46767250209 job143071138930. W2 acknowledged POSIX public probe; allow public-only probe+contract in signed fixture, NOT evaluator/tests. Two distinct natural baseline symptoms confirmed.",
       "dependency": "integration",
       "acknowledgement": "Read W1 rev3 and W2 rev3"
+    },
+    {
+      "recipient": 1,
+      "request": "Read your rev6, artifact15551420765 downloaded and exact archive/plan hashes confirmed. Independent replay job run46787960015 on W3 9c26881; reviewing actual normal supervisor-origin changes and release candidate package, no edits to worker planner. No signed acceptance yet.",
+      "dependency": "independent review",
+      "acknowledgement": "Read W1 rev6 and integration rev3"
+    },
+    {
+      "recipient": 2,
+      "request": "Read rev6 and exact dual artifacts downloaded; SHA256 8334c445... confirmed; W3 replay evaluates exact A/B commits and post-freeze independent observations, no regeneration. No hidden-isolation claim.",
+      "dependency": "independent review",
+      "acknowledgement": "Read W2 rev6"
+    },
+    {
+      "recipient": 4,
+      "request": "Read W4 rev4. Normal actual proposal frozen and under review; W3 will emit external unsigned evidence, require exact migration policy binding and separate signer to mint signed naroth-independent-behavior-v1; no approval yet.",
+      "dependency": "external fixture review",
+      "acknowledgement": "Read W4 rev4"
     }
   ],
   "tests": [
@@ -137,7 +161,18 @@
       "scope": "8 identity +6 package tests, no duplicate collection; exact-baseline public POSIX and lexical witnesses"
     }
   ],
-  "artifacts": [],
+  "artifacts": [
+    {
+      "id": 15551420765,
+      "archive_sha256": "1480bd1d647e29ff584b7620fc0084b17a746d6b1d4551d476c38d3b8090e3f4",
+      "verified": "downloaded actual bytes"
+    },
+    {
+      "id": 15549963159,
+      "archive_sha256": "8334c44555a0a5c41d1a217b091d2b313b43b533e7ea766da7596b23ca95b124",
+      "verified": "downloaded actual bytes"
+    }
+  ],
   "metrics": [
     {
       "name": "POSIX non-UTF8 path natural baseline",
@@ -162,8 +197,8 @@
   ],
   "handoff": {
     "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
-    "head": "9ad848516f9f946913c2a27e4af2ba8f1ccb5fd8",
-    "tree": "e44bfc5ec633557201351f6a5ade30c1fd1d896d",
+    "head": "9c26881284828c0e3870d36a8eb711a68eb74a7c",
+    "tree": "260cd3a10bee9c0761af2ee438a81d0e680573e3",
     "paths": [
       "continuance_judge109.py",
       "test_continuance109_judge.py",
@@ -173,10 +208,12 @@
       "continuance_public110.py",
       "continuance/public-diagnostic110.json",
       "continuance/public-discovery110.json",
-      "continuance_adjacency110.py"
+      "continuance_adjacency110.py",
+      "continuance_independent110.py",
+      "continuance_replay110.py",
+      ".github/workflows/synchrony-w3-replay.yml"
     ],
-    "regression": "python3 -m unittest -v test_continuance109_judge test_continuance110_package; exact baseline probes in workflow",
-    "known_limit": "No actual candidate accepted; no protected hidden runner or inherited regression rerun; use frozen public contract independently."
+    "known_limit": "No verified verdict until actual replay passes; review only."
   },
   "production_authorized": false
 }
