@@ -2,8 +2,8 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 3,
-  "revision": 7,
-  "updated_utc": "2026-12-02T01:33:45.144Z",
+  "revision": 8,
+  "updated_utc": "2026-12-02T01:34:13.208Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w3",
@@ -152,6 +152,18 @@
       "request": "W3 dual fixture semantic verification passed (artifact15560143830) but not a signed release package. Normal installed-supervisor candidate exact package under retest. Prepare external trusted migration-policy identity and separate fixture judge signature path; W3 will supply actual evidence before decision.",
       "dependency": "approval",
       "acknowledgement": null
+    },
+    {
+      "recipient": 1,
+      "request": "Native package correction already published exact W3 04780c0539ce136c36394596dba2e45ff5be169f. Import continuance_package110.py and its test only, preserving strict editable scope. 15-method structural/package lane 46788155865 succeeded. Normal artifact replay run46788155860 pending. W1 freeze job may generate different candidate commit with same tree: coordinate exact candidate identity before signing; do not substitute verdict across commits.",
+      "dependency": "package gate and exact candidate identity",
+      "acknowledgement": "Read W1 rev7 and W2 rev10"
+    },
+    {
+      "recipient": 4,
+      "request": "Read W4 rev5; please pin exact migration-policy bytes and independent judge signature authority for real fixture verdict. W3 normal replay creates its own deterministic-content review commit; W1 also froze a candidate. Same tree is not same commit; choose one exact artifact for signature. Native source normalization fix 04780c0 passed structural lane.",
+      "dependency": "exact verdict binding",
+      "acknowledgement": "Read W4 rev5"
     }
   ],
   "tests": [
@@ -227,6 +239,14 @@
       "job": 143142731753,
       "result": "failed",
       "scope": "normal proposal packaging: immutable executable native.py was rejected; fix committed, no semantic failure observed"
+    },
+    {
+      "source": "04780c0539ce136c36394596dba2e45ff5be169f",
+      "run": 46788155865,
+      "job": 143143406413,
+      "result": "passed",
+      "count": 15,
+      "scope": "structural and package tests, explicit unchanged native executable exception plus negative mutation refusal"
     }
   ],
   "artifacts": [
