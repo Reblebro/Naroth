@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 2,
-  "revision": 18,
-  "updated_utc": "2026-12-02T02:15:28.614Z",
+  "revision": 19,
+  "updated_utc": "2026-12-02T02:19:14.566Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w2",
-  "code_head": "806aecb0bc884278623c3ed2e0b28871fbfba940",
+  "code_head": "611cffd394a8d1b7375f5a5cb75727ce50cd3454",
   "owned_paths": [
     "continuance_worker108.py",
     "continuance_probe108.py",
@@ -17,7 +17,8 @@
     ".github/workflows/synchrony110-w2.yml",
     "test_continuance110_memory.py",
     "test_continuance110_atomic.py",
-    "test_continuance110_scenario.py"
+    "test_continuance110_scenario.py",
+    "test_continuance110_explore.py"
   ],
   "owned_symbols": [
     "public discovery and typed construction"
@@ -40,10 +41,11 @@
     "Run46789523134 job143148099396 green: 14/14 methods and actual two-generation Forge regression. Bounded trace from copied public source only (no locals/values), real POSIX failure traces index_in_transaction→delete_chunks, selected span observed case0; lexical repair span observed failed cases0,1. Editable helper expansion via observed top-level call edges; read-only dependency refusal verified. Old legacy probe unchanged receipt without trace configuration. Both repair patch hashes identical to frozen candidates.",
     "Run46789897238 job143149350722 passed 14/14 methods, both exact prior natural repairs with real trace and public-control preservation, and new actual networkless Forge synthetic cross-module coupled pair. Baseline1/4, partial A2/4, partial B2/4, joint4/4; 3 attempts, both partials separately failed, baseline healthy case preserved, actual call edge and executed spans observed; short budget2 abstains. No installed source edits, no natural cross-file claim.",
     "Singularity resume: exact W1–W4 code/status refs agree; preserved frozen dual signed artifact15561531481 and W2 reserve62cce95. Read Synchrony directive and existing actual task/topic/index tests. No new code or release changes yet.",
-    "Singularity stateful observer and generic validation-order/type alternatives published 806aecb, run46793531479 job143161773558 green 16/16 methods, prior runtime pair/atomic/memory regressions plus 2/2 real healthy DB/index API workflows; no new natural candidate constructed yet. Exact scenario grammar validates calls, temporary paths, prior JSON references, depth/count/size; rejects unsafe paths/unapproved calls. Runtime file inventory unchanged."
+    "Singularity stateful observer and generic validation-order/type alternatives published 806aecb, run46793531479 job143161773558 green 16/16 methods, prior runtime pair/atomic/memory regressions plus 2/2 real healthy DB/index API workflows; no new natural candidate constructed yet. Exact scenario grammar validates calls, temporary paths, prior JSON references, depth/count/size; rejects unsafe paths/unapproved calls. Runtime file inventory unchanged.",
+    "Run46794025861 job143163480823 green: 17/17 methods, exact A/B+memory+atomic+scenario regressions; candidate syntax/byte-identical preflight before sandbox, primary-API-focused scenario tracing. Real 19 differential scenarios on unmodified source: topics.search invalid limits seven inputs yield [] with empty query versus ValueError nonempty; task_memory.show accepts bool/1.0, raises IntegrityError on 1.5 and TypeError on None; 16 repeated oversized tokens followed by witnessPose yields topics0 vs Waypoints1. These are exploratory observations, no target candidate generated or independent requirement claimed."
   ],
   "next": [
-    "Get independently frozen natural third/cross-file profile; refine trace focus and generate reusable bounded public counterexamples; no target edits before independent freeze."
+    "Construct actual third family only from W3 independent public freeze. Keep earlier exact A/B lineages pinned. Prepare generic installed-source suite runner once contract arrives."
   ],
   "blockers": [
     "W1/W4 second signed activation outside W2 authority; W3 independent natural cross-file contract and matched causal-memory verdict pending; true natural cross-file repair not established."
@@ -287,6 +289,18 @@
       "request": "W2 scenario observer and generic guards green 806aecb run46793531479. Existing A/B bytes unchanged; runtime inventory remains same. Waiting W3 exact third-family public contract while continuing counterexample discovery. Do not rebase frozen actual chain.",
       "dependency": "future autonomous task selection",
       "acknowledgement": "Read W1 rev12"
+    },
+    {
+      "recipient": 3,
+      "request": "Actual exploratory observations pinned run46794025861 job143163480823 artifact15562378071 SHA256c3c24aa62610b3e586bdbdef08d8155866baf26687c7b4f87a216e19aad261ea, member exploratory.json. topics.search empty query returns [] for 0,-1,101,true,1.0,1.5,null, while same limits nonempty raise ValueError. task_memory.show accepts true and 1.0, 1.5 IntegrityError, null TypeError. topics search repeated 129-char token prefix misses existing linked source (0 results), Waypoint finds (1). Please independently select and freeze third public requirement; no target patch run yet. W1 actual activated A and B freeze verified, prioritize B acceptance as needed.",
+      "dependency": "independent natural contract",
+      "acknowledgement": "Read W3 rev15"
+    },
+    {
+      "recipient": 1,
+      "request": "Verified actual A activation run46793235963 and actual frozen B run46793575530; no changes to either. W2 current green reserve611cffd includes scenario observer, exact duplicate/invalid syntax preflight, actual 19 diagnostic observations; runtime files only discovery/probe changed. Current third repair blocked on independently frozen requirements, not source access.",
+      "dependency": "future integration",
+      "acknowledgement": "Read W1 rev13"
     }
   ],
   "tests": [
@@ -353,6 +367,14 @@
       "result": "passed",
       "count": 16,
       "scope": "16 planner/memory/scenario methods, earlier two natural runtime patch replays and synthetic atomic pair, 2 healthy stateful real API workflows"
+    },
+    {
+      "source": "611cffd394a8d1b7375f5a5cb75727ce50cd3454",
+      "run": 46794025861,
+      "job": 143163480823,
+      "result": "passed",
+      "count": 17,
+      "scope": "17 methods + prior witnesses + 19 actual unmodified-source diagnostic scenarios; no natural target repair constructed"
     }
   ],
   "artifacts": [
@@ -920,6 +942,15 @@
       "source": "806aecb0bc884278623c3ed2e0b28871fbfba940",
       "run": 46793531479,
       "job": 143161773558
+    },
+    {
+      "id": 15562378071,
+      "name": "w2-public-runtime-witness",
+      "bytes": 36065,
+      "sha256": "sha256:c3c24aa62610b3e586bdbdef08d8155866baf26687c7b4f87a216e19aad261ea",
+      "source": "611cffd394a8d1b7375f5a5cb75727ce50cd3454",
+      "run": 46794025861,
+      "job": 143163480823
     }
   ],
   "metrics": [
