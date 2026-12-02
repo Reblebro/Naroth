@@ -2,8 +2,8 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "round": "Synchrony",
-  "revision": 5,
-  "updated_utc": "2026-12-02T01:43:00Z",
+  "revision": 6,
+  "updated_utc": "2026-12-02T01:45:44.791Z",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "base_tree": "991f043a854d8d00b91424e2d5618d4f55131471",
   "integration_branch": "swarm/naroth-convergence-01/integration",
@@ -43,7 +43,7 @@
   ],
   "incompatibilities": [
     "W3 and W4 agreed external naroth-independent-behavior-v1; not wired into production or auto activation.",
-    "Normal and dual installed profiles separately verified. Normal signed activation passed; exact dual candidate independently behavior-verified, separate signature/approval pending."
+    "Normal signed activation passed. Dual exact candidate separately behavior-verified and W3 verdict signed; W4 distinct fixture approval pending."
   ],
   "excluded": [],
   "tests": [
@@ -113,7 +113,7 @@
   "rollback": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "overall_intelligence_improvement": "Not measured",
   "swarm_speedup": "Not measured; unmatched scope",
-  "next": "Await W3 dual signature and W4 distinct fixture approval; then observe distinct B from actually activated dual A. No production deployment.",
+  "next": "W4 distinct fixture decision/release signature required for exact independently signed dual A; then witness B from activated A. No production deployment.",
   "history": [
     {
       "schema": 1,
@@ -651,6 +651,16 @@
       "archive_sha256": "c3e219fff25f7452cba2081a5b43eb8b1e5a04182d7385630c4f3e8cc0318234",
       "candidate": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
       "semantic_verified": true
+    },
+    {
+      "id": 15561680285,
+      "run": 46789579978,
+      "job": 143148289997,
+      "archive_sha256": "5bdb911b437b80071136267719ff652a6d80c19181745a9c22da65a6c36e332f",
+      "candidate": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
+      "verdict_sha256": "3885904e55ba6412b25aaa2b3ad43d7a4ed55b1c2687a49f7c46b77b900c4be0",
+      "judge_sha256": "aef295f2694ae5e51718e3fc1b0619f1a877e4c8e84456838093208f57abf0dd",
+      "scope": "W3 independently signed dual-profile fixture verdict; W4 decision/release signing still required"
     }
   ],
   "new_runtime_originated_public_candidates": 2,
