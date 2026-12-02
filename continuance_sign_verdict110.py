@@ -39,9 +39,8 @@ def main():
     for k,n in (("regressions",193),("crash_frames",13),("negative_controls",5)):
         v.require(e[k]=={"passed":n,"total":n},"complete verified counts")
     # Explicit test policy, not a claim of migration execution or owner approval.
-    migration=v.canon(dict(format="naroth-fixture-migration-policy-v1",mode="preserve-existing-state",from_schema=1,to_schema=1,
-                           retain_model_sha256=MODEL,require_backup_and_recovery_before_activation=True,
-                           fixture_only=True,production_authorized=False))
+    migration=v.canon(dict(checkpoint_policy="preserve-exact",fixture_only=True,format="naroth-fixture-migration-v1",production_authorized=False,schema_change=False,state_policy="retain-in-place"))
+    v.require(v.sha(migration)=="538848bf6608e6255686412342838678451488b21b5751ae7f85f0c21334ddfa","W4 agreed migration policy")
     verdict={k:e[k] for k in FIELDS}
     verdict["format"]="naroth-independent-behavior-v1"
     verdict["migration_sha256"]=v.sha(migration)
