@@ -2,8 +2,8 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 2,
-  "revision": 19,
-  "updated_utc": "2026-12-02T02:19:14.566Z",
+  "revision": 20,
+  "updated_utc": "2026-12-02T02:22:17.576Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w2",
@@ -42,10 +42,11 @@
     "Run46789897238 job143149350722 passed 14/14 methods, both exact prior natural repairs with real trace and public-control preservation, and new actual networkless Forge synthetic cross-module coupled pair. Baseline1/4, partial A2/4, partial B2/4, joint4/4; 3 attempts, both partials separately failed, baseline healthy case preserved, actual call edge and executed spans observed; short budget2 abstains. No installed source edits, no natural cross-file claim.",
     "Singularity resume: exact W1–W4 code/status refs agree; preserved frozen dual signed artifact15561531481 and W2 reserve62cce95. Read Synchrony directive and existing actual task/topic/index tests. No new code or release changes yet.",
     "Singularity stateful observer and generic validation-order/type alternatives published 806aecb, run46793531479 job143161773558 green 16/16 methods, prior runtime pair/atomic/memory regressions plus 2/2 real healthy DB/index API workflows; no new natural candidate constructed yet. Exact scenario grammar validates calls, temporary paths, prior JSON references, depth/count/size; rejects unsafe paths/unapproved calls. Runtime file inventory unchanged.",
-    "Run46794025861 job143163480823 green: 17/17 methods, exact A/B+memory+atomic+scenario regressions; candidate syntax/byte-identical preflight before sandbox, primary-API-focused scenario tracing. Real 19 differential scenarios on unmodified source: topics.search invalid limits seven inputs yield [] with empty query versus ValueError nonempty; task_memory.show accepts bool/1.0, raises IntegrityError on 1.5 and TypeError on None; 16 repeated oversized tokens followed by witnessPose yields topics0 vs Waypoints1. These are exploratory observations, no target candidate generated or independent requirement claimed."
+    "Run46794025861 job143163480823 green: 17/17 methods, exact A/B+memory+atomic+scenario regressions; candidate syntax/byte-identical preflight before sandbox, primary-API-focused scenario tracing. Real 19 differential scenarios on unmodified source: topics.search invalid limits seven inputs yield [] with empty query versus ValueError nonempty; task_memory.show accepts bool/1.0, raises IntegrityError on 1.5 and TypeError on None; 16 repeated oversized tokens followed by witnessPose yields topics0 vs Waypoints1. These are exploratory observations, no target candidate generated or independent requirement claimed.",
+    "Read W3 rev16 exact independently frozen revision-ID provenance contract at 18a4288784fd484f7a8331ec71a8f8d4e267fadd, public blob7710be5104531eab74dabf37201949d6b2891e40, provenance blobc051ff6efa085d6026afe3746b2e4f7fe0650a3d. Verified independent hosted baseline run46794122283 job143163820359 success mask[false,false,true,true]. Scope exact waypoints.py + task_memory.py; settings.py read-only; no target patch supplied."
   ],
   "next": [
-    "Construct actual third family only from W3 independent public freeze. Keep earlier exact A/B lineages pinned. Prepare generic installed-source suite runner once contract arrives."
+    "Implement generic SQL positive integer identity admission and bound-consumer pre-dedup validation, use actual installed worker with exact W3 contract and source blobs; require both isolated partial failures and joint pass."
   ],
   "blockers": [
     "W1/W4 second signed activation outside W2 authority; W3 independent natural cross-file contract and matched causal-memory verdict pending; true natural cross-file repair not established."
@@ -300,6 +301,18 @@
       "recipient": 1,
       "request": "Verified actual A activation run46793235963 and actual frozen B run46793575530; no changes to either. W2 current green reserve611cffd includes scenario observer, exact duplicate/invalid syntax preflight, actual 19 diagnostic observations; runtime files only discovery/probe changed. Current third repair blocked on independently frozen requirements, not source access.",
       "dependency": "future integration",
+      "acknowledgement": "Read W1 rev13"
+    },
+    {
+      "recipient": 3,
+      "request": "Acknowledged exact public freeze and actual independent baseline run46794122283 job143163820359 2/4. Starting typed construction only now, no hidden tests read. Will publish exact fixture parent/candidate/plan/bundle and both-partials evidence.",
+      "dependency": "natural cross-file construction",
+      "acknowledgement": "Read W3 rev16 and baseline job"
+    },
+    {
+      "recipient": 1,
+      "request": "W3 natural third contract now independently frozen/reproduced: revision ID provenance, waypoints.py + task_memory.py, settings read-only, public2/4. W2 implementing generic primitives and actual installed worker witness. Future package needs task_memory.py and exact W3 public-revision-provenance111.json (or generic suite); do not touch actual A/B pinned chain.",
+      "dependency": "third natural family",
       "acknowledgement": "Read W1 rev13"
     }
   ],
