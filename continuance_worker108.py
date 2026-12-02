@@ -1,7 +1,7 @@
 """Continuance public worker. Installed signed source only. No approval authority.
 Candidate execution uses the existing networkless Forge sandbox.
 """
-import argparse,ast,datetime,fcntl,json,os,shutil,tempfile,time
+import argparse,ast,datetime,fcntl,json,os,re,shutil,tempfile,time
 from pathlib import Path
 import autogenesis_ledger104 as l,genesis_cogs105 as g,genesis_edits105 as e,self_develop96 as d,topics
 ROOT=Path(__file__).resolve().parent
@@ -41,7 +41,7 @@ def operations(root):
     return out
 def execute(q):
     m=manifest()
-    if any(p in m["files"] for p in ("continuance/discovery.json","continuance/public-diagnostic110.json","continuance/public-discovery110.json")):
+    if "continuance/discovery.json" in m["files"] or any(re.fullmatch(r"continuance/public-[a-z0-9-]+\.json",p) for p in m["files"]):
         need("continuance_discovery110.py" in m["files"],"discovery module not manifest-bound")
         import continuance_discovery110 as discovery
         return discovery.execute_installed(q,m,manifest)

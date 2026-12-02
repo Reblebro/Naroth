@@ -12,7 +12,7 @@ import genesis_edits105 as e
 FORMAT = "naroth-public-discovery-v1"
 EDITABLE = frozenset({"waypoints.py", "topics.py", "project_structure.py", "task_memory.py"})
 READABLE = EDITABLE | {"settings.py"}
-KINDS = ("sequence-order", "sequence-consumer", "comparison", "path-text-guard", "guard-order", "guard-type")
+KINDS = ("sequence-order", "sequence-consumer", "comparison", "path-text-guard", "guard-order", "guard-type", "identity-scalar-guard", "identity-collection-guard")
 PROFILE = "waypoint-nonutf8-path"
 COMPARE = (ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE)
 MAX_OPS = 32
@@ -415,6 +415,108 @@ def validation_guards(path,source,f,module,local):
                 out.append(e.operation(path,source,test,guard+" or "+ast.unparse(test),"guard-type"))
     return out
 
+def identity_catalog(root,c):
+    """Find parameter roles bound to a literal integer-primary-key lookup.
+
+    Restricted SQL grammar, unique top-level definitions, one placeholder.
+    This identifies a plausible typed identity contract, not SQL execution,
+    database reflection or proof that every 'id' in arbitrary code is int.
+    """
+    result={}
+    for path in sorted(c["scope"]):
+        source=g.read(root,path).decode()
+        integer_pk=bool(re.search(r"\bid\s+INTEGER\s+PRIMARY\s+KEY\b",source,re.I))
+        for f,_,_ in lexical_roots(source,path):
+            params=[x.arg for x in f.args.posonlyargs+f.args.args]
+            positions=set()
+            for node in own_nodes(f):
+                if not (isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute) and node.func.attr=="execute"
+                    and len(node.args)==2 and not node.keywords
+                    and isinstance(node.args[0],ast.Constant) and type(node.args[0].value) is str
+                    and isinstance(node.args[1],ast.Tuple) and len(node.args[1].elts)==1
+                    and isinstance(node.args[1].elts[0],ast.Name)):
+                    continue
+                sql=node.args[0].value
+                match=re.search(r"\bWHERE\s+(?:[A-Za-z_]\w*\.)?(id|rowid)\s*=\s*\?\s*;?\s*$",sql,re.I)
+                name=node.args[1].elts[0].id
+                if (sql.lstrip().upper().startswith("SELECT ") and sql.count("?")==1 and match
+                    and (match.group(1).lower()=="rowid" or integer_pk) and name in params):
+                    positions.add(params.index(name))
+            if positions:
+                result[path,f.name]=tuple(sorted(positions))
+    return result
+
+def identity_guards(path,source,f,module,local,catalog):
+    out=[]
+    if not all(builtin_unshadowed(x,module,local) for x in ("type","int","ValueError")):
+        return out
+    params=[x.arg for x in f.args.posonlyargs+f.args.args]
+    first=next((n for i,n in enumerate(f.body) if not (i==0 and isinstance(n,ast.Expr)
+        and isinstance(n.value,ast.Constant) and type(n.value.value) is str)),None)
+    if first is not None:
+        for position in catalog.get((path,f.name),()):
+            name=params[position];indent=" "*first.col_offset
+            text=(f"if type({name}) is not int or {name} <= 0:\n"
+                  +indent+"    raise ValueError('Expected positive integer identity')\n"
+                  +indent+ast.get_source_segment(source,first))
+            out.append(e.operation(path,source,first,text,"identity-scalar-guard"))
+    if not all(builtin_unshadowed(x,module,local) for x in ("set","sorted")):
+        return out
+    # Resolve only unshadowed literal module imports and direct positional
+    # calls to a catalogued identity consumer. No dynamic attribute inference.
+    aliases={}
+    for node in ast.parse(source).body:
+        if isinstance(node,ast.Import):
+            for item in node.names:
+                if "." not in item.name:
+                    aliases.setdefault(item.asname or item.name,[]).append(item.name+".py")
+    def consumer(call,variable):
+        if not (isinstance(call,ast.Call) and isinstance(call.func,ast.Attribute)
+                and isinstance(call.func.value,ast.Name)):
+            return False
+        alias=call.func.value.id;paths=aliases.get(alias,[])
+        if len(paths)!=1 or alias not in module.get_identifiers():
+            return False
+        ms=module.lookup(alias)
+        if not ms.is_imported() or ms.is_assigned():
+            return False
+        if alias in local.get_identifiers():
+            ls=local.lookup(alias)
+            if ls.is_assigned() or ls.is_imported() or ls.is_parameter() or ls.is_free() or ls.is_local():
+                return False
+        return any(i<len(call.args) and isinstance(call.args[i],ast.Name) and call.args[i].id==variable
+                   for i in catalog.get((paths[0],call.func.attr),()))
+    names={n.id for n in ast.walk(f) if isinstance(n,ast.Name)}|set(local.get_identifiers())|set(module.get_identifiers())
+    def fresh(stem):
+        while stem in names:stem+="_"
+        names.add(stem);return stem
+    for loop in own_nodes(f):
+        if not (isinstance(loop,ast.For) and isinstance(loop.target,ast.Name)
+                and isinstance(loop.iter,ast.Call) and isinstance(loop.iter.func,ast.Name)
+                and loop.iter.func.id=="sorted" and len(loop.iter.args)==1 and not loop.iter.keywords):
+            continue
+        dedup=loop.iter.args[0]
+        if not (isinstance(dedup,ast.Call) and isinstance(dedup.func,ast.Name) and dedup.func.id=="set"
+                and len(dedup.args)==1 and not dedup.keywords and isinstance(dedup.args[0],ast.Name)
+                and dedup.args[0].id in params and loop.body):
+            continue
+        initial=loop.body[0]
+        if not isinstance(initial,(ast.Assign,ast.Expr)) or not consumer(initial.value,loop.target.id):
+            continue
+        # Validate each value before set insertion. Stream the iterable once,
+        # preserve valid duplicate semantics and avoid a second materialized
+        # copy of a potentially large iterable.
+        name=dedup.args[0].id;bucket=fresh("_naroth_ids");item=fresh("_naroth_id")
+        a,b=e.span(source,loop);x,y=e.span(source,dedup);raw=source.encode()
+        body=(raw[a:x]+bucket.encode()+raw[y:b]).decode()
+        indent=" "*loop.col_offset
+        prefix=(bucket+" = set()\n"+indent+"for "+item+" in "+name+":\n"
+                +indent+"    if type("+item+") is not int or "+item+" <= 0:\n"
+                +indent+"        raise ValueError('Expected positive integer identity')\n"
+                +indent+"    "+bucket+".add("+item+")\n"+indent)
+        out.append(e.operation(path,source,loop,prefix+body,"identity-collection-guard"))
+    return out
+
 def enumerate_ops(root, c, baseline):
     rows = c["public"]
     need(len(baseline["mask"]) == len(rows), "baseline size")
@@ -423,11 +525,13 @@ def enumerate_ops(root, c, baseline):
         scope=dynamic_scope(root,c,baseline)
         failing|={tuple(x) for x in scope["reachable"]}
     out = []
+    identities=identity_catalog(root,c)
     for path in sorted(c["scope"]):
         source = g.read(root,path).decode()
         for f, module, local in lexical_roots(source,path):
             if (path,f.name) not in failing:
                 continue
+            out.extend(identity_guards(path,source,f,module,local,identities))
             out.extend(validation_guards(path,source,f,module,local))
             out.extend(path_guards(path,source,f,module,local))
             out.extend(sequence_consumers(path,source,f,module,local))
@@ -866,8 +970,9 @@ def search(root,spec,base,image,observer=observe,seconds=75,controls=(),memory=(
 
 def installed_specs(root,m):
     """Only manifest-bound public contracts; text is evidence, not authority."""
-    files=m["files"];generic="continuance/discovery.json";diagnostic="continuance/public-diagnostic110.json";direct="continuance/public-discovery110.json"
-    need((generic in files) != (diagnostic in files or direct in files), "choose generic suite or frozen public files")
+    files=m["files"];generic="continuance/discovery.json";diagnostic="continuance/public-diagnostic110.json"
+    direct=sorted(p for p in files if p!=diagnostic and re.fullmatch(r"continuance/public-[a-z0-9-]+\.json",p))
+    need(len(direct)<=4 and (generic in files) != bool(diagnostic in files or direct), "choose generic suite or frozen public files")
     for p in ("continuance_discovery110.py","continuance_probe108.py"):
         need(p in files,"missing manifest-bound discovery dependency")
     docs=[];specs=[]
@@ -889,8 +994,9 @@ def installed_specs(root,m):
                          scope=["waypoints.py"],dependencies=["settings.py"],attempts=4,
                          public=[dict(module="waypoints",api="index_in_transaction",args=[],profile=PROFILE,
                                       expected=dict(control_passed=True,scan_completed=True,fresh_visible=True))]))
-        if direct in files:
-            doc=json.loads((root/direct).read_text());docs.append(doc);specs.append(doc)
+        for p in direct:
+            doc=json.loads((root/p).read_text());docs.append(doc);specs.append(doc)
+    need(1<=len(specs)<=4,"investigation count")
     result=[]
     for spec in specs:
         c,sources=contract(root,spec,m["commit"])
