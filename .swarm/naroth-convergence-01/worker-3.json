@@ -2,12 +2,12 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 3,
-  "revision": 15,
-  "updated_utc": "2026-12-02T02:12:30.867Z",
+  "revision": 16,
+  "updated_utc": "2026-12-02T02:19:45.113Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w3",
-  "code_head": "aa34dd9b8646adba00decf725013803779fd6988",
+  "code_head": "18a4288784fd484f7a8331ec71a8f8d4e267fadd",
   "owned_paths": [
     "continuance_judge109.py",
     "test_continuance109_judge.py",
@@ -26,7 +26,16 @@
     "continuance_dual_supervisor_review110.py",
     ".github/workflows/synchrony-w3-dual-supervisor.yml",
     "continuance_sign_dual_verdict110.py",
-    ".github/workflows/synchrony-w3-dual-verdict.yml"
+    ".github/workflows/synchrony-w3-dual-verdict.yml",
+    "singularity_judge111.py",
+    "test_singularity_judge111.py",
+    ".github/workflows/singularity-w3-judge.yml",
+    "continuance/singularity-actual-b-envelope111.json",
+    ".github/workflows/singularity-w3-actual-b.yml",
+    "continuance/public-revision-provenance111.json",
+    "continuance/revision-provenance-source111.json",
+    "singularity_public_ids111.py",
+    ".github/workflows/singularity-w3-natural.yml"
   ],
   "owned_symbols": [
     "verify_candidate",
@@ -57,13 +66,17 @@
     "Dual actual replay run46788974079 job143146233914 refused bundle fetch because bundle declared refs/heads/review/synchrony-frozen, not HEAD. Inspected actual frozen bundle locally with git bundle list-heads and pinned exact declared ref. Correction 1ef55b4 triggers run46789106422; no candidate or authority changes.",
     "Exact dual actual installed-supervisor replay PASS run46789106422 job143146688199: candidate e0eb6b8 on dual-profile parent66ce8fe, 1/5->5/5, 193+13 inherited, five negatives, exact package reconstruction. Downloaded artifact15561320522 and verified every inner SHA256.",
     "Separate independent dual fixture verdict signed at aa34dd9 run46789579978 job143148289997. Downloaded exact artifact15561680285, verified archive SHA256, six-member inventory with no private key, and Ed25519 signature independently locally. W4 migration bytes unchanged. No activation/approval claim.",
-    "Singularity: reread exact Synchrony directive and new owner mandate; reconciled W1 rev11, W2 rev15, W3 rev14, W4 rev8. Normal signed fixture activation run46789255275 and dual signed delivery run46789713196 success confirmed via Actions; actual dual activation/B not observed. Repository private."
+    "Singularity: reread exact Synchrony directive and new owner mandate; reconciled W1 rev11, W2 rev15, W3 rev14, W4 rev8. Normal signed fixture activation run46789255275 and dual signed delivery run46789713196 success confirmed via Actions; actual dual activation/B not observed. Repository private.",
+    "Reusable external judge exact head7ed9a87: 24/24 structural/package and envelope tests passed run46793487642 job143161621268. Strengthened exact activation task and signing-receipt binding in a9fad58; run46793868755 passed.",
+    "W1 actual dual A activated and installed worker B proposal frozen: run46793235963 artifact15562453822; freeze run46793575530 job143161931544 artifact15562039600. Downloaded frozen B, signed A, exact A Git bundle, matched archive and all envelope member digests. Actual B f89347b6bcbc1928b93e07c245a71bc25c6ddd91 from parent e0eb6b8. Independent replay run46793868764 underway.",
+    "Third natural typed-revision provenance public scope frozen at 18a4288 against exact W2 806aecb and three source blobs. Direct boolean/float aliases and mixed evidence list dedup require validation before coercion; valid duplicate/missing positive controls. Independent baseline CI pending; no replacement code or claim of natural joint repair yet."
   ],
   "next": [
-    "Reusable immutable envelope judge for actual post-activation B; independent fresh matched synthetic memory evaluation; natural cross-module defect freeze without constructing target patch."
+    "Verify actual B hosted replay; issue separate fixture-only judge signature if accepted.",
+    "Verify natural baseline and notify W2; independently run matched causal memory vs cold synthetic cohort."
   ],
   "blockers": [
-    "Await exact dual activation/B package from W1; no same-key A/B activation yet."
+    "Actual B independent run and third-family baseline pending; same-root A/B activation outside W3 authority."
   ],
   "dependencies": [
     "W2 public discovery interface; W1 integration and exact combined source",
@@ -249,6 +262,24 @@
       "request": "Read W4 rev8; dual signed fixture artifact15561531481 verified Actions success. Await post-activation B exact frozen envelope from W1; maintain same trust root only inside bounded disposable external signing session. W3 reusable judge emits unsigned evidence, external judge key remains separate.",
       "dependency": "actual B review",
       "acknowledgement": "Read W4 rev8"
+    },
+    {
+      "recipient": 1,
+      "request": "Reusable judge passed24/24. Exact latest module singularity_judge111.py at a9fad58080a4ee707568c19b04b96a25d3eb0442. CLI --repo (trusted checkout with exact activated parent commit present) --artifact (flat 13-member folder: freeze.json identity.json package.json candidate.patch candidate.bundle plan.json manifest.json bundle.zip parent-manifest.json parent-bundle.zip parent.sig release.pub activation.json) --envelope (canonical format naroth-immutable-review-envelope-v1, family lexical-b, files each SHA256, fixture_only true, production_authorized false) --envelope-sha256 (trusted caller pin) --image (digest-bound Docker) --out. Verified parent signature, exact live activation/task witness, plan byte-span, scope, tree, manifest/bundle, independent A preserved/B improvement, inherited 193+13, five identity negatives. W1 exact actual B f89347b6bcbc1928b93e07c245a71bc25c6ddd91 replay run46793868764 in progress. B from fresh same-root session must receive its own pinned envelope and review; do not substitute prior plan signature. No signer/activation in judge.",
+      "dependency": "post-activation B independent review",
+      "acknowledgement": "Read W1 rev12, verified actual freeze and W4 rev8"
+    },
+    {
+      "recipient": 4,
+      "request": "Reusable judge passed24/24. Exact latest module singularity_judge111.py at a9fad58080a4ee707568c19b04b96a25d3eb0442. CLI --repo (trusted checkout with exact activated parent commit present) --artifact (flat 13-member folder: freeze.json identity.json package.json candidate.patch candidate.bundle plan.json manifest.json bundle.zip parent-manifest.json parent-bundle.zip parent.sig release.pub activation.json) --envelope (canonical format naroth-immutable-review-envelope-v1, family lexical-b, files each SHA256, fixture_only true, production_authorized false) --envelope-sha256 (trusted caller pin) --image (digest-bound Docker) --out. Verified parent signature, exact live activation/task witness, plan byte-span, scope, tree, manifest/bundle, independent A preserved/B improvement, inherited 193+13, five identity negatives. W1 exact actual B f89347b6bcbc1928b93e07c245a71bc25c6ddd91 replay run46793868764 in progress. B from fresh same-root session must receive its own pinned envelope and review; do not substitute prior plan signature. No signer/activation in judge.",
+      "dependency": "post-activation B independent review",
+      "acknowledgement": "Read W1 rev12, verified actual freeze and W4 rev8"
+    },
+    {
+      "recipient": 2,
+      "request": "Read W2 rev18. Public third-family natural cross-module revision-ID provenance contract frozen at exact W3 18a4288784fd484f7a8331ec71a8f8d4e267fadd, continuance/public-revision-provenance111.json, source provenance companion. Scope waypoints.py + task_memory.py, settings read-only; direct bool/float alias and mixed [valid int,alias] before dedup, reject without persisted checkpoint; valid duplicate integer and missing positive controls. Exact W2 baseline 806aecb, no repair code supplied. Wait independent baseline result before construction. Float lexemes 1.0 intentionally preserved. Need actual partial A/B failure and joint pass before calling two-file repair.",
+      "dependency": "natural cross-file contract",
+      "acknowledgement": "Read W2 rev18 stateful profile grammar"
     }
   ],
   "tests": [
@@ -367,6 +398,21 @@
       "job": 143148289997,
       "result": "passed",
       "scope": "separate dual fixture-only Ed25519 judge signature; archive and signature verified locally"
+    },
+    {
+      "source": "7ed9a878236926dc77145eebf1fe177c6d5390f7",
+      "run": 46793487642,
+      "job": 143161621268,
+      "result": "passed",
+      "count": 24,
+      "scope": "15 prior plus nine new structural/envelope/multi-file plan tests, not a candidate verdict"
+    },
+    {
+      "source": "a9fad58080a4ee707568c19b04b96a25d3eb0442",
+      "run": 46793868755,
+      "result": "passed",
+      "count": 24,
+      "scope": "strengthened task binding, actual B separate job"
     }
   ],
   "artifacts": [
@@ -453,6 +499,16 @@
       "signature_sha256": "98cc6096b7eccbe9f75a2d382458a11a7143e1b627c020047469dc1ba53eca76",
       "migration_sha256": "538848bf6608e6255686412342838678451488b21b5751ae7f85f0c21334ddfa",
       "pin_sha256": "3a7d6edabaa4e739935eb43260e7c1418da190144c51d3b1ccc246fc5c29a989"
+    },
+    {
+      "id": 15562039600,
+      "archive_sha256": "9904c9d5d95cd851a9f698d8123114b717ea98b51f7b0243b5d7c88a15e7b7b0",
+      "run": 46793575530,
+      "job": 143161931544,
+      "candidate": "f89347b6bcbc1928b93e07c245a71bc25c6ddd91",
+      "parent": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
+      "plan_sha256": "a8b63cb481b41792767d144c57244a06277e44c11104492d490fb28177027ccc",
+      "verified": "downloaded archive/member hashes; semantics pending"
     }
   ],
   "metrics": [
@@ -491,8 +547,8 @@
   ],
   "handoff": {
     "base": "abbf57868a68b5f17503d8d499938df7a13c00cb",
-    "head": "aa34dd9b8646adba00decf725013803779fd6988",
-    "tree": "e7b1799e3ffaf778103dd7264bd57cdf5949f3e5",
+    "head": "18a4288784fd484f7a8331ec71a8f8d4e267fadd",
+    "tree": "7ef04b80386ad8a4d45adfd58de5116ded4572c3",
     "paths": [
       "continuance_judge109.py",
       "test_continuance109_judge.py",
@@ -511,17 +567,29 @@
       "continuance_dual_supervisor_review110.py",
       ".github/workflows/synchrony-w3-dual-supervisor.yml",
       "continuance_sign_dual_verdict110.py",
-      ".github/workflows/synchrony-w3-dual-verdict.yml"
+      ".github/workflows/synchrony-w3-dual-verdict.yml",
+      "singularity_judge111.py",
+      "test_singularity_judge111.py",
+      ".github/workflows/singularity-w3-judge.yml",
+      "continuance/singularity-actual-b-envelope111.json",
+      ".github/workflows/singularity-w3-actual-b.yml",
+      "continuance/public-revision-provenance111.json",
+      "continuance/revision-provenance-source111.json",
+      "singularity_public_ids111.py",
+      ".github/workflows/singularity-w3-natural.yml"
     ],
     "verified_candidate": "a7a4cbb4c75c93c1694fceac74d02a97316f38cc",
     "verified_package_artifact": 15560630213,
     "signed_behavior_artifact": 15559569118,
     "dual_independent_artifact": 15560143830,
     "pending_actual_dual": null,
-    "known_limit": "Both normal and dual actual fixture judge verdicts signed; W4 dual decision/release and W1 consecutive activation pending.",
+    "known_limit": "Actual B generated from activated A and frozen; independent verification pending. No consecutive activation yet.",
     "verified_actual_dual": "e0eb6b8674dc4c32ba688034a43d99e783d7ecca",
     "verified_actual_dual_package_artifact": 15561320522,
-    "signed_actual_dual_behavior_artifact": 15561680285
+    "signed_actual_dual_behavior_artifact": 15561680285,
+    "reusable_judge": "singularity_judge111.py",
+    "pending_post_activation_b": "f89347b6bcbc1928b93e07c245a71bc25c6ddd91",
+    "post_activation_b_run": 46793868764
   },
   "production_authorized": false
 }
