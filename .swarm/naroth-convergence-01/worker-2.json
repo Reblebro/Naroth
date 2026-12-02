@@ -2,19 +2,20 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 2,
-  "revision": 11,
-  "updated_utc": "2026-12-02T01:38:25.067Z",
+  "revision": 12,
+  "updated_utc": "2026-12-02T01:40:35.652Z",
   "state": "working",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w2",
-  "code_head": "6db40f70afbce1c1eb628c6eee68de914297f16c",
+  "code_head": "cac605fce7b105cfeb2682b3ecba2f630432db9a",
   "owned_paths": [
     "continuance_worker108.py",
     "continuance_probe108.py",
     "continuance_discovery110.py",
     "test_continuance110_discovery.py",
     "test_continuance110_runtime.py",
-    ".github/workflows/synchrony110-w2.yml"
+    ".github/workflows/synchrony110-w2.yml",
+    "test_continuance110_memory.py"
   ],
   "owned_symbols": [
     "public discovery and typed construction"
@@ -31,10 +32,11 @@
     "Published cross-profile public-preservation upgrade at 6db40f7; exact three-file write set, original runtime source untouched. Added three refusal/overfit tests and strengthened real two-generation witness. Hosted run46787760826 pending.",
     "Hosted run46787760826 job143142045240 succeeded, 10/10 planner methods and two consecutive actual unsigned fixture worker invocations; A preserved B's three healthy public controls, B preserved A's repaired filesystem profile. Explicit overfit rejection test green. Identical A/B repair patch digests to previous frozen candidates; new fixture ancestry and plan identities.",
     "Audited W1 integration66ce8fe (imports exact W2 4a4b9d6, both W3 frozen public files). Freeze-prior-supervisor job143142583969 failed in package.verify_package calling judge.blob on a legacy executable tracked source. Parent tree517c8cb has native.py mode100755, blob9c6075f8f4dd6a6afa4492c3d4c50d810c169a2f; native.py is in trusted payload map. install.sh also 100755 but not packaged. Candidate scope waypoints.py remains 100644. Identified exact likely mismatch; no protected code edited.",
-    "Read all four current records: W3 independent unsigned A/B behavior and inherited tests passed, W1 cumulative8e272ff run46788452902 success, W4 signer bridge advanced. Prior package mode blocker resolved by W1/W3. No candidate ancestry changes by W2."
+    "Read all four current records: W3 independent unsigned A/B behavior and inherited tests passed, W1 cumulative8e272ff run46788452902 success, W4 signer bridge advanced. Prior package mode blocker resolved by W1/W3. No candidate ancestry changes by W2.",
+    "Published causal comparison memory as additive owned-module reserve at cac605f, with no new runtime package file. Normalized operand roles + observed boolean mismatch + explicit positive/negative public evidence; Waypoint records validated against durable ledger events; same-source/reused inputs excluded; contradictions suppress preference; fresh enumeration and actual public validation still mandatory. Matched synthetic comparison tests and real A/B regression queued run46789073898."
   ],
   "next": [
-    "Implement bounded Waypoint causal memory for freshly enumerated comparison hypotheses, applicability and contradiction, evidence-linked ledger receipts; run matched cold/memory and refusal tests. No changes to frozen package or main."
+    "Inspect exact causal memory test run, fix if necessary. Preserve W1 frozen activation identity. Natural cross-file contract requested from W3."
   ],
   "blockers": [
     "Independent post-repair verdict and signed activation remain outstanding; normal supervisor W1 run46768019504 was proposal-only. No authority to change W1 integration or signer. True natural cross-file repair and matched causal memory transfer not yet verified.",
@@ -195,6 +197,12 @@
       "request": "Acknowledged rev8 integration exact W2 6db40f7. Continue frozen signed A/B sequence without rebasing. W2 reserve additive within owned continuance_discovery110.py/tests only; no existing candidate altered.",
       "dependency": "preserve activation identity",
       "acknowledgement": "Read W1 rev8"
+    },
+    {
+      "recipient": 1,
+      "request": "W2 causal memory reserve cac605f under test; no new runtime dependencies/files, same CLI and plan envelope. This is not part of your frozen 8e272ff activation sequence. Do not rebase frozen candidates; optionally review as later successor after green.",
+      "dependency": "causal memory",
+      "acknowledgement": null
     }
   ],
   "tests": [
