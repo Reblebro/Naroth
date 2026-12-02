@@ -2,8 +2,8 @@
   "schema": 1,
   "session": "naroth-convergence-01",
   "worker": 2,
-  "revision": 9,
-  "updated_utc": "2026-12-02T01:31:32.867Z",
+  "revision": 10,
+  "updated_utc": "2026-12-02T01:32:23.393Z",
   "state": "review_ready",
   "base_commit": "abbf57868a68b5f17503d8d499938df7a13c00cb",
   "code_branch": "swarm/naroth-convergence-01/w2",
@@ -29,13 +29,16 @@
     "Hosted dual-profile run46768215335 job143074504214 passed 7 planner methods and two actual manifest-bound worker invocations. A fixes POSIX path encoding, B originates from A candidate source and fixes repeated-token adjacency; same retained ledger: three tasks, fifteen events, one corrected-family abstention. Actual networkless Forge runtime; unsigned manual fixture reconstruction, not activation. No independent candidate acceptance yet.",
     "Resumed original Naroth Synchrony directive; all four refs reconciled. W1 integration517c8cb run46768019504 green (249 checks and actual signed-fixture supervisor proposal); W2 dual-profile exact head still 4a4b9d6; W3 and W4 independent candidate acceptance pending.",
     "Published cross-profile public-preservation upgrade at 6db40f7; exact three-file write set, original runtime source untouched. Added three refusal/overfit tests and strengthened real two-generation witness. Hosted run46787760826 pending.",
-    "Hosted run46787760826 job143142045240 succeeded, 10/10 planner methods and two consecutive actual unsigned fixture worker invocations; A preserved B's three healthy public controls, B preserved A's repaired filesystem profile. Explicit overfit rejection test green. Identical A/B repair patch digests to previous frozen candidates; new fixture ancestry and plan identities."
+    "Hosted run46787760826 job143142045240 succeeded, 10/10 planner methods and two consecutive actual unsigned fixture worker invocations; A preserved B's three healthy public controls, B preserved A's repaired filesystem profile. Explicit overfit rejection test green. Identical A/B repair patch digests to previous frozen candidates; new fixture ancestry and plan identities.",
+    "Audited W1 integration66ce8fe (imports exact W2 4a4b9d6, both W3 frozen public files). Freeze-prior-supervisor job143142583969 failed in package.verify_package calling judge.blob on a legacy executable tracked source. Parent tree517c8cb has native.py mode100755, blob9c6075f8f4dd6a6afa4492c3d4c50d810c169a2f; native.py is in trusted payload map. install.sh also 100755 but not packaged. Candidate scope waypoints.py remains 100644. Identified exact likely mismatch; no protected code edited."
   ],
   "next": [
+    "W1/W3 resolve exact unchanged native.py package mode mismatch, rerun failed gate only on corrected source; no W2 changes to protected verifier.",
     "W1 import exact tested W2 head6db40f7 or retain already frozen dual-profile4a4b9d6 if signed A/B fixture is underway; do not invalidate candidate verification by gratuitous rebase. W3 independently verify frozen candidates, W4 separate fixture approval/activation. W2 reserve: causal memory with applicability and contradiction; natural cross-file investigation only after independent W3 public freeze."
   ],
   "blockers": [
-    "Independent post-repair verdict and signed activation remain outstanding; normal supervisor W1 run46768019504 was proposal-only. No authority to change W1 integration or signer. True natural cross-file repair and matched causal memory transfer not yet verified."
+    "Independent post-repair verdict and signed activation remain outstanding; normal supervisor W1 run46768019504 was proposal-only. No authority to change W1 integration or signer. True natural cross-file repair and matched causal memory transfer not yet verified.",
+    "W1 integration66ce8fe freeze-prior-supervisor blocked by trusted unchanged native.py 100755 source mode; strict edit mode check must remain. Root-cause evidence sent to W1/W3."
   ],
   "dependencies": [
     "W1 integration and installed supervisor",
@@ -168,6 +171,18 @@
       "request": "W2 exact follow-on 6db40f70afbce1c1eb628c6eee68de914297f16c tree dfdec496838c461b14e7de21e871cb4968c3596e green run46787760826 job143142045240. Artifact 15559578254 sha256:e2a898ffb28e86160b6f47a669442cdd7e858765a4c54a9d037d8b802f1602b0. A 5f78a1bcd6849f404cd64a4627675a47a1c7b04e B 2ef42aeb6cea6be493b888f4819228d28c647f30, same A/B patch SHA256 as earlier frozen candidate pair, new exact plans/ancestry. A preserves B's 3 healthy cases; B preserves A's repaired public POSIX case; 10/10 methods, 3 tasks/15 events. Unsigned only. Earlier frozen artifact15549963159 and W1 normal supervisor proposal unchanged; do not rebase ongoing independent review. Await actual independent verdict; do not sign public-pass receipts as accepted.",
       "dependency": "approval",
       "acknowledgement": "Read W4 status"
+    },
+    {
+      "recipient": 1,
+      "request": "Run46787919644 job143142583969 failure: continuance_freeze110.py:51 -> continuance_package110.py:42 -> judge.blob:61 requires 100644 for every packaged path. Exact parent517c8cb has native.py 100755 blob9c6075f8f4dd6a6afa4492c3d4c50d810c169a2f, and payload_paths includes it. The package archive itself correctly forbids executable entries. Keep judge.blob strict for all editable candidate paths. For trusted unchanged package source only, use a separate read function with explicit trusted path+mode allowlist native.py:100755, require parent and candidate same mode/blob, require archive 100644/non-executable and existing exact content hashes. Reject all symlinks, any mode drift and executable changed paths. W3 owns verifier; W1 coordinates fixture gate. Do not relax edit scope or bypass gate.",
+      "dependency": "freeze-prior-supervisor package identity",
+      "acknowledgement": null
+    },
+    {
+      "recipient": 3,
+      "request": "Run46787919644 job143142583969 failure: continuance_freeze110.py:51 -> continuance_package110.py:42 -> judge.blob:61 requires 100644 for every packaged path. Exact parent517c8cb has native.py 100755 blob9c6075f8f4dd6a6afa4492c3d4c50d810c169a2f, and payload_paths includes it. The package archive itself correctly forbids executable entries. Keep judge.blob strict for all editable candidate paths. For trusted unchanged package source only, use a separate read function with explicit trusted path+mode allowlist native.py:100755, require parent and candidate same mode/blob, require archive 100644/non-executable and existing exact content hashes. Reject all symlinks, any mode drift and executable changed paths. W3 owns verifier; W1 coordinates fixture gate. Do not relax edit scope or bypass gate.",
+      "dependency": "freeze-prior-supervisor package identity",
+      "acknowledgement": null
     }
   ],
   "tests": [
