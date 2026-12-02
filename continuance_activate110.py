@@ -11,13 +11,19 @@ import verify as v,install_review as installer,client,task_queue
 import autogenesis_ledger104 as ledger,topics
 import continuance_service108 as service
 
-def verify_input(folder,plan,expected_parent,expected_candidate,expected_manifest,now):
+def verify_input(folder,plan,expected_parent,expected_candidate,expected_manifest,expected_judge,expected_verdict,now):
     from perpetuity import convergence_approval as approval,synchrony_review as review
     from perpetuity.synchrony_signer_bridge import fixture_target
     def data(name,limit=v.MAX):return v.read(folder/name,limit)
-    pub=folder/"public.pem";public=data("public.pem",8192)
+    pub=folder/"release.pub";public=data("release.pub",8192)
+    delivery=review.canonical_object(data("delivery.json",262144))
+    v.require(delivery["fixture_only"] is True and delivery["production_authorized"] is False and delivery["owner_approved"] is False and delivery["activated"] is False and delivery["private_keys_exported"] is False and delivery["reconstructed_parent"] is True and delivery["original_runtime_continuity"] is False,"fixture delivery provenance")
+    names={"parent-manifest.json","parent-bundle.zip","parent.sig","manifest.json","bundle.zip","signature.bin","dependency-lock.json","migration.json","judge.pub","verdict.json","verdict.sig","decision.pub","decision.json","decision.sig","release.pub","anchor.json","policy.json","review.json","signing-receipt.json"}
+    v.require(set(delivery["files"])==names and {p.name for p in folder.iterdir()}==names|{"delivery.json"},"exact signed delivery inventory")
+    for name in sorted(names):v.require(v.sha(data(name))==delivery["files"][name],"delivery digest "+name)
     def signed(label):
-        raw=data(label+"/manifest.json",262144);sig=data(label+"/signature.bin",64);bundle=data(label+"/bundle.zip")
+        mr,sr,br=("parent-manifest.json","parent.sig","parent-bundle.zip") if label=="parent" else ("manifest.json","signature.bin","bundle.zip")
+        raw=data(mr,262144);sig=data(sr,64);bundle=data(br)
         m=v.verify(raw,sig,pub,now=now);review.verify_bundle(m,bundle)
         return raw,sig,bundle,m
     parent=signed("parent");candidate=signed("candidate")
@@ -29,8 +35,9 @@ def verify_input(folder,plan,expected_parent,expected_candidate,expected_manifes
     v.require(policy["parent"]==pm["commit"] and policy["parent_tree"]==pm["tree"] and policy["active_sequence"]==pm["sequence"] and policy["target"]==fixture_target(public,anchor["instance"]) and len({policy["judge"],policy["authority"],v.sha(public)})==3,"fixture policy identity")
     deps=data("dependency-lock.json",262144);migration=data("migration.json",262144)
     verdict=data("verdict.json",262144)
+    v.require(v.sha(verdict)==expected_verdict and v.sha(data("judge.pub",8192))==expected_judge,"externally pinned judge verdict")
     record=review.checked_review(policy,candidate[0],candidate[2],deps,migration,verdict,data("verdict.sig",64),data("judge.pub",8192),now)
-    v.require(record["model_sha256"]==service.SHA and v.parse(verdict)["plan_sha256"]==v.sha(plan),"verified worker plan")
+    v.require(record==review.canonical_object(data("review.json",262144)) and record["model_sha256"]==service.SHA and v.parse(verdict)["plan_sha256"]==v.sha(plan),"verified worker plan/review")
     decision=approval.verify_decision(record,data("decision.json",8192),data("decision.sig",64),data("decision.pub",8192),policy["authority"],policy["target"],pm["commit"],pm["sequence"],now,[],[])
     v.require(decision["state"]=="approved","fixture decision")
     receipt=review.canonical_object(data("signing-receipt.json",262144))
@@ -41,12 +48,12 @@ def verify_input(folder,plan,expected_parent,expected_candidate,expected_manifes
 def main():
     a=argparse.ArgumentParser()
     for n in ("signed","plan","model","out"):a.add_argument("--"+n,type=Path,required=True)
-    for n in ("image","parent","candidate","manifest-sha256","plan-sha256"):a.add_argument("--"+n,required=True)
+    for n in ("image","parent","candidate","manifest-sha256","plan-sha256","judge-sha256","verdict-sha256"):a.add_argument("--"+n,required=True)
     a.add_argument("--expect-next",choices=("candidate_ready","abstained"),required=True);q=a.parse_args()
     plan_raw=v.read(q.plan,2*1024*1024)
     v.require(v.sha(plan_raw)==q.plan_sha256 and v.sha(q.model.read_bytes())==service.SHA,"pinned plan/model")
     frozen=v.parse(plan_raw)
-    parent,candidate,receipt=verify_input(q.signed,plan_raw,q.parent,q.candidate,q.manifest_sha256,int(time.time()))
+    parent,candidate,receipt=verify_input(q.signed,plan_raw,q.parent,q.candidate,q.manifest_sha256,q.judge_sha256,q.verdict_sha256,int(time.time()))
     v.require(frozen["source"]==parent[3]["commit"] and frozen["tree"]==parent[3]["tree"] and frozen["manifest_sha256"]==v.sha(parent[0]) and frozen["production_authorized"] is False,"frozen parent")
     dual="continuance/public-discovery110.json" in candidate[3]["files"]
     v.require((q.expect_next=="candidate_ready")==dual,"expected profile")
@@ -58,7 +65,7 @@ def main():
             v.atomic(channel/(v.sha(bundle)+".zip"),bundle)
             v.atomic(channel/"approved.sig",sig);v.atomic(channel/"approved.json",raw)
         announce(parent)
-        installer.install(home,*parent[:3],q.signed/"public.pem",str(channel),1,model_contract=dict(format="perpetuity-native-contract-v1",checkpoint=str(model),sha256=service.SHA,probe_output_sha256=service.EXPECTED,architecture="byte",torch="2.6.0+cpu"),fixture_mode=False)
+        installer.install(home,*parent[:3],q.signed/"release.pub",str(channel),1,model_contract=dict(format="perpetuity-native-contract-v1",checkpoint=str(model),sha256=service.SHA,probe_output_sha256=service.EXPECTED,architecture="byte",torch="2.6.0+cpu"),fixture_mode=False)
         root=home/".local/share/naroth-perpetuity";state=home/".local/state/naroth-perpetuity";control=root/"control";dev=state/"continuance"
         conv=state/"conversation.json";conv.write_bytes(b'{"messages":["isolated fixture note"]}')
         conv_hash=v.sha(conv.read_bytes())
