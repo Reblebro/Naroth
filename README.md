@@ -1,26 +1,28 @@
 # Naroth
 
-**Naroth (formerly Seth) · native local intelligence and autonomous development research**
+**The Software Factory | Repository layout preview**
 
-Naroth is an experimental local AI built from original neural weights, Waypoint knowledge storage, verified software repair and a bounded experimental development controller. The repository was renamed to Reblebro/Naroth. Existing checkpoint formats, service names, local directories and update channels retain their historical identifiers for compatibility.
+Naroth is an experimental local intelligence and autonomous software development system.
 
-## Current evidence
+This branch is a clean browsing layout of the source snapshot at [`6fc3aff`](https://github.com/Reblebro/Naroth/commit/6fc3affb740b849e1adc4ebc00d7cca4fde69577). It is not a release or a replacement for `main`.
 
-- [Cognition checkpoint](collaboration/cognition-checkpoint.md): native broad benchmark v1 measured 25% before and after refinement; six genuine neural repair attempts produced no accepted patch.
-- [Forge checkpoint](collaboration/forge-checkpoint.md): five verified deterministic repairs, independently reconstructed review tree and 192 passing cumulative source tests.
-- [Naroth reserve benchmark](collaboration/naroth-benchmark-reserve.md): frozen independent-of-training evaluation for the next native research candidate.
-- [Native generalization workflow](.github/workflows/naroth-native98.yml): real weight updates, option-permutation consistency and coding replay. Results are only established by completed workflow evidence.
+## Repository navigation
 
-The deterministic evolution engine is software, not evidence of native neural intelligence. The separately configured Ollama coding agent is optional and is not the native model. No external model is required for native training.
+| Area | Location |
+| --- | --- |
+| Complete source and development history documentation | [source/](source/) |
+| Project overview and existing runtime entry points | [source/README.md](source/README.md) |
+| Development and coordination evidence | [source/collaboration/](source/collaboration/) |
+| Deployment | [source/deployment/](source/deployment/) |
+| Mobile companion | [source/ios-companion/](source/ios-companion/) |
+| Model checkpoints | [source/seed/](source/seed/) |
+| Independent self-development checks | [source/selfdev_checks/](source/selfdev_checks/) |
+| Original CI definitions (inactive on this preview) | [source/.github/workflows/](source/.github/workflows/) |
+| Version history | [CHANGELOG.md](CHANGELOG.md) |
+| Downloads | [Releases](https://github.com/Reblebro/Naroth/releases) |
 
-## Repository and deployment
+## Status
 
-See [published releases](https://github.com/Reblebro/Naroth/releases). Current source, experimental artifacts, authorized releases and installed runtime are distinct. The existing [update channel](collaboration/update-channel.json) and [activation channel](collaboration/runtime-activation.json) remain unchanged. Existing downloads, Waypoint storage, Dropbox bridge paths and service identifiers are not migrated automatically. No production activation is implied by this rename.
+The entire original Git tree is retained byte-for-byte in `source/`, including every regression test, model, executable mode, installer, and workflow definition. No source or evidence has been deleted. The working `main` branch remains the authoritative development and deployment branch.
 
-- [Experimental development controller](self_evolve97.py)
-- [Bounded supervisor](selfdev_supervisor97.py)
-- [Legacy coding agent](seth_code91.py)
-- [Brain regression](.github/workflows/seth-regression.yml)
-- [Full changelog](CHANGELOG.md)
-
-Private local runtime data, credentials and raw diagnostics should not be committed.
+This preview must not be merged or made the default branch without migrating CI paths, updater/packaging references, and protected evaluation paths, followed by cumulative validation. It intentionally does not run CI or publish releases.
