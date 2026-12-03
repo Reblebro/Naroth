@@ -24,3 +24,7 @@ See [published releases](https://github.com/Reblebro/Naroth/releases). Current s
 - [Full changelog](CHANGELOG.md)
 
 Private local runtime data, credentials and raw diagnostics should not be committed.
+
+### Regression test layout
+
+Standalone regression tests are being organized under `tests/`. Run the relocated suite from the repository root with `python3 -m unittest discover -s tests -v` using an environment with the native runtime dependencies installed. Legacy tests with fixed-path consumers remain at the root until their callers are migrated. The desktop installer preserves the existing flat installed test layout.
