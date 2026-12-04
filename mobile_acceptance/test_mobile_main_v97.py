@@ -14,12 +14,13 @@ from unittest import mock
 
 ROOT=Path(__file__).resolve().parents[1]
 MOBILE=ROOT/'ios-companion'
-sys.path.insert(0,str(ROOT))
+SOURCE=ROOT/'naroth' if (ROOT/'naroth').is_dir() else ROOT
+sys.path.insert(0,str(SOURCE))
 sys.path.insert(0,str(MOBILE))
 
 class CanonicalWaypointRoundTrip(unittest.TestCase):
     def test_real_main_topics_roundtrip_and_dedup(self):
-        if not (ROOT/'topics.py').exists():
+        if not (SOURCE/'topics.py').exists():
             self.skipTest('Requires full Seth.Main checkout; tested in GitHub CI')
         import topics
         import server
@@ -29,7 +30,7 @@ class CanonicalWaypointRoundTrip(unittest.TestCase):
             db=home/'canonical-waypoints.sqlite'
             state=home/'experiments';state.mkdir()
             with mock.patch.object(server,'INTEGRATION_FILE',integration):
-                result=server.configure_integration(ROOT,state,db,False)
+                result=server.configure_integration(SOURCE,state,db,False)
                 self.assertEqual(result['waypoints'],'configured')
                 digest=hashlib.sha256(b'verified independent canonical test observation').hexdigest()
                 data={'state':'historical_receipt','controller':'v97','status':'no_reproduced_public_defect',

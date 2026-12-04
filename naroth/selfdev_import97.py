@@ -53,6 +53,11 @@ def evidence(state,a):
         REQ(d.digest(d.canonical(rec["evaluation"]).encode())==x["evidence_sha256"],"evaluation digest mismatch")
         REQ(d.digest(read(folder/"changes.patch",e.MAX_PATCH))==x["patch_sha256"],"patch digest mismatch")
         REQ(d.digest(read(folder/"candidate.bundle"))==x["bundle_sha256"],"individual bundle digest mismatch")
+def chain_path(repo,name):
+    # Historical verification loads the original pinned controller, which
+    # predates the compact layout. Keep its original flat path contract.
+    return d.repo_path(repo,name) if hasattr(d,"repo_path") else name
+
 def chain(repo,a):
     REQ(d.git(repo,"rev-list","--reverse","--ancestry-path",a["original_commit"]+".."+a["experimental_commit"]).splitlines()==[x["commit"] for x in a["chain"]],"unexpected ancestry")
     for x in a["chain"]:
@@ -60,9 +65,9 @@ def chain(repo,a):
         REQ(x["backend"]=="mutation","unsupported backend")
         REQ(d.git(repo,"rev-list","--parents","-n","1",x["commit"]).split()==[x["commit"],x["base"]],"unexpected parent")
         REQ(d.git(repo,"rev-parse",x["commit"]+"^{tree}")==x["tree"],"tree mismatch")
-        REQ(d.git(repo,"diff","--name-only",x["base"],x["commit"],"--").splitlines()==[d.repo_path(repo,t.path)] and not d.git(repo,"diff","--summary",x["base"],x["commit"],"--"),"scope or metadata violation")
-        before=d.code.git(repo,"show",x["base"]+":"+d.repo_path(repo,t.path)).decode()
-        after=d.code.git(repo,"show",x["commit"]+":"+d.repo_path(repo,t.path)).decode()
+        REQ(d.git(repo,"diff","--name-only",x["base"],x["commit"],"--").splitlines()==[chain_path(repo,t.path)] and not d.git(repo,"diff","--summary",x["base"],x["commit"],"--"),"scope or metadata violation")
+        before=d.code.git(repo,"show",x["base"]+":"+chain_path(repo,t.path)).decode()
+        after=d.code.git(repo,"show",x["commit"]+":"+chain_path(repo,t.path)).decode()
         REQ(any(v==after for _,v in e.mutations(before,t)),"not a reproducible trusted mutation")
         compile(after,t.path,"exec")
 def full_tests(candidate,image,profile='historical'):

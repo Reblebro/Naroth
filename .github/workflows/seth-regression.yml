@@ -29,7 +29,8 @@ jobs:
         run: python3 -m unittest -v test_self_develop96 test_selfdev_rollback96 test_seth_code91 test_self_evolve97
 
       - name: Verify installer shell syntax
-        run: bash -n ../install.sh ../setup_desktop.sh ../setup_updates.sh ../setup_verification.sh install.sh setup_desktop.sh setup_updates.sh setup_verification.sh
+        run: |
+          for f in ../install.sh ../setup_desktop.sh ../setup_updates.sh ../setup_verification.sh install.sh setup_desktop.sh setup_updates.sh setup_verification.sh; do bash -n "$f"; done
 
       - name: Discover actual expression boundaries
         run: python3 boundary_search72.py
