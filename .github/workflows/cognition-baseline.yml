@@ -21,7 +21,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
-      - naroth/run: python3 cognition_eval97.py --model seed/composition-best.pt --out baseline.json
+      - run: python3 cognition_eval97.py --model seed/composition-best.pt --out baseline.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: cognition-baseline-v1
