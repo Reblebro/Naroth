@@ -3,10 +3,10 @@ on:
   push:
     branches: [main]
     paths:
-      - selfdev_import97.py
-      - selfdev_historical97.py
-      - selfdev_full_regression97.py
-      - test_selfdev_import97.py
+      - naroth/selfdev_import97.py
+      - naroth/selfdev_historical97.py
+      - naroth/selfdev_full_regression97.py
+      - naroth/test_selfdev_import97.py
       - .github/workflows/selfdev-import97.yml
   workflow_dispatch:
 permissions:
@@ -15,6 +15,9 @@ permissions:
 concurrency:
   group: seth-import97
   cancel-in-progress: true
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   import:
     runs-on: ubuntu-24.04

@@ -26,7 +26,10 @@ jobs:
         run: python3 -m unittest -v test_synthesis65 test_chat65 test_exploration_chat test_release_updater test_code_gate69 test_project_triage70 test_project_patch71 test_boundary72 test_native_reason81
 
       - name: Self-development control and real Git recovery regression
-        run: python3 -m unittest -v test_self_develop96 test_selfdev_rollback96 test_seth_code91
+        run: python3 -m unittest -v test_self_develop96 test_selfdev_rollback96 test_seth_code91 test_self_evolve97
+
+      - name: Verify installer shell syntax
+        run: bash -n ../install.sh ../setup_desktop.sh ../setup_updates.sh ../setup_verification.sh install.sh setup_desktop.sh setup_updates.sh setup_verification.sh
 
       - name: Discover actual expression boundaries
         run: python3 boundary_search72.py

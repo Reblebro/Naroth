@@ -74,7 +74,7 @@ jobs:
           from pathlib import Path
           import self_develop96 as d
           import selfdev_import97 as i
-          root=Path(os.environ["RUNNER_TEMP"]);source=Path(os.environ["GITHUB_WORKSPACE"])/"naroth"
+          root=Path(os.environ["RUNNER_TEMP"]);source=Path(os.environ["GITHUB_WORKSPACE"])
           review=root/"review97";digest=d.digest((review/"review.json").read_bytes())
           packet,_=i.packet(root,digest)
           i.exact(source,packet);i.evidence(root/"evolve97",packet)
