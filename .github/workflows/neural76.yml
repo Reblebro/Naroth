@@ -3,12 +3,15 @@ on:
   push:
     branches: [main]
     paths:
-      - neural76.py
-      - test_neural76.py
+      - naroth/neural76.py
+      - naroth/test_neural76.py
       - .github/workflows/neural76.yml
   workflow_dispatch:
 permissions:
   contents: read
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   train:
     runs-on: ubuntu-24.04
@@ -24,5 +27,5 @@ jobs:
         if: always()
         with:
           name: seth-v76-neural-specialist
-          path: neural76-output/
+          path: naroth/neural76-output/
           if-no-files-found: warn

@@ -3,16 +3,16 @@ on:
   push:
     branches: [main]
     paths:
-      - self_evolve97.py
-      - selfdev_policy97.py
-      - selfdev_behavior97.py
-      - selfdev_discovery97.py
-      - selfdev_resource97.py
-      - selfdev_review97.py
-      - selfdev_import97.py
-      - selfdev_full_regression97.py
-      - selfdev_harness97.py
-      - test_self_evolve97.py
+      - naroth/self_evolve97.py
+      - naroth/selfdev_policy97.py
+      - naroth/selfdev_behavior97.py
+      - naroth/selfdev_discovery97.py
+      - naroth/selfdev_resource97.py
+      - naroth/selfdev_review97.py
+      - naroth/selfdev_import97.py
+      - naroth/selfdev_full_regression97.py
+      - naroth/selfdev_harness97.py
+      - naroth/test_self_evolve97.py
       - .github/workflows/selfdev97.yml
   workflow_dispatch:
 permissions:
@@ -20,6 +20,9 @@ permissions:
 concurrency:
   group: seth-selfdev97
   cancel-in-progress: true
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   chain:
     runs-on: ubuntu-24.04

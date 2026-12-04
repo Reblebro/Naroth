@@ -3,13 +3,16 @@ on:
   push:
     branches: [main]
     paths:
-      - naroth_train98.py
-      - test_naroth_train98.py
+      - naroth/naroth_train98.py
+      - naroth/test_naroth_train98.py
       - .github/workflows/naroth-native98.yml
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   train:
     runs-on: ubuntu-24.04
@@ -19,12 +22,12 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
-            /native.py
-            /settings.py
-            /cognition_train97.py
-            /naroth_train98.py
-            /test_naroth_train98.py
-            /retrieval-train.jsonl
+            /naroth/native.py
+            /naroth/settings.py
+            /naroth/cognition_train97.py
+            /naroth/naroth_train98.py
+            /naroth/test_naroth_train98.py
+            /naroth/retrieval-train.jsonl
           sparse-checkout-cone-mode: false
       - name: Recover exact parent from Cognition
         env:
@@ -45,6 +48,9 @@ jobs:
           name: naroth-native98-frozen
           path: ${{ runner.temp }}/train/result/
   evaluate:
+    defaults:
+      run:
+        working-directory: .
     needs: train
     runs-on: ubuntu-24.04
     timeout-minutes: 10

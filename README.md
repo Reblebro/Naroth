@@ -17,9 +17,9 @@ The deterministic evolution engine is software, not evidence of native neural in
 
 See [published releases](https://github.com/Reblebro/Naroth/releases). Current source, experimental artifacts, authorized releases and installed runtime are distinct. The existing [update channel](collaboration/update-channel.json) and [activation channel](collaboration/runtime-activation.json) remain unchanged. Existing downloads, Waypoint storage, Dropbox bridge paths and service identifiers are not migrated automatically. No production activation is implied by this rename.
 
-- [Experimental development controller](self_evolve97.py)
-- [Bounded supervisor](selfdev_supervisor97.py)
-- [Legacy coding agent](seth_code91.py)
+- [Experimental development controller](naroth/self_evolve97.py)
+- [Bounded supervisor](naroth/selfdev_supervisor97.py)
+- [Legacy coding agent](naroth/seth_code91.py)
 - [Brain regression](.github/workflows/seth-regression.yml)
 - [Full changelog](CHANGELOG.md)
 
@@ -27,4 +27,13 @@ Private local runtime data, credentials and raw diagnostics should not be commit
 
 ### Regression test layout
 
-Standalone regression tests are being organized under `tests/`. Run the relocated suite from the repository root with `python3 -m unittest discover -s tests -v` using an environment with the native runtime dependencies installed. Legacy tests with fixed-path consumers remain at the root until their callers are migrated. The desktop installer preserves the existing flat installed test layout.
+Standalone regression tests are being organized under `naroth/tests/`. Run the relocated suite from `naroth/` with `python3 -m unittest discover -s tests -v` using an environment with the native runtime dependencies installed. Legacy tests with fixed-path consumers remain at the source directory root. The desktop installer preserves the existing flat installed test layout.
+
+## Source organization
+
+- `naroth/`: existing Python runtime, research, data, weights, examples and tests, preserving their relative layout.
+- `collaboration/`: coordination and update channels, retained at their existing public API paths.
+- `deployment/`, `ios-companion/`, `mobile_acceptance/`: existing deployment and mobile integration paths.
+- Root shell entry points delegate to their original scripts under `naroth/`.
+
+**Layout migration:** existing releases and activation records are unchanged. Historical proof bundles remain tied to their original commits and controller digests; old receipts must not be accepted as proof of a changed controller. The pre-migration source is retained at `archive/pre-compact-root-20261203`. New mobile integration configuration uses the `naroth/` source directory, while existing flat installations remain unchanged. The repository layout does not itself authorize installation or activation. Open worker branches must be reconciled with this layout before integration.

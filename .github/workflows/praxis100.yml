@@ -3,10 +3,10 @@ on:
   push:
     branches: [main]
     paths:
-      - 'praxis*.py'
-      - test_praxis100.py
-      - praxis/plan.json
-      - praxis/reserve-v4.json
+      - 'naroth/praxis*.py'
+      - naroth/test_praxis100.py
+      - naroth/praxis/plan.json
+      - naroth/praxis/reserve-v4.json
       - .github/workflows/praxis100.yml
   workflow_dispatch:
 permissions:
@@ -19,6 +19,9 @@ env:
   PYTHONDONTWRITEBYTECODE: '1'
   OMP_NUM_THREADS: '2'
   MKL_NUM_THREADS: '2'
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   plan:
     runs-on: ubuntu-24.04
@@ -29,25 +32,25 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /native.py
-            /settings.py
-            /multiplicity99.py
-            /multiplicity/plan.json
-            /multiplicity_worker99.py
-            /cognition_train97.py
-            /naroth_train98.py
-            /retrieval-train.jsonl
-            /praxis/plan.json
-            /praxis100.py
-            /praxis_worker100.py
-            /praxis_select100.py
-            /praxis_plan100.py
-            /test_praxis100.py
+            /naroth/native.py
+            /naroth/settings.py
+            /naroth/multiplicity99.py
+            /naroth/multiplicity/plan.json
+            /naroth/multiplicity_worker99.py
+            /naroth/cognition_train97.py
+            /naroth/naroth_train98.py
+            /naroth/retrieval-train.jsonl
+            /naroth/praxis/plan.json
+            /naroth/praxis100.py
+            /naroth/praxis_worker100.py
+            /naroth/praxis_select100.py
+            /naroth/praxis_plan100.py
+            /naroth/test_praxis100.py
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: 79fe30724f35ccdcbec5b4c44c6340eb4318c199
           persist-credentials: false
-          path: prior-research
+          path: naroth/prior-research
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /research/multiplicity-99/
@@ -80,25 +83,25 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /native.py
-            /settings.py
-            /multiplicity99.py
-            /multiplicity/plan.json
-            /multiplicity_worker99.py
-            /cognition_train97.py
-            /naroth_train98.py
-            /retrieval-train.jsonl
-            /praxis/plan.json
-            /praxis100.py
-            /praxis_worker100.py
-            /praxis_select100.py
-            /praxis_plan100.py
-            /test_praxis100.py
+            /naroth/native.py
+            /naroth/settings.py
+            /naroth/multiplicity99.py
+            /naroth/multiplicity/plan.json
+            /naroth/multiplicity_worker99.py
+            /naroth/cognition_train97.py
+            /naroth/naroth_train98.py
+            /naroth/retrieval-train.jsonl
+            /naroth/praxis/plan.json
+            /naroth/praxis100.py
+            /naroth/praxis_worker100.py
+            /naroth/praxis_select100.py
+            /naroth/praxis_plan100.py
+            /naroth/test_praxis100.py
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: 79fe30724f35ccdcbec5b4c44c6340eb4318c199
           persist-credentials: false
-          path: prior-research
+          path: naroth/prior-research
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /research/multiplicity-99/parent/candidate.pt
@@ -114,7 +117,7 @@ jobs:
         run: |
           test ! -e praxis/reserve-v4.json
           test ! -e prior-research/research/multiplicity-99/final/evaluation.json
-          timeout --kill-after=10s 540s python3 praxis_worker100.py --parent "$GITHUB_WORKSPACE/prior-research/research/multiplicity-99/parent/candidate.pt" --manifest "$RUNNER_TEMP/manifests/$ARM.json" --out "$RUNNER_TEMP/result" --arm "$ARM" --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID"
+          timeout --kill-after=10s 540s python3 praxis_worker100.py --parent "$GITHUB_WORKSPACE/naroth/prior-research/research/multiplicity-99/parent/candidate.pt" --manifest "$RUNNER_TEMP/manifests/$ARM.json" --out "$RUNNER_TEMP/result" --arm "$ARM" --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
@@ -133,25 +136,25 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /native.py
-            /settings.py
-            /multiplicity99.py
-            /multiplicity/plan.json
-            /multiplicity_worker99.py
-            /cognition_train97.py
-            /naroth_train98.py
-            /retrieval-train.jsonl
-            /praxis/plan.json
-            /praxis100.py
-            /praxis_worker100.py
-            /praxis_select100.py
-            /praxis_plan100.py
-            /test_praxis100.py
+            /naroth/native.py
+            /naroth/settings.py
+            /naroth/multiplicity99.py
+            /naroth/multiplicity/plan.json
+            /naroth/multiplicity_worker99.py
+            /naroth/cognition_train97.py
+            /naroth/naroth_train98.py
+            /naroth/retrieval-train.jsonl
+            /naroth/praxis/plan.json
+            /naroth/praxis100.py
+            /naroth/praxis_worker100.py
+            /naroth/praxis_select100.py
+            /naroth/praxis_plan100.py
+            /naroth/test_praxis100.py
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: 79fe30724f35ccdcbec5b4c44c6340eb4318c199
           persist-credentials: false
-          path: prior-research
+          path: naroth/prior-research
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /research/multiplicity-99/parent/candidate.pt
@@ -168,7 +171,7 @@ jobs:
         run: time python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
       - run: |
           test ! -e praxis/reserve-v4.json
-          python3 praxis_select100.py --parent "$GITHUB_WORKSPACE/prior-research/research/multiplicity-99/parent/candidate.pt" --manifests "$RUNNER_TEMP/manifests" --arms "$RUNNER_TEMP/arms" --out "$RUNNER_TEMP/selection" --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID"
+          python3 praxis_select100.py --parent "$GITHUB_WORKSPACE/naroth/prior-research/research/multiplicity-99/parent/candidate.pt" --manifests "$RUNNER_TEMP/manifests" --arms "$RUNNER_TEMP/arms" --out "$RUNNER_TEMP/selection" --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: praxis-selection
@@ -267,7 +270,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git diff --exit-code cd63bf926fa7e1ca634e1a9963c0af96c2bb15b5 HEAD -- praxis/plan.json praxis/reserve-v4.json
+          for f in praxis/plan.json praxis/reserve-v4.json; do git show "cd63bf926fa7e1ca634e1a9963c0af96c2bb15b5:$f" > "$RUNNER_TEMP/frozen"; cmp "$RUNNER_TEMP/frozen" "$f"; done
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name praxis-selection --dir "$RUNNER_TEMP/selection"
       - name: Pinned CPU PyTorch
         run: time python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0

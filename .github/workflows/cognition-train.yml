@@ -3,12 +3,15 @@ on:
   push:
     branches: [main]
     paths:
-      - cognition_train97.py
+      - naroth/cognition_train97.py
       - .github/workflows/cognition-train.yml
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   train:
     runs-on: ubuntu-24.04
@@ -18,11 +21,11 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
-            /native.py
-            /settings.py
-            /cognition_train97.py
-            /seed/composition-best.pt
-            /retrieval-train.jsonl
+            /naroth/native.py
+            /naroth/settings.py
+            /naroth/cognition_train97.py
+            /naroth/seed/composition-best.pt
+            /naroth/retrieval-train.jsonl
           sparse-checkout-cone-mode: false
       - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
       - name: Train without held-out data in working directory
@@ -36,6 +39,9 @@ jobs:
           name: cognition-frozen-candidate
           path: ${{ runner.temp }}/train/result/
   evaluate:
+    defaults:
+      run:
+        working-directory: .
     needs: train
     runs-on: ubuntu-24.04
     timeout-minutes: 10

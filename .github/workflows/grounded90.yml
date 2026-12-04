@@ -3,12 +3,15 @@ on:
   push:
     branches: [main]
     paths:
-      - grounded90.py
-      - test_grounded90.py
+      - naroth/grounded90.py
+      - naroth/test_grounded90.py
       - .github/workflows/grounded90.yml
   workflow_dispatch:
 permissions:
   contents: read
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   train:
     runs-on: ubuntu-24.04
@@ -24,5 +27,5 @@ jobs:
         if: always()
         with:
           name: seth-v90-grounded-language
-          path: runs90/
+          path: naroth/runs90/
           if-no-files-found: warn

@@ -3,13 +3,16 @@ on:
   push:
     branches: [main]
     paths:
-      - selfdev_supervisor97.py
-      - test_selfdev_supervisor97.py
+      - naroth/selfdev_supervisor97.py
+      - naroth/test_selfdev_supervisor97.py
       - deployment/selfdev/**
       - .github/workflows/selfdev-supervisor97.yml
   workflow_dispatch:
 permissions:
   contents: read
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   supervisor:
     runs-on: ubuntu-24.04

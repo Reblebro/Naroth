@@ -3,13 +3,16 @@ on:
   push:
     branches: [main]
     paths:
-      - dialogue84.py
-      - test_dialogue84.py
+      - naroth/dialogue84.py
+      - naroth/test_dialogue84.py
       - .github/workflows/dialogue84.yml
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   train:
     runs-on: ubuntu-24.04
@@ -29,11 +32,11 @@ jobs:
           name: seth-v83-dialogue-repair
           run-id: 46330781810
           github-token: ${{ github.token }}
-          path: warm83
+          path: naroth/warm83
       - run: python3 dialogue84.py --warm warm83/dialogue.pt --steps 1200 --seed ${{ matrix.seed }} --out runs84
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: seth-v84-dialogue-${{ matrix.seed }}
-          path: runs84/
+          path: naroth/runs84/
           if-no-files-found: warn

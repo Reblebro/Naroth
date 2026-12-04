@@ -62,4 +62,43 @@ class EvolutionTests(unittest.TestCase):
         self.assertFalse(e.valid_observation({"MemTotal":-1}))
     def test_no_controller_edit(self):
         self.assertFalse({"self_evolve97.py","selfdev_policy97.py","release_updater.py","seth_code91.py"}&p.EDITABLE)
+
+class CompactLayoutTests(unittest.TestCase):
+    def test_source_dir_and_patch_path(self):
+        import self_develop96 as d
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); src=root/"naroth"; src.mkdir()
+            (src/"native.py").write_text("# layout marker\n")
+            self.assertEqual(d.source_dir(root),src)
+            self.assertEqual(d.repo_path(root,"hardware.py"),"naroth/hardware.py")
+            self.assertEqual(d.repo_path(src,"hardware.py"),"hardware.py")
+            with self.assertRaises(ValueError):
+                d.repo_path(root,"../hardware.py")
+            (root/"native.py").write_text("# ambiguous\n")
+            with self.assertRaises(ValueError):
+                d.source_dir(root)
+
+    def test_real_compact_patch_and_scope(self):
+        import self_develop96 as d
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); src=root/"naroth"; src.mkdir()
+            (src/"native.py").write_text("# layout marker\n")
+            (src/"hardware.py").write_text("value = 1\n")
+            (root/"README.md").write_text("protected\n")
+            d.git(root,"init")
+            d.git(root,"add",".")
+            d.git(root,"-c","user.name=Test","-c","user.email=test@example.invalid","commit","-m","fixture")
+            probe=p.BY_ID["meminfo-unit-integrity"]
+            patch=e.patch_for(root,probe,"value = 2\n")
+            self.assertIn(b"a/naroth/hardware.py",patch)
+            e.apply(root,probe,patch)
+            self.assertEqual((src/"hardware.py").read_text(),"value = 2\n")
+            self.assertEqual(d.git(root,"diff","--name-only","HEAD","--"),"naroth/hardware.py")
+            d.git(root,"reset","--hard","HEAD")
+            ws=e.ScopedAgent(root,probe,"unused")
+            self.assertIn("hardware.py",ws.files())
+            self.assertNotIn("README.md",ws.files())
+            self.assertEqual(e.source_file(root,"hardware.py")[1],"value = 1\n")
+
 if __name__=="__main__":unittest.main()

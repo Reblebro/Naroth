@@ -3,12 +3,15 @@ on:
   push:
     branches: [main]
     paths:
-      - cognition_proposals97.py
+      - naroth/cognition_proposals97.py
       - .github/workflows/cognition-proposals.yml
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   proposal:
     runs-on: ubuntu-24.04

@@ -3,13 +3,16 @@ on:
   push:
     branches: [main]
     paths:
-      - dialogue83.py
-      - test_dialogue83.py
+      - naroth/dialogue83.py
+      - naroth/test_dialogue83.py
       - .github/workflows/dialogue83.yml
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   train:
     runs-on: ubuntu-24.04
@@ -25,11 +28,11 @@ jobs:
           name: seth-v82-dialogue-candidate
           run-id: 46330428580
           github-token: ${{ github.token }}
-          path: warm82
+          path: naroth/warm82
       - run: python3 dialogue83.py --warm warm82/dialogue.pt --steps 800
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: seth-v83-dialogue-repair
-          path: runs83/
+          path: naroth/runs83/
           if-no-files-found: warn

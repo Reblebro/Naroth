@@ -3,12 +3,15 @@ on:
   push:
     branches: [main]
     paths:
-      - native_repair93.py
-      - test_native_repair93.py
+      - naroth/native_repair93.py
+      - naroth/test_native_repair93.py
       - .github/workflows/repair93.yml
   workflow_dispatch:
 permissions:
   contents: read
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   train:
     runs-on: ubuntu-24.04
@@ -24,5 +27,5 @@ jobs:
         if: always()
         with:
           name: seth-native-repair93
-          path: runs93/
+          path: naroth/runs93/
           if-no-files-found: warn

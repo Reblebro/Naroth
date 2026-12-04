@@ -3,9 +3,9 @@ on:
   push:
     branches: [main]
     paths:
-      - self_develop96.py
-      - selfdev_checks/**
-      - test_self_develop96.py
+      - naroth/self_develop96.py
+      - naroth/selfdev_checks/**
+      - naroth/test_self_develop96.py
       - .github/workflows/selfdev96.yml
   workflow_dispatch:
 permissions:
@@ -13,6 +13,9 @@ permissions:
 concurrency:
   group: seth-selfdev96
   cancel-in-progress: false
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   experiment:
     runs-on: ubuntu-24.04

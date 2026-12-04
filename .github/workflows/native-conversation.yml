@@ -3,9 +3,9 @@ on:
   push:
     branches: [main]
     paths:
-      - native_conversation68.py
-      - code_gate69.py
-      - test_code_gate69.py
+      - naroth/native_conversation68.py
+      - naroth/code_gate69.py
+      - naroth/test_code_gate69.py
       - .github/workflows/native-conversation.yml
   workflow_dispatch:
 permissions:
@@ -13,8 +13,13 @@ permissions:
 concurrency:
   group: native-conversation-training
   cancel-in-progress: false
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   train:
+    # A repository layout-only migration is not authorization to retrain or publish weights.
+    if: github.event_name != 'push' || github.event.before != '3af180a1ea4ba64b42803e7b8f7766116095b1e3'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -33,8 +38,8 @@ jobs:
         with:
           name: native-chat-candidate
           path: |
-            chat-evaluation.json
-            chat-candidate.pt
+            naroth/chat-evaluation.json
+            naroth/chat-candidate.pt
           if-no-files-found: warn
   publish:
     needs: train
@@ -48,6 +53,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: native-chat-candidate
+          path: naroth
       - name: Publish gated checkpoint without overwriting concurrent changes
         run: |
           set -eu

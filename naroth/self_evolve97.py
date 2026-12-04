@@ -26,7 +26,7 @@ MAX_STATE=128*1024*1024
 
 def source_file(root,path):
     if path not in policy.VIEW:raise ValueError("source outside diagnostic policy")
-    p=code.safe_path(root,path)
+    p=code.safe_path(d.source_dir(root),path)
     raw,text=code.read_text(p);return raw,text
 
 def trusted_digests():
@@ -213,7 +213,7 @@ def patch_for(root,p,text):
     # Existing source files use a terminating newline. Reject other formats
     # rather than generating a malformed diff.
     if not old.endswith("\n") or not text.endswith("\n"):raise ValueError("unsupported newline format")
-    raw="".join(difflib.unified_diff(old.splitlines(True),text.splitlines(True),fromfile="a/"+p.path,tofile="b/"+p.path)).encode()
+    raw="".join(difflib.unified_diff(old.splitlines(True),text.splitlines(True),fromfile="a/"+d.repo_path(root,p.path),tofile="b/"+d.repo_path(root,p.path))).encode()
     if not 0<len(raw)<=MAX_PATCH:raise ValueError("patch size")
     return raw
 
@@ -222,7 +222,7 @@ def apply(root,p,patch):
     with tempfile.TemporaryDirectory() as tmp:
         path=Path(tmp)/"change.patch";path.write_bytes(patch)
         d.git(root,"apply","--check","--",str(path));d.git(root,"apply","--",str(path))
-    if d.git(root,"diff","--name-only","HEAD","--").splitlines()!=[p.path] or p.path not in policy.EDITABLE:raise ValueError("scope violation")
+    if d.git(root,"diff","--name-only","HEAD","--").splitlines()!=[d.repo_path(root,p.path)] or p.path not in policy.EDITABLE:raise ValueError("scope violation")
     if d.git(root,"diff","--summary","HEAD","--") or d.git(root,"ls-files","--others","--exclude-standard"):raise ValueError("metadata or untracked changes")
     raw,_=source_file(root,p.path);compile(raw,p.path,"exec",dont_inherit=True)
 
@@ -238,7 +238,7 @@ def compare(before,after,target):
 
 class ScopedAgent(code.Workspace):
     def __init__(self,root,p,image):
-        super().__init__(root,tests=[["trusted","regression"],["trusted",p.id]])
+        super().__init__(d.source_dir(root),tests=[["trusted","regression"],["trusted",p.id]])
         self.p=p;self.image=image
     def files(self,prefix=""):return [x for x in super().files(prefix) if x in policy.VIEW]
     def dispatch(self,a):
@@ -283,7 +283,7 @@ def candidates(base,p,image,folder,engine,model,seconds,rounds):
 def promote(base,work,state,folder,report,patch):
     old=report["baseline"]
     if d.oid(base)!=old or not d.clean(base):raise ValueError("stale experimental baseline")
-    d.git(work,"add","--",report["component"])
+    d.git(work,"add","--",d.repo_path(work,report["component"]))
     d.git(work,"-c","user.name=Seth Experiment","-c","user.email=seth@invalid","commit","-m","Verified experiment "+report["id"])
     new=d.oid(work);bundle=folder/"candidate.bundle"
     d.git(work,"bundle","create",str(bundle),"HEAD","^"+old)

@@ -3,11 +3,11 @@ on:
   push:
     branches: [main]
     paths:
-      - multiplicity99.py
-      - multiplicity_worker99.py
-      - multiplicity_select99.py
-      - multiplicity_eval99.py
-      - test_multiplicity99.py
+      - naroth/multiplicity99.py
+      - naroth/multiplicity_worker99.py
+      - naroth/multiplicity_select99.py
+      - naroth/multiplicity_eval99.py
+      - naroth/test_multiplicity99.py
       - .github/workflows/multiplicity99.yml
   workflow_dispatch:
 permissions:
@@ -21,6 +21,9 @@ env:
   OMP_NUM_THREADS: '2'
   MKL_NUM_THREADS: '2'
   PARENT_SHA: 814bc35a930cf583de601eff0efaf2fa3bd6269e8aad75352eb926f5e0e40707
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   plan:
     runs-on: ubuntu-24.04
@@ -30,16 +33,16 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
-            /native.py
-            /settings.py
-            /cognition_train97.py
-            /naroth_train98.py
-            /multiplicity99.py
-            /multiplicity_worker99.py
-            /multiplicity_select99.py
-            /test_multiplicity99.py
-            /multiplicity/plan.json
-            /retrieval-train.jsonl
+            /naroth/native.py
+            /naroth/settings.py
+            /naroth/cognition_train97.py
+            /naroth/naroth_train98.py
+            /naroth/multiplicity99.py
+            /naroth/multiplicity_worker99.py
+            /naroth/multiplicity_select99.py
+            /naroth/test_multiplicity99.py
+            /naroth/multiplicity/plan.json
+            /naroth/retrieval-train.jsonl
           sparse-checkout-cone-mode: false
       - run: time python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
       - run: python3 -m unittest -v test_multiplicity99
@@ -65,14 +68,14 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
-            /native.py
-            /settings.py
-            /cognition_train97.py
-            /naroth_train98.py
-            /multiplicity99.py
-            /multiplicity_worker99.py
-            /multiplicity/plan.json
-            /retrieval-train.jsonl
+            /naroth/native.py
+            /naroth/settings.py
+            /naroth/cognition_train97.py
+            /naroth/naroth_train98.py
+            /naroth/multiplicity99.py
+            /naroth/multiplicity_worker99.py
+            /naroth/multiplicity/plan.json
+            /naroth/retrieval-train.jsonl
           sparse-checkout-cone-mode: false
       - name: Recover manifests and immutable parent
         env:
@@ -105,15 +108,15 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
-            /native.py
-            /settings.py
-            /cognition_train97.py
-            /naroth_train98.py
-            /multiplicity99.py
-            /multiplicity_worker99.py
-            /multiplicity_select99.py
-            /multiplicity/plan.json
-            /retrieval-train.jsonl
+            /naroth/native.py
+            /naroth/settings.py
+            /naroth/cognition_train97.py
+            /naroth/naroth_train98.py
+            /naroth/multiplicity99.py
+            /naroth/multiplicity_worker99.py
+            /naroth/multiplicity_select99.py
+            /naroth/multiplicity/plan.json
+            /naroth/retrieval-train.jsonl
           sparse-checkout-cone-mode: false
       - name: Obtain available arms without discarding successful workers
         env:
@@ -217,7 +220,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git diff --exit-code 7ee3508c74f4f229928f74f19870681756c544d5 HEAD -- multiplicity/reserve-v3.json multiplicity/plan.json
+          for f in multiplicity/reserve-v3.json multiplicity/plan.json; do git show "7ee3508c74f4f229928f74f19870681756c544d5:$f" > "$RUNNER_TEMP/frozen"; cmp "$RUNNER_TEMP/frozen" "$f"; done
           gh run download 46582076865 --repo "$GITHUB_REPOSITORY" --name naroth-native98-frozen --dir "$RUNNER_TEMP/parent"
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name multiplicity-selection --dir "$RUNNER_TEMP/selection"
       - run: time python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0

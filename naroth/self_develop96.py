@@ -39,6 +39,24 @@ def load(path):
     with path.open("rb") as f:b=f.read(2*1024*1024+1)
     if len(b)>2*1024*1024:raise ValueError("receipt limit")
     return json.loads(b)
+def source_dir(root):
+    """Resolve the explicit source layout, retaining flat historical checkouts."""
+    root=Path(root).resolve(strict=True)
+    nested=root/"naroth"
+    if nested.is_symlink():
+        raise ValueError("symlink source directory")
+    if nested.is_dir() and (nested/"native.py").is_file():
+        if (root/"native.py").exists() or (nested/"native.py").is_symlink():
+            raise ValueError("ambiguous source layout")
+        return nested
+    return root
+
+def repo_path(root,name):
+    if Path(name).name!=name:
+        raise ValueError("invalid logical source filename")
+    src=source_dir(root)
+    return (src/name).relative_to(Path(root).resolve(strict=True)).as_posix()
+
 def git(root,*args):return code.git(root,*args).decode().strip()
 def oid(root):return git(root,"rev-parse","HEAD")
 def clean(root):return not git(root,"status","--porcelain","--untracked-files=all")
@@ -57,7 +75,7 @@ def image_id():
 def sandbox(root,checks,suite,image,timeout=TEST_TIMEOUT):
     if suite not in SUITES:raise ValueError("unknown approved test")
     if not re.fullmatch(r"sha256:[0-9a-f]{64}",image):raise ValueError("image must be digest-bound")
-    root=root.resolve(strict=True);checks=checks.resolve(strict=True)
+    root=source_dir(root);checks=checks.resolve(strict=True)
     if any("," in str(p) for p in (root,checks)):raise ValueError("unsupported mount path")
     name="seth-exp-"+uuid.uuid4().hex
     cmd=["docker","run","--rm","--pull","never","--name",name,"--network","none","--read-only",
@@ -107,7 +125,7 @@ def decision(before,after):
 
 class ScopedWorkspace(code.Workspace):
     def __init__(self,root,checks,image):
-        super().__init__(root,tests=[["trusted-suite",s] for s in AGENT_SUITES],timeout=TEST_TIMEOUT)
+        super().__init__(source_dir(root),tests=[["trusted-suite",s] for s in AGENT_SUITES],timeout=TEST_TIMEOUT)
         self.checks=checks;self.image=image
     def files(self,prefix=""):
         return [x for x in super().files(prefix) if x in ALLOWED]
@@ -140,7 +158,7 @@ def checked_patch(base,candidate,patch):
     p=candidate.parent/"candidate.patch";p.write_bytes(patch)
     git(candidate,"apply","--check","--",str(p));git(candidate,"apply","--",str(p))
     changed=git(candidate,"diff","--name-only","HEAD","--").splitlines()
-    if not changed or not set(changed)<=EDITABLE:raise ValueError("outside authorized files")
+    if not changed or not set(changed)<={repo_path(candidate,n) for n in EDITABLE}:raise ValueError("outside authorized files")
     # Existing regular files only: no mode changes, symlinks or renames.
     if git(candidate,"diff","--summary","HEAD","--"):raise ValueError("file metadata change")
     if git(candidate,"ls-files","--others","--exclude-standard"):raise ValueError("untracked candidate content")
