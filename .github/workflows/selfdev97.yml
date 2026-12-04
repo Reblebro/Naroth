@@ -3,16 +3,16 @@ on:
   push:
     branches: [main]
     paths:
-      - self_evolve97.py
-      - selfdev_policy97.py
-      - selfdev_behavior97.py
-      - selfdev_discovery97.py
-      - selfdev_resource97.py
-      - selfdev_review97.py
-      - selfdev_import97.py
-      - selfdev_full_regression97.py
-      - selfdev_harness97.py
-      - test_self_evolve97.py
+      - naroth/self_evolve97.py
+      - naroth/selfdev_policy97.py
+      - naroth/selfdev_behavior97.py
+      - naroth/selfdev_discovery97.py
+      - naroth/selfdev_resource97.py
+      - naroth/selfdev_review97.py
+      - naroth/selfdev_import97.py
+      - naroth/selfdev_full_regression97.py
+      - naroth/selfdev_harness97.py
+      - naroth/test_self_evolve97.py
       - .github/workflows/selfdev97.yml
   workflow_dispatch:
 permissions:
@@ -20,6 +20,9 @@ permissions:
 concurrency:
   group: seth-selfdev97
   cancel-in-progress: true
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   chain:
     runs-on: ubuntu-24.04
@@ -71,7 +74,7 @@ jobs:
           from pathlib import Path
           import self_develop96 as d
           import selfdev_import97 as i
-          root=Path(os.environ["RUNNER_TEMP"]);source=Path(os.environ["GITHUB_WORKSPACE"])
+          root=Path(os.environ["RUNNER_TEMP"]);source=Path(os.environ["GITHUB_WORKSPACE"])/"naroth"
           review=root/"review97";digest=d.digest((review/"review.json").read_bytes())
           packet,_=i.packet(root,digest)
           i.exact(source,packet);i.evidence(root/"evolve97",packet)

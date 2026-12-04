@@ -3,12 +3,15 @@ on:
   push:
     branches: [main]
     paths:
-      - neural77.py
-      - test_neural77.py
+      - naroth/neural77.py
+      - naroth/test_neural77.py
       - .github/workflows/neural77.yml
   workflow_dispatch:
 permissions:
   contents: read
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   train:
     runs-on: ubuntu-24.04
@@ -24,5 +27,5 @@ jobs:
         if: always()
         with:
           name: seth-v77-operation-interpreter
-          path: neural77-output/
+          path: naroth/neural77-output/
           if-no-files-found: warn

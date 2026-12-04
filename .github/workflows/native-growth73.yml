@@ -3,14 +3,19 @@ on:
   push:
     branches: [main]
     paths:
-      - native_growth73.py
-      - test_native_growth73.py
+      - naroth/native_growth73.py
+      - naroth/test_native_growth73.py
       - .github/workflows/native-growth73.yml
   workflow_dispatch:
 permissions:
   contents: read
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   grow:
+    # A repository layout-only migration is not authorization to retrain or publish weights.
+    if: github.event_name != 'push' || github.event.before != '3af180a1ea4ba64b42803e7b8f7766116095b1e3'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -28,8 +33,8 @@ jobs:
         with:
           name: seth-v73-reasoning-candidate
           path: |
-            reasoning-evaluation73.json
-            reasoning-candidate.pt
+            naroth/reasoning-evaluation73.json
+            naroth/reasoning-candidate.pt
           if-no-files-found: warn
   publish:
     needs: grow

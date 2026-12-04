@@ -3,15 +3,18 @@ on:
   push:
     branches: [main]
     paths:
-      - binding87.py
-      - language87.py
-      - test_binding87.py
-      - test_language87.py
+      - naroth/binding87.py
+      - naroth/language87.py
+      - naroth/test_binding87.py
+      - naroth/test_language87.py
       - .github/workflows/weakness87.yml
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   memory:
     runs-on: ubuntu-24.04
@@ -27,13 +30,13 @@ jobs:
           name: seth-v76-neural-specialist
           run-id: 46327977466
           github-token: ${{ github.token }}
-          path: digits76
+          path: naroth/digits76
       - run: python3 binding87.py --digits digits76/digit-brain.pt --out runs87-memory
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: seth-v87-binding
-          path: runs87-memory/
+          path: naroth/runs87-memory/
           if-no-files-found: warn
   language:
     runs-on: ubuntu-24.04
@@ -49,5 +52,5 @@ jobs:
         if: always()
         with:
           name: seth-v87-language
-          path: runs87-language/
+          path: naroth/runs87-language/
           if-no-files-found: warn

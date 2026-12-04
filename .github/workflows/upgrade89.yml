@@ -3,16 +3,19 @@ on:
   push:
     branches: [main]
     paths:
-      - context_runtime89.py
-      - approve_context89.py
-      - language89.py
-      - test_context_runtime89.py
-      - test_language89.py
+      - naroth/context_runtime89.py
+      - naroth/approve_context89.py
+      - naroth/language89.py
+      - naroth/test_context_runtime89.py
+      - naroth/test_language89.py
       - .github/workflows/upgrade89.yml
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   context:
     runs-on: ubuntu-24.04
@@ -28,13 +31,13 @@ jobs:
           name: seth-v87-binding
           run-id: 46334798265
           github-token: ${{ github.token }}
-          path: incoming
+          path: naroth/incoming
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: seth-v76-neural-specialist
           run-id: 46327977466
           github-token: ${{ github.token }}
-          path: digits
+          path: naroth/digits
       - run: python3 approve_context89.py --pointer incoming/pointer.pt --digits digits/digit-brain.pt --out approved-context
       - name: Real native context chat
         run: |
@@ -52,7 +55,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: seth-native-context-approved
-          path: approved-context/
+          path: naroth/approved-context/
           if-no-files-found: error
   language:
     runs-on: ubuntu-24.04
@@ -68,5 +71,5 @@ jobs:
         if: always()
         with:
           name: seth-v89-language
-          path: runs89/
+          path: naroth/runs89/
           if-no-files-found: warn

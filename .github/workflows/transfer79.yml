@@ -3,13 +3,16 @@ on:
   push:
     branches: [main]
     paths:
-      - transfer79.py
-      - test_transfer79.py
+      - naroth/transfer79.py
+      - naroth/test_transfer79.py
       - .github/workflows/transfer79.yml
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   train:
     runs-on: ubuntu-24.04
@@ -31,7 +34,7 @@ jobs:
           name: seth-v75-focused
           run-id: 46326588984
           github-token: ${{ github.token }}
-          path: warm75
+          path: naroth/warm75
       - name: Train transfer candidate
         env:
           MODE: ${{ matrix.mode }}
@@ -40,5 +43,5 @@ jobs:
         if: always()
         with:
           name: seth-v79-${{ matrix.mode }}
-          path: runs79/${{ matrix.mode }}/
+          path: naroth/runs79/${{ matrix.mode }}/
           if-no-files-found: warn

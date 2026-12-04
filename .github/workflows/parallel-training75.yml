@@ -3,8 +3,8 @@ on:
   push:
     branches: [main]
     paths:
-      - parallel_train75.py
-      - test_parallel_train75.py
+      - naroth/parallel_train75.py
+      - naroth/test_parallel_train75.py
       - .github/workflows/parallel-training75.yml
   workflow_dispatch:
 permissions:
@@ -13,6 +13,9 @@ permissions:
 concurrency:
   group: seth-parallel-v75
   cancel-in-progress: false
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   train:
     runs-on: ubuntu-24.04
@@ -35,7 +38,7 @@ jobs:
           name: seth-v73-reasoning-candidate
           run-id: 46325587770
           github-token: ${{ github.token }}
-          path: warm73
+          path: naroth/warm73
       - name: Train independent native neural candidate
         env:
           MODE: ${{ matrix.mode }}
@@ -49,7 +52,7 @@ jobs:
         if: always()
         with:
           name: seth-v75-${{ matrix.mode }}
-          path: runs75/${{ matrix.mode }}/
+          path: naroth/runs75/${{ matrix.mode }}/
           if-no-files-found: warn
   compare:
     needs: train
@@ -60,7 +63,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           pattern: seth-v75-*
-          path: candidates
+          path: naroth/candidates
       - name: Report independent outcomes, no automatic activation
         run: |
           python3 - <<'PY'
