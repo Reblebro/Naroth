@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root="$(cd -- "$(dirname -- "$0")" && pwd)"
-if [[ "$root" != "$HOME/Downloads/seth-native-v49" || ! "$HOME" =~ ^/[a-zA-Z0-9_./-]+$ ]]; then
+if [[ ( "$root" != "$HOME/Downloads/seth-native-v49" && "$root" != "$HOME/Downloads/seth-native-v49/naroth" ) || ! "$HOME" =~ ^/[a-zA-Z0-9_./-]+$ ]]; then
     echo 'Run from the existing ~/Downloads/seth-native-v49 checkout.' >&2
     exit 1
 fi
@@ -134,6 +134,11 @@ if command -v xdg-user-dir >/dev/null; then
         cp -- "$HOME/.local/share/applications/seth.desktop" "$desktop/Seth.desktop"
         chmod 755 "$desktop/Seth.desktop"
     fi
+fi
+if [[ "$root" == "$HOME/Downloads/seth-native-v49/naroth" ]]; then
+    for unit in seth-room.service seth-mailbox.service seth-activity.service seth-bridge.service; do
+        sed -i 's@%h/Downloads/seth-native-v49/@%h/Downloads/seth-native-v49/naroth/@g' "$units/$unit"
+    done
 fi
 dropbox start || true
 dropbox autostart y

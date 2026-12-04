@@ -57,7 +57,7 @@ def build(source,state,dest,image):
             # Apply the recorded patch to the exact prior tree, then independently
             # compare its Git tree against the bundle's original candidate.
             e.apply(repo,target,patch)
-            d.git(repo,"add","--",target.path);computed=d.git(repo,"write-tree")
+            d.git(repo,"add","--",d.repo_path(repo,target.path));computed=d.git(repo,"write-tree")
             require(computed==row["candidate_tree"],"patch does not reproduce reviewed tree")
             d.git(repo,"reset","--hard",cursor)
             copy=dest/"incoming.bundle";copy.write_bytes(bundle)

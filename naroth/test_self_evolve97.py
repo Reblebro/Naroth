@@ -62,4 +62,21 @@ class EvolutionTests(unittest.TestCase):
         self.assertFalse(e.valid_observation({"MemTotal":-1}))
     def test_no_controller_edit(self):
         self.assertFalse({"self_evolve97.py","selfdev_policy97.py","release_updater.py","seth_code91.py"}&p.EDITABLE)
+
+class CompactLayoutTests(unittest.TestCase):
+    def test_source_dir_and_patch_path(self):
+        import self_develop96 as d
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); src=root/"naroth"; src.mkdir()
+            (src/"native.py").write_text("# layout marker\n")
+            self.assertEqual(d.source_dir(root),src)
+            self.assertEqual(d.repo_path(root,"hardware.py"),"naroth/hardware.py")
+            self.assertEqual(d.repo_path(src,"hardware.py"),"hardware.py")
+            with self.assertRaises(ValueError):
+                d.repo_path(root,"../hardware.py")
+            (root/"native.py").write_text("# ambiguous\n")
+            with self.assertRaises(ValueError):
+                d.source_dir(root)
+
 if __name__=="__main__":unittest.main()

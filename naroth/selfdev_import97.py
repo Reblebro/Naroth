@@ -60,9 +60,9 @@ def chain(repo,a):
         REQ(x["backend"]=="mutation","unsupported backend")
         REQ(d.git(repo,"rev-list","--parents","-n","1",x["commit"]).split()==[x["commit"],x["base"]],"unexpected parent")
         REQ(d.git(repo,"rev-parse",x["commit"]+"^{tree}")==x["tree"],"tree mismatch")
-        REQ(d.git(repo,"diff","--name-only",x["base"],x["commit"],"--").splitlines()==[t.path] and not d.git(repo,"diff","--summary",x["base"],x["commit"],"--"),"scope or metadata violation")
-        before=d.code.git(repo,"show",x["base"]+":"+t.path).decode()
-        after=d.code.git(repo,"show",x["commit"]+":"+t.path).decode()
+        REQ(d.git(repo,"diff","--name-only",x["base"],x["commit"],"--").splitlines()==[d.repo_path(repo,t.path)] and not d.git(repo,"diff","--summary",x["base"],x["commit"],"--"),"scope or metadata violation")
+        before=d.code.git(repo,"show",x["base"]+":"+d.repo_path(repo,t.path)).decode()
+        after=d.code.git(repo,"show",x["commit"]+":"+d.repo_path(repo,t.path)).decode()
         REQ(any(v==after for _,v in e.mutations(before,t)),"not a reproducible trusted mutation")
         compile(after,t.path,"exec")
 def full_tests(candidate,image,profile='historical'):
