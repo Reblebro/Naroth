@@ -3,14 +3,17 @@ on:
   push:
     branches: [main]
     paths:
-      - release_updater.py
-      - collaboration_mailbox.py
-      - test_release_updater.py
-      - test_collaboration_mailbox.py
+      - naroth/release_updater.py
+      - naroth/collaboration_mailbox.py
+      - naroth/test_release_updater.py
+      - naroth/test_collaboration_mailbox.py
       - .github/workflows/naroth-identity.yml
   workflow_dispatch:
 permissions:
   contents: read
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   compatibility:
     runs-on: ubuntu-24.04

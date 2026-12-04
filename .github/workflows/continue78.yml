@@ -3,13 +3,16 @@ on:
   push:
     branches: [main]
     paths:
-      - continue78.py
-      - test_continue78.py
+      - naroth/continue78.py
+      - naroth/test_continue78.py
       - .github/workflows/continue78.yml
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   train:
     runs-on: ubuntu-24.04
@@ -30,7 +33,7 @@ jobs:
           name: seth-v75-curriculum
           run-id: 46326588984
           github-token: ${{ github.token }}
-          path: warm75
+          path: naroth/warm75
       - name: Continue strongest verified curriculum checkpoint
         env:
           MODE: ${{ matrix.mode }}
@@ -39,5 +42,5 @@ jobs:
         if: always()
         with:
           name: seth-v78-${{ matrix.mode }}
-          path: runs78/${{ matrix.mode }}/
+          path: naroth/runs78/${{ matrix.mode }}/
           if-no-files-found: warn

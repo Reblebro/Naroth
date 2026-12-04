@@ -3,14 +3,17 @@ on:
   push:
     branches: [main]
     paths:
-      - native_chat_adapter.py
-      - language_runtime88.py
-      - dialogue-knowledge88.json
-      - test_language_runtime88.py
+      - naroth/native_chat_adapter.py
+      - naroth/language_runtime88.py
+      - naroth/dialogue-knowledge88.json
+      - naroth/test_language_runtime88.py
       - .github/workflows/chat88.yml
   workflow_dispatch:
 permissions:
   contents: read
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   runtime:
     runs-on: ubuntu-24.04
@@ -37,11 +40,11 @@ jobs:
           name: seth-v76-neural-specialist
           run-id: 46327977466
           github-token: ${{ github.token }}
-          path: digits76
+          path: naroth/digits76
       - run: python3 binding87.py --digits digits76/digit-brain.pt --out runs88-memory
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: seth-v88-binding
-          path: runs88-memory/
+          path: naroth/runs88-memory/
           if-no-files-found: warn

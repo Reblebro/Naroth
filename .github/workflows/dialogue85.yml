@@ -3,12 +3,15 @@ on:
   push:
     branches: [main]
     paths:
-      - dialogue85.py
-      - test_dialogue85.py
+      - naroth/dialogue85.py
+      - naroth/test_dialogue85.py
       - .github/workflows/dialogue85.yml
   workflow_dispatch:
 permissions:
   contents: read
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   train:
     runs-on: ubuntu-24.04
@@ -24,5 +27,5 @@ jobs:
         if: always()
         with:
           name: seth-v85-native-dialogue
-          path: runs85/
+          path: naroth/runs85/
           if-no-files-found: warn

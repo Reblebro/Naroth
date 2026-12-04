@@ -3,13 +3,16 @@ on:
   push:
     branches: [main]
     paths:
-      - context80.py
-      - test_context80.py
+      - naroth/context80.py
+      - naroth/test_context80.py
       - .github/workflows/context80.yml
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   train:
     runs-on: ubuntu-24.04
@@ -25,12 +28,12 @@ jobs:
           name: seth-v75-focused
           run-id: 46326588984
           github-token: ${{ github.token }}
-          path: warm75
+          path: naroth/warm75
       - name: Train contextual recall and update candidate
         run: python3 context80.py --warm warm75/candidate.pt --steps 10000
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: seth-v80-context
-          path: runs80/
+          path: naroth/runs80/
           if-no-files-found: warn

@@ -3,13 +3,16 @@ on:
   push:
     branches: [main]
     paths:
-      - context86.py
-      - test_context86.py
+      - naroth/context86.py
+      - naroth/test_context86.py
       - .github/workflows/context86.yml
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   train:
     runs-on: ubuntu-24.04
@@ -25,11 +28,11 @@ jobs:
           name: seth-v76-neural-specialist
           run-id: 46327977466
           github-token: ${{ github.token }}
-          path: digits76
+          path: naroth/digits76
       - run: python3 context86.py --digits digits76/digit-brain.pt --out runs86 --steps 1200
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: seth-v86-composition
-          path: runs86/
+          path: naroth/runs86/
           if-no-files-found: warn

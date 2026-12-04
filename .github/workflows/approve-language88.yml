@@ -7,6 +7,9 @@ on:
 permissions:
   contents: read
   actions: read
+defaults:
+  run:
+    working-directory: naroth
 jobs:
   verify:
     if: github.event.workflow_run.head_repository.full_name == github.repository
@@ -22,10 +25,10 @@ jobs:
           name: seth-v87-language
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
-          path: incoming-language
+          path: naroth/incoming-language
       - run: python3 approve_language88.py --candidate incoming-language/candidate.pt --out approved-language
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: seth-native-language-approved
-          path: approved-language/
+          path: naroth/approved-language/
           if-no-files-found: error
