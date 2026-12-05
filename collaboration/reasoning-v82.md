@@ -1,2 +1,0 @@
-# v0.82 dialogue weakness experiment
-Train a separate native neural character classifier on 30 existing conversation families and unsupported requests. The model selects a known authored response or abstains using a confidence and margin threshold calibrated on development prompts only. Final tests include 12 fresh known-intent prompts and 12 unsupported requests; older held-out prompts are also reported. No canonical-answer retrieval is represented as generative conversation, and no candidate is activated automatically.

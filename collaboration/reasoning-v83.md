@@ -1,2 +1,0 @@
-# v0.83 dialogue false-positive repair
-Continue the v82 weights for 800 steps with balanced unknown-intent replay and 34 additional hard-negative prompts. Independent word/character evidence must agree with neural predictions before an authored response can be selected. Calibrate only on expanded development prompts; retain the v82 tests and introduce a disjoint 28-prompt test. Count both wrong answers and abstentions. Research gate requires at least 8 correct supported answers with zero wrong accepted answers on both test suites. No live activation.

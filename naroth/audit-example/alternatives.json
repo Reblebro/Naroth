@@ -1,7 +1,0 @@
-{
-  "negative": "def f(x):return x",
-  "boundary": "def f(x):\n if x==0:\n  return 1\n return -x if x<0 else x",
-  "negative_offset": "def f(x):return -x+1 if x<0 else x",
-  "always_offset": "def f(x):return (-x if x<0 else x)+1",
-  "equivalent": "def f(x):return -x if x<0 else x"
-}
