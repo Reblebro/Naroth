@@ -66,5 +66,55 @@ class AcornTests(unittest.TestCase):
         self.assertEqual(self.check("topics.read_knowledge(a,b)")["status"],"unknown")
         self.assertFalse(topics.verify(self.db)["ok"])
 
+
+    def test_signature_transfer_actual_api(self):
+        # The runtime oracle is an existing trusted Naroth function; the learner
+        # only parses the source and never invokes the function.
+        import inspect
+        cases=[("topics.read_knowledge(db, kid=record)",(None,),{"kid":None}),
+               ("topics.read_knowledge(path=db, kid=record)",(),{"path":None,"kid":None}),
+               ("topics.read_knowledge(db, path=other)",(None,),{"path":None}),
+               ("topics.read_knowledge(kid=record)",(),{"kid":None}),
+               ("topics.read_knowledge(db, unknown=x)",(None,),{"unknown":None}),
+               ("topics.read_knowledge(record, db, kid=x)",(None,None),{"kid":None})]
+        receipt=acorn.learn(self.db,"topics","read_knowledge",self.source,"Naroth topics.py checkout")
+        old=0;new=0
+        for expr,args,kwargs in cases:
+            try:
+                inspect.signature(topics.read_knowledge).bind(*args,**kwargs)
+                expected="binding_matches_declaration"
+            except TypeError:
+                expected="binding_mismatch"
+            legacy=self.check(expr)["status"]
+            old+=legacy==expected
+            actual=json.loads(subprocess.check_output([sys.executable,"-B",str(Path(acorn.__file__)),
+                "--db",str(self.db),"inspect-binding","--module","topics","--sha",self.sha,"--expression",expr],text=True))
+            new+=actual["status"]==expected
+            self.assertEqual(actual["knowledge"],receipt["knowledge"])
+        self.assertEqual((old,new),(0,6))
+        print("ACORN_BINDING",json.dumps(dict(previous_supported=old,correct=new,cases=len(cases),fresh_process=True)))
+
+    def test_full_parameter_shapes(self):
+        source="raise RuntimeError('never execute')\ndef f(a, /, b=1, *args, c, d=2, **kw): pass\n"
+        receipt=acorn.learn_signature(self.db,"sample","f",source,"explicit fixture")
+        sha=receipt["source_sha256"]
+        cases=[("sample.f(1,c=2)",True),("sample.f(1,2,3,c=4,x=5)",True),
+               ("sample.f(a=1,c=2)",False),("sample.f(1)",False),
+               ("sample.f(1,2,b=3,c=4)",False),("sample.f(1,c=2,a=3)",True)]
+        for expr,valid in cases:
+            result=acorn.inspect_binding(self.db,"sample",sha,expr)
+            self.assertEqual(result["status"],"binding_matches_declaration" if valid else "binding_mismatch")
+            self.assertFalse(result["source_executed"])
+        self.assertTrue(topics.verify(self.db)["ok"])
+
+    def test_signature_rejects_unresolved_expansions_and_stale_revision(self):
+        r=acorn.learn_signature(self.db,"topics","read_knowledge",self.source,"local checkout")
+        for expr in ["topics.read_knowledge(*values)","topics.read_knowledge(**values)","other.read_knowledge(a,b)"]:
+            self.assertEqual(acorn.inspect_binding(self.db,"topics",self.sha,expr)["status"],"unsupported_call")
+        self.assertEqual(acorn.inspect_binding(self.db,"topics",acorn.digest(self.source+"\n"),"topics.read_knowledge(a,b)")["status"],"unknown")
+        with topics.dbopen(self.db,True) as conn:
+            conn.execute("UPDATE blobs SET body=? WHERE digest=?",("modified",self.sha))
+        self.assertEqual(acorn.inspect_binding(self.db,"topics",self.sha,"topics.read_knowledge(a,b)")["status"],"unknown")
+
 if __name__ == "__main__":
     unittest.main()
