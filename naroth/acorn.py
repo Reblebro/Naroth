@@ -2,6 +2,7 @@
 import argparse
 import ast
 import hashlib
+import inspect
 import json
 import re
 from pathlib import Path
@@ -9,6 +10,7 @@ import topics
 
 TOPIC = "Acorn declaration knowledge"
 FORMAT = "acorn-declaration-v1"
+SIGNATURE_FORMAT = "acorn-signature-v2"
 LIMIT = 65536
 
 def canonical(obj):
@@ -49,8 +51,11 @@ def learn(dbpath, module, function, source, provenance):
     if not isinstance(provenance, str) or not provenance.strip() or len(provenance) > 512:
         raise ValueError("explicit source provenance required")
     info = declaration(source, function)
+    return remember(dbpath,module,function,source,provenance,info,FORMAT)
+
+def remember(dbpath,module,function,source,provenance,info,format_id):
     sha = digest(source)
-    record = dict(format=FORMAT, module=module, function=function, source_sha256=sha,
+    record = dict(format=format_id, module=module, function=function, source_sha256=sha,
                   provenance=provenance, declaration=info, scope="static declaration only")
     body = canonical(record)
     # Keep the observation and checkpoint in one existing Waypoint transaction.
@@ -115,6 +120,92 @@ def inspect_call(dbpath, module, source_sha, expression):
                         source_executed=False)
     return dict(status="unknown", supplied=count, source_executed=False)
 
+def signature(source,function):
+    identifier(function)
+    tree = parse(source)
+    matches = [n for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) and n.name==function]
+    if len(matches)!=1 or matches[0].decorator_list:
+        raise ValueError("missing, decorated or ambiguous declaration")
+    node=matches[0]
+    a=node.args
+    positional=a.posonlyargs+a.args
+    required=len(positional)-len(a.defaults)
+    parameters=[]
+    for i,arg in enumerate(positional):
+        kind="POSITIONAL_ONLY" if i<len(a.posonlyargs) else "POSITIONAL_OR_KEYWORD"
+        parameters.append(dict(name=arg.arg,kind=kind,required=i<required))
+    if a.vararg:
+        parameters.append(dict(name=a.vararg.arg,kind="VAR_POSITIONAL",required=False))
+    for arg,default in zip(a.kwonlyargs,a.kw_defaults):
+        parameters.append(dict(name=arg.arg,kind="KEYWORD_ONLY",required=default is None))
+    if a.kwarg:
+        parameters.append(dict(name=a.kwarg.arg,kind="VAR_KEYWORD",required=False))
+    return dict(line=node.lineno,parameters=parameters,asynchronous=isinstance(node,ast.AsyncFunctionDef))
+
+def learn_signature(dbpath,module,function,source,provenance):
+    identifier(module)
+    identifier(function)
+    if not isinstance(provenance,str) or not provenance.strip() or len(provenance)>512:
+        raise ValueError("explicit source provenance required")
+    return remember(dbpath,module,function,source,provenance,signature(source,function),SIGNATURE_FORMAT)
+
+def inspect_binding(dbpath,module,source_sha,expression):
+    """Check an explicit argument shape against a recorded declaration, never execute it."""
+    identifier(module)
+    if not isinstance(source_sha,str) or not re.fullmatch(r"[a-f0-9]{64}",source_sha):
+        raise ValueError("exact source digest required")
+    node=parse(expression,"eval").body
+    if (not isinstance(node,ast.Call) or not isinstance(node.func,ast.Attribute)
+        or not isinstance(node.func.value,ast.Name) or node.func.value.id!=module
+        or any(isinstance(a,ast.Starred) for a in node.args)
+        or any(k.arg is None for k in node.keywords)):
+        return dict(status="unsupported_call",source_executed=False)
+    function=identifier(node.func.attr)
+    keywords=[k.arg for k in node.keywords]
+    if len(keywords)!=len(set(keywords)):
+        return dict(status="binding_mismatch",reason="duplicate_keyword",source_executed=False)
+    with topics.dbopen(dbpath) as db:
+        rows=db.execute("""SELECT k.id,k.digest,b.body FROM topics t
+            JOIN topic_knowledge tk ON tk.topic=t.id JOIN knowledge k ON k.id=tk.knowledge
+            JOIN blobs b ON b.digest=k.digest WHERE t.name=? AND k.kind='finding' AND k.title=?
+            ORDER BY k.id LIMIT 32""",(TOPIC,title(module,function,source_sha))).fetchall()
+        for kid,note_sha,body in rows:
+            if digest(body)!=note_sha:
+                continue
+            try:
+                record=json.loads(body)
+                if (record["module"]!=module or record["function"]!=function or record["source_sha256"]!=source_sha
+                    or record["format"] not in (FORMAT,SIGNATURE_FORMAT)):
+                    continue
+                evidence=db.execute("""SELECT r.id,b.body FROM knowledge_evidence e
+                    JOIN revisions r ON r.id=e.revision JOIN blobs b ON b.digest=r.digest
+                    WHERE e.knowledge=? AND r.digest=? AND r.root=? AND r.path=? LIMIT 1""",
+                    (kid,source_sha,"acorn:owner-supplied:"+module,module+".py")).fetchone()
+                if not evidence or digest(evidence[1])!=source_sha:
+                    continue
+                expected=signature(evidence[1],function) if record["format"]==SIGNATURE_FORMAT else declaration(evidence[1],function)
+                if expected!=record["declaration"]:
+                    continue
+                info=signature(evidence[1],function)
+            except (ValueError,KeyError,TypeError,SyntaxError):
+                continue
+            params=[]
+            for item in info["parameters"]:
+                kind=getattr(inspect.Parameter,item["kind"])
+                default=inspect.Parameter.empty
+                if not item["required"] and kind not in (inspect.Parameter.VAR_POSITIONAL,inspect.Parameter.VAR_KEYWORD):
+                    default=None
+                params.append(inspect.Parameter(item["name"],kind,default=default))
+            shape=inspect.Signature(params)
+            result=dict(knowledge=kid,revision=evidence[0],source_sha256=source_sha,
+                        source_executed=False,asynchronous=info["asynchronous"])
+            try:
+                bound=shape.bind(*([None]*len(node.args)),**dict.fromkeys(keywords))
+            except TypeError as exc:
+                return dict(result,status="binding_mismatch",reason=str(exc))
+            return dict(result,status="binding_matches_declaration",bound_parameters=list(bound.arguments))
+    return dict(status="unknown",source_executed=False)
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path, required=True)
@@ -123,18 +214,25 @@ def main():
     for key in ("module", "function", "provenance"):
         add.add_argument("--"+key, required=True)
     add.add_argument("--source", type=Path, required=True)
-    check = sub.add_parser("inspect")
-    for key in ("module", "sha", "expression"):
-        check.add_argument("--"+key, required=True)
+    study=sub.add_parser("learn-signature")
+    for key in ("module","function","provenance"):
+        study.add_argument("--"+key,required=True)
+    study.add_argument("--source",type=Path,required=True)
+    for command in ("inspect","inspect-binding"):
+        check=sub.add_parser(command)
+        for key in ("module","sha","expression"):
+            check.add_argument("--"+key,required=True)
     args = parser.parse_args()
-    if args.command == "learn":
+    if args.command in ("learn","learn-signature"):
         with args.source.open("rb") as f:
             raw = f.read(LIMIT+1)
         if len(raw)>LIMIT:
             raise ValueError("source limit")
-        result = learn(args.db,args.module,args.function,raw.decode("utf-8"),args.provenance)
+        method=learn if args.command=="learn" else learn_signature
+        result=method(args.db,args.module,args.function,raw.decode("utf-8"),args.provenance)
     else:
-        result = inspect_call(args.db,args.module,args.sha,args.expression)
+        method=inspect_call if args.command=="inspect" else inspect_binding
+        result=method(args.db,args.module,args.sha,args.expression)
     print(canonical(result))
 
 if __name__ == "__main__":
