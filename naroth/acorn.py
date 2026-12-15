@@ -153,16 +153,18 @@ def learn_signature(dbpath,module,function,source,provenance):
 def literal_call_shape(node):
     """Return positional count and keyword names for bounded literal expansions, or None."""
     positional=0
+    expanded=0
     for arg in node.args:
         if isinstance(arg,ast.Starred):
             value=arg.value
             if not isinstance(value,(ast.Tuple,ast.List)) or any(isinstance(item,ast.Starred) for item in value.elts):
                 return None
+            expanded+=len(value.elts)
+            if expanded>EXPANSION_LIMIT:
+                return None
             positional+=len(value.elts)
         else:
             positional+=1
-        if positional>EXPANSION_LIMIT:
-            return None
     keywords=[]
     for keyword in node.keywords:
         if keyword.arg is not None:
@@ -171,12 +173,18 @@ def literal_call_shape(node):
             value=keyword.value
             if not isinstance(value,ast.Dict):
                 return None
+            local=[]
+            seen=set()
             for key in value.keys:
                 if key is None or not isinstance(key,ast.Constant) or not isinstance(key.value,str):
                     return None
-                keywords.append(key.value)
-        if len(keywords)>EXPANSION_LIMIT:
-            return None
+                expanded+=1
+                if expanded>EXPANSION_LIMIT:
+                    return None
+                if key.value not in seen:
+                    seen.add(key.value)
+                    local.append(key.value)
+            keywords.extend(local)
     return positional,keywords
 
 def inspect_binding(dbpath,module,source_sha,expression):

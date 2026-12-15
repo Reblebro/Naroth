@@ -137,18 +137,60 @@ class AcornTests(unittest.TestCase):
             self.assertEqual(result["knowledge"],receipt["knowledge"])
             self.assertFalse(result["source_executed"])
 
+    def test_literal_unpacking_repeated_dict_keys(self):
+        _,sha,_=self.unpacking_fixture()
+        cases=['sample.f(*(1, 2), **{"flag": True, "flag": False})',
+               'sample.f(1, 2, **{"extra": 1, "extra": 2})',
+               'sample.f(*(1, 2), **{"flag": boom(), "flag": False})']
+        for expression in cases:
+            result=acorn.inspect_binding(self.db,"sample",sha,expression)
+            self.assertEqual(result["status"],"binding_matches_declaration",expression)
+            self.assertFalse(result["source_executed"])
+        shape=acorn.literal_call_shape(acorn.parse('sample.f(**{"a": boom(), "b": 2, "a": 3})',"eval").body)
+        self.assertEqual(shape,(0,["a","b"]))
+
     def test_literal_unpacking_duplicate_keywords(self):
         _,sha,_=self.unpacking_fixture()
         cases=['sample.f(*(1, 2), flag=True, flag=False)',
                'sample.f(1, 2, flag=True, **{"flag": False})',
                'sample.f(*(1, 2), **{"flag": True}, **{"flag": False})',
-               'sample.f(*(1, 2), **{"flag": True, "flag": False})',
-               'sample.f(1, 2, **{"extra": 1, "extra": 2})']
+               'sample.f(1, 2, flag=False, **{"flag": True, "flag": False})',
+               'sample.f(1, 2, **{"flag": True, "flag": False}, **{"flag": False})']
         for expression in cases:
             result=acorn.inspect_binding(self.db,"sample",sha,expression)
             self.assertEqual(result["status"],"binding_mismatch",expression)
             self.assertEqual(result["reason"],"duplicate_keyword",expression)
             self.assertFalse(result["source_executed"])
+
+    def test_literal_unpacking_combined_expansion_budget(self):
+        receipt=acorn.learn_signature(self.db,"sample","g","raise RuntimeError('must never execute')\ndef g(*args, **kw): pass\n","explicit budget fixture")
+        sha=receipt["source_sha256"]
+        def mixed(positional,keywords):
+            args=", ".join(["1"]*positional)
+            items=", ".join(f'"k{i}": {i}' for i in range(keywords))
+            return f'sample.g(*({args}), **{{{items}}})'
+        for positional,keywords,status in [(32,32,"binding_matches_declaration"),
+                                           (32,33,"unsupported_call"),
+                                           (40,40,"unsupported_call")]:
+            result=acorn.inspect_binding(self.db,"sample",sha,mixed(positional,keywords))
+            self.assertEqual(result["status"],status,f"{positional}+{keywords}")
+            self.assertFalse(result["source_executed"])
+        explicit=", ".join(["0"]*70)
+        expanded=", ".join(["1"]*acorn.EXPANSION_LIMIT)
+        result=acorn.inspect_binding(self.db,"sample",sha,f"sample.g({explicit}, *({expanded}))")
+        self.assertEqual(result["status"],"binding_matches_declaration")
+        self.assertFalse(result["source_executed"])
+
+    def test_literal_unpacking_repeated_raw_entries_use_budget(self):
+        _,sha,_=self.unpacking_fixture()
+        at_limit='sample.f(1, 2, **{'+", ".join(['"flag": True']*acorn.EXPANSION_LIMIT)+'})'
+        over_limit='sample.f(1, 2, **{'+", ".join(['"flag": True']*(acorn.EXPANSION_LIMIT+1))+'})'
+        result=acorn.inspect_binding(self.db,"sample",sha,at_limit)
+        self.assertEqual(result["status"],"binding_matches_declaration")
+        self.assertFalse(result["source_executed"])
+        result=acorn.inspect_binding(self.db,"sample",sha,over_limit)
+        self.assertEqual(result["status"],"unsupported_call")
+        self.assertFalse(result["source_executed"])
 
     def test_literal_unpacking_rejects_dynamic_ambiguous_and_oversized(self):
         _,sha,_=self.unpacking_fixture()
