@@ -12,6 +12,7 @@ TOPIC = "Acorn declaration knowledge"
 FORMAT = "acorn-declaration-v1"
 SIGNATURE_FORMAT = "acorn-signature-v2"
 LIMIT = 65536
+EXPANSION_LIMIT = 64
 
 def canonical(obj):
     return json.dumps(obj, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
@@ -149,6 +150,35 @@ def learn_signature(dbpath,module,function,source,provenance):
         raise ValueError("explicit source provenance required")
     return remember(dbpath,module,function,source,provenance,signature(source,function),SIGNATURE_FORMAT)
 
+def literal_call_shape(node):
+    """Return positional count and keyword names for bounded literal expansions, or None."""
+    positional=0
+    for arg in node.args:
+        if isinstance(arg,ast.Starred):
+            value=arg.value
+            if not isinstance(value,(ast.Tuple,ast.List)) or any(isinstance(item,ast.Starred) for item in value.elts):
+                return None
+            positional+=len(value.elts)
+        else:
+            positional+=1
+        if positional>EXPANSION_LIMIT:
+            return None
+    keywords=[]
+    for keyword in node.keywords:
+        if keyword.arg is not None:
+            keywords.append(keyword.arg)
+        else:
+            value=keyword.value
+            if not isinstance(value,ast.Dict):
+                return None
+            for key in value.keys:
+                if key is None or not isinstance(key,ast.Constant) or not isinstance(key.value,str):
+                    return None
+                keywords.append(key.value)
+        if len(keywords)>EXPANSION_LIMIT:
+            return None
+    return positional,keywords
+
 def inspect_binding(dbpath,module,source_sha,expression):
     """Check an explicit argument shape against a recorded declaration, never execute it."""
     identifier(module)
@@ -156,12 +186,13 @@ def inspect_binding(dbpath,module,source_sha,expression):
         raise ValueError("exact source digest required")
     node=parse(expression,"eval").body
     if (not isinstance(node,ast.Call) or not isinstance(node.func,ast.Attribute)
-        or not isinstance(node.func.value,ast.Name) or node.func.value.id!=module
-        or any(isinstance(a,ast.Starred) for a in node.args)
-        or any(k.arg is None for k in node.keywords)):
+        or not isinstance(node.func.value,ast.Name) or node.func.value.id!=module):
         return dict(status="unsupported_call",source_executed=False)
+    shape_args=literal_call_shape(node)
+    if shape_args is None:
+        return dict(status="unsupported_call",source_executed=False)
+    positional,keywords=shape_args
     function=identifier(node.func.attr)
-    keywords=[k.arg for k in node.keywords]
     if len(keywords)!=len(set(keywords)):
         return dict(status="binding_mismatch",reason="duplicate_keyword",source_executed=False)
     with topics.dbopen(dbpath) as db:
@@ -200,7 +231,7 @@ def inspect_binding(dbpath,module,source_sha,expression):
             result=dict(knowledge=kid,revision=evidence[0],source_sha256=source_sha,
                         source_executed=False,asynchronous=info["asynchronous"])
             try:
-                bound=shape.bind(*([None]*len(node.args)),**dict.fromkeys(keywords))
+                bound=shape.bind(*([None]*positional),**{name:None for name in keywords})
             except TypeError as exc:
                 return dict(result,status="binding_mismatch",reason=str(exc))
             return dict(result,status="binding_matches_declaration",bound_parameters=list(bound.arguments))

@@ -116,5 +116,90 @@ class AcornTests(unittest.TestCase):
             conn.execute("UPDATE blobs SET body=? WHERE digest=?",("modified",self.sha))
         self.assertEqual(acorn.inspect_binding(self.db,"topics",self.sha,"topics.read_knowledge(a,b)")["status"],"unknown")
 
+    def unpacking_fixture(self):
+        source="raise RuntimeError('must never execute')\ndef f(a, b, /, c=3, *, flag=False, **extra):\n    return (a, b, c, flag, extra)\n"
+        receipt=acorn.learn_signature(self.db,"sample","f",source,"explicit unpacking fixture")
+        return source,receipt["source_sha256"],receipt
+
+    def test_literal_unpacking_valid_binding(self):
+        _,sha,receipt=self.unpacking_fixture()
+        cases=[('sample.f(*(1, 2), **{"flag": True})',True),
+               ('sample.f(*[1, 2], flag=True)',True),
+               ('sample.f(1, *(2,), **{}, **{"extra": 4})',True),
+               ('sample.f(*(1, 2), **{"c": 4, "extra": 5})',True),
+               ('sample.f(*(1,), **{"flag": True})',False),
+               ('sample.f(*(), **{"flag": True})',False),
+               ('sample.f(*(1, 2, 3, 4))',False),
+               ('sample.f(*(1, 2, 3), **{"c": 4})',False)]
+        for expression,valid in cases:
+            result=acorn.inspect_binding(self.db,"sample",sha,expression)
+            self.assertEqual(result["status"],"binding_matches_declaration" if valid else "binding_mismatch",expression)
+            self.assertEqual(result["knowledge"],receipt["knowledge"])
+            self.assertFalse(result["source_executed"])
+
+    def test_literal_unpacking_duplicate_keywords(self):
+        _,sha,_=self.unpacking_fixture()
+        cases=['sample.f(*(1, 2), flag=True, flag=False)',
+               'sample.f(1, 2, flag=True, **{"flag": False})',
+               'sample.f(*(1, 2), **{"flag": True}, **{"flag": False})',
+               'sample.f(*(1, 2), **{"flag": True, "flag": False})',
+               'sample.f(1, 2, **{"extra": 1, "extra": 2})']
+        for expression in cases:
+            result=acorn.inspect_binding(self.db,"sample",sha,expression)
+            self.assertEqual(result["status"],"binding_mismatch",expression)
+            self.assertEqual(result["reason"],"duplicate_keyword",expression)
+            self.assertFalse(result["source_executed"])
+
+    def test_literal_unpacking_rejects_dynamic_ambiguous_and_oversized(self):
+        _,sha,_=self.unpacking_fixture()
+        boundary=acorn.learn_signature(self.db,"sample","g","def g(*args): pass\n","explicit boundary fixture")
+        at_limit="sample.g(*("+", ".join(["1"]*acorn.EXPANSION_LIMIT)+"))"
+        self.assertEqual(acorn.inspect_binding(self.db,"sample",boundary["source_sha256"],at_limit)["status"],"binding_matches_declaration")
+        too_many="sample.f(*("+", ".join(["1"]*(acorn.EXPANSION_LIMIT+1))+"))"
+        too_many_list="sample.f(*["+", ".join(["1"]*(acorn.EXPANSION_LIMIT+1))+"])"
+        too_many_dict='sample.f(1, 2, **{'+", ".join(f'"k{i}": {i}' for i in range(acorn.EXPANSION_LIMIT+1))+'} )'
+        for expression in ["sample.f(*values)","sample.f(**values)",
+                           "sample.f(*(1, *values))","sample.f(*[1, *values])",
+                           "sample.f(*range(2))","sample.f(*(x for x in (1, 2)))",
+                           'sample.f(*"ab")','sample.f(**dict(flag=True))',
+                           'sample.f(**{"flag": True, **values})','sample.f(**{key: True})',
+                           'sample.f(**{1: True})','sample.f(**{"flag" + "": True})',
+                           too_many,too_many_list,too_many_dict]:
+            result=acorn.inspect_binding(self.db,"sample",sha,expression)
+            self.assertEqual(result["status"],"unsupported_call",expression)
+            self.assertFalse(result["source_executed"])
+
+    def test_literal_unpacking_stale_source_hash(self):
+        source,sha,_=self.unpacking_fixture()
+        stale=acorn.digest(source+"\n# changed\n")
+        self.assertNotEqual(stale,sha)
+        self.assertEqual(acorn.inspect_binding(self.db,"sample",sha,'sample.f(*(1, 2), **{"flag": True})')["status"],"binding_matches_declaration")
+        result=acorn.inspect_binding(self.db,"sample",stale,'sample.f(*(1, 2), **{"flag": True})')
+        self.assertEqual(result["status"],"unknown")
+        self.assertFalse(result["source_executed"])
+        self.assertTrue(topics.verify(self.db)["ok"])
+
+    def test_literal_unpacking_reuse_after_fresh_process(self):
+        source=("raise RuntimeError('must never execute')\n"
+                "def f(a, b, /, c=3, *, flag=False, **extra):\n"
+                "    return (a, b, c, flag, extra)\n")
+        path=Path(self.temp.name)/"sample.py"
+        path.write_text(source,encoding="utf-8")
+        learn=json.loads(subprocess.check_output([sys.executable,"-B",str(Path(acorn.__file__)),
+            "--db",str(self.db),"learn-signature","--module","sample","--function","f",
+            "--provenance","fresh process fixture","--source",str(path)],text=True))
+        sha=learn["source_sha256"]
+        cases=[('sample.f(*(1, 2), **{"flag": True})',"binding_matches_declaration"),
+               ('sample.f(1, 2, flag=True, **{"flag": False})',"binding_mismatch"),
+               ('sample.f(*values)',"unsupported_call")]
+        for expression,status in cases:
+            result=json.loads(subprocess.check_output([sys.executable,"-B",str(Path(acorn.__file__)),
+                "--db",str(self.db),"inspect-binding","--module","sample","--sha",sha,"--expression",expression],text=True))
+            self.assertEqual(result["status"],status,expression)
+            self.assertFalse(result["source_executed"])
+            if status=="binding_matches_declaration":
+                self.assertEqual(result["knowledge"],learn["knowledge"])
+        self.assertTrue(topics.verify(self.db)["ok"])
+
 if __name__ == "__main__":
     unittest.main()
