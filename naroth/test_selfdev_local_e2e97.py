@@ -1,7 +1,6 @@
 """Repeatable strict signing end-to-end test for the local_subprocess loop."""
-import contextlib,io,json,os,secrets,shutil,sys,tempfile,time,unittest
+import json,os,secrets,shutil,subprocess,sys,tempfile,time,unittest
 from pathlib import Path
-from unittest.mock import patch as mock_patch
 
 def _local_probe_skip_reason():
     if os.name!="posix":return "local_subprocess probes require a POSIX platform"
@@ -27,12 +26,16 @@ else:
 
 @unittest.skipIf(LOCAL_SKIP_REASON is not None,LOCAL_SKIP_REASON or "")
 class LocalStrictEndToEndTests(unittest.TestCase):
-    def test_strict_local_cycle_apply_supervisor_rollback_and_chain(self):
+    def run_cli(self,script,args,timeout):
+        return subprocess.run([sys.executable,"-B",str(Path(e.ROOT)/script),*args],
+                              cwd=str(Path(e.ROOT)),capture_output=True,text=True,timeout=timeout)
+
+    def test_strict_local_cycle_apply_supervisor_cli_rollback_and_chain(self):
         real={name:(Path(e.ROOT)/name).read_bytes() for name in policy.VIEW}
         root=None
         with tempfile.TemporaryDirectory(prefix="naroth-local-e2e-") as tmp:
             root=Path(tmp).resolve()
-            repo=root/"repo";state=root/"state";key=root/"review.key"
+            repo=root/"repo";state=root/"state";key=root/"review.key";config=root/"supervisor.json"
             repo.mkdir();state.mkdir(mode=0o700)
             for name in policy.VIEW:shutil.copyfile(Path(e.ROOT)/name,repo/name)
             (repo/patch.POLICY_NAME).write_text(json.dumps({"format":patch.POLICY_FORMAT,"require_signed":True},sort_keys=True)+"\n")
@@ -40,18 +43,26 @@ class LocalStrictEndToEndTests(unittest.TestCase):
             d.git(repo,"-c","user.name=E2E Fixture","-c","user.email=fixture@invalid","commit","-m","base")
             base=d.oid(repo)
             key.write_bytes(secrets.token_bytes(32));key.chmod(0o600)
+            config.write_text(json.dumps(dict(format=supervisor.FORMAT,enabled=True,repo=str(repo),state=str(state),
+                                              profile="laptop",session_seconds=120,daily_seconds=600,cycles=1),sort_keys=True)+"\n")
+            config.chmod(0o600)
             self.assertEqual(key.stat().st_mode&0o777,0o600)
-            started=int(time.time())-1
-            argv=["self_evolve97.py","run","--repo",str(repo),"--state",str(state),"--cycles","1",
-                  "--session-seconds","60","--agent-seconds","30","--rounds","1","--backoff","0",
-                  "--review-key",str(key),"--require-signed","--local-runner"]
-            with mock_patch.object(e,"MAX_CANDIDATES",1):
-                with mock_patch.object(sys,"argv",argv):
-                    with contextlib.redirect_stdout(io.StringIO()) as out:
-                        rc=e.main()
-            self.assertEqual(rc,2)
-            text=out.getvalue()
-            self.assertIn("CYCLE97 ",text);self.assertIn("SUMMARY97 ",text)
+            self.assertEqual(config.stat().st_mode&0o777,0o600)
+            # Real supervisor CLI process executes the strict local cycle.
+            proc=self.run_cli("selfdev_supervisor97.py",["--config",str(config),"--review-key",str(key),"--local-runner"],180)
+            self.assertEqual(proc.returncode,0,proc.stdout+proc.stderr)
+            sup=d.load(state/"supervisor-status.json")
+            self.assertEqual(sup["phase"],"awaiting_review")
+            self.assertEqual(sup["exit_code"],2)
+            self.assertEqual(sup["reason"],"child_exit")
+            self.assertFalse(sup["audit_passed"]);self.assertTrue(sup["summary_historical"])
+            self.assertEqual(sup["isolation"],"local_subprocess")
+            self.assertEqual(sup["isolation_notice"],d.LOCAL_ISOLATION_NOTICE)
+            self.assertEqual(sup["signature_status"],"valid")
+            self.assertTrue(sup["keyed"]);self.assertFalse(sup["unkeyed"])
+            self.assertEqual(sup["chain_length"],1)
+            self.assertEqual(sup["evidence_chain"]["signature_status"],"valid")
+            self.assertNotIn("blocking_reason",sup)
             report=d.load(state/"last.json");summary=d.load(state/"summary.json")
             ident=report["id"];folder=state/"runs"/ident;base_repo=state/"experimental-repo"
             # Candidate discovery and probe evaluation.
@@ -109,28 +120,60 @@ class LocalStrictEndToEndTests(unittest.TestCase):
             self.assertFalse((state/"pending-promotion.json").exists())
             self.assertFalse((state/"active.json").exists())
             self.assertFalse(patch.recovery_status(base_repo)["recovery_needed"])
-            # Supervisor verification with a valid signed chain.
-            phase,detail=supervisor.session_outcome(state,{"last_start":started},rc,"child_exit",key_path=key)
-            self.assertEqual(phase,"awaiting_review")
-            self.assertEqual(detail["signature_status"],"valid")
-            self.assertTrue(detail["keyed"]);self.assertFalse(detail["unkeyed"])
-            self.assertEqual(detail["chain_length"],1)
-            self.assertEqual(detail["last_verified_candidate"],candidate)
-            self.assertNotIn("blocking_reason",detail)
-            self.assertFalse(detail["audit_passed"])
-            self.assertTrue(detail["summary_historical"])
-            self.assertEqual(detail["isolation"],"local_subprocess")
-            self.assertEqual(detail["isolation_notice"],d.LOCAL_ISOLATION_NOTICE)
+            self.assertEqual(sup["last_verified_candidate"],candidate)
+            self.assertEqual(sup["final_state"]["record_type"],"session")
+            self.assertEqual(sup["final_state"]["candidate_commit"],candidate)
+            initial_path=evidence.bundle_path(state,ident)
+            initial_after_sup=evidence.verify_bundle(initial_path,key_path=key,require_signed=True)
+            self.assertTrue(initial_after_sup["valid"])
+            self.assertTrue(initial_after_sup["is_head"])
+            self.assertEqual(initial_after_sup["signature_status"],"valid")
+            self.assertEqual(initial_after_sup["chain_length"],1)
+            self.assertEqual(initial_after_sup["record_count"],1)
+            # Direct supervisor verification functions agree with CLI status.
+            ledger=d.load(state/"compute-budget.json")
+            direct_phase,direct_detail=supervisor.session_outcome(state,ledger,sup["exit_code"],"child_exit",key_path=key)
+            self.assertEqual(direct_phase,sup["phase"])
+            for field in ("signature_status","keyed","unkeyed","chain_length","last_verified_candidate",
+                          "isolation","isolation_notice","audit_passed","summary_historical","final_state"):
+                self.assertEqual(direct_detail.get(field),sup.get(field))
+            self.assertNotIn("blocking_reason",direct_detail)
             self.assertIsNone(supervisor.verify_promotion_review(state,report,key_path=key))
             self.assertIsNone(supervisor.verify_evidence_chain(state,report,key_path=key))
-            # Rollback and two-record signed evidence chain.
-            argv_rb=["self_evolve97.py","run","--repo",str(repo),"--state",str(state),
-                     "--rollback-experiment",ident,"--review-key",str(key),"--require-signed","--local-runner"]
-            with mock_patch.object(sys,"argv",argv_rb):
-                with contextlib.redirect_stdout(io.StringIO()) as rb_out:
-                    rb_rc=e.main()
-            self.assertEqual(rb_rc,0)
-            self.assertIn("ROLLBACK ",rb_out.getvalue())
+            # CLI blocked stale-receipt gate matches direct session_outcome gate.
+            receipt_bytes=receipt_path.read_bytes()
+            origin_bytes=(state/"origin.json").read_bytes()
+            last_bytes=(state/"last.json").read_bytes()
+            budget_bytes=(state/"compute-budget.json").read_bytes()
+            receipt_path.write_bytes(b"{}\n")
+            origin=d.load(state/"origin.json");origin["source"]=str(repo)+"-mismatch"
+            d.atomic(state/"origin.json",origin)
+            stale_last=d.load(state/"last.json");stale_last["finished_at"]=int(time.time())+60
+            d.atomic(state/"last.json",stale_last)
+            budget=d.load(state/"compute-budget.json");budget["last_start"]=int(time.time())-120
+            d.atomic(state/"compute-budget.json",budget)
+            direct_phase,direct_detail=supervisor.session_outcome(state,{"last_start":int(time.time())},1,"child_exit",key_path=key)
+            self.assertEqual(direct_phase,"blocked")
+            self.assertEqual(direct_detail["blocking_reason"],"stale review receipt digest")
+            blocked_proc=self.run_cli("selfdev_supervisor97.py",["--config",str(config),"--review-key",str(key),"--local-runner"],120)
+            self.assertEqual(blocked_proc.returncode,2,blocked_proc.stdout+blocked_proc.stderr)
+            blocked=d.load(state/"supervisor-status.json")
+            self.assertEqual(blocked["phase"],"blocked")
+            self.assertEqual(blocked["reason"],"stale review receipt digest")
+            self.assertEqual(blocked["exit_code"],1)
+            self.assertEqual(blocked["isolation"],"local_subprocess")
+            self.assertEqual(blocked["isolation_notice"],d.LOCAL_ISOLATION_NOTICE)
+            self.assertEqual(blocked["signature_status"],"unavailable")
+            self.assertNotIn("blocking_reason",blocked)
+            receipt_path.write_bytes(receipt_bytes)
+            (state/"origin.json").write_bytes(origin_bytes)
+            (state/"last.json").write_bytes(last_bytes)
+            (state/"compute-budget.json").write_bytes(budget_bytes)
+            # Rollback CLI restores base and appends a second signed record.
+            rb_proc=self.run_cli("self_evolve97.py",["run","--repo",str(repo),"--state",str(state),
+                                 "--rollback-experiment",ident,"--review-key",str(key),"--require-signed","--local-runner"],120)
+            self.assertEqual(rb_proc.returncode,0,rb_proc.stdout+rb_proc.stderr)
+            self.assertIn("ROLLBACK ",rb_proc.stdout)
             rolled=d.load(state/"last.json")
             self.assertEqual(rolled["status"],"experimental_rollback")
             self.assertEqual(rolled["reverted_experiment"],ident)
@@ -138,7 +181,6 @@ class LocalStrictEndToEndTests(unittest.TestCase):
             self.assertEqual(d.oid(base_repo),base)
             self.assertFalse((state/"pending-promotion.json").exists())
             self.assertFalse(patch.recovery_status(base_repo)["recovery_needed"])
-            initial_path=evidence.bundle_path(state,ident)
             rollback_meta=rolled["evidence_bundle"]
             rollback_path=evidence.bundle_path(state,rollback_meta["record_id"])
             self.assertTrue(initial_path.is_file());self.assertTrue(rollback_path.is_file())
@@ -174,7 +216,6 @@ class LocalStrictEndToEndTests(unittest.TestCase):
                 body=d.load(path)
                 self.assertEqual(body["signature_algorithm"],"hmac-sha256")
                 self.assertEqual(len(body["signature"]),64)
-                self.assertIn("signature",body)
         self.assertIsNotNone(root)
         self.assertFalse(root.exists())
         after_real={name:(Path(e.ROOT)/name).read_bytes() for name in policy.VIEW}
