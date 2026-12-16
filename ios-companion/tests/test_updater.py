@@ -59,6 +59,33 @@ class UpdaterTests(TestCase):
             root=Path(folder)/'open';root.mkdir(mode=0o755)
             with self.assertRaises(ValueError):updater.update(root,check_only=True)
 
+    def test_identity_checks_reject_comment_spoof(self):
+        cases = [
+            ('server.py', 'VERSION = "0.7.2"', '# VERSION = "0.7.2"\nVERSION = "9.9.9"',
+             'server release identity mismatch'),
+            ('app.js', "const APP_VERSION = '0.7.2';",
+             "// const APP_VERSION = '0.7.2';\nconst APP_VERSION = '9.9.9';",
+             'browser release identity mismatch'),
+            ('sw.js', "const VERSION = '0.7.2';",
+             "// const VERSION = '0.7.2';\nconst VERSION = '9.9.9';",
+             'offline shell release identity mismatch'),
+        ]
+        for target, old, new, message in cases:
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                for name in (*updater.ALLOWED, updater.MANIFEST):
+                    (root/name).write_bytes((base/name).read_bytes())
+                text = (root/target).read_text()
+                self.assertIn(old, text)
+                text = text.replace(old, new, 1)
+                (root/target).write_text(text)
+                manifest = json.loads((root/updater.MANIFEST).read_text())
+                manifest['files'][target] = hashlib.sha256(text.encode()).hexdigest()
+                (root/updater.MANIFEST).write_text(json.dumps(manifest))
+                doc = updater.verify_manifest((root/updater.MANIFEST).read_bytes())
+                with self.assertRaisesRegex(ValueError, message):
+                    updater.verify_files(root, doc)
+
 class PreviousUpdaterCompatibilityTests(TestCase):
     def test_previous_published_updater_can_validate_new_release(self):
         old=Path('/mnt/data/seth-ios-v0.3/ios-companion/updater.py')
