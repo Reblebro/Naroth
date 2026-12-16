@@ -31,6 +31,27 @@ class ReviewTests(unittest.TestCase):
             mailbox.publish(folder, receipt)
             _, messages = room.load_receipt(folder)
             self.assertTrue(any('Evidence needed:' in b for a,b in messages))
+    def test_receipt_journal_collects_and_deduplicates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp); folder=base/'mailbox'; folder.mkdir(); db=base/'state'/'room.sqlite'
+            conn=room.connect(db); self.assertEqual(conn.execute('SELECT COUNT(*) FROM room').fetchone()[0],0); conn.close()
+            raw1=json.dumps({'format':'seth-inbox-v1','requests':[{'id':'one','action':'ping'}]}).encode()
+            mailbox.publish(folder,mailbox.respond(raw1,folder))
+            self.assertEqual(room.collect(folder,db,now=1800),'Receipt readable; unchanged receipts do not establish live connectivity')
+            self.assertEqual(room.collect(folder,db,now=1860),'Receipt readable; unchanged receipts do not establish live connectivity')
+            rows=room.history(db); self.assertEqual(len(rows),1); self.assertEqual(rows[0]['observed'],1800); self.assertEqual(rows[0]['messages'],[['Seth mailbox','Handshake: ok']])
+            raw2=json.dumps({'format':'seth-inbox-v1','requests':[{'id':'two','action':'note','text':'hello'}]}).encode()
+            mailbox.publish(folder,mailbox.respond(raw2,folder))
+            room.collect(folder,db,now=3600)
+            rows=room.history(db); self.assertEqual(len(rows),2); self.assertEqual(rows[0]['observed'],3600); self.assertEqual(rows[0]['messages'][0],['GitHub inbox note','hello']); self.assertEqual(rows[1]['observed'],1800)
+    def test_collect_does_not_create_state_for_missing_or_invalid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp); folder=base/'empty'; folder.mkdir(); db=base/'state'/'room.sqlite'
+            self.assertEqual(room.collect(folder,db),'Waiting for a receipt')
+            self.assertFalse(db.exists())
+            (folder/'mailbox-receipt.json').write_text('not json')
+            self.assertEqual(room.collect(folder,db),'Receipt unavailable or invalid')
+            self.assertFalse(db.exists())
     def test_receipt_symlink_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             base=Path(tmp); real=base/'real'; real.mkdir(); folder=base/'folder'; folder.mkdir()

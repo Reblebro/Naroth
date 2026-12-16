@@ -15,6 +15,13 @@ class StructureTests(unittest.TestCase):
     def test_header_scope(self):
         r=p.inventory(b'@decorate()\ndef f(x=default()):\n return work(x)\n','x.py')
         self.assertEqual({x['callee']:x['owner'] for x in r['calls']},{'decorate':'<module>','default':'<module>','work':'f'})
+    def test_plain_imports_recorded(self):
+        r=p.inventory(b'import os\nimport sys as system\nfrom pathlib import Path\n','x.py')
+        self.assertEqual(r['status'],'ok')
+        self.assertEqual(r['imports'],[
+            dict(owner='<module>',module='os',member=None,alias=None,line=1,relative_level=0),
+            dict(owner='<module>',module='sys',member=None,alias='system',line=2,relative_level=0),
+            dict(owner='<module>',module='pathlib',member='Path',alias=None,line=3,relative_level=0)])
     def test_syntax(self):
         self.assertEqual(p.inventory(b'return 1','x.py')['status'],'syntax_error')
     def test_dynamic_call(self):

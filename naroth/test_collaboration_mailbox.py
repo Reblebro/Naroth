@@ -55,6 +55,14 @@ class MailboxTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             m.respond(self.request(), self.dest)
 
+    def test_heartbeat_window(self):
+        r = m.respond(self.request({'id': 'one', 'action': 'ping'}), self.dest)
+        h = m.heartbeat(r, now=359)
+        self.assertEqual(h['format'], 'seth-mailbox-heartbeat-v1')
+        self.assertEqual(h['mailbox_version'], m.VERSION)
+        self.assertEqual(h['window_start_utc'], 300)
+        self.assertEqual(h['window_seconds'], 300)
+        self.assertEqual(h['inbox_sha256'], r['inbox_sha256'])
     def test_repeat(self):
         r = m.respond(self.request({'id': 'one', 'action': 'ping'}), self.dest)
         self.assertTrue(m.publish(self.dest, r))

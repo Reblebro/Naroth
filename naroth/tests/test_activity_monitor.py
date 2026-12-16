@@ -42,6 +42,16 @@ class ActivityTests(unittest.TestCase):
         m.collect(self.root, self.db, 7200)
         self.assertEqual([r[0] for r in m.history(self.db)], [7200, 1800])
 
+    def test_describe_uses_snapshot_only(self):
+        p = self.root / 'anubis.json'
+        p.write_text(json.dumps({'format': 'seth-report-bridge-v1', 'project': 'anubis',
+                                 'raw': 'secret', 'diagnostics': {'matched_lines': 17}}))
+        m.collect(self.root, self.db, 1800)
+        text = m.describe(m.history(self.db)[0])
+        self.assertIn('Observed samples: 1', text)
+        self.assertIn('anubis: present | 17 diagnostic lines', text)
+        self.assertIn('Report evidence only. Not a measure of work time or completed upgrades.', text)
+        self.assertNotIn('secret', text)
     def test_older_sample_does_not_overwrite(self):
         self.report(17)
         m.collect(self.root, self.db, 1860)
