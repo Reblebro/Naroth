@@ -109,4 +109,13 @@ class CodeAgentTests(unittest.TestCase):
         self.assertEqual(report["actions"][2]["status"],"ok")
     def test_search(self):
         self.assertEqual(self.ws.dispatch({"tool":"search","query":"return"})["matches"][0]["path"],"calc.py")
+    def test_existing_test_file_cannot_be_weakened(self):
+        test_file=self.scratch/"test_calc.py"
+        test_file.write_text("from calc import add\nassert add(2,3)==5\n")
+        git(self.scratch,"add","test_calc.py")
+        git(self.scratch,"-c","user.name=Test","-c","user.email=test@example.invalid","commit","-m","add test")
+        ws=Workspace(self.scratch);raw=test_file.read_bytes()
+        with self.assertRaisesRegex(ValueError,"test files are protected"):
+            ws.dispatch({"tool":"replace","path":"test_calc.py","sha256":sha(raw),"old":"assert add(2,3)==5","new":"pass"})
+        ws.dispatch({"tool":"create","path":"test_new.py","content":"assert True\n"})
 if __name__=="__main__":unittest.main()

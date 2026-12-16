@@ -83,6 +83,11 @@ def relpath(s):
             raise ValueError("protected path")
     return p
 
+def is_test_path(path):
+    p=PurePosixPath(path)
+    name=p.name.lower()
+    return name.startswith("test_") or name.endswith("_test.py") or name=="conftest.py" or any(part.lower() in ("test","tests") for part in p.parts[:-1])
+
 def prefix_value(s):
     if s=="":return ""
     return relpath(s.rstrip("/")).as_posix()
@@ -218,6 +223,7 @@ class Workspace:
         if tool=="replace":
             path=a["path"]
             if path not in self.tracked|self.changed:raise ValueError("only tracked or agent-created files may be edited")
+            if path in self.tracked and is_test_path(path):raise ValueError("existing test files are protected; fix source or add a new test")
             self.edit_allowed(path)
             p=safe_path(self.root,path);raw,s=read_text(p)
             if a.get("sha256")!=sha(raw):raise ValueError("stale source; read again")
