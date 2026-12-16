@@ -42,6 +42,11 @@ class CodeAgentTests(unittest.TestCase):
         (self.scratch/"link").symlink_to(self.root/"calc.py")
         self.ws.tracked.add("link")
         with self.assertRaises(ValueError):self.ws.dispatch({"tool":"read","path":"link"})
+    def test_create_refuses_existing_file(self):
+        before=(self.scratch/"calc.py").read_text()
+        with self.assertRaises(ValueError):
+            self.ws.dispatch({"tool":"create","path":"calc.py","content":"overwritten\n"})
+        self.assertEqual((self.scratch/"calc.py").read_text(),before)
     def test_only_approved_test(self):
         with self.assertRaises(ValueError):self.ws.dispatch({"tool":"test","index":0})
         ws=Workspace(self.scratch,[["python3","-m","unittest"]])

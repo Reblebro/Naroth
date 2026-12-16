@@ -61,6 +61,11 @@ class UpdateTests(unittest.TestCase):
         a['assets'][0]['digest'] = None
         self.assertIsNone(u.asset(a, 57))
 
+    def test_draft_release_rejected(self):
+        a = release(self.raw)
+        a['draft'] = True
+        self.assertIsNone(u.asset(a, 57))
+
     def fake_transfer(self, args, **kwargs):
         kwargs['stdout'].write(self.raw)
         return subprocess.CompletedProcess(args, 0)

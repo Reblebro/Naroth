@@ -31,6 +31,14 @@ class ReviewTests(unittest.TestCase):
             mailbox.publish(folder, receipt)
             _, messages = room.load_receipt(folder)
             self.assertTrue(any('Evidence needed:' in b for a,b in messages))
+    def test_receipt_symlink_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp); real=base/'real'; real.mkdir(); folder=base/'folder'; folder.mkdir()
+            raw=json.dumps({'format':'seth-inbox-v1','requests':[{'id':'one','action':'ping'}]}).encode()
+            receipt=mailbox.respond(raw, real); mailbox.publish(real, receipt)
+            (folder/'mailbox-receipt.json').symlink_to(real/'mailbox-receipt.json')
+            with self.assertRaises(OSError):
+                room.load_receipt(folder)
     def test_html_and_pause(self):
         rows = [{'observed': 1, 'messages': [['Seth / diagnostic review', '<script>bad</script>']]}]*2
         out = room.render(rows,'ok',live=False).decode()

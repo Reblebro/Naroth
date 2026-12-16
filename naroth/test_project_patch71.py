@@ -69,6 +69,11 @@ class PatchTests(unittest.TestCase):
     def test_symlink_parent(self):
         self.put('real/a.py','pass\n');(self.root/'link').symlink_to(self.root/'real',target_is_directory=True)
         with self.assertRaises(ValueError):p.plan(self.root,['link/a.py'],{})
+    def test_duplicate_basename_rejected(self):
+        self.put('a/util.py','def f(): return 1\n')
+        self.put('b/util.py','def f(): return 2\n')
+        with self.assertRaises(ValueError):
+            p.scoped_paths(self.root,['a/util.py','b/util.py'])
     def test_git_apply_fixture(self):
         files,spec=self.setup();r=p.plan(self.root,files,spec)
         subprocess.run(['git','init','-q'],cwd=self.root,check=True)
