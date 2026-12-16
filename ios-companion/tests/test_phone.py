@@ -127,6 +127,8 @@ class PhoneHTTPTests(TestCase):
 
     def test_clear_requires_explicit_confirm(self):
         self.assertEqual(self.call('/api/phone-clear','POST',{'confirm':False})[0],400)
+        self.assertEqual(self.call('/api/phone-clear','POST',{'confirm':1})[0],400)
+        self.assertEqual(self.call('/api/phone-clear','POST',{'confirm':'true'})[0],400)
         self.assertEqual(self.call('/api/phone-clear','POST',{'confirm':True})[0],200)
         self.assertFalse(self.call('/api/phone')[1]['present'])
         self.assertEqual(self.call('/api/phone-sample','POST',fixture())[0],409)
