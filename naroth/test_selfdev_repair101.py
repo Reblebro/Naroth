@@ -210,6 +210,19 @@ class RepairPlannerTests(unittest.TestCase):
         self.assertTrue(checked["passed"])
         self.assertIn("skipped",checked["output"])
 
+    def test_test_failure_capability_command_handles_test_target_without_path(self):
+        import subprocess,sys
+        repo=self.root / "repo"
+        write_repo(repo,source="x = 1\n",
+                   test="import unittest\nclass Bad(unittest.TestCase):\n"
+                        "    def test_bad(self):\n        self.assertEqual(1, 2)\n")
+        finding=self.find(repo,"test_failure",include_tests=True,test_modules=["test_mod"])
+        proc=subprocess.run(finding["capability_check"]["command"],cwd=str(repo),capture_output=True,text=True,timeout=60)
+        self.assertEqual(proc.returncode,1,proc.stdout+proc.stderr)
+        self.assertTrue(proc.stdout.lstrip().startswith("{"),proc.stdout+proc.stderr)
+        result=json.loads(proc.stdout.strip().splitlines()[-1])
+        self.assertFalse(result["passed"])
+
     def test_probe_planner_repairs_real_probe_failure_and_refuses_unknown(self):
         repo=self.root/"repo";repo.mkdir()
         for name in policy.VIEW:shutil.copyfile(Path(__file__).resolve().parent/name,repo/name)

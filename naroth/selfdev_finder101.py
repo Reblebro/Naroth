@@ -439,9 +439,9 @@ def _coverage_check(root,symbol):
 def check_finding(root,finding):
     """Run the candidate's real capability check against root (no candidate execution)."""
     signal=finding.get("signal") or finding.get("capability_kind")
-    relpath=finding.get("path") or finding.get("file")
+    relpath=finding.get("path") or finding.get("file") or ""
     source=source_root(root)
-    path=source/relpath
+    path=(source/relpath) if relpath else None
     try:
         if signal=="unused_import":
             text=_read(path)
