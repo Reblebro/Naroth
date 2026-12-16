@@ -10,7 +10,7 @@ class SupervisorTests(unittest.TestCase):
         self.write()
     def write(self):
         self.conf.write_text(json.dumps(self.a));self.conf.chmod(0o600)
-    def promotion(self):
+    def promotion(self,strict=False,key_file=False):
         import self_develop96 as d
         import self_evolve97 as e
         import project_patch71 as patchmod
@@ -25,17 +25,40 @@ class SupervisorTests(unittest.TestCase):
         (work/"hardware.py").write_text("def value():\n    return 2\n")
         patch=patchmod.diff_for("hardware.py",b"def value():\n    return 1\n",
                                 b"def value():\n    return 2\n").encode()
+        key=None
+        if key_file:
+            key=self.root/"signing.key";key.write_bytes(b"naroth-supervisor-test-key");key.chmod(0o600)
+        if strict:
+            patchmod.policy_path(base).write_text(json.dumps({"format":patchmod.POLICY_FORMAT,
+                                                              "require_signed":True}))
         report=dict(id=ident,policy="selfdev-v2-review-only",baseline=old,rollback_commit=old,
                     component="hardware.py",status="verified_candidate")
-        receipt=e.prepare_promotion(base,work,self.state,folder,report,patch)
-        e.promote(base,work,self.state,folder,report,patch,receipt_path=receipt)
-        report.update(finished_at=101,waypoint_checkpoint=3)
+        receipt=e.prepare_promotion(base,work,self.state,folder,report,patch,key_path=key)
+        e.promote(base,work,self.state,folder,report,patch,receipt_path=receipt,
+                  key_path=key,require_signed=strict)
+        report.update(finished_at=2_000_000_000,waypoint_checkpoint=3)
         d.atomic(folder/"report.json",report)
         summary=dict(format="seth-development-status-v2",all_probes_passed=False,verified=1,
                      experimental_head=report["candidate_commit"])
         d.atomic(self.state/"summary.json",summary);d.atomic(self.state/"last.json",report)
         (self.state/"pending-promotion.json").unlink(missing_ok=True)
-        return report,folder
+        return (report,folder,key) if key_file else (report,folder)
+    def run_cli(self,key_path=None):
+        self.a["repo"]=str(self.root/"source");self.write()
+        class Proc:
+            def poll(self):return 2
+            def wait(self,timeout=None):return 2
+        argv=["--config",str(self.conf)]
+        if key_path is not None:argv += ["--review-key",str(key_path)]
+        real_popen=s.subprocess.Popen;calls=[]
+        def fake_popen(cmd,*args,**kwargs):
+            if cmd and cmd[0]=="git":return real_popen(cmd,*args,**kwargs)
+            calls.append(cmd);return Proc()
+        with patch.object(s.d,"image_id",return_value="sha256:"+"a"*64), \
+             patch.object(s.subprocess,"Popen",side_effect=fake_popen):
+            rc=s.main(argv)
+        status=json.loads((self.state/"supervisor-status.json").read_text())
+        return rc,calls,status
     def test_budget_crash_reservation(self):
         first,why=s.reserve(self.state,self.a,1700000000);self.assertEqual(first["reserved_seconds"],180)
         self.assertEqual(s.reserve(self.state,self.a,1700000010)[1],"cooldown")
@@ -117,6 +140,44 @@ class SupervisorTests(unittest.TestCase):
         self.assertEqual(phase,"blocked")
         self.assertEqual(detail["blocking_reason"],
                          "unsigned receipt refused: signing policy requires signed receipt")
+    def test_cli_valid_key_strict_policy_passes_verification(self):
+        report,folder,key=self.promotion(strict=True,key_file=True)
+        rc,popen,status=self.run_cli(key)
+        self.assertEqual(rc,0);self.assertEqual(status["phase"],"awaiting_review")
+        self.assertEqual(status["last_verified_candidate"],report["candidate_commit"])
+        self.assertEqual(len(popen),1)
+        cmd=popen[0]
+        self.assertIn("--review-key",cmd)
+        self.assertEqual(cmd[cmd.index("--review-key")+1],str(key))
+        dumped=json.dumps(status)
+        self.assertNotIn(str(key),dumped)
+        self.assertNotIn(key.read_bytes().hex(),dumped)
+    def test_cli_no_key_strict_policy_blocks(self):
+        self.promotion(strict=True,key_file=True)
+        rc,popen,status=self.run_cli(None)
+        self.assertEqual(rc,2);self.assertEqual(status["phase"],"blocked")
+        self.assertEqual(status["reason"],
+                         "signing policy requires signed receipts but no review key was provided")
+        self.assertEqual(popen,[])
+    def test_cli_unreadable_key_blocks(self):
+        report,folder,key=self.promotion(strict=True,key_file=True)
+        rc,popen,status=self.run_cli(self.root/"missing.key")
+        self.assertEqual(rc,2);self.assertEqual(status["phase"],"blocked")
+        self.assertEqual(status["reason"],"signing key unreadable")
+        self.assertEqual(popen,[])
+        key.chmod(0o000)
+        rc,popen,status=self.run_cli(key)
+        self.assertEqual(rc,2);self.assertEqual(status["phase"],"blocked")
+        self.assertEqual(status["reason"],"signing key unreadable")
+        self.assertEqual(popen,[])
+    def test_cli_unsafe_key_permissions_block(self):
+        report,folder,key=self.promotion(strict=True,key_file=True)
+        key.chmod(0o644)
+        rc,popen,status=self.run_cli(key)
+        self.assertEqual(rc,2);self.assertEqual(status["phase"],"blocked")
+        self.assertEqual(status["reason"],
+                         "signing key permissions too open: other users can read or write the key file")
+        self.assertEqual(popen,[])
     def test_state_symlink(self):
         (self.state/"link").symlink_to(self.conf)
         with self.assertRaises(ValueError):s.usage(self.state)

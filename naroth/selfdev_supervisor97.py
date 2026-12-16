@@ -193,7 +193,28 @@ def session_outcome(state,ledger,rc,reason,key_path=None):
     else:phase="blocked"
     return phase,summary
 
-def run(path):
+def review_key_error(key_path):
+    if key_path is None:return None
+    try:
+        path=Path(key_path)
+        if path.is_symlink() or not path.is_file():return "signing key unreadable"
+        if os.name=="posix" and not (path.stat().st_mode & 0o444):return "signing key unreadable"
+        result=patch._read_key_result(key_path)
+    except (OSError,ValueError,TypeError):return "signing key unreadable"
+    if result.get("ok"):return None
+    return result.get("reason") or "signing key unreadable"
+
+def policy_requires_signed(source,state):
+    roots=[]
+    base=state/"experimental-repo"
+    if not base.is_symlink() and base.is_dir():roots.append(base)
+    source=Path(source)
+    if not source.is_symlink() and source.is_dir():roots.append(source)
+    for root in roots:
+        if patch.resolve_signing_policy(root).get("require_signed"):return True
+    return False
+
+def run(path,key_path=None):
     a=config(path)
     if not a["enabled"]:return 0
     source,state=d.safe_state(Path(a["repo"]),Path(a["state"]))
@@ -203,6 +224,10 @@ def run(path):
         except BlockingIOError:return 3
         if not authorized(path,a,state):publish(state,"paused",reason="authorization_or_pause");return 0
         if usage(state)>MAX_STATE:publish(state,"blocked",reason="storage_budget");return 2
+        key_error=review_key_error(key_path)
+        if key_error:publish(state,"blocked",reason=key_error);return 2
+        if key_path is None and policy_requires_signed(source,state):
+            publish(state,"blocked",reason="signing policy requires signed receipts but no review key was provided");return 2
         try:d.image_id()
         except (OSError,ValueError,subprocess.SubprocessError):
             publish(state,"blocked",reason="sandbox_unavailable");return 2
@@ -211,6 +236,7 @@ def run(path):
         baseline=d.oid(source)
         cmd=[sys.executable,"-B",str(ROOT/"self_evolve97.py"),"run","--repo",str(source),"--state",str(state),
              "--engine","mutation","--cycles",str(a["cycles"]),"--session-seconds",str(a["session_seconds"])]
+        if key_path is not None:cmd += ["--review-key",str(key_path)]
         # No inherited tokens, user Git config or GPU acceleration.
         env={**d.code.git_env(),"PYTHONDONTWRITEBYTECODE":"1","CUDA_VISIBLE_DEVICES":"","OMP_NUM_THREADS":"1","MKL_NUM_THREADS":"1"}
         start=time.monotonic();proc=None;reason="child_exit"
@@ -226,7 +252,7 @@ def run(path):
                         elapsed_seconds=int(time.monotonic()-start))
                 time.sleep(2)
             rc=proc.wait(timeout=5)
-            phase,summary=session_outcome(state,ledger,rc,reason)
+            phase,summary=session_outcome(state,ledger,rc,reason,key_path=key_path)
             blocking=summary.pop("blocking_reason",None)
             publish(state,phase,reason=blocking or reason,source_commit=baseline,exit_code=rc,elapsed_seconds=round(time.monotonic()-start,3),child_observed=False,**summary)
             return 0 if phase in ("completed","paused","awaiting_review") else 2
@@ -236,8 +262,10 @@ def run(path):
 def stopped(*_):
     global STOP
     STOP=True
-def main():
-    q=argparse.ArgumentParser(description=__doc__);q.add_argument("--config",type=Path,required=True);a=q.parse_args()
+def main(argv=None):
+    q=argparse.ArgumentParser(description=__doc__);q.add_argument("--config",type=Path,required=True)
+    q.add_argument("--review-key",help="explicit signing key file for strict review policy")
+    a=q.parse_args(argv)
     signal.signal(signal.SIGTERM,stopped);signal.signal(signal.SIGINT,stopped)
-    return run(a.config)
+    return run(a.config,a.review_key)
 if __name__=="__main__":raise SystemExit(main())
