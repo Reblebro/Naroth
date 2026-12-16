@@ -243,11 +243,23 @@ def apply_reviewed(root,bundle,apply):
 
 RECEIPT_FORMAT='seth-patch-review-v1'
 RECEIPT_SCOPE='Local review receipt only. Not an authorization, signature, or live edit.'
+RECEIPT_ACTIONS=('apply_ready','rollback_ready')
 RECEIPT_REASON={'apply_ready':'reviewed source matches bundle base and patch target',
                 'rollback_ready':'reviewed source matches bundle candidate and reverse target'}
 
+def _receipt_digest(receipt):
+    body={k:v for k,v in receipt.items() if k!='receipt_sha256'}
+    raw=json.dumps(body,sort_keys=True,ensure_ascii=True,separators=(',',':')).encode('utf-8')
+    return sha(raw)
+
+def _receipt_actions(receipt):
+    if 'authorized_actions' in receipt:
+        return list(receipt['authorized_actions'])
+    verdict=receipt.get('verdict')
+    return [verdict] if verdict in RECEIPT_ACTIONS else []
+
 def review_receipt(root,bundle):
-    """Build a local receipt with patch digest, reviewed file hashes, verdict and reason."""
+    """Build a local receipt with patch digest, reviewed files, verdict, actions and reason."""
     state=review(root,bundle)
     try:
         patch,patch_sha,revisions,paths,expected=bundle_parts(root,bundle)
@@ -255,8 +267,12 @@ def review_receipt(root,bundle):
     except (OSError,ValueError,KeyError,TypeError,AttributeError) as exc:
         raise ValueError('cannot review malformed bundle') from exc
     reason=state.get('reason') or RECEIPT_REASON.get(state['status'],'review did not pass')
-    return dict(format=RECEIPT_FORMAT,scope=RECEIPT_SCOPE,patch_sha256=patch_sha,
-                reviewed_files=files,verdict=state['status'],reason=reason,live_edits=0)
+    actions=list(RECEIPT_ACTIONS) if state['status'] in RECEIPT_ACTIONS else []
+    receipt=dict(format=RECEIPT_FORMAT,scope=RECEIPT_SCOPE,patch_sha256=patch_sha,
+                 reviewed_files=files,verdict=state['status'],authorized_actions=actions,
+                 reason=reason,live_edits=0)
+    receipt['receipt_sha256']=_receipt_digest(receipt)
+    return receipt
 
 def _atomic_write(path,data,mode=None):
     path=Path(path)
@@ -308,22 +324,39 @@ def load_review_receipt(path):
         raise ValueError('malformed review receipt')
     if type(receipt['verdict']) is not str or type(receipt['reason']) is not str or not receipt['reason']:
         raise ValueError('malformed review receipt')
+    has_actions='authorized_actions' in receipt
+    has_digest='receipt_sha256' in receipt
+    if has_actions!=has_digest:
+        raise ValueError('malformed review receipt')
+    if has_actions:
+        actions=receipt['authorized_actions']
+        if (type(actions) is not list
+            or any(type(a) is not str or a not in RECEIPT_ACTIONS for a in actions)
+            or len(set(actions))!=len(actions)):
+            raise ValueError('malformed review receipt')
+        digest=receipt['receipt_sha256']
+        if type(digest) is not str or not hexsha(digest) or _receipt_digest(receipt)!=digest:
+            raise ValueError('malformed review receipt')
     return receipt
 
 def apply_with_receipt(root,bundle,receipt_path,apply):
     """Apply through an external callback only when a local receipt matches current files."""
     receipt=load_review_receipt(receipt_path)
-    if receipt['verdict']!='apply_ready':
+    actions=_receipt_actions(receipt)
+    if 'apply_ready' not in actions:
         raise ValueError('refusing external apply: receipt verdict '+receipt['verdict'])
     try:
         patch,patch_sha,revisions,paths,expected=bundle_parts(root,bundle)
         current={rel:sha(inventory.read_source(path)) for rel,path in paths.items()}
+        candidate_files={rel:expected.get(rel,revisions[rel]) for rel in revisions}
     except (OSError,ValueError,KeyError,TypeError,AttributeError):
         raise ValueError('refusing external apply: invalid bundle or source')
     if receipt['patch_sha256']!=patch_sha:
         raise ValueError('refusing external apply: stale receipt patch digest')
     if receipt['reviewed_files']!=current:
-        raise ValueError('refusing external apply: stale receipt file hashes')
+        dual=all(a in actions for a in RECEIPT_ACTIONS)
+        if not (dual and receipt['reviewed_files']==candidate_files and current==revisions):
+            raise ValueError('refusing external apply: stale receipt file hashes')
     state=review(root,bundle)
     if state['status']!='apply_ready':
         raise ValueError('refusing external apply: '+state['status'])
@@ -341,34 +374,48 @@ def receipt_status(root,bundle,receipt_path):
         reason=str(exc)
         state='missing' if reason=='review receipt missing' else 'malformed'
         return dict(status=state,exists=exists if state=='malformed' else False,well_formed=False,
-                    verdict=None,receipt_reason=None,authorized_action=None,reason=reason,patch_sha256=None,
-                    current_patch_sha256=None,patch_matches=False,reviewed_files={},file_matches={},
+                    verdict=None,receipt_reason=None,authorized_action=None,
+                    authorized_actions=[],apply_allowed=False,rollback_allowed=False,
+                    reason=reason,patch_sha256=None,current_patch_sha256=None,
+                    patch_matches=False,reviewed_files={},file_matches={},
                     source_matches=False,scope=RECEIPT_STATUS_SCOPE,live_edits=0)
-    reviewed=dict(receipt['reviewed_files'])
+    reviewed=dict(receipt['reviewed_files']); actions=_receipt_actions(receipt)
     result=dict(status='stale',exists=True,well_formed=True,verdict=receipt['verdict'],
-                receipt_reason=receipt['reason'],authorized_action=None,reason=None,
-                patch_sha256=receipt['patch_sha256'],
+                receipt_reason=receipt['reason'],authorized_action=None,
+                authorized_actions=actions,apply_allowed=False,rollback_allowed=False,
+                reason=None,patch_sha256=receipt['patch_sha256'],
                 current_patch_sha256=None,patch_matches=False,reviewed_files=reviewed,
                 file_matches={rel:dict(reviewed_sha256=digest,current_sha256=None,matches=False)
                               for rel,digest in sorted(reviewed.items())},
                 source_matches=False,scope=RECEIPT_STATUS_SCOPE,live_edits=0)
     bundle_error=False
     try:
-        _,patch_sha,_,paths,_=bundle_parts(root,bundle)
+        _,patch_sha,revisions,paths,expected=bundle_parts(root,bundle)
         current={rel:sha(inventory.read_source(path)) for rel,path in paths.items()}
+        base_files=dict(revisions)
+        candidate_files={rel:expected.get(rel,revisions[rel]) for rel in revisions}
     except (OSError,ValueError,KeyError,TypeError,AttributeError):
         bundle_error=True
     else:
         result['current_patch_sha256']=patch_sha
         result['patch_matches']=receipt['patch_sha256']==patch_sha
+        reviewed_base=reviewed==base_files
+        reviewed_candidate=reviewed==candidate_files
+        current_base=current==base_files
+        current_candidate=current==candidate_files
+        dual=all(a in actions for a in RECEIPT_ACTIONS)
+        review_state=review(root,bundle)
+        transition_ok=(dual and ((reviewed_base and current_candidate and review_state['status']=='rollback_ready')
+                                 or (reviewed_candidate and current_base and review_state['status']=='apply_ready')))
+        source_matches=(reviewed==current) or transition_ok
+        result['source_matches']=source_matches
         result['file_matches']={rel:dict(reviewed_sha256=reviewed.get(rel),
                                         current_sha256=current.get(rel),
-                                        matches=reviewed.get(rel)==current.get(rel))
+                                        matches=(reviewed.get(rel)==current.get(rel)) or transition_ok)
                                 for rel in sorted(set(reviewed)|set(current))}
-        result['source_matches']=reviewed==current
     verdict=receipt['verdict']
     prefix='refusing rollback: ' if verdict=='rollback_ready' else 'refusing external apply: '
-    if verdict not in ('apply_ready','rollback_ready'):
+    if verdict not in RECEIPT_ACTIONS:
         result['reason']=prefix+'receipt verdict '+verdict
     elif bundle_error:
         result['reason']=prefix+'invalid bundle or source'
@@ -378,11 +425,13 @@ def receipt_status(root,bundle,receipt_path):
         result['reason']=prefix+'stale receipt file hashes'
     else:
         state=review(root,bundle)
-        if state['status']!=verdict:
+        if state['status'] not in RECEIPT_ACTIONS or state['status'] not in actions:
             result['reason']=prefix+state['status']
         else:
             result['status']='valid'
             result['authorized_action']=verdict
+            result['apply_allowed']='apply_ready' in actions
+            result['rollback_allowed']='rollback_ready' in actions
     return result
 
 JOURNAL_FORMAT='seth-patch-journal-v1'
@@ -528,11 +577,12 @@ def review_summary(root,bundle,receipt_path):
         block=receipt.get('reason') or ('receipt '+receipt['status'])
     else:
         block=None
-    authorized=receipt.get('authorized_action') if receipt['status']=='valid' else None
-    apply_allowed=(not recovery_needed) and authorized=='apply_ready'
-    rollback_allowed=(not recovery_needed) and authorized=='rollback_ready'
-    if recovery_needed:
+    apply_allowed=(not recovery_needed) and bool(receipt.get('apply_allowed'))
+    rollback_allowed=(not recovery_needed) and bool(receipt.get('rollback_allowed'))
+    if recovery_needed or receipt['status']!='valid':
         apply_reason=rollback_reason=block
+    elif apply_allowed and rollback_allowed:
+        apply_reason=rollback_reason=None
     elif apply_allowed:
         apply_reason=None
         rollback_reason='receipt authorizes apply_ready, not rollback_ready'
@@ -540,7 +590,7 @@ def review_summary(root,bundle,receipt_path):
         rollback_reason=None
         apply_reason='receipt authorizes rollback_ready, not apply_ready'
     else:
-        apply_reason=rollback_reason=block
+        apply_reason=rollback_reason=block or 'receipt authorizes no actions'
     return dict(scope=REVIEW_SUMMARY_SCOPE,live_edits=0,apply_allowed=apply_allowed,
                 rollback_allowed=rollback_allowed,recovery_needed=recovery_needed,
                 recovery_possible=recovery_possible,
