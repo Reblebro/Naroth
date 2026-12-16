@@ -282,8 +282,9 @@ def candidates(base,p,image,folder,engine,model,seconds,rounds):
         with tempfile.TemporaryDirectory(prefix="seth-agent97-") as tmp:
             work=Path(tmp)/"work";d.make_clone(base,work)
             cmd=[sys.executable,str(Path(__file__).resolve()),"worker","--repo",str(work),"--state",str(folder),"--target",p.id,"--image",image,"--model",model,"--rounds",str(rounds)]
+            env={**code.git_env(),"PATH":os.environ.get("PATH",os.defpath)}
             try:
-                proc=subprocess.run(cmd,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=seconds)
+                proc=subprocess.run(cmd,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=seconds,env=env)
                 if proc.returncode==0 and (folder/"model.patch").is_file():
                     patch=(folder/"model.patch").read_bytes()
                     if patch:yield "external-model",patch

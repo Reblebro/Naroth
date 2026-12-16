@@ -81,6 +81,23 @@ class EvolutionTests(unittest.TestCase):
         self.assertFalse(e.valid_observation({"MemTotal":-1}))
     def test_no_controller_edit(self):
         self.assertFalse({"self_evolve97.py","selfdev_policy97.py","release_updater.py","seth_code91.py"}&p.EDITABLE)
+    def test_worker_process_does_not_inherit_environment(self):
+        import os,subprocess
+        from unittest.mock import patch
+        probe=p.BY_ID["meminfo-unit-integrity"]
+        with tempfile.TemporaryDirectory() as tmp:
+            folder=Path(tmp)/"run";folder.mkdir()
+            with patch.dict(os.environ,{"GH_TOKEN":"secret","SETH_IOS_TOKEN":"secret"}), \
+                 patch.object(e,"source_file",return_value=(b"","text\n")), \
+                 patch.object(e.d,"make_clone"), \
+                 patch.object(e.subprocess,"run",return_value=subprocess.CompletedProcess([],1)) as run:
+                self.assertEqual(list(e.candidates(Path(tmp)/"repo",probe,"sha256:"+"a"*64,folder,"ollama","model",1,1)),[])
+                run.assert_called_once()
+                env=run.call_args.kwargs.get("env")
+                self.assertIsNotNone(env)
+                self.assertNotIn("GH_TOKEN",env)
+                self.assertNotIn("SETH_IOS_TOKEN",env)
+                self.assertIn("PATH",env)
 
 class CompactLayoutTests(unittest.TestCase):
     def test_source_dir_and_patch_path(self):

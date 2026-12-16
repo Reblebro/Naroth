@@ -42,4 +42,32 @@ class LoopTests(unittest.TestCase):
         self.assertNotIn("test_hardware_refactor.py",d.ALLOWED)
         self.assertEqual(d.EDITABLE,{"hardware.py"})
         self.assertNotIn("memory_unknown",d.AGENT_SUITES)
+    def test_docker_processes_do_not_inherit_environment(self):
+        import json,os,subprocess
+        from unittest.mock import patch
+        image="sha256:"+"a"*64
+        hostile={"GH_TOKEN":"secret","DOCKER_HOST":"tcp://evil.invalid:2375","DOCKER_CONFIG":"/tmp/evil"}
+        with patch.dict(os.environ,hostile):
+            with patch.object(d.subprocess,"run",return_value=subprocess.CompletedProcess([],0,stdout=image)) as run:
+                self.assertEqual(d.image_id(),image)
+            env=run.call_args.kwargs.get("env")
+            self.assertIsNotNone(env)
+            for k in hostile:self.assertNotIn(k,env)
+            self.assertIn("PATH",env)
+            with tempfile.TemporaryDirectory() as tmp:
+                root=Path(tmp)/"root";root.mkdir()
+                checks=Path(tmp)/"checks";checks.mkdir()
+                def fake(cmd,**kwargs):
+                    if cmd[:2]==["docker","run"]:
+                        receipt={"suite":"regression","tests":2,"passed":True}
+                        kwargs["stdout"].write(b"SETH_CHECKS "+json.dumps(receipt).encode()+b"\n")
+                    return subprocess.CompletedProcess(cmd,0)
+                with patch.object(d.subprocess,"run",side_effect=fake) as run:
+                    result=d.sandbox(root,checks,"regression",image,timeout=5)
+                    self.assertEqual(result["status"],"passed")
+                    self.assertEqual(run.call_count,2)
+                    for call in run.call_args_list:
+                        env=call.kwargs.get("env")
+                        self.assertIsNotNone(env)
+                        for k in hostile:self.assertNotIn(k,env)
 if __name__=="__main__":unittest.main()

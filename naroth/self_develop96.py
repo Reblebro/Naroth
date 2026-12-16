@@ -66,8 +66,11 @@ def make_clone(source,dest):
     if not clean(dest):raise ValueError("clone not clean")
     return head,dirty
 
+def docker_env():
+    return {"PATH":os.environ.get("PATH",os.defpath),"HOME":"/nonexistent","LANG":"C.UTF-8"}
+
 def image_id():
-    p=subprocess.run(["docker","image","inspect","--format","{{.Id}}","python:3.12-slim"],capture_output=True,text=True,timeout=15,check=True)
+    p=subprocess.run(["docker","image","inspect","--format","{{.Id}}","python:3.12-slim"],capture_output=True,text=True,timeout=15,check=True,env=docker_env())
     i=p.stdout.strip()
     if not re.fullmatch(r"sha256:[0-9a-f]{64}",i):raise ValueError("unresolved sandbox image")
     return i
@@ -93,13 +96,13 @@ def sandbox(root,checks,suite,image,timeout=TEST_TIMEOUT):
     try:
         with tempfile.TemporaryFile() as f:
             try:
-                p=subprocess.run(cmd,stdin=subprocess.DEVNULL,stdout=f,stderr=subprocess.STDOUT,timeout=timeout,preexec_fn=limits)
+                p=subprocess.run(cmd,stdin=subprocess.DEVNULL,stdout=f,stderr=subprocess.STDOUT,timeout=timeout,preexec_fn=limits,env=docker_env())
                 rc=p.returncode;status="passed" if rc==0 else "failed" if rc==1 else "unavailable"
             except subprocess.TimeoutExpired:rc=None;status="timeout"
             f.seek(0);output=f.read(16000).decode("utf-8","replace")
     except OSError as e:rc=None;status="unavailable";output=str(e)
     finally:
-        try:subprocess.run(["docker","rm","-f",name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=10)
+        try:subprocess.run(["docker","rm","-f",name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=10,env=docker_env())
         except (OSError,subprocess.SubprocessError):pass
     # A zero process exit is insufficient: require the independent harness\x27s counted receipt.
     marker=[line for line in output.splitlines() if line.startswith("SETH_CHECKS ")]
