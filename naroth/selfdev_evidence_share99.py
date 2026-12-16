@@ -13,7 +13,7 @@ writes an audit log with TLS and pinning results. Every request must carry an
 Ed25519 signature from an allowed public key, a fresh nonce, and a timestamp
 inside the configured window. No outbound internet access is performed here.
 """
-import argparse,base64,binascii,contextlib,fcntl,hashlib,http.client,io,ipaddress,json,math,os,re,secrets,shutil,socket,ssl
+import argparse,base64,binascii,contextlib,copy,fcntl,hashlib,http.client,io,ipaddress,json,math,os,re,secrets,shutil,socket,ssl
 import tempfile,threading,time,zipfile
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
@@ -37,6 +37,23 @@ PRUNE_FORMAT="seth-evidence-share-prune-v1"
 MIGRATION_FORMAT="seth-evidence-share-migration-v1"
 PRUNE_REQUEST_FORMAT="seth-evidence-share-prune-request-v1"
 MIGRATE_REQUEST_FORMAT="seth-evidence-share-migrate-request-v1"
+NODE_FORMAT="seth-node-v1"
+NODE_CONFIG_FORMAT="seth-node-config-v1"
+NODE_JOIN_FORMAT="seth-node-join-v1"
+NODE_SETUP_FORMAT="seth-node-setup-v1"
+NODE_PULL_FORMAT="seth-node-pull-v1"
+NODE_PUSH_FORMAT="seth-node-push-v1"
+NODE_EVENT_FORMAT="seth-node-event-v1"
+NODE_REFUSED_FORMAT="seth-node-refused-v1"
+NODE_NAME="node.json"
+NODE_CONFIG_NAME="config.json"
+NODE_JOIN_NAME="join.json"
+NODE_KEY_NAME="node.key"
+NODE_PUBLIC_NAME="node.pub"
+NODE_POLICY_NAME=".naroth-signing-policy.json"
+NODE_EVENTS_NAME="node-events.jsonl"
+NODE_ID_RE=re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
+NODE_CHAIN_RE=re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
 DEFAULT_PAGE_SIZE=100
 MAX_PAGE_SIZE=1000
 AUDIT_NAME="audit.jsonl"
@@ -82,6 +99,14 @@ class _Refused(Exception):
         self.status=status
         self.reason=reason
         self.detail=detail
+
+class NodeError(ValueError):
+    """A refused node setup, pull, or push with a clear code and detail."""
+    def __init__(self,reason,detail=None,evidence=None):
+        self.reason=reason
+        self.detail=detail if detail is not None else reason
+        self.evidence=evidence
+        super().__init__(reason+(": "+self.detail if self.detail and self.detail!=reason else ""))
 
 def _decode_json_object(body,reason,limit=65536):
     if type(body) is not bytes or not body:
@@ -754,6 +779,807 @@ def read_audit_entries(path):
             raise ValueError("malformed audit log")
         entries.append(entry)
     return entries
+
+def _write_node_file(path,data,mode=0o600):
+    path=Path(path)
+    if type(data) is str:
+        data=data.encode("utf-8")
+    if type(data) is not bytes:
+        raise ValueError("node file data must be bytes")
+    if path.is_symlink():
+        raise ValueError("node file path is a symlink")
+    if path.exists() and not path.is_file():
+        raise ValueError("node file path is not a regular file")
+    fd,name=tempfile.mkstemp(dir=path.parent,prefix=".naroth-node-")
+    try:
+        os.fchmod(fd,mode)
+        with os.fdopen(fd,"wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(name,path)
+        os.chmod(path,mode)
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+def _read_node_json(path,limit=65536):
+    path=Path(path)
+    if path.is_symlink() or not path.is_file():
+        raise NodeError("invalid_node_state","missing node state file: "+path.name)
+    try:
+        raw=path.read_bytes()
+    except OSError as exc:
+        raise NodeError("invalid_node_state","node state file unreadable: "+path.name) from exc
+    if len(raw)>limit:
+        raise NodeError("invalid_node_state","node state file too large: "+path.name)
+    try:
+        data=json.loads(raw.decode("utf-8"))
+    except (ValueError,UnicodeDecodeError) as exc:
+        raise NodeError("invalid_node_state","malformed node state file: "+path.name) from exc
+    if type(data) is not dict:
+        raise NodeError("invalid_node_state","malformed node state file: "+path.name)
+    return data
+
+def _load_node_state(state):
+    state=Path(state)
+    if state.is_symlink() or not state.is_dir():
+        raise NodeError("node_state_missing","node state directory missing or invalid: "+str(state))
+    try:
+        state_mode=state.stat().st_mode & 0o777
+    except OSError as exc:
+        raise NodeError("invalid_node_state","node state directory unreadable") from exc
+    if state_mode & 0o077:
+        raise NodeError("invalid_node_state","node state directory permissions must not allow group or other access")
+    node=_read_node_json(state/NODE_NAME)
+    config=_read_node_json(state/NODE_CONFIG_NAME)
+    join=_read_node_json(state/NODE_JOIN_NAME)
+    policy=_read_node_json(state/NODE_POLICY_NAME)
+    node_id=node.get("node_id");chain_id=node.get("chain_id");key_id=node.get("key_id")
+    if node.get("format")!=NODE_FORMAT:
+        raise NodeError("invalid_node_state","unsupported node format")
+    if type(node_id) is not str or not NODE_ID_RE.fullmatch(node_id):
+        raise NodeError("invalid_node_state","malformed node id")
+    if type(chain_id) is not str or not NODE_CHAIN_RE.fullmatch(chain_id):
+        raise NodeError("invalid_node_state","malformed chain id")
+    if type(key_id) is not str or not KEY_ID_RE.fullmatch(key_id):
+        raise NodeError("invalid_node_state","malformed node key id")
+    if node.get("key_algorithm")!=patch.SIGNATURE_ALGORITHM_ED25519:
+        raise NodeError("invalid_node_state","node key algorithm must be ed25519")
+    if node.get("private_key")!=NODE_KEY_NAME or node.get("public_key")!=NODE_PUBLIC_NAME:
+        raise NodeError("invalid_node_state","node key file names invalid")
+    if node.get("signing_policy")!="strict":
+        raise NodeError("invalid_node_state","node signing policy must be strict")
+    if (config.get("format")!=NODE_CONFIG_FORMAT or config.get("node_id")!=node_id
+        or config.get("chain_id")!=chain_id or config.get("signing_policy")!="strict"
+        or config.get("require_signed") is not True or config.get("require_peer_signature") is not True
+        or config.get("key_algorithm")!=patch.SIGNATURE_ALGORITHM_ED25519
+        or config.get("key_mode")!="0600"):
+        raise NodeError("invalid_node_state","node config is not strict")
+    if (join.get("format")!=NODE_JOIN_FORMAT or join.get("node_id")!=node_id
+        or join.get("key_id")!=key_id or join.get("chain_id")!=chain_id
+        or join.get("existing_chain")!=chain_id or join.get("continues_chain")!=chain_id
+        or join.get("joins_existing_chain") is not True):
+        raise NodeError("invalid_node_state","join record does not name the continued chain")
+    if policy.get("require_signed") is not True:
+        raise NodeError("invalid_node_state","signing policy is not strict")
+    if "format" in policy and policy.get("format")!=patch.POLICY_FORMAT:
+        raise NodeError("invalid_node_state","unsupported signing policy format")
+    private_path=state/NODE_KEY_NAME;public_path=state/NODE_PUBLIC_NAME
+    for label,path in (("node",state/NODE_NAME),("config",state/NODE_CONFIG_NAME),
+                       ("join",state/NODE_JOIN_NAME),("signing policy",state/NODE_POLICY_NAME),
+                       ("node event log",state/NODE_EVENTS_NAME),("node public key",public_path)):
+        if path.is_symlink() or not path.is_file():
+            raise NodeError("invalid_node_state","node "+label+" file missing or invalid")
+        if (path.stat().st_mode & 0o777) & 0o077:
+            raise NodeError("invalid_node_state","node "+label+" file permissions too wide")
+    if private_path.is_symlink() or not private_path.is_file():
+        raise NodeError("invalid_node_state","node private key file missing or invalid")
+    if (private_path.stat().st_mode & 0o777)!=0o600:
+        raise NodeError("invalid_node_key_mode","node private key must have mode 0600")
+    evidence_dir=state/e.DIRNAME
+    if evidence_dir.is_symlink() or not evidence_dir.is_dir():
+        raise NodeError("invalid_node_state","node evidence directory missing or invalid")
+    if (evidence_dir.stat().st_mode & 0o777) & 0o077:
+        raise NodeError("invalid_node_state","node evidence directory permissions too wide")
+    try:
+        signing_material=load_signing_material(private_path)
+        public_material=load_public_material(public_path)
+    except ValueError as exc:
+        raise NodeError("invalid_node_state",str(exc)) from exc
+    if public_material.get("key_id")!=key_id or sha256_hex(public_material["public"])!=key_id:
+        raise NodeError("invalid_node_state","node public key does not match node key id")
+    if (signing_material.get("algorithm")!=patch.SIGNATURE_ALGORITHM_ED25519
+        or signing_material.get("key_id")!=key_id
+        or signing_material.get("public")!=public_material["public"]):
+        raise NodeError("invalid_node_state","node key pair does not match")
+    return dict(state=state,node_id=node_id,chain_id=chain_id,key_id=key_id,
+                private_key=private_path,public_key=public_path,
+                public_material=public_material,signing_material=signing_material,
+                evidence_dir=evidence_dir,node=node,config=config,join=join,policy=policy)
+
+def _record_node_event(state,event,decision,code,node=None,peer_url=None,peer_key_id=None,
+                       bundle_sha256=None,chain_index=None,head_record_id=None,detail=None,
+                       evidence=None,now=None):
+    events_path=Path(state)/NODE_EVENTS_NAME
+    if events_path.is_symlink() or (events_path.exists() and not events_path.is_file()):
+        raise NodeError("invalid_node_state","invalid node event log path")
+    entry=dict(format=NODE_EVENT_FORMAT,time=int(now if now is not None else time.time()),
+               event=event,decision=decision,code=code,
+               node_id=node.get("node_id") if node is not None else None,
+               chain_id=node.get("chain_id") if node is not None else None)
+    if peer_url is not None:entry["peer_url"]=peer_url
+    if peer_key_id is not None:entry["peer_key_id"]=peer_key_id
+    if bundle_sha256 is not None:entry["bundle_sha256"]=bundle_sha256
+    if chain_index is not None:entry["chain_index"]=chain_index
+    if head_record_id is not None:entry["head_record_id"]=head_record_id
+    if detail is not None:entry["detail"]=str(detail)[:500]
+    if evidence is not None:entry["evidence"]=evidence
+    line=(canonical(entry)+"\n").encode("utf-8")
+    fd=os.open(events_path,os.O_WRONLY|os.O_CREAT|os.O_APPEND|os.O_NOFOLLOW,0o600)
+    try:
+        view=memoryview(line)
+        while view:
+            written=os.write(fd,view)
+            view=view[written:]
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    return entry
+
+def read_node_events(state):
+    p=Path(state)
+    if p.is_dir():
+        p=p/NODE_EVENTS_NAME
+    if not p.exists():
+        return []
+    if p.is_symlink() or not p.is_file():
+        raise ValueError("invalid node event log")
+    try:
+        lines=p.read_text(encoding="utf-8").splitlines()
+    except (OSError,UnicodeDecodeError) as exc:
+        raise ValueError("node event log unreadable") from exc
+    entries=[]
+    for line in lines:
+        if not line.strip():continue
+        try:entry=json.loads(line)
+        except ValueError as exc:raise ValueError("malformed node event log") from exc
+        if type(entry) is not dict:raise ValueError("malformed node event log")
+        entries.append(entry)
+    return entries
+
+def _node_refusal(node,event,code,detail,now=None,peer_url=None,peer_key_id=None,
+                  bundle_sha256=None,chain_index=None,head_record_id=None,evidence=None):
+    structured=dict(evidence) if isinstance(evidence,dict) else {}
+    structured.setdefault("operation",event)
+    structured.setdefault("code",code)
+    if detail is not None:structured.setdefault("detail",str(detail)[:500])
+    entry=_record_node_event(node["state"],event,"refused",code,node=node,
+                             peer_url=peer_url,peer_key_id=peer_key_id,
+                             bundle_sha256=bundle_sha256,chain_index=chain_index,
+                             head_record_id=head_record_id,detail=detail,
+                             evidence=structured,now=now)
+    return NodeError(code,detail,evidence=entry)
+
+def setup_node(state,node_id=None,chain_id="primary",now=None):
+    state=Path(state)
+    if state.is_symlink() or state.exists():
+        raise NodeError("node_state_exists","node state path already exists: "+str(state))
+    if type(chain_id) is not str or not NODE_CHAIN_RE.fullmatch(chain_id):
+        raise NodeError("invalid_chain_id","chain id must be 1-128 characters of letters, digits, dot, underscore, colon or dash")
+    if node_id is not None and (type(node_id) is not str or not NODE_ID_RE.fullmatch(node_id)):
+        raise NodeError("invalid_node_id","node id must be 1-64 characters of lowercase letters, digits, dot, underscore or dash")
+    stamp=int(now if now is not None else time.time())
+    created=False
+    try:
+        state.mkdir(mode=0o700,parents=True,exist_ok=True)
+        os.chmod(state,0o700)
+        created=True
+        evidence_dir=state/e.DIRNAME
+        evidence_dir.mkdir(mode=0o700,exist_ok=True)
+        os.chmod(evidence_dir,0o700)
+        private_path=state/NODE_KEY_NAME
+        seed=ed25519.write_private_key(private_path)
+        os.chmod(private_path,0o600)
+        public=ed25519.public_from_seed(seed)
+        key_id=sha256_hex(public)
+        public_path=state/NODE_PUBLIC_NAME
+        _write_node_file(public_path,ed25519.encode_public(public),0o600)
+        if node_id is None:
+            node_id="node-"+key_id[:12]
+        node_json=dict(format=NODE_FORMAT,node_id=node_id,chain_id=chain_id,key_id=key_id,
+                       key_algorithm=patch.SIGNATURE_ALGORITHM_ED25519,
+                       private_key=NODE_KEY_NAME,public_key=NODE_PUBLIC_NAME,
+                       signing_policy="strict",created_at=stamp)
+        config_json=dict(format=NODE_CONFIG_FORMAT,node_id=node_id,chain_id=chain_id,
+                         signing_policy="strict",strict=True,require_signed=True,
+                         require_peer_signature=True,key_algorithm=patch.SIGNATURE_ALGORITHM_ED25519,
+                         key_mode="0600",peer_transport="signed-loopback")
+        join_json=dict(format=NODE_JOIN_FORMAT,node_id=node_id,key_id=key_id,chain_id=chain_id,
+                       existing_chain=chain_id,continues_chain=chain_id,joins_existing_chain=True,
+                       created_at=stamp)
+        policy_json=dict(format=patch.POLICY_FORMAT,require_signed=True)
+        for name,obj in ((NODE_NAME,node_json),(NODE_CONFIG_NAME,config_json),
+                         (NODE_JOIN_NAME,join_json),(NODE_POLICY_NAME,policy_json)):
+            _write_node_file(state/name,(canonical(obj)+"\n").encode("utf-8"),0o600)
+        _write_node_file(state/NODE_EVENTS_NAME,b"",0o600)
+        node=_load_node_state(state)
+        files={name:("%04o"%((state/name).stat().st_mode & 0o777)) for name in
+               (NODE_NAME,NODE_CONFIG_NAME,NODE_JOIN_NAME,NODE_KEY_NAME,NODE_PUBLIC_NAME,
+                NODE_POLICY_NAME,NODE_EVENTS_NAME)}
+        event=_record_node_event(state,"setup","accepted","accepted",node=node,
+                                 detail="node state created for chain "+chain_id,
+                                 evidence=dict(operation="setup",chain_id=chain_id,
+                                               join=dict(existing_chain=chain_id,
+                                                         continues_chain=chain_id),
+                                               modes=files,evidence_dir_mode="0700",state_mode="0700"),
+                                 now=stamp)
+        return dict(format=NODE_SETUP_FORMAT,ok=True,status="ready",code="accepted",
+                    state=str(state.resolve()),node_id=node_id,key_id=key_id,chain_id=chain_id,
+                    key_algorithm=patch.SIGNATURE_ALGORITHM_ED25519,signing_policy="strict",
+                    require_signed=True,require_peer_signature=True,
+                    state_mode="0700",evidence_dir=str(evidence_dir.resolve()),
+                    evidence_dir_mode="0700",
+                    files={name:dict(path=str((state/name).resolve()),mode=mode)
+                           for name,mode in files.items()},
+                    join=dict(existing_chain=chain_id,continues_chain=chain_id,
+                              joins_existing_chain=True),
+                    event=event)
+    except Exception:
+        if created:
+            shutil.rmtree(state,ignore_errors=True)
+        raise
+
+def _chain_summary(records):
+    if not records:
+        return dict(chain_length=0,head_record_id=None,head_bundle_sha256=None,chain_index=None)
+    head=records[-1]
+    return dict(chain_length=len(records),head_record_id=e._record_id(head),
+                head_bundle_sha256=head["bundle_sha256"],chain_index=head["chain_index"])
+
+def _local_chain(node):
+    evidence_dir=node["evidence_dir"]
+    if evidence_dir.is_symlink() or not evidence_dir.is_dir():
+        raise NodeError("local_chain_invalid","evidence directory missing or invalid")
+    try:
+        entries=[item for item in evidence_dir.iterdir() if item.name!=e.HEAD_NAME]
+    except OSError as exc:
+        raise NodeError("local_chain_invalid","evidence directory unreadable") from exc
+    if not entries:
+        return []
+    try:
+        ref=e._previous_ref(evidence_dir,key_path=node["private_key"])
+        if ref is None:
+            return []
+        latest_path=evidence_dir/(ref["record_id"]+".json")
+        result=e.verify_bundle(latest_path,key_path=node["private_key"],require_signed=True)
+    except (OSError,ValueError) as exc:
+        raise NodeError("local_chain_invalid",str(exc)) from exc
+    if not result.get("valid"):
+        raise NodeError("local_chain_invalid",str(result.get("error") or "local evidence chain invalid"))
+    if (result.get("signature_status")!="valid"
+        or result.get("signature_algorithm")!=patch.SIGNATURE_ALGORITHM_ED25519
+        or result.get("key_id")!=node["key_id"]):
+        raise NodeError("local_chain_invalid","local evidence chain is not signed by the node key")
+    chain=list(reversed(result.get("chain",[])))
+    records=[]
+    for index,item in enumerate(chain):
+        if item.get("chain_index")!=index:
+            raise NodeError("local_chain_invalid","local evidence chain has a gap at index "+str(index))
+        path=evidence_dir/(item["record_id"]+".json")
+        try:
+            record=e._load(path)
+            e._validate(record)
+        except ValueError as exc:
+            raise NodeError("local_chain_invalid",str(exc)) from exc
+        if e._record_id(record)!=item["record_id"] or record.get("bundle_sha256")!=item["bundle_sha256"]:
+            raise NodeError("local_chain_invalid","local evidence chain record mismatch")
+        records.append(record)
+    if not records or records[-1]["bundle_sha256"]!=ref["bundle_sha256"] or records[-1]["chain_index"]!=ref["chain_index"]:
+        raise NodeError("local_chain_invalid","local evidence head mismatch")
+    return records
+
+def _extract_records_from_verified_bundle(bundle_bytes,key_id,public_material):
+    if type(bundle_bytes) is not bytes or not bundle_bytes:
+        raise NodeError("invalid_bundle","bundle empty")
+    if len(bundle_bytes)>MAX_BUNDLE_BYTES:
+        raise NodeError("invalid_bundle","bundle too large")
+    if type(public_material) is not dict or public_material.get("key_id")!=key_id:
+        raise NodeError("invalid_bundle","bundle verification key mismatch")
+    records=[];seen=set()
+    try:
+        with zipfile.ZipFile(io.BytesIO(bundle_bytes)) as archive:
+            names=set(archive.namelist())
+            if p.MANIFEST_NAME not in names:
+                raise ValueError("archive manifest missing")
+            raw=archive.read(p.MANIFEST_NAME)
+            if len(raw)>65536:
+                raise ValueError("archive manifest too large")
+            manifest=json.loads(raw.decode("utf-8"))
+            if type(manifest) is not dict or manifest.get("format")!=p.FORMAT:
+                raise ValueError("unsupported archive format")
+            orders=manifest.get("record_order")
+            if type(orders) is not list or not 1<=len(orders)<=e.MAX_CHAIN:
+                raise ValueError("malformed archive record order")
+            for index,row in enumerate(orders):
+                if type(row) is not dict:
+                    raise ValueError("malformed archive manifest record entry")
+                rid=row.get("record_id")
+                if type(rid) is not str or not e.SESSION_RE.fullmatch(rid) or rid in seen:
+                    raise ValueError("malformed or duplicate archive record id")
+                seen.add(rid)
+                expected=p.RECORDS_DIR+"/"+rid+".json"
+                if row.get("file")!=expected or row.get("order")!=index or row.get("chain_index")!=index:
+                    raise ValueError("archive manifest record order or file mismatch")
+                raw=archive.read(expected)
+                if len(raw)>e.MAX_BUNDLE:
+                    raise ValueError("archive record too large")
+                record=json.loads(raw.decode("utf-8"))
+                if type(record) is not dict:
+                    raise ValueError("malformed archive record")
+                e._validate(record)
+                if e._record_id(record)!=rid or record.get("bundle_sha256")!=row.get("bundle_sha256"):
+                    raise ValueError("archive record identity mismatch")
+                if record.get("key_id")!=key_id:
+                    raise ValueError("record signature key id mismatch")
+                sig_error=e.verify_record_signature(record,public_material)
+                if sig_error:
+                    raise ValueError(sig_error)
+                if index==0:
+                    if e._previous_id(record) is not None or e._previous_sha(record) is not None:
+                        raise ValueError("broken chain link: first record has a previous pointer")
+                else:
+                    previous=records[-1]
+                    if (e._previous_id(record)!=e._record_id(previous)
+                        or e._previous_sha(record)!=previous["bundle_sha256"]):
+                        raise ValueError("broken chain link: previous record mismatch")
+                records.append(record)
+    except NodeError:
+        raise
+    except (OSError,ValueError,UnicodeDecodeError,KeyError,zipfile.BadZipFile,RuntimeError) as exc:
+        raise NodeError("invalid_bundle","bundle verification failed: "+str(exc)) from exc
+    if not records:
+        raise NodeError("invalid_bundle","bundle contains no records")
+    return records
+
+def _verify_and_extract_peer_bundle(bundle_bytes,peer_key_id,peer_public_path,peer_material):
+    try:
+        checked=verify_peer_bundle(bundle_bytes,peer_key_id,str(peer_public_path))
+    except (ValueError,OSError,TypeError) as exc:
+        raise NodeError("invalid_bundle","peer bundle verification failed: "+str(exc)) from exc
+    imported=checked["imported"];verified=checked["verified"]
+    records=_extract_records_from_verified_bundle(bundle_bytes,peer_key_id,peer_material)
+    head=records[-1]
+    if (imported.get("head_record_id")!=e._record_id(head)
+        or verified.get("record_id")!=e._record_id(head)
+        or verified.get("bundle_sha256")!=head["bundle_sha256"]
+        or verified.get("chain_index")!=head["chain_index"]):
+        raise NodeError("invalid_bundle","peer bundle head mismatch")
+    return records,checked
+
+def _plan_pull_extension(local_records,peer_records):
+    if not peer_records:
+        raise NodeError("chain_gap","peer bundle contains no records")
+    for index,record in enumerate(peer_records):
+        if record.get("chain_index")!=index:
+            raise NodeError("chain_gap","peer chain has a gap at index "+str(index))
+    if not local_records:
+        return list(peer_records),"initial",None
+    for index,record in enumerate(local_records):
+        if record.get("chain_index")!=index:
+            raise NodeError("chain_gap","local chain has a gap at index "+str(index))
+    local_head=local_records[-1]
+    limit=min(len(local_records),len(peer_records))
+    common=0
+    while (common<limit and local_records[common]["record_id"]==peer_records[common]["record_id"]
+           and local_records[common]["bundle_sha256"]==peer_records[common]["bundle_sha256"]):
+        common+=1
+    if common<limit:
+        raise NodeError("chain_gap","peer chain diverges from local chain at index "+str(common))
+    if len(peer_records)<=len(local_records):
+        if common==len(peer_records):
+            raise NodeError("duplicate_bundle","peer bundle is already in the local chain")
+        raise NodeError("chain_gap","peer chain does not extend the local chain")
+    new_records=peer_records[len(local_records):]
+    first=new_records[0]
+    if first.get("chain_index")!=local_head["chain_index"]+1:
+        raise NodeError("chain_gap","peer bundle leaves a gap after local chain index "+str(local_head["chain_index"]))
+    if (e._previous_id(first)!=e._record_id(local_head)
+        or e._previous_sha(first)!=local_head["bundle_sha256"]):
+        raise NodeError("chain_gap","peer bundle does not link to the local chain head")
+    local_ids={record["record_id"] for record in local_records}
+    if any(record["record_id"] in local_ids for record in new_records):
+        raise NodeError("chain_gap","peer bundle repeats a local record outside the shared prefix")
+    return new_records,"extended",local_head["chain_index"]
+
+def _land_peer_records(node,new_records,now=None):
+    if not new_records:
+        raise NodeError("chain_gap","no records to land")
+    evidence_dir=node["evidence_dir"]
+    if evidence_dir.is_symlink() or not evidence_dir.is_dir():
+        raise NodeError("local_chain_invalid","evidence directory missing or invalid")
+    stamp=int(now if now is not None else time.time())
+    head_path=evidence_dir/e.HEAD_NAME
+    previous_head=None
+    if head_path.is_symlink():
+        raise NodeError("local_chain_invalid","invalid evidence head path")
+    if head_path.exists() and not head_path.is_file():
+        raise NodeError("local_chain_invalid","invalid evidence head path")
+    created=[]
+    try:
+        prepared=[]
+        for record in new_records:
+            item=copy.deepcopy(record)
+            e.sign_record(item,node["signing_material"])
+            sig_error=e.verify_record_signature(item,node["public_material"])
+            if sig_error:
+                raise NodeError("local_chain_invalid","re-attested record failed verification: "+sig_error)
+            e._validate(item)
+            if (item["bundle_sha256"]!=record["bundle_sha256"]
+                or item["chain_index"]!=record["chain_index"]
+                or e._record_id(item)!=e._record_id(record)):
+                raise NodeError("local_chain_invalid","re-attested record changed identity")
+            target=evidence_dir/(e._record_id(item)+".json")
+            if target.is_symlink() or (target.exists() and not target.is_file()):
+                raise NodeError("local_chain_invalid","invalid local evidence record path")
+            if target.exists():
+                try:existing=e._load(target)
+                except ValueError:existing=None
+                if (not isinstance(existing,dict)
+                    or e._record_id(existing)!=e._record_id(item)
+                    or existing.get("bundle_sha256")!=item["bundle_sha256"]
+                    or existing.get("chain_index")!=item["chain_index"]):
+                    raise NodeError("chain_gap","local evidence record id collision")
+            prepared.append(item)
+        if head_path.exists():
+            previous_head=head_path.read_bytes()
+        for item in prepared:
+            target=evidence_dir/(e._record_id(item)+".json")
+            if target.exists():
+                continue
+            _write_node_file(target,(canonical(item)+"\n").encode("utf-8"),0o600)
+            created.append(target)
+        head_item=prepared[-1]
+        head=dict(format=e.HEAD_FORMAT,record_id=e._record_id(head_item),
+                  session_id=head_item["session_id"],bundle_sha256=head_item["bundle_sha256"],
+                  chain_index=head_item["chain_index"],updated_at=stamp)
+        _write_node_file(head_path,(canonical(head)+"\n").encode("utf-8"),0o600)
+        return prepared,head
+    except Exception:
+        for path in created:
+            try:path.unlink(missing_ok=True)
+            except OSError:pass
+        try:
+            if previous_head is not None:
+                _write_node_file(head_path,previous_head,0o600)
+            elif created and head_path.exists():
+                head_path.unlink(missing_ok=True)
+        except OSError:pass
+        raise
+
+def _list_peer_entries(peer_url,key_path,key_id,pin_file,timeout):
+    entries=[];cursor=None;seen=set();pages=0
+    while True:
+        pages+=1
+        if pages>10000:
+            raise ShareClientError("list pagination limit exceeded")
+        page=list_bundles(peer_url,key_path,key_id=key_id,page_size=DEFAULT_PAGE_SIZE,
+                          cursor=cursor,timeout=timeout,pin_file=pin_file)
+        page_entries=page.get("entries")
+        if type(page_entries) is not list:
+            raise ShareClientError("malformed list response")
+        for item in page_entries:
+            if type(item) is not dict or item.get("key_id")!=key_id:
+                raise ShareClientError("malformed list entry")
+            entries.append(dict(item))
+        if page.get("has_more"):
+            next_cursor=page.get("next_cursor")
+            if type(next_cursor) is not str or not next_cursor or next_cursor in seen:
+                raise ShareClientError("malformed list cursor")
+            seen.add(next_cursor);cursor=next_cursor
+        else:
+            break
+    return entries
+
+def node_pull(state,peer_url,peer_public_key,peer_key_id=None,version=None,pin_file=None,
+              timeout=10.0,now=None):
+    stamp=int(now if now is not None else time.time())
+    node=_load_node_state(state)
+    if not isinstance(peer_public_key,(str,Path)):
+        raise _node_refusal(node,"pull","invalid_peer_key","peer public key must be a file path",
+                            now=now,peer_url=peer_url)
+    peer_public_path=Path(peer_public_key)
+    try:
+        peer_material=load_public_material(peer_public_path)
+    except ValueError as exc:
+        raise _node_refusal(node,"pull","invalid_peer_key",str(exc),now=now,peer_url=peer_url) from exc
+    derived=peer_material["key_id"]
+    if peer_key_id is None:
+        peer_key_id=derived
+    if type(peer_key_id) is not str or not KEY_ID_RE.fullmatch(peer_key_id):
+        raise _node_refusal(node,"pull","invalid_peer_key","invalid peer key id",now=now,peer_url=peer_url)
+    if peer_key_id!=derived:
+        raise _node_refusal(node,"pull","peer_key_mismatch","peer public key does not match peer key id",
+                            now=now,peer_url=peer_url,peer_key_id=peer_key_id,
+                            evidence=dict(operation="pull",derived_peer_key_id=derived))
+    try:
+        local_records=_local_chain(node)
+    except NodeError as exc:
+        raise _node_refusal(node,"pull","local_chain_invalid",exc.detail,now=now,
+                            peer_url=peer_url,peer_key_id=peer_key_id) from exc
+    local_summary=_chain_summary(local_records)
+    try:
+        fetched=fetch_bundle_record(peer_url,node["private_key"],peer_key_id,timeout=timeout,
+                                    pin_file=pin_file,version=version)
+    except ShareClientError as exc:
+        code=("peer_unavailable" if exc.reason.startswith("network error") or exc.reason=="tls_pin_mismatch"
+              else "peer_bundle_missing" if exc.reason in ("bundle_not_found","version_not_found")
+              else "peer_refused")
+        raise _node_refusal(node,"pull",code,exc.reason,now=now,peer_url=peer_url,
+                            peer_key_id=peer_key_id,chain_index=local_summary["chain_index"],
+                            head_record_id=local_summary["head_record_id"],
+                            evidence=dict(operation="pull",local=local_summary,
+                                          peer_status=exc.status,peer_reason=exc.reason)) from exc
+    except ValueError as exc:
+        raise _node_refusal(node,"pull","peer_unavailable",str(exc),now=now,peer_url=peer_url,
+                            peer_key_id=peer_key_id,chain_index=local_summary["chain_index"],
+                            head_record_id=local_summary["head_record_id"]) from exc
+    bundle_bytes=fetched["bundle"]
+    actual_digest=sha256_hex(bundle_bytes)
+    peer_version=fetched.get("version")
+    if fetched.get("bundle_sha256")!=actual_digest or fetched.get("key_id")!=peer_key_id:
+        raise _node_refusal(node,"pull","invalid_bundle","peer bundle header mismatch",now=now,
+                            peer_url=peer_url,peer_key_id=peer_key_id,bundle_sha256=actual_digest,
+                            chain_index=local_summary["chain_index"],
+                            head_record_id=local_summary["head_record_id"],
+                            evidence=dict(operation="pull",local=local_summary,peer_version=peer_version,
+                                          peer_bundle_sha256=actual_digest,header_bundle_sha256=fetched.get("bundle_sha256")))
+    try:
+        records,checked=_verify_and_extract_peer_bundle(bundle_bytes,peer_key_id,peer_public_path,peer_material)
+    except NodeError as exc:
+        raise _node_refusal(node,"pull","invalid_bundle",exc.detail,now=now,peer_url=peer_url,
+                            peer_key_id=peer_key_id,bundle_sha256=actual_digest,
+                            chain_index=local_summary["chain_index"],
+                            head_record_id=local_summary["head_record_id"],
+                            evidence=dict(operation="pull",local=local_summary,peer_version=peer_version,
+                                          peer_bundle_sha256=actual_digest,verified=False)) from exc
+    verified=checked["verified"]
+    peer_summary=_chain_summary(records)
+    try:
+        new_records,disposition,previous_chain_index=_plan_pull_extension(local_records,records)
+    except NodeError as exc:
+        raise _node_refusal(node,"pull",exc.reason,exc.detail,now=now,peer_url=peer_url,
+                            peer_key_id=peer_key_id,bundle_sha256=actual_digest,
+                            chain_index=local_summary["chain_index"],
+                            head_record_id=local_summary["head_record_id"],
+                            evidence=dict(operation="pull",local=local_summary,peer=peer_summary,
+                                          peer_version=peer_version,peer_bundle_sha256=actual_digest)) from exc
+    try:
+        landed,new_head=_land_peer_records(node,new_records,now=stamp)
+    except (NodeError,OSError,ValueError) as exc:
+        detail=exc.detail if isinstance(exc,NodeError) else str(exc)
+        raise _node_refusal(node,"pull","local_chain_invalid",detail,now=now,peer_url=peer_url,
+                            peer_key_id=peer_key_id,bundle_sha256=actual_digest,
+                            chain_index=local_summary["chain_index"],
+                            head_record_id=local_summary["head_record_id"],
+                            evidence=dict(operation="pull",local=local_summary,peer=peer_summary,
+                                          peer_version=peer_version,peer_bundle_sha256=actual_digest)) from exc
+    landed_ids=[e._record_id(record) for record in landed]
+    event=_record_node_event(node["state"],"pull","accepted","accepted",node=node,
+                             peer_url=peer_url,peer_key_id=peer_key_id,bundle_sha256=actual_digest,
+                             chain_index=new_head["chain_index"],head_record_id=new_head["record_id"],
+                             detail="landed "+str(len(landed))+" record(s)",
+                             evidence=dict(operation="pull",disposition=disposition,
+                                           records_landed=len(landed),record_ids=landed_ids,
+                                           local_before=local_summary,peer=peer_summary,
+                                           peer_version=peer_version,peer_bundle_sha256=actual_digest,
+                                           peer_verified=True,re_attested=True,
+                                           local_key_id=node["key_id"],new_head=new_head),now=stamp)
+    return dict(format=NODE_PULL_FORMAT,ok=True,status="accepted",code="accepted",
+                state=str(node["state"].resolve()),node_id=node["node_id"],key_id=node["key_id"],
+                chain_id=node["chain_id"],peer_url=peer_url,peer_key_id=peer_key_id,
+                peer_version=peer_version,peer_bundle_sha256=actual_digest,
+                peer_bundle_size=len(bundle_bytes),peer_verified=True,
+                peer_chain_status=verified.get("chain_status"),peer_chain_length=len(records),
+                peer_signature_algorithm=verified.get("signature_algorithm"),
+                peer_signature_key_id=verified.get("key_id"),disposition=disposition,
+                records_landed=len(landed),record_ids=landed_ids,
+                previous_chain_index=previous_chain_index,chain_length=len(local_records)+len(landed),
+                chain_index=new_head["chain_index"],head_record_id=new_head["record_id"],
+                head_session_id=new_head["session_id"],head_bundle_sha256=new_head["bundle_sha256"],
+                local_signature_algorithm=patch.SIGNATURE_ALGORITHM_ED25519,
+                local_key_id=node["key_id"],re_attested=True,event=event)
+
+def node_push(state,peer_url,bundle_path=None,pin_file=None,timeout=10.0,now=None):
+    stamp=int(now if now is not None else time.time())
+    node=_load_node_state(state)
+    try:
+        local_records=_local_chain(node)
+    except NodeError as exc:
+        raise _node_refusal(node,"push","local_chain_invalid",exc.detail,now=now,
+                            peer_url=peer_url,peer_key_id=node["key_id"]) from exc
+    local_summary=_chain_summary(local_records)
+    public_bytes=node["public_material"]["public"]
+    if bundle_path is None:
+        try:
+            exported=export_local_bundle(node["state"],node["private_key"])
+        except (OSError,ValueError,p.ArchiveError) as exc:
+            raise _node_refusal(node,"push","invalid_bundle",str(exc),now=now,peer_url=peer_url,
+                                peer_key_id=node["key_id"],chain_index=local_summary["chain_index"],
+                                head_record_id=local_summary["head_record_id"],
+                                evidence=dict(operation="push",local=local_summary)) from exc
+        bundle_bytes=exported["bundle"]
+        records=local_records
+    else:
+        path=Path(bundle_path)
+        try:
+            if path.is_symlink() or not path.is_file():
+                raise ValueError("bundle file must be a regular file")
+            size=path.stat().st_size
+            if size<1 or size>MAX_BUNDLE_BYTES:
+                raise ValueError("bundle file size invalid")
+            bundle_bytes=path.read_bytes()
+        except (OSError,ValueError) as exc:
+            raise _node_refusal(node,"push","invalid_bundle",str(exc),now=now,peer_url=peer_url,
+                                peer_key_id=node["key_id"],
+                                evidence=dict(operation="push",bundle_path=str(path))) from exc
+        try:
+            checked=verify_bundle_for_key(bundle_bytes,node["key_id"],public_bytes)
+            records=_extract_records_from_verified_bundle(bundle_bytes,node["key_id"],node["public_material"])
+            verified=checked["verified"];head=records[-1]
+            if (verified.get("record_id")!=e._record_id(head)
+                or verified.get("bundle_sha256")!=head["bundle_sha256"]
+                or verified.get("chain_index")!=head["chain_index"]):
+                raise NodeError("invalid_bundle","bundle head mismatch")
+        except NodeError as exc:
+            raise _node_refusal(node,"push","invalid_bundle",exc.detail,now=now,peer_url=peer_url,
+                                peer_key_id=node["key_id"],bundle_sha256=sha256_hex(bundle_bytes),
+                                evidence=dict(operation="push",bundle_path=str(path),
+                                              verified=False)) from exc
+        except (ValueError,OSError,TypeError) as exc:
+            raise _node_refusal(node,"push","invalid_bundle",str(exc),now=now,peer_url=peer_url,
+                                peer_key_id=node["key_id"],bundle_sha256=sha256_hex(bundle_bytes),
+                                evidence=dict(operation="push",bundle_path=str(path),
+                                              verified=False)) from exc
+    if not records:
+        raise _node_refusal(node,"push","invalid_bundle","bundle contains no records",now=now,
+                            peer_url=peer_url,peer_key_id=node["key_id"],
+                            evidence=dict(operation="push",local=local_summary))
+    bundle_head=records[-1]
+    digest=sha256_hex(bundle_bytes)
+    bundle_size=len(bundle_bytes)
+    bundle_summary=_chain_summary(records)
+    try:
+        entries=_list_peer_entries(peer_url,node["private_key"],node["key_id"],pin_file,timeout)
+    except ShareClientError as exc:
+        code=("peer_unavailable" if exc.reason.startswith("network error") or exc.reason=="tls_pin_mismatch"
+              else "peer_refused")
+        raise _node_refusal(node,"push",code,exc.reason,now=now,peer_url=peer_url,
+                            peer_key_id=node["key_id"],bundle_sha256=digest,
+                            chain_index=bundle_head["chain_index"],
+                            head_record_id=e._record_id(bundle_head),
+                            evidence=dict(operation="push",local=bundle_summary,
+                                          peer_status=exc.status,peer_reason=exc.reason)) from exc
+    except ValueError as exc:
+        raise _node_refusal(node,"push","peer_unavailable",str(exc),now=now,peer_url=peer_url,
+                            peer_key_id=node["key_id"],bundle_sha256=digest,
+                            chain_index=bundle_head["chain_index"],
+                            head_record_id=e._record_id(bundle_head)) from exc
+    for entry in entries:
+        if entry.get("bundle_sha256")==digest:
+            version=entry.get("version")
+            raise _node_refusal(node,"push","duplicate_bundle",
+                                "peer already holds this bundle at version "+str(version),now=now,
+                                peer_url=peer_url,peer_key_id=node["key_id"],bundle_sha256=digest,
+                                chain_index=bundle_head["chain_index"],
+                                head_record_id=e._record_id(bundle_head),
+                                evidence=dict(operation="push",local=bundle_summary,
+                                              duplicate_reason="digest",duplicate_version=version,
+                                              peer_bundle_sha256=digest))
+    if entries:
+        latest=max(entries,key=lambda item:item.get("version") if type(item.get("version")) is int else 0)
+        latest_version=latest.get("version")
+        if type(latest_version) is not int:
+            raise _node_refusal(node,"push","peer_refused","malformed peer list entry",now=now,
+                                peer_url=peer_url,peer_key_id=node["key_id"],bundle_sha256=digest,
+                                chain_index=bundle_head["chain_index"],
+                                head_record_id=e._record_id(bundle_head),
+                                evidence=dict(operation="push",local=bundle_summary))
+        try:
+            peer_fetched=fetch_bundle_record(peer_url,node["private_key"],node["key_id"],
+                                             timeout=timeout,pin_file=pin_file,version=latest_version)
+        except ShareClientError as exc:
+            if exc.reason not in ("bundle_not_found","version_not_found"):
+                code=("peer_unavailable" if exc.reason.startswith("network error") or exc.reason=="tls_pin_mismatch"
+                      else "peer_refused")
+                raise _node_refusal(node,"push",code,exc.reason,now=now,peer_url=peer_url,
+                                    peer_key_id=node["key_id"],bundle_sha256=digest,
+                                    chain_index=bundle_head["chain_index"],
+                                    head_record_id=e._record_id(bundle_head),
+                                    evidence=dict(operation="push",local=bundle_summary,
+                                                  peer_version=latest_version,peer_reason=exc.reason)) from exc
+            peer_fetched=None
+        if peer_fetched is not None:
+            peer_bytes=peer_fetched["bundle"]
+            duplicate=None
+            if sha256_hex(peer_bytes)==digest:
+                duplicate="digest"
+            else:
+                try:
+                    peer_checked=verify_bundle_for_key(peer_bytes,node["key_id"],public_bytes)
+                    peer_records=_extract_records_from_verified_bundle(peer_bytes,node["key_id"],
+                                                                        node["public_material"])
+                    peer_head=peer_records[-1]
+                    peer_verified=peer_checked["verified"]
+                    if (peer_verified.get("record_id")==e._record_id(peer_head)
+                        and peer_verified.get("bundle_sha256")==peer_head["bundle_sha256"]
+                        and peer_verified.get("chain_index")==peer_head["chain_index"]):
+                        if any(e._record_id(record)==e._record_id(bundle_head)
+                               and record["bundle_sha256"]==bundle_head["bundle_sha256"]
+                               for record in peer_records):
+                            duplicate="chain_head"
+                except (ValueError,NodeError,OSError,TypeError):
+                    duplicate=None
+            if duplicate is not None:
+                raise _node_refusal(node,"push","duplicate_bundle",
+                                    "peer already holds this chain at version "+str(latest_version),now=now,
+                                    peer_url=peer_url,peer_key_id=node["key_id"],bundle_sha256=digest,
+                                    chain_index=bundle_head["chain_index"],
+                                    head_record_id=e._record_id(bundle_head),
+                                    evidence=dict(operation="push",local=bundle_summary,
+                                                  duplicate_reason=duplicate,
+                                                  duplicate_version=latest_version,
+                                                  peer_head_record_id=e._record_id(peer_head) if "peer_head" in locals() else None,
+                                                  peer_bundle_sha256=sha256_hex(peer_bytes)))
+    try:
+        published=publish_bundle(peer_url,node["private_key"],bundle_bytes,
+                                 timeout=timeout,pin_file=pin_file)
+    except ShareClientError as exc:
+        code=("invalid_bundle" if exc.reason=="invalid_evidence_chain"
+              else "peer_unavailable" if exc.reason.startswith("network error") or exc.reason=="tls_pin_mismatch"
+              else "peer_refused")
+        detail=exc.reason
+        if isinstance(exc.response,dict) and exc.response.get("detail"):
+            detail=exc.reason+": "+str(exc.response["detail"])
+        raise _node_refusal(node,"push",code,detail,now=now,peer_url=peer_url,
+                            peer_key_id=node["key_id"],bundle_sha256=digest,
+                            chain_index=bundle_head["chain_index"],
+                            head_record_id=e._record_id(bundle_head),
+                            evidence=dict(operation="push",local=bundle_summary,
+                                          peer_status=exc.status,peer_reason=exc.reason)) from exc
+    except ValueError as exc:
+        raise _node_refusal(node,"push","peer_unavailable",str(exc),now=now,peer_url=peer_url,
+                            peer_key_id=node["key_id"],bundle_sha256=digest,
+                            chain_index=bundle_head["chain_index"],
+                            head_record_id=e._record_id(bundle_head)) from exc
+    if (type(published) is not dict or published.get("key_id")!=node["key_id"]
+        or published.get("bundle_sha256")!=digest):
+        raise _node_refusal(node,"push","peer_refused","peer accepted an unexpected bundle",now=now,
+                            peer_url=peer_url,peer_key_id=node["key_id"],bundle_sha256=digest,
+                            chain_index=bundle_head["chain_index"],
+                            head_record_id=e._record_id(bundle_head),
+                            evidence=dict(operation="push",local=bundle_summary,
+                                          peer_response=published))
+    version=published.get("version")
+    event=_record_node_event(node["state"],"push","accepted","accepted",node=node,
+                             peer_url=peer_url,peer_key_id=node["key_id"],bundle_sha256=digest,
+                             chain_index=bundle_head["chain_index"],
+                             head_record_id=e._record_id(bundle_head),
+                             detail="pushed bundle version "+str(version),
+                             evidence=dict(operation="push",version=version,bundle_sha256=digest,
+                                           bundle_size=bundle_size,local=bundle_summary,
+                                           peer_key_id=node["key_id"],peer_version=version,
+                                           peer_bundle_sha256=published.get("bundle_sha256"),
+                                           local_key_id=node["key_id"]),now=stamp)
+    return dict(format=NODE_PUSH_FORMAT,ok=True,status="accepted",code="accepted",
+                state=str(node["state"].resolve()),node_id=node["node_id"],key_id=node["key_id"],
+                chain_id=node["chain_id"],peer_url=peer_url,bundle_sha256=digest,
+                bundle_size=bundle_size,head_record_id=e._record_id(bundle_head),
+                head_bundle_sha256=bundle_head["bundle_sha256"],
+                chain_index=bundle_head["chain_index"],record_count=len(records),
+                local_verified=True,signature_algorithm=patch.SIGNATURE_ALGORITHM_ED25519,
+                peer_key_id=node["key_id"],peer_version=version,
+                peer_bundle_sha256=published.get("bundle_sha256"),
+                peer_status=published.get("status"),event=event)
 
 class ReplayStore:
     """Locked persistent replay cache for nonces and request timestamps."""
@@ -1554,6 +2380,11 @@ def _handler_class():
                     raise _Refused(401,"invalid_signature")
                 if not share.use_nonce(key_id,nonce,timestamp,now):
                     raise _Refused(409,"replayed_nonce")
+                if event in ("fetch","list"):
+                    try:
+                        share.sync_node_bundle()
+                    except Exception:
+                        pass
                 if event=="publish":
                     try:
                         checked=verify_bundle_for_key(body,key_id,public)
@@ -1816,6 +2647,7 @@ class ShareServer:
         self.replay=ReplayStore(self.data_dir,self.timestamp_window,self._now_fn)
         self.bundle_store=BundleStore(self.bundle_dir)
         self._audit_lock=threading.Lock()
+        self._sync_lock=threading.Lock()
         self.tls_active=tls_active
         self.tls_cert=tls_cert_path
         self.tls_key=tls_key_path
@@ -1940,6 +2772,46 @@ class ShareServer:
     def migrate_legacy_store(self):
         return self.bundle_store.migrate_legacy()
 
+    def sync_node_bundle(self):
+        """Keep this node's own latest chain published in its local bundle store."""
+        node_path=self.data_dir/NODE_NAME
+        if not node_path.exists() or node_path.is_symlink() or not node_path.is_file():
+            return None
+        with self._sync_lock:
+            try:
+                node=_load_node_state(self.data_dir)
+                if node["key_id"] not in self.allowed_keys:
+                    return None
+                records=_local_chain(node)
+                if not records:
+                    return None
+                exported=export_local_bundle(self.data_dir,node["private_key"])
+                bundle_bytes=exported["bundle"]
+                digest=sha256_hex(bundle_bytes)
+                head=records[-1]
+                entries=[item for item in self.bundle_store.list_entries()
+                         if item.get("key_id")==node["key_id"]]
+                if entries:
+                    latest=max(entries,key=lambda item:item.get("version",0))
+                    if latest.get("bundle_sha256")==digest:
+                        return dict(key_id=node["key_id"],version=latest.get("version"),action="unchanged")
+                    try:
+                        stored,_meta=self.bundle_store.load(node["key_id"],latest.get("version"))
+                        checked=verify_bundle_for_key(stored,node["key_id"],node["public_material"]["public"])
+                        verified=checked.get("verified",{})
+                        if (verified.get("record_id")==e._record_id(head)
+                            and verified.get("bundle_sha256")==head["bundle_sha256"]
+                            and verified.get("chain_index")==head["chain_index"]):
+                            return dict(key_id=node["key_id"],version=latest.get("version"),action="unchanged")
+                    except (OSError,ValueError,TypeError):
+                        pass
+                meta=self.bundle_store.publish(node["key_id"],bundle_bytes,
+                                               patch.SIGNATURE_ALGORITHM_ED25519,int(self.now()))
+                return dict(key_id=node["key_id"],version=meta["version"],action="published",
+                            bundle_sha256=meta["bundle_sha256"])
+            except (OSError,ValueError,NodeError,p.ArchiveError,TypeError,_Refused):
+                return None
+
     def start(self):
         if self._thread is not None:
             raise ValueError("server already started")
@@ -1975,6 +2847,13 @@ def _server_info(server):
                 tls=server.tls_active,server_public_key_sha256=server.tls_fingerprint,
                 replay_path=str(server.replay_path.resolve()))
 
+def _node_refused_payload(command,exc):
+    payload=dict(format=NODE_REFUSED_FORMAT,ok=False,status="refused",command=command,
+                 code=exc.reason,reason=exc.reason,detail=exc.detail)
+    if getattr(exc,"evidence",None) is not None:
+        payload["evidence"]=exc.evidence
+    return payload
+
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="cmd",required=True)
@@ -2008,7 +2887,70 @@ def main(argv=None):
                         help="Seconds between fetch retries; default 0.5")
     client.add_argument("--retry-timeout",type=float,default=DEFAULT_RETRY_TIMEOUT,
                         help="Total seconds allowed for fetch retries; default 5")
+    setup_cmd=sub.add_parser("node-setup",aliases=["setup-node"],
+                             help="Create a node state directory, Ed25519 key pair at mode 0600, strict config and join record")
+    setup_cmd.add_argument("--state",type=Path,required=True,help="New node state directory")
+    setup_cmd.add_argument("--node-id",help="Node id; default node-<key id prefix>")
+    setup_cmd.add_argument("--chain-id",default="primary",
+                           help="Existing chain id this node continues; default primary")
+    pull_cmd=sub.add_parser("node-pull",aliases=["pull"],
+                            help="Fetch a signed peer bundle, verify it with the peer public key, and extend the local chain without a gap")
+    pull_cmd.add_argument("--state",type=Path,required=True,help="Local node state directory")
+    pull_cmd.add_argument("--peer-url",required=True,help="Peer endpoint base URL, for example http://127.0.0.1:8765")
+    pull_cmd.add_argument("--peer-public-key",required=True,help="Peer Ed25519 public key file")
+    pull_cmd.add_argument("--peer-key-id",help="Peer key id; default derived from the peer public key")
+    pull_cmd.add_argument("--version",type=int,help="Explicit peer bundle version; default newest")
+    pull_cmd.add_argument("--pin-file",type=Path,metavar="PATH",
+                          help="JSON config file with server_public_key_sha256; required for https")
+    pull_cmd.add_argument("--timeout",type=float,default=10.0,help="HTTP timeout in seconds; default 10")
+    push_cmd=sub.add_parser("node-push",aliases=["push"],
+                            help="Verify and push a signed evidence bundle to a peer; refuse invalid bundles and duplicates")
+    push_cmd.add_argument("--state",type=Path,required=True,help="Local node state directory")
+    push_cmd.add_argument("--peer-url",required=True,help="Peer endpoint base URL, for example http://127.0.0.1:8765")
+    push_cmd.add_argument("--bundle",type=Path,help="Bundle ZIP file to push; default export the local node chain")
+    push_cmd.add_argument("--pin-file",type=Path,metavar="PATH",
+                          help="JSON config file with server_public_key_sha256; required for https")
+    push_cmd.add_argument("--timeout",type=float,default=10.0,help="HTTP timeout in seconds; default 10")
     args=parser.parse_args(argv)
+    if args.cmd in ("node-setup","setup-node"):
+        try:
+            result=setup_node(args.state,node_id=args.node_id,chain_id=args.chain_id)
+        except NodeError as exc:
+            print("NODE_REFUSED "+canonical(_node_refused_payload("node-setup",exc)),flush=True)
+            return 2
+        except (OSError,ValueError) as exc:
+            error=NodeError("node_error",str(exc))
+            print("NODE_REFUSED "+canonical(_node_refused_payload("node-setup",error)),flush=True)
+            return 2
+        print("NODE_SETUP "+canonical(result),flush=True)
+        return 0
+    if args.cmd in ("node-pull","pull"):
+        try:
+            result=node_pull(args.state,args.peer_url,args.peer_public_key,
+                             peer_key_id=args.peer_key_id,version=args.version,
+                             pin_file=args.pin_file,timeout=args.timeout)
+        except NodeError as exc:
+            print("NODE_REFUSED "+canonical(_node_refused_payload("node-pull",exc)),flush=True)
+            return 2
+        except (OSError,ValueError) as exc:
+            error=NodeError("node_error",str(exc))
+            print("NODE_REFUSED "+canonical(_node_refused_payload("node-pull",error)),flush=True)
+            return 2
+        print("NODE_PULL "+canonical(result),flush=True)
+        return 0
+    if args.cmd in ("node-push","push"):
+        try:
+            result=node_push(args.state,args.peer_url,bundle_path=args.bundle,
+                             pin_file=args.pin_file,timeout=args.timeout)
+        except NodeError as exc:
+            print("NODE_REFUSED "+canonical(_node_refused_payload("node-push",exc)),flush=True)
+            return 2
+        except (OSError,ValueError) as exc:
+            error=NodeError("node_error",str(exc))
+            print("NODE_REFUSED "+canonical(_node_refused_payload("node-push",error)),flush=True)
+            return 2
+        print("NODE_PUSH "+canonical(result),flush=True)
+        return 0
     if args.cmd=="serve":
         try:
             server=ShareServer(host=args.host,port=args.port,

@@ -15,6 +15,7 @@ Status: local review branch only. No push, merge to `main`, deployment, activati
 - `BundleStore` implements single-version delete, history pruning, pagination, and legacy migration with behavior tests in `test_selfdev_evidence_share99.BundleStoreCapabilityTests`: `delete(key_id, version=N)`/`delete_version` removes one version and leaves other versions readable; `prune(keep=..., older_than=..., referenced=...)` keeps the newest version, removes older versions by count or age, and refuses the whole prune if a candidate version is referenced by an evidence chain; `list(page_size=..., cursor=...)` uses a snapshot cursor sorted by `(key_id, version)` so a full walk visits each existing entry once and changes between pages do not repeat or drop existing entries; `migrate_legacy()`/`migrate()` moves legacy `<key-id>.bundle` files to version 1, preserves bytes and signatures, and refuses half-migrated state.
 - The signed HTTP endpoint exposes the same store operations over signed routes: `DELETE /bundle/<key-id>?version=N` deletes one version and keeps the rest; paginated `GET /list?key_id=...&page_size=N&cursor=...` returns a page, `has_more`, and `next_cursor` while no-query `GET /list` keeps the old unpaginated response; `POST /prune` takes a JSON body (`seth-evidence-share-prune-request-v1`) and `POST /migrate` takes a JSON body (`seth-evidence-share-migrate-request-v1`). All four routes keep Ed25519 request signing, allowed-key checks, timestamp checks, nonce replay defence, and TLS pin handling. Route refusal codes are `invalid_cursor` (400), `prune_referenced_version` (409), `half_migrated_store` (409), `migration_refused` (409), `malformed_prune_request`/`malformed_migrate_request` (400), `delete_forbidden` (403), and `version_not_found` (404), each with `detail`. Destructive routes record a structured `evidence` object on accepted and refused audit entries. Client helpers are `delete_bundle(..., version=N)`, `delete_bundle_version`, `list_bundles(..., key_id=, page_size=, cursor=)`, `prune_bundles`, and `migrate_bundles`.
 - Route tests in `test_selfdev_evidence_share99.EvidenceShareTests` cover a valid signed request for each route, unsigned and replayed refusal for every route, referenced-version prune refusal, half-migrated prune and migration refusal, wrong cursor refusal, and all four routes on a pinned TLS server. Network capability tests in `BundleStoreRouteCapabilityTests` exercise each route through loopback HTTP.
+- Node commands in `selfdev_evidence_share99.py` add `node-setup` (alias `setup-node`), `node-pull` (alias `pull`) and `node-push` (alias `push`). `setup_node` creates a node state directory at mode `0700` with `node.json`, `config.json`, `join.json`, `node.key`, `node.pub`, `.naroth-signing-policy.json` and `node-events.jsonl` at mode `0600`, an `evidence/` directory at mode `0700`, a node id, an Ed25519 key pair, strict signing config, and a join record naming the continued chain (`existing_chain` and `continues_chain`). Node tests in `test_selfdev_evidence_share99.NodeShareTests` cover setup file modes and fields, valid pull landing, tampered pull refusal, chain gap refusal, duplicate and invalid push refusal, shared chain extension across two nodes, and CLI output. Pull verifies the peer bundle with the peer public key before writing, then requires the peer chain to extend the local chain without a gap; a duplicate is refused with `duplicate_bundle`, a divergence or gap with `chain_gap`, and bad verification with `invalid_bundle`. Landed records keep their `record_id`, `bundle_sha256`, `chain_index` and previous links and are re-signed with the local node key so local single-key verification and `/publish` stay valid. Accepted and refused pulls and pushes append `seth-node-event-v1` evidence lines to `node-events.jsonl`. Push verifies the local bundle with the local public key, checks the peer's stored entries and latest verified chain for the local key id, and refuses an already-held bundle with `duplicate_bundle` before upload. A `ShareServer` whose `data_dir` is a node state publishes the node's latest local chain under its own key id before signed `fetch` and `list` requests.
 - `naroth/selfdev_queue100.py` stores `work-queue.json` in the state directory. Seed entries cover live Docker run, single-version delete, history pruning, old-store migration, listing pagination, and non-loopback live TLS. Entries have id, title, target, impact, risk, evidence needed, capability check, and state (`open`, `active`, `attempted`, `done`, `blocked`).
 - Every seed entry has a capability check command. A check may be a command string, an argument list, or an object with `command`/`argv`/`test`, `timeout` (default 30 seconds, maximum 300), `expect_exit` (default 0), and `cwd` (`repo`, `source`, or `state`). `source` resolves to the configured repo's `naroth/` directory when present. Checks run without a shell with a minimal environment and their exit code decides pass or fail. The `old-store-migration`, `history-pruning`, `listing-pagination`, and `single-version-delete` checks run both `test_selfdev_evidence_share99.BundleStoreCapabilityTests.<methods>` and `test_selfdev_evidence_share99.BundleStoreRouteCapabilityTests.<route-method>` in `source`, so each check covers the local API and the signed network path. The Docker check is a Docker presence check; the non-loopback check requires `naroth/docs/live-non-loopback-tls-evidence.json` with format `seth-live-tls-evidence-v1`, `verified=true`, and `loopback=false`.
 - A completed cycle moves an entry to `done` when its capability check passes. A cycle that returns `no_reproduced_public_defect` or `no_defect_in_approved_probes` moves the entry to `attempted` when the capability check fails. A failed, missing, timed-out, or erroring check always moves the entry to `attempted`. The entry keeps its evidence reference and records `capability_check_result` (`passed`, `status`, `exit_code`, `output`, `command`, `checked_at`), `capability_output`, and `capability_passed`. The run log includes the same capability result.
@@ -41,9 +42,120 @@ Status: local review branch only. No push, merge to `main`, deployment, activati
 - Route proof `migrate`: `POST /migrate` returned `status=migrated`, `route=migrate`, `migrated_count=1`, key `3097e2dee2cb4a34b53840cdb705aed71067c36f68db0e0f559c3f3fa043315f`, `legacy_remaining=[]`, fetched bytes equal to the legacy bundle, and `signature_status=valid` with `signature_algorithm=ed25519`. Repeating migrate with legacy and versioned layouts both present returned `status_code=409`, `reason=half_migrated_store`, `detail=half-migrated bundle store ... legacy and versioned layouts both exist`.
 - Queue capability checks run directly through `run_capability_check` on the four store entries all passed: `old-store-migration` ran 3 tests in 0.302s `OK`; `single-version-delete` ran 2 tests in 0.452s `OK`; `history-pruning` ran 3 tests in 0.565s `OK`; `listing-pagination` ran 3 tests in 0.521s `OK`. Each command included the local `BundleStoreCapabilityTests` and the route `BundleStoreRouteCapabilityTests` test.
 
+## Node setup and shared chain (ThinkPad)
+
+`selfdev_evidence_share99.py` node commands share one evidence chain between two nodes over the signed loopback routes. Node state layout:
+
+- state directory: mode `0700`
+- `node.json`, `config.json`, `join.json`, `node.key`, `node.pub`, `.naroth-signing-policy.json`, `node-events.jsonl`: mode `0600`
+- `evidence/`: mode `0700`
+- `node.key` is the Ed25519 private key and `node.pub` is its public key; never copy `node.key` to another machine.
+- `config.json` sets `signing_policy=strict`, `require_signed=true`, `require_peer_signature=true`, `key_algorithm=ed25519`, `key_mode=0600`.
+- `join.json` names the existing chain with `chain_id`, `existing_chain` and `continues_chain`.
+
+CLI results: success prints `NODE_SETUP`, `NODE_PULL` or `NODE_PUSH` followed by one JSON line (exit `0`). Refusal prints `NODE_REFUSED` with `format=seth-node-refused-v1`, `ok=false`, `status=refused`, `command`, `code`, `reason`, `detail` and the recorded event evidence (exit `2`). Refusal codes include `node_state_exists`, `invalid_node_state`, `invalid_node_key_mode`, `invalid_bundle`, `duplicate_bundle`, `chain_gap`, `local_chain_invalid`, `peer_key_mismatch`, `peer_unavailable`, `peer_bundle_missing`, `peer_refused`, `invalid_peer_key`, `invalid_chain_id` and `invalid_node_id`. Every accepted and refused pull or push appends one `seth-node-event-v1` line to `node-events.jsonl` with event, decision, code, peer URL/key id, bundle digest, chain index, head record id, detail and structured `evidence`.
+
+Pull verifies every fetched bundle with the peer public key (`verify_peer_bundle`, record signatures and chain links) before anything is written. It then compares the peer chain with the local chain by `(record_id, bundle_sha256, chain_index)`: an empty local chain lands the whole peer chain; a peer chain equal to or a prefix of the local chain is refused with `duplicate_bundle`; divergence, a missing link or a gap is refused with `chain_gap`; verification failure is refused with `invalid_bundle`. Landed records are re-signed with the local node key while keeping `record_id`, `bundle_sha256`, `chain_index`, previous links and all evidence content unchanged, because `bundle_sha256` excludes `key_id` and the signature fields. Both nodes therefore keep one shared logical chain with identical record ids, digests and indexes, while each local copy verifies with its own single node key. Push verifies the local bundle with the local public key, lists the peer's stored entries for the local key id and checks the peer's latest verified chain for that key id; an already-held bundle is refused with `duplicate_bundle` without a new version, and an invalid or tampered bundle is refused with `invalid_bundle` and never uploaded. A `ShareServer` with a node state as `data_dir` publishes the node's latest local chain under its own key id before signed `fetch` and `list` requests, so a peer can pull it directly.
+
+### Real two-node proof (one machine, loopback)
+
+The proof used two real node state directories `/tmp/naroth-node-proof-vmi0yn9b/server-node` and `/tmp/naroth-node-proof-vmi0yn9b/thinkpad-node`, two generated Ed25519 keys, two loopback `ShareServer` instances (`http://127.0.0.1:42841` and `http://127.0.0.1:37043`), and the real `node-setup`, `node-pull` and `node-push` CLI commands. Real output excerpts:
+
+- `node-setup --node-id server-a --chain-id naroth-shared`: `NODE_SETUP` `status=ready`, `key_id=cbed66d80d38a39a7f31c7f5cecb3a6da6f52e934e4e8f1a1a01b9bed4e7ec3c`, `signing_policy=strict`, `require_signed=true`, `join.existing_chain=naroth-shared`, `join.continues_chain=naroth-shared`, all seven files `0600`, state `0700`, evidence dir `0700`.
+- `node-setup --node-id thinkpad-b --chain-id naroth-shared`: `NODE_SETUP` `status=ready`, `key_id=38975159b69f9a17684261d8108023c7fa459743bbbe1177274ccbeca8ea44aa`, same strict config, join chain and file modes.
+- Server node record `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` written with the node key: `chain_index=0`, `bundle_sha256=ad9e5cb91fe82e8e02b6964d20243c3330bcfcabfc09bb922543ebd2a4c11d4e`.
+- ThinkPad `node-pull` from the server node: `NODE_PULL` `code=accepted`, `status=accepted`, `disposition=initial`, `records_landed=1`, `chain_index=0`, `head_record_id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`, `peer_verified=true`, `peer_signature_algorithm=ed25519`, `peer_key_id=cbed...ec3c`, `local_key_id=3897...44aa`, `re_attested=true`.
+- ThinkPad record `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`: `chain_index=1`, `previous_record_id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`, `bundle_sha256=f84e2e2d0b51fa2322be34035b4f09797b0e2af6ae0aafb6332b0a0c73092f9a`.
+- ThinkPad `node-push` to the server node: `NODE_PUSH` `code=accepted`, `bundle_sha256=aa747a3b6ee07b4f8d88d93901859da101bf080bb870f8c3ce7e50bf01a4949f`, `bundle_size=2128`, `peer_version=1`, `head_record_id=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`, `chain_index=1`, `local_verified=true`.
+- Server node `node-pull` of the pushed ThinkPad bundle: `NODE_PULL` `code=accepted`, `disposition=extended`, `records_landed=1`, `previous_chain_index=0`, `chain_index=1`, `head_record_id=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`, `peer_verified=true`, `re_attested=true`.
+- Duplicate ThinkPad `node-push` refused: exit `2`, `NODE_REFUSED` `format=seth-node-refused-v1`, `ok=false`, `status=refused`, `command=node-push`, `code=duplicate_bundle`, `detail="peer already holds this chain at version 1"`, `evidence.duplicate_reason=chain_head`, `evidence.duplicate_version=1`; no new version stored.
+- Tampered ThinkPad bundle published directly into the second node's store at version `1` with SHA-256 `3364d839c03144adfd16d58b4ed74f0aea82de8e494f9ddbc69976cbdf5833a5`, then `node-pull --version 1` refused: exit `2`, `NODE_REFUSED` `code=invalid_bundle`, `detail="peer bundle verification failed: peer chain verification failed: invalid archive entry: records/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json"`, event evidence `verified=false`, `peer_bundle_sha256=3364...33a5`; no record landed.
+- Shared chain check: both nodes had `length=2`, `chain_index=1`, `head_record_id=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`, `head_bundle_sha256=f84e2e2d0b51fa2322be34035b4f09797b0e2af6ae0aafb6332b0a0c73092f9a`, `record_order=[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb]`, `same_chain=true`, with different local `key_id` values per node.
+- Recorded refusal events: `server-a` `node-events.jsonl` has pull `invalid_bundle` with `bundle_sha256=3364...33a5`; `thinkpad-b` `node-events.jsonl` has push `duplicate_bundle` with `duplicate_reason=chain_head` and `duplicate_version=1`.
+- `NODE_PROOF_RESULT`: `{"chain_length":2,"duplicate_refused":"duplicate_bundle","ok":true,"pull_initial":"accepted","pull_shared":"accepted","push":"accepted","same_chain":true,"tampered_refused":"invalid_bundle"}`.
+
+### Exact ThinkPad two-machine steps
+
+Prerequisite: both machines have this branch checked out and use Python 3 only. No key material is committed. The server node must have existing signed evidence records in its node state `evidence/` directory (for example from signed development cycles using that node state as `--state` and its `node.key` as the review key). For a quick bootstrap after setup, write one signed record with the node state and node key using `selfdev_evidence97.write_bundle(state, report, key_path=state/"node.key", require_signed=True)` with a new 32-hex session id and valid baseline/candidate commit ids.
+
+On the server machine:
+
+```sh
+# 1. Create the server node state (new path; refuses an existing path).
+cd ~/naroth/naroth
+python3 -B selfdev_evidence_share99.py node-setup \
+  --state ~/naroth-nodes/server-node --node-id server-a --chain-id naroth-shared
+# Ensure ~/naroth-nodes/server-node/evidence contains the signed chain and head.json.
+```
+
+On the ThinkPad:
+
+```sh
+# 2. Create the ThinkPad node state that continues the same chain id.
+cd ~/naroth/naroth
+python3 -B selfdev_evidence_share99.py node-setup \
+  --state ~/naroth-nodes/thinkpad-node --node-id thinkpad-b --chain-id naroth-shared
+```
+
+Exchange public keys only. Copy `thinkpad-node/node.pub` to the server as `~/naroth-nodes/thinkpad-node.pub`, and copy `server-node/node.pub` to the ThinkPad as `~/naroth-nodes/server-node.pub`. Keep both files mode `0600` and regular files. Do not copy `node.key`.
+
+On the server machine, start the signed loopback endpoint and keep it running:
+
+```sh
+cd ~/naroth/naroth
+python3 -B selfdev_evidence_share99.py serve \
+  --host 127.0.0.1 --port 8765 \
+  --allowed-public-key ~/naroth-nodes/server-node/node.pub \
+  --allowed-public-key ~/naroth-nodes/thinkpad-node.pub \
+  --data-dir ~/naroth-nodes/server-node
+```
+
+On the ThinkPad, forward the server loopback port over SSH and keep the tunnel running:
+
+```sh
+ssh -N -L 8765:127.0.0.1:8765 <user>@<server>
+```
+
+All share URLs on the ThinkPad are `http://127.0.0.1:8765`; no non-loopback bind is used. Then, on the ThinkPad:
+
+```sh
+cd ~/naroth/naroth
+# 3. Pull and verify the server chain before landing it.
+python3 -B selfdev_evidence_share99.py node-pull \
+  --state ~/naroth-nodes/thinkpad-node \
+  --peer-url http://127.0.0.1:8765 \
+  --peer-public-key ~/naroth-nodes/server-node.pub
+# 4. Develop on the ThinkPad, write signed evidence with
+#    ~/naroth-nodes/thinkpad-node as state and node.key as review key, then push:
+python3 -B selfdev_evidence_share99.py node-push \
+  --state ~/naroth-nodes/thinkpad-node \
+  --peer-url http://127.0.0.1:8765
+```
+
+The push stores the ThinkPad bundle under the ThinkPad key id on the server endpoint. On the server machine, land it from that signed loopback endpoint:
+
+```sh
+cd ~/naroth/naroth
+python3 -B selfdev_evidence_share99.py node-pull \
+  --state ~/naroth-nodes/server-node \
+  --peer-url http://127.0.0.1:8765 \
+  --peer-public-key ~/naroth-nodes/thinkpad-node.pub
+```
+
+Verify each node's head with its own public key (repeat with the other node path):
+
+```sh
+head="$(python3 -B -c 'import json,os; print(json.load(open(os.path.expanduser("~/naroth-nodes/server-node/evidence/head.json")))["record_id"])')"
+python3 -B selfdev_evidence97.py verify \
+  --bundle ~/naroth-nodes/server-node/evidence/$head.json \
+  --public-key ~/naroth-nodes/server-node/node.pub --require-signed
+```
+
+Expected: each successful command prints `NODE_PULL` or `NODE_PUSH` with `status=accepted` and exit `0`. A repeated pull of the same chain or repeated push of an already-held chain is refused with `NODE_REFUSED` `code=duplicate_bundle` and exit `2`; a diverging or gapped peer chain is refused with `chain_gap`; a tampered or invalid bundle is refused with `invalid_bundle`. Refusals are recorded in `<node>/node-events.jsonl`. Both nodes then have the same record ids, bundle digests and chain indexes with local Ed25519 re-attestation. If the SSH tunnel is not acceptable, `serve` also supports non-loopback TLS with `--host`, `--tls-cert`, `--tls-key` and `--allow-non-loopback`, and clients use `--pin-file`; that live non-loopback path is not exercised by this task.
+
 ## What is unverified
 
-- No real two-machine transfer or revocation test was run. Tests use temporary local directories on loopback.
+- No two-physical-machine transfer, SSH tunnel, or revocation test was run. The node proof used two real node state directories, two generated Ed25519 keys, two loopback servers, and the real CLI pull/push commands on one machine; tests use temporary local directories on loopback.
 - Non-loopback live TLS binding was not exercised; tests use loopback and temporary certificates.
 - TLS pin checks cover the SPKI pin only, not hostname, expiry, or CA chain validation.
 - Docker is not installed in this environment (`docker: command not found`). The live container self-development cycle and the live container cannot-read-outside-mount check are unverified; the check is skipped with a clear reason. Docker preflight, fallback selection, descriptor handoff, and command construction were verified with mocked runners and unit tests only.

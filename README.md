@@ -150,6 +150,19 @@ python3 -B selfdev_evidence_share99.py client --state <state-A> --key <alice.key
 
 If the peer has not published its bundle yet, the client retries the fetch with fresh signed requests. `--retry-attempts` defaults to 4, `--retry-delay` to 0.5 seconds, and `--retry-timeout` to 5 seconds total. It then fails with a clear `peer bundle not published after ...` error. It prints one `EVIDENCE_SHARE` JSON result line with `peer_version`, `peer_chain_status`, `peer_verified`, and `fetch_attempts`. The module also has signed helpers `fetch_bundle(..., version=N)`, `list_bundles`, and `delete_bundle`.
 
+### Node setup and shared chain
+
+`naroth/selfdev_evidence_share99.py` also provides `node-setup` (alias `setup-node`), `node-pull` (alias `pull`) and `node-push` (alias `push`) for two nodes sharing one evidence chain over the signed loopback routes:
+
+```sh
+cd naroth
+python3 -B selfdev_evidence_share99.py node-setup --state ~/naroth-nodes/thinkpad-node --node-id thinkpad-b --chain-id naroth-shared
+python3 -B selfdev_evidence_share99.py node-pull --state ~/naroth-nodes/thinkpad-node --peer-url http://127.0.0.1:8765 --peer-public-key ~/naroth-nodes/server-node.pub
+python3 -B selfdev_evidence_share99.py node-push --state ~/naroth-nodes/thinkpad-node --peer-url http://127.0.0.1:8765
+```
+
+`node-setup` creates a mode `0700` node state directory with `node.json`, `config.json`, `join.json`, `node.key`, `node.pub`, `.naroth-signing-policy.json` and `node-events.jsonl` at mode `0600`, an Ed25519 key pair, a strict signing config, and a join record naming the continued `chain_id` even when the `evidence/` directory is still empty. Pull verifies each peer bundle with the peer public key before landing it and requires it to extend the local chain without a gap; duplicates are refused with `duplicate_bundle`, gaps/divergences with `chain_gap`, and bad bundles with `invalid_bundle`. Landed records keep their ids, bundle digests, chain indexes and previous links and are re-signed with the local node key so each node's local chain still verifies with its own single key while both nodes share the same logical chain. Push verifies the local bundle with the local public key, refuses a bundle the peer already holds with `duplicate_bundle`, refuses invalid bundles with `invalid_bundle`, and stores a new version only after server verification. Accepted and refused pulls and pushes append evidence lines to `<node>/node-events.jsonl`. CLI success prints `NODE_SETUP`, `NODE_PULL` or `NODE_PUSH` JSON (exit `0`); refusals print `NODE_REFUSED` JSON with a clear code and exit `2`. Exact two-machine ThinkPad steps are in `naroth/docs/merge-readiness.md`.
+
 The audit log `audit.jsonl` records every accepted publish, fetch, list, and delete and every refused request with `key_id`, `reason`, `tls` (boolean), and `tls_pin` (`matched`, `not_applicable`, `unreported`, `mismatch`, or `invalid`). Accepted publish and fetch entries include `version`. Refused bad chains include `detail`. A pin mismatch is refused by the client before any HTTP request, so it has no server audit entry.
 
 Private local runtime data, credentials and raw diagnostics should not be committed.

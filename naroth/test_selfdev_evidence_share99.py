@@ -1125,4 +1125,251 @@ class BundleStoreRouteCapabilityTests(unittest.TestCase):
         self.assertTrue(refused)
         self.assertEqual(refused[-1]["reason"],"half_migrated_store")
 
+class NodeShareTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.node_a=self.root/"node-a"
+        self.node_b=self.root/"node-b"
+        self.setup_a=share.setup_node(self.node_a,node_id="server-a",chain_id="shared-chain",now=2_000_000_000)
+        self.setup_b=share.setup_node(self.node_b,node_id="thinkpad-b",chain_id="shared-chain",now=2_000_000_001)
+        self.server_a=self.make_server(self.node_a)
+        self.server_b=self.make_server(self.node_b)
+
+    def make_server(self,state):
+        server=share.ShareServer(host="127.0.0.1",port=0,
+                                 allowed_public_keys=[self.node_a/"node.pub",self.node_b/"node.pub"],
+                                 data_dir=state,timestamp_window=60)
+        server.start();self.addCleanup(server.stop)
+        return server
+
+    def write_record(self,state,session_id,finished_at=2_000_000_000):
+        report=dict(id=session_id,baseline="a"*40,candidate_commit="b"*40,
+                    status="verified_candidate",finished_at=finished_at)
+        return e.write_bundle(state,report,key_path=state/share.NODE_KEY_NAME,require_signed=True)
+
+    def test_node_setup_creates_files_with_right_modes(self):
+        self.assertEqual(self.node_a.stat().st_mode & 0o777,0o700)
+        self.assertEqual((self.node_a/"evidence").stat().st_mode & 0o777,0o700)
+        for name in ("node.json","config.json","join.json","node.key","node.pub",
+                     share.NODE_POLICY_NAME,share.NODE_EVENTS_NAME):
+            path=self.node_a/name
+            self.assertTrue(path.is_file(),name)
+            self.assertEqual(path.stat().st_mode & 0o777,0o600,name)
+        node=json.loads((self.node_a/"node.json").read_text(encoding="utf-8"))
+        config=json.loads((self.node_a/"config.json").read_text(encoding="utf-8"))
+        join=json.loads((self.node_a/"join.json").read_text(encoding="utf-8"))
+        policy=json.loads((self.node_a/share.NODE_POLICY_NAME).read_text(encoding="utf-8"))
+        self.assertEqual(node["format"],share.NODE_FORMAT)
+        self.assertEqual(node["node_id"],"server-a")
+        self.assertEqual(node["chain_id"],"shared-chain")
+        self.assertEqual(node["key_algorithm"],"ed25519")
+        self.assertEqual(node["signing_policy"],"strict")
+        self.assertRegex(node["key_id"],r"^[0-9a-f]{64}$")
+        self.assertEqual(config["format"],share.NODE_CONFIG_FORMAT)
+        self.assertEqual(config["signing_policy"],"strict")
+        self.assertIs(config["require_signed"],True)
+        self.assertIs(config["require_peer_signature"],True)
+        self.assertEqual(config["key_mode"],"0600")
+        self.assertEqual(join["format"],share.NODE_JOIN_FORMAT)
+        self.assertEqual(join["existing_chain"],"shared-chain")
+        self.assertEqual(join["continues_chain"],"shared-chain")
+        self.assertIs(join["joins_existing_chain"],True)
+        self.assertIs(policy["require_signed"],True)
+        self.assertEqual(policy["format"],patch.POLICY_FORMAT)
+        material=share.load_signing_material(self.node_a/"node.key")
+        public=share.load_public_material(self.node_a/"node.pub")
+        self.assertEqual(material["key_id"],node["key_id"])
+        self.assertEqual(public["key_id"],node["key_id"])
+        self.assertEqual(self.setup_a["format"],share.NODE_SETUP_FORMAT)
+        self.assertEqual(self.setup_a["status"],"ready")
+        self.assertEqual(self.setup_a["files"]["node.key"]["mode"],"0600")
+        self.assertEqual(self.setup_a["files"]["node.pub"]["mode"],"0600")
+        self.assertEqual(self.setup_a["join"]["continues_chain"],"shared-chain")
+        events=share.read_node_events(self.node_a)
+        self.assertEqual(events[0]["event"],"setup")
+        self.assertEqual(events[0]["decision"],"accepted")
+        with self.assertRaises(share.NodeError) as caught:
+            share.setup_node(self.node_a,node_id="again",chain_id="shared-chain")
+        self.assertEqual(caught.exception.reason,"node_state_exists")
+
+    def test_pull_lands_valid_bundle_and_shared_chain_extends(self):
+        first=self.write_record(self.node_a,"1"*32)
+        pulled=share.node_pull(self.node_b,self.server_a.url,self.node_a/"node.pub")
+        self.assertTrue(pulled["ok"])
+        self.assertEqual(pulled["status"],"accepted")
+        self.assertEqual(pulled["records_landed"],1)
+        self.assertEqual(pulled["chain_index"],0)
+        self.assertEqual(pulled["head_record_id"],first["record_id"])
+        self.assertTrue(pulled["peer_verified"])
+        self.assertTrue(pulled["re_attested"])
+        self.assertEqual(pulled["peer_key_id"],self.setup_a["key_id"])
+        self.assertEqual(pulled["local_key_id"],self.setup_b["key_id"])
+        record_path=self.node_b/"evidence"/(first["record_id"]+".json")
+        verified=e.verify_bundle(record_path,public_key_path=self.node_b/"node.pub",require_signed=True)
+        self.assertTrue(verified["valid"])
+        self.assertEqual(verified["signature_status"],"valid")
+        self.assertEqual(verified["key_id"],self.setup_b["key_id"])
+        self.assertEqual(verified["chain_length"],1)
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_pull(self.node_b,self.server_a.url,self.node_a/"node.pub")
+        self.assertEqual(caught.exception.reason,"duplicate_bundle")
+        second=self.write_record(self.node_b,"2"*32,2_000_000_001)
+        self.assertEqual(second["chain_index"],1)
+        pushed=share.node_push(self.node_b,self.server_a.url)
+        self.assertTrue(pushed["ok"])
+        self.assertEqual(pushed["status"],"accepted")
+        self.assertEqual(pushed["head_record_id"],second["record_id"])
+        self.assertEqual(pushed["peer_version"],1)
+        landed=share.node_pull(self.node_a,self.server_a.url,self.node_b/"node.pub")
+        self.assertTrue(landed["ok"])
+        self.assertEqual(landed["records_landed"],1)
+        self.assertEqual(landed["chain_index"],1)
+        self.assertEqual(landed["previous_chain_index"],0)
+        self.assertEqual(landed["head_record_id"],second["record_id"])
+        records_a=share._local_chain(share._load_node_state(self.node_a))
+        records_b=share._local_chain(share._load_node_state(self.node_b))
+        self.assertEqual(len(records_a),2)
+        self.assertEqual(len(records_b),2)
+        self.assertEqual([(record["record_id"],record["bundle_sha256"],record["chain_index"]) for record in records_a],
+                         [(record["record_id"],record["bundle_sha256"],record["chain_index"]) for record in records_b])
+        for state,key_id in ((self.node_a,self.setup_a["key_id"]),(self.node_b,self.setup_b["key_id"])):
+            chain=share._local_chain(share._load_node_state(state))
+            self.assertTrue(all(record["key_id"]==key_id for record in chain))
+            head_path=state/"evidence"/(chain[-1]["record_id"]+".json")
+            result=e.verify_bundle(head_path,public_key_path=state/"node.pub",require_signed=True)
+            self.assertTrue(result["valid"])
+            self.assertEqual(result["chain_length"],2)
+            self.assertEqual(result["key_id"],key_id)
+        events_b=share.read_node_events(self.node_b)
+        self.assertTrue(any(item["event"]=="pull" and item["decision"]=="accepted" for item in events_b))
+        self.assertTrue(any(item["event"]=="push" and item["decision"]=="accepted" for item in events_b))
+        events_a=share.read_node_events(self.node_a)
+        self.assertTrue(any(item["event"]=="pull" and item["decision"]=="accepted" for item in events_a))
+
+    def test_pull_refuses_tampered_bundle_and_records_evidence(self):
+        self.write_record(self.node_a,"3"*32)
+        bundle=share.export_local_bundle(self.node_a,self.node_a/"node.key")["bundle"]
+        tampered=bytearray(bundle);tampered[len(tampered)//2]^=0xFF;tampered=bytes(tampered)
+        entry=self.server_a.bundle_store.publish(self.setup_a["key_id"],tampered,"ed25519",2_000_000_000)
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_pull(self.node_b,self.server_a.url,self.node_a/"node.pub",version=entry["version"])
+        self.assertEqual(caught.exception.reason,"invalid_bundle")
+        self.assertFalse((self.node_b/"evidence"/"head.json").exists())
+        self.assertEqual(list((self.node_b/"evidence").glob("*.json")),[])
+        refused=[item for item in share.read_node_events(self.node_b)
+                 if item["event"]=="pull" and item["decision"]=="refused"]
+        self.assertTrue(refused)
+        last=refused[-1]
+        self.assertEqual(last["code"],"invalid_bundle")
+        self.assertEqual(last["bundle_sha256"],share.sha256_hex(tampered))
+        self.assertEqual(last["evidence"]["operation"],"pull")
+        self.assertEqual(last["evidence"]["code"],"invalid_bundle")
+        self.assertIs(last["evidence"]["verified"],False)
+
+    def test_chain_gap_is_refused_and_recorded(self):
+        local=self.write_record(self.node_b,"4"*32)
+        self.write_record(self.node_a,"5"*32)
+        self.write_record(self.node_a,"6"*32,2_000_000_001)
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_pull(self.node_b,self.server_a.url,self.node_a/"node.pub")
+        self.assertEqual(caught.exception.reason,"chain_gap")
+        self.assertIn("diverges",caught.exception.detail)
+        chain_b=share._local_chain(share._load_node_state(self.node_b))
+        self.assertEqual([record["record_id"] for record in chain_b],[local["record_id"]])
+        refused=[item for item in share.read_node_events(self.node_b)
+                 if item["event"]=="pull" and item["decision"]=="refused"]
+        self.assertTrue(refused)
+        last=refused[-1]
+        self.assertEqual(last["code"],"chain_gap")
+        self.assertEqual(last["chain_index"],0)
+        self.assertEqual(last["head_record_id"],local["record_id"])
+        self.assertEqual(last["evidence"]["local"]["head_record_id"],local["record_id"])
+        self.assertEqual(last["evidence"]["peer"]["chain_index"],1)
+
+    def test_push_refuses_duplicate_and_invalid_bundle(self):
+        first=self.write_record(self.node_a,"7"*32)
+        pushed=share.node_push(self.node_a,self.server_b.url)
+        self.assertTrue(pushed["ok"])
+        self.assertEqual(pushed["status"],"accepted")
+        self.assertEqual(pushed["head_record_id"],first["record_id"])
+        self.assertEqual(pushed["peer_version"],1)
+        versions_before=[item for item in self.server_b.bundle_store.list_entries()
+                         if item["key_id"]==self.setup_a["key_id"]]
+        self.assertEqual(len(versions_before),1)
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_push(self.node_a,self.server_b.url)
+        self.assertEqual(caught.exception.reason,"duplicate_bundle")
+        self.assertIn("already holds",caught.exception.detail)
+        versions_after=[item for item in self.server_b.bundle_store.list_entries()
+                        if item["key_id"]==self.setup_a["key_id"]]
+        self.assertEqual(versions_after,versions_before)
+        refused=[item for item in share.read_node_events(self.node_a)
+                 if item["event"]=="push" and item["decision"]=="refused"]
+        self.assertTrue(refused)
+        last=refused[-1]
+        self.assertEqual(last["code"],"duplicate_bundle")
+        self.assertEqual(last["head_record_id"],first["record_id"])
+        self.assertIn(last["evidence"]["duplicate_reason"],("digest","chain_head"))
+        bundle=share.export_local_bundle(self.node_a,self.node_a/"node.key")["bundle"]
+        tampered=bytearray(bundle);tampered[len(tampered)//2]^=0xFF
+        tampered_path=self.root/"tampered-push.zip"
+        tampered_path.write_bytes(bytes(tampered));os.chmod(tampered_path,0o600)
+        with self.assertRaises(share.NodeError) as caught_bad:
+            share.node_push(self.node_a,self.server_b.url,bundle_path=tampered_path)
+        self.assertEqual(caught_bad.exception.reason,"invalid_bundle")
+        versions_final=[item for item in self.server_b.bundle_store.list_entries()
+                        if item["key_id"]==self.setup_a["key_id"]]
+        self.assertEqual(versions_final,versions_before)
+        refused_invalid=[item for item in share.read_node_events(self.node_a)
+                         if item["event"]=="push" and item["decision"]=="refused"
+                         and item["code"]=="invalid_bundle"]
+        self.assertTrue(refused_invalid)
+        self.assertEqual(refused_invalid[-1]["bundle_sha256"],share.sha256_hex(bytes(tampered)))
+        self.assertIs(refused_invalid[-1]["evidence"]["verified"],False)
+
+    def test_node_cli_setup_pull_and_refused_output(self):
+        cli_state=self.root/"cli-node"
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc=share.main(["node-setup","--state",str(cli_state),"--node-id","thinkpad-cli",
+                           "--chain-id","shared-chain"])
+        self.assertEqual(rc,0,out.getvalue())
+        self.assertTrue(out.getvalue().startswith("NODE_SETUP "))
+        setup=json.loads(out.getvalue().strip().split(" ",1)[1])
+        self.assertEqual(setup["format"],share.NODE_SETUP_FORMAT)
+        self.assertEqual(setup["node_id"],"thinkpad-cli")
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc=share.main(["node-setup","--state",str(cli_state),"--chain-id","shared-chain"])
+        self.assertEqual(rc,2)
+        refused=json.loads(out.getvalue().strip().split(" ",1)[1])
+        self.assertEqual(refused["format"],share.NODE_REFUSED_FORMAT)
+        self.assertEqual(refused["status"],"refused")
+        self.assertEqual(refused["command"],"node-setup")
+        self.assertEqual(refused["code"],"node_state_exists")
+        self.assertIs(refused["ok"],False)
+        first=self.write_record(self.node_a,"8"*32)
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc=share.main(["node-pull","--state",str(self.node_b),"--peer-url",self.server_a.url,
+                           "--peer-public-key",str(self.node_a/"node.pub")])
+        self.assertEqual(rc,0,out.getvalue())
+        self.assertTrue(out.getvalue().startswith("NODE_PULL "))
+        pulled=json.loads(out.getvalue().strip().split(" ",1)[1])
+        self.assertEqual(pulled["format"],share.NODE_PULL_FORMAT)
+        self.assertEqual(pulled["code"],"accepted")
+        self.assertEqual(pulled["head_record_id"],first["record_id"])
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc=share.main(["pull","--state",str(self.node_b),"--peer-url",self.server_a.url,
+                           "--peer-public-key",str(self.node_a/"node.pub")])
+        self.assertEqual(rc,2)
+        self.assertTrue(out.getvalue().startswith("NODE_REFUSED "))
+        refused=json.loads(out.getvalue().strip().split(" ",1)[1])
+        self.assertEqual(refused["format"],share.NODE_REFUSED_FORMAT)
+        self.assertEqual(refused["command"],"node-pull")
+        self.assertEqual(refused["code"],"duplicate_bundle")
+        self.assertEqual(refused["reason"],"duplicate_bundle")
+
 if __name__=="__main__":unittest.main()
