@@ -66,8 +66,17 @@ def run_probe(root,image,probe=None,hidden=False,deadline=None,local_runner=Fals
             raw,_=source_file(root,name);(view/name).write_bytes(raw)
         shutil.copyfile(HARNESS if probe is None else BEHAVIOR,checks/"probe.py")
         if probe is None:
-            for name in policy.REGRESSION_MODULES:shutil.copyfile(ROOT/name,checks/name)
-            config=dict(regression=True,rows=[])
+            for name in policy.REGRESSION_MODULES:
+                source=ROOT/name;dest=checks/name
+                dest.parent.mkdir(parents=True,exist_ok=True)
+                shutil.copyfile(source,dest)
+            for parent in sorted({Path(name).parent for name in policy.REGRESSION_MODULES if Path(name).parent!=Path(".")}):
+                init=ROOT/parent/"__init__.py"
+                dest=checks/parent/"__init__.py"
+                if init.is_file() and not init.is_symlink():dest.write_bytes(init.read_bytes())
+            modules=[dict(name=policy.module_name(name),exclude=list(policy.regression_exclusions(name)))
+                     for name in policy.REGRESSION_MODULES]
+            config=dict(regression=True,rows=[],modules=modules)
         else:
             rows=probe.hidden if hidden else probe.public
             config=dict(requests=[row[:3] for row in rows])

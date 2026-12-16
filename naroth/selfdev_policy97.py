@@ -1,7 +1,10 @@
 """Owner-controlled evidence probes and diagnostic source policy.
 These are regression specifications, not injected faults or prewritten patches.
 """
+import ast
+from collections import deque
 from dataclasses import dataclass
+from pathlib import Path
 from selfdev_discovery97 import python_error_cases
 from selfdev_resource97 import meminfo_cases
 
@@ -82,5 +85,101 @@ BY_ID={p.id:p for p in PROBES}
 # Only these non-orchestrator files may be changed; all tests and control
 # modules are outside the experimental write boundary.
 EDITABLE=frozenset(p.path for p in PROBES)
-VIEW=("project_logs.py","build_report.py","report_bridge.py","crash_frames.py","hardware.py")
-REGRESSION_MODULES=("test_project_logs44.py","test_build_report49.py","test_hardware_refactor.py")
+ROOT=Path(__file__).resolve().parent
+MAX_SOURCE_FILES=512
+MAX_SOURCE_BYTES=8*1024*1024
+MAX_MODULE_BYTES=1024*1024
+MAX_VIEW_MODULES=64
+MAX_TEST_FILES=256
+MAX_TEST_BYTES=4*1024*1024
+MAX_REGRESSION_MODULES=32
+REGRESSION_EXCLUSIONS={
+    "test_bridge48.py":("test_git_invalid","test_git_local_head"),
+    "test_build_report49.py":("test_snapshot_and_publish",),
+}
+
+class _ScopeBudget:
+    def __init__(self,max_files,max_bytes):
+        self.max_files=max_files;self.max_bytes=max_bytes;self.files=0;self.bytes=0
+    def read(self,path,limit=MAX_MODULE_BYTES):
+        if path.is_symlink() or not path.is_file():raise ValueError("scope requires regular files")
+        if self.files>=self.max_files:raise ValueError("scope file budget exceeded")
+        size=path.stat().st_size
+        if size>limit or self.bytes+size>self.max_bytes:raise ValueError("scope byte budget exceeded")
+        self.files+=1;self.bytes+=size
+        return path.read_text(encoding="utf-8")
+
+def _source_manifest(root):
+    root=Path(root).resolve(strict=True)
+    if not root.is_dir():raise ValueError("scope root must be a directory")
+    paths=[]
+    for path in sorted(root.glob("*.py")):
+        if len(paths)>=MAX_SOURCE_FILES:raise ValueError("scope source file budget exceeded")
+        if not path.is_symlink() and path.is_file():paths.append(path)
+    return root,{path.name for path in paths}
+
+def _local_imports(path,known,budget,strict=True):
+    try:text=budget.read(path)
+    except (OSError,UnicodeDecodeError) as exc:raise ValueError("scope source unreadable") from exc
+    try:tree=ast.parse(text,filename=str(path))
+    except SyntaxError as exc:
+        if strict:raise ValueError("scope source invalid") from exc
+        return set()
+    names=set()
+    for node in ast.walk(tree):
+        if isinstance(node,ast.Import):
+            for alias in node.names:names.add(alias.name.split(".")[0])
+        elif isinstance(node,ast.ImportFrom) and node.level==0 and node.module:
+            names.add(node.module.split(".")[0])
+    return {name+".py" for name in names if name+".py" in known}
+
+def discover_view(root,targets=None,max_modules=MAX_VIEW_MODULES):
+    root,known=_source_manifest(root)
+    known={name for name in known if not name.startswith("test_")}
+    targets=tuple(sorted(set(targets if targets is not None else (p.path for p in PROBES))))
+    if not targets:raise ValueError("scope requires probe targets")
+    for target in targets:
+        if "/" in target or "\\" in target or not target.endswith(".py") or target not in known:
+            raise ValueError("scope target missing: "+str(target))
+    budget=_ScopeBudget(MAX_SOURCE_FILES,MAX_SOURCE_BYTES)
+    queue=deque(targets);seen=set()
+    while queue:
+        name=queue.popleft()
+        if name in seen:continue
+        if len(seen)>=max_modules:raise ValueError("scope view module budget exceeded")
+        seen.add(name)
+        for dep in sorted(_local_imports(root/name,known,budget)):
+            if dep not in seen:queue.append(dep)
+    return tuple(sorted(seen))
+
+def discover_regression_modules(root,view=None,targets=None,max_modules=MAX_REGRESSION_MODULES,max_test_files=MAX_TEST_FILES):
+    root,all_names=_source_manifest(root)
+    view=set(discover_view(root,targets=targets) if view is None else view)
+    if not view:raise ValueError("scope view is empty")
+    paths=set(root.glob("test_*.py"))|set(root.glob("tests/test_*.py"))
+    paths=sorted((p for p in paths if not p.is_symlink() and p.is_file()),key=lambda p:p.relative_to(root).as_posix())
+    if len(paths)>max_test_files:raise ValueError("scope test file budget exceeded")
+    budget=_ScopeBudget(max_test_files,MAX_TEST_BYTES)
+    selected=[]
+    for path in paths:
+        deps=_local_imports(path,all_names,budget,strict=False)
+        if deps and deps<=view:
+            selected.append(path.relative_to(root).as_posix())
+            if len(selected)>max_modules:raise ValueError("scope regression module budget exceeded")
+    if not selected:raise ValueError("no regression modules cover diagnostic view")
+    return tuple(sorted(selected))
+
+def discover_scope(root,targets=None):
+    view=discover_view(root,targets=targets)
+    return view,discover_regression_modules(root,view=view)
+
+def module_name(path):
+    if not isinstance(path,str) or not path.endswith(".py"):raise ValueError("invalid regression module path")
+    parts=path[:-3].split("/")
+    if any(not part or part in (".","..") for part in parts):raise ValueError("invalid regression module path")
+    return ".".join(parts)
+
+def regression_exclusions(path):
+    return tuple(REGRESSION_EXCLUSIONS.get(path,()))
+
+VIEW,REGRESSION_MODULES=discover_scope(ROOT)

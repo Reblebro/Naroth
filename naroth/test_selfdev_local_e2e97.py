@@ -67,20 +67,21 @@ class LocalStrictEndToEndTests(unittest.TestCase):
             ident=report["id"];folder=state/"runs"/ident;base_repo=state/"experimental-repo"
             # Candidate discovery and probe evaluation.
             self.assertEqual(report["status"],"verified_candidate")
-            self.assertEqual(report["target"],"compiler-source-file")
-            self.assertEqual(report["component"],"build_report.py")
-            self.assertEqual(report["selected_candidate"],0)
+            target=report["target"]
+            self.assertIn(target,policy.BY_ID)
+            self.assertEqual(report["component"],policy.BY_ID[target].path)
+            self.assertIn(report["selected_candidate"],range(len(report["candidates"])))
             discovery={row["id"]:row for row in report["discoveries"]}
-            self.assertTrue(discovery["compiler-source-file"]["eligible"])
-            self.assertEqual(discovery["compiler-source-file"]["observed"],"failed")
-            self.assertEqual(discovery["compiler-source-file"]["heldout_status"],"failed")
-            selected=report["candidates"][0]
+            self.assertTrue(discovery[target]["eligible"])
+            self.assertEqual(discovery[target]["observed"],"failed")
+            self.assertEqual(discovery[target]["heldout_status"],"failed")
+            selected=report["candidates"][report["selected_candidate"]]
             self.assertEqual(selected["status"],"verified_candidate")
             self.assertEqual(selected["public"]["status"],"passed")
             evaluation=report["evaluation"]
             self.assertEqual(evaluation["regression"]["status"],"passed")
-            self.assertEqual(evaluation["public"]["compiler-source-file"]["status"],"passed")
-            self.assertEqual(evaluation["heldout"]["compiler-source-file"]["status"],"passed")
+            self.assertEqual(evaluation["public"][target]["status"],"passed")
+            self.assertEqual(evaluation["heldout"][target]["status"],"passed")
             for result in e.all_results(evaluation):
                 self.assertEqual(result["isolation"],"local_subprocess")
                 self.assertEqual(result["isolation_notice"],d.LOCAL_ISOLATION_NOTICE)
@@ -105,7 +106,7 @@ class LocalStrictEndToEndTests(unittest.TestCase):
             # Summary gate and journaled apply.
             self.assertEqual(summary["format"],"seth-development-status-v2")
             self.assertEqual(summary["cycles"],1);self.assertEqual(summary["verified"],1)
-            self.assertEqual(summary["targets"],["compiler-source-file"])
+            self.assertEqual(summary["targets"],[target])
             self.assertEqual(summary["statuses"],["verified_candidate"])
             self.assertFalse(summary["all_probes_passed"])
             self.assertEqual(summary["isolation"],"local_subprocess")
