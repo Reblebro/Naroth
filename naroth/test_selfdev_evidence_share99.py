@@ -1,4 +1,4 @@
-import contextlib,hashlib,http.client,io,json,os,ssl,subprocess,tempfile,threading,time,unittest,zipfile
+import contextlib,hashlib,http.client,io,ipaddress,json,os,socket,ssl,subprocess,tempfile,threading,time,unittest,zipfile
 from pathlib import Path
 import ed25519_98 as ed25519
 import self_develop96 as d
@@ -1371,5 +1371,106 @@ class NodeShareTests(unittest.TestCase):
         self.assertEqual(refused["command"],"node-pull")
         self.assertEqual(refused["code"],"duplicate_bundle")
         self.assertEqual(refused["reason"],"duplicate_bundle")
+
+def _local_non_loopback_ipv4():
+    candidates=[]
+    try:candidates.extend(socket.gethostbyname_ex(socket.gethostname())[2])
+    except OSError:pass
+    try:
+        probe=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
+        try:
+            probe.connect(("192.0.2.1",9));candidates.append(probe.getsockname()[0])
+        finally:probe.close()
+    except OSError:pass
+    for value in candidates:
+        try:address=ipaddress.ip_address(value)
+        except ValueError:continue
+        if address.version==4 and not address.is_loopback:return value
+    return None
+
+class LiveNonLoopbackTLSTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.address=_local_non_loopback_ipv4()
+        if not self.address:
+            self.skipTest("no non-loopback IPv4 address on this machine")
+        self.private=self.root/"client.key"
+        seed=b"L"*32
+        ed25519.write_private_key(self.private,seed)
+        public=ed25519.public_from_seed(seed)
+        self.public=ed25519.write_public_key_beside(self.private,public)
+        self.key_id=hashlib.sha256(public).hexdigest()
+        self.cert,self.key,self.fingerprint,self.pin_file=self.make_cert("server")
+        self.wrong_cert,self.wrong_key,self.wrong_fingerprint,self.wrong_pin=self.make_cert("wrong")
+        self.server_dir=self.root/"live-server-data"
+        self.server=share.ShareServer(host=self.address,port=0,
+                                      allowed_public_keys=[self.public],data_dir=self.server_dir,
+                                      timestamp_window=60,allow_non_loopback=True,
+                                      tls_cert=self.cert,tls_key=self.key)
+        self.server.start();self.addCleanup(self.server.stop)
+        self.url=self.server.url
+
+    def make_cert(self,name):
+        cert=self.root/(name+".crt");key=self.root/(name+".key")
+        result=subprocess.run(
+            ["openssl","req","-x509","-newkey","ec","-pkeyopt",
+             "ec_paramgen_curve:prime256v1","-keyout",str(key),"-out",str(cert),
+             "-days","1","-nodes","-subj","/CN="+self.address,
+             "-addext","subjectAltName=IP:"+self.address],
+            capture_output=True,text=True)
+        self.assertEqual(result.returncode,0,result.stderr)
+        os.chmod(key,0o600)
+        fingerprint=share.certificate_public_key_fingerprint(cert.read_bytes())
+        pin_file=self.root/(name+"-pin.json")
+        pin_file.write_text(json.dumps(dict(format=share.PIN_FORMAT,
+                                           server_public_key_sha256=fingerprint)),encoding="utf-8")
+        os.chmod(pin_file,0o600)
+        return cert,key,fingerprint,pin_file
+
+    def test_non_loopback_tls_wrong_pin_is_refused_before_request(self):
+        self.assertEqual(self.server.host,self.address)
+        self.assertFalse(self.server.loopback)
+        self.assertTrue(self.server.tls_active)
+        self.assertEqual(self.url,"https://"+self.address+":"+str(self.server.port))
+        self.assertNotEqual(self.fingerprint,self.wrong_fingerprint)
+        accepted=share.list_bundles(self.url,self.private,pin_file=self.pin_file)
+        self.assertEqual(accepted["status"],"listed")
+        entries=share.read_audit_entries(self.server.audit_path)
+        self.assertTrue(entries)
+        self.assertIs(entries[-1]["tls"],True)
+        self.assertEqual(entries[-1]["tls_pin"],"matched")
+        before=len(entries)
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.list_bundles(self.url,self.private,pin_file=self.wrong_pin)
+        self.assertEqual(caught.exception.reason,"tls_pin_mismatch")
+        self.assertIsNone(caught.exception.status)
+        self.assertEqual(len(share.read_audit_entries(self.server.audit_path)),before)
+
+    def test_non_loopback_missing_certificate_refuses_to_start(self):
+        refused_dir=self.root/"missing-cert-data"
+        with self.assertRaisesRegex(ValueError,"TLS"):
+            share.ShareServer(host=self.address,port=0,allowed_public_keys=[self.public],
+                              data_dir=refused_dir,allow_non_loopback=True)
+        self.assertFalse(refused_dir.exists())
+        with self.assertRaisesRegex(ValueError,"both certificate and key"):
+            share.ShareServer(host=self.address,port=0,allowed_public_keys=[self.public],
+                              data_dir=refused_dir,allow_non_loopback=True,
+                              tls_cert=self.root/"missing.crt")
+        self.assertFalse(refused_dir.exists())
+        with self.assertRaisesRegex(ValueError,"TLS certificate unreadable"):
+            share.ShareServer(host=self.address,port=0,allowed_public_keys=[self.public],
+                              data_dir=refused_dir,allow_non_loopback=True,
+                              tls_cert=self.root/"missing.crt",tls_key=self.key)
+        self.assertFalse(refused_dir.exists())
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc=share.main(["serve","--host",self.address,"--port","0","--allow-non-loopback",
+                           "--allowed-public-key",str(self.public),"--data-dir",str(refused_dir),
+                           "--tls-cert",str(self.root/"missing.crt"),"--tls-key",str(self.key)])
+        self.assertEqual(rc,2,out.getvalue())
+        self.assertIn("EVIDENCE_SHARE_SERVER refused",out.getvalue())
+        self.assertIn("TLS certificate unreadable",out.getvalue())
+        self.assertFalse(refused_dir.exists())
 
 if __name__=="__main__":unittest.main()

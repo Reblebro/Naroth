@@ -11,7 +11,7 @@ public key file (--public-key), so a machine that does not sign can still check
 evidence. Import without a review or public key prints a warning that signatures
 were not checked and marks the result unkeyed_unverified.
 """
-import argparse,hashlib,hmac,io,json,os,shutil,tempfile,time,zipfile
+import argparse,hashlib,hmac,io,json,os,shutil,tempfile,time,zipfile,zlib
 from pathlib import Path
 import self_develop96 as d
 import selfdev_evidence97 as e
@@ -227,7 +227,7 @@ def _read_archive_entries(archive):
         for name,info in infos.items():
             limit=MAX_MANIFEST if name==MANIFEST_NAME else e.MAX_BUNDLE
             try:raw=zf.read(info)
-            except (OSError,ValueError,RuntimeError,zipfile.BadZipFile) as exc:
+            except (OSError,ValueError,RuntimeError,zipfile.BadZipFile,zlib.error) as exc:
                 raise ArchiveError("invalid archive entry: "+name) from exc
             if len(raw)>limit:raise ArchiveError("archive entry too large: "+name)
             raw_files[name]=raw

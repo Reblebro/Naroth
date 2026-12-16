@@ -10,7 +10,7 @@ evidence-chain reference on the entry. A completed cycle is only done when the
 entry capability check passes; otherwise it is attempted with the check output.
 The summary command prints the queue and the top three next picks with reasons.
 """
-import argparse,copy,fcntl,json,os,re,shlex,stat,subprocess,sys,time
+import argparse,copy,fcntl,ipaddress,json,os,re,shlex,stat,subprocess,sys,time
 from pathlib import Path
 import self_develop96 as d
 import project_patch71 as patch
@@ -63,6 +63,60 @@ def _behavior_check(*methods,route=None):
     return {"command":[sys.executable,"-B","-m","unittest","-v",*names],
             "cwd":"source","timeout":60}
 
+LIVE_TLS_EVIDENCE_FORMAT="seth-live-tls-evidence-v1"
+LIVE_TLS_REQUIRED_ROUTES=("list","delete_version","prune","migrate","node_pull","node_push")
+
+def validate_live_tls_evidence(data):
+    """Validate the recorded live non-loopback TLS proof; return (ok, reason)."""
+    if type(data) is not dict:
+        return False,"evidence must be a JSON object"
+    if data.get("format")!=LIVE_TLS_EVIDENCE_FORMAT:
+        return False,"missing or unsupported format"
+    if data.get("verified") is not True:
+        return False,"verified must be true"
+    if data.get("loopback") is not False:
+        return False,"loopback must be false"
+    address=data.get("address")
+    if type(address) is not str or not address.strip():
+        return False,"missing address"
+    try:
+        parsed=ipaddress.ip_address(address)
+    except ValueError:
+        return False,"address must be an IP address"
+    if parsed.is_loopback:
+        return False,"address must not be loopback"
+    port=data.get("port")
+    if type(port) is not int or isinstance(port,bool) or not 1<=port<=65535:
+        return False,"missing or invalid port"
+    fingerprint=data.get("certificate_fingerprint")
+    if type(fingerprint) is not str or not re.fullmatch(r"[0-9a-f]{64}",fingerprint):
+        return False,"missing or invalid certificate_fingerprint"
+    stamp=data.get("time")
+    if isinstance(stamp,bool) or not isinstance(stamp,(int,str)):
+        return False,"missing time"
+    if isinstance(stamp,int):
+        if stamp<=0:
+            return False,"invalid time"
+    elif not stamp.strip():
+        return False,"missing time"
+    routes=data.get("routes_proved")
+    if type(routes) is not list or any(type(item) is not str for item in routes):
+        return False,"missing routes_proved"
+    missing=[route for route in LIVE_TLS_REQUIRED_ROUTES if route not in routes]
+    if missing:
+        return False,"routes_proved missing required routes: "+",".join(missing)
+    return True,"verified"
+
+def validate_live_tls_evidence_file(path):
+    path=Path(path)
+    if path.is_symlink() or not path.is_file():
+        return False,"evidence file missing or invalid"
+    try:
+        data=json.loads(path.read_text(encoding="utf-8"))
+    except (OSError,ValueError,UnicodeDecodeError):
+        return False,"evidence file malformed"
+    return validate_live_tls_evidence(data)
+
 SEED_ENTRIES=(
     dict(id="live-docker-run",
          title="Execute one real Docker container self-development cycle",
@@ -92,14 +146,10 @@ SEED_ENTRIES=(
          impact=8,risk=4,
          evidence_needed="Owner live non-loopback TLS run output with certificate pin and replay checks",
          capability_check=_repo_python(
-             "import json; path=pathlib.Path('naroth/docs/live-non-loopback-tls-evidence.json'); ok=False\n"
-             "try:\n"
-             " data=json.loads(path.read_text()) if path.is_file() else {}\n"
-             " ok=isinstance(data,dict) and data.get('format')=='seth-live-tls-evidence-v1' "
-             "and data.get('verified') is True and data.get('loopback') is False\n"
-             "except Exception: ok=False\n"
+             "import selfdev_queue100 as q; path=pathlib.Path('naroth/docs/live-non-loopback-tls-evidence.json'); "
+             "ok,reason=q.validate_live_tls_evidence_file(path)\n"
              "print('non-loopback-live-tls capability verified' if ok else "
-             "'non-loopback-live-tls evidence missing or not verified: '+str(path))\n"
+             "'non-loopback-live-tls evidence invalid: '+str(reason)+': '+str(path))\n"
              "raise SystemExit(0 if ok else 1)"),
          state="open"),
     dict(id="single-version-delete",

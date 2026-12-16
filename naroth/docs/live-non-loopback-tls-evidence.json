@@ -1,0 +1,109 @@
+{
+  "address": "10.90.189.116",
+  "certificate_fingerprint": "3ca00dc18fd09cbab571562c4f13162665a648ec5267293fc4e60d2fc68550f5",
+  "certificate_public_key_sha256": "3ca00dc18fd09cbab571562c4f13162665a648ec5267293fc4e60d2fc68550f5",
+  "certificate_subject": "CN=10.90.189.116",
+  "format": "seth-live-tls-evidence-v1",
+  "loopback": false,
+  "missing_certificate_refusal": {
+    "missing_cert_api": {
+      "error": "TLS certificate unreadable",
+      "refused": true
+    },
+    "missing_cert_cli": {
+      "exit_code": 2,
+      "output": "EVIDENCE_SHARE_SERVER refused: TLS certificate unreadable",
+      "refused": true
+    },
+    "no_tls_api": {
+      "error": "non-loopback bind requires TLS certificate and key",
+      "refused": true
+    }
+  },
+  "pin_refusal": {
+    "address": "10.90.189.116",
+    "audit_entries_after": 11,
+    "audit_entries_before": 11,
+    "code": "tls_pin_mismatch",
+    "expected_fingerprint": "3ca00dc18fd09cbab571562c4f13162665a648ec5267293fc4e60d2fc68550f5",
+    "port": 45799,
+    "refused": true,
+    "url": "https://10.90.189.116:45799",
+    "wrong_fingerprint": "4234b1cc438d497f52299ee178eafa3524c881af6470778c83716a7b0ccbda3b"
+  },
+  "port": 45799,
+  "ports": {
+    "server_a": 45799,
+    "server_b": 33619
+  },
+  "route_results": {
+    "delete_version": {
+      "deleted_version": 2,
+      "status": "deleted",
+      "versions_after": [
+        1,
+        3
+      ],
+      "versions_before": [
+        1,
+        2,
+        3
+      ]
+    },
+    "list": {
+      "count": 3,
+      "final_count": 3,
+      "status": "listed"
+    },
+    "migrate": {
+      "keys": [
+        "d0f1b66e254060e8c4a8bef58f4b6ad564a51c306b8d39921977cf6656976a25"
+      ],
+      "migrated_count": 1,
+      "status": "migrated"
+    },
+    "node_pull": {
+      "initial_code": "accepted",
+      "initial_records_landed": 1,
+      "peer_url": "https://10.90.189.116:45799",
+      "peer_verified": true,
+      "shared_code": "accepted",
+      "shared_peer_url": "https://10.90.189.116:33619",
+      "shared_records_landed": 1
+    },
+    "node_push": {
+      "bundle_sha256": "8e3aa8cd710ea030f9ebbc18fcd62b054371deb4f022dde0fd1d27e1db7a0c35",
+      "code": "accepted",
+      "peer_url": "https://10.90.189.116:45799",
+      "peer_version": 1
+    },
+    "prune": {
+      "kept_versions": [
+        3
+      ],
+      "removed_versions": [
+        1
+      ],
+      "status": "pruned"
+    }
+  },
+  "routes_proved": [
+    "list",
+    "delete_version",
+    "prune",
+    "migrate",
+    "node_pull",
+    "node_push"
+  ],
+  "shared_chain": {
+    "head_bundle_sha256": "e456fedabe96f234eea9fc90b494e40bbce77f51fbdb1fe058401a58e34ceb80",
+    "head_record_id": "22222222222222222222222222222222",
+    "length": 2,
+    "node_a_key_id": "f40977b866a68e766a08eda11e9f9d8cd5b21ae51cff4e124eae1250882f4a7f",
+    "node_b_key_id": "a461775f16b3ccd4bd1248cb5dfabcfc057326c6c5ec9b97fc04ac4a1b5976a5",
+    "same_chain": true
+  },
+  "time": "2026-12-16T10:13:24.511008Z",
+  "time_epoch": 1797416004,
+  "verified": true
+}

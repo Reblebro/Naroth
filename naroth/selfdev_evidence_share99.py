@@ -14,7 +14,7 @@ Ed25519 signature from an allowed public key, a fresh nonce, and a timestamp
 inside the configured window. No outbound internet access is performed here.
 """
 import argparse,base64,binascii,contextlib,copy,fcntl,hashlib,http.client,io,ipaddress,json,math,os,re,secrets,shutil,socket,ssl
-import tempfile,threading,time,zipfile
+import tempfile,threading,time,zipfile,zlib
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qsl,urlsplit,urlencode
@@ -1135,7 +1135,7 @@ def _extract_records_from_verified_bundle(bundle_bytes,key_id,public_material):
                 records.append(record)
     except NodeError:
         raise
-    except (OSError,ValueError,UnicodeDecodeError,KeyError,zipfile.BadZipFile,RuntimeError) as exc:
+    except (OSError,ValueError,UnicodeDecodeError,KeyError,zipfile.BadZipFile,zlib.error,RuntimeError) as exc:
         raise NodeError("invalid_bundle","bundle verification failed: "+str(exc)) from exc
     if not records:
         raise NodeError("invalid_bundle","bundle contains no records")

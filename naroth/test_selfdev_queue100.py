@@ -66,6 +66,44 @@ class WorkQueueTests(unittest.TestCase):
             self.assertIn("test_selfdev_evidence_share99.BundleStoreRouteCapabilityTests."+expected[item["id"]],
                           command)
 
+    def live_evidence(self,**overrides):
+        data=dict(format="seth-live-tls-evidence-v1",verified=True,loopback=False,
+                  address="10.0.0.5",port=8443,certificate_fingerprint="a"*64,
+                  time="2026-12-16T10:00:00Z",
+                  routes_proved=["list","delete_version","prune","migrate","node_pull","node_push"])
+        data.update(overrides)
+        return data
+
+    def test_non_loopback_live_tls_evidence_rejects_loopback_and_missing_fields(self):
+        ok,reason=q.validate_live_tls_evidence(self.live_evidence())
+        self.assertTrue(ok,reason)
+        valid_path=self.root/"live-valid.json"
+        valid_path.write_text(json.dumps(self.live_evidence()),encoding="utf-8")
+        ok,reason=q.validate_live_tls_evidence_file(valid_path)
+        self.assertTrue(ok,reason)
+        ok,reason=q.validate_live_tls_evidence(self.live_evidence(loopback=True))
+        self.assertFalse(ok)
+        self.assertIn("loopback",reason)
+        for field in ("address","port","certificate_fingerprint","time","routes_proved"):
+            data=self.live_evidence();data.pop(field)
+            ok,reason=q.validate_live_tls_evidence(data)
+            self.assertFalse(ok,field)
+            self.assertIn(field,reason)
+        ok,reason=q.validate_live_tls_evidence(self.live_evidence(routes_proved=["list"]))
+        self.assertFalse(ok)
+        self.assertIn("routes_proved",reason)
+        ok,reason=q.validate_live_tls_evidence(self.live_evidence(verified=False))
+        self.assertFalse(ok)
+        ok,reason=q.validate_live_tls_evidence(self.live_evidence(address="127.0.0.1"))
+        self.assertFalse(ok)
+        bad_path=self.root/"live-bad.json"
+        bad_path.write_text(json.dumps(self.live_evidence(loopback=True)),encoding="utf-8")
+        ok,reason=q.validate_live_tls_evidence_file(bad_path)
+        self.assertFalse(ok)
+        missing=next(item for item in q.seed_queue(self.state)["entries"]
+                     if item["id"]=="non-loopback-live-tls")["capability_check"]
+        self.assertIn("validate_live_tls_evidence_file"," ".join(missing["command"]))
+
     def test_ranking_picks_highest_impact_with_acceptable_risk(self):
         rows,skipped=q.rank_entries([
             entry("low",5,1),
