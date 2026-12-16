@@ -26,6 +26,31 @@ class LoopTests(unittest.TestCase):
         self.assertNotIn("test_hardware_refactor.py",d.ALLOWED)
         self.assertEqual(d.EDITABLE,{"hardware.py"})
         self.assertNotIn("memory_unknown",d.AGENT_SUITES)
+    def test_scoped_workspace_read_and_edit_scope(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/"repo";src=root/"naroth";src.mkdir(parents=True)
+            (src/"native.py").write_text("# layout marker\n")
+            (src/"hardware.py").write_text("value = 1\n")
+            (src/"build_report.py").write_text("value = 2\n")
+            (src/"secret.py").write_text("value = 3\n")
+            (root/"README.md").write_text("private\n")
+            d.git(root,"init");d.git(root,"add",".")
+            d.git(root,"-c","user.name=Test","-c","user.email=test@example.invalid","commit","-m","fixture")
+            ws=d.ScopedWorkspace(root,root/"checks","sha256:"+"0"*64)
+            self.assertEqual(ws.files(),["build_report.py","hardware.py"])
+            r=ws.dispatch({"tool":"read","path":"build_report.py"})
+            self.assertEqual(r["path"],"build_report.py")
+            self.assertIn("1: value = 2",r["text"])
+            for action,message in [
+                ({"tool":"read","path":"secret.py"},"outside owner read scope"),
+                ({"tool":"read","path":"native.py"},"outside owner read scope"),
+                ({"tool":"replace","path":"build_report.py","old":"2","new":"4"},"outside owner edit scope"),
+                ({"tool":"create","path":"new.py","content":"x"},"new files not authorized"),
+                ({"tool":"test","index":2},"invalid test"),
+                ({"tool":"test","index":True},"invalid test"),
+            ]:
+                with self.subTest(action=action),self.assertRaisesRegex(ValueError,message):
+                    ws.dispatch(action)
     def test_state_containing_source_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             state=Path(tmp)/"state";source=state/"repo";source.mkdir(parents=True)

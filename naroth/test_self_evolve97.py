@@ -91,6 +91,60 @@ class CompactLayoutTests(unittest.TestCase):
             d.atomic(state/"active.json",{"id":"a"*32,"baseline":"b"*40})
             with self.assertRaises(ValueError):
                 e.resume(base,state)
+    def test_history_returns_newest_records(self):
+        import self_develop96 as d
+        with tempfile.TemporaryDirectory() as tmp:
+            db=Path(tmp)/"waypoints.sqlite"
+            self.assertEqual(e.history(db),[])
+            d.archive(db,{"id":"first","status":"rejected"})
+            d.archive(db,{"id":"second","status":"verified_candidate"})
+            self.assertEqual([r["id"] for r in e.history(db)],["second","first"])
+    def test_publish_status_redacts_report_fields(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            state=Path(tmp)
+            report={"status":"error","target":"meminfo","backend":"mutation","baseline":"a"*40,
+                    "next_baseline":"b"*40,"candidate_commit":"c"*40,"previous_candidate":"d"*40,
+                    "waypoint_checkpoint":7,"error":"/private/path","prompt":"secret"}
+            e.publish_status(state,report,"completed")
+            raw=(state/"observation.json").read_text();data=json.loads(raw)
+            self.assertEqual(data["format"],"seth-development-observation-v2")
+            self.assertEqual(data["policy"],e.VERSION)
+            self.assertEqual(data["phase"],"completed")
+            self.assertEqual(data["status"],"error")
+            self.assertEqual(data["experimental_head"],"b"*40)
+            self.assertEqual(data["last_verified_candidate"],"c"*40)
+            self.assertEqual(data["waypoint_checkpoint"],7)
+            self.assertFalse(data["active"]);self.assertFalse(data["production_activated"])
+            self.assertIsInstance(data["observed_at"],int)
+            self.assertNotIn("secret",raw);self.assertNotIn("/private",raw)
+    def test_scoped_agent_tool_scope(self):
+        import self_develop96 as d
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/"repo";src=root/"naroth";src.mkdir(parents=True)
+            (src/"native.py").write_text("# layout marker\n")
+            (src/"hardware.py").write_text("value = 1\n")
+            (src/"project_logs.py").write_text("value = 2\n")
+            (root/"README.md").write_text("private\n")
+            d.git(root,"init");d.git(root,"add",".")
+            d.git(root,"-c","user.name=Test","-c","user.email=test@example.invalid","commit","-m","fixture")
+            probe=p.BY_ID["meminfo-unit-integrity"]
+            ws=e.ScopedAgent(root,probe,"sha256:"+"0"*64)
+            self.assertEqual(ws.files(),["hardware.py","project_logs.py"])
+            r=ws.dispatch({"tool":"read","path":"hardware.py"})
+            self.assertEqual(r["path"],"hardware.py")
+            self.assertIn("1: value = 1",r["text"])
+            self.assertEqual(r["sha256"],e.code.sha(b"value = 1\n"))
+            for action,message in [
+                ({"tool":"read","path":"native.py"},"read scope"),
+                ({"tool":"read","path":"README.md"},"read scope"),
+                ({"tool":"replace","path":"project_logs.py","old":"2","new":"3"},"edit scope"),
+                ({"tool":"create","path":"new.py","content":"x"},"no new files"),
+                ({"tool":"test","index":2},"test scope"),
+                ({"tool":"test","index":True},"test scope"),
+            ]:
+                with self.subTest(action=action),self.assertRaisesRegex(ValueError,message):
+                    ws.dispatch(action)
     def test_real_compact_patch_and_scope(self):
         import self_develop96 as d
         with tempfile.TemporaryDirectory() as tmp:

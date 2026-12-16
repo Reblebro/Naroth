@@ -1,4 +1,4 @@
-import json,os,tempfile,unittest
+import json,os,subprocess,sys,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 import selfdev_supervisor97 as s
@@ -57,6 +57,26 @@ class SupervisorTests(unittest.TestCase):
         d.atomic(self.state/"summary.json",summary);d.atomic(self.state/"last.json",last)
         phase,_=s.session_outcome(self.state,ledger,2,"child_exit")
         self.assertEqual(phase,"blocked")
+    def test_terminate_stops_running_process(self):
+        proc=subprocess.Popen([sys.executable,"-c","import time; time.sleep(30)"],start_new_session=True)
+        try:
+            s.terminate(proc)
+            self.assertIsNotNone(proc.poll())
+            self.assertNotEqual(proc.returncode,0)
+        finally:
+            if proc.poll() is None:
+                proc.kill();proc.wait(timeout=5)
+    def test_terminate_ignores_finished_process(self):
+        proc=subprocess.Popen([sys.executable,"-c","pass"]);proc.wait(timeout=10)
+        rc=proc.returncode;s.terminate(proc);self.assertEqual(proc.returncode,rc)
+    def test_stopped_blocks_authorization(self):
+        old=s.STOP
+        try:
+            s.STOP=False;s.stopped(15,None)
+            self.assertTrue(s.STOP)
+            self.assertFalse(s.authorized(self.conf,self.a,self.state))
+        finally:
+            s.STOP=old
     def test_state_symlink(self):
         (self.state/"link").symlink_to(self.conf)
         with self.assertRaises(ValueError):s.usage(self.state)
