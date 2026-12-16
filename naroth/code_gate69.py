@@ -7,6 +7,7 @@ MAX_SEQ=128
 MAX_TEXT=1024
 MAX_NODES=256
 MAX_FUEL=2048
+MAX_LITERALS=12
 BIN={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,ast.Mod:operator.mod,ast.FloorDiv:operator.floordiv}
 CMP={ast.Eq:operator.eq,ast.NotEq:operator.ne,ast.Gt:operator.gt,ast.Lt:operator.lt,ast.GtE:operator.ge,ast.LtE:operator.le}
 FUN={'sum':sum,'sorted':sorted,'bool':bool,'len':len,'abs':abs,'min':min,'max':max,'all':all,'any':any}
@@ -151,8 +152,15 @@ def verify(source,name,args,cases):
         if a.posonlyargs or a.kwonlyargs or a.vararg or a.kwarg or a.defaults or a.kw_defaults or any(x.annotation for x in a.args): return False
         if [x.arg for x in a.args]!=list(args) or len(f.body)!=1 or type(f.body[0]) is not ast.Return: return False
         validate_expression(f.body[0].value,set(args))
+        if sum(1 for n in ast.walk(tree) if type(n) is ast.Constant and type(n.value) in (bool,int,str))>MAX_LITERALS:
+            return False
         for values,expected in cases:
             if type(values) not in (list,tuple) or len(values)!=len(args): return False
+            for v in values: bounded(v)
+            bounded(expected)
+            value=evaluate(f.body[0].value,dict(zip(args,values)),[MAX_FUEL])
+            if not exact(value,expected): return False
+        for values,expected in hidden_cases(name,args,cases) or ():
             for v in values: bounded(v)
             bounded(expected)
             value=evaluate(f.body[0].value,dict(zip(args,values)),[MAX_FUEL])
@@ -171,3 +179,30 @@ SPECS=[
  ('odd',('sequence',),[((v,),[x for x in v if x%2!=0]) for v in LISTS]),
  ('clean_strip',('address',),[((v,),v.strip()) for v in ('',' a ','  ab c\t','\n','no space')]),
 ]
+
+# Extra owner-controlled cases for the known specs. They are used only when the
+# caller supplies the exact public spec cases above. This stops a lookup table of
+# the published examples from passing as a general implementation.
+HIDDEN_CASES={
+ ('add',('x','y')):[((3,5),8),((-1,-1),-2),((100,-40),60),((7,0),7)],
+ ('total',('records',)):[(([5],),5),(([1,2,3,4],),10),(([-2,0,2],),0),(([10,-10],),0)],
+ ('ordered',('array',)):[(([3,1,2],),[1,2,3]),(([-1,-5,0,2],),[-5,-1,0,2]),(([4],),[4]),(([2,1,2],),[1,2,2])],
+ ('nonempty',('array',)):[(([1],),True),(([0],),True),(([],),False),(([1,2],),True)],
+ ('size',('elements',)):[(([1,2],),2),(([9,8,7,6,5],),5),(([],),0),(([[1,2],[3]],),2)],
+ ('absolute',('lengths',)):[(([-1,2,-3],),[1,2,3]),(([0],),[0]),(([-100,100],),[100,100]),(([],),[])],
+ ('odd',('sequence',)):[(([1,2,3],),[1,3]),(([-3,-2,-1,0],),[-3,-1]),(([],),[]),(([7],),[7])],
+ ('clean_strip',('address',)):[(('\t x \n',),'x'),(('abc',),'abc'),(('  two  words  ',),'two  words'),((' \n\t',),'')],
+}
+
+def hidden_cases(name,args,cases):
+    key=(name,tuple(args))
+    known=next((c for n,a,c in SPECS if n==name and tuple(a)==tuple(args)),None)
+    if known is None or type(cases) not in (list,tuple) or len(cases)!=len(known): return None
+    for given,ref in zip(cases,known):
+        if type(given) not in (list,tuple) or len(given)!=2: return None
+        values,expected=given; ref_values,ref_expected=ref
+        if type(values) not in (list,tuple) or tuple(values)!=tuple(ref_values): return None
+        try:
+            if not exact(expected,ref_expected): return None
+        except RecursionError: return None
+    return HIDDEN_CASES.get(key,())

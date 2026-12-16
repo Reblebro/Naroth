@@ -39,3 +39,12 @@ class GateTests(unittest.TestCase):
     def test_comprehension_scope(self):
         self.assertFalse(verify('def f(a): return [x for x in a] if True else x','f',('a',),[(([1],),[1])]))
         self.assertTrue(verify('def f(a): return [x*2 for x in [y+1 for y in a]]','f',('a',),[(([1,2],),[4,6])]))
+    def test_hardcoded_case_table_rejected(self):
+        table='def add(x, y):\n    return 0 if x==0 and y==0 else (5 if x==1 and y==4 else (1 if x==-2 and y==3 else (-1 if x==8 and y==-9 else -11)))\n'
+        n,args,cases=SPECS[0]
+        self.assertFalse(verify(table,n,args,cases))
+        strip_table="def clean_strip(address):\n    return '' if address=='' else ('a' if address==' a ' else ('ab c' if address=='  ab c\\t' else ('no space' if address=='no space' else '')))\n"
+        n,args,cases=SPECS[7]
+        self.assertFalse(verify(strip_table,n,args,cases))
+    def test_custom_spec_not_overconstrained(self):
+        self.assertTrue(verify('def add(x, y): return x - y','add',('x','y'),[((1,4),-3)]))
