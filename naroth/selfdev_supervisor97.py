@@ -225,6 +225,8 @@ def session_outcome(state,ledger,rc,reason,key_path=None):
         data=d.load(state/"summary.json")
         if data.get("format")=="seth-development-status-v2" and type(data.get("all_probes_passed")) is bool:
             summary={"audit_passed":data["all_probes_passed"],"summary_historical":True}
+            if isinstance(data.get("isolation"),str):
+                summary.update(isolation=data["isolation"],isolation_notice=data.get("isolation_notice"))
             last=d.load(state/"last.json")
             verified=(last.get("policy")=="selfdev-v2-review-only" and last.get("status")=="verified_candidate"
                       and type(last.get("finished_at")) is int and last["finished_at"]>=ledger["last_start"]
@@ -278,47 +280,52 @@ def policy_requires_signed(source,state):
         if patch.resolve_signing_policy(root).get("require_signed"):return True
     return False
 
-def run(path,key_path=None):
+def run(path,key_path=None,local_runner=False):
     a=config(path)
     if not a["enabled"]:return 0
     source,state=d.safe_state(Path(a["repo"]),Path(a["state"]))
+    def pub(phase,**fields):
+        merged=dict(d.isolation_fields(local_runner));merged.update(fields)
+        return publish(state,phase,**merged)
     # Separate supervisor lock; v97 retains its own exclusive session lock.
     with (state/"supervisor.lock").open("a") as lock:
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:return 3
-        if not authorized(path,a,state):publish(state,"paused",reason="authorization_or_pause");return 0
-        if usage(state)>MAX_STATE:publish(state,"blocked",reason="storage_budget");return 2
+        if not authorized(path,a,state):pub("paused",reason="authorization_or_pause");return 0
+        if usage(state)>MAX_STATE:pub("blocked",reason="storage_budget");return 2
         key_error=review_key_error(key_path)
-        if key_error:publish(state,"blocked",reason=key_error);return 2
+        if key_error:pub("blocked",reason=key_error);return 2
         if key_path is None and policy_requires_signed(source,state):
-            publish(state,"blocked",reason="signing policy requires signed receipts but no review key was provided");return 2
-        try:d.image_id()
-        except (OSError,ValueError,subprocess.SubprocessError):
-            publish(state,"blocked",reason="sandbox_unavailable");return 2
+            pub("blocked",reason="signing policy requires signed receipts but no review key was provided");return 2
+        if not local_runner:
+            try:d.image_id()
+            except (OSError,ValueError,subprocess.SubprocessError):
+                pub("blocked",reason="sandbox_unavailable: docker sandbox unavailable; local_subprocess runner is disabled by default; enable explicitly with --local-runner");return 2
         ledger,why=reserve(state,a,int(time.time()))
-        if ledger is None:publish(state,"idle",reason=why);return 0
+        if ledger is None:pub("idle",reason=why);return 0
         baseline=d.oid(source)
         cmd=[sys.executable,"-B",str(ROOT/"self_evolve97.py"),"run","--repo",str(source),"--state",str(state),
              "--engine","mutation","--cycles",str(a["cycles"]),"--session-seconds",str(a["session_seconds"])]
         if key_path is not None:cmd += ["--review-key",str(key_path)]
+        if local_runner:cmd += ["--local-runner"]
         # No inherited tokens, user Git config or GPU acceleration.
         env={**d.code.git_env(),"PYTHONDONTWRITEBYTECODE":"1","CUDA_VISIBLE_DEVICES":"","OMP_NUM_THREADS":"1","MKL_NUM_THREADS":"1"}
         start=time.monotonic();proc=None;reason="child_exit"
         try:
-            publish(state,"observing",source_commit=baseline,reserved_seconds=ledger["reserved_seconds"],child_observed=False)
+            pub("observing",source_commit=baseline,reserved_seconds=ledger["reserved_seconds"],child_observed=False)
             proc=subprocess.Popen(cmd,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,env=env,start_new_session=True)
             deadline=start+a["session_seconds"]+10
             while proc.poll() is None:
                 if not authorized(path,a,state):reason="authorization_or_pause";terminate(proc);break
                 if time.monotonic()>=deadline:reason="deadline";terminate(proc);break
                 if usage(state)>MAX_STATE:reason="storage_budget";terminate(proc);break
-                publish(state,"session_running",source_commit=baseline,reserved_seconds=ledger["reserved_seconds"],child_observed=True,
-                        elapsed_seconds=int(time.monotonic()-start))
+                pub("session_running",source_commit=baseline,reserved_seconds=ledger["reserved_seconds"],child_observed=True,
+                    elapsed_seconds=int(time.monotonic()-start))
                 time.sleep(2)
             rc=proc.wait(timeout=5)
             phase,summary=session_outcome(state,ledger,rc,reason,key_path=key_path)
             blocking=summary.pop("blocking_reason",None)
-            publish(state,phase,reason=blocking or reason,source_commit=baseline,exit_code=rc,elapsed_seconds=round(time.monotonic()-start,3),child_observed=False,**summary)
+            pub(phase,reason=blocking or reason,source_commit=baseline,exit_code=rc,elapsed_seconds=round(time.monotonic()-start,3),child_observed=False,**summary)
             return 0 if phase in ("completed","paused","awaiting_review") else 2
         finally:
             if proc is not None:terminate(proc)
@@ -329,7 +336,9 @@ def stopped(*_):
 def main(argv=None):
     q=argparse.ArgumentParser(description=__doc__);q.add_argument("--config",type=Path,required=True)
     q.add_argument("--review-key",help="explicit signing key file for strict review policy")
+    q.add_argument("--local-runner","--local-subprocess","--allow-local-subprocess","--allow-local-runner",dest="local_runner",action="store_true",
+                   help="Explicitly allow weaker local_subprocess isolation without Docker")
     a=q.parse_args(argv)
     signal.signal(signal.SIGTERM,stopped);signal.signal(signal.SIGINT,stopped)
-    return run(a.config,a.review_key)
+    return run(a.config,a.review_key,local_runner=a.local_runner)
 if __name__=="__main__":raise SystemExit(main())

@@ -45,13 +45,14 @@ class SupervisorTests(unittest.TestCase):
         d.atomic(self.state/"summary.json",summary);d.atomic(self.state/"last.json",report)
         (self.state/"pending-promotion.json").unlink(missing_ok=True)
         return (report,folder,key) if key_file else (report,folder)
-    def run_cli(self,key_path=None):
+    def run_cli(self,key_path=None,local_runner=False):
         self.a["repo"]=str(self.root/"source");self.write()
         class Proc:
             def poll(self):return 2
             def wait(self,timeout=None):return 2
         argv=["--config",str(self.conf)]
         if key_path is not None:argv += ["--review-key",str(key_path)]
+        if local_runner:argv += ["--local-runner"]
         real_popen=s.subprocess.Popen;calls=[]
         def fake_popen(cmd,*args,**kwargs):
             if cmd and cmd[0]=="git":return real_popen(cmd,*args,**kwargs)
@@ -317,6 +318,16 @@ class SupervisorTests(unittest.TestCase):
         self.assertEqual(status["chain_length"],1)
         self.assertEqual(status["final_state"]["session_id"],report["id"])
         self.assert_no_key_material(status,key)
+    def test_cli_local_runner_flag_publishes_weaker_isolation(self):
+        report,folder,key=self.promotion(strict=True,key_file=True)
+        rc,popen,status=self.run_cli(key,local_runner=True)
+        self.assertEqual(rc,0)
+        self.assertEqual(status["phase"],"awaiting_review")
+        self.assertIn("--local-runner",popen[0])
+        self.assertEqual(status["isolation"],"local_subprocess")
+        self.assertIn("local_subprocess",status["isolation_notice"])
+        self.assertIn("weaker than a container",status["isolation_notice"])
+        self.assertNotIn(str(key),json.dumps(status))
     def test_cli_valid_key_strict_policy_passes_verification(self):
         report,folder,key=self.promotion(strict=True,key_file=True)
         rc,popen,status=self.run_cli(key)

@@ -224,8 +224,12 @@ def build_bundle(report,folder=None,previous=None,now=None):
             raise ValueError("invalid previous record link")
     else:
         prev_id=None
+    isolation=report.get("isolation","docker")
+    if isolation not in ("docker","local_subprocess"):raise ValueError("invalid isolation mode")
+    isolation_notice=d.LOCAL_ISOLATION_NOTICE if isolation=="local_subprocess" else None
     body=dict(format=FORMAT,record_id=ident,record_type="session",session_id=ident,session_sequence=0,
               created_at=created,base_commit=base,candidate_commit=candidate,status=status,
+              isolation=isolation,isolation_notice=isolation_notice,
               test_commands=[r["command"] for r in rows],test_results=rows,
               review_verdict=verdict,review_reason=reason,receipt_digest=receipt_digest,
               rollback_result=_rollback_result(report),
@@ -404,6 +408,7 @@ def write_rollback_record(state,report,receipt,final_commit,key_path=None,requir
               previous_record_id=previous["record_id"],previous_record_sha256=previous["bundle_sha256"],
               session_previous_record_id=_record_id(session_previous),
               session_previous_record_sha256=session_previous["bundle_sha256"],
+              isolation=initial.get("isolation","docker"),isolation_notice=initial.get("isolation_notice"),
               chain_index=previous["chain_index"]+1,production_activated=False)
     body["bundle_sha256"]=bundle_sha256(body)
     if key is not None:sign_record(body,key)
@@ -475,6 +480,15 @@ def _validate(bundle):
         raise ValueError("malformed previous record digest")
     if bundle.get("production_activated") is not False:
         raise ValueError("evidence must be review-only")
+    isolation=bundle.get("isolation","docker")
+    if isolation not in ("docker","local_subprocess"):
+        raise ValueError("malformed isolation mode")
+    notice=bundle.get("isolation_notice")
+    if isolation=="local_subprocess":
+        if type(notice) is not str or "local_subprocess" not in notice or "weaker than a container" not in notice:
+            raise ValueError("local_subprocess evidence missing weaker isolation notice")
+    elif notice is not None and type(notice) is not str:
+        raise ValueError("malformed isolation notice")
     has_alg="signature_algorithm" in bundle;has_sig="signature" in bundle
     if has_alg!=has_sig:raise ValueError("malformed evidence signature")
     if has_sig:
@@ -553,7 +567,8 @@ def _record_summary(bundle):
                 status=bundle.get("status"),base_commit=bundle.get("base_commit"),
                 candidate_commit=bundle.get("candidate_commit"),final_commit=final_commit,
                 rollback_status=rollback.get("status") if isinstance(rollback,dict) else None,
-                rollback_result=rollback,final_commits=bundle.get("final_commits"))
+                rollback_result=rollback,final_commits=bundle.get("final_commits"),
+                isolation=bundle.get("isolation","docker"),isolation_notice=bundle.get("isolation_notice"))
 
 def _final_state(bundle):
     summary=_record_summary(bundle)
@@ -562,7 +577,8 @@ def _final_state(bundle):
                 status=summary["status"],base_commit=summary["base_commit"],
                 candidate_commit=summary["candidate_commit"],final_commit=summary["final_commit"],
                 rollback_result=summary["rollback_result"],final_commits=summary["final_commits"],
-                bundle_sha256=summary["bundle_sha256"],chain_index=summary["chain_index"])
+                bundle_sha256=summary["bundle_sha256"],chain_index=summary["chain_index"],
+                isolation=summary.get("isolation"),isolation_notice=summary.get("isolation_notice"))
 
 def verify_bundle(path,key_path=None,require_signed=False):
     path=Path(path)
@@ -688,6 +704,8 @@ def verify_bundle(path,key_path=None,require_signed=False):
                 notice=None if keyed else UNKEYED_NOTICE,
                 signature_algorithm=SIGNATURE_ALGORITHM if keyed else None,
                 signatures_checked=len(checked_ids) if keyed else 0,
+                isolation=final_bundle.get("isolation","docker"),
+                isolation_notice=final_bundle.get("isolation_notice"),
                 production_activated=False,read_only=True)
     head_path=path.parent/HEAD_NAME
     head=None

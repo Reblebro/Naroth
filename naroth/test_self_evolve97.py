@@ -255,12 +255,12 @@ class ContainerCycleTests(unittest.TestCase):
                 out.write(b"SETH_CHECKS "+json.dumps(line).encode()+b"\n");out.flush()
             return subprocess.CompletedProcess(cmd,0)
         return run
-    def run_cycle(self,strict=False):
+    def run_cycle(self,strict=False,local_runner=False):
         if strict:
             patchmod.policy_path(self.base).write_text(json.dumps({"format":patchmod.POLICY_FORMAT,
                                                                     "require_signed":True}))
         return e.cycle(self.base,self.state,self.image,"mutation",None,30,1,0,time.monotonic()+120,
-                       key_path=self.key if strict else None,require_signed=strict)
+                       key_path=self.key if strict else None,require_signed=strict,local_runner=local_runner)
     def test_candidate_discovery_moves_to_review_gate(self):
         import selfdev_supervisor97 as supervisor
         with mock_patch.object(d,"CONTAINER_RUNNER",side_effect=self.fake_runner()):
@@ -498,6 +498,66 @@ class ContainerCycleTests(unittest.TestCase):
         self.assertNotEqual((self.base/"build_report.py").read_bytes(),self.baseline)
         self.assertEqual([p for p in (self.state/"evidence").iterdir()
                           if p.name not in ("head.json",report["id"]+".json")],[])
+    def test_local_runner_disabled_by_default_blocks_with_clear_reason(self):
+        main_state=self.root/"local-disabled-state";main_state.mkdir()
+        def missing(cmd,*args,**kwargs):
+            if cmd[:2]==["docker","image"]:raise FileNotFoundError("docker")
+            raise AssertionError(cmd)
+        argv=["self_evolve97.py","run","--repo",str(self.source),"--state",str(main_state),
+              "--cycles","1","--session-seconds","60","--agent-seconds","30","--rounds","1","--backoff","0"]
+        with mock_patch.object(d,"CONTAINER_RUNNER",side_effect=missing):
+            with mock_patch.object(sys,"argv",argv):
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    rc=e.main()
+        self.assertEqual(rc,2)
+        self.assertIn("BLOCKED ",out.getvalue())
+        files=[p for p in (main_state/"evidence").iterdir() if p.name!="head.json"]
+        self.assertEqual(len(files),1)
+        bundle=d.load(files[0])
+        last=d.load(main_state/"last.json")
+        self.assertEqual(bundle["status"],"infrastructure_unavailable")
+        self.assertIn("local_subprocess runner is disabled by default",last["error"])
+        self.assertIn("--local-runner",last["error"])
+        self.assertIn("local_subprocess runner is disabled by default",bundle["review_reason"])
+        self.assertEqual(bundle["isolation"],"docker")
+        self.assertIsNone(bundle["isolation_notice"])
+    def test_local_runner_cycle_marks_status_and_evidence_weaker_isolation(self):
+        report=self.run_cycle(local_runner=True)
+        self.assertEqual(report["status"],"verified_candidate")
+        self.assertEqual(report["isolation"],"local_subprocess")
+        self.assertIn("weaker than a container",report["isolation_notice"])
+        observation=d.load(self.state/"observation.json")
+        self.assertEqual(observation["isolation"],"local_subprocess")
+        self.assertIn("weaker than a container",observation["isolation_notice"])
+        path=evidence.bundle_path(self.state,report["id"])
+        bundle=d.load(path)
+        self.assertEqual(bundle["isolation"],"local_subprocess")
+        self.assertIn("local_subprocess",bundle["isolation_notice"])
+        self.assertIn("weaker than a container",bundle["isolation_notice"])
+        result=evidence.verify_bundle(path)
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["isolation"],"local_subprocess")
+        self.assertEqual(result["final_state"]["isolation"],"local_subprocess")
+        self.assertIn("weaker than a container",result["final_state"]["isolation_notice"])
+        self.assertEqual((self.source/"build_report.py").read_bytes(),self.baseline)
+    def test_local_runner_probe_timeout_blocks_cycle_without_apply(self):
+        real=d.sandbox
+        def short_timeout(*args,**kwargs):
+            if kwargs.get("local_runner"):
+                kwargs={**kwargs,"timeout":0.0001}
+            return real(*args,**kwargs)
+        with mock_patch.object(d,"sandbox",side_effect=short_timeout):
+            report=self.run_cycle(local_runner=True)
+        self.assertEqual(report["status"],"infrastructure_unavailable")
+        self.assertEqual(report["isolation"],"local_subprocess")
+        self.assertIn("weaker than a container",report["isolation_notice"])
+        self.assertEqual(d.oid(self.base),self.old)
+        self.assertEqual((self.base/"build_report.py").read_bytes(),self.baseline)
+        self.assertEqual((self.source/"build_report.py").read_bytes(),self.baseline)
+        self.assertFalse((self.state/"pending-promotion.json").exists())
+        observation=d.load(self.state/"observation.json")
+        self.assertEqual(observation["phase"],"blocked")
+        self.assertEqual(observation["isolation"],"local_subprocess")
     def test_main_missing_container_writes_blocked_evidence(self):
         main_state=self.root/"main-state";main_state.mkdir()
         def missing(cmd,*args,**kwargs):

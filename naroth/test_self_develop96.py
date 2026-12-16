@@ -1,4 +1,4 @@
-import subprocess,tempfile,unittest
+import json,os,subprocess,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 import self_develop96 as d
@@ -61,4 +61,66 @@ class ContainerRunnerTests(unittest.TestCase):
         self.assertEqual(cmd[cmd.index(image)+1:cmd.index(image)+6],
                          ["timeout","-k","2s","48s","python"])
         self.assertEqual(cmd[-5:],["python","-I","-B","/checks/probe.py","regression"])
+
+class LocalRunnerTests(unittest.TestCase):
+    def tree(self,tmp,probe,marker="original"):
+        root=Path(tmp)/"root";checks=Path(tmp)/"checks";root.mkdir();checks.mkdir()
+        (root/"marker.txt").write_text(marker)
+        (checks/"probe.py").write_text(probe)
+        return root,checks
+    def test_local_runner_disabled_by_default(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root,checks=self.tree(tmp,"print('should not run')\n")
+            with self.assertRaisesRegex(ValueError,"local_subprocess runner is disabled by default.*--local-runner"):
+                d.local_sandbox(root,checks,"regression")
+            with self.assertRaisesRegex(ValueError,"local_subprocess runner is disabled by default.*--local-runner"):
+                d.local_sandbox(root,checks,"regression",timeout=1,enabled=False)
+    def test_local_runner_runs_probe_in_temp_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root,checks=self.tree(tmp,
+                'import json\nfrom pathlib import Path\n'
+                'p=Path("marker.txt");p.write_text("changed by probe")\n'
+                'Path("created.txt").write_text("new")\n'
+                'print("SETH_CHECKS "+json.dumps({"suite":"regression","tests":2,"passed":True}))\n')
+            result=d.sandbox(root,checks,"regression",None,timeout=5,local_runner=True)
+            self.assertEqual(result["status"],"passed")
+            self.assertEqual(result["isolation"],"local_subprocess")
+            self.assertIn("local_subprocess",result["isolation_notice"])
+            self.assertIn("weaker than a container",result["isolation_notice"])
+            self.assertEqual(result["limits"]["memory_bytes"],d.LOCAL_MEMORY_BYTES)
+            self.assertEqual(result["limits"]["pids"],d.LOCAL_PIDS_LIMIT)
+            self.assertEqual((root/"marker.txt").read_text(),"original")
+            self.assertFalse((root/"created.txt").exists())
+            self.assertFalse((checks/"created.txt").exists())
+    def test_local_runner_timeout_is_clear_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root,checks=self.tree(tmp,
+                'import json,time\nfrom pathlib import Path\n'
+                'Path("marker.txt").write_text("changed before timeout")\n'
+                'time.sleep(5)\n'
+                'print("SETH_CHECKS "+json.dumps({"suite":"regression","tests":2,"passed":True}))\n')
+            result=d.sandbox(root,checks,"regression",None,timeout=0.3,local_runner=True)
+            self.assertEqual(result["status"],"timeout")
+            self.assertIsNone(result["exit_code"])
+            self.assertIn("timeout",result["error"])
+            self.assertEqual(result["isolation"],"local_subprocess")
+            self.assertIn("weaker than a container",result["isolation_notice"])
+            self.assertLess(result["seconds"],3)
+            self.assertEqual((root/"marker.txt").read_text(),"original")
+    def test_local_runner_does_not_inherit_environment_secrets(self):
+        secret="naroth-local-secret-value-never-expose"
+        with tempfile.TemporaryDirectory() as tmp:
+            root,checks=self.tree(tmp,
+                'import json,os\n'
+                'value=os.environ.get("NAROTH_TEST_SECRET")\n'
+                'print("SECRET_SEEN="+(value or "missing"))\n'
+                'print("SETH_CHECKS "+json.dumps({"suite":"regression","tests":2,"passed":True}))\n')
+            with patch.dict(os.environ,{"NAROTH_TEST_SECRET":secret}):
+                result=d.sandbox(root,checks,"regression",None,timeout=5,local_runner=True)
+            self.assertEqual(result["status"],"passed")
+            self.assertIn("SECRET_SEEN=missing",result["output"])
+            self.assertNotIn(secret,result["output"])
+            self.assertEqual(result["isolation"],"local_subprocess")
+            self.assertIn("weaker than a container",result["isolation_notice"])
+
 if __name__=="__main__":unittest.main()

@@ -54,9 +54,10 @@ def verify_observations(transport,rows):
         output=d.canonical(dict(observed=observed,failures=failures)),verification="host-comparison-v1")
     return r
 
-def run_probe(root,image,probe=None,hidden=False,deadline=None):
+def run_probe(root,image,probe=None,hidden=False,deadline=None,local_runner=False,isolation=None):
+    local=d.resolve_local_runner(local_runner,isolation)
     if deadline is not None and time.monotonic()>=deadline:
-        return dict(status="budget_exhausted",probe=probe.id if probe else "existing-regression",partition="heldout" if hidden else "public")
+        return dict(status="budget_exhausted",probe=probe.id if probe else "existing-regression",partition="heldout" if hidden else "public",**d.isolation_fields(local))
     # Only explicitly selected modules are visible to candidate execution.
     # Neither Git history, controller, nor nonselected tests are mounted.
     with tempfile.TemporaryDirectory(prefix="seth-probe97-") as tmp:
@@ -73,11 +74,11 @@ def run_probe(root,image,probe=None,hidden=False,deadline=None):
         d.atomic(checks/"cases.json",config)
         (checks/"cases.json").chmod(0o644)
         budget=lambda:60 if deadline is None else max(1,min(60,int(deadline-time.monotonic())))
-        r=d.sandbox(view,checks,"regression",image,timeout=budget())
+        r=d.sandbox(view,checks,"regression",image,timeout=budget(),local_runner=local)
         # Retry infrastructure failures once, never retry a valid failed assertion.
         if probe is not None:r=verify_observations(r,rows)
         if r["status"]=="unavailable" and (deadline is None or time.monotonic()+5<deadline):
-            r=d.sandbox(view,checks,"regression",image,timeout=budget())
+            r=d.sandbox(view,checks,"regression",image,timeout=budget(),local_runner=local)
             if probe is not None:r=verify_observations(r,rows)
             r["infrastructure_retry"]=True
         r["probe"]=probe.id if probe else "existing-regression"
@@ -86,13 +87,14 @@ def run_probe(root,image,probe=None,hidden=False,deadline=None):
         r["cases_sha256"]=d.digest((checks/"cases.json").read_bytes()) if probe is None else d.digest(d.canonical(rows).encode())
         return r
 
-def observe(root,image,deadline=None):
-    out={"regression":run_probe(root,image,deadline=deadline),"public":{},"heldout":{},"source":{}}
+def observe(root,image,deadline=None,local_runner=False,isolation=None):
+    local=d.resolve_local_runner(local_runner,isolation)
+    out={"regression":run_probe(root,image,deadline=deadline,local_runner=local),"public":{},"heldout":{},"source":{}}
     for p in policy.PROBES:
         raw,text=source_file(root,p.path)
         out["source"][p.path]=d.digest(raw)
-        out["public"][p.id]=run_probe(root,image,p,deadline=deadline)
-        out["heldout"][p.id]=run_probe(root,image,p,True,deadline)
+        out["public"][p.id]=run_probe(root,image,p,deadline=deadline,local_runner=local)
+        out["heldout"][p.id]=run_probe(root,image,p,True,deadline,local_runner=local)
     return out
 
 def all_results(obs):
@@ -238,9 +240,9 @@ def compare(before,after,target):
     return "verified_candidate"
 
 class ScopedAgent(code.Workspace):
-    def __init__(self,root,p,image):
+    def __init__(self,root,p,image,local_runner=False):
         super().__init__(d.source_dir(root),tests=[["trusted","regression"],["trusted",p.id]])
-        self.p=p;self.image=image
+        self.p=p;self.image=image;self.local_runner=local_runner
     def files(self,prefix=""):return [x for x in super().files(prefix) if x in policy.VIEW]
     def dispatch(self,a):
         if not isinstance(a,dict):raise ValueError("object expected")
@@ -251,21 +253,21 @@ class ScopedAgent(code.Workspace):
         if t=="test":
             i=a.get("index")
             if type(i) is not int or i not in (0,1):raise ValueError("test scope")
-            r=run_probe(self.root,self.image,self.p if i==1 else None)
+            r=run_probe(self.root,self.image,self.p if i==1 else None,local_runner=self.local_runner)
             r.update(command=self.tests[i],patch_sha256=code.sha(self.patch()))
             self.events.append(r);return r
         return super().dispatch(a)
 
 def worker(a):
     p=policy.BY_ID[a.target]
-    w=ScopedAgent(a.repo.resolve(strict=True),p,a.image)
+    w=ScopedAgent(a.repo.resolve(strict=True),p,a.image,local_runner=getattr(a,"local_runner",False))
     goal="Investigate "+p.path+" "+p.symbol+". Reproduced observation: "+p.description+" Preserve existing behavior. Use tests 0 and 1, inspect diff and finish."
     raw,receipt=code.run_agent(w,goal,code.Ollama(a.model,4096,90),a.rounds)
     if len(raw)>MAX_PATCH:raise ValueError("patch size")
     (a.state/"model.patch").write_bytes(raw);d.atomic(a.state/"model.json",receipt)
     return 0
 
-def candidates(base,p,image,folder,engine,model,seconds,rounds):
+def candidates(base,p,image,folder,engine,model,seconds,rounds,local_runner=False):
     _,text=source_file(base,p.path)
     if engine=="mutation":
         for strategy,source in list(mutations(text,p))[:MAX_CANDIDATES]:
@@ -273,7 +275,8 @@ def candidates(base,p,image,folder,engine,model,seconds,rounds):
     else:
         with tempfile.TemporaryDirectory(prefix="seth-agent97-") as tmp:
             work=Path(tmp)/"work";d.make_clone(base,work)
-            cmd=[sys.executable,str(Path(__file__).resolve()),"worker","--repo",str(work),"--state",str(folder),"--target",p.id,"--image",image,"--model",model,"--rounds",str(rounds)]
+            cmd=[sys.executable,str(Path(__file__).resolve()),"worker","--repo",str(work),"--state",str(folder),"--target",p.id,"--image",image or d.ISOLATION_LOCAL,"--model",model,"--rounds",str(rounds)]
+            if local_runner:cmd.append("--local-runner")
             try:
                 proc=subprocess.run(cmd,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=seconds)
                 if proc.returncode==0 and (folder/"model.patch").is_file():
@@ -335,17 +338,19 @@ def promote(base,work,state,folder,report,patch,receipt_path=None,key_path=None,
     d.atomic(folder/"report.json",report)
     return result
 
-def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline,key_path=None,require_signed=False):
+def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline,key_path=None,require_signed=False,local_runner=False,isolation=None):
+    local=d.resolve_local_runner(local_runner,isolation)
     ident=uuid.uuid4().hex;folder=state/"runs"/ident;folder.mkdir(parents=True,mode=0o700)
     db=state/"waypoints.sqlite";records=history(db);prev=records[0] if records else None
     head=d.oid(base);report=dict(id=ident,policy=VERSION,baseline=head,previous_experiment=prev.get("id") if prev else None,
         previous_status=prev.get("status") if prev else None,previous_candidate=prev.get("candidate_commit") if prev else None,
         previous_records_consulted=len(records),backend=engine,native_neural_inference=False,production_activated=False,status="error",
-        harness_sha256=d.digest(HARNESS.read_bytes()),policy_sha256=d.digest(Path(policy.__file__).read_bytes()),trusted_digests=trusted_digests(),image=image)
+        harness_sha256=d.digest(HARNESS.read_bytes()),policy_sha256=d.digest(Path(policy.__file__).read_bytes()),trusted_digests=trusted_digests(),image=image,
+        **d.isolation_fields(local))
     d.atomic(state/"active.json",dict(id=ident,baseline=head,started=int(time.time()),backend=engine))
     publish_status(state,report,"observing")
     try:
-        before=observe(base,image,deadline);report["observation"]=before
+        before=observe(base,image,deadline,local_runner=local);report["observation"]=before
         if any(x["status"]=="budget_exhausted" for x in all_results(before)):report["status"]="budget_exhausted"
         elif any(x["status"] not in ("passed","failed") for x in all_results(before)):report["status"]="infrastructure_unavailable"
         elif before["regression"]["status"]!="passed":report["status"]="baseline_regression"
@@ -361,18 +366,18 @@ def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline,key_path
                 publish_status(state,report,"proposing")
                 with tempfile.TemporaryDirectory(prefix="seth-candidates97-") as tmp:
                     tmp=Path(tmp);accepted=[]
-                    for i,(strategy,patch) in enumerate(candidates(base,p,image,folder,engine,model,max(1,min(seconds,int(deadline-time.monotonic()))),rounds)):
+                    for i,(strategy,patch) in enumerate(candidates(base,p,image,folder,engine,model,max(1,min(seconds,int(deadline-time.monotonic()))),rounds,local_runner=local)):
                         if i>=MAX_CANDIDATES or time.monotonic()>=deadline:break
                         work=tmp/f"c{i}";d.make_clone(base,work)
                         attempt=dict(index=i,strategy=strategy,patch_sha256=d.digest(patch),baseline=head,backend=engine,model=model if engine=="ollama" else None,allowed_files=[p.path],status="error")
                         try:
                             publish_status(state,report,"verifying")
                             apply(work,p,patch)
-                            public=run_probe(work,image,p,deadline=deadline);attempt["public"]=public
+                            public=run_probe(work,image,p,deadline=deadline,local_runner=local);attempt["public"]=public
                             if public["status"]=="passed":
                                 # Evaluate every passing candidate on separate cases and
                                 # all accumulated regressions, then compare verified ones.
-                                after=observe(work,image,deadline);attempt["evaluation"]=after
+                                after=observe(work,image,deadline,local_runner=local);attempt["evaluation"]=after
                                 attempt["status"]=compare(before,after,p.id)
                                 if attempt["status"]=="verified_candidate":
                                     passes=sum(x["status"]=="passed" for x in all_results(after))
@@ -412,6 +417,7 @@ def publish_status(state,report,phase):
         baseline=report.get("baseline"),experimental_head=report.get("next_baseline") or report.get("baseline"),
         last_verified_candidate=report.get("candidate_commit") or report.get("previous_candidate"),
         waypoint_checkpoint=report.get("waypoint_checkpoint"),observed_at=int(time.time()),active=False,
+        isolation=report.get("isolation"),isolation_notice=report.get("isolation_notice"),
         production_activated=False)
     d.atomic(state/"observation.json",payload)
 
@@ -435,9 +441,13 @@ def main():
     r.add_argument("--agent-seconds",type=int,default=180);r.add_argument("--rounds",type=int,default=12);r.add_argument("--backoff",type=int,default=300)
     r.add_argument("--rollback-experiment");r.add_argument("--audit-only",action="store_true")
     r.add_argument("--review-key");r.add_argument("--require-signed",action="store_true")
+    r.add_argument("--local-runner","--local-subprocess","--allow-local-subprocess","--allow-local-runner",dest="local_runner",action="store_true",
+                   help="Explicitly allow weaker local_subprocess isolation without Docker")
+    r.add_argument("--isolation",choices=(d.ISOLATION_DOCKER,d.ISOLATION_LOCAL),default=None)
     w=sub.add_parser("worker");w.add_argument("--repo",type=Path,required=True);w.add_argument("--state",type=Path,required=True)
     for k in ("target","image","model"):w.add_argument("--"+k,required=True)
     w.add_argument("--rounds",type=int,required=True)
+    w.add_argument("--local-runner","--local-subprocess","--allow-local-subprocess","--allow-local-runner",dest="local_runner",action="store_true")
     ev=sub.add_parser("verify-evidence",aliases=["evidence-verify"],help="Read-only verify one evidence record and report session chain state")
     ev.add_argument("--bundle",type=Path);ev.add_argument("--state",type=Path);ev.add_argument("--session");ev.add_argument("--record")
     ev.add_argument("--review-key");ev.add_argument("--require-signed",action="store_true")
@@ -461,26 +471,30 @@ def main():
         expected=(last.get("next_baseline") or last.get("baseline")) if last else origin["commit"]
         if expected!=d.oid(base):raise ValueError("experimental head not bound to last receipt")
         if a.rollback_experiment:return d.rollback(base,state,a.rollback_experiment,key_path=a.review_key,require_signed=a.require_signed)
-        try:image=d.image_id()
-        except (OSError,ValueError,subprocess.SubprocessError) as e:
-            receipt=dict(id=uuid.uuid4().hex,status="infrastructure_unavailable",baseline=d.oid(base),error=str(e),production_activated=False,finished_at=int(time.time()))
-            receipt["waypoint_checkpoint"]=d.archive(state/"waypoints.sqlite",receipt)
-            try:receipt["evidence_bundle"]=evidence.write_bundle(state,receipt,key_path=a.review_key,require_signed=a.require_signed)
-            except ValueError as exc:receipt["evidence_error"]=str(exc)
-            d.atomic(state/"last.json",receipt);print("BLOCKED",d.canonical(receipt),flush=True);return 2
+        local=d.resolve_local_runner(a.local_runner,a.isolation)
+        if local:image=None
+        else:
+            try:image=d.image_id()
+            except (OSError,ValueError,subprocess.SubprocessError) as e:
+                detail=str(e)+"; local_subprocess runner is disabled by default; enable explicitly with --local-runner"
+                receipt=dict(id=uuid.uuid4().hex,status="infrastructure_unavailable",baseline=d.oid(base),error=detail,production_activated=False,finished_at=int(time.time()),**d.isolation_fields(local))
+                receipt["waypoint_checkpoint"]=d.archive(state/"waypoints.sqlite",receipt)
+                try:receipt["evidence_bundle"]=evidence.write_bundle(state,receipt,key_path=a.review_key,require_signed=a.require_signed)
+                except ValueError as exc:receipt["evidence_error"]=str(exc)
+                d.atomic(state/"last.json",receipt);print("BLOCKED",d.canonical(receipt),flush=True);return 2
         deadline=time.monotonic()+a.session_seconds;reports=[]
         if not a.audit_only:
             for _ in range(a.cycles):
                 if (state/"pause").exists():
-                    publish_status(state,dict(baseline=d.oid(base),backend=a.engine,status="paused"),"paused");break
+                    publish_status(state,dict(baseline=d.oid(base),backend=a.engine,status="paused",**d.isolation_fields(local)),"paused");break
                 if time.monotonic()>=deadline or sum(x.stat().st_size for x in (state/"runs").rglob("*") if x.is_file())>MAX_STATE:break
-                result=cycle(base,state,image,a.engine,a.model,a.agent_seconds,a.rounds,a.backoff,deadline,key_path=a.review_key,require_signed=a.require_signed);reports.append(result)
+                result=cycle(base,state,image,a.engine,a.model,a.agent_seconds,a.rounds,a.backoff,deadline,key_path=a.review_key,require_signed=a.require_signed,local_runner=local);reports.append(result)
                 if result["status"] in ("no_eligible_opportunity","no_reproduced_public_defect","infrastructure_unavailable","baseline_regression","error","budget_exhausted"):break
-        audit=observe(base,image,deadline)
+        audit=observe(base,image,deadline,local_runner=local)
         summary=dict(format="seth-development-status-v2",cycles=len(reports),verified=sum(r["status"]=="verified_candidate" for r in reports),
             targets=[r.get("target") for r in reports],statuses=[r["status"] for r in reports],initial_source=origin["commit"],
             experimental_head=d.oid(base),current_source=d.oid(source),source_advanced=d.oid(source)!=origin["commit"],audit=audit,backend=a.engine,production_activated=False,overall_intelligence="not measured",
-            all_probes_passed=all(x["status"]=="passed" for x in all_results(audit)))
+            all_probes_passed=all(x["status"]=="passed" for x in all_results(audit)),**d.isolation_fields(local))
         d.atomic(state/"summary.json",summary);print("SUMMARY97",d.canonical({k:v for k,v in summary.items() if k!="audit"}),flush=True)
         return 0 if summary["all_probes_passed"] else 2
 if __name__=="__main__":raise SystemExit(main())

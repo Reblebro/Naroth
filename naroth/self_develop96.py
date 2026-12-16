@@ -5,7 +5,7 @@ The trusted controller and checks run outside candidate source. Candidate
 execution occurs only in a read-only, networkless Docker sandbox. The optional
 existing local Ollama backend produces proposals, not native intelligence.
 """
-import argparse,contextlib,fcntl,hashlib,json,os,re,shutil,subprocess,sys,tempfile,time,uuid
+import argparse,contextlib,fcntl,hashlib,json,os,re,shutil,signal,subprocess,sys,tempfile,time,uuid
 from pathlib import Path
 import seth_code91 as code
 import project_patch71 as patch
@@ -27,6 +27,25 @@ MAX_STORAGE=64*1024*1024
 POLICY="selfdev-v1-review-only"
 MODEL="qwen3.5:4b-q4_K_M"
 CONTAINER_RUNNER=subprocess.run
+ISOLATION_DOCKER="docker"
+ISOLATION_LOCAL="local_subprocess"
+LOCAL_ISOLATION_NOTICE="isolation is local_subprocess and is weaker than a container"
+LOCAL_MEMORY_BYTES=512*1024*1024
+LOCAL_PIDS_LIMIT=64
+LOCAL_FSIZE_BYTES=1024*1024
+
+def resolve_local_runner(local_runner=False,isolation=None):
+    if isolation is not None:
+        if isolation not in (ISOLATION_DOCKER,ISOLATION_LOCAL):
+            raise ValueError("unknown isolation mode")
+        return isolation==ISOLATION_LOCAL
+    if type(local_runner) is not bool:raise ValueError("invalid local runner flag")
+    return local_runner
+
+def isolation_fields(local_runner=False,isolation=None):
+    local=resolve_local_runner(local_runner,isolation)
+    return dict(isolation=ISOLATION_LOCAL if local else ISOLATION_DOCKER,
+                isolation_notice=LOCAL_ISOLATION_NOTICE if local else None)
 
 def canonical(d):return json.dumps(d,sort_keys=True,ensure_ascii=True,allow_nan=False,separators=(",",":"))
 def digest(b):return hashlib.sha256(b).hexdigest()
@@ -79,8 +98,104 @@ def image_id(runner=None):
     if not re.fullmatch(r"sha256:[0-9a-f]{64}",i):raise ValueError("unresolved sandbox image")
     return i
 
-def sandbox(root,checks,suite,image,timeout=TEST_TIMEOUT,runner=None):
+def _copy_regular_tree(source,dest):
+    dest.mkdir(parents=True,exist_ok=True)
+    for entry in os.scandir(source):
+        if entry.name in (".git","__pycache__"):continue
+        if entry.is_symlink():continue
+        if entry.is_dir(follow_symlinks=False):
+            _copy_regular_tree(Path(entry.path),dest/entry.name)
+        elif entry.is_file(follow_symlinks=False):
+            shutil.copyfile(entry.path,dest/entry.name)
+
+def _local_limits():
+    import resource
+    def lower(kind,value):
+        try:
+            soft,hard=resource.getrlimit(kind)
+            if hard!=resource.RLIM_INFINITY:value=min(value,hard)
+            resource.setrlimit(kind,(value,value))
+        except (AttributeError,OSError,ValueError):pass
+    lower(resource.RLIMIT_CORE,0)
+    lower(resource.RLIMIT_FSIZE,LOCAL_FSIZE_BYTES)
+    lower(resource.RLIMIT_NOFILE,128)
+    lower(resource.RLIMIT_AS,LOCAL_MEMORY_BYTES)
+    if hasattr(resource,"RLIMIT_NPROC"):lower(resource.RLIMIT_NPROC,LOCAL_PIDS_LIMIT)
+
+def _sandbox_receipt(result,suite):
+    output=result.get("output","")
+    marker=[line for line in output.splitlines() if line.startswith("SETH_CHECKS ")]
+    receipt=None
+    if len(marker)==1:
+        try:receipt=json.loads(marker[0][12:])
+        except ValueError:pass
+    result["receipt"]=receipt
+    if result["status"] in ("passed","failed"):
+        if (not isinstance(receipt,dict) or receipt.get("suite")!=suite or receipt.get("tests")!=EXPECTED_COUNTS[suite]
+                or type(receipt.get("passed")) is not bool or receipt["passed"]!=(result["status"]=="passed")):
+            result["status"]="unavailable"
+    return result
+
+def _local_sandbox(root,checks,suite,timeout):
+    root=source_dir(root);checks=checks.resolve(strict=True)
+    if not checks.is_dir():raise ValueError("checks directory missing")
+    timeout=float(timeout) if timeout and timeout>0 else float(TEST_TIMEOUT)
+    started=time.monotonic()
+    result=dict(suite=suite,status="unavailable",exit_code=None,seconds=0,output="",image=None,receipt=None,
+                isolation=ISOLATION_LOCAL,isolation_notice=LOCAL_ISOLATION_NOTICE,
+                limits=dict(memory_bytes=LOCAL_MEMORY_BYTES,pids=LOCAL_PIDS_LIMIT,timeout_seconds=timeout))
+    try:
+        with tempfile.TemporaryDirectory(prefix="seth-local-") as tmp:
+            base=Path(tmp);work=base/"work";local_checks=base/"checks"
+            home=base/"home";tmpdir=base/"tmp";home.mkdir();tmpdir.mkdir()
+            _copy_regular_tree(root,work)
+            _copy_regular_tree(checks,local_checks)
+            probe=local_checks/"probe.py"
+            if not probe.is_file() or probe.is_symlink():raise ValueError("local probe missing")
+            data=probe.read_bytes()
+            for literal,target in ((b'"/work"',str(work)),(b"'/work'",str(work)),
+                                   (b'"/checks"',str(local_checks)),(b"'/checks'",str(local_checks))):
+                data=data.replace(literal,json.dumps(target).encode() if literal.startswith(b'"') else repr(target).encode())
+            probe.write_bytes(data)
+            env={"PYTHONDONTWRITEBYTECODE":"1","HOME":str(home),"TMPDIR":str(tmpdir),
+                 "TEMP":str(tmpdir),"TMP":str(tmpdir),"PATH":os.defpath,
+                 "LANG":"C.UTF-8","LC_ALL":"C.UTF-8"}
+            cmd=[sys.executable,"-I","-B",str(probe),suite]
+            with tempfile.TemporaryFile() as f:
+                proc=None
+                try:
+                    proc=subprocess.Popen(cmd,stdin=subprocess.DEVNULL,stdout=f,stderr=subprocess.STDOUT,
+                                          cwd=str(work),env=env,preexec_fn=_local_limits,
+                                          start_new_session=True,close_fds=True)
+                    rc=proc.wait(timeout=timeout)
+                    status="passed" if rc==0 else "failed" if rc==1 else "unavailable"
+                except subprocess.TimeoutExpired:
+                    if proc is not None:
+                        try:os.killpg(proc.pid,signal.SIGKILL)
+                        except ProcessLookupError:pass
+                        try:proc.wait(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            proc.kill();proc.wait()
+                    rc=None;status="timeout"
+                    result["error"]="local_subprocess timeout after "+str(timeout)+" seconds"
+                f.seek(0);output=f.read(16000).decode("utf-8","replace")
+            result.update(status=status,exit_code=rc,output=output)
+    except (OSError,ValueError,shutil.Error) as e:
+        result.update(status="unavailable",exit_code=None,output=str(e),error=str(e))
+    result["seconds"]=round(time.monotonic()-started,3)
+    return _sandbox_receipt(result,suite)
+
+def local_sandbox(root,checks,suite,timeout=TEST_TIMEOUT,enabled=False):
+    if not enabled:
+        raise ValueError("local_subprocess runner is disabled by default; enable explicitly with local_runner=True or --local-runner")
     if suite not in SUITES:raise ValueError("unknown approved test")
+    return _local_sandbox(root,checks,suite,timeout)
+
+def sandbox(root,checks,suite,image,timeout=TEST_TIMEOUT,runner=None,local_runner=False,isolation=None,local_subprocess=None):
+    if suite not in SUITES:raise ValueError("unknown approved test")
+    if local_subprocess is not None:local_runner=local_subprocess
+    local=resolve_local_runner(local_runner,isolation)
+    if local:return _local_sandbox(root,checks,suite,timeout)
     if not re.fullmatch(r"sha256:[0-9a-f]{64}",image):raise ValueError("image must be digest-bound")
     run=CONTAINER_RUNNER if runner is None else runner
     root=source_dir(root);checks=checks.resolve(strict=True)
@@ -109,20 +224,13 @@ def sandbox(root,checks,suite,image,timeout=TEST_TIMEOUT,runner=None):
     finally:
         try:run(["docker","rm","-f",name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=10)
         except (OSError,subprocess.SubprocessError):pass
-    # A zero process exit is insufficient: require the independent harness\x27s counted receipt.
-    marker=[line for line in output.splitlines() if line.startswith("SETH_CHECKS ")]
-    receipt=None
-    if len(marker)==1:
-        try:receipt=json.loads(marker[0][12:])
-        except ValueError:pass
-    if status in ("passed","failed"):
-        if (not isinstance(receipt,dict) or receipt.get("suite")!=suite or receipt.get("tests")!=EXPECTED_COUNTS[suite]
-                or type(receipt.get("passed")) is not bool or receipt["passed"]!=(status=="passed")):
-            status="unavailable"
-    return dict(suite=suite,status=status,exit_code=rc,seconds=round(time.monotonic()-started,3),output=output,image=image,receipt=receipt)
+    result=dict(suite=suite,status=status,exit_code=rc,seconds=round(time.monotonic()-started,3),output=output,
+                image=image,receipt=None,isolation=ISOLATION_DOCKER,isolation_notice=None)
+    return _sandbox_receipt(result,suite)
 
-def evaluate(root,checks,image):
-    return {s:sandbox(root,checks,s,image) for s in SUITES}
+def evaluate(root,checks,image,local_runner=False,isolation=None):
+    local=resolve_local_runner(local_runner,isolation)
+    return {s:sandbox(root,checks,s,image,local_runner=local) for s in SUITES}
 
 def decision(before,after):
     if any(x["status"] not in ("passed","failed") for r in (before,after) for x in r.values()):return "infrastructure_unavailable"
@@ -132,9 +240,9 @@ def decision(before,after):
     return "verified_candidate"
 
 class ScopedWorkspace(code.Workspace):
-    def __init__(self,root,checks,image):
+    def __init__(self,root,checks,image,local_runner=False):
         super().__init__(source_dir(root),tests=[["trusted-suite",s] for s in AGENT_SUITES],timeout=TEST_TIMEOUT)
-        self.checks=checks;self.image=image
+        self.checks=checks;self.image=image;self.local_runner=local_runner
     def files(self,prefix=""):
         return [x for x in super().files(prefix) if x in ALLOWED]
     def dispatch(self,a):
@@ -146,14 +254,14 @@ class ScopedWorkspace(code.Workspace):
         if t=="test":
             i=a.get("index")
             if type(i) is not int or not 0<=i<len(AGENT_SUITES):raise ValueError("invalid test")
-            r=sandbox(self.root,self.checks,AGENT_SUITES[i],self.image)
+            r=sandbox(self.root,self.checks,AGENT_SUITES[i],self.image,local_runner=self.local_runner)
             r.update(command=self.tests[i],patch_sha256=code.sha(self.patch()))
             self.events.append(r);return r
         return super().dispatch(a)
 
 def worker(a):
     root=a.workspace.resolve(strict=True)
-    ws=ScopedWorkspace(root,a.checks,a.image)
+    ws=ScopedWorkspace(root,a.checks,a.image,local_runner=getattr(a,"local_runner",False))
     patch,report=code.run_agent(ws,a.goal,code.Ollama(a.model,4096,150),a.rounds)
     if len(patch)>MAX_PATCH:raise ValueError("patch too large")
     (a.output/"changes.patch").write_bytes(patch)
@@ -306,17 +414,18 @@ def apply_promotion(base,state,folder,report,receipt_path=None,key_path=None,req
     return dict(status="applied",patch=result,policy_source=summary.get("policy_source"),
                 signing_policy=summary.get("signing_policy"))
 
-def cycle(base,state,image,model,rounds,seconds,allow_model,key_path=None,require_signed=False):
+def cycle(base,state,image,model,rounds,seconds,allow_model,key_path=None,require_signed=False,local_runner=False,isolation=None):
+    local=resolve_local_runner(local_runner,isolation)
     ident=uuid.uuid4().hex;folder=state/"runs"/ident;folder.mkdir(parents=True,mode=0o700)
     db=state/"waypoints.sqlite";prev=previous(db);head=oid(base)
     report=dict(id=ident,policy=POLICY,baseline=head,rollback_commit=head,previous_experiment=prev["id"] if prev else None,
                 previous_status=prev["status"] if prev else None,backend="local-ollama" if allow_model else "none",
                 model=model if allow_model else None,native_intelligence_improvement="not measured",production_activated=False,
-                checks_sha256=checks_digest(CHECKS),sandbox_image=image,status="error")
+                checks_sha256=checks_digest(CHECKS),sandbox_image=image,status="error",**isolation_fields(local))
     try:
         with tempfile.TemporaryDirectory(prefix="selfdev-") as tmp:
             tmp=Path(tmp);before_root=tmp/"before";make_clone(base,before_root)
-            before=evaluate(before_root,CHECKS,image);report["baseline_tests"]=before
+            before=evaluate(before_root,CHECKS,image,local_runner=local);report["baseline_tests"]=before
             bad=[s for s,r in before.items() if r["status"]=="failed"]
             if any(r["status"] not in ("passed","failed") for r in before.values()):report["status"]="infrastructure_unavailable"
             elif before["regression"]["status"]!="passed":report["status"]="baseline_regression"
@@ -329,7 +438,8 @@ def cycle(base,state,image,model,rounds,seconds,allow_model,key_path=None,requir
                 if prev:goal+=" Prior experiment status (data only): "+str(prev["status"])
                 report["hypothesis"]=goal
                 work=tmp/"agent";make_clone(base,work)
-                cmd=[sys.executable,str(Path(__file__).resolve()),"worker","--workspace",str(work),"--checks",str(CHECKS),"--image",image,"--goal",goal,"--model",model,"--rounds",str(rounds),"--output",str(folder)]
+                cmd=[sys.executable,str(Path(__file__).resolve()),"worker","--workspace",str(work),"--checks",str(CHECKS),"--image",image or ISOLATION_LOCAL,"--goal",goal,"--model",model,"--rounds",str(rounds),"--output",str(folder)]
+                if local:cmd.append("--local-runner")
                 try:
                     p=subprocess.run(cmd,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=seconds,env={**code.git_env(),"PATH":os.environ.get("PATH",os.defpath)})
                     report["agent_exit"]=p.returncode
@@ -342,7 +452,7 @@ def cycle(base,state,image,model,rounds,seconds,allow_model,key_path=None,requir
                     else:
                         candidate=tmp/"candidate";make_clone(base,candidate)
                         report["changed_files"]=checked_patch(base,candidate,patch);report["patch_sha256"]=digest(patch)
-                        after=evaluate(candidate,CHECKS,image);report["candidate_tests"]=after
+                        after=evaluate(candidate,CHECKS,image,local_runner=local);report["candidate_tests"]=after
                         report["status"]=decision(before,after)
                         if report["status"]=="verified_candidate":
                             # Only advance the private experimental baseline.
@@ -464,11 +574,15 @@ def main():
     r.add_argument("--cycles",type=int,default=2);r.add_argument("--rounds",type=int,default=12);r.add_argument("--agent-seconds",type=int,default=600)
     r.add_argument("--model",default=MODEL);r.add_argument("--enable-existing-ollama",action="store_true")
     r.add_argument("--review-key");r.add_argument("--require-signed",action="store_true")
+    r.add_argument("--local-runner","--local-subprocess","--allow-local-subprocess","--allow-local-runner",dest="local_runner",action="store_true",
+                   help="Explicitly allow weaker local_subprocess isolation without Docker")
+    r.add_argument("--isolation",choices=(ISOLATION_DOCKER,ISOLATION_LOCAL),default=None)
     r.add_argument("--rollback-experiment",help="Explicitly restore the parent of the current private experimental commit")
     w=sub.add_parser("worker")
     for key in ("workspace","checks","output"):w.add_argument("--"+key,type=Path,required=True)
     for key in ("image","goal","model"):w.add_argument("--"+key,required=True)
     w.add_argument("--rounds",type=int,required=True)
+    w.add_argument("--local-runner","--local-subprocess","--allow-local-subprocess","--allow-local-runner",dest="local_runner",action="store_true")
     a=p.parse_args()
     if a.cmd=="worker":return worker(a)
     if not 1<=a.cycles<=MAX_CYCLES or not 1<=a.rounds<=MAX_ROUNDS or not 30<=a.agent_seconds<=900:p.error("budget")
@@ -484,21 +598,25 @@ def main():
             if origin["source"]!=str(source) or origin["policy"]!=POLICY or not promotion_clean(base) or git(base,"remote"):raise ValueError("state mismatch")
         recover(base,state)
         if a.rollback_experiment:return rollback(base,state,a.rollback_experiment,key_path=a.review_key,require_signed=a.require_signed)
-        try:image=image_id()
-        except (OSError,ValueError,subprocess.SubprocessError) as e:
-            # Infrastructure failures are preserved as a diagnostic, no fallback.
-            report=dict(id=uuid.uuid4().hex,status="infrastructure_unavailable",error=str(e),policy=POLICY,baseline=oid(base),production_activated=False)
-            report["waypoint_checkpoint"]=archive(state/"waypoints.sqlite",report)
-            import selfdev_evidence97 as evidence
-            try:report["evidence_bundle"]=evidence.write_bundle(state,report,key_path=a.review_key,require_signed=a.require_signed)
-            except ValueError as exc:report["evidence_error"]=str(exc)
-            atomic(state/"last.json",report);print("CYCLE",canonical(report),flush=True);return 2
+        local=resolve_local_runner(a.local_runner,a.isolation)
+        if local:image=None
+        else:
+            try:image=image_id()
+            except (OSError,ValueError,subprocess.SubprocessError) as e:
+                # Infrastructure failures are preserved as a diagnostic, no fallback.
+                detail=str(e)+"; local_subprocess runner is disabled by default; enable explicitly with --local-runner"
+                report=dict(id=uuid.uuid4().hex,status="infrastructure_unavailable",error=detail,policy=POLICY,baseline=oid(base),production_activated=False,**isolation_fields(local))
+                report["waypoint_checkpoint"]=archive(state/"waypoints.sqlite",report)
+                import selfdev_evidence97 as evidence
+                try:report["evidence_bundle"]=evidence.write_bundle(state,report,key_path=a.review_key,require_signed=a.require_signed)
+                except ValueError as exc:report["evidence_error"]=str(exc)
+                atomic(state/"last.json",report);print("CYCLE",canonical(report),flush=True);return 2
         reports=[]
         for _ in range(a.cycles):
             # Limit retained reports/patches, excluding the single Git clone.
             if sum(p.stat().st_size for p in (state/"runs").rglob("*") if p.is_file())>MAX_STORAGE:break
-            reports.append(cycle(base,state,image,a.model,a.rounds,a.agent_seconds,a.enable_existing_ollama,key_path=a.review_key,require_signed=a.require_signed))
-        summary=dict(cycles=len(reports),verified=sum(r["status"]=="verified_candidate" for r in reports),statuses=[r["status"] for r in reports],initial_source=load(state/"origin.json")["commit"],experimental_head=oid(base),production_activated=False,native_intelligence_improvement="not measured")
+            reports.append(cycle(base,state,image,a.model,a.rounds,a.agent_seconds,a.enable_existing_ollama,key_path=a.review_key,require_signed=a.require_signed,local_runner=local))
+        summary=dict(cycles=len(reports),verified=sum(r["status"]=="verified_candidate" for r in reports),statuses=[r["status"] for r in reports],initial_source=load(state/"origin.json")["commit"],experimental_head=oid(base),production_activated=False,native_intelligence_improvement="not measured",**isolation_fields(local))
         atomic(state/"summary.json",summary);print("SUMMARY",canonical(summary),flush=True)
         return 0 if reports and all(r["status"] in ("verified_candidate","no_defect_in_approved_probes") for r in reports) else 2
 if __name__=="__main__":raise SystemExit(main())
