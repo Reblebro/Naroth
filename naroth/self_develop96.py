@@ -414,6 +414,9 @@ def rollback(base,state,ident,key_path=None,require_signed=False,allow_unsigned=
     if not re.fullmatch(r"[a-f0-9]{32}",ident):raise ValueError("invalid experiment id")
     base=Path(base).resolve(strict=True);state=Path(state).resolve();folder=state/"runs"/ident
     r=load(folder/"report.json")
+    import selfdev_evidence97 as evidence
+    rollback_evidence=(state/"evidence").exists()
+    if rollback_evidence:evidence.require_session_record(state,ident)
     info=patch.recovery_status(base)
     if info["recovery_needed"]:
         detail="pending transaction journal" if info["status"]=="recovery_needed" else info["status"]
@@ -447,7 +450,10 @@ def rollback(base,state,ident,key_path=None,require_signed=False,allow_unsigned=
     else:
         git(base,"checkout","--detach",old)
     receipt=dict(id=uuid.uuid4().hex,status="experimental_rollback",baseline=new,next_baseline=old,reverted_experiment=ident,production_activated=False,policy=POLICY)
-    receipt["waypoint_checkpoint"]=archive(state/"waypoints.sqlite",receipt);atomic(state/"last.json",receipt)
+    receipt["waypoint_checkpoint"]=archive(state/"waypoints.sqlite",receipt)
+    if rollback_evidence:
+        receipt["evidence_bundle"]=evidence.write_rollback_record(state,r,receipt,oid(base))
+    atomic(state/"last.json",receipt)
     print("ROLLBACK",canonical(receipt),flush=True)
     return 0
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Portable, append-only self-development evidence bundles and read-only chain verification.
+"""Portable, append-only self-development evidence records and read-only chain verification.
 
 No networking, deployment, activation, or source mutation occurs here.
 """
-import argparse,json,re,time
+import argparse,json,re,time,uuid
 from pathlib import Path
 import self_develop96 as d
 
@@ -17,6 +17,7 @@ MAX_CHAIN=512
 SESSION_RE=re.compile(r"[a-f0-9]{32}")
 OID_RE=re.compile(r"[0-9a-f]{40,64}")
 SHA_RE=re.compile(r"[0-9a-f]{64}")
+RECORD_TYPES=("session","rollback")
 
 def bundle_sha256(bundle):
     if type(bundle) is not dict:raise ValueError("malformed evidence bundle")
@@ -44,6 +45,11 @@ def bundle_path(state,session_id):
         raise ValueError("invalid evidence session id")
     return Path(state)/DIRNAME/(session_id+".json")
 
+def record_path(state,record_id):
+    if type(record_id) is not str or not SESSION_RE.fullmatch(record_id):
+        raise ValueError("invalid evidence record id")
+    return Path(state)/DIRNAME/(record_id+".json")
+
 def _load(path,limit=MAX_BUNDLE):
     path=Path(path)
     if path.is_symlink() or not path.is_file():raise ValueError("evidence bundle missing")
@@ -54,6 +60,16 @@ def _load(path,limit=MAX_BUNDLE):
     except (ValueError,UnicodeDecodeError):raise ValueError("malformed evidence bundle")
     if type(obj) is not dict:raise ValueError("malformed evidence bundle")
     return obj
+
+def _record_id(bundle):
+    value=bundle.get("record_id",bundle.get("session_id"))
+    return value
+
+def _previous_id(bundle):
+    return bundle.get("previous_record_id",bundle.get("previous_session_id"))
+
+def _previous_sha(bundle):
+    return bundle.get("previous_record_sha256",bundle.get("previous_bundle_sha256"))
 
 def _test_row(command,result):
     if not isinstance(result,dict):return {"command":command,"status":str(result)}
@@ -169,16 +185,29 @@ def build_bundle(report,folder=None,previous=None,now=None):
             or not SHA_RE.fullmatch(previous["bundle_sha256"])
             or type(previous.get("chain_index")) is not int or previous["chain_index"]<0):
             raise ValueError("invalid previous evidence link")
-    body=dict(format=FORMAT,session_id=ident,created_at=created,base_commit=base,
-              candidate_commit=candidate,status=status,test_commands=[r["command"] for r in rows],
-              test_results=rows,review_verdict=verdict,review_reason=reason,
-              receipt_digest=receipt_digest,rollback_result=_rollback_result(report),
+        prev_id=previous.get("record_id",previous["session_id"])
+        if type(prev_id) is not str or not SESSION_RE.fullmatch(prev_id):
+            raise ValueError("invalid previous record link")
+    else:
+        prev_id=None
+    body=dict(format=FORMAT,record_id=ident,record_type="session",session_id=ident,session_sequence=0,
+              created_at=created,base_commit=base,candidate_commit=candidate,status=status,
+              test_commands=[r["command"] for r in rows],test_results=rows,
+              review_verdict=verdict,review_reason=reason,receipt_digest=receipt_digest,
+              rollback_result=_rollback_result(report),
               previous_session_id=previous["session_id"] if previous else None,
               previous_bundle_sha256=previous["bundle_sha256"] if previous else None,
+              previous_record_id=prev_id,
+              previous_record_sha256=previous["bundle_sha256"] if previous else None,
+              session_previous_record_id=None,session_previous_record_sha256=None,
               chain_index=previous["chain_index"]+1 if previous else 0,
               production_activated=False)
     body["bundle_sha256"]=bundle_sha256(body)
     return body
+
+def _validated_ref(bundle):
+    return dict(record_id=_record_id(bundle),session_id=bundle["session_id"],
+                bundle_sha256=bundle["bundle_sha256"],chain_index=bundle["chain_index"])
 
 def _previous_ref(evidence_dir):
     evidence_dir=Path(evidence_dir)
@@ -191,24 +220,27 @@ def _previous_ref(evidence_dir):
             or type(head.get("bundle_sha256")) is not str or not SHA_RE.fullmatch(head["bundle_sha256"])
             or type(head.get("chain_index")) is not int or head["chain_index"]<0):
             raise ValueError("malformed evidence head")
-        path=evidence_dir/(head["session_id"]+".json")
+        record_id=head.get("record_id",head["session_id"])
+        if type(record_id) is not str or not SESSION_RE.fullmatch(record_id):
+            raise ValueError("malformed evidence head record id")
+        path=evidence_dir/(record_id+".json")
         if path.is_symlink() or not path.is_file():raise ValueError("existing evidence chain invalid: head bundle missing")
         try:bundle=_load(path)
         except ValueError as exc:raise ValueError("existing evidence chain invalid: "+str(exc)) from exc
-        if bundle.get("session_id")!=head["session_id"] or bundle.get("bundle_sha256")!=head["bundle_sha256"]:
+        if (_record_id(bundle)!=record_id or bundle.get("session_id")!=head["session_id"]
+            or bundle.get("bundle_sha256")!=head["bundle_sha256"]):
             raise ValueError("existing evidence chain invalid: head mismatch")
         try:_validate(bundle)
         except ValueError as exc:raise ValueError("existing evidence chain invalid: "+str(exc)) from exc
         result=verify_bundle(path)
         if not result["valid"]:
             raise ValueError("existing evidence chain invalid: "+str(result.get("error")))
-        return dict(session_id=head["session_id"],bundle_sha256=head["bundle_sha256"],
-                    chain_index=head["chain_index"])
+        return _validated_ref(bundle)
     candidates=[]
     for path in sorted(evidence_dir.iterdir()):
         if path.name==HEAD_NAME:continue
         if path.is_symlink() or not path.is_file():continue
-        if not SESSION_RE.fullmatch(path.stem):continue
+        if path.suffix!=".json" or not SESSION_RE.fullmatch(path.stem):continue
         try:bundle=_load(path)
         except ValueError as exc:raise ValueError("existing evidence chain invalid: "+str(exc)) from exc
         try:_validate(bundle)
@@ -216,11 +248,10 @@ def _previous_ref(evidence_dir):
         candidates.append(bundle)
     if not candidates:return None
     latest=max(candidates,key=lambda b:b["chain_index"])
-    result=verify_bundle(evidence_dir/(latest["session_id"]+".json"))
-    if not result["valid"] or result["head"] is not None and result["head"].get("chain_index",latest["chain_index"])>latest["chain_index"]:
-        raise ValueError("existing evidence chain invalid: "+str(result.get("error") or "ambiguous head"))
-    return dict(session_id=latest["session_id"],bundle_sha256=latest["bundle_sha256"],
-                chain_index=latest["chain_index"])
+    result=verify_bundle(evidence_dir/(_record_id(latest)+".json"))
+    if not result["valid"]:
+        raise ValueError("existing evidence chain invalid: "+str(result.get("error")))
+    return _validated_ref(latest)
 
 def write_bundle(state,report,folder=None):
     state,evidence_dir=_stream(state,create=True)
@@ -231,11 +262,105 @@ def write_bundle(state,report,folder=None):
     previous=_previous_ref(evidence_dir)
     bundle=build_bundle(report,folder,previous)
     d.atomic(target,bundle)
-    head=dict(format=HEAD_FORMAT,session_id=ident,bundle_sha256=bundle["bundle_sha256"],
-              chain_index=bundle["chain_index"],updated_at=int(time.time()))
+    head=dict(format=HEAD_FORMAT,record_id=ident,session_id=ident,
+              bundle_sha256=bundle["bundle_sha256"],chain_index=bundle["chain_index"],
+              updated_at=int(time.time()))
     d.atomic(evidence_dir/HEAD_NAME,head)
-    return dict(file=target.name,bundle_sha256=bundle["bundle_sha256"],
-                chain_index=bundle["chain_index"],previous_session_id=bundle["previous_session_id"])
+    return dict(file=target.name,record_id=ident,bundle_sha256=bundle["bundle_sha256"],
+                chain_index=bundle["chain_index"],previous_session_id=bundle["previous_session_id"],
+                previous_record_id=bundle["previous_record_id"])
+
+def require_session_record(state,session_id):
+    state,evidence_dir=_stream(state,create=False)
+    if type(session_id) is not str or not SESSION_RE.fullmatch(session_id):
+        raise ValueError("invalid session id")
+    path=evidence_dir/(session_id+".json")
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("earlier session bundle missing")
+    try:bundle=_load(path)
+    except ValueError as exc:raise ValueError("earlier session bundle invalid: "+str(exc)) from exc
+    try:_validate(bundle)
+    except ValueError as exc:raise ValueError("earlier session bundle invalid: "+str(exc)) from exc
+    if bundle.get("session_id")!=session_id or bundle.get("record_type","session")!="session":
+        raise ValueError("earlier session bundle does not match the session")
+    return bundle
+
+def _scan_session_records(evidence_dir,session_id,strict=False):
+    evidence_dir=Path(evidence_dir);records=[];errors=[]
+    for path in sorted(evidence_dir.iterdir()):
+        if path.name==HEAD_NAME:continue
+        if path.is_symlink() or not path.is_file() or path.suffix!=".json":continue
+        try:bundle=_load(path)
+        except ValueError as exc:
+            if strict:errors.append((path.name,str(exc)))
+            continue
+        if type(bundle) is not dict or bundle.get("format")!=FORMAT or bundle.get("session_id")!=session_id:
+            continue
+        record_id=_record_id(bundle)
+        if not isinstance(record_id,str) or not SESSION_RE.fullmatch(record_id):
+            errors.append((path.name,"malformed evidence record id"));continue
+        try:_validate(bundle)
+        except ValueError as exc:
+            errors.append((record_id,str(exc)));continue
+        records.append((path,bundle))
+    records.sort(key=lambda item:(item[1].get("session_sequence",0),item[1]["chain_index"],item[1].get("created_at",0), _record_id(item[1])))
+    if strict and errors:
+        raise ValueError("earlier session evidence invalid: "+errors[0][1])
+    return records,errors
+
+def write_rollback_record(state,report,receipt,final_commit):
+    state,evidence_dir=_stream(state,create=True)
+    ident=report.get("id") if isinstance(report,dict) else None
+    if type(ident) is not str or not SESSION_RE.fullmatch(ident):
+        raise ValueError("invalid session id")
+    initial=require_session_record(state,ident)
+    if type(final_commit) is not str or not OID_RE.fullmatch(final_commit):
+        raise ValueError("invalid final commit")
+    if type(receipt) is not dict:raise ValueError("invalid rollback receipt")
+    records,errors=_scan_session_records(evidence_dir,ident,strict=True)
+    if any(b.get("record_type","session")=="rollback" for _,b in records):
+        raise ValueError("rollback evidence already exists for session")
+    session_previous=records[-1][1] if records else initial
+    previous=_previous_ref(evidence_dir)
+    if previous is None:raise ValueError("earlier session bundle missing")
+    next_baseline=receipt.get("next_baseline")
+    if next_baseline is not None and next_baseline!=final_commit:
+        raise ValueError("rollback final commit mismatch")
+    status=receipt.get("status")
+    if not isinstance(status,str) or not status:status="experimental_rollback"
+    rollback_result=dict(status=status,performed=True,
+                         base_commit=receipt.get("baseline"),
+                         next_baseline=next_baseline if isinstance(next_baseline,str) else final_commit,
+                         reverted_experiment=receipt.get("reverted_experiment") if isinstance(receipt.get("reverted_experiment"),str) else ident,
+                         rollback_receipt_id=receipt.get("id") if isinstance(receipt.get("id"),str) else None,
+                         waypoint_checkpoint=receipt.get("waypoint_checkpoint") if type(receipt.get("waypoint_checkpoint")) is int else None)
+    final_commits=dict(base_commit=initial["base_commit"],candidate_commit=initial.get("candidate_commit"),
+                       head_commit=final_commit,restored_commit=final_commit)
+    record_id=uuid.uuid4().hex
+    body=dict(format=FORMAT,record_id=record_id,record_type="rollback",session_id=ident,
+              session_sequence=session_previous.get("session_sequence",0)+1,
+              created_at=int(receipt.get("finished_at") if type(receipt.get("finished_at")) is int else time.time()),
+              base_commit=initial["base_commit"],candidate_commit=initial.get("candidate_commit"),
+              status=status,test_commands=initial["test_commands"],test_results=initial["test_results"],
+              review_verdict=initial["review_verdict"],review_reason=initial["review_reason"],
+              receipt_digest=initial.get("receipt_digest"),rollback_result=rollback_result,
+              final_commits=final_commits,
+              previous_session_id=previous["session_id"],previous_bundle_sha256=previous["bundle_sha256"],
+              previous_record_id=previous["record_id"],previous_record_sha256=previous["bundle_sha256"],
+              session_previous_record_id=_record_id(session_previous),
+              session_previous_record_sha256=session_previous["bundle_sha256"],
+              chain_index=previous["chain_index"]+1,production_activated=False)
+    body["bundle_sha256"]=bundle_sha256(body)
+    target=evidence_dir/(record_id+".json")
+    d.atomic(target,body)
+    head=dict(format=HEAD_FORMAT,record_id=record_id,session_id=ident,
+              bundle_sha256=body["bundle_sha256"],chain_index=body["chain_index"],
+              updated_at=int(time.time()))
+    d.atomic(evidence_dir/HEAD_NAME,head)
+    return dict(file=target.name,record_id=record_id,session_id=ident,
+                bundle_sha256=body["bundle_sha256"],chain_index=body["chain_index"],
+                previous_record_id=body["previous_record_id"],
+                session_previous_record_id=body["session_previous_record_id"])
 
 def _validate(bundle):
     declared=bundle.get("bundle_sha256")
@@ -245,8 +370,17 @@ def _validate(bundle):
     except (ValueError,TypeError) as exc:raise ValueError("malformed evidence bundle") from exc
     if actual!=declared:raise ValueError("bundle digest mismatch")
     if bundle.get("format")!=FORMAT:raise ValueError("unsupported evidence format")
-    if type(bundle.get("session_id")) is not str or not SESSION_RE.fullmatch(bundle["session_id"]):
+    session_id=bundle.get("session_id")
+    if type(session_id) is not str or not SESSION_RE.fullmatch(session_id):
         raise ValueError("malformed session id")
+    record_id=_record_id(bundle)
+    if type(record_id) is not str or not SESSION_RE.fullmatch(record_id):
+        raise ValueError("malformed evidence record id")
+    record_type=bundle.get("record_type","session")
+    if record_type not in RECORD_TYPES:raise ValueError("malformed evidence record type")
+    sequence=bundle.get("session_sequence",0)
+    if type(sequence) is not int or sequence<0:raise ValueError("malformed session record sequence")
+    if record_type=="session" and sequence!=0:raise ValueError("malformed session record sequence")
     if type(bundle.get("created_at")) is not int or bundle["created_at"]<0:
         raise ValueError("malformed created timestamp")
     if type(bundle.get("base_commit")) is not str or not OID_RE.fullmatch(bundle["base_commit"]):
@@ -277,95 +411,181 @@ def _validate(bundle):
         raise ValueError("malformed previous session id")
     if prev_hash is not None and (type(prev_hash) is not str or not SHA_RE.fullmatch(prev_hash)):
         raise ValueError("malformed previous bundle digest")
+    prev_record=_previous_id(bundle);prev_record_hash=_previous_sha(bundle)
+    if prev_record is not None and (type(prev_record) is not str or not SESSION_RE.fullmatch(prev_record)):
+        raise ValueError("malformed previous record id")
+    if prev_record_hash is not None and (type(prev_record_hash) is not str or not SHA_RE.fullmatch(prev_record_hash)):
+        raise ValueError("malformed previous record digest")
     if bundle.get("production_activated") is not False:
         raise ValueError("evidence must be review-only")
+    if record_type=="rollback":
+        if sequence<1:raise ValueError("malformed rollback record sequence")
+        prev_session_id=bundle.get("session_previous_record_id")
+        prev_session_sha=bundle.get("session_previous_record_sha256")
+        if type(prev_session_id) is not str or not SESSION_RE.fullmatch(prev_session_id):
+            raise ValueError("rollback record missing earlier session link")
+        if type(prev_session_sha) is not str or not SHA_RE.fullmatch(prev_session_sha):
+            raise ValueError("rollback record missing earlier session link")
+        final=bundle.get("final_commits")
+        if type(final) is not dict:
+            raise ValueError("malformed rollback final commits")
+        for key in ("base_commit","head_commit","restored_commit"):
+            if type(final.get(key)) is not str or not OID_RE.fullmatch(final[key]):
+                raise ValueError("malformed rollback final commits")
     return True
 
-def _verify_result(target,chain):
-    return dict(format=VERIFY_FORMAT,valid=True,status="valid",bundle_status="valid",
-                chain_status="valid",error=None,session_id=target["session_id"],
-                bundle_sha256=target["bundle_sha256"],chain_index=target["chain_index"],
-                chain_length=len(chain),chain=chain,
-                previous_session_id=target["previous_session_id"],
-                previous_bundle_sha256=target["previous_bundle_sha256"],
-                production_activated=False,read_only=True)
+def _walk_chain(start,base_dir):
+    current=start;chain=[];seen=set()
+    while True:
+        record_id=_record_id(current)
+        if record_id in seen:
+            return False,"broken chain link: cycle detected",chain
+        seen.add(record_id)
+        chain.append(dict(record_id=record_id,session_id=current["session_id"],
+                          record_type=current.get("record_type","session"),
+                          session_sequence=current.get("session_sequence",0),
+                          chain_index=current["chain_index"],bundle_sha256=current["bundle_sha256"]))
+        if len(chain)>MAX_CHAIN:return False,"broken chain link: chain too long",chain
+        prev_id=_previous_id(current);prev_hash=_previous_sha(current)
+        legacy_hash=current.get("previous_bundle_sha256",prev_hash)
+        if legacy_hash!=prev_hash:return False,"broken chain link: previous bundle digest mismatch",chain
+        if prev_id is None:
+            if prev_hash is not None:return False,"broken chain link: unexpected previous digest",chain
+            if current["chain_index"]!=0:
+                return False,"broken chain link: non-zero chain index without previous bundle",chain
+            break
+        if prev_hash is None:return False,"broken chain link: previous bundle digest missing",chain
+        if not SESSION_RE.fullmatch(prev_id):return False,"broken chain link: malformed previous pointer",chain
+        if current["chain_index"]<=0:return False,"broken chain link: invalid chain index",chain
+        prev_path=base_dir/(prev_id+".json")
+        if prev_path.is_symlink() or not prev_path.is_file():
+            return False,"broken chain link: previous bundle missing",chain
+        try:previous=_load(prev_path)
+        except ValueError as exc:
+            return False,"broken chain link: previous bundle "+str(exc),chain
+        try:_validate(previous)
+        except ValueError as exc:
+            return False,"broken chain link: previous bundle invalid: "+str(exc),chain
+        if _record_id(previous)!=prev_id:
+            return False,"broken chain link: previous record id mismatch",chain
+        if previous["bundle_sha256"]!=prev_hash:
+            return False,"broken chain link: previous bundle digest mismatch",chain
+        if previous["chain_index"]!=current["chain_index"]-1:
+            return False,"broken chain link: chain index mismatch",chain
+        current=previous
+    return True,None,chain
+
+def _record_summary(bundle):
+    final=bundle.get("final_commits")
+    final_commit=final.get("head_commit") if isinstance(final,dict) else None
+    if final_commit is None:
+        final_commit=bundle.get("candidate_commit") or bundle.get("base_commit")
+    rollback=bundle.get("rollback_result")
+    return dict(record_id=_record_id(bundle),record_type=bundle.get("record_type","session"),
+                session_sequence=bundle.get("session_sequence",0),chain_index=bundle["chain_index"],
+                created_at=bundle.get("created_at"),bundle_sha256=bundle["bundle_sha256"],
+                status=bundle.get("status"),base_commit=bundle.get("base_commit"),
+                candidate_commit=bundle.get("candidate_commit"),final_commit=final_commit,
+                rollback_status=rollback.get("status") if isinstance(rollback,dict) else None,
+                rollback_result=rollback,final_commits=bundle.get("final_commits"))
+
+def _final_state(bundle):
+    summary=_record_summary(bundle)
+    return dict(session_id=bundle["session_id"],record_id=summary["record_id"],
+                record_type=summary["record_type"],session_sequence=summary["session_sequence"],
+                status=summary["status"],base_commit=summary["base_commit"],
+                candidate_commit=summary["candidate_commit"],final_commit=summary["final_commit"],
+                rollback_result=summary["rollback_result"],final_commits=summary["final_commits"],
+                bundle_sha256=summary["bundle_sha256"],chain_index=summary["chain_index"])
 
 def verify_bundle(path):
     path=Path(path)
-    try:bundle=_load(path)
-    except ValueError as exc:
-        return dict(format=VERIFY_FORMAT,valid=False,status="invalid",bundle_status="invalid",
-                    chain_status="invalid",error=str(exc),session_id=None,bundle_sha256=None,
-                    chain_length=0,chain=[],production_activated=False,read_only=True)
-    try:_validate(bundle)
-    except ValueError as exc:
-        return dict(format=VERIFY_FORMAT,valid=False,status="invalid",bundle_status="invalid",
-                    chain_status="invalid",error=str(exc),
-                    session_id=bundle.get("session_id") if isinstance(bundle.get("session_id"),str) else None,
-                    bundle_sha256=bundle.get("bundle_sha256") if isinstance(bundle.get("bundle_sha256"),str) else None,
-                    chain_length=0,chain=[],production_activated=False,read_only=True)
-    target=bundle;current=bundle;chain=[];seen=set();base_dir=path.parent
-    def broken(reason):
-        out=dict(format=VERIFY_FORMAT,valid=False,status="invalid",bundle_status="valid",
-                 chain_status="broken",error=reason,session_id=target["session_id"],
-                 bundle_sha256=target["bundle_sha256"],chain_index=target["chain_index"],
-                 chain_length=len(chain),chain=chain,
-                 previous_session_id=target["previous_session_id"],
-                 previous_bundle_sha256=target["previous_bundle_sha256"],
+    def failure(error,bundle_status="invalid",chain_status="invalid",bundle=None,target=None,chain=None):
+        out=dict(format=VERIFY_FORMAT,valid=False,status="invalid",bundle_status=bundle_status,
+                 chain_status=chain_status,error=error,session_id=target.get("session_id") if isinstance(target,dict) else None,
+                 bundle_sha256=target.get("bundle_sha256") if isinstance(target,dict) else None,
+                 record_id=_record_id(target) if isinstance(target,dict) else None,
+                 record_type=target.get("record_type","session") if isinstance(target,dict) else None,
+                 chain_length=len(chain) if chain else 0,chain=chain or [],
+                 records=[],record_count=0,final_state=None,
                  production_activated=False,read_only=True)
+        if isinstance(target,dict):
+            out["previous_session_id"]=target.get("previous_session_id")
+            out["previous_bundle_sha256"]=target.get("previous_bundle_sha256")
         return out
-    while True:
-        sid=current["session_id"]
-        if sid in seen:return broken("broken chain link: cycle detected")
-        seen.add(sid)
-        chain.append(dict(session_id=sid,chain_index=current["chain_index"],
-                          bundle_sha256=current["bundle_sha256"]))
-        if len(chain)>MAX_CHAIN:return broken("broken chain link: chain too long")
-        prev_id=current["previous_session_id"];prev_hash=current["previous_bundle_sha256"]
-        if prev_id is None:
-            if prev_hash is not None:return broken("broken chain link: unexpected previous digest")
-            if current["chain_index"]!=0:
-                return broken("broken chain link: non-zero chain index without previous bundle")
-            break
-        if prev_hash is None:return broken("broken chain link: previous bundle digest missing")
-        if current["chain_index"]<=0:return broken("broken chain link: invalid chain index")
-        prev_path=base_dir/(prev_id+".json")
-        if prev_path.is_symlink() or not prev_path.is_file():
-            return broken("broken chain link: previous bundle missing")
-        try:previous=_load(prev_path)
-        except ValueError as exc:
-            return broken("broken chain link: previous bundle "+str(exc))
-        try:_validate(previous)
-        except ValueError as exc:
-            return broken("broken chain link: previous bundle invalid: "+str(exc))
-        if previous["session_id"]!=prev_id:
-            return broken("broken chain link: previous session id mismatch")
-        if previous["bundle_sha256"]!=prev_hash:
-            return broken("broken chain link: previous bundle digest mismatch")
-        if previous["chain_index"]!=current["chain_index"]-1:
-            return broken("broken chain link: chain index mismatch")
-        current=previous
-    result=_verify_result(target,chain)
-    head_path=base_dir/HEAD_NAME
+    try:bundle=_load(path)
+    except ValueError as exc:return failure(str(exc))
+    try:_validate(bundle)
+    except ValueError as exc:return failure(str(exc),bundle=bundle,target=bundle)
+    ok,error,chain=_walk_chain(bundle,path.parent)
+    if not ok:return failure(error,bundle_status="valid",chain_status="broken",bundle=bundle,target=bundle,chain=chain)
+    session_records,errors=_scan_session_records(path.parent,bundle["session_id"],strict=False)
+    if errors:
+        return failure("session record invalid: "+errors[0][1],bundle_status="valid",chain_status="broken",
+                       bundle=bundle,target=bundle,chain=chain)
+    ordered=[];chain_ok=True;chain_error=None
+    for rec_path,rec in session_records:
+        rec_ok,rec_error,rec_chain=_walk_chain(rec,path.parent)
+        if not rec_ok:
+            chain_ok=False;chain_error=rec_error;break
+    if chain_ok:
+        if not session_records or session_records[0][1].get("record_type","session")!="session":
+            chain_ok=False;chain_error="rollback record missing earlier session link"
+        else:
+            for index,(rec_path,rec) in enumerate(session_records):
+                if index==0:
+                    if rec.get("record_type","session")!="session" or rec.get("session_sequence",0)!=0:
+                        chain_ok=False;chain_error="malformed initial session record";break
+                else:
+                    previous=ordered[-1]
+                    if rec.get("record_type","session")!="rollback":
+                        chain_ok=False;chain_error="malformed later session record";break
+                    if rec.get("session_sequence",0)!=index:
+                        chain_ok=False;chain_error="broken chain link: session record order mismatch";break
+                    if (rec.get("session_previous_record_id")!=previous["record_id"]
+                        or rec.get("session_previous_record_sha256")!=previous["bundle_sha256"]):
+                        chain_ok=False;chain_error="rollback record missing earlier session link";break
+                ordered.append(_record_summary(rec))
+    if not chain_ok:
+        return failure(chain_error or "broken chain link: session evidence invalid",
+                       bundle_status="valid",chain_status="broken",bundle=bundle,target=bundle,chain=chain)
+    # Ensure the target record is one of the verified session records.
+    target_id=_record_id(bundle)
+    if not any(row["record_id"]==target_id for row in ordered):
+        return failure("target record missing from session evidence",bundle_status="valid",
+                       chain_status="broken",bundle=bundle,target=bundle,chain=chain)
+    final_bundle=session_records[-1][1]
+    result=dict(format=VERIFY_FORMAT,valid=True,status="valid",bundle_status="valid",
+                chain_status="valid",error=None,session_id=bundle["session_id"],
+                bundle_sha256=bundle["bundle_sha256"],record_id=_record_id(bundle),
+                record_type=bundle.get("record_type","session"),session_sequence=bundle.get("session_sequence",0),
+                chain_index=bundle["chain_index"],chain_length=len(chain),chain=chain,
+                records=ordered,record_count=len(ordered),final_state=_final_state(final_bundle),
+                previous_session_id=bundle.get("previous_session_id"),
+                previous_bundle_sha256=bundle.get("previous_bundle_sha256"),
+                production_activated=False,read_only=True)
+    head_path=path.parent/HEAD_NAME
     head=None
     if head_path.is_file() and not head_path.is_symlink():
         try:
             value=_load(head_path,64*1024)
             if value.get("format")==HEAD_FORMAT and isinstance(value.get("session_id"),str):
-                head=dict(session_id=value.get("session_id"),bundle_sha256=value.get("bundle_sha256"),
-                          chain_index=value.get("chain_index"))
+                head=dict(record_id=value.get("record_id",value.get("session_id")),
+                          session_id=value.get("session_id"),
+                          bundle_sha256=value.get("bundle_sha256"),chain_index=value.get("chain_index"))
         except ValueError:head=None
     result["head"]=head
-    result["is_head"]=bool(head and head.get("session_id")==target["session_id"]
-                          and head.get("bundle_sha256")==target["bundle_sha256"])
+    result["is_head"]=bool(head and head.get("record_id")==_record_id(bundle)
+                          and head.get("bundle_sha256")==bundle["bundle_sha256"])
     return result
 
 def resolve_bundle(args):
     bundle=getattr(args,"bundle",None)
     if bundle is not None:return Path(bundle)
-    state=getattr(args,"state",None);session=getattr(args,"session",None)
+    state=getattr(args,"state",None);session=getattr(args,"session",None);record=getattr(args,"record",None)
+    if record is not None and state is not None:return record_path(state,record)
     if state is None or session is None:
-        raise ValueError("--bundle or both --state and --session are required")
+        raise ValueError("--bundle, --state with --record, or --state with --session are required")
     return bundle_path(state,session)
 
 def run_cli(args):
@@ -373,7 +593,8 @@ def run_cli(args):
     except ValueError as exc:
         result=dict(format=VERIFY_FORMAT,valid=False,status="invalid",bundle_status="invalid",
                     chain_status="invalid",error=str(exc),session_id=None,bundle_sha256=None,
-                    chain_length=0,chain=[],production_activated=False,read_only=True)
+                    record_id=None,record_type=None,chain_length=0,chain=[],records=[],
+                    record_count=0,final_state=None,production_activated=False,read_only=True)
     else:result=verify_bundle(path)
     print("EVIDENCE97",d.canonical(result),flush=True)
     return 0 if result["valid"] else 2
@@ -381,10 +602,11 @@ def run_cli(args):
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="cmd",required=True)
-    verify=sub.add_parser("verify",help="Read-only verify one evidence bundle and report chain state")
+    verify=sub.add_parser("verify",help="Read-only verify one evidence record and report session chain state")
     verify.add_argument("--bundle",type=Path)
     verify.add_argument("--state",type=Path)
     verify.add_argument("--session")
+    verify.add_argument("--record")
     args=parser.parse_args(argv)
     return run_cli(args)
 
