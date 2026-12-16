@@ -17,6 +17,21 @@ collect2: error: ld returned 1 exit status
 '''
 
 class BuildReportTests(unittest.TestCase):
+    def test_missing_file_diagnostics(self):
+        cases = [
+            ("Cannot open source file: 'main.cpp'", 'fatal error', 'missing_file'),
+            ("cannot open source file: 'other.c'", 'error', 'missing_file'),
+            ("Cannot open include file: 'header.h'", 'fatal error', 'missing_file'),
+            ("cannot open source window", 'fatal error', 'other_fatal_error'),
+            ("cannot open source directory", 'fatal error', 'other_fatal_error'),
+            ("syntax error", 'fatal error', 'syntax'),
+            ("library.h: No such file or directory", 'fatal error', 'missing_file'),
+            ("header.h: file not found", 'fatal error', 'missing_file'),
+        ]
+        for message, kind, expected in cases:
+            with self.subTest(message=message):
+                self.assertEqual(b.classify(message, kind), expected)
+
     def test_counts(self):
         x=b.analyze(FIXTURE)
         self.assertEqual(x['recognized_lines'],8)

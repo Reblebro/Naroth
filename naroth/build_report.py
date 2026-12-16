@@ -55,7 +55,7 @@ def source_location(value, repo):
 def classify(message, kind):
     if LINK.search(message): return 'linker'
     s = message.lower()
-    if 'no such file or directory' in s or 'file not found' in s or 'cannot open include file' in s:
+    if 'no such file or directory' in s or 'file not found' in s or 'cannot open include file' in s or 'cannot open source file' in s:
         return 'missing_file'
     if 'not declared' in s or 'undeclared identifier' in s or 'use of undeclared' in s:
         return 'undeclared_name'
