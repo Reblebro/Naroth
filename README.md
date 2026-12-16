@@ -34,7 +34,7 @@ python3 -B selfdev_evidence_portability98.py import --archive <chain.zip> --targ
 python3 -B selfdev_evidence97.py verify --state <state-B> --record <record-id> --review-key <key-B> --require-signed
 ```
 
-Records use HMAC-SHA256 or Ed25519 signatures. New receipts and bundles record `signature_algorithm` and `key_id` (the SHA-256 hex digest of the public key for Ed25519), and status outputs show both fields. HMAC-SHA256 remains the default for raw key files, so old HMAC bundles without `key_id` still verify. For HMAC evidence to verify on another machine, both machines must hold the same review signing key (a shared trust root); each machine can keep it at its own path, but it must be private (mode 0600). For Ed25519, create a private key at mode 0600 and its public key beside it as `<private-path>.pub`:
+Records use HMAC-SHA256 or Ed25519 signatures. New receipts, session bundles, exported manifests, evidence chains, and status outputs record `signature_algorithm` and `key_id` (the SHA-256 hex digest of the public key for Ed25519). HMAC-SHA256 remains the default for raw key files, so old HMAC bundles without `key_id` still verify. For old HMAC evidence to verify on another machine, both machines must hold the same review signing key (a shared trust root); each machine can keep it at its own path, but it must be private (mode 0600). Strict supervisor signing sessions do not use a shared secret: they require an Ed25519 private key on the signing machine, and a machine that only verifies uses the public key alone. For Ed25519, create a private key at mode 0600 and its public key beside it as `<private-path>.pub`:
 
 ```sh
 cd naroth
@@ -49,7 +49,9 @@ python3 -B selfdev_evidence97.py verify --state <state-B> --record <record-id> -
 python3 -B project_patch71.py receipt-status <base> <bundle.json> <receipt.json> --public-key <key-A>.pub --require-signed
 ```
 
-A different public key is refused with `evidence record signature mismatch` or `receipt signature invalid`. Private key permission checks still refuse group or other read or write bits with the same messages as before. The archive also carries SHA-256 digests, so a changed record or manifest field is refused before import or verification; a tampered signed bundle refused during verification still reports the key metadata it was checked with. No network transfer is performed; move the ZIP file yourself.
+A different public key is refused with `evidence record signature mismatch` or `receipt signature invalid`. Private key permission checks require mode 0600 and refuse group or other read or write bits with the same messages as before. The archive also carries SHA-256 digests, so a changed record or manifest field is refused before import or verification; a tampered signed bundle refused during verification still reports the key metadata it was checked with. No network transfer is performed; move the ZIP file yourself.
+
+The bounded supervisor (`naroth/selfdev_supervisor97.py`) enforces the same separation. A strict signing session requires `--review-key <ed25519-private>` at mode 0600; the supervisor refuses HMAC shared keys for strict sessions. It passes only the key path to the child through `NAROTH_REVIEW_KEY_PATH`, and the child reads the file at mode 0600; key material is not placed in arguments, environment, logs, or status output, and the key path is not in the child command line or audit/status files. A verify-only machine runs with `--public-key <key>.pub` alone (or with `--verify-only`), verifies existing receipts and chains, and never signs or starts a child session. A verify-only run refuses to start a signing session without existing evidence and reports the refusal.
 
 ### Evidence sharing endpoint (off by default; loopback plain, TLS for remote use)
 

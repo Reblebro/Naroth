@@ -14,6 +14,12 @@ FORMAT="seth-development-supervisor-v1"
 EVIDENCE_NOT_CHECKED_REASON="evidence chain not checked: handoff blocked earlier"
 MAX_STATE=160*1024*1024
 STOP=False
+STRICT_KEY_REQUIRED="strict signing policy requires an Ed25519 private key; no review key was provided"
+STRICT_SHARED_KEY_REFUSED="strict signing policy requires an Ed25519 private key; shared secret review keys are not accepted"
+STRICT_PRIVATE_KEY_REQUIRED="strict signing policy requires an Ed25519 private key; signing requires a private key"
+VERIFY_ONLY_PUBLIC_REQUIRED="verify-only run requires an Ed25519 public key"
+VERIFY_ONLY_NO_SESSION="verify-only run refuses to start a session that needs signing; no completed session evidence to verify"
+VERIFY_ONLY_UNREADABLE="verify-only run cannot read existing session evidence"
 
 def config(path):
     fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
@@ -36,6 +42,7 @@ def publish(state,phase,**fields):
     # child observation is local process evidence only, not evidence of inference.
     if phase=="blocked" and "signature_status" not in fields:
         fields={**evidence_chain_fields(),**fields}
+    fields.setdefault("signature_algorithm",None);fields.setdefault("key_id",None)
     record=dict(format=FORMAT,phase=phase,observed_at=int(time.time()),production_activated=False,
                 backend="mutation",live_inference=False,**fields)
     d.atomic(state/"supervisor-status.json",record)
@@ -169,11 +176,12 @@ def verify_promotion_review(state,last,key_path=None,public_key_path=None):
     if not d.promotion_clean(base):return "experimental source is dirty"
     return None
 
-def evidence_chain_fields(result=None):
+def evidence_chain_fields(result=None,metadata=None):
     result=result if isinstance(result,dict) else {}
     if not result.get("signature_status"):
+        meta=metadata if isinstance(metadata,dict) else {}
         result=dict(signature_status="unavailable",keyed=False,unkeyed=False,
-                    signature_algorithm=None,key_id=None,
+                    signature_algorithm=meta.get("signature_algorithm"),key_id=meta.get("key_id"),
                     chain_length=0,final_state=None,reason=EVIDENCE_NOT_CHECKED_REASON)
     notice=result.get("notice") if result.get("valid") is True and result.get("unkeyed") else None
     chain_length=result.get("chain_length")
@@ -223,7 +231,12 @@ def verify_evidence_chain(state,last,key_path=None,public_key_path=None):
     return reason
 
 def session_outcome(state,ledger,rc,reason,key_path=None,public_key_path=None):
-    summary={};verified=False
+    summary={};verified=False;evidence_meta={}
+    try:
+        prior=d.load(state/"last.json")
+        if isinstance(prior,dict) and isinstance(prior.get("evidence_bundle"),dict):
+            evidence_meta={k:prior["evidence_bundle"].get(k) for k in ("signature_algorithm","key_id")}
+    except (OSError,ValueError,TypeError,KeyError):evidence_meta={}
     try:
         data=d.load(state/"summary.json")
         if data.get("format")=="seth-development-status-v2" and type(data.get("all_probes_passed")) is bool:
@@ -251,10 +264,10 @@ def session_outcome(state,ledger,rc,reason,key_path=None,public_key_path=None):
                     summary.update(last_verified_candidate=last["candidate_commit"],
                                    waypoint_checkpoint=last.get("waypoint_checkpoint"))
             if "signature_status" not in summary:
-                summary.update(evidence_chain_fields())
+                summary.update(evidence_chain_fields(metadata=evidence_meta))
     except (OSError,ValueError,TypeError,KeyError):pass
     if "signature_status" not in summary:
-        summary.update(evidence_chain_fields())
+        summary.update(evidence_chain_fields(metadata=evidence_meta))
     if reason=="authorization_or_pause":phase="paused"
     elif summary.get("blocking_reason"):phase="blocked"
     elif rc==0 and reason=="child_exit":phase="completed"
@@ -262,16 +275,21 @@ def session_outcome(state,ledger,rc,reason,key_path=None,public_key_path=None):
     else:phase="blocked"
     return phase,summary
 
+def review_key_material(key_path):
+    if key_path is None:return None,None
+    try:
+        material=patch.read_key_material(key_path=key_path,for_signing=False)
+    except (OSError,ValueError,TypeError):return None,"signing key unreadable"
+    if not material.get("ok"):
+        return None,material.get("reason") or "signing key unreadable"
+    if material.get("kind")=="ed25519_public":
+        return None,"signing requires a private key"
+    return material,None
+
 def review_key_error(key_path):
     if key_path is None:return None
-    try:
-        path=Path(key_path)
-        if path.is_symlink() or not path.is_file():return "signing key unreadable"
-        if os.name=="posix" and not (path.stat().st_mode & 0o444):return "signing key unreadable"
-        result=patch._read_key_result(key_path)
-    except (OSError,ValueError,TypeError):return "signing key unreadable"
-    if result.get("ok"):return None
-    return result.get("reason") or "signing key unreadable"
+    _,error=review_key_material(key_path)
+    return error
 
 def policy_requires_signed(source,state):
     roots=[]
@@ -291,25 +309,70 @@ def public_key_error(public_key_path):
     if not material.get("ok"):return material.get("reason") or "public key unreadable"
     return None
 
-def run(path,key_path=None,local_runner=False,public_key_path=None):
+def run(path,key_path=None,local_runner=False,public_key_path=None,verify_only=False):
     a=config(path)
     if not a["enabled"]:return 0
     source,state=d.safe_state(Path(a["repo"]),Path(a["state"]))
     def pub(phase,**fields):
         merged=dict(d.isolation_fields(local_runner));merged.update(fields)
         return publish(state,phase,**merged)
+    verify_run=bool(verify_only or (public_key_path is not None and key_path is None))
     # Separate supervisor lock; v97 retains its own exclusive session lock.
     with (state/"supervisor.lock").open("a") as lock:
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:return 3
         if not authorized(path,a,state):pub("paused",reason="authorization_or_pause");return 0
         if usage(state)>MAX_STATE:pub("blocked",reason="storage_budget");return 2
-        key_error=review_key_error(key_path)
-        if key_error:pub("blocked",reason=key_error);return 2
+        if verify_run:
+            # A verify-only run never reserves budget, signs, or starts a child.
+            if public_key_path is not None:
+                public_error=public_key_error(public_key_path)
+                if public_error:
+                    pub("blocked",reason=public_error,verify_only=True,signing_refused=True,child_observed=False);return 2
+            elif key_path is not None:
+                key_error=review_key_error(key_path)
+                if key_error:
+                    pub("blocked",reason=key_error,verify_only=True,signing_refused=True,child_observed=False);return 2
+            else:
+                pub("blocked",reason=VERIFY_ONLY_PUBLIC_REQUIRED,verify_only=True,signing_refused=True,child_observed=False);return 2
+            last_path=state/"last.json";summary_path=state/"summary.json"
+            if last_path.is_symlink() or not last_path.is_file() or summary_path.is_symlink() or not summary_path.is_file():
+                pub("blocked",reason=VERIFY_ONLY_NO_SESSION,verify_only=True,signing_refused=True,child_observed=False);return 2
+            try:last_state=d.load(last_path)
+            except (OSError,ValueError,TypeError):
+                pub("blocked",reason=VERIFY_ONLY_UNREADABLE,verify_only=True,signing_refused=True,child_observed=False);return 2
+            rc=2 if last_state.get("status")=="verified_candidate" else 0
+            verify_key=None if public_key_path is not None else key_path
+            phase,summary_outcome=session_outcome(state,{"last_start":0},rc,"child_exit",
+                                                  key_path=verify_key,public_key_path=public_key_path)
+            blocking=summary_outcome.pop("blocking_reason",None)
+            if summary_outcome.get("signature_status") in (None,"unavailable"):
+                try:chain_block,fields=_verify_evidence_chain(state,last_state,key_path=verify_key,
+                                                               public_key_path=public_key_path)
+                except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as exc:
+                    chain_block="evidence chain verification failed: "+str(exc);fields=evidence_chain_fields()
+                summary_outcome.update(fields)
+                if chain_block and not blocking:
+                    blocking=chain_block;phase="blocked"
+            pub(phase,reason=blocking or "verify_only",exit_code=rc,elapsed_seconds=0.0,
+                verify_only=True,signing_refused=True,child_observed=False,**summary_outcome)
+            return 0 if phase in ("completed","awaiting_review") else 2
+        material=None
+        if key_path is not None:
+            material,key_error=review_key_material(key_path)
+            if key_error:pub("blocked",reason=key_error);return 2
         public_error=public_key_error(public_key_path)
         if public_error:pub("blocked",reason=public_error);return 2
-        if key_path is None and policy_requires_signed(source,state):
-            pub("blocked",reason="signing policy requires signed receipts but no review key was provided");return 2
+        strict_policy=policy_requires_signed(source,state)
+        if strict_policy:
+            if key_path is None:
+                pub("blocked",reason=STRICT_KEY_REQUIRED);return 2
+            if not (isinstance(material,dict) and material.get("algorithm")==patch.SIGNATURE_ALGORITHM_ED25519
+                    and material.get("kind")=="ed25519_private" and material.get("seed") is not None):
+                reason=(STRICT_SHARED_KEY_REFUSED if isinstance(material,dict)
+                        and material.get("algorithm")==patch.SIGNATURE_ALGORITHM_HMAC
+                        else STRICT_PRIVATE_KEY_REQUIRED)
+                pub("blocked",reason=reason);return 2
         if not local_runner:
             try:d.image_id()
             except (OSError,ValueError,subprocess.SubprocessError):
@@ -319,10 +382,12 @@ def run(path,key_path=None,local_runner=False,public_key_path=None):
         baseline=d.oid(source)
         cmd=[sys.executable,"-B",str(ROOT/"self_evolve97.py"),"run","--repo",str(source),"--state",str(state),
              "--engine","mutation","--cycles",str(a["cycles"]),"--session-seconds",str(a["session_seconds"])]
-        if key_path is not None:cmd += ["--review-key",str(key_path)]
         if local_runner:cmd += ["--local-runner"]
-        # No inherited tokens, user Git config or GPU acceleration.
+        # No inherited tokens, user Git config or GPU acceleration. The signing
+        # key path is passed without command line arguments; the child reads it
+        # at mode 0600 and no key material is placed in the environment.
         env={**d.code.git_env(),"PYTHONDONTWRITEBYTECODE":"1","CUDA_VISIBLE_DEVICES":"","OMP_NUM_THREADS":"1","MKL_NUM_THREADS":"1"}
+        if key_path is not None:env[d.REVIEW_KEY_PATH_ENV]=str(key_path)
         start=time.monotonic();proc=None;reason="child_exit"
         try:
             pub("observing",source_commit=baseline,reserved_seconds=ledger["reserved_seconds"],child_observed=False)
@@ -347,12 +412,15 @@ def stopped(*_):
     global STOP
     STOP=True
 def main(argv=None):
-    q=argparse.ArgumentParser(description=__doc__);q.add_argument("--config",type=Path,required=True)
-    q.add_argument("--review-key",help="explicit signing key file for strict review policy")
-    q.add_argument("--public-key",help="Ed25519 public key file for verification of evidence and receipts")
+    q=argparse.ArgumentParser(description=__doc__);    q.add_argument("--config",type=Path,required=True)
+    q.add_argument("--review-key",help="Ed25519 private signing key file for strict review policy")
+    q.add_argument("--public-key",help="Ed25519 public key file for public-key-only verification")
+    q.add_argument("--verify-only",action="store_true",
+                   help="Verify existing session evidence with the public key alone; never sign or start a child")
     q.add_argument("--local-runner","--local-subprocess","--allow-local-subprocess","--allow-local-runner",dest="local_runner",action="store_true",
                    help="Explicitly allow weaker local_subprocess isolation without Docker")
     a=q.parse_args(argv)
     signal.signal(signal.SIGTERM,stopped);signal.signal(signal.SIGINT,stopped)
-    return run(a.config,a.review_key,local_runner=a.local_runner,public_key_path=a.public_key)
+    return run(a.config,a.review_key,local_runner=a.local_runner,public_key_path=a.public_key,
+               verify_only=a.verify_only)
 if __name__=="__main__":raise SystemExit(main())

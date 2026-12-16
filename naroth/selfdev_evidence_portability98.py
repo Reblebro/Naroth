@@ -88,7 +88,8 @@ def _manifest_entry(bundle,raw,order):
                 chain_index=bundle["chain_index"],
                 file=RECORDS_DIR+"/"+record_id+".json",
                 sha256=_digest_bytes(raw),bundle_sha256=bundle["bundle_sha256"],
-                signed="signature" in bundle)
+                signed="signature" in bundle,
+                signature_algorithm=bundle.get("signature_algorithm"),key_id=bundle.get("key_id"))
 
 def _source_head(state,evidence_dir,latest,result):
     head_path=evidence_dir/e.HEAD_NAME
@@ -162,7 +163,8 @@ def export_chain(state,output,key_path=None,require_signed=False,confirm_overwri
     head=_source_head(state,evidence_dir,latest,result)
     manifest=dict(format=FORMAT,created_at=int(time.time()),record_count=len(entries),
                   record_order=entries,head=head,
-                  signed_count=sum(1 for row in entries if row["signed"]))
+                  signed_count=sum(1 for row in entries if row["signed"]),
+                  signature_algorithm=result.get("signature_algorithm"),key_id=result.get("key_id"))
     manifest["top_level_digest"]=_manifest_digest(manifest)
     manifest_raw=(d.canonical(manifest)+"\n").encode("utf-8")
     if sum(len(raws[row["record_id"]]) for row in entries)+len(manifest_raw)>MAX_ARCHIVE:
@@ -281,6 +283,12 @@ def _parse_manifest(raw):
             raise ArchiveError("malformed archive record bundle digest")
         if type(row.get("signed")) is not bool:
             raise ArchiveError("malformed archive manifest signature flag")
+        if "signature_algorithm" in row and row["signature_algorithm"] is not None:
+            if row["signature_algorithm"] not in e.patch.SIGNATURE_ALGORITHMS:
+                raise ArchiveError("malformed archive manifest signature algorithm")
+        if "key_id" in row and row["key_id"] is not None:
+            if type(row["key_id"]) is not str or not e.SHA_RE.fullmatch(row["key_id"]):
+                raise ArchiveError("malformed archive manifest key id")
         expected_file=RECORDS_DIR+"/"+record_id+".json"
         if row.get("file")!=expected_file:
             raise ArchiveError("malformed archive manifest record file")
@@ -291,6 +299,12 @@ def _parse_manifest(raw):
         raise ArchiveError("malformed archive manifest signed count")
     if manifest["signed_count"]!=sum(1 for row in orders if row["signed"]):
         raise ArchiveError("archive manifest signed count mismatch")
+    if "signature_algorithm" in manifest and manifest["signature_algorithm"] is not None:
+        if manifest["signature_algorithm"] not in e.patch.SIGNATURE_ALGORITHMS:
+            raise ArchiveError("malformed archive manifest signature algorithm")
+    if "key_id" in manifest and manifest["key_id"] is not None:
+        if type(manifest["key_id"]) is not str or not e.SHA_RE.fullmatch(manifest["key_id"]):
+            raise ArchiveError("malformed archive manifest key id")
     _validate_head(manifest.get("head"),orders[-1])
     return manifest
 
@@ -319,6 +333,10 @@ def _verify_ordered_chain(ordered):
             raise ArchiveError("archive manifest bundle digest mismatch: "+record_id)
         if entry["signed"]!=("signature" in bundle):
             raise ArchiveError("archive manifest signature flag mismatch: "+record_id)
+        if "signature_algorithm" in entry and entry["signature_algorithm"]!=bundle.get("signature_algorithm"):
+            raise ArchiveError("archive manifest signature algorithm mismatch: "+record_id)
+        if "key_id" in entry and entry["key_id"]!=bundle.get("key_id"):
+            raise ArchiveError("archive manifest key id mismatch: "+record_id)
         if index==0:continue
         previous=ordered[index-1][1]
         if e._previous_id(bundle)!=e._record_id(previous):

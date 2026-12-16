@@ -591,7 +591,9 @@ def _walk_chain(start,base_dir,key=None):
         chain.append(dict(record_id=record_id,session_id=current["session_id"],
                           record_type=current.get("record_type","session"),
                           session_sequence=current.get("session_sequence",0),
-                          chain_index=current["chain_index"],bundle_sha256=current["bundle_sha256"]))
+                          chain_index=current["chain_index"],bundle_sha256=current["bundle_sha256"],
+                          signature_algorithm=current.get("signature_algorithm"),
+                          key_id=current.get("key_id")))
         if len(chain)>MAX_CHAIN:return False,"broken chain link: chain too long",chain
         prev_id=_previous_id(current);prev_hash=_previous_sha(current)
         legacy_hash=current.get("previous_bundle_sha256",prev_hash)
@@ -635,6 +637,7 @@ def _record_summary(bundle):
                 candidate_commit=bundle.get("candidate_commit"),final_commit=final_commit,
                 rollback_status=rollback.get("status") if isinstance(rollback,dict) else None,
                 rollback_result=rollback,final_commits=bundle.get("final_commits"),
+                signature_algorithm=bundle.get("signature_algorithm"),key_id=bundle.get("key_id"),
                 isolation=bundle.get("isolation","docker"),isolation_notice=bundle.get("isolation_notice"))
 
 def _final_state(bundle):
@@ -645,6 +648,7 @@ def _final_state(bundle):
                 candidate_commit=summary["candidate_commit"],final_commit=summary["final_commit"],
                 rollback_result=summary["rollback_result"],final_commits=summary["final_commits"],
                 bundle_sha256=summary["bundle_sha256"],chain_index=summary["chain_index"],
+                signature_algorithm=summary.get("signature_algorithm"),key_id=summary.get("key_id"),
                 isolation=summary.get("isolation"),isolation_notice=summary.get("isolation_notice"))
 
 def verify_bundle(path,key_path=None,require_signed=False,public_key_path=None):
@@ -785,7 +789,8 @@ def verify_bundle(path,key_path=None,require_signed=False,public_key_path=None):
                 previous_bundle_sha256=bundle.get("previous_bundle_sha256"),
                 signature_status="valid" if keyed else "unkeyed",keyed=keyed,unkeyed=not keyed,
                 notice=None if keyed else UNKEYED_NOTICE,
-                signature_algorithm=(material.get("algorithm") if keyed and material is not None else None),
+                signature_algorithm=(material.get("algorithm") if keyed and material is not None
+                                     else bundle.get("signature_algorithm")),
                 key_id=(bundle.get("key_id") or (material.get("key_id") if keyed and material is not None else None)),
                 signatures_checked=len(checked_ids) if keyed else 0,
                 isolation=final_bundle.get("isolation","docker"),

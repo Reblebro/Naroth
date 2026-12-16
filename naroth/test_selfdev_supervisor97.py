@@ -11,7 +11,7 @@ class SupervisorTests(unittest.TestCase):
         self.write()
     def write(self):
         self.conf.write_text(json.dumps(self.a));self.conf.chmod(0o600)
-    def promotion(self,strict=False,key_file=False,key_kind="hmac"):
+    def promotion(self,strict=False,key_file=False,key_kind=None):
         import self_develop96 as d
         import self_evolve97 as e
         import project_patch71 as patchmod
@@ -26,10 +26,11 @@ class SupervisorTests(unittest.TestCase):
         (work/"hardware.py").write_text("def value():\n    return 2\n")
         patch=patchmod.diff_for("hardware.py",b"def value():\n    return 1\n",
                                 b"def value():\n    return 2\n").encode()
+        selected_kind=key_kind if key_kind is not None else ("ed25519" if strict else "hmac")
         key=None;public_key=None
         if key_file:
             key=self.root/"signing.key"
-            if key_kind=="ed25519":
+            if selected_kind=="ed25519":
                 import ed25519_98 as ed25519
                 ed25519.write_private_key(key,seed=b"S"*32)
                 public_key=ed25519.public_key_path(key)
@@ -52,21 +53,24 @@ class SupervisorTests(unittest.TestCase):
         (self.state/"pending-promotion.json").unlink(missing_ok=True)
         if key_file and key_kind=="ed25519":return report,folder,key,public_key
         return (report,folder,key) if key_file else (report,folder)
-    def run_cli(self,key_path=None,local_runner=False):
+    def run_cli(self,key_path=None,local_runner=False,public_key_path=None,verify_only=False):
         self.a["repo"]=str(self.root/"source");self.write()
         class Proc:
             def poll(self):return 2
             def wait(self,timeout=None):return 2
         argv=["--config",str(self.conf)]
         if key_path is not None:argv += ["--review-key",str(key_path)]
+        if public_key_path is not None:argv += ["--public-key",str(public_key_path)]
+        if verify_only:argv += ["--verify-only"]
         if local_runner:argv += ["--local-runner"]
-        real_popen=s.subprocess.Popen;calls=[]
+        real_popen=s.subprocess.Popen;calls=[];envs=[]
         def fake_popen(cmd,*args,**kwargs):
             if cmd and cmd[0]=="git":return real_popen(cmd,*args,**kwargs)
-            calls.append(cmd);return Proc()
+            calls.append(cmd);envs.append(dict(kwargs.get("env") or {}));return Proc()
         with patch.object(s.d,"image_id",return_value="sha256:"+"a"*64), \
              patch.object(s.subprocess,"Popen",side_effect=fake_popen):
             rc=s.main(argv)
+        self.popen_envs=envs
         status=json.loads((self.state/"supervisor-status.json").read_text())
         return rc,calls,status
     def test_budget_crash_reservation(self):
@@ -342,17 +346,22 @@ class SupervisorTests(unittest.TestCase):
         self.assertEqual(status["last_verified_candidate"],report["candidate_commit"])
         self.assertEqual(len(popen),1)
         cmd=popen[0]
-        self.assertIn("--review-key",cmd)
-        self.assertEqual(cmd[cmd.index("--review-key")+1],str(key))
+        self.assertNotIn("--review-key",cmd)
+        self.assertNotIn(str(key),cmd)
+        env=self.popen_envs[-1]
+        self.assertEqual(env.get(s.d.REVIEW_KEY_PATH_ENV),str(key))
+        raw=key.read_bytes()
+        self.assertNotIn(raw.hex(),json.dumps(env))
+        self.assertNotIn(raw.decode("utf-8"),json.dumps(env))
         dumped=json.dumps(status)
         self.assertNotIn(str(key),dumped)
-        self.assertNotIn(key.read_bytes().hex(),dumped)
+        self.assertNotIn(raw.hex(),dumped)
+        self.assertNotIn(raw.decode("utf-8"),dumped)
     def test_cli_no_key_strict_policy_blocks(self):
         self.promotion(strict=True,key_file=True)
         rc,popen,status=self.run_cli(None)
         self.assertEqual(rc,2);self.assertEqual(status["phase"],"blocked")
-        self.assertEqual(status["reason"],
-                         "signing policy requires signed receipts but no review key was provided")
+        self.assertEqual(status["reason"],s.STRICT_KEY_REQUIRED)
         self.assertEqual(popen,[])
     def test_cli_unreadable_key_blocks(self):
         report,folder,key=self.promotion(strict=True,key_file=True)
@@ -403,4 +412,106 @@ class SupervisorTests(unittest.TestCase):
         self.assertTrue(status["keyed"]);self.assertFalse(status["unkeyed"])
         self.assertEqual(status["signature_algorithm"],"ed25519")
         self.assertEqual(status["key_id"],expected)
+    def test_strict_ed25519_session_produces_signed_receipt_and_bundle(self):
+        import hashlib,ed25519_98 as ed25519
+        report,folder,priv,pub=self.promotion(strict=True,key_file=True,key_kind="ed25519")
+        expected=hashlib.sha256(ed25519.public_from_seed(b"S"*32)).hexdigest()
+        rc,popen,status=self.run_cli(priv)
+        self.assertEqual(rc,0);self.assertEqual(status["phase"],"awaiting_review")
+        receipt=json.loads((folder/"review-receipt.json").read_text())
+        bundle=json.loads((self.state/"evidence"/(report["id"]+".json")).read_text())
+        self.assertEqual(receipt["signature_algorithm"],"ed25519")
+        self.assertEqual(receipt["key_id"],expected)
+        self.assertEqual(bundle["signature_algorithm"],"ed25519")
+        self.assertEqual(bundle["key_id"],expected)
+        self.assertEqual(status["signature_algorithm"],"ed25519")
+        self.assertEqual(status["key_id"],expected)
+        self.assertEqual(status["evidence_chain"]["signature_algorithm"],"ed25519")
+        self.assertEqual(status["evidence_chain"]["key_id"],expected)
+        self.assertEqual(self.popen_envs[-1].get(s.d.REVIEW_KEY_PATH_ENV),str(priv))
+    def test_verify_only_public_key_verifies_chain_and_refuses_to_sign(self):
+        import hashlib,ed25519_98 as ed25519
+        report,folder,priv,pub=self.promotion(strict=True,key_file=True,key_kind="ed25519")
+        expected=hashlib.sha256(ed25519.public_from_seed(b"S"*32)).hexdigest()
+        rc,popen,status=self.run_cli(None,public_key_path=pub,verify_only=True)
+        self.assertEqual(rc,0,status);self.assertEqual(popen,[])
+        self.assertEqual(status["phase"],"awaiting_review")
+        self.assertIs(status["verify_only"],True)
+        self.assertIs(status["signing_refused"],True)
+        self.assertEqual(status["signature_status"],"valid")
+        self.assertTrue(status["keyed"]);self.assertFalse(status["unkeyed"])
+        self.assertEqual(status["signature_algorithm"],"ed25519")
+        self.assertEqual(status["key_id"],expected)
+        self.assertNotIn(str(priv),json.dumps(status))
+        self.assertNotIn(priv.read_bytes().hex(),json.dumps(status))
+        # Public key alone also selects verify-only without the explicit flag.
+        rc,popen,status=self.run_cli(None,public_key_path=pub)
+        self.assertEqual(rc,0,status);self.assertEqual(popen,[])
+        self.assertIs(status["verify_only"],True)
+        self.assertEqual(status["signature_status"],"valid")
+    def test_verify_only_refuses_to_start_signing_session_without_evidence(self):
+        import self_develop96 as d
+        import self_evolve97 as e
+        import project_patch71 as patchmod
+        source=self.root/"source";source.mkdir()
+        (source/"hardware.py").write_text("def value():\n    return 1\n")
+        d.git(source,"init");d.git(source,"add","hardware.py")
+        d.git(source,"-c","user.name=Fixture","-c","user.email=fixture@invalid","commit","-m","base")
+        base=self.state/"experimental-repo";d.make_clone(source,base)
+        patchmod.policy_path(base).write_text(json.dumps({"format":patchmod.POLICY_FORMAT,"require_signed":True}))
+        import ed25519_98 as ed25519
+        ed25519.write_public_key_beside(self.root/"fresh.key",ed25519.public_from_seed(b"T"*32))
+        pub=ed25519.public_key_path(self.root/"fresh.key")
+        rc,popen,status=self.run_cli(None,public_key_path=pub,verify_only=True)
+        self.assertEqual(rc,2,status);self.assertEqual(popen,[])
+        self.assertEqual(status["phase"],"blocked")
+        self.assertEqual(status["reason"],s.VERIFY_ONLY_NO_SESSION)
+        self.assertIs(status["verify_only"],True)
+        self.assertIs(status["signing_refused"],True)
+    def test_strict_policy_refuses_hmac_shared_secret_key(self):
+        report,folder,key=self.promotion(strict=True,key_file=True,key_kind="hmac")
+        # Older HMAC-signed evidence still verifies with the same key file.
+        self.assertIsNone(s.verify_evidence_chain(self.state,report,key_path=key))
+        rc,popen,status=self.run_cli(key)
+        self.assertEqual(rc,2,status);self.assertEqual(popen,[])
+        self.assertEqual(status["phase"],"blocked")
+        self.assertEqual(status["reason"],s.STRICT_SHARED_KEY_REFUSED)
+        self.assertNotIn(str(key),json.dumps(status))
+    def test_ed25519_loose_key_permissions_refused(self):
+        report,folder,priv,pub=self.promotion(strict=True,key_file=True,key_kind="ed25519")
+        priv.chmod(0o644)
+        rc,popen,status=self.run_cli(priv)
+        self.assertEqual(rc,2,status);self.assertEqual(popen,[])
+        self.assertEqual(status["phase"],"blocked")
+        self.assertEqual(status["reason"],
+                         "signing key permissions too open: other users can read or write the key file")
+        priv.chmod(0o640)
+        rc,popen,status=self.run_cli(priv)
+        self.assertEqual(rc,2,status);self.assertEqual(popen,[])
+        self.assertEqual(status["reason"],
+                         "signing key permissions too open: group can read or write the key file")
+        priv.chmod(0o400)
+        rc,popen,status=self.run_cli(priv)
+        self.assertEqual(rc,2,status);self.assertEqual(popen,[])
+        self.assertEqual(status["reason"],"signing key permissions must be 0600")
+    def test_key_path_absent_from_audit_and_child_command_line(self):
+        report,folder,priv,pub=self.promotion(strict=True,key_file=True,key_kind="ed25519")
+        rc,popen,status=self.run_cli(priv)
+        self.assertEqual(rc,0,status)
+        self.assertEqual(len(popen),1)
+        cmd_text=json.dumps(popen[0])
+        self.assertNotIn(str(priv),cmd_text)
+        self.assertNotIn("--review-key",popen[0])
+        raw=priv.read_bytes()
+        self.assertNotIn(raw.hex(),json.dumps(status))
+        self.assertNotIn(raw.decode("utf-8"),json.dumps(status))
+        self.assertNotIn(raw.hex(),json.dumps(self.popen_envs[-1]))
+        self.assertNotIn(raw.decode("utf-8"),json.dumps(self.popen_envs[-1]))
+        for path in self.state.rglob("*"):
+            if not path.is_file() or path.suffix not in (".json",".jsonl",".log"):
+                continue
+            text=path.read_text(errors="ignore")
+            self.assertNotIn(str(priv),text,str(path))
+            self.assertNotIn(raw.hex(),text,str(path))
+            self.assertNotIn(raw.decode("utf-8"),text,str(path))
 if __name__=="__main__":unittest.main()

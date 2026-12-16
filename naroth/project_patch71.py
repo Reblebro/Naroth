@@ -341,6 +341,10 @@ def _read_key_result(key_path):
             reason='signing key permissions too open: other users can read or write the key file'
         return dict(ok=False,status='key_permissions',permission_status='too_open',
                     reason=reason,permission_reason=reason)
+    if stat.S_IMODE(mode)!=0o600:
+        reason='signing key permissions must be 0600'
+        return dict(ok=False,status='key_permissions',permission_status='not_0600',
+                    reason=reason,permission_reason=reason)
     return dict(ok=True,status='ok',key=key,permission_status='safe',permission_reason=None)
 
 def _read_key(key_path):
@@ -416,7 +420,7 @@ def read_key_material(key_path=None,public_key_path=None,for_signing=False):
             try:
                 ed25519.write_public_key_beside(key_path,public,pem=private_pem)
             except (OSError,ValueError) as exc:
-                return _key_read_error('cannot write public key beside private key: '+str(exc),
+                return _key_read_error('cannot write public key beside private key',
                                        status='invalid',permission_status=permission_status,
                                        permission_reason=permission_reason)
         return dict(ok=True,status='ok',algorithm=SIGNATURE_ALGORITHM_ED25519,

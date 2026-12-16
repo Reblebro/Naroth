@@ -413,6 +413,9 @@ def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline,key_path
     report["waypoint_checkpoint"]=d.archive(db,report)
     try:report["evidence_bundle"]=evidence.write_bundle(state,report,folder,key_path=key_path,require_signed=require_signed)
     except ValueError as exc:report["evidence_error"]=str(exc)
+    meta=report.get("evidence_bundle") if isinstance(report.get("evidence_bundle"),dict) else {}
+    report["signature_algorithm"]=meta.get("signature_algorithm")
+    report["key_id"]=meta.get("key_id")
     d.atomic(folder/"report.json",report);d.atomic(state/"last.json",report)
     (state/"pending-promotion.json").unlink(missing_ok=True);(state/"active.json").unlink(missing_ok=True)
     publish_status(state,report,"awaiting_review" if report["status"]=="verified_candidate" else "completed" if report["status"]=="no_reproduced_public_defect" else "blocked")
@@ -463,6 +466,8 @@ def main():
     ev.add_argument("--bundle",type=Path);ev.add_argument("--state",type=Path);ev.add_argument("--session");ev.add_argument("--record")
     ev.add_argument("--review-key");ev.add_argument("--public-key");ev.add_argument("--require-signed",action="store_true")
     a=p.parse_args()
+    if getattr(a,"review_key",None) is None:
+        a.review_key=d.take_inherited_review_key_path()
     if a.cmd in ("verify-evidence","evidence-verify"):return evidence.run_cli(a)
     if a.cmd=="worker":return worker(a)
     if not 1<=a.cycles<=8 or not 60<=a.session_seconds<=3600 or not 30<=a.agent_seconds<=600 or not 1<=a.rounds<=18 or not 0<=a.backoff<=86400:p.error("session budget")

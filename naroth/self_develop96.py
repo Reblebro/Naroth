@@ -33,6 +33,11 @@ LOCAL_ISOLATION_NOTICE="isolation is local_subprocess and is weaker than a conta
 LOCAL_MEMORY_BYTES=512*1024*1024
 LOCAL_PIDS_LIMIT=64
 LOCAL_FSIZE_BYTES=1024*1024
+REVIEW_KEY_PATH_ENV="NAROTH_REVIEW_KEY_PATH"
+
+def take_inherited_review_key_path():
+    value=os.environ.pop(REVIEW_KEY_PATH_ENV,None)
+    return value if isinstance(value,str) and value else None
 
 def resolve_local_runner(local_runner=False,isolation=None):
     if isolation is not None:
@@ -508,7 +513,8 @@ def apply_promotion(base,state,folder,report,receipt_path=None,key_path=None,req
         raise ValueError("promotion apply did not produce clean candidate head")
     report["experimental_baseline_advanced"]=True
     return dict(status="applied",patch=result,policy_source=summary.get("policy_source"),
-                signing_policy=summary.get("signing_policy"))
+                signing_policy=summary.get("signing_policy"),
+                signature_algorithm=summary.get("signature_algorithm"),key_id=summary.get("key_id"))
 
 def cycle(base,state,image,model,rounds,seconds,allow_model,key_path=None,require_signed=False,local_runner=False,isolation=None):
     local=resolve_local_runner(local_runner,isolation)
@@ -574,6 +580,9 @@ def cycle(base,state,image,model,rounds,seconds,allow_model,key_path=None,requir
     import selfdev_evidence97 as evidence
     try:report["evidence_bundle"]=evidence.write_bundle(state,report,folder,key_path=key_path,require_signed=require_signed)
     except ValueError as e:report["evidence_error"]=str(e)
+    meta=report.get("evidence_bundle") if isinstance(report.get("evidence_bundle"),dict) else {}
+    report["signature_algorithm"]=meta.get("signature_algorithm")
+    report["key_id"]=meta.get("key_id")
     atomic(folder/"report.json",report)
     atomic(state/"last.json",report)
     (state/"pending-promotion.json").unlink(missing_ok=True)
@@ -680,6 +689,8 @@ def main():
     w.add_argument("--rounds",type=int,required=True)
     w.add_argument("--local-runner","--local-subprocess","--allow-local-subprocess","--allow-local-runner",dest="local_runner",action="store_true")
     a=p.parse_args()
+    if getattr(a,"review_key",None) is None:
+        a.review_key=take_inherited_review_key_path()
     if a.cmd=="worker":return worker(a)
     if not 1<=a.cycles<=MAX_CYCLES or not 1<=a.rounds<=MAX_ROUNDS or not 30<=a.agent_seconds<=900:p.error("budget")
     source,state=safe_state(a.repo,a.state)
@@ -712,7 +723,10 @@ def main():
             # Limit retained reports/patches, excluding the single Git clone.
             if sum(p.stat().st_size for p in (state/"runs").rglob("*") if p.is_file())>MAX_STORAGE:break
             reports.append(cycle(base,state,image,a.model,a.rounds,a.agent_seconds,a.enable_existing_ollama,key_path=a.review_key,require_signed=a.require_signed,local_runner=local))
-        summary=dict(cycles=len(reports),verified=sum(r["status"]=="verified_candidate" for r in reports),statuses=[r["status"] for r in reports],initial_source=load(state/"origin.json")["commit"],experimental_head=oid(base),production_activated=False,native_intelligence_improvement="not measured",**isolation_fields(local))
+        last_bundle=next((r.get("evidence_bundle") for r in reversed(reports)
+                          if isinstance(r.get("evidence_bundle"),dict)),{})
+        summary=dict(cycles=len(reports),verified=sum(r["status"]=="verified_candidate" for r in reports),statuses=[r["status"] for r in reports],initial_source=load(state/"origin.json")["commit"],experimental_head=oid(base),production_activated=False,native_intelligence_improvement="not measured",
+                     signature_algorithm=last_bundle.get("signature_algorithm"),key_id=last_bundle.get("key_id"),**isolation_fields(local))
         atomic(state/"summary.json",summary);print("SUMMARY",canonical(summary),flush=True)
         return 0 if reports and all(r["status"] in ("verified_candidate","no_defect_in_approved_probes") for r in reports) else 2
 if __name__=="__main__":raise SystemExit(main())
