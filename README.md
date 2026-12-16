@@ -19,6 +19,7 @@ See [published releases](https://github.com/Reblebro/Naroth/releases). Current s
 
 - [Experimental development controller](naroth/self_evolve97.py)
 - [Bounded supervisor](naroth/selfdev_supervisor97.py)
+- [Persistent work queue](naroth/selfdev_queue100.py)
 - [Legacy coding agent](naroth/seth_code91.py)
 - [Brain regression](.github/workflows/seth-regression.yml)
 - [Full changelog](CHANGELOG.md)
@@ -52,6 +53,19 @@ python3 -B project_patch71.py receipt-status <base> <bundle.json> <receipt.json>
 A different public key is refused with `evidence record signature mismatch` or `receipt signature invalid`. Private key permission checks require mode 0600 and refuse group or other read or write bits with the same messages as before. The archive also carries SHA-256 digests, so a changed record or manifest field is refused before import or verification; a tampered signed bundle refused during verification still reports the key metadata it was checked with. No network transfer is performed; move the ZIP file yourself.
 
 The bounded supervisor (`naroth/selfdev_supervisor97.py`) enforces the same separation. A strict signing session requires `--review-key <ed25519-private>` at mode 0600; the supervisor refuses HMAC shared keys for strict sessions. It opens the key with `O_NOFOLLOW`, validates mode 0600, and inherits the open descriptor to the child with `pass_fds` through `NAROTH_REVIEW_KEY_FD`; the child reads `/proc/self/fd/<n>` with a descriptor mode 0600 check, and no key path is placed in the child command line, environment, logs, or status output. Key material is also never placed in arguments, environment, logs, or status output. Before starting a child, the supervisor checks Docker and the pinned `python:3.12-slim` image; when Docker is available and the daemon answers it uses read-only, networkless container probes with only the derived view and selected tests mounted. When Docker preflight fails it prints a clear fallback line and uses `local_subprocess`, labelled as weaker isolation in status and evidence. A verify-only machine runs with `--public-key <key>.pub` alone (or with `--verify-only`), verifies existing receipts and chains, and never signs or starts a child session. A verify-only run refuses to start a signing session without existing evidence and reports the refusal.
+
+### Persistent work queue
+
+`naroth/selfdev_queue100.py` stores a work queue in `<state>/work-queue.json`. Each entry records its id, title, target module or capability, impact score, risk score, evidence needed, and state (`open`, `active`, `done`, or `blocked`). The queue seeds six known gaps: live Docker run, single-version delete, history pruning, old-store migration, listing pagination, and non-loopback live TLS. Ranking picks the highest impact open entry with risk at or below the acceptable threshold (default 5), then lower risk, then id. Blocked entries are skipped and their stored reason is shown.
+
+```sh
+cd naroth
+python3 -B selfdev_queue100.py init --state <state>
+python3 -B selfdev_queue100.py summary --state <state>
+python3 -B selfdev_queue100.py run --state <state> --config <supervisor.json> --review-key <ed25519-private>
+```
+
+`run` checks supervisor guardrails first: configuration, enabled flag, matching repo and state, pause marker, storage budget, strict signing policy and key, recovery/pending promotion state, and compute cooldown/daily budget. A guardrail refusal records `last_refusal` in the queue and on the entry, leaves the entry open, and exits nonzero without starting a cycle. For an accepted entry, the command marks it active, runs the bounded supervisor self-development cycle, records the result and evidence-chain reference, and moves the entry to done or blocked with a reason. `summary` prints the queue with the top three next picks and the reason for each rank.
 
 ### Evidence sharing endpoint (off by default; loopback plain, TLS for remote use)
 

@@ -12,6 +12,9 @@ Status: local review branch only. No push, merge to `main`, deployment, activati
 - Receipts, evidence session bundles, evidence-chain results and manifests, supervisor status, observation status, and development summaries report `signature_algorithm` and `key_id`.
 - Ed25519 public-key verification works without the private key. The older HMAC-SHA256 signing and verification path still works for old data, including old HMAC bundles without `key_id`.
 - The evidence sharing endpoint from the earlier commits keeps publish-time chain verification, versioned history, listing, and owner-only delete. All tests use loopback only.
+- `naroth/selfdev_queue100.py` stores `work-queue.json` in the state directory. Seed entries cover live Docker run, single-version delete, history pruning, old-store migration, listing pagination, and non-loopback live TLS. Entries have id, title, target, impact, risk, evidence needed, and state (`open`, `active`, `done`, `blocked`).
+- Queue ranking selects the highest-impact open entry with risk at or below the acceptable threshold (default 5), then lower risk, then id. Blocked entries are skipped and their stored blocking reason is printed. High-risk, active, and done entries are also skipped with reasons.
+- `selfdev_queue100.py run` takes the top entry, checks supervisor guardrails before starting, records guardrail refusals in `last_refusal` on the queue and entry without starting a cycle, marks an accepted entry active, runs the bounded supervisor self-development cycle, records the result and evidence-chain reference on the entry, and moves it to `done` or `blocked` with a reason. The summary command prints the queue and the top three next picks with reasons.
 
 ## What is unverified
 
@@ -20,7 +23,8 @@ Status: local review branch only. No push, merge to `main`, deployment, activati
 - TLS pin checks cover the SPKI pin only, not hostname, expiry, or CA chain validation.
 - Docker is not installed in this environment (`docker: command not found`). The live container self-development cycle and the live container cannot-read-outside-mount check are unverified; the check is skipped with a clear reason. Docker preflight, fallback selection, descriptor handoff, and command construction were verified with mocked runners and unit tests only.
 - A real container run was not executed here. No custom image was built; the container path expects the pre-pulled `python:3.12-slim` image pinned by digest through `docker image inspect`. Container fallback is automatic only when preflight fails; a Docker image missing on the host also selects the labelled weaker local fallback.
-- The versioned sharing store does not migrate old single-file `<key-id>.bundle` data. Delete removes all versions for a key id; there is no single-version delete, history pruning, or listing pagination.
+- The versioned sharing store does not migrate old single-file `<key-id>.bundle` data. Delete removes all versions for a key id; there is no single-version delete, history pruning, or listing pagination. These gaps are now seeded as open queue entries.
+- The queue command orchestrates the existing bounded self-development cycle; it does not add new capability-specific probes or planners for each seeded gap. Queue cycle tests use an injected runner plus a mocked supervisor mapping; no live queue run against a real Docker host was performed here.
 - `fcntl.flock` locking is Unix/Linux only.
 - No live server, existing secret, production activation, deployment, push, or merge was performed.
 
@@ -32,7 +36,17 @@ Run from the repository root. Each command must exit `0`:
 cd naroth
 python3 -B -m unittest -v test_selfdev_supervisor97 test_self_develop96 test_self_evolve97 test_selfdev_evidence_portability98 test_selfdev_evidence_share99
 python3 -B -m unittest -v test_project_patch71 tests.test_acorn_verification test_acorn
+python3 -B -m unittest -v test_selfdev_queue100
 python3 -B quality_gate98.py --state "$(mktemp -d /tmp/naroth-owner-gate-XXXXXX)"
+```
+
+To inspect the seeded queue or run the next task after review:
+
+```sh
+cd naroth
+python3 -B selfdev_queue100.py init --state <state>
+python3 -B selfdev_queue100.py summary --state <state>
+python3 -B selfdev_queue100.py run --state <state> --config <supervisor.json> --review-key <ed25519-private>
 ```
 
 On a Docker host, with `python:3.12-slim` already present locally, run one real container self-development cycle on a temporary repo copy:
