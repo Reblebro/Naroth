@@ -47,6 +47,13 @@ def result(state, answer, **fields):
     return dict(model=MODEL, status=state, answer=answer, verified=False, **fields)
 
 
+def workshop_env(root):
+    # The local launcher needs only basic runtime settings; do not pass host secrets.
+    return {'PATH': os.environ.get('PATH', os.defpath), 'HOME': '/nonexistent',
+            'LANG': 'C.UTF-8', 'PYTHONDONTWRITEBYTECODE': '1',
+            'SETH_NATIVE_CHAT_DIR': str(root)}
+
+
 def prompt_for(message):
     # Preserve already structured prompts, including the final indentation.
     if message.startswith('# ') and '\ndef ' in message:
@@ -104,7 +111,8 @@ def reply(message):
     try:
         # Fixed local launcher; message is one argument, never shell syntax.
         proc = subprocess.run(['/bin/bash', str(root / 'launch.sh'), prompt], cwd=root,
-                              capture_output=True, text=True, timeout=TIMEOUT, check=True)
+                              capture_output=True, text=True, timeout=TIMEOUT, check=True,
+                              env=workshop_env(root))
         if len(proc.stdout.encode()) > 32768 or not proc.stdout.startswith(prompt + '\n'):
             raise ValueError('invalid workshop output')
         data = json.loads(proc.stdout[len(prompt)+1:])
