@@ -1,4 +1,4 @@
-import contextlib, json, os, subprocess, sys, tempfile, unittest
+import contextlib, json, os, subprocess, sys, tempfile, unittest, zipfile
 from pathlib import Path
 from unittest.mock import patch
 import torch, native, batch_decode, waypoints, grounded, topics, speed_benchmark11
@@ -75,4 +75,16 @@ class Speed11Tests(unittest.TestCase):
         self.assertEqual(len(result['samples_ms']),3)
         self.assertGreaterEqual(result['median_ms'],min(result['samples_ms']))
         self.assertLessEqual(result['median_ms'],max(result['samples_ms']))
+    def test_storage_benchmarks_local_store_and_archive(self):
+        with tempfile.TemporaryDirectory() as d:
+            archive=Path(d)/'archive.zip'
+            with zipfile.ZipFile(archive,'w') as z:
+                z.writestr('fixture/probe.py','witness pose witness pose\n')
+            result=speed_benchmark11.storage(ROOT,archive)
+            self.assertEqual(result['files'],600)
+            self.assertEqual(result['reference'][0]['path'],'file_0004.py')
+            self.assertTrue(result['integrity']['ok'])
+            self.assertIn('scale',result)
+            self.assertTrue(result['scale']['integrity']['ok'])
+            self.assertTrue(result['scale']['matches'])
 if __name__=='__main__':unittest.main()

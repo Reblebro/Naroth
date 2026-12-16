@@ -70,6 +70,29 @@ class LocalBenchmarkTests(unittest.TestCase):
         self.assertIsInstance(timing, float)
         self.assertGreaterEqual(timing, 0)
 
+    def test_efficiency_run_measures_fixed_local_fixture(self):
+        result = efficiency_benchmark.run()
+        self.assertEqual(result['reference_fixture_files'], 48)
+        self.assertGreater(result['training_all_positions'], result['training_scored_positions'])
+        self.assertGreater(result['training_scored_positions'], 0)
+        self.assertGreater(result['training_full_ms'], 0)
+        self.assertGreater(result['training_selective_ms'], 0)
+        self.assertGreaterEqual(result['reference_cold_ms'], 0)
+        self.assertGreaterEqual(result['reference_warm_ms'], 0)
+        self.assertIsInstance(result['reference_cache']['hits'], int)
+        self.assertIn('No measured watts', result['scope'])
+
+    def test_strength_evaluate_runs_committed_seed_on_group(self):
+        model = Path(__file__).resolve().parent / 'seed' / 'best.pt'
+        result = strength_benchmark.evaluate(model, {'tiny': [('def add(x,y):\n    return ', 'x+y')]})
+        self.assertEqual(result['model'], str(model))
+        self.assertIsInstance(result['step'], int)
+        group = result['groups']['tiny']
+        self.assertEqual((group['total'], len(group['cases'])), (1, 1))
+        self.assertEqual(group['correct'], sum(x['match'] for x in group['cases']))
+        self.assertEqual(group['cases'][0]['expected'], 'x+y')
+        self.assertGreaterEqual(group['seconds'], 0)
+
 
 if __name__ == '__main__':
     unittest.main()
