@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 import subprocess
@@ -134,6 +135,58 @@ class PatchTests(unittest.TestCase):
         self.assertEqual(p.apply_reviewed(self.root,r,apply),'applied')
         self.assertEqual(calls,[r['patch']])
         self.assertEqual(p.review(self.root,r)['status'],'rollback_ready')
+    def test_review_receipt_and_apply(self):
+        files,spec=self.setup();r=p.plan(self.root,files,spec)
+        receipt_path=self.root/'review-receipt.json'
+        receipt=p.save_review_receipt(self.root,r,receipt_path)
+        self.assertEqual(receipt['format'],p.RECEIPT_FORMAT)
+        self.assertEqual(receipt['patch_sha256'],r['patch_sha256'])
+        self.assertEqual(receipt['reviewed_files'],{f:p.sha((self.root/f).read_bytes()) for f in files})
+        self.assertEqual(receipt['verdict'],'apply_ready')
+        self.assertTrue(receipt['reason'])
+        self.assertEqual(p.load_review_receipt(receipt_path),receipt)
+        calls=[]
+        def apply(patch):
+            calls.append(patch)
+            subprocess.run(['git','init','-q'],cwd=self.root,check=True)
+            subprocess.run(['git','apply','-'],cwd=self.root,input=patch.encode(),check=True)
+            return 'applied'
+        self.assertEqual(p.apply_with_receipt(self.root,r,receipt_path,apply),'applied')
+        self.assertEqual(calls,[r['patch']])
+        self.assertEqual(p.sha((self.root/files[0]).read_bytes()),r['files'][0]['candidate_sha256'])
+    def test_review_receipt_refuses_changed_patch(self):
+        files,spec=self.setup();r=p.plan(self.root,files,spec)
+        receipt_path=self.root/'review-receipt.json';p.save_review_receipt(self.root,r,receipt_path)
+        before={f:(self.root/f).read_bytes() for f in files};calls=[]
+        changed=r['patch'].replace('return sum(values)','return sum(other)')
+        bad={**r,'patch':changed,'patch_sha256':p.sha(changed.encode())}
+        with self.assertRaisesRegex(ValueError,'stale receipt patch digest'):
+            p.apply_with_receipt(self.root,bad,receipt_path,lambda patch:calls.append(patch))
+        self.assertEqual(calls,[])
+        self.assertEqual(before,{f:(self.root/f).read_bytes() for f in files})
+    def test_review_receipt_refuses_changed_source_file(self):
+        files,spec=self.setup();r=p.plan(self.root,files,spec)
+        receipt_path=self.root/'review-receipt.json';p.save_review_receipt(self.root,r,receipt_path)
+        (self.root/'app.py').write_text('pass\n')
+        before={f:(self.root/f).read_bytes() for f in files};calls=[]
+        with self.assertRaisesRegex(ValueError,'stale receipt file hashes'):
+            p.apply_with_receipt(self.root,r,receipt_path,lambda patch:calls.append(patch))
+        self.assertEqual(calls,[])
+        self.assertEqual(before,{f:(self.root/f).read_bytes() for f in files})
+    def test_review_receipt_missing_or_malformed_refused(self):
+        files,spec=self.setup();r=p.plan(self.root,files,spec)
+        before={f:(self.root/f).read_bytes() for f in files};calls=[]
+        with self.assertRaisesRegex(ValueError,'missing'):
+            p.apply_with_receipt(self.root,r,self.root/'missing.json',lambda patch:calls.append(patch))
+        bad=self.root/'bad-receipt.json'
+        bad.write_text('{bad')
+        with self.assertRaisesRegex(ValueError,'malformed'):
+            p.apply_with_receipt(self.root,r,bad,lambda patch:calls.append(patch))
+        bad.write_text(json.dumps({'format':p.RECEIPT_FORMAT}))
+        with self.assertRaisesRegex(ValueError,'malformed'):
+            p.apply_with_receipt(self.root,r,bad,lambda patch:calls.append(patch))
+        self.assertEqual(calls,[])
+        self.assertEqual(before,{f:(self.root/f).read_bytes() for f in files})
     def test_git_apply_fixture(self):
         files,spec=self.setup();r=p.plan(self.root,files,spec)
         original=(self.root/files[0]).read_bytes()

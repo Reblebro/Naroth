@@ -238,6 +238,74 @@ def apply_reviewed(root,bundle,apply):
         raise ValueError('refusing external apply: '+state['status'])
     return apply(bundle['patch'])
 
+RECEIPT_FORMAT='seth-patch-review-v1'
+RECEIPT_SCOPE='Local review receipt only. Not an authorization, signature, or live edit.'
+RECEIPT_REASON={'apply_ready':'reviewed source matches bundle base and patch target',
+                'rollback_ready':'reviewed source matches bundle candidate and reverse target'}
+
+def review_receipt(root,bundle):
+    """Build a local receipt with patch digest, reviewed file hashes, verdict and reason."""
+    state=review(root,bundle)
+    try:
+        patch,patch_sha,revisions,paths,expected=bundle_parts(root,bundle)
+        files={rel:sha(inventory.read_source(path)) for rel,path in paths.items()}
+    except (OSError,ValueError,KeyError,TypeError,AttributeError) as exc:
+        raise ValueError('cannot review malformed bundle') from exc
+    reason=state.get('reason') or RECEIPT_REASON.get(state['status'],'review did not pass')
+    return dict(format=RECEIPT_FORMAT,scope=RECEIPT_SCOPE,patch_sha256=patch_sha,
+                reviewed_files=files,verdict=state['status'],reason=reason,live_edits=0)
+
+def save_review_receipt(root,bundle,path):
+    receipt=review_receipt(root,bundle)
+    Path(path).write_text(json.dumps(receipt,sort_keys=True,ensure_ascii=True,indent=2)+'\n',encoding='utf-8')
+    return receipt
+
+def load_review_receipt(path):
+    p=Path(path)
+    try:
+        if p.is_symlink() or not p.is_file(): raise ValueError('review receipt missing')
+        raw=p.read_bytes()
+    except OSError as exc:
+        raise ValueError('review receipt missing') from exc
+    if len(raw)>256*1024: raise ValueError('malformed review receipt')
+    try:
+        receipt=json.loads(raw)
+    except (ValueError,UnicodeDecodeError) as exc:
+        raise ValueError('malformed review receipt') from exc
+    if type(receipt) is not dict or receipt.get('format')!=RECEIPT_FORMAT:
+        raise ValueError('malformed review receipt')
+    if any(k not in receipt for k in ('patch_sha256','reviewed_files','verdict','reason')):
+        raise ValueError('malformed review receipt')
+    hexsha=re.compile(r'[0-9a-f]{64}').fullmatch
+    if type(receipt['patch_sha256']) is not str or not hexsha(receipt['patch_sha256']):
+        raise ValueError('malformed review receipt')
+    files=receipt['reviewed_files']
+    if (type(files) is not dict or not files
+        or any(type(k) is not str or type(v) is not str or not hexsha(v) for k,v in files.items())):
+        raise ValueError('malformed review receipt')
+    if type(receipt['verdict']) is not str or type(receipt['reason']) is not str or not receipt['reason']:
+        raise ValueError('malformed review receipt')
+    return receipt
+
+def apply_with_receipt(root,bundle,receipt_path,apply):
+    """Apply through an external callback only when a local receipt matches current files."""
+    receipt=load_review_receipt(receipt_path)
+    if receipt['verdict']!='apply_ready':
+        raise ValueError('refusing external apply: receipt verdict '+receipt['verdict'])
+    try:
+        patch,patch_sha,revisions,paths,expected=bundle_parts(root,bundle)
+        current={rel:sha(inventory.read_source(path)) for rel,path in paths.items()}
+    except (OSError,ValueError,KeyError,TypeError,AttributeError):
+        raise ValueError('refusing external apply: invalid bundle or source')
+    if receipt['patch_sha256']!=patch_sha:
+        raise ValueError('refusing external apply: stale receipt patch digest')
+    if receipt['reviewed_files']!=current:
+        raise ValueError('refusing external apply: stale receipt file hashes')
+    state=review(root,bundle)
+    if state['status']!='apply_ready':
+        raise ValueError('refusing external apply: '+state['status'])
+    return apply(patch)
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     subs=p.add_subparsers(dest='command',required=True)
