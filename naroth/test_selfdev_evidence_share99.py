@@ -41,6 +41,17 @@ class EvidenceShareTests(unittest.TestCase):
                                        key_path=self.private[key_name],require_signed=True)
         return state,first,second
 
+    def make_bundle(self,state_name,session_id,receipt_id,key_name):
+        state,_,_=self.make_chain(state_name,session_id,receipt_id,key_name)
+        return share.export_local_bundle(state,self.private[key_name])["bundle"]
+
+    def stored_versions(self,key_id,server=None):
+        server=server or self.server
+        index=server.bundle_dir/key_id/share.INDEX_NAME
+        if not index.is_file():
+            return []
+        return json.loads(index.read_text(encoding="utf-8"))["versions"]
+
     def make_cert(self,name="server"):
         cert=self.root/(name+".crt");key=self.root/(name+".key")
         result=subprocess.run(
@@ -97,6 +108,7 @@ class EvidenceShareTests(unittest.TestCase):
         published_b=share.publish_bundle(self.url,self.private["bob"],bob_bundle["bundle"])
         self.assertTrue(published_b["ok"])
         self.assertEqual(published_b["key_id"],self.key_id["bob"])
+        self.assertEqual(published_b["version"],1)
         out=io.StringIO()
         with contextlib.redirect_stdout(out):
             rc=share.main(["client","--state",str(state_a),"--key",str(self.private["alice"]),
@@ -109,6 +121,7 @@ class EvidenceShareTests(unittest.TestCase):
         self.assertEqual(result["status"],"verified")
         self.assertEqual(result["key_id"],self.key_id["alice"])
         self.assertEqual(result["peer_key_id"],self.key_id["bob"])
+        self.assertEqual(result["peer_version"],1)
         self.assertTrue(result["peer_verified"])
         self.assertEqual(result["peer_chain_status"],"valid")
         self.assertEqual(result["peer_chain_length"],2)
@@ -144,16 +157,17 @@ class EvidenceShareTests(unittest.TestCase):
         refused=self.audit_entries(decision="refused",reason="unsigned_request")
         self.assertGreaterEqual(len(refused),2)
         self.assertTrue(all("key_id" in entry for entry in refused))
-        self.assertFalse((self.server.bundle_dir/(self.key_id["alice"]+".bundle")).exists())
+        self.assertEqual(self.stored_versions(self.key_id["alice"]),[])
 
     def test_replayed_nonce_is_refused_and_audited(self):
         nonce="0123456789abcdef0123456789abcdef"
         timestamp=int(time.time())
-        first=share.publish_bundle(self.url,self.private["alice"],b"replay-bundle",
+        bundle=self.make_bundle("replay-state","1"*32,"2"*32,"alice")
+        first=share.publish_bundle(self.url,self.private["alice"],bundle,
                                    nonce=nonce,timestamp=timestamp)
         self.assertEqual(first["status"],"accepted")
         with self.assertRaises(share.ShareClientError) as caught:
-            share.publish_bundle(self.url,self.private["alice"],b"replay-bundle",
+            share.publish_bundle(self.url,self.private["alice"],bundle,
                                  nonce=nonce,timestamp=timestamp)
         error=caught.exception
         self.assertEqual(error.status,409)
@@ -174,7 +188,7 @@ class EvidenceShareTests(unittest.TestCase):
         refused=self.audit_entries(event="publish",decision="refused",
                                    key_id=self.key_id["alice"],reason="stale_timestamp")
         self.assertTrue(refused)
-        self.assertFalse((self.server.bundle_dir/(self.key_id["alice"]+".bundle")).exists())
+        self.assertEqual(self.stored_versions(self.key_id["alice"]),[])
 
     def test_unknown_public_key_is_refused_and_audited(self):
         charlie_private,charlie_public,charlie_id=self.make_key("charlie",b"C"*32)
@@ -187,7 +201,7 @@ class EvidenceShareTests(unittest.TestCase):
         refused=self.audit_entries(event="publish",decision="refused",
                                    key_id=charlie_id,reason="unknown_public_key")
         self.assertTrue(refused)
-        self.assertFalse((self.server.bundle_dir/(charlie_id+".bundle")).exists())
+        self.assertEqual(self.stored_versions(charlie_id),[])
 
     def test_invalid_signature_is_refused_and_audited(self):
         material=share.load_signing_material(self.private["alice"])
@@ -199,7 +213,7 @@ class EvidenceShareTests(unittest.TestCase):
         refused=self.audit_entries(event="publish",decision="refused",
                                    key_id=self.key_id["alice"],reason="invalid_signature")
         self.assertTrue(refused)
-        self.assertFalse((self.server.bundle_dir/(self.key_id["alice"]+".bundle")).exists())
+        self.assertEqual(self.stored_versions(self.key_id["alice"]),[])
 
     def test_default_host_is_loopback_and_non_loopback_needs_explicit_flag(self):
         import inspect
@@ -235,15 +249,17 @@ class EvidenceShareTests(unittest.TestCase):
         info=share._server_info(server)
         self.assertTrue(info["tls"])
         self.assertEqual(info["server_public_key_sha256"],fingerprint)
-        published=share.publish_bundle(server.url,self.private["alice"],b"tls-chain-bundle",
-                                       pin_file=pin_file)
-        self.assertEqual(published["status"],"accepted")
-        fetched=share.fetch_bundle(server.url,self.private["bob"],self.key_id["alice"],
-                                   pin_file=pin_file)
-        self.assertEqual(fetched,b"tls-chain-bundle")
         state_a,_,_=self.make_chain("tls-state-a","5"*32,"6"*32,"alice")
         state_b,_,_=self.make_chain("tls-state-b","7"*32,"8"*32,"bob")
+        alice_bundle=share.export_local_bundle(state_a,self.private["alice"])["bundle"]
         bob_bundle=share.export_local_bundle(state_b,self.private["bob"])
+        published=share.publish_bundle(server.url,self.private["alice"],alice_bundle,
+                                       pin_file=pin_file)
+        self.assertEqual(published["status"],"accepted")
+        self.assertEqual(published["version"],1)
+        fetched=share.fetch_bundle(server.url,self.private["bob"],self.key_id["alice"],
+                                   pin_file=pin_file)
+        self.assertEqual(fetched,alice_bundle)
         share.publish_bundle(server.url,self.private["bob"],bob_bundle["bundle"],pin_file=pin_file)
         out=io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -254,6 +270,7 @@ class EvidenceShareTests(unittest.TestCase):
         self.assertEqual(rc,0,out.getvalue())
         result=json.loads(out.getvalue().strip().split(" ",1)[1])
         self.assertTrue(result["peer_verified"])
+        self.assertEqual(result["peer_version"],1)
         self.assertEqual(result["peer_chain_status"],"valid")
         entries=share.read_audit_entries(server.audit_path)
         accepted=[entry for entry in entries if entry["decision"]=="accepted"]
@@ -289,8 +306,9 @@ class EvidenceShareTests(unittest.TestCase):
                                pin_file=other_pin)
         self.assertEqual(caught_fetch.exception.reason,"tls_pin_mismatch")
         self.assertEqual(share.read_audit_entries(server.audit_path),[])
-        self.assertFalse((server.bundle_dir/(self.key_id["alice"]+".bundle")).exists())
-        published=share.publish_bundle(server.url,self.private["alice"],b"pinned-ok",
+        self.assertEqual(self.stored_versions(self.key_id["alice"],server),[])
+        alice_bundle=self.make_bundle("tls-pin-state","9"*32,"a"*32,"alice")
+        published=share.publish_bundle(server.url,self.private["alice"],alice_bundle,
                                        pin_file=pin_file)
         self.assertEqual(published["status"],"accepted")
         accepted=share.read_audit_entries(server.audit_path)[-1]
@@ -302,13 +320,14 @@ class EvidenceShareTests(unittest.TestCase):
     def test_replay_store_survives_restart(self):
         fixed=int(time.time());data_dir=self.root/"restart-data"
         nonce="restartnonce0123456789"
+        bundle=self.make_bundle("restart-state","1"*32,"2"*32,"alice")
         server1=share.ShareServer(
             host="127.0.0.1",port=0,
             allowed_public_keys=[self.public["alice"],self.public["bob"]],
             data_dir=data_dir,timestamp_window=60,now=lambda:fixed)
         server1.start()
         try:
-            first=share.publish_bundle(server1.url,self.private["alice"],b"restart-one",
+            first=share.publish_bundle(server1.url,self.private["alice"],bundle,
                                        nonce=nonce,timestamp=fixed)
             self.assertEqual(first["status"],"accepted")
         finally:
@@ -323,7 +342,7 @@ class EvidenceShareTests(unittest.TestCase):
             data_dir=data_dir,timestamp_window=60,now=lambda:fixed)
         server2.start();self.addCleanup(server2.stop)
         with self.assertRaises(share.ShareClientError) as caught:
-            share.publish_bundle(server2.url,self.private["alice"],b"restart-two",
+            share.publish_bundle(server2.url,self.private["alice"],bundle,
                                  nonce=nonce,timestamp=fixed)
         error=caught.exception
         self.assertEqual(error.status,409)
@@ -334,18 +353,19 @@ class EvidenceShareTests(unittest.TestCase):
         self.assertIs(refused[-1]["tls"],False)
         self.assertEqual(refused[-1]["tls_pin"],"not_applicable")
         fetched=share.fetch_bundle(server2.url,self.private["bob"],self.key_id["alice"],timestamp=fixed)
-        self.assertEqual(fetched,b"restart-one")
+        self.assertEqual(fetched,bundle)
 
     def test_two_servers_sharing_state_refuse_same_nonce(self):
         fixed=int(time.time());data_dir=self.root/"shared-lock-data"
         nonce="sharednonce0123456789"
+        bundle=self.make_bundle("shared-lock-state","3"*32,"4"*32,"alice")
         first=self.extra_server(data_dir=data_dir,now=lambda:fixed)
         second=self.extra_server(data_dir=data_dir,now=lambda:fixed)
-        published=share.publish_bundle(first.url,self.private["alice"],b"shared-one",
+        published=share.publish_bundle(first.url,self.private["alice"],bundle,
                                        nonce=nonce,timestamp=fixed)
         self.assertEqual(published["status"],"accepted")
         with self.assertRaises(share.ShareClientError) as caught:
-            share.publish_bundle(second.url,self.private["alice"],b"shared-two",
+            share.publish_bundle(second.url,self.private["alice"],bundle,
                                  nonce=nonce,timestamp=fixed)
         error=caught.exception
         self.assertEqual(error.status,409)
@@ -353,18 +373,19 @@ class EvidenceShareTests(unittest.TestCase):
         refused=self.audit_entries_at(second.audit_path,decision="refused",reason="replayed_nonce")
         self.assertTrue(refused)
         fetched=share.fetch_bundle(first.url,self.private["bob"],self.key_id["alice"],timestamp=fixed)
-        self.assertEqual(fetched,b"shared-one")
+        self.assertEqual(fetched,bundle)
 
     def test_replay_store_prunes_expired_entries_on_start(self):
         fixed=int(time.time());data_dir=self.root/"prune-data"
         nonce="prunenonce0123456789"
+        bundle=self.make_bundle("prune-state","5"*32,"6"*32,"alice")
         server1=share.ShareServer(
             host="127.0.0.1",port=0,
             allowed_public_keys=[self.public["alice"],self.public["bob"]],
             data_dir=data_dir,timestamp_window=60,now=lambda:fixed)
         server1.start()
         try:
-            share.publish_bundle(server1.url,self.private["alice"],b"prune-one",
+            share.publish_bundle(server1.url,self.private["alice"],bundle,
                                  nonce=nonce,timestamp=fixed)
         finally:
             server1.stop()
@@ -379,12 +400,12 @@ class EvidenceShareTests(unittest.TestCase):
         state_a,_,_=self.make_chain("retry-a","9"*32,"a"*32,"alice")
         state_b,_,_=self.make_chain("retry-b","b"*32,"c"*32,"bob")
         bob_bundle=share.export_local_bundle(state_b,self.private["bob"])
-        alice_bundle=self.server.bundle_dir/(self.key_id["alice"]+".bundle")
+        alice_dir=self.server.bundle_dir/self.key_id["alice"]
         errors=[]
         def publish_peer():
             try:
                 deadline=time.monotonic()+3
-                while not alice_bundle.exists() and time.monotonic()<deadline:
+                while not (alice_dir.is_dir() and any(alice_dir.glob("v*.bundle"))) and time.monotonic()<deadline:
                     time.sleep(0.01)
                 time.sleep(0.15)
                 share.publish_bundle(self.url,self.private["bob"],bob_bundle["bundle"])
@@ -407,6 +428,7 @@ class EvidenceShareTests(unittest.TestCase):
         self.assertEqual(rc,0,out.getvalue())
         result=json.loads(out.getvalue().strip().split(" ",1)[1])
         self.assertTrue(result["peer_verified"])
+        self.assertEqual(result["peer_version"],1)
         self.assertEqual(result["peer_chain_status"],"valid")
         self.assertGreater(result["fetch_attempts"],1)
 
@@ -420,5 +442,154 @@ class EvidenceShareTests(unittest.TestCase):
         self.assertEqual(error.status,404)
         self.assertIn("peer bundle not published after",error.reason)
         self.assertIn("bundle_not_found",error.reason)
+
+    def test_publish_refuses_bad_chain_and_audits(self):
+        bad_bundle=self.make_bundle("bad-chain-bob","1"*32,"2"*32,"bob")
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.publish_bundle(self.url,self.private["alice"],bad_bundle)
+        error=caught.exception
+        self.assertEqual(error.status,422)
+        self.assertEqual(error.reason,"invalid_evidence_chain")
+        self.assertIsInstance(error.response,dict)
+        self.assertIn("signature mismatch",error.response.get("detail",""))
+        refused=self.audit_entries(event="publish",decision="refused",
+                                   key_id=self.key_id["alice"],reason="invalid_evidence_chain")
+        self.assertTrue(refused)
+        self.assertIn("signature mismatch",refused[-1].get("detail",""))
+        self.assertEqual(self.stored_versions(self.key_id["alice"]),[])
+        with self.assertRaises(share.ShareClientError) as caught_raw:
+            share.publish_bundle(self.url,self.private["alice"],b"not-an-evidence-chain")
+        self.assertEqual(caught_raw.exception.status,422)
+        self.assertEqual(caught_raw.exception.reason,"invalid_evidence_chain")
+        self.assertEqual(len(self.audit_entries(event="publish",decision="refused",
+                                                key_id=self.key_id["alice"],
+                                                reason="invalid_evidence_chain")),2)
+
+    def test_two_publishes_create_two_versions(self):
+        bundle1=self.make_bundle("versions-1","1"*32,"2"*32,"alice")
+        bundle2=self.make_bundle("versions-2","3"*32,"4"*32,"alice")
+        first=share.publish_bundle(self.url,self.private["alice"],bundle1)
+        second=share.publish_bundle(self.url,self.private["alice"],bundle2)
+        self.assertEqual(first["version"],1)
+        self.assertEqual(second["version"],2)
+        self.assertEqual(second["bundle_sha256"],share.sha256_hex(bundle2))
+        self.assertEqual(second["bundle_size"],len(bundle2))
+        self.assertEqual(second["signature_algorithm"],"ed25519")
+        self.assertIsInstance(second["published_at"],int)
+        versions=self.stored_versions(self.key_id["alice"])
+        self.assertEqual([item["version"] for item in versions],[1,2])
+        self.assertEqual(versions[0]["bundle_sha256"],share.sha256_hex(bundle1))
+        self.assertEqual(versions[1]["bundle_sha256"],share.sha256_hex(bundle2))
+        key_dir=self.server.bundle_dir/self.key_id["alice"]
+        self.assertEqual((key_dir/"v000001.bundle").read_bytes(),bundle1)
+        self.assertEqual((key_dir/"v000002.bundle").read_bytes(),bundle2)
+        self.assertTrue((key_dir/share.INDEX_NAME).is_file())
+
+    def test_fetch_older_version_and_default_newest(self):
+        bundle1=self.make_bundle("fetch-old-1","1"*32,"2"*32,"alice")
+        bundle2=self.make_bundle("fetch-old-2","3"*32,"4"*32,"alice")
+        share.publish_bundle(self.url,self.private["alice"],bundle1)
+        share.publish_bundle(self.url,self.private["alice"],bundle2)
+        alice=self.key_id["alice"]
+        self.assertEqual(share.fetch_bundle(self.url,self.private["bob"],alice),bundle2)
+        self.assertEqual(share.fetch_bundle(self.url,self.private["bob"],alice,version=1),bundle1)
+        self.assertEqual(share.fetch_bundle(self.url,self.private["bob"],alice,version=2),bundle2)
+        record=share.fetch_bundle_record(self.url,self.private["bob"],alice,version=1)
+        self.assertEqual(record["version"],1)
+        self.assertEqual(record["bundle"],bundle1)
+        self.assertEqual(record["key_id"],alice)
+        self.assertEqual(record["bundle_sha256"],share.sha256_hex(bundle1))
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.fetch_bundle(self.url,self.private["bob"],alice,version=99)
+        self.assertEqual(caught.exception.status,404)
+        self.assertEqual(caught.exception.reason,"version_not_found")
+
+    def test_listing_requires_signature_and_shows_both_versions(self):
+        alice=self.key_id["alice"]
+        bundle1=self.make_bundle("list-1","1"*32,"2"*32,"alice")
+        bundle2=self.make_bundle("list-2","3"*32,"4"*32,"alice")
+        share.publish_bundle(self.url,self.private["alice"],bundle1)
+        share.publish_bundle(self.url,self.private["alice"],bundle2)
+        listed=share.list_bundles(self.url,self.private["bob"])
+        self.assertTrue(listed["ok"])
+        self.assertEqual(listed["status"],"listed")
+        self.assertEqual(listed["count"],2)
+        entries=listed["entries"]
+        self.assertEqual([entry["version"] for entry in entries],[1,2])
+        for entry,bundle in zip(entries,(bundle1,bundle2)):
+            self.assertEqual(set(entry.keys()),{"key_id","version","bundle_sha256",
+                                                 "signature_algorithm","size","published_at"})
+            self.assertEqual(entry["key_id"],alice)
+            self.assertEqual(entry["bundle_sha256"],share.sha256_hex(bundle))
+            self.assertEqual(entry["signature_algorithm"],"ed25519")
+            self.assertEqual(entry["size"],len(bundle))
+            self.assertIsInstance(entry["published_at"],int)
+        accepted=self.audit_entries(event="list",decision="accepted",
+                                    key_id=self.key_id["bob"],reason="accepted_list")
+        self.assertTrue(accepted)
+        status,data=self.raw_request("GET","/list")
+        self.assertEqual(status,401)
+        self.assertEqual(json.loads(data)["reason"],"unsigned_request")
+        refused=self.audit_entries(event="list",decision="refused",reason="unsigned_request")
+        self.assertTrue(refused)
+
+    def test_delete_by_owner_key_id_removes_history(self):
+        alice=self.key_id["alice"]
+        bundle1=self.make_bundle("delete-owner-1","1"*32,"2"*32,"alice")
+        bundle2=self.make_bundle("delete-owner-2","3"*32,"4"*32,"alice")
+        share.publish_bundle(self.url,self.private["alice"],bundle1)
+        share.publish_bundle(self.url,self.private["alice"],bundle2)
+        bob_bundle=self.make_bundle("delete-owner-bob","5"*32,"6"*32,"bob")
+        share.publish_bundle(self.url,self.private["bob"],bob_bundle)
+        deleted=share.delete_bundle(self.url,self.private["alice"],alice)
+        self.assertTrue(deleted["ok"])
+        self.assertEqual(deleted["status"],"deleted")
+        self.assertEqual(deleted["deleted_versions"],2)
+        self.assertEqual(self.stored_versions(alice),[])
+        key_dir=self.server.bundle_dir/alice
+        self.assertFalse((key_dir/"v000001.bundle").exists())
+        self.assertFalse((key_dir/"v000002.bundle").exists())
+        listed=share.list_bundles(self.url,self.private["alice"])
+        self.assertEqual([entry["key_id"] for entry in listed["entries"]],[self.key_id["bob"]])
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.fetch_bundle(self.url,self.private["bob"],alice)
+        self.assertEqual(caught.exception.status,404)
+        self.assertEqual(caught.exception.reason,"bundle_not_found")
+        accepted=self.audit_entries(event="delete",decision="accepted",
+                                    key_id=alice,reason="accepted_delete")
+        self.assertTrue(accepted)
+        self.assertEqual(accepted[-1]["target_key_id"],alice)
+        republished=share.publish_bundle(self.url,self.private["alice"],bundle1)
+        self.assertEqual(republished["version"],3)
+
+    def test_delete_by_another_key_is_refused(self):
+        alice=self.key_id["alice"]
+        bundle=self.make_bundle("delete-other","7"*32,"8"*32,"alice")
+        share.publish_bundle(self.url,self.private["alice"],bundle)
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.delete_bundle(self.url,self.private["bob"],alice)
+        error=caught.exception
+        self.assertEqual(error.status,403)
+        self.assertEqual(error.reason,"delete_forbidden")
+        refused=self.audit_entries(event="delete",decision="refused",
+                                   key_id=self.key_id["bob"],reason="delete_forbidden")
+        self.assertTrue(refused)
+        self.assertEqual(refused[-1]["target_key_id"],alice)
+        self.assertEqual(len(self.stored_versions(alice)),1)
+        self.assertEqual(share.fetch_bundle(self.url,self.private["bob"],alice),bundle)
+
+    def test_client_reports_fetched_version_and_chain_status(self):
+        state_a,_,_=self.make_chain("client-version-a","9"*32,"a"*32,"alice")
+        bob_bundle1=self.make_bundle("client-version-b1","b"*32,"c"*32,"bob")
+        bob_bundle2=self.make_bundle("client-version-b2","d"*32,"e"*32,"bob")
+        share.publish_bundle(self.url,self.private["bob"],bob_bundle1)
+        second=share.publish_bundle(self.url,self.private["bob"],bob_bundle2)
+        self.assertEqual(second["version"],2)
+        result=share.exchange_with_peer(state_a,self.private["alice"],self.url,
+                                        self.key_id["bob"],self.public["bob"])
+        self.assertTrue(result["peer_verified"])
+        self.assertEqual(result["peer_version"],2)
+        self.assertEqual(result["peer_chain_status"],"valid")
+        self.assertEqual(result["peer_bundle_sha256"],share.sha256_hex(bob_bundle2))
 
 if __name__=="__main__":unittest.main()

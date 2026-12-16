@@ -62,7 +62,7 @@ Settings:
 - **Allowed public keys:** repeatable `--allowed-public-key PATH`; at least one Ed25519 public key file is required. The allowed key id is the SHA-256 hex digest of that public key. Requests from other keys are refused with `unknown_public_key`.
 - **Timestamp window:** `--timestamp-window SECONDS`, default `60`, range 1 to 86400. Requests whose timestamp is more than this window before or after server time are refused.
 - **TLS:** `--tls-cert PATH` and `--tls-key PATH` must be given together. The key must not allow group or other access. Server startup output includes `server_public_key_sha256`, the SHA-256 hex digest of the certificate's DER SubjectPublicKeyInfo (SPKI) public key.
-- **Storage:** `--data-dir PATH` is required. It holds `bundles/`, `audit.jsonl`, `replay.json` and `replay.lock`.
+- **Storage:** `--data-dir PATH` is required. It holds the versioned `bundles/` history, `audit.jsonl`, `replay.json` and `replay.lock`.
 
 Start a loopback plain server, or a TLS server when you choose to share:
 
@@ -74,10 +74,17 @@ python3 -B selfdev_evidence_share99.py serve --host 127.0.0.1 --port 8765 --allo
 
 Routes:
 
-- `POST /publish` accepts a raw evidence-chain ZIP bundle and stores it under the signer key id.
-- `GET /bundle/<key-id>` returns the stored bundle for that key id.
+- `POST /publish` accepts a raw evidence-chain ZIP bundle. The server verifies the full evidence chain with the publisher's allowed public key before storing it. A bad chain is refused with `422` and reason `invalid_evidence_chain`, plus a `detail` string. The accepted publish creates the next version for that key id. The response includes `version`, `bundle_sha256`, `bundle_size`, `signature_algorithm`, and `published_at`.
+- `GET /bundle/<key-id>` returns the newest stored version for that key id.
+- `GET /bundle/<key-id>?version=N` returns the exact version `N`. A missing key returns `404 bundle_not_found`; a missing explicit version returns `404 version_not_found`.
+- `GET /list` returns all stored versions, sorted by key id and then version. Each entry has `key_id`, `version`, `bundle_sha256`, `signature_algorithm`, `size`, and `published_at`.
+- `DELETE /bundle/<key-id>` requires a signed request by the same key id. A request from another key is refused with `403 delete_forbidden`. An owner delete removes all stored version files for that key id and returns `deleted_versions`.
 
-Every request must carry an Ed25519 signature in headers `X-Naroth-Key-Id`, `X-Naroth-Nonce`, `X-Naroth-Timestamp`, and `X-Naroth-Signature`. The signature covers the canonical request fields `method`, `path`, `key_id`, `nonce`, `timestamp`, and `body_sha256`. TLS requests also carry `X-Naroth-TLS-Pin: matched`, covered by the signature. Unsigned requests, invalid signatures, unknown public keys, timestamps outside the window, and repeated nonces are refused.
+**Version rule:** versions are positive integers per key id, starting at `1`, and each accepted publish increments the version by `1`. The newest version is the highest version number. Delete removes the version files but keeps the next version number, so later publishes do not reuse old numbers. Fetch response headers include `X-Naroth-Version`, `X-Naroth-Bundle-Sha256`, and `X-Naroth-Signature-Algorithm`.
+
+**Store layout:** `<data-dir>/bundles/store.lock` is the store lock. Each key id has `<data-dir>/bundles/<key-id>/index.json` with the version metadata and `v000001.bundle`, `v000002.bundle`, and so on for the bundle bytes. Files use mode `0600`; directories use mode `0700`. Old single-file `<key-id>.bundle` stores are not used by this layout.
+
+Every request must carry an Ed25519 signature in headers `X-Naroth-Key-Id`, `X-Naroth-Nonce`, `X-Naroth-Timestamp`, and `X-Naroth-Signature`. The signature covers the canonical request fields `method`, `path`, `key_id`, `nonce`, `timestamp`, and `body_sha256`; `path` includes `?version=N` when that query is used. TLS requests also carry `X-Naroth-TLS-Pin: matched`, covered by the signature. Unsigned requests, invalid signatures, unknown public keys, timestamps outside the window, and repeated nonces are refused.
 
 Replay state is persistent: key id, nonce, request timestamp and expiry are stored in `replay.json` in the data directory under the `replay.lock` file lock. A server restart keeps old nonces, and two server processes sharing the data directory cannot both accept the same nonce. Expired entries are pruned when the server starts and on each request.
 
@@ -95,9 +102,9 @@ The client command on another machine exports the local chain as a ZIP bundle, s
 python3 -B selfdev_evidence_share99.py client --state <state-A> --key <alice.key> --peer-url https://<server>:8765 --peer-key-id <bob-key-id> --peer-public-key <bob>.pub --pin-file <server-pin.json>
 ```
 
-If the peer has not published its bundle yet, the client retries the fetch with fresh signed requests. `--retry-attempts` defaults to 4, `--retry-delay` to 0.5 seconds, and `--retry-timeout` to 5 seconds total. It then fails with a clear `peer bundle not published after ...` error. The result includes `fetch_attempts`. It prints one `EVIDENCE_SHARE` JSON result line.
+If the peer has not published its bundle yet, the client retries the fetch with fresh signed requests. `--retry-attempts` defaults to 4, `--retry-delay` to 0.5 seconds, and `--retry-timeout` to 5 seconds total. It then fails with a clear `peer bundle not published after ...` error. It prints one `EVIDENCE_SHARE` JSON result line with `peer_version`, `peer_chain_status`, `peer_verified`, and `fetch_attempts`. The module also has signed helpers `fetch_bundle(..., version=N)`, `list_bundles`, and `delete_bundle`.
 
-The audit log `audit.jsonl` records every accepted publish and fetch and every refused request with `key_id`, `reason`, `tls` (boolean), and `tls_pin` (`matched`, `not_applicable`, `unreported`, `mismatch`, or `invalid`). A pin mismatch is refused by the client before any HTTP request, so it has no server audit entry.
+The audit log `audit.jsonl` records every accepted publish, fetch, list, and delete and every refused request with `key_id`, `reason`, `tls` (boolean), and `tls_pin` (`matched`, `not_applicable`, `unreported`, `mismatch`, or `invalid`). Accepted publish and fetch entries include `version`. Refused bad chains include `detail`. A pin mismatch is refused by the client before any HTTP request, so it has no server audit entry.
 
 Private local runtime data, credentials and raw diagnostics should not be committed.
 

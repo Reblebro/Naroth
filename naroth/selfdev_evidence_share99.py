@@ -4,18 +4,20 @@
 The server is off unless the serve subcommand is started. It binds to loopback
 by default in plain HTTP mode. Non-loopback binding requires TLS and the
 explicit --allow-non-loopback flag. TLS clients pin the SHA-256 fingerprint of
-the server certificate public key in a config file. It stores one opaque
-evidence-chain bundle per publisher key id, keeps nonces and timestamps in a
-locked persistent replay file, and writes an audit log with TLS and pinning
-results. Every publish and fetch request must carry an Ed25519 signature from
-an allowed public key, a fresh nonce, and a timestamp inside the configured
-window. No outbound internet access is performed here.
+the server certificate public key in a config file. Publish verifies the full
+evidence chain with the publisher's allowed public key before storing it. The
+server keeps versioned history per publisher key id, serves the newest or an
+explicit version, lists stored versions, and lets the owning key id delete its
+history. It keeps nonces and timestamps in a locked persistent replay file and
+writes an audit log with TLS and pinning results. Every request must carry an
+Ed25519 signature from an allowed public key, a fresh nonce, and a timestamp
+inside the configured window. No outbound internet access is performed here.
 """
 import argparse,base64,binascii,contextlib,fcntl,hashlib,http.client,ipaddress,json,math,os,re,secrets,socket,ssl
 import tempfile,threading,time
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl,urlsplit
 import ed25519_98 as ed25519
 import project_patch71 as patch
 import selfdev_evidence97 as e
@@ -29,8 +31,11 @@ CLIENT_FORMAT="seth-evidence-share-client-v1"
 REQUEST_SIGNATURE_FORMAT="seth-evidence-share-request-v1"
 PIN_FORMAT="seth-evidence-share-pin-v1"
 REPLAY_FORMAT="seth-evidence-share-replay-v1"
+HISTORY_FORMAT="seth-evidence-share-history-v1"
 AUDIT_NAME="audit.jsonl"
 BUNDLE_DIR="bundles"
+INDEX_NAME="index.json"
+STORE_LOCK_NAME="store.lock"
 REPLAY_NAME="replay.json"
 REPLAY_LOCK_NAME="replay.lock"
 DEFAULT_HOST="127.0.0.1"
@@ -51,6 +56,8 @@ HEADER_NONCE="X-Naroth-Nonce"
 HEADER_TIMESTAMP="X-Naroth-Timestamp"
 HEADER_SIGNATURE="X-Naroth-Signature"
 HEADER_TLS_PIN="X-Naroth-TLS-Pin"
+HEADER_VERSION="X-Naroth-Version"
+HEADER_ALGORITHM="X-Naroth-Signature-Algorithm"
 BUNDLE_SHA_HEADER="X-Naroth-Bundle-Sha256"
 PIN_RESULTS=("matched","mismatch")
 
@@ -63,10 +70,11 @@ class ShareClientError(ValueError):
         self.response=response
 
 class _Refused(Exception):
-    def __init__(self,status,reason):
+    def __init__(self,status,reason,detail=None):
         super().__init__(reason)
         self.status=status
         self.reason=reason
+        self.detail=detail
 
 def canonical(value):
     return json.dumps(value,sort_keys=True,ensure_ascii=True,allow_nan=False,separators=(",",":"))
@@ -292,7 +300,7 @@ def signed_request_headers(key_or_material,method,path,body=b"",nonce=None,times
     if type(body) is not bytes:
         raise ValueError("request body must be bytes")
     method=str(method).upper()
-    if method not in ("GET","POST"):
+    if method not in ("GET","POST","DELETE"):
         raise ValueError("unsupported request method")
     if type(path) is not str or not path.startswith("/"):
         raise ValueError("invalid request path")
@@ -396,19 +404,72 @@ def publish_bundle(base_url,key_or_material,bundle_bytes,nonce=None,timestamp=No
         raise ShareClientError("publish refused",status=status,response=payload if isinstance(payload,dict) else None)
     return payload
 
-def fetch_bundle(base_url,key_or_material,target_key_id,nonce=None,timestamp=None,timeout=10.0,pin_file=None):
+def _bundle_path(target_key_id,version=None):
     if type(target_key_id) is not str or not KEY_ID_RE.fullmatch(target_key_id):
         raise ValueError("invalid target key id")
+    if version is None:
+        return "/bundle/"+target_key_id
+    if type(version) is not int or version<1:
+        raise ValueError("invalid bundle version")
+    return "/bundle/"+target_key_id+"?version="+str(version)
+
+def fetch_bundle_record(base_url,key_or_material,target_key_id,nonce=None,timestamp=None,
+                        timeout=10.0,pin_file=None,version=None):
+    path=_bundle_path(target_key_id,version)
     scheme,_,_=_base_url_parts(base_url)
     tls_pin="matched" if scheme=="https" else None
-    path="/bundle/"+target_key_id
     headers=signed_request_headers(key_or_material,"GET",path,b"",nonce,timestamp,tls_pin=tls_pin)
     status,response_headers,data=_http_request(base_url,"GET",path,headers,b"",timeout,pin_file=pin_file)
     if status!=200:
         _refused_response(status,data)
     if len(data)>MAX_BUNDLE_BYTES:
         raise ShareClientError("bundle too large",status=status)
-    return data
+    raw_version=response_headers.get(HEADER_VERSION.lower(),"")
+    if not re.fullmatch(r"[1-9][0-9]*",raw_version):
+        raise ShareClientError("malformed server response",status=status)
+    listed_version=int(raw_version)
+    digest=response_headers.get(BUNDLE_SHA_HEADER.lower()) or sha256_hex(data)
+    algorithm=response_headers.get(HEADER_ALGORITHM.lower())
+    return dict(bundle=data,version=listed_version,bundle_sha256=digest,
+                signature_algorithm=algorithm,key_id=target_key_id)
+
+def fetch_bundle(base_url,key_or_material,target_key_id,nonce=None,timestamp=None,
+                 timeout=10.0,pin_file=None,version=None):
+    return fetch_bundle_record(base_url,key_or_material,target_key_id,nonce,timestamp,
+                               timeout,pin_file,version)["bundle"]
+
+def list_bundles(base_url,key_or_material,nonce=None,timestamp=None,timeout=10.0,pin_file=None):
+    scheme,_,_=_base_url_parts(base_url)
+    tls_pin="matched" if scheme=="https" else None
+    headers=signed_request_headers(key_or_material,"GET","/list",b"",nonce,timestamp,tls_pin=tls_pin)
+    status,response_headers,data=_http_request(base_url,"GET","/list",headers,b"",timeout,pin_file=pin_file)
+    if status!=200:
+        _refused_response(status,data)
+    try:payload=json.loads(data)
+    except (ValueError,UnicodeDecodeError) as exc:
+        raise ShareClientError("malformed server response",status=status) from exc
+    if (type(payload) is not dict or payload.get("ok") is not True
+        or type(payload.get("entries")) is not list):
+        raise ShareClientError("list refused",status=status,response=payload if isinstance(payload,dict) else None)
+    return payload
+
+def delete_bundle(base_url,key_or_material,target_key_id,nonce=None,timestamp=None,
+                  timeout=10.0,pin_file=None):
+    if type(target_key_id) is not str or not KEY_ID_RE.fullmatch(target_key_id):
+        raise ValueError("invalid target key id")
+    path="/bundle/"+target_key_id
+    scheme,_,_=_base_url_parts(base_url)
+    tls_pin="matched" if scheme=="https" else None
+    headers=signed_request_headers(key_or_material,"DELETE",path,b"",nonce,timestamp,tls_pin=tls_pin)
+    status,response_headers,data=_http_request(base_url,"DELETE",path,headers,b"",timeout,pin_file=pin_file)
+    if status!=200:
+        _refused_response(status,data)
+    try:payload=json.loads(data)
+    except (ValueError,UnicodeDecodeError) as exc:
+        raise ShareClientError("malformed server response",status=status) from exc
+    if type(payload) is not dict or payload.get("ok") is not True:
+        raise ShareClientError("delete refused",status=status,response=payload if isinstance(payload,dict) else None)
+    return payload
 
 def export_local_bundle(state,key_path):
     material=load_signing_material(key_path)
@@ -424,40 +485,57 @@ def export_local_bundle(state,key_path):
         raise ValueError("local evidence chain is not signed with the Ed25519 sharing key")
     return dict(bundle=raw,sha256=sha256_hex(raw),key_id=material["key_id"],export=exported)
 
-def verify_peer_bundle(bundle_bytes,peer_key_id,peer_public_key):
-    if type(peer_key_id) is not str or not KEY_ID_RE.fullmatch(peer_key_id):
-        raise ValueError("invalid peer key id")
-    peer=load_public_material(peer_public_key)
-    if peer["key_id"]!=peer_key_id:
-        raise ValueError("peer public key does not match peer key id")
+def _verify_bundle_chain(bundle_bytes,key_id,public_key_path,subject):
+    if type(key_id) is not str or not KEY_ID_RE.fullmatch(key_id):
+        raise ValueError("invalid "+subject+" key id")
+    material=load_public_material(public_key_path)
+    if material["key_id"]!=key_id:
+        raise ValueError(subject+" public key does not match "+subject+" key id")
     if type(bundle_bytes) is bytearray:
         bundle_bytes=bytes(bundle_bytes)
     if type(bundle_bytes) is not bytes or not bundle_bytes:
-        raise ValueError("peer bundle empty")
+        raise ValueError(subject+" bundle empty")
     if len(bundle_bytes)>MAX_BUNDLE_BYTES:
-        raise ValueError("peer bundle too large")
-    with tempfile.TemporaryDirectory(prefix=".naroth-share-peer-") as tmp:
-        archive=Path(tmp)/"peer.zip"
+        raise ValueError(subject+" bundle too large")
+    with tempfile.TemporaryDirectory(prefix=".naroth-share-verify-") as tmp:
+        archive=Path(tmp)/"bundle.zip"
         archive.write_bytes(bundle_bytes)
         target=Path(tmp)/"state"
         try:
-            imported=p.import_archive(archive,target,public_key_path=peer_public_key,require_signed=True)
+            imported=p.import_archive(archive,target,public_key_path=public_key_path,require_signed=True)
         except ValueError as exc:
-            raise ValueError("peer chain verification failed: "+str(exc)) from exc
+            raise ValueError(subject+" chain verification failed: "+str(exc)) from exc
         if not imported.get("ok"):
-            raise ValueError("peer chain verification failed: "+str(imported.get("error") or imported.get("reason")))
+            raise ValueError(subject+" chain verification failed: "+str(imported.get("error") or imported.get("reason")))
         head=imported.get("head_record_id")
         if type(head) is not str or not e.SESSION_RE.fullmatch(head):
-            raise ValueError("peer chain head invalid")
+            raise ValueError(subject+" chain head invalid")
         verified=e.verify_bundle(target/e.DIRNAME/(head+".json"),
-                                 public_key_path=peer_public_key,require_signed=True)
+                                 public_key_path=public_key_path,require_signed=True)
         if not verified.get("valid"):
-            raise ValueError("peer chain verification failed: "+str(verified.get("error")))
+            raise ValueError(subject+" chain verification failed: "+str(verified.get("error")))
         if (verified.get("signature_status")!="valid" or verified.get("chain_status")!="valid"
             or verified.get("signature_algorithm")!=patch.SIGNATURE_ALGORITHM_ED25519
-            or verified.get("key_id")!=peer_key_id):
-            raise ValueError("peer chain is not signed by the peer key id")
+            or verified.get("key_id")!=key_id):
+            raise ValueError(subject+" chain is not signed by the "+subject+" key id")
         return dict(imported=imported,verified=verified)
+
+def verify_peer_bundle(bundle_bytes,peer_key_id,peer_public_key):
+    return _verify_bundle_chain(bundle_bytes,peer_key_id,peer_public_key,"peer")
+
+def verify_bundle_for_key(bundle_bytes,key_id,public_bytes):
+    if type(public_bytes) is bytearray:
+        public_bytes=bytes(public_bytes)
+    if type(public_bytes) is not bytes or len(public_bytes)!=32:
+        raise ValueError("publisher public key invalid")
+    with tempfile.TemporaryDirectory(prefix=".naroth-share-publisher-") as tmp:
+        key_path=Path(tmp)/"publisher.pub"
+        try:
+            key_path.write_bytes(ed25519.encode_public(public_bytes))
+            key_path.chmod(0o600)
+        except OSError as exc:
+            raise ValueError("publisher public key material cannot be prepared") from exc
+        return _verify_bundle_chain(bundle_bytes,key_id,key_path,"publisher")
 
 def _validate_retry(attempts,delay,total_timeout):
     if type(attempts) is not int or not 1<=attempts<=100:
@@ -489,13 +567,13 @@ def exchange_with_peer(state,key_path,peer_url,peer_key_id,peer_public_key,timeo
     deadline=fetch_started+retry_timeout
     attempts=0
     last_error=None
-    peer_bytes=None
+    peer_record=None
     while attempts<retry_attempts:
         if attempts>0 and time.monotonic()>=deadline:
             break
         attempts+=1
         try:
-            peer_bytes=fetch_bundle(peer_url,key_path,peer_key_id,timeout=timeout,pin_file=pin_file)
+            peer_record=fetch_bundle_record(peer_url,key_path,peer_key_id,timeout=timeout,pin_file=pin_file)
             last_error=None
             break
         except ShareClientError as exc:
@@ -513,6 +591,7 @@ def exchange_with_peer(state,key_path,peer_url,peer_key_id,peer_public_key,timeo
         raise ShareClientError(
             f"peer bundle not published after {attempts} attempt(s) within {elapsed:.2f}s: bundle_not_found",
             status=last_error.status,response=last_error.response) from last_error
+    peer_bytes=peer_record["bundle"]
     checked=verify_peer_bundle(peer_bytes,peer_key_id,peer_public_key)
     imported=checked["imported"];verified=checked["verified"]
     final=verified.get("final_state") if isinstance(verified.get("final_state"),dict) else {}
@@ -523,6 +602,7 @@ def exchange_with_peer(state,key_path,peer_url,peer_key_id,peer_public_key,timeo
                 published=published,
                 fetch_attempts=attempts,
                 peer_key_id=peer_key_id,
+                peer_version=peer_record["version"],
                 peer_bundle_sha256=sha256_hex(peer_bytes),
                 peer_bundle_size=len(peer_bytes),
                 peer_verified=True,
@@ -684,6 +764,191 @@ class ReplayStore:
             self._save_locked(data)
             return True
 
+class BundleStore:
+    """Locked versioned bundle history under bundles/<key_id>/."""
+    def __init__(self,bundle_dir):
+        self.dir=Path(bundle_dir)
+        self.lock_path=self.dir/STORE_LOCK_NAME
+        if self.lock_path.is_symlink() or (self.lock_path.exists() and not self.lock_path.is_file()):
+            raise ValueError("invalid bundle store lock path")
+        self._thread_lock=threading.Lock()
+
+    @contextlib.contextmanager
+    def _locked(self):
+        with self._thread_lock:
+            if self.lock_path.is_symlink() or (self.lock_path.exists() and not self.lock_path.is_file()):
+                raise ValueError("invalid bundle store lock path")
+            fd=os.open(self.lock_path,os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600)
+            try:
+                fcntl.flock(fd,fcntl.LOCK_EX)
+                yield
+            finally:
+                try:fcntl.flock(fd,fcntl.LOCK_UN)
+                finally:os.close(fd)
+
+    def _key_dir(self,key_id):
+        if type(key_id) is not str or not KEY_ID_RE.fullmatch(key_id):
+            raise ValueError("invalid key id")
+        key_dir=self.dir/key_id
+        if key_dir.is_symlink() or (key_dir.exists() and not key_dir.is_dir()):
+            raise ValueError("invalid bundle key directory")
+        return key_dir
+
+    def _bundle_name(self,version):
+        return f"v{version:06d}.bundle"
+
+    def _empty_index(self,key_id):
+        return dict(format=HISTORY_FORMAT,key_id=key_id,next_version=1,versions=[])
+
+    def _load_index_locked(self,key_id):
+        key_dir=self._key_dir(key_id)
+        index_path=key_dir/INDEX_NAME
+        if not index_path.exists():
+            return self._empty_index(key_id)
+        if index_path.is_symlink() or not index_path.is_file():
+            raise ValueError("invalid bundle index")
+        try:raw=index_path.read_bytes()
+        except OSError as exc:
+            raise ValueError("bundle index unreadable") from exc
+        if len(raw)>1024*1024:
+            raise ValueError("bundle index too large")
+        try:data=json.loads(raw.decode("utf-8"))
+        except (ValueError,UnicodeDecodeError) as exc:
+            raise ValueError("bundle index malformed") from exc
+        if (type(data) is not dict or data.get("format")!=HISTORY_FORMAT
+            or data.get("key_id")!=key_id
+            or type(data.get("next_version")) is not int or data.get("next_version")<1
+            or type(data.get("versions")) is not list):
+            raise ValueError("bundle index malformed")
+        versions=[];seen=set()
+        for item in data["versions"]:
+            if type(item) is not dict:
+                raise ValueError("bundle index malformed")
+            version=item.get("version");key=item.get("key_id")
+            digest=item.get("bundle_sha256");algorithm=item.get("signature_algorithm")
+            size=item.get("size");published_at=item.get("published_at")
+            if (type(version) is not int or version<1 or version in seen or version>=data["next_version"]
+                or key!=key_id
+                or type(digest) is not str or not KEY_ID_RE.fullmatch(digest)
+                or type(algorithm) is not str or not algorithm
+                or type(size) is not int or not 1<=size<=MAX_BUNDLE_BYTES
+                or type(published_at) is not int):
+                raise ValueError("bundle index malformed")
+            seen.add(version)
+            versions.append(dict(version=version,key_id=key_id,bundle_sha256=digest,
+                                 signature_algorithm=algorithm,size=size,published_at=published_at))
+        versions.sort(key=lambda item:item["version"])
+        return dict(format=HISTORY_FORMAT,key_id=key_id,
+                    next_version=data["next_version"],versions=versions)
+
+    def _write_atomic_locked(self,directory,target,data):
+        if target.is_symlink() or (target.exists() and not target.is_file()):
+            raise OSError("invalid bundle storage path")
+        fd,name=tempfile.mkstemp(dir=directory,prefix=".bundle-")
+        try:
+            os.fchmod(fd,0o600)
+            with os.fdopen(fd,"wb") as handle:
+                handle.write(data)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(name,target)
+        finally:
+            Path(name).unlink(missing_ok=True)
+
+    def _save_index_locked(self,key_id,index):
+        key_dir=self._key_dir(key_id)
+        if not key_dir.exists():
+            key_dir.mkdir(mode=0o700,exist_ok=True)
+        data=(canonical(index)+"\n").encode("utf-8")
+        self._write_atomic_locked(key_dir,key_dir/INDEX_NAME,data)
+
+    def publish(self,key_id,bundle_bytes,signature_algorithm,published_at):
+        if type(bundle_bytes) is not bytes or not bundle_bytes or len(bundle_bytes)>MAX_BUNDLE_BYTES:
+            raise ValueError("invalid bundle")
+        if signature_algorithm!=patch.SIGNATURE_ALGORITHM_ED25519:
+            raise ValueError("unsupported signature algorithm")
+        if type(published_at) is not int:
+            raise ValueError("invalid publish time")
+        with self._locked():
+            key_dir=self._key_dir(key_id)
+            index=self._load_index_locked(key_id)
+            version=index["next_version"]
+            if not key_dir.exists():
+                key_dir.mkdir(mode=0o700,exist_ok=True)
+            target=key_dir/self._bundle_name(version)
+            if target.exists() or target.is_symlink():
+                raise OSError("bundle version path already exists")
+            entry=dict(version=version,key_id=key_id,
+                       bundle_sha256=sha256_hex(bundle_bytes),
+                       signature_algorithm=signature_algorithm,
+                       size=len(bundle_bytes),published_at=published_at)
+            try:
+                self._write_atomic_locked(key_dir,target,bundle_bytes)
+                index["versions"].append(entry)
+                index["next_version"]=version+1
+                self._save_index_locked(key_id,index)
+            except Exception:
+                try:target.unlink(missing_ok=True)
+                except OSError:pass
+                raise
+            return dict(entry)
+
+    def load(self,key_id,version=None):
+        if version is not None and (type(version) is not int or version<1):
+            raise _Refused(400,"malformed_version")
+        with self._locked():
+            index=self._load_index_locked(key_id)
+            versions=index["versions"]
+            if not versions:
+                raise _Refused(404,"bundle_not_found")
+            if version is None:
+                entry=versions[-1]
+            else:
+                entry=next((item for item in versions if item["version"]==version),None)
+                if entry is None:
+                    raise _Refused(404,"version_not_found")
+            target=self._key_dir(key_id)/self._bundle_name(entry["version"])
+            if target.is_symlink() or not target.is_file():
+                raise _Refused(404,"bundle_not_found")
+            try:data=target.read_bytes()
+            except OSError as exc:
+                raise OSError("stored bundle unreadable") from exc
+            if len(data)!=entry["size"] or sha256_hex(data)!=entry["bundle_sha256"]:
+                raise OSError("stored bundle digest mismatch")
+            return data,dict(entry)
+
+    def list_entries(self):
+        with self._locked():
+            entries=[]
+            try:children=sorted(self.dir.iterdir(),key=lambda path:path.name)
+            except OSError as exc:
+                raise OSError("bundle store unreadable") from exc
+            for child in children:
+                if not KEY_ID_RE.fullmatch(child.name) or child.is_symlink() or not child.is_dir():
+                    continue
+                index=self._load_index_locked(child.name)
+                entries.extend(dict(item) for item in index["versions"])
+            entries.sort(key=lambda item:(item["key_id"],item["version"]))
+            return entries
+
+    def delete(self,key_id):
+        with self._locked():
+            key_dir=self._key_dir(key_id)
+            index_path=key_dir/INDEX_NAME
+            if not index_path.exists():
+                return 0
+            index=self._load_index_locked(key_id)
+            versions=index["versions"]
+            count=len(versions)
+            for entry in versions:
+                target=key_dir/self._bundle_name(entry["version"])
+                if target.is_symlink() or (target.exists() and not target.is_file()):
+                    raise ValueError("invalid bundle storage path")
+                target.unlink(missing_ok=True)
+            index["versions"]=[]
+            self._save_index_locked(key_id,index)
+            return count
+
 class _ShareHTTPServer(ThreadingHTTPServer):
     daemon_threads=True
     allow_reuse_address=True
@@ -703,6 +968,8 @@ def _handler_class():
             self._dispatch("GET")
         def do_POST(self):
             self._dispatch("POST")
+        def do_DELETE(self):
+            self._dispatch("DELETE")
         def _json(self,status,payload):
             data=(canonical(payload)+"\n").encode("utf-8")
             self.send_response(status)
@@ -722,7 +989,7 @@ def _handler_class():
             except OSError:pass
         def _dispatch(self,method):
             share=self.server.share
-            event="request";target_key_id=None
+            event="request";target_key_id=None;fetch_version=None
             key_id_header=self.headers.get(HEADER_KEY_ID)
             audit_key_id=key_id_header if isinstance(key_id_header,str) and 0<len(key_id_header)<=128 else None
             nonce_header=self.headers.get(HEADER_NONCE)
@@ -739,16 +1006,38 @@ def _handler_class():
             try:
                 parsed=urlsplit(self.path)
                 path=parsed.path
-                if parsed.query or parsed.fragment:
+                query=parsed.query
+                if parsed.fragment:
                     raise _Refused(404,"route_not_found")
+                request_path=path+("?"+query if query else "")
                 if method=="POST" and path=="/publish":
                     event="publish"
+                    if query:
+                        raise _Refused(404,"route_not_found")
+                elif method=="GET" and path=="/list":
+                    event="list"
+                    if query:
+                        raise _Refused(404,"route_not_found")
                 elif method=="GET" and path.startswith("/bundle/"):
                     event="fetch"
                     target=path[len("/bundle/"):]
                     if not KEY_ID_RE.fullmatch(target):
                         raise _Refused(404,"route_not_found")
                     target_key_id=target
+                    if query:
+                        pairs=parse_qsl(query,keep_blank_values=True)
+                        if (len(pairs)!=1 or pairs[0][0]!="version"
+                            or not re.fullmatch(r"[1-9][0-9]*",pairs[0][1])):
+                            raise _Refused(400,"malformed_version")
+                        fetch_version=int(pairs[0][1])
+                elif method=="DELETE" and path.startswith("/bundle/"):
+                    event="delete"
+                    target=path[len("/bundle/"):]
+                    if not KEY_ID_RE.fullmatch(target):
+                        raise _Refused(404,"route_not_found")
+                    target_key_id=target
+                    if query:
+                        raise _Refused(400,"malformed_query")
                 else:
                     raise _Refused(404,"route_not_found")
                 key_id=self.headers.get(HEADER_KEY_ID)
@@ -798,11 +1087,11 @@ def _handler_class():
                 body=self.rfile.read(length) if length else b""
                 if len(body)!=length:
                     raise _Refused(400,"incomplete_body")
-                if method=="GET" and body:
+                if method!="POST" and body:
                     raise _Refused(400,"unexpected_body")
                 if method=="POST" and not body:
                     raise _Refused(400,"empty_bundle")
-                payload=request_signature_payload(method,path,key_id,nonce,timestamp,body,tls_pin=signing_tls_pin)
+                payload=request_signature_payload(method,request_path,key_id,nonce,timestamp,body,tls_pin=signing_tls_pin)
                 try:
                     valid=ed25519.verify(public,payload,bytes.fromhex(signature))
                 except (ValueError,TypeError):
@@ -812,32 +1101,67 @@ def _handler_class():
                 if not share.use_nonce(key_id,nonce,timestamp,now):
                     raise _Refused(409,"replayed_nonce")
                 if event=="publish":
-                    bundle_sha=sha256_hex(body)
-                    share.store_bundle(key_id,body)
+                    try:
+                        checked=verify_bundle_for_key(body,key_id,public)
+                    except ValueError as exc:
+                        raise _Refused(422,"invalid_evidence_chain",detail=str(exc)) from exc
+                    algorithm=checked["verified"].get("signature_algorithm")
+                    if algorithm!=patch.SIGNATURE_ALGORITHM_ED25519:
+                        raise _Refused(422,"invalid_evidence_chain",
+                                       detail="evidence chain is not signed with Ed25519")
+                    meta=share.store_bundle_version(key_id,body,signature_algorithm=algorithm,
+                                                    published_at=now)
                     share.audit(event="publish",decision="accepted",key_id=key_id,
                                 reason="accepted_publish",target_key_id=key_id,nonce=nonce,
-                                tls=is_tls,tls_pin=audit_tls_pin)
+                                tls=is_tls,tls_pin=audit_tls_pin,version=meta["version"])
                     self._json(200,dict(format=RESPONSE_FORMAT,ok=True,status="accepted",
-                                        route="publish",key_id=key_id,
-                                        bundle_sha256=bundle_sha,bundle_size=len(body)))
-                else:
-                    bundle=share.load_bundle(target_key_id)
+                                        route="publish",key_id=key_id,version=meta["version"],
+                                        bundle_sha256=meta["bundle_sha256"],bundle_size=meta["size"],
+                                        signature_algorithm=meta["signature_algorithm"],
+                                        published_at=meta["published_at"]))
+                elif event=="fetch":
+                    bundle,meta=share.load_bundle_record(target_key_id,fetch_version)
                     share.audit(event="fetch",decision="accepted",key_id=key_id,
                                 reason="accepted_fetch",target_key_id=target_key_id,nonce=nonce,
-                                tls=is_tls,tls_pin=audit_tls_pin)
+                                tls=is_tls,tls_pin=audit_tls_pin,version=meta["version"])
                     self._raw(200,bundle,{HEADER_KEY_ID:target_key_id,
-                                          BUNDLE_SHA_HEADER:sha256_hex(bundle)})
+                                          BUNDLE_SHA_HEADER:meta["bundle_sha256"],
+                                          HEADER_VERSION:str(meta["version"]),
+                                          HEADER_ALGORITHM:meta["signature_algorithm"]})
+                elif event=="list":
+                    entries=share.list_stored_bundles()
+                    share.audit(event="list",decision="accepted",key_id=key_id,
+                                reason="accepted_list",nonce=nonce,
+                                tls=is_tls,tls_pin=audit_tls_pin)
+                    self._json(200,dict(format=RESPONSE_FORMAT,ok=True,status="listed",
+                                        route="list",key_id=key_id,entries=entries,count=len(entries)))
+                else:
+                    if key_id!=target_key_id:
+                        raise _Refused(403,"delete_forbidden")
+                    deleted=share.delete_bundles(key_id)
+                    if deleted==0:
+                        raise _Refused(404,"bundle_not_found")
+                    share.audit(event="delete",decision="accepted",key_id=key_id,
+                                reason="accepted_delete",target_key_id=target_key_id,nonce=nonce,
+                                tls=is_tls,tls_pin=audit_tls_pin)
+                    self._json(200,dict(format=RESPONSE_FORMAT,ok=True,status="deleted",
+                                        route="delete",key_id=key_id,target_key_id=target_key_id,
+                                        deleted_versions=deleted))
             except _Refused as exc:
+                detail=getattr(exc,"detail",None)
                 try:
                     share.audit(event=event,decision="refused",key_id=audit_key_id,
                                 reason=exc.reason,target_key_id=target_key_id,
                                 nonce=nonce_header if isinstance(nonce_header,str) and len(nonce_header)<=128 else None,
-                                tls=is_tls,tls_pin=audit_tls_pin)
+                                tls=is_tls,tls_pin=audit_tls_pin,detail=detail)
                 except OSError:
                     pass
-                self._json(exc.status,dict(format=RESPONSE_FORMAT,ok=False,status="refused",
-                                           reason=exc.reason,key_id=audit_key_id,
-                                           target_key_id=target_key_id))
+                payload=dict(format=RESPONSE_FORMAT,ok=False,status="refused",
+                             reason=exc.reason,key_id=audit_key_id,
+                             target_key_id=target_key_id)
+                if detail is not None:
+                    payload["detail"]=str(detail)[:300]
+                self._json(exc.status,payload)
             except Exception:
                 try:
                     share.audit(event=event,decision="refused",key_id=audit_key_id,
@@ -892,6 +1216,7 @@ class ShareServer:
         self.replay_path=self.data_dir/REPLAY_NAME
         self.replay_lock_path=self.data_dir/REPLAY_LOCK_NAME
         self.replay=ReplayStore(self.data_dir,self.timestamp_window,self._now_fn)
+        self.bundle_store=BundleStore(self.bundle_dir)
         self._audit_lock=threading.Lock()
         self.tls_active=tls_active
         self.tls_cert=tls_cert_path
@@ -935,7 +1260,8 @@ class ShareServer:
     def now(self):
         return self._now_fn()
 
-    def _audit(self,event,decision,key_id,reason,target_key_id=None,nonce=None,tls=None,tls_pin=None):
+    def _audit(self,event,decision,key_id,reason,target_key_id=None,nonce=None,tls=None,tls_pin=None,
+               version=None,detail=None):
         tls_value=self.tls_active if tls is None else bool(tls)
         if tls_pin is None:
             tls_pin="not_applicable" if not tls_value else "unreported"
@@ -945,6 +1271,10 @@ class ShareServer:
             entry["target_key_id"]=target_key_id
         if nonce is not None:
             entry["nonce"]=nonce
+        if version is not None:
+            entry["version"]=version
+        if detail is not None:
+            entry["detail"]=str(detail)[:300]
         line=(canonical(entry)+"\n").encode("utf-8")
         with self._audit_lock:
             fd=os.open(self.audit_path,os.O_WRONLY|os.O_CREAT|os.O_APPEND|os.O_NOFOLLOW,0o600)
@@ -957,42 +1287,39 @@ class ShareServer:
             finally:
                 os.close(fd)
 
-    def audit(self,event,decision,key_id,reason,target_key_id=None,nonce=None,tls=None,tls_pin=None):
+    def audit(self,event,decision,key_id,reason,target_key_id=None,nonce=None,tls=None,tls_pin=None,
+              version=None,detail=None):
         return self._audit(event,decision,key_id,reason,target_key_id=target_key_id,
-                           nonce=nonce,tls=tls,tls_pin=tls_pin)
+                           nonce=nonce,tls=tls,tls_pin=tls_pin,version=version,detail=detail)
 
     def use_nonce(self,key_id,nonce,timestamp,now):
         return self.replay.use_nonce(key_id,nonce,timestamp,now)
 
-    def store_bundle(self,key_id,bundle_bytes):
-        if not KEY_ID_RE.fullmatch(key_id):
-            raise ValueError("invalid key id")
-        target=self.bundle_dir/(key_id+".bundle")
-        if target.is_symlink() or (target.exists() and not target.is_file()):
-            raise OSError("invalid bundle storage path")
-        fd,name=tempfile.mkstemp(dir=self.bundle_dir,prefix=".bundle-")
-        try:
-            os.fchmod(fd,0o600)
-            with os.fdopen(fd,"wb") as handle:
-                handle.write(bundle_bytes)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(name,target)
-        finally:
-            Path(name).unlink(missing_ok=True)
+    def store_bundle_version(self,key_id,bundle_bytes,signature_algorithm,published_at=None):
+        if published_at is None:
+            published_at=int(self.now())
+        return self.bundle_store.publish(key_id,bundle_bytes,signature_algorithm,published_at)
 
-    def load_bundle(self,target_key_id):
+    def store_bundle(self,key_id,bundle_bytes):
+        return self.store_bundle_version(key_id,bundle_bytes,
+                                         patch.SIGNATURE_ALGORITHM_ED25519,int(self.now()))
+
+    def load_bundle_record(self,target_key_id,version=None):
         if type(target_key_id) is not str or not KEY_ID_RE.fullmatch(target_key_id):
             raise _Refused(400,"malformed_key_id")
-        target=self.bundle_dir/(target_key_id+".bundle")
-        if target.is_symlink() or not target.is_file():
-            raise _Refused(404,"bundle_not_found")
-        try:data=target.read_bytes()
-        except OSError as exc:
-            raise _Refused(404,"bundle_not_found") from exc
-        if len(data)>MAX_BUNDLE_BYTES:
-            raise _Refused(413,"bundle_too_large")
+        return self.bundle_store.load(target_key_id,version)
+
+    def load_bundle(self,target_key_id):
+        data,_=self.load_bundle_record(target_key_id)
         return data
+
+    def list_stored_bundles(self):
+        return self.bundle_store.list_entries()
+
+    def delete_bundles(self,key_id):
+        if type(key_id) is not str or not KEY_ID_RE.fullmatch(key_id):
+            raise ValueError("invalid key id")
+        return self.bundle_store.delete(key_id)
 
     def start(self):
         if self._thread is not None:
@@ -1023,7 +1350,8 @@ class ShareServer:
 def _server_info(server):
     return dict(format=SERVER_FORMAT,status="listening",host=server.host,
                 requested_host=server.requested_host,port=server.port,url=server.url,
-                data_dir=str(server.data_dir.resolve()),timestamp_window=server.timestamp_window,
+                data_dir=str(server.data_dir.resolve()),bundle_dir=str(server.bundle_dir.resolve()),
+                timestamp_window=server.timestamp_window,
                 allowed_key_ids=list(server.allowed_key_ids),loopback=server.loopback,
                 tls=server.tls_active,server_public_key_sha256=server.tls_fingerprint,
                 replay_path=str(server.replay_path.resolve()))
