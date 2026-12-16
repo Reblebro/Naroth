@@ -11,7 +11,10 @@ class Specialist(unittest.TestCase):
   self.assertEqual(self.correct,self.total);self.assertEqual(self.total,1400)
  def test_new_compositions(self):
   r=evaluate(self.t,seed=7619,n=250)
-  for s in r["scores"].values():self.assertEqual(s["exact_trace"],s["total"])
+  self.assertEqual(set(r["scores"]),{"1","3","5","10"})
+  for s in r["scores"].values():
+   self.assertEqual(s["total"],250);self.assertEqual(s["exact_trace"],s["total"])
+  self.assertGreater(r["neural_transitions"],0)
  def test_signed_and_zero(self):
   c=Compose(self.t)
   self.assertEqual(c.execute(-999,[(0,1000),(2,-99),(1,-99),(2,0)]),[1,-99,0,0])
