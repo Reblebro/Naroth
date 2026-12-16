@@ -45,3 +45,11 @@ The local `naroth/acorn.py` module records explicitly supplied Python declaratio
 ### Acorn 002
 
 `learn-signature` and `inspect-binding` add explicit positional and keyword argument binding against stored source declarations, including positional-only and keyword-only parameters. Existing Acorn 001 evidence remains usable. Dynamic unpacking and unresolved runtime behavior remain outside the static contract; source is never executed.
+
+### Acorn 003
+
+`inspect-binding` accepts bounded tuple/list `*` expansions and dict `**` expansions with literal string keys. All expansions in one call share a 64-item raw entry limit. Repeated keys in one dict literal keep one key in its original position, while duplicate keywords across separate argument sources still fail. Source is never executed.
+
+### Acorn 004
+
+`inspect-calls` checks all direct calls to a recorded module in an explicitly supplied Python source file. It reports each call's line, column, function, binding status and exact evidence without executing the source. Dynamic or oversized expansions remain unsupported. Sources that rebind or shadow the module name are rejected. More than 128 matching calls is rejected as an unsupported source. Existing Acorn evidence remains usable.

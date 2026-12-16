@@ -243,5 +243,77 @@ class AcornTests(unittest.TestCase):
                 self.assertEqual(result["knowledge"],learn["knowledge"])
         self.assertTrue(topics.verify(self.db)["ok"])
 
+    def test_source_call_audit(self):
+        _,sha,receipt=self.unpacking_fixture()
+        caller=("raise RuntimeError('must never execute')\n"
+                "sample.f(*(1, 2), **{\"flag\": True})\n"
+                "sample.f(*(1,), **{\"flag\": True})\n"
+                "sample.f(*values)\n"
+                "sample.f(1, 2, flag=True, **{\"flag\": False})\n"
+                "other.f(*values)\n"
+                "renamed = sample.f\n")
+        result=acorn.inspect_calls(self.db,"sample",sha,caller)
+        self.assertEqual(result["status"],"checked")
+        self.assertFalse(result["source_executed"])
+        self.assertEqual(result["matched_calls"],4)
+        calls=result["calls"]
+        self.assertEqual([c["line"] for c in calls],[2,3,4,5])
+        self.assertEqual([c["status"] for c in calls],
+                         ["binding_matches_declaration","binding_mismatch",
+                          "unsupported_call","binding_mismatch"])
+        self.assertEqual(calls[3]["reason"],"duplicate_keyword")
+        self.assertTrue(all(not c["source_executed"] for c in calls))
+        self.assertEqual(calls[0]["knowledge"],receipt["knowledge"])
+        self.assertEqual(calls[1]["knowledge"],receipt["knowledge"])
+
+    def test_source_call_audit_stale_and_limit(self):
+        _,sha,_=self.unpacking_fixture()
+        expression='sample.f(*(1, 2), **{\"flag\": True})\n'
+        stale=acorn.digest("changed")
+        result=acorn.inspect_calls(self.db,"sample",stale,expression)
+        self.assertEqual(result["calls"][0]["status"],"unknown")
+        self.assertFalse(result["source_executed"])
+        with topics.dbopen(self.db,True) as conn:
+            conn.execute("UPDATE blobs SET body=? WHERE digest=?",("modified",sha))
+        result=acorn.inspect_calls(self.db,"sample",sha,expression)
+        self.assertEqual(result["calls"][0]["status"],"unknown")
+        too_many="".join('sample.f(*values)\n' for _ in range(acorn.CALL_LIMIT+1))
+        result=acorn.inspect_calls(self.db,"sample",sha,too_many)
+        self.assertEqual(result["status"],"unsupported_source")
+        self.assertFalse(result["source_executed"])
+
+    def test_source_call_audit_rejects_module_shadowing(self):
+        _,sha,_=self.unpacking_fixture()
+        result=acorn.inspect_calls(self.db,"sample",sha,
+            "import sample\nsample.f(*(1, 2), **{'flag': True})\n")
+        self.assertEqual(result["status"],"checked")
+        self.assertEqual(result["calls"][0]["status"],"binding_matches_declaration")
+        cases=[
+            "def h(sample):\n    sample.f(*(1, 2), **{'flag': True})\n",
+            "sample = other\nsample.f(*(1, 2), **{'flag': True})\n",
+            "import other as sample\nsample.f(*(1, 2), **{'flag': True})\n",
+            "from other import sample\nsample.f(*(1, 2), **{'flag': True})\n",
+            "def sample(): pass\nsample.f(*(1, 2), **{'flag': True})\n",
+        ]
+        for caller in cases:
+            result=acorn.inspect_calls(self.db,"sample",sha,caller)
+            self.assertEqual(result["status"],"unsupported_source",caller)
+            self.assertEqual(result["reason"],"module name shadowed",caller)
+            self.assertFalse(result["source_executed"],caller)
+            self.assertNotIn("calls",result, caller)
+
+    def test_source_call_audit_fresh_process(self):
+        _,sha,receipt=self.unpacking_fixture()
+        path=Path(self.temp.name)/"caller.py"
+        path.write_text("raise RuntimeError('must never execute')\nsample.f(*(1, 2), **{'flag': True})\n",encoding="utf-8")
+        result=json.loads(subprocess.check_output([sys.executable,"-B",str(Path(acorn.__file__)),
+            "--db",str(self.db),"inspect-calls","--module","sample","--sha",sha,
+            "--source",str(path)],text=True))
+        self.assertEqual(result["status"],"checked")
+        self.assertFalse(result["source_executed"])
+        self.assertEqual(result["calls"][0]["status"],"binding_matches_declaration")
+        self.assertEqual(result["calls"][0]["knowledge"],receipt["knowledge"])
+        self.assertTrue(topics.verify(self.db)["ok"])
+
 if __name__ == "__main__":
     unittest.main()

@@ -13,6 +13,7 @@ FORMAT = "acorn-declaration-v1"
 SIGNATURE_FORMAT = "acorn-signature-v2"
 LIMIT = 65536
 EXPANSION_LIMIT = 64
+CALL_LIMIT = 128
 
 def canonical(obj):
     return json.dumps(obj, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
@@ -187,6 +188,49 @@ def literal_call_shape(node):
             keywords.extend(local)
     return positional,keywords
 
+def verified_signature(db,module,function,source_sha):
+    rows=db.execute("""SELECT k.id,k.digest,b.body FROM topics t
+        JOIN topic_knowledge tk ON tk.topic=t.id JOIN knowledge k ON k.id=tk.knowledge
+        JOIN blobs b ON b.digest=k.digest WHERE t.name=? AND k.kind='finding' AND k.title=?
+        ORDER BY k.id LIMIT 32""",(TOPIC,title(module,function,source_sha))).fetchall()
+    for kid,note_sha,body in rows:
+        if digest(body)!=note_sha:
+            continue
+        try:
+            record=json.loads(body)
+            if (record["module"]!=module or record["function"]!=function or record["source_sha256"]!=source_sha
+                or record["format"] not in (FORMAT,SIGNATURE_FORMAT)):
+                continue
+            evidence=db.execute("""SELECT r.id,b.body FROM knowledge_evidence e
+                JOIN revisions r ON r.id=e.revision JOIN blobs b ON b.digest=r.digest
+                WHERE e.knowledge=? AND r.digest=? AND r.root=? AND r.path=? LIMIT 1""",
+                (kid,source_sha,"acorn:owner-supplied:"+module,module+".py")).fetchone()
+            if not evidence or digest(evidence[1])!=source_sha:
+                continue
+            info=signature(evidence[1],function)
+            expected=info if record["format"]==SIGNATURE_FORMAT else declaration(evidence[1],function)
+            if expected!=record["declaration"]:
+                continue
+            return kid,evidence[0],info
+        except (ValueError,KeyError,TypeError,SyntaxError):
+            continue
+    return None
+
+def bind_signature(info,positional,keywords):
+    params=[]
+    for item in info["parameters"]:
+        kind=getattr(inspect.Parameter,item["kind"])
+        default=inspect.Parameter.empty
+        if not item["required"] and kind not in (inspect.Parameter.VAR_POSITIONAL,inspect.Parameter.VAR_KEYWORD):
+            default=None
+        params.append(inspect.Parameter(item["name"],kind,default=default))
+    shape=inspect.Signature(params)
+    try:
+        bound=shape.bind(*([None]*positional),**{name:None for name in keywords})
+    except TypeError as exc:
+        return dict(status="binding_mismatch",reason=str(exc))
+    return dict(status="binding_matches_declaration",bound_parameters=list(bound.arguments))
+
 def inspect_binding(dbpath,module,source_sha,expression):
     """Check an explicit argument shape against a recorded declaration, never execute it."""
     identifier(module)
@@ -204,46 +248,81 @@ def inspect_binding(dbpath,module,source_sha,expression):
     if len(keywords)!=len(set(keywords)):
         return dict(status="binding_mismatch",reason="duplicate_keyword",source_executed=False)
     with topics.dbopen(dbpath) as db:
-        rows=db.execute("""SELECT k.id,k.digest,b.body FROM topics t
-            JOIN topic_knowledge tk ON tk.topic=t.id JOIN knowledge k ON k.id=tk.knowledge
-            JOIN blobs b ON b.digest=k.digest WHERE t.name=? AND k.kind='finding' AND k.title=?
-            ORDER BY k.id LIMIT 32""",(TOPIC,title(module,function,source_sha))).fetchall()
-        for kid,note_sha,body in rows:
-            if digest(body)!=note_sha:
+        found=verified_signature(db,module,function,source_sha)
+        if not found:
+            return dict(status="unknown",source_executed=False)
+        kid,revision,info=found
+        result=dict(knowledge=kid,revision=revision,source_sha256=source_sha,
+                    source_executed=False,asynchronous=info["asynchronous"])
+        return dict(result,**bind_signature(info,positional,keywords))
+
+def module_shadowed(tree,module):
+    for node in ast.walk(tree):
+        if isinstance(node,ast.Name) and isinstance(node.ctx,(ast.Store,ast.Del)) and node.id==module:
+            return True
+        if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)) and node.name==module:
+            return True
+        if isinstance(node,ast.arg) and node.arg==module:
+            return True
+        if isinstance(node,ast.ExceptHandler) and node.name==module:
+            return True
+        if isinstance(node,ast.Import):
+            for alias in node.names:
+                bound=alias.asname or alias.name.split(".")[0]
+                if bound==module and not (alias.name==module and alias.asname in (None,module)):
+                    return True
+        elif isinstance(node,ast.ImportFrom):
+            for alias in node.names:
+                if (alias.asname or alias.name)==module:
+                    return True
+        elif isinstance(node,ast.MatchAs) and node.name==module:
+            return True
+        elif isinstance(node,ast.MatchStar) and node.name==module:
+            return True
+        elif isinstance(node,ast.MatchMapping) and node.rest==module:
+            return True
+    return False
+
+def inspect_calls(dbpath,module,source_sha,caller_source):
+    """Audit direct calls in supplied source against recorded declarations, never execute it."""
+    identifier(module)
+    if not isinstance(source_sha,str) or not re.fullmatch(r"[a-f0-9]{64}",source_sha):
+        raise ValueError("exact source digest required")
+    tree=parse(caller_source)
+    matches=[node for node in ast.walk(tree) if isinstance(node,ast.Call)
+             and isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name)
+             and node.func.value.id==module]
+    matches.sort(key=lambda node:(node.lineno,node.col_offset))
+    if matches and module_shadowed(tree,module):
+        return dict(status="unsupported_source",reason="module name shadowed",source_executed=False)
+    if len(matches)>CALL_LIMIT:
+        return dict(status="unsupported_source",reason="call limit",source_executed=False)
+    results=[]
+    with topics.dbopen(dbpath) as db:
+        cache={}
+        for node in matches:
+            function=identifier(node.func.attr)
+            entry=dict(line=node.lineno,column=node.col_offset,function=function)
+            shape_args=literal_call_shape(node)
+            if shape_args is None:
+                results.append(dict(entry,status="unsupported_call",source_executed=False))
                 continue
-            try:
-                record=json.loads(body)
-                if (record["module"]!=module or record["function"]!=function or record["source_sha256"]!=source_sha
-                    or record["format"] not in (FORMAT,SIGNATURE_FORMAT)):
-                    continue
-                evidence=db.execute("""SELECT r.id,b.body FROM knowledge_evidence e
-                    JOIN revisions r ON r.id=e.revision JOIN blobs b ON b.digest=r.digest
-                    WHERE e.knowledge=? AND r.digest=? AND r.root=? AND r.path=? LIMIT 1""",
-                    (kid,source_sha,"acorn:owner-supplied:"+module,module+".py")).fetchone()
-                if not evidence or digest(evidence[1])!=source_sha:
-                    continue
-                expected=signature(evidence[1],function) if record["format"]==SIGNATURE_FORMAT else declaration(evidence[1],function)
-                if expected!=record["declaration"]:
-                    continue
-                info=signature(evidence[1],function)
-            except (ValueError,KeyError,TypeError,SyntaxError):
+            positional,keywords=shape_args
+            if len(keywords)!=len(set(keywords)):
+                results.append(dict(entry,status="binding_mismatch",reason="duplicate_keyword",source_executed=False))
                 continue
-            params=[]
-            for item in info["parameters"]:
-                kind=getattr(inspect.Parameter,item["kind"])
-                default=inspect.Parameter.empty
-                if not item["required"] and kind not in (inspect.Parameter.VAR_POSITIONAL,inspect.Parameter.VAR_KEYWORD):
-                    default=None
-                params.append(inspect.Parameter(item["name"],kind,default=default))
-            shape=inspect.Signature(params)
-            result=dict(knowledge=kid,revision=evidence[0],source_sha256=source_sha,
-                        source_executed=False,asynchronous=info["asynchronous"])
-            try:
-                bound=shape.bind(*([None]*positional),**{name:None for name in keywords})
-            except TypeError as exc:
-                return dict(result,status="binding_mismatch",reason=str(exc))
-            return dict(result,status="binding_matches_declaration",bound_parameters=list(bound.arguments))
-    return dict(status="unknown",source_executed=False)
+            if function not in cache:
+                cache[function]=verified_signature(db,module,function,source_sha)
+            found=cache[function]
+            if not found:
+                results.append(dict(entry,status="unknown",source_executed=False))
+                continue
+            kid,revision,info=found
+            result=dict(entry,knowledge=kid,revision=revision,source_executed=False,
+                        asynchronous=info["asynchronous"])
+            results.append(dict(result,**bind_signature(info,positional,keywords)))
+    return dict(status="checked",module=module,source_sha256=source_sha,
+                calls=results,matched_calls=len(results),source_executed=False)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -261,6 +340,10 @@ def main():
         check=sub.add_parser(command)
         for key in ("module","sha","expression"):
             check.add_argument("--"+key,required=True)
+    calls=sub.add_parser("inspect-calls")
+    for key in ("module","sha"):
+        calls.add_argument("--"+key,required=True)
+    calls.add_argument("--source",type=Path,required=True)
     args = parser.parse_args()
     if args.command in ("learn","learn-signature"):
         with args.source.open("rb") as f:
@@ -269,6 +352,12 @@ def main():
             raise ValueError("source limit")
         method=learn if args.command=="learn" else learn_signature
         result=method(args.db,args.module,args.function,raw.decode("utf-8"),args.provenance)
+    elif args.command=="inspect-calls":
+        with args.source.open("rb") as f:
+            raw = f.read(LIMIT+1)
+        if len(raw)>LIMIT:
+            raise ValueError("source limit")
+        result=inspect_calls(args.db,args.module,args.sha,raw.decode("utf-8"))
     else:
         method=inspect_call if args.command=="inspect" else inspect_binding
         result=method(args.db,args.module,args.sha,args.expression)
