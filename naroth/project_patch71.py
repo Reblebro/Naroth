@@ -3,6 +3,7 @@ No live source writes or project execution. Explicit file scope and test cases r
 """
 import argparse
 import ast
+import base64
 import difflib
 import hashlib
 import json
@@ -328,7 +329,120 @@ def apply_with_receipt(root,bundle,receipt_path,apply):
         raise ValueError('refusing external apply: '+state['status'])
     return apply(patch)
 
+JOURNAL_FORMAT='seth-patch-journal-v1'
+JOURNAL_NAME='.naroth-patch-journal.json'
+MAX_JOURNAL=32*1024*1024
+
+def journal_path(root):
+    return Path(root).resolve()/JOURNAL_NAME
+
+def _encode_journal_bytes(data):
+    return base64.b64encode(data).decode('ascii')
+
+def _decode_journal_bytes(value):
+    if type(value) is not str: raise ValueError('journal bytes')
+    try:
+        raw=base64.b64decode(value.encode('ascii'),validate=True)
+    except (ValueError,UnicodeError) as exc:
+        raise ValueError('journal bytes') from exc
+    if len(raw)>inventory.MAX_BYTES: raise ValueError('journal file size')
+    return raw
+
+def _write_journal(path,record):
+    body=(json.dumps(record,sort_keys=True,ensure_ascii=True,separators=(',',':'))+'\n').encode('utf-8')
+    if len(body)>MAX_JOURNAL: raise ValueError('journal size')
+    _atomic_write(path,body,0o600)
+
+def _remove_journal(path):
+    Path(path).unlink(missing_ok=True)
+
+def _load_journal(root):
+    path=journal_path(root)
+    if not path.exists() and not path.is_symlink():
+        return None
+    try:
+        if path.is_symlink() or not path.is_file(): raise ValueError('invalid transaction journal')
+        with path.open('rb') as f: raw=f.read(MAX_JOURNAL+1)
+    except OSError as exc:
+        raise ValueError('invalid transaction journal') from exc
+    if len(raw)>MAX_JOURNAL: raise ValueError('invalid transaction journal')
+    try:
+        record=json.loads(raw)
+    except (ValueError,UnicodeDecodeError) as exc:
+        raise ValueError('invalid transaction journal') from exc
+    hexsha=re.compile(r'[0-9a-f]{64}').fullmatch
+    if type(record) is not dict or record.get('format')!=JOURNAL_FORMAT:
+        raise ValueError('invalid transaction journal')
+    direction=record.get('direction'); patch=record.get('patch'); patch_sha=record.get('patch_sha256')
+    if direction not in ('apply','rollback') or type(patch) is not str:
+        raise ValueError('invalid transaction journal')
+    if type(patch_sha) is not str or not hexsha(patch_sha) or sha(patch.encode('utf-8'))!=patch_sha:
+        raise ValueError('invalid transaction journal')
+    files=record.get('files')
+    if type(files) is not dict or not files or len(files)>inventory.MAX_FILES:
+        raise ValueError('invalid transaction journal')
+    before_map={}; after_hashes={}
+    for rel,meta in files.items():
+        if type(rel) is not str or type(meta) is not dict:
+            raise ValueError('invalid transaction journal')
+        if any(k not in meta for k in ('before_sha256','after_sha256','before')):
+            raise ValueError('invalid transaction journal')
+        before_sha=meta['before_sha256']; after_sha=meta['after_sha256']
+        if type(before_sha) is not str or not hexsha(before_sha):
+            raise ValueError('invalid transaction journal')
+        if type(after_sha) is not str or not hexsha(after_sha):
+            raise ValueError('invalid transaction journal')
+        data=_decode_journal_bytes(meta['before'])
+        if sha(data)!=before_sha: raise ValueError('invalid transaction journal')
+        before_map[rel]=data; after_hashes[rel]=after_sha
+    try:
+        paths={rel:path for rel,path in scoped_paths(root,list(files)).values()}
+        computed=apply_patch(before_map,patch,reverse=(direction=='rollback'))
+    except (OSError,ValueError,KeyError,TypeError,AttributeError) as exc:
+        raise ValueError('invalid transaction journal') from exc
+    if set(computed)!=set(files) or any(sha(data)!=after_hashes[rel] for rel,data in computed.items()):
+        raise ValueError('invalid transaction journal')
+    return record,paths,before_map
+
+def recovery_status(root):
+    path=journal_path(root)
+    if not path.exists() and not path.is_symlink():
+        return dict(recovery_needed=False,status='none')
+    try:
+        _load_journal(root)
+    except (OSError,ValueError,KeyError,TypeError,AttributeError):
+        return dict(recovery_needed=True,status='invalid_journal')
+    return dict(recovery_needed=True,status='recovery_needed')
+
+def recover_transaction(root):
+    """Restore pre-transaction bytes after an interrupted apply or rollback."""
+    loaded=_load_journal(root)
+    if loaded is None:
+        return dict(status='none',recovery_needed=False,live_edits=0)
+    record,paths,before_map=loaded
+    files=record['files']; current={}
+    for rel,path in paths.items():
+        digest=sha(inventory.read_source(path))
+        meta=files[rel]
+        if digest not in (meta['before_sha256'],meta['after_sha256']):
+            raise ValueError('refusing recovery: unmatched file '+rel)
+        current[rel]=digest
+    written=[]
+    for rel in sorted(files):
+        meta=files[rel]
+        if current[rel]==meta['before_sha256']: continue
+        _replace_file(paths[rel],before_map[rel]); written.append(rel)
+    for rel in sorted(files):
+        if sha(inventory.read_source(paths[rel]))!=files[rel]['before_sha256']:
+            raise ValueError('refusing recovery: verification failed')
+    _remove_journal(journal_path(root))
+    return dict(status='recovered',direction=record['direction'],patch_sha256=record['patch_sha256'],
+                files={rel:files[rel]['before_sha256'] for rel in sorted(files)},live_edits=len(written))
+
 def _write_transaction(root,bundle,patch,reverse=False):
+    journal=journal_path(root)
+    if journal.exists() or journal.is_symlink():
+        raise ValueError('transaction recovery needed')
     try:
         _,patch_sha,revisions,paths,expected=bundle_parts(root,bundle)
         if sha(patch.encode('utf-8'))!=patch_sha: raise ValueError('patch digest')
@@ -343,6 +457,12 @@ def _write_transaction(root,bundle,patch,reverse=False):
     target=revisions if reverse else expected
     if set(produced)!=set(expected) or any(sha(data)!=target[rel] for rel,data in produced.items()):
         raise ValueError('transaction metadata mismatch')
+    if produced:
+        record=dict(format=JOURNAL_FORMAT,direction='rollback' if reverse else 'apply',patch=patch,
+                    patch_sha256=patch_sha,
+                    files={rel:dict(before_sha256=sha(sources[rel]),after_sha256=sha(produced[rel]),
+                                    before=_encode_journal_bytes(sources[rel])) for rel in sorted(produced)})
+        _write_journal(journal,record)
     written=[]
     try:
         for rel in sorted(produced):
@@ -351,9 +471,14 @@ def _write_transaction(root,bundle,patch,reverse=False):
             if sha(inventory.read_source(paths[rel]))!=target[rel]:
                 raise ValueError('post-transaction verification failed')
     except Exception:
-        for rel in reversed(written):
-            _replace_file(paths[rel],sources[rel])
+        try:
+            for rel in reversed(written):
+                _replace_file(paths[rel],sources[rel])
+        except Exception:
+            raise
+        if produced: _remove_journal(journal)
         raise
+    if produced: _remove_journal(journal)
     return dict(status='rolled_back' if reverse else 'applied',patch_sha256=patch_sha,
                 files={rel:target[rel] for rel in sorted(expected)},live_edits=len(expected))
 
@@ -377,7 +502,13 @@ def main():
     d=subs.add_parser('receipt');d.add_argument('root');d.add_argument('bundle');d.add_argument('receipt')
     e=subs.add_parser('apply');e.add_argument('root');e.add_argument('bundle');e.add_argument('receipt')
     f=subs.add_parser('rollback');f.add_argument('root');f.add_argument('bundle')
+    g=subs.add_parser('recover');g.add_argument('root')
     args=p.parse_args()
+    if args.command!='recover':
+        state=recovery_status(args.root)
+        if state['recovery_needed']:
+            print(json.dumps({'status':'recovery_needed','journal':state['status'],'live_edits':0},indent=2))
+            return 1
     def load(path,limit):
         with open(path,'rb') as f: raw=f.read(limit+1)
         if len(raw)>limit: raise ValueError('JSON size limit')
@@ -405,6 +536,12 @@ def main():
     if args.command=='rollback':
         try:
             result=rollback_transaction(args.root,load(args.bundle,2*1024*1024))
+        except (OSError,ValueError,KeyError,TypeError) as exc:
+            print(json.dumps({'status':'refused','error':str(exc)})); return 1
+        print(json.dumps(result,indent=2)); return 0
+    if args.command=='recover':
+        try:
+            result=recover_transaction(args.root)
         except (OSError,ValueError,KeyError,TypeError) as exc:
             print(json.dumps({'status':'refused','error':str(exc)})); return 1
         print(json.dumps(result,indent=2)); return 0

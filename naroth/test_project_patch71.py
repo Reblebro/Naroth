@@ -7,6 +7,9 @@ from pathlib import Path
 from unittest.mock import patch
 import project_patch71 as p
 
+class Crash(BaseException):
+    pass
+
 class PatchTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory()
@@ -17,6 +20,13 @@ class PatchTests(unittest.TestCase):
     def cases(self):
         return {'search':[{'args':[[1,2]],'expected':3},{'args':[[]],'expected':0}],
                 'validation':[{'args':[[5,-2]],'expected':3},{'args':[[0,-3]],'expected':-3}]}
+    def two_file_fixture(self,root):
+        root=Path(root);root.mkdir(parents=True,exist_ok=True)
+        for n in ('a.py','b.py'):
+            (root/n).write_text('def total(values):\n    return sum(valus)\n')
+        r=p.plan(root,['a.py','b.py'],{'a.py:total':self.cases(),'b.py:total':self.cases()})
+        receipt=root/'receipt.json';p.save_review_receipt(root,r,receipt)
+        return root,r,receipt
     def setup(self):
         self.put('src/mathlib.py','def total(values):\n    return sum(valus)\n')
         self.put('app.py','from mathlib import total\n')
@@ -209,6 +219,7 @@ class PatchTests(unittest.TestCase):
         self.assertEqual((result['status'],result['live_edits']),('applied',1))
         self.assertEqual(p.sha((self.root/files[0]).read_bytes()),r['files'][0]['candidate_sha256'])
         self.assertEqual(p.review(self.root,r)['status'],'rollback_ready')
+        self.assertFalse(p.recovery_status(self.root)['recovery_needed'])
     def test_cli_apply_refuses_stale_receipt(self):
         files,spec=self.setup();r=p.plan(self.root,files,spec)
         bundle=self.root/'bundle.json';bundle.write_text(json.dumps(r))
@@ -281,6 +292,111 @@ class PatchTests(unittest.TestCase):
         self.assertEqual(json.loads(rolled.stdout)['status'],'rolled_back')
         self.assertEqual(orig,{f:(self.root/f).read_bytes() for f in files})
         self.assertEqual(p.review(self.root,r)['status'],'apply_ready')
+    def test_recovery_after_apply_crash_stages(self):
+        for stage in ('before_first_write','after_first_write','after_all_writes'):
+            with self.subTest(stage=stage):
+                root=Path(tempfile.mkdtemp(dir=self.root))
+                root,r,receipt=self.two_file_fixture(root)
+                base={n:(root/n).read_bytes() for n in ('a.py','b.py')}
+                real=p._replace_file
+                if stage=='after_all_writes':
+                    with patch.object(p,'_remove_journal',side_effect=Crash('crash')):
+                        with self.assertRaises(Crash): p.apply_receipt_transaction(root,r,receipt)
+                else:
+                    calls=[]
+                    def crash_after(path,data):
+                        calls.append(path)
+                        if stage=='before_first_write' or len(calls)==2: raise Crash('crash')
+                        return real(path,data)
+                    with patch.object(p,'_replace_file',side_effect=crash_after):
+                        with self.assertRaises(Crash): p.apply_receipt_transaction(root,r,receipt)
+                self.assertTrue(p.journal_path(root).is_file())
+                self.assertEqual(p.recovery_status(root),dict(recovery_needed=True,status='recovery_needed'))
+                result=p.recover_transaction(root)
+                self.assertEqual((result['status'],result['direction']),('recovered','apply'))
+                self.assertEqual(base,{n:(root/n).read_bytes() for n in ('a.py','b.py')})
+                self.assertFalse(p.recovery_status(root)['recovery_needed'])
+                self.assertTrue(p.current(root,r))
+                self.assertEqual(p.review(root,r)['status'],'apply_ready')
+    def test_recovery_after_rollback_crash_stages(self):
+        for stage in ('before_first_write','after_first_write','after_all_writes'):
+            with self.subTest(stage=stage):
+                root=Path(tempfile.mkdtemp(dir=self.root))
+                root,r,receipt=self.two_file_fixture(root)
+                base={n:(root/n).read_bytes() for n in ('a.py','b.py')}
+                p.apply_receipt_transaction(root,r,receipt)
+                candidate={n:(root/n).read_bytes() for n in ('a.py','b.py')}
+                real=p._replace_file
+                if stage=='after_all_writes':
+                    with patch.object(p,'_remove_journal',side_effect=Crash('crash')):
+                        with self.assertRaises(Crash): p.rollback_transaction(root,r)
+                else:
+                    calls=[]
+                    def crash_after(path,data):
+                        calls.append(path)
+                        if stage=='before_first_write' or len(calls)==2: raise Crash('crash')
+                        return real(path,data)
+                    with patch.object(p,'_replace_file',side_effect=crash_after):
+                        with self.assertRaises(Crash): p.rollback_transaction(root,r)
+                self.assertTrue(p.journal_path(root).is_file())
+                result=p.recover_transaction(root)
+                self.assertEqual((result['status'],result['direction']),('recovered','rollback'))
+                self.assertEqual(candidate,{n:(root/n).read_bytes() for n in ('a.py','b.py')})
+                self.assertEqual(p.review(root,r)['status'],'rollback_ready')
+                p.rollback_transaction(root,r)
+                self.assertEqual(base,{n:(root/n).read_bytes() for n in ('a.py','b.py')})
+    def test_recovery_refuses_unmatched_or_invalid_journal(self):
+        root=Path(tempfile.mkdtemp(dir=self.root))
+        root,r,receipt=self.two_file_fixture(root)
+        real=p._replace_file; calls=[]
+        def crash_after(path,data):
+            calls.append(path)
+            if len(calls)==2: raise Crash('crash')
+            return real(path,data)
+        with patch.object(p,'_replace_file',side_effect=crash_after):
+            with self.assertRaises(Crash): p.apply_receipt_transaction(root,r,receipt)
+        (root/'b.py').write_text('broken\n')
+        snapshot={n:(root/n).read_bytes() for n in ('a.py','b.py')}
+        with self.assertRaisesRegex(ValueError,'refusing recovery: unmatched file'):
+            p.recover_transaction(root)
+        self.assertEqual(snapshot,{n:(root/n).read_bytes() for n in ('a.py','b.py')})
+        self.assertTrue(p.journal_path(root).is_file())
+        (root/'b.py').write_text('def total(values):\n    return sum(valus)\n')
+        record=json.loads(p.journal_path(root).read_text())
+        record['files']['a.py']['before_sha256']='0'*64
+        p.journal_path(root).write_text(json.dumps(record))
+        snapshot={n:(root/n).read_bytes() for n in ('a.py','b.py')}
+        with self.assertRaisesRegex(ValueError,'invalid transaction journal'):
+            p.recover_transaction(root)
+        self.assertEqual(snapshot,{n:(root/n).read_bytes() for n in ('a.py','b.py')})
+        self.assertEqual(p.recovery_status(root)['status'],'invalid_journal')
+    def test_cli_reports_recovery_and_recovers(self):
+        root=Path(tempfile.mkdtemp(dir=self.root))
+        root,r,receipt=self.two_file_fixture(root)
+        bundle=root/'bundle.json';bundle.write_text(json.dumps(r))
+        base={n:(root/n).read_bytes() for n in ('a.py','b.py')}
+        real=p._replace_file; calls=[]
+        def crash_after(path,data):
+            calls.append(path)
+            if len(calls)==2: raise Crash('crash')
+            return real(path,data)
+        with patch.object(p,'_replace_file',side_effect=crash_after):
+            with self.assertRaises(Crash): p.apply_receipt_transaction(root,r,receipt)
+        mixed={n:(root/n).read_bytes() for n in ('a.py','b.py')}
+        for args in (('apply',str(root),str(bundle),str(receipt)),
+                     ('review',str(root),str(bundle)),
+                     ('rollback',str(root),str(bundle))):
+            refused=self.cli(*args)
+            self.assertEqual(refused.returncode,1,args)
+            self.assertEqual(json.loads(refused.stdout)['status'],'recovery_needed',args)
+        self.assertEqual(mixed,{n:(root/n).read_bytes() for n in ('a.py','b.py')})
+        recovered=self.cli('recover',str(root))
+        self.assertEqual(recovered.returncode,0,recovered.stdout+recovered.stderr)
+        self.assertEqual(json.loads(recovered.stdout)['status'],'recovered')
+        self.assertEqual(base,{n:(root/n).read_bytes() for n in ('a.py','b.py')})
+        applied=self.cli('apply',str(root),str(bundle),str(receipt))
+        self.assertEqual(applied.returncode,0,applied.stdout+applied.stderr)
+        self.assertEqual(p.review(root,r)['status'],'rollback_ready')
     def test_git_apply_fixture(self):
         files,spec=self.setup();r=p.plan(self.root,files,spec)
         original=(self.root/files[0]).read_bytes()
