@@ -302,6 +302,42 @@ class AcornTests(unittest.TestCase):
             self.assertFalse(result["source_executed"],caller)
             self.assertNotIn("calls",result, caller)
 
+    def test_source_call_audit_module_alias(self):
+        _,sha,receipt=self.unpacking_fixture()
+        caller=("import sample as s\n"
+                "s.f(*(1, 2), **{\"flag\": True})\n"
+                "s.f(*(1,), **{\"flag\": True})\n"
+                "sample.f(*(1, 2), **{\"flag\": True})\n")
+        result=acorn.inspect_calls(self.db,"sample",sha,caller)
+        self.assertEqual(result["status"],"checked")
+        self.assertEqual(result["matched_calls"],3)
+        calls=result["calls"]
+        self.assertEqual([c["line"] for c in calls],[2,3,4])
+        self.assertEqual([c["status"] for c in calls],
+                         ["binding_matches_declaration","binding_mismatch",
+                          "binding_matches_declaration"])
+        self.assertEqual(calls[0]["knowledge"],receipt["knowledge"])
+        self.assertFalse(result["source_executed"])
+
+    def test_source_call_audit_rejects_alias_shadowing(self):
+        _,sha,_=self.unpacking_fixture()
+        cases=[
+            "import sample as s\ndef h(s):\n    s.f(*(1, 2), **{'flag': True})\n",
+            "import sample as s\ns = other\ns.f(*(1, 2), **{'flag': True})\n",
+            "import sample as s\nimport other as s\ns.f(*(1, 2), **{'flag': True})\n",
+            "import sample as s\nfrom other import sample as s\ns.f(*(1, 2), **{'flag': True})\n",
+        ]
+        for caller in cases:
+            result=acorn.inspect_calls(self.db,"sample",sha,caller)
+            self.assertEqual(result["status"],"unsupported_source",caller)
+            self.assertEqual(result["reason"],"module alias shadowed",caller)
+            self.assertFalse(result["source_executed"],caller)
+        nested="def h():\n    import sample as s\n    s.f(*(1, 2), **{'flag': True})\n"
+        result=acorn.inspect_calls(self.db,"sample",sha,nested)
+        self.assertEqual(result["status"],"unsupported_source")
+        self.assertEqual(result["reason"],"module alias must be top-level")
+        self.assertFalse(result["source_executed"])
+
     def test_source_call_audit_fresh_process(self):
         _,sha,receipt=self.unpacking_fixture()
         path=Path(self.temp.name)/"caller.py"

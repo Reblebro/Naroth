@@ -256,30 +256,43 @@ def inspect_binding(dbpath,module,source_sha,expression):
                     source_executed=False,asynchronous=info["asynchronous"])
         return dict(result,**bind_signature(info,positional,keywords))
 
-def module_shadowed(tree,module):
+def module_aliases(tree,module):
+    aliases={module};nested=set()
+    top={id(node) for node in tree.body}
     for node in ast.walk(tree):
-        if isinstance(node,ast.Name) and isinstance(node.ctx,(ast.Store,ast.Del)) and node.id==module:
+        if isinstance(node,ast.Import):
+            for alias in node.names:
+                if alias.name==module and alias.asname not in (None,module):
+                    if id(node) in top:
+                        aliases.add(alias.asname)
+                    elif alias.asname not in aliases:
+                        nested.add(alias.asname)
+    return aliases,nested
+
+def name_shadowed(tree,bound,module):
+    for node in ast.walk(tree):
+        if isinstance(node,ast.Name) and isinstance(node.ctx,(ast.Store,ast.Del)) and node.id==bound:
             return True
-        if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)) and node.name==module:
+        if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)) and node.name==bound:
             return True
-        if isinstance(node,ast.arg) and node.arg==module:
+        if isinstance(node,ast.arg) and node.arg==bound:
             return True
-        if isinstance(node,ast.ExceptHandler) and node.name==module:
+        if isinstance(node,ast.ExceptHandler) and node.name==bound:
             return True
         if isinstance(node,ast.Import):
             for alias in node.names:
-                bound=alias.asname or alias.name.split(".")[0]
-                if bound==module and not (alias.name==module and alias.asname in (None,module)):
+                name=alias.asname or alias.name.split(".")[0]
+                if name==bound and not (alias.name==module and alias.asname in (None,bound)):
                     return True
         elif isinstance(node,ast.ImportFrom):
             for alias in node.names:
-                if (alias.asname or alias.name)==module:
+                if (alias.asname or alias.name)==bound:
                     return True
-        elif isinstance(node,ast.MatchAs) and node.name==module:
+        elif isinstance(node,ast.MatchAs) and node.name==bound:
             return True
-        elif isinstance(node,ast.MatchStar) and node.name==module:
+        elif isinstance(node,ast.MatchStar) and node.name==bound:
             return True
-        elif isinstance(node,ast.MatchMapping) and node.rest==module:
+        elif isinstance(node,ast.MatchMapping) and node.rest==bound:
             return True
     return False
 
@@ -289,12 +302,18 @@ def inspect_calls(dbpath,module,source_sha,caller_source):
     if not isinstance(source_sha,str) or not re.fullmatch(r"[a-f0-9]{64}",source_sha):
         raise ValueError("exact source digest required")
     tree=parse(caller_source)
+    aliases,nested=module_aliases(tree,module)
     matches=[node for node in ast.walk(tree) if isinstance(node,ast.Call)
              and isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name)
-             and node.func.value.id==module]
+             and node.func.value.id in aliases|nested]
     matches.sort(key=lambda node:(node.lineno,node.col_offset))
-    if matches and module_shadowed(tree,module):
-        return dict(status="unsupported_source",reason="module name shadowed",source_executed=False)
+    if matches:
+        if any(node.func.value.id in nested for node in matches):
+            return dict(status="unsupported_source",reason="module alias must be top-level",source_executed=False)
+        for alias in sorted(aliases):
+            if name_shadowed(tree,alias,module):
+                reason="module name shadowed" if alias==module else "module alias shadowed"
+                return dict(status="unsupported_source",reason=reason,source_executed=False)
     if len(matches)>CALL_LIMIT:
         return dict(status="unsupported_source",reason="call limit",source_executed=False)
     results=[]
