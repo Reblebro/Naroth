@@ -200,6 +200,40 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse((self.root / 'Seth-Native-v0.99.zip').exists())
         run.assert_not_called()
 
+    def test_reject_unsafe_api_endpoint(self):
+        bad = ('-', '--hostname', '-H', '', 'fixed\n--hostname', 'a b',
+               '/repos/x', 'repos//x', 'repos/../user', 'repos/./x')
+        with patch.object(u.subprocess, 'run') as run:
+            for endpoint in bad:
+                with self.subTest(endpoint=endpoint), self.assertRaises(ValueError):
+                    u.gh_json(endpoint)
+            run.assert_not_called()
+        target = self.root / 'package.zip'
+        sha = hashlib.sha256(self.raw).hexdigest()
+        with patch.object(u.subprocess, 'run') as run:
+            for endpoint in ('--hostname', '-H', 'fixed\n'):
+                with self.subTest(endpoint=endpoint), self.assertRaises(ValueError):
+                    u.download(endpoint, target, sha, len(self.raw))
+            run.assert_not_called()
+        self.assertFalse(target.exists())
+        self.assertEqual(list(self.root.glob('.download-*')), [])
+
+    def test_source_git_fetch_restricts_redirects_and_tls(self):
+        target = self.root / 'source.zip'
+        def fake_git(args, **kwargs):
+            if 'rev-parse' in args:
+                return subprocess.CompletedProcess(args, 0, stdout='a'*40)
+            if 'archive' in args:
+                kwargs['stdout'].write(self.raw)
+            return subprocess.CompletedProcess(args, 0)
+        with patch.object(u.subprocess, 'run', side_effect=fake_git) as run:
+            self.assertEqual(u.stage_source('a'*40, target), 'downloaded via Git')
+            for call in run.call_args_list:
+                args = call.args[0]
+                self.assertIn('http.followRedirects=false', args)
+                self.assertIn('http.sslVerify=true', args)
+                self.assertEqual(call.kwargs['env'].get('GIT_ALLOW_PROTOCOL'), 'https')
+
     def test_download_requires_digest_and_size(self):
         target = self.root / 'package.zip'
         sha = hashlib.sha256(self.raw).hexdigest()
