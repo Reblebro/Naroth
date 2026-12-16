@@ -4,7 +4,9 @@
 The archive is a local ZIP file. No networking, deployment, activation, or source
 mutation occurs here. Import verifies the complete archive before writing to the
 target state directory and refuses to replace an existing target without
---confirm-overwrite.
+--confirm-overwrite. Signed transfers with --review-key --require-signed are the
+recommended default. Import without a review key prints a warning that
+signatures were not checked and marks the result unkeyed_unverified.
 """
 import argparse,hashlib,hmac,io,json,os,shutil,tempfile,time,zipfile
 from pathlib import Path
@@ -19,6 +21,8 @@ MAX_ARCHIVE=64*1024*1024
 MAX_CHAIN=e.MAX_CHAIN
 EXPORT_FORMAT="seth-development-evidence-export-v1"
 IMPORT_FORMAT="seth-development-evidence-import-v1"
+UNKEYED_WARNING=("WARNING: signatures were not checked because import ran without a review key; "
+                 "signature_status=unkeyed_unverified")
 
 class ArchiveError(ValueError):
     """A refused export or import with a clear reason."""
@@ -381,22 +385,27 @@ def import_archive(archive,target,key_path=None,require_signed=False,confirm_ove
         try:key=e._read_key(key_path)
         except ValueError as exc:
             raise ArchiveError(str(exc)) from exc
-    if require_signed and key_path is None:
-        raise ArchiveError("signed archive import requires a review key")
+    policy_required=bool(require_signed or e.state_policy_requires_signed(target))
+    if policy_required and key_path is None:
+        raise ArchiveError("local signing policy requires signed receipts; unkeyed import is refused without a review key")
     raw_files=_read_archive_entries(archive)
     manifest=_parse_manifest(raw_files[MANIFEST_NAME])
+    if policy_required and manifest["signed_count"]!=manifest["record_count"]:
+        if manifest["signed_count"]==0:
+            raise ArchiveError("local signing policy requires signed receipts; unkeyed archive refused")
+        raise ArchiveError("local signing policy requires signed receipts; archive contains unsigned records")
     ordered,raw_by_id=_verify_records(raw_files,manifest,key)
     signatures_checked=len(ordered) if key is not None else 0
     if target.is_symlink():raise ArchiveError("import target is a symlink")
     if target.exists() and not target.is_dir():
         raise ArchiveError("import target is not a directory")
     if target.exists():
-        entries=list(target.iterdir())
-        if entries and not confirm_overwrite:
-            raise ArchiveError("import target already contains an existing bundle; pass --confirm-overwrite to overwrite it")
         evidence_dir=target/e.DIRNAME
         if evidence_dir.is_symlink() or (evidence_dir.exists() and not evidence_dir.is_dir()):
             raise ArchiveError("invalid import target evidence directory")
+        existing=evidence_dir.is_dir() and any(evidence_dir.iterdir())
+        if existing and not confirm_overwrite:
+            raise ArchiveError("import target already contains an existing bundle; pass --confirm-overwrite to overwrite it")
     if not target.exists():
         try:target.mkdir(mode=0o700,parents=True,exist_ok=True)
         except OSError as exc:
@@ -431,9 +440,10 @@ def import_archive(archive,target,key_path=None,require_signed=False,confirm_ove
                 target=str(target.resolve()),record_count=len(ordered),
                 record_order=[row["record_id"] for row in manifest["record_order"]],
                 signed_count=manifest["signed_count"],signatures_checked=signatures_checked,
-                signature_status="valid" if key is not None else "unkeyed",
+                signature_status="valid" if key is not None else "unkeyed_unverified",
                 keyed=key is not None,unkeyed=key is None,
-                notice=None if key is not None else e.UNKEYED_NOTICE,
+                notice=None if key is not None else UNKEYED_WARNING,
+                warning=None if key is not None else UNKEYED_WARNING,
                 head_record_id=manifest["head"]["record_id"],
                 top_level_digest=manifest["top_level_digest"],
                 verified_before_write=True,written_at=int(time.time()))
@@ -445,15 +455,16 @@ def _result(command,result=None,error=None):
     return result
 
 def main(argv=None):
-    parser=argparse.ArgumentParser(description=__doc__)
+    parser=argparse.ArgumentParser(description=__doc__,
+        epilog="Signed transfers with --review-key --require-signed are the recommended default.")
     sub=parser.add_subparsers(dest="cmd",required=True)
-    export=sub.add_parser("export",help="Pack a state directory's evidence chain into one archive")
+    export=sub.add_parser("export",help="Pack a state directory's evidence chain into one archive; signed transfers with --review-key --require-signed are the recommended default")
     export.add_argument("--state",type=Path,required=True)
     export.add_argument("--output",type=Path,required=True)
     export.add_argument("--review-key")
     export.add_argument("--require-signed",action="store_true")
     export.add_argument("--confirm-overwrite",action="store_true")
-    imp=sub.add_parser("import",help="Verify and import an evidence archive into a target state directory")
+    imp=sub.add_parser("import",help="Verify and import an evidence archive; signed transfers with --review-key --require-signed are the recommended default")
     imp.add_argument("--archive",type=Path,required=True)
     imp.add_argument("--target",type=Path,required=True)
     imp.add_argument("--review-key")
@@ -472,6 +483,8 @@ def main(argv=None):
     except (ArchiveError,ValueError,OSError) as exc:
         print("EVIDENCE_PORTABILITY",d.canonical(_result(args.cmd,error=str(exc))),flush=True)
         return 2
+    if result.get("warning"):
+        print(result["warning"],flush=True)
     print("EVIDENCE_PORTABILITY",d.canonical(result),flush=True)
     return 0
 

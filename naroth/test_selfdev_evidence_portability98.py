@@ -1,5 +1,6 @@
 import contextlib,hashlib,io,json,tempfile,unittest,zipfile
 from pathlib import Path
+import project_patch71 as patch
 import self_develop96 as d
 import selfdev_evidence97 as e
 import selfdev_evidence_portability98 as p
@@ -29,6 +30,30 @@ class PortabilityTests(unittest.TestCase):
     def write_zip(self,path,items):
         with zipfile.ZipFile(path,"w",compression=zipfile.ZIP_DEFLATED) as archive:
             for name,raw in items:archive.writestr(name,raw)
+
+    def strict_target(self,name="strict-target"):
+        target=self.root/name
+        base=target/"experimental-repo";base.mkdir(parents=True)
+        patch.policy_path(base).write_text(json.dumps({"format":patch.POLICY_FORMAT,
+                                                       "require_signed":True}))
+        self.assertTrue(e.state_policy_requires_signed(target))
+        return target
+
+    def unsigned_archive(self):
+        state=self.root/"unsigned-state";state.mkdir(mode=0o700)
+        report=dict(id="e"*32,baseline="b"*40,candidate_commit="c"*40,
+                    status="verified_candidate",finished_at=2_000_000_002)
+        first=e.write_bundle(state,report)
+        receipt=dict(id="f"*32,baseline="b"*40,next_baseline="b"*40,
+                     status="experimental_rollback",finished_at=2_000_000_003,
+                     reverted_experiment=report["id"],waypoint_checkpoint=3)
+        e.write_rollback_record(state,report,receipt,"b"*40)
+        archive=self.root/"unsigned-chain.zip"
+        result=p.export_chain(state,archive)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["record_count"],2)
+        self.assertEqual(result["signed_count"],0)
+        return archive
 
     def verify_target(self,target):
         latest=target/e.DIRNAME/(self.ids[1]+".json")
@@ -219,5 +244,62 @@ class PortabilityTests(unittest.TestCase):
         self.assertTrue(confirmed["ok"])
         self.assertEqual(confirmed["record_count"],2)
         self.verify_target(target)
+
+    def test_unkeyed_import_warns_and_marks_unverified(self):
+        target=self.root/"unkeyed-target"
+        result=p.import_archive(self.archive,target)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["signature_status"],"unkeyed_unverified")
+        self.assertFalse(result["keyed"]);self.assertTrue(result["unkeyed"])
+        self.assertEqual(result["signatures_checked"],0)
+        self.assertEqual(result["signed_count"],2)
+        self.assertIn("signatures were not checked",result["warning"])
+        self.assertIn("unkeyed_unverified",result["warning"])
+        self.assertEqual(result["notice"],result["warning"])
+        self.verify_target(target)
+
+        cli_target=self.root/"unkeyed-cli-target"
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc=p.main(["import","--archive",str(self.archive),"--target",str(cli_target)])
+        self.assertEqual(rc,0,out.getvalue())
+        text=out.getvalue()
+        lines=text.strip().splitlines()
+        self.assertTrue(any(line.startswith("WARNING:") and "signatures were not checked" in line
+                            for line in lines),text)
+        self.assertEqual(len(lines),2,text)
+        self.assertTrue(lines[-1].startswith("EVIDENCE_PORTABILITY "),lines[-1])
+        payload=json.loads(lines[-1].split(" ",1)[1])
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["signature_status"],"unkeyed_unverified")
+        self.assertEqual(payload["signatures_checked"],0)
+        self.assertIn("signatures were not checked",payload["warning"])
+        self.verify_target(cli_target)
+
+    def test_strict_signing_policy_refuses_unkeyed_archive(self):
+        target=self.strict_target()
+        with self.assertRaises(p.ArchiveError) as caught:
+            p.import_archive(self.archive,target)
+        message=str(caught.exception)
+        self.assertIn("signing policy",message)
+        self.assertIn("unkeyed",message)
+        self.assertIn("review key",message)
+        self.assertFalse((target/e.DIRNAME).exists())
+
+        target_unsigned=self.strict_target("strict-target-unsigned")
+        unsigned_archive=self.unsigned_archive()
+        with self.assertRaises(p.ArchiveError) as caught:
+            p.import_archive(unsigned_archive,target_unsigned,key_path=self.key)
+        message=str(caught.exception)
+        self.assertIn("signing policy",message)
+        self.assertIn("unkeyed archive",message)
+        self.assertFalse((target_unsigned/e.DIRNAME).exists())
+
+        target_signed=self.strict_target("strict-target-signed")
+        result=p.import_archive(self.archive,target_signed,key_path=self.key,
+                                require_signed=True)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["signature_status"],"valid")
+        self.verify_target(target_signed)
 
 if __name__=="__main__":unittest.main()
