@@ -1,4 +1,6 @@
-import unittest
+import io,json,sys,unittest
+from contextlib import redirect_stdout
+from unittest.mock import patch
 import calculation_review as c
 import behavior as b
 
@@ -58,3 +60,17 @@ class LiteralLoopReviewTests(unittest.TestCase):
         self.assertEqual(c.review(good,bad,ref,'f',[[0]],literal_loops=True)['counts']['regressions'],1)
     def test_overflow(self):
         self.assertEqual(self.value('for i in range(3):\n    x=x*2\nreturn x',[2**62]),{'error':'ValueError'})
+    def test_cli_prints_review_rows(self):
+        out=io.StringIO()
+        with patch.object(sys,'argv',['loop_review32.py']),redirect_stdout(out):
+            import loop_review32
+            loop_review32.main()
+        rows=json.loads(out.getvalue())
+        self.assertEqual(len(rows),8)
+        for row in rows:
+            self.assertIn('task',row)
+            self.assertIn('baseline',row)
+            self.assertIn('candidate',row)
+            self.assertIn('reference',row)
+            self.assertTrue('report' in row or 'unsupported' in row)
+        self.assertTrue(any(row.get('report',{}).get('status')=='domain_matched' for row in rows))

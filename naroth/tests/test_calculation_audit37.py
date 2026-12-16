@@ -1,4 +1,7 @@
-import unittest
+import io,json,sys,tempfile,unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
 import calculation_audit as a
 import behavior as b
 
@@ -32,3 +35,15 @@ class AuditTests(unittest.TestCase):
         r=a.audit('def f(x):return 3*x',{'loop':'def f(x):\n y=0\n for i in range(2):\n  y=y+x\n return y'},{'function':'f','cases':[{'args':[0],'expected':0}]},[[0,1]],literal_loops=True);self.assertEqual(r['missed'],1)
     def test_variant_error(self):
         r=a.audit(REF,{'bad':'def f(x):return 1//x'},SUITE,AX);self.assertGreater(r['rows'][0]['domain_failures'],0)
+    def test_cli_audit_reads_files_and_prints_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp);paths={}
+            for name,value in [('reference',REF),('variants',VAR),('suite',SUITE),('axes',AX)]:
+                p=base/(name+'.json');p.write_text(value if name=='reference' else json.dumps(value));paths[name]=str(p)
+            out=io.StringIO()
+            with patch.object(sys,'argv',['calculation_audit.py','calculation-audit',paths['reference'],paths['variants'],paths['suite'],paths['axes']]),redirect_stdout(out):
+                a.main()
+            r=json.loads(out.getvalue())
+            self.assertEqual(r['engine'],'calculation-suite-audit-v1')
+            self.assertEqual((r['detected'],r['missed'],r['domain_equivalent']),(1,3,1))
+            self.assertEqual(r['live_edits'],0)
