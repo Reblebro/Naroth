@@ -127,6 +127,40 @@ class EnvironmentDoctorTests(unittest.TestCase):
         self.assertEqual(self.snapshot(),before)
         self.assertEqual(self.key.stat().st_mode&0o777,0o644)
 
+    @unittest.skipUnless(os.name=="posix","key permission check applies on POSIX")
+    def test_group_key_permissions_blocked_and_safe_0600_accepted(self):
+        expected_fix=f"chmod 600 {shlex.quote(str(self.key.resolve()))}"
+        for mode in (0o640,0o620,0o660):
+            with self.subTest(mode=oct(mode)):
+                self.key.chmod(mode)
+                before=self.snapshot()
+                result=doctor.run_doctor(self.state,review_key=self.key,docker=self.docker)
+                checks=self.checks(result)
+                self.assertEqual(checks["review_key"]["status"],"blocked")
+                self.assertIn("permissions too open",checks["review_key"]["summary"])
+                self.assertIn("chmod 600",checks["review_key"]["next_step"])
+                self.assertEqual(result["review_key"]["permission_status"],"too_open")
+                self.assertFalse(result["review_key"]["readable"])
+                self.assertFalse(result["review_key"]["safe"])
+                self.assertEqual(result["status"],"blocked")
+                self.assertTrue(result["blocked"])
+                self.assertEqual(result["recommended_command"],expected_fix)
+                self.assertEqual(self.snapshot(),before)
+                self.assertEqual(self.key.stat().st_mode&0o777,mode)
+        self.key.chmod(0o600)
+        before=self.snapshot()
+        result=doctor.run_doctor(self.state,review_key=self.key,docker=self.docker)
+        checks=self.checks(result)
+        self.assertEqual(checks["review_key"]["status"],"ok")
+        self.assertEqual(result["review_key"]["permission_status"],"safe")
+        self.assertTrue(result["review_key"]["readable"])
+        self.assertTrue(result["review_key"]["safe"])
+        self.assertIsNone(result["review_key"]["permission_reason"])
+        self.assertEqual(result["status"],"ok")
+        self.assertFalse(result["blocked"])
+        self.assertEqual(result["recommended_command"],self.expected_gate_command())
+        self.assertEqual(self.snapshot(),before)
+
     @unittest.skipUnless(os.name=="posix","directory permission check applies on POSIX")
     def test_unwritable_state_is_blocked_and_not_modified(self):
         self.state.chmod(0o555)

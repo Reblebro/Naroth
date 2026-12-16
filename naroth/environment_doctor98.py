@@ -177,6 +177,7 @@ def _key_check(review_key,policy_info):
     safe=bool(readable and permission in ("safe","not_applicable"))
     details=dict(path=path,provided=True,readable=readable,safe=safe,
                  permission_status=permission,reason=result.get("reason"),
+                 permission_reason=result.get("permission_reason"),
                  policy_requires_signed=required)
     if readable and safe:
         return _check("review_key","Review key","ok",

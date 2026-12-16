@@ -915,7 +915,7 @@ class PatchTests(unittest.TestCase):
         p.save_review_receipt(self.root,r,receipt_path,key_path=key)
         bundle_path=self.root/'bundle.json';bundle_path.write_text(json.dumps(r))
         reason='signing key permissions too open: other users can read or write the key file'
-        for mode in (0o644,0o602):
+        for mode in (0o644,0o602,0o640,0o620,0o660):
             with self.subTest(mode=oct(mode)):
                 key.chmod(mode)
                 before=self.snapshot_tree(self.root)
