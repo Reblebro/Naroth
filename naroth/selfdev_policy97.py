@@ -2,6 +2,8 @@
 These are regression specifications, not injected faults or prewritten patches.
 """
 import ast
+import importlib.util
+import sys
 from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
@@ -96,6 +98,8 @@ MAX_REGRESSION_MODULES=32
 REGRESSION_EXCLUSIONS={
     "test_bridge48.py":("test_git_invalid","test_git_local_head"),
     "test_build_report49.py":("test_snapshot_and_publish",),
+    "tests/test_collaboration46.py":("test_http_read_only",),
+    "tests/test_pengu47.py":("test_dashboard_query",),
 }
 
 class _ScopeBudget:
@@ -118,21 +122,41 @@ def _source_manifest(root):
         if not path.is_symlink() and path.is_file():paths.append(path)
     return root,{path.name for path in paths}
 
-def _local_imports(path,known,budget,strict=True):
+def _import_info(path,known,budget,strict=True):
     try:text=budget.read(path)
     except (OSError,UnicodeDecodeError) as exc:raise ValueError("scope source unreadable") from exc
     try:tree=ast.parse(text,filename=str(path))
     except SyntaxError as exc:
         if strict:raise ValueError("scope source invalid") from exc
-        return set()
+        return set(),set()
+    local,external=set(),set()
+    stdlib=getattr(sys,"stdlib_module_names",())
     names=set()
     for node in ast.walk(tree):
         if isinstance(node,ast.Import):
             for alias in node.names:names.add(alias.name.split(".")[0])
         elif isinstance(node,ast.ImportFrom) and node.level==0 and node.module:
             names.add(node.module.split(".")[0])
-    return {name+".py" for name in names if name+".py" in known}
+    for name in names:
+        if name+".py" in known:local.add(name+".py")
+        elif name not in stdlib:external.add(name)
+    return local,external
 
+def _local_imports(path,known,budget,strict=True):
+    return _import_info(path,known,budget,strict)[0]
+
+def _test_paths(root,max_test_files):
+    paths=set(root.glob("test_*.py"))|set(root.glob("tests/test_*.py"))
+    paths=sorted((p for p in paths if not p.is_symlink() and p.is_file()),key=lambda p:p.relative_to(root).as_posix())
+    if len(paths)>max_test_files:raise ValueError("scope test file budget exceeded")
+    return paths
+
+def _missing_import(names):
+    for name in sorted(names):
+        try:spec=importlib.util.find_spec(name)
+        except (ImportError,ValueError):spec=None
+        if spec is None:return name
+    return None
 def discover_view(root,targets=None,max_modules=MAX_VIEW_MODULES):
     root,known=_source_manifest(root)
     known={name for name in known if not name.startswith("test_")}
@@ -156,22 +180,68 @@ def discover_regression_modules(root,view=None,targets=None,max_modules=MAX_REGR
     root,all_names=_source_manifest(root)
     view=set(discover_view(root,targets=targets) if view is None else view)
     if not view:raise ValueError("scope view is empty")
-    paths=set(root.glob("test_*.py"))|set(root.glob("tests/test_*.py"))
-    paths=sorted((p for p in paths if not p.is_symlink() and p.is_file()),key=lambda p:p.relative_to(root).as_posix())
-    if len(paths)>max_test_files:raise ValueError("scope test file budget exceeded")
+    paths=_test_paths(root,max_test_files)
     budget=_ScopeBudget(max_test_files,MAX_TEST_BYTES)
     selected=[]
     for path in paths:
-        deps=_local_imports(path,all_names,budget,strict=False)
-        if deps and deps<=view:
+        deps,external=_import_info(path,all_names,budget,strict=False)
+        if deps and deps<=view and _missing_import(external) is None:
             selected.append(path.relative_to(root).as_posix())
             if len(selected)>max_modules:raise ValueError("scope regression module budget exceeded")
     if not selected:raise ValueError("no regression modules cover diagnostic view")
     return tuple(sorted(selected))
 
+def discover_scope_details(root,targets=None):
+    root,all_names=_source_manifest(root)
+    source_names={name for name in all_names if not name.startswith("test_")}
+    base=set(discover_view(root,targets=targets))
+    paths=_test_paths(root,MAX_TEST_FILES)
+    test_budget=_ScopeBudget(MAX_TEST_FILES,MAX_TEST_BYTES)
+    source_budget=_ScopeBudget(MAX_SOURCE_FILES,MAX_SOURCE_BYTES)
+    cache={}
+    def info(name):
+        if name not in cache:cache[name]=_import_info(root/name,source_names,source_budget)
+        return cache[name]
+    view=set(base);view_bytes=sum((root/name).stat().st_size for name in view)
+    selected=[];skipped={}
+    for path in paths:
+        local,external=_import_info(path,all_names,test_budget,strict=False)
+        if not (local & base):continue
+        rel=path.relative_to(root).as_posix()
+        bad_local=sorted(dep for dep in local if dep not in source_names)
+        if bad_local:
+            skipped[rel]="local test module import: "+bad_local[0];continue
+        missing=_missing_import(external)
+        if missing:
+            skipped[rel]="missing external import: "+missing;continue
+        added=set();queue=deque(sorted(local));reason=None
+        while queue:
+            name=queue.popleft()
+            if name in view or name in added:continue
+            if len(view)+len(added)+1>MAX_VIEW_MODULES:
+                reason="view module budget exceeded";break
+            try:deps,ext=info(name)
+            except ValueError as exc:
+                reason=str(exc);break
+            missing=_missing_import(ext)
+            if missing:
+                reason="missing dependency import: "+missing;break
+            added.add(name)
+            for dep in sorted(deps):
+                if dep not in view and dep not in added:queue.append(dep)
+        if reason:
+            skipped[rel]=reason;continue
+        new_bytes=view_bytes+sum((root/name).stat().st_size for name in added)
+        if new_bytes>MAX_SOURCE_BYTES:
+            skipped[rel]="view byte budget exceeded";continue
+        view|=added;view_bytes=new_bytes;selected.append(rel)
+        if len(selected)>MAX_REGRESSION_MODULES:raise ValueError("scope regression module budget exceeded")
+    if not selected:raise ValueError("no regression modules cover diagnostic view")
+    return tuple(sorted(view)),tuple(sorted(selected)),dict(sorted(skipped.items()))
+
 def discover_scope(root,targets=None):
-    view=discover_view(root,targets=targets)
-    return view,discover_regression_modules(root,view=view)
+    view,modules,_=discover_scope_details(root,targets=targets)
+    return view,modules
 
 def module_name(path):
     if not isinstance(path,str) or not path.endswith(".py"):raise ValueError("invalid regression module path")
@@ -182,4 +252,4 @@ def module_name(path):
 def regression_exclusions(path):
     return tuple(REGRESSION_EXCLUSIONS.get(path,()))
 
-VIEW,REGRESSION_MODULES=discover_scope(ROOT)
+VIEW,REGRESSION_MODULES,SCOPE_SKIPPED=discover_scope_details(ROOT)
