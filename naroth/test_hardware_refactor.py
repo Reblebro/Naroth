@@ -5,6 +5,15 @@ class HardwareRefactorTests(unittest.TestCase):
     def test_memory_values_malformed(self):
         self.assertEqual(hardware.memory_values('MemTotal: 20 kB\nMemAvailable: bad kB\nMemFree: 7 kB'),{'MemTotal':20480})
         self.assertEqual(hardware.memory_values('MemTotal: -2 kB'),{})
+    def test_memory_values_units_and_shapes(self):
+        self.assertEqual(hardware.memory_values('MemAvailable: 17 kB'),{'MemAvailable':17408})
+        self.assertEqual(hardware.memory_values('MemTotal:\t4096\tkB'),{'MemTotal':4194304})
+        self.assertEqual(hardware.memory_values('MemTotal: 17 MB\nMemAvailable: 17'),{})
+        self.assertEqual(hardware.memory_values('MemTotal: 17 KB\nMemAvailable: 3 bytes'),{})
+        self.assertEqual(hardware.memory_values('MemTotal: 9 kB extra'),{})
+        self.assertEqual(hardware.memory_values('MemFree: 9 kB'),{})
+        self.assertEqual(hardware.memory_values('MemTotal: 10 kB\nMemAvailable: 2 kB'),{'MemTotal':10240,'MemAvailable':2048})
+
     def test_memory_budget(self):
         self.assertEqual(hardware.memory_budget({'MemAvailable':50},'100','80'),(100,20))
         self.assertEqual(hardware.memory_budget({'MemAvailable':5},'100','80'),(100,5))
