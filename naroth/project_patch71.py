@@ -63,8 +63,8 @@ def diff_for(path,before,after):
     lines=difflib.unified_diff(before.decode('utf-8').splitlines(True),after.decode('utf-8').splitlines(True),fromfile='a/'+path,tofile='b/'+path)
     return ''.join(line if line.endswith('\n') else line+'\n\\ No newline at end of file\n' for line in lines)
 
-def apply_patch(sources,patch):
-    """Reconstruct candidate bytes for each file diff in a generated patch."""
+def apply_patch(sources,patch,reverse=False):
+    """Reconstruct target bytes for each file diff in a generated patch."""
     if patch=='': return {}
     data=patch.encode('utf-8')
     if not data.endswith(b'\n'): raise ValueError('unterminated patch')
@@ -84,14 +84,20 @@ def apply_patch(sources,patch):
             if not match: raise ValueError('invalid hunk header')
             old_start=int(match.group(1)); old_count=int(match.group(2)) if match.group(2) is not None else 1
             new_start=int(match.group(3)); new_count=int(match.group(4)) if match.group(4) is not None else 1
+            if reverse:
+                source_start,source_count=new_start,new_count
+                output_start,output_count=old_start,old_count
+            else:
+                source_start,source_count=old_start,old_count
+                output_start,output_count=new_start,new_count
             i+=1; hunks+=1
-            target=old_start-1 if old_count else old_start
+            target=source_start-1 if source_count else source_start
             if target<cursor or target>len(src): raise ValueError('invalid hunk position')
             out.extend(src[cursor:target]); cursor=target
-            expected_new=new_start-1 if new_count else new_start
-            if expected_new!=len(out): raise ValueError('invalid new hunk position')
-            old_seen=new_seen=0
-            while old_seen<old_count or new_seen<new_count:
+            expected_out=output_start-1 if output_count else output_start
+            if expected_out!=len(out): raise ValueError('invalid new hunk position')
+            source_seen=output_seen=0
+            while source_seen<source_count or output_seen<output_count:
                 if i>=len(lines): raise ValueError('truncated hunk')
                 line=lines[i]; i+=1
                 if not line.endswith(b'\n'): raise ValueError('invalid patch line')
@@ -103,14 +109,14 @@ def apply_patch(sources,patch):
                     content=content[:-1]
                 if tag==b' ':
                     if cursor>=len(src) or src[cursor]!=content: raise ValueError('patch context mismatch')
-                    out.append(content); cursor+=1; old_seen+=1; new_seen+=1
-                elif tag==b'-':
+                    out.append(content); cursor+=1; source_seen+=1; output_seen+=1
+                elif tag==(b'+' if reverse else b'-'):
                     if cursor>=len(src) or src[cursor]!=content: raise ValueError('patch removal mismatch')
-                    cursor+=1; old_seen+=1
-                elif tag==b'+':
-                    out.append(content); new_seen+=1
+                    cursor+=1; source_seen+=1
+                elif tag==(b'-' if reverse else b'+'):
+                    out.append(content); output_seen+=1
                 else: raise ValueError('invalid patch line')
-            if old_seen!=old_count or new_seen!=new_count: raise ValueError('invalid hunk count')
+            if source_seen!=source_count or output_seen!=output_count: raise ValueError('invalid hunk count')
         if not hunks: raise ValueError('missing patch hunk')
         result[rel]=b''.join(out)+b''.join(src[cursor:])
     return result
@@ -170,36 +176,67 @@ def plan(root, paths, specs):
     if not current(root,result): raise ValueError('source changed during plan')
     return result
 
+def bundle_parts(root,bundle):
+    """Validate bundle shape and return patch, revisions, paths and candidate hashes."""
+    if type(bundle) is not dict or bundle.get('format')!='seth-patch-bundle-v1': raise ValueError('format')
+    patch=bundle['patch']; patch_sha=bundle['patch_sha256']
+    if type(patch) is not str or type(patch_sha) is not str or sha(patch.encode('utf-8'))!=patch_sha:
+        raise ValueError('patch fingerprint')
+    revisions=bundle['revisions']; files=bundle['files']
+    if type(revisions) is not dict or type(files) is not list: raise ValueError('structure')
+    chosen=scoped_paths(root,list(revisions)); paths={rel:path for rel,path in chosen.values()}
+    for rel,digest in revisions.items():
+        if type(rel) is not str or type(digest) is not str: raise ValueError('revision metadata')
+    expected={}
+    for entry in files:
+        if type(entry) is not dict: raise ValueError('file metadata')
+        rel=entry['path']; base=entry['base_sha256']; candidate=entry['candidate_sha256']
+        if type(rel) is not str or type(base) is not str or type(candidate) is not str: raise ValueError('file metadata')
+        if rel in expected or rel not in paths or base!=revisions[rel]: raise ValueError('file target')
+        expected[rel]=candidate
+    return patch,patch_sha,revisions,paths,expected
+
 def current(root,bundle):
     """Check selected files, patch contents and base/candidate fingerprints; not an authorization or signature."""
-    if type(bundle) is not dict or bundle.get('format')!='seth-patch-bundle-v1': return False
     try:
-        if sha(bundle['patch'].encode('utf-8'))!=bundle['patch_sha256']: return False
-        revisions=bundle['revisions']; files=bundle['files']
-        if type(revisions) is not dict or type(files) is not list: return False
-        chosen=scoped_paths(root,list(revisions)); sources={}
-        for rel,path in chosen.values():
-            if type(revisions[rel]) is not str: return False
-            raw=inventory.read_source(path)
-            if sha(raw)!=revisions[rel]: return False
-            sources[rel]=raw
-        expected={}
-        for entry in files:
-            if type(entry) is not dict: return False
-            rel=entry['path']; base=entry['base_sha256']; candidate=entry['candidate_sha256']
-            if type(rel) is not str or type(base) is not str or type(candidate) is not str: return False
-            if rel in expected or rel not in sources or base!=revisions[rel]: return False
-            expected[rel]=candidate
-        produced=apply_patch(sources,bundle['patch'])
+        patch,_,revisions,paths,expected=bundle_parts(root,bundle)
+        sources={rel:inventory.read_source(path) for rel,path in paths.items()}
+        if any(sha(raw)!=revisions[rel] for rel,raw in sources.items()): return False
+        produced=apply_patch(sources,patch)
         if set(produced)!=set(expected): return False
         return all(sha(data)==expected[rel] for rel,data in produced.items())
     except (OSError,ValueError,KeyError,TypeError,AttributeError): return False
+
+REVIEW_SCOPE='Read-only patch bundle state review. Not an authorization, signature, or live edit.'
+
+def review(root,bundle):
+    """Classify a patch bundle against current source without changing files."""
+    try:
+        patch,patch_sha,revisions,paths,expected=bundle_parts(root,bundle)
+        sources={rel:inventory.read_source(path) for rel,path in paths.items()}
+        hashes={rel:sha(raw) for rel,raw in sources.items()}
+        base=dict(status='apply_ready',state='base',scope=REVIEW_SCOPE,live_edits=0,patch_sha256=patch_sha)
+        if hashes==revisions:
+            produced=apply_patch(sources,patch)
+            if set(produced)!=set(expected) or any(sha(data)!=expected[rel] for rel,data in produced.items()):
+                return dict(status='invalid',reason='patch metadata mismatch',scope=REVIEW_SCOPE,live_edits=0)
+            return base
+        candidate_hashes={rel:expected.get(rel,revisions[rel]) for rel in revisions}
+        if hashes==candidate_hashes:
+            restored=apply_patch(sources,patch,reverse=True)
+            if set(restored)!=set(expected) or any(sha(data)!=revisions[rel] for rel,data in restored.items()):
+                return dict(status='invalid',reason='patch metadata mismatch',scope=REVIEW_SCOPE,live_edits=0)
+            return dict(status='rollback_ready',state='candidate',scope=REVIEW_SCOPE,live_edits=0,patch_sha256=patch_sha)
+        return dict(status='stale',reason='source does not match base or candidate',scope=REVIEW_SCOPE,live_edits=0)
+    except (OSError,ValueError,KeyError,TypeError,AttributeError):
+        return dict(status='invalid',reason='invalid bundle or source',scope=REVIEW_SCOPE,live_edits=0)
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     subs=p.add_subparsers(dest='command',required=True)
     a=subs.add_parser('plan');a.add_argument('root');a.add_argument('spec');a.add_argument('files',nargs='+')
     b=subs.add_parser('check');b.add_argument('root');b.add_argument('bundle')
+    c=subs.add_parser('review');c.add_argument('root');c.add_argument('bundle')
     args=p.parse_args()
     def load(path,limit):
         with open(path,'rb') as f: raw=f.read(limit+1)
@@ -208,6 +245,10 @@ def main():
     if args.command=='plan':
         print(json.dumps(plan(args.root,args.files,load(args.spec,65536)),indent=2))
         return 0
+    if args.command=='review':
+        result=review(args.root,load(args.bundle,2*1024*1024))
+        print(json.dumps(result,indent=2))
+        return 0 if result['status'] in ('apply_ready','rollback_ready') else 1
     ok=current(args.root,load(args.bundle,2*1024*1024))
     print(json.dumps({'current':ok,'scope':'fingerprint check only'}))
     return 0 if ok else 1

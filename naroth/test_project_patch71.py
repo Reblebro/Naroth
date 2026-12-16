@@ -50,7 +50,9 @@ class PatchTests(unittest.TestCase):
         for key,value in [('path','src/other.py'),('base_sha256','0'*64),('candidate_sha256','0'*64)]:
             bad={**r,'files':[{**r['files'][0],key:value}]}
             self.assertFalse(p.current(self.root,bad),key)
+            self.assertEqual(p.review(self.root,bad)['status'],'invalid',key)
         self.assertFalse(p.current(self.root,{**r,'files':[]}))
+        self.assertEqual(p.review(self.root,{**r,'files':[]})['status'],'invalid')
     def test_missing_or_extra_patch_target_rejected(self):
         files,spec=self.setup();r=p.plan(self.root,files,spec)
         bad={**r,'revisions':{'app.py':r['revisions']['app.py']}}
@@ -89,6 +91,25 @@ class PatchTests(unittest.TestCase):
     def test_symlink_parent(self):
         self.put('real/a.py','pass\n');(self.root/'link').symlink_to(self.root/'real',target_is_directory=True)
         with self.assertRaises(ValueError):p.plan(self.root,['link/a.py'],{})
+    def test_review_states_and_rollback(self):
+        files,spec=self.setup();r=p.plan(self.root,files,spec)
+        before={f:(self.root/f).read_bytes() for f in files}
+        first=p.review(self.root,r)
+        self.assertEqual((first['status'],first['state'],first['live_edits']),('apply_ready','base',0))
+        self.assertEqual(before,{f:(self.root/f).read_bytes() for f in files})
+        subprocess.run(['git','init','-q'],cwd=self.root,check=True)
+        subprocess.run(['git','apply','-'],cwd=self.root,input=r['patch'].encode(),check=True)
+        candidate={f:(self.root/f).read_bytes() for f in files}
+        second=p.review(self.root,r)
+        self.assertEqual((second['status'],second['state'],second['live_edits']),('rollback_ready','candidate',0))
+        changed=candidate[files[0]]+b'# edited after apply\n'
+        (self.root/files[0]).write_bytes(changed)
+        self.assertEqual(p.review(self.root,r)['status'],'stale')
+        (self.root/files[0]).write_bytes(candidate[files[0]])
+        subprocess.run(['git','apply','-R','-'],cwd=self.root,input=r['patch'].encode(),check=True)
+        self.assertEqual(p.review(self.root,r)['status'],'apply_ready')
+        (self.root/'app.py').write_text('pass\n')
+        self.assertEqual(p.review(self.root,r)['status'],'stale')
     def test_git_apply_fixture(self):
         files,spec=self.setup();r=p.plan(self.root,files,spec)
         original=(self.root/files[0]).read_bytes()
