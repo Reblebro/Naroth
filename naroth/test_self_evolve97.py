@@ -1,5 +1,8 @@
-import tempfile,unittest
+import contextlib,io,json,tempfile,unittest
 from pathlib import Path
+from unittest.mock import patch as mock_patch
+import project_patch71 as patchmod
+import self_develop96 as d
 import self_evolve97 as e
 import selfdev_policy97 as p
 class EvolutionTests(unittest.TestCase):
@@ -62,6 +65,103 @@ class EvolutionTests(unittest.TestCase):
         self.assertFalse(e.valid_observation({"MemTotal":-1}))
     def test_no_controller_edit(self):
         self.assertFalse({"self_evolve97.py","selfdev_policy97.py","release_updater.py","seth_code91.py"}&p.EDITABLE)
+
+class PromotionReceiptTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.source=self.root/"source";self.source.mkdir()
+        (self.source/"hardware.py").write_text("def value():\n    return 1\n")
+        d.git(self.source,"init")
+        d.git(self.source,"add","hardware.py")
+        d.git(self.source,"-c","user.name=Fixture","-c","user.email=fixture@invalid","commit","-m","base")
+        self.old=d.oid(self.source)
+        self.state=self.root/"state";self.state.mkdir()
+        self.base=self.state/"experimental-repo";d.make_clone(self.source,self.base)
+        self.ident="a"*32
+        self.folder=self.state/"runs"/self.ident;self.folder.mkdir(parents=True)
+        self.work=self.root/"work";d.make_clone(self.base,self.work)
+        (self.work/"hardware.py").write_text("def value():\n    return 2\n")
+        before=b"def value():\n    return 1\n"
+        after=b"def value():\n    return 2\n"
+        self.patch=patchmod.diff_for("hardware.py",before,after).encode()
+        self.report=dict(id=self.ident,baseline=self.old,rollback_commit=self.old,
+                         component="hardware.py",status="verified_candidate")
+    def unchanged(self):
+        self.assertEqual(d.oid(self.base),self.old)
+        self.assertEqual((self.base/"hardware.py").read_text(),"def value():\n    return 1\n")
+        self.assertTrue(d.promotion_clean(self.base))
+        self.assertFalse(patchmod.recovery_status(self.base)["recovery_needed"])
+        self.assertFalse((self.state/"pending-promotion.json").exists())
+    def test_apply_refuses_missing_or_stale_receipt(self):
+        with self.assertRaisesRegex(ValueError,"review receipt missing"):
+            e.promote(self.base,self.work,self.state,self.folder,self.report,self.patch,
+                      receipt_path=self.folder/"missing-receipt.json")
+        self.unchanged()
+        receipt=e.prepare_promotion(self.base,self.work,self.state,self.folder,self.report,self.patch)
+        self.assertEqual(d.oid(self.base),self.old)
+        self.assertTrue(receipt.is_file())
+        before=(self.base/"hardware.py").read_bytes();after=b"def value():\n    return 9\n"
+        text=patchmod.diff_for("hardware.py",before,after)
+        alt=dict(format="seth-patch-bundle-v1",scope=patchmod.SCOPE,
+                 revisions={"hardware.py":patchmod.sha(before)},
+                 files=[dict(path="hardware.py",base_sha256=patchmod.sha(before),
+                             candidate_sha256=patchmod.sha(after),edits=1,evidence=[],
+                             affected_files=["hardware.py"])],
+                 skipped=[],patch=text,patch_sha256=patchmod.sha(text.encode()),
+                 live_edits=0,project_tests_executed=0)
+        bundle_path=self.folder/"review-bundle.json"
+        bundle_path.write_text(json.dumps(alt))
+        self.report["promotion_review"]["bundle_sha256"]=d.digest(bundle_path.read_bytes())
+        with self.assertRaisesRegex(ValueError,"stale receipt patch digest"):
+            e.promote(self.base,self.work,self.state,self.folder,self.report,self.patch,
+                      receipt_path=receipt)
+        self.unchanged()
+    def test_apply_valid_receipt_then_rollback(self):
+        receipt=e.prepare_promotion(self.base,self.work,self.state,self.folder,self.report,self.patch)
+        result=e.promote(self.base,self.work,self.state,self.folder,self.report,self.patch,
+                         receipt_path=receipt)
+        self.assertEqual(result["status"],"applied")
+        new=self.report["candidate_commit"]
+        self.assertEqual(d.oid(self.base),new)
+        self.assertEqual((self.base/"hardware.py").read_text(),"def value():\n    return 2\n")
+        self.assertTrue(d.promotion_clean(self.base))
+        self.assertTrue((self.state/"pending-promotion.json").exists())
+        (self.state/"pending-promotion.json").unlink()
+        d.atomic(self.folder/"report.json",self.report)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(d.rollback(self.base,self.state,self.ident),0)
+        self.assertEqual(d.oid(self.base),self.old)
+        self.assertEqual((self.base/"hardware.py").read_text(),"def value():\n    return 1\n")
+        self.assertTrue(d.promotion_clean(self.base))
+        self.assertEqual(d.previous(self.state/"waypoints.sqlite")["status"],"experimental_rollback")
+    def test_pending_journal_requires_recovery_before_apply(self):
+        class Crash(BaseException):
+            pass
+        receipt=e.prepare_promotion(self.base,self.work,self.state,self.folder,self.report,self.patch)
+        bundle=json.loads((self.folder/"review-bundle.json").read_text())
+        real=patchmod._replace_file
+        def crash(path,data):
+            raise Crash("crash")
+        with mock_patch.object(patchmod,"_replace_file",side_effect=crash):
+            with self.assertRaises(Crash):
+                patchmod.apply_receipt_transaction(self.base,bundle,receipt)
+        self.assertTrue(patchmod.recovery_status(self.base)["recovery_needed"])
+        with self.assertRaisesRegex(ValueError,"recovery needed before apply or rollback: pending transaction journal"):
+            e.promote(self.base,self.work,self.state,self.folder,self.report,self.patch,
+                      receipt_path=receipt)
+        self.assertEqual(d.oid(self.base),self.old)
+        self.assertEqual((self.base/"hardware.py").read_text(),"def value():\n    return 1\n")
+        self.assertTrue(patchmod.recovery_status(self.base)["recovery_needed"])
+        recovered=patchmod.recover_transaction(self.base)
+        self.assertEqual(recovered["status"],"recovered")
+        self.assertFalse(patchmod.recovery_status(self.base)["recovery_needed"])
+        self.assertTrue(d.promotion_clean(self.base))
+        result=e.promote(self.base,self.work,self.state,self.folder,self.report,self.patch,
+                         receipt_path=receipt)
+        self.assertEqual(result["status"],"applied")
+        self.assertEqual(d.oid(self.base),self.report["candidate_commit"])
+        self.assertEqual((self.base/"hardware.py").read_text(),"def value():\n    return 2\n")
 
 class CompactLayoutTests(unittest.TestCase):
     def test_source_dir_and_patch_path(self):

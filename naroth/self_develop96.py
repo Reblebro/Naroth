@@ -8,6 +8,7 @@ existing local Ollama backend produces proposals, not native intelligence.
 import argparse,contextlib,fcntl,hashlib,json,os,re,shutil,subprocess,sys,tempfile,time,uuid
 from pathlib import Path
 import seth_code91 as code
+import project_patch71 as patch
 import topics
 
 ROOT=Path(__file__).resolve().parent
@@ -60,6 +61,10 @@ def repo_path(root,name):
 def git(root,*args):return code.git(root,*args).decode().strip()
 def oid(root):return git(root,"rev-parse","HEAD")
 def clean(root):return not git(root,"status","--porcelain","--untracked-files=all")
+
+def promotion_clean(root):
+    lines=code.git(root,"status","--porcelain","--untracked-files=all").decode().splitlines()
+    return all(line=="?? "+patch.POLICY_NAME for line in lines)
 def make_clone(source,dest):
     _,head,dirty=code.snapshot(source,dest)
     git(dest,"remote","remove","origin")
@@ -196,7 +201,109 @@ def safe_state(source,state):
     state.mkdir(mode=0o700,parents=True,exist_ok=True)
     return source,state
 
-def cycle(base,state,image,model,rounds,seconds,allow_model):
+def _promotion_id(value):
+    return type(value) is str and re.fullmatch(r"[0-9a-f]{40,64}",value) is not None
+
+def require_transaction_clean(base):
+    info=patch.recovery_status(base)
+    if info["recovery_needed"]:
+        detail="pending transaction journal" if info["status"]=="recovery_needed" else info["status"]
+        raise ValueError("self-development apply refused: recovery needed before apply or rollback: "+detail+"; run recover first")
+
+def _promotion_changed(base,report,old,new):
+    changed=git(base,"diff","--name-only",old,new,"--").splitlines()
+    if not changed or any(not x.endswith(".py") or ".." in Path(x).parts or Path(x).is_absolute() for x in changed):
+        raise ValueError("invalid promotion change scope")
+    if report.get("component") is not None:
+        if changed!=[repo_path(base,report["component"])]: raise ValueError("promotion scope mismatch")
+    elif isinstance(report.get("changed_files"),list):
+        if sorted(changed)!=sorted(report["changed_files"]): raise ValueError("promotion scope mismatch")
+    if len(changed)!=1: raise ValueError("promotion must change one authorized file")
+    return changed
+
+def build_promotion_bundle(base,work,folder,report):
+    base=Path(base).resolve(strict=True);folder=Path(folder).resolve(strict=True)
+    old=report.get("baseline");new=report.get("candidate_commit")
+    if not _promotion_id(old) or not _promotion_id(new): raise ValueError("invalid promotion identity")
+    rel=_promotion_changed(base,report,old,new)[0]
+    try:
+        before=code.git(base,"show",old+":"+rel)
+        after=code.git(base,"show",new+":"+rel)
+    except (OSError,subprocess.SubprocessError,ValueError) as exc:
+        raise ValueError("promotion source unavailable") from exc
+    if not before or not after: raise ValueError("empty promotion source")
+    patch_text=patch.diff_for(rel,before,after)
+    bundle=dict(format="seth-patch-bundle-v1",scope=patch.SCOPE,
+                revisions={rel:digest(before)},
+                files=[dict(path=rel,base_sha256=digest(before),candidate_sha256=digest(after),
+                            edits=1,evidence=[],affected_files=[rel])],
+                skipped=[],patch=patch_text,patch_sha256=digest(patch_text.encode("utf-8")),
+                live_edits=0,project_tests_executed=0)
+    try:
+        patch.bundle_parts(base,bundle)
+    except (OSError,ValueError,KeyError,TypeError,AttributeError) as exc:
+        raise ValueError("invalid promotion bundle") from exc
+    path=folder/"review-bundle.json"
+    atomic(path,bundle)
+    report["promotion_review"]=dict(bundle=path.name,bundle_sha256=digest(path.read_bytes()))
+    return bundle
+
+def save_promotion_receipt(base,folder,report,key_path=None):
+    base=Path(base).resolve(strict=True);folder=Path(folder).resolve(strict=True)
+    meta=report.get("promotion_review")
+    if not isinstance(meta,dict) or meta.get("bundle")!="review-bundle.json":
+        raise ValueError("promotion review bundle missing")
+    bundle_path=folder/"review-bundle.json"
+    try: bundle=load(bundle_path)
+    except (OSError,ValueError) as exc: raise ValueError("promotion review bundle missing or malformed") from exc
+    receipt_path=folder/"review-receipt.json"
+    receipt=patch.save_review_receipt(base,bundle,receipt_path,key_path=key_path)
+    if receipt.get("verdict")!="apply_ready":
+        raise ValueError("promotion review not apply_ready: "+str(receipt.get("reason")))
+    report["promotion_review"]=dict(meta,bundle=bundle_path.name,receipt=receipt_path.name,
+                                    bundle_sha256=digest(bundle_path.read_bytes()),
+                                    receipt_sha256=digest(receipt_path.read_bytes()))
+    return receipt_path
+
+def prepare_promotion(base,work,state,folder,report,key_path=None):
+    build_promotion_bundle(base,work,folder,report)
+    return save_promotion_receipt(base,folder,report,key_path=key_path)
+
+def apply_promotion(base,state,folder,report,receipt_path=None,key_path=None,require_signed=False,allow_unsigned=False):
+    base=Path(base).resolve(strict=True);state=Path(state).resolve();folder=Path(folder).resolve(strict=True)
+    old=report.get("baseline");new=report.get("candidate_commit")
+    if not _promotion_id(old) or not _promotion_id(new): raise ValueError("invalid promotion identity")
+    require_transaction_clean(base)
+    if oid(base)!=old or not promotion_clean(base): raise ValueError("stale experimental baseline")
+    meta=report.get("promotion_review")
+    if not isinstance(meta,dict): raise ValueError("promotion review artifacts missing")
+    bundle_path=folder/meta.get("bundle","review-bundle.json")
+    if not bundle_path.is_file() or bundle_path.is_symlink(): raise ValueError("promotion review bundle missing")
+    if meta.get("bundle_sha256") and digest(bundle_path.read_bytes())!=meta["bundle_sha256"]:
+        raise ValueError("self-development apply refused: stale review bundle digest")
+    try: bundle=load(bundle_path)
+    except (OSError,ValueError) as exc: raise ValueError("promotion review bundle malformed") from exc
+    receipt=Path(receipt_path) if receipt_path is not None else folder/meta.get("receipt","review-receipt.json")
+    summary=patch.review_summary(base,bundle,receipt,key_path,require_signed,allow_unsigned)
+    if not summary["apply_allowed"]:
+        reason=summary.get("apply_blocking_reason") or summary.get("blocking_reason") or "review summary blocked"
+        if summary.get("recovery_needed") and "run recover first" not in reason: reason+="; run recover first"
+        raise ValueError("self-development apply refused: "+reason)
+    atomic(state/"pending-promotion.json",dict(id=report.get("id"),baseline=old,candidate=new))
+    try:
+        result=patch.apply_receipt_transaction(base,bundle,receipt,key_path,require_signed,allow_unsigned)
+    except Exception:
+        if not patch.recovery_status(base)["recovery_needed"]:
+            (state/"pending-promotion.json").unlink(missing_ok=True)
+        raise
+    git(base,"reset","--mixed",new)
+    if oid(base)!=new or not promotion_clean(base):
+        raise ValueError("promotion apply did not produce clean candidate head")
+    report["experimental_baseline_advanced"]=True
+    return dict(status="applied",patch=result,policy_source=summary.get("policy_source"),
+                signing_policy=summary.get("signing_policy"))
+
+def cycle(base,state,image,model,rounds,seconds,allow_model,key_path=None,require_signed=False):
     ident=uuid.uuid4().hex;folder=state/"runs"/ident;folder.mkdir(parents=True,mode=0o700)
     db=state/"waypoints.sqlite";prev=previous(db);head=oid(base)
     report=dict(id=ident,policy=POLICY,baseline=head,rollback_commit=head,previous_experiment=prev["id"] if prev else None,
@@ -243,12 +350,12 @@ def cycle(base,state,image,model,rounds,seconds,allow_model):
                             git(candidate,"bundle","create",str(folder/"candidate.bundle"),"HEAD","^"+head)
                             git(base,"bundle","verify",str(folder/"candidate.bundle"))
                             git(base,"fetch","--no-tags","--",str(candidate),new)
-                            if oid(base)!=head or not clean(base):raise ValueError("experimental baseline changed")
+                            if oid(base)!=head or not promotion_clean(base):raise ValueError("experimental baseline changed")
                             report["candidate_commit"]=new;report["candidate_tree"]=git(candidate,"rev-parse","HEAD^{tree}")
                             report["bundle_sha256"]=digest((folder/"candidate.bundle").read_bytes())
-                            atomic(state/"pending-promotion.json",dict(id=ident,baseline=head,candidate=new))
-                            git(base,"checkout","--detach",new)
-                            report["experimental_baseline_advanced"]=True
+                            build_promotion_bundle(base,candidate,folder,report)
+                            save_promotion_receipt(base,folder,report,key_path=key_path)
+                            apply_promotion(base,state,folder,report,key_path=key_path,require_signed=require_signed)
     except (OSError,ValueError,KeyError,TypeError,SyntaxError,subprocess.SubprocessError) as e:
         report.update(status="error",error=code.clip(str(e),1200))
     report["next_baseline"]=oid(base)
@@ -261,11 +368,34 @@ def cycle(base,state,image,model,rounds,seconds,allow_model):
     print("CYCLE",canonical({k:v for k,v in report.items() if k not in ("baseline_tests","candidate_tests","agent","hypothesis")}),flush=True)
     return report
 
+def _dirty_matches_candidate(base,old,new):
+    changed=git(base,"diff","--name-only",old,new,"--").splitlines()
+    if not changed:return False
+    if any(x!=patch.POLICY_NAME for x in git(base,"ls-files","--others","--exclude-standard").splitlines()):return False
+    if git(base,"diff","--name-only","--").splitlines()!=changed:return False
+    if git(base,"diff","--summary","--"):return False
+    for rel in changed:
+        try:
+            work=(Path(base)/rel).read_bytes()
+            target=code.git(base,"show",new+":"+rel)
+        except (OSError,subprocess.SubprocessError,ValueError):return False
+        if work!=target:return False
+    return True
+
 def recover(base,state):
+    base=Path(base).resolve(strict=True);state=Path(state).resolve()
     pending=state/"pending-promotion.json"
-    if not pending.exists():return None
+    if not pending.exists():
+        if patch.recovery_status(base)["recovery_needed"]:
+            return patch.recover_transaction(base)["status"]
+        return None
     r=load(pending);old,new=r["baseline"],r["candidate"]
-    if not all(re.fullmatch(r"[0-9a-f]{40,64}",x) for x in (old,new)) or oid(base) not in (old,new) or not clean(base):raise ValueError("unresolved promotion state")
+    if not all(re.fullmatch(r"[0-9a-f]{40,64}",x) for x in (old,new)) or oid(base) not in (old,new):raise ValueError("unresolved promotion state")
+    if patch.recovery_status(base)["recovery_needed"]:
+        patch.recover_transaction(base)
+    if oid(base)==old and not promotion_clean(base):
+        if _dirty_matches_candidate(base,old,new):git(base,"reset","--mixed",new)
+    if oid(base) not in (old,new) or not promotion_clean(base):raise ValueError("unresolved promotion state")
     # If the complete receipt survived, retain the verified experimental commit.
     last=load(state/"last.json") if (state/"last.json").is_file() else {}
     if last.get("id")==r["id"] and last.get("status")=="verified_candidate" and last.get("candidate_commit")==new and oid(base)==new:
@@ -275,13 +405,42 @@ def recover(base,state):
     receipt["waypoint_checkpoint"]=archive(state/"waypoints.sqlite",receipt);atomic(state/"last.json",receipt);pending.unlink()
     return "rolled_back"
 
-def rollback(base,state,ident):
+def rollback(base,state,ident,key_path=None,require_signed=False,allow_unsigned=False):
     if not re.fullmatch(r"[a-f0-9]{32}",ident):raise ValueError("invalid experiment id")
-    r=load(state/"runs"/ident/"report.json")
-    if r.get("status")!="verified_candidate" or r.get("candidate_commit")!=oid(base) or not clean(base):raise ValueError("rollback must match current verified experimental head")
+    base=Path(base).resolve(strict=True);state=Path(state).resolve();folder=state/"runs"/ident
+    r=load(folder/"report.json")
+    info=patch.recovery_status(base)
+    if info["recovery_needed"]:
+        detail="pending transaction journal" if info["status"]=="recovery_needed" else info["status"]
+        raise ValueError("self-development rollback refused: recovery needed before apply or rollback: "+detail+"; run recover first")
+    if r.get("status")!="verified_candidate" or r.get("candidate_commit")!=oid(base) or not promotion_clean(base):raise ValueError("rollback must match current verified experimental head")
     old=r["rollback_commit"];new=oid(base)
     if not re.fullmatch(r"[0-9a-f]{40,64}",old) or git(base,"rev-parse",new+"^")!=old:raise ValueError("invalid rollback parent")
-    git(base,"checkout","--detach",old)
+    meta=r.get("promotion_review")
+    reviewed=isinstance(meta,dict) or (folder/"review-bundle.json").exists() or (folder/"review-receipt.json").exists()
+    if reviewed:
+        if not isinstance(meta,dict):raise ValueError("rollback review artifacts missing")
+        bundle_path=folder/meta.get("bundle","review-bundle.json")
+        receipt_path=folder/meta.get("receipt","review-receipt.json")
+        if (not bundle_path.is_file() or bundle_path.is_symlink()
+            or not receipt_path.is_file() or receipt_path.is_symlink()):
+            raise ValueError("rollback review artifacts missing")
+        if meta.get("bundle_sha256") and digest(bundle_path.read_bytes())!=meta["bundle_sha256"]:
+            raise ValueError("self-development rollback refused: stale review bundle digest")
+        if meta.get("receipt_sha256") and digest(receipt_path.read_bytes())!=meta["receipt_sha256"]:
+            raise ValueError("self-development rollback refused: stale review receipt digest")
+        try:bundle=load(bundle_path)
+        except (OSError,ValueError) as exc:raise ValueError("rollback review bundle malformed") from exc
+        summary=patch.review_summary(base,bundle,receipt_path,key_path,require_signed,allow_unsigned)
+        if not summary["rollback_allowed"]:
+            reason=summary.get("rollback_blocking_reason") or summary.get("blocking_reason") or "review summary blocked"
+            if summary.get("recovery_needed") and "run recover first" not in reason:reason+="; run recover first"
+            raise ValueError("self-development rollback refused: "+reason)
+        patch.rollback_transaction(base,bundle,receipt_path,key_path,require_signed,allow_unsigned)
+        git(base,"reset","--mixed",old)
+        if oid(base)!=old or not promotion_clean(base):raise ValueError("rollback apply did not produce clean baseline head")
+    else:
+        git(base,"checkout","--detach",old)
     receipt=dict(id=uuid.uuid4().hex,status="experimental_rollback",baseline=new,next_baseline=old,reverted_experiment=ident,production_activated=False,policy=POLICY)
     receipt["waypoint_checkpoint"]=archive(state/"waypoints.sqlite",receipt);atomic(state/"last.json",receipt)
     print("ROLLBACK",canonical(receipt),flush=True)
@@ -292,6 +451,7 @@ def main():
     r=sub.add_parser("run");r.add_argument("--repo",type=Path,required=True);r.add_argument("--state",type=Path,required=True)
     r.add_argument("--cycles",type=int,default=2);r.add_argument("--rounds",type=int,default=12);r.add_argument("--agent-seconds",type=int,default=600)
     r.add_argument("--model",default=MODEL);r.add_argument("--enable-existing-ollama",action="store_true")
+    r.add_argument("--review-key");r.add_argument("--require-signed",action="store_true")
     r.add_argument("--rollback-experiment",help="Explicitly restore the parent of the current private experimental commit")
     w=sub.add_parser("worker")
     for key in ("workspace","checks","output"):w.add_argument("--"+key,type=Path,required=True)
@@ -309,9 +469,9 @@ def main():
             atomic(state/"origin.json",dict(source=str(source),commit=original,source_was_dirty=dirty,policy=POLICY))
         else:
             origin=load(state/"origin.json")
-            if origin["source"]!=str(source) or origin["policy"]!=POLICY or not clean(base) or git(base,"remote"):raise ValueError("state mismatch")
+            if origin["source"]!=str(source) or origin["policy"]!=POLICY or not promotion_clean(base) or git(base,"remote"):raise ValueError("state mismatch")
         recover(base,state)
-        if a.rollback_experiment:return rollback(base,state,a.rollback_experiment)
+        if a.rollback_experiment:return rollback(base,state,a.rollback_experiment,key_path=a.review_key,require_signed=a.require_signed)
         try:image=image_id()
         except (OSError,ValueError,subprocess.SubprocessError) as e:
             # Infrastructure failures are preserved as a diagnostic, no fallback.
@@ -321,7 +481,7 @@ def main():
         for _ in range(a.cycles):
             # Limit retained reports/patches, excluding the single Git clone.
             if sum(p.stat().st_size for p in (state/"runs").rglob("*") if p.is_file())>MAX_STORAGE:break
-            reports.append(cycle(base,state,image,a.model,a.rounds,a.agent_seconds,a.enable_existing_ollama))
+            reports.append(cycle(base,state,image,a.model,a.rounds,a.agent_seconds,a.enable_existing_ollama,key_path=a.review_key,require_signed=a.require_signed))
         summary=dict(cycles=len(reports),verified=sum(r["status"]=="verified_candidate" for r in reports),statuses=[r["status"] for r in reports],initial_source=load(state/"origin.json")["commit"],experimental_head=oid(base),production_activated=False,native_intelligence_improvement="not measured")
         atomic(state/"summary.json",summary);print("SUMMARY",canonical(summary),flush=True)
         return 0 if reports and all(r["status"] in ("verified_candidate","no_defect_in_approved_probes") for r in reports) else 2

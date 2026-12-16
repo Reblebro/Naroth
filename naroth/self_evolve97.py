@@ -280,26 +280,61 @@ def candidates(base,p,image,folder,engine,model,seconds,rounds):
                     if patch:yield "external-model",patch
             except (OSError,subprocess.SubprocessError):return
 
-def promote(base,work,state,folder,report,patch):
+def _prepare_candidate(base,work,state,folder,report,patch):
     old=report["baseline"]
-    if d.oid(base)!=old or not d.clean(base):raise ValueError("stale experimental baseline")
-    d.git(work,"add","--",d.repo_path(work,report["component"]))
-    d.git(work,"-c","user.name=Seth Experiment","-c","user.email=seth@invalid","commit","-m","Verified experiment "+report["id"])
-    new=d.oid(work);bundle=folder/"candidate.bundle"
+    if d.oid(base)!=old or not d.promotion_clean(base):raise ValueError("stale experimental baseline")
+    expected=d.repo_path(work,report["component"])
+    if d.oid(work)==old:
+        changed=d.git(work,"diff","--name-only","HEAD","--").splitlines()
+        if changed!=[expected]:raise ValueError("promotion scope mismatch")
+        if d.git(work,"diff","--summary","HEAD","--") or d.git(work,"ls-files","--others","--exclude-standard"):
+            raise ValueError("metadata or untracked candidate")
+        d.git(work,"add","--",expected)
+        d.git(work,"-c","user.name=Seth Experiment","-c","user.email=seth@invalid","commit","-m","Verified experiment "+report["id"])
+    new=d.oid(work)
+    if not re.fullmatch(r"[0-9a-f]{40,64}",new) or d.git(work,"rev-parse",new+"^")!=old or not d.clean(work):
+        raise ValueError("invalid candidate commit")
+    if d.git(work,"diff","--name-only",old,new,"--").splitlines()!=[expected]:
+        raise ValueError("promotion scope mismatch")
+    bundle=folder/"candidate.bundle"
     d.git(work,"bundle","create",str(bundle),"HEAD","^"+old)
     d.git(base,"bundle","verify",str(bundle))
     d.git(base,"fetch","--no-tags","--",str(bundle),"HEAD")
+    if d.oid(base)!=old or not d.promotion_clean(base):raise ValueError("stale experimental baseline")
     (folder/"changes.patch").write_bytes(patch)
-    report.update(candidate_commit=new,candidate_tree=d.git(work,"rev-parse","HEAD^{tree}"),patch_sha256=d.digest(patch),
-                  bundle_sha256=d.digest(bundle.read_bytes()),rollback_commit=old)
-    d.atomic(state/"pending-promotion.json",dict(id=report["id"],baseline=old,candidate=new))
-    d.git(base,"checkout","--detach",new)
-    report.update(status="verified_candidate",experimental_baseline_advanced=True)
-    # A review-only handoff, not a release announcement or an installation receipt.
-    d.atomic(folder/"integration-review.json",dict(format="seth-integration-review-v1",base=old,candidate=new,
-        patch_sha256=report["patch_sha256"],bundle_sha256=report["bundle_sha256"],required=["integration branch","full regression and security review","authenticated release","verified staging","authorized activation","health checks and rollback"],authorized=False,installed=False))
+    report.update(candidate_commit=new,candidate_tree=d.git(work,"rev-parse","HEAD^{tree}"),
+                  patch_sha256=d.digest(patch),bundle_sha256=d.digest(bundle.read_bytes()),
+                  rollback_commit=old)
+    return new
 
-def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline):
+def prepare_promotion(base,work,state,folder,report,patch,key_path=None):
+    folder=Path(folder)
+    if folder.is_symlink() or not folder.is_dir():raise ValueError("invalid promotion folder")
+    _prepare_candidate(base,work,state,folder,report,patch)
+    return d.prepare_promotion(base,work,state,folder,report,key_path=key_path)
+
+def promote(base,work,state,folder,report,patch,receipt_path=None,key_path=None,require_signed=False,allow_unsigned=False):
+    folder=Path(folder)
+    d.require_transaction_clean(base)
+    receipt=Path(receipt_path) if receipt_path is not None else folder/"review-receipt.json"
+    if not receipt.is_file() or receipt.is_symlink():
+        raise ValueError("self-development apply refused: review receipt missing")
+    old=report["baseline"]
+    if d.oid(base)!=old or not d.promotion_clean(base):raise ValueError("stale experimental baseline")
+    meta=report.get("promotion_review")
+    if not report.get("candidate_commit") or not (folder/"review-bundle.json").is_file() or not isinstance(meta,dict):
+        _prepare_candidate(base,work,state,folder,report,patch)
+        d.build_promotion_bundle(base,work,folder,report)
+    result=d.apply_promotion(base,state,folder,report,receipt_path=receipt,key_path=key_path,
+                             require_signed=require_signed,allow_unsigned=allow_unsigned)
+    report.update(status="verified_candidate")
+    # A review-only handoff, not a release announcement or an installation receipt.
+    d.atomic(folder/"integration-review.json",dict(format="seth-integration-review-v1",base=old,candidate=report["candidate_commit"],
+        patch_sha256=report["patch_sha256"],bundle_sha256=report["bundle_sha256"],required=["integration branch","full regression and security review","authenticated release","verified staging","authorized activation","health checks and rollback"],authorized=False,installed=False))
+    d.atomic(folder/"report.json",report)
+    return result
+
+def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline,key_path=None,require_signed=False):
     ident=uuid.uuid4().hex;folder=state/"runs"/ident;folder.mkdir(parents=True,mode=0o700)
     db=state/"waypoints.sqlite";records=history(db);prev=records[0] if records else None
     head=d.oid(base);report=dict(id=ident,policy=VERSION,baseline=head,previous_experiment=prev.get("id") if prev else None,
@@ -349,7 +384,9 @@ def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline):
                         _,work,patch,attempt=min(accepted,key=lambda x:x[0])
                         report["selected_candidate"]=attempt["index"];report["evaluation"]=attempt["evaluation"]
                         publish_status(state,report,"experimental_promotion")
-                        promote(base,work,state,folder,report,patch)
+                        receipt_path=prepare_promotion(base,work,state,folder,report,patch,key_path=key_path)
+                        promote(base,work,state,folder,report,patch,receipt_path=receipt_path,
+                                key_path=key_path,require_signed=require_signed)
                     else:
                         if time.monotonic()>=deadline:report["status"]="budget_exhausted"
                         elif any(x["status"]=="infrastructure_unavailable" for x in report["candidates"]):report["status"]="infrastructure_unavailable"
@@ -394,6 +431,7 @@ def main():
     r.add_argument("--engine",choices=("mutation","ollama"),default="mutation");r.add_argument("--model")
     r.add_argument("--agent-seconds",type=int,default=180);r.add_argument("--rounds",type=int,default=12);r.add_argument("--backoff",type=int,default=300)
     r.add_argument("--rollback-experiment");r.add_argument("--audit-only",action="store_true")
+    r.add_argument("--review-key");r.add_argument("--require-signed",action="store_true")
     w=sub.add_parser("worker");w.add_argument("--repo",type=Path,required=True);w.add_argument("--state",type=Path,required=True)
     for k in ("target","image","model"):w.add_argument("--"+k,required=True)
     w.add_argument("--rounds",type=int,required=True)
@@ -409,13 +447,13 @@ def main():
             old,dirty=d.make_clone(source,base);d.atomic(origin_path,dict(source=str(source),commit=old,policy=VERSION,source_was_dirty=dirty))
         if base.is_symlink() or (base/".git").is_symlink() or not (base/".git").is_dir():raise ValueError("invalid experimental clone")
         origin=d.load(origin_path)
-        if origin["source"]!=str(source) or origin["policy"]!=VERSION or d.git(base,"remote") or not d.clean(base):raise ValueError("persistent state mismatch")
+        if origin["source"]!=str(source) or origin["policy"]!=VERSION or d.git(base,"remote") or not d.promotion_clean(base):raise ValueError("persistent state mismatch")
         if d.git(base,"merge-base",origin["commit"],d.oid(base))!=origin["commit"]:raise ValueError("unexpected experimental ancestry")
         resume(base,state)
         last=d.load(state/"last.json") if (state/"last.json").exists() else None
         expected=(last.get("next_baseline") or last.get("baseline")) if last else origin["commit"]
         if expected!=d.oid(base):raise ValueError("experimental head not bound to last receipt")
-        if a.rollback_experiment:return d.rollback(base,state,a.rollback_experiment)
+        if a.rollback_experiment:return d.rollback(base,state,a.rollback_experiment,key_path=a.review_key,require_signed=a.require_signed)
         try:image=d.image_id()
         except (OSError,ValueError,subprocess.SubprocessError) as e:
             receipt=dict(id=uuid.uuid4().hex,status="infrastructure_unavailable",baseline=d.oid(base),error=str(e),production_activated=False,finished_at=int(time.time()))
@@ -426,7 +464,7 @@ def main():
                 if (state/"pause").exists():
                     publish_status(state,dict(baseline=d.oid(base),backend=a.engine,status="paused"),"paused");break
                 if time.monotonic()>=deadline or sum(x.stat().st_size for x in (state/"runs").rglob("*") if x.is_file())>MAX_STATE:break
-                result=cycle(base,state,image,a.engine,a.model,a.agent_seconds,a.rounds,a.backoff,deadline);reports.append(result)
+                result=cycle(base,state,image,a.engine,a.model,a.agent_seconds,a.rounds,a.backoff,deadline,key_path=a.review_key,require_signed=a.require_signed);reports.append(result)
                 if result["status"] in ("no_eligible_opportunity","no_reproduced_public_defect","infrastructure_unavailable","baseline_regression","error","budget_exhausted"):break
         audit=observe(base,image,deadline)
         summary=dict(format="seth-development-status-v2",cycles=len(reports),verified=sum(r["status"]=="verified_candidate" for r in reports),
