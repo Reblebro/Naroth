@@ -5,6 +5,7 @@ import argparse,fcntl,json,os,re,signal,stat,subprocess,sys,time
 from pathlib import Path
 from datetime import datetime,timezone
 import self_develop96 as d
+import project_patch71 as patch
 
 ROOT=Path(__file__).resolve().parent
 PROFILES={"laptop":dict(session=180,daily=600,cycles=1),"desktop":dict(session=600,daily=18000,cycles=4)}
@@ -74,7 +75,97 @@ def authorized(path,original,state):
     try:return not STOP and not (state/"pause").exists() and config(path)==original
     except (OSError,ValueError,TypeError):return False
 
-def session_outcome(state,ledger,rc,reason):
+def verify_promotion_review(state,last,key_path=None):
+    ident=last.get("id")
+    last_meta=last.get("promotion_review")
+    folder_valid=(type(ident) is str and re.fullmatch(r"[a-f0-9]{32}",ident) is not None)
+    folder=state/"runs"/ident if folder_valid else None
+    folder_ok=bool(folder_valid and not folder.is_symlink() and folder.is_dir())
+    report={};report_error=None
+    report_path=folder/"report.json" if folder_ok else None
+    if report_path is not None and (report_path.exists() or report_path.is_symlink()):
+        try:
+            if report_path.is_symlink() or not report_path.is_file():raise ValueError("unreadable")
+            report=d.load(report_path)
+            if type(report) is not dict:raise ValueError("malformed")
+        except (OSError,ValueError,TypeError):
+            report={};report_error="promotion report malformed"
+    files_present=bool(folder_ok and any((folder/n).exists() or (folder/n).is_symlink()
+                       for n in ("review-bundle.json","review-receipt.json")))
+    new_format=(isinstance(last_meta,dict) or "promotion_review" in last
+                or "promotion_review" in report or files_present)
+    if not new_format:return None
+    if not folder_valid:return "invalid promotion identity"
+    if folder.is_symlink() or not folder.is_dir():return "promotion review folder missing"
+    if report_error:return report_error
+    meta=last_meta
+    if not isinstance(meta,dict):meta=report.get("promotion_review")
+    if "promotion_review" in last and not isinstance(last_meta,dict):
+        return "promotion review metadata malformed"
+    if "promotion_review" in report and not isinstance(report.get("promotion_review"),dict):
+        return "promotion review metadata malformed"
+    if meta is None:meta={}
+    if not isinstance(meta,dict):return "promotion review metadata malformed"
+    bundle_name=meta.get("bundle","review-bundle.json")
+    receipt_name=meta.get("receipt","review-receipt.json")
+    if (type(bundle_name) is not str or not bundle_name or Path(bundle_name).name!=bundle_name
+        or type(receipt_name) is not str or not receipt_name or Path(receipt_name).name!=receipt_name):
+        return "invalid review artifact name"
+    bundle_path=folder/bundle_name;receipt_path=folder/receipt_name
+    if bundle_path.is_symlink() or not bundle_path.is_file():return "review bundle missing"
+    if receipt_path.is_symlink() or not receipt_path.is_file():return "review receipt missing"
+    try:
+        bundle_raw=bundle_path.read_bytes();receipt_raw=receipt_path.read_bytes()
+    except OSError:return "review artifacts unreadable"
+    if meta.get("bundle_sha256") is not None:
+        if type(meta["bundle_sha256"]) is not str or d.digest(bundle_raw)!=meta["bundle_sha256"]:
+            return "stale review bundle digest"
+    if meta.get("receipt_sha256") is not None:
+        if type(meta["receipt_sha256"]) is not str or d.digest(receipt_raw)!=meta["receipt_sha256"]:
+            return "stale review receipt digest"
+    try:bundle=d.load(bundle_path)
+    except (OSError,ValueError,TypeError):return "malformed review bundle"
+    base=state/"experimental-repo"
+    if base.is_symlink() or not base.is_dir():return "experimental repository missing"
+    new=last.get("candidate_commit") or report.get("candidate_commit")
+    old=last.get("baseline") or report.get("baseline") or last.get("rollback_commit")
+    if (type(old) is not str or type(new) is not str
+        or not re.fullmatch(r"[0-9a-f]{40,64}",old) or not re.fullmatch(r"[0-9a-f]{40,64}",new)):
+        return "invalid promotion commit identity"
+    if report:
+        if report.get("id") not in (None,ident) or report.get("candidate_commit") not in (None,new):
+            return "promotion report mismatch"
+    try:
+        _,_,revisions,_,expected=patch.bundle_parts(base,bundle)
+    except (OSError,ValueError,KeyError,TypeError,AttributeError) as exc:
+        return "malformed review bundle: "+str(exc)
+    try:
+        changed=d.git(base,"diff","--name-only",old,new,"--").splitlines()
+    except (OSError,ValueError,subprocess.SubprocessError):return "experimental source unavailable"
+    if sorted(changed)!=sorted(revisions):return "review bundle files do not match promotion change"
+    for rel in sorted(revisions):
+        try:
+            base_raw=d.code.git(base,"show",old+":"+rel)
+            candidate_raw=d.code.git(base,"show",new+":"+rel)
+        except (OSError,ValueError,subprocess.SubprocessError):return "review bundle source unavailable"
+        if d.digest(base_raw)!=revisions[rel]:return "review bundle does not match base source"
+        if rel not in expected:return "malformed review bundle: missing candidate hash"
+        if d.digest(candidate_raw)!=expected[rel]:return "review bundle does not match candidate source"
+    try:
+        if d.oid(base)!=new:return "experimental base head does not match candidate commit"
+        if d.git(base,"rev-parse",new+"^")!=old:return "promotion candidate parent mismatch"
+    except (OSError,ValueError,subprocess.SubprocessError):return "experimental source unavailable"
+    try:
+        summary=patch.review_summary(base,bundle,receipt_path,key_path=key_path)
+    except (OSError,ValueError,TypeError) as exc:
+        return "review summary failed: "+str(exc)
+    if summary.get("receipt",{}).get("status")!="valid" or not summary.get("rollback_allowed"):
+        return (summary.get("rollback_blocking_reason") or summary.get("blocking_reason")
+                or summary.get("receipt",{}).get("reason") or "review summary blocked")
+    if not d.promotion_clean(base):return "experimental source is dirty"
+    return None
+
+def session_outcome(state,ledger,rc,reason,key_path=None):
     summary={};verified=False
     try:
         data=d.load(state/"summary.json")
@@ -85,9 +176,21 @@ def session_outcome(state,ledger,rc,reason):
                       and type(last.get("finished_at")) is int and last["finished_at"]>=ledger["last_start"]
                       and last.get("candidate_commit")==data.get("experimental_head")
                       and type(data.get("verified")) is int and data["verified"]>0)
-            if verified:summary.update(last_verified_candidate=last["candidate_commit"],waypoint_checkpoint=last.get("waypoint_checkpoint"))
+            if verified:
+                try:blocking=verify_promotion_review(state,last,key_path=key_path)
+                except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as exc:
+                    blocking="review verification failed: "+str(exc)
+                if blocking:
+                    summary["blocking_reason"]=blocking;verified=False
+                else:
+                    summary.update(last_verified_candidate=last["candidate_commit"],
+                                   waypoint_checkpoint=last.get("waypoint_checkpoint"))
     except (OSError,ValueError,TypeError,KeyError):pass
-    phase="paused" if reason=="authorization_or_pause" else "completed" if rc==0 and reason=="child_exit" else "awaiting_review" if rc==2 and reason=="child_exit" and verified else "blocked"
+    if reason=="authorization_or_pause":phase="paused"
+    elif summary.get("blocking_reason"):phase="blocked"
+    elif rc==0 and reason=="child_exit":phase="completed"
+    elif rc==2 and reason=="child_exit" and verified:phase="awaiting_review"
+    else:phase="blocked"
     return phase,summary
 
 def run(path):
@@ -124,7 +227,8 @@ def run(path):
                 time.sleep(2)
             rc=proc.wait(timeout=5)
             phase,summary=session_outcome(state,ledger,rc,reason)
-            publish(state,phase,reason=reason,source_commit=baseline,exit_code=rc,elapsed_seconds=round(time.monotonic()-start,3),child_observed=False,**summary)
+            blocking=summary.pop("blocking_reason",None)
+            publish(state,phase,reason=blocking or reason,source_commit=baseline,exit_code=rc,elapsed_seconds=round(time.monotonic()-start,3),child_observed=False,**summary)
             return 0 if phase in ("completed","paused","awaiting_review") else 2
         finally:
             if proc is not None:terminate(proc)
