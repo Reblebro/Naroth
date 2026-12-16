@@ -1,4 +1,4 @@
-import json,os,tempfile,unittest
+import contextlib,io,json,os,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 import selfdev_evidence97 as evidence
@@ -53,7 +53,7 @@ class SupervisorTests(unittest.TestCase):
         (self.state/"pending-promotion.json").unlink(missing_ok=True)
         if key_file and key_kind=="ed25519":return report,folder,key,public_key
         return (report,folder,key) if key_file else (report,folder)
-    def run_cli(self,key_path=None,local_runner=False,public_key_path=None,verify_only=False):
+    def run_cli(self,key_path=None,local_runner=False,public_key_path=None,verify_only=False,docker_error=None):
         self.a["repo"]=str(self.root/"source");self.write()
         class Proc:
             def poll(self):return 2
@@ -63,14 +63,26 @@ class SupervisorTests(unittest.TestCase):
         if public_key_path is not None:argv += ["--public-key",str(public_key_path)]
         if verify_only:argv += ["--verify-only"]
         if local_runner:argv += ["--local-runner"]
-        real_popen=s.subprocess.Popen;calls=[];envs=[]
+        real_popen=s.subprocess.Popen;calls=[];envs=[];fd_sets=[];fd_contents=[]
         def fake_popen(cmd,*args,**kwargs):
             if cmd and cmd[0]=="git":return real_popen(cmd,*args,**kwargs)
-            calls.append(cmd);envs.append(dict(kwargs.get("env") or {}));return Proc()
-        with patch.object(s.d,"image_id",return_value="sha256:"+"a"*64), \
-             patch.object(s.subprocess,"Popen",side_effect=fake_popen):
+            passed=tuple(kwargs.get("pass_fds") or ())
+            contents={}
+            for fd in passed:
+                try:
+                    contents[fd]=(os.fstat(fd).st_mode,os.pread(fd,4096,0))
+                except OSError as exc:
+                    contents[fd]=("error",str(exc))
+            calls.append(cmd);envs.append(dict(kwargs.get("env") or {}))
+            fd_sets.append(passed);fd_contents.append(contents);return Proc()
+        image_patch=(patch.object(s.d,"image_id",return_value="sha256:"+"a"*64) if docker_error is None
+                     else patch.object(s.d,"image_id",side_effect=docker_error))
+        out=io.StringIO()
+        with image_patch, patch.object(s.subprocess,"Popen",side_effect=fake_popen), \
+             contextlib.redirect_stdout(out):
             rc=s.main(argv)
-        self.popen_envs=envs
+        self.popen_envs=envs;self.popen_pass_fds=fd_sets;self.popen_fd_contents=fd_contents
+        self.last_stdout=out.getvalue()
         status=json.loads((self.state/"supervisor-status.json").read_text())
         return rc,calls,status
     def test_budget_crash_reservation(self):
@@ -349,7 +361,10 @@ class SupervisorTests(unittest.TestCase):
         self.assertNotIn("--review-key",cmd)
         self.assertNotIn(str(key),cmd)
         env=self.popen_envs[-1]
-        self.assertEqual(env.get(s.d.REVIEW_KEY_PATH_ENV),str(key))
+        self.assertNotIn("NAROTH_REVIEW_KEY_PATH",env)
+        self.assertNotIn(str(key),json.dumps(env))
+        self.assertIn(s.d.REVIEW_KEY_FD_ENV,env)
+        self.assertIn(int(env[s.d.REVIEW_KEY_FD_ENV]),self.popen_pass_fds[-1])
         raw=key.read_bytes()
         self.assertNotIn(raw.hex(),json.dumps(env))
         self.assertNotIn(raw.decode("utf-8"),json.dumps(env))
@@ -357,6 +372,68 @@ class SupervisorTests(unittest.TestCase):
         self.assertNotIn(str(key),dumped)
         self.assertNotIn(raw.hex(),dumped)
         self.assertNotIn(raw.decode("utf-8"),dumped)
+    def test_cli_docker_preflight_uses_container_path(self):
+        report,folder,key,pub=self.promotion(strict=True,key_file=True,key_kind="ed25519")
+        rc,popen,status=self.run_cli(key)
+        self.assertEqual(rc,0,status)
+        self.assertNotIn("--local-runner",popen[0])
+        self.assertEqual(popen[0][popen[0].index("--isolation")+1],"docker")
+        self.assertEqual(status["isolation"],"docker")
+        self.assertIsNone(status["isolation_notice"])
+        self.assertNotIn("isolation_fallback",status)
+        self.assertNotIn("isolation_fallback_reason",status)
+    def test_cli_missing_docker_daemon_falls_back_to_local_runner_with_clear_notice(self):
+        import subprocess
+        report,folder,key,pub=self.promotion(strict=True,key_file=True,key_kind="ed25519")
+        error=subprocess.CalledProcessError(1,["docker","image","inspect"])
+        rc,popen,status=self.run_cli(key,docker_error=error)
+        self.assertEqual(rc,0,status)
+        self.assertIn("--local-runner",popen[0])
+        self.assertEqual(status["isolation"],"local_subprocess")
+        self.assertEqual(status["isolation_notice"],s.d.LOCAL_ISOLATION_NOTICE)
+        self.assertIn("weaker than a container",status["isolation_notice"])
+        self.assertIs(status["isolation_fallback"],True)
+        self.assertIn("Docker daemon did not answer",status["isolation_fallback_reason"])
+        self.assertIn("SUPERVISOR_ISOLATION_FALLBACK",self.last_stdout)
+        self.assertIn("local_subprocess",self.last_stdout)
+        self.assertIn("weaker than a container",self.last_stdout)
+        self.assertNotIn(str(key),self.last_stdout)
+        self.assertNotIn(str(key),json.dumps(status))
+    def test_cli_key_arrives_on_inherited_descriptor_without_path_in_environment(self):
+        import ed25519_98 as ed25519
+        report,folder,key,pub=self.promotion(strict=True,key_file=True,key_kind="ed25519")
+        rc,popen,status=self.run_cli(key)
+        self.assertEqual(rc,0,status)
+        env=self.popen_envs[-1]
+        self.assertNotIn("NAROTH_REVIEW_KEY_PATH",env)
+        self.assertNotIn(str(key),json.dumps(env))
+        self.assertNotIn(str(key),json.dumps(popen[0]))
+        self.assertIn(s.d.REVIEW_KEY_FD_ENV,env)
+        fd=int(env[s.d.REVIEW_KEY_FD_ENV])
+        self.assertIn(fd,self.popen_pass_fds[-1])
+        info,data=self.popen_fd_contents[-1][fd]
+        self.assertEqual(data,key.read_bytes())
+        self.assertEqual(info&0o777,0o600)
+        self.assertEqual(env.get(s.d.REVIEW_KEY_ALGORITHM_ENV),"ed25519")
+        self.assertNotIn(key.read_bytes().hex(),json.dumps(env))
+        self.assertNotIn(key.read_bytes().decode("utf-8"),json.dumps(env))
+    def test_inherited_fd_key_reader_enforces_mode_and_does_not_need_path(self):
+        import ed25519_98 as ed25519
+        import project_patch71 as patchmod
+        key=self.root/"fd.key";ed25519.write_private_key(key,seed=b"F"*32)
+        fd=os.open(key,os.O_RDONLY)
+        try:
+            material=patchmod.read_key_material("/proc/self/fd/"+str(fd),for_signing=False)
+            self.assertTrue(material["ok"],material)
+            self.assertEqual(material["algorithm"],"ed25519")
+            self.assertEqual(material["seed"],b"F"*32)
+            self.assertIsNone(material["source"])
+            key.chmod(0o644)
+            material=patchmod.read_key_material("/proc/self/fd/"+str(fd),for_signing=False)
+            self.assertFalse(material["ok"])
+            self.assertEqual(material["reason"],
+                             "signing key permissions too open: other users can read or write the key file")
+        finally:os.close(fd)
     def test_cli_no_key_strict_policy_blocks(self):
         self.promotion(strict=True,key_file=True)
         rc,popen,status=self.run_cli(None)
@@ -428,7 +505,10 @@ class SupervisorTests(unittest.TestCase):
         self.assertEqual(status["key_id"],expected)
         self.assertEqual(status["evidence_chain"]["signature_algorithm"],"ed25519")
         self.assertEqual(status["evidence_chain"]["key_id"],expected)
-        self.assertEqual(self.popen_envs[-1].get(s.d.REVIEW_KEY_PATH_ENV),str(priv))
+        env=self.popen_envs[-1]
+        self.assertNotIn("NAROTH_REVIEW_KEY_PATH",env)
+        self.assertNotIn(str(priv),json.dumps(env))
+        self.assertIn(int(env[s.d.REVIEW_KEY_FD_ENV]),self.popen_pass_fds[-1])
     def test_verify_only_public_key_verifies_chain_and_refuses_to_sign(self):
         import hashlib,ed25519_98 as ed25519
         report,folder,priv,pub=self.promotion(strict=True,key_file=True,key_kind="ed25519")

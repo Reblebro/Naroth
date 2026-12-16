@@ -309,12 +309,42 @@ def public_key_error(public_key_path):
     if not material.get("ok"):return material.get("reason") or "public key unreadable"
     return None
 
+def open_review_key_fd(key_path):
+    try:
+        fd=os.open(Path(key_path),os.O_RDONLY|getattr(os,"O_NOFOLLOW",0))
+    except (OSError,ValueError):
+        return None,"signing key unreadable"
+    try:
+        info=os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):raise ValueError("signing key unreadable")
+        if patch._permission_check_applies():
+            group_open=bool(info.st_mode & (stat.S_IRGRP | stat.S_IWGRP))
+            other_open=bool(info.st_mode & (stat.S_IROTH | stat.S_IWOTH))
+            if group_open or other_open:
+                if group_open and not other_open:
+                    reason="signing key permissions too open: group can read or write the key file"
+                else:
+                    reason="signing key permissions too open: other users can read or write the key file"
+                raise ValueError(reason)
+            if stat.S_IMODE(info.st_mode)!=0o600:
+                raise ValueError("signing key permissions must be 0600")
+        return fd,None
+    except (OSError,ValueError) as exc:
+        try:os.close(fd)
+        except OSError:pass
+        return None,str(exc) or "signing key unreadable"
+
 def run(path,key_path=None,local_runner=False,public_key_path=None,verify_only=False):
     a=config(path)
     if not a["enabled"]:return 0
     source,state=d.safe_state(Path(a["repo"]),Path(a["state"]))
+    isolation_local=bool(local_runner)
+    fallback_reason=None
     def pub(phase,**fields):
-        merged=dict(d.isolation_fields(local_runner));merged.update(fields)
+        merged=dict(d.isolation_fields(isolation_local));merged.update(fields)
+        if fallback_reason:
+            merged["isolation_fallback"]=True
+            merged["isolation_fallback_reason"]=fallback_reason
         return publish(state,phase,**merged)
     verify_run=bool(verify_only or (public_key_path is not None and key_path is None))
     # Separate supervisor lock; v97 retains its own exclusive session lock.
@@ -373,40 +403,61 @@ def run(path,key_path=None,local_runner=False,public_key_path=None,verify_only=F
                         and material.get("algorithm")==patch.SIGNATURE_ALGORITHM_HMAC
                         else STRICT_PRIVATE_KEY_REQUIRED)
                 pub("blocked",reason=reason);return 2
-        if not local_runner:
-            try:d.image_id()
-            except (OSError,ValueError,subprocess.SubprocessError):
-                pub("blocked",reason="sandbox_unavailable: docker sandbox unavailable; local_subprocess runner is disabled by default; enable explicitly with --local-runner");return 2
-        ledger,why=reserve(state,a,int(time.time()))
-        if ledger is None:pub("idle",reason=why);return 0
-        baseline=d.oid(source)
-        cmd=[sys.executable,"-B",str(ROOT/"self_evolve97.py"),"run","--repo",str(source),"--state",str(state),
-             "--engine","mutation","--cycles",str(a["cycles"]),"--session-seconds",str(a["session_seconds"])]
-        if local_runner:cmd += ["--local-runner"]
-        # No inherited tokens, user Git config or GPU acceleration. The signing
-        # key path is passed without command line arguments; the child reads it
-        # at mode 0600 and no key material is placed in the environment.
-        env={**d.code.git_env(),"PYTHONDONTWRITEBYTECODE":"1","CUDA_VISIBLE_DEVICES":"","OMP_NUM_THREADS":"1","MKL_NUM_THREADS":"1"}
-        if key_path is not None:env[d.REVIEW_KEY_PATH_ENV]=str(key_path)
-        start=time.monotonic();proc=None;reason="child_exit"
+        if not isolation_local:
+            preflight=d.docker_preflight()
+            if not preflight.get("available"):
+                isolation_local=True
+                fallback_reason=preflight.get("reason") or "Docker preflight failed; Docker container isolation unavailable"
+                print("SUPERVISOR_ISOLATION_FALLBACK isolation=local_subprocess; "+fallback_reason+"; "+d.LOCAL_ISOLATION_NOTICE,flush=True)
+        key_fd=None;fd_error=None
+        if key_path is not None:
+            key_fd,fd_error=open_review_key_fd(key_path)
+            if fd_error:pub("blocked",reason=fd_error);return 2
         try:
-            pub("observing",source_commit=baseline,reserved_seconds=ledger["reserved_seconds"],child_observed=False)
-            proc=subprocess.Popen(cmd,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,env=env,start_new_session=True)
-            deadline=start+a["session_seconds"]+10
-            while proc.poll() is None:
-                if not authorized(path,a,state):reason="authorization_or_pause";terminate(proc);break
-                if time.monotonic()>=deadline:reason="deadline";terminate(proc);break
-                if usage(state)>MAX_STATE:reason="storage_budget";terminate(proc);break
-                pub("session_running",source_commit=baseline,reserved_seconds=ledger["reserved_seconds"],child_observed=True,
-                    elapsed_seconds=int(time.monotonic()-start))
-                time.sleep(2)
-            rc=proc.wait(timeout=5)
-            phase,summary=session_outcome(state,ledger,rc,reason,key_path=key_path,public_key_path=public_key_path)
-            blocking=summary.pop("blocking_reason",None)
-            pub(phase,reason=blocking or reason,source_commit=baseline,exit_code=rc,elapsed_seconds=round(time.monotonic()-start,3),child_observed=False,**summary)
-            return 0 if phase in ("completed","paused","awaiting_review") else 2
+            ledger,why=reserve(state,a,int(time.time()))
+            if ledger is None:pub("idle",reason=why);return 0
+            baseline=d.oid(source)
+            cmd=[sys.executable,"-B",str(ROOT/"self_evolve97.py"),"run","--repo",str(source),"--state",str(state),
+                 "--engine","mutation","--cycles",str(a["cycles"]),"--session-seconds",str(a["session_seconds"])]
+            if isolation_local:cmd += ["--local-runner"]
+            else:cmd += ["--isolation",d.ISOLATION_DOCKER]
+            # No inherited tokens, user Git config or GPU acceleration. The signing
+            # key arrives only through an inherited descriptor; its path is never
+            # placed in the child environment or command line. The child still
+            # enforces mode 0600 on the descriptor target before using the key.
+            env={**d.code.git_env(),"PYTHONDONTWRITEBYTECODE":"1","CUDA_VISIBLE_DEVICES":"","OMP_NUM_THREADS":"1","MKL_NUM_THREADS":"1"}
+            if key_fd is not None:
+                env[d.REVIEW_KEY_FD_ENV]=str(key_fd)
+                if isinstance(material,dict) and material.get("algorithm"):
+                    env[d.REVIEW_KEY_ALGORITHM_ENV]=str(material["algorithm"])
+            start=time.monotonic();proc=None;reason="child_exit"
+            try:
+                pub("observing",source_commit=baseline,reserved_seconds=ledger["reserved_seconds"],child_observed=False)
+                try:
+                    proc=subprocess.Popen(cmd,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                                          env=env,start_new_session=True,pass_fds=(key_fd,) if key_fd is not None else ())
+                finally:
+                    if key_fd is not None:
+                        os.close(key_fd);key_fd=None
+                deadline=start+a["session_seconds"]+10
+                while proc.poll() is None:
+                    if not authorized(path,a,state):reason="authorization_or_pause";terminate(proc);break
+                    if time.monotonic()>=deadline:reason="deadline";terminate(proc);break
+                    if usage(state)>MAX_STATE:reason="storage_budget";terminate(proc);break
+                    pub("session_running",source_commit=baseline,reserved_seconds=ledger["reserved_seconds"],child_observed=True,
+                        elapsed_seconds=int(time.monotonic()-start))
+                    time.sleep(2)
+                rc=proc.wait(timeout=5)
+                phase,summary=session_outcome(state,ledger,rc,reason,key_path=key_path,public_key_path=public_key_path)
+                blocking=summary.pop("blocking_reason",None)
+                pub(phase,reason=blocking or reason,source_commit=baseline,exit_code=rc,elapsed_seconds=round(time.monotonic()-start,3),child_observed=False,**summary)
+                return 0 if phase in ("completed","paused","awaiting_review") else 2
+            finally:
+                if proc is not None:terminate(proc)
         finally:
-            if proc is not None:terminate(proc)
+            if key_fd is not None:
+                try:os.close(key_fd)
+                except OSError:pass
 
 def stopped(*_):
     global STOP

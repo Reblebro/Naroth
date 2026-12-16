@@ -312,12 +312,49 @@ def resolve_signing_policy(root,require_signed=False,allow_unsigned=False):
 def _permission_check_applies():
     return os.name=='posix'
 
+def _inherited_fd_number(key_path):
+    try:text=os.fspath(key_path)
+    except (TypeError,ValueError):return None
+    if not isinstance(text,str):return None
+    for prefix in ('/proc/self/fd/','/dev/fd/'):
+        if text.startswith(prefix) and text[len(prefix):].isdigit():
+            return int(text[len(prefix):])
+    return None
+
+def _read_key_bytes_and_mode(key_path,limit=None):
+    """Read a private key from a normal file or an inherited descriptor path.
+    Inherited descriptor paths are opened again and fstat-checked as regular files;
+    the descriptor target must still carry mode 0600 when permissions are enforced.
+    """
+    path=Path(key_path)
+    if _inherited_fd_number(key_path) is not None:
+        handle=None
+        try:
+            handle=os.open(path,os.O_RDONLY)
+            info=os.fstat(handle)
+            if not stat.S_ISREG(info.st_mode):raise ValueError('signing key unreadable')
+            chunks=[];total=0
+            while True:
+                chunk=os.read(handle,4096)
+                if not chunk:break
+                total+=len(chunk)
+                if limit is not None and total>limit:raise ValueError('signing key unreadable')
+                chunks.append(chunk)
+            return b''.join(chunks),info.st_mode
+        except OSError as exc:
+            raise ValueError('signing key unreadable') from exc
+        finally:
+            if handle is not None:
+                try:os.close(handle)
+                except OSError:pass
+    if path.is_symlink() or not path.is_file():raise ValueError('signing key unreadable')
+    key=path.read_bytes()
+    if limit is not None and len(key)>limit:raise ValueError('signing key unreadable')
+    return key,path.stat().st_mode
+
 def _read_key_result(key_path):
     try:
-        path=Path(key_path)
-        if path.is_symlink() or not path.is_file():
-            raise ValueError('signing key unreadable')
-        key=path.read_bytes()
+        key,mode=_read_key_bytes_and_mode(key_path)
     except (OSError,ValueError):
         return dict(ok=False,status='unreadable',permission_status='unreadable',
                     reason='signing key unreadable',permission_reason='signing key unreadable')
@@ -327,11 +364,6 @@ def _read_key_result(key_path):
     if not _permission_check_applies():
         return dict(ok=True,status='ok',key=key,permission_status='not_applicable',
                     permission_reason='key permission check does not apply on this platform')
-    try:
-        mode=path.stat().st_mode
-    except OSError:
-        return dict(ok=False,status='unreadable',permission_status='unreadable',
-                    reason='signing key unreadable',permission_reason='signing key unreadable')
     group_open=bool(mode & (stat.S_IRGRP | stat.S_IWGRP))
     other_open=bool(mode & (stat.S_IROTH | stat.S_IWOTH))
     if group_open or other_open:
@@ -394,15 +426,14 @@ def read_key_material(key_path=None,public_key_path=None,for_signing=False):
     if key_path is None:
         return dict(ok=True,status='no_key',reason=None,algorithm=None,key_id=None,kind=None,
                     public=None,seed=None,key=None,permission_status=None,permission_reason=None,source=None)
+    fd_key=_inherited_fd_number(key_path) is not None
     try:
-        path=Path(key_path)
-        if path.is_symlink() or not path.is_file():
-            raise ValueError('signing key unreadable')
-        peek=path.read_bytes()
-        if not peek or len(peek)>4096:
+        peek,_=_read_key_bytes_and_mode(key_path,limit=4096)
+        if not peek:
             raise ValueError('signing key unreadable')
     except (OSError,ValueError):
         return _key_read_error('signing key unreadable')
+    source=None if fd_key else str(Path(key_path))
     private_pem=peek.startswith(ed25519.PRIVATE_PEM_HEADER)
     if peek.startswith(ed25519.PRIVATE_PREFIX) or private_pem:
         loaded=_read_key_result(key_path)
@@ -416,17 +447,17 @@ def read_key_material(key_path=None,public_key_path=None,for_signing=False):
             return _key_read_error('malformed Ed25519 private key',permission_status=permission_status,
                                    permission_reason=permission_reason)
         public=ed25519.public_from_seed(seed)
-        if for_signing:
+        if for_signing and not fd_key:
             try:
                 ed25519.write_public_key_beside(key_path,public,pem=private_pem)
-            except (OSError,ValueError) as exc:
+            except (OSError,ValueError):
                 return _key_read_error('cannot write public key beside private key',
                                        status='invalid',permission_status=permission_status,
                                        permission_reason=permission_reason)
         return dict(ok=True,status='ok',algorithm=SIGNATURE_ALGORITHM_ED25519,
                     key_id=key_id_for(SIGNATURE_ALGORITHM_ED25519,public),kind='ed25519_private',
                     public=public,seed=seed,key=None,permission_status=permission_status,
-                    permission_reason=permission_reason,source=str(path))
+                    permission_reason=permission_reason,source=source)
     if peek.startswith(ed25519.PUBLIC_PREFIX) or peek.startswith(ed25519.PUBLIC_PEM_HEADER):
         try:
             public=ed25519.decode_public(peek)
@@ -435,16 +466,22 @@ def read_key_material(key_path=None,public_key_path=None,for_signing=False):
         if for_signing:
             return _key_read_error('signing requires a private key',status='invalid',
                                    permission_status='not_applicable',permission_reason=None)
-        return _public_material(public,source=str(path))
+        return _public_material(public,source=source)
     loaded=_read_key_result(key_path)
     permission_status=loaded['permission_status']; permission_reason=loaded['permission_reason']
     if not loaded['ok']:
         return _key_read_error(loaded['reason'],status=loaded['status'],
                                permission_status=permission_status,permission_reason=permission_reason)
     raw=loaded['key']
+    if fd_key and len(raw)==32 and os.environ.get('NAROTH_REVIEW_KEY_ALGORITHM')=='ed25519':
+        public=ed25519.public_from_seed(raw)
+        return dict(ok=True,status='ok',algorithm=SIGNATURE_ALGORITHM_ED25519,
+                    key_id=key_id_for(SIGNATURE_ALGORITHM_ED25519,public),kind='ed25519_private',
+                    public=public,seed=raw,key=None,permission_status=permission_status,
+                    permission_reason=permission_reason,source=None)
     # Accept a raw 32-byte Ed25519 seed only when a matching public sidecar exists,
     # so older raw HMAC keys of the same length keep their HMAC behavior.
-    if len(raw)==32:
+    if len(raw)==32 and not fd_key:
         sidecar=ed25519.public_key_path(key_path)
         if sidecar.is_file() and not sidecar.is_symlink():
             try:
@@ -456,18 +493,18 @@ def read_key_material(key_path=None,public_key_path=None,for_signing=False):
                     try:
                         side_pem=sidecar.read_bytes().startswith(ed25519.PUBLIC_PEM_HEADER)
                         ed25519.write_public_key_beside(key_path,public,pem=side_pem)
-                    except (OSError,ValueError) as exc:
-                        return _key_read_error('cannot write public key beside private key: '+str(exc),
+                    except (OSError,ValueError):
+                        return _key_read_error('cannot write public key beside private key',
                                                status='invalid',permission_status=permission_status,
                                                permission_reason=permission_reason)
                 return dict(ok=True,status='ok',algorithm=SIGNATURE_ALGORITHM_ED25519,
                             key_id=key_id_for(SIGNATURE_ALGORITHM_ED25519,public),kind='ed25519_private',
                             public=public,seed=raw,key=None,permission_status=permission_status,
-                            permission_reason=permission_reason,source=str(path))
+                            permission_reason=permission_reason,source=source)
     return dict(ok=True,status='ok',algorithm=SIGNATURE_ALGORITHM_HMAC,
                 key_id=key_id_for(SIGNATURE_ALGORITHM_HMAC,raw),kind='hmac',public=None,
                 seed=None,key=raw,permission_status=permission_status,
-                permission_reason=permission_reason,source=str(path))
+                permission_reason=permission_reason,source=source)
 
 def sign_payload(material,payload):
     algorithm=material['algorithm']

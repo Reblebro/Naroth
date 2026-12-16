@@ -33,11 +33,21 @@ LOCAL_ISOLATION_NOTICE="isolation is local_subprocess and is weaker than a conta
 LOCAL_MEMORY_BYTES=512*1024*1024
 LOCAL_PIDS_LIMIT=64
 LOCAL_FSIZE_BYTES=1024*1024
-REVIEW_KEY_PATH_ENV="NAROTH_REVIEW_KEY_PATH"
+REVIEW_KEY_FD_ENV="NAROTH_REVIEW_KEY_FD"
+REVIEW_KEY_ALGORITHM_ENV="NAROTH_REVIEW_KEY_ALGORITHM"
+
+# The legacy path environment variable is never accepted from the supervisor.
+# The signing key arrives only through an inherited descriptor, which the child
+# addresses as /proc/self/fd/<n>; the path is deliberately removed from the environment.
+def take_inherited_review_key():
+    os.environ.pop("NAROTH_REVIEW_KEY_PATH",None)
+    value=os.environ.pop(REVIEW_KEY_FD_ENV,None)
+    if isinstance(value,str) and value.isdigit():
+        return "/proc/self/fd/"+str(int(value))
+    return None
 
 def take_inherited_review_key_path():
-    value=os.environ.pop(REVIEW_KEY_PATH_ENV,None)
-    return value if isinstance(value,str) and value else None
+    return take_inherited_review_key()
 
 def resolve_local_runner(local_runner=False,isolation=None):
     if isolation is not None:
@@ -292,25 +302,48 @@ def local_sandbox(root,checks,suite,timeout=TEST_TIMEOUT,enabled=False):
     if suite not in SUITES:raise ValueError("unknown approved test")
     return _local_sandbox(root,checks,suite,timeout)
 
+def container_command(root,checks,suite,image,name):
+    """Build the hardened container command for one probe.
+    The image has Python only; the root is read-only, networking is disabled and
+    only the derived work view and selected checks directories are mounted in.
+    /tmp is a small tmpfs and is the only writable location exposed to the probe.
+    """
+    if suite not in SUITES:raise ValueError("unknown approved test")
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}",image):raise ValueError("image must be digest-bound")
+    root=source_dir(root);checks=checks.resolve(strict=True)
+    if not checks.is_dir():raise ValueError("checks directory missing")
+    if any("," in str(p) for p in (root,checks)):raise ValueError("unsupported mount path")
+    return ["docker","run","--rm","--pull","never","--name",name,"--network","none","--read-only",
+            "--cap-drop","ALL","--security-opt","no-new-privileges","--pids-limit","64","--memory","512m",
+            "--log-driver","none","--ulimit","nofile=128:128","--ulimit","core=0:0",
+            "--memory-swap","512m","--cpus","1","--user","65534:65534","--ipc","none",
+            "--tmpfs","/tmp:rw,noexec,nosuid,nodev,size=32m",
+            "--mount",f"type=bind,source={root},target=/work,readonly",
+            "--mount",f"type=bind,source={checks},target=/checks,readonly",
+            "--workdir","/work","--env","PYTHONDONTWRITEBYTECODE=1","--env","HOME=/tmp","--env","TMPDIR=/tmp",
+            image,"timeout","-k","2s","48s","python","-I","-B","/checks/probe.py",suite]
+
+def docker_preflight(runner=None):
+    """Detect a usable Docker daemon and pinned image without pulling or building.
+    A missing CLI, an unreachable daemon or a missing image all report a clear
+    fallback reason so the supervisor can choose the labelled local runner.
+    """
+    try:
+        image=image_id(runner=runner)
+    except FileNotFoundError:
+        return dict(available=False,image=None,reason="Docker CLI not found; Docker container isolation unavailable")
+    except (OSError,ValueError,subprocess.SubprocessError):
+        return dict(available=False,image=None,reason="Docker daemon did not answer or sandbox image unavailable; Docker container isolation unavailable")
+    return dict(available=True,image=image,reason=None)
+
 def sandbox(root,checks,suite,image,timeout=TEST_TIMEOUT,runner=None,local_runner=False,isolation=None,local_subprocess=None):
     if suite not in SUITES:raise ValueError("unknown approved test")
     if local_subprocess is not None:local_runner=local_subprocess
     local=resolve_local_runner(local_runner,isolation)
     if local:return _local_sandbox(root,checks,suite,timeout)
-    if not re.fullmatch(r"sha256:[0-9a-f]{64}",image):raise ValueError("image must be digest-bound")
     run=CONTAINER_RUNNER if runner is None else runner
-    root=source_dir(root);checks=checks.resolve(strict=True)
-    if any("," in str(p) for p in (root,checks)):raise ValueError("unsupported mount path")
     name="seth-exp-"+uuid.uuid4().hex
-    cmd=["docker","run","--rm","--pull","never","--name",name,"--network","none","--read-only",
-         "--cap-drop","ALL","--security-opt","no-new-privileges","--pids-limit","64","--memory","512m",
-         "--log-driver","none","--ulimit","nofile=128:128","--ulimit","core=0:0",
-         "--memory-swap","512m","--cpus","1","--user","65534:65534","--ipc","none",
-         "--tmpfs","/tmp:rw,noexec,nosuid,nodev,size=32m",
-         "--mount",f"type=bind,source={root},target=/work,readonly",
-         "--mount",f"type=bind,source={checks},target=/checks,readonly",
-         "--workdir","/work","--env","PYTHONDONTWRITEBYTECODE=1","--env","HOME=/tmp",
-         image,"timeout","-k","2s","48s","python","-I","-B","/checks/probe.py",suite]
+    cmd=container_command(root,checks,suite,image,name)
     started=time.monotonic()
     import resource
     def limits():resource.setrlimit(resource.RLIMIT_FSIZE,(1024*1024,1024*1024))
