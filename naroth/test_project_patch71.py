@@ -468,6 +468,58 @@ class PatchTests(unittest.TestCase):
         self.assertFalse(out['apply_allowed'])
         self.assertTrue(out['recovery_needed'])
         self.assertEqual(before,self.snapshot_tree(self.root))
+    def test_apply_and_rollback_refuse_stale_receipt(self):
+        files,spec=self.setup();r=p.plan(self.root,files,spec)
+        bundle=self.root/'bundle.json';bundle.write_text(json.dumps(r))
+        receipt=self.root/'receipt.json';p.save_review_receipt(self.root,r,receipt)
+        (self.root/'app.py').write_text('pass\n')
+        before=self.snapshot_tree(self.root)
+        for command in ('apply','rollback'):
+            refused=self.cli(command,str(self.root),str(bundle),str(receipt))
+            self.assertEqual(refused.returncode,1)
+            out=json.loads(refused.stdout)
+            self.assertEqual(out['status'],'refused')
+            self.assertIn('stale receipt file hashes',out['error'])
+            self.assertEqual(before,self.snapshot_tree(self.root))
+    def test_apply_and_rollback_refuse_pending_journal(self):
+        files,spec=self.setup();r=p.plan(self.root,files,spec)
+        bundle=self.root/'bundle.json';bundle.write_text(json.dumps(r))
+        receipt=self.root/'receipt.json';p.save_review_receipt(self.root,r,receipt)
+        def crash_before(path,data):
+            raise Crash('crash')
+        with patch.object(p,'_replace_file',side_effect=crash_before):
+            with self.assertRaises(Crash): p.apply_receipt_transaction(self.root,r,receipt)
+        before=self.snapshot_tree(self.root)
+        with self.assertRaisesRegex(ValueError,'refusing apply: recovery needed.*run recover'):
+            p.apply_receipt_transaction(self.root,r,receipt)
+        with self.assertRaisesRegex(ValueError,'refusing rollback: recovery needed.*run recover'):
+            p.rollback_transaction(self.root,r,receipt)
+        self.assertEqual(before,self.snapshot_tree(self.root))
+        for command in ('apply','rollback'):
+            refused=self.cli(command,str(self.root),str(bundle),str(receipt))
+            self.assertEqual(refused.returncode,1)
+            out=json.loads(refused.stdout)
+            self.assertEqual(out['status'],'recovery_needed')
+            self.assertIn('recover',json.dumps(out))
+            self.assertEqual(before,self.snapshot_tree(self.root))
+    def test_apply_and_rollback_refuse_missing_receipt(self):
+        files,spec=self.setup();r=p.plan(self.root,files,spec)
+        bundle=self.root/'bundle.json';bundle.write_text(json.dumps(r))
+        receipt=self.root/'missing-receipt.json'
+        before=self.snapshot_tree(self.root)
+        with self.assertRaisesRegex(ValueError,'refusing apply: review receipt missing'):
+            p.apply_receipt_transaction(self.root,r,receipt)
+        with self.assertRaisesRegex(ValueError,'refusing rollback: review receipt missing'):
+            p.rollback_transaction(self.root,r,receipt)
+        self.assertFalse(receipt.exists())
+        self.assertEqual(before,self.snapshot_tree(self.root))
+        for command in ('apply','rollback'):
+            refused=self.cli(command,str(self.root),str(bundle),str(receipt))
+            self.assertEqual(refused.returncode,1)
+            out=json.loads(refused.stdout)
+            self.assertEqual(out['status'],'refused')
+            self.assertIn('review receipt missing',out['error'])
+            self.assertEqual(before,self.snapshot_tree(self.root))
     def cli(self,*args):
         return subprocess.run([sys.executable,'-B',str(Path(p.__file__)),*args],capture_output=True,text=True)
     def test_cli_receipt_and_apply_are_separate(self):
@@ -523,11 +575,12 @@ class PatchTests(unittest.TestCase):
         orig={f:(self.root/f).read_bytes() for f in ('a.py','b.py')}
         r=p.plan(self.root,['a.py','b.py'],{'a.py:total':self.cases(),'b.py:total':self.cases()})
         receipt_path=self.root/'receipt.json';p.save_review_receipt(self.root,r,receipt_path)
-        with self.assertRaisesRegex(ValueError,'refusing rollback: apply_ready'):
-            p.rollback_transaction(self.root,r)
+        with self.assertRaisesRegex(ValueError,'refusing rollback: receipt authorizes apply_ready, not rollback_ready'):
+            p.rollback_transaction(self.root,r,receipt_path)
         self.assertEqual(orig,{f:(self.root/f).read_bytes() for f in ('a.py','b.py')})
         p.apply_receipt_transaction(self.root,r,receipt_path)
-        result=p.rollback_transaction(self.root,r)
+        p.save_review_receipt(self.root,r,receipt_path)
+        result=p.rollback_transaction(self.root,r,receipt_path)
         self.assertEqual((result['status'],result['live_edits']),('rolled_back',2))
         self.assertEqual(orig,{f:(self.root/f).read_bytes() for f in ('a.py','b.py')})
         self.assertTrue(p.current(self.root,r))
@@ -538,6 +591,7 @@ class PatchTests(unittest.TestCase):
         r=p.plan(self.root,['a.py','b.py'],{'a.py:total':self.cases(),'b.py:total':self.cases()})
         receipt_path=self.root/'receipt.json';p.save_review_receipt(self.root,r,receipt_path)
         p.apply_receipt_transaction(self.root,r,receipt_path)
+        p.save_review_receipt(self.root,r,receipt_path)
         candidate={f:(self.root/f).read_bytes() for f in ('a.py','b.py')}
         real=p._replace_file; calls=[]
         def fail(path,data):
@@ -546,7 +600,7 @@ class PatchTests(unittest.TestCase):
             return real(path,data)
         with patch.object(p,'_replace_file',side_effect=fail):
             with self.assertRaises(OSError):
-                p.rollback_transaction(self.root,r)
+                p.rollback_transaction(self.root,r,receipt_path)
         self.assertEqual(candidate,{f:(self.root/f).read_bytes() for f in ('a.py','b.py')})
         self.assertEqual(p.review(self.root,r)['status'],'rollback_ready')
     def test_cli_rollback_restores_base(self):
@@ -556,7 +610,11 @@ class PatchTests(unittest.TestCase):
         orig={f:(self.root/f).read_bytes() for f in files}
         self.assertEqual(self.cli('receipt',str(self.root),str(bundle),str(receipt)).returncode,0)
         self.assertEqual(self.cli('apply',str(self.root),str(bundle),str(receipt)).returncode,0)
-        rolled=self.cli('rollback',str(self.root),str(bundle))
+        rollback_receipt=self.root/'rollback-receipt.json'
+        made=self.cli('receipt',str(self.root),str(bundle),str(rollback_receipt))
+        self.assertEqual(made.returncode,0,made.stdout+made.stderr)
+        self.assertEqual(json.loads(made.stdout)['verdict'],'rollback_ready')
+        rolled=self.cli('rollback',str(self.root),str(bundle),str(rollback_receipt))
         self.assertEqual(rolled.returncode,0,rolled.stdout+rolled.stderr)
         self.assertEqual(json.loads(rolled.stdout)['status'],'rolled_back')
         self.assertEqual(orig,{f:(self.root/f).read_bytes() for f in files})
@@ -692,11 +750,12 @@ class PatchTests(unittest.TestCase):
                 root,r,receipt=self.two_file_fixture(root)
                 base={n:(root/n).read_bytes() for n in ('a.py','b.py')}
                 p.apply_receipt_transaction(root,r,receipt)
+                p.save_review_receipt(root,r,receipt)
                 candidate={n:(root/n).read_bytes() for n in ('a.py','b.py')}
                 real=p._replace_file
                 if stage=='after_all_writes':
                     with patch.object(p,'_remove_journal',side_effect=Crash('crash')):
-                        with self.assertRaises(Crash): p.rollback_transaction(root,r)
+                        with self.assertRaises(Crash): p.rollback_transaction(root,r,receipt)
                 else:
                     calls=[]
                     def crash_after(path,data):
@@ -704,13 +763,13 @@ class PatchTests(unittest.TestCase):
                         if stage=='before_first_write' or len(calls)==2: raise Crash('crash')
                         return real(path,data)
                     with patch.object(p,'_replace_file',side_effect=crash_after):
-                        with self.assertRaises(Crash): p.rollback_transaction(root,r)
+                        with self.assertRaises(Crash): p.rollback_transaction(root,r,receipt)
                 self.assertTrue(p.journal_path(root).is_file())
                 result=p.recover_transaction(root)
                 self.assertEqual((result['status'],result['direction']),('recovered','rollback'))
                 self.assertEqual(candidate,{n:(root/n).read_bytes() for n in ('a.py','b.py')})
                 self.assertEqual(p.review(root,r)['status'],'rollback_ready')
-                p.rollback_transaction(root,r)
+                p.rollback_transaction(root,r,receipt)
                 self.assertEqual(base,{n:(root/n).read_bytes() for n in ('a.py','b.py')})
     def test_recovery_refuses_unmatched_or_invalid_journal(self):
         root=Path(tempfile.mkdtemp(dir=self.root))
@@ -752,7 +811,7 @@ class PatchTests(unittest.TestCase):
         mixed={n:(root/n).read_bytes() for n in ('a.py','b.py')}
         for args in (('apply',str(root),str(bundle),str(receipt)),
                      ('review',str(root),str(bundle)),
-                     ('rollback',str(root),str(bundle))):
+                     ('rollback',str(root),str(bundle),str(receipt))):
             refused=self.cli(*args)
             self.assertEqual(refused.returncode,1,args)
             self.assertEqual(json.loads(refused.stdout)['status'],'recovery_needed',args)

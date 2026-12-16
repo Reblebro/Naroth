@@ -576,7 +576,7 @@ def recover_transaction(root):
 def _write_transaction(root,bundle,patch,reverse=False):
     journal=journal_path(root)
     if journal.exists() or journal.is_symlink():
-        raise ValueError('transaction recovery needed')
+        raise ValueError('transaction recovery needed; run recover first')
     try:
         _,patch_sha,revisions,paths,expected=bundle_parts(root,bundle)
         if sha(patch.encode('utf-8'))!=patch_sha: raise ValueError('patch digest')
@@ -616,12 +616,24 @@ def _write_transaction(root,bundle,patch,reverse=False):
     return dict(status='rolled_back' if reverse else 'applied',patch_sha256=patch_sha,
                 files={rel:target[rel] for rel in sorted(expected)},live_edits=len(expected))
 
+def _summary_refusal(summary,action):
+    reason=summary[action+'_blocking_reason'] or summary.get('blocking_reason') or 'review summary blocked'
+    if summary['recovery_needed']:
+        reason+='; run recover first'
+    return 'refusing '+action+': '+reason
+
 def apply_receipt_transaction(root,bundle,receipt_path):
-    """Apply through a receipt gate and atomically restore all files on failure."""
+    """Apply only when the summary allows apply, then enforce receipt and transaction checks."""
+    summary=review_summary(root,bundle,receipt_path)
+    if not summary['apply_allowed']:
+        raise ValueError(_summary_refusal(summary,'apply'))
     return apply_with_receipt(root,bundle,receipt_path,lambda patch:_write_transaction(root,bundle,patch))
 
-def rollback_transaction(root,bundle):
-    """Restore an applied patch only when review returns rollback_ready."""
+def rollback_transaction(root,bundle,receipt_path):
+    """Rollback only when the summary allows rollback, then enforce review and transaction checks."""
+    summary=review_summary(root,bundle,receipt_path)
+    if not summary['rollback_allowed']:
+        raise ValueError(_summary_refusal(summary,'rollback'))
     state=review(root,bundle)
     if state['status']!='rollback_ready':
         raise ValueError('refusing rollback: '+state['status'])
@@ -635,7 +647,7 @@ def main():
     c=subs.add_parser('review');c.add_argument('root');c.add_argument('bundle')
     d=subs.add_parser('receipt');d.add_argument('root');d.add_argument('bundle');d.add_argument('receipt')
     e=subs.add_parser('apply');e.add_argument('root');e.add_argument('bundle');e.add_argument('receipt')
-    f=subs.add_parser('rollback');f.add_argument('root');f.add_argument('bundle')
+    f=subs.add_parser('rollback');f.add_argument('root');f.add_argument('bundle');f.add_argument('receipt')
     g=subs.add_parser('recover');g.add_argument('root')
     h=subs.add_parser('journal-status');h.add_argument('root')
     i=subs.add_parser('receipt-status');i.add_argument('root');i.add_argument('bundle');i.add_argument('receipt')
@@ -644,7 +656,8 @@ def main():
     if args.command not in ('recover','journal-status','receipt-status','review-summary'):
         state=recovery_status(args.root)
         if state['recovery_needed']:
-            print(json.dumps({'status':'recovery_needed','journal':state['status'],'live_edits':0},indent=2))
+            print(json.dumps({'status':'recovery_needed','journal':state['status'],
+                              'recover':'run recover on this root first','live_edits':0},indent=2))
             return 1
     def load(path,limit):
         with open(path,'rb') as f: raw=f.read(limit+1)
@@ -672,7 +685,7 @@ def main():
         print(json.dumps(result,indent=2)); return 0
     if args.command=='rollback':
         try:
-            result=rollback_transaction(args.root,load(args.bundle,2*1024*1024))
+            result=rollback_transaction(args.root,load(args.bundle,2*1024*1024),args.receipt)
         except (OSError,ValueError,KeyError,TypeError) as exc:
             print(json.dumps({'status':'refused','error':str(exc)})); return 1
         print(json.dumps(result,indent=2)); return 0
