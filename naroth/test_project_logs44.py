@@ -57,6 +57,38 @@ class ProjectLogsTests(unittest.TestCase):
             with self.subTest(body=body):
                 self.assertEqual(pl.classify("", body, ""), expected)
 
+    def test_python_builtin_error_names(self):
+        cases = [
+            ("ValueError: diagnostic failure", "exception"),
+            ("TypeError: diagnostic failure", "exception"),
+            ("OSError: diagnostic failure", "exception"),
+            ("RecursionError: diagnostic failure", "exception"),
+            ("KeyError: diagnostic failure", "exception"),
+            ("TypeErrorish: not a class", None),
+            ("ordinary Error budget", None),
+            ("ordinary error: report", None),
+        ]
+        for body, expected in cases:
+            with self.subTest(body=body):
+                self.assertEqual(pl.classify("", body, ""), expected)
+
+    def test_panic_boundary_and_punctuation(self):
+        cases = [
+            ("panic: initialization failed", "panic_or_abort"),
+            ("panic!", "panic_or_abort"),
+            ("panicked: failure", "panic_or_abort"),
+            ("thread 'main' panicked at src/lib.rs:2", "panic_or_abort"),
+            ("fatal error: failed", "panic_or_abort"),
+            ("abort message: details", "panic_or_abort"),
+            ("aborted (core dumped)", "panic_or_abort"),
+            ("companic: initialization failed", None),
+            ("panic!extra", None),
+            ("fatal errorless initialization", None),
+        ]
+        for body, expected in cases:
+            with self.subTest(body=body):
+                self.assertEqual(pl.classify("", body, ""), expected)
+
     def test_comparison_counts(self):
         a = self.write('a.log','error: one\nerror: one\nerror: two\nwarning: same\nerror: grew\n')
         b = self.write('b.log','error: one\nerror: three\nwarning: same\nerror: grew\nerror: grew\n')
