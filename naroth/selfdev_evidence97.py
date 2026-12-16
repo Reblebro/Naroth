@@ -20,11 +20,12 @@ OID_RE=re.compile(r"[0-9a-f]{40,64}")
 SHA_RE=re.compile(r"[0-9a-f]{64}")
 RECORD_TYPES=("session","rollback")
 SIGNATURE_ALGORITHM="hmac-sha256"
+ED25519_ALGORITHM="ed25519"
 UNKEYED_NOTICE="evidence chain is unkeyed (no review key supplied)"
 
 def bundle_sha256(bundle):
     if type(bundle) is not dict:raise ValueError("malformed evidence bundle")
-    body={k:v for k,v in bundle.items() if k not in ("bundle_sha256","signature_algorithm","signature")}
+    body={k:v for k,v in bundle.items() if k not in ("bundle_sha256","signature_algorithm","signature","key_id")}
     return d.digest(d.canonical(body).encode("utf-8"))
 
 def _read_key(key_path):
@@ -32,6 +33,25 @@ def _read_key(key_path):
     result=patch._read_key_result(key_path)
     if not result["ok"]:raise ValueError(result["reason"])
     return result["key"]
+
+def _material_from_key(key,for_signing=False):
+    if isinstance(key,dict):
+        if key.get("ok") is False:raise ValueError(key.get("reason") or "signing key unreadable")
+        if key.get("algorithm") not in patch.SIGNATURE_ALGORITHMS:
+            raise ValueError("signing key unreadable")
+        return key
+    if isinstance(key,(bytes,bytearray)):
+        raw=bytes(key)
+        if not raw:raise ValueError("signing key unreadable")
+        return dict(ok=True,status="ok",algorithm=patch.SIGNATURE_ALGORITHM_HMAC,
+                    key_id=patch.key_id_for(patch.SIGNATURE_ALGORITHM_HMAC,raw),kind="hmac",
+                    public=None,seed=None,key=raw,permission_status=None,
+                    permission_reason=None,source=None)
+    if isinstance(key,(str,Path)):
+        loaded=patch.read_key_material(key_path=key,for_signing=for_signing)
+        if not loaded["ok"]:raise ValueError(loaded["reason"])
+        return loaded
+    raise ValueError("signing key unreadable")
 
 def signature_payload(bundle):
     body={k:v for k,v in bundle.items() if k not in ("signature_algorithm","signature")}
@@ -42,21 +62,45 @@ def signature_payload(bundle):
     return ("seth-development-evidence-signature-v1\0"+content+"\0"+d.canonical(previous)).encode("utf-8")
 
 def sign_record(bundle,key):
-    if not key:raise ValueError("signing key unreadable")
-    bundle["signature_algorithm"]=SIGNATURE_ALGORITHM
-    bundle["signature"]=hmac.new(key,signature_payload(bundle),hashlib.sha256).hexdigest()
+    material=_material_from_key(key,for_signing=True)
+    if not material.get("key") and not material.get("seed"):
+        raise ValueError("signing key unreadable")
+    algorithm=material["algorithm"]
+    if algorithm==ED25519_ALGORITHM and material.get("seed") is None:
+        raise ValueError("signing requires a private key")
+    key_id=material.get("key_id") or patch.key_id_for(
+        algorithm,material.get("public") if algorithm==ED25519_ALGORITHM else material.get("key"))
+    bundle.pop("signature",None)
+    bundle["signature_algorithm"]=algorithm
+    bundle["key_id"]=key_id
+    bundle["signature"]=patch.sign_payload(material,signature_payload(bundle))
     return bundle
 
 def verify_record_signature(bundle,key):
     if "signature_algorithm" not in bundle and "signature" not in bundle:
         return "evidence record signature missing"
-    if (bundle.get("signature_algorithm")!=SIGNATURE_ALGORITHM
-        or type(bundle.get("signature")) is not str or not SHA_RE.fullmatch(bundle["signature"])):
+    if "signature_algorithm" not in bundle or "signature" not in bundle:
         return "evidence record signature malformed"
-    expected=hmac.new(key,signature_payload(bundle),hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected,bundle["signature"]):
+    algorithm=bundle.get("signature_algorithm")
+    if (type(algorithm) is not str or algorithm not in patch.SIGNATURE_ALGORITHMS
+        or type(bundle.get("signature")) is not str
+        or not re.fullmatch(r"[0-9a-f]{%d}"%patch.SIGNATURE_HEX_LENGTH[algorithm],bundle["signature"])):
+        return "evidence record signature malformed"
+    if "key_id" in bundle:
+        key_id=bundle.get("key_id")
+        if type(key_id) is not str or not SHA_RE.fullmatch(key_id):
+            return "evidence record signature malformed"
+    elif algorithm==ED25519_ALGORITHM:
+        return "evidence record signature malformed"
+    try:material=_material_from_key(key,for_signing=False)
+    except ValueError:
         return "evidence record signature mismatch"
-    return None
+    check=patch.verify_payload(material,algorithm,bundle.get("key_id"),bundle["signature"],
+                               signature_payload(bundle))
+    if check is None:return None
+    if check in ("mismatch","key_mismatch","algorithm_mismatch","key_required"):
+        return "evidence record signature mismatch"
+    return "evidence record signature malformed"
 
 def clip(value,limit=400):
     text=value if isinstance(value,str) else str(value)
@@ -248,7 +292,7 @@ def _validated_ref(bundle):
                 bundle_sha256=bundle["bundle_sha256"],chain_index=bundle["chain_index"],
                 signed="signature" in bundle)
 
-def _previous_ref(evidence_dir,key_path=None):
+def _previous_ref(evidence_dir,key_path=None,public_key_path=None):
     evidence_dir=Path(evidence_dir)
     head_path=evidence_dir/HEAD_NAME
     if head_path.exists() or head_path.is_symlink():
@@ -271,7 +315,7 @@ def _previous_ref(evidence_dir,key_path=None):
             raise ValueError("existing evidence chain invalid: head mismatch")
         try:_validate(bundle)
         except ValueError as exc:raise ValueError("existing evidence chain invalid: "+str(exc)) from exc
-        result=verify_bundle(path,key_path=key_path)
+        result=verify_bundle(path,key_path=key_path,public_key_path=public_key_path)
         if not result["valid"]:
             raise ValueError("existing evidence chain invalid: "+str(result.get("error")))
         return _validated_ref(bundle)
@@ -287,7 +331,7 @@ def _previous_ref(evidence_dir,key_path=None):
         candidates.append(bundle)
     if not candidates:return None
     latest=max(candidates,key=lambda b:b["chain_index"])
-    result=verify_bundle(evidence_dir/(_record_id(latest)+".json"),key_path=key_path)
+    result=verify_bundle(evidence_dir/(_record_id(latest)+".json"),key_path=key_path,public_key_path=public_key_path)
     if not result["valid"]:
         raise ValueError("existing evidence chain invalid: "+str(result.get("error")))
     return _validated_ref(latest)
@@ -297,16 +341,21 @@ def write_bundle(state,report,folder=None,key_path=None,require_signed=False):
     if not require_signed and state_policy_requires_signed(state):require_signed=True
     if require_signed and key_path is None:
         raise ValueError("evidence signing policy requires signed records but no review key was provided")
-    key=_read_key(key_path)
+    material=None
+    if key_path is not None:
+        material=patch.read_key_material(key_path=key_path,for_signing=True)
+        if not material["ok"]:raise ValueError(material["reason"])
+        if material["algorithm"]==ED25519_ALGORITHM and material.get("seed") is None:
+            raise ValueError("signing requires a private key")
     ident=report.get("id") if isinstance(report,dict) else None
     if type(ident) is not str or not SESSION_RE.fullmatch(ident):raise ValueError("invalid session id")
     target=evidence_dir/(ident+".json")
     if target.exists() or target.is_symlink():raise ValueError("evidence bundle already exists")
     previous=_previous_ref(evidence_dir,key_path=key_path)
-    if key is None and previous and previous.get("signed"):
+    if material is None and previous and previous.get("signed"):
         raise ValueError("existing evidence chain is signed; review key required")
     bundle=build_bundle(report,folder,previous)
-    if key is not None:sign_record(bundle,key)
+    if material is not None:sign_record(bundle,material)
     d.atomic(target,bundle)
     head=dict(format=HEAD_FORMAT,record_id=ident,session_id=ident,
               bundle_sha256=bundle["bundle_sha256"],chain_index=bundle["chain_index"],
@@ -314,12 +363,13 @@ def write_bundle(state,report,folder=None,key_path=None,require_signed=False):
     d.atomic(evidence_dir/HEAD_NAME,head)
     return dict(file=target.name,record_id=ident,bundle_sha256=bundle["bundle_sha256"],
                 chain_index=bundle["chain_index"],previous_session_id=bundle["previous_session_id"],
-                previous_record_id=bundle["previous_record_id"],signed=key is not None)
+                previous_record_id=bundle["previous_record_id"],signed=material is not None,
+                signature_algorithm=bundle.get("signature_algorithm"),key_id=bundle.get("key_id"))
 
-def require_session_record(state,session_id,key_path=None,require_signed=False):
+def require_session_record(state,session_id,key_path=None,require_signed=False,public_key_path=None):
     state,evidence_dir=_stream(state,create=False)
     if not require_signed and state_policy_requires_signed(state):require_signed=True
-    if require_signed and key_path is None:
+    if require_signed and key_path is None and public_key_path is None:
         raise ValueError("evidence signing policy requires signed records but no review key was provided")
     if type(session_id) is not str or not SESSION_RE.fullmatch(session_id):
         raise ValueError("invalid session id")
@@ -332,8 +382,8 @@ def require_session_record(state,session_id,key_path=None,require_signed=False):
     except ValueError as exc:raise ValueError("earlier session bundle invalid: "+str(exc)) from exc
     if bundle.get("session_id")!=session_id or bundle.get("record_type","session")!="session":
         raise ValueError("earlier session bundle does not match the session")
-    if key_path is not None:
-        result=verify_bundle(path,key_path=key_path,require_signed=True)
+    if key_path is not None or public_key_path is not None:
+        result=verify_bundle(path,key_path=key_path,require_signed=True,public_key_path=public_key_path)
         if not result["valid"]:
             raise ValueError("earlier session evidence invalid: "+str(result.get("error")))
     return bundle
@@ -366,7 +416,12 @@ def write_rollback_record(state,report,receipt,final_commit,key_path=None,requir
     if not require_signed and state_policy_requires_signed(state):require_signed=True
     if require_signed and key_path is None:
         raise ValueError("evidence signing policy requires signed records but no review key was provided")
-    key=_read_key(key_path)
+    material=None
+    if key_path is not None:
+        material=patch.read_key_material(key_path=key_path,for_signing=True)
+        if not material["ok"]:raise ValueError(material["reason"])
+        if material["algorithm"]==ED25519_ALGORITHM and material.get("seed") is None:
+            raise ValueError("signing requires a private key")
     ident=report.get("id") if isinstance(report,dict) else None
     if type(ident) is not str or not SESSION_RE.fullmatch(ident):
         raise ValueError("invalid session id")
@@ -380,7 +435,7 @@ def write_rollback_record(state,report,receipt,final_commit,key_path=None,requir
     session_previous=records[-1][1] if records else initial
     previous=_previous_ref(evidence_dir,key_path=key_path)
     if previous is None:raise ValueError("earlier session bundle missing")
-    if key is None and (previous.get("signed") or "signature" in initial):
+    if material is None and (previous.get("signed") or "signature" in initial):
         raise ValueError("existing evidence chain is signed; review key required")
     next_baseline=receipt.get("next_baseline")
     if next_baseline is not None and next_baseline!=final_commit:
@@ -411,7 +466,7 @@ def write_rollback_record(state,report,receipt,final_commit,key_path=None,requir
               isolation=initial.get("isolation","docker"),isolation_notice=initial.get("isolation_notice"),
               chain_index=previous["chain_index"]+1,production_activated=False)
     body["bundle_sha256"]=bundle_sha256(body)
-    if key is not None:sign_record(body,key)
+    if material is not None:sign_record(body,material)
     target=evidence_dir/(record_id+".json")
     d.atomic(target,body)
     head=dict(format=HEAD_FORMAT,record_id=record_id,session_id=ident,
@@ -422,7 +477,8 @@ def write_rollback_record(state,report,receipt,final_commit,key_path=None,requir
                 bundle_sha256=body["bundle_sha256"],chain_index=body["chain_index"],
                 previous_record_id=body["previous_record_id"],
                 session_previous_record_id=body["session_previous_record_id"],
-                signed=key is not None)
+                signed=material is not None,
+                signature_algorithm=body.get("signature_algorithm"),key_id=body.get("key_id"))
 
 def _validate(bundle):
     declared=bundle.get("bundle_sha256")
@@ -490,11 +546,22 @@ def _validate(bundle):
     elif notice is not None and type(notice) is not str:
         raise ValueError("malformed isolation notice")
     has_alg="signature_algorithm" in bundle;has_sig="signature" in bundle
+    has_key_id="key_id" in bundle
     if has_alg!=has_sig:raise ValueError("malformed evidence signature")
+    if has_key_id and not has_sig:raise ValueError("malformed evidence signature")
     if has_sig:
-        if (bundle.get("signature_algorithm")!=SIGNATURE_ALGORITHM
-            or type(bundle.get("signature")) is not str or not SHA_RE.fullmatch(bundle["signature"])):
+        algorithm=bundle.get("signature_algorithm")
+        signature=bundle.get("signature")
+        if (type(algorithm) is not str or algorithm not in patch.SIGNATURE_ALGORITHMS
+            or type(signature) is not str
+            or not re.fullmatch(r"[0-9a-f]{%d}"%patch.SIGNATURE_HEX_LENGTH[algorithm],signature)):
             raise ValueError("malformed evidence signature")
+        if algorithm==ED25519_ALGORITHM and not has_key_id:
+            raise ValueError("malformed evidence signature")
+        if has_key_id:
+            key_id=bundle.get("key_id")
+            if type(key_id) is not str or not SHA_RE.fullmatch(key_id):
+                raise ValueError("malformed evidence signature")
     if record_type=="rollback":
         if sequence<1:raise ValueError("malformed rollback record sequence")
         prev_session_id=bundle.get("session_previous_record_id")
@@ -580,10 +647,16 @@ def _final_state(bundle):
                 bundle_sha256=summary["bundle_sha256"],chain_index=summary["chain_index"],
                 isolation=summary.get("isolation"),isolation_notice=summary.get("isolation_notice"))
 
-def verify_bundle(path,key_path=None,require_signed=False):
+def verify_bundle(path,key_path=None,require_signed=False,public_key_path=None):
     path=Path(path)
+    material=None;keyed=False;key_error=None;key_error_status=None
     def failure(error,bundle_status="invalid",chain_status="invalid",bundle=None,target=None,chain=None,
                 keyed=False,unkeyed=True,signature_status="unkeyed",notice=UNKEYED_NOTICE):
+        algorithm=target.get("signature_algorithm") if isinstance(target,dict) else None
+        key_id=target.get("key_id") if isinstance(target,dict) else None
+        if keyed and material is not None:
+            if algorithm is None:algorithm=material.get("algorithm")
+            if key_id is None:key_id=material.get("key_id")
         out=dict(format=VERIFY_FORMAT,valid=False,status="invalid",bundle_status=bundle_status,
                  chain_status=chain_status,error=error,session_id=target.get("session_id") if isinstance(target,dict) else None,
                  bundle_sha256=target.get("bundle_sha256") if isinstance(target,dict) else None,
@@ -592,6 +665,7 @@ def verify_bundle(path,key_path=None,require_signed=False):
                  chain_length=len(chain) if chain else 0,chain=chain or [],
                  records=[],record_count=0,final_state=None,
                  signature_status=signature_status,keyed=keyed,unkeyed=unkeyed,
+                 signature_algorithm=algorithm,key_id=key_id,
                  notice=notice,signatures_checked=0,
                  production_activated=False,read_only=True)
         if isinstance(target,dict):
@@ -605,33 +679,42 @@ def verify_bundle(path,key_path=None,require_signed=False):
         return default
     try:bundle=_load(path)
     except ValueError as exc:return failure(str(exc))
+    if key_path is not None or public_key_path is not None:
+        material=patch.read_key_material(key_path=key_path,public_key_path=public_key_path,for_signing=False)
+        if not material["ok"]:
+            key_error=material["reason"];key_error_status=material.get("status")
+            material=None;keyed=False
+        else:
+            keyed=material.get("algorithm") is not None
     try:_validate(bundle)
     except ValueError as exc:
         err=str(exc)
+        if keyed:
+            return failure(err,bundle=bundle,target=bundle,
+                           signature_status=sig_status(err) if "signature" in err else "invalid",
+                           keyed=True,unkeyed=False,notice=None)
         return failure(err,bundle=bundle,target=bundle,
                        signature_status=sig_status(err) if "signature" in err else "unkeyed",
                        keyed=False,unkeyed="signature" not in err,
                        notice=None if "signature" in err else UNKEYED_NOTICE)
     if not require_signed and path.parent.name=="evidence":
         if state_policy_requires_signed(path.parent.parent):require_signed=True
-    if require_signed and key_path is None:
+    if require_signed and key_path is None and public_key_path is None:
         err="evidence signing policy requires signed records but no review key was provided"
         return failure(err,bundle_status="valid",chain_status="invalid",bundle=bundle,target=bundle,
                        keyed=False,unkeyed=True,signature_status="key_required",notice=err)
-    key=None;keyed=False
-    if key_path is not None:
-        try:key=_read_key(key_path)
-        except ValueError as exc:
-            err=str(exc)
-            return failure(err,bundle_status="valid",chain_status="invalid",bundle=bundle,target=bundle,
-                           keyed=False,unkeyed=True,signature_status="key_unreadable",notice=err)
-        keyed=True
-        sig_error=verify_record_signature(bundle,key)
+    if key_error is not None:
+        return failure(key_error,bundle_status="valid",chain_status="invalid",bundle=bundle,target=bundle,
+                       keyed=False,unkeyed=True,
+                       signature_status="key_permissions" if key_error_status=="key_permissions" else "key_unreadable",
+                       notice=key_error)
+    if keyed:
+        sig_error=verify_record_signature(bundle,material)
         if sig_error:
             return failure(sig_error,bundle_status="invalid",chain_status="invalid",
                            bundle=bundle,target=bundle,keyed=True,unkeyed=False,
                            signature_status=sig_status(sig_error),notice=None)
-    chain_key=key if keyed else None
+    chain_key=material if keyed else None
     ok,error,chain=_walk_chain(bundle,path.parent,key=chain_key)
     if not ok:
         status=sig_status(error,"valid") if keyed else "unkeyed"
@@ -702,7 +785,8 @@ def verify_bundle(path,key_path=None,require_signed=False):
                 previous_bundle_sha256=bundle.get("previous_bundle_sha256"),
                 signature_status="valid" if keyed else "unkeyed",keyed=keyed,unkeyed=not keyed,
                 notice=None if keyed else UNKEYED_NOTICE,
-                signature_algorithm=SIGNATURE_ALGORITHM if keyed else None,
+                signature_algorithm=(material.get("algorithm") if keyed and material is not None else None),
+                key_id=(bundle.get("key_id") or (material.get("key_id") if keyed and material is not None else None)),
                 signatures_checked=len(checked_ids) if keyed else 0,
                 isolation=final_bundle.get("isolation","docker"),
                 isolation_notice=final_bundle.get("isolation_notice"),
@@ -748,12 +832,13 @@ def run_cli(args):
                     chain_status="invalid",error=str(exc),session_id=None,bundle_sha256=None,
                     record_id=None,record_type=None,chain_length=0,chain=[],records=[],
                     record_count=0,final_state=None,signature_status="unkeyed",keyed=False,
-                    unkeyed=True,notice=UNKEYED_NOTICE,signatures_checked=0,
-                    production_activated=False,read_only=True)
+                    unkeyed=True,notice=UNKEYED_NOTICE,signature_algorithm=None,key_id=None,
+                    signatures_checked=0,production_activated=False,read_only=True)
     else:
         require_signed=bool(getattr(args,"require_signed",False))
         if state_policy_requires_signed(getattr(args,"state",None)):require_signed=True
-        result=verify_bundle(path,key_path=getattr(args,"review_key",None),require_signed=require_signed)
+        result=verify_bundle(path,key_path=getattr(args,"review_key",None),require_signed=require_signed,
+                             public_key_path=getattr(args,"public_key",None))
     print("EVIDENCE97",d.canonical(result),flush=True)
     return 0 if result["valid"] else 2
 
@@ -766,6 +851,7 @@ def main(argv=None):
     verify.add_argument("--session")
     verify.add_argument("--record")
     verify.add_argument("--review-key")
+    verify.add_argument("--public-key")
     verify.add_argument("--require-signed",action="store_true")
     args=parser.parse_args(argv)
     return run_cli(args)

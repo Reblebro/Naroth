@@ -34,7 +34,22 @@ python3 -B selfdev_evidence_portability98.py import --archive <chain.zip> --targ
 python3 -B selfdev_evidence97.py verify --state <state-B> --record <record-id> --review-key <key-B> --require-signed
 ```
 
-Records use HMAC-SHA256 signatures. For evidence to verify on another machine, both machines must hold the same review signing key (a shared trust root); a public key alone is not enough. Each machine can keep its key at its own path, but it must be private (mode 0600) and contain the same secret. A different key is refused with `evidence record signature mismatch`. The archive also carries SHA-256 digests, so a changed record or manifest field is refused before import or verification. No network transfer is performed; move the ZIP file yourself.
+Records use HMAC-SHA256 or Ed25519 signatures. New receipts and bundles record `signature_algorithm` and `key_id` (the SHA-256 hex digest of the public key for Ed25519), and status outputs show both fields. HMAC-SHA256 remains the default for raw key files, so old HMAC bundles without `key_id` still verify. For HMAC evidence to verify on another machine, both machines must hold the same review signing key (a shared trust root); each machine can keep it at its own path, but it must be private (mode 0600). For Ed25519, create a private key at mode 0600 and its public key beside it as `<private-path>.pub`:
+
+```sh
+cd naroth
+python3 -B ed25519_98.py keygen --private-key <key-A>
+```
+
+Signing with an Ed25519 private key writes the public key beside it if it is missing. Standard OpenSSL PEM Ed25519 private keys are also accepted, and the sibling public key uses the same marker or PEM style as the private key. A machine that does not sign can verify evidence, receipts, and imported archives with only the public key file:
+
+```sh
+python3 -B selfdev_evidence_portability98.py import --archive <chain.zip> --target <state-B> --public-key <key-A>.pub --require-signed
+python3 -B selfdev_evidence97.py verify --state <state-B> --record <record-id> --public-key <key-A>.pub --require-signed
+python3 -B project_patch71.py receipt-status <base> <bundle.json> <receipt.json> --public-key <key-A>.pub --require-signed
+```
+
+A different public key is refused with `evidence record signature mismatch` or `receipt signature invalid`. Private key permission checks still refuse group or other read or write bits with the same messages as before. The archive also carries SHA-256 digests, so a changed record or manifest field is refused before import or verification; a tampered signed bundle refused during verification still reports the key metadata it was checked with. No network transfer is performed; move the ZIP file yourself.
 
 Private local runtime data, credentials and raw diagnostics should not be committed.
 

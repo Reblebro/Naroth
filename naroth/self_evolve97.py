@@ -421,10 +421,12 @@ def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline,key_path
 
 def publish_status(state,report,phase):
     # Redacted state only. A phase receipt is an observation, not live liveness.
+    bundle=report.get("evidence_bundle") if isinstance(report.get("evidence_bundle"),dict) else {}
     payload=dict(format="seth-development-observation-v2",policy=VERSION,phase=phase,
         status=report.get("status"),target=report.get("target"),backend=report.get("backend"),
         baseline=report.get("baseline"),experimental_head=report.get("next_baseline") or report.get("baseline"),
         last_verified_candidate=report.get("candidate_commit") or report.get("previous_candidate"),
+        signature_algorithm=bundle.get("signature_algorithm"),key_id=bundle.get("key_id"),
         waypoint_checkpoint=report.get("waypoint_checkpoint"),observed_at=int(time.time()),active=False,
         isolation=report.get("isolation"),isolation_notice=report.get("isolation_notice"),
         production_activated=False)
@@ -459,7 +461,7 @@ def main():
     w.add_argument("--local-runner","--local-subprocess","--allow-local-subprocess","--allow-local-runner",dest="local_runner",action="store_true")
     ev=sub.add_parser("verify-evidence",aliases=["evidence-verify"],help="Read-only verify one evidence record and report session chain state")
     ev.add_argument("--bundle",type=Path);ev.add_argument("--state",type=Path);ev.add_argument("--session");ev.add_argument("--record")
-    ev.add_argument("--review-key");ev.add_argument("--require-signed",action="store_true")
+    ev.add_argument("--review-key");ev.add_argument("--public-key");ev.add_argument("--require-signed",action="store_true")
     a=p.parse_args()
     if a.cmd in ("verify-evidence","evidence-verify"):return evidence.run_cli(a)
     if a.cmd=="worker":return worker(a)
@@ -500,9 +502,12 @@ def main():
                 result=cycle(base,state,image,a.engine,a.model,a.agent_seconds,a.rounds,a.backoff,deadline,key_path=a.review_key,require_signed=a.require_signed,local_runner=local);reports.append(result)
                 if result["status"] in ("no_eligible_opportunity","no_reproduced_public_defect","infrastructure_unavailable","baseline_regression","error","budget_exhausted"):break
         audit=observe(base,image,deadline,local_runner=local)
+        last_bundle=next((r.get("evidence_bundle") for r in reversed(reports)
+                          if isinstance(r.get("evidence_bundle"),dict)),{})
         summary=dict(format="seth-development-status-v2",cycles=len(reports),verified=sum(r["status"]=="verified_candidate" for r in reports),
             targets=[r.get("target") for r in reports],statuses=[r["status"] for r in reports],initial_source=origin["commit"],
             experimental_head=d.oid(base),current_source=d.oid(source),source_advanced=d.oid(source)!=origin["commit"],audit=audit,backend=a.engine,production_activated=False,overall_intelligence="not measured",
+            signature_algorithm=last_bundle.get("signature_algorithm"),key_id=last_bundle.get("key_id"),
             all_probes_passed=all(x["status"]=="passed" for x in all_results(audit)),**d.isolation_fields(local))
         d.atomic(state/"summary.json",summary);print("SUMMARY97",d.canonical({k:v for k,v in summary.items() if k!="audit"}),flush=True)
         return 0 if summary["all_probes_passed"] else 2

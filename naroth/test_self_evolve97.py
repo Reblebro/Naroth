@@ -255,12 +255,13 @@ class ContainerCycleTests(unittest.TestCase):
                 out.write(b"SETH_CHECKS "+json.dumps(line).encode()+b"\n");out.flush()
             return subprocess.CompletedProcess(cmd,0)
         return run
-    def run_cycle(self,strict=False,local_runner=False):
+    def run_cycle(self,strict=False,local_runner=False,key_path=None):
         if strict:
             patchmod.policy_path(self.base).write_text(json.dumps({"format":patchmod.POLICY_FORMAT,
                                                                     "require_signed":True}))
+        signing_key=self.key if key_path is None else key_path
         return e.cycle(self.base,self.state,self.image,"mutation",None,30,1,0,time.monotonic()+120,
-                       key_path=self.key if strict else None,require_signed=strict,local_runner=local_runner)
+                       key_path=signing_key if strict else None,require_signed=strict,local_runner=local_runner)
     def test_candidate_discovery_moves_to_review_gate(self):
         import selfdev_supervisor97 as supervisor
         with mock_patch.object(d,"CONTAINER_RUNNER",side_effect=self.fake_runner()):
@@ -276,6 +277,45 @@ class ContainerCycleTests(unittest.TestCase):
         self.assertIsNone(supervisor.verify_promotion_review(self.state,report,key_path=self.key))
         self.assertEqual(d.load(self.state/"observation.json")["phase"],"awaiting_review")
         self.assertFalse((self.state/"pending-promotion.json").exists())
+    def test_ed25519_cycle_verifies_with_public_key_only_and_reports_status(self):
+        import hashlib,ed25519_98 as ed25519
+        priv=self.root/"edcycle.key";seed=b"Q"*32
+        ed25519.write_private_key(priv,seed)
+        pub=ed25519.public_key_path(priv)
+        self.assertFalse(pub.exists())
+        with mock_patch.object(d,"CONTAINER_RUNNER",side_effect=self.fake_runner()):
+            report=self.run_cycle(strict=True,key_path=priv)
+        self.assertTrue(pub.is_file())
+        expected=hashlib.sha256(ed25519.public_from_seed(seed)).hexdigest()
+        folder=self.state/"runs"/report["id"]
+        receipt=json.loads((folder/"review-receipt.json").read_text())
+        self.assertEqual(receipt["signature_algorithm"],"ed25519")
+        self.assertEqual(receipt["key_id"],expected)
+        self.assertEqual(len(receipt["signature"]),128)
+        bundle_path=evidence.bundle_path(self.state,report["id"])
+        bundle=d.load(bundle_path)
+        self.assertEqual(bundle["signature_algorithm"],"ed25519")
+        self.assertEqual(bundle["key_id"],expected)
+        self.assertEqual(len(bundle["signature"]),128)
+        self.assertEqual(report["evidence_bundle"]["signature_algorithm"],"ed25519")
+        self.assertEqual(report["evidence_bundle"]["key_id"],expected)
+        status=d.load(self.state/"observation.json")
+        self.assertEqual(status["signature_algorithm"],"ed25519")
+        self.assertEqual(status["key_id"],expected)
+        checked=evidence.verify_bundle(bundle_path,public_key_path=pub,require_signed=True)
+        self.assertTrue(checked["valid"])
+        self.assertEqual(checked["signature_status"],"valid")
+        self.assertTrue(checked["keyed"]);self.assertFalse(checked["unkeyed"])
+        self.assertEqual(checked["signature_algorithm"],"ed25519")
+        self.assertEqual(checked["key_id"],expected)
+        review_bundle=json.loads((folder/"review-bundle.json").read_text())
+        summary=patchmod.review_summary(self.base,review_bundle,folder/"review-receipt.json",
+                                        public_key_path=pub,require_signed=True)
+        self.assertTrue(summary["apply_allowed"] or summary["rollback_allowed"])
+        self.assertEqual(summary["signature_algorithm"],"ed25519")
+        self.assertEqual(summary["key_id"],expected)
+        self.assertEqual(summary["receipt"]["signature_algorithm"],"ed25519")
+        self.assertEqual(summary["receipt"]["key_id"],expected)
     def rollback_verified_cycle(self,report):
         with contextlib.redirect_stdout(io.StringIO()):
             rc=d.rollback(self.base,self.state,report["id"],key_path=self.key,require_signed=True)

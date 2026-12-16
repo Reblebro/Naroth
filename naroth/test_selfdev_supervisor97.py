@@ -11,7 +11,7 @@ class SupervisorTests(unittest.TestCase):
         self.write()
     def write(self):
         self.conf.write_text(json.dumps(self.a));self.conf.chmod(0o600)
-    def promotion(self,strict=False,key_file=False):
+    def promotion(self,strict=False,key_file=False,key_kind="hmac"):
         import self_develop96 as d
         import self_evolve97 as e
         import project_patch71 as patchmod
@@ -26,9 +26,15 @@ class SupervisorTests(unittest.TestCase):
         (work/"hardware.py").write_text("def value():\n    return 2\n")
         patch=patchmod.diff_for("hardware.py",b"def value():\n    return 1\n",
                                 b"def value():\n    return 2\n").encode()
-        key=None
+        key=None;public_key=None
         if key_file:
-            key=self.root/"signing.key";key.write_bytes(b"naroth-supervisor-test-key");key.chmod(0o600)
+            key=self.root/"signing.key"
+            if key_kind=="ed25519":
+                import ed25519_98 as ed25519
+                ed25519.write_private_key(key,seed=b"S"*32)
+                public_key=ed25519.public_key_path(key)
+            else:
+                key.write_bytes(b"naroth-supervisor-test-key");key.chmod(0o600)
         if strict:
             patchmod.policy_path(base).write_text(json.dumps({"format":patchmod.POLICY_FORMAT,
                                                               "require_signed":True}))
@@ -44,6 +50,7 @@ class SupervisorTests(unittest.TestCase):
                      experimental_head=report["candidate_commit"])
         d.atomic(self.state/"summary.json",summary);d.atomic(self.state/"last.json",report)
         (self.state/"pending-promotion.json").unlink(missing_ok=True)
+        if key_file and key_kind=="ed25519":return report,folder,key,public_key
         return (report,folder,key) if key_file else (report,folder)
     def run_cli(self,key_path=None,local_runner=False):
         self.a["repo"]=str(self.root/"source");self.write()
@@ -369,4 +376,31 @@ class SupervisorTests(unittest.TestCase):
     def test_state_symlink(self):
         (self.state/"link").symlink_to(self.conf)
         with self.assertRaises(ValueError):s.usage(self.state)
+    def test_ed25519_status_reports_algorithm_key_id_and_public_key_verifies(self):
+        import hashlib,ed25519_98 as ed25519
+        report,folder,priv,pub=self.promotion(strict=True,key_file=True,key_kind="ed25519")
+        expected=hashlib.sha256(ed25519.public_from_seed(b"S"*32)).hexdigest()
+        receipt=json.loads((folder/"review-receipt.json").read_text())
+        self.assertEqual(receipt["signature_algorithm"],"ed25519")
+        self.assertEqual(receipt["key_id"],expected)
+        self.assertEqual(len(receipt["signature"]),128)
+        bundle=json.loads((self.state/"evidence"/(report["id"]+".json")).read_text())
+        self.assertEqual(bundle["signature_algorithm"],"ed25519")
+        self.assertEqual(bundle["key_id"],expected)
+        self.assertEqual(len(bundle["signature"]),128)
+        self.assertIsNone(s.verify_promotion_review(self.state,report,public_key_path=pub))
+        self.assertIsNone(s.verify_evidence_chain(self.state,report,public_key_path=pub))
+        phase,summary=s.session_outcome(self.state,{"last_start":0},2,"child_exit",public_key_path=pub)
+        self.assertEqual(phase,"awaiting_review")
+        self.assertEqual(summary["signature_status"],"valid")
+        self.assertTrue(summary["keyed"]);self.assertFalse(summary["unkeyed"])
+        self.assertEqual(summary["signature_algorithm"],"ed25519")
+        self.assertEqual(summary["key_id"],expected)
+        rc,popen,status=self.run_cli(priv)
+        self.assertEqual(rc,0)
+        self.assertEqual(status["phase"],"awaiting_review")
+        self.assertEqual(status["signature_status"],"valid")
+        self.assertTrue(status["keyed"]);self.assertFalse(status["unkeyed"])
+        self.assertEqual(status["signature_algorithm"],"ed25519")
+        self.assertEqual(status["key_id"],expected)
 if __name__=="__main__":unittest.main()

@@ -79,7 +79,7 @@ def authorized(path,original,state):
     try:return not STOP and not (state/"pause").exists() and config(path)==original
     except (OSError,ValueError,TypeError):return False
 
-def verify_promotion_review(state,last,key_path=None):
+def verify_promotion_review(state,last,key_path=None,public_key_path=None):
     ident=last.get("id")
     last_meta=last.get("promotion_review")
     folder_valid=(type(ident) is str and re.fullmatch(r"[a-f0-9]{32}",ident) is not None)
@@ -160,7 +160,7 @@ def verify_promotion_review(state,last,key_path=None):
         if d.git(base,"rev-parse",new+"^")!=old:return "promotion candidate parent mismatch"
     except (OSError,ValueError,subprocess.SubprocessError):return "experimental source unavailable"
     try:
-        summary=patch.review_summary(base,bundle,receipt_path,key_path=key_path)
+        summary=patch.review_summary(base,bundle,receipt_path,key_path=key_path,public_key_path=public_key_path)
     except (OSError,ValueError,TypeError) as exc:
         return "review summary failed: "+str(exc)
     if summary.get("receipt",{}).get("status")!="valid" or not summary.get("rollback_allowed"):
@@ -173,6 +173,7 @@ def evidence_chain_fields(result=None):
     result=result if isinstance(result,dict) else {}
     if not result.get("signature_status"):
         result=dict(signature_status="unavailable",keyed=False,unkeyed=False,
+                    signature_algorithm=None,key_id=None,
                     chain_length=0,final_state=None,reason=EVIDENCE_NOT_CHECKED_REASON)
     notice=result.get("notice") if result.get("valid") is True and result.get("unkeyed") else None
     chain_length=result.get("chain_length")
@@ -181,11 +182,12 @@ def evidence_chain_fields(result=None):
     reason=result.get("reason") if isinstance(result.get("reason"),str) and result.get("reason") else None
     core=dict(signature_status=result.get("signature_status"),
               keyed=bool(result.get("keyed")),unkeyed=bool(result.get("unkeyed")),
+              signature_algorithm=result.get("signature_algorithm"),key_id=result.get("key_id"),
               unkeyed_notice=notice,notice=notice,chain_length=chain_length,
               final_state=final,evidence_reason=reason)
     return dict(core,evidence_chain=dict(core,reason=reason))
 
-def _verify_evidence_chain(state,last,key_path=None):
+def _verify_evidence_chain(state,last,key_path=None,public_key_path=None):
     ident=last.get("id")
     if type(ident) is not str or not re.fullmatch(r"[a-f0-9]{32}",ident):
         return "evidence chain missing",evidence_chain_fields()
@@ -196,7 +198,8 @@ def _verify_evidence_chain(state,last,key_path=None):
     if path.is_symlink() or not path.is_file():
         return "evidence chain missing",evidence_chain_fields()
     require_signed=evidence.state_policy_requires_signed(state)
-    result=evidence.verify_bundle(path,key_path=key_path,require_signed=require_signed)
+    result=evidence.verify_bundle(path,key_path=key_path,require_signed=require_signed,
+                                  public_key_path=public_key_path)
     fields=evidence_chain_fields(result)
     if result.get("valid") is True:
         if result.get("session_id")!=ident:
@@ -215,11 +218,11 @@ def _verify_evidence_chain(state,last,key_path=None):
         return "evidence chain broken: "+error,fields
     return "evidence chain invalid: "+error,fields
 
-def verify_evidence_chain(state,last,key_path=None):
-    reason,_=_verify_evidence_chain(state,last,key_path=key_path)
+def verify_evidence_chain(state,last,key_path=None,public_key_path=None):
+    reason,_=_verify_evidence_chain(state,last,key_path=key_path,public_key_path=public_key_path)
     return reason
 
-def session_outcome(state,ledger,rc,reason,key_path=None):
+def session_outcome(state,ledger,rc,reason,key_path=None,public_key_path=None):
     summary={};verified=False
     try:
         data=d.load(state/"summary.json")
@@ -233,12 +236,12 @@ def session_outcome(state,ledger,rc,reason,key_path=None):
                       and last.get("candidate_commit")==data.get("experimental_head")
                       and type(data.get("verified")) is int and data["verified"]>0)
             if verified:
-                try:blocking=verify_promotion_review(state,last,key_path=key_path)
+                try:blocking=verify_promotion_review(state,last,key_path=key_path,public_key_path=public_key_path)
                 except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as exc:
                     blocking="review verification failed: "+str(exc)
                 if not blocking:
                     try:
-                        blocking,evidence_fields=_verify_evidence_chain(state,last,key_path=key_path)
+                        blocking,evidence_fields=_verify_evidence_chain(state,last,key_path=key_path,public_key_path=public_key_path)
                         summary.update(evidence_fields)
                     except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as exc:
                         blocking="evidence chain verification failed: "+str(exc)
@@ -280,7 +283,15 @@ def policy_requires_signed(source,state):
         if patch.resolve_signing_policy(root).get("require_signed"):return True
     return False
 
-def run(path,key_path=None,local_runner=False):
+def public_key_error(public_key_path):
+    if public_key_path is None:return None
+    try:
+        material=patch.read_key_material(public_key_path=public_key_path,for_signing=False)
+    except (OSError,ValueError,TypeError):return "public key unreadable"
+    if not material.get("ok"):return material.get("reason") or "public key unreadable"
+    return None
+
+def run(path,key_path=None,local_runner=False,public_key_path=None):
     a=config(path)
     if not a["enabled"]:return 0
     source,state=d.safe_state(Path(a["repo"]),Path(a["state"]))
@@ -295,6 +306,8 @@ def run(path,key_path=None,local_runner=False):
         if usage(state)>MAX_STATE:pub("blocked",reason="storage_budget");return 2
         key_error=review_key_error(key_path)
         if key_error:pub("blocked",reason=key_error);return 2
+        public_error=public_key_error(public_key_path)
+        if public_error:pub("blocked",reason=public_error);return 2
         if key_path is None and policy_requires_signed(source,state):
             pub("blocked",reason="signing policy requires signed receipts but no review key was provided");return 2
         if not local_runner:
@@ -323,7 +336,7 @@ def run(path,key_path=None,local_runner=False):
                     elapsed_seconds=int(time.monotonic()-start))
                 time.sleep(2)
             rc=proc.wait(timeout=5)
-            phase,summary=session_outcome(state,ledger,rc,reason,key_path=key_path)
+            phase,summary=session_outcome(state,ledger,rc,reason,key_path=key_path,public_key_path=public_key_path)
             blocking=summary.pop("blocking_reason",None)
             pub(phase,reason=blocking or reason,source_commit=baseline,exit_code=rc,elapsed_seconds=round(time.monotonic()-start,3),child_observed=False,**summary)
             return 0 if phase in ("completed","paused","awaiting_review") else 2
@@ -336,9 +349,10 @@ def stopped(*_):
 def main(argv=None):
     q=argparse.ArgumentParser(description=__doc__);q.add_argument("--config",type=Path,required=True)
     q.add_argument("--review-key",help="explicit signing key file for strict review policy")
+    q.add_argument("--public-key",help="Ed25519 public key file for verification of evidence and receipts")
     q.add_argument("--local-runner","--local-subprocess","--allow-local-subprocess","--allow-local-runner",dest="local_runner",action="store_true",
                    help="Explicitly allow weaker local_subprocess isolation without Docker")
     a=q.parse_args(argv)
     signal.signal(signal.SIGTERM,stopped);signal.signal(signal.SIGINT,stopped)
-    return run(a.config,a.review_key,local_runner=a.local_runner)
+    return run(a.config,a.review_key,local_runner=a.local_runner,public_key_path=a.public_key)
 if __name__=="__main__":raise SystemExit(main())

@@ -377,4 +377,156 @@ class PortabilityTests(unittest.TestCase):
         self.assertFalse(payload["valid"])
         self.assertEqual(payload["error"],"bundle digest mismatch")
 
+    def ed25519_fixture(self):
+        import ed25519_98 as ed25519
+        machine_a=self.root/"ed-machine-a";machine_a.mkdir()
+        priv=machine_a/"review.key"
+        seed=b"E"*32
+        ed25519.write_private_key(priv,seed)
+        pub=ed25519.public_key_path(priv)
+        state_a=machine_a/"state";state_a.mkdir(mode=0o700)
+        report=dict(id="e"*32,baseline="b"*40,candidate_commit="c"*40,
+                    status="verified_candidate",finished_at=2_000_000_000)
+        first=e.write_bundle(state_a,report,key_path=priv,require_signed=True)
+        self.assertTrue(pub.is_file())
+        receipt=dict(id="f"*32,baseline="b"*40,next_baseline="b"*40,
+                     status="experimental_rollback",finished_at=2_000_000_001,
+                     reverted_experiment=report["id"],waypoint_checkpoint=3)
+        second=e.write_rollback_record(state_a,report,receipt,"b"*40,
+                                       key_path=priv,require_signed=True)
+        archive=machine_a/"ed-chain.zip"
+        exported=p.export_chain(state_a,archive,key_path=priv,require_signed=True)
+        key_id=hashlib.sha256(ed25519.public_from_seed(seed)).hexdigest()
+        return dict(priv=priv,pub=pub,state_a=state_a,archive=archive,report=report,
+                    first=first,second=second,exported=exported,key_id=key_id)
+
+    def test_ed25519_round_trip_verifies_with_public_key_only(self):
+        f=self.ed25519_fixture()
+        self.assertEqual(f["priv"].stat().st_mode & 0o777,0o600)
+        self.assertEqual(f["exported"]["signature_algorithm"],"ed25519")
+        self.assertEqual(f["exported"]["key_id"],f["key_id"])
+        export_pub_only=self.root/"ed-machine-a"/"ed-chain-public-export.zip"
+        exported_pub=p.export_chain(f["state_a"],export_pub_only,public_key_path=f["pub"],require_signed=True)
+        self.assertEqual(exported_pub["status"],"exported")
+        self.assertTrue(exported_pub["keyed"]);self.assertFalse(exported_pub["unkeyed"])
+        self.assertEqual(exported_pub["signature_algorithm"],"ed25519")
+        self.assertEqual(exported_pub["key_id"],f["key_id"])
+        paths=[f["state_a"]/e.DIRNAME/(item["record_id"]+".json")
+               for item in (f["first"],f["second"])]
+        for path in paths:
+            bundle=d.load(path)
+            self.assertEqual(bundle["signature_algorithm"],"ed25519")
+            self.assertEqual(bundle["key_id"],f["key_id"])
+            self.assertEqual(len(bundle["signature"]),128)
+        verified=e.verify_bundle(paths[1],public_key_path=f["pub"],require_signed=True)
+        self.assertTrue(verified["valid"])
+        self.assertEqual(verified["signature_status"],"valid")
+        self.assertTrue(verified["keyed"]);self.assertFalse(verified["unkeyed"])
+        self.assertIsNone(verified["notice"])
+        self.assertEqual(verified["signature_algorithm"],"ed25519")
+        self.assertEqual(verified["key_id"],f["key_id"])
+        self.assertGreaterEqual(verified["signatures_checked"],2)
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc=e.main(["verify","--state",str(f["state_a"]),"--record",f["second"]["record_id"],
+                       "--public-key",str(f["pub"]),"--require-signed"])
+        self.assertEqual(rc,0,out.getvalue())
+        payload=json.loads(out.getvalue().strip().split(" ",1)[1])
+        self.assertEqual(payload["signature_algorithm"],"ed25519")
+        self.assertEqual(payload["key_id"],f["key_id"])
+        self.assertTrue(payload["keyed"]);self.assertFalse(payload["unkeyed"])
+        machine_b=self.root/"ed-machine-b";machine_b.mkdir()
+        pub_b=machine_b/"review.key.pub";pub_b.write_bytes(f["pub"].read_bytes());pub_b.chmod(0o644)
+        archive_b=machine_b/"chain.zip";archive_b.write_bytes(f["archive"].read_bytes())
+        state_b=machine_b/"state"
+        imported=p.import_archive(archive_b,state_b,public_key_path=pub_b,require_signed=True)
+        self.assertTrue(imported["ok"])
+        self.assertEqual(imported["signature_status"],"valid")
+        self.assertTrue(imported["keyed"]);self.assertFalse(imported["unkeyed"])
+        self.assertEqual(imported["signature_algorithm"],"ed25519")
+        self.assertEqual(imported["key_id"],f["key_id"])
+        self.assertEqual(imported["signatures_checked"],2)
+        self.assertFalse((machine_b/"review.key").exists())
+        verified_b=e.verify_bundle(state_b/e.DIRNAME/(f["second"]["record_id"]+".json"),
+                                   public_key_path=pub_b,require_signed=True)
+        self.assertTrue(verified_b["valid"])
+        self.assertEqual(verified_b["signature_algorithm"],"ed25519")
+        self.assertEqual(verified_b["key_id"],f["key_id"])
+        state_cli=machine_b/"state-cli"
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc=p.main(["import","--archive",str(archive_b),"--target",str(state_cli),
+                       "--public-key",str(pub_b),"--require-signed"])
+        self.assertEqual(rc,0,out.getvalue())
+        payload=json.loads(out.getvalue().strip().split(" ",1)[1])
+        self.assertEqual(payload["signature_status"],"valid")
+        self.assertEqual(payload["signature_algorithm"],"ed25519")
+        self.assertEqual(payload["key_id"],f["key_id"])
+
+    def test_ed25519_wrong_public_key_refused(self):
+        import ed25519_98 as ed25519
+        f=self.ed25519_fixture()
+        wrong=ed25519.generate_keypair(self.root/"ed-wrong.key")
+        wrong_pub=Path(wrong["public_key"])
+        latest=f["state_a"]/e.DIRNAME/(f["second"]["record_id"]+".json")
+        result=e.verify_bundle(latest,public_key_path=wrong_pub,require_signed=True)
+        self.assertFalse(result["valid"])
+        self.assertTrue(result["keyed"]);self.assertFalse(result["unkeyed"])
+        self.assertEqual(result["signature_status"],"mismatch")
+        self.assertIn("evidence record signature mismatch",result["error"])
+        self.assertEqual(result["signature_algorithm"],"ed25519")
+        self.assertEqual(result["key_id"],f["key_id"])
+        target=self.root/"ed-wrong-target"
+        with self.assertRaises(p.ArchiveError) as caught:
+            p.import_archive(f["archive"],target,public_key_path=wrong_pub,require_signed=True)
+        message=str(caught.exception)
+        self.assertIn("invalid record",message)
+        self.assertIn("evidence record signature mismatch",message)
+        self.assertFalse((target/e.DIRNAME).exists())
+
+    def test_ed25519_tampered_bundle_refused_reports_key_metadata(self):
+        f=self.ed25519_fixture()
+        latest=f["state_a"]/e.DIRNAME/(f["second"]["record_id"]+".json")
+        obj=d.load(latest);obj["status"]="tampered_status"
+        latest.write_text(d.canonical(obj)+"\n",encoding="utf-8")
+        result=e.verify_bundle(latest,public_key_path=f["pub"],require_signed=True)
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["error"],"bundle digest mismatch")
+        self.assertTrue(result["keyed"]);self.assertFalse(result["unkeyed"])
+        self.assertIsNone(result["notice"])
+        self.assertEqual(result["signature_algorithm"],"ed25519")
+        self.assertEqual(result["key_id"],f["key_id"])
+        obj["bundle_sha256"]=e.bundle_sha256(obj)
+        latest.write_text(d.canonical(obj)+"\n",encoding="utf-8")
+        signed=e.verify_bundle(latest,public_key_path=f["pub"],require_signed=True)
+        self.assertFalse(signed["valid"])
+        self.assertEqual(signed["signature_status"],"mismatch")
+        self.assertTrue(signed["keyed"]);self.assertFalse(signed["unkeyed"])
+        self.assertIn("signature mismatch",signed["error"])
+        self.assertEqual(signed["signature_algorithm"],"ed25519")
+        self.assertEqual(signed["key_id"],f["key_id"])
+
+    def test_old_hmac_bundle_without_key_id_still_verifies(self):
+        import hmac
+        state=self.root/"legacy-hmac";state.mkdir(mode=0o700)
+        key=self.root/"legacy.key";raw=b"L"*32
+        key.write_bytes(raw);key.chmod(0o600)
+        report=dict(id="1"*32,baseline="2"*40,candidate_commit="3"*40,
+                    status="verified_candidate",finished_at=2_000_000_000)
+        meta=e.write_bundle(state,report,key_path=key,require_signed=True)
+        path=state/e.DIRNAME/(meta["record_id"]+".json")
+        bundle=d.load(path)
+        bundle.pop("key_id",None);bundle.pop("signature",None)
+        bundle["signature_algorithm"]="hmac-sha256"
+        bundle["signature"]=hmac.new(raw,e.signature_payload(bundle),hashlib.sha256).hexdigest()
+        bundle["bundle_sha256"]=e.bundle_sha256(bundle)
+        d.atomic(path,bundle)
+        self.assertNotIn("key_id",bundle)
+        result=e.verify_bundle(path,key_path=key,require_signed=True)
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["signature_status"],"valid")
+        self.assertTrue(result["keyed"]);self.assertFalse(result["unkeyed"])
+        self.assertEqual(result["signature_algorithm"],"hmac-sha256")
+        self.assertEqual(result["key_id"],patch.key_id_for("hmac-sha256",raw))
+
 if __name__=="__main__":unittest.main()

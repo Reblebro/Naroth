@@ -5,10 +5,11 @@ The archive is a local ZIP file. No networking, deployment, activation, or sourc
 mutation occurs here. Import verifies the complete archive before writing to the
 target state directory and refuses to replace an existing target without
 --confirm-overwrite. Signed transfers with --review-key --require-signed are the
-recommended default. Records use HMAC-SHA256, so another machine must hold the
-same private review signing key (a shared trust root) to verify them; a public
-key alone is not enough. Import without a review key prints a warning that
-signatures were not checked and marks the result unkeyed_unverified.
+recommended default. Records use HMAC-SHA256 or Ed25519. HMAC verification
+requires the shared review signing key; Ed25519 verification needs only the
+public key file (--public-key), so a machine that does not sign can still check
+evidence. Import without a review or public key prints a warning that signatures
+were not checked and marks the result unkeyed_unverified.
 """
 import argparse,hashlib,hmac,io,json,os,shutil,tempfile,time,zipfile
 from pathlib import Path
@@ -109,7 +110,7 @@ def _source_head(state,evidence_dir,latest,result):
                 bundle_sha256=latest["bundle_sha256"],chain_index=latest["chain_index"],
                 updated_at=latest["created_at"])
 
-def export_chain(state,output,key_path=None,require_signed=False,confirm_overwrite=False):
+def export_chain(state,output,key_path=None,require_signed=False,confirm_overwrite=False,public_key_path=None):
     """Pack a state directory's complete valid evidence chain into one ZIP archive."""
     state=Path(state);output=Path(output)
     try:
@@ -117,19 +118,20 @@ def export_chain(state,output,key_path=None,require_signed=False,confirm_overwri
     except ValueError as exc:
         raise ArchiveError("invalid evidence state: "+str(exc)) from exc
     if e.state_policy_requires_signed(state):require_signed=True
-    if require_signed and key_path is None:
+    if require_signed and key_path is None and public_key_path is None:
         raise ArchiveError("evidence signing policy requires signed records but no review key was provided")
-    key=None
-    if key_path is not None:
-        try:key=e._read_key(key_path)
-        except ValueError as exc:
-            raise ArchiveError(str(exc)) from exc
-    try:ref=e._previous_ref(evidence_dir,key_path=key_path)
+    material=None
+    if key_path is not None or public_key_path is not None:
+        material=e.patch.read_key_material(key_path=key_path,public_key_path=public_key_path,for_signing=False)
+        if not material["ok"]:
+            raise ArchiveError(material["reason"])
+    try:ref=e._previous_ref(evidence_dir,key_path=key_path,public_key_path=public_key_path)
     except ValueError as exc:
         raise ArchiveError("existing evidence chain invalid: "+str(exc)) from exc
     if ref is None:raise ArchiveError("evidence chain missing")
     latest_path=evidence_dir/(ref["record_id"]+".json")
-    result=e.verify_bundle(latest_path,key_path=key_path,require_signed=require_signed)
+    result=e.verify_bundle(latest_path,key_path=key_path,require_signed=require_signed,
+                           public_key_path=public_key_path)
     if not result.get("valid"):
         raise ArchiveError("existing evidence chain invalid: "+str(result.get("error")))
     chain=list(reversed(result.get("chain",[])))
@@ -191,6 +193,8 @@ def export_chain(state,output,key_path=None,require_signed=False,confirm_overwri
                 state=str(state.resolve()),archive_sha256=_digest_bytes(archive_bytes),
                 record_count=len(entries),record_order=[row["record_id"] for row in entries],
                 signed_count=manifest["signed_count"],
+                signature_algorithm=result.get("signature_algorithm"),key_id=result.get("key_id"),
+                keyed=material is not None,unkeyed=material is None,
                 top_level_digest=manifest["top_level_digest"],written_at=int(time.time()))
 
 def _read_archive_entries(archive):
@@ -342,7 +346,7 @@ def _verify_ordered_chain(ordered):
                     or bundle.get("session_previous_record_sha256")!=previous["bundle_sha256"]):
                     raise ArchiveError("rollback record missing earlier session link")
 
-def _verify_records(raw_files,manifest,key):
+def _verify_records(raw_files,manifest,material):
     orders=manifest["record_order"];ordered=[];raw_by_id={}
     expected_names={MANIFEST_NAME}
     for row in orders:expected_names.add(row["file"])
@@ -372,23 +376,23 @@ def _verify_records(raw_files,manifest,key):
             or type(bundle.get("chain_index")) is not int or bundle["chain_index"]!=row["chain_index"]
             or bundle.get("bundle_sha256")!=row["bundle_sha256"]):
             raise ArchiveError("archive manifest record mismatch: "+record_id)
-        if key is not None:
-            error=e.verify_record_signature(bundle,key)
+        if material is not None:
+            error=e.verify_record_signature(bundle,material)
             if error:raise ArchiveError("invalid record "+record_id+": "+error)
         ordered.append((row,bundle));raw_by_id[record_id]=raw
     _verify_ordered_chain(ordered)
     return ordered,raw_by_id
 
-def import_archive(archive,target,key_path=None,require_signed=False,confirm_overwrite=False):
+def import_archive(archive,target,key_path=None,require_signed=False,confirm_overwrite=False,public_key_path=None):
     """Verify an archive completely, then write its chain into target/evidence."""
     archive=Path(archive);target=Path(target)
-    key=None
-    if key_path is not None:
-        try:key=e._read_key(key_path)
-        except ValueError as exc:
-            raise ArchiveError(str(exc)) from exc
+    material=None
+    if key_path is not None or public_key_path is not None:
+        material=e.patch.read_key_material(key_path=key_path,public_key_path=public_key_path,for_signing=False)
+        if not material["ok"]:
+            raise ArchiveError(material["reason"])
     policy_required=bool(require_signed or e.state_policy_requires_signed(target))
-    if policy_required and key_path is None:
+    if policy_required and key_path is None and public_key_path is None:
         raise ArchiveError("local signing policy requires signed receipts; unkeyed import is refused without a review key")
     raw_files=_read_archive_entries(archive)
     manifest=_parse_manifest(raw_files[MANIFEST_NAME])
@@ -396,8 +400,8 @@ def import_archive(archive,target,key_path=None,require_signed=False,confirm_ove
         if manifest["signed_count"]==0:
             raise ArchiveError("local signing policy requires signed receipts; unkeyed archive refused")
         raise ArchiveError("local signing policy requires signed receipts; archive contains unsigned records")
-    ordered,raw_by_id=_verify_records(raw_files,manifest,key)
-    signatures_checked=len(ordered) if key is not None else 0
+    ordered,raw_by_id=_verify_records(raw_files,manifest,material)
+    signatures_checked=len(ordered) if material is not None else 0
     if target.is_symlink():raise ArchiveError("import target is a symlink")
     if target.exists() and not target.is_dir():
         raise ArchiveError("import target is not a directory")
@@ -442,10 +446,13 @@ def import_archive(archive,target,key_path=None,require_signed=False,confirm_ove
                 target=str(target.resolve()),record_count=len(ordered),
                 record_order=[row["record_id"] for row in manifest["record_order"]],
                 signed_count=manifest["signed_count"],signatures_checked=signatures_checked,
-                signature_status="valid" if key is not None else "unkeyed_unverified",
-                keyed=key is not None,unkeyed=key is None,
-                notice=None if key is not None else UNKEYED_WARNING,
-                warning=None if key is not None else UNKEYED_WARNING,
+                signature_status="valid" if material is not None else "unkeyed_unverified",
+                signature_algorithm=(material.get("algorithm") if material is not None else None),
+                key_id=((ordered[-1][1].get("key_id") or material.get("key_id"))
+                        if material is not None and ordered else None),
+                keyed=material is not None,unkeyed=material is None,
+                notice=None if material is not None else UNKEYED_WARNING,
+                warning=None if material is not None else UNKEYED_WARNING,
                 head_record_id=manifest["head"]["record_id"],
                 top_level_digest=manifest["top_level_digest"],
                 verified_before_write=True,written_at=int(time.time()))
@@ -464,12 +471,14 @@ def main(argv=None):
     export.add_argument("--state",type=Path,required=True)
     export.add_argument("--output",type=Path,required=True)
     export.add_argument("--review-key")
+    export.add_argument("--public-key")
     export.add_argument("--require-signed",action="store_true")
     export.add_argument("--confirm-overwrite",action="store_true")
     imp=sub.add_parser("import",help="Verify and import an evidence archive; signed transfers with --review-key --require-signed are the recommended default")
     imp.add_argument("--archive",type=Path,required=True)
     imp.add_argument("--target",type=Path,required=True)
     imp.add_argument("--review-key")
+    imp.add_argument("--public-key")
     imp.add_argument("--require-signed",action="store_true")
     imp.add_argument("--confirm-overwrite",action="store_true")
     args=parser.parse_args(argv)
@@ -477,11 +486,13 @@ def main(argv=None):
         if args.cmd=="export":
             result=export_chain(args.state,args.output,key_path=args.review_key,
                                 require_signed=args.require_signed,
-                                confirm_overwrite=args.confirm_overwrite)
+                                confirm_overwrite=args.confirm_overwrite,
+                                public_key_path=args.public_key)
         else:
             result=import_archive(args.archive,args.target,key_path=args.review_key,
                                   require_signed=args.require_signed,
-                                  confirm_overwrite=args.confirm_overwrite)
+                                  confirm_overwrite=args.confirm_overwrite,
+                                  public_key_path=args.public_key)
     except (ArchiveError,ValueError,OSError) as exc:
         print("EVIDENCE_PORTABILITY",d.canonical(_result(args.cmd,error=str(exc))),flush=True)
         return 2

@@ -14,6 +14,7 @@ import re
 import stat
 import symtable
 import tempfile
+import ed25519_98 as ed25519
 import project_structure as inventory
 import project_triage70 as triage
 from code_gate69 import FUN, verify
@@ -247,6 +248,10 @@ RECEIPT_FORMAT='seth-patch-review-v1'
 RECEIPT_SCOPE='Local review receipt only. Not an authorization, signature, or live edit.'
 RECEIPT_ACTIONS=('apply_ready','rollback_ready')
 RECEIPT_SIGNATURE_ALGORITHM='hmac-sha256'
+SIGNATURE_ALGORITHM_HMAC='hmac-sha256'
+SIGNATURE_ALGORITHM_ED25519='ed25519'
+SIGNATURE_ALGORITHMS=(SIGNATURE_ALGORITHM_HMAC,SIGNATURE_ALGORITHM_ED25519)
+SIGNATURE_HEX_LENGTH={'hmac-sha256':64,'ed25519':128}
 RECEIPT_REASON={'apply_ready':'reviewed source matches bundle base and patch target',
                 'rollback_ready':'reviewed source matches bundle candidate and reverse target'}
 POLICY_NAME='.naroth-signing-policy.json'
@@ -344,9 +349,159 @@ def _read_key(key_path):
         raise ValueError(result['reason'])
     return result['key']
 
+def key_id_for(algorithm,material):
+    if algorithm==SIGNATURE_ALGORITHM_ED25519:
+        return sha(material)
+    if algorithm==SIGNATURE_ALGORITHM_HMAC:
+        return sha(SIGNATURE_ALGORITHM_HMAC.encode('ascii')+b'\0'+material)
+    raise ValueError('unsupported signature algorithm')
+
+def _key_read_error(reason,status='unreadable',permission_status='unreadable',permission_reason=None):
+    return dict(ok=False,status=status,reason=reason,algorithm=None,key_id=None,kind=None,
+                public=None,seed=None,key=None,permission_status=permission_status,
+                permission_reason=reason if permission_reason is None else permission_reason,source=None)
+
+def _public_material(public,permission_status='not_applicable',permission_reason='public key does not require private key permissions',source=None):
+    return dict(ok=True,status='ok',algorithm=SIGNATURE_ALGORITHM_ED25519,
+                key_id=key_id_for(SIGNATURE_ALGORITHM_ED25519,public),kind='ed25519_public',
+                public=public,seed=None,key=None,permission_status=permission_status,
+                permission_reason=permission_reason,source=source)
+
+def read_key_material(key_path=None,public_key_path=None,for_signing=False):
+    """Load HMAC or Ed25519 key material while preserving private-key permission checks.
+    A marker private key, raw 32-byte seed with a matching .pub sidecar, or marker public
+    key selects Ed25519. Older raw key bytes without an Ed25519 sidecar stay HMAC-SHA256.
+    """
+    if public_key_path is not None:
+        try:
+            path=Path(public_key_path)
+            if path.is_symlink() or not path.is_file():
+                raise ValueError('public key unreadable')
+            raw=path.read_bytes()
+            if not raw or len(raw)>4096:
+                raise ValueError('public key unreadable')
+            public=ed25519.decode_public(raw)
+        except (OSError,ValueError):
+            return _key_read_error('public key unreadable')
+        if for_signing:
+            return _key_read_error('signing requires a private key',status='invalid',
+                                   permission_status='not_applicable',permission_reason=None)
+        return _public_material(public,source=str(path))
+    if key_path is None:
+        return dict(ok=True,status='no_key',reason=None,algorithm=None,key_id=None,kind=None,
+                    public=None,seed=None,key=None,permission_status=None,permission_reason=None,source=None)
+    try:
+        path=Path(key_path)
+        if path.is_symlink() or not path.is_file():
+            raise ValueError('signing key unreadable')
+        peek=path.read_bytes()
+        if not peek or len(peek)>4096:
+            raise ValueError('signing key unreadable')
+    except (OSError,ValueError):
+        return _key_read_error('signing key unreadable')
+    private_pem=peek.startswith(ed25519.PRIVATE_PEM_HEADER)
+    if peek.startswith(ed25519.PRIVATE_PREFIX) or private_pem:
+        loaded=_read_key_result(key_path)
+        permission_status=loaded['permission_status']; permission_reason=loaded['permission_reason']
+        if not loaded['ok']:
+            return _key_read_error(loaded['reason'],status=loaded['status'],
+                                   permission_status=permission_status,permission_reason=permission_reason)
+        try:
+            seed=ed25519.decode_private_marker(loaded['key'])
+        except ValueError:
+            return _key_read_error('malformed Ed25519 private key',permission_status=permission_status,
+                                   permission_reason=permission_reason)
+        public=ed25519.public_from_seed(seed)
+        if for_signing:
+            try:
+                ed25519.write_public_key_beside(key_path,public,pem=private_pem)
+            except (OSError,ValueError) as exc:
+                return _key_read_error('cannot write public key beside private key: '+str(exc),
+                                       status='invalid',permission_status=permission_status,
+                                       permission_reason=permission_reason)
+        return dict(ok=True,status='ok',algorithm=SIGNATURE_ALGORITHM_ED25519,
+                    key_id=key_id_for(SIGNATURE_ALGORITHM_ED25519,public),kind='ed25519_private',
+                    public=public,seed=seed,key=None,permission_status=permission_status,
+                    permission_reason=permission_reason,source=str(path))
+    if peek.startswith(ed25519.PUBLIC_PREFIX) or peek.startswith(ed25519.PUBLIC_PEM_HEADER):
+        try:
+            public=ed25519.decode_public(peek)
+        except ValueError:
+            return _key_read_error('malformed Ed25519 public key')
+        if for_signing:
+            return _key_read_error('signing requires a private key',status='invalid',
+                                   permission_status='not_applicable',permission_reason=None)
+        return _public_material(public,source=str(path))
+    loaded=_read_key_result(key_path)
+    permission_status=loaded['permission_status']; permission_reason=loaded['permission_reason']
+    if not loaded['ok']:
+        return _key_read_error(loaded['reason'],status=loaded['status'],
+                               permission_status=permission_status,permission_reason=permission_reason)
+    raw=loaded['key']
+    # Accept a raw 32-byte Ed25519 seed only when a matching public sidecar exists,
+    # so older raw HMAC keys of the same length keep their HMAC behavior.
+    if len(raw)==32:
+        sidecar=ed25519.public_key_path(key_path)
+        if sidecar.is_file() and not sidecar.is_symlink():
+            try:
+                public=ed25519.decode_public(sidecar.read_bytes())
+            except (OSError,ValueError):
+                public=None
+            if public is not None and public==ed25519.public_from_seed(raw):
+                if for_signing:
+                    try:
+                        side_pem=sidecar.read_bytes().startswith(ed25519.PUBLIC_PEM_HEADER)
+                        ed25519.write_public_key_beside(key_path,public,pem=side_pem)
+                    except (OSError,ValueError) as exc:
+                        return _key_read_error('cannot write public key beside private key: '+str(exc),
+                                               status='invalid',permission_status=permission_status,
+                                               permission_reason=permission_reason)
+                return dict(ok=True,status='ok',algorithm=SIGNATURE_ALGORITHM_ED25519,
+                            key_id=key_id_for(SIGNATURE_ALGORITHM_ED25519,public),kind='ed25519_private',
+                            public=public,seed=raw,key=None,permission_status=permission_status,
+                            permission_reason=permission_reason,source=str(path))
+    return dict(ok=True,status='ok',algorithm=SIGNATURE_ALGORITHM_HMAC,
+                key_id=key_id_for(SIGNATURE_ALGORITHM_HMAC,raw),kind='hmac',public=None,
+                seed=None,key=raw,permission_status=permission_status,
+                permission_reason=permission_reason,source=str(path))
+
+def sign_payload(material,payload):
+    algorithm=material['algorithm']
+    if algorithm==SIGNATURE_ALGORITHM_HMAC:
+        return hmac.new(material['key'],payload,hashlib.sha256).hexdigest()
+    if algorithm==SIGNATURE_ALGORITHM_ED25519:
+        if material.get('seed') is None:
+            raise ValueError('signing requires a private key')
+        return ed25519.sign(material['seed'],payload).hex()
+    raise ValueError('unsupported signature algorithm')
+
+def verify_payload(material,algorithm,key_id,signature,payload):
+    """Return None on valid signature, else a short failure code."""
+    if algorithm not in SIGNATURE_ALGORITHMS:
+        return 'unsupported'
+    if type(signature) is not str or not re.fullmatch(r'[0-9a-f]{%d}'%SIGNATURE_HEX_LENGTH[algorithm],signature):
+        return 'malformed'
+    if key_id is not None:
+        if type(key_id) is not str or not re.fullmatch(r'[0-9a-f]{64}',key_id):
+            return 'malformed'
+    if material is None or material.get('algorithm') is None:
+        return 'key_required'
+    if material['algorithm']!=algorithm:
+        return 'algorithm_mismatch'
+    if key_id is not None and material['key_id']!=key_id:
+        return 'key_mismatch'
+    if algorithm==SIGNATURE_ALGORITHM_HMAC:
+        expected=hmac.new(material['key'],payload,hashlib.sha256).hexdigest()
+        return None if hmac.compare_digest(expected,signature) else 'mismatch'
+    try:
+        raw=bytes.fromhex(signature)
+    except ValueError:
+        return 'malformed'
+    return None if ed25519.verify(material['public'],payload,raw) else 'mismatch'
+
 def _receipt_digest(receipt):
     body={k:v for k,v in receipt.items()
-          if k not in ('receipt_sha256','signature_algorithm','signature')}
+          if k not in ('receipt_sha256','signature_algorithm','signature','key_id')}
     raw=json.dumps(body,sort_keys=True,ensure_ascii=True,separators=(',',':')).encode('utf-8')
     return sha(raw)
 
@@ -354,27 +509,31 @@ def _signature_payload(receipt):
     body={k:v for k,v in receipt.items() if k!='signature'}
     return json.dumps(body,sort_keys=True,ensure_ascii=True,separators=(',',':')).encode('utf-8')
 
-def _signature_check(receipt,key_path,require_signed=False):
+def _signature_check(receipt,key_path,require_signed=False,public_key_path=None):
     signed='signature' in receipt or 'signature_algorithm' in receipt
-    key=None; key_permission=None; key_permission_reason=None
-    if key_path is not None:
-        loaded=_read_key_result(key_path)
-        key_permission=loaded['permission_status']
-        key_permission_reason=loaded['permission_reason']
-        if not loaded['ok']:
-            sig_status='key_permissions' if loaded['status']=='key_permissions' else 'key_unreadable'
-            return bool(signed),sig_status,loaded['reason'],key_permission,key_permission_reason
-        key=loaded['key']
+    material=read_key_material(key_path=key_path,public_key_path=public_key_path,for_signing=False)
+    key_permission=material.get('permission_status')
+    key_permission_reason=material.get('permission_reason')
+    if not material['ok']:
+        sig_status='key_permissions' if material['status']=='key_permissions' else 'key_unreadable'
+        return bool(signed),sig_status,material['reason'],key_permission,key_permission_reason
     if not signed:
-        if key is not None:
+        if material.get('algorithm') is not None:
             return False,'unsigned','receipt unsigned while signing key was given',key_permission,key_permission_reason
         if require_signed:
             return False,'unsigned','unsigned receipt refused: signing policy requires signed receipt',key_permission,key_permission_reason
         return False,'unsigned',None,key_permission,key_permission_reason
-    if key is None:
+    if material.get('algorithm') is None:
         return True,'unverified','signed receipt requires signing key',key_permission,key_permission_reason
-    expected=hmac.new(key,_signature_payload(receipt),hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected,receipt['signature']):
+    algorithm=receipt.get('signature_algorithm') or RECEIPT_SIGNATURE_ALGORITHM
+    if algorithm not in SIGNATURE_ALGORITHMS:
+        return True,'invalid','receipt signature invalid',key_permission,key_permission_reason
+    if material['algorithm']!=algorithm:
+        reason='receipt signature requires ed25519 public key' if algorithm==SIGNATURE_ALGORITHM_ED25519 else 'receipt signature requires shared review key'
+        return True,'invalid',reason,key_permission,key_permission_reason
+    check=verify_payload(material,algorithm,receipt.get('key_id'),receipt.get('signature'),
+                         _signature_payload(receipt))
+    if check is not None:
         return True,'invalid','receipt signature invalid',key_permission,key_permission_reason
     return True,'valid',None,key_permission,key_permission_reason
 
@@ -399,9 +558,12 @@ def review_receipt(root,bundle,key_path=None):
                  reason=reason,live_edits=0)
     receipt['receipt_sha256']=_receipt_digest(receipt)
     if key_path is not None:
-        key=_read_key(key_path)
-        receipt['signature_algorithm']=RECEIPT_SIGNATURE_ALGORITHM
-        receipt['signature']=hmac.new(key,_signature_payload(receipt),hashlib.sha256).hexdigest()
+        material=read_key_material(key_path=key_path,for_signing=True)
+        if not material['ok']:
+            raise ValueError(material['reason'])
+        receipt['signature_algorithm']=material['algorithm']
+        receipt['key_id']=material['key_id']
+        receipt['signature']=sign_payload(material,_signature_payload(receipt))
     return receipt
 
 def _atomic_write(path,data,mode=None):
@@ -429,7 +591,7 @@ def save_review_receipt(root,bundle,path,key_path=None):
     _atomic_write(path,body,0o600)
     return receipt
 
-def load_review_receipt(path,key_path=None,require_signed=False):
+def load_review_receipt(path,key_path=None,require_signed=False,public_key_path=None):
     p=Path(path)
     try:
         if p.is_symlink() or not p.is_file(): raise ValueError('review receipt missing')
@@ -469,25 +631,35 @@ def load_review_receipt(path,key_path=None,require_signed=False):
             raise ValueError('malformed review receipt')
     has_alg='signature_algorithm' in receipt
     has_sig='signature' in receipt
+    has_key_id='key_id' in receipt
     if has_alg!=has_sig:
         raise ValueError('malformed review receipt')
+    if has_key_id and not has_sig:
+        raise ValueError('malformed review receipt')
     if has_sig:
-        if (not has_actions or receipt['signature_algorithm']!=RECEIPT_SIGNATURE_ALGORITHM
-            or type(receipt['signature']) is not str or not hexsha(receipt['signature'])):
+        algorithm=receipt['signature_algorithm']
+        if (not has_actions or type(algorithm) is not str or algorithm not in SIGNATURE_ALGORITHMS
+            or type(receipt['signature']) is not str
+            or not re.fullmatch(r'[0-9a-f]{%d}'%SIGNATURE_HEX_LENGTH[algorithm],receipt['signature'])):
             raise ValueError('malformed review receipt')
-    if key_path is not None or require_signed:
-        _,_,reason,_,_=_signature_check(receipt,key_path,require_signed)
+        if algorithm==SIGNATURE_ALGORITHM_ED25519 and not has_key_id:
+            raise ValueError('malformed review receipt')
+        if has_key_id:
+            if type(receipt['key_id']) is not str or not hexsha(receipt['key_id']):
+                raise ValueError('malformed review receipt')
+    if key_path is not None or public_key_path is not None or require_signed:
+        _,_,reason,_,_=_signature_check(receipt,key_path,require_signed,public_key_path)
         if reason is not None:
             raise ValueError(reason)
     return receipt
 
-def apply_with_receipt(root,bundle,receipt_path,apply,key_path=None,require_signed=False,allow_unsigned=False):
+def apply_with_receipt(root,bundle,receipt_path,apply,key_path=None,require_signed=False,allow_unsigned=False,public_key_path=None):
     """Apply through an external callback only when a local receipt matches current files."""
     receipt=load_review_receipt(receipt_path)
     policy=resolve_signing_policy(root,require_signed,allow_unsigned)
     if policy['conflict']:
         raise ValueError(policy['reason'])
-    _,_,sig_reason,_,_=_signature_check(receipt,key_path,policy['require_signed'])
+    _,_,sig_reason,_,_=_signature_check(receipt,key_path,policy['require_signed'],public_key_path)
     if sig_reason is not None:
         raise ValueError(sig_reason)
     actions=_receipt_actions(receipt)
@@ -512,7 +684,7 @@ def apply_with_receipt(root,bundle,receipt_path,apply,key_path=None,require_sign
 
 RECEIPT_STATUS_SCOPE='Read-only review receipt status. No files are changed and apply is not run.'
 
-def receipt_status(root,bundle,receipt_path,key_path=None,require_signed=False,allow_unsigned=False):
+def receipt_status(root,bundle,receipt_path,key_path=None,require_signed=False,allow_unsigned=False,public_key_path=None):
     """Report receipt validity against current bundle and source without changing files."""
     policy=resolve_signing_policy(root,require_signed,allow_unsigned)
     policy_fields=dict(signing_policy='required' if policy['require_signed'] else 'optional',
@@ -530,6 +702,7 @@ def receipt_status(root,bundle,receipt_path,key_path=None,require_signed=False,a
                     verdict=None,receipt_reason=None,authorized_action=None,
                     authorized_actions=[],apply_allowed=False,rollback_allowed=False,
                     signed=False,signature_status='unknown',signature_reason=reason,
+                    signature_algorithm=None,key_id=None,
                     key_permission_status=None,key_permission_reason=None,
                     reason=reason,patch_sha256=None,current_patch_sha256=None,
                     patch_matches=False,reviewed_files={},file_matches={},
@@ -539,6 +712,7 @@ def receipt_status(root,bundle,receipt_path,key_path=None,require_signed=False,a
                 receipt_reason=receipt['reason'],authorized_action=None,
                 authorized_actions=actions,apply_allowed=False,rollback_allowed=False,
                 signed='signature' in receipt,signature_status='unknown',signature_reason=None,
+                signature_algorithm=receipt.get('signature_algorithm'),key_id=receipt.get('key_id'),
                 key_permission_status=None,key_permission_reason=None,
                 reason=None,patch_sha256=receipt['patch_sha256'],
                 current_patch_sha256=None,patch_matches=False,reviewed_files=reviewed,
@@ -590,7 +764,7 @@ def receipt_status(root,bundle,receipt_path,key_path=None,require_signed=False,a
             result['apply_allowed']='apply_ready' in actions
             result['rollback_allowed']='rollback_ready' in actions
     signed,sig_status,sig_reason,key_permission,key_permission_reason=_signature_check(
-        receipt,key_path,policy['require_signed'])
+        receipt,key_path,policy['require_signed'],public_key_path)
     result['signed']=signed
     result['signature_status']=sig_status
     result['signature_reason']=sig_reason
@@ -740,9 +914,9 @@ def journal_status(root):
 
 REVIEW_SUMMARY_SCOPE='Read-only action summary. No files are changed and no apply, rollback, or recovery is run.'
 
-def review_summary(root,bundle,receipt_path,key_path=None,require_signed=False,allow_unsigned=False):
+def review_summary(root,bundle,receipt_path,key_path=None,require_signed=False,allow_unsigned=False,public_key_path=None):
     """Combine receipt and journal state to report allowed actions without changing files."""
-    receipt=receipt_status(root,bundle,receipt_path,key_path,require_signed,allow_unsigned)
+    receipt=receipt_status(root,bundle,receipt_path,key_path,require_signed,allow_unsigned,public_key_path)
     journal=journal_status(root)
     recovery_needed=bool(journal['recovery_needed'])
     recovery_possible=bool(journal.get('recovery_possible'))
@@ -774,6 +948,7 @@ def review_summary(root,bundle,receipt_path,key_path=None,require_signed=False,a
                 policy_config_status=receipt.get('policy_config_status'),
                 policy_config_require_signed=receipt.get('policy_config_require_signed'),
                 policy_reason=receipt.get('policy_reason'),
+                signature_algorithm=receipt.get('signature_algorithm'),key_id=receipt.get('key_id'),
                 blocking_reason=None if apply_allowed or rollback_allowed else block,
                 apply_blocking_reason=apply_reason,rollback_blocking_reason=rollback_reason,
                 receipt=receipt,journal=journal)
@@ -852,25 +1027,26 @@ def _summary_refusal(summary,action):
         reason+='; run recover first'
     return 'refusing '+action+': '+reason
 
-def apply_receipt_transaction(root,bundle,receipt_path,key_path=None,require_signed=False,allow_unsigned=False):
+def apply_receipt_transaction(root,bundle,receipt_path,key_path=None,require_signed=False,allow_unsigned=False,public_key_path=None):
     """Apply only when the summary allows apply, then enforce receipt and transaction checks."""
-    summary=review_summary(root,bundle,receipt_path,key_path,require_signed,allow_unsigned)
+    summary=review_summary(root,bundle,receipt_path,key_path,require_signed,allow_unsigned,public_key_path)
     if not summary['apply_allowed']:
         raise ValueError(_summary_refusal(summary,'apply'))
     return apply_with_receipt(root,bundle,receipt_path,
                               lambda patch:_write_transaction(root,bundle,patch),
-                              key_path=key_path,require_signed=require_signed,allow_unsigned=allow_unsigned)
+                              key_path=key_path,require_signed=require_signed,allow_unsigned=allow_unsigned,
+                              public_key_path=public_key_path)
 
-def rollback_transaction(root,bundle,receipt_path,key_path=None,require_signed=False,allow_unsigned=False):
+def rollback_transaction(root,bundle,receipt_path,key_path=None,require_signed=False,allow_unsigned=False,public_key_path=None):
     """Rollback only when the summary allows rollback, then enforce review and transaction checks."""
-    summary=review_summary(root,bundle,receipt_path,key_path,require_signed,allow_unsigned)
+    summary=review_summary(root,bundle,receipt_path,key_path,require_signed,allow_unsigned,public_key_path)
     if not summary['rollback_allowed']:
         raise ValueError(_summary_refusal(summary,'rollback'))
     policy=resolve_signing_policy(root,require_signed,allow_unsigned)
     if policy['conflict']:
         raise ValueError('refusing rollback: '+policy['reason'])
     receipt=load_review_receipt(receipt_path)
-    _,_,sig_reason,_,_=_signature_check(receipt,key_path,policy['require_signed'])
+    _,_,sig_reason,_,_=_signature_check(receipt,key_path,policy['require_signed'],public_key_path)
     if sig_reason is not None:
         raise ValueError('refusing rollback: '+sig_reason)
     state=review(root,bundle)
@@ -885,12 +1061,12 @@ def main():
     b=subs.add_parser('check');b.add_argument('root');b.add_argument('bundle')
     c=subs.add_parser('review');c.add_argument('root');c.add_argument('bundle')
     d=subs.add_parser('receipt');d.add_argument('root');d.add_argument('bundle');d.add_argument('receipt');d.add_argument('--key','--key-file',dest='key')
-    e=subs.add_parser('apply');e.add_argument('root');e.add_argument('bundle');e.add_argument('receipt');e.add_argument('--key','--key-file',dest='key');e.add_argument('--require-signed','--require-signed-receipts',dest='require_signed',action='store_true');e.add_argument('--allow-unsigned',dest='allow_unsigned',action='store_true')
-    f=subs.add_parser('rollback');f.add_argument('root');f.add_argument('bundle');f.add_argument('receipt');f.add_argument('--key','--key-file',dest='key');f.add_argument('--require-signed','--require-signed-receipts',dest='require_signed',action='store_true');f.add_argument('--allow-unsigned',dest='allow_unsigned',action='store_true')
+    e=subs.add_parser('apply');e.add_argument('root');e.add_argument('bundle');e.add_argument('receipt');e.add_argument('--key','--key-file',dest='key');e.add_argument('--public-key',dest='public_key');e.add_argument('--require-signed','--require-signed-receipts',dest='require_signed',action='store_true');e.add_argument('--allow-unsigned',dest='allow_unsigned',action='store_true')
+    f=subs.add_parser('rollback');f.add_argument('root');f.add_argument('bundle');f.add_argument('receipt');f.add_argument('--key','--key-file',dest='key');f.add_argument('--public-key',dest='public_key');f.add_argument('--require-signed','--require-signed-receipts',dest='require_signed',action='store_true');f.add_argument('--allow-unsigned',dest='allow_unsigned',action='store_true')
     g=subs.add_parser('recover');g.add_argument('root')
     h=subs.add_parser('journal-status');h.add_argument('root')
-    i=subs.add_parser('receipt-status');i.add_argument('root');i.add_argument('bundle');i.add_argument('receipt');i.add_argument('--key','--key-file',dest='key');i.add_argument('--require-signed','--require-signed-receipts',dest='require_signed',action='store_true');i.add_argument('--allow-unsigned',dest='allow_unsigned',action='store_true')
-    j=subs.add_parser('review-summary');j.add_argument('root');j.add_argument('bundle');j.add_argument('receipt');j.add_argument('--key','--key-file',dest='key');j.add_argument('--require-signed','--require-signed-receipts',dest='require_signed',action='store_true');j.add_argument('--allow-unsigned',dest='allow_unsigned',action='store_true')
+    i=subs.add_parser('receipt-status');i.add_argument('root');i.add_argument('bundle');i.add_argument('receipt');i.add_argument('--key','--key-file',dest='key');i.add_argument('--public-key',dest='public_key');i.add_argument('--require-signed','--require-signed-receipts',dest='require_signed',action='store_true');i.add_argument('--allow-unsigned',dest='allow_unsigned',action='store_true')
+    j=subs.add_parser('review-summary');j.add_argument('root');j.add_argument('bundle');j.add_argument('receipt');j.add_argument('--key','--key-file',dest='key');j.add_argument('--public-key',dest='public_key');j.add_argument('--require-signed','--require-signed-receipts',dest='require_signed',action='store_true');j.add_argument('--allow-unsigned',dest='allow_unsigned',action='store_true')
     args=p.parse_args()
     if args.command not in ('recover','journal-status','receipt-status','review-summary'):
         state=recovery_status(args.root)
@@ -919,14 +1095,14 @@ def main():
     if args.command=='apply':
         try:
             result=apply_receipt_transaction(args.root,load(args.bundle,2*1024*1024),args.receipt,
-                                             args.key,args.require_signed,args.allow_unsigned)
+                                             args.key,args.require_signed,args.allow_unsigned,args.public_key)
         except (OSError,ValueError,KeyError,TypeError) as exc:
             print(json.dumps({'status':'refused','error':str(exc)})); return 1
         print(json.dumps(result,indent=2)); return 0
     if args.command=='rollback':
         try:
             result=rollback_transaction(args.root,load(args.bundle,2*1024*1024),args.receipt,
-                                        args.key,args.require_signed,args.allow_unsigned)
+                                        args.key,args.require_signed,args.allow_unsigned,args.public_key)
         except (OSError,ValueError,KeyError,TypeError) as exc:
             print(json.dumps({'status':'refused','error':str(exc)})); return 1
         print(json.dumps(result,indent=2)); return 0
@@ -945,7 +1121,7 @@ def main():
             bundle=load(args.bundle,2*1024*1024)
         except (OSError,ValueError,KeyError,TypeError):
             bundle=None
-        result=receipt_status(args.root,bundle,args.receipt,args.key,args.require_signed,args.allow_unsigned)
+        result=receipt_status(args.root,bundle,args.receipt,args.key,args.require_signed,args.allow_unsigned,args.public_key)
         print(json.dumps(result,indent=2))
         return 0 if result['status']=='valid' else 1
     if args.command=='review-summary':
@@ -953,7 +1129,7 @@ def main():
             bundle=load(args.bundle,2*1024*1024)
         except (OSError,ValueError,KeyError,TypeError):
             bundle=None
-        result=review_summary(args.root,bundle,args.receipt,args.key,args.require_signed,args.allow_unsigned)
+        result=review_summary(args.root,bundle,args.receipt,args.key,args.require_signed,args.allow_unsigned,args.public_key)
         print(json.dumps(result,indent=2))
         return 0 if result['apply_allowed'] or result['rollback_allowed'] else 1
     ok=current(args.root,load(args.bundle,2*1024*1024))
