@@ -329,6 +329,58 @@ def apply_with_receipt(root,bundle,receipt_path,apply):
         raise ValueError('refusing external apply: '+state['status'])
     return apply(patch)
 
+RECEIPT_STATUS_SCOPE='Read-only review receipt status. No files are changed and apply is not run.'
+
+def receipt_status(root,bundle,receipt_path):
+    """Report receipt validity against current bundle and source without changing files."""
+    path=Path(receipt_path)
+    exists=path.is_file() and not path.is_symlink()
+    try:
+        receipt=load_review_receipt(path)
+    except ValueError as exc:
+        reason=str(exc)
+        state='missing' if reason=='review receipt missing' else 'malformed'
+        return dict(status=state,exists=exists if state=='malformed' else False,well_formed=False,
+                    verdict=None,receipt_reason=None,reason=reason,patch_sha256=None,
+                    current_patch_sha256=None,patch_matches=False,reviewed_files={},file_matches={},
+                    source_matches=False,scope=RECEIPT_STATUS_SCOPE,live_edits=0)
+    reviewed=dict(receipt['reviewed_files'])
+    result=dict(status='stale',exists=True,well_formed=True,verdict=receipt['verdict'],
+                receipt_reason=receipt['reason'],reason=None,patch_sha256=receipt['patch_sha256'],
+                current_patch_sha256=None,patch_matches=False,reviewed_files=reviewed,
+                file_matches={rel:dict(reviewed_sha256=digest,current_sha256=None,matches=False)
+                              for rel,digest in sorted(reviewed.items())},
+                source_matches=False,scope=RECEIPT_STATUS_SCOPE,live_edits=0)
+    bundle_error=False
+    try:
+        _,patch_sha,_,paths,_=bundle_parts(root,bundle)
+        current={rel:sha(inventory.read_source(path)) for rel,path in paths.items()}
+    except (OSError,ValueError,KeyError,TypeError,AttributeError):
+        bundle_error=True
+    else:
+        result['current_patch_sha256']=patch_sha
+        result['patch_matches']=receipt['patch_sha256']==patch_sha
+        result['file_matches']={rel:dict(reviewed_sha256=reviewed.get(rel),
+                                        current_sha256=current.get(rel),
+                                        matches=reviewed.get(rel)==current.get(rel))
+                                for rel in sorted(set(reviewed)|set(current))}
+        result['source_matches']=reviewed==current
+    if receipt['verdict']!='apply_ready':
+        result['reason']='refusing external apply: receipt verdict '+receipt['verdict']
+    elif bundle_error:
+        result['reason']='refusing external apply: invalid bundle or source'
+    elif not result['patch_matches']:
+        result['reason']='refusing external apply: stale receipt patch digest'
+    elif not result['source_matches']:
+        result['reason']='refusing external apply: stale receipt file hashes'
+    else:
+        state=review(root,bundle)
+        if state['status']!='apply_ready':
+            result['reason']='refusing external apply: '+state['status']
+        else:
+            result['status']='valid'
+    return result
+
 JOURNAL_FORMAT='seth-patch-journal-v1'
 JOURNAL_NAME='.naroth-patch-journal.json'
 MAX_JOURNAL=32*1024*1024
@@ -547,8 +599,9 @@ def main():
     f=subs.add_parser('rollback');f.add_argument('root');f.add_argument('bundle')
     g=subs.add_parser('recover');g.add_argument('root')
     h=subs.add_parser('journal-status');h.add_argument('root')
+    i=subs.add_parser('receipt-status');i.add_argument('root');i.add_argument('bundle');i.add_argument('receipt')
     args=p.parse_args()
-    if args.command not in ('recover','journal-status'):
+    if args.command not in ('recover','journal-status','receipt-status'):
         state=recovery_status(args.root)
         if state['recovery_needed']:
             print(json.dumps({'status':'recovery_needed','journal':state['status'],'live_edits':0},indent=2))
@@ -593,6 +646,14 @@ def main():
         result=journal_status(args.root)
         print(json.dumps(result,indent=2))
         return 0 if result['status'] in ('clean','pending') else 1
+    if args.command=='receipt-status':
+        try:
+            bundle=load(args.bundle,2*1024*1024)
+        except (OSError,ValueError,KeyError,TypeError):
+            bundle=None
+        result=receipt_status(args.root,bundle,args.receipt)
+        print(json.dumps(result,indent=2))
+        return 0 if result['status']=='valid' else 1
     ok=current(args.root,load(args.bundle,2*1024*1024))
     print(json.dumps({'current':ok,'scope':'fingerprint check only'}))
     return 0 if ok else 1
