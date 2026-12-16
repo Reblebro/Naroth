@@ -328,35 +328,45 @@ def apply_with_receipt(root,bundle,receipt_path,apply):
         raise ValueError('refusing external apply: '+state['status'])
     return apply(patch)
 
-def _write_transaction(root,bundle,patch):
+def _write_transaction(root,bundle,patch,reverse=False):
     try:
         _,patch_sha,revisions,paths,expected=bundle_parts(root,bundle)
         if sha(patch.encode('utf-8'))!=patch_sha: raise ValueError('patch digest')
         sources={rel:inventory.read_source(path) for rel,path in paths.items()}
-        produced=apply_patch(sources,patch)
+        produced=apply_patch(sources,patch,reverse=reverse)
     except (OSError,ValueError,KeyError,TypeError,AttributeError) as exc:
         raise ValueError('transaction preflight failed') from exc
-    if any(sha(raw)!=revisions[rel] for rel,raw in sources.items()):
+    current_expected=( {rel:expected.get(rel,revisions[rel]) for rel in revisions}
+                      if reverse else revisions )
+    if any(sha(raw)!=current_expected[rel] for rel,raw in sources.items()):
         raise ValueError('transaction source changed')
-    if set(produced)!=set(expected) or any(sha(data)!=expected[rel] for rel,data in produced.items()):
+    target=revisions if reverse else expected
+    if set(produced)!=set(expected) or any(sha(data)!=target[rel] for rel,data in produced.items()):
         raise ValueError('transaction metadata mismatch')
     written=[]
     try:
         for rel in sorted(produced):
             _replace_file(paths[rel],produced[rel]); written.append(rel)
         for rel in sorted(produced):
-            if sha(inventory.read_source(paths[rel]))!=expected[rel]:
-                raise ValueError('post-apply verification failed')
+            if sha(inventory.read_source(paths[rel]))!=target[rel]:
+                raise ValueError('post-transaction verification failed')
     except Exception:
         for rel in reversed(written):
             _replace_file(paths[rel],sources[rel])
         raise
-    return dict(status='applied',patch_sha256=patch_sha,
-                files={rel:expected[rel] for rel in sorted(expected)},live_edits=len(expected))
+    return dict(status='rolled_back' if reverse else 'applied',patch_sha256=patch_sha,
+                files={rel:target[rel] for rel in sorted(expected)},live_edits=len(expected))
 
 def apply_receipt_transaction(root,bundle,receipt_path):
     """Apply through a receipt gate and atomically restore all files on failure."""
     return apply_with_receipt(root,bundle,receipt_path,lambda patch:_write_transaction(root,bundle,patch))
+
+def rollback_transaction(root,bundle):
+    """Restore an applied patch only when review returns rollback_ready."""
+    state=review(root,bundle)
+    if state['status']!='rollback_ready':
+        raise ValueError('refusing rollback: '+state['status'])
+    return _write_transaction(root,bundle,bundle['patch'],reverse=True)
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -366,6 +376,7 @@ def main():
     c=subs.add_parser('review');c.add_argument('root');c.add_argument('bundle')
     d=subs.add_parser('receipt');d.add_argument('root');d.add_argument('bundle');d.add_argument('receipt')
     e=subs.add_parser('apply');e.add_argument('root');e.add_argument('bundle');e.add_argument('receipt')
+    f=subs.add_parser('rollback');f.add_argument('root');f.add_argument('bundle')
     args=p.parse_args()
     def load(path,limit):
         with open(path,'rb') as f: raw=f.read(limit+1)
@@ -388,6 +399,12 @@ def main():
     if args.command=='apply':
         try:
             result=apply_receipt_transaction(args.root,load(args.bundle,2*1024*1024),args.receipt)
+        except (OSError,ValueError,KeyError,TypeError) as exc:
+            print(json.dumps({'status':'refused','error':str(exc)})); return 1
+        print(json.dumps(result,indent=2)); return 0
+    if args.command=='rollback':
+        try:
+            result=rollback_transaction(args.root,load(args.bundle,2*1024*1024))
         except (OSError,ValueError,KeyError,TypeError) as exc:
             print(json.dumps({'status':'refused','error':str(exc)})); return 1
         print(json.dumps(result,indent=2)); return 0

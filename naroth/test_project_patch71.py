@@ -237,6 +237,50 @@ class PatchTests(unittest.TestCase):
         self.assertEqual(before,{f:(self.root/f).read_bytes() for f in ('a.py','b.py')})
         self.assertTrue(p.current(self.root,r))
         self.assertEqual(p.review(self.root,r)['status'],'apply_ready')
+    def test_transactional_rollback_restores_base(self):
+        for n in ('a.py','b.py'):
+            self.put(n,'def total(values):\n    return sum(valus)\n')
+        orig={f:(self.root/f).read_bytes() for f in ('a.py','b.py')}
+        r=p.plan(self.root,['a.py','b.py'],{'a.py:total':self.cases(),'b.py:total':self.cases()})
+        receipt_path=self.root/'receipt.json';p.save_review_receipt(self.root,r,receipt_path)
+        with self.assertRaisesRegex(ValueError,'refusing rollback: apply_ready'):
+            p.rollback_transaction(self.root,r)
+        self.assertEqual(orig,{f:(self.root/f).read_bytes() for f in ('a.py','b.py')})
+        p.apply_receipt_transaction(self.root,r,receipt_path)
+        result=p.rollback_transaction(self.root,r)
+        self.assertEqual((result['status'],result['live_edits']),('rolled_back',2))
+        self.assertEqual(orig,{f:(self.root/f).read_bytes() for f in ('a.py','b.py')})
+        self.assertTrue(p.current(self.root,r))
+        self.assertEqual(p.review(self.root,r)['status'],'apply_ready')
+    def test_transactional_rollback_rolls_back_on_failure(self):
+        for n in ('a.py','b.py'):
+            self.put(n,'def total(values):\n    return sum(valus)\n')
+        r=p.plan(self.root,['a.py','b.py'],{'a.py:total':self.cases(),'b.py:total':self.cases()})
+        receipt_path=self.root/'receipt.json';p.save_review_receipt(self.root,r,receipt_path)
+        p.apply_receipt_transaction(self.root,r,receipt_path)
+        candidate={f:(self.root/f).read_bytes() for f in ('a.py','b.py')}
+        real=p._replace_file; calls=[]
+        def fail(path,data):
+            calls.append(path)
+            if len(calls)==2: raise OSError('simulated rollback failure')
+            return real(path,data)
+        with patch.object(p,'_replace_file',side_effect=fail):
+            with self.assertRaises(OSError):
+                p.rollback_transaction(self.root,r)
+        self.assertEqual(candidate,{f:(self.root/f).read_bytes() for f in ('a.py','b.py')})
+        self.assertEqual(p.review(self.root,r)['status'],'rollback_ready')
+    def test_cli_rollback_restores_base(self):
+        files,spec=self.setup();r=p.plan(self.root,files,spec)
+        bundle=self.root/'bundle.json';bundle.write_text(json.dumps(r))
+        receipt=self.root/'receipt.json'
+        orig={f:(self.root/f).read_bytes() for f in files}
+        self.assertEqual(self.cli('receipt',str(self.root),str(bundle),str(receipt)).returncode,0)
+        self.assertEqual(self.cli('apply',str(self.root),str(bundle),str(receipt)).returncode,0)
+        rolled=self.cli('rollback',str(self.root),str(bundle))
+        self.assertEqual(rolled.returncode,0,rolled.stdout+rolled.stderr)
+        self.assertEqual(json.loads(rolled.stdout)['status'],'rolled_back')
+        self.assertEqual(orig,{f:(self.root/f).read_bytes() for f in files})
+        self.assertEqual(p.review(self.root,r)['status'],'apply_ready')
     def test_git_apply_fixture(self):
         files,spec=self.setup();r=p.plan(self.root,files,spec)
         original=(self.root/files[0]).read_bytes()
