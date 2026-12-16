@@ -1,9 +1,13 @@
 import http.client
+import io
 import json
 from pathlib import Path
+import sys
 import tempfile
 import threading
 import unittest
+from contextlib import redirect_stdout
+from unittest.mock import patch
 import collaboration_dashboard as d
 import project_structure as p
 
@@ -46,6 +50,21 @@ class StructureTests(unittest.TestCase):
     def test_empty_and_duplicates(self):
         for paths in ([],['a.py','other/a.py']):
             with self.assertRaises(ValueError): p.report(paths)
+    def test_cli_reports_files_and_input_errors(self):
+        with tempfile.TemporaryDirectory() as t:
+            a,b=Path(t)/'a.py',Path(t)/'b.py'
+            a.write_text('import b\n');b.write_text('def f(): return 1\n')
+            out=io.StringIO()
+            with patch.object(sys,'argv',['project_structure.py',str(a),str(b)]),redirect_stdout(out):
+                rc=p.main()
+            self.assertEqual(rc,0)
+            result=json.loads(out.getvalue())
+            self.assertEqual(result['totals'],{'files':2,'parsed':2,'definitions':1,'imports':1,'call_sites':0})
+            out=io.StringIO()
+            with patch.object(sys,'argv',['project_structure.py',str(a),str(Path(t)/'missing.py')]),redirect_stdout(out):
+                rc=p.main()
+            self.assertEqual(rc,2)
+            self.assertEqual(json.loads(out.getvalue())['status'],'input_error')
 
 class DashboardTests(unittest.TestCase):
     def test_bundle_both(self):

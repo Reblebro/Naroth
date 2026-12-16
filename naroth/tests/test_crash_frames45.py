@@ -1,4 +1,8 @@
+import io
+import json
+import sys
 import tempfile
+from contextlib import redirect_stdout
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -66,3 +70,17 @@ class CrashFramesTests(unittest.TestCase):
         p=self.write('top','#00 pc 00001abc /lib/libunity.so\n#01 pc 00001abc /lib/libunity.so\n')
         x=cf.read(p)['native_frames']['frames'][0]
         self.assertEqual((x['count'],x['top_frame_count']),(2,1))
+    def test_cli_report_and_input_error(self):
+        p=self.write('cli.log','Fatal signal 11\n#00 pc 00001abc /lib/libunity.so\n#01 pc 00002222 /lib/libunity.so\n')
+        out=io.StringIO()
+        with patch.object(sys,'argv',['crash_frames.py',str(p)]),redirect_stdout(out):
+            rc=cf.main()
+        self.assertEqual(rc,0)
+        result=json.loads(out.getvalue())
+        self.assertEqual(result['format'],cf.FORMAT)
+        self.assertEqual(result['current']['native_frames']['parsed_native_frames'],2)
+        out=io.StringIO()
+        with patch.object(sys,'argv',['crash_frames.py',str(self.root/'missing.log')]),redirect_stdout(out):
+            rc=cf.main()
+        self.assertEqual(rc,2)
+        self.assertEqual(json.loads(out.getvalue())['status'],'input_error')

@@ -1,4 +1,5 @@
-import json, tempfile, unittest
+import io, json, sys, tempfile, unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 import torch, native, fast_decode, hardware, runtime_profile
@@ -62,3 +63,14 @@ class RuntimeTests(unittest.TestCase):
             self.assertEqual(a,b);topics.create(db,'Optimization');topics.link_note(db,'Optimization',a['knowledge'])
             self.assertEqual(topics.show(db,'Optimization')['knowledge'][0]['id'],a['knowledge'])
             self.assertEqual(topics.show(db,'Seth Runtime')['knowledge'][0]['id'],a['knowledge'])
+    def test_main_runtime_show_reports_profile_and_fallback(self):
+        with tempfile.TemporaryDirectory() as d:
+            profile=Path(d)/'profile.json';profile.write_text(json.dumps({'selected':{'backend':'cached','threads':2}}))
+            out=io.StringIO()
+            with patch.object(runtime_profile,'PROFILE',profile),patch.object(sys,'argv',['runtime_profile.py','runtime-show']),redirect_stdout(out):
+                runtime_profile.main()
+            self.assertEqual(json.loads(out.getvalue()),{'selected':{'backend':'cached','threads':2}})
+            out=io.StringIO()
+            with patch.object(runtime_profile,'PROFILE',Path(d)/'missing.json'),patch.object(sys,'argv',['runtime_profile.py','runtime-show']),redirect_stdout(out):
+                runtime_profile.main()
+            self.assertEqual(json.loads(out.getvalue())['status'],'not tuned')

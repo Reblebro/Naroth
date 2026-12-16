@@ -1,6 +1,11 @@
+import io
+import json
+import sys
 import tempfile
+from contextlib import redirect_stdout
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 import project_triage70 as t
 
 class TriageTests(unittest.TestCase):
@@ -74,4 +79,12 @@ class TriageTests(unittest.TestCase):
         with self.assertRaises(OSError):t.report([q])
     def test_duplicate_input(self):
         s=self.spec();s['maths.py:total']['search'][1]=s['maths.py:total']['search'][0]
-        with self.assertRaises(ValueError):t.report([self.typo()],s)
+        with self.assertRaises(ValueError): t.report([self.typo()],s)
+    def test_cli_prints_report(self):
+        p=self.typo();out=io.StringIO()
+        with patch.object(sys,'argv',['project_triage70.py',str(p)]),redirect_stdout(out):
+            t.main()
+        r=json.loads(out.getvalue())
+        self.assertEqual(r['format'],'seth-project-triage-v1')
+        self.assertEqual(r['findings'][0]['possible_parameter'],'values')
+        self.assertEqual(r['live_edits'],0)

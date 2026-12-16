@@ -1,5 +1,9 @@
 import hashlib
+import io
+import json
 import os
+import sys
+from contextlib import redirect_stdout
 from pathlib import Path
 import tempfile
 import unittest
@@ -103,5 +107,20 @@ class ProjectLogsTests(unittest.TestCase):
     def test_abort_message_is_panic_or_abort(self):
         p=self.write('abort.log','11-28 18:00:01.000 1 2 F libc: abort message: heap corruption\n')
         r=pl.read_log(p);self.assertEqual([g['kind'] for g in r['groups']],['panic_or_abort'])
+
+    def test_cli_report_and_input_error(self):
+        log=self.write('app.log','E/Unity(42): NullReferenceException: Object reference not set\n')
+        out=io.StringIO()
+        with patch.object(sys,'argv',['project_logs.py',str(log)]),redirect_stdout(out):
+            rc=pl.main()
+        self.assertEqual(rc,0)
+        result=json.loads(out.getvalue())
+        self.assertEqual(result['format'],pl.FORMAT)
+        self.assertGreaterEqual(result['current']['matched_lines'],1)
+        out=io.StringIO()
+        with patch.object(sys,'argv',['project_logs.py',str(self.root/'missing.log')]),redirect_stdout(out):
+            rc=pl.main()
+        self.assertEqual(rc,2)
+        self.assertEqual(json.loads(out.getvalue())['status'],'input_error')
 
 if __name__=='__main__': unittest.main()

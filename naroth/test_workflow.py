@@ -1,4 +1,5 @@
-import json, sqlite3, tempfile, unittest
+import io, json, sqlite3, sys, tempfile, unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 import topics, waypoints, workflow, wiki
@@ -70,4 +71,24 @@ class WorkflowTests(unittest.TestCase):
     def test_partial_conflict_markers_not_flagged(self):
         (self.root/'partial.cpp').write_text('<<<<<<< HEAD\nint a;\n>>>>>>> branch\n')
         r=self.run_step();self.assertEqual(r['report']['findings'],[])
+    def test_waypoints_cli_index_search_revision(self):
+        wdb=self.base/'waypoints-cli.sqlite'
+        out=io.StringIO()
+        with patch.object(sys,'argv',['waypoints.py','--db',str(wdb),'index',str(self.root)]),redirect_stdout(out):
+            waypoints.main()
+        result=json.loads(out.getvalue())
+        self.assertEqual(result['changed'],1)
+        out=io.StringIO()
+        with patch.object(sys,'argv',['waypoints.py','--db',str(wdb),'search',str(self.root),'return']),redirect_stdout(out):
+            waypoints.main()
+        hits=json.loads(out.getvalue())
+        self.assertTrue(hits)
+        self.assertEqual(hits[0]['path'],'main.py')
+        self.assertIn('return x + 1',hits[0]['body'])
+        out=io.StringIO()
+        with patch.object(sys,'argv',['waypoints.py','--db',str(wdb),'revision',str(hits[0]['revision'])]),redirect_stdout(out):
+            waypoints.main()
+        revision=json.loads(out.getvalue())
+        self.assertEqual(revision['path'],'main.py')
+        self.assertEqual(revision['body'],'def f(x):\n    return x + 1\n')
 if __name__=='__main__':unittest.main()

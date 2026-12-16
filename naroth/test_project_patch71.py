@@ -1,7 +1,12 @@
+import io
+import json
+import sys
 import tempfile
 import unittest
 import subprocess
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 import project_patch71 as p
 
 class PatchTests(unittest.TestCase):
@@ -87,3 +92,19 @@ class PatchTests(unittest.TestCase):
         subprocess.run(['git','init','-q'],cwd=self.root,check=True)
         subprocess.run(['git','apply','--check','-'],cwd=self.root,input=r['patch'].encode(),check=True)
         self.assertIn('No newline at end of file',r['patch'])
+    def test_cli_plan_and_check_bundle(self):
+        files,spec=self.setup()
+        spec_path=self.root/'spec.json';spec_path.write_text(json.dumps(spec))
+        out=io.StringIO()
+        with patch.object(sys,'argv',['project_patch71.py','plan',str(self.root),str(spec_path),files[0],files[1]]),redirect_stdout(out):
+            rc=p.main()
+        self.assertEqual(rc,0)
+        bundle=json.loads(out.getvalue())
+        self.assertEqual(bundle['format'],'seth-patch-bundle-v1')
+        self.assertIn('+    return sum(values)',bundle['patch'])
+        bundle_path=self.root/'bundle.json';bundle_path.write_text(out.getvalue())
+        out=io.StringIO()
+        with patch.object(sys,'argv',['project_patch71.py','check',str(self.root),str(bundle_path)]),redirect_stdout(out):
+            rc=p.main()
+        self.assertEqual(rc,0)
+        self.assertEqual(json.loads(out.getvalue())['current'],True)

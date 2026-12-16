@@ -1,7 +1,11 @@
+import io
 import json
+import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 import activity_monitor as m
 
 
@@ -42,6 +46,13 @@ class ActivityTests(unittest.TestCase):
         m.collect(self.root, self.db, 7200)
         self.assertEqual([r[0] for r in m.history(self.db)], [7200, 1800])
 
+    def test_main_collect_records_snapshot(self):
+        self.report(17)
+        with patch.object(sys,'argv',['activity_monitor.py','collect','--folder',str(self.root),'--db',str(self.db)]),redirect_stdout(io.StringIO()):
+            m.main()
+        rows=m.history(self.db)
+        self.assertEqual(len(rows),1)
+        self.assertEqual(json.loads(rows[0][3])['anubis.json']['diagnostics'],17)
     def test_describe_uses_snapshot_only(self):
         p = self.root / 'anubis.json'
         p.write_text(json.dumps({'format': 'seth-report-bridge-v1', 'project': 'anubis',
