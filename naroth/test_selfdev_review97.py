@@ -28,7 +28,7 @@ class ReviewChainTests(unittest.TestCase):
         patch = d.code.git(candidate, 'diff', base, tip)
         bundle = root / 'candidate.bundle'
         d.git(candidate, 'bundle', 'create', str(bundle), 'HEAD', '^' + base)
-        state = root / 'state'; state.mkdir(); (state / 'runs').mkdir()
+        state = root / 'state'; state.mkdir(mode=0o700); (state / 'runs').mkdir()
         d.make_clone(candidate, state / 'experimental-repo')
         d.atomic(state / 'origin.json', {'commit': base})
         d.atomic(state / 'summary.json', {'initial_source': base, 'experimental_head': tip, 'all_probes_passed': True})

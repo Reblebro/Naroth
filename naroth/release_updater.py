@@ -162,7 +162,8 @@ def stage_source(commit, target):
         tmp = Path(work) / 'snapshot.zip'
         def limit():
             resource.setrlimit(resource.RLIMIT_FSIZE, (MAX, MAX))
-        with tmp.open('wb') as f:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, 'wb') as f:
             git(['--git-dir', bare, 'archive', '--format=zip',
                  '--prefix=Seth-' + commit[:12] + '/', commit],
                 stdout=f, stderr=subprocess.PIPE, preexec_fn=limit)
@@ -175,7 +176,11 @@ def stage_source(commit, target):
 
 
 def poll(root, installed):
+    root = Path(root)
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    info = root.stat()
+    if root.is_symlink() or not root.is_dir() or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise ValueError('update directory must be owner-only and not a symlink')
     status = {'checked_utc': int(time.time()), 'installed_baseline': 'v0.' + str(installed),
               'state': 'checking', 'activated': False}
     try:

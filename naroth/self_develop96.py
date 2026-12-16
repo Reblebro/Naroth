@@ -190,11 +190,14 @@ def checks_digest(checks):
 
 def safe_state(source,state):
     source=source.resolve(strict=True)
+    state=Path(state)
     if state.is_symlink():raise ValueError("symlink experiment state")
     state=state.resolve()
     if state==source or state.is_relative_to(source) or source.is_relative_to(state):raise ValueError("experiment storage must be separate from source")
     if state.exists() and (state.is_symlink() or not state.is_dir()):raise ValueError("invalid state directory")
     state.mkdir(mode=0o700,parents=True,exist_ok=True)
+    info=state.stat()
+    if state.is_symlink() or info.st_uid!=os.getuid() or info.st_mode&0o077:raise ValueError("experiment storage must be owner-only")
     return source,state
 
 def cycle(base,state,image,model,rounds,seconds,allow_model):

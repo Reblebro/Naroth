@@ -170,6 +170,8 @@ class UpdateTests(unittest.TestCase):
         receipt = json.loads(target.with_name(target.name + '.verified.json').read_text())
         self.assertEqual(receipt, {'commit': 'a'*40, 'size': len(self.raw),
                                    'sha256': hashlib.sha256(self.raw).hexdigest()})
+        self.assertEqual(target.stat().st_mode & 0o077, 0)
+        self.assertEqual(target.with_name(target.name + '.verified.json').stat().st_mode & 0o077, 0)
 
     def test_source_reject_bad_id(self):
         with self.assertRaises(ValueError):
@@ -220,6 +222,21 @@ class UpdateTests(unittest.TestCase):
         target.symlink_to(self.root / 'secret')
         with self.assertRaises(ValueError):
             u.download('fixed', target)
+
+    def test_update_root_must_be_private(self):
+        loose = self.root / 'loose'; loose.mkdir(mode=0o755)
+        with patch.object(u, 'gh_json') as gh:
+            with self.assertRaises(ValueError): u.poll(loose, 56)
+            gh.assert_not_called()
+        link = self.root / 'linked'; link.symlink_to(loose, target_is_directory=True)
+        with patch.object(u, 'gh_json') as gh:
+            with self.assertRaises(ValueError): u.poll(link, 56)
+            gh.assert_not_called()
+        fresh = self.root / 'fresh'
+        with patch.object(u, 'gh_json', side_effect=OSError):
+            self.assertEqual(u.poll(fresh, 56), 1)
+        self.assertEqual(fresh.stat().st_mode & 0o077, 0)
+        self.assertEqual((fresh / 'status.json').stat().st_mode & 0o077, 0)
 
 
 if __name__ == '__main__':

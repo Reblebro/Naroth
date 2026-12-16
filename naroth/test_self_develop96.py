@@ -26,6 +26,16 @@ class LoopTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)/"repo";root.mkdir()
             with self.assertRaises(ValueError):d.safe_state(root,root/"experiments")
+    def test_existing_state_must_be_private(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/"repo";root.mkdir()
+            state=Path(tmp)/"state";state.mkdir(mode=0o755)
+            with self.assertRaises(ValueError):d.safe_state(root,state)
+            state.chmod(0o700)
+            (Path(tmp)/"state-link").symlink_to(state,target_is_directory=True)
+            with self.assertRaises(ValueError):d.safe_state(root,Path(tmp)/"state-link")
+            _,ready=d.safe_state(root,state)
+            self.assertEqual(ready.stat().st_mode&0o077,0)
     def test_allowed_paths(self):
         self.assertNotIn("release_updater.py",d.ALLOWED)
         self.assertNotIn("self_develop96.py",d.ALLOWED)
