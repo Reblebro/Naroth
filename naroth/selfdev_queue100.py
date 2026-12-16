@@ -54,6 +54,11 @@ def _repo_python(code,timeout=15):
               "sys.path.insert(0,str(p if p.is_dir() else pathlib.Path('.'))); ")
     return {"command":[sys.executable,"-B","-c",preamble+code],"timeout":timeout}
 
+def _behavior_check(*methods):
+    names=["test_selfdev_evidence_share99.BundleStoreCapabilityTests."+method for method in methods]
+    return {"command":[sys.executable,"-B","-m","unittest","-v",*names],
+            "cwd":"source","timeout":60}
+
 SEED_ENTRIES=(
     dict(id="live-docker-run",
          title="Execute one real Docker container self-development cycle",
@@ -70,15 +75,11 @@ SEED_ENTRIES=(
          state="open"),
     dict(id="old-store-migration",
          title="Migrate old single-file evidence bundle stores to versioned history",
-         target="selfdev_evidence_share99.BundleStore",
+         target="selfdev_evidence_share99.BundleStore.migrate_legacy",
          impact=9,risk=4,
          evidence_needed="Tests that migrate old single-file <key-id>.bundle history into the versioned store",
-         capability_check=_repo_python(
-             "from selfdev_evidence_share99 import BundleStore; "
-             "ok=callable(getattr(BundleStore,'migrate_legacy',None)); "
-             "print('old-store-migration capability present' if ok else "
-             "'old-store-migration capability missing: BundleStore.migrate_legacy'); "
-             "raise SystemExit(0 if ok else 1)"),
+         capability_check=_behavior_check("test_migration_refuses_half_done_state",
+                                         "test_migration_keeps_bytes_and_signatures_valid"),
          state="open"),
     dict(id="non-loopback-live-tls",
          title="Run a live non-loopback TLS evidence-sharing session",
@@ -101,42 +102,23 @@ SEED_ENTRIES=(
          target="selfdev_evidence_share99.BundleStore.delete",
          impact=7,risk=2,
          evidence_needed="Tests that a single version can be deleted while other versions remain",
-         capability_check=_repo_python(
-             "import tempfile\n"
-             "from selfdev_evidence_share99 import BundleStore\n"
-             "ok=False; detail='single-version-delete capability missing'\n"
-             "try:\n"
-             " with tempfile.TemporaryDirectory() as td:\n"
-             "  store=BundleStore(td); key='a'*64\n"
-             "  store.publish(key,b'one','ed25519',1); store.publish(key,b'two','ed25519',2)\n"
-             "  store.delete(key,version=1); versions=[row['version'] for row in store.list_entries()]\n"
-             "  ok=versions==[2]; detail='remaining versions '+str(versions)\n"
-             "except Exception as exc: detail='single-version-delete capability missing: '+type(exc).__name__+': '+str(exc)\n"
-             "print(detail); raise SystemExit(0 if ok else 1)"),
+         capability_check=_behavior_check("test_delete_one_version_keeps_rest"),
          state="open"),
     dict(id="history-pruning",
          title="Add bounded evidence history pruning",
-         target="selfdev_evidence_share99.BundleStore",
+         target="selfdev_evidence_share99.BundleStore.prune",
          impact=6,risk=3,
          evidence_needed="Tests for bounded history retention that keep the current version",
-         capability_check=_repo_python(
-             "from selfdev_evidence_share99 import BundleStore; "
-             "ok=callable(getattr(BundleStore,'prune',None)); "
-             "print('history-pruning capability present' if ok else "
-             "'history-pruning capability missing: BundleStore.prune'); "
-             "raise SystemExit(0 if ok else 1)"),
+         capability_check=_behavior_check("test_prune_keeps_newest",
+                                         "test_prune_refuses_referenced_version"),
          state="open"),
     dict(id="listing-pagination",
          title="Add pagination to evidence history listing",
          target="selfdev_evidence_share99.BundleStore.list",
          impact=5,risk=1,
          evidence_needed="Tests for paginated listing order and stable cursors",
-         capability_check=_repo_python(
-             "from selfdev_evidence_share99 import BundleStore; "
-             "ok=callable(getattr(BundleStore,'list',None)); "
-             "print('listing-pagination capability present' if ok else "
-             "'listing-pagination capability missing: BundleStore.list'); "
-             "raise SystemExit(0 if ok else 1)"),
+         capability_check=_behavior_check("test_paging_walk_visits_once",
+                                         "test_paging_change_between_pages_no_repeat_or_drop"),
          state="open"),
 )
 SEED_BY_ID={entry["id"]:entry for entry in SEED_ENTRIES}
@@ -197,7 +179,7 @@ def _capability_spec(value):
     if type(expect) is not int or isinstance(expect,bool) or not 0<=expect<=255:
         raise ValueError("invalid work queue entry capability_check expect_exit")
     cwd=value.get("cwd","repo")
-    if cwd not in ("repo","state"):
+    if cwd not in ("repo","source","state"):
         raise ValueError("invalid work queue entry capability_check cwd")
     out=dict(value);out["command"]=raw;out["timeout"]=timeout;out["expect_exit"]=expect;out["cwd"]=cwd
     out.pop("argv",None);out.pop("test",None)
@@ -508,7 +490,10 @@ def _capability_cwd(context,spec,state):
     try:
         a=supervisor.config(context["config_path"])
         repo=Path(a["repo"])
-        if repo.is_dir() and not repo.is_symlink():return str(repo)
+        if repo.is_dir() and not repo.is_symlink():
+            if where=="source" and (repo/"naroth").is_dir() and not (repo/"naroth").is_symlink():
+                return str(repo/"naroth")
+            return str(repo)
     except (OSError,ValueError,TypeError):pass
     return str(state)
 
@@ -763,17 +748,14 @@ def run_next(state,config_path,key_path=None,local_runner=False,runner=None,now=
                 capability_result=run_capability_check(selected,dict(context),now=now)
                 check_passed=bool(capability_result.get("passed"))
                 detail=_clip(capability_result.get("output") or capability_result.get("status") or "no output",200)
-                if cycle_no_change:
-                    final_state="attempted"
-                    if check_passed:
-                        reason=("cycle returned "+str(cycle_status)
-                                +"; capability check passed but entry cannot be done from a no-change cycle")
-                    else:
-                        reason="cycle returned "+str(cycle_status)+"; capability check failed: "+detail
-                elif check_passed:
+                if check_passed:
                     final_state="done";reason="capability check passed"
                 else:
-                    final_state="attempted";reason="capability check failed: "+detail
+                    final_state="attempted"
+                    if cycle_no_change:
+                        reason="cycle returned "+str(cycle_status)+"; capability check failed: "+detail
+                    else:
+                        reason="capability check failed: "+detail
         for item in queue["entries"]:
             if item["id"]==entry_id:
                 item["state"]=final_state;item["finished_at"]=now;item["reason"]=reason

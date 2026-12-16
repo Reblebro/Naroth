@@ -1,4 +1,4 @@
-import contextlib,hashlib,http.client,io,json,os,ssl,subprocess,tempfile,threading,time,unittest
+import contextlib,hashlib,http.client,io,json,os,ssl,subprocess,tempfile,threading,time,unittest,zipfile
 from pathlib import Path
 import ed25519_98 as ed25519
 import self_develop96 as d
@@ -591,5 +591,181 @@ class EvidenceShareTests(unittest.TestCase):
         self.assertEqual(result["peer_version"],2)
         self.assertEqual(result["peer_chain_status"],"valid")
         self.assertEqual(result["peer_bundle_sha256"],share.sha256_hex(bob_bundle2))
+
+class BundleStoreCapabilityTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.bundles=self.root/"bundles";self.bundles.mkdir(mode=0o700)
+        self.store=share.BundleStore(self.bundles)
+        self.key="a"*64
+
+    def publish(self,key,payload,published_at=1):
+        return self.store.publish(key,payload,"ed25519",published_at)
+
+    def make_signed_bundle(self):
+        seed=b"A"*32
+        private=self.root/"alice.key"
+        ed25519.write_private_key(private,seed)
+        public=ed25519.public_from_seed(seed)
+        ed25519.write_public_key_beside(private,public)
+        key_id=hashlib.sha256(public).hexdigest()
+        state=self.root/"evidence-state";state.mkdir(mode=0o700)
+        report=dict(id="1"*32,baseline="a"*40,candidate_commit="b"*40,
+                    status="verified_candidate",finished_at=2_000_000_000)
+        e.write_bundle(state,report,key_path=private,require_signed=True)
+        bundle=share.export_local_bundle(state,private)["bundle"]
+        return key_id,public,bundle
+
+    def test_delete_one_version_keeps_rest(self):
+        for version,payload in enumerate((b"one",b"two",b"three"),1):
+            self.publish(self.key,payload,version)
+        deleted=self.store.delete(self.key,version=2)
+        self.assertEqual(deleted,1)
+        self.assertEqual([item["version"] for item in self.store.list_entries()],[1,3])
+        self.assertEqual(self.store.load(self.key,1)[0],b"one")
+        self.assertEqual(self.store.load(self.key,3)[0],b"three")
+        self.assertEqual(self.store.load(self.key)[0],b"three")
+        with self.assertRaises(share._Refused) as caught:
+            self.store.load(self.key,2)
+        self.assertEqual(caught.exception.reason,"version_not_found")
+        self.assertEqual(self.publish(self.key,b"four",4)["version"],4)
+        self.assertFalse((self.bundles/self.key/"v000002.bundle").exists())
+        self.assertTrue((self.bundles/self.key/"v000001.bundle").is_file())
+        self.assertTrue((self.bundles/self.key/"v000003.bundle").is_file())
+
+    def test_prune_keeps_newest(self):
+        for version,payload in enumerate((b"one",b"two",b"three"),1):
+            self.publish(self.key,payload,version)
+        result=self.store.prune(self.key,keep=1,now=1000)
+        self.assertEqual(result["removed_versions"],[1,2])
+        self.assertEqual(result["kept_versions"],[3])
+        self.assertEqual([item["version"] for item in self.store.list_entries()],[3])
+        self.assertEqual(self.store.load(self.key)[0],b"three")
+        with self.assertRaises(share._Refused) as caught:
+            self.store.load(self.key,1)
+        self.assertEqual(caught.exception.reason,"version_not_found")
+        age_key="b"*64
+        for version,stamp in enumerate((1,50,100),1):
+            self.publish(age_key,f"age-{version}".encode(),stamp)
+        aged=self.store.prune(age_key,older_than=20,now=110)
+        self.assertEqual(aged["removed_versions"],[1,2])
+        self.assertEqual(aged["kept_versions"],[3])
+        newest_key="c"*64
+        self.publish(newest_key,b"old-newest-1",1)
+        self.publish(newest_key,b"old-newest-2",2)
+        kept=self.store.prune(newest_key,keep=1,older_than=0,now=100000)
+        self.assertEqual(kept["removed_versions"],[1])
+        self.assertEqual(kept["kept_versions"],[2])
+        self.assertEqual(self.store.load(newest_key)[0],b"old-newest-2")
+
+    def test_prune_refuses_referenced_version(self):
+        for version,payload in enumerate((b"one",b"two",b"three"),1):
+            self.publish(self.key,payload,version)
+        with self.assertRaisesRegex(ValueError,"referenced"):
+            self.store.prune(self.key,keep=1,referenced={2},now=1000)
+        self.assertEqual([item["version"] for item in self.store.list_entries()],[1,2,3])
+        self.assertTrue((self.bundles/self.key/"v000002.bundle").is_file())
+        auto_key="d"*64
+        first=b"first-bundle"
+        self.publish(auto_key,first,1)
+        buffer=io.BytesIO()
+        with zipfile.ZipFile(buffer,"w") as archive:
+            archive.writestr("manifest.json",json.dumps({
+                "previous_bundle_sha256":share.sha256_hex(first)}))
+        self.publish(auto_key,buffer.getvalue(),2)
+        self.publish(auto_key,b"third-bundle",3)
+        with self.assertRaisesRegex(ValueError,"referenced"):
+            self.store.prune(auto_key,keep=2,now=1000)
+        self.assertEqual([item["version"] for item in self.store.list_entries()
+                          if item["key_id"]==auto_key],[1,2,3])
+
+    def test_paging_walk_visits_once(self):
+        key_a="a"*64;key_b="b"*64
+        for version in (1,2,3):
+            self.publish(key_a,f"a-{version}".encode(),version)
+        for version in (1,2):
+            self.publish(key_b,f"b-{version}".encode(),version)
+        cursor=None;visited=[];pages=[]
+        while True:
+            page=self.store.list(page_size=2,cursor=cursor)
+            pages.append([(item["key_id"],item["version"]) for item in page["entries"]])
+            visited.extend(pages[-1])
+            cursor=page["next_cursor"]
+            if cursor is None:break
+        expected=[(key_a,1),(key_a,2),(key_a,3),(key_b,1),(key_b,2)]
+        self.assertEqual(pages,[[(key_a,1),(key_a,2)],[(key_a,3),(key_b,1)],[(key_b,2)]])
+        self.assertEqual(visited,expected)
+        self.assertEqual(len(visited),len(set(visited)))
+        self.assertEqual(len(visited),len(expected))
+        cursor=None;filtered=[]
+        while True:
+            page=self.store.list(key_id=key_b,page_size=1,cursor=cursor)
+            filtered.extend(item["version"] for item in page["entries"])
+            cursor=page["next_cursor"]
+            if cursor is None:break
+        self.assertEqual(filtered,[1,2])
+
+    def test_paging_change_between_pages_no_repeat_or_drop(self):
+        key="a"*64
+        for version in range(1,6):
+            self.publish(key,f"item-{version}".encode(),version)
+        first=self.store.list(page_size=2)
+        visited=[(item["key_id"],item["version"]) for item in first["entries"]]
+        cursor=first["next_cursor"]
+        self.assertEqual(visited,[(key,1),(key,2)])
+        self.publish(key,b"item-6-added",6)
+        self.publish("0"*64,b"new-key-added",1)
+        self.store.delete(key,version=1)
+        while cursor is not None:
+            page=self.store.list(page_size=2,cursor=cursor)
+            visited.extend((item["key_id"],item["version"]) for item in page["entries"])
+            cursor=page["next_cursor"]
+        self.assertEqual(visited,[(key,1),(key,2),(key,3),(key,4),(key,5)])
+        self.assertEqual(len(visited),len(set(visited)))
+
+    def test_migration_refuses_half_done_state(self):
+        both_key="a"*64
+        legacy=self.bundles/(both_key+".bundle")
+        legacy.write_bytes(b"legacy-bytes")
+        self.publish(both_key,b"versioned-bytes",1)
+        with self.assertRaisesRegex(ValueError,"half-migrated"):
+            self.store.migrate_legacy()
+        self.assertEqual(legacy.read_bytes(),b"legacy-bytes")
+        self.assertEqual(self.store.load(both_key)[0],b"versioned-bytes")
+        half_dir=self.root/"half-bundles";half_dir.mkdir(mode=0o700)
+        half_key="b"*64
+        half_legacy=half_dir/(half_key+".bundle")
+        half_legacy.write_bytes(b"legacy-bytes-2")
+        key_dir=half_dir/half_key;key_dir.mkdir(mode=0o700)
+        (key_dir/"v000001.bundle").write_bytes(b"partial-version")
+        half_store=share.BundleStore(half_dir)
+        with self.assertRaisesRegex(ValueError,"half-migrated"):
+            half_store.migrate_legacy()
+        self.assertEqual(half_legacy.read_bytes(),b"legacy-bytes-2")
+        self.assertEqual((key_dir/"v000001.bundle").read_bytes(),b"partial-version")
+        self.assertFalse((key_dir/share.INDEX_NAME).exists())
+
+    def test_migration_keeps_bytes_and_signatures_valid(self):
+        key_id,public,bundle=self.make_signed_bundle()
+        legacy=self.bundles/(key_id+".bundle")
+        legacy.write_bytes(bundle);os.chmod(legacy,0o600)
+        result=self.store.migrate_legacy()
+        self.assertEqual(result["migrated_count"],1)
+        self.assertEqual(result["keys"],[key_id])
+        self.assertEqual(result["migrated"][0]["version"],1)
+        self.assertEqual(result["migrated"][0]["bundle_sha256"],share.sha256_hex(bundle))
+        self.assertFalse(legacy.exists())
+        loaded,meta=self.store.load(key_id)
+        self.assertEqual(loaded,bundle)
+        self.assertEqual(meta["version"],1)
+        self.assertEqual(meta["key_id"],key_id)
+        self.assertEqual(meta["signature_algorithm"],"ed25519")
+        checked=share.verify_bundle_for_key(loaded,key_id,public)
+        self.assertEqual(checked["verified"]["signature_status"],"valid")
+        self.assertEqual(checked["verified"]["signature_algorithm"],"ed25519")
+        self.assertEqual(checked["verified"]["key_id"],key_id)
+        self.assertEqual(self.publish(key_id,b"next-bundle",10)["version"],2)
+        self.assertEqual(self.store.migrate_legacy()["migrated_count"],0)
 
 if __name__=="__main__":unittest.main()

@@ -146,8 +146,8 @@ class WorkQueueTests(unittest.TestCase):
         self.assertEqual(log[0]["outcome"],"attempted")
         self.assertFalse(log[0]["capability_check_result"]["passed"])
 
-    def test_no_reproduced_public_defect_never_sets_done_even_with_passing_check(self):
-        self.write_queue([entry("task-no-change",9,2)])
+    def test_no_reproduced_public_defect_without_passing_check_moves_to_attempted(self):
+        self.write_queue([entry("task-no-change",9,2,capability_check=list(FAIL_CHECK))])
         evidence_ref=dict(record_id="d"*32,session_id="d"*32,bundle_sha256="e"*64,chain_index=0)
         def fake_cycle(item,context):
             return dict(status="completed",reason="cycle completed",
@@ -158,10 +158,27 @@ class WorkQueueTests(unittest.TestCase):
         saved=q.load_queue(self.state)
         row=next(item for item in saved["entries"] if item["id"]=="task-no-change")
         self.assertEqual(row["state"],"attempted")
-        self.assertTrue(row["capability_check_result"]["passed"])
+        self.assertFalse(row["capability_check_result"]["passed"])
         self.assertIn("no_reproduced_public_defect",row["reason"])
         self.assertEqual(row["evidence_ref"]["record_id"],"d"*32)
         self.assertEqual(saved["last_run"]["state"],"attempted")
+
+    def test_no_reproduced_public_defect_with_passing_check_can_set_done(self):
+        self.write_queue([entry("task-no-change-pass",9,2)])
+        evidence_ref=dict(record_id="e"*32,session_id="e"*32,bundle_sha256="f"*64,chain_index=0)
+        def fake_cycle(item,context):
+            return dict(status="completed",reason="cycle completed",
+                        result={"phase":"completed","status":"no_reproduced_public_defect"},
+                        evidence_ref=evidence_ref)
+        result=q.run_next(self.state,self.conf,runner=fake_cycle,now=2_000_000_000)
+        self.assertEqual(result["status"],"done")
+        saved=q.load_queue(self.state)
+        row=next(item for item in saved["entries"] if item["id"]=="task-no-change-pass")
+        self.assertEqual(row["state"],"done")
+        self.assertEqual(row["reason"],"capability check passed")
+        self.assertTrue(row["capability_check_result"]["passed"])
+        self.assertEqual(row["evidence_ref"]["record_id"],"e"*32)
+        self.assertEqual(saved["last_run"]["state"],"done")
 
     def test_passing_capability_check_sets_done_with_output(self):
         check=[sys.executable,"-B","-c","print('capability output marker 100')"]

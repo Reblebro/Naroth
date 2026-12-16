@@ -13,8 +13,8 @@ writes an audit log with TLS and pinning results. Every request must carry an
 Ed25519 signature from an allowed public key, a fresh nonce, and a timestamp
 inside the configured window. No outbound internet access is performed here.
 """
-import argparse,base64,binascii,contextlib,fcntl,hashlib,http.client,ipaddress,json,math,os,re,secrets,socket,ssl
-import tempfile,threading,time
+import argparse,base64,binascii,contextlib,fcntl,hashlib,http.client,io,ipaddress,json,math,os,re,secrets,shutil,socket,ssl
+import tempfile,threading,time,zipfile
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qsl,urlsplit
@@ -32,6 +32,11 @@ REQUEST_SIGNATURE_FORMAT="seth-evidence-share-request-v1"
 PIN_FORMAT="seth-evidence-share-pin-v1"
 REPLAY_FORMAT="seth-evidence-share-replay-v1"
 HISTORY_FORMAT="seth-evidence-share-history-v1"
+CURSOR_FORMAT="seth-evidence-share-cursor-v1"
+PRUNE_FORMAT="seth-evidence-share-prune-v1"
+MIGRATION_FORMAT="seth-evidence-share-migration-v1"
+DEFAULT_PAGE_SIZE=100
+MAX_PAGE_SIZE=1000
 AUDIT_NAME="audit.jsonl"
 BUNDLE_DIR="bundles"
 INDEX_NAME="index.json"
@@ -91,6 +96,34 @@ def is_loopback_host(host):
         return ipaddress.ip_address(host).is_loopback
     except ValueError:
         return False
+
+def _bundle_reference_tokens(data):
+    """Collect long string values from JSON files in a ZIP bundle for reference checks."""
+    tokens=set()
+    if not isinstance(data,(bytes,bytearray)) or not data:return tokens
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            for info in archive.infolist():
+                if info.file_size>1024*1024:continue
+                try:raw=archive.read(info)
+                except (OSError,ValueError,zipfile.BadZipFile,RuntimeError):continue
+                if len(raw)>1024*1024:continue
+                try:obj=json.loads(raw.decode("utf-8"))
+                except (ValueError,UnicodeDecodeError):continue
+                stack=[obj]
+                while stack:
+                    item=stack.pop()
+                    if isinstance(item,dict):
+                        for key,value in item.items():
+                            if isinstance(value,str) and len(value)>=32:tokens.add(value)
+                            elif isinstance(value,(dict,list)):stack.append(value)
+                    elif isinstance(item,list):
+                        for value in item:
+                            if isinstance(value,str) and len(value)>=32:tokens.add(value)
+                            elif isinstance(value,(dict,list)):stack.append(value)
+    except (OSError,ValueError,zipfile.BadZipFile,RuntimeError):
+        pass
+    return tokens
 
 def validate_bind_host(host,allow_non_loopback=False):
     if type(host) is not str or not host or host!=host.strip():
@@ -917,28 +950,147 @@ class BundleStore:
                 raise OSError("stored bundle digest mismatch")
             return data,dict(entry)
 
+    def _list_entries_locked(self,key_id=None):
+        entries=[]
+        try:children=sorted(self.dir.iterdir(),key=lambda path:path.name)
+        except OSError as exc:
+            raise OSError("bundle store unreadable") from exc
+        for child in children:
+            if not KEY_ID_RE.fullmatch(child.name) or child.is_symlink() or not child.is_dir():
+                continue
+            if key_id is not None and child.name!=key_id:continue
+            index=self._load_index_locked(child.name)
+            entries.extend(dict(item) for item in index["versions"])
+        entries.sort(key=lambda item:(item["key_id"],item["version"]))
+        return entries
+
     def list_entries(self):
         with self._locked():
-            entries=[]
-            try:children=sorted(self.dir.iterdir(),key=lambda path:path.name)
-            except OSError as exc:
-                raise OSError("bundle store unreadable") from exc
-            for child in children:
-                if not KEY_ID_RE.fullmatch(child.name) or child.is_symlink() or not child.is_dir():
-                    continue
-                index=self._load_index_locked(child.name)
-                entries.extend(dict(item) for item in index["versions"])
-            entries.sort(key=lambda item:(item["key_id"],item["version"]))
-            return entries
+            return self._list_entries_locked()
 
-    def delete(self,key_id):
+    def _validate_complete_key_locked(self,key_id):
+        key_dir=self._key_dir(key_id)
+        if not key_dir.exists():return None
+        index_path=key_dir/INDEX_NAME
+        if index_path.is_symlink() or not index_path.is_file():
+            raise ValueError("half-migrated bundle store for key "+key_id+": missing index")
+        try:index=self._load_index_locked(key_id)
+        except (OSError,ValueError) as exc:
+            raise ValueError("half-migrated bundle store for key "+key_id+": "+str(exc)) from exc
+        expected={self._bundle_name(item["version"]) for item in index["versions"]}
+        try:children=sorted(key_dir.iterdir(),key=lambda path:path.name)
+        except OSError as exc:
+            raise ValueError("half-migrated bundle store for key "+key_id+": unreadable key directory") from exc
+        for child in children:
+            if child.name==INDEX_NAME:continue
+            if child.name not in expected:
+                raise ValueError("half-migrated bundle store for key "+key_id+": unexpected file "+child.name)
+        for item in index["versions"]:
+            target=key_dir/self._bundle_name(item["version"])
+            if target.is_symlink() or not target.is_file():
+                raise ValueError("half-migrated bundle store for key "+key_id+": missing version file "+str(item["version"]))
+            try:raw=target.read_bytes()
+            except OSError as exc:
+                raise ValueError("half-migrated bundle store for key "+key_id+": unreadable version file") from exc
+            if len(raw)!=item["size"] or sha256_hex(raw)!=item["bundle_sha256"]:
+                raise ValueError("half-migrated bundle store for key "+key_id+": version digest mismatch "+str(item["version"]))
+        return index
+
+    def _encode_cursor(self,payload):
+        raw=canonical(payload).encode("utf-8")
+        return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+    def _decode_cursor(self,cursor):
+        if type(cursor) is not str or not cursor or len(cursor)>1024*1024:
+            raise ValueError("invalid cursor")
+        padded=cursor+"="*((4-len(cursor)%4)%4)
+        try:
+            raw=base64.b64decode(padded.encode("ascii"),altchars=b"-_",validate=True)
+            data=json.loads(raw.decode("utf-8"))
+        except (ValueError,UnicodeError,binascii.Error) as exc:
+            raise ValueError("invalid cursor") from exc
+        if type(data) is not dict or data.get("format")!=CURSOR_FORMAT:
+            raise ValueError("invalid cursor")
+        after=data.get("after");snapshot=data.get("snapshot");key_filter=data.get("key_id")
+        if (type(after) is not list or len(after)!=2 or type(after[0]) is not str
+            or not KEY_ID_RE.fullmatch(after[0]) or type(after[1]) is not int
+            or isinstance(after[1],bool) or after[1]<1):
+            raise ValueError("invalid cursor")
+        if key_filter is not None and (type(key_filter) is not str or not KEY_ID_RE.fullmatch(key_filter)):
+            raise ValueError("invalid cursor")
+        if type(snapshot) is not dict or len(snapshot)>100000:
+            raise ValueError("invalid cursor")
+        clean={}
+        for kid,version in snapshot.items():
+            if (type(kid) is not str or not KEY_ID_RE.fullmatch(kid)
+                or type(version) is not int or isinstance(version,bool) or version<1):
+                raise ValueError("invalid cursor")
+            clean[kid]=version
+        return dict(format=CURSOR_FORMAT,after=[after[0],after[1]],snapshot=clean,key_id=key_filter)
+
+    def list(self,key_id=None,limit=None,page_size=None,cursor=None):
+        """Return one stable page of bundle entries in (key_id, version) order."""
+        if key_id is not None and (type(key_id) is not str or not KEY_ID_RE.fullmatch(key_id)):
+            raise ValueError("invalid key id")
+        for name,value in (("limit",limit),("page_size",page_size)):
+            if value is not None and (type(value) is not int or isinstance(value,bool)
+                                      or not 1<=value<=MAX_PAGE_SIZE):
+                raise ValueError("invalid page size")
+        if limit is not None and page_size is not None and limit!=page_size:
+            raise ValueError("limit and page_size conflict")
+        size=limit if limit is not None else page_size if page_size is not None else DEFAULT_PAGE_SIZE
+        with self._locked():
+            current=self._list_entries_locked(key_id)
+            if cursor is None:
+                snapshot={}
+                for item in current:
+                    snapshot[item["key_id"]]=max(snapshot.get(item["key_id"],0),item["version"])
+                after=None
+            else:
+                state=self._decode_cursor(cursor)
+                if state["key_id"]!=key_id:
+                    raise ValueError("cursor does not match key filter")
+                snapshot=state["snapshot"];after=(state["after"][0],state["after"][1])
+            filtered=[]
+            for item in current:
+                if item["key_id"] not in snapshot:continue
+                if item["version"]>snapshot[item["key_id"]]:continue
+                if after is not None and (item["key_id"],item["version"])<=after:continue
+                filtered.append(item)
+            page=filtered[:size]
+            has_more=len(filtered)>len(page)
+            next_cursor=None
+            if has_more and page:
+                next_cursor=self._encode_cursor(dict(format=CURSOR_FORMAT,key_id=key_id,
+                                                     after=[page[-1]["key_id"],page[-1]["version"]],
+                                                     snapshot=snapshot))
+            return dict(format=HISTORY_FORMAT,key_id=key_id,entries=[dict(item) for item in page],
+                        count=len(page),page_size=size,has_more=has_more,next_cursor=next_cursor)
+
+    def delete_version(self,key_id,version):
+        return self.delete(key_id,version=version)
+
+    def delete(self,key_id,version=None):
+        if version is not None and (type(version) is not int or isinstance(version,bool) or version<1):
+            raise ValueError("invalid bundle version")
         with self._locked():
             key_dir=self._key_dir(key_id)
             index_path=key_dir/INDEX_NAME
             if not index_path.exists():
+                if version is not None:raise _Refused(404,"version_not_found")
                 return 0
             index=self._load_index_locked(key_id)
             versions=index["versions"]
+            if version is not None:
+                target_entry=next((item for item in versions if item["version"]==version),None)
+                if target_entry is None:raise _Refused(404,"version_not_found")
+                target=key_dir/self._bundle_name(version)
+                if target.is_symlink() or (target.exists() and not target.is_file()):
+                    raise ValueError("invalid bundle storage path")
+                target.unlink(missing_ok=True)
+                index["versions"]=[item for item in versions if item["version"]!=version]
+                self._save_index_locked(key_id,index)
+                return 1
             count=len(versions)
             for entry in versions:
                 target=key_dir/self._bundle_name(entry["version"])
@@ -948,6 +1100,187 @@ class BundleStore:
             index["versions"]=[]
             self._save_index_locked(key_id,index)
             return count
+
+    def prune(self,key_id=None,keep=None,older_than=None,referenced=None,now=None,
+              max_versions=None,max_age_seconds=None,protected_versions=None):
+        """Prune old versions, always keeping the newest and refusing referenced versions."""
+        if keep is None and max_versions is not None:keep=max_versions
+        if older_than is None and max_age_seconds is not None:older_than=max_age_seconds
+        if keep is None and older_than is None:
+            raise ValueError("prune requires keep or older_than")
+        if keep is not None and (type(keep) is not int or isinstance(keep,bool) or keep<0):
+            raise ValueError("invalid prune keep count")
+        if older_than is not None and (isinstance(older_than,bool)
+            or not isinstance(older_than,(int,float)) or not math.isfinite(float(older_than))
+            or older_than<0):
+            raise ValueError("invalid prune age limit")
+        if now is None:now=int(time.time())
+        if isinstance(now,bool) or not isinstance(now,(int,float)) or not math.isfinite(float(now)):
+            raise ValueError("invalid prune now")
+        if key_id is not None and (type(key_id) is not str or not KEY_ID_RE.fullmatch(key_id)):
+            raise ValueError("invalid key id")
+        explicit=set()
+        for value in (referenced,protected_versions):
+            if value is None:continue
+            if isinstance(value,dict):items=list(value.keys())
+            elif isinstance(value,(str,int)):items=[value]
+            else:
+                try:items=list(value)
+                except TypeError:items=[value]
+            for item in items:
+                if type(item) is int:explicit.add(("version",item))
+                elif type(item) is str:
+                    if re.fullmatch(r"[0-9]+",item):explicit.add(("version",int(item)))
+                    else:explicit.add(("token",item))
+                else:raise ValueError("invalid prune reference")
+        with self._locked():
+            if key_id is not None:
+                keys=[key_id] if self._key_dir(key_id).exists() else []
+            else:
+                try:children=sorted(self.dir.iterdir(),key=lambda path:path.name)
+                except OSError as exc:
+                    raise OSError("bundle store unreadable") from exc
+                keys=[child.name for child in children
+                      if KEY_ID_RE.fullmatch(child.name) and not child.is_symlink() and child.is_dir()]
+            plans=[]
+            for kid in keys:
+                index=self._validate_complete_key_locked(kid)
+                if index is None:continue
+                versions=index["versions"]
+                if not versions:
+                    plans.append((kid,index,[],versions));continue
+                key_dir=self._key_dir(kid)
+                newest=versions[-1]
+                keep_n=1 if keep is not None and keep<1 else keep
+                keep_versions={item["version"] for item in versions[-keep_n:]} if keep is not None else set()
+                candidates=[]
+                for item in versions:
+                    if item["version"]==newest["version"]:continue
+                    outside=keep is not None and item["version"] not in keep_versions
+                    too_old=older_than is not None and (now-item["published_at"])>older_than
+                    if outside or too_old:candidates.append(item)
+                protected=[]
+                if candidates:
+                    for item in candidates:
+                        if (("version",item["version"]) in explicit
+                            or ("token",item["bundle_sha256"]) in explicit
+                            or ("token",item["key_id"]) in explicit):
+                            protected.append(item["version"])
+                    candidate_versions={item["version"] for item in candidates}
+                    candidate_digests={item["bundle_sha256"]:item["version"] for item in candidates}
+                    for other in versions:
+                        if other["version"] in candidate_versions:continue
+                        target=key_dir/self._bundle_name(other["version"])
+                        try:raw=target.read_bytes()
+                        except OSError:continue
+                        tokens=_bundle_reference_tokens(raw)
+                        for digest,candidate_version in candidate_digests.items():
+                            if digest in tokens and candidate_version not in protected:
+                                protected.append(candidate_version)
+                if protected:
+                    protected=sorted(set(protected))
+                    raise ValueError("cannot prune referenced bundle version(s): "+
+                                     ",".join(str(version) for version in protected))
+                plans.append((kid,index,candidates,versions))
+            removed=[];kept=[]
+            for kid,index,candidates,versions in plans:
+                if candidates:
+                    key_dir=self._key_dir(kid)
+                    candidate_versions={item["version"] for item in candidates}
+                    for item in candidates:
+                        target=key_dir/self._bundle_name(item["version"])
+                        if target.is_symlink() or (target.exists() and not target.is_file()):
+                            raise ValueError("invalid bundle storage path")
+                        target.unlink(missing_ok=True)
+                    index["versions"]=[item for item in versions
+                                       if item["version"] not in candidate_versions]
+                    self._save_index_locked(kid,index)
+                    removed.extend(dict(item) for item in candidates)
+                kept.extend(dict(item) for item in index["versions"])
+            result=dict(format=PRUNE_FORMAT,key_id=key_id,removed=removed,kept=kept,
+                        removed_count=len(removed),kept_count=len(kept))
+            if key_id is not None:
+                result["removed_versions"]=[item["version"] for item in removed]
+                result["kept_versions"]=[item["version"] for item in kept]
+            else:
+                result["removed_versions"]=[dict(key_id=item["key_id"],version=item["version"])
+                                            for item in removed]
+                result["kept_versions"]=[dict(key_id=item["key_id"],version=item["version"])
+                                         for item in kept]
+            return result
+
+    def migrate_legacy(self):
+        """Move legacy <key-id>.bundle files into versioned history; refuse partial state."""
+        with self._locked():
+            try:children=sorted(self.dir.iterdir(),key=lambda path:path.name)
+            except OSError as exc:
+                raise OSError("bundle store unreadable") from exc
+            legacy={};dirs={}
+            for child in children:
+                name=child.name
+                if name==STORE_LOCK_NAME:continue
+                if name.startswith("."):
+                    raise ValueError("half-migrated bundle store: leftover temporary path "+name)
+                if name.endswith(".bundle"):
+                    stem=name[:-len(".bundle")]
+                    if not KEY_ID_RE.fullmatch(stem) or child.is_symlink() or not child.is_file():
+                        raise ValueError("invalid legacy bundle path: "+name)
+                    legacy[stem]=child
+                elif KEY_ID_RE.fullmatch(name):
+                    if child.is_symlink() or not child.is_dir():
+                        raise ValueError("invalid bundle key path: "+name)
+                    dirs[name]=child
+            conflict=sorted(set(legacy)&set(dirs))
+            if conflict:
+                raise ValueError("half-migrated bundle store for key "+conflict[0]+
+                                 ": legacy and versioned layouts both exist")
+            for kid in sorted(dirs):
+                self._validate_complete_key_locked(kid)
+            plans=[]
+            for kid in sorted(legacy):
+                path=legacy[kid]
+                try:raw=path.read_bytes()
+                except OSError as exc:
+                    raise ValueError("legacy bundle unreadable for key "+kid) from exc
+                if not raw or len(raw)>MAX_BUNDLE_BYTES:
+                    raise ValueError("invalid legacy bundle size for key "+kid)
+                try:published_at=int(path.stat().st_mtime)
+                except OSError:published_at=int(time.time())
+                plans.append((kid,path,raw,max(0,published_at)))
+            migrated=[]
+            for kid,path,raw,published_at in plans:
+                key_dir=self.dir/kid
+                if key_dir.exists() or key_dir.is_symlink():
+                    raise ValueError("half-migrated bundle store for key "+kid)
+                entry=dict(version=1,key_id=kid,bundle_sha256=sha256_hex(raw),
+                           signature_algorithm=patch.SIGNATURE_ALGORITHM_ED25519,
+                           size=len(raw),published_at=published_at)
+                index=dict(format=HISTORY_FORMAT,key_id=kid,next_version=2,versions=[entry])
+                temp_dir=Path(tempfile.mkdtemp(dir=self.dir,prefix=".migrate-"))
+                try:
+                    os.chmod(temp_dir,0o700)
+                    self._write_atomic_locked(temp_dir,temp_dir/self._bundle_name(1),raw)
+                    self._write_atomic_locked(temp_dir,temp_dir/INDEX_NAME,
+                                              (canonical(index)+"\n").encode("utf-8"))
+                    if key_dir.exists() or key_dir.is_symlink():
+                        raise ValueError("half-migrated bundle store for key "+kid)
+                    os.replace(temp_dir,key_dir)
+                    try:
+                        path.unlink()
+                    except OSError:
+                        shutil.rmtree(key_dir,ignore_errors=True)
+                        raise
+                except Exception:
+                    if temp_dir.exists() and temp_dir.is_dir() and not temp_dir.is_symlink():
+                        shutil.rmtree(temp_dir,ignore_errors=True)
+                    raise
+                migrated.append(entry)
+            return dict(format=MIGRATION_FORMAT,migrated=[dict(item) for item in migrated],
+                        migrated_count=len(migrated),keys=[item["key_id"] for item in migrated],
+                        skipped_keys=sorted(dirs),legacy_remaining=sorted(legacy.keys() - {item["key_id"] for item in migrated}))
+
+    def migrate(self):
+        return self.migrate_legacy()
 
 class _ShareHTTPServer(ThreadingHTTPServer):
     daemon_threads=True
