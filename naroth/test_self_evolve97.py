@@ -46,6 +46,25 @@ class EvolutionTests(unittest.TestCase):
         self.assertEqual(e.verify_observations(r,rows)["status"],"unavailable")
         r=transport(["exception"]);r["output"]=r["output"][:-5]
         self.assertEqual(e.verify_observations(r,rows)["status"],"unavailable")
+        for receipt in (dict(suite="other",tests=2,passed=True,observed=["exception"]),
+                        dict(suite="regression",tests=1,passed=True,observed=["exception"]),
+                        dict(suite="regression",tests=2,passed=False,observed=["exception"])):
+            bad=dict(status="passed",receipt=receipt,output="SETH_CHECKS "+json.dumps(receipt)+"\n")
+            self.assertEqual(e.verify_observations(bad,rows)["status"],"unavailable")
+    def test_compare_rejects_missing_or_dropped_evidence(self):
+        def ob(a,b):return {"regression":{"status":"passed"},"public":{"a":{"status":a},"b":{"status":b}},"heldout":{"a":{"status":a},"b":{"status":b}}}
+        before=ob("failed","failed")
+        after={**ob("passed","failed"),"public":{"a":{"status":"passed"}},"heldout":{"a":{"status":"passed"}}}
+        self.assertEqual(e.compare(before,after,"a"),"infrastructure_unavailable")
+        before_pass=ob("failed","passed");dropped=ob("passed","passed");del dropped["public"]["b"];del dropped["heldout"]["b"]
+        self.assertEqual(e.compare(before_pass,dropped,"a"),"infrastructure_unavailable")
+        missing=ob("failed","passed");del missing["regression"]
+        self.assertEqual(e.compare(before_pass,missing,"a"),"infrastructure_unavailable")
+        after=ob("passed","passed")
+        missing_target=dict(after);missing_target["public"]={"b":{"status":"passed"}}
+        self.assertEqual(e.compare(before_pass,missing_target,"a"),"infrastructure_unavailable")
+        with_source=dict(before_pass,source={})
+        self.assertEqual(e.compare(with_source,after,"a"),"verified_candidate")
     def test_generated_discovery_disjoint(self):
         probe=p.BY_ID["python-builtins-errors"]
         a={row[2][1].split(":")[0] for row in probe.public if row[-1]=="exception"}
