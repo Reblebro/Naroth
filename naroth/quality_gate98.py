@@ -8,14 +8,14 @@ ROOT=Path(__file__).resolve().parent
 FORMAT="seth-quality-gate-v1"
 REPORT_NAME="quality-report.json"
 SUITE_TIMEOUT=600
-FOCUSED=("test_self_develop96","test_self_evolve97","test_selfdev_rollback96","test_selfdev_supervisor97","test_selfdev_queue100","test_selfdev_discovery101")
+FOCUSED=("test_self_develop96","test_self_evolve97","test_selfdev_rollback96","test_selfdev_supervisor97","test_selfdev_queue100","test_selfdev_discovery101","test_selfdev_repair101")
 TARGETED=("test_project_patch71","tests.test_acorn_verification","test_acorn")
 WIDER=("test_synthesis65","test_chat65","test_exploration_chat","test_release_updater",
        "test_code_gate69","test_project_triage70","test_project_patch71","test_boundary72",
        "test_native_reason81","test_self_evolve97","test_self_develop96",
        "test_selfdev_rollback96","test_seth_code91","test_project_logs44",
        "test_build_report49","test_project_review","test_hardware_refactor",
-       "test_selfdev_supervisor97","test_selfdev_queue100","test_selfdev_discovery101","test_quality_gate98","test_selfdev_evidence_portability98","test_selfdev_evidence_share99","test_environment_doctor98")
+       "test_selfdev_supervisor97","test_selfdev_queue100","test_selfdev_discovery101","test_selfdev_repair101","test_quality_gate98","test_selfdev_evidence_portability98","test_selfdev_evidence_share99","test_environment_doctor98")
 E2E=("test_selfdev_local_e2e97",)
 SUITE_NAMES=("focused","targeted","wider","end_to_end")
 

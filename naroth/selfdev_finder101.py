@@ -51,6 +51,27 @@ def repair_allowed(root,relpath):
     except (OSError,ValueError,TypeError):
         return False
 
+HOST_TEST_FILE="test_discovery_repairs101.py"
+
+def test_repair_allowed(root,relpath,finding=None):
+    if not isinstance(relpath,str) or not relpath or Path(relpath).name!=relpath or not relpath.endswith(".py"):
+        return False
+    if not relpath.startswith("test_"):return False
+    try:
+        src=source_root(root);path=src/relpath
+        if path.is_symlink() or not path.is_file():return False
+        return path.stat().st_size<=MAX_SOURCE_BYTES
+    except (OSError,ValueError,TypeError):return False
+
+def path_allowed_for_finding(root,finding,relpath):
+    signal=finding.get("signal")
+    if relpath==finding.get("path"):
+        if signal=="test_failure":return test_repair_allowed(root,relpath,finding)
+        return repair_allowed(root,relpath)
+    if signal in ("uncovered_public_function","marker","raise_common_path"):
+        return test_repair_allowed(root,relpath,finding)
+    return False
+
 def _read(path):
     try:
         if path.is_symlink() or not path.is_file() or path.stat().st_size>MAX_SOURCE_BYTES:
@@ -172,7 +193,8 @@ def _capability_check(signal,relpath,finding):
         timeout=30
     elif signal=="marker":
         cmd=_script_command("check-marker","--root",".","--file",relpath,"--needle",finding.get("needle",""))
-        timeout=30
+        if finding.get("symbol"):cmd.extend(["--symbol",finding["symbol"]])
+        timeout=60
     elif signal=="raise_common_path":
         cmd=_script_command("check-raise","--root",".","--file",relpath,"--symbol",finding.get("symbol",""))
         timeout=30
@@ -206,18 +228,35 @@ def _unused_findings(root):
             rows.append(finding)
     return rows
 
+def _marker_symbol(tree,lines,number):
+    funcs=[node for node in tree.body if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)) and not node.name.startswith("_")]
+    enclosing=[node for node in funcs if node.lineno<=number<=node.end_lineno]
+    if enclosing:
+        return min(enclosing,key=lambda node:node.end_lineno-node.lineno).name
+    following=[node for node in funcs if node.lineno>number]
+    if following:
+        node=min(following,key=lambda item:item.lineno)
+        between=lines[number:node.lineno-1]
+        if all((not item.strip()) or item.lstrip().startswith("#") for item in between):
+            return node.name
+    return None
+
 def _marker_findings(root):
     rows=[]
     for path in source_files(root):
         text=_read(path)
         if text is None:continue
-        for number,line in enumerate(text.splitlines(),1):
+        lines=text.splitlines()
+        try:tree=ast.parse(text)
+        except SyntaxError:tree=None
+        for number,line in enumerate(lines,1):
             match=MARKER.search(line)
             if not match:continue
             needle=line.strip()
             message=f"{match.group(0)} marker: {needle[:220]}"
+            symbol=_marker_symbol(tree,lines,number) if tree is not None else None
             rows.append(_finding("marker",path.name,number,message,needle[:180],
-                                 extra=dict(marker=match.group(0),needle=needle),root=root))
+                                 extra=dict(marker=match.group(0),needle=needle,symbol=symbol),root=root))
     return rows
 
 def _is_unconditional_raise(fn):
@@ -327,9 +366,12 @@ def _test_findings(root,modules=None,timeout=60):
     if not targets:return []
     rc,output=_run_unittest(root,targets,timeout)
     if rc==0:return []
-    rows=[]
+    rows=[];seen_causes=set()
     for item in _test_failure_rows(root,output,modules):
         rel=item["file"];line=item["line"]
+        cause=(rel,line,item["kind"])
+        if cause in seen_causes:continue
+        seen_causes.add(cause)
         message=f"{item['kind']} {item['test']}: {item['message']}"
         key=item["test_id"]
         extra=dict(test_id=key,test=item["test"],needle=item["kind"])
@@ -368,6 +410,32 @@ def _probe_findings(root,observation=None,local_runner=False):
         rows.append(finding)
     return rows
 
+def _referencing_test_modules(root,symbol):
+    source=source_root(root);mods=[]
+    paths=sorted(test_files(root),key=lambda p:(0 if p.name=="test_discovery_repairs101.py" else 1,p.as_posix()))
+    for path in paths:
+        text=_read(path)
+        if text is None or not _covered(symbol,text):continue
+        mod=path.relative_to(source).as_posix()
+        if mod.endswith(".py"):mod=mod[:-3]
+        mod=mod.replace("/",".")
+        if mod not in mods:mods.append(mod)
+        if len(mods)>=4:break
+    return mods
+
+def _coverage_check(root,symbol):
+    source=source_root(root)
+    if not _covered(symbol,test_text(root)):
+        return dict(passed=False,status="failed",output=f"no test reference for '{symbol}'")
+    modules=_referencing_test_modules(root,symbol)
+    if not modules:
+        return dict(passed=False,status="failed",output=f"no test module references '{symbol}'")
+    rc,out=_run_unittest(source,modules,timeout=60)
+    ran=re.search(r"Ran (\d+) test",out)
+    if rc==0 and ran and int(ran.group(1))>=1:
+        return dict(passed=True,status="passed",output=f"test reference for '{symbol}' found; ran {ran.group(1)} tests")
+    return dict(passed=False,status="failed",output=(f"test reference for '{symbol}' found but tests failed: exit {rc}\n"+out)[-400:])
+
 def check_finding(root,finding):
     """Run the candidate's real capability check against root (no candidate execution)."""
     signal=finding.get("signal") or finding.get("capability_kind")
@@ -391,6 +459,12 @@ def check_finding(root,finding):
             needle=finding.get("needle","")
             if any(line.strip()==needle for line in text.splitlines()):
                 return dict(passed=False,status="failed",output=f"{relpath}: marker line still present: {needle[:200]}")
+            symbol=finding.get("symbol")
+            if symbol:
+                cov=_coverage_check(root,symbol)
+                if not cov.get("passed"):
+                    return dict(passed=False,status="failed",output=f"{relpath}: marker line cleared but real test missing or failing: {cov.get('output','')}"[:400])
+                return dict(passed=True,status="passed",output=f"{relpath}: marker cleared; {cov.get('output','')}")
             return dict(passed=True,status="passed",output=f"{relpath}: marker cleared")
         if signal=="raise_common_path":
             text=_read(path)
@@ -401,13 +475,18 @@ def check_finding(root,finding):
                     if _is_unconditional_raise(node):
                         return dict(passed=False,status="failed",
                                     output=f"{relpath}:{node.lineno}: function '{symbol}' still raises on its common path")
-                    return dict(passed=True,status="passed",output=f"{relpath}: function '{symbol}' no longer raises unconditionally")
-            return dict(passed=True,status="passed",output=f"{relpath}: function '{symbol}' no longer present")
+                    cov=_coverage_check(root,symbol)
+                    if not cov.get("passed"):
+                        return dict(passed=False,status="failed",
+                                    output=f"{relpath}: function '{symbol}' no longer raises unconditionally but real test missing or failing: {cov.get('output','')}"[:400])
+                    return dict(passed=True,status="passed",output=f"{relpath}: function '{symbol}' no longer raises unconditionally; {cov.get('output','')}")
+            return dict(passed=False,status="failed",output=f"{relpath}: function '{symbol}' not found")
         if signal=="uncovered_public_function":
-            tests=test_text(root);symbol=finding.get("symbol","")
-            if _covered(symbol,tests):
-                return dict(passed=True,status="passed",output=f"{relpath}: test reference for '{symbol}' found")
-            return dict(passed=False,status="failed",output=f"{relpath}: no test reference for '{symbol}'")
+            symbol=finding.get("symbol","")
+            cov=_coverage_check(root,symbol)
+            if cov.get("passed"):
+                return dict(passed=True,status="passed",output=f"{relpath}: {cov.get('output','')}")
+            return dict(passed=False,status="failed",output=f"{relpath}: {cov.get('output','')}"[:400])
         if signal=="probe_failure":
             import self_evolve97 as evolve
             import selfdev_policy97 as policy
@@ -518,6 +597,7 @@ def main(argv=None):
     marker.add_argument("--root",type=Path,default=Path("."))
     marker.add_argument("--file",required=True)
     marker.add_argument("--needle",required=True)
+    marker.add_argument("--symbol",default=None)
     raise_cmd=sub.add_parser("check-raise")
     raise_cmd.add_argument("--root",type=Path,default=Path("."))
     raise_cmd.add_argument("--file",required=True)
@@ -542,7 +622,7 @@ def main(argv=None):
     if args.cmd=="check-unused-import":
         finding=dict(signal="unused_import",path=args.file,names=[n for n in args.names.split(",") if n])
     elif args.cmd=="check-marker":
-        finding=dict(signal="marker",path=args.file,needle=args.needle)
+        finding=dict(signal="marker",path=args.file,needle=args.needle,symbol=args.symbol)
     elif args.cmd=="check-raise":
         finding=dict(signal="raise_common_path",path=args.file,symbol=args.symbol)
     elif args.cmd=="check-covered":

@@ -12,6 +12,7 @@ import seth_code91 as code
 import selfdev_policy97 as policy
 import selfdev_resource97 as resource_contract
 import selfdev_finder101 as finder
+import selfdev_repair101 as repair
 import topics
 
 ROOT=Path(__file__).resolve().parent
@@ -32,7 +33,7 @@ def source_file(root,path):
     raw,text=code.read_text(p);return raw,text
 
 def trusted_digests():
-    return {f.name:d.digest(f.read_bytes()) for f in (HARNESS,BEHAVIOR,DISCOVERY,RESOURCE,Path(policy.__file__),Path(__file__),Path(d.__file__),Path(finder.__file__),ROOT/"seth_code91.py",*(ROOT/n for n in policy.REGRESSION_MODULES))}
+    return {f.name:d.digest(f.read_bytes()) for f in (HARNESS,BEHAVIOR,DISCOVERY,RESOURCE,Path(policy.__file__),Path(__file__),Path(d.__file__),Path(finder.__file__),Path(repair.__file__),ROOT/"seth_code91.py",*(ROOT/n for n in policy.REGRESSION_MODULES))}
 
 def valid_observation(v):
     return (v is None or (type(v) is str and len(v)<=128) or
@@ -239,25 +240,41 @@ def apply(root,p,patch):
     if d.git(root,"diff","--summary","HEAD","--") or d.git(root,"ls-files","--others","--exclude-standard"):raise ValueError("metadata or untracked changes")
     raw,_=source_file(root,p.path);compile(raw,p.path,"exec",dont_inherit=True)
 
-def apply_finding(root,finding,patch):
-    rel=finding.get("path")
-    if not finder.repair_allowed(root,rel):raise ValueError("discovery scope violation")
+def apply_finding(root,finding,patch,changed_paths=None):
+    rels=list(changed_paths or [finding.get("path")])
+    if not rels or len(set(rels))!=len(rels) or len(rels)>2:raise ValueError("discovery scope violation")
+    for rel in rels:
+        if not isinstance(rel,str) or not finder.path_allowed_for_finding(root,finding,rel):
+            raise ValueError("discovery scope violation")
     if not d.clean(root) or not 0<len(patch)<=MAX_PATCH:raise ValueError("dirty or oversized candidate")
     with tempfile.TemporaryDirectory() as tmp:
         path=Path(tmp)/"change.patch";path.write_bytes(patch)
         d.git(root,"apply","--check","--",str(path));d.git(root,"apply","--",str(path))
-    expected=d.repo_path(root,rel)
-    if d.git(root,"diff","--name-only","HEAD","--").splitlines()!=[expected]:raise ValueError("discovery scope violation")
+    expected=[d.repo_path(root,rel) for rel in rels]
+    changed=d.git(root,"diff","--name-only","HEAD","--").splitlines()
+    if sorted(changed)!=sorted(expected):raise ValueError("discovery scope violation")
     if d.git(root,"diff","--summary","HEAD","--") or d.git(root,"ls-files","--others","--exclude-standard"):raise ValueError("metadata or untracked changes")
-    raw=finder._read(finder.source_root(root)/rel)
-    if raw is None:raise ValueError("candidate source unreadable")
-    compile(raw,rel,"exec",dont_inherit=True)
+    for rel in rels:
+        raw=finder._read(finder.source_root(root)/rel)
+        if raw is None:raise ValueError("candidate source unreadable")
+        compile(raw,rel,"exec",dont_inherit=True)
 
-def _discovery_candidates(root,finding):
-    text=finder._read(finder.source_root(root)/finding["path"])
-    if text is None:return
-    for strategy,revised in finder.mutations(text,finding):
-        yield strategy,finder.patch_for(root,finding["path"],revised)
+def _discovery_candidates(root,finding,plan_result=None):
+    plan_result=plan_result if plan_result is not None else repair.plan_finding(root,finding)
+    if plan_result.get("status")!="planned":return
+    for item in plan_result.get("plans") or []:
+        changes=item.get("changes") or {}
+        if not 1<=len(changes)<=2:continue
+        parts=[]
+        for rel,revised in changes.items():
+            try:parts.append(finder.patch_for(root,rel,revised))
+            except (OSError,ValueError,TypeError):parts=[];break
+        if not parts:continue
+        patch=b"".join(parts)
+        if len(patch)>MAX_PATCH:continue
+        meta=dict(component=next(iter(changes)),relpaths=list(changes),
+                  allowed_files=[d.repo_path(root,rel) for rel in changes])
+        yield item.get("strategy") or "repair",patch,meta
 
 def _discovery_eligible(finding,records,backoff):
     sha=finding.get("source_sha256")
@@ -324,18 +341,26 @@ def candidates(base,p,image,folder,engine,model,seconds,rounds,local_runner=Fals
 def _prepare_candidate(base,work,state,folder,report,patch):
     old=report["baseline"]
     if d.oid(base)!=old or not d.promotion_clean(base):raise ValueError("stale experimental baseline")
-    expected=d.repo_path(work,report["component"])
+    declared=report.get("changed_files")
+    if isinstance(declared,list):
+        if not 1<=len(declared)<=2 or len(set(declared))!=len(declared) or any(not isinstance(x,str) or not x.endswith(".py") or Path(x).is_absolute() or ".." in Path(x).parts for x in declared):
+            raise ValueError("invalid promotion change scope")
+        expected=sorted(declared)
+        if report.get("component") is not None and d.repo_path(work,report["component"]) not in expected:
+            raise ValueError("promotion scope mismatch")
+    else:
+        expected=[d.repo_path(work,report["component"])]
     if d.oid(work)==old:
         changed=d.git(work,"diff","--name-only","HEAD","--").splitlines()
-        if changed!=[expected]:raise ValueError("promotion scope mismatch")
+        if sorted(changed)!=sorted(expected):raise ValueError("promotion scope mismatch")
         if d.git(work,"diff","--summary","HEAD","--") or d.git(work,"ls-files","--others","--exclude-standard"):
             raise ValueError("metadata or untracked candidate")
-        d.git(work,"add","--",expected)
+        d.git(work,"add","--",*expected)
         d.git(work,"-c","user.name=Seth Experiment","-c","user.email=seth@invalid","commit","-m","Verified experiment "+report["id"])
     new=d.oid(work)
     if not re.fullmatch(r"[0-9a-f]{40,64}",new) or d.git(work,"rev-parse",new+"^")!=old or not d.clean(work):
         raise ValueError("invalid candidate commit")
-    if d.git(work,"diff","--name-only",old,new,"--").splitlines()!=[expected]:
+    if sorted(d.git(work,"diff","--name-only",old,new,"--").splitlines())!=sorted(expected):
         raise ValueError("promotion scope mismatch")
     bundle=folder/"candidate.bundle"
     d.git(work,"bundle","create",str(bundle),"HEAD","^"+old)
@@ -375,7 +400,7 @@ def promote(base,work,state,folder,report,patch,receipt_path=None,key_path=None,
     d.atomic(folder/"report.json",report)
     return result
 
-def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline,key_path=None,require_signed=False,local_runner=False,isolation=None):
+def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline,key_path=None,require_signed=False,local_runner=False,isolation=None,discovery_target=None):
     local=d.resolve_local_runner(local_runner,isolation)
     ident=uuid.uuid4().hex;folder=state/"runs"/ident;folder.mkdir(parents=True,mode=0o700)
     db=state/"waypoints.sqlite";records=history(db);prev=records[0] if records else None
@@ -395,7 +420,8 @@ def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline,key_path
             findings=discover(before,records);report["discoveries"]=findings
             eligible=[r for r in findings if r["eligible"] and time.time()-r["last_failure"]>=backoff]
             chosen_policy=eligible[0] if eligible else None
-            chosen_finding=None
+            if discovery_target:chosen_policy=None
+            chosen_finding=None;requested_error=None;planner_refusal=None;plan_result=None
             if chosen_policy is None:
                 dfindings=finder.discover(base,include_probes=True,local_runner=local,
                                            observation=before,limit=128)
@@ -404,34 +430,64 @@ def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline,key_path
                                           "impact","risk","fingerprint","target","source_sha256",
                                           "capability_before")}
                     for f in dfindings]
-                for f in dfindings:
-                    if f.get("signal")!="unused_import":continue
-                    if not finder.repair_allowed(base,f.get("path")):continue
-                    if f.get("capability_before",{}).get("passed") is not False:continue
-                    if not _discovery_eligible(f,records,backoff):continue
-                    chosen_finding=f;break
-            if chosen_policy is None and chosen_finding is None:
+                if discovery_target:
+                    matches=[f for f in dfindings if f.get("target")==discovery_target]
+                    if not matches:
+                        requested_error="requested discovery target no longer found (already fixed or changed): "+discovery_target
+                    else:
+                        f=matches[0]
+                        if f.get("capability_before",{}).get("passed") is not False:
+                            requested_error="requested discovery target capability check does not fail before repair: "+discovery_target
+                        elif not _discovery_eligible(f,records,backoff):
+                            requested_error="requested discovery target is in backoff or exhausted attempts: "+discovery_target
+                        else:chosen_finding=f
+                else:
+                    for f in dfindings:
+                        if f.get("signal")!="unused_import":continue
+                        if not finder.repair_allowed(base,f.get("path")):continue
+                        if f.get("capability_before",{}).get("passed") is not False:continue
+                        if not _discovery_eligible(f,records,backoff):continue
+                        chosen_finding=f;break
+            if chosen_finding is not None and chosen_policy is None:
+                plan_result=repair.plan_finding(base,chosen_finding)
+                if plan_result.get("status")!="planned":
+                    planner_refusal=plan_result.get("reason") or "repair planner refused"
+                    report["planner"]=plan_result
+            if requested_error:
+                report.update(target=discovery_target,status="planner_refused",reason=requested_error,repair_refusal=requested_error)
+            elif planner_refusal:
+                report.update(target=chosen_finding["target"],component=chosen_finding["path"],
+                              source_sha256=chosen_finding["source_sha256"],status="planner_refused",
+                              reason=planner_refusal,repair_refusal=planner_refusal)
+            elif chosen_policy is None and chosen_finding is None:
                 report["status"]="no_eligible_opportunity" if findings else "no_reproduced_public_defect"
             elif time.monotonic()>=deadline:report["status"]="budget_exhausted"
             else:
                 p=policy.BY_ID[chosen_policy["id"]] if chosen_policy is not None else None
                 target_id=p.id if p is not None else chosen_finding["target"]
-                component=p.path if p is not None else chosen_finding["path"]
+                component=(p.path if p is not None else (plan_result.get("plans") or [{}])[0].get("component") or chosen_finding["path"])
                 source_sha=chosen_policy["source_sha256"] if chosen_policy is not None else chosen_finding["source_sha256"]
                 hypothesis=chosen_policy["hypothesis"] if chosen_policy is not None else chosen_finding["message"]
-                if p is None:report["discovery_finding"]=dict(chosen_finding)
+                if p is None:
+                    report["discovery_finding"]=dict(chosen_finding)
+                    report["repair_plans"]=[dict(strategy=x.get("strategy"),summary=x.get("summary"),component=x.get("component")) for x in plan_result.get("plans") or []]
+                    report["changed_files"]=[d.repo_path(base,rel) for rel in (plan_result.get("plans") or [{}])[0].get("changes",{})]
                 report.update(target=target_id,component=component,source_sha256=source_sha,
                               hypothesis=hypothesis,candidates=[])
                 d.atomic(state/"active.json",dict(id=ident,baseline=head,target=target_id,source_sha256=source_sha,started=int(time.time()),backend=engine))
                 publish_status(state,report,"proposing")
                 with tempfile.TemporaryDirectory(prefix="seth-candidates97-") as tmp:
                     tmp=Path(tmp);accepted=[]
-                    iterator=(candidates(base,p,image,folder,engine,model,max(1,min(seconds,int(deadline-time.monotonic()))),rounds,local_runner=local)
-                              if p is not None else _discovery_candidates(base,chosen_finding))
-                    for i,(strategy,patch) in enumerate(iterator):
+                    if p is not None:
+                        iterator=((s,pt,None) for s,pt in candidates(base,p,image,folder,engine,model,max(1,min(seconds,int(deadline-time.monotonic()))),rounds,local_runner=local))
+                    else:
+                        iterator=_discovery_candidates(base,chosen_finding,plan_result)
+                    for i,(strategy,patch,meta) in enumerate(iterator):
                         if i>=MAX_CANDIDATES or time.monotonic()>=deadline:break
                         work=tmp/f"c{i}";d.make_clone(base,work)
-                        attempt=dict(index=i,strategy=strategy,patch_sha256=d.digest(patch),baseline=head,backend=engine,model=model if engine=="ollama" else None,allowed_files=[component],status="error")
+                        allowed=meta.get("allowed_files") if meta else [component]
+                        attempt=dict(index=i,strategy=strategy,patch_sha256=d.digest(patch),baseline=head,backend=engine,model=model if engine=="ollama" else None,allowed_files=allowed,status="error")
+                        if meta:attempt.update(component=meta.get("component"),changed_files=meta.get("allowed_files"))
                         try:
                             publish_status(state,report,"verifying")
                             if p is not None:
@@ -447,7 +503,7 @@ def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline,key_path
                                         accepted.append(((-passes,len(patch),i),work,patch,attempt))
                                 else:attempt["status"]="rejected" if public["status"]=="failed" else "infrastructure_unavailable"
                             else:
-                                apply_finding(work,chosen_finding,patch)
+                                apply_finding(work,chosen_finding,patch,changed_paths=meta.get("relpaths"))
                                 capability=finder.check_finding(work,chosen_finding)
                                 attempt["capability_check"]=capability
                                 if capability.get("passed"):
@@ -467,6 +523,9 @@ def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline,key_path
                     if accepted:
                         _,work,patch,attempt=min(accepted,key=lambda x:x[0])
                         report["selected_candidate"]=attempt["index"];report["evaluation"]=attempt["evaluation"]
+                        if p is None:
+                            report["component"]=attempt.get("component") or component
+                            report["changed_files"]=attempt.get("changed_files") or report.get("changed_files")
                         publish_status(state,report,"experimental_promotion")
                         receipt_path=prepare_promotion(base,work,state,folder,report,patch,key_path=key_path)
                         promote(base,work,state,folder,report,patch,receipt_path=receipt_path,
@@ -488,7 +547,7 @@ def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline,key_path
     d.atomic(folder/"report.json",report);d.atomic(state/"last.json",report)
     (state/"pending-promotion.json").unlink(missing_ok=True);(state/"active.json").unlink(missing_ok=True)
     publish_status(state,report,"awaiting_review" if report["status"]=="verified_candidate" else "completed" if report["status"]=="no_reproduced_public_defect" else "blocked")
-    print("CYCLE97",d.canonical({k:report.get(k) for k in ("id","baseline","target","status","next_baseline","previous_experiment","previous_candidate","previous_records_consulted","waypoint_checkpoint")}),flush=True)
+    print("CYCLE97",d.canonical({k:report.get(k) for k in ("id","baseline","target","status","next_baseline","previous_experiment","previous_candidate","previous_records_consulted","waypoint_checkpoint","reason","repair_refusal") if report.get(k) is not None}),flush=True)
     return report
 
 def publish_status(state,report,phase):
@@ -527,6 +586,7 @@ def main():
     r.add_argument("--local-runner","--local-subprocess","--allow-local-subprocess","--allow-local-runner",dest="local_runner",action="store_true",
                    help="Explicitly allow weaker local_subprocess isolation without Docker")
     r.add_argument("--isolation",choices=(d.ISOLATION_DOCKER,d.ISOLATION_LOCAL),default=None)
+    r.add_argument("--target",default=None,help="Requested discovery target, e.g. discovery:uncovered_public_function:mod.py:example")
     w=sub.add_parser("worker");w.add_argument("--repo",type=Path,required=True);w.add_argument("--state",type=Path,required=True)
     for k in ("target","image","model"):w.add_argument("--"+k,required=True)
     w.add_argument("--rounds",type=int,required=True)
@@ -573,7 +633,7 @@ def main():
                 if (state/"pause").exists():
                     publish_status(state,dict(baseline=d.oid(base),backend=a.engine,status="paused",**d.isolation_fields(local)),"paused");break
                 if time.monotonic()>=deadline or sum(x.stat().st_size for x in (state/"runs").rglob("*") if x.is_file())>MAX_STATE:break
-                result=cycle(base,state,image,a.engine,a.model,a.agent_seconds,a.rounds,a.backoff,deadline,key_path=a.review_key,require_signed=a.require_signed,local_runner=local);reports.append(result)
+                result=cycle(base,state,image,a.engine,a.model,a.agent_seconds,a.rounds,a.backoff,deadline,key_path=a.review_key,require_signed=a.require_signed,local_runner=local,discovery_target=a.target if len(reports)==0 else None);reports.append(result)
                 if result["status"] in ("no_eligible_opportunity","no_reproduced_public_defect","infrastructure_unavailable","baseline_regression","error","budget_exhausted"):break
         audit=observe(base,image,deadline,local_runner=local)
         last_bundle=next((r.get("evidence_bundle") for r in reversed(reports)

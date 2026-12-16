@@ -334,9 +334,13 @@ def open_review_key_fd(key_path):
         except OSError:pass
         return None,str(exc) or "signing key unreadable"
 
-def run(path,key_path=None,local_runner=False,public_key_path=None,verify_only=False):
+def run(path,key_path=None,local_runner=False,public_key_path=None,verify_only=False,discovery_target=None):
     a=config(path)
     if not a["enabled"]:return 0
+    if discovery_target is not None:
+        if (not isinstance(discovery_target,str) or not discovery_target.startswith("discovery:")
+                or len(discovery_target)>200 or any(c in discovery_target for c in "\x00\r\n")):
+            raise ValueError("invalid discovery target")
     source,state=d.safe_state(Path(a["repo"]),Path(a["state"]))
     isolation_local=bool(local_runner)
     fallback_reason=None
@@ -419,6 +423,7 @@ def run(path,key_path=None,local_runner=False,public_key_path=None,verify_only=F
             baseline=d.oid(source)
             cmd=[sys.executable,"-B",str(ROOT/"self_evolve97.py"),"run","--repo",str(source),"--state",str(state),
                  "--engine","mutation","--cycles",str(a["cycles"]),"--session-seconds",str(a["session_seconds"])]
+            if discovery_target is not None:cmd += ["--target",discovery_target]
             if isolation_local:cmd += ["--local-runner"]
             else:cmd += ["--isolation",d.ISOLATION_DOCKER]
             # No inherited tokens, user Git config or GPU acceleration. The signing

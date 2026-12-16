@@ -1,0 +1,313 @@
+"""Tests for automatic repair planners and the signed multi-file repair path."""
+import hashlib,json,os,secrets,shutil,tempfile,time,unittest
+from pathlib import Path
+import self_develop96 as d
+import selfdev_evidence97 as evidence
+import selfdev_finder101 as finder
+import selfdev_policy97 as policy
+import selfdev_queue100 as q
+import selfdev_repair101 as repair
+import selfdev_supervisor97 as supervisor
+
+BASE_SOURCE=(
+    "import os\n"
+    "x = os.name\n"
+    "\n"
+    "def done():\n"
+    "    return x\n"
+    "\n"
+    "# TO"+"DO: normalize clean input\n"
+    "def clean(text):\n"
+    "    return text.strip()\n"
+    "\n"
+    "def shadowed():\n"
+    "    raise NotImplementedError('implementation below')\n"
+    "    return 41\n"
+    "\n"
+    "def validate_count(value: int):\n"
+    "    raise ValueError('invalid count')\n"
+    "\n"
+    "def impossible(value):\n"
+    "    raise RuntimeError('no derivable behavior')\n"
+)
+BASE_TEST=(
+    "import unittest\n"
+    "import mod\n"
+    "class Tests(unittest.TestCase):\n"
+    "    def test_done(self):\n"
+    "        self.assertEqual(mod.done(), mod.x)\n"
+)
+
+def write_repo(root,source=BASE_SOURCE,test=BASE_TEST,extra=None):
+    root.mkdir(parents=True,exist_ok=True)
+    (root/"mod.py").write_text(source)
+    (root/"test_mod.py").write_text(test)
+    for name,text in (extra or {}).items():(root/name).write_text(text)
+    d.git(root,"init")
+    names=["mod.py","test_mod.py"]+list((extra or {}).keys())
+    d.git(root,"add","--",*names)
+    d.git(root,"-c","user.name=Fixture","-c","user.email=fixture@invalid","commit","-m","base")
+
+def apply_plan(root,plan):
+    for rel,text in plan["changes"].items():
+        path=root/rel
+        path.write_text(text)
+
+def make_policy_repo(root):
+    root.mkdir(parents=True,exist_ok=True)
+    for name in policy.VIEW:shutil.copyfile(Path(__file__).resolve().parent/name,root/name)
+    (root/"mod.py").write_text(BASE_SOURCE)
+    (root/"test_mod.py").write_text(BASE_TEST)
+    d.git(root,"init")
+    d.git(root,"add","--",*policy.VIEW,"mod.py","test_mod.py")
+    d.git(root,"-c","user.name=Fixture","-c","user.email=fixture@invalid","commit","-m","base")
+
+class RepairPlannerTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name).resolve()
+
+    def find(self,root,signal,symbol=None,include_tests=False,test_modules=None,extra=None):
+        findings=finder.discover(root,include_probes=False,include_tests=include_tests,
+                                 test_modules=test_modules,limit=200)
+        rows=[row for row in findings if row["signal"]==signal]
+        if symbol is not None:rows=[row for row in rows if row.get("symbol")==symbol]
+        if extra:rows=[row for row in rows if extra(row)]
+        self.assertTrue(rows,"no %s finding for %s"%(signal,symbol))
+        return rows[0]
+
+    def test_uncovered_planner_adds_real_test_fails_before_passes_after(self):
+        repo=self.root/"repo";write_repo(repo)
+        finding=self.find(repo,"uncovered_public_function","clean")
+        self.assertFalse(finder.check_finding(repo,finding)["passed"])
+        result=repair.plan_finding(repo,finding)
+        self.assertEqual(result["status"],"planned",result)
+        plan=result["plans"][0]
+        self.assertEqual(list(plan["changes"]),["test_mod.py"])
+        self.assertIn("mod.clean(",plan["changes"]["test_mod.py"])
+        self.assertIn("assertEqual",plan["changes"]["test_mod.py"])
+        apply_plan(repo,plan)
+        self.assertTrue(finder.check_finding(repo,finding)["passed"])
+        # The generated test is real: changing the function result makes it fail.
+        (repo/"mod.py").write_text(BASE_SOURCE.replace("return text.strip()","return 'WRONG'"))
+        self.assertFalse(finder.check_finding(repo,finding)["passed"])
+
+    def test_uncovered_planner_refuses_function_without_safe_test_call(self):
+        repo=self.root/"repo";write_repo(repo)
+        finding=self.find(repo,"uncovered_public_function","impossible")
+        result=repair.plan_finding(repo,finding)
+        self.assertEqual(result["status"],"refused")
+        self.assertIn("cannot derive a real test call",result["reason"])
+        self.assertFalse(finder.check_finding(repo,finding)["passed"])
+
+    def test_marker_planner_never_only_deletes_comment(self):
+        repo=self.root/"repo";write_repo(repo)
+        finding=self.find(repo,"marker","clean",extra=lambda row:"TODO" in row["needle"])
+        self.assertFalse(finder.check_finding(repo,finding)["passed"])
+        result=repair.plan_finding(repo,finding)
+        self.assertEqual(result["status"],"planned",result)
+        plan=result["plans"][0]
+        self.assertEqual(sorted(plan["changes"]),["mod.py","test_mod.py"])
+        # Deleting only the comment is not enough: marker capability requires real test coverage.
+        (repo/"mod.py").write_text(plan["changes"]["mod.py"])
+        self.assertFalse(finder.check_finding(repo,finding)["passed"])
+        (repo/"test_mod.py").write_text(plan["changes"]["test_mod.py"])
+        self.assertTrue(finder.check_finding(repo,finding)["passed"])
+        self.assertNotIn("TO"+"DO: normalize clean input",(repo/"mod.py").read_text())
+
+    def test_marker_planner_code_marker_uses_real_behavior_change(self):
+        repo=self.root/"repo";write_repo(repo)
+        finding=self.find(repo,"marker","shadowed",extra=lambda row:"NotImplementedError" in row["needle"])
+        result=repair.plan_finding(repo,finding)
+        self.assertEqual(result["status"],"planned",result)
+        plan=result["plans"][0]
+        self.assertTrue(plan["strategy"].startswith("resolve-marker-with-behavior:"))
+        self.assertEqual(sorted(plan["changes"]),["mod.py","test_mod.py"])
+        apply_plan(repo,plan)
+        self.assertNotIn("NotImplementedError",(repo/"mod.py").read_text())
+        self.assertTrue(finder.check_finding(repo,finding)["passed"])
+
+    def test_marker_planner_refuses_marker_without_public_symbol(self):
+        source=("def done():\n    return 1\n\n"
+                "# TO"+"DO: unattached marker at end of file\n")
+        repo=self.root/"repo";write_repo(repo,source=source,test="import unittest\n")
+        finding=self.find(repo,"marker",extra=lambda row:"TODO" in row["needle"])
+        self.assertIsNone(finding.get("symbol"))
+        result=repair.plan_finding(repo,finding)
+        self.assertEqual(result["status"],"refused")
+        self.assertIn("refusing to only delete the comment",result["reason"])
+
+    def test_raise_planner_shadowed_and_validation_pass_capability(self):
+        repo=self.root/"repo";write_repo(repo)
+        shadow=self.find(repo,"raise_common_path","shadowed")
+        result=repair.plan_finding(repo,shadow)
+        self.assertEqual(result["status"],"planned",result)
+        self.assertIn("unblock-shadowed-raise",result["plans"][0]["strategy"])
+        apply_plan(repo,result["plans"][0])
+        self.assertTrue(finder.check_finding(repo,shadow)["passed"])
+        self.assertIn("return 41",(repo/"mod.py").read_text())
+        validation=self.find(repo,"raise_common_path","validate_count")
+        result=repair.plan_finding(repo,validation)
+        self.assertEqual(result["status"],"planned",result)
+        self.assertIn("validate-raise-on-invalid",result["plans"][0]["strategy"])
+        apply_plan(repo,result["plans"][0])
+        self.assertTrue(finder.check_finding(repo,validation)["passed"])
+        value,error=repair._safe_call(repo,"mod.py","validate_count",[3])
+        self.assertIsNone(error);self.assertIsNone(value)
+        _,error=repair._safe_call(repo,"mod.py","validate_count",["bad"])
+        self.assertIsNotNone(error);self.assertIn("ValueError",error)
+
+    def test_raise_planner_refuses_to_invent_fake_behavior(self):
+        repo=self.root/"repo";write_repo(repo)
+        finding=self.find(repo,"raise_common_path","impossible")
+        result=repair.plan_finding(repo,finding)
+        self.assertEqual(result["status"],"refused")
+        self.assertIn("refusing to invent behavior",result["reason"])
+        text=(repo/"mod.py").read_text()
+        self.assertIn("raise RuntimeError('no derivable behavior')",text)
+        self.assertFalse(finder.check_finding(repo,finding)["passed"])
+
+    def test_failing_test_planner_binds_local_name_and_refuses_fake_fix(self):
+        repo=self.root/"repo"
+        write_repo(repo,source="VALUE = 4\ndef value():\n    return VALUE\n",
+                   test="import unittest\nimport mod\nclass Broken(unittest.TestCase):\n"
+                        "    def test_value(self):\n        self.assertEqual(VALUE, mod.VALUE)\n")
+        finding=self.find(repo,"test_failure",include_tests=True,test_modules=["test_mod"])
+        self.assertFalse(finder.check_finding(repo,finding)["passed"])
+        result=repair.plan_finding(repo,finding)
+        self.assertEqual(result["status"],"planned",result)
+        self.assertIn("bind-test-name-from-local-module:VALUE",result["plans"][0]["strategy"])
+        apply_plan(repo,result["plans"][0])
+        self.assertTrue(finder.check_finding(repo,finding)["passed"])
+        # A plain wrong assertion is not repaired by weakening or inventing a value.
+        repo2=self.root/"repo2"
+        write_repo(repo2,source="def value():\n    return 1\n",
+                   test="import unittest\nclass Bad(unittest.TestCase):\n"
+                        "    def test_bad(self):\n        self.assertEqual(1, 2)\n")
+        bad=self.find(repo2,"test_failure",include_tests=True,test_modules=["test_mod"])
+        refused=repair.plan_finding(repo2,bad)
+        self.assertEqual(refused["status"],"refused")
+        self.assertIn("refusing to weaken assertions",refused["reason"])
+        self.assertIn("assertEqual(1, 2)",(repo2/"test_mod.py").read_text())
+        self.assertFalse(finder.check_finding(repo2,bad)["passed"])
+
+    def test_failing_test_planner_guards_cli_fixture_with_skip(self):
+        repo=self.root/"repo"
+        cli_test=("import argparse,unittest\n"
+                  "class Cli(unittest.TestCase):\n"
+                  "    def setUp(self):\n        self.name=ART.name\n"
+                  "    def test_art(self):\n        self.assertTrue(self.name)\n"
+                  "if __name__==\"__main__\":\n"
+                  "    q=argparse.ArgumentParser();q.add_argument(\"--artifact\");a=q.parse_args();ART=a.artifact\n")
+        write_repo(repo,source="x = 1\n",test=cli_test)
+        finding=self.find(repo,"test_failure",include_tests=True,test_modules=["test_mod"])
+        result=repair.plan_finding(repo,finding)
+        self.assertEqual(result["status"],"planned",result)
+        plan=result["plans"][0]
+        self.assertIn("guard-cli-test-fixture:ART",plan["strategy"])
+        apply_plan(repo,plan)
+        checked=finder.check_finding(repo,finding)
+        self.assertTrue(checked["passed"])
+        self.assertIn("skipped",checked["output"])
+
+    def test_probe_planner_repairs_real_probe_failure_and_refuses_unknown(self):
+        repo=self.root/"repo";repo.mkdir()
+        for name in policy.VIEW:shutil.copyfile(Path(__file__).resolve().parent/name,repo/name)
+        path=repo/"project_logs.py";text=path.read_text()
+        old=("EXCEPTION = re.compile(r'\\b(?:[A-Za-z_][\\w.]*(?:Exception|Error)|"
+             "(?:unhandled|uncaught) exception)\\b|\\bTraceback \\(most recent call last\\)(?!\\w)', re.I)")
+        self.assertIn(old,text)
+        path.write_text(text.replace(old,"EXCEPTION = re.compile(r'Traceback \\(most recent call last\\)\\b', re.I)"))
+        observation=dict(public={"python-traceback":dict(status="failed",output="failed case",cases_sha256="a"*64)},
+                         heldout={},regression=dict(status="passed"))
+        findings=finder.discover(repo,include_probes=True,observation=observation,limit=200)
+        finding=next(row for row in findings if row["signal"]=="probe_failure" and row.get("probe_id")=="python-traceback")
+        self.assertFalse(finder.check_finding(repo,finding)["passed"])
+        result=repair.plan_finding(repo,finding)
+        self.assertEqual(result["status"],"planned",result)
+        apply_plan(repo,result["plans"][0])
+        self.assertTrue(finder.check_finding(repo,finding)["passed"])
+        unknown=dict(finding);unknown["probe_id"]="not-a-real-probe"
+        refused=repair.plan_finding(repo,unknown)
+        self.assertEqual(refused["status"],"refused")
+        self.assertIn("unknown probe id",refused["reason"])
+
+    def test_queue_blocks_discovery_entry_with_clear_planner_refusal_reason(self):
+        repo=self.root/"repo";write_repo(repo)
+        finding=self.find(repo,"raise_common_path","impossible")
+        entry=finder.entry_for(finding)
+        state=self.root/"state";state.mkdir();config=self.root/"config.json"
+        config.write_text(json.dumps(dict(format=supervisor.FORMAT,enabled=True,repo=str(repo),state=str(state),
+                                          profile="laptop",session_seconds=180,daily_seconds=360,cycles=1)))
+        config.chmod(0o600)
+        q.save_queue(state,dict(format=q.QUEUE_FORMAT,entries=[entry]))
+        d.make_clone(repo,state/"experimental-repo")
+        reason="cannot derive real behavior for unconditional raise; refusing to invent behavior"
+        def cycle(item,context):
+            return dict(status="done",reason="supervisor phase completed",
+                        result=dict(phase="completed",status="planner_refused",cycle_reason=reason),
+                        evidence_ref=None)
+        outcome=q.run_next(state,config,runner=cycle,now=1_700_000_000)
+        self.assertEqual(outcome["status"],"blocked")
+        self.assertIn("repair planner refused: "+reason,outcome["reason"])
+        saved=q.load_queue(state)["entries"][0]
+        self.assertEqual(saved["state"],"blocked")
+        self.assertIn("refusing to invent behavior",saved["blocked_reason"])
+        self.assertFalse(saved["capability_passed"])
+
+
+@unittest.skipIf(os.name!="posix","signed local pipeline requires POSIX")
+class SignedRepairPipelineTests(unittest.TestCase):
+    def test_marker_repair_uses_signed_two_file_bundle_chain_and_rollback(self):
+        import ed25519_98 as ed25519
+        import self_evolve97 as evolve
+        import project_patch71 as patch
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        root=Path(tmp.name).resolve()
+        repo=root/"repo";state=root/"state";state.mkdir(mode=0o700)
+        make_policy_repo(repo)
+        (repo/patch.POLICY_NAME).write_text(json.dumps({"format":patch.POLICY_FORMAT,"require_signed":True},sort_keys=True)+"\n")
+        d.git(repo,"add","--",patch.POLICY_NAME)
+        d.git(repo,"-c","user.name=Fixture","-c","user.email=fixture@invalid","commit","-m","policy")
+        base=d.oid(repo)
+        key=root/"review.key";seed=secrets.token_bytes(32)
+        ed25519.write_private_key(key,seed)
+        pub=ed25519.public_key_path(key)
+        ed25519.write_public_key_beside(key,ed25519.public_from_seed(seed))
+        key_id=hashlib.sha256(ed25519.public_from_seed(seed)).hexdigest()
+        # Discover the real marker target; no queue entry is seeded.
+        findings=finder.discover(repo,include_probes=False,include_tests=False,limit=200)
+        marker=next(row for row in findings if row["signal"]=="marker" and row.get("symbol")=="clean")
+        report=evolve.cycle(repo,state,None,"mutation",None,60,4,0,time.monotonic()+180,
+                            key_path=key,require_signed=True,local_runner=True,
+                            discovery_target=marker["target"])
+        self.assertEqual(report["status"],"verified_candidate",report.get("reason"))
+        self.assertEqual(report["target"],marker["target"])
+        self.assertEqual(sorted(report["changed_files"]),["mod.py","test_mod.py"])
+        self.assertEqual(report["experimental_baseline_advanced"],True)
+        candidate=report["candidate_commit"]
+        self.assertEqual(d.oid(repo),candidate)
+        self.assertEqual(d.git(repo,"rev-parse",candidate+"^"),base)
+        bundle=d.load(state/"runs"/report["id"]/"review-bundle.json")
+        self.assertEqual(sorted(item["path"] for item in bundle["files"]),["mod.py","test_mod.py"])
+        self.assertEqual(sorted(bundle["revisions"]),["mod.py","test_mod.py"])
+        initial=evidence.verify_bundle(evidence.bundle_path(state,report["id"]),public_key_path=pub,require_signed=True)
+        self.assertTrue(initial["valid"])
+        self.assertEqual(initial["signature_algorithm"],"ed25519")
+        self.assertEqual(initial["key_id"],key_id)
+        self.assertEqual(initial["chain_length"],1)
+        self.assertEqual(d.rollback(repo,state,report["id"],key_path=key,require_signed=True),0)
+        rolled=d.load(state/"last.json")
+        self.assertEqual(rolled["status"],"experimental_rollback")
+        rollback_meta=rolled["evidence_bundle"]
+        final=evidence.verify_bundle(evidence.bundle_path(state,rollback_meta["record_id"]),public_key_path=pub,require_signed=True)
+        self.assertTrue(final["valid"])
+        self.assertEqual(final["chain_status"],"valid")
+        self.assertEqual(final["chain_length"],2)
+        self.assertEqual([row["record_type"] for row in final["records"]],["session","rollback"])
+        self.assertEqual(final["final_state"]["final_commit"],base)
+        self.assertEqual(final["final_state"]["rollback_result"]["performed"],True)
+
+
+if __name__=="__main__":
+    unittest.main()

@@ -648,8 +648,11 @@ def _evidence_ref_from_state(state,last,status_record):
 
 def _run_supervisor_cycle(entry,context):
     state=Path(context["state"])
-    rc=supervisor.run(Path(context["config_path"]),key_path=context.get("key_path"),
-                      local_runner=bool(context.get("local_runner")))
+    target=entry.get("target") if isinstance(entry,dict) else None
+    discovery_target=target if isinstance(target,str) and target.startswith("discovery:") else None
+    kwargs=dict(key_path=context.get("key_path"),local_runner=bool(context.get("local_runner")))
+    if discovery_target is not None:kwargs["discovery_target"]=discovery_target
+    rc=supervisor.run(Path(context["config_path"]),**kwargs)
     if rc==3:
         return dict(status="blocked",reason="guardrail: supervisor lock busy",
                     result={"return_code":3,"target":entry.get("target")},evidence_ref=None)
@@ -675,6 +678,9 @@ def _run_supervisor_cycle(entry,context):
         for key in ("id","status","baseline","candidate_commit","finished_at",
                     "target","signature_algorithm","key_id"):
             if key in last and key not in snapshot:snapshot[key]=last[key]
+        if isinstance(last.get("repair_refusal"),str):snapshot["repair_refusal"]=last["repair_refusal"]
+        if last.get("status")=="planner_refused" and isinstance(last.get("reason"),str):
+            snapshot["cycle_reason"]=last["reason"]
     if phase in ("completed","awaiting_review"):
         return dict(status="done",reason="supervisor phase "+str(phase),
                     result=snapshot,evidence_ref=evidence_ref)
@@ -894,6 +900,12 @@ def run_next(state,config_path,key_path=None,local_runner=False,runner=None,now=
                 detail=_clip(capability_result.get("output") or capability_result.get("status") or "no output",200)
                 if check_passed:
                     final_state="done";reason="capability check passed"
+                elif cycle_status in ("planner_refused","no_candidate","rejected") and selected.get("discovery"):
+                    final_state="blocked"
+                    why=(result_record.get("cycle_reason") or result_record.get("repair_refusal")
+                         or (result_record.get("reason") if cycle_status=="planner_refused" else None)
+                         or "no real repair plan produced")
+                    reason="repair planner refused: "+_clip(str(why),300)
                 else:
                     final_state="attempted"
                     if cycle_no_change:
@@ -1164,7 +1176,8 @@ def run_service(state,config_path,key_path=None,local_runner=False,runner=None,
                 max_runs=DEFAULT_SERVICE_MAX_RUNS,daily_limit=DEFAULT_SERVICE_DAILY_LIMIT,
                 stop_file=None,now=None,clock=None,sleep=None,max_risk=None,
                 cooldown_seconds=DEFAULT_SERVICE_COOLDOWN,refusal_wait=DEFAULT_SERVICE_REFUSAL_WAIT,
-                discover=False,discover_limit=DEFAULT_DISCOVERY_LIMIT):
+                discover=False,discover_limit=DEFAULT_DISCOVERY_LIMIT,
+                discover_tests=False,discover_test_modules=None):
     """Run the work queue continuously until stop file, limits or no eligible work."""
     if type(max_runs) is not int or isinstance(max_runs,bool) or not 1<=max_runs<=MAX_SERVICE_MAX_RUNS:
         raise ValueError("invalid service maximum runs")
@@ -1195,7 +1208,8 @@ def run_service(state,config_path,key_path=None,local_runner=False,runner=None,
     if discover:
         try:
             discovery_summary=discover_queue(state_dir,config_path,local_runner=local_runner,
-                                             include_probes=True,limit=discover_limit,now=check_now)
+                                             include_probes=True,include_tests=discover_tests,
+                                             test_modules=discover_test_modules,limit=discover_limit,now=check_now)
         except (OSError,ValueError,TypeError) as exc:
             reason="discovery failed: "+_clip(exc,200)
             return dict(format=SERVICE_FORMAT,status="refused",code="discovery_failed",
@@ -1592,6 +1606,10 @@ def main(argv=None):
                          help="Stop file path (default: <state>/service.stop)")
     service.add_argument("--cooldown-seconds",type=float,default=DEFAULT_SERVICE_COOLDOWN)
     service.add_argument("--refusal-wait",type=float,default=DEFAULT_SERVICE_REFUSAL_WAIT)
+    service.add_argument("--discover-tests",action="store_true",
+                         help="Include deterministic failing test modules in --discover scans")
+    service.add_argument("--discover-test-module",action="append",default=None,
+                         help="Test module name to include in --discover scans")
     service.add_argument("--discover",action="store_true",
                          help="Run automatic deficiency discovery before the service loop")
     service.add_argument("--discover-limit",type=int,default=DEFAULT_DISCOVERY_LIMIT)
@@ -1628,7 +1646,8 @@ def main(argv=None):
                                daily_limit=args.daily_limit,stop_file=args.stop_file,
                                max_risk=args.max_risk,cooldown_seconds=args.cooldown_seconds,
                                refusal_wait=args.refusal_wait,discover=args.discover,
-                               discover_limit=args.discover_limit)
+                               discover_limit=args.discover_limit,discover_tests=args.discover_tests,
+                               discover_test_modules=args.discover_test_module)
             token="WORK_QUEUE_SERVICE_REFUSED" if result.get("status")=="refused" else "WORK_QUEUE_SERVICE"
             print(token+" "+d.canonical(result),flush=True)
             return 2 if result.get("status")=="refused" else 0

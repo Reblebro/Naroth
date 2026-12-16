@@ -1,0 +1,567 @@
+#!/usr/bin/env python3
+"""Deterministic repair planners for discovered Naroth deficiencies.
+
+Each planner must produce a real source change and/or a real test that
+exercises the target. A planner refuses when it cannot derive behavior from
+the source and public signature instead of inventing a fake fix.
+"""
+import ast,hashlib,itertools,json,os,re,subprocess,sys,tempfile
+from pathlib import Path
+import self_develop96 as d
+import selfdev_finder101 as finder
+
+REPAIR_FORMAT="seth-discovery-repair-v1"
+RUNNER=r"""
+import copy,importlib,json,os,sys
+data=json.load(sys.stdin)
+def _hook(event,args):
+    if event=="open":
+        mode=args[1] if len(args)>1 else None
+        flags=args[2] if len(args)>2 else 0
+        writeflags=os.O_WRONLY|os.O_RDWR|os.O_CREAT|os.O_TRUNC|os.O_APPEND
+        if isinstance(mode,str) and any(c in mode for c in "wxa+"):
+            raise RuntimeError("write side effect blocked")
+        if isinstance(flags,int) and flags & writeflags:
+            raise RuntimeError("write side effect blocked")
+    elif event in ("os.putenv","os.unsetenv","os.remove","os.rename","os.rmdir","os.mkdir","os.chmod","os.chown","os.link","os.symlink","os.truncate"):
+        raise RuntimeError("side effect blocked: "+event)
+    elif event.startswith(("subprocess.","socket.","urllib.","http.","ftplib.","asyncio.","shutil.")):
+        raise RuntimeError("side effect blocked: "+event)
+sys.addaudithook(_hook)
+for item in reversed(data["paths"]):sys.path.insert(0,item)
+mod=importlib.import_module(data["module"])
+fn=getattr(mod,data["symbol"])
+values=[]
+for _ in range(2):
+    args=copy.deepcopy(data["args"])
+    value=fn(*args)
+    values.append(json.loads(json.dumps(value,sort_keys=True,allow_nan=False)))
+print(json.dumps(dict(ok=True,values=values),sort_keys=True))
+"""
+
+def _sha(obj):return hashlib.sha256(json.dumps(obj,sort_keys=True,default=str).encode("utf-8")).hexdigest()
+def _read(path):return finder._read(path)
+def _compile(text,label):
+    compile(text,label,"exec",dont_inherit=True)
+    return text
+
+def _function_node(text,symbol):
+    try:tree=ast.parse(text)
+    except SyntaxError:return None
+    for node in tree.body:
+        if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)) and node.name==symbol:
+            return node
+    return None
+
+def _test_host(root,source_rel):
+    src=finder.source_root(root)
+    for name in (finder.HOST_TEST_FILE,"test_"+Path(source_rel).stem+".py"):
+        path=src/name
+        if path.is_file() and not path.is_symlink():
+            return name
+    return None
+
+def _append_test(host_text,class_source):
+    if not host_text.endswith("\n"):host_text+="\n"
+    return host_text+"\n"+class_source
+
+def _safe_literal(value):
+    return repr(value)
+
+def _param_values(param):
+    annotation=param.annotation
+    atype=annotation.id if isinstance(annotation,ast.Name) else None
+    choices={"int":[1,2,0],"str":["sample","alpha","x = 1"],"bool":[True,False],
+             "list":[[],[1,2],[["a",1]]],"dict":[{},{"a":1}],"float":[1.0,0.5],
+             "tuple":[()]}
+    if atype in choices:return list(choices[atype])
+    if atype is not None:return []
+    name=param.arg.lower()
+    if name in ("source",):return ["def sample():\n    return 1\n","sample"]
+    if name in ("function","symbol","name","key","text","message","msg","line","prompt","s"):
+        return ["sample","alpha"]
+    if name in ("module",):return ["mod"]
+    if name in ("pairs","records"):return [[["a",1]],[]]
+    if name in ("queries",):return [["a"]]
+    if name in ("items","values","rows","cases","args","entries"):return [[],[1,2]]
+    if name in ("env","data","info","config","mapping"):return [{},{"a":1}]
+    if name in ("flag","enabled","ok","verbose","strict","debug"):return [True,False]
+    if name in ("n","i","j","k","x","y","a","b","c","count","limit","depth","size","value","v",
+                "number","index","start","end","lo","hi","length","width","height","revision"):
+        return [1,2,0]
+    if any(word in name for word in ("path","file","dir","folder","root","db","database","conn",
+                                     "model","agent","torch","tree","node","spec","socket","url","request")):
+        return []
+    return ["sample",1]
+
+def _candidate_args(fn):
+    if fn.args.vararg or fn.args.kwarg or fn.args.kwonlyargs:return []
+    params=list(fn.args.posonlyargs)+list(fn.args.args)
+    defaults=len(fn.args.defaults)
+    required=params[:len(params)-defaults] if defaults else params
+    if not required:return [[]]
+    value_lists=[_param_values(param) for param in required]
+    if any(not values for values in value_lists):return []
+    if len(value_lists)==1:return [[value] for value in value_lists[0][:5]]
+    out=[]
+    for combo in itertools.product(*[values[:2] for values in value_lists]):
+        out.append(list(combo))
+        if len(out)>=8:break
+    return out
+
+def _safe_call(root,source_rel,symbol,args,override_text=None):
+    source=finder.source_root(root)
+    module=Path(source_rel).stem
+    with tempfile.TemporaryDirectory(prefix="seth-repair101-") as tmp:
+        tmp=Path(tmp);paths=[str(source)]
+        if override_text is not None:
+            override=tmp/"override";override.mkdir()
+            (override/(module+".py")).write_text(override_text,encoding="utf-8")
+            paths.insert(0,str(override))
+        payload=dict(module=module,symbol=symbol,args=args,paths=paths)
+        env={"PATH":os.environ.get("PATH",os.defpath),"LANG":"C.UTF-8","LC_ALL":"C.UTF-8",
+             "PYTHONDONTWRITEBYTECODE":"1","HOME":str(tmp)}
+        try:
+            proc=subprocess.run([sys.executable,"-B","-c",RUNNER],input=json.dumps(payload),
+                                cwd=str(source),env=env,stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT,text=True,encoding="utf-8",errors="replace",
+                                timeout=4)
+        except subprocess.TimeoutExpired:
+            return None,"candidate call timed out"
+        except OSError as exc:
+            return None,"candidate call could not start: "+str(exc)
+        if proc.returncode!=0:
+            lines=[line.strip() for line in (proc.stdout or "").splitlines() if line.strip()]
+            detail=lines[-1] if lines else "candidate call failed"
+            return None,detail[:240]
+        try:
+            rows=[json.loads(line) for line in (proc.stdout or "").splitlines() if line.strip().startswith("{")]
+        except ValueError:
+            rows=[]
+        if not rows or not rows[-1].get("ok"):
+            return None,"candidate call returned no result"
+        values=rows[-1].get("values") or []
+        if len(values)!=2 or values[0]!=values[1]:
+            return None,"candidate call was not deterministic"
+        return values[0],None
+
+def _synthesize(root,source_rel,symbol,override_text=None):
+    source=finder.source_root(root);path=source/source_rel
+    text=override_text if override_text is not None else _read(path)
+    if text is None:return None,"source unreadable"
+    fn=_function_node(text,symbol)
+    if fn is None:return None,f"function '{symbol}' not found"
+    if isinstance(fn,ast.AsyncFunctionDef):return None,"async function requires manual test"
+    if fn.decorator_list:return None,"decorated function requires manual test"
+    candidates=_candidate_args(fn)
+    if not candidates:return None,"no safe argument values could be derived from the signature"
+    last=None
+    for args in candidates:
+        value,error=_safe_call(root,source_rel,symbol,args,override_text=override_text)
+        if error is None:
+            return dict(args=args,expected=value,module=Path(source_rel).stem),None
+        last=error
+    return None,"candidate call failed: "+(last or "no safe call")
+
+def _test_class(source_rel,symbol,args,expected,invalid=None):
+    digest=_sha([source_rel,symbol,args,expected,invalid])[:10]
+    module=Path(source_rel).stem
+    cls="Repaired_"+digest
+    method=f"test_{symbol}_{digest}"
+    lines=["class "+cls+"(unittest.TestCase):",
+           "    def "+method+"(self):",
+           "        import importlib,json",
+           f"        mod=importlib.import_module({module!r})",
+           f"        value=mod.{symbol}({', '.join(_safe_literal(item) for item in args)})",
+           f"        self.assertEqual(json.loads(json.dumps(value,sort_keys=True)),{_safe_literal(expected)})"]
+    if invalid:
+        lines.extend(["    def "+f"test_{symbol}_invalid_{digest}"+"(self):",
+                      "        import importlib",
+                      f"        mod=importlib.import_module({module!r})",
+                      f"        with self.assertRaises({invalid['exception']}):",
+                      f"            mod.{symbol}({', '.join(_safe_literal(item) for item in invalid['args'])})"])
+    return "\n".join(lines)+"\n"
+
+def _plan(strategy,changes,summary,**extra):
+    row=dict(strategy=strategy,changes=changes,summary=summary)
+    row.update(extra)
+    return row
+
+def _refuse(reason):return dict(status="refused",plans=[],reason=reason)
+
+def _remove_node(text,node):
+    data=text.encode("utf-8");lines=data.splitlines(keepends=True)
+    start=sum(map(len,lines[:node.lineno-1]))+node.col_offset
+    end=sum(map(len,lines[:node.end_lineno-1]))+node.end_col_offset
+    if not 0<=start<end<=len(data):raise ValueError("source span")
+    revised=(data[:start]+data[end:]).decode("utf-8")
+    return revised
+
+def _replace_node(text,node,replacement):
+    data=text.encode("utf-8");lines=data.splitlines(keepends=True)
+    start=sum(map(len,lines[:node.lineno-1]))+node.col_offset
+    end=sum(map(len,lines[:node.end_lineno-1]))+node.end_col_offset
+    if not 0<=start<end<=len(data):raise ValueError("source span")
+    return (data[:start]+replacement.encode("utf-8")+data[end:]).decode("utf-8")
+
+def _unused_plan(root,finding):
+    rel=finding.get("path")
+    if not finder.repair_allowed(root,rel):return _refuse("source path is outside repair scope")
+    text=_read(finder.source_root(root)/rel)
+    if text is None:return _refuse("source unreadable")
+    plans=[]
+    for strategy,revised in finder.mutations(text,finding):
+        plans.append(_plan(strategy,{rel:revised},f"apply {strategy} to {rel}"))
+    if not plans:return _refuse("no matching unused import statement found")
+    return dict(status="planned",plans=plans[:1],reason=None)
+
+def _uncovered_plan(root,finding):
+    rel=finding.get("path");symbol=finding.get("symbol") or ""
+    if not finder.repair_allowed(root,rel):return _refuse("source path is outside repair scope")
+    host=_test_host(root,rel)
+    if host is None:return _refuse("no existing test module is available to add a real test")
+    synth,why=_synthesize(root,rel,symbol)
+    if synth is None:return _refuse("cannot derive a real test call: "+why)
+    host_text=_read(finder.source_root(root)/host)
+    if host_text is None:return _refuse("test module unreadable")
+    class_source=_test_class(rel,symbol,synth["args"],synth["expected"])
+    _compile(host_text+"\n"+class_source,host)
+    plan=_plan("add-characterization-test:"+symbol,{host:_append_test(host_text,class_source)},
+               f"add real test calling {Path(rel).stem}.{symbol} with {synth['args']!r} and checking {synth['expected']!r}",
+               test=synth)
+    return dict(status="planned",plans=[plan],reason=None)
+
+def _marker_plan(root,finding):
+    rel=finding.get("path");symbol=finding.get("symbol")
+    text=_read(finder.source_root(root)/rel)
+    if text is None:return _refuse("source unreadable")
+    lines=text.splitlines(True)
+    index=finding.get("line",0)-1
+    if not 0<=index<len(lines):return _refuse("marker line is outside the source file")
+    line=lines[index]
+    marker_line=line.strip()
+    if marker_line!=finding.get("needle"):
+        return _refuse("marker line changed since discovery")
+    if not marker_line.startswith("#"):
+        if not symbol:return _refuse("code marker has no associated public function")
+        if not finder.repair_allowed(root,rel):return _refuse("source path is outside repair scope")
+        sub=dict(finding);sub["signal"]="raise_common_path";sub["symbol"]=symbol
+        result=_raise_plan(root,sub)
+        if result["status"]!="planned":return _refuse("cannot replace code marker with real behavior: "+str(result.get("reason")))
+        usable=[]
+        for plan in result["plans"]:
+            revised=plan["changes"].get(rel)
+            if revised is None or any(item.strip()==marker_line for item in revised.splitlines()):continue
+            plan=dict(plan);plan["strategy"]="resolve-marker-with-behavior:"+plan["strategy"]
+            usable.append(plan)
+        if not usable:return _refuse("derived behavior change would leave the marker line in place")
+        return dict(status="planned",plans=usable,reason=None)
+    if not symbol:
+        return _refuse("marker has no enclosing or adjacent public function; refusing to only delete the comment")
+    if not finder.repair_allowed(root,rel):return _refuse("source path is outside repair scope")
+    host=_test_host(root,rel)
+    if host is None:return _refuse("no existing test module is available to add a real test")
+    revised="".join(lines[:index]+lines[index+1:])
+    try:_compile(revised,rel)
+    except SyntaxError as exc:return _refuse("marker removal broke syntax: "+str(exc))
+    synth,why=_synthesize(root,rel,symbol,override_text=revised)
+    if synth is None:return _refuse("cannot resolve marker with a real test: "+why)
+    host_text=_read(finder.source_root(root)/host)
+    if host_text is None:return _refuse("test module unreadable")
+    class_source=_test_class(rel,symbol,synth["args"],synth["expected"])
+    _compile(host_text+"\n"+class_source,host)
+    plan=_plan("resolve-marker-with-test:"+symbol,{rel:revised,host:_append_test(host_text,class_source)},
+               f"remove the marker and add a real test calling {Path(rel).stem}.{symbol}",
+               test=synth)
+    return dict(status="planned",plans=[plan],reason=None)
+
+def _validator_plan(root,finding,fn,text,rel,host,host_text):
+    symbol=finding.get("symbol")
+    body=list(fn.body)
+    if body and isinstance(body[0],ast.Expr) and isinstance(body[0].value,ast.Constant) and isinstance(body[0].value.value,str):
+        body=body[1:]
+    if len(body)!=1 or not isinstance(body[0],ast.Raise):return None
+    if not re.match(r"^(validate|check|require|assert|ensure|guard)",symbol or ""):return None
+    params=list(fn.args.posonlyargs)+list(fn.args.args)
+    defaults=len(fn.args.defaults)
+    required=params[:len(params)-defaults] if defaults else params
+    if not required:return None
+    checks=[];valid_args=[];invalid_args=None;exception="Exception"
+    raise_node=body[0]
+    if isinstance(raise_node.exc,ast.Call) and isinstance(raise_node.exc.func,ast.Name):
+        exception=raise_node.exc.func.id
+    elif isinstance(raise_node.exc,ast.Name):
+        exception=raise_node.exc.id
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*",exception):exception="Exception"
+    for param in required:
+        values=_param_values(param)
+        if param.annotation is None or not isinstance(param.annotation,ast.Name) or not values:
+            return None
+        type_name=param.annotation.id
+        name=param.arg.lower()
+        condition=f"not isinstance({param.arg}, {type_name})"
+        valid=values[0]
+        invalid=None
+        if "positive" in name and type_name=="int":
+            condition+=" or "+param.arg+" <= 0";valid=1;invalid=0
+        elif "nonnegative" in name and type_name=="int":
+            condition+=" or "+param.arg+" < 0";valid=1;invalid=-1
+        elif "nonempty" in name and type_name in ("str","list","dict"):
+            condition+=" or len("+param.arg+") == 0";valid=["sample"] if type_name=="str" else ["sample"] if type_name=="list" else {"a":1}
+            invalid="" if type_name=="str" else [] if type_name=="list" else {}
+        checks.append("("+condition+")");valid_args.append(valid)
+        if invalid_args is None:
+            if invalid is not None:invalid_args=[invalid]
+            else:
+                wrong={"int":"sample","str":1,"bool":"sample","list":1,"dict":1,"float":"sample"}.get(type_name,1)
+                invalid_args=[wrong]
+    if len(valid_args)>1 and invalid_args is not None:
+        invalid_args=invalid_args+valid_args[1:]
+    condition=" or ".join(checks)
+    indent=" "*(raise_node.col_offset)
+    raise_source=ast.get_source_segment(text,raise_node) or ""
+    replacement=f"if {condition}:\n{indent}    {raise_source}\n{indent}return None"
+    revised=_replace_node(text,raise_node,replacement)
+    try:_compile(revised,rel)
+    except SyntaxError:return None
+    value,error=_safe_call(root,rel,symbol,valid_args,override_text=revised)
+    if error is not None or value is not None:return None
+    invalid_error=None
+    _,invalid_error=_safe_call(root,rel,symbol,invalid_args,override_text=revised)
+    if not invalid_error or exception not in invalid_error:return None
+    class_source=_test_class(rel,symbol,valid_args,None,
+                             invalid=dict(args=invalid_args,exception=exception))
+    _compile(host_text+"\n"+class_source,host)
+    return _plan("validate-raise-on-invalid:"+symbol,{rel:revised,host:_append_test(host_text,class_source)},
+                 f"replace unconditional raise in {symbol} with input validation and a real test",
+                 test=dict(args=valid_args,expected=None,invalid=dict(args=invalid_args,exception=exception)))
+
+def _raise_plan(root,finding):
+    rel=finding.get("path");symbol=finding.get("symbol") or ""
+    if not finder.repair_allowed(root,rel):return _refuse("source path is outside repair scope")
+    text=_read(finder.source_root(root)/rel)
+    if text is None:return _refuse("source unreadable")
+    fn=_function_node(text,symbol)
+    if fn is None:return _refuse("function not found")
+    if isinstance(fn,ast.AsyncFunctionDef):return _refuse("async function requires manual repair")
+    host=_test_host(root,rel)
+    if host is None:return _refuse("no existing test module is available to add a real test")
+    host_text=_read(finder.source_root(root)/host)
+    if host_text is None:return _refuse("test module unreadable")
+    body=list(fn.body)
+    if body and isinstance(body[0],ast.Expr) and isinstance(body[0].value,ast.Constant) and isinstance(body[0].value.value,str):
+        body=body[1:]
+    if not body or not isinstance(body[0],ast.Raise):
+        return _refuse("function no longer starts with an unconditional raise")
+    if len(body)>=2:
+        revised=_remove_node(text,body[0])
+        try:_compile(revised,rel)
+        except SyntaxError as exc:return _refuse("unblocking raise broke syntax: "+str(exc))
+        synth,why=_synthesize(root,rel,symbol,override_text=revised)
+        if synth is None:return _refuse("shadowed implementation could not be tested: "+why)
+        class_source=_test_class(rel,symbol,synth["args"],synth["expected"])
+        _compile(host_text+"\n"+class_source,host)
+        plan=_plan("unblock-shadowed-raise:"+symbol,{rel:revised,host:_append_test(host_text,class_source)},
+                   f"remove the leading unconditional raise so the existing implementation in {symbol} runs; add a real test",
+                   test=synth)
+        return dict(status="planned",plans=[plan],reason=None)
+    validation=_validator_plan(root,finding,fn,text,rel,host,host_text)
+    if validation is not None:
+        return dict(status="planned",plans=[validation],reason=None)
+    return _refuse(f"cannot derive real behavior for unconditional raise in {rel}:{symbol}; refusing to invent behavior")
+
+def _name_definitions(tree):
+    names=set()
+    for node in tree.body:
+        if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)):names.add(node.name)
+        elif isinstance(node,(ast.Assign,ast.AnnAssign)):
+            targets=node.targets if isinstance(node,ast.Assign) else [node.target]
+            for target in targets:
+                for child in ast.walk(target):
+                    if isinstance(child,ast.Name):names.add(child.id)
+        elif isinstance(node,(ast.Import,ast.ImportFrom)):
+            for alias in node.names:names.add(alias.asname or alias.name.split(".")[0])
+    return names
+
+def _is_main_guard(node):
+    test=node.test
+    if isinstance(test,ast.Compare) and isinstance(test.left,ast.Name) and test.left.id=="__name__" and len(test.ops)==1 and isinstance(test.ops[0],ast.Eq):
+        if len(test.comparators)==1 and isinstance(test.comparators[0],ast.Constant) and test.comparators[0].value=="__main__":
+            return True
+    if isinstance(test,ast.Compare) and isinstance(test.left,ast.Constant) and len(test.ops)==1 and isinstance(test.ops[0],ast.Eq):
+        return bool(test.comparators and isinstance(test.comparators[0],ast.Name) and test.comparators[0].id=="__name__" and test.left.value=="__main__")
+    return False
+
+def _main_assigned(tree):
+    names=[];options=[]
+    for node in tree.body:
+        if not isinstance(node,ast.If) or not _is_main_guard(node):continue
+        for child in node.body:
+            if isinstance(child,(ast.Assign,ast.AnnAssign)):
+                targets=child.targets if isinstance(child,ast.Assign) else [child.target]
+                for target in targets:
+                    for item in ast.walk(target):
+                        if isinstance(item,ast.Name) and item.id not in names:names.append(item.id)
+    for node in ast.walk(tree):
+        if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute) and node.func.attr=="add_argument":
+            for arg in node.args:
+                if isinstance(arg,ast.Constant) and isinstance(arg.value,str) and arg.value.startswith("--"):
+                    options.append(arg.value)
+    return names,sorted(set(options))
+
+def _insert_lines_after_imports(text,new_lines):
+    tree=ast.parse(text);last=0
+    for node in tree.body:
+        if isinstance(node,(ast.Import,ast.ImportFrom)):last=node.end_lineno
+    lines=text.splitlines(True)
+    if last==0:
+        if not re.search(r"^import unittest\b",text,re.M):new_lines=["import unittest"]+new_lines
+        return "".join(new_lines)+("\n" if new_lines else "")+text
+    insert=lines[:last]+[(item+"\n") for item in new_lines]+lines[last:]
+    return "".join(insert)
+
+def _insert_guard(text,class_name,method_name,names,message):
+    def find_target(tree):
+        for node in tree.body:
+            if isinstance(node,ast.ClassDef) and node.name==class_name:
+                methods=[item for item in node.body if isinstance(item,(ast.FunctionDef,ast.AsyncFunctionDef))]
+                for item in methods:
+                    if item.name=="setUp":return item
+                for item in methods:
+                    if item.name==method_name:return item
+        return None
+    tree=ast.parse(text);target=find_target(tree)
+    if target is None:return None
+    body=list(target.body)
+    if body and isinstance(body[0],ast.Expr) and isinstance(body[0].value,ast.Constant) and isinstance(body[0].value.value,str):
+        body=body[1:]
+    if not body:return None
+    anchor=body[0]
+    indent=" "*(anchor.col_offset)
+    if not re.search(r"^import unittest\b",text,re.M):
+        text="import unittest\n"+text
+        # Re-parse after adding import so anchors stay correct.
+        tree=ast.parse(text);target=find_target(tree)
+        if target is None:return None
+        body=list(target.body)
+        if body and isinstance(body[0],ast.Expr) and isinstance(body[0].value,ast.Constant) and isinstance(body[0].value.value,str):body=body[1:]
+        anchor=body[0];indent=" "*(anchor.col_offset)
+    guard=[indent+"if "+" or ".join(name+" is None" for name in names)+":\n",
+           indent+"    raise unittest.SkipTest("+repr(message)+")\n"]
+    lines=text.splitlines(True)
+    index=anchor.lineno-1
+    lines[index:index]=guard
+    return "".join(lines)
+
+def _test_failure_plan(root,finding):
+    rel=finding.get("path") or ""
+    text=_read(finder.source_root(root)/rel)
+    if text is None:
+        # Derive top-level test module path from the target test id.
+        module=(finding.get("test_id") or "").split(".")[0]
+        rel=module+".py"
+        text=_read(finder.source_root(root)/rel)
+    if text is None:return _refuse("failing test file not found")
+    if not finder.test_repair_allowed(root,rel,finding):return _refuse("failing test path is outside repair scope")
+    missing=re.search(r"NameError:\s*name '([A-Za-z_][A-Za-z0-9_]*)' is not defined",finding.get("message") or "")
+    if not missing:
+        test_id=finding.get("test_id") or ""
+        if test_id:
+            _,failure_output=finder._run_unittest(finder.source_root(root),[test_id],timeout=60)
+            missing=re.search(r"NameError:\s*name '([A-Za-z_][A-Za-z0-9_]*)' is not defined",failure_output or "")
+    if not missing:return _refuse("no deterministic failing-test repair; refusing to weaken assertions or expected values")
+    name=missing.group(1)
+    try:tree=ast.parse(text)
+    except SyntaxError as exc:return _refuse("test file syntax error: "+str(exc))
+    # Strategy 1: the missing name is defined in an imported local module.
+    imports={}
+    for node in tree.body:
+        if isinstance(node,ast.Import):
+            for alias in node.names:
+                imports[alias.asname or alias.name.split(".")[0]]=alias.name.split(".")[0]
+    local_alias=None;local_defs=None
+    for alias,module_name in imports.items():
+        module_path=finder.source_root(root)/(module_name+".py")
+        module_text=_read(module_path)
+        if module_text is None:continue
+        try:module_tree=ast.parse(module_text)
+        except SyntaxError:continue
+        if name in _name_definitions(module_tree):
+            local_alias=alias;local_defs=module_name;break
+    if local_alias is not None:
+        revised=_insert_lines_after_imports(text,[name+" = "+local_alias+"."+name])
+        try:_compile(revised,rel)
+        except SyntaxError as exc:return _refuse("test repair syntax error: "+str(exc))
+        plan=_plan("bind-test-name-from-local-module:"+name,{rel:revised},
+                   f"bind missing test name {name} from imported local module {local_defs}.{name}")
+        return dict(status="planned",plans=[plan],reason=None)
+    # Strategy 2: the name is assigned only by the CLI __main__ block; guard optional CLI tests.
+    main_names,options=_main_assigned(tree)
+    top_defs=_name_definitions(tree)
+    if name in main_names and name not in top_defs:
+        missing_names=[]
+        for candidate in main_names:
+            if candidate not in top_defs and re.search(r"\b"+re.escape(candidate)+r"\b",text):
+                missing_names.append(candidate)
+        if name not in missing_names:missing_names.append(name)
+        target=finding.get("test_id") or ""
+        parts=target.split(".")
+        class_name=parts[-2] if len(parts)>=3 else (parts[0] if len(parts)>=2 else None)
+        method_name=parts[-1] if parts else None
+        if not class_name:return _refuse("cannot locate test class for CLI fixture guard")
+        message="test module requires CLI arguments"+(": "+" ".join(options) if options else "")
+        revised=_insert_lines_after_imports(text,[item+" = None" for item in missing_names])
+        revised_guard=_insert_guard(revised,class_name,method_name,missing_names,message)
+        if revised_guard is None:return _refuse("cannot locate test setup method for CLI fixture guard")
+        try:_compile(revised_guard,rel)
+        except SyntaxError as exc:return _refuse("CLI guard repair syntax error: "+str(exc))
+        plan=_plan("guard-cli-test-fixture:"+name,{rel:revised_guard},
+                   f"guard CLI-only test fixture globals {','.join(missing_names)} and skip with a clear reason when CLI arguments are missing",
+                   skip_reason=message)
+        return dict(status="planned",plans=[plan],reason=None)
+    return _refuse(f"no deterministic repair for missing test name {name}; refusing to invent a fixture")
+
+def _probe_plan(root,finding):
+    try:
+        import selfdev_policy97 as policy
+        import self_evolve97 as evolve
+    except ImportError as exc:return _refuse("probe policy unavailable: "+str(exc))
+    probe_id=finding.get("probe_id")
+    probe=policy.BY_ID.get(probe_id)
+    if probe is None:return _refuse("unknown probe id: "+str(probe_id))
+    rel=finding.get("path") or probe.path
+    if not finder.repair_allowed(root,rel):return _refuse("probe target is outside repair scope")
+    text=_read(finder.source_root(root)/rel)
+    if text is None:return _refuse("probe source unreadable")
+    plans=[]
+    for strategy,revised in evolve.mutations(text,probe):
+        if revised==text:continue
+        try:_compile(revised,rel)
+        except SyntaxError:continue
+        plans.append(_plan("probe:"+probe.id+":"+str(strategy),{rel:revised},
+                           f"apply deterministic {probe.strategy} repair for probe {probe.id}"))
+    if not plans:return _refuse("no deterministic mutation for probe "+probe.id)
+    return dict(status="planned",plans=plans[:3],reason=None)
+
+def plan_finding(root,finding):
+    """Return a structured real repair plan or an explicit refusal reason."""
+    signal=finding.get("signal")
+    try:
+        if signal=="unused_import":result=_unused_plan(root,finding)
+        elif signal=="uncovered_public_function":result=_uncovered_plan(root,finding)
+        elif signal=="marker":result=_marker_plan(root,finding)
+        elif signal=="raise_common_path":result=_raise_plan(root,finding)
+        elif signal=="test_failure":result=_test_failure_plan(root,finding)
+        elif signal=="probe_failure":result=_probe_plan(root,finding)
+        else:result=_refuse("unsupported discovery signal: "+str(signal))
+    except (OSError,ValueError,TypeError,SyntaxError,subprocess.SubprocessError) as exc:
+        result=_refuse("repair planner error: "+str(exc)[:200])
+    out=dict(format=REPAIR_FORMAT,signal=signal,path=finding.get("path"),status=result["status"],
+             plans=result["plans"],reason=result.get("reason"))
+    if out["status"]=="planned":
+        out["plans"]=[dict(plan,component=next(iter(plan["changes"])),changed_files=list(plan["changes"]))
+                      for plan in out["plans"]]
+    return out
+
+# Compatibility wrapper for callers that want a simple list of strategies.
+def repair_plans(root,finding):return plan_finding(root,finding)["plans"]

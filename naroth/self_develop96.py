@@ -459,10 +459,18 @@ def _promotion_changed(base,report,old,new):
     changed=git(base,"diff","--name-only",old,new,"--").splitlines()
     if not changed or any(not x.endswith(".py") or ".." in Path(x).parts or Path(x).is_absolute() for x in changed):
         raise ValueError("invalid promotion change scope")
+    if len(set(changed))!=len(changed) or len(changed)>2:
+        raise ValueError("promotion must change one authorized file or one source/test pair")
+    declared=report.get("changed_files")
+    if isinstance(declared,list):
+        if sorted(changed)!=sorted(declared): raise ValueError("promotion scope mismatch")
+        if len(changed)==2 and report.get("component") is not None:
+            if repo_path(base,report["component"]) not in changed: raise ValueError("promotion scope mismatch")
+        if len(changed)==1 and report.get("component") is not None:
+            if changed!=[repo_path(base,report["component"])]: raise ValueError("promotion scope mismatch")
+        return changed
     if report.get("component") is not None:
         if changed!=[repo_path(base,report["component"])]: raise ValueError("promotion scope mismatch")
-    elif isinstance(report.get("changed_files"),list):
-        if sorted(changed)!=sorted(report["changed_files"]): raise ValueError("promotion scope mismatch")
     if len(changed)!=1: raise ValueError("promotion must change one authorized file")
     return changed
 
@@ -470,18 +478,21 @@ def build_promotion_bundle(base,work,folder,report):
     base=Path(base).resolve(strict=True);folder=Path(folder).resolve(strict=True)
     old=report.get("baseline");new=report.get("candidate_commit")
     if not _promotion_id(old) or not _promotion_id(new): raise ValueError("invalid promotion identity")
-    rel=_promotion_changed(base,report,old,new)[0]
-    try:
-        before=code.git(base,"show",old+":"+rel)
-        after=code.git(base,"show",new+":"+rel)
-    except (OSError,subprocess.SubprocessError,ValueError) as exc:
-        raise ValueError("promotion source unavailable") from exc
-    if not before or not after: raise ValueError("empty promotion source")
-    patch_text=patch.diff_for(rel,before,after)
+    changed=_promotion_changed(base,report,old,new)
+    revisions={};files=[];patch_text=""
+    for rel in changed:
+        try:
+            before=code.git(base,"show",old+":"+rel)
+            after=code.git(base,"show",new+":"+rel)
+        except (OSError,subprocess.SubprocessError,ValueError) as exc:
+            raise ValueError("promotion source unavailable") from exc
+        if not before or not after: raise ValueError("empty promotion source")
+        revisions[rel]=digest(before)
+        files.append(dict(path=rel,base_sha256=digest(before),candidate_sha256=digest(after),
+                          edits=1,evidence=[],affected_files=[rel]))
+        patch_text+=patch.diff_for(rel,before,after)
     bundle=dict(format="seth-patch-bundle-v1",scope=patch.SCOPE,
-                revisions={rel:digest(before)},
-                files=[dict(path=rel,base_sha256=digest(before),candidate_sha256=digest(after),
-                            edits=1,evidence=[],affected_files=[rel])],
+                revisions=revisions,files=files,
                 skipped=[],patch=patch_text,patch_sha256=digest(patch_text.encode("utf-8")),
                 live_edits=0,project_tests_executed=0)
     try:
