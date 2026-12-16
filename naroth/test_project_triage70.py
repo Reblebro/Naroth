@@ -74,4 +74,10 @@ class TriageTests(unittest.TestCase):
         with self.assertRaises(OSError):t.report([q])
     def test_duplicate_input(self):
         s=self.spec();s['maths.py:total']['search'][1]=s['maths.py:total']['search'][0]
-        with self.assertRaises(ValueError):t.report([self.typo()],s)
+        with self.assertRaises(ValueError): t.report([self.typo()],s)
+    def test_test_file_target_not_proposed(self):
+        p=self.file('test_maths.py','def total(values):\n    return sum(valus)\n')
+        s={'test_maths.py:total':self.spec()['maths.py:total']}
+        r=t.report([p],s)
+        self.assertTrue(r['findings'])
+        self.assertEqual(r['proposals'],[])

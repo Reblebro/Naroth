@@ -48,6 +48,7 @@ def scoped_paths(root, paths):
         p=Path(p)
         if p.is_absolute() or any(x in ('..','.') for x in p.parts) or not re.fullmatch(r'[A-Za-z0-9_./-]+\.py',p.as_posix()):
             raise ValueError('expected safe relative Python path')
+        if triage.is_test_file(p): raise ValueError('test files are not repair targets')
         walk=root
         for part in p.parts:
             walk=walk/part
