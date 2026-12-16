@@ -35,7 +35,7 @@ def brain():
         p = subprocess.run([sys.executable, '-I', '-c',
                             'import sys,unittest; sys.path.insert(0,sys.argv[1]); '
                             's=unittest.defaultTestLoader.loadTestsFromNames(["test_synthesis65","test_chat65","test_exploration_chat"]); '
-                            'r=unittest.TextTestRunner().run(s); print(r.testsRun); sys.exit(not r.wasSuccessful())', str(ROOT)],
+                            'r=unittest.TextTestRunner().run(s); print(r.testsRun); sys.exit(not (r.wasSuccessful() and not r.skipped and not r.unexpectedSuccesses))', str(ROOT)],
                            cwd=ROOT, capture_output=True, timeout=20, check=False)
         count = int(p.stdout.strip())
         return {'status':'pass' if p.returncode == 0 and count == 30 else 'fail',
