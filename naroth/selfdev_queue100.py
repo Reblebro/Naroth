@@ -16,6 +16,7 @@ import self_develop96 as d
 import project_patch71 as patch
 import selfdev_evidence97 as evidence
 import selfdev_supervisor97 as supervisor
+import selfdev_finder101 as finder
 
 QUEUE_NAME="work-queue.json"
 QUEUE_LOCK_NAME="work-queue.lock"
@@ -29,6 +30,9 @@ REOPEN_FORMAT="seth-work-queue-reopen-v1"
 SERVICE_FORMAT="seth-work-queue-service-v1"
 SERVICE_HEARTBEAT_FORMAT="seth-work-queue-service-heartbeat-v1"
 SERVICE_SELF_CHECK_FORMAT="seth-work-queue-service-self-check-v1"
+DISCOVERY_FORMAT="seth-work-queue-discovery-v1"
+DEFAULT_DISCOVERY_LIMIT=64
+MAX_DISCOVERY_LIMIT=200
 SERVICE_HEARTBEAT_NAME="service-heartbeat.json"
 HEARTBEAT_NAME=SERVICE_HEARTBEAT_NAME
 SERVICE_STOP_NAME="service.stop"
@@ -251,7 +255,7 @@ def _capability_spec(value):
     if type(expect) is not int or isinstance(expect,bool) or not 0<=expect<=255:
         raise ValueError("invalid work queue entry capability_check expect_exit")
     cwd=value.get("cwd","repo")
-    if cwd not in ("repo","source","state"):
+    if cwd not in ("repo","source","state","candidate"):
         raise ValueError("invalid work queue entry capability_check cwd")
     out=dict(value);out["command"]=raw;out["timeout"]=timeout;out["expect_exit"]=expect;out["cwd"]=cwd
     out.pop("argv",None);out.pop("test",None)
@@ -559,6 +563,10 @@ def _verify_evidence_ref(state,value,key_path=None):
 def _capability_cwd(context,spec,state):
     where=spec.get("cwd","repo") if isinstance(spec,dict) else "repo"
     if where=="state":return str(state)
+    if where=="candidate":
+        candidate=Path(state)/"experimental-repo"
+        if candidate.is_dir() and not candidate.is_symlink():return str(candidate)
+        return str(Path(state)/"__missing_candidate_repository__")
     try:
         a=supervisor.config(context["config_path"])
         repo=Path(a["repo"])
@@ -759,6 +767,70 @@ def load_run_log(state):
         records.append(obj)
     return records
 
+def empty_queue(now=None):
+    return dict(format=QUEUE_FORMAT,entries=[],updated_at=int(time.time() if now is None else now),discovery_seen=[])
+
+def discover_queue(state,config_path,local_runner=False,include_probes=True,
+                   include_tests=False,test_modules=None,limit=DEFAULT_DISCOVERY_LIMIT,now=None):
+    """Scan the configured repository and append new evidenced queue candidates."""
+    if type(limit) is not int or isinstance(limit,bool) or not 1<=limit<=MAX_DISCOVERY_LIMIT:
+        raise ValueError("invalid discovery limit")
+    now=int(time.time() if now is None else now)
+    a=supervisor.config(Path(config_path))
+    repo=Path(a["repo"])
+    if repo.is_symlink() or not repo.is_dir():raise ValueError("discovery repository invalid")
+    state_dir=_state_dir(state,create=True)
+    lock_path=state_dir/QUEUE_LOCK_NAME
+    if lock_path.is_symlink():raise ValueError("invalid work queue lock path")
+    with lock_path.open("a") as lock:
+        try:fcntl.flock(lock,fcntl.LOCK_EX)
+        except OSError as exc:raise ValueError("work queue discovery lock failed") from exc
+        path=state_dir/QUEUE_NAME
+        if path.is_symlink():raise ValueError("work queue file is a symlink")
+        if path.exists():
+            queue=load_queue(state_dir)
+        else:
+            queue=empty_queue(now)
+        entries=queue["entries"]
+        seen=set()
+        for item in entries:
+            meta=item.get("discovery") if isinstance(item.get("discovery"),dict) else {}
+            fp=meta.get("fingerprint") or item.get("fingerprint")
+            if isinstance(fp,str) and fp:seen.add(fp)
+        for fp in queue.get("discovery_seen",[]):
+            if isinstance(fp,str):seen.add(fp)
+        findings=finder.discover(repo,include_probes=include_probes,local_runner=local_runner,
+                                 include_tests=include_tests,test_modules=test_modules,
+                                 limit=max(limit,MAX_DISCOVERY_LIMIT),now=now)
+        added=[];duplicates=0;skipped_unverified=0;capacity=MAX_ENTRIES-len(entries)
+        for finding in findings:
+            fp=finding["fingerprint"]
+            if fp in seen:
+                duplicates+=1;continue
+            if finding.get("capability_before",{}).get("passed") is not False:
+                skipped_unverified+=1;continue
+            if len(added)>=limit or len(added)>=capacity:break
+            item=_normalize_entry(finder.entry_for(finding))
+            entries.append(item);added.append(item);seen.add(fp)
+        queue["entries"]=entries
+        queue["discovery_seen"]=sorted(seen)
+        queue["updated_at"]=now
+        counts={}
+        for finding in findings:
+            counts[finding["signal"]]=counts.get(finding["signal"],0)+1
+        summary=dict(format=DISCOVERY_FORMAT,status="discovered" if added else "no_new_candidates",
+                     repo=str(repo),scanned_at=now,findings=len(findings),signals=counts,
+                     added=len(added),added_ids=[item["id"] for item in added],
+                     duplicates_skipped=duplicates,unverified_skipped=skipped_unverified,
+                     queue_entries=len(entries),
+                     evidence=[finding["evidence"] for finding in findings[:8]],
+                     capability_before_failed=sum(
+                         1 for finding in findings
+                         if finding.get("capability_before",{}).get("passed") is False))
+        queue["last_discovery"]=summary
+        save_queue(state_dir,queue)
+    return summary
+
 def run_next(state,config_path,key_path=None,local_runner=False,runner=None,now=None,max_risk=None):
     state_dir=_state_dir(state,create=True)
     now=int(time.time() if now is None else now)
@@ -921,7 +993,8 @@ def _budget_ledger_problem(state,a,now):
         return "compute budget ledger malformed"
     return None
 
-def service_self_check(state,config_path,key_path=None,local_runner=False,now=None):
+def service_self_check(state,config_path,key_path=None,local_runner=False,now=None,
+                       allow_missing_queue=False):
     """Check config, key, state, queue file and budget without changing state."""
     now=int(time.time() if now is None else now)
     state_path=Path(state)
@@ -1001,7 +1074,16 @@ def service_self_check(state,config_path,key_path=None,local_runner=False,now=No
     try:
         queue=load_queue(state_path,seed_if_missing=False)
     except (OSError,ValueError,TypeError) as exc:
-        checks["queue"].update(ok=False,reason=str(exc) or "work queue invalid")
+        missing=False
+        try:
+            path=queue_path(state_path)
+            missing=allow_missing_queue and not path.exists() and not path.is_symlink()
+        except (OSError,ValueError,TypeError):
+            missing=False
+        if missing:
+            checks["queue"].update(ok=True,reason="queue will be discovered",entries=0)
+        else:
+            checks["queue"].update(ok=False,reason=str(exc) or "work queue invalid")
     else:
         checks["queue"].update(ok=True,reason="ok",entries=len(queue["entries"]))
     budget_state=resolved_state if resolved_state is not None else (state_path.resolve() if state_path.is_dir() else None)
@@ -1081,7 +1163,8 @@ def _service_cooldown_wait_seconds(state_dir,now,cooldown_seconds):
 def run_service(state,config_path,key_path=None,local_runner=False,runner=None,
                 max_runs=DEFAULT_SERVICE_MAX_RUNS,daily_limit=DEFAULT_SERVICE_DAILY_LIMIT,
                 stop_file=None,now=None,clock=None,sleep=None,max_risk=None,
-                cooldown_seconds=DEFAULT_SERVICE_COOLDOWN,refusal_wait=DEFAULT_SERVICE_REFUSAL_WAIT):
+                cooldown_seconds=DEFAULT_SERVICE_COOLDOWN,refusal_wait=DEFAULT_SERVICE_REFUSAL_WAIT,
+                discover=False,discover_limit=DEFAULT_DISCOVERY_LIMIT):
     """Run the work queue continuously until stop file, limits or no eligible work."""
     if type(max_runs) is not int or isinstance(max_runs,bool) or not 1<=max_runs<=MAX_SERVICE_MAX_RUNS:
         raise ValueError("invalid service maximum runs")
@@ -1099,7 +1182,8 @@ def run_service(state,config_path,key_path=None,local_runner=False,runner=None,
     if not callable(sleep):raise ValueError("invalid service sleep function")
     state_path=Path(state)
     check_now=int(time.time() if now is None else now)
-    check=service_self_check(state_path,config_path,key_path=key_path,local_runner=local_runner,now=check_now)
+    check=service_self_check(state_path,config_path,key_path=key_path,local_runner=local_runner,
+                             now=check_now,allow_missing_queue=bool(discover))
     if not check["ok"]:
         return dict(format=SERVICE_FORMAT,status="refused",code=check["code"],check=check["check"],
                     reason=check["reason"],detail=check["detail"],stop_reason="self_check_failed",
@@ -1107,6 +1191,19 @@ def run_service(state,config_path,key_path=None,local_runner=False,runner=None,
                     entries_run=0,runs_this_start=0,self_check=check,
                     heartbeat_file=SERVICE_HEARTBEAT_NAME)
     state_dir=_state_dir(state_path)
+    discovery_summary=None
+    if discover:
+        try:
+            discovery_summary=discover_queue(state_dir,config_path,local_runner=local_runner,
+                                             include_probes=True,limit=discover_limit,now=check_now)
+        except (OSError,ValueError,TypeError) as exc:
+            reason="discovery failed: "+_clip(exc,200)
+            return dict(format=SERVICE_FORMAT,status="refused",code="discovery_failed",
+                        check="discovery",reason=reason,detail=reason,
+                        stop_reason="discovery_failed",exit_reason="discovery_failed",
+                        stopped_reason="discovery_failed",entries_run=0,runs_this_start=0,
+                        self_check=check,discovery=None,
+                        heartbeat_file=SERVICE_HEARTBEAT_NAME)
     stop_path=Path(stop_file) if stop_file is not None else state_dir/SERVICE_STOP_NAME
     fixed_now=int(now) if now is not None else None
     wall_offset=0
@@ -1323,7 +1420,8 @@ def run_service(state,config_path,key_path=None,local_runner=False,runner=None,
                  last_outcome=last_outcome,last_work_at=last_work_at,
                  resumed_from_entry_id=heartbeat.get("resumed_from_entry_id"),
                  results=results,refusals=refusals,heartbeat=copy.deepcopy(heartbeat),
-                 self_check=check,heartbeat_error=heartbeat_write_error)
+                 self_check=check,discovery=discovery_summary,
+                 heartbeat_error=heartbeat_write_error)
     return summary
 
 def run_unattended(state,config_path,key_path=None,local_runner=False,runner=None,
@@ -1469,6 +1567,16 @@ def main(argv=None):
     unattended.add_argument("--max-blocked",type=int,default=DEFAULT_MAX_BLOCKED)
     unattended.add_argument("--wait-cooldown",action="store_true",
                             help="Wait for a compute cooldown instead of stopping on that one guardrail")
+    discover_parser=sub.add_parser("discover",
+                                   help="Scan the configured repository and append new evidenced queue candidates")
+    discover_parser.add_argument("--state",type=Path,required=True)
+    discover_parser.add_argument("--config",type=Path,required=True)
+    discover_parser.add_argument("--local-runner",action="store_true",
+                                help="Explicitly allow the local runner for policy probe signals")
+    discover_parser.add_argument("--limit",type=int,default=DEFAULT_DISCOVERY_LIMIT)
+    discover_parser.add_argument("--probes",action=argparse.BooleanOptionalAction,default=True)
+    discover_parser.add_argument("--tests",action="store_true")
+    discover_parser.add_argument("--test-module",action="append",default=None)
     reopen=sub.add_parser("reopen",help="Move a queue entry back to open and keep prior evidence as a prior attempt")
     service=sub.add_parser("service",aliases=["run-service"],
                            help="Run the work queue continuously with a heartbeat, self-check, limits and stop file")
@@ -1484,6 +1592,9 @@ def main(argv=None):
                          help="Stop file path (default: <state>/service.stop)")
     service.add_argument("--cooldown-seconds",type=float,default=DEFAULT_SERVICE_COOLDOWN)
     service.add_argument("--refusal-wait",type=float,default=DEFAULT_SERVICE_REFUSAL_WAIT)
+    service.add_argument("--discover",action="store_true",
+                         help="Run automatic deficiency discovery before the service loop")
+    service.add_argument("--discover-limit",type=int,default=DEFAULT_DISCOVERY_LIMIT)
     reopen.add_argument("--state",type=Path,required=True)
     reopen.add_argument("--entry","--id",dest="entry_id",required=True)
     reopen.add_argument("--reason")
@@ -1500,6 +1611,12 @@ def main(argv=None):
             result=summarize(args.state,max_risk=args.max_risk)
             print("WORK_QUEUE_SUMMARY "+d.canonical(result),flush=True)
             return 0
+        if args.cmd=="discover":
+            result=discover_queue(args.state,args.config,local_runner=args.local_runner,
+                                  include_probes=args.probes,include_tests=args.tests,
+                                  test_modules=args.test_module,limit=args.limit)
+            print("WORK_QUEUE_DISCOVERY "+d.canonical(result),flush=True)
+            return 0
         if args.cmd=="reopen":
             result=reopen_entry(args.state,args.entry_id,reason=args.reason,
                                 review_key=args.review_key)
@@ -1510,7 +1627,8 @@ def main(argv=None):
                                local_runner=args.local_runner,max_runs=args.max_runs,
                                daily_limit=args.daily_limit,stop_file=args.stop_file,
                                max_risk=args.max_risk,cooldown_seconds=args.cooldown_seconds,
-                               refusal_wait=args.refusal_wait)
+                               refusal_wait=args.refusal_wait,discover=args.discover,
+                               discover_limit=args.discover_limit)
             token="WORK_QUEUE_SERVICE_REFUSED" if result.get("status")=="refused" else "WORK_QUEUE_SERVICE"
             print(token+" "+d.canonical(result),flush=True)
             return 2 if result.get("status")=="refused" else 0

@@ -57,7 +57,7 @@ class LocalStrictEndToEndTests(unittest.TestCase):
             proc=self.run_cli("selfdev_supervisor97.py",["--config",str(config),"--review-key",str(key),"--local-runner"],180)
             self.assertEqual(proc.returncode,0,proc.stdout+proc.stderr)
             sup=d.load(state/"supervisor-status.json")
-            if sup["phase"]=="completed":
+            if sup["phase"]=="completed" and d.load(state/"last.json").get("status")=="no_reproduced_public_defect":
                 self.assertEqual(sup["exit_code"],0)
                 self.assertEqual(sup["reason"],"child_exit")
                 self.assertTrue(sup["audit_passed"])
@@ -117,10 +117,11 @@ class LocalStrictEndToEndTests(unittest.TestCase):
                 after_real={name:(Path(e.ROOT)/name).read_bytes() for name in policy.VIEW}
                 self.assertEqual(after_real,real)
                 return
-            self.assertEqual(sup["phase"],"awaiting_review")
-            self.assertEqual(sup["exit_code"],2)
+            self.assertIn(sup["phase"],("completed","awaiting_review"))
+            self.assertEqual(sup["exit_code"],0 if sup["phase"]=="completed" else 2)
             self.assertEqual(sup["reason"],"child_exit")
-            self.assertFalse(sup["audit_passed"]);self.assertTrue(sup["summary_historical"])
+            self.assertEqual(sup["audit_passed"],sup["phase"]=="completed")
+            self.assertTrue(sup["summary_historical"])
             self.assertEqual(sup["isolation"],"local_subprocess")
             self.assertEqual(sup["isolation_notice"],d.LOCAL_ISOLATION_NOTICE)
             self.assertEqual(sup["signature_status"],"valid")
@@ -141,20 +142,30 @@ class LocalStrictEndToEndTests(unittest.TestCase):
             # Candidate discovery and probe evaluation.
             self.assertEqual(report["status"],"verified_candidate")
             target=report["target"]
-            self.assertIn(target,policy.BY_ID)
-            self.assertEqual(report["component"],policy.BY_ID[target].path)
             self.assertIn(report["selected_candidate"],range(len(report["candidates"])))
-            discovery={row["id"]:row for row in report["discoveries"]}
-            self.assertTrue(discovery[target]["eligible"])
-            self.assertEqual(discovery[target]["observed"],"failed")
-            self.assertEqual(discovery[target]["heldout_status"],"failed")
             selected=report["candidates"][report["selected_candidate"]]
-            self.assertEqual(selected["status"],"verified_candidate")
-            self.assertEqual(selected["public"]["status"],"passed")
             evaluation=report["evaluation"]
-            self.assertEqual(evaluation["regression"]["status"],"passed")
-            self.assertEqual(evaluation["public"][target]["status"],"passed")
-            self.assertEqual(evaluation["heldout"][target]["status"],"passed")
+            if target in policy.BY_ID:
+                self.assertEqual(report["component"],policy.BY_ID[target].path)
+                discovery={row["id"]:row for row in report["discoveries"]}
+                self.assertTrue(discovery[target]["eligible"])
+                self.assertEqual(discovery[target]["observed"],"failed")
+                self.assertEqual(discovery[target]["heldout_status"],"failed")
+                self.assertEqual(selected["status"],"verified_candidate")
+                self.assertEqual(selected["public"]["status"],"passed")
+                self.assertEqual(evaluation["regression"]["status"],"passed")
+                self.assertEqual(evaluation["public"][target]["status"],"passed")
+                self.assertEqual(evaluation["heldout"][target]["status"],"passed")
+            else:
+                self.assertTrue(target.startswith("discovery:"),target)
+                finding=report["discovery_finding"]
+                self.assertEqual(report["component"],finding["path"])
+                self.assertEqual(finding["signal"],"unused_import")
+                self.assertFalse(finding["capability_before"]["passed"])
+                self.assertEqual(selected["status"],"verified_candidate")
+                self.assertTrue(selected["capability_check"]["passed"])
+                self.assertEqual(evaluation["regression"]["status"],"passed")
+                self.assertTrue(all(result["status"]=="passed" for result in e.all_results(evaluation)))
             for result in e.all_results(evaluation):
                 self.assertEqual(result["isolation"],"local_subprocess")
                 self.assertEqual(result["isolation_notice"],d.LOCAL_ISOLATION_NOTICE)
@@ -184,7 +195,7 @@ class LocalStrictEndToEndTests(unittest.TestCase):
             self.assertEqual(summary["cycles"],1);self.assertEqual(summary["verified"],1)
             self.assertEqual(summary["targets"],[target])
             self.assertEqual(summary["statuses"],["verified_candidate"])
-            self.assertFalse(summary["all_probes_passed"])
+            self.assertEqual(summary["all_probes_passed"],sup["audit_passed"])
             self.assertEqual(summary["isolation"],"local_subprocess")
             self.assertEqual(summary["isolation_notice"],d.LOCAL_ISOLATION_NOTICE)
             candidate=report["candidate_commit"]

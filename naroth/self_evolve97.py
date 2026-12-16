@@ -11,6 +11,7 @@ import selfdev_evidence97 as evidence
 import seth_code91 as code
 import selfdev_policy97 as policy
 import selfdev_resource97 as resource_contract
+import selfdev_finder101 as finder
 import topics
 
 ROOT=Path(__file__).resolve().parent
@@ -31,7 +32,7 @@ def source_file(root,path):
     raw,text=code.read_text(p);return raw,text
 
 def trusted_digests():
-    return {f.name:d.digest(f.read_bytes()) for f in (HARNESS,BEHAVIOR,DISCOVERY,RESOURCE,Path(policy.__file__),Path(__file__),Path(d.__file__),ROOT/"seth_code91.py",*(ROOT/n for n in policy.REGRESSION_MODULES))}
+    return {f.name:d.digest(f.read_bytes()) for f in (HARNESS,BEHAVIOR,DISCOVERY,RESOURCE,Path(policy.__file__),Path(__file__),Path(d.__file__),Path(finder.__file__),ROOT/"seth_code91.py",*(ROOT/n for n in policy.REGRESSION_MODULES))}
 
 def valid_observation(v):
     return (v is None or (type(v) is str and len(v)<=128) or
@@ -238,6 +239,33 @@ def apply(root,p,patch):
     if d.git(root,"diff","--summary","HEAD","--") or d.git(root,"ls-files","--others","--exclude-standard"):raise ValueError("metadata or untracked changes")
     raw,_=source_file(root,p.path);compile(raw,p.path,"exec",dont_inherit=True)
 
+def apply_finding(root,finding,patch):
+    rel=finding.get("path")
+    if not finder.repair_allowed(root,rel):raise ValueError("discovery scope violation")
+    if not d.clean(root) or not 0<len(patch)<=MAX_PATCH:raise ValueError("dirty or oversized candidate")
+    with tempfile.TemporaryDirectory() as tmp:
+        path=Path(tmp)/"change.patch";path.write_bytes(patch)
+        d.git(root,"apply","--check","--",str(path));d.git(root,"apply","--",str(path))
+    expected=d.repo_path(root,rel)
+    if d.git(root,"diff","--name-only","HEAD","--").splitlines()!=[expected]:raise ValueError("discovery scope violation")
+    if d.git(root,"diff","--summary","HEAD","--") or d.git(root,"ls-files","--others","--exclude-standard"):raise ValueError("metadata or untracked changes")
+    raw=finder._read(finder.source_root(root)/rel)
+    if raw is None:raise ValueError("candidate source unreadable")
+    compile(raw,rel,"exec",dont_inherit=True)
+
+def _discovery_candidates(root,finding):
+    text=finder._read(finder.source_root(root)/finding["path"])
+    if text is None:return
+    for strategy,revised in finder.mutations(text,finding):
+        yield strategy,finder.patch_for(root,finding["path"],revised)
+
+def _discovery_eligible(finding,records,backoff):
+    sha=finding.get("source_sha256")
+    failures=[r for r in records if r.get("target")==finding["target"] and r.get("source_sha256")==sha
+              and r.get("status") in ("rejected","no_candidate","model_unavailable","interrupted")]
+    last=max([r.get("finished_at",0) for r in failures],default=0)
+    return len(failures)<MAX_ATTEMPTS and time.time()-last>=backoff
+
 def compare(before,after,target):
     if any(r["status"] not in ("passed","failed") for r in all_results(before)+all_results(after)):return "infrastructure_unavailable"
     if after["regression"]["status"]!="passed":return "regression"
@@ -366,32 +394,73 @@ def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline,key_path
         else:
             findings=discover(before,records);report["discoveries"]=findings
             eligible=[r for r in findings if r["eligible"] and time.time()-r["last_failure"]>=backoff]
-            if not eligible:report["status"]="no_eligible_opportunity" if findings else "no_reproduced_public_defect"
+            chosen_policy=eligible[0] if eligible else None
+            chosen_finding=None
+            if chosen_policy is None:
+                dfindings=finder.discover(base,include_probes=True,local_runner=local,
+                                           observation=before,limit=128)
+                report["deficiency_discoveries"]=[
+                    {k:f.get(k) for k in ("id","signal","path","line","message","evidence",
+                                          "impact","risk","fingerprint","target","source_sha256",
+                                          "capability_before")}
+                    for f in dfindings]
+                for f in dfindings:
+                    if f.get("signal")!="unused_import":continue
+                    if not finder.repair_allowed(base,f.get("path")):continue
+                    if f.get("capability_before",{}).get("passed") is not False:continue
+                    if not _discovery_eligible(f,records,backoff):continue
+                    chosen_finding=f;break
+            if chosen_policy is None and chosen_finding is None:
+                report["status"]="no_eligible_opportunity" if findings else "no_reproduced_public_defect"
             elif time.monotonic()>=deadline:report["status"]="budget_exhausted"
             else:
-                chosen=eligible[0];p=policy.BY_ID[chosen["id"]]
-                report.update(target=p.id,component=p.path,source_sha256=chosen["source_sha256"],hypothesis=chosen["hypothesis"],candidates=[])
-                d.atomic(state/"active.json",dict(id=ident,baseline=head,target=p.id,source_sha256=chosen["source_sha256"],started=int(time.time()),backend=engine))
+                p=policy.BY_ID[chosen_policy["id"]] if chosen_policy is not None else None
+                target_id=p.id if p is not None else chosen_finding["target"]
+                component=p.path if p is not None else chosen_finding["path"]
+                source_sha=chosen_policy["source_sha256"] if chosen_policy is not None else chosen_finding["source_sha256"]
+                hypothesis=chosen_policy["hypothesis"] if chosen_policy is not None else chosen_finding["message"]
+                if p is None:report["discovery_finding"]=dict(chosen_finding)
+                report.update(target=target_id,component=component,source_sha256=source_sha,
+                              hypothesis=hypothesis,candidates=[])
+                d.atomic(state/"active.json",dict(id=ident,baseline=head,target=target_id,source_sha256=source_sha,started=int(time.time()),backend=engine))
                 publish_status(state,report,"proposing")
                 with tempfile.TemporaryDirectory(prefix="seth-candidates97-") as tmp:
                     tmp=Path(tmp);accepted=[]
-                    for i,(strategy,patch) in enumerate(candidates(base,p,image,folder,engine,model,max(1,min(seconds,int(deadline-time.monotonic()))),rounds,local_runner=local)):
+                    iterator=(candidates(base,p,image,folder,engine,model,max(1,min(seconds,int(deadline-time.monotonic()))),rounds,local_runner=local)
+                              if p is not None else _discovery_candidates(base,chosen_finding))
+                    for i,(strategy,patch) in enumerate(iterator):
                         if i>=MAX_CANDIDATES or time.monotonic()>=deadline:break
                         work=tmp/f"c{i}";d.make_clone(base,work)
-                        attempt=dict(index=i,strategy=strategy,patch_sha256=d.digest(patch),baseline=head,backend=engine,model=model if engine=="ollama" else None,allowed_files=[p.path],status="error")
+                        attempt=dict(index=i,strategy=strategy,patch_sha256=d.digest(patch),baseline=head,backend=engine,model=model if engine=="ollama" else None,allowed_files=[component],status="error")
                         try:
                             publish_status(state,report,"verifying")
-                            apply(work,p,patch)
-                            public=run_probe(work,image,p,deadline=deadline,local_runner=local);attempt["public"]=public
-                            if public["status"]=="passed":
-                                # Evaluate every passing candidate on separate cases and
-                                # all accumulated regressions, then compare verified ones.
-                                after=observe(work,image,deadline,local_runner=local);attempt["evaluation"]=after
-                                attempt["status"]=compare(before,after,p.id)
-                                if attempt["status"]=="verified_candidate":
-                                    passes=sum(x["status"]=="passed" for x in all_results(after))
-                                    accepted.append(((-passes,len(patch),i),work,patch,attempt))
-                            else:attempt["status"]="rejected" if public["status"]=="failed" else "infrastructure_unavailable"
+                            if p is not None:
+                                apply(work,p,patch)
+                                public=run_probe(work,image,p,deadline=deadline,local_runner=local);attempt["public"]=public
+                                if public["status"]=="passed":
+                                    # Evaluate every passing candidate on separate cases and
+                                    # all accumulated regressions, then compare verified ones.
+                                    after=observe(work,image,deadline,local_runner=local);attempt["evaluation"]=after
+                                    attempt["status"]=compare(before,after,p.id)
+                                    if attempt["status"]=="verified_candidate":
+                                        passes=sum(x["status"]=="passed" for x in all_results(after))
+                                        accepted.append(((-passes,len(patch),i),work,patch,attempt))
+                                else:attempt["status"]="rejected" if public["status"]=="failed" else "infrastructure_unavailable"
+                            else:
+                                apply_finding(work,chosen_finding,patch)
+                                capability=finder.check_finding(work,chosen_finding)
+                                attempt["capability_check"]=capability
+                                if capability.get("passed"):
+                                    after=observe(work,image,deadline,local_runner=local)
+                                    attempt["evaluation"]=after
+                                    statuses=[x["status"] for x in all_results(after)]
+                                    if all(status=="passed" for status in statuses):
+                                        attempt["status"]="verified_candidate"
+                                        passes=sum(status=="passed" for status in statuses)
+                                        accepted.append(((-passes,len(patch),i),work,patch,attempt))
+                                    elif any(status=="failed" for status in statuses):attempt["status"]="regression"
+                                    else:attempt["status"]="infrastructure_unavailable"
+                                else:attempt["status"]="rejected"
                         except (OSError,ValueError,TypeError,SyntaxError,subprocess.SubprocessError) as e:attempt.update(status="error",error=code.clip(str(e),1000))
                         report["candidates"].append(attempt)
                         d.atomic(folder/"progress.json",report)
