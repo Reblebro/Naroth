@@ -21,10 +21,16 @@ class ActualWeights(unittest.TestCase):
                 n+=1
         print("PASS native chat route",n,"unseen exact traces")
     def test_corrupted_prediction_rejected(self):
-        t,sha=r.load_verified();t=dict(t);t[(0,1,1,0)]=(0,9)
-        with patch.object(r,"load_verified",return_value=(t,sha)):
-            self.assertEqual(adapter.reply("Start 1. Add 1.")["status"],"abstained")
+        t,sha=r.load_verified();corrupted=dict(t);corrupted[(0,1,1,0)]=(0,9)
+        with patch.object(r,"load_verified",return_value=(corrupted,sha)):
+            rejected=adapter.reply("Start 1. Add 1.")
+        self.assertEqual(rejected["status"],"abstained")
+        self.assertFalse(rejected["verified"]);self.assertFalse(rejected["neural"])
+        self.assertEqual(adapter.reply("Start 1. Add 1.")["status"],"ok")
     def test_digest_mismatch(self):
         with patch.dict(os.environ,{"SETH_NEURAL_DIGIT_SHA256":"0"*64}):
-            self.assertEqual(adapter.reply("Start 1. Add 1.")["status"],"abstained")
+            rejected=adapter.reply("Start 1. Add 1.")
+        self.assertEqual(rejected["status"],"abstained")
+        self.assertFalse(rejected["verified"]);self.assertFalse(rejected["neural"])
+        self.assertEqual(adapter.reply("Start 1. Add 1.")["status"],"ok")
 if __name__=="__main__":unittest.main()
