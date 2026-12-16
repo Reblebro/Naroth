@@ -6,6 +6,7 @@ import ast
 import base64
 import difflib
 import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
@@ -244,13 +245,50 @@ def apply_reviewed(root,bundle,apply):
 RECEIPT_FORMAT='seth-patch-review-v1'
 RECEIPT_SCOPE='Local review receipt only. Not an authorization, signature, or live edit.'
 RECEIPT_ACTIONS=('apply_ready','rollback_ready')
+RECEIPT_SIGNATURE_ALGORITHM='hmac-sha256'
 RECEIPT_REASON={'apply_ready':'reviewed source matches bundle base and patch target',
                 'rollback_ready':'reviewed source matches bundle candidate and reverse target'}
 
+def _read_key(key_path):
+    try:
+        path=Path(key_path)
+        if path.is_symlink() or not path.is_file():
+            raise ValueError('signing key unreadable')
+        key=path.read_bytes()
+    except (OSError,ValueError) as exc:
+        raise ValueError('signing key unreadable') from exc
+    if not key:
+        raise ValueError('signing key unreadable')
+    return key
+
 def _receipt_digest(receipt):
-    body={k:v for k,v in receipt.items() if k!='receipt_sha256'}
+    body={k:v for k,v in receipt.items()
+          if k not in ('receipt_sha256','signature_algorithm','signature')}
     raw=json.dumps(body,sort_keys=True,ensure_ascii=True,separators=(',',':')).encode('utf-8')
     return sha(raw)
+
+def _signature_payload(receipt):
+    body={k:v for k,v in receipt.items() if k!='signature'}
+    return json.dumps(body,sort_keys=True,ensure_ascii=True,separators=(',',':')).encode('utf-8')
+
+def _signature_check(receipt,key_path):
+    signed='signature' in receipt or 'signature_algorithm' in receipt
+    key=None
+    if key_path is not None:
+        try:
+            key=_read_key(key_path)
+        except ValueError as exc:
+            return bool(signed),'key_unreadable',str(exc)
+    if not signed:
+        if key is not None:
+            return False,'unsigned','receipt unsigned while signing key was given'
+        return False,'unsigned',None
+    if key is None:
+        return True,'unverified','signed receipt requires signing key'
+    expected=hmac.new(key,_signature_payload(receipt),hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected,receipt['signature']):
+        return True,'invalid','receipt signature invalid'
+    return True,'valid',None
 
 def _receipt_actions(receipt):
     if 'authorized_actions' in receipt:
@@ -258,7 +296,7 @@ def _receipt_actions(receipt):
     verdict=receipt.get('verdict')
     return [verdict] if verdict in RECEIPT_ACTIONS else []
 
-def review_receipt(root,bundle):
+def review_receipt(root,bundle,key_path=None):
     """Build a local receipt with patch digest, reviewed files, verdict, actions and reason."""
     state=review(root,bundle)
     try:
@@ -272,6 +310,10 @@ def review_receipt(root,bundle):
                  reviewed_files=files,verdict=state['status'],authorized_actions=actions,
                  reason=reason,live_edits=0)
     receipt['receipt_sha256']=_receipt_digest(receipt)
+    if key_path is not None:
+        key=_read_key(key_path)
+        receipt['signature_algorithm']=RECEIPT_SIGNATURE_ALGORITHM
+        receipt['signature']=hmac.new(key,_signature_payload(receipt),hashlib.sha256).hexdigest()
     return receipt
 
 def _atomic_write(path,data,mode=None):
@@ -293,13 +335,13 @@ def _atomic_write(path,data,mode=None):
 def _replace_file(path,data):
     _atomic_write(path,data,Path(path).stat().st_mode & 0o777)
 
-def save_review_receipt(root,bundle,path):
-    receipt=review_receipt(root,bundle)
+def save_review_receipt(root,bundle,path,key_path=None):
+    receipt=review_receipt(root,bundle,key_path)
     body=(json.dumps(receipt,sort_keys=True,ensure_ascii=True,indent=2)+'\n').encode('utf-8')
     _atomic_write(path,body,0o600)
     return receipt
 
-def load_review_receipt(path):
+def load_review_receipt(path,key_path=None):
     p=Path(path)
     try:
         if p.is_symlink() or not p.is_file(): raise ValueError('review receipt missing')
@@ -337,11 +379,26 @@ def load_review_receipt(path):
         digest=receipt['receipt_sha256']
         if type(digest) is not str or not hexsha(digest) or _receipt_digest(receipt)!=digest:
             raise ValueError('malformed review receipt')
+    has_alg='signature_algorithm' in receipt
+    has_sig='signature' in receipt
+    if has_alg!=has_sig:
+        raise ValueError('malformed review receipt')
+    if has_sig:
+        if (not has_actions or receipt['signature_algorithm']!=RECEIPT_SIGNATURE_ALGORITHM
+            or type(receipt['signature']) is not str or not hexsha(receipt['signature'])):
+            raise ValueError('malformed review receipt')
+    if key_path is not None:
+        _,_,reason=_signature_check(receipt,key_path)
+        if reason is not None:
+            raise ValueError(reason)
     return receipt
 
-def apply_with_receipt(root,bundle,receipt_path,apply):
+def apply_with_receipt(root,bundle,receipt_path,apply,key_path=None):
     """Apply through an external callback only when a local receipt matches current files."""
     receipt=load_review_receipt(receipt_path)
+    _,_,sig_reason=_signature_check(receipt,key_path)
+    if sig_reason is not None:
+        raise ValueError(sig_reason)
     actions=_receipt_actions(receipt)
     if 'apply_ready' not in actions:
         raise ValueError('refusing external apply: receipt verdict '+receipt['verdict'])
@@ -364,7 +421,7 @@ def apply_with_receipt(root,bundle,receipt_path,apply):
 
 RECEIPT_STATUS_SCOPE='Read-only review receipt status. No files are changed and apply is not run.'
 
-def receipt_status(root,bundle,receipt_path):
+def receipt_status(root,bundle,receipt_path,key_path=None):
     """Report receipt validity against current bundle and source without changing files."""
     path=Path(receipt_path)
     exists=path.is_file() and not path.is_symlink()
@@ -376,6 +433,7 @@ def receipt_status(root,bundle,receipt_path):
         return dict(status=state,exists=exists if state=='malformed' else False,well_formed=False,
                     verdict=None,receipt_reason=None,authorized_action=None,
                     authorized_actions=[],apply_allowed=False,rollback_allowed=False,
+                    signed=False,signature_status='unknown',signature_reason=reason,
                     reason=reason,patch_sha256=None,current_patch_sha256=None,
                     patch_matches=False,reviewed_files={},file_matches={},
                     source_matches=False,scope=RECEIPT_STATUS_SCOPE,live_edits=0)
@@ -383,6 +441,7 @@ def receipt_status(root,bundle,receipt_path):
     result=dict(status='stale',exists=True,well_formed=True,verdict=receipt['verdict'],
                 receipt_reason=receipt['reason'],authorized_action=None,
                 authorized_actions=actions,apply_allowed=False,rollback_allowed=False,
+                signed='signature' in receipt,signature_status='unknown',signature_reason=None,
                 reason=None,patch_sha256=receipt['patch_sha256'],
                 current_patch_sha256=None,patch_matches=False,reviewed_files=reviewed,
                 file_matches={rel:dict(reviewed_sha256=digest,current_sha256=None,matches=False)
@@ -432,6 +491,16 @@ def receipt_status(root,bundle,receipt_path):
             result['authorized_action']=verdict
             result['apply_allowed']='apply_ready' in actions
             result['rollback_allowed']='rollback_ready' in actions
+    signed,sig_status,sig_reason=_signature_check(receipt,key_path)
+    result['signed']=signed
+    result['signature_status']=sig_status
+    result['signature_reason']=sig_reason
+    if sig_reason is not None:
+        result['status']='refused'
+        result['reason']=sig_reason
+        result['authorized_action']=None
+        result['apply_allowed']=False
+        result['rollback_allowed']=False
     return result
 
 JOURNAL_FORMAT='seth-patch-journal-v1'
@@ -564,9 +633,9 @@ def journal_status(root):
 
 REVIEW_SUMMARY_SCOPE='Read-only action summary. No files are changed and no apply, rollback, or recovery is run.'
 
-def review_summary(root,bundle,receipt_path):
+def review_summary(root,bundle,receipt_path,key_path=None):
     """Combine receipt and journal state to report allowed actions without changing files."""
-    receipt=receipt_status(root,bundle,receipt_path)
+    receipt=receipt_status(root,bundle,receipt_path,key_path)
     journal=journal_status(root)
     recovery_needed=bool(journal['recovery_needed'])
     recovery_possible=bool(journal.get('recovery_possible'))
@@ -672,18 +741,23 @@ def _summary_refusal(summary,action):
         reason+='; run recover first'
     return 'refusing '+action+': '+reason
 
-def apply_receipt_transaction(root,bundle,receipt_path):
+def apply_receipt_transaction(root,bundle,receipt_path,key_path=None):
     """Apply only when the summary allows apply, then enforce receipt and transaction checks."""
-    summary=review_summary(root,bundle,receipt_path)
+    summary=review_summary(root,bundle,receipt_path,key_path)
     if not summary['apply_allowed']:
         raise ValueError(_summary_refusal(summary,'apply'))
-    return apply_with_receipt(root,bundle,receipt_path,lambda patch:_write_transaction(root,bundle,patch))
+    return apply_with_receipt(root,bundle,receipt_path,
+                              lambda patch:_write_transaction(root,bundle,patch),key_path=key_path)
 
-def rollback_transaction(root,bundle,receipt_path):
+def rollback_transaction(root,bundle,receipt_path,key_path=None):
     """Rollback only when the summary allows rollback, then enforce review and transaction checks."""
-    summary=review_summary(root,bundle,receipt_path)
+    summary=review_summary(root,bundle,receipt_path,key_path)
     if not summary['rollback_allowed']:
         raise ValueError(_summary_refusal(summary,'rollback'))
+    receipt=load_review_receipt(receipt_path)
+    _,_,sig_reason=_signature_check(receipt,key_path)
+    if sig_reason is not None:
+        raise ValueError('refusing rollback: '+sig_reason)
     state=review(root,bundle)
     if state['status']!='rollback_ready':
         raise ValueError('refusing rollback: '+state['status'])
@@ -695,13 +769,13 @@ def main():
     a=subs.add_parser('plan');a.add_argument('root');a.add_argument('spec');a.add_argument('files',nargs='+')
     b=subs.add_parser('check');b.add_argument('root');b.add_argument('bundle')
     c=subs.add_parser('review');c.add_argument('root');c.add_argument('bundle')
-    d=subs.add_parser('receipt');d.add_argument('root');d.add_argument('bundle');d.add_argument('receipt')
-    e=subs.add_parser('apply');e.add_argument('root');e.add_argument('bundle');e.add_argument('receipt')
-    f=subs.add_parser('rollback');f.add_argument('root');f.add_argument('bundle');f.add_argument('receipt')
+    d=subs.add_parser('receipt');d.add_argument('root');d.add_argument('bundle');d.add_argument('receipt');d.add_argument('--key','--key-file',dest='key')
+    e=subs.add_parser('apply');e.add_argument('root');e.add_argument('bundle');e.add_argument('receipt');e.add_argument('--key','--key-file',dest='key')
+    f=subs.add_parser('rollback');f.add_argument('root');f.add_argument('bundle');f.add_argument('receipt');f.add_argument('--key','--key-file',dest='key')
     g=subs.add_parser('recover');g.add_argument('root')
     h=subs.add_parser('journal-status');h.add_argument('root')
-    i=subs.add_parser('receipt-status');i.add_argument('root');i.add_argument('bundle');i.add_argument('receipt')
-    j=subs.add_parser('review-summary');j.add_argument('root');j.add_argument('bundle');j.add_argument('receipt')
+    i=subs.add_parser('receipt-status');i.add_argument('root');i.add_argument('bundle');i.add_argument('receipt');i.add_argument('--key','--key-file',dest='key')
+    j=subs.add_parser('review-summary');j.add_argument('root');j.add_argument('bundle');j.add_argument('receipt');j.add_argument('--key','--key-file',dest='key')
     args=p.parse_args()
     if args.command not in ('recover','journal-status','receipt-status','review-summary'):
         state=recovery_status(args.root)
@@ -722,20 +796,20 @@ def main():
         return 0 if result['status'] in ('apply_ready','rollback_ready') else 1
     if args.command=='receipt':
         try:
-            result=save_review_receipt(args.root,load(args.bundle,2*1024*1024),args.receipt)
+            result=save_review_receipt(args.root,load(args.bundle,2*1024*1024),args.receipt,args.key)
         except (OSError,ValueError,KeyError,TypeError) as exc:
             print(json.dumps({'status':'refused','error':str(exc)})); return 1
         print(json.dumps(result,indent=2))
         return 0 if result['verdict'] in ('apply_ready','rollback_ready') else 1
     if args.command=='apply':
         try:
-            result=apply_receipt_transaction(args.root,load(args.bundle,2*1024*1024),args.receipt)
+            result=apply_receipt_transaction(args.root,load(args.bundle,2*1024*1024),args.receipt,args.key)
         except (OSError,ValueError,KeyError,TypeError) as exc:
             print(json.dumps({'status':'refused','error':str(exc)})); return 1
         print(json.dumps(result,indent=2)); return 0
     if args.command=='rollback':
         try:
-            result=rollback_transaction(args.root,load(args.bundle,2*1024*1024),args.receipt)
+            result=rollback_transaction(args.root,load(args.bundle,2*1024*1024),args.receipt,args.key)
         except (OSError,ValueError,KeyError,TypeError) as exc:
             print(json.dumps({'status':'refused','error':str(exc)})); return 1
         print(json.dumps(result,indent=2)); return 0
@@ -754,7 +828,7 @@ def main():
             bundle=load(args.bundle,2*1024*1024)
         except (OSError,ValueError,KeyError,TypeError):
             bundle=None
-        result=receipt_status(args.root,bundle,args.receipt)
+        result=receipt_status(args.root,bundle,args.receipt,args.key)
         print(json.dumps(result,indent=2))
         return 0 if result['status']=='valid' else 1
     if args.command=='review-summary':
@@ -762,7 +836,7 @@ def main():
             bundle=load(args.bundle,2*1024*1024)
         except (OSError,ValueError,KeyError,TypeError):
             bundle=None
-        result=review_summary(args.root,bundle,args.receipt)
+        result=review_summary(args.root,bundle,args.receipt,args.key)
         print(json.dumps(result,indent=2))
         return 0 if result['apply_allowed'] or result['rollback_allowed'] else 1
     ok=current(args.root,load(args.bundle,2*1024*1024))
