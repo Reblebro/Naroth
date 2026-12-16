@@ -5,7 +5,9 @@ The archive is a local ZIP file. No networking, deployment, activation, or sourc
 mutation occurs here. Import verifies the complete archive before writing to the
 target state directory and refuses to replace an existing target without
 --confirm-overwrite. Signed transfers with --review-key --require-signed are the
-recommended default. Import without a review key prints a warning that
+recommended default. Records use HMAC-SHA256, so another machine must hold the
+same private review signing key (a shared trust root) to verify them; a public
+key alone is not enough. Import without a review key prints a warning that
 signatures were not checked and marks the result unkeyed_unverified.
 """
 import argparse,hashlib,hmac,io,json,os,shutil,tempfile,time,zipfile

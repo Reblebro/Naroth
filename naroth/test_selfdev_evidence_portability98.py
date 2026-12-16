@@ -55,9 +55,10 @@ class PortabilityTests(unittest.TestCase):
         self.assertEqual(result["signed_count"],0)
         return archive
 
-    def verify_target(self,target):
+    def verify_target(self,target,key=None):
+        key=self.key if key is None else Path(key)
         latest=target/e.DIRNAME/(self.ids[1]+".json")
-        result=e.verify_bundle(latest,key_path=self.key,require_signed=True)
+        result=e.verify_bundle(latest,key_path=key,require_signed=True)
         self.assertTrue(result["valid"],result.get("error"))
         self.assertEqual(result["chain_status"],"valid")
         self.assertEqual(result["chain_length"],2)
@@ -68,7 +69,7 @@ class PortabilityTests(unittest.TestCase):
         self.assertEqual([row["record_type"] for row in result["records"]],["session","rollback"])
         self.assertEqual([row["chain_index"] for row in result["records"]],[0,1])
         initial=target/e.DIRNAME/(self.ids[0]+".json")
-        early=e.verify_bundle(initial,key_path=self.key,require_signed=True)
+        early=e.verify_bundle(initial,key_path=key,require_signed=True)
         self.assertTrue(early["valid"],early.get("error"))
         self.assertFalse(early["is_head"])
         self.assertEqual(early["signature_status"],"valid")
@@ -301,5 +302,79 @@ class PortabilityTests(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(result["signature_status"],"valid")
         self.verify_target(target_signed)
+
+    def test_clean_cross_state_round_trip_with_separate_shared_key_file(self):
+        machine_b=self.root/"machine-b"
+        state_b=machine_b/"state";state_b.mkdir(parents=True,mode=0o700)
+        key_b=machine_b/"review.key"
+        key_b.write_bytes(self.key.read_bytes());key_b.chmod(0o600)
+        self.assertNotEqual(key_b,self.key)
+        result=p.import_archive(self.archive,state_b,key_path=key_b,require_signed=True)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["status"],"imported")
+        self.assertEqual(result["target"],str(state_b.resolve()))
+        self.assertEqual(result["signature_status"],"valid")
+        self.assertEqual(result["signatures_checked"],2)
+        verified=self.verify_target(state_b,key=key_b)
+        self.assertEqual(verified["signature_algorithm"],"hmac-sha256")
+        self.assertTrue(verified["keyed"])
+        self.assertFalse(verified["unkeyed"])
+        self.assertTrue(verified["is_head"])
+        for name in (self.ids[0]+".json",self.ids[1]+".json",e.HEAD_NAME):
+            self.assertEqual((state_b/e.DIRNAME/name).read_bytes(),
+                             (self.state/e.DIRNAME/name).read_bytes())
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc=e.main(["verify","--state",str(state_b),"--record",self.ids[1],
+                       "--review-key",str(key_b),"--require-signed"])
+        self.assertEqual(rc,0,out.getvalue())
+        line=out.getvalue().strip()
+        self.assertTrue(line.startswith("EVIDENCE97 "))
+        payload=json.loads(line.split(" ",1)[1])
+        self.assertTrue(payload["valid"])
+        self.assertEqual(payload["chain_status"],"valid")
+        self.assertEqual(payload["signature_status"],"valid")
+        self.assertEqual(payload["record_count"],2)
+        self.assertEqual(payload["final_state"]["status"],"experimental_rollback")
+        self.assertTrue(payload["keyed"]);self.assertFalse(payload["unkeyed"])
+
+    def test_cross_state_different_key_refused_with_signature_mismatch(self):
+        machine_b=self.root/"machine-b-different-key"
+        state_b=machine_b/"state";state_b.mkdir(parents=True,mode=0o700)
+        key_b=machine_b/"review.key"
+        key_b.write_bytes(b"D"*32);key_b.chmod(0o600)
+        self.assertNotEqual(key_b.read_bytes(),self.key.read_bytes())
+        with self.assertRaises(p.ArchiveError) as caught:
+            p.import_archive(self.archive,state_b,key_path=key_b,require_signed=True)
+        message=str(caught.exception)
+        self.assertIn("invalid record "+self.ids[0],message)
+        self.assertIn("evidence record signature mismatch",message)
+        self.assertFalse((state_b/e.DIRNAME).exists())
+
+    def test_cross_state_tampered_bundle_refused_by_verification(self):
+        machine_b=self.root/"machine-b-tampered"
+        state_b=machine_b/"state";state_b.mkdir(parents=True,mode=0o700)
+        key_b=machine_b/"review.key"
+        key_b.write_bytes(self.key.read_bytes());key_b.chmod(0o600)
+        result=p.import_archive(self.archive,state_b,key_path=key_b,require_signed=True)
+        self.assertTrue(result["ok"])
+        record=state_b/e.DIRNAME/(self.ids[1]+".json")
+        obj=json.loads(record.read_text())
+        obj["status"]="tampered_status"
+        record.write_text(d.canonical(obj)+"\n",encoding="utf-8")
+        verified=e.verify_bundle(state_b/e.DIRNAME/(self.ids[1]+".json"),
+                                 key_path=key_b,require_signed=True)
+        self.assertFalse(verified["valid"])
+        self.assertEqual(verified["status"],"invalid")
+        self.assertEqual(verified["bundle_status"],"invalid")
+        self.assertEqual(verified["error"],"bundle digest mismatch")
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc=e.main(["verify","--state",str(state_b),"--record",self.ids[1],
+                       "--review-key",str(key_b),"--require-signed"])
+        self.assertEqual(rc,2,out.getvalue())
+        payload=json.loads(out.getvalue().strip().split(" ",1)[1])
+        self.assertFalse(payload["valid"])
+        self.assertEqual(payload["error"],"bundle digest mismatch")
 
 if __name__=="__main__":unittest.main()

@@ -23,6 +23,19 @@ See [published releases](https://github.com/Reblebro/Naroth/releases). Current s
 - [Brain regression](.github/workflows/seth-regression.yml)
 - [Full changelog](CHANGELOG.md)
 
+### Portable evidence bundles
+
+Evidence records and chains can move between machines as local ZIP archives with `naroth/selfdev_evidence_portability98.py`:
+
+```sh
+cd naroth
+python3 -B selfdev_evidence_portability98.py export --state <state-A> --output <chain.zip> --review-key <key-A> --require-signed
+python3 -B selfdev_evidence_portability98.py import --archive <chain.zip> --target <state-B> --review-key <key-B> --require-signed
+python3 -B selfdev_evidence97.py verify --state <state-B> --record <record-id> --review-key <key-B> --require-signed
+```
+
+Records use HMAC-SHA256 signatures. For evidence to verify on another machine, both machines must hold the same review signing key (a shared trust root); a public key alone is not enough. Each machine can keep its key at its own path, but it must be private (mode 0600) and contain the same secret. A different key is refused with `evidence record signature mismatch`. The archive also carries SHA-256 digests, so a changed record or manifest field is refused before import or verification. No network transfer is performed; move the ZIP file yourself.
+
 Private local runtime data, credentials and raw diagnostics should not be committed.
 
 ### Regression test layout
