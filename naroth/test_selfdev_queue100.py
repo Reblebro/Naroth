@@ -649,5 +649,295 @@ class WorkQueueTests(unittest.TestCase):
         self.assertEqual(row["result"]["phase"],"awaiting_review")
         self.assertEqual(row["result"]["candidate_commit"],"e"*40)
 
+class QueueServiceTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.state=self.root/"state";self.state.mkdir()
+        self.repo=self.root/"repo";self.repo.mkdir()
+        self.conf=self.root/"supervisor.json"
+        self.config=dict(format=supervisor.FORMAT,enabled=True,repo=str(self.repo),state=str(self.state),
+                         profile="laptop",session_seconds=180,daily_seconds=360,cycles=1)
+        self.write_config()
+
+    def write_config(self,path=None,config=None):
+        path=self.conf if path is None else path
+        config=self.config if config is None else config
+        path.write_text(json.dumps(config));path.chmod(0o600)
+
+    def write_queue(self,entries):
+        return q.save_queue(self.state,dict(format=q.QUEUE_FORMAT,entries=entries))
+
+    def done_cycle(self,calls):
+        def run(item,context):
+            calls.append(item["id"])
+            token=hashlib.sha256(item["id"].encode()).hexdigest()
+            return dict(status="completed",reason="cycle done",
+                        result={"phase":"completed","entry":item["id"]},
+                        evidence_ref=dict(record_id=token[:32],session_id=token[:32],
+                                          bundle_sha256=token[:64],chain_index=0,signed=True))
+        return run
+
+    def test_service_loop_runs_entries_and_writes_heartbeat(self):
+        self.write_queue([entry("first",9,2),entry("second",7,1),entry("third",5,1)])
+        calls=[];slept=[];seen=[]
+        done=self.done_cycle(calls)
+        def runner(item,context):
+            seen.append(q.load_service_heartbeat(self.state))
+            return done(item,context)
+        result=q.run_service(self.state,self.conf,runner=runner,max_runs=2,
+                             now=1_700_000_000,sleep=lambda seconds:slept.append(seconds))
+        self.assertEqual(calls,["first","second"])
+        self.assertEqual(result["status"],"stopped")
+        self.assertEqual(result["stop_reason"],"run_limit")
+        self.assertEqual(result["runs_this_start"],2)
+        self.assertEqual(result["done"],2)
+        self.assertEqual(slept,[60.0])
+        self.assertEqual([hb["alive"] for hb in seen],[True,True])
+        self.assertEqual(seen[0]["status"],"running")
+        self.assertEqual(seen[0]["current_entry"],"first")
+        self.assertEqual(seen[1]["current_entry"],"second")
+        self.assertEqual(seen[1]["last_outcome"],"done")
+        self.assertEqual(seen[1]["last_work_at"],1_700_000_000)
+        self.assertEqual(seen[1]["next_planned_run"],1_700_000_061)
+        heartbeat=q.load_service_heartbeat(self.state)
+        self.assertEqual(heartbeat["format"],q.SERVICE_HEARTBEAT_FORMAT)
+        self.assertEqual(heartbeat["alive"],False)
+        self.assertEqual(heartbeat["status"],"stopped")
+        self.assertEqual(heartbeat["stop_reason"],"run_limit")
+        self.assertIsNone(heartbeat["current_entry"])
+        self.assertEqual(heartbeat["last_outcome"],"done")
+        self.assertEqual(heartbeat["last_entry_id"],"second")
+        self.assertEqual(heartbeat["last_work_at"],1_700_000_061)
+        self.assertIsInstance(heartbeat["time"],int)
+        self.assertIsNone(heartbeat["next_planned_run"])
+        self.assertEqual(heartbeat["resume_point"]["entry_id"],"third")
+        self.assertEqual(heartbeat["resume_entry_id"],"third")
+        self.assertEqual(heartbeat["runs_this_start"],2)
+        self.assertEqual((self.state/q.SERVICE_HEARTBEAT_NAME).stat().st_mode&0o777,0o600)
+        log=q.load_run_log(self.state)
+        self.assertEqual([row["entry_id"] for row in log],["first","second"])
+        saved=q.load_queue(self.state)
+        self.assertEqual({item["id"]:item["state"] for item in saved["entries"]},
+                         {"first":"done","second":"done","third":"open"})
+
+    def test_service_cooldown_refusal_waits_and_continues(self):
+        self.write_queue([entry("first",9,2)])
+        now=1_700_000_000
+        (self.state/"compute-budget.json").write_text(json.dumps(dict(
+            date=supervisor.day(now),reserved_seconds=10,last_start=now-30)))
+        calls=[];slept=[]
+        result=q.run_service(self.state,self.conf,runner=self.done_cycle(calls),max_runs=1,
+                             now=now,sleep=lambda seconds:slept.append(seconds))
+        self.assertEqual(calls,["first"])
+        self.assertEqual(slept,[31.0])
+        self.assertEqual(result["stop_reason"],"run_limit")
+        self.assertEqual(result["done"],1)
+        self.assertEqual(result["refusals_total"],1)
+        self.assertEqual(result["cooldown_waits"],1)
+        self.assertEqual(result["refusal_waits"],0)
+        self.assertIn("compute cooldown active",result["refusals"][0]["reason"])
+        self.assertEqual(result["refusals"][0]["wait_seconds"],31.0)
+        saved=q.load_queue(self.state)
+        self.assertIn("compute cooldown active",saved["last_refusal"]["reason"])
+        self.assertEqual(saved["entries"][0]["state"],"done")
+        heartbeat=q.load_service_heartbeat(self.state)
+        self.assertEqual(heartbeat["last_outcome"],"done")
+        self.assertEqual(heartbeat["last_refusal"]["wait_seconds"],31.0)
+        log=q.load_run_log(self.state)
+        self.assertEqual(len(log),1)
+        self.assertEqual(log[0]["entry_id"],"first")
+
+    def test_service_other_guardrail_refusal_is_recorded_then_waits_and_continues(self):
+        self.write_queue([entry("first",9,2)])
+        pause=self.state/"pause";pause.touch()
+        calls=[];slept=[]
+        def sleeper(seconds):
+            slept.append(seconds);pause.unlink()
+        result=q.run_service(self.state,self.conf,runner=self.done_cycle(calls),max_runs=1,
+                             now=1_700_000_000,refusal_wait=5,sleep=sleeper)
+        self.assertEqual(calls,["first"])
+        self.assertEqual(slept,[5.0])
+        self.assertEqual(result["refusals_total"],1)
+        self.assertEqual(result["refusal_waits"],1)
+        self.assertEqual(result["cooldown_waits"],0)
+        self.assertIn("pause marker",result["refusals"][0]["reason"])
+        self.assertEqual(result["refusals"][0]["wait_seconds"],5.0)
+        saved=q.load_queue(self.state)
+        self.assertIn("pause marker",saved["last_refusal"]["reason"])
+        self.assertEqual(saved["entries"][0]["state"],"done")
+        self.assertEqual(q.load_service_heartbeat(self.state)["last_outcome"],"done")
+
+    def test_service_stop_file_ends_loop_cleanly_during_cooldown_wait(self):
+        self.write_queue([entry("first",9,2),entry("second",7,1)])
+        calls=[];slept=[];stop_file=self.state/q.SERVICE_STOP_NAME
+        def sleeper(seconds):
+            slept.append(seconds);stop_file.write_text("owner stop\n")
+        result=q.run_service(self.state,self.conf,runner=self.done_cycle(calls),max_runs=5,
+                             now=1_700_000_000,sleep=sleeper)
+        self.assertEqual(calls,["first"])
+        self.assertEqual(slept,[60.0])
+        self.assertEqual(result["status"],"stopped")
+        self.assertEqual(result["stop_reason"],"stop_file")
+        self.assertEqual(result["exit_reason"],"stop_file")
+        self.assertIn("owner stop",result["reason"])
+        self.assertEqual(result["entries_run"],1)
+        heartbeat=q.load_service_heartbeat(self.state)
+        self.assertEqual(heartbeat["alive"],False)
+        self.assertEqual(heartbeat["status"],"stopped")
+        self.assertEqual(heartbeat["stop_reason"],"stop_file")
+        self.assertIsNone(heartbeat["current_entry"])
+        self.assertEqual(heartbeat["resume_point"]["entry_id"],"second")
+        self.assertEqual(heartbeat["last_outcome"],"done")
+        saved=q.load_queue(self.state)
+        self.assertEqual({item["id"]:item["state"] for item in saved["entries"]},
+                         {"first":"done","second":"open"})
+        self.assertEqual(len(q.load_run_log(self.state)),1)
+
+    def test_service_restart_does_not_rerun_done_entry_and_shows_resume_point(self):
+        self.write_queue([entry("first",9,2),entry("second",7,1),entry("third",5,1)])
+        first_calls=[]
+        first=q.run_service(self.state,self.conf,runner=self.done_cycle(first_calls),
+                            max_runs=1,now=1_700_000_000,sleep=lambda seconds:None)
+        self.assertEqual(first_calls,["first"])
+        self.assertEqual(first["stop_reason"],"run_limit")
+        first_heartbeat=q.load_service_heartbeat(self.state)
+        self.assertEqual(first_heartbeat["resume_point"]["entry_id"],"second")
+        saved=q.load_queue(self.state)
+        first_row=next(item for item in saved["entries"] if item["id"]=="first")
+        first_ref=copy.deepcopy(first_row["evidence_ref"])
+        second_calls=[]
+        second=q.run_service(self.state,self.conf,runner=self.done_cycle(second_calls),
+                             max_runs=1,now=1_700_000_100,sleep=lambda seconds:None)
+        self.assertEqual(second_calls,["second"])
+        self.assertEqual(second["stop_reason"],"run_limit")
+        self.assertEqual(second["resumed_from_entry_id"],"first")
+        second_heartbeat=q.load_service_heartbeat(self.state)
+        self.assertEqual(second_heartbeat["resumed_from_entry_id"],"first")
+        self.assertEqual(second_heartbeat["previous_session_stop_reason"],"run_limit")
+        self.assertEqual(second_heartbeat["last_outcome"],"done")
+        self.assertEqual(second_heartbeat["last_entry_id"],"second")
+        self.assertEqual(second_heartbeat["resume_point"]["entry_id"],"third")
+        self.assertEqual(second_heartbeat["last_work_at"],1_700_000_100)
+        saved=q.load_queue(self.state)
+        self.assertEqual({item["id"]:item["state"] for item in saved["entries"]},
+                         {"first":"done","second":"done","third":"open"})
+        first_after=next(item for item in saved["entries"] if item["id"]=="first")
+        self.assertEqual(first_after["evidence_ref"],first_ref)
+        log=q.load_run_log(self.state)
+        self.assertEqual([row["entry_id"] for row in log],["first","second"])
+
+    def test_service_daily_limit_stops_and_persists_across_restart(self):
+        self.write_queue([entry("first",9,2),entry("second",7,1)])
+        calls=[]
+        result=q.run_service(self.state,self.conf,runner=self.done_cycle(calls),
+                             max_runs=5,daily_limit=1,now=1_700_000_000,
+                             sleep=lambda seconds:None)
+        self.assertEqual(calls,["first"])
+        self.assertEqual(result["stop_reason"],"daily_limit")
+        self.assertEqual(result["done"],1)
+        self.assertEqual(result["runs_today"],1)
+        heartbeat=q.load_service_heartbeat(self.state)
+        self.assertEqual(heartbeat["stop_reason"],"daily_limit")
+        self.assertEqual(heartbeat["runs_today"],1)
+        self.assertEqual(heartbeat["daily_limit"],1)
+        self.assertEqual(heartbeat["resume_point"]["entry_id"],"second")
+        second_calls=[]
+        second=q.run_service(self.state,self.conf,runner=self.done_cycle(second_calls),
+                             max_runs=5,daily_limit=1,now=1_700_000_100,
+                             sleep=lambda seconds:None)
+        self.assertEqual(second_calls,[])
+        self.assertEqual(second["stop_reason"],"daily_limit")
+        self.assertEqual(second["entries_run"],0)
+        saved=q.load_queue(self.state)
+        self.assertEqual({item["id"]:item["state"] for item in saved["entries"]},
+                         {"first":"done","second":"open"})
+        self.assertEqual(len(q.load_run_log(self.state)),1)
+
+    def test_service_broken_state_refuses_to_start_and_says_why(self):
+        check=q.service_self_check(self.state,self.conf,now=1_700_000_000)
+        self.assertFalse(check["ok"])
+        self.assertEqual(check["check"],"queue")
+        self.assertIn("work queue missing",check["reason"])
+        calls=[]
+        refused=q.run_service(self.state,self.conf,runner=self.done_cycle(calls),
+                              max_runs=1,now=1_700_000_000,sleep=lambda seconds:None)
+        self.assertEqual(calls,[])
+        self.assertEqual(refused["status"],"refused")
+        self.assertEqual(refused["code"],"service_self_check_failed")
+        self.assertEqual(refused["check"],"queue")
+        self.assertIn("work queue missing",refused["reason"])
+        self.assertFalse((self.state/q.SERVICE_HEARTBEAT_NAME).exists())
+        self.write_queue([entry("first",9,2)])
+        valid=q.service_self_check(self.state,self.conf,now=1_700_000_000)
+        self.assertTrue(valid["ok"],valid["reason"])
+        self.assertEqual(set(valid["checks"]),{"config","key","state","queue","budget"})
+        self.assertTrue(all(item["ok"] for item in valid["checks"].values()))
+        bad_budget=self.state/"compute-budget.json"
+        bad_budget.write_text("{not json")
+        check=q.service_self_check(self.state,self.conf,now=1_700_000_000)
+        self.assertFalse(check["ok"])
+        self.assertEqual(check["check"],"budget")
+        self.assertIn("budget",check["reason"])
+        bad_budget.write_text(json.dumps(dict(date=supervisor.day(1_700_000_000),
+                                              reserved_seconds=999999,last_start=1)))
+        check=q.service_self_check(self.state,self.conf,now=1_700_000_000)
+        self.assertFalse(check["ok"])
+        self.assertEqual(check["check"],"budget")
+        bad_budget.unlink()
+        patchmod.policy_path(self.repo).write_text(json.dumps(
+            {"format":patchmod.POLICY_FORMAT,"require_signed":True}))
+        check=q.service_self_check(self.state,self.conf,now=1_700_000_000)
+        self.assertFalse(check["ok"])
+        self.assertEqual(check["check"],"key")
+        self.assertIn(supervisor.STRICT_KEY_REQUIRED,check["reason"])
+        patchmod.policy_path(self.repo).unlink()
+        self.write_config()
+        bad_conf=self.root/"bad-supervisor.json"
+        bad_conf.write_text("{broken");bad_conf.chmod(0o600)
+        check=q.service_self_check(self.state,bad_conf,now=1_700_000_000)
+        self.assertFalse(check["ok"])
+        self.assertEqual(check["check"],"config")
+        self.assertIn("configuration invalid",check["reason"])
+        missing_state=self.root/"missing-state"
+        missing_conf=self.root/"missing-state-supervisor.json"
+        self.write_config(missing_conf,dict(self.config,state=str(missing_state)))
+        check=q.service_self_check(missing_state,missing_conf,now=1_700_000_000)
+        self.assertFalse(check["ok"])
+        self.assertEqual(check["check"],"state")
+        self.assertIn("state",check["reason"])
+        q.queue_path(self.state).write_text("{broken")
+        check=q.service_self_check(self.state,self.conf,now=1_700_000_000)
+        self.assertFalse(check["ok"])
+        self.assertEqual(check["check"],"queue")
+        self.assertIn("unreadable or malformed",check["reason"])
+
+    def test_service_cli_prints_payload_and_refuses_broken_state(self):
+        missing=self.root/"cli-state";missing.mkdir()
+        missing_conf=self.root/"cli-supervisor.json"
+        self.write_config(missing_conf,dict(self.config,state=str(missing)))
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc=q.main(["service","--state",str(missing),"--config",str(missing_conf)])
+        self.assertEqual(rc,2)
+        text=out.getvalue()
+        self.assertTrue(text.startswith("WORK_QUEUE_SERVICE_REFUSED "))
+        payload=json.loads(text.split("WORK_QUEUE_SERVICE_REFUSED ",1)[1])
+        self.assertEqual(payload["status"],"refused")
+        self.assertEqual(payload["check"],"queue")
+        self.assertIn("work queue missing",payload["reason"])
+        self.write_queue([entry("first",9,2)])
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc=q.main(["service","--state",str(missing),"--config",str(missing_conf),
+                       "--review-key",str(self.root/"no-key"),"--max-runs","1"])
+        self.assertEqual(rc,2)
+        text=out.getvalue()
+        self.assertTrue(text.startswith("WORK_QUEUE_SERVICE_REFUSED "))
+        payload=json.loads(text.split("WORK_QUEUE_SERVICE_REFUSED ",1)[1])
+        self.assertEqual(payload["check"],"key")
+        self.assertIn("signing key unreadable",payload["reason"])
+
+
 if __name__=="__main__":
     unittest.main()

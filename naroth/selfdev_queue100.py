@@ -26,6 +26,20 @@ RESULT_FORMAT="seth-work-queue-run-v1"
 RUN_LOG_FORMAT="seth-work-queue-run-log-v1"
 UNATTENDED_FORMAT="seth-work-queue-unattended-v1"
 REOPEN_FORMAT="seth-work-queue-reopen-v1"
+SERVICE_FORMAT="seth-work-queue-service-v1"
+SERVICE_HEARTBEAT_FORMAT="seth-work-queue-service-heartbeat-v1"
+SERVICE_SELF_CHECK_FORMAT="seth-work-queue-service-self-check-v1"
+SERVICE_HEARTBEAT_NAME="service-heartbeat.json"
+HEARTBEAT_NAME=SERVICE_HEARTBEAT_NAME
+SERVICE_STOP_NAME="service.stop"
+STOP_NAME=SERVICE_STOP_NAME
+DEFAULT_SERVICE_MAX_RUNS=20
+MAX_SERVICE_MAX_RUNS=1000
+DEFAULT_SERVICE_DAILY_LIMIT=24
+MAX_SERVICE_DAILY_LIMIT=1000
+DEFAULT_SERVICE_COOLDOWN=60.0
+DEFAULT_SERVICE_REFUSAL_WAIT=60.0
+MAX_SERVICE_WAIT=86400.0
 STATES=("open","active","attempted","done","blocked")
 NO_CHANGE_STATUSES=frozenset(("no_reproduced_public_defect","no_defect_in_approved_probes"))
 DEFAULT_CAPABILITY_TIMEOUT=30
@@ -891,6 +905,427 @@ def _cooldown_wait_seconds(state_dir,now):
     except (OSError,ValueError,TypeError):pass
     return 60
 
+def _budget_ledger_problem(state,a,now):
+    path=Path(state)/"compute-budget.json"
+    if not path.exists() and not path.is_symlink():return None
+    if path.is_symlink() or not path.is_file():
+        return "compute budget ledger invalid"
+    try:old=d.load(path)
+    except (OSError,ValueError,TypeError):
+        return "compute budget ledger unreadable or malformed"
+    if (type(old) is not dict or set(old)!={"date","reserved_seconds","last_start"}
+        or type(old.get("date")) is not str or not re.fullmatch(r"\d{4}-\d{2}-\d{2}",old["date"])
+        or type(old.get("reserved_seconds")) is not int or not 0<=old["reserved_seconds"]<=18000
+        or type(old.get("last_start")) is not int or old["last_start"]<0
+        or old["date"]>supervisor.day(now)):
+        return "compute budget ledger malformed"
+    return None
+
+def service_self_check(state,config_path,key_path=None,local_runner=False,now=None):
+    """Check config, key, state, queue file and budget without changing state."""
+    now=int(time.time() if now is None else now)
+    state_path=Path(state)
+    checks={"config":dict(ok=False,reason=None),"key":dict(ok=False,reason=None),
+            "state":dict(ok=False,reason=None),"queue":dict(ok=False,reason=None),
+            "budget":dict(ok=False,reason=None)}
+    a=None;source=None;resolved_state=None;config_error=None
+    try:a=supervisor.config(config_path)
+    except (OSError,ValueError,TypeError):
+        config_error="supervisor configuration invalid or unreadable"
+    else:
+        if a["enabled"] is not True:config_error="supervisor is disabled"
+        else:checks["config"].update(ok=True,reason="ok")
+    if config_error:checks["config"].update(ok=False,reason=config_error)
+    if a is not None:
+        try:
+            repo_path=Path(a["repo"]);config_state=Path(a["state"])
+            if repo_path.is_symlink() or not repo_path.is_dir():
+                raise ValueError("repository or state path invalid")
+            source=repo_path.resolve(strict=True)
+            if config_state.is_symlink():
+                raise ValueError("symlink experiment state")
+            if not config_state.exists():
+                raise ValueError("work queue state directory missing")
+            if not config_state.is_dir():
+                raise ValueError("invalid state directory")
+            resolved_state=config_state.resolve(strict=True)
+            if (resolved_state==source or resolved_state.is_relative_to(source)
+                or source.is_relative_to(resolved_state)):
+                raise ValueError("repository or state path invalid")
+        except (OSError,ValueError,TypeError) as exc:
+            source=None;resolved_state=None
+            checks["state"].update(ok=False,reason=str(exc) or "repository or state path invalid")
+    strict=False
+    if source is not None and resolved_state is not None:
+        try:strict=bool(supervisor.policy_requires_signed(source,resolved_state))
+        except (OSError,ValueError,TypeError):
+            checks["key"].update(ok=False,reason="signing policy unreadable")
+            key_policy_error=True
+        else:key_policy_error=False
+    else:key_policy_error=False
+    if not checks["key"]["reason"]:
+        if key_path is not None:
+            material,key_error=supervisor.review_key_material(key_path)
+            if key_error:checks["key"].update(ok=False,reason=key_error)
+            elif strict and not (isinstance(material,dict)
+                                 and material.get("algorithm")==patch.SIGNATURE_ALGORITHM_ED25519
+                                 and material.get("kind")=="ed25519_private"
+                                 and material.get("seed") is not None):
+                reason=(supervisor.STRICT_SHARED_KEY_REFUSED if isinstance(material,dict)
+                        and material.get("algorithm")==patch.SIGNATURE_ALGORITHM_HMAC
+                        else supervisor.STRICT_PRIVATE_KEY_REQUIRED)
+                checks["key"].update(ok=False,reason=reason)
+            else:checks["key"].update(ok=True,reason="ok")
+        elif strict:
+            checks["key"].update(ok=False,reason=supervisor.STRICT_KEY_REQUIRED)
+        else:checks["key"].update(ok=True,reason="ok")
+    if not checks["state"]["reason"]:
+        try:state_dir=_state_dir(state_path)
+        except (OSError,ValueError,TypeError) as exc:
+            state_dir=None
+            checks["state"].update(ok=False,reason=str(exc) or "invalid work queue state directory")
+        else:
+            if resolved_state is not None and state_dir!=resolved_state:
+                checks["state"].update(ok=False,reason="queue state does not match supervisor configuration state")
+            elif not os.access(state_dir,os.W_OK|os.X_OK):
+                checks["state"].update(ok=False,reason="state directory not writable")
+            else:
+                try:
+                    if supervisor.usage(state_dir)>supervisor.MAX_STATE:
+                        checks["state"].update(ok=False,reason="storage budget exceeded")
+                    else:
+                        load_run_log(state_dir)
+                        checks["state"].update(ok=True,reason="ok")
+                except (OSError,ValueError,stat.error) as exc:
+                    checks["state"].update(ok=False,reason=_clip(exc,200))
+    try:
+        queue=load_queue(state_path,seed_if_missing=False)
+    except (OSError,ValueError,TypeError) as exc:
+        checks["queue"].update(ok=False,reason=str(exc) or "work queue invalid")
+    else:
+        checks["queue"].update(ok=True,reason="ok",entries=len(queue["entries"]))
+    budget_state=resolved_state if resolved_state is not None else (state_path.resolve() if state_path.is_dir() else None)
+    if a is None:
+        checks["budget"].update(ok=False,reason="supervisor configuration unavailable")
+    elif budget_state is None:
+        checks["budget"].update(ok=False,reason="state unavailable")
+    else:
+        problem=_budget_ledger_problem(budget_state,a,now)
+        if problem:checks["budget"].update(ok=False,reason=problem)
+        else:checks["budget"].update(ok=True,reason="ok")
+    first=None
+    for name in ("config","key","state","queue","budget"):
+        if not checks[name]["ok"]:
+            first=name;break
+    ok=first is None
+    reason="ok" if ok else first+": "+str(checks[first]["reason"])
+    detail="all service checks passed" if ok else reason
+    return dict(format=SERVICE_SELF_CHECK_FORMAT,ok=ok,status="ok" if ok else "refused",
+                code="ok" if ok else "service_self_check_failed",check=first,
+                reason=reason,detail=detail,checks=checks,checked_at=now)
+
+def write_service_heartbeat(state,heartbeat):
+    state_dir=_state_dir(state,create=True)
+    path=state_dir/SERVICE_HEARTBEAT_NAME
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise ValueError("invalid service heartbeat file")
+    record=copy.deepcopy(heartbeat)
+    d.atomic(path,record)
+    return record
+
+def load_service_heartbeat(state):
+    state_dir=_state_dir(state)
+    path=state_dir/SERVICE_HEARTBEAT_NAME
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise ValueError("invalid service heartbeat file")
+    if not path.exists():return None
+    try:record=d.load(path)
+    except (OSError,ValueError,TypeError) as exc:
+        raise ValueError("service heartbeat unreadable or malformed") from exc
+    if type(record) is not dict or record.get("format")!=SERVICE_HEARTBEAT_FORMAT:
+        raise ValueError("invalid service heartbeat format")
+    return record
+
+read_service_heartbeat=load_service_heartbeat
+
+def _service_stop_state(path):
+    path=Path(path)
+    if not path.exists() and not path.is_symlink():return None
+    if path.is_dir():return "stop file path is a directory"
+    text=""
+    try:
+        if path.is_file() and not path.is_symlink():
+            raw=path.read_text(encoding="utf-8",errors="replace").strip()
+            if raw:text=raw[:200]
+    except OSError:pass
+    return text or "stop file present"
+
+def _daily_run_count(state,now):
+    today=supervisor.day(int(now))
+    count=0
+    for record in load_run_log(state):
+        at=record.get("at")
+        if type(at) is int and supervisor.day(at)==today:count+=1
+    return count
+
+def _service_cooldown_wait_seconds(state_dir,now,cooldown_seconds):
+    path=Path(state_dir)/"compute-budget.json"
+    try:
+        old=d.load(path)
+        if (isinstance(old,dict) and old.get("date")==supervisor.day(now)
+            and type(old.get("last_start")) is int and old["last_start"]>0):
+            return float(max(0,61-(now-old["last_start"])))
+    except (OSError,ValueError,TypeError):pass
+    return float(cooldown_seconds)
+
+def run_service(state,config_path,key_path=None,local_runner=False,runner=None,
+                max_runs=DEFAULT_SERVICE_MAX_RUNS,daily_limit=DEFAULT_SERVICE_DAILY_LIMIT,
+                stop_file=None,now=None,clock=None,sleep=None,max_risk=None,
+                cooldown_seconds=DEFAULT_SERVICE_COOLDOWN,refusal_wait=DEFAULT_SERVICE_REFUSAL_WAIT):
+    """Run the work queue continuously until stop file, limits or no eligible work."""
+    if type(max_runs) is not int or isinstance(max_runs,bool) or not 1<=max_runs<=MAX_SERVICE_MAX_RUNS:
+        raise ValueError("invalid service maximum runs")
+    if type(daily_limit) is not int or isinstance(daily_limit,bool) or not 1<=daily_limit<=MAX_SERVICE_DAILY_LIMIT:
+        raise ValueError("invalid service daily limit")
+    if (isinstance(cooldown_seconds,bool) or not isinstance(cooldown_seconds,(int,float))
+        or not 0<=cooldown_seconds<=MAX_SERVICE_WAIT):
+        raise ValueError("invalid service cooldown seconds")
+    if (isinstance(refusal_wait,bool) or not isinstance(refusal_wait,(int,float))
+        or not 0<=refusal_wait<=MAX_SERVICE_WAIT):
+        raise ValueError("invalid service refusal wait")
+    if clock is None:clock=time.monotonic
+    if not callable(clock):raise ValueError("invalid service clock")
+    if sleep is None:sleep=time.sleep
+    if not callable(sleep):raise ValueError("invalid service sleep function")
+    state_path=Path(state)
+    check_now=int(time.time() if now is None else now)
+    check=service_self_check(state_path,config_path,key_path=key_path,local_runner=local_runner,now=check_now)
+    if not check["ok"]:
+        return dict(format=SERVICE_FORMAT,status="refused",code=check["code"],check=check["check"],
+                    reason=check["reason"],detail=check["detail"],stop_reason="self_check_failed",
+                    exit_reason="self_check_failed",stopped_reason="self_check_failed",
+                    entries_run=0,runs_this_start=0,self_check=check,
+                    heartbeat_file=SERVICE_HEARTBEAT_NAME)
+    state_dir=_state_dir(state_path)
+    stop_path=Path(stop_file) if stop_file is not None else state_dir/SERVICE_STOP_NAME
+    fixed_now=int(now) if now is not None else None
+    wall_offset=0
+    def wall_now():
+        base=fixed_now if fixed_now is not None else int(time.time())
+        return base+wall_offset
+    started_wall=wall_now();started_mono=clock()
+    previous=None
+    try:previous=load_service_heartbeat(state_dir)
+    except (OSError,ValueError,TypeError):previous=None
+    run_log=load_run_log(state_dir)
+    last_log=run_log[-1] if run_log else None
+    if last_log is not None:
+        last_entry_id=last_log.get("entry_id");last_outcome=last_log.get("outcome")
+        last_reason=last_log.get("reason");last_work_at=last_log.get("at")
+        last_outcome_at=last_log.get("at")
+    elif previous is not None:
+        last_entry_id=previous.get("last_entry_id");last_outcome=previous.get("last_outcome")
+        last_reason=previous.get("last_reason");last_work_at=previous.get("last_work_at")
+        last_outcome_at=previous.get("last_outcome_at")
+    else:
+        last_entry_id=None;last_outcome=None;last_reason=None
+        last_work_at=None;last_outcome_at=None
+    def lookup_next(queue_obj):
+        rows,_=rank_entries(queue_obj["entries"],max_risk=max_risk)
+        return rows[0]["id"] if rows else None
+    initial_queue=load_queue(state_dir)
+    next_entry_id=lookup_next(initial_queue)
+    runs_today=_daily_run_count(state_dir,started_wall)
+    runs_this_start=0;done_count=0;attempted_count=0;blocked_count=0
+    refusals_total=0;refusal_waits=0;cooldown_waits=0
+    wait_seconds_waited=0.0;refusals=[];results=[];heartbeat_write_error=None
+    def resume_point():
+        try:queue_obj=load_queue(state_dir)
+        except (OSError,ValueError,TypeError):
+            return dict(entry_id=None,resume_entry_id=None,previous_entry_id=last_entry_id,
+                        last_work_at=last_work_at,last_outcome=last_outcome,
+                        queue_file=QUEUE_NAME)
+        current_next=lookup_next(queue_obj)
+        return dict(entry_id=current_next,resume_entry_id=current_next,
+                    previous_entry_id=last_entry_id,last_work_at=last_work_at,
+                    last_outcome=last_outcome,queue_file=QUEUE_NAME,
+                    queue_updated_at=queue_obj.get("updated_at"),
+                    done_entries=[item["id"] for item in queue_obj["entries"] if item["state"]=="done"],
+                    open_entries=[item["id"] for item in queue_obj["entries"] if item["state"]=="open"])
+    heartbeat=dict(format=SERVICE_HEARTBEAT_FORMAT,alive=True,status="starting",pid=os.getpid(),
+                   started_at=started_wall,stopped_at=None,finished_at=None,
+                   stop_reason=None,exit_reason=None,stopped_reason=None,stop_detail=None,
+                   current_entry=next_entry_id,last_entry_id=last_entry_id,
+                   last_outcome=last_outcome,last_reason=last_reason,
+                   last_work_at=last_work_at,last_outcome_at=last_outcome_at,
+                   last_refusal=None,next_planned_run=started_wall,
+                   max_runs=max_runs,daily_limit=daily_limit,
+                   runs_this_start=0,entries_run=0,runs_today=runs_today,
+                   daily_date=supervisor.day(started_wall),refusals_total=0,
+                   refusal_waits=0,cooldown_waits=0,wait_seconds_waited=0.0,
+                   stop_file=str(stop_path),heartbeat_file=SERVICE_HEARTBEAT_NAME,
+                   resume_entry_id=next_entry_id,resume_point=resume_point(),
+                   resumed_from_entry_id=previous.get("last_entry_id") if isinstance(previous,dict) else None,
+                   previous_session_stop_reason=previous.get("stop_reason") if isinstance(previous,dict) else None)
+    def publish(**updates):
+        nonlocal heartbeat_write_error
+        if updates:heartbeat.update(updates)
+        current=wall_now()
+        heartbeat["time"]=current;heartbeat["updated_at"]=current;heartbeat["heartbeat_at"]=current
+        heartbeat["daily_date"]=supervisor.day(current)
+        heartbeat["current_entry_id"]=heartbeat.get("current_entry")
+        heartbeat["entry_id"]=heartbeat.get("current_entry")
+        planned=heartbeat.get("next_planned_run")
+        heartbeat["next_run_at"]=planned;heartbeat["next_planned_run_at"]=planned
+        point=heartbeat.get("resume_point")
+        if isinstance(point,dict):heartbeat["resume_entry_id"]=point.get("entry_id")
+        try:write_service_heartbeat(state_dir,heartbeat)
+        except (OSError,ValueError,TypeError) as exc:heartbeat_write_error=_clip(exc,200)
+        return heartbeat
+    def do_wait(seconds):
+        nonlocal wall_offset,wait_seconds_waited
+        remaining=max(0.0,float(seconds))
+        if remaining<=0:
+            return bool(_service_stop_state(stop_path))
+        waited=0.0
+        if sleep is time.sleep:
+            while remaining>0:
+                if _service_stop_state(stop_path):return True
+                chunk=1.0 if remaining>1.0 else remaining
+                sleep(chunk);waited+=chunk;remaining-=chunk
+                wait_seconds_waited+=chunk
+                if _service_stop_state(stop_path):return True
+                publish()
+            return False
+        if _service_stop_state(stop_path):return True
+        sleep(remaining);waited=remaining;wait_seconds_waited+=waited
+        wall_offset+=int(remaining)+1
+        return bool(_service_stop_state(stop_path))
+    stop_reason=None;stop_detail=None
+    publish(status="running",current_entry=next_entry_id,next_planned_run=started_wall,
+            last_outcome=last_outcome,last_reason=last_reason,last_work_at=last_work_at,
+            resume_point=resume_point())
+    while True:
+        stop_text=_service_stop_state(stop_path)
+        if stop_text is not None:
+            stop_reason="stop_file";stop_detail="stop file: "+str(stop_path)+": "+stop_text
+            break
+        if runs_this_start>=max_runs:
+            stop_reason="run_limit";stop_detail=f"maximum runs reached ({max_runs})"
+            break
+        current_today=_daily_run_count(state_dir,wall_now());runs_today=current_today
+        if current_today>=daily_limit:
+            stop_reason="daily_limit";stop_detail=f"daily entry limit reached ({daily_limit})"
+            break
+        queue_obj=load_queue(state_dir)
+        next_entry_id=lookup_next(queue_obj)
+        if next_entry_id is None:
+            stop_reason="no_acceptable_entry";stop_detail="no eligible open work queue entry"
+            break
+        publish(status="running",current_entry=next_entry_id,next_planned_run=wall_now(),
+                runs_today=current_today,resume_point=resume_point())
+        result=run_next(state_dir,config_path,key_path=key_path,local_runner=local_runner,
+                        runner=runner,now=wall_now(),max_risk=max_risk)
+        status=result.get("status")
+        if status=="no_work":
+            stop_reason="no_acceptable_entry";stop_detail=result.get("reason") or "no eligible open work queue entry"
+            break
+        if status=="refused":
+            reason=result.get("reason") or "guardrail refused"
+            entry_id=result.get("entry_id") or next_entry_id
+            is_cooldown=reason=="guardrail: compute cooldown active"
+            wait_seconds=(float(_cooldown_wait_seconds(state_dir,wall_now())) if is_cooldown
+                          else float(refusal_wait))
+            wait_seconds=max(0.0,wait_seconds)
+            wait_int=int(wait_seconds)+(1 if wait_seconds>int(wait_seconds) else 0)
+            next_at=wall_now()+wait_int
+            refusal_record=dict(at=wall_now(),entry_id=entry_id,reason=reason,
+                                wait_seconds=round(wait_seconds,3),next_run_at=next_at)
+            refusals_total+=1
+            if is_cooldown:cooldown_waits+=1
+            else:refusal_waits+=1
+            refusals.append(refusal_record)
+            last_outcome="guardrail_refusal";last_reason=reason;last_outcome_at=wall_now()
+            publish(status="waiting",current_entry=entry_id,last_outcome=last_outcome,
+                    last_reason=last_reason,last_outcome_at=last_outcome_at,
+                    last_refusal=refusal_record,next_planned_run=next_at,
+                    refusals_total=refusals_total,refusal_waits=refusal_waits,
+                    cooldown_waits=cooldown_waits,resume_point=resume_point())
+            if do_wait(wait_seconds):
+                stop_text=_service_stop_state(stop_path)
+                stop_reason="stop_file";stop_detail="stop file: "+str(stop_path)+": "+str(stop_text)
+                break
+            continue
+        results.append(result)
+        runs_this_start+=1
+        if status=="done":done_count+=1
+        elif status=="attempted":attempted_count+=1
+        elif status=="blocked":blocked_count+=1
+        last_entry_id=result.get("entry_id") or next_entry_id
+        last_outcome=status;last_reason=result.get("reason");last_work_at=wall_now()
+        last_outcome_at=last_work_at
+        runs_today=_daily_run_count(state_dir,wall_now())
+        next_queue=load_queue(state_dir);next_entry_id=lookup_next(next_queue)
+        point=resume_point()
+        publish(status="running",current_entry=next_entry_id,last_entry_id=last_entry_id,
+                last_outcome=last_outcome,last_reason=last_reason,last_work_at=last_work_at,
+                last_outcome_at=last_outcome_at,runs_this_start=runs_this_start,
+                entries_run=runs_this_start,runs_today=runs_today,resume_point=point)
+        if runs_today>=daily_limit:
+            stop_reason="daily_limit";stop_detail=f"daily entry limit reached ({daily_limit})"
+            break
+        if runs_this_start>=max_runs:
+            stop_reason="run_limit";stop_detail=f"maximum runs reached ({max_runs})"
+            break
+        stop_text=_service_stop_state(stop_path)
+        if stop_text is not None:
+            stop_reason="stop_file";stop_detail="stop file: "+str(stop_path)+": "+stop_text
+            break
+        if next_entry_id is None:
+            stop_reason="no_acceptable_entry";stop_detail="no eligible open work queue entry"
+            break
+        remaining=_service_cooldown_wait_seconds(state_dir,wall_now(),cooldown_seconds)
+        wait_int=int(remaining)+(1 if remaining>int(remaining) else 0)
+        next_at=wall_now()+wait_int
+        publish(status="waiting",current_entry=next_entry_id,next_planned_run=next_at,
+                resume_point=point)
+        if do_wait(remaining):
+            stop_text=_service_stop_state(stop_path)
+            stop_reason="stop_file";stop_detail="stop file: "+str(stop_path)+": "+str(stop_text)
+            break
+    finished_wall=wall_now();elapsed=max(0.0,float(clock()-started_mono))
+    final_runs_today=_daily_run_count(state_dir,finished_wall)
+    final_point=resume_point()
+    heartbeat.update(alive=False,status="stopped",stopped_at=finished_wall,finished_at=finished_wall,
+                     stop_reason=stop_reason,exit_reason=stop_reason,stopped_reason=stop_reason,
+                     stop_detail=stop_detail,current_entry=None,
+                     last_entry_id=last_entry_id,last_outcome=last_outcome,last_reason=last_reason,
+                     last_work_at=last_work_at,last_outcome_at=last_outcome_at,
+                     next_planned_run=None,runs_this_start=runs_this_start,entries_run=runs_this_start,
+                     runs_today=final_runs_today,refusals_total=refusals_total,
+                     refusal_waits=refusal_waits,cooldown_waits=cooldown_waits,
+                     wait_seconds_waited=round(wait_seconds_waited,3),resume_point=final_point,
+                     heartbeat_error=heartbeat_write_error)
+    publish()
+    summary=dict(format=SERVICE_FORMAT,status="stopped",code="stopped",
+                 stop_reason=stop_reason,exit_reason=stop_reason,stopped_reason=stop_reason,
+                 reason=stop_detail or stop_reason,detail=stop_detail or stop_reason,
+                 started_at=started_wall,finished_at=finished_wall,
+                 elapsed_seconds=round(elapsed,3),runs_this_start=runs_this_start,
+                 entries_run=runs_this_start,done=done_count,attempted=attempted_count,
+                 blocked=blocked_count,refusals_total=refusals_total,
+                 refusal_waits=refusal_waits,cooldown_waits=cooldown_waits,
+                 wait_seconds_waited=round(wait_seconds_waited,3),max_runs=max_runs,
+                 daily_limit=daily_limit,runs_today=final_runs_today,
+                 daily_date=supervisor.day(finished_wall),stop_file=str(stop_path),
+                 heartbeat_file=SERVICE_HEARTBEAT_NAME,resume_point=final_point,
+                 resume_entry_id=final_point.get("entry_id"),last_entry_id=last_entry_id,
+                 last_outcome=last_outcome,last_work_at=last_work_at,
+                 resumed_from_entry_id=heartbeat.get("resumed_from_entry_id"),
+                 results=results,refusals=refusals,heartbeat=copy.deepcopy(heartbeat),
+                 self_check=check,heartbeat_error=heartbeat_write_error)
+    return summary
+
 def run_unattended(state,config_path,key_path=None,local_runner=False,runner=None,
                    max_entries=DEFAULT_UNATTENDED_ENTRIES,max_seconds=DEFAULT_UNATTENDED_SECONDS,
                    max_blocked=DEFAULT_MAX_BLOCKED,now=None,clock=None,max_risk=None,
@@ -1035,6 +1470,20 @@ def main(argv=None):
     unattended.add_argument("--wait-cooldown",action="store_true",
                             help="Wait for a compute cooldown instead of stopping on that one guardrail")
     reopen=sub.add_parser("reopen",help="Move a queue entry back to open and keep prior evidence as a prior attempt")
+    service=sub.add_parser("service",aliases=["run-service"],
+                           help="Run the work queue continuously with a heartbeat, self-check, limits and stop file")
+    service.add_argument("--state",type=Path,required=True)
+    service.add_argument("--config",type=Path,required=True)
+    service.add_argument("--review-key",help="Ed25519 private signing key file for strict review policy")
+    service.add_argument("--local-runner",action="store_true",
+                         help="Explicitly allow weaker local_subprocess isolation without Docker")
+    service.add_argument("--max-risk",type=int,default=MAX_ACCEPTABLE_RISK)
+    service.add_argument("--max-runs",type=int,default=DEFAULT_SERVICE_MAX_RUNS)
+    service.add_argument("--daily-limit",type=int,default=DEFAULT_SERVICE_DAILY_LIMIT)
+    service.add_argument("--stop-file",type=Path,default=None,
+                         help="Stop file path (default: <state>/service.stop)")
+    service.add_argument("--cooldown-seconds",type=float,default=DEFAULT_SERVICE_COOLDOWN)
+    service.add_argument("--refusal-wait",type=float,default=DEFAULT_SERVICE_REFUSAL_WAIT)
     reopen.add_argument("--state",type=Path,required=True)
     reopen.add_argument("--entry","--id",dest="entry_id",required=True)
     reopen.add_argument("--reason")
@@ -1056,6 +1505,15 @@ def main(argv=None):
                                 review_key=args.review_key)
             print("WORK_QUEUE_REOPENED "+d.canonical(result),flush=True)
             return 0
+        if args.cmd in ("service","run-service"):
+            result=run_service(args.state,args.config,key_path=args.review_key,
+                               local_runner=args.local_runner,max_runs=args.max_runs,
+                               daily_limit=args.daily_limit,stop_file=args.stop_file,
+                               max_risk=args.max_risk,cooldown_seconds=args.cooldown_seconds,
+                               refusal_wait=args.refusal_wait)
+            token="WORK_QUEUE_SERVICE_REFUSED" if result.get("status")=="refused" else "WORK_QUEUE_SERVICE"
+            print(token+" "+d.canonical(result),flush=True)
+            return 2 if result.get("status")=="refused" else 0
         if args.cmd in ("unattended","run-all","drain") or getattr(args,"unattended",False):
             result=run_unattended(args.state,args.config,key_path=args.review_key,
                                   local_runner=args.local_runner,max_entries=args.max_entries,
