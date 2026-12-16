@@ -11,6 +11,7 @@ import project_patch71 as patch
 ROOT=Path(__file__).resolve().parent
 PROFILES={"laptop":dict(session=180,daily=600,cycles=1),"desktop":dict(session=600,daily=18000,cycles=4)}
 FORMAT="seth-development-supervisor-v1"
+EVIDENCE_NOT_CHECKED_REASON="evidence chain not checked: handoff blocked earlier"
 MAX_STATE=160*1024*1024
 STOP=False
 
@@ -33,6 +34,8 @@ def config(path):
 def publish(state,phase,**fields):
     # Never publish raw logs, paths, model prompts or credentials. The live
     # child observation is local process evidence only, not evidence of inference.
+    if phase=="blocked" and "signature_status" not in fields:
+        fields={**evidence_chain_fields(),**fields}
     record=dict(format=FORMAT,phase=phase,observed_at=int(time.time()),production_activated=False,
                 backend="mutation",live_inference=False,**fields)
     d.atomic(state/"supervisor-status.json",record)
@@ -168,14 +171,19 @@ def verify_promotion_review(state,last,key_path=None):
 
 def evidence_chain_fields(result=None):
     result=result if isinstance(result,dict) else {}
+    if not result.get("signature_status"):
+        result=dict(signature_status="unavailable",keyed=False,unkeyed=False,
+                    chain_length=0,final_state=None,reason=EVIDENCE_NOT_CHECKED_REASON)
     notice=result.get("notice") if result.get("valid") is True and result.get("unkeyed") else None
     chain_length=result.get("chain_length")
     if type(chain_length) is not int or chain_length<0:chain_length=0
     final=result.get("final_state") if isinstance(result.get("final_state"),dict) else None
+    reason=result.get("reason") if isinstance(result.get("reason"),str) and result.get("reason") else None
     core=dict(signature_status=result.get("signature_status"),
               keyed=bool(result.get("keyed")),unkeyed=bool(result.get("unkeyed")),
-              unkeyed_notice=notice,notice=notice,chain_length=chain_length,final_state=final)
-    return dict(core,evidence_chain=dict(core))
+              unkeyed_notice=notice,notice=notice,chain_length=chain_length,
+              final_state=final,evidence_reason=reason)
+    return dict(core,evidence_chain=dict(core,reason=reason))
 
 def _verify_evidence_chain(state,last,key_path=None):
     ident=last.get("id")
