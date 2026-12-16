@@ -15,7 +15,7 @@ WIDER=("test_synthesis65","test_chat65","test_exploration_chat","test_release_up
        "test_native_reason81","test_self_evolve97","test_self_develop96",
        "test_selfdev_rollback96","test_seth_code91","test_project_logs44",
        "test_build_report49","test_project_review","test_hardware_refactor",
-       "test_selfdev_supervisor97","test_quality_gate98","test_selfdev_evidence_portability98")
+       "test_selfdev_supervisor97","test_quality_gate98","test_selfdev_evidence_portability98","test_environment_doctor98")
 E2E=("test_selfdev_local_e2e97",)
 
 def suite_commands():
