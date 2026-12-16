@@ -39,6 +39,24 @@ class ProjectLogsTests(unittest.TestCase):
         self.assertEqual({g['kind'] for g in r['groups']},{'exception','panic_or_abort','warning','error'})
         self.assertEqual(next(g for g in r['groups'] if g['kind']=='exception')['count'],2)
 
+    def test_exception_traceback_headers_and_names(self):
+        cases = [
+            ("Traceback (most recent call last):", "exception"),
+            ("Traceback (most recent call last)", "exception"),
+            ("prefix Traceback (most recent call last): details", "exception"),
+            ("Traceback (most recent call last)extra", None),
+            ("notTraceback (most recent call last):", None),
+            ("ValueErrorException: failed", "exception"),
+            ("NullReferenceException: Object reference not set", "exception"),
+            ("java.lang.NullPointerException", "exception"),
+            ("uncaught exception: boom", "exception"),
+            ("unhandled exception details", "exception"),
+            ("uncaught exceptionish", None),
+        ]
+        for body, expected in cases:
+            with self.subTest(body=body):
+                self.assertEqual(pl.classify("", body, ""), expected)
+
     def test_comparison_counts(self):
         a = self.write('a.log','error: one\nerror: one\nerror: two\nwarning: same\nerror: grew\n')
         b = self.write('b.log','error: one\nerror: three\nwarning: same\nerror: grew\nerror: grew\n')

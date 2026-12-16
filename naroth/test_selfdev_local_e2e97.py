@@ -67,20 +67,20 @@ class LocalStrictEndToEndTests(unittest.TestCase):
             ident=report["id"];folder=state/"runs"/ident;base_repo=state/"experimental-repo"
             # Candidate discovery and probe evaluation.
             self.assertEqual(report["status"],"verified_candidate")
-            self.assertEqual(report["target"],"python-traceback")
-            self.assertEqual(report["component"],"project_logs.py")
+            self.assertEqual(report["target"],"compiler-source-file")
+            self.assertEqual(report["component"],"build_report.py")
             self.assertEqual(report["selected_candidate"],0)
             discovery={row["id"]:row for row in report["discoveries"]}
-            self.assertTrue(discovery["python-traceback"]["eligible"])
-            self.assertEqual(discovery["python-traceback"]["observed"],"failed")
-            self.assertEqual(discovery["python-traceback"]["heldout_status"],"failed")
+            self.assertTrue(discovery["compiler-source-file"]["eligible"])
+            self.assertEqual(discovery["compiler-source-file"]["observed"],"failed")
+            self.assertEqual(discovery["compiler-source-file"]["heldout_status"],"failed")
             selected=report["candidates"][0]
             self.assertEqual(selected["status"],"verified_candidate")
             self.assertEqual(selected["public"]["status"],"passed")
             evaluation=report["evaluation"]
             self.assertEqual(evaluation["regression"]["status"],"passed")
-            self.assertEqual(evaluation["public"]["python-traceback"]["status"],"passed")
-            self.assertEqual(evaluation["heldout"]["python-traceback"]["status"],"passed")
+            self.assertEqual(evaluation["public"]["compiler-source-file"]["status"],"passed")
+            self.assertEqual(evaluation["heldout"]["compiler-source-file"]["status"],"passed")
             for result in e.all_results(evaluation):
                 self.assertEqual(result["isolation"],"local_subprocess")
                 self.assertEqual(result["isolation_notice"],d.LOCAL_ISOLATION_NOTICE)
@@ -105,7 +105,7 @@ class LocalStrictEndToEndTests(unittest.TestCase):
             # Summary gate and journaled apply.
             self.assertEqual(summary["format"],"seth-development-status-v2")
             self.assertEqual(summary["cycles"],1);self.assertEqual(summary["verified"],1)
-            self.assertEqual(summary["targets"],["python-traceback"])
+            self.assertEqual(summary["targets"],["compiler-source-file"])
             self.assertEqual(summary["statuses"],["verified_candidate"])
             self.assertFalse(summary["all_probes_passed"])
             self.assertEqual(summary["isolation"],"local_subprocess")
