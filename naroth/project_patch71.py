@@ -63,6 +63,58 @@ def diff_for(path,before,after):
     lines=difflib.unified_diff(before.decode('utf-8').splitlines(True),after.decode('utf-8').splitlines(True),fromfile='a/'+path,tofile='b/'+path)
     return ''.join(line if line.endswith('\n') else line+'\n\\ No newline at end of file\n' for line in lines)
 
+def apply_patch(sources,patch):
+    """Reconstruct candidate bytes for each file diff in a generated patch."""
+    if patch=='': return {}
+    data=patch.encode('utf-8')
+    if not data.endswith(b'\n'): raise ValueError('unterminated patch')
+    hunk=re.compile(rb'@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@\n$')
+    lines=data.splitlines(keepends=True); result={}; i=0
+    while i<len(lines):
+        header=lines[i]
+        if not header.startswith(b'--- a/') or not header.endswith(b'\n'): raise ValueError('invalid patch header')
+        rel_bytes=header[6:-1]; rel=rel_bytes.decode('utf-8')
+        if rel not in sources or rel in result: raise ValueError('patch target mismatch')
+        i+=1
+        if i>=len(lines) or lines[i]!=b'+++ b/'+rel_bytes+b'\n': raise ValueError('invalid patch header')
+        i+=1
+        src=sources[rel].splitlines(keepends=True); out=[]; cursor=0; hunks=0
+        while i<len(lines) and lines[i].startswith(b'@@ '):
+            match=hunk.fullmatch(lines[i])
+            if not match: raise ValueError('invalid hunk header')
+            old_start=int(match.group(1)); old_count=int(match.group(2)) if match.group(2) is not None else 1
+            new_start=int(match.group(3)); new_count=int(match.group(4)) if match.group(4) is not None else 1
+            i+=1; hunks+=1
+            target=old_start-1 if old_count else old_start
+            if target<cursor or target>len(src): raise ValueError('invalid hunk position')
+            out.extend(src[cursor:target]); cursor=target
+            expected_new=new_start-1 if new_count else new_start
+            if expected_new!=len(out): raise ValueError('invalid new hunk position')
+            old_seen=new_seen=0
+            while old_seen<old_count or new_seen<new_count:
+                if i>=len(lines): raise ValueError('truncated hunk')
+                line=lines[i]; i+=1
+                if not line.endswith(b'\n'): raise ValueError('invalid patch line')
+                no_newline=False
+                if i<len(lines) and lines[i]==b'\\ No newline at end of file\n': no_newline=True; i+=1
+                tag=line[:1]; content=line[1:]
+                if no_newline:
+                    if not content.endswith(b'\n'): raise ValueError('invalid newline marker')
+                    content=content[:-1]
+                if tag==b' ':
+                    if cursor>=len(src) or src[cursor]!=content: raise ValueError('patch context mismatch')
+                    out.append(content); cursor+=1; old_seen+=1; new_seen+=1
+                elif tag==b'-':
+                    if cursor>=len(src) or src[cursor]!=content: raise ValueError('patch removal mismatch')
+                    cursor+=1; old_seen+=1
+                elif tag==b'+':
+                    out.append(content); new_seen+=1
+                else: raise ValueError('invalid patch line')
+            if old_seen!=old_count or new_seen!=new_count: raise ValueError('invalid hunk count')
+        if not hunks: raise ValueError('missing patch hunk')
+        result[rel]=b''.join(out)+b''.join(src[cursor:])
+    return result
+
 def context_ok(data,fn):
     # Do not certify a builtin call if a module binding could change its meaning.
     table=symtable.symtable(data.decode('utf-8'),'<source>','exec')
@@ -119,13 +171,28 @@ def plan(root, paths, specs):
     return result
 
 def current(root,bundle):
-    """Check all selected files and patch fingerprint; not an authorization or signature."""
+    """Check selected files, patch contents and base/candidate fingerprints; not an authorization or signature."""
     if type(bundle) is not dict or bundle.get('format')!='seth-patch-bundle-v1': return False
     try:
         if sha(bundle['patch'].encode('utf-8'))!=bundle['patch_sha256']: return False
-        revisions=bundle['revisions']
-        chosen=scoped_paths(root,list(revisions))
-        return all(sha(inventory.read_source(path))==revisions[rel] for rel,path in chosen.values())
+        revisions=bundle['revisions']; files=bundle['files']
+        if type(revisions) is not dict or type(files) is not list: return False
+        chosen=scoped_paths(root,list(revisions)); sources={}
+        for rel,path in chosen.values():
+            if type(revisions[rel]) is not str: return False
+            raw=inventory.read_source(path)
+            if sha(raw)!=revisions[rel]: return False
+            sources[rel]=raw
+        expected={}
+        for entry in files:
+            if type(entry) is not dict: return False
+            rel=entry['path']; base=entry['base_sha256']; candidate=entry['candidate_sha256']
+            if type(rel) is not str or type(base) is not str or type(candidate) is not str: return False
+            if rel in expected or rel not in sources or base!=revisions[rel]: return False
+            expected[rel]=candidate
+        produced=apply_patch(sources,bundle['patch'])
+        if set(produced)!=set(expected): return False
+        return all(sha(data)==expected[rel] for rel,data in produced.items())
     except (OSError,ValueError,KeyError,TypeError,AttributeError): return False
 
 def main():

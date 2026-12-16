@@ -45,6 +45,26 @@ class PatchTests(unittest.TestCase):
     def test_patch_tampered(self):
         files,spec=self.setup();r=p.plan(self.root,files,spec);r['patch']+='bad'
         self.assertFalse(p.current(self.root,r))
+    def test_file_metadata_mismatch_rejected(self):
+        files,spec=self.setup();r=p.plan(self.root,files,spec)
+        for key,value in [('path','src/other.py'),('base_sha256','0'*64),('candidate_sha256','0'*64)]:
+            bad={**r,'files':[{**r['files'][0],key:value}]}
+            self.assertFalse(p.current(self.root,bad),key)
+        self.assertFalse(p.current(self.root,{**r,'files':[]}))
+    def test_missing_or_extra_patch_target_rejected(self):
+        files,spec=self.setup();r=p.plan(self.root,files,spec)
+        bad={**r,'revisions':{'app.py':r['revisions']['app.py']}}
+        self.assertFalse(p.current(self.root,bad))
+        self.put('a.py','def total(values):\n    return sum(valus)\n')
+        self.put('b.py','def total(values):\n    return sum(valus)\n')
+        both=p.plan(self.root,['a.py','b.py'],{'a.py:total':self.cases(),'b.py:total':self.cases()})
+        self.assertFalse(p.current(self.root,{**both,'files':both['files'][:1]}))
+    def test_patch_must_match_declared_candidate(self):
+        self.put('a.py','def total(values):\n    return sum(valus)\n')
+        r=p.plan(self.root,['a.py'],{'a.py:total':self.cases()})
+        patch=r['patch'].replace('return sum(values)','return sum(other)')
+        bad={**r,'patch':patch,'patch_sha256':p.sha(patch.encode())}
+        self.assertFalse(p.current(self.root,bad))
     def test_no_spec(self):
         files,_=self.setup();r=p.plan(self.root,files,{})
         self.assertEqual(r['patch'],'')
@@ -71,14 +91,19 @@ class PatchTests(unittest.TestCase):
         with self.assertRaises(ValueError):p.plan(self.root,['link/a.py'],{})
     def test_git_apply_fixture(self):
         files,spec=self.setup();r=p.plan(self.root,files,spec)
+        original=(self.root/files[0]).read_bytes()
         subprocess.run(['git','init','-q'],cwd=self.root,check=True)
         subprocess.run(['git','apply','--check','-'],cwd=self.root,input=r['patch'].encode(),check=True)
         subprocess.run(['git','apply','-'],cwd=self.root,input=r['patch'].encode(),check=True)
         self.assertEqual(p.sha((self.root/files[0]).read_bytes()),r['files'][0]['candidate_sha256'])
         self.assertFalse(p.current(self.root,r))
+        subprocess.run(['git','apply','-R','-'],cwd=self.root,input=r['patch'].encode(),check=True)
+        self.assertEqual((self.root/files[0]).read_bytes(),original)
+        self.assertTrue(p.current(self.root,r))
     def test_no_final_newline(self):
         self.put('a.py','def total(values):\n    return sum(valus)')
         r=p.plan(self.root,['a.py'],{'a.py:total':self.cases()})
+        self.assertIn('No newline at end of file',r['patch'])
+        self.assertTrue(p.current(self.root,r))
         subprocess.run(['git','init','-q'],cwd=self.root,check=True)
         subprocess.run(['git','apply','--check','-'],cwd=self.root,input=r['patch'].encode(),check=True)
-        self.assertIn('No newline at end of file',r['patch'])
