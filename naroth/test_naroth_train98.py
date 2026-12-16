@@ -3,7 +3,9 @@ import torch
 import native,cognition_train97 as prev,naroth_train98 as n
 class PermutationTests(unittest.TestCase):
     def test_preserves_answers(self):
-        for row in prev.items(96,123):
+        rows=list(prev.items(96,123))
+        self.assertEqual(len(rows),96)
+        for row in rows:
             changed,back=n.permute(row,random.Random(17))
             self.assertEqual(changed[1],back[row[1]])
             self.assertEqual(sorted(back),list(range(4)))

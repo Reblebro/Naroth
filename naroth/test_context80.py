@@ -23,10 +23,13 @@ class Context(unittest.TestCase):
         d,t,x=datasets()
         blocked={p for _,p,_ in d+t+x}
         self.assertEqual(len(blocked),384)
-        for r,s in context_batch(random.Random(5),300,384,blocked,.8):
+        rows=list(context_batch(random.Random(5),300,384,blocked,.8))
+        self.assertEqual(len(rows),300)
+        for r,s in rows:
             self.assertNotIn(native.decode(r[1:s+1]),blocked)
     def test_transfer_values(self):
         _,_,x=datasets()
+        self.assertEqual(len(x),96)
         for _,p,_ in x:
             self.assertTrue(all(100<=int(n)<=199 for n in re.findall(r"\d+",p)))
 if __name__=="__main__":unittest.main()

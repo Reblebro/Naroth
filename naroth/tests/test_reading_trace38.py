@@ -3,7 +3,9 @@ import reading_trace as r
 import code_reading as c
 class Trace(unittest.TestCase):
     def test_fresh_choices(self):
-        for p,e,k in c.examples(360,3804,'test'):self.assertEqual(r.answer(p),e)
+        rows=c.examples(360,3804,'test')
+        self.assertEqual(len(rows),360)
+        for p,e,k in rows:self.assertEqual(r.answer(p),e)
     def test_alias(self):
         d=r.trace('def f(a,b):\n x=a\n y=x\n return y');self.assertEqual(d['returned']['name'],'a')
     def test_reassignment(self):

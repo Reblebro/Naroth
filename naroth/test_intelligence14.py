@@ -8,6 +8,7 @@ class Intelligence(unittest.TestCase):
     def setUpClass(cls):torch.set_num_threads(2)
     def test_curriculum_separation(self):
         a=set(intelligence.examples(10000,91827,'learn_'));b=set(intelligence.examples(128,91828,'valid_'));c=set(intelligence.examples(128,91829,'audit_'))
+        self.assertGreater(len(a),0);self.assertGreater(len(b),0);self.assertEqual(len(c),128)
         self.assertFalse(a&b or a&c or b&c)
         for p,e in c:ast.parse(e,mode='eval');self.assertLess(len(p.encode())+len(e.encode())+2,192)
     def test_mask(self):
