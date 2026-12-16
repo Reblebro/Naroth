@@ -135,6 +135,41 @@ class PromotionReceiptTests(unittest.TestCase):
         self.assertEqual((self.base/"hardware.py").read_text(),"def value():\n    return 1\n")
         self.assertTrue(d.promotion_clean(self.base))
         self.assertEqual(d.previous(self.state/"waypoints.sqlite")["status"],"experimental_rollback")
+    def test_strict_signed_full_loop_apply_journal_and_rollback(self):
+        import selfdev_supervisor97 as supervisor
+        key=self.root/"strict.key";key.write_bytes(b"naroth-e2e-test-key");key.chmod(0o600)
+        patchmod.policy_path(self.base).write_text(json.dumps({"format":patchmod.POLICY_FORMAT,
+                                                               "require_signed":True}))
+        receipt=e.prepare_promotion(self.base,self.work,self.state,self.folder,self.report,
+                                    self.patch,key_path=key)
+        bundle=json.loads((self.folder/"review-bundle.json").read_text())
+        summary=patchmod.review_summary(self.base,bundle,receipt,key_path=key,require_signed=True)
+        self.assertTrue(summary["apply_allowed"]);self.assertTrue(summary["rollback_allowed"])
+        self.assertEqual(summary["receipt"]["signing_policy"],"required")
+        self.assertEqual(summary["receipt"]["policy_source"],"config")
+        self.assertEqual(summary["receipt"]["signature_status"],"valid")
+        seen=[];real=patchmod._replace_file
+        def observed(path,data):
+            seen.append(patchmod.journal_status(self.base)["status"])
+            return real(path,data)
+        with mock_patch.object(patchmod,"_replace_file",side_effect=observed):
+            result=e.promote(self.base,self.work,self.state,self.folder,self.report,self.patch,
+                             receipt_path=receipt,key_path=key,require_signed=True)
+        self.assertEqual(result["status"],"applied")
+        self.assertTrue(seen and all(s=="pending" for s in seen))
+        self.assertEqual(patchmod.journal_status(self.base)["status"],"clean")
+        self.assertEqual(d.oid(self.base),self.report["candidate_commit"])
+        self.assertEqual((self.base/"hardware.py").read_text(),"def value():\n    return 2\n")
+        self.assertIsNone(supervisor.verify_promotion_review(self.state,self.report,key_path=key))
+        (self.state/"pending-promotion.json").unlink(missing_ok=True)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(d.rollback(self.base,self.state,self.ident,key_path=key,
+                                        require_signed=True),0)
+        self.assertEqual(d.oid(self.base),self.old)
+        self.assertEqual((self.base/"hardware.py").read_text(),"def value():\n    return 1\n")
+        self.assertTrue(d.promotion_clean(self.base))
+        self.assertEqual(patchmod.journal_status(self.base)["status"],"clean")
+        self.assertEqual(d.previous(self.state/"waypoints.sqlite")["status"],"experimental_rollback")
     def test_pending_journal_requires_recovery_before_apply(self):
         class Crash(BaseException):
             pass
