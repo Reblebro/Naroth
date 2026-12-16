@@ -327,8 +327,13 @@ def _read_key_result(key_path):
     except OSError:
         return dict(ok=False,status='unreadable',permission_status='unreadable',
                     reason='signing key unreadable',permission_reason='signing key unreadable')
-    if mode & (stat.S_IROTH | stat.S_IWOTH | stat.S_IRGRP | stat.S_IWGRP):
-        reason='signing key permissions too open: other users can read or write the key file'
+    group_open=bool(mode & (stat.S_IRGRP | stat.S_IWGRP))
+    other_open=bool(mode & (stat.S_IROTH | stat.S_IWOTH))
+    if group_open or other_open:
+        if group_open and not other_open:
+            reason='signing key permissions too open: group can read or write the key file'
+        else:
+            reason='signing key permissions too open: other users can read or write the key file'
         return dict(ok=False,status='key_permissions',permission_status='too_open',
                     reason=reason,permission_reason=reason)
     return dict(ok=True,status='ok',key=key,permission_status='safe',permission_reason=None)

@@ -138,6 +138,9 @@ class EnvironmentDoctorTests(unittest.TestCase):
                 checks=self.checks(result)
                 self.assertEqual(checks["review_key"]["status"],"blocked")
                 self.assertIn("permissions too open",checks["review_key"]["summary"])
+                self.assertEqual(result["review_key"]["reason"],
+                                 "signing key permissions too open: group can read or write the key file")
+                self.assertIn("group can read or write the key file",checks["review_key"]["summary"])
                 self.assertIn("chmod 600",checks["review_key"]["next_step"])
                 self.assertEqual(result["review_key"]["permission_status"],"too_open")
                 self.assertFalse(result["review_key"]["readable"])
@@ -160,6 +163,24 @@ class EnvironmentDoctorTests(unittest.TestCase):
         self.assertFalse(result["blocked"])
         self.assertEqual(result["recommended_command"],self.expected_gate_command())
         self.assertEqual(self.snapshot(),before)
+
+    @unittest.skipUnless(os.name=="posix","key permission check applies on POSIX")
+    def test_key_refusal_wording_for_group_and_other_bits(self):
+        group_reason="signing key permissions too open: group can read or write the key file"
+        other_reason="signing key permissions too open: other users can read or write the key file"
+        for mode,expected in ((0o640,group_reason),(0o620,group_reason),(0o660,group_reason),
+                              (0o604,other_reason),(0o602,other_reason),(0o644,other_reason)):
+            with self.subTest(mode=oct(mode)):
+                self.key.chmod(mode)
+                result=doctor.run_doctor(self.state,review_key=self.key,docker=self.docker)
+                check=self.checks(result)["review_key"]
+                self.assertEqual(check["status"],"blocked")
+                self.assertEqual(result["review_key"]["reason"],expected)
+                self.assertIn(expected,check["summary"])
+                self.assertIn("chmod 600",check["next_step"])
+                self.assertEqual(result["recommended_command"],
+                                 f"chmod 600 {shlex.quote(str(self.key.resolve()))}")
+        self.key.chmod(0o600)
 
     @unittest.skipUnless(os.name=="posix","directory permission check applies on POSIX")
     def test_unwritable_state_is_blocked_and_not_modified(self):

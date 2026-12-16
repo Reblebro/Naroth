@@ -17,6 +17,7 @@ WIDER=("test_synthesis65","test_chat65","test_exploration_chat","test_release_up
        "test_build_report49","test_project_review","test_hardware_refactor",
        "test_selfdev_supervisor97","test_quality_gate98","test_selfdev_evidence_portability98","test_environment_doctor98")
 E2E=("test_selfdev_local_e2e97",)
+SUITE_NAMES=("focused","targeted","wider","end_to_end")
 
 def suite_commands():
     def cmd(modules):return [sys.executable,"-B","-m","unittest","-v",*modules]
@@ -25,6 +26,50 @@ def suite_commands():
     for row in rows:
         row["argv"]=cmd(row["modules"]);row["command"]=shlex.join(row["argv"])
     return rows
+
+def _flatten_only(only):
+    if only is None:return None
+    tokens=[]
+    if isinstance(only,str):tokens=[only]
+    else:
+        for item in only:
+            if isinstance(item,(list,tuple)):tokens.extend(item)
+            elif isinstance(item,str):tokens.append(item)
+            else:raise ValueError("invalid quality gate suite selection")
+    names=[]
+    for token in tokens:
+        if type(token) is not str:raise ValueError("invalid quality gate suite selection")
+        for part in token.split(","):
+            part=part.strip()
+            if part and part not in names:names.append(part)
+    known=[row["name"] for row in suite_commands()]
+    unknown=[name for name in names if name not in known]
+    if unknown:raise ValueError("unknown quality gate suite: "+", ".join(unknown))
+    if not names:raise ValueError("no quality gate suites selected")
+    return names
+
+def select_suite_commands(only=None):
+    rows=suite_commands()
+    selected=_flatten_only(only)
+    if selected is None:return rows
+    return [row for row in rows if row["name"] in selected]
+
+def _existing_suites(state):
+    path=Path(state)/REPORT_NAME
+    if path.is_symlink() or not path.is_file():return {}
+    try:old=json.loads(path.read_text(encoding="utf-8"))
+    except (OSError,ValueError,UnicodeDecodeError):return {}
+    if type(old) is not dict or old.get("format")!=FORMAT or type(old.get("suites")) is not dict:
+        return {}
+    existing={}
+    for name,row in old["suites"].items():
+        if name in SUITE_NAMES and type(row) is dict and row.get("status") in ("passed","failed","skipped"):
+            existing[name]=row
+    return existing
+
+def _suite_entry(row):
+    return {key:row[key] for key in ("name","status","exit_code","seconds","tests_run",
+                                     "tests_passed","tests_failed","command","modules","argv","output_tail")}
 
 def parse_unittest_counts(output,exit_code):
     ran=re.search(r"Ran (\d+) tests? in",output)
@@ -64,12 +109,14 @@ def write_report(state,report):
         Path(tmp).unlink(missing_ok=True)
     return path
 
-def run_gate(state,fast=False,runner=None):
+def run_gate(state,fast=False,runner=None,only=None):
     runner=runner or subprocess.run
     started=time.monotonic()
     started_at=int(time.time())
+    existing_suites=_existing_suites(state)
+    selected=select_suite_commands(only)
     commands=[]
-    for suite in suite_commands():
+    for suite in selected:
         skipped=bool(fast and suite["name"]=="end_to_end")
         row=dict(name=suite["name"],modules=list(suite["modules"]),argv=list(suite["argv"]),
                  command=suite["command"],status="skipped" if skipped else "passed",
@@ -96,12 +143,21 @@ def run_gate(state,fast=False,runner=None):
     written_at_iso=datetime.fromtimestamp(written_at,timezone.utc).isoformat().replace("+00:00","Z")
     end_to_end_skipped=any(c["name"]=="end_to_end" and c["status"]=="skipped" for c in commands)
     exit_code=0 if all(c["status"] in ("passed","skipped") for c in commands) else 1
+    suites=dict(existing_suites)
+    for row in commands:suites[row["name"]]=_suite_entry(row)
+    if exit_code!=0 or any(row.get("status")=="failed" for row in suites.values()):
+        overall_state="fail"
+    elif all(name in suites and suites[name].get("status")=="passed" for name in SUITE_NAMES):
+        overall_state="pass"
+    else:
+        overall_state="partial"
     report=dict(format=FORMAT,started_at=started_at,finished_at=finished_at,
                 written_at=written_at,written_at_iso=written_at_iso,fast=bool(fast),
+                state=overall_state,selected_suites=[c["name"] for c in commands],
                 end_to_end_skipped=end_to_end_skipped,
                 end_to_end_skip_reason="fast mode: strict local end-to-end test was skipped" if end_to_end_skipped else None,
                 total_seconds=round(time.monotonic()-started,3),exit_code=exit_code,
-                commands=commands,
+                commands=commands,suites=suites,
                 passed=sum(c["tests_passed"] for c in commands),
                 failed=sum(c["tests_failed"] for c in commands),
                 tests_run=sum(c["tests_run"] for c in commands),
@@ -115,8 +171,10 @@ def run_gate(state,fast=False,runner=None):
     return report
 
 def format_report(report):
-    label="PASS" if report["exit_code"]==0 else "FAIL"
-    lines=[f"QUALITY_GATE {label} passed={report['passed']} failed={report['failed']} "
+    if report["exit_code"]!=0:label="FAIL"
+    elif report.get("state")=="pass":label="PASS"
+    else:label="PARTIAL"
+    lines=[f"QUALITY_GATE {label} state={report.get('state')} passed={report['passed']} failed={report['failed']} "
            f"commands_passed={report['commands_passed']} commands_failed={report['commands_failed']} "
            f"skipped={report['commands_skipped']} total_seconds={report['total_seconds']} "
            f"exit_code={report['exit_code']}"]
@@ -133,8 +191,12 @@ def main(argv=None,runner=None):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state",type=Path,required=True,help="state directory for the JSON report")
     parser.add_argument("--fast",action="store_true",help="skip only the strict local end-to-end test")
+    parser.add_argument("--only",action="append",nargs="+",metavar="SUITE",
+                        help="run only selected suites: focused, targeted, wider, end_to_end; repeat --only or list several")
     args=parser.parse_args(argv)
-    report=run_gate(args.state,fast=args.fast,runner=runner)
+    try:select_suite_commands(args.only)
+    except ValueError as exc:parser.error(str(exc))
+    report=run_gate(args.state,fast=args.fast,runner=runner,only=args.only)
     print(format_report(report),flush=True)
     return report["exit_code"]
 

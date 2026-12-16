@@ -16,8 +16,8 @@ class FakeRunner:
             stdout=f"Ran {tests} tests in 0.1s\n\nOK\n",stderr="")
 
 class QualityGateTests(unittest.TestCase):
-    def run_gate(self,state,fast=False,runner=None):
-        argv=["--state",str(state)]+(["--fast"] if fast else [])
+    def run_gate(self,state,fast=False,runner=None,extra=()):
+        argv=["--state",str(state)]+(["--fast"] if fast else [])+list(extra)
         with contextlib.redirect_stdout(io.StringIO()) as out:
             rc=qg.main(argv,runner=runner)
         return rc,out.getvalue()
@@ -33,6 +33,10 @@ class QualityGateTests(unittest.TestCase):
             self.assertEqual(report_path.stat().st_mode&0o777,0o600)
             report=json.loads(report_path.read_text())
             self.assertEqual(report["format"],qg.FORMAT)
+            self.assertEqual(report["state"],"pass")
+            self.assertEqual(report["selected_suites"],["focused","targeted","wider","end_to_end"])
+            self.assertEqual(set(report["suites"]),{"focused","targeted","wider","end_to_end"})
+            self.assertTrue(all(row["status"]=="passed" for row in report["suites"].values()))
             for key in ("started_at","finished_at","written_at","written_at_iso","fast",
                         "end_to_end_skipped","end_to_end_skip_reason","total_seconds","exit_code",
                         "commands","passed","failed","tests_run","commands_passed","commands_failed",
@@ -121,5 +125,72 @@ class QualityGateTests(unittest.TestCase):
             self.assertIn("exit_code=1",out)
             self.assertIn("COMMAND targeted [FAILED] "+qg.suite_commands()[1]["command"]+" exit_code=1",out)
             self.assertIn("EXIT_CODE 1",out)
+
+    def test_single_suite_run_writes_partial_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state=Path(tmp)/"state"
+            runner=FakeRunner()
+            rc,out=self.run_gate(state,runner=runner,extra=["--only","focused"])
+            self.assertEqual(rc,0,out)
+            report=json.loads((state/"quality-report.json").read_text())
+            self.assertEqual(report["state"],"partial")
+            self.assertEqual(report["selected_suites"],["focused"])
+            self.assertEqual(set(report["suites"]),{"focused"})
+            entry=report["suites"]["focused"]
+            self.assertEqual(entry["status"],"passed")
+            self.assertEqual(entry["exit_code"],0)
+            self.assertEqual(entry["tests_run"],5)
+            self.assertEqual(entry["tests_passed"],5)
+            self.assertEqual(entry["tests_failed"],0)
+            self.assertEqual([row["name"] for row in report["commands"]],["focused"])
+            self.assertEqual(report["commands_passed"],1)
+            self.assertEqual(report["commands_failed"],0)
+            self.assertEqual(report["passed"],5)
+            self.assertEqual(report["tests_run"],5)
+            self.assertEqual(len(runner.calls),1)
+            self.assertIn("QUALITY_GATE PARTIAL",out)
+            self.assertIn("state=partial",out)
+            self.assertIn("COMMAND focused [PASSED]",out)
+            self.assertNotIn("COMMAND targeted",out)
+            self.assertIn("REPORT_WRITTEN ",out)
+            self.assertIn("EXIT_CODE 0",out)
+
+    def test_two_selected_suites_write_both_entries_and_update_same_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state=Path(tmp)/"state";runner=FakeRunner()
+            rc,out=self.run_gate(state,runner=runner,
+                                 extra=["--only","focused","--only","targeted"])
+            self.assertEqual(rc,0,out)
+            report=json.loads((state/"quality-report.json").read_text())
+            self.assertEqual(report["state"],"partial")
+            self.assertEqual(report["selected_suites"],["focused","targeted"])
+            self.assertEqual(set(report["suites"]),{"focused","targeted"})
+            self.assertTrue(all(row["status"]=="passed" for row in report["suites"].values()))
+            self.assertEqual([row["name"] for row in report["commands"]],["focused","targeted"])
+            self.assertEqual(len(runner.calls),2)
+            self.assertIn("QUALITY_GATE PARTIAL",out)
+
+            runner2=FakeRunner()
+            rc2,out2=self.run_gate(state,runner=runner2,extra=["--only","wider"])
+            self.assertEqual(rc2,0,out2)
+            report2=json.loads((state/"quality-report.json").read_text())
+            self.assertEqual(report2["report_path"],report["report_path"])
+            self.assertEqual(report2["state"],"partial")
+            self.assertEqual(report2["selected_suites"],["wider"])
+            self.assertEqual(set(report2["suites"]),{"focused","targeted","wider"})
+            self.assertEqual(report2["suites"]["focused"]["status"],"passed")
+            self.assertEqual(report2["suites"]["targeted"]["status"],"passed")
+            self.assertEqual(report2["suites"]["wider"]["status"],"passed")
+            self.assertEqual([row["name"] for row in report2["commands"]],["wider"])
+            self.assertIn("QUALITY_GATE PARTIAL",out2)
+
+            state2=Path(tmp)/"state2";runner3=FakeRunner()
+            rc3,out3=self.run_gate(state2,runner=runner3,
+                                   extra=["--only","targeted","focused"])
+            self.assertEqual(rc3,0,out3)
+            report3=json.loads((state2/"quality-report.json").read_text())
+            self.assertEqual(report3["selected_suites"],["focused","targeted"])
+            self.assertEqual(set(report3["suites"]),{"focused","targeted"})
+            self.assertEqual(report3["state"],"partial")
 
 if __name__=="__main__":unittest.main()

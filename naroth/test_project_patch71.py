@@ -914,8 +914,10 @@ class PatchTests(unittest.TestCase):
         receipt_path=self.root/'signed-receipt.json'
         p.save_review_receipt(self.root,r,receipt_path,key_path=key)
         bundle_path=self.root/'bundle.json';bundle_path.write_text(json.dumps(r))
-        reason='signing key permissions too open: other users can read or write the key file'
-        for mode in (0o644,0o602,0o640,0o620,0o660):
+        other_reason='signing key permissions too open: other users can read or write the key file'
+        group_reason='signing key permissions too open: group can read or write the key file'
+        for mode,reason in ((0o644,other_reason),(0o602,other_reason),
+                            (0o640,group_reason),(0o620,group_reason),(0o660,group_reason)):
             with self.subTest(mode=oct(mode)):
                 key.chmod(mode)
                 before=self.snapshot_tree(self.root)
@@ -946,6 +948,7 @@ class PatchTests(unittest.TestCase):
                 self.assertEqual(key.stat().st_mode & 0o777,mode)
                 self.assertEqual(key.read_bytes(),key_data)
         key.chmod(0o644)
+        reason=other_reason
         bad_receipt=self.root/'loose-key-receipt.json'
         with self.assertRaisesRegex(ValueError,reason):
             p.save_review_receipt(self.root,r,bad_receipt,key_path=key)
