@@ -1,8 +1,41 @@
-import argparse,json,shutil,tempfile,unittest
+import argparse,hashlib,json,shutil,subprocess,tempfile,unittest
 from pathlib import Path
 import selfdev_import97 as i
 import self_develop96 as d
+
+def local_fixture(root):
+    """Build a real small local evidence packet for discovery runs without CI args."""
+    source=root/"source";source.mkdir();artifact=root/"artifact";(artifact/"review97").mkdir(parents=True);state=artifact/"evolve97";(state/"runs").mkdir(parents=True)
+    def git(*args):return subprocess.check_output(["git","-C",str(source),*args],text=True).strip()
+    subprocess.run(["git","init","-q",str(source)],check=True)
+    git("config","user.name","Test");git("config","user.email","test@invalid")
+    (source/"README.txt").write_text("fixture\n");git("add","README.txt");git("commit","-q","-m","base");base=git("rev-parse","HEAD")
+    git("checkout","-q","-b","experimental");cursor=base;chain=[]
+    for index,target in enumerate(sorted(i.p.BY_ID)[:4]):
+        (source/"README.txt").write_text(f"fixture {index}\n");git("add","README.txt");git("commit","-q","-m",f"step {index}")
+        commit=git("rev-parse","HEAD");tree=git("rev-parse","HEAD^{tree}");experiment=hashlib.sha256(f"{target}:{index}".encode()).hexdigest()[:32]
+        patch=f"patch {index}\n".encode();bundle=f"bundle {index}\n".encode();evaluation={"step":index,"status":"passed"}
+        folder=state/"runs"/experiment;folder.mkdir();(folder/"changes.patch").write_bytes(patch);(folder/"candidate.bundle").write_bytes(bundle)
+        row=dict(id=experiment,target=target,baseline=cursor,candidate_commit=commit,candidate_tree=tree,patch_sha256=d.digest(patch),bundle_sha256=d.digest(bundle),backend="mutation",waypoint_checkpoint=index+1,evaluation=evaluation,status="verified_candidate")
+        d.atomic(folder/"report.json",row)
+        chain.append(dict(target=target,experiment=experiment,base=cursor,commit=commit,tree=tree,patch_sha256=row["patch_sha256"],bundle_sha256=row["bundle_sha256"],backend=row["backend"],evidence_sha256=d.digest(d.canonical(evaluation).encode()),waypoint_checkpoint=row["waypoint_checkpoint"]))
+        cursor=commit
+    git("checkout","-q","--detach",base)
+    d.atomic(state/"origin.json",{"commit":base});d.atomic(state/"summary.json",{"experimental_head":cursor,"all_probes_passed":True});(state/"waypoints.sqlite").write_bytes(b"")
+    audit={"regression":{"status":"passed"},"public":{"probe":{"status":"passed"}},"heldout":{"probe":{"status":"passed"}}}
+    bundle=b"integration bundle\n";(artifact/"review97"/"integration.bundle").write_bytes(bundle)
+    packet=dict(format="seth-cumulative-review-v1",original_commit=base,experimental_commit=cursor,integration_branch="review/evolution",tree=chain[-1]["tree"],chain=chain,trusted_digests=i.e.trusted_digests(),sandbox_image="sha256:"+"0"*64,audit=audit,integration_bundle_sha256=d.digest(bundle),rollback_commit=base,eligibility="review_only",production_authorized=False,installed=False,required=[],risk="Synthetic local fixture for discovery tests.")
+    d.atomic(artifact/"review97"/"review.json",packet)
+    digest=d.digest((artifact/"review97"/"review.json").read_bytes());d.atomic(artifact/"review97"/"review-digest.json",{"sha256":digest})
+    return artifact,source,digest
+
 class ImportTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        global ART,SOURCE,DIGEST
+        if "ART" not in globals():
+            cls._fixture=tempfile.TemporaryDirectory();cls.addClassCleanup(cls._fixture.cleanup)
+            ART,SOURCE,DIGEST=local_fixture(Path(cls._fixture.name))
     def setUp(self):
         tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
         self.root=Path(tmp.name);self.art=self.root/"artifact";shutil.copytree(ART,self.art)

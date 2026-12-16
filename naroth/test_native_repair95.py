@@ -4,7 +4,7 @@ import native_repair95 as m
 class Repair95Tests(unittest.TestCase):
     def test_groups(self):
         for i,g in enumerate(m.GROUPS):
-            p,b,t,s,v,h=m.fixture(random.Random(950+i),"test",2,g)
+            p,b,t,s,v,h=m.fixture(random.Random(950+i),"test",g,2)
             self.assertEqual(sum(x!=y for x,y in zip(b,t)),2)
             self.assertEqual(len({xy for xy,_ in s+v+h}),32)
             self.assertTrue(m.lower_verify(p.source(t),s+v+h))
@@ -24,7 +24,7 @@ class Repair95Tests(unittest.TestCase):
         self.assertTrue(m.lower_verify(src,[((3,4),14),((-3,1),-4)]))
         self.assertFalse(m.lower_verify(src,[((3,4),13)]))
     def test_neural_beam(self):
-        p,b,t,s,v,h=m.fixture(random.Random(4),"test",2,"helper")
+        p,b,t,s,v,h=m.fixture(random.Random(4),"test","helper",2)
         result,n=m.solve(m.Brain(),p,b,s,v,depth=1,beam=1)
         self.assertGreater(n,1)
         if result is not None:self.assertTrue(m.lower_verify(result,s+v))
