@@ -193,4 +193,62 @@ class QualityGateTests(unittest.TestCase):
             self.assertEqual(set(report3["suites"]),{"focused","targeted"})
             self.assertEqual(report3["state"],"partial")
 
+    def test_partial_run_marks_previous_suite_stale(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state=Path(tmp)/"state"
+            rc1,out1=self.run_gate(state,runner=FakeRunner(),extra=["--only","focused"])
+            self.assertEqual(rc1,0,out1)
+            report1=json.loads((state/"quality-report.json").read_text())
+            focused1=report1["suites"]["focused"]
+            self.assertFalse(focused1["stale"])
+            self.assertIsInstance(focused1["last_run_at"],int)
+            self.assertTrue(focused1["last_run_iso"].endswith("Z"))
+            self.assertEqual(report1["stale_suites"],[])
+
+            rc2,out2=self.run_gate(state,runner=FakeRunner(),extra=["--only","targeted"])
+            self.assertEqual(rc2,0,out2)
+            report2=json.loads((state/"quality-report.json").read_text())
+            self.assertEqual(report2["state"],"partial")
+            self.assertEqual(report2["selected_suites"],["targeted"])
+            self.assertEqual(set(report2["suites"]),{"focused","targeted"})
+            self.assertTrue(report2["suites"]["focused"]["stale"])
+            self.assertFalse(report2["suites"]["targeted"]["stale"])
+            self.assertEqual(report2["stale_suites"],["focused"])
+            self.assertEqual(report2["suites"]["focused"]["last_run_at"],
+                             focused1["last_run_at"])
+            self.assertEqual(report2["suites"]["focused"]["last_run_iso"],
+                             focused1["last_run_iso"])
+            self.assertTrue(report2["suites"]["focused"]["last_run_iso"].endswith("Z"))
+            self.assertTrue(report2["suites"]["targeted"]["last_run_iso"].endswith("Z"))
+            self.assertIn("COMMAND focused [STALE]",out2)
+            self.assertIn("stale=true",out2)
+            self.assertIn("last_run_at=",out2)
+            self.assertIn("last_run_iso=",out2)
+            self.assertIn("QUALITY_GATE PARTIAL",out2)
+
+    def test_full_run_clears_stale_marks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state=Path(tmp)/"state"
+            rc1,out1=self.run_gate(state,runner=FakeRunner(),extra=["--only","focused"])
+            self.assertEqual(rc1,0,out1)
+            rc2,out2=self.run_gate(state,runner=FakeRunner(),extra=["--only","targeted"])
+            self.assertEqual(rc2,0,out2)
+            before=json.loads((state/"quality-report.json").read_text())
+            self.assertEqual(before["stale_suites"],["focused"])
+            self.assertTrue(before["suites"]["focused"]["stale"])
+            rc3,out3=self.run_gate(state,runner=FakeRunner())
+            self.assertEqual(rc3,0,out3)
+            report=json.loads((state/"quality-report.json").read_text())
+            self.assertEqual(report["state"],"pass")
+            self.assertEqual(set(report["suites"]),{"focused","targeted","wider","end_to_end"})
+            self.assertEqual(report["stale_suites"],[])
+            for row in report["suites"].values():
+                self.assertFalse(row["stale"])
+                self.assertEqual(row["status"],"passed")
+                self.assertIsInstance(row["last_run_at"],int)
+                self.assertTrue(row["last_run_iso"].endswith("Z"))
+            self.assertIn("QUALITY_GATE PASS state=pass",out3)
+            self.assertNotIn("[STALE]",out3)
+            self.assertNotIn("stale=true",out3)
+
 if __name__=="__main__":unittest.main()

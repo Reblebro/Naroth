@@ -54,6 +54,9 @@ def select_suite_commands(only=None):
     if selected is None:return rows
     return [row for row in rows if row["name"] in selected]
 
+def _iso(ts):
+    return datetime.fromtimestamp(ts,timezone.utc).isoformat().replace("+00:00","Z")
+
 def _existing_suites(state):
     path=Path(state)/REPORT_NAME
     if path.is_symlink() or not path.is_file():return {}
@@ -61,15 +64,25 @@ def _existing_suites(state):
     except (OSError,ValueError,UnicodeDecodeError):return {}
     if type(old) is not dict or old.get("format")!=FORMAT or type(old.get("suites")) is not dict:
         return {}
+    fallback=old.get("finished_at")
+    if type(fallback) is not int:fallback=old.get("written_at")
+    if type(fallback) is not int:fallback=int(time.time())
     existing={}
     for name,row in old["suites"].items():
         if name in SUITE_NAMES and type(row) is dict and row.get("status") in ("passed","failed","skipped"):
-            existing[name]=row
+            entry=dict(row)
+            if type(entry.get("last_run_at")) is not int:entry["last_run_at"]=fallback
+            if type(entry.get("last_run_iso")) is not str:entry["last_run_iso"]=_iso(entry["last_run_at"])
+            if type(entry.get("stale")) is not bool:entry["stale"]=False
+            existing[name]=entry
     return existing
 
 def _suite_entry(row):
-    return {key:row[key] for key in ("name","status","exit_code","seconds","tests_run",
-                                     "tests_passed","tests_failed","command","modules","argv","output_tail")}
+    entry={key:row[key] for key in ("name","status","exit_code","seconds","tests_run",
+                                    "tests_passed","tests_failed","command","modules","argv","output_tail",
+                                    "last_run_at","last_run_iso")}
+    entry["stale"]=False
+    return entry
 
 def parse_unittest_counts(output,exit_code):
     ran=re.search(r"Ran (\d+) tests? in",output)
@@ -120,8 +133,10 @@ def run_gate(state,fast=False,runner=None,only=None):
         skipped=bool(fast and suite["name"]=="end_to_end")
         row=dict(name=suite["name"],modules=list(suite["modules"]),argv=list(suite["argv"]),
                  command=suite["command"],status="skipped" if skipped else "passed",
-                 exit_code=None,seconds=0.0,tests_run=0,tests_passed=0,tests_failed=0,output_tail="")
+                 exit_code=None,seconds=0.0,tests_run=0,tests_passed=0,tests_failed=0,output_tail="",
+                 last_run_at=None,last_run_iso=None)
         if skipped:
+            row["last_run_at"]=int(time.time());row["last_run_iso"]=_iso(row["last_run_at"])
             commands.append(row);continue
         t0=time.monotonic()
         try:
@@ -137,17 +152,23 @@ def run_gate(state,fast=False,runner=None,only=None):
         row.update(parse_unittest_counts(output,exit_code))
         if exit_code!=0:
             row["output_tail"]=output[-2000:]
+        row["last_run_at"]=int(time.time());row["last_run_iso"]=_iso(row["last_run_at"])
         commands.append(row)
     finished_at=int(time.time())
     written_at=int(time.time())
     written_at_iso=datetime.fromtimestamp(written_at,timezone.utc).isoformat().replace("+00:00","Z")
     end_to_end_skipped=any(c["name"]=="end_to_end" and c["status"]=="skipped" for c in commands)
     exit_code=0 if all(c["status"] in ("passed","skipped") for c in commands) else 1
+    run_names={c["name"] for c in commands}
     suites=dict(existing_suites)
+    for name,entry in suites.items():
+        if name not in run_names:entry["stale"]=True
     for row in commands:suites[row["name"]]=_suite_entry(row)
-    if exit_code!=0 or any(row.get("status")=="failed" for row in suites.values()):
+    stale_suites=[name for name in SUITE_NAMES if name in suites and suites[name].get("stale")]
+    if exit_code!=0 or any(c["status"]=="failed" for c in commands):
         overall_state="fail"
-    elif all(name in suites and suites[name].get("status")=="passed" for name in SUITE_NAMES):
+    elif all(name in suites and not suites[name].get("stale") and suites[name].get("status")=="passed"
+             for name in SUITE_NAMES):
         overall_state="pass"
     else:
         overall_state="partial"
@@ -157,7 +178,7 @@ def run_gate(state,fast=False,runner=None,only=None):
                 end_to_end_skipped=end_to_end_skipped,
                 end_to_end_skip_reason="fast mode: strict local end-to-end test was skipped" if end_to_end_skipped else None,
                 total_seconds=round(time.monotonic()-started,3),exit_code=exit_code,
-                commands=commands,suites=suites,
+                commands=commands,suites=suites,stale_suites=stale_suites,
                 passed=sum(c["tests_passed"] for c in commands),
                 failed=sum(c["tests_failed"] for c in commands),
                 tests_run=sum(c["tests_run"] for c in commands),
@@ -171,7 +192,7 @@ def run_gate(state,fast=False,runner=None,only=None):
     return report
 
 def format_report(report):
-    if report["exit_code"]!=0:label="FAIL"
+    if report["exit_code"]!=0 or report.get("state")=="fail":label="FAIL"
     elif report.get("state")=="pass":label="PASS"
     else:label="PARTIAL"
     lines=[f"QUALITY_GATE {label} state={report.get('state')} passed={report['passed']} failed={report['failed']} "
@@ -181,6 +202,10 @@ def format_report(report):
     for row in report["commands"]:
         suffix="" if row["status"]=="passed" or row["status"]=="skipped" else f" exit_code={row['exit_code']}"
         lines.append(f"COMMAND {row['name']} [{row['status'].upper()}] {row['command']}{suffix}")
+    for name in report.get("stale_suites",[]):
+        row=report["suites"][name]
+        lines.append(f"COMMAND {name} [STALE] stale=true previous_status={row.get('status')} "
+                     f"last_run_at={row.get('last_run_at')} last_run_iso={row.get('last_run_iso')}")
     if report["end_to_end_skipped"]:
         lines.append(f"END_TO_END_SKIPPED: {report['end_to_end_skip_reason']}")
     lines.append(f"REPORT_WRITTEN {report['report_path']} written_at={report['written_at_iso']}")
