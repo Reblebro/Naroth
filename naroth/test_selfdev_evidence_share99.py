@@ -1,4 +1,4 @@
-import contextlib,hashlib,http.client,io,json,tempfile,time,unittest
+import contextlib,hashlib,http.client,io,json,os,ssl,subprocess,tempfile,threading,time,unittest
 from pathlib import Path
 import ed25519_98 as ed25519
 import self_develop96 as d
@@ -41,6 +41,31 @@ class EvidenceShareTests(unittest.TestCase):
                                        key_path=self.private[key_name],require_signed=True)
         return state,first,second
 
+    def make_cert(self,name="server"):
+        cert=self.root/(name+".crt");key=self.root/(name+".key")
+        result=subprocess.run(
+            ["openssl","req","-x509","-newkey","ec","-pkeyopt",
+             "ec_paramgen_curve:prime256v1","-keyout",str(key),"-out",str(cert),
+             "-days","1","-nodes","-subj","/CN=127.0.0.1"],
+            capture_output=True,text=True)
+        self.assertEqual(result.returncode,0,result.stderr)
+        os.chmod(key,0o600)
+        fingerprint=share.certificate_public_key_fingerprint(cert.read_bytes())
+        pin_file=self.root/(name+"-pin.json")
+        pin_file.write_text(json.dumps(dict(format=share.PIN_FORMAT,
+                                           server_public_key_sha256=fingerprint)),encoding="utf-8")
+        return cert,key,fingerprint,pin_file
+
+    def extra_server(self,data_dir=None,tls_cert=None,tls_key=None,now=None):
+        server=share.ShareServer(
+            host="127.0.0.1",port=0,
+            allowed_public_keys=[self.public["alice"],self.public["bob"]],
+            data_dir=data_dir or self.root/"extra-data",timestamp_window=60,
+            tls_cert=tls_cert,tls_key=tls_key,now=now)
+        server.start()
+        self.addCleanup(server.stop)
+        return server
+
     def raw_request(self,method,path,body=b"",headers=None):
         connection=http.client.HTTPConnection("127.0.0.1",self.server.port,timeout=5)
         try:
@@ -51,8 +76,8 @@ class EvidenceShareTests(unittest.TestCase):
         finally:
             connection.close()
 
-    def audit_entries(self,event=None,decision=None,key_id=None,reason=None):
-        entries=share.read_audit_entries(self.server.audit_path)
+    def audit_entries_at(self,path,event=None,decision=None,key_id=None,reason=None):
+        entries=share.read_audit_entries(path)
         result=[]
         for entry in entries:
             if event is not None and entry.get("event")!=event:continue
@@ -61,6 +86,9 @@ class EvidenceShareTests(unittest.TestCase):
             if reason is not None and entry.get("reason")!=reason:continue
             result.append(entry)
         return result
+
+    def audit_entries(self,event=None,decision=None,key_id=None,reason=None):
+        return self.audit_entries_at(self.server.audit_path,event,decision,key_id,reason)
 
     def test_signed_publish_and_fetch_and_client_verifies_peer_chain(self):
         state_a,_,_=self.make_chain("state-a","1"*32,"3"*32,"alice")
@@ -101,6 +129,9 @@ class EvidenceShareTests(unittest.TestCase):
         accepted_fetch=self.audit_entries(event="fetch",decision="accepted",
                                           key_id=self.key_id["alice"],reason="accepted_fetch")
         self.assertTrue(any(x.get("target_key_id")==self.key_id["bob"] for x in accepted_fetch))
+        for entry in share.read_audit_entries(self.server.audit_path):
+            self.assertIs(entry.get("tls"),False)
+            self.assertEqual(entry.get("tls_pin"),"not_applicable")
 
     def test_unsigned_request_is_refused_and_audited(self):
         status,data=self.raw_request("POST","/publish",b"unsigned-bundle")
@@ -183,5 +214,211 @@ class EvidenceShareTests(unittest.TestCase):
                               allowed_public_keys=[self.public["alice"]],
                               data_dir=refused_dir,allow_non_loopback=False)
         self.assertFalse(refused_dir.exists())
+        tls_refused_dir=self.root/"refused-tls-data"
+        with self.assertRaisesRegex(ValueError,"TLS"):
+            share.ShareServer(host="0.0.0.0",port=0,
+                              allowed_public_keys=[self.public["alice"]],
+                              data_dir=tls_refused_dir,allow_non_loopback=True)
+        self.assertFalse(tls_refused_dir.exists())
+        odd_tls_dir=self.root/"odd-tls-data"
+        with self.assertRaisesRegex(ValueError,"both certificate and key"):
+            share.ShareServer(host="127.0.0.1",port=0,
+                              allowed_public_keys=[self.public["alice"]],
+                              data_dir=odd_tls_dir,tls_cert=self.root/"missing.crt")
+        self.assertFalse(odd_tls_dir.exists())
+
+    def test_tls_publish_and_fetch_pass_with_pinned_fingerprint(self):
+        cert,key,fingerprint,pin_file=self.make_cert()
+        server=self.extra_server(data_dir=self.root/"tls-data",tls_cert=cert,tls_key=key)
+        self.assertTrue(server.tls_active)
+        self.assertEqual(server.url,"https://127.0.0.1:"+str(server.port))
+        info=share._server_info(server)
+        self.assertTrue(info["tls"])
+        self.assertEqual(info["server_public_key_sha256"],fingerprint)
+        published=share.publish_bundle(server.url,self.private["alice"],b"tls-chain-bundle",
+                                       pin_file=pin_file)
+        self.assertEqual(published["status"],"accepted")
+        fetched=share.fetch_bundle(server.url,self.private["bob"],self.key_id["alice"],
+                                   pin_file=pin_file)
+        self.assertEqual(fetched,b"tls-chain-bundle")
+        state_a,_,_=self.make_chain("tls-state-a","5"*32,"6"*32,"alice")
+        state_b,_,_=self.make_chain("tls-state-b","7"*32,"8"*32,"bob")
+        bob_bundle=share.export_local_bundle(state_b,self.private["bob"])
+        share.publish_bundle(server.url,self.private["bob"],bob_bundle["bundle"],pin_file=pin_file)
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc=share.main(["client","--state",str(state_a),"--key",str(self.private["alice"]),
+                           "--peer-url",server.url,"--peer-key-id",self.key_id["bob"],
+                           "--peer-public-key",str(self.public["bob"]),
+                           "--pin-file",str(pin_file)])
+        self.assertEqual(rc,0,out.getvalue())
+        result=json.loads(out.getvalue().strip().split(" ",1)[1])
+        self.assertTrue(result["peer_verified"])
+        self.assertEqual(result["peer_chain_status"],"valid")
+        entries=share.read_audit_entries(server.audit_path)
+        accepted=[entry for entry in entries if entry["decision"]=="accepted"]
+        self.assertGreaterEqual(len(accepted),4)
+        self.assertTrue(all(entry["tls"] is True and entry["tls_pin"]=="matched"
+                            for entry in accepted))
+        connection=http.client.HTTPSConnection(
+            "127.0.0.1",server.port,timeout=5,context=ssl._create_unverified_context())
+        try:
+            connection.request("GET","/bundle/"+self.key_id["alice"])
+            response=connection.getresponse();data=response.read();status=response.status
+        finally:
+            connection.close()
+        self.assertEqual(status,401)
+        self.assertEqual(json.loads(data)["reason"],"unsigned_request")
+        refused=share.read_audit_entries(server.audit_path)[-1]
+        self.assertEqual(refused["decision"],"refused")
+        self.assertEqual(refused["reason"],"unsigned_request")
+        self.assertIs(refused["tls"],True)
+        self.assertEqual(refused["tls_pin"],"unreported")
+
+    def test_tls_pin_mismatch_is_refused_before_request(self):
+        cert,key,fingerprint,pin_file=self.make_cert("server")
+        other_cert,other_key,other_fingerprint,other_pin=self.make_cert("other")
+        self.assertNotEqual(fingerprint,other_fingerprint)
+        server=self.extra_server(data_dir=self.root/"tls-mismatch-data",tls_cert=cert,tls_key=key)
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.publish_bundle(server.url,self.private["alice"],b"must-not-arrive",
+                                 pin_file=other_pin)
+        self.assertEqual(caught.exception.reason,"tls_pin_mismatch")
+        with self.assertRaises(share.ShareClientError) as caught_fetch:
+            share.fetch_bundle(server.url,self.private["alice"],self.key_id["bob"],
+                               pin_file=other_pin)
+        self.assertEqual(caught_fetch.exception.reason,"tls_pin_mismatch")
+        self.assertEqual(share.read_audit_entries(server.audit_path),[])
+        self.assertFalse((server.bundle_dir/(self.key_id["alice"]+".bundle")).exists())
+        published=share.publish_bundle(server.url,self.private["alice"],b"pinned-ok",
+                                       pin_file=pin_file)
+        self.assertEqual(published["status"],"accepted")
+        accepted=share.read_audit_entries(server.audit_path)[-1]
+        self.assertIs(accepted["tls"],True)
+        self.assertEqual(accepted["tls_pin"],"matched")
+        with self.assertRaisesRegex(ValueError,"pin config"):
+            share.publish_bundle(server.url,self.private["alice"],b"no-pin")
+
+    def test_replay_store_survives_restart(self):
+        fixed=int(time.time());data_dir=self.root/"restart-data"
+        nonce="restartnonce0123456789"
+        server1=share.ShareServer(
+            host="127.0.0.1",port=0,
+            allowed_public_keys=[self.public["alice"],self.public["bob"]],
+            data_dir=data_dir,timestamp_window=60,now=lambda:fixed)
+        server1.start()
+        try:
+            first=share.publish_bundle(server1.url,self.private["alice"],b"restart-one",
+                                       nonce=nonce,timestamp=fixed)
+            self.assertEqual(first["status"],"accepted")
+        finally:
+            server1.stop()
+        stored=json.loads((data_dir/share.REPLAY_NAME).read_text(encoding="utf-8"))
+        token=self.key_id["alice"]+":"+nonce
+        self.assertIn(token,stored["entries"])
+        self.assertEqual(stored["entries"][token]["timestamp"],fixed)
+        server2=share.ShareServer(
+            host="127.0.0.1",port=0,
+            allowed_public_keys=[self.public["alice"],self.public["bob"]],
+            data_dir=data_dir,timestamp_window=60,now=lambda:fixed)
+        server2.start();self.addCleanup(server2.stop)
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.publish_bundle(server2.url,self.private["alice"],b"restart-two",
+                                 nonce=nonce,timestamp=fixed)
+        error=caught.exception
+        self.assertEqual(error.status,409)
+        self.assertEqual(error.reason,"replayed_nonce")
+        refused=self.audit_entries_at(server2.audit_path,event="publish",decision="refused",
+                                      key_id=self.key_id["alice"],reason="replayed_nonce")
+        self.assertTrue(refused)
+        self.assertIs(refused[-1]["tls"],False)
+        self.assertEqual(refused[-1]["tls_pin"],"not_applicable")
+        fetched=share.fetch_bundle(server2.url,self.private["bob"],self.key_id["alice"],timestamp=fixed)
+        self.assertEqual(fetched,b"restart-one")
+
+    def test_two_servers_sharing_state_refuse_same_nonce(self):
+        fixed=int(time.time());data_dir=self.root/"shared-lock-data"
+        nonce="sharednonce0123456789"
+        first=self.extra_server(data_dir=data_dir,now=lambda:fixed)
+        second=self.extra_server(data_dir=data_dir,now=lambda:fixed)
+        published=share.publish_bundle(first.url,self.private["alice"],b"shared-one",
+                                       nonce=nonce,timestamp=fixed)
+        self.assertEqual(published["status"],"accepted")
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.publish_bundle(second.url,self.private["alice"],b"shared-two",
+                                 nonce=nonce,timestamp=fixed)
+        error=caught.exception
+        self.assertEqual(error.status,409)
+        self.assertEqual(error.reason,"replayed_nonce")
+        refused=self.audit_entries_at(second.audit_path,decision="refused",reason="replayed_nonce")
+        self.assertTrue(refused)
+        fetched=share.fetch_bundle(first.url,self.private["bob"],self.key_id["alice"],timestamp=fixed)
+        self.assertEqual(fetched,b"shared-one")
+
+    def test_replay_store_prunes_expired_entries_on_start(self):
+        fixed=int(time.time());data_dir=self.root/"prune-data"
+        nonce="prunenonce0123456789"
+        server1=share.ShareServer(
+            host="127.0.0.1",port=0,
+            allowed_public_keys=[self.public["alice"],self.public["bob"]],
+            data_dir=data_dir,timestamp_window=60,now=lambda:fixed)
+        server1.start()
+        try:
+            share.publish_bundle(server1.url,self.private["alice"],b"prune-one",
+                                 nonce=nonce,timestamp=fixed)
+        finally:
+            server1.stop()
+        stored=json.loads((data_dir/share.REPLAY_NAME).read_text(encoding="utf-8"))
+        self.assertIn(self.key_id["alice"]+":"+nonce,stored["entries"])
+        later=fixed+3600
+        self.extra_server(data_dir=data_dir,now=lambda:later)
+        stored=json.loads((data_dir/share.REPLAY_NAME).read_text(encoding="utf-8"))
+        self.assertEqual(stored["entries"],{})
+
+    def test_client_retry_succeeds_once_peer_publishes(self):
+        state_a,_,_=self.make_chain("retry-a","9"*32,"a"*32,"alice")
+        state_b,_,_=self.make_chain("retry-b","b"*32,"c"*32,"bob")
+        bob_bundle=share.export_local_bundle(state_b,self.private["bob"])
+        alice_bundle=self.server.bundle_dir/(self.key_id["alice"]+".bundle")
+        errors=[]
+        def publish_peer():
+            try:
+                deadline=time.monotonic()+3
+                while not alice_bundle.exists() and time.monotonic()<deadline:
+                    time.sleep(0.01)
+                time.sleep(0.15)
+                share.publish_bundle(self.url,self.private["bob"],bob_bundle["bundle"])
+            except Exception as exc:
+                errors.append(exc)
+        worker=threading.Thread(target=publish_peer,daemon=True)
+        worker.start()
+        out=io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                rc=share.main(["client","--state",str(state_a),"--key",str(self.private["alice"]),
+                               "--peer-url",self.url,"--peer-key-id",self.key_id["bob"],
+                               "--peer-public-key",str(self.public["bob"]),
+                               "--retry-attempts","10","--retry-delay","0.05",
+                               "--retry-timeout","2"])
+        finally:
+            worker.join(timeout=5)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(errors,[])
+        self.assertEqual(rc,0,out.getvalue())
+        result=json.loads(out.getvalue().strip().split(" ",1)[1])
+        self.assertTrue(result["peer_verified"])
+        self.assertEqual(result["peer_chain_status"],"valid")
+        self.assertGreater(result["fetch_attempts"],1)
+
+    def test_client_retry_fails_clearly_when_peer_never_publishes(self):
+        state_a,_,_=self.make_chain("retry-fail","d"*32,"e"*32,"alice")
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.exchange_with_peer(state_a,self.private["alice"],self.url,
+                                     self.key_id["bob"],self.public["bob"],
+                                     retry_attempts=3,retry_delay=0.02,retry_timeout=0.05)
+        error=caught.exception
+        self.assertEqual(error.status,404)
+        self.assertIn("peer bundle not published after",error.reason)
+        self.assertIn("bundle_not_found",error.reason)
 
 if __name__=="__main__":unittest.main()
