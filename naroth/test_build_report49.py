@@ -70,6 +70,11 @@ class BuildReportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/'fifo'; os.mkfifo(p)
             with self.assertRaises(ValueError): b.read_log(p)
+    def test_symlink_log_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d); secret=p/'outside.log'; secret.write_bytes(FIXTURE); link=p/'selected.log'; link.symlink_to(secret)
+            with self.assertRaises(ValueError): b.read_log(link)
+            self.assertEqual(secret.read_bytes(),FIXTURE)
     def test_input_not_overwritten(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d); log=p/'scale-build.json'; log.write_text('test')

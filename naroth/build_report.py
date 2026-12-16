@@ -22,7 +22,10 @@ RELATIVE = re.compile(r'(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.(?:c|cc|cpp|cxx|h|
 
 
 def read_log(path):
-    with os.fdopen(os.open(Path(path).expanduser(), os.O_RDONLY | os.O_NONBLOCK), 'rb') as f:
+    p = Path(path).expanduser()
+    if stat.S_ISLNK(os.lstat(p).st_mode):
+        raise ValueError('build log must not be a symbolic link')
+    with os.fdopen(os.open(p, os.O_RDONLY | os.O_NONBLOCK | getattr(os, 'O_NOFOLLOW', 0)), 'rb') as f:
         if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
             raise ValueError('build log must be a regular file')
         raw = f.read(MAX_BYTES + 1)
