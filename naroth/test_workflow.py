@@ -62,4 +62,7 @@ class WorkflowTests(unittest.TestCase):
         wid=workflow.create(self.db,'!Scale',self.root,'Investigate witnessPose');r=workflow.step(self.db,wid);links=r['report']['goal_source_links'];self.assertEqual([x['path'] for x in links],['render.cpp']);self.assertIn(links[0]['revision'],topics.read_knowledge(self.db,r['knowledge'])['evidence'])
     def test_migration_existing_v04(self):
         old=self.base/'old.db';topics.create(old,'!Scale');topics.register(old,'!Scale',self.root);old_cp=topics.checkpoint(old,'!Scale','Old','Continue');wid=workflow.create(old,'!Scale',self.root,'Review');new=workflow.step(old,wid);self.assertEqual(topics.read_checkpoint(old,new['checkpoint'])['parent'],old_cp);self.assertTrue(topics.verify(old)['ok'])
+    def test_partial_conflict_markers_not_flagged(self):
+        (self.root/'partial.cpp').write_text('<<<<<<< HEAD\nint a;\n>>>>>>> branch\n')
+        r=self.run_step();self.assertEqual(r['report']['findings'],[])
 if __name__=='__main__':unittest.main()

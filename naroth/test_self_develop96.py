@@ -26,4 +26,8 @@ class LoopTests(unittest.TestCase):
         self.assertNotIn("test_hardware_refactor.py",d.ALLOWED)
         self.assertEqual(d.EDITABLE,{"hardware.py"})
         self.assertNotIn("memory_unknown",d.AGENT_SUITES)
+    def test_state_containing_source_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state=Path(tmp)/"state";source=state/"repo";source.mkdir(parents=True)
+            with self.assertRaises(ValueError):d.safe_state(source,state)
 if __name__=="__main__":unittest.main()

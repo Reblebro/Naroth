@@ -52,5 +52,10 @@ class Topics(unittest.TestCase):
         finally:srv.shutdown();srv.server_close();th.join()
     def test_existing_store_migration(self):
         db=self.base/'legacy.sqlite';w.index(db,self.a);r=w.search(db,self.a,'witnessPose')[0]['revision'];t.create(db,'!Scale');t.register(db,'!Scale',self.a);self.assertEqual(t.show(db,'!Scale')['files'][0]['revision'],r);self.assertEqual(t.stats(db)['canonical_blobs'],1)
+    def test_checkpoint_parent_order_validated(self):
+        first=t.checkpoint(self.db,'!Scale','First','Read');second=t.checkpoint(self.db,'!Scale','Second','Read')
+        self.assertTrue(t.verify(self.db)['ok'])
+        with t.dbopen(self.db,True) as db:db.execute('UPDATE topic_checkpoints SET parent=? WHERE id=?',(second,first))
+        result=t.verify(self.db);self.assertFalse(result['ok']);self.assertIn([first,'invalid parent',second],result['checkpoint_errors'])
 
 if __name__=='__main__':unittest.main()
