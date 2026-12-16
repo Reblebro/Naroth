@@ -341,12 +341,13 @@ def receipt_status(root,bundle,receipt_path):
         reason=str(exc)
         state='missing' if reason=='review receipt missing' else 'malformed'
         return dict(status=state,exists=exists if state=='malformed' else False,well_formed=False,
-                    verdict=None,receipt_reason=None,reason=reason,patch_sha256=None,
+                    verdict=None,receipt_reason=None,authorized_action=None,reason=reason,patch_sha256=None,
                     current_patch_sha256=None,patch_matches=False,reviewed_files={},file_matches={},
                     source_matches=False,scope=RECEIPT_STATUS_SCOPE,live_edits=0)
     reviewed=dict(receipt['reviewed_files'])
     result=dict(status='stale',exists=True,well_formed=True,verdict=receipt['verdict'],
-                receipt_reason=receipt['reason'],reason=None,patch_sha256=receipt['patch_sha256'],
+                receipt_reason=receipt['reason'],authorized_action=None,reason=None,
+                patch_sha256=receipt['patch_sha256'],
                 current_patch_sha256=None,patch_matches=False,reviewed_files=reviewed,
                 file_matches={rel:dict(reviewed_sha256=digest,current_sha256=None,matches=False)
                               for rel,digest in sorted(reviewed.items())},
@@ -365,20 +366,23 @@ def receipt_status(root,bundle,receipt_path):
                                         matches=reviewed.get(rel)==current.get(rel))
                                 for rel in sorted(set(reviewed)|set(current))}
         result['source_matches']=reviewed==current
-    if receipt['verdict']!='apply_ready':
-        result['reason']='refusing external apply: receipt verdict '+receipt['verdict']
+    verdict=receipt['verdict']
+    prefix='refusing rollback: ' if verdict=='rollback_ready' else 'refusing external apply: '
+    if verdict not in ('apply_ready','rollback_ready'):
+        result['reason']=prefix+'receipt verdict '+verdict
     elif bundle_error:
-        result['reason']='refusing external apply: invalid bundle or source'
+        result['reason']=prefix+'invalid bundle or source'
     elif not result['patch_matches']:
-        result['reason']='refusing external apply: stale receipt patch digest'
+        result['reason']=prefix+'stale receipt patch digest'
     elif not result['source_matches']:
-        result['reason']='refusing external apply: stale receipt file hashes'
+        result['reason']=prefix+'stale receipt file hashes'
     else:
         state=review(root,bundle)
-        if state['status']!='apply_ready':
-            result['reason']='refusing external apply: '+state['status']
+        if state['status']!=verdict:
+            result['reason']=prefix+state['status']
         else:
             result['status']='valid'
+            result['authorized_action']=verdict
     return result
 
 JOURNAL_FORMAT='seth-patch-journal-v1'
