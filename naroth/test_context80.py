@@ -1,6 +1,6 @@
 import random,re,unittest
 import native
-from context80 import KINDS,problem,datasets,context_batch
+from context80 import KINDS,problem,datasets,context_batch,short,rank
 
 class Context(unittest.TestCase):
     def test_oracle_and_context_bound(self):
@@ -29,4 +29,15 @@ class Context(unittest.TestCase):
         _,_,x=datasets()
         for _,p,_ in x:
             self.assertTrue(all(100<=int(n)<=199 for n in re.findall(r"\d+",p)))
+    def test_short_and_rank_reduce_metrics(self):
+        old={"levels":{},"trace":8,"total":10,"code":7,"syntax":8,"chat":9,"smoke":4,"extra":1}
+        r={"old":old,"context":{"groups":{"recall":{"correct":2,"total":2}},"correct":2,"total":2,"examples":[]},"fresh_chat":7}
+        reduced=short(r)
+        self.assertNotIn("examples",reduced["context"])
+        self.assertEqual(reduced["context"],{"groups":{"recall":{"correct":2,"total":2}},"correct":2,"total":2})
+        self.assertEqual(reduced["fresh_chat"],7)
+        self.assertNotIn("extra",reduced["old"])
+        base={"old":dict(old,trace=9,code=6)}
+        self.assertEqual(rank(r,base),(True,True,2,8,7))
+        self.assertFalse(rank(r,{"old":dict(old,code=8)})[0])
 if __name__=="__main__":unittest.main()

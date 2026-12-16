@@ -3,6 +3,8 @@ import json
 import tempfile
 from pathlib import Path
 from project_review import assess
+from unittest.mock import patch
+import activity_monitor as activity
 import collaboration_mailbox as mailbox
 import collaboration_room as room
 
@@ -60,6 +62,18 @@ class ReviewTests(unittest.TestCase):
             (folder/'mailbox-receipt.json').symlink_to(real/'mailbox-receipt.json')
             with self.assertRaises(OSError):
                 room.load_receipt(folder)
+    def test_activity_rows_reads_local_history_without_creating(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home=Path(tmp)/'home';home.mkdir()
+            state=home/'.local/state/seth-activity';state.mkdir(parents=True)
+            db=state/'history.sqlite';folder=Path(tmp)/'reports';folder.mkdir()
+            with patch.dict('os.environ',{'HOME':str(home)}):
+                self.assertEqual(room.activity_rows(),[])
+                self.assertFalse(db.exists())
+                activity.collect(folder,db,1800)
+                rows=room.activity_rows()
+                self.assertEqual(len(rows),1)
+                self.assertIn('Report evidence only.',rows[0])
     def test_html_and_pause(self):
         rows = [{'observed': 1, 'messages': [['Seth / diagnostic review', '<script>bad</script>']]}]*2
         out = room.render(rows,'ok',live=False).decode()

@@ -55,4 +55,17 @@ class LoopTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             state=Path(tmp)/"state";source=state/"repo";source.mkdir(parents=True)
             with self.assertRaises(ValueError):d.safe_state(source,state)
+    def test_checks_digest_tracks_python_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            checks=Path(tmp)
+            (checks/"a.py").write_text("one\n")
+            (checks/"b.py").write_text("two\n")
+            (checks/"ignore.txt").write_text("ignored\n")
+            first=d.checks_digest(checks)
+            self.assertEqual(len(first),64)
+            (checks/"ignore.txt").write_text("still ignored\n")
+            self.assertEqual(first,d.checks_digest(checks))
+            (checks/"b.py").write_text("changed\n")
+            second=d.checks_digest(checks)
+            self.assertNotEqual(first,second)
 if __name__=="__main__":unittest.main()
