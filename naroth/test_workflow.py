@@ -91,4 +91,20 @@ class WorkflowTests(unittest.TestCase):
         revision=json.loads(out.getvalue())
         self.assertEqual(revision['path'],'main.py')
         self.assertEqual(revision['body'],'def f(x):\n    return x + 1\n')
+    def test_workflow_cli_commands(self):
+        cli_db=self.base/'workflow-cli.sqlite'
+        def run(*args):
+            out=io.StringIO()
+            with patch.object(sys,'argv',['workflow.py','--db',str(cli_db),*args]),redirect_stdout(out):
+                workflow.main()
+            return json.loads(out.getvalue())
+        created=run('workflow-new','!Scale',str(self.root),'Review CLI')
+        self.assertEqual(created['status'],'checkpointed')
+        wid=created['workflow']
+        self.assertEqual(run('workflow-step',str(wid))['status'],'unchanged')
+        shown=run('workflow-show',str(wid))
+        self.assertEqual(shown['workflow']['goal'],'Review CLI')
+        self.assertEqual(shown['latest']['id'],created['event'])
+        self.assertEqual([r['id'] for r in run('workflow-list')],[wid])
+        self.assertEqual(run('workflow-watch',str(wid),'--interval','5','--cycles','1')['status'],'unchanged')
 if __name__=='__main__':unittest.main()

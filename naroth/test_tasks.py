@@ -1,5 +1,7 @@
-import tempfile,unittest
+import io,json,sys,tempfile,unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 import waypoints,task_memory as t,focus
 
 class TaskTests(unittest.TestCase):
@@ -17,4 +19,20 @@ class TaskTests(unittest.TestCase):
         a=t.save(self.db,self.idx,self.t,'x','y');self.assertEqual(t.list_tasks(self.db)[0]['latest_checkpoint'],a)
     def test_masked_reference(self):
         p=self.base/'dataset';p.write_text('{"text":"def learn_x(a): return a + 1\\ndef learn_x(b):\\n    return b + 1\\n"}\n');x,y=focus.records(p)[0];prefix='def learn_x(a): return a + 1\ndef learn_x(b):\n    return ';self.assertEqual(y[:len(prefix)],[-100]*len(prefix));self.assertEqual(y[len(prefix)],ord('b'));self.assertEqual(len(x),len(y))
+    def test_cli_commands(self):
+        cli=self.base/'tasks-cli.db'
+        def run(*args):
+            out=io.StringIO()
+            with patch.object(sys,'argv',['task_memory.py','--db',str(cli),'--index-db',str(self.idx),*args]),redirect_stdout(out):
+                t.main()
+            return json.loads(out.getvalue())
+        tid=run('task-new',str(self.root),'CLI Task','Track render')['task']
+        cid=run('task-save',str(tid),'CLI summary','CLI next','--revision',str(self.rev))['checkpoint']
+        shown=run('task-show',str(tid),'--limit','5')
+        self.assertEqual(shown['task']['title'],'CLI Task')
+        self.assertEqual(shown['checkpoints'][0]['id'],cid)
+        self.assertEqual(shown['checkpoints'][0]['evidence'][0]['indexed_status'],'same_content')
+        listed=run('task-list')
+        self.assertEqual(listed[0]['id'],tid)
+        self.assertEqual(listed[0]['latest_checkpoint'],cid)
 if __name__=='__main__':unittest.main()
