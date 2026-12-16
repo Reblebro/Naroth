@@ -3,6 +3,7 @@ from pathlib import Path
 import ed25519_98 as ed25519
 import self_develop96 as d
 import selfdev_evidence97 as e
+import project_patch71 as patch
 import selfdev_evidence_share99 as share
 
 class EvidenceShareTests(unittest.TestCase):
@@ -78,6 +79,9 @@ class EvidenceShareTests(unittest.TestCase):
         return server
 
     def raw_request(self,method,path,body=b"",headers=None):
+        return self.request_with_headers(method,path,body,headers)
+
+    def request_with_headers(self,method,path,body=b"",headers=None):
         connection=http.client.HTTPConnection("127.0.0.1",self.server.port,timeout=5)
         try:
             connection.request(method,path,body=body if body else None,headers=headers or {})
@@ -291,6 +295,45 @@ class EvidenceShareTests(unittest.TestCase):
         self.assertEqual(refused["reason"],"unsigned_request")
         self.assertIs(refused["tls"],True)
         self.assertEqual(refused["tls_pin"],"unreported")
+
+    def test_tls_new_routes_use_pinned_signing(self):
+        cert,key,fingerprint,pin_file=self.make_cert("route-tls")
+        other_cert,other_key,other_fingerprint,other_pin=self.make_cert("route-other")
+        server=self.extra_server(data_dir=self.root/"route-tls-data",tls_cert=cert,tls_key=key)
+        alice=self.key_id["alice"];bob=self.key_id["bob"]
+        bundles=[self.make_bundle(f"tls-route-{index}",f"{0x100+index:032x}",
+                                  f"{0x200+index:032x}","alice") for index in (1,2,3)]
+        for bundle in bundles:
+            share.publish_bundle(server.url,self.private["alice"],bundle,pin_file=pin_file)
+        listed=share.list_bundles(server.url,self.private["bob"],page_size=1,pin_file=pin_file)
+        self.assertEqual(listed["route"],"list")
+        self.assertEqual(listed["count"],1)
+        self.assertTrue(listed["has_more"])
+        deleted=share.delete_bundle_version(server.url,self.private["alice"],alice,1,
+                                            pin_file=pin_file)
+        self.assertEqual(deleted["route"],"delete_version")
+        self.assertEqual(deleted["deleted_version"],1)
+        pruned=share.prune_bundles(server.url,self.private["alice"],key_id=alice,keep=1,
+                                   now=1000,pin_file=pin_file)
+        self.assertEqual(pruned["route"],"prune")
+        self.assertEqual(pruned["removed_versions"],[2])
+        self.assertEqual(pruned["kept_versions"],[3])
+        bob_bundle=self.make_bundle("tls-route-bob",f"{0x301:032x}",f"{0x401:032x}","bob")
+        legacy=server.bundle_dir/(bob+".bundle")
+        legacy.write_bytes(bob_bundle);os.chmod(legacy,0o600)
+        migrated=share.migrate_bundles(server.url,self.private["alice"],pin_file=pin_file)
+        self.assertEqual(migrated["route"],"migrate")
+        self.assertEqual(migrated["keys"],[bob])
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.list_bundles(server.url,self.private["bob"],page_size=1,pin_file=other_pin)
+        self.assertEqual(caught.exception.reason,"tls_pin_mismatch")
+        entries=share.read_audit_entries(server.audit_path)
+        for event in ("list","delete_version","prune","migrate"):
+            accepted=[entry for entry in entries
+                      if entry.get("event")==event and entry.get("decision")=="accepted"]
+            self.assertTrue(accepted,event)
+            self.assertTrue(all(entry["tls"] is True and entry["tls_pin"]=="matched"
+                                for entry in accepted),event)
 
     def test_tls_pin_mismatch_is_refused_before_request(self):
         cert,key,fingerprint,pin_file=self.make_cert("server")
@@ -592,6 +635,196 @@ class EvidenceShareTests(unittest.TestCase):
         self.assertEqual(result["peer_chain_status"],"valid")
         self.assertEqual(result["peer_bundle_sha256"],share.sha256_hex(bob_bundle2))
 
+    def test_route_single_version_delete_keeps_other_versions(self):
+        alice=self.key_id["alice"]
+        bundles=[self.make_bundle(f"route-delete-{index}",f"{index:032x}",f"{index+10:032x}","alice")
+                 for index in (1,2,3)]
+        for bundle in bundles:
+            share.publish_bundle(self.url,self.private["alice"],bundle)
+        deleted=share.delete_bundle_version(self.url,self.private["alice"],alice,2)
+        self.assertEqual(deleted["status"],"deleted")
+        self.assertEqual(deleted["route"],"delete_version")
+        self.assertEqual(deleted["deleted_versions"],1)
+        self.assertEqual(deleted["deleted_version"],2)
+        self.assertEqual(deleted["evidence"],
+                         dict(operation="delete_version",key_id=alice,version=2,deleted_versions=1))
+        self.assertEqual([entry["version"] for entry in self.stored_versions(alice)],[1,3])
+        self.assertEqual(share.fetch_bundle(self.url,self.private["bob"],alice,version=1),bundles[0])
+        self.assertEqual(share.fetch_bundle(self.url,self.private["bob"],alice,version=3),bundles[2])
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.fetch_bundle(self.url,self.private["bob"],alice,version=2)
+        self.assertEqual(caught.exception.status,404)
+        self.assertEqual(caught.exception.reason,"version_not_found")
+        accepted=self.audit_entries(event="delete_version",decision="accepted",
+                                    key_id=alice,reason="accepted_delete_version")
+        self.assertTrue(accepted)
+        self.assertEqual(accepted[-1]["version"],2)
+        self.assertEqual(accepted[-1]["evidence"]["operation"],"delete_version")
+        self.assertEqual(accepted[-1]["evidence"]["version"],2)
+        with self.assertRaises(share.ShareClientError) as forbidden:
+            share.delete_bundle_version(self.url,self.private["bob"],alice,1)
+        self.assertEqual(forbidden.exception.status,403)
+        self.assertEqual(forbidden.exception.reason,"delete_forbidden")
+        self.assertEqual([entry["version"] for entry in self.stored_versions(alice)],[1,3])
+
+    def test_route_prune_keeps_newest_and_refuses_referenced(self):
+        alice=self.key_id["alice"]
+        bundles=[self.make_bundle(f"route-prune-{index}",f"{index+20:032x}",
+                                  f"{index+30:032x}","alice") for index in (1,2,3)]
+        for bundle in bundles:
+            share.publish_bundle(self.url,self.private["alice"],bundle)
+        pruned=share.prune_bundles(self.url,self.private["alice"],key_id=alice,keep=1,now=1000)
+        self.assertEqual(pruned["status"],"pruned")
+        self.assertEqual(pruned["route"],"prune")
+        self.assertEqual(pruned["removed_versions"],[1,2])
+        self.assertEqual(pruned["kept_versions"],[3])
+        self.assertEqual(pruned["removed_count"],2)
+        self.assertEqual(pruned["kept_count"],1)
+        self.assertEqual(pruned["evidence"]["operation"],"prune")
+        self.assertEqual(pruned["evidence"]["removed_versions"],[1,2])
+        self.assertEqual([entry["version"] for entry in self.stored_versions(alice)],[3])
+        self.assertEqual(share.fetch_bundle(self.url,self.private["bob"],alice),bundles[2])
+        accepted=self.audit_entries(event="prune",decision="accepted",
+                                    key_id=alice,reason="accepted_prune")
+        self.assertTrue(accepted)
+        self.assertEqual(accepted[-1]["evidence"]["removed_versions"],[1,2])
+        bundle4=self.make_bundle("route-prune-4",f"{24:032x}",f"{34:032x}","alice")
+        share.publish_bundle(self.url,self.private["alice"],bundle4)
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.prune_bundles(self.url,self.private["alice"],key_id=alice,keep=1,
+                                referenced=[3],now=2000)
+        error=caught.exception
+        self.assertEqual(error.status,409)
+        self.assertEqual(error.reason,"prune_referenced_version")
+        self.assertIn("referenced",error.response.get("detail",""))
+        self.assertEqual([entry["version"] for entry in self.stored_versions(alice)],[3,4])
+        refused=self.audit_entries(event="prune",decision="refused",
+                                   key_id=alice,reason="prune_referenced_version")
+        self.assertTrue(refused)
+        self.assertIn("referenced",refused[-1].get("detail",""))
+        self.assertEqual(refused[-1]["evidence"]["operation"],"prune")
+        self.assertEqual(refused[-1]["evidence"]["reason"],"prune_referenced_version")
+
+    def test_route_prune_refuses_half_migrated_store(self):
+        half_key="f"*64
+        key_dir=self.server.bundle_dir/half_key
+        key_dir.mkdir(mode=0o700)
+        partial=key_dir/"v000001.bundle"
+        partial.write_bytes(b"partial-version-without-index")
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.prune_bundles(self.url,self.private["alice"],key_id=half_key,keep=1)
+        error=caught.exception
+        self.assertEqual(error.status,409)
+        self.assertEqual(error.reason,"half_migrated_store")
+        self.assertIn("half-migrated",error.response.get("detail",""))
+        self.assertEqual(partial.read_bytes(),b"partial-version-without-index")
+        self.assertFalse((key_dir/share.INDEX_NAME).exists())
+        refused=self.audit_entries(event="prune",decision="refused",
+                                   key_id=self.key_id["alice"],reason="half_migrated_store")
+        self.assertTrue(refused)
+        self.assertIn("half-migrated",refused[-1].get("detail",""))
+
+    def test_route_migrate_keeps_bytes_and_refuses_half_done(self):
+        alice=self.key_id["alice"]
+        bundle=self.make_bundle("route-migrate",f"{41:032x}",f"{42:032x}","alice")
+        legacy=self.server.bundle_dir/(alice+".bundle")
+        legacy.write_bytes(bundle);os.chmod(legacy,0o600)
+        migrated=share.migrate_bundles(self.url,self.private["bob"])
+        self.assertEqual(migrated["status"],"migrated")
+        self.assertEqual(migrated["route"],"migrate")
+        self.assertEqual(migrated["migrated_count"],1)
+        self.assertEqual(migrated["keys"],[alice])
+        self.assertEqual(migrated["legacy_remaining"],[])
+        self.assertEqual(migrated["evidence"]["operation"],"migrate")
+        self.assertEqual(migrated["evidence"]["migrated"][0]["bundle_sha256"],share.sha256_hex(bundle))
+        self.assertFalse(legacy.exists())
+        fetched=share.fetch_bundle(self.url,self.private["bob"],alice)
+        self.assertEqual(fetched,bundle)
+        checked=share.verify_bundle_for_key(fetched,alice,ed25519.public_from_seed(b"A"*32))
+        self.assertEqual(checked["verified"]["signature_status"],"valid")
+        self.assertEqual(checked["verified"]["signature_algorithm"],"ed25519")
+        accepted=self.audit_entries(event="migrate",decision="accepted",
+                                    key_id=self.key_id["bob"],reason="accepted_migrate")
+        self.assertTrue(accepted)
+        self.assertEqual(accepted[-1]["evidence"]["keys"],[alice])
+        legacy.write_bytes(bundle);os.chmod(legacy,0o600)
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.migrate_bundles(self.url,self.private["alice"])
+        error=caught.exception
+        self.assertEqual(error.status,409)
+        self.assertEqual(error.reason,"half_migrated_store")
+        self.assertIn("half-migrated",error.response.get("detail",""))
+        self.assertEqual(legacy.read_bytes(),bundle)
+        self.assertEqual([entry["version"] for entry in self.stored_versions(alice)],[1])
+        refused=self.audit_entries(event="migrate",decision="refused",
+                                   key_id=alice,reason="half_migrated_store")
+        self.assertTrue(refused)
+        self.assertIn("half-migrated",refused[-1].get("detail",""))
+
+    def test_route_list_paginates_and_refuses_wrong_cursor(self):
+        alice=self.key_id["alice"]
+        bundles=[self.make_bundle(f"route-list-{index}",f"{index+50:032x}",
+                                  f"{index+60:032x}","alice") for index in (1,2,3)]
+        for bundle in bundles:
+            share.publish_bundle(self.url,self.private["alice"],bundle)
+        first=share.list_bundles(self.url,self.private["bob"],page_size=2)
+        self.assertEqual(first["status"],"listed")
+        self.assertEqual(first["page_size"],2)
+        self.assertEqual(first["count"],2)
+        self.assertTrue(first["has_more"])
+        self.assertIsInstance(first["next_cursor"],str)
+        self.assertEqual([entry["version"] for entry in first["entries"]],[1,2])
+        bundle4=self.make_bundle("route-list-4",f"{54:032x}",f"{64:032x}","alice")
+        share.publish_bundle(self.url,self.private["alice"],bundle4)
+        second=share.list_bundles(self.url,self.private["bob"],
+                                  page_size=2,cursor=first["next_cursor"])
+        self.assertEqual([entry["version"] for entry in second["entries"]],[3])
+        self.assertEqual(second["count"],1)
+        self.assertFalse(second["has_more"])
+        self.assertIsNone(second["next_cursor"])
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.list_bundles(self.url,self.private["bob"],cursor="not-a-cursor")
+        error=caught.exception
+        self.assertEqual(error.status,400)
+        self.assertEqual(error.reason,"invalid_cursor")
+        self.assertIn("cursor",error.response.get("detail",""))
+        refused=self.audit_entries(event="list",decision="refused",
+                                   key_id=self.key_id["bob"],reason="invalid_cursor")
+        self.assertTrue(refused)
+
+    def test_every_route_refuses_unsigned_and_replayed_request(self):
+        alice=self.key_id["alice"]
+        for index in (1,2):
+            bundle=self.make_bundle(f"route-replay-{index}",f"{index+70:032x}",
+                                    f"{index+80:032x}","alice")
+            share.publish_bundle(self.url,self.private["alice"],bundle)
+        material=share.load_signing_material(self.private["alice"])
+        routes=[
+            ("DELETE","/bundle/"+alice+"?version=1",b"","delete_version"),
+            ("POST","/prune",share.canonical({"format":share.PRUNE_REQUEST_FORMAT,
+                                                 "key_id":alice,"keep":1}).encode("utf-8"),"prune"),
+            ("GET","/list?page_size=1",b"","list"),
+            ("POST","/migrate",share.canonical({"format":share.MIGRATE_REQUEST_FORMAT}).encode("utf-8"),"migrate"),
+        ]
+        timestamp=int(time.time())
+        for index,(method,path,body,event) in enumerate(routes):
+            status,data=self.raw_request(method,path,body=body)
+            self.assertEqual(status,401,(event,status,data))
+            self.assertEqual(json.loads(data)["reason"],"unsigned_request")
+            headers=share.signed_request_headers(material,method,path,body,
+                                                 nonce=f"route-replay-{event}-{index:04d}",
+                                                 timestamp=timestamp)
+            first_status,first_data=self.request_with_headers(method,path,body,headers)
+            self.assertEqual(first_status,200,(event,first_status,first_data))
+            replay_status,replay_data=self.request_with_headers(method,path,body,headers)
+            self.assertEqual(replay_status,409,(event,replay_status,replay_data))
+            self.assertEqual(json.loads(replay_data)["reason"],"replayed_nonce")
+            unsigned_audit=self.audit_entries(event=event,decision="refused",reason="unsigned_request")
+            replay_audit=self.audit_entries(event=event,decision="refused",reason="replayed_nonce")
+            self.assertTrue(unsigned_audit,event)
+            self.assertTrue(replay_audit,event)
+            self.assertEqual(replay_audit[-1]["nonce"],f"route-replay-{event}-{index:04d}")
+
 class BundleStoreCapabilityTests(unittest.TestCase):
     def setUp(self):
         tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
@@ -767,5 +1000,129 @@ class BundleStoreCapabilityTests(unittest.TestCase):
         self.assertEqual(checked["verified"]["key_id"],key_id)
         self.assertEqual(self.publish(key_id,b"next-bundle",10)["version"],2)
         self.assertEqual(self.store.migrate_legacy()["migrated_count"],0)
+
+class BundleStoreRouteCapabilityTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.server_state=self.root/"server-state";self.server_state.mkdir(mode=0o700)
+        self.client_state=self.root/"client-state";self.client_state.mkdir(mode=0o700)
+        self.policy_root=self.root/"strict-repo";self.policy_root.mkdir(mode=0o700)
+        patch.policy_path(self.policy_root).write_text(
+            json.dumps({"format":patch.POLICY_FORMAT,"require_signed":True},sort_keys=True)+"\n")
+        self.assertTrue(patch.resolve_signing_policy(self.policy_root).get("require_signed"))
+        self.private=self.root/"review.key"
+        seed=b"A"*32
+        ed25519.write_private_key(self.private,seed)
+        os.chmod(self.private,0o600)
+        public=ed25519.public_from_seed(seed)
+        self.public=ed25519.write_public_key_beside(self.private,public)
+        self.key_id=hashlib.sha256(public).hexdigest()
+        self.server=share.ShareServer(host="127.0.0.1",port=0,
+                                      allowed_public_keys=[self.public],
+                                      data_dir=self.server_state,timestamp_window=60)
+        self.server.start();self.addCleanup(self.server.stop)
+        self.url=self.server.url
+
+    def make_bundle(self,label):
+        digest=hashlib.sha256(label.encode()).hexdigest()
+        state=self.client_state/label;state.mkdir(mode=0o700)
+        report=dict(id=digest[:32],baseline="a"*40,candidate_commit="b"*40,
+                    status="verified_candidate",finished_at=2_000_000_000)
+        e.write_bundle(state,report,key_path=self.private,require_signed=True)
+        return share.export_local_bundle(state,self.private)["bundle"]
+
+    def test_network_delete_one_version_keeps_rest(self):
+        bundles=[self.make_bundle(f"net-delete-{index}") for index in (1,2,3)]
+        for bundle in bundles:
+            share.publish_bundle(self.url,self.private,bundle)
+        deleted=share.delete_bundle_version(self.url,self.private,self.key_id,2)
+        self.assertEqual(deleted["status"],"deleted")
+        self.assertEqual(deleted["route"],"delete_version")
+        self.assertEqual(deleted["deleted_version"],2)
+        self.assertEqual(deleted["evidence"]["operation"],"delete_version")
+        listed=share.list_bundles(self.url,self.private)
+        self.assertEqual([entry["version"] for entry in listed["entries"]],[1,3])
+        self.assertEqual(share.fetch_bundle(self.url,self.private,self.key_id,version=1),bundles[0])
+        self.assertEqual(share.fetch_bundle(self.url,self.private,self.key_id,version=3),bundles[2])
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.fetch_bundle(self.url,self.private,self.key_id,version=2)
+        self.assertEqual(caught.exception.status,404)
+        self.assertEqual(caught.exception.reason,"version_not_found")
+        accepted=[entry for entry in share.read_audit_entries(self.server.audit_path)
+                  if entry.get("event")=="delete_version" and entry.get("decision")=="accepted"]
+        self.assertTrue(accepted)
+        self.assertEqual(accepted[-1]["evidence"]["version"],2)
+
+    def test_network_prune_keeps_newest_and_refuses_referenced(self):
+        bundles=[self.make_bundle(f"net-prune-{index}") for index in (1,2,3)]
+        for bundle in bundles:
+            share.publish_bundle(self.url,self.private,bundle)
+        pruned=share.prune_bundles(self.url,self.private,key_id=self.key_id,keep=1,now=1000)
+        self.assertEqual(pruned["status"],"pruned")
+        self.assertEqual(pruned["removed_versions"],[1,2])
+        self.assertEqual(pruned["kept_versions"],[3])
+        self.assertEqual(pruned["evidence"]["operation"],"prune")
+        self.assertEqual(share.fetch_bundle(self.url,self.private,self.key_id),bundles[2])
+        share.publish_bundle(self.url,self.private,self.make_bundle("net-prune-4"))
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.prune_bundles(self.url,self.private,key_id=self.key_id,keep=1,
+                                referenced=[3],now=2000)
+        self.assertEqual(caught.exception.status,409)
+        self.assertEqual(caught.exception.reason,"prune_referenced_version")
+        self.assertIn("referenced",caught.exception.response.get("detail",""))
+        listed=share.list_bundles(self.url,self.private)
+        self.assertEqual([entry["version"] for entry in listed["entries"]],[3,4])
+        refused=[entry for entry in share.read_audit_entries(self.server.audit_path)
+                 if entry.get("event")=="prune" and entry.get("decision")=="refused"]
+        self.assertTrue(refused)
+        self.assertEqual(refused[-1]["reason"],"prune_referenced_version")
+
+    def test_network_paging_cursor_and_walk(self):
+        bundles=[self.make_bundle(f"net-list-{index}") for index in (1,2,3)]
+        for bundle in bundles:
+            share.publish_bundle(self.url,self.private,bundle)
+        first=share.list_bundles(self.url,self.private,page_size=2)
+        self.assertEqual([entry["version"] for entry in first["entries"]],[1,2])
+        self.assertTrue(first["has_more"])
+        self.assertIsInstance(first["next_cursor"],str)
+        share.publish_bundle(self.url,self.private,self.make_bundle("net-list-4"))
+        second=share.list_bundles(self.url,self.private,page_size=2,cursor=first["next_cursor"])
+        self.assertEqual([entry["version"] for entry in second["entries"]],[3])
+        self.assertFalse(second["has_more"])
+        self.assertIsNone(second["next_cursor"])
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.list_bundles(self.url,self.private,cursor="wrong-cursor")
+        self.assertEqual(caught.exception.status,400)
+        self.assertEqual(caught.exception.reason,"invalid_cursor")
+        refused=[entry for entry in share.read_audit_entries(self.server.audit_path)
+                 if entry.get("event")=="list" and entry.get("reason")=="invalid_cursor"]
+        self.assertTrue(refused)
+
+    def test_network_migrate_keeps_bytes_and_refuses_half_done(self):
+        bundle=self.make_bundle("net-migrate")
+        legacy=self.server.bundle_dir/(self.key_id+".bundle")
+        legacy.write_bytes(bundle);os.chmod(legacy,0o600)
+        migrated=share.migrate_bundles(self.url,self.private)
+        self.assertEqual(migrated["status"],"migrated")
+        self.assertEqual(migrated["migrated_count"],1)
+        self.assertEqual(migrated["keys"],[self.key_id])
+        self.assertEqual(migrated["evidence"]["operation"],"migrate")
+        self.assertFalse(legacy.exists())
+        fetched=share.fetch_bundle(self.url,self.private,self.key_id)
+        self.assertEqual(fetched,bundle)
+        checked=share.verify_bundle_for_key(fetched,self.key_id,ed25519.public_from_seed(b"A"*32))
+        self.assertEqual(checked["verified"]["signature_status"],"valid")
+        legacy.write_bytes(bundle);os.chmod(legacy,0o600)
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.migrate_bundles(self.url,self.private)
+        self.assertEqual(caught.exception.status,409)
+        self.assertEqual(caught.exception.reason,"half_migrated_store")
+        self.assertIn("half-migrated",caught.exception.response.get("detail",""))
+        self.assertEqual(legacy.read_bytes(),bundle)
+        refused=[entry for entry in share.read_audit_entries(self.server.audit_path)
+                 if entry.get("event")=="migrate" and entry.get("decision")=="refused"]
+        self.assertTrue(refused)
+        self.assertEqual(refused[-1]["reason"],"half_migrated_store")
 
 if __name__=="__main__":unittest.main()

@@ -17,7 +17,7 @@ import argparse,base64,binascii,contextlib,fcntl,hashlib,http.client,io,ipaddres
 import tempfile,threading,time,zipfile
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qsl,urlsplit
+from urllib.parse import parse_qsl,urlsplit,urlencode
 import ed25519_98 as ed25519
 import project_patch71 as patch
 import selfdev_evidence97 as e
@@ -35,6 +35,8 @@ HISTORY_FORMAT="seth-evidence-share-history-v1"
 CURSOR_FORMAT="seth-evidence-share-cursor-v1"
 PRUNE_FORMAT="seth-evidence-share-prune-v1"
 MIGRATION_FORMAT="seth-evidence-share-migration-v1"
+PRUNE_REQUEST_FORMAT="seth-evidence-share-prune-request-v1"
+MIGRATE_REQUEST_FORMAT="seth-evidence-share-migrate-request-v1"
 DEFAULT_PAGE_SIZE=100
 MAX_PAGE_SIZE=1000
 AUDIT_NAME="audit.jsonl"
@@ -80,6 +82,18 @@ class _Refused(Exception):
         self.status=status
         self.reason=reason
         self.detail=detail
+
+def _decode_json_object(body,reason,limit=65536):
+    if type(body) is not bytes or not body:
+        raise _Refused(400,reason,detail="request body must be a JSON object")
+    if len(body)>limit:
+        raise _Refused(413,"request_too_large",detail="request body exceeds limit")
+    try:data=json.loads(body.decode("utf-8"))
+    except (ValueError,UnicodeDecodeError) as exc:
+        raise _Refused(400,reason,detail="malformed JSON request body") from exc
+    if type(data) is not dict:
+        raise _Refused(400,reason,detail="request body must be a JSON object")
+    return data
 
 def canonical(value):
     return json.dumps(value,sort_keys=True,ensure_ascii=True,allow_nan=False,separators=(",",":"))
@@ -471,11 +485,27 @@ def fetch_bundle(base_url,key_or_material,target_key_id,nonce=None,timestamp=Non
     return fetch_bundle_record(base_url,key_or_material,target_key_id,nonce,timestamp,
                                timeout,pin_file,version)["bundle"]
 
-def list_bundles(base_url,key_or_material,nonce=None,timestamp=None,timeout=10.0,pin_file=None):
+def list_bundles(base_url,key_or_material,nonce=None,timestamp=None,timeout=10.0,pin_file=None,
+                 page_size=None,cursor=None,key_id=None):
+    params=[]
+    if key_id is not None:
+        if type(key_id) is not str or not KEY_ID_RE.fullmatch(key_id):
+            raise ValueError("invalid key id")
+        params.append(("key_id",key_id))
+    if page_size is not None:
+        if (type(page_size) is not int or isinstance(page_size,bool)
+            or not 1<=page_size<=MAX_PAGE_SIZE):
+            raise ValueError("invalid page size")
+        params.append(("page_size",str(page_size)))
+    if cursor is not None:
+        if type(cursor) is not str or not cursor:
+            raise ValueError("invalid cursor")
+        params.append(("cursor",cursor))
+    path="/list"+("?"+urlencode(params) if params else "")
     scheme,_,_=_base_url_parts(base_url)
     tls_pin="matched" if scheme=="https" else None
-    headers=signed_request_headers(key_or_material,"GET","/list",b"",nonce,timestamp,tls_pin=tls_pin)
-    status,response_headers,data=_http_request(base_url,"GET","/list",headers,b"",timeout,pin_file=pin_file)
+    headers=signed_request_headers(key_or_material,"GET",path,b"",nonce,timestamp,tls_pin=tls_pin)
+    status,response_headers,data=_http_request(base_url,"GET",path,headers,b"",timeout,pin_file=pin_file)
     if status!=200:
         _refused_response(status,data)
     try:payload=json.loads(data)
@@ -487,10 +517,15 @@ def list_bundles(base_url,key_or_material,nonce=None,timestamp=None,timeout=10.0
     return payload
 
 def delete_bundle(base_url,key_or_material,target_key_id,nonce=None,timestamp=None,
-                  timeout=10.0,pin_file=None):
-    if type(target_key_id) is not str or not KEY_ID_RE.fullmatch(target_key_id):
-        raise ValueError("invalid target key id")
-    path="/bundle/"+target_key_id
+                  timeout=10.0,pin_file=None,version=None):
+    if version is not None:
+        if type(version) is not int or isinstance(version,bool) or version<1:
+            raise ValueError("invalid bundle version")
+        path=_bundle_path(target_key_id,version)
+    else:
+        if type(target_key_id) is not str or not KEY_ID_RE.fullmatch(target_key_id):
+            raise ValueError("invalid target key id")
+        path="/bundle/"+target_key_id
     scheme,_,_=_base_url_parts(base_url)
     tls_pin="matched" if scheme=="https" else None
     headers=signed_request_headers(key_or_material,"DELETE",path,b"",nonce,timestamp,tls_pin=tls_pin)
@@ -502,6 +537,56 @@ def delete_bundle(base_url,key_or_material,target_key_id,nonce=None,timestamp=No
         raise ShareClientError("malformed server response",status=status) from exc
     if type(payload) is not dict or payload.get("ok") is not True:
         raise ShareClientError("delete refused",status=status,response=payload if isinstance(payload,dict) else None)
+    return payload
+
+def delete_bundle_version(base_url,key_or_material,target_key_id,version,nonce=None,timestamp=None,
+                         timeout=10.0,pin_file=None):
+    if type(version) is not int or isinstance(version,bool) or version<1:
+        raise ValueError("invalid bundle version")
+    return delete_bundle(base_url,key_or_material,target_key_id,nonce=nonce,timestamp=timestamp,
+                         timeout=timeout,pin_file=pin_file,version=version)
+
+def _post_json_request(base_url,key_or_material,path,payload,nonce=None,timestamp=None,
+                       timeout=10.0,pin_file=None):
+    if type(path) is not str or not path.startswith("/") or "?" in path:
+        raise ValueError("invalid request path")
+    body=canonical(payload).encode("utf-8")
+    scheme,_,_=_base_url_parts(base_url)
+    tls_pin="matched" if scheme=="https" else None
+    headers=signed_request_headers(key_or_material,"POST",path,body,nonce,timestamp,tls_pin=tls_pin)
+    headers["Content-Type"]="application/json"
+    status,response_headers,data=_http_request(base_url,"POST",path,headers,body,timeout,pin_file=pin_file)
+    if status!=200:
+        _refused_response(status,data)
+    try:response=json.loads(data)
+    except (ValueError,UnicodeDecodeError) as exc:
+        raise ShareClientError("malformed server response",status=status) from exc
+    if type(response) is not dict or response.get("ok") is not True:
+        raise ShareClientError("request refused",status=status,response=response if isinstance(response,dict) else None)
+    return response
+
+def prune_bundles(base_url,key_or_material,key_id=None,keep=None,older_than=None,referenced=None,
+                  now=None,nonce=None,timestamp=None,timeout=10.0,pin_file=None,
+                  max_versions=None,max_age_seconds=None,protected_versions=None):
+    if keep is None and max_versions is not None:keep=max_versions
+    if older_than is None and max_age_seconds is not None:older_than=max_age_seconds
+    if referenced is None and protected_versions is not None:referenced=protected_versions
+    fields={"format":PRUNE_REQUEST_FORMAT}
+    for name,value in (("key_id",key_id),("keep",keep),("older_than",older_than),
+                       ("referenced",referenced),("now",now)):
+        if value is not None:fields[name]=value
+    payload=_post_json_request(base_url,key_or_material,"/prune",fields,nonce=nonce,
+                               timestamp=timestamp,timeout=timeout,pin_file=pin_file)
+    if payload.get("status")!="pruned":
+        raise ShareClientError("prune refused",status=200,response=payload)
+    return payload
+
+def migrate_bundles(base_url,key_or_material,nonce=None,timestamp=None,timeout=10.0,pin_file=None):
+    payload=_post_json_request(base_url,key_or_material,"/migrate",
+                               {"format":MIGRATE_REQUEST_FORMAT},nonce=nonce,
+                               timestamp=timestamp,timeout=timeout,pin_file=pin_file)
+    if payload.get("status")!="migrated":
+        raise ShareClientError("migration refused",status=200,response=payload)
     return payload
 
 def export_local_bundle(state,key_path):
@@ -1322,7 +1407,7 @@ def _handler_class():
             except OSError:pass
         def _dispatch(self,method):
             share=self.server.share
-            event="request";target_key_id=None;fetch_version=None
+            event="request";target_key_id=None;fetch_version=None;delete_version=None;list_opts=None
             key_id_header=self.headers.get(HEADER_KEY_ID)
             audit_key_id=key_id_header if isinstance(key_id_header,str) and 0<len(key_id_header)<=128 else None
             nonce_header=self.headers.get(HEADER_NONCE)
@@ -1347,10 +1432,38 @@ def _handler_class():
                     event="publish"
                     if query:
                         raise _Refused(404,"route_not_found")
+                elif method=="POST" and path=="/prune":
+                    event="prune"
+                    if query:
+                        raise _Refused(404,"route_not_found")
+                elif method=="POST" and path=="/migrate":
+                    event="migrate"
+                    if query:
+                        raise _Refused(404,"route_not_found")
                 elif method=="GET" and path=="/list":
                     event="list"
                     if query:
-                        raise _Refused(404,"route_not_found")
+                        pairs=parse_qsl(query,keep_blank_values=True)
+                        opts={}
+                        for key,value in pairs:
+                            if key not in ("key_id","page_size","cursor") or key in opts:
+                                raise _Refused(400,"malformed_list_query",
+                                               detail="invalid or duplicate query key: "+key)
+                            opts[key]=value
+                        if "key_id" in opts and not KEY_ID_RE.fullmatch(opts["key_id"]):
+                            raise _Refused(400,"malformed_key_id")
+                        if "page_size" in opts:
+                            if not re.fullmatch(r"[1-9][0-9]*",opts["page_size"]):
+                                raise _Refused(400,"malformed_page_size",
+                                               detail="page_size must be a positive integer")
+                            if int(opts["page_size"])>MAX_PAGE_SIZE:
+                                raise _Refused(400,"malformed_page_size",
+                                               detail="page_size exceeds maximum")
+                        if "cursor" in opts and not opts["cursor"]:
+                            raise _Refused(400,"invalid_cursor",detail="invalid cursor")
+                        list_opts=dict(key_id=opts.get("key_id"),
+                                       page_size=int(opts["page_size"]) if "page_size" in opts else None,
+                                       cursor=opts.get("cursor"))
                 elif method=="GET" and path.startswith("/bundle/"):
                     event="fetch"
                     target=path[len("/bundle/"):]
@@ -1364,13 +1477,18 @@ def _handler_class():
                             raise _Refused(400,"malformed_version")
                         fetch_version=int(pairs[0][1])
                 elif method=="DELETE" and path.startswith("/bundle/"):
-                    event="delete"
                     target=path[len("/bundle/"):]
                     if not KEY_ID_RE.fullmatch(target):
                         raise _Refused(404,"route_not_found")
                     target_key_id=target
                     if query:
-                        raise _Refused(400,"malformed_query")
+                        pairs=parse_qsl(query,keep_blank_values=True)
+                        if (len(pairs)!=1 or pairs[0][0]!="version"
+                            or not re.fullmatch(r"[1-9][0-9]*",pairs[0][1])):
+                            raise _Refused(400,"malformed_version")
+                        event="delete_version";delete_version=int(pairs[0][1])
+                    else:
+                        event="delete"
                 else:
                     raise _Refused(404,"route_not_found")
                 key_id=self.headers.get(HEADER_KEY_ID)
@@ -1423,7 +1541,10 @@ def _handler_class():
                 if method!="POST" and body:
                     raise _Refused(400,"unexpected_body")
                 if method=="POST" and not body:
-                    raise _Refused(400,"empty_bundle")
+                    if event=="publish":
+                        raise _Refused(400,"empty_bundle")
+                    raise _Refused(400,"malformed_"+event+"_request",
+                                   detail="request body must be a non-empty JSON object")
                 payload=request_signature_payload(method,request_path,key_id,nonce,timestamp,body,tls_pin=signing_tls_pin)
                 try:
                     valid=ed25519.verify(public,payload,bytes.fromhex(signature))
@@ -1462,31 +1583,173 @@ def _handler_class():
                                           HEADER_VERSION:str(meta["version"]),
                                           HEADER_ALGORITHM:meta["signature_algorithm"]})
                 elif event=="list":
-                    entries=share.list_stored_bundles()
-                    share.audit(event="list",decision="accepted",key_id=key_id,
-                                reason="accepted_list",nonce=nonce,
-                                tls=is_tls,tls_pin=audit_tls_pin)
-                    self._json(200,dict(format=RESPONSE_FORMAT,ok=True,status="listed",
-                                        route="list",key_id=key_id,entries=entries,count=len(entries)))
-                else:
+                    if list_opts is None:
+                        entries=share.list_stored_bundles()
+                        share.audit(event="list",decision="accepted",key_id=key_id,
+                                    reason="accepted_list",nonce=nonce,
+                                    tls=is_tls,tls_pin=audit_tls_pin)
+                        self._json(200,dict(format=RESPONSE_FORMAT,ok=True,status="listed",
+                                            route="list",key_id=key_id,entries=entries,count=len(entries)))
+                    else:
+                        try:
+                            page=share.list_bundle_page(key_id=list_opts["key_id"],
+                                                        page_size=list_opts["page_size"],
+                                                        cursor=list_opts["cursor"])
+                        except _Refused:
+                            raise
+                        except ValueError as exc:
+                            detail=str(exc)
+                            if "cursor" in detail.lower():
+                                raise _Refused(400,"invalid_cursor",detail=detail) from exc
+                            if "half-migrated" in detail:
+                                raise _Refused(409,"half_migrated_store",detail=detail) from exc
+                            raise _Refused(400,"malformed_list_query",detail=detail) from exc
+                        share.audit(event="list",decision="accepted",key_id=key_id,
+                                    reason="accepted_list",nonce=nonce,
+                                    tls=is_tls,tls_pin=audit_tls_pin,
+                                    detail="page_size="+str(page["page_size"])+
+                                           " has_more="+str(page["has_more"]))
+                        self._json(200,dict(format=RESPONSE_FORMAT,ok=True,status="listed",
+                                            route="list",key_id=key_id,entries=page["entries"],
+                                            count=page["count"],page_size=page["page_size"],
+                                            has_more=page["has_more"],next_cursor=page["next_cursor"]))
+                elif event=="delete":
                     if key_id!=target_key_id:
                         raise _Refused(403,"delete_forbidden")
-                    deleted=share.delete_bundles(key_id)
+                    try:deleted=share.delete_bundles(key_id)
+                    except _Refused:
+                        raise
+                    except ValueError as exc:
+                        if "half-migrated" in str(exc):
+                            raise _Refused(409,"half_migrated_store",detail=str(exc)) from exc
+                        raise
                     if deleted==0:
                         raise _Refused(404,"bundle_not_found")
+                    evidence=dict(operation="delete",key_id=key_id,
+                                  target_key_id=target_key_id,deleted_versions=deleted)
                     share.audit(event="delete",decision="accepted",key_id=key_id,
                                 reason="accepted_delete",target_key_id=target_key_id,nonce=nonce,
-                                tls=is_tls,tls_pin=audit_tls_pin)
+                                tls=is_tls,tls_pin=audit_tls_pin,evidence=evidence)
                     self._json(200,dict(format=RESPONSE_FORMAT,ok=True,status="deleted",
                                         route="delete",key_id=key_id,target_key_id=target_key_id,
-                                        deleted_versions=deleted))
+                                        deleted_versions=deleted,evidence=evidence))
+                elif event=="delete_version":
+                    if key_id!=target_key_id:
+                        raise _Refused(403,"delete_forbidden")
+                    try:deleted=share.delete_bundle_version(key_id,delete_version)
+                    except _Refused:
+                        raise
+                    except ValueError as exc:
+                        detail=str(exc)
+                        if "half-migrated" in detail:
+                            raise _Refused(409,"half_migrated_store",detail=detail) from exc
+                        raise _Refused(400,"malformed_version",detail=detail) from exc
+                    if deleted==0:
+                        raise _Refused(404,"version_not_found")
+                    evidence=dict(operation="delete_version",key_id=key_id,
+                                  version=delete_version,deleted_versions=deleted)
+                    share.audit(event="delete_version",decision="accepted",key_id=key_id,
+                                reason="accepted_delete_version",target_key_id=target_key_id,
+                                nonce=nonce,tls=is_tls,tls_pin=audit_tls_pin,
+                                version=delete_version,
+                                detail="deleted version "+str(delete_version),evidence=evidence)
+                    self._json(200,dict(format=RESPONSE_FORMAT,ok=True,status="deleted",
+                                        route="delete_version",key_id=key_id,
+                                        target_key_id=target_key_id,deleted_versions=deleted,
+                                        deleted_version=delete_version,evidence=evidence))
+                elif event=="prune":
+                    request=_decode_json_object(body,"malformed_prune_request")
+                    allowed={"format","key_id","keep","older_than","referenced","now",
+                             "max_versions","max_age_seconds","protected_versions"}
+                    unknown=sorted(set(request)-allowed)
+                    if unknown:
+                        raise _Refused(400,"malformed_prune_request",
+                                       detail="unknown request field(s): "+",".join(unknown))
+                    if "format" in request and request.get("format")!=PRUNE_REQUEST_FORMAT:
+                        raise _Refused(400,"malformed_prune_request",detail="invalid request format")
+                    try:
+                        result=share.prune_history(
+                            key_id=request.get("key_id"),keep=request.get("keep"),
+                            older_than=request.get("older_than"),
+                            referenced=request.get("referenced"),now=request.get("now"),
+                            max_versions=request.get("max_versions"),
+                            max_age_seconds=request.get("max_age_seconds"),
+                            protected_versions=request.get("protected_versions"))
+                    except _Refused:
+                        raise
+                    except ValueError as exc:
+                        detail=str(exc)
+                        if "cannot prune referenced" in detail:
+                            raise _Refused(409,"prune_referenced_version",detail=detail) from exc
+                        if "half-migrated" in detail:
+                            raise _Refused(409,"half_migrated_store",detail=detail) from exc
+                        raise _Refused(400,"malformed_prune_request",detail=detail) from exc
+                    evidence=dict(operation="prune",scope_key_id=result.get("key_id"),
+                                  removed_count=result["removed_count"],
+                                  kept_count=result["kept_count"],
+                                  removed_versions=result.get("removed_versions"),
+                                  kept_versions=result.get("kept_versions"))
+                    share.audit(event="prune",decision="accepted",key_id=key_id,
+                                reason="accepted_prune",target_key_id=result.get("key_id"),
+                                nonce=nonce,tls=is_tls,tls_pin=audit_tls_pin,
+                                detail="removed="+str(result["removed_count"])+
+                                       " kept="+str(result["kept_count"]),evidence=evidence)
+                    self._json(200,dict(format=RESPONSE_FORMAT,ok=True,status="pruned",
+                                        route="prune",key_id=key_id,
+                                        target_key_id=result.get("key_id"),
+                                        removed=result["removed"],kept=result["kept"],
+                                        removed_count=result["removed_count"],
+                                        kept_count=result["kept_count"],
+                                        removed_versions=result.get("removed_versions"),
+                                        kept_versions=result.get("kept_versions"),
+                                        evidence=evidence))
+                elif event=="migrate":
+                    request=_decode_json_object(body,"malformed_migrate_request")
+                    unknown=sorted(set(request)-{"format"})
+                    if unknown:
+                        raise _Refused(400,"malformed_migrate_request",
+                                       detail="unknown request field(s): "+",".join(unknown))
+                    if "format" in request and request.get("format")!=MIGRATE_REQUEST_FORMAT:
+                        raise _Refused(400,"malformed_migrate_request",detail="invalid request format")
+                    try:result=share.migrate_legacy_store()
+                    except _Refused:
+                        raise
+                    except ValueError as exc:
+                        detail=str(exc)
+                        if "half-migrated" in detail:
+                            raise _Refused(409,"half_migrated_store",detail=detail) from exc
+                        raise _Refused(409,"migration_refused",detail=detail) from exc
+                    evidence=dict(operation="migrate",migrated_count=result["migrated_count"],
+                                  keys=result["keys"],skipped_keys=result["skipped_keys"],
+                                  legacy_remaining=result["legacy_remaining"],
+                                  migrated=[dict(key_id=item["key_id"],version=item["version"],
+                                                 bundle_sha256=item["bundle_sha256"],
+                                                 size=item["size"]) for item in result["migrated"]])
+                    share.audit(event="migrate",decision="accepted",key_id=key_id,
+                                reason="accepted_migrate",nonce=nonce,
+                                tls=is_tls,tls_pin=audit_tls_pin,
+                                detail="migrated="+str(result["migrated_count"]),evidence=evidence)
+                    self._json(200,dict(format=RESPONSE_FORMAT,ok=True,status="migrated",
+                                        route="migrate",key_id=key_id,
+                                        migrated=result["migrated"],
+                                        migrated_count=result["migrated_count"],
+                                        keys=result["keys"],
+                                        skipped_keys=result["skipped_keys"],
+                                        legacy_remaining=result["legacy_remaining"],
+                                        evidence=evidence))
+                else:
+                    raise _Refused(404,"route_not_found")
             except _Refused as exc:
                 detail=getattr(exc,"detail",None)
+                refused_evidence=(dict(operation=event,reason=exc.reason,
+                                       detail=str(detail)[:300] if detail is not None else None)
+                                  if event in ("delete","delete_version","prune","migrate") else None)
                 try:
                     share.audit(event=event,decision="refused",key_id=audit_key_id,
                                 reason=exc.reason,target_key_id=target_key_id,
                                 nonce=nonce_header if isinstance(nonce_header,str) and len(nonce_header)<=128 else None,
-                                tls=is_tls,tls_pin=audit_tls_pin,detail=detail)
+                                tls=is_tls,tls_pin=audit_tls_pin,detail=detail,
+                                evidence=refused_evidence)
                 except OSError:
                     pass
                 payload=dict(format=RESPONSE_FORMAT,ok=False,status="refused",
@@ -1496,10 +1759,12 @@ def _handler_class():
                     payload["detail"]=str(detail)[:300]
                 self._json(exc.status,payload)
             except Exception:
+                error_evidence=(dict(operation=event,reason="server_error")
+                                if event in ("delete","delete_version","prune","migrate") else None)
                 try:
                     share.audit(event=event,decision="refused",key_id=audit_key_id,
                                 reason="server_error",target_key_id=target_key_id,
-                                tls=is_tls,tls_pin=audit_tls_pin)
+                                tls=is_tls,tls_pin=audit_tls_pin,evidence=error_evidence)
                 except OSError:
                     pass
                 self._json(500,dict(format=RESPONSE_FORMAT,ok=False,status="refused",
@@ -1594,7 +1859,7 @@ class ShareServer:
         return self._now_fn()
 
     def _audit(self,event,decision,key_id,reason,target_key_id=None,nonce=None,tls=None,tls_pin=None,
-               version=None,detail=None):
+               version=None,detail=None,evidence=None):
         tls_value=self.tls_active if tls is None else bool(tls)
         if tls_pin is None:
             tls_pin="not_applicable" if not tls_value else "unreported"
@@ -1608,6 +1873,8 @@ class ShareServer:
             entry["version"]=version
         if detail is not None:
             entry["detail"]=str(detail)[:300]
+        if evidence is not None:
+            entry["evidence"]=evidence
         line=(canonical(entry)+"\n").encode("utf-8")
         with self._audit_lock:
             fd=os.open(self.audit_path,os.O_WRONLY|os.O_CREAT|os.O_APPEND|os.O_NOFOLLOW,0o600)
@@ -1621,9 +1888,10 @@ class ShareServer:
                 os.close(fd)
 
     def audit(self,event,decision,key_id,reason,target_key_id=None,nonce=None,tls=None,tls_pin=None,
-              version=None,detail=None):
+              version=None,detail=None,evidence=None):
         return self._audit(event,decision,key_id,reason,target_key_id=target_key_id,
-                           nonce=nonce,tls=tls,tls_pin=tls_pin,version=version,detail=detail)
+                           nonce=nonce,tls=tls,tls_pin=tls_pin,version=version,detail=detail,
+                           evidence=evidence)
 
     def use_nonce(self,key_id,nonce,timestamp,now):
         return self.replay.use_nonce(key_id,nonce,timestamp,now)
@@ -1653,6 +1921,24 @@ class ShareServer:
         if type(key_id) is not str or not KEY_ID_RE.fullmatch(key_id):
             raise ValueError("invalid key id")
         return self.bundle_store.delete(key_id)
+
+    def delete_bundle_version(self,key_id,version):
+        if type(key_id) is not str or not KEY_ID_RE.fullmatch(key_id):
+            raise ValueError("invalid key id")
+        return self.bundle_store.delete(key_id,version=version)
+
+    def list_bundle_page(self,key_id=None,page_size=None,cursor=None):
+        return self.bundle_store.list(key_id=key_id,page_size=page_size,cursor=cursor)
+
+    def prune_history(self,key_id=None,keep=None,older_than=None,referenced=None,now=None,
+                      max_versions=None,max_age_seconds=None,protected_versions=None):
+        return self.bundle_store.prune(key_id=key_id,keep=keep,older_than=older_than,
+                                       referenced=referenced,now=now,max_versions=max_versions,
+                                       max_age_seconds=max_age_seconds,
+                                       protected_versions=protected_versions)
+
+    def migrate_legacy_store(self):
+        return self.bundle_store.migrate_legacy()
 
     def start(self):
         if self._thread is not None:

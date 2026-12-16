@@ -54,8 +54,12 @@ def _repo_python(code,timeout=15):
               "sys.path.insert(0,str(p if p.is_dir() else pathlib.Path('.'))); ")
     return {"command":[sys.executable,"-B","-c",preamble+code],"timeout":timeout}
 
-def _behavior_check(*methods):
+def _behavior_check(*methods,route=None):
     names=["test_selfdev_evidence_share99.BundleStoreCapabilityTests."+method for method in methods]
+    if route:
+        route_methods=[route] if type(route) is str else list(route)
+        names.extend("test_selfdev_evidence_share99.BundleStoreRouteCapabilityTests."+method
+                     for method in route_methods)
     return {"command":[sys.executable,"-B","-m","unittest","-v",*names],
             "cwd":"source","timeout":60}
 
@@ -79,7 +83,8 @@ SEED_ENTRIES=(
          impact=9,risk=4,
          evidence_needed="Tests that migrate old single-file <key-id>.bundle history into the versioned store",
          capability_check=_behavior_check("test_migration_refuses_half_done_state",
-                                         "test_migration_keeps_bytes_and_signatures_valid"),
+                                         "test_migration_keeps_bytes_and_signatures_valid",
+                                         route="test_network_migrate_keeps_bytes_and_refuses_half_done"),
          state="open"),
     dict(id="non-loopback-live-tls",
          title="Run a live non-loopback TLS evidence-sharing session",
@@ -102,7 +107,8 @@ SEED_ENTRIES=(
          target="selfdev_evidence_share99.BundleStore.delete",
          impact=7,risk=2,
          evidence_needed="Tests that a single version can be deleted while other versions remain",
-         capability_check=_behavior_check("test_delete_one_version_keeps_rest"),
+         capability_check=_behavior_check("test_delete_one_version_keeps_rest",
+                                         route="test_network_delete_one_version_keeps_rest"),
          state="open"),
     dict(id="history-pruning",
          title="Add bounded evidence history pruning",
@@ -110,7 +116,8 @@ SEED_ENTRIES=(
          impact=6,risk=3,
          evidence_needed="Tests for bounded history retention that keep the current version",
          capability_check=_behavior_check("test_prune_keeps_newest",
-                                         "test_prune_refuses_referenced_version"),
+                                         "test_prune_refuses_referenced_version",
+                                         route="test_network_prune_keeps_newest_and_refuses_referenced"),
          state="open"),
     dict(id="listing-pagination",
          title="Add pagination to evidence history listing",
@@ -118,7 +125,8 @@ SEED_ENTRIES=(
          impact=5,risk=1,
          evidence_needed="Tests for paginated listing order and stable cursors",
          capability_check=_behavior_check("test_paging_walk_visits_once",
-                                         "test_paging_change_between_pages_no_repeat_or_drop"),
+                                         "test_paging_change_between_pages_no_repeat_or_drop",
+                                         route="test_network_paging_cursor_and_walk"),
          state="open"),
 )
 SEED_BY_ID={entry["id"]:entry for entry in SEED_ENTRIES}

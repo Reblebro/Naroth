@@ -51,6 +51,21 @@ class WorkQueueTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"work queue already exists"):
             q.seed_queue(self.state)
 
+    def test_seed_store_capability_checks_cover_local_and_route_behavior(self):
+        queue=q.seed_queue(self.state)
+        expected={"old-store-migration":"test_network_migrate_keeps_bytes_and_refuses_half_done",
+                  "single-version-delete":"test_network_delete_one_version_keeps_rest",
+                  "history-pruning":"test_network_prune_keeps_newest_and_refuses_referenced",
+                  "listing-pagination":"test_network_paging_cursor_and_walk"}
+        for item in queue["entries"]:
+            if item["id"] not in expected:continue
+            check=item["capability_check"]
+            self.assertEqual(check["cwd"],"source")
+            command=check["command"]
+            self.assertIn("test_selfdev_evidence_share99.BundleStoreCapabilityTests."," ".join(command))
+            self.assertIn("test_selfdev_evidence_share99.BundleStoreRouteCapabilityTests."+expected[item["id"]],
+                          command)
+
     def test_ranking_picks_highest_impact_with_acceptable_risk(self):
         rows,skipped=q.rank_entries([
             entry("low",5,1),
