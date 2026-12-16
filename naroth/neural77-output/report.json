@@ -1,0 +1,535 @@
+{
+  "parameters": 30101,
+  "steps": 1000,
+  "selected_step": 900,
+  "baseline": {
+    "correct": 3,
+    "total": 15,
+    "examples": [
+      {
+        "text": "please add 17 to the running total",
+        "expected": "add",
+        "prediction": "add",
+        "confidence": 0.375698059797287
+      },
+      {
+        "text": "increase the running value by 17",
+        "expected": "add",
+        "prediction": "add",
+        "confidence": 0.40559086203575134
+      },
+      {
+        "text": "add 17 to the result",
+        "expected": "add",
+        "prediction": "add",
+        "confidence": 0.3123299777507782
+      },
+      {
+        "text": "please subtract 17 from the running total",
+        "expected": "subtract",
+        "prediction": "add",
+        "confidence": 0.3727104067802429
+      },
+      {
+        "text": "decrease the running value by 17",
+        "expected": "subtract",
+        "prediction": "add",
+        "confidence": 0.40356507897377014
+      },
+      {
+        "text": "deduct 17 from the result",
+        "expected": "subtract",
+        "prediction": "add",
+        "confidence": 0.3352804481983185
+      },
+      {
+        "text": "please multiply the running total by 17",
+        "expected": "multiply",
+        "prediction": "add",
+        "confidence": 0.36229822039604187
+      },
+      {
+        "text": "scale the running value by 17",
+        "expected": "multiply",
+        "prediction": "add",
+        "confidence": 0.39374691247940063
+      },
+      {
+        "text": "multiply the result by 17 times",
+        "expected": "multiply",
+        "prediction": "add",
+        "confidence": 0.3144116699695587
+      },
+      {
+        "text": "please divide the running total by 17",
+        "expected": "divide",
+        "prediction": "add",
+        "confidence": 0.3915492296218872
+      },
+      {
+        "text": "divide the running value by 17",
+        "expected": "divide",
+        "prediction": "add",
+        "confidence": 0.38446834683418274
+      },
+      {
+        "text": "split the result into 17 equal parts",
+        "expected": "divide",
+        "prediction": "add",
+        "confidence": 0.38227900862693787
+      },
+      {
+        "text": "please do not add 17",
+        "expected": "unsupported",
+        "prediction": "add",
+        "confidence": 0.3127845525741577
+      },
+      {
+        "text": "do not scale by 17",
+        "expected": "unsupported",
+        "prediction": "add",
+        "confidence": 0.3126116096973419
+      },
+      {
+        "text": "display the value 17",
+        "expected": "unsupported",
+        "prediction": "add",
+        "confidence": 0.3531569540500641
+      }
+    ]
+  },
+  "train": {
+    "correct": 44,
+    "total": 44,
+    "examples": [
+      {
+        "text": "add 17",
+        "expected": "add",
+        "prediction": "add",
+        "confidence": 0.999927282333374
+      },
+      {
+        "text": "add 17 to the current value",
+        "expected": "add",
+        "prediction": "add",
+        "confidence": 0.9999333620071411
+      },
+      {
+        "text": "increase by 17",
+        "expected": "add",
+        "prediction": "add",
+        "confidence": 0.9998726844787598
+      },
+      {
+        "text": "plus 17",
+        "expected": "add",
+        "prediction": "add",
+        "confidence": 0.9998718500137329
+      },
+      {
+        "text": "raise the total by 17",
+        "expected": "add",
+        "prediction": "add",
+        "confidence": 0.9998784065246582
+      },
+      {
+        "text": "sum with 17",
+        "expected": "add",
+        "prediction": "add",
+        "confidence": 0.9999040365219116
+      },
+      {
+        "text": "add in 17",
+        "expected": "add",
+        "prediction": "add",
+        "confidence": 0.9999821186065674
+      },
+      {
+        "text": "increase the number by 17",
+        "expected": "add",
+        "prediction": "add",
+        "confidence": 0.9999500513076782
+      },
+      {
+        "text": "subtract 17",
+        "expected": "subtract",
+        "prediction": "subtract",
+        "confidence": 0.9999330043792725
+      },
+      {
+        "text": "subtract 17 from the current value",
+        "expected": "subtract",
+        "prediction": "subtract",
+        "confidence": 0.9999233484268188
+      },
+      {
+        "text": "decrease by 17",
+        "expected": "subtract",
+        "prediction": "subtract",
+        "confidence": 0.9998867511749268
+      },
+      {
+        "text": "minus 17",
+        "expected": "subtract",
+        "prediction": "subtract",
+        "confidence": 0.999852180480957
+      },
+      {
+        "text": "reduce the total by 17",
+        "expected": "subtract",
+        "prediction": "subtract",
+        "confidence": 0.9999315738677979
+      },
+      {
+        "text": "deduct 17",
+        "expected": "subtract",
+        "prediction": "subtract",
+        "confidence": 0.9999915361404419
+      },
+      {
+        "text": "take away 17",
+        "expected": "subtract",
+        "prediction": "subtract",
+        "confidence": 0.999950647354126
+      },
+      {
+        "text": "lower by 17",
+        "expected": "subtract",
+        "prediction": "subtract",
+        "confidence": 0.9999324083328247
+      },
+      {
+        "text": "multiply by 17",
+        "expected": "multiply",
+        "prediction": "multiply",
+        "confidence": 0.9999716281890869
+      },
+      {
+        "text": "multiply the current value by 17",
+        "expected": "multiply",
+        "prediction": "multiply",
+        "confidence": 0.9999141693115234
+      },
+      {
+        "text": "times 17",
+        "expected": "multiply",
+        "prediction": "multiply",
+        "confidence": 0.9998624324798584
+      },
+      {
+        "text": "scale by 17",
+        "expected": "multiply",
+        "prediction": "multiply",
+        "confidence": 0.9999837875366211
+      },
+      {
+        "text": "take the product with 17",
+        "expected": "multiply",
+        "prediction": "multiply",
+        "confidence": 0.999893307685852
+      },
+      {
+        "text": "multiply the number by 17",
+        "expected": "multiply",
+        "prediction": "multiply",
+        "confidence": 0.9999949932098389
+      },
+      {
+        "text": "scale the total by 17",
+        "expected": "multiply",
+        "prediction": "multiply",
+        "confidence": 0.9998906850814819
+      },
+      {
+        "text": "times the number by 17",
+        "expected": "multiply",
+        "prediction": "multiply",
+        "confidence": 0.9998947381973267
+      },
+      {
+        "text": "divide by 17",
+        "expected": "divide",
+        "prediction": "divide",
+        "confidence": 0.999871015548706
+      },
+      {
+        "text": "divide the current value by 17",
+        "expected": "divide",
+        "prediction": "divide",
+        "confidence": 0.9999555349349976
+      },
+      {
+        "text": "split into 17 equal parts",
+        "expected": "divide",
+        "prediction": "divide",
+        "confidence": 0.9999173879623413
+      },
+      {
+        "text": "divide the number by 17",
+        "expected": "divide",
+        "prediction": "divide",
+        "confidence": 0.9999606609344482
+      },
+      {
+        "text": "find the quotient with 17",
+        "expected": "divide",
+        "prediction": "divide",
+        "confidence": 0.9998606443405151
+      },
+      {
+        "text": "share among 17 groups",
+        "expected": "divide",
+        "prediction": "divide",
+        "confidence": 0.9999079704284668
+      },
+      {
+        "text": "divide the total by 17",
+        "expected": "divide",
+        "prediction": "divide",
+        "confidence": 0.9999258518218994
+      },
+      {
+        "text": "divide into 17 pieces",
+        "expected": "divide",
+        "prediction": "divide",
+        "confidence": 0.9999607801437378
+      },
+      {
+        "text": "describe 17",
+        "expected": "unsupported",
+        "prediction": "unsupported",
+        "confidence": 0.9999434947967529
+      },
+      {
+        "text": "print 17",
+        "expected": "unsupported",
+        "prediction": "unsupported",
+        "confidence": 0.9999260902404785
+      },
+      {
+        "text": "compare to 17",
+        "expected": "unsupported",
+        "prediction": "unsupported",
+        "confidence": 0.9999581575393677
+      },
+      {
+        "text": "remember 17",
+        "expected": "unsupported",
+        "prediction": "unsupported",
+        "confidence": 0.9999289512634277
+      },
+      {
+        "text": "replace with 17",
+        "expected": "unsupported",
+        "prediction": "unsupported",
+        "confidence": 0.9999499320983887
+      },
+      {
+        "text": "look up 17",
+        "expected": "unsupported",
+        "prediction": "unsupported",
+        "confidence": 0.9999358654022217
+      },
+      {
+        "text": "write 17",
+        "expected": "unsupported",
+        "prediction": "unsupported",
+        "confidence": 0.9999552965164185
+      },
+      {
+        "text": "ignore 17",
+        "expected": "unsupported",
+        "prediction": "unsupported",
+        "confidence": 0.9999754428863525
+      },
+      {
+        "text": "do not add 17",
+        "expected": "unsupported",
+        "prediction": "unsupported",
+        "confidence": 0.999976396560669
+      },
+      {
+        "text": "do not subtract 17",
+        "expected": "unsupported",
+        "prediction": "unsupported",
+        "confidence": 0.999932050704956
+      },
+      {
+        "text": "do not multiply by 17",
+        "expected": "unsupported",
+        "prediction": "unsupported",
+        "confidence": 0.999971866607666
+      },
+      {
+        "text": "do not divide by 17",
+        "expected": "unsupported",
+        "prediction": "unsupported",
+        "confidence": 0.9998883008956909
+      }
+    ]
+  },
+  "dev": {
+    "correct": 10,
+    "total": 10,
+    "examples": [
+      {
+        "text": "add another 17",
+        "expected": "add",
+        "prediction": "add",
+        "confidence": 0.860836386680603
+      },
+      {
+        "text": "increase the result by 17",
+        "expected": "add",
+        "prediction": "add",
+        "confidence": 0.9929826259613037
+      },
+      {
+        "text": "subtract another 17",
+        "expected": "subtract",
+        "prediction": "subtract",
+        "confidence": 0.8485620021820068
+      },
+      {
+        "text": "decrease the result by 17",
+        "expected": "subtract",
+        "prediction": "subtract",
+        "confidence": 0.9630199670791626
+      },
+      {
+        "text": "multiply the result by 17",
+        "expected": "multiply",
+        "prediction": "multiply",
+        "confidence": 0.9999653100967407
+      },
+      {
+        "text": "scale the result by 17",
+        "expected": "multiply",
+        "prediction": "multiply",
+        "confidence": 0.999972939491272
+      },
+      {
+        "text": "divide the result by 17",
+        "expected": "divide",
+        "prediction": "divide",
+        "confidence": 0.9992714524269104
+      },
+      {
+        "text": "split into 17 groups",
+        "expected": "divide",
+        "prediction": "divide",
+        "confidence": 0.9944494962692261
+      },
+      {
+        "text": "do not increase by 17",
+        "expected": "unsupported",
+        "prediction": "unsupported",
+        "confidence": 0.8694714903831482
+      },
+      {
+        "text": "show 17",
+        "expected": "unsupported",
+        "prediction": "unsupported",
+        "confidence": 0.976657509803772
+      }
+    ]
+  },
+  "test": {
+    "correct": 14,
+    "total": 15,
+    "examples": [
+      {
+        "text": "please add 17 to the running total",
+        "expected": "add",
+        "prediction": "add",
+        "confidence": 0.9940846562385559
+      },
+      {
+        "text": "increase the running value by 17",
+        "expected": "add",
+        "prediction": "add",
+        "confidence": 0.999381422996521
+      },
+      {
+        "text": "add 17 to the result",
+        "expected": "add",
+        "prediction": "add",
+        "confidence": 0.9786916375160217
+      },
+      {
+        "text": "please subtract 17 from the running total",
+        "expected": "subtract",
+        "prediction": "subtract",
+        "confidence": 0.9444676041603088
+      },
+      {
+        "text": "decrease the running value by 17",
+        "expected": "subtract",
+        "prediction": "subtract",
+        "confidence": 0.8216019868850708
+      },
+      {
+        "text": "deduct 17 from the result",
+        "expected": "subtract",
+        "prediction": "subtract",
+        "confidence": 0.9948537945747375
+      },
+      {
+        "text": "please multiply the running total by 17",
+        "expected": "multiply",
+        "prediction": "multiply",
+        "confidence": 0.9951077699661255
+      },
+      {
+        "text": "scale the running value by 17",
+        "expected": "multiply",
+        "prediction": "multiply",
+        "confidence": 0.9990680813789368
+      },
+      {
+        "text": "multiply the result by 17 times",
+        "expected": "multiply",
+        "prediction": "multiply",
+        "confidence": 0.9998793601989746
+      },
+      {
+        "text": "please divide the running total by 17",
+        "expected": "divide",
+        "prediction": "divide",
+        "confidence": 0.9955973029136658
+      },
+      {
+        "text": "divide the running value by 17",
+        "expected": "divide",
+        "prediction": "divide",
+        "confidence": 0.9999721050262451
+      },
+      {
+        "text": "split the result into 17 equal parts",
+        "expected": "divide",
+        "prediction": "divide",
+        "confidence": 0.9899740219116211
+      },
+      {
+        "text": "please do not add 17",
+        "expected": "unsupported",
+        "prediction": "unsupported",
+        "confidence": 0.9986470341682434
+      },
+      {
+        "text": "do not scale by 17",
+        "expected": "unsupported",
+        "prediction": "unsupported",
+        "confidence": 0.9832972288131714
+      },
+      {
+        "text": "display the value 17",
+        "expected": "unsupported",
+        "prediction": "multiply",
+        "confidence": 0.545633852481842
+      }
+    ]
+  },
+  "seconds": 10.341497157999981,
+  "scope": "Controlled single-operation English template classification. Number extraction and arithmetic execution are not learned by this classifier. Held-out wording, not unrestricted English."
+}

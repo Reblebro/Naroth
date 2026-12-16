@@ -1,0 +1,59 @@
+{
+  "parameters": 33764,
+  "steps": 800,
+  "primitive_initial": 7,
+  "primitive_correct": 1400,
+  "primitive_total": 1400,
+  "baseline": {
+    "scores": {
+      "1": {
+        "exact_trace": 0,
+        "final": 0,
+        "total": 200
+      },
+      "3": {
+        "exact_trace": 0,
+        "final": 0,
+        "total": 200
+      },
+      "5": {
+        "exact_trace": 0,
+        "final": 0,
+        "total": 200
+      },
+      "10": {
+        "exact_trace": 0,
+        "final": 0,
+        "total": 200
+      }
+    },
+    "neural_transitions": 2844
+  },
+  "evaluation": {
+    "scores": {
+      "1": {
+        "exact_trace": 200,
+        "final": 200,
+        "total": 200
+      },
+      "3": {
+        "exact_trace": 200,
+        "final": 200,
+        "total": 200
+      },
+      "5": {
+        "exact_trace": 200,
+        "final": 200,
+        "total": 200
+      },
+      "10": {
+        "exact_trace": 200,
+        "final": 200,
+        "total": 200
+      }
+    },
+    "neural_transitions": 49970
+  },
+  "seconds": 1.55030634000002,
+  "scope": "All elementary digit facts trained; unseen signed multi-digit compositions tested. Deterministic controller plus learned transitions, not free-form language-model reasoning."
+}
