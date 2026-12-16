@@ -1,4 +1,4 @@
-import contextlib,copy,io,json,tempfile,unittest
+import contextlib,copy,hashlib,io,json,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 import project_patch71 as patchmod
@@ -216,6 +216,142 @@ class WorkQueueTests(unittest.TestCase):
         saved=q.load_queue(self.state)
         self.assertEqual(saved["last_refusal"]["reason"],result["reason"])
         self.assertEqual(saved["entries"][0]["state"],"open")
+
+    def done_cycle(self,calls):
+        def run(item,context):
+            calls.append(item["id"])
+            token=hashlib.sha256(item["id"].encode()).hexdigest()
+            return dict(status="completed",reason="cycle done",
+                        result={"phase":"completed","entry":item["id"]},
+                        evidence_ref=dict(record_id=token[:32],session_id=token[:32],
+                                          bundle_sha256=token[:64],chain_index=0,signed=True))
+        return run
+
+    def test_unattended_picks_entries_in_order_and_logs_each_cycle(self):
+        self.write_queue([entry("first",9,2),entry("second",7,1)])
+        calls=[]
+        result=q.run_unattended(self.state,self.conf,runner=self.done_cycle(calls),
+                                max_entries=5,max_seconds=60,now=1_700_000_000)
+        self.assertEqual(calls,["first","second"])
+        self.assertEqual(result["status"],"completed")
+        self.assertEqual(result["stop_reason"],"no_acceptable_entry")
+        self.assertEqual(result["entries_run"],2)
+        self.assertEqual(result["done"],2)
+        self.assertEqual(result["blocked"],0)
+        self.assertEqual(result["log_file"],q.RUN_LOG_NAME)
+        saved=q.load_queue(self.state)
+        self.assertTrue(all(item["state"]=="done" for item in saved["entries"]))
+        self.assertTrue(all(item["evidence_ref"] for item in saved["entries"]))
+        self.assertEqual(saved["last_unattended"]["stop_reason"],"no_acceptable_entry")
+        log=q.load_run_log(self.state)
+        self.assertEqual([row["entry_id"] for row in log],["first","second"])
+        self.assertEqual([row["entry"]["id"] for row in log],["first","second"])
+        for row in log:
+            self.assertEqual(row["format"],q.RUN_LOG_FORMAT)
+            self.assertEqual(row["outcome"],"done")
+            self.assertTrue(row["evidence_ref"]["record_id"])
+            self.assertEqual(row["at"],1_700_000_000)
+            self.assertEqual(row["time"],1_700_000_000)
+            self.assertEqual(row["entry"]["state"],"done")
+        self.assertEqual((self.state/q.RUN_LOG_NAME).stat().st_mode&0o777,0o600)
+
+    def test_unattended_stops_at_entry_limit(self):
+        self.write_queue([entry("first",9,2),entry("second",7,1)])
+        calls=[]
+        result=q.run_unattended(self.state,self.conf,runner=self.done_cycle(calls),
+                                max_entries=1,max_seconds=60,now=1_700_000_000)
+        self.assertEqual(calls,["first"])
+        self.assertEqual(result["status"],"stopped")
+        self.assertEqual(result["stop_reason"],"entry_limit")
+        self.assertEqual(result["entries_run"],1)
+        saved=q.load_queue(self.state)
+        states={item["id"]:item["state"] for item in saved["entries"]}
+        self.assertEqual(states,{"first":"done","second":"open"})
+        self.assertEqual(saved["last_unattended"]["stop_reason"],"entry_limit")
+        self.assertEqual(len(q.load_run_log(self.state)),1)
+
+    def test_unattended_stops_at_time_limit(self):
+        self.write_queue([entry("first",9,2),entry("second",7,1)])
+        ticks=[0.0];calls=[]
+        def clock():return ticks[0]
+        def timed_cycle(item,context):
+            calls.append(item["id"]);ticks[0]=10.0
+            token=hashlib.sha256(item["id"].encode()).hexdigest()
+            return dict(status="completed",reason="cycle done",
+                        evidence_ref=dict(record_id=token[:32],bundle_sha256=token[:64],chain_index=0))
+        result=q.run_unattended(self.state,self.conf,runner=timed_cycle,clock=clock,
+                                max_entries=5,max_seconds=5,now=1_700_000_000)
+        self.assertEqual(calls,["first"])
+        self.assertEqual(result["status"],"stopped")
+        self.assertEqual(result["stop_reason"],"time_limit")
+        self.assertGreaterEqual(result["elapsed_seconds"],5)
+        saved=q.load_queue(self.state)
+        states={item["id"]:item["state"] for item in saved["entries"]}
+        self.assertEqual(states,{"first":"done","second":"open"})
+        self.assertEqual(saved["last_unattended"]["stop_reason"],"time_limit")
+        self.assertIn("time limit",saved["last_unattended"]["reason"])
+        self.assertEqual(len(q.load_run_log(self.state)),1)
+
+    def test_unattended_restart_does_not_rerun_done_entry(self):
+        self.write_queue([entry("first",9,2),entry("second",7,1)])
+        first_calls=[]
+        first=q.run_unattended(self.state,self.conf,runner=self.done_cycle(first_calls),
+                               max_entries=1,max_seconds=60,now=1_700_000_000)
+        self.assertEqual(first["stop_reason"],"entry_limit")
+        self.assertEqual(first_calls,["first"])
+        after_first=q.load_queue(self.state)
+        first_entry=next(item for item in after_first["entries"] if item["id"]=="first")
+        first_ref=copy.deepcopy(first_entry["evidence_ref"])
+        second_calls=[]
+        second=q.run_unattended(self.state,self.conf,runner=self.done_cycle(second_calls),
+                                max_entries=5,max_seconds=60,now=1_700_000_100)
+        self.assertEqual(second_calls,["second"])
+        self.assertEqual(second["stop_reason"],"no_acceptable_entry")
+        self.assertEqual(second["entries_run"],1)
+        saved=q.load_queue(self.state)
+        states={item["id"]:item["state"] for item in saved["entries"]}
+        self.assertEqual(states,{"first":"done","second":"done"})
+        first_after=next(item for item in saved["entries"] if item["id"]=="first")
+        self.assertEqual(first_after["evidence_ref"],first_ref)
+        log=q.load_run_log(self.state)
+        self.assertEqual([row["entry_id"] for row in log],["first","second"])
+        self.assertEqual([row["at"] for row in log],[1_700_000_000,1_700_000_100])
+
+    def test_unattended_stops_on_guardrail_refusal(self):
+        q.seed_queue(self.state)
+        (self.state/"pause").touch()
+        calls=[]
+        result=q.run_unattended(self.state,self.conf,runner=self.done_cycle(calls),
+                                max_entries=5,max_seconds=60,now=1_700_000_000)
+        self.assertEqual(calls,[])
+        self.assertEqual(result["status"],"refused")
+        self.assertEqual(result["stop_reason"],"guardrail_refusal")
+        self.assertIn("pause",result["reason"])
+        self.assertEqual(result["entries_run"],0)
+        self.assertEqual(q.load_run_log(self.state),[])
+        saved=q.load_queue(self.state)
+        self.assertEqual(saved["last_unattended"]["stop_reason"],"guardrail_refusal")
+        self.assertEqual(saved["last_refusal"]["reason"],result["reason"])
+
+    def test_unattended_stops_at_blocked_limit(self):
+        self.write_queue([entry("first",9,2),entry("second",7,1)])
+        calls=[]
+        def blocked_cycle(item,context):
+            calls.append(item["id"])
+            return dict(status="blocked",reason="probe infrastructure unavailable")
+        result=q.run_unattended(self.state,self.conf,runner=blocked_cycle,
+                                max_entries=5,max_seconds=60,max_blocked=1,now=1_700_000_000)
+        self.assertEqual(calls,["first"])
+        self.assertEqual(result["status"],"stopped")
+        self.assertEqual(result["stop_reason"],"blocked_limit")
+        self.assertEqual(result["blocked"],1)
+        saved=q.load_queue(self.state)
+        states={item["id"]:item["state"] for item in saved["entries"]}
+        self.assertEqual(states,{"first":"blocked","second":"open"})
+        log=q.load_run_log(self.state)
+        self.assertEqual(len(log),1)
+        self.assertEqual(log[0]["outcome"],"blocked")
+        self.assertEqual(log[0]["entry_id"],"first")
 
     def test_default_runner_maps_supervisor_cycle_and_evidence_reference(self):
         self.write_queue([entry("task-default",9,2)])

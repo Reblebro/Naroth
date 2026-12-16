@@ -67,6 +67,14 @@ python3 -B selfdev_queue100.py run --state <state> --config <supervisor.json> --
 
 `run` checks supervisor guardrails first: configuration, enabled flag, matching repo and state, pause marker, storage budget, strict signing policy and key, recovery/pending promotion state, and compute cooldown/daily budget. A guardrail refusal records `last_refusal` in the queue and on the entry, leaves the entry open, and exits nonzero without starting a cycle. For an accepted entry, the command marks it active, runs the bounded supervisor self-development cycle, records the result and evidence-chain reference, and moves the entry to done or blocked with a reason. `summary` prints the queue with the top three next picks and the reason for each rank.
 
+Unattended mode runs entries in rank order until the queue has no acceptable open entry. Use the `unattended` subcommand (aliases `run-all` and `drain`) or add `--unattended` to `run`.
+
+```sh
+python3 -B selfdev_queue100.py unattended --state <state> --config <supervisor.json> --review-key <ed25519-private> --local-runner --max-entries 3 --max-seconds 600 --max-blocked 1
+```
+
+It stops on `no_acceptable_entry`, `guardrail_refusal`, `entry_limit`, `time_limit`, or `blocked_limit`, records `last_unattended` in the queue, and prints the stop reason. Each completed cycle appends a line to `<state>/work-queue-runs.jsonl` with the entry, outcome, evidence reference, reason, and time (`at` and `time`). Done entries stay done, so a restart does not rerun them.
+
 ### Evidence sharing endpoint (off by default; loopback plain, TLS for remote use)
 
 `naroth/selfdev_evidence_share99.py` provides a small signed evidence-sharing endpoint. It does nothing unless the `serve` subcommand is started. No outbound internet access is performed.

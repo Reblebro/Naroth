@@ -17,12 +17,20 @@ import selfdev_supervisor97 as supervisor
 
 QUEUE_NAME="work-queue.json"
 QUEUE_LOCK_NAME="work-queue.lock"
+RUN_LOG_NAME="work-queue-runs.jsonl"
 QUEUE_FORMAT="seth-work-queue-v1"
 SUMMARY_FORMAT="seth-work-queue-summary-v1"
 RESULT_FORMAT="seth-work-queue-run-v1"
+RUN_LOG_FORMAT="seth-work-queue-run-log-v1"
+UNATTENDED_FORMAT="seth-work-queue-unattended-v1"
 STATES=("open","active","done","blocked")
 MAX_ACCEPTABLE_RISK=5
 MAX_ENTRIES=200
+DEFAULT_UNATTENDED_ENTRIES=3
+DEFAULT_UNATTENDED_SECONDS=600
+DEFAULT_MAX_BLOCKED=1
+MAX_UNATTENDED_ENTRIES=100
+MAX_UNATTENDED_SECONDS=86400
 MAX_QUEUE_BYTES=4*1024*1024
 ID_RE=re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 SUCCESS_STATUSES=frozenset(("done","completed","ok","success","verified_candidate",
@@ -433,6 +441,47 @@ def _normalize_outcome(outcome,state):
     if status is not None:result.setdefault("status",status)
     return "done",reason or "self-development cycle completed",result,evidence_ref
 
+def append_run_log(state,entry_id,entry,outcome,evidence_ref,result_record,reason,at):
+    """Append one completed cycle record to the state run log."""
+    state_dir=_state_dir(state,create=True)
+    path=state_dir/RUN_LOG_NAME
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise ValueError("invalid work queue run log")
+    timestamp=int(at)
+    record=dict(format=RUN_LOG_FORMAT,at=timestamp,time=timestamp,entry_id=entry_id,
+                title=entry.get("title") if isinstance(entry,dict) else None,
+                target=entry.get("target") if isinstance(entry,dict) else None,
+                entry=copy.deepcopy(entry),outcome=outcome,state=outcome,
+                reason=reason,evidence_ref=copy.deepcopy(evidence_ref),
+                result=copy.deepcopy(result_record))
+    line=(d.canonical(record)+"\n").encode("utf-8")
+    fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_APPEND|os.O_NOFOLLOW,0o600)
+    try:
+        view=memoryview(line)
+        while view:
+            written=os.write(fd,view);view=view[written:]
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    return record
+
+def load_run_log(state):
+    state_dir=_state_dir(state)
+    path=state_dir/RUN_LOG_NAME
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise ValueError("invalid work queue run log")
+    if not path.exists():return []
+    records=[]
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():continue
+        try:obj=json.loads(line)
+        except (ValueError,UnicodeDecodeError) as exc:
+            raise ValueError("malformed work queue run log") from exc
+        if type(obj) is not dict or obj.get("format")!=RUN_LOG_FORMAT:
+            raise ValueError("malformed work queue run log")
+        records.append(obj)
+    return records
+
 def run_next(state,config_path,key_path=None,local_runner=False,runner=None,now=None,max_risk=None):
     state_dir=_state_dir(state,create=True)
     now=int(time.time() if now is None else now)
@@ -496,9 +545,95 @@ def run_next(state,config_path,key_path=None,local_runner=False,runner=None,now=
                         result=result_record,evidence_ref=evidence_ref)
         queue["last_run"]=run_record;queue["updated_at"]=now
         save_queue(state_dir,queue)
+        log_record=append_run_log(state_dir,entry_id,selected,final_state,evidence_ref,
+                                  result_record,reason,now)
         return dict(format=RESULT_FORMAT,status=final_state,entry_id=entry_id,
                     entry=copy.deepcopy(selected),reason=reason,result=result_record,
-                    evidence_ref=evidence_ref,skipped=skipped)
+                    evidence_ref=evidence_ref,skipped=skipped,log_file=RUN_LOG_NAME,
+                    log_entry=log_record)
+
+def run_unattended(state,config_path,key_path=None,local_runner=False,runner=None,
+                   max_entries=DEFAULT_UNATTENDED_ENTRIES,max_seconds=DEFAULT_UNATTENDED_SECONDS,
+                   max_blocked=DEFAULT_MAX_BLOCKED,now=None,clock=None,max_risk=None):
+    """Run acceptable open entries in rank order until a limit or empty queue stops the loop."""
+    if type(max_entries) is not int or isinstance(max_entries,bool) or not 1<=max_entries<=MAX_UNATTENDED_ENTRIES:
+        raise ValueError("invalid unattended maximum entries")
+    if isinstance(max_seconds,bool) or not isinstance(max_seconds,(int,float)) or not 0<max_seconds<=MAX_UNATTENDED_SECONDS:
+        raise ValueError("invalid unattended maximum seconds")
+    if type(max_blocked) is not int or isinstance(max_blocked,bool) or not 0<=max_blocked<=MAX_ENTRIES:
+        raise ValueError("invalid unattended blocked entry limit")
+    if clock is None:clock=time.monotonic
+    if not callable(clock):raise ValueError("invalid unattended clock")
+    state_dir=_state_dir(state,create=True)
+    fixed_now=int(now) if now is not None else None
+    def wall_now():return fixed_now if fixed_now is not None else int(time.time())
+    started_wall=wall_now();started_mono=clock()
+    attempts=[];done_count=0;blocked_count=0
+    stop_reason=None;stop_detail=None
+    while True:
+        if len(attempts)>=max_entries:
+            stop_reason="entry_limit"
+            stop_detail=f"maximum entries reached ({max_entries})"
+            break
+        elapsed=max(0.0,float(clock()-started_mono))
+        if elapsed>=max_seconds:
+            stop_reason="time_limit"
+            stop_detail=f"time limit reached ({max_seconds} seconds)"
+            break
+        result=run_next(state_dir,config_path,key_path=key_path,local_runner=local_runner,
+                        runner=runner,now=wall_now(),max_risk=max_risk)
+        status=result.get("status")
+        if status=="no_work":
+            stop_reason="no_acceptable_entry"
+            stop_detail=result.get("reason") or "no acceptable open work queue entry"
+            break
+        if status=="refused":
+            attempts.append(result)
+            stop_reason="guardrail_refusal"
+            stop_detail=result.get("reason") or "guardrail refused"
+            break
+        attempts.append(result)
+        if status=="done":
+            done_count+=1
+        elif status=="blocked":
+            blocked_count+=1
+            if blocked_count>=max_blocked:
+                stop_reason="blocked_limit"
+                stop_detail=f"blocked entry limit reached ({max_blocked}): {result.get('reason')}"
+                break
+        else:
+            stop_reason="unknown_status"
+            stop_detail="unexpected cycle status: "+str(status)
+            break
+    finished_wall=wall_now()
+    elapsed_total=max(0.0,float(clock()-started_mono))
+    if stop_reason=="guardrail_refusal":overall="refused"
+    elif stop_reason=="no_acceptable_entry":overall="completed"
+    else:overall="stopped"
+    cycles=[]
+    for attempt in attempts:
+        if not attempt.get("entry_id"):continue
+        cycles.append(dict(entry_id=attempt.get("entry_id"),outcome=attempt.get("status"),
+                           reason=attempt.get("reason"),evidence_ref=attempt.get("evidence_ref")))
+    summary=dict(format=UNATTENDED_FORMAT,status=overall,stop_reason=stop_reason,
+                 stopped_reason=stop_reason,reason=stop_detail or stop_reason,
+                 detail=stop_detail,entries_run=done_count+blocked_count,done=done_count,
+                 blocked=blocked_count,max_entries=max_entries,max_seconds=max_seconds,
+                 max_blocked=max_blocked,started_at=started_wall,finished_at=finished_wall,
+                 elapsed_seconds=round(elapsed_total,3),log_file=RUN_LOG_NAME,
+                 cycles=cycles,results=attempts)
+    try:
+        lock_path=state_dir/QUEUE_LOCK_NAME
+        if not lock_path.is_symlink():
+            with lock_path.open("a") as lock:
+                fcntl.flock(lock,fcntl.LOCK_EX)
+                queue=load_queue(state_dir,seed_if_missing=True)
+                queue["last_unattended"]=summary
+                queue["updated_at"]=finished_wall
+                save_queue(state_dir,queue)
+    except (OSError,ValueError,TypeError) as exc:
+        summary["queue_record_error"]=_clip(exc)
+    return summary
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
@@ -516,6 +651,22 @@ def main(argv=None):
     run.add_argument("--local-runner",action="store_true",
                      help="Explicitly allow weaker local_subprocess isolation without Docker")
     run.add_argument("--max-risk",type=int,default=MAX_ACCEPTABLE_RISK)
+    run.add_argument("--unattended",action="store_true",
+                     help="Run acceptable open entries in order until a limit or empty queue stops the loop")
+    run.add_argument("--max-entries",type=int,default=DEFAULT_UNATTENDED_ENTRIES)
+    run.add_argument("--max-seconds",type=float,default=DEFAULT_UNATTENDED_SECONDS)
+    run.add_argument("--max-blocked",type=int,default=DEFAULT_MAX_BLOCKED)
+    unattended=sub.add_parser("unattended",aliases=["run-all","drain"],
+                              help="Run acceptable open entries in order until a limit or empty queue stops the loop")
+    unattended.add_argument("--state",type=Path,required=True)
+    unattended.add_argument("--config",type=Path,required=True)
+    unattended.add_argument("--review-key",help="Ed25519 private signing key file for strict review policy")
+    unattended.add_argument("--local-runner",action="store_true",
+                            help="Explicitly allow weaker local_subprocess isolation without Docker")
+    unattended.add_argument("--max-risk",type=int,default=MAX_ACCEPTABLE_RISK)
+    unattended.add_argument("--max-entries",type=int,default=DEFAULT_UNATTENDED_ENTRIES)
+    unattended.add_argument("--max-seconds",type=float,default=DEFAULT_UNATTENDED_SECONDS)
+    unattended.add_argument("--max-blocked",type=int,default=DEFAULT_MAX_BLOCKED)
     args=parser.parse_args(argv)
     try:
         if args.cmd in ("init","seed"):
@@ -528,6 +679,13 @@ def main(argv=None):
             result=summarize(args.state,max_risk=args.max_risk)
             print("WORK_QUEUE_SUMMARY "+d.canonical(result),flush=True)
             return 0
+        if args.cmd in ("unattended","run-all","drain") or getattr(args,"unattended",False):
+            result=run_unattended(args.state,args.config,key_path=args.review_key,
+                                  local_runner=args.local_runner,max_entries=args.max_entries,
+                                  max_seconds=args.max_seconds,max_blocked=args.max_blocked,
+                                  max_risk=args.max_risk)
+            print("WORK_QUEUE_UNATTENDED "+d.canonical(result),flush=True)
+            return 2 if result.get("status")=="refused" else 0
         result=run_next(args.state,args.config,key_path=args.review_key,
                         local_runner=args.local_runner,max_risk=args.max_risk)
         token="WORK_QUEUE_REFUSED" if result.get("status")=="refused" else "WORK_QUEUE_RESULT"
