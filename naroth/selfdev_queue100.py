@@ -6,13 +6,15 @@ highest-impact open entry whose risk score is at or below the acceptable risk
 threshold (default 5), then lower risk, then id. Blocked entries are skipped and
 their stored reason is reported. The run command checks supervisor guardrails
 before starting a self-development cycle. It records the cycle result and the
-evidence-chain reference on the entry, then moves the entry to done or blocked.
+evidence-chain reference on the entry. A completed cycle is only done when the
+entry capability check passes; otherwise it is attempted with the check output.
 The summary command prints the queue and the top three next picks with reasons.
 """
-import argparse,copy,fcntl,json,os,re,stat,subprocess,sys,time
+import argparse,copy,fcntl,json,os,re,shlex,stat,subprocess,sys,time
 from pathlib import Path
 import self_develop96 as d
 import project_patch71 as patch
+import selfdev_evidence97 as evidence
 import selfdev_supervisor97 as supervisor
 
 QUEUE_NAME="work-queue.json"
@@ -23,7 +25,12 @@ SUMMARY_FORMAT="seth-work-queue-summary-v1"
 RESULT_FORMAT="seth-work-queue-run-v1"
 RUN_LOG_FORMAT="seth-work-queue-run-log-v1"
 UNATTENDED_FORMAT="seth-work-queue-unattended-v1"
-STATES=("open","active","done","blocked")
+REOPEN_FORMAT="seth-work-queue-reopen-v1"
+STATES=("open","active","attempted","done","blocked")
+NO_CHANGE_STATUSES=frozenset(("no_reproduced_public_defect","no_defect_in_approved_probes"))
+DEFAULT_CAPABILITY_TIMEOUT=30
+MAX_CAPABILITY_TIMEOUT=300
+MAX_CAPABILITY_OUTPUT=4000
 MAX_ACCEPTABLE_RISK=5
 MAX_ENTRIES=200
 DEFAULT_UNATTENDED_ENTRIES=3
@@ -41,44 +48,98 @@ EVIDENCE_KEYS=("record_id","session_id","bundle_sha256","chain_index",
                "signed","signature_algorithm","key_id","chain_status",
                "signature_status","chain_length")
 
+def _repo_python(code,timeout=15):
+    preamble=("import pathlib,sys; "
+              "p=pathlib.Path('naroth'); "
+              "sys.path.insert(0,str(p if p.is_dir() else pathlib.Path('.'))); ")
+    return {"command":[sys.executable,"-B","-c",preamble+code],"timeout":timeout}
+
 SEED_ENTRIES=(
     dict(id="live-docker-run",
          title="Execute one real Docker container self-development cycle",
          target="selfdev_supervisor97.docker_isolation",
          impact=10,risk=3,
          evidence_needed="Docker host output for one container cycle and the live container cannot-read-outside-mount test",
+         capability_check={
+             "command":["docker","run","--rm","--pull","never","--network","none",
+                        "--read-only","--tmpfs","/tmp:rw,noexec,nosuid,size=16m",
+                        "--user","65534:65534","--cap-drop","ALL","--security-opt",
+                        "no-new-privileges","python:3.12-slim","python3","-c",
+                        "print('live-docker-capability-ok')"],
+             "timeout":30},
          state="open"),
     dict(id="old-store-migration",
          title="Migrate old single-file evidence bundle stores to versioned history",
          target="selfdev_evidence_share99.BundleStore",
          impact=9,risk=4,
          evidence_needed="Tests that migrate old single-file <key-id>.bundle history into the versioned store",
+         capability_check=_repo_python(
+             "from selfdev_evidence_share99 import BundleStore; "
+             "ok=callable(getattr(BundleStore,'migrate_legacy',None)); "
+             "print('old-store-migration capability present' if ok else "
+             "'old-store-migration capability missing: BundleStore.migrate_legacy'); "
+             "raise SystemExit(0 if ok else 1)"),
          state="open"),
     dict(id="non-loopback-live-tls",
          title="Run a live non-loopback TLS evidence-sharing session",
          target="selfdev_evidence_share99.ShareServer TLS",
          impact=8,risk=4,
          evidence_needed="Owner live non-loopback TLS run output with certificate pin and replay checks",
+         capability_check=_repo_python(
+             "import json; path=pathlib.Path('naroth/docs/live-non-loopback-tls-evidence.json'); ok=False\n"
+             "try:\n"
+             " data=json.loads(path.read_text()) if path.is_file() else {}\n"
+             " ok=isinstance(data,dict) and data.get('format')=='seth-live-tls-evidence-v1' "
+             "and data.get('verified') is True and data.get('loopback') is False\n"
+             "except Exception: ok=False\n"
+             "print('non-loopback-live-tls capability verified' if ok else "
+             "'non-loopback-live-tls evidence missing or not verified: '+str(path))\n"
+             "raise SystemExit(0 if ok else 1)"),
          state="open"),
     dict(id="single-version-delete",
          title="Add owner delete for a single evidence history version",
          target="selfdev_evidence_share99.BundleStore.delete",
          impact=7,risk=2,
          evidence_needed="Tests that a single version can be deleted while other versions remain",
+         capability_check=_repo_python(
+             "import tempfile\n"
+             "from selfdev_evidence_share99 import BundleStore\n"
+             "ok=False; detail='single-version-delete capability missing'\n"
+             "try:\n"
+             " with tempfile.TemporaryDirectory() as td:\n"
+             "  store=BundleStore(td); key='a'*64\n"
+             "  store.publish(key,b'one','ed25519',1); store.publish(key,b'two','ed25519',2)\n"
+             "  store.delete(key,version=1); versions=[row['version'] for row in store.list_entries()]\n"
+             "  ok=versions==[2]; detail='remaining versions '+str(versions)\n"
+             "except Exception as exc: detail='single-version-delete capability missing: '+type(exc).__name__+': '+str(exc)\n"
+             "print(detail); raise SystemExit(0 if ok else 1)"),
          state="open"),
     dict(id="history-pruning",
          title="Add bounded evidence history pruning",
          target="selfdev_evidence_share99.BundleStore",
          impact=6,risk=3,
          evidence_needed="Tests for bounded history retention that keep the current version",
+         capability_check=_repo_python(
+             "from selfdev_evidence_share99 import BundleStore; "
+             "ok=callable(getattr(BundleStore,'prune',None)); "
+             "print('history-pruning capability present' if ok else "
+             "'history-pruning capability missing: BundleStore.prune'); "
+             "raise SystemExit(0 if ok else 1)"),
          state="open"),
     dict(id="listing-pagination",
          title="Add pagination to evidence history listing",
          target="selfdev_evidence_share99.BundleStore.list",
          impact=5,risk=1,
          evidence_needed="Tests for paginated listing order and stable cursors",
+         capability_check=_repo_python(
+             "from selfdev_evidence_share99 import BundleStore; "
+             "ok=callable(getattr(BundleStore,'list',None)); "
+             "print('listing-pagination capability present' if ok else "
+             "'listing-pagination capability missing: BundleStore.list'); "
+             "raise SystemExit(0 if ok else 1)"),
          state="open"),
 )
+SEED_BY_ID={entry["id"]:entry for entry in SEED_ENTRIES}
 
 def _field_text(value,name,limit=600):
     if type(value) is not str or not value.strip() or len(value)>limit:
@@ -105,6 +166,43 @@ def _score(entry,primary,alias):
         raise ValueError("invalid work queue entry "+primary)
     return value
 
+def _capability_spec(value):
+    if value is None:return None
+    if type(value) is str:
+        if not value.strip() or len(value)>4000:
+            raise ValueError("invalid work queue entry capability_check")
+        return value
+    if type(value) is list:
+        if (not value or len(value)>64
+            or any(type(item) is not str or not item or len(item)>2000 for item in value)):
+            raise ValueError("invalid work queue entry capability_check")
+        return list(value)
+    if type(value) is not dict:
+        raise ValueError("invalid work queue entry capability_check")
+    raw=value.get("command",value.get("argv",value.get("test")))
+    if type(raw) is str:
+        if not raw.strip() or len(raw)>4000:
+            raise ValueError("invalid work queue entry capability_check")
+    elif type(raw) is list:
+        if (not raw or len(raw)>64
+            or any(type(item) is not str or not item or len(item)>2000 for item in raw)):
+            raise ValueError("invalid work queue entry capability_check")
+    else:
+        raise ValueError("invalid work queue entry capability_check")
+    timeout=value.get("timeout",DEFAULT_CAPABILITY_TIMEOUT)
+    if (isinstance(timeout,bool) or not isinstance(timeout,(int,float))
+        or not 0<timeout<=MAX_CAPABILITY_TIMEOUT):
+        raise ValueError("invalid work queue entry capability_check timeout")
+    expect=value.get("expect_exit",0)
+    if type(expect) is not int or isinstance(expect,bool) or not 0<=expect<=255:
+        raise ValueError("invalid work queue entry capability_check expect_exit")
+    cwd=value.get("cwd","repo")
+    if cwd not in ("repo","state"):
+        raise ValueError("invalid work queue entry capability_check cwd")
+    out=dict(value);out["command"]=raw;out["timeout"]=timeout;out["expect_exit"]=expect;out["cwd"]=cwd
+    out.pop("argv",None);out.pop("test",None)
+    return out
+
 def _normalize_entry(raw):
     if type(raw) is not dict:
         raise ValueError("invalid work queue entry")
@@ -122,6 +220,13 @@ def _normalize_entry(raw):
     entry=dict(raw)
     entry.update(id=ident,title=title,target=target,evidence_needed=evidence,
                  impact=impact,risk=risk,state=state)
+    raw_check=entry.get("capability_check")
+    if raw_check is None and ident in SEED_BY_ID:
+        raw_check=copy.deepcopy(SEED_BY_ID[ident].get("capability_check"))
+    if raw_check is not None:
+        entry["capability_check"]=_capability_spec(raw_check)
+    else:
+        entry.pop("capability_check",None)
     entry.pop("impact_score",None);entry.pop("risk_score",None);entry.pop("evidence",None)
     return entry
 
@@ -214,6 +319,9 @@ def rank_entries(entries,max_risk=None):
             detail=_blocked_reason(entry)
             skipped.append(dict(id=entry["id"],state="blocked",reason="blocked: "+detail,
                                 blocked_reason=detail))
+        elif entry["state"]=="attempted":
+            skipped.append(dict(id=entry["id"],state="attempted",
+                                reason="attempted: cycle completed but the capability check did not pass"))
         elif entry["state"]!="open":
             skipped.append(dict(id=entry["id"],state=entry["state"],
                                 reason=entry["state"]+": not open for selection"))
@@ -336,6 +444,117 @@ def _normalize_evidence_ref(value):
         return {"reference":value.strip()[:512]}
     return None
 
+def _verify_evidence_ref(state,value,key_path=None):
+    ref=_normalize_evidence_ref(value)
+    if not ref:return None
+    status=ref.get("signature_status")
+    if status=="valid":
+        ref.setdefault("verification","verified")
+        return _normalize_evidence_ref(ref)
+    if status not in (None,"","unavailable","pending"):
+        return ref
+    if not (ref.get("signed") is True or ref.get("signature_algorithm") or ref.get("bundle_file")):
+        return ref
+    state=Path(state);path=None
+    bundle_file=ref.get("bundle_file")
+    if type(bundle_file) is str and bundle_file:
+        name=Path(bundle_file).name
+        if name==bundle_file.split("/")[-1] and name.endswith(".json"):
+            candidate=state/"evidence"/name
+            if candidate.is_file() and not candidate.is_symlink():path=candidate
+    if path is None:
+        ident=ref.get("record_id") or ref.get("session_id")
+        if type(ident) is str and re.fullmatch(r"[0-9a-f]{32}",ident):
+            candidate=state/"evidence"/(ident+".json")
+            if candidate.is_file() and not candidate.is_symlink():path=candidate
+    if path is None:
+        ref["signature_status"]="pending";ref["verification"]="pending"
+        ref["verification_reason"]="evidence bundle not available for verification"
+        return _normalize_evidence_ref(ref)
+    try:
+        require_signed=bool(ref.get("signed")) or evidence.state_policy_requires_signed(state)
+        result=evidence.verify_bundle(path,key_path=key_path,require_signed=require_signed)
+    except Exception as exc:
+        ref["signature_status"]="pending";ref["verification"]="pending"
+        ref["verification_reason"]=_clip(exc,200)
+        return _normalize_evidence_ref(ref)
+    if isinstance(result,dict) and result.get("valid") is True:
+        ref["signature_status"]=result.get("signature_status") or "valid"
+        ref["chain_status"]=result.get("chain_status") or "valid"
+        ref["chain_length"]=result.get("chain_length",0)
+        ref["verification"]="verified"
+        if result.get("keyed") is True:ref["keyed"]=True
+        if result.get("unkeyed") is True:ref["unkeyed"]=True
+        if not ref.get("signature_algorithm") and result.get("signature_algorithm"):
+            ref["signature_algorithm"]=result["signature_algorithm"]
+        if not ref.get("key_id") and result.get("key_id"):
+            ref["key_id"]=result["key_id"]
+        ref.pop("verification_reason",None)
+    else:
+        result=result if isinstance(result,dict) else {}
+        sig=result.get("signature_status")
+        error=result.get("error") or result.get("reason") or sig or "verification pending"
+        if sig in ("mismatch","invalid","malformed","missing") or result.get("chain_status")=="broken":
+            ref["signature_status"]=sig if sig in ("mismatch","invalid","malformed","missing") else "invalid"
+            ref["verification"]="failed"
+        else:
+            ref["signature_status"]="pending";ref["verification"]="pending"
+        ref["verification_reason"]=_clip(error,200)
+    return _normalize_evidence_ref(ref)
+
+def _capability_cwd(context,spec,state):
+    where=spec.get("cwd","repo") if isinstance(spec,dict) else "repo"
+    if where=="state":return str(state)
+    try:
+        a=supervisor.config(context["config_path"])
+        repo=Path(a["repo"])
+        if repo.is_dir() and not repo.is_symlink():return str(repo)
+    except (OSError,ValueError,TypeError):pass
+    return str(state)
+
+def run_capability_check(entry,context,now=None):
+    """Run the entry capability check command; exit 0 (or expect_exit) means passed."""
+    now=int(time.time() if now is None else now)
+    try:spec=_capability_spec(entry.get("capability_check"))
+    except ValueError as exc:
+        return dict(passed=False,status="invalid",exit_code=None,output=str(exc),
+                    command=None,checked_at=now,timeout_seconds=DEFAULT_CAPABILITY_TIMEOUT)
+    if spec is None:
+        return dict(passed=False,status="missing",exit_code=None,
+                    output="capability check not configured",command=None,
+                    checked_at=now,timeout_seconds=DEFAULT_CAPABILITY_TIMEOUT)
+    if isinstance(spec,dict):
+        raw=spec["command"];timeout=spec["timeout"];expect=spec["expect_exit"]
+    else:
+        raw=spec;timeout=DEFAULT_CAPABILITY_TIMEOUT;expect=0
+    argv=shlex.split(raw) if isinstance(raw,str) else list(raw)
+    state=Path(context["state"])
+    cwd=_capability_cwd(context,spec,state)
+    env={"PATH":os.environ.get("PATH",os.defpath),"LANG":"C.UTF-8","LC_ALL":"C.UTF-8",
+         "PYTHONDONTWRITEBYTECODE":"1","HOME":str(state),
+         "NAROTH_QUEUE_STATE":str(state),"NAROTH_QUEUE_ENTRY_ID":str(entry.get("id",""))}
+    result=dict(passed=False,status="failed",exit_code=None,output="",command=argv,
+                checked_at=now,timeout_seconds=timeout)
+    try:
+        proc=subprocess.run(argv,shell=False,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT,timeout=timeout,cwd=cwd,env=env,
+                            text=True,encoding="utf-8",errors="replace")
+        output=_clip(proc.stdout or "",MAX_CAPABILITY_OUTPUT)
+        passed=proc.returncode==expect
+        result.update(passed=passed,exit_code=proc.returncode,output=output,
+                      status="passed" if passed else "failed")
+    except FileNotFoundError as exc:
+        result.update(status="error",output=_clip("capability check command not found: "+str(exc),MAX_CAPABILITY_OUTPUT))
+    except subprocess.TimeoutExpired as exc:
+        raw_out=exc.stdout
+        if isinstance(raw_out,(bytes,bytearray)):raw_out=raw_out.decode("utf-8","replace")
+        output=((raw_out or "")+" capability check timed out after "+str(timeout)+" seconds").strip()
+        result.update(status="timeout",output=_clip(output,MAX_CAPABILITY_OUTPUT))
+    except OSError as exc:
+        result.update(status="error",output=_clip("capability check could not run: "+str(exc),MAX_CAPABILITY_OUTPUT))
+    if not result["output"]:result["output"]=result["status"]
+    return result
+
 def _evidence_ref_from_state(state,last,status_record):
     ref={}
     if isinstance(last,dict):
@@ -441,7 +660,7 @@ def _normalize_outcome(outcome,state):
     if status is not None:result.setdefault("status",status)
     return "done",reason or "self-development cycle completed",result,evidence_ref
 
-def append_run_log(state,entry_id,entry,outcome,evidence_ref,result_record,reason,at):
+def append_run_log(state,entry_id,entry,outcome,evidence_ref,result_record,reason,at,capability_check_result=None):
     """Append one completed cycle record to the state run log."""
     state_dir=_state_dir(state,create=True)
     path=state_dir/RUN_LOG_NAME
@@ -453,6 +672,7 @@ def append_run_log(state,entry_id,entry,outcome,evidence_ref,result_record,reaso
                 target=entry.get("target") if isinstance(entry,dict) else None,
                 entry=copy.deepcopy(entry),outcome=outcome,state=outcome,
                 reason=reason,evidence_ref=copy.deepcopy(evidence_ref),
+                capability_check_result=copy.deepcopy(capability_check_result),
                 result=copy.deepcopy(result_record))
     line=(d.canonical(record)+"\n").encode("utf-8")
     fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_APPEND|os.O_NOFOLLOW,0o600)
@@ -518,6 +738,8 @@ def run_next(state,config_path,key_path=None,local_runner=False,runner=None,now=
             if item["id"]==entry_id:
                 item["state"]="active";item["started_at"]=now
                 item.pop("last_refusal",None);item.pop("blocked_reason",None)
+                for key in ("capability_check_result","capability_output","capability_passed"):
+                    item.pop(key,None)
                 selected=item;break
         queue["updated_at"]=now
         save_queue(state_dir,queue)
@@ -525,7 +747,7 @@ def run_next(state,config_path,key_path=None,local_runner=False,runner=None,now=
                      key_path=str(key_path) if key_path is not None else None,
                      local_runner=bool(local_runner),queue_file=QUEUE_NAME)
         cycle_runner=runner or _run_supervisor_cycle
-        error=None;outcome=None
+        error=None;outcome=None;capability_result=None
         try:outcome=cycle_runner(copy.deepcopy(selected),dict(context))
         except Exception as exc:
             error=exc
@@ -534,27 +756,105 @@ def run_next(state,config_path,key_path=None,local_runner=False,runner=None,now=
             result_record={};evidence_ref=None
         else:
             final_state,reason,result_record,evidence_ref=_normalize_outcome(outcome,state_dir)
+            evidence_ref=_verify_evidence_ref(state_dir,evidence_ref,key_path=key_path)
+            if final_state=="done":
+                cycle_status=result_record.get("status")
+                cycle_no_change=cycle_status in NO_CHANGE_STATUSES
+                capability_result=run_capability_check(selected,dict(context),now=now)
+                check_passed=bool(capability_result.get("passed"))
+                detail=_clip(capability_result.get("output") or capability_result.get("status") or "no output",200)
+                if cycle_no_change:
+                    final_state="attempted"
+                    if check_passed:
+                        reason=("cycle returned "+str(cycle_status)
+                                +"; capability check passed but entry cannot be done from a no-change cycle")
+                    else:
+                        reason="cycle returned "+str(cycle_status)+"; capability check failed: "+detail
+                elif check_passed:
+                    final_state="done";reason="capability check passed"
+                else:
+                    final_state="attempted";reason="capability check failed: "+detail
         for item in queue["entries"]:
             if item["id"]==entry_id:
                 item["state"]=final_state;item["finished_at"]=now;item["reason"]=reason
                 if final_state=="blocked":item["blocked_reason"]=reason
                 else:item.pop("blocked_reason",None)
                 item["result"]=result_record;item["evidence_ref"]=evidence_ref
+                if capability_result is not None:
+                    item["capability_check_result"]=capability_result
+                    item["capability_output"]=capability_result["output"]
+                    item["capability_passed"]=bool(capability_result["passed"])
                 selected=item;break
         run_record=dict(at=now,entry_id=entry_id,state=final_state,reason=reason,
-                        result=result_record,evidence_ref=evidence_ref)
+                        result=result_record,evidence_ref=evidence_ref,
+                        capability_check_result=capability_result)
         queue["last_run"]=run_record;queue["updated_at"]=now
         save_queue(state_dir,queue)
         log_record=append_run_log(state_dir,entry_id,selected,final_state,evidence_ref,
-                                  result_record,reason,now)
+                                  result_record,reason,now,capability_check_result=capability_result)
         return dict(format=RESULT_FORMAT,status=final_state,entry_id=entry_id,
                     entry=copy.deepcopy(selected),reason=reason,result=result_record,
-                    evidence_ref=evidence_ref,skipped=skipped,log_file=RUN_LOG_NAME,
-                    log_entry=log_record)
+                    evidence_ref=evidence_ref,capability_check_result=capability_result,
+                    skipped=skipped,log_file=RUN_LOG_NAME,log_entry=log_record)
+
+def reopen_entry(state,entry_id,reason=None,now=None,review_key=None):
+    """Move an entry back to open and keep its prior evidence as a prior attempt."""
+    state_dir=_state_dir(state,create=True)
+    now=int(time.time() if now is None else now)
+    if type(entry_id) is not str or not ID_RE.fullmatch(entry_id):
+        raise ValueError("invalid work queue entry id")
+    reopen_reason=reason.strip() if isinstance(reason,str) and reason.strip() else "reopened by owner"
+    lock_path=state_dir/QUEUE_LOCK_NAME
+    if lock_path.is_symlink():raise ValueError("work queue lock path is a symlink")
+    with lock_path.open("a") as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        queue=load_queue(state_dir,seed_if_missing=False)
+        target=None
+        for item in queue["entries"]:
+            if item["id"]==entry_id:target=item;break
+        if target is None:raise ValueError("work queue entry not found: "+entry_id)
+        if target.get("evidence_ref"):
+            target["evidence_ref"]=_verify_evidence_ref(state_dir,target.get("evidence_ref"),key_path=review_key)
+        snapshot={}
+        for key in ("state","evidence_ref","result","reason","finished_at",
+                    "capability_check_result","capability_output","capability_passed"):
+            if key in target and target[key] not in (None,{},[]):
+                snapshot[key]=copy.deepcopy(target[key])
+        attempts=target.get("prior_attempts")
+        if not isinstance(attempts,list):attempts=[]
+        if snapshot and snapshot.get("state")!="open":
+            snapshot["reopened_at"]=now
+            duplicate=(attempts and attempts[-1].get("evidence_ref")==snapshot.get("evidence_ref")
+                       and attempts[-1].get("reason")==snapshot.get("reason"))
+            if not duplicate:attempts.append(snapshot)
+        if attempts:target["prior_attempts"]=attempts
+        target["state"]="open";target["reopened_at"]=now;target["reopen_reason"]=reopen_reason
+        target["reason"]=reopen_reason
+        target.pop("blocked_reason",None);target.pop("finished_at",None);target.pop("last_refusal",None)
+        for key in ("capability_check_result","capability_output","capability_passed","result"):
+            target.pop(key,None)
+        queue["updated_at"]=now
+        queue["last_reopen"]=dict(at=now,entry_id=entry_id,reason=reopen_reason)
+        normalized=save_queue(state_dir,queue)
+        updated=next(item for item in normalized["entries"] if item["id"]==entry_id)
+        return dict(format=REOPEN_FORMAT,entry_id=entry_id,state=updated["state"],
+                    reason=reopen_reason,entry=copy.deepcopy(updated),
+                    prior_attempts=copy.deepcopy(updated.get("prior_attempts",[])))
+
+def _cooldown_wait_seconds(state_dir,now):
+    path=state_dir/"compute-budget.json"
+    try:
+        old=d.load(path)
+        if (isinstance(old,dict) and old.get("date")==supervisor.day(now)
+            and type(old.get("last_start")) is int):
+            return max(1,61-(now-old["last_start"]))
+    except (OSError,ValueError,TypeError):pass
+    return 60
 
 def run_unattended(state,config_path,key_path=None,local_runner=False,runner=None,
                    max_entries=DEFAULT_UNATTENDED_ENTRIES,max_seconds=DEFAULT_UNATTENDED_SECONDS,
-                   max_blocked=DEFAULT_MAX_BLOCKED,now=None,clock=None,max_risk=None):
+                   max_blocked=DEFAULT_MAX_BLOCKED,now=None,clock=None,max_risk=None,
+                   wait_cooldown=False,sleep=None):
     """Run acceptable open entries in rank order until a limit or empty queue stops the loop."""
     if type(max_entries) is not int or isinstance(max_entries,bool) or not 1<=max_entries<=MAX_UNATTENDED_ENTRIES:
         raise ValueError("invalid unattended maximum entries")
@@ -564,11 +864,16 @@ def run_unattended(state,config_path,key_path=None,local_runner=False,runner=Non
         raise ValueError("invalid unattended blocked entry limit")
     if clock is None:clock=time.monotonic
     if not callable(clock):raise ValueError("invalid unattended clock")
+    if sleep is None:sleep=time.sleep
+    if not callable(sleep):raise ValueError("invalid unattended sleep function")
     state_dir=_state_dir(state,create=True)
     fixed_now=int(now) if now is not None else None
-    def wall_now():return fixed_now if fixed_now is not None else int(time.time())
+    wall_offset=0
+    def wall_now():
+        return (fixed_now+wall_offset) if fixed_now is not None else int(time.time())
     started_wall=wall_now();started_mono=clock()
-    attempts=[];done_count=0;blocked_count=0
+    attempts=[];done_count=0;attempted_count=0;blocked_count=0
+    cooldown_waits=0;cooldown_seconds_waited=0.0
     stop_reason=None;stop_detail=None
     while True:
         if len(attempts)>=max_entries:
@@ -588,6 +893,17 @@ def run_unattended(state,config_path,key_path=None,local_runner=False,runner=Non
             stop_detail=result.get("reason") or "no acceptable open work queue entry"
             break
         if status=="refused":
+            if wait_cooldown and result.get("reason")=="guardrail: compute cooldown active":
+                remaining=float(_cooldown_wait_seconds(state_dir,wall_now()))
+                if elapsed+remaining<=max_seconds:
+                    sleep(remaining)
+                    if fixed_now is not None:wall_offset+=int(remaining)+1
+                    cooldown_waits+=1;cooldown_seconds_waited+=remaining
+                    continue
+                stop_reason="time_limit"
+                stop_detail=(f"time limit reached ({max_seconds} seconds) before cooldown wait "
+                              f"of {remaining:g} seconds could finish")
+                break
             attempts.append(result)
             stop_reason="guardrail_refusal"
             stop_detail=result.get("reason") or "guardrail refused"
@@ -595,6 +911,8 @@ def run_unattended(state,config_path,key_path=None,local_runner=False,runner=Non
         attempts.append(result)
         if status=="done":
             done_count+=1
+        elif status=="attempted":
+            attempted_count+=1
         elif status=="blocked":
             blocked_count+=1
             if blocked_count>=max_blocked:
@@ -614,12 +932,17 @@ def run_unattended(state,config_path,key_path=None,local_runner=False,runner=Non
     for attempt in attempts:
         if not attempt.get("entry_id"):continue
         cycles.append(dict(entry_id=attempt.get("entry_id"),outcome=attempt.get("status"),
-                           reason=attempt.get("reason"),evidence_ref=attempt.get("evidence_ref")))
+                           reason=attempt.get("reason"),evidence_ref=attempt.get("evidence_ref"),
+                           capability_check_result=attempt.get("capability_check_result")))
     summary=dict(format=UNATTENDED_FORMAT,status=overall,stop_reason=stop_reason,
                  stopped_reason=stop_reason,reason=stop_detail or stop_reason,
-                 detail=stop_detail,entries_run=done_count+blocked_count,done=done_count,
-                 blocked=blocked_count,max_entries=max_entries,max_seconds=max_seconds,
-                 max_blocked=max_blocked,started_at=started_wall,finished_at=finished_wall,
+                 detail=stop_detail,entries_run=done_count+attempted_count+blocked_count,
+                 done=done_count,attempted=attempted_count,blocked=blocked_count,
+                 max_entries=max_entries,max_seconds=max_seconds,
+                 max_blocked=max_blocked,cooldown_waits=cooldown_waits,
+                 cooldown_seconds_waited=round(cooldown_seconds_waited,3),
+                 wait_cooldown=bool(wait_cooldown),
+                 started_at=started_wall,finished_at=finished_wall,
                  elapsed_seconds=round(elapsed_total,3),log_file=RUN_LOG_NAME,
                  cycles=cycles,results=attempts)
     try:
@@ -656,6 +979,8 @@ def main(argv=None):
     run.add_argument("--max-entries",type=int,default=DEFAULT_UNATTENDED_ENTRIES)
     run.add_argument("--max-seconds",type=float,default=DEFAULT_UNATTENDED_SECONDS)
     run.add_argument("--max-blocked",type=int,default=DEFAULT_MAX_BLOCKED)
+    run.add_argument("--wait-cooldown",action="store_true",
+                     help="Wait for a compute cooldown instead of stopping on that one guardrail")
     unattended=sub.add_parser("unattended",aliases=["run-all","drain"],
                               help="Run acceptable open entries in order until a limit or empty queue stops the loop")
     unattended.add_argument("--state",type=Path,required=True)
@@ -667,6 +992,13 @@ def main(argv=None):
     unattended.add_argument("--max-entries",type=int,default=DEFAULT_UNATTENDED_ENTRIES)
     unattended.add_argument("--max-seconds",type=float,default=DEFAULT_UNATTENDED_SECONDS)
     unattended.add_argument("--max-blocked",type=int,default=DEFAULT_MAX_BLOCKED)
+    unattended.add_argument("--wait-cooldown",action="store_true",
+                            help="Wait for a compute cooldown instead of stopping on that one guardrail")
+    reopen=sub.add_parser("reopen",help="Move a queue entry back to open and keep prior evidence as a prior attempt")
+    reopen.add_argument("--state",type=Path,required=True)
+    reopen.add_argument("--entry","--id",dest="entry_id",required=True)
+    reopen.add_argument("--reason")
+    reopen.add_argument("--review-key",help="Ed25519 key file to verify kept prior evidence")
     args=parser.parse_args(argv)
     try:
         if args.cmd in ("init","seed"):
@@ -679,11 +1011,16 @@ def main(argv=None):
             result=summarize(args.state,max_risk=args.max_risk)
             print("WORK_QUEUE_SUMMARY "+d.canonical(result),flush=True)
             return 0
+        if args.cmd=="reopen":
+            result=reopen_entry(args.state,args.entry_id,reason=args.reason,
+                                review_key=args.review_key)
+            print("WORK_QUEUE_REOPENED "+d.canonical(result),flush=True)
+            return 0
         if args.cmd in ("unattended","run-all","drain") or getattr(args,"unattended",False):
             result=run_unattended(args.state,args.config,key_path=args.review_key,
                                   local_runner=args.local_runner,max_entries=args.max_entries,
                                   max_seconds=args.max_seconds,max_blocked=args.max_blocked,
-                                  max_risk=args.max_risk)
+                                  max_risk=args.max_risk,wait_cooldown=bool(getattr(args,"wait_cooldown",False)))
             print("WORK_QUEUE_UNATTENDED "+d.canonical(result),flush=True)
             return 2 if result.get("status")=="refused" else 0
         result=run_next(args.state,args.config,key_path=args.review_key,

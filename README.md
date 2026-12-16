@@ -56,7 +56,7 @@ The bounded supervisor (`naroth/selfdev_supervisor97.py`) enforces the same sepa
 
 ### Persistent work queue
 
-`naroth/selfdev_queue100.py` stores a work queue in `<state>/work-queue.json`. Each entry records its id, title, target module or capability, impact score, risk score, evidence needed, and state (`open`, `active`, `done`, or `blocked`). The queue seeds six known gaps: live Docker run, single-version delete, history pruning, old-store migration, listing pagination, and non-loopback live TLS. Ranking picks the highest impact open entry with risk at or below the acceptable threshold (default 5), then lower risk, then id. Blocked entries are skipped and their stored reason is shown.
+`naroth/selfdev_queue100.py` stores a work queue in `<state>/work-queue.json`. Each entry records its id, title, target module or capability, impact score, risk score, evidence needed, capability check, and state (`open`, `active`, `attempted`, `done`, or `blocked`). The queue seeds six known gaps: live Docker run, single-version delete, history pruning, old-store migration, listing pagination, and non-loopback live TLS. Every seed entry has a capability check command. Ranking picks the highest impact open entry with risk at or below the acceptable threshold (default 5), then lower risk, then id. Blocked and attempted entries are skipped and their stored reason is shown.
 
 ```sh
 cd naroth
@@ -65,7 +65,7 @@ python3 -B selfdev_queue100.py summary --state <state>
 python3 -B selfdev_queue100.py run --state <state> --config <supervisor.json> --review-key <ed25519-private>
 ```
 
-`run` checks supervisor guardrails first: configuration, enabled flag, matching repo and state, pause marker, storage budget, strict signing policy and key, recovery/pending promotion state, and compute cooldown/daily budget. A guardrail refusal records `last_refusal` in the queue and on the entry, leaves the entry open, and exits nonzero without starting a cycle. For an accepted entry, the command marks it active, runs the bounded supervisor self-development cycle, records the result and evidence-chain reference, and moves the entry to done or blocked with a reason. `summary` prints the queue with the top three next picks and the reason for each rank.
+`run` checks supervisor guardrails first: configuration, enabled flag, matching repo and state, pause marker, storage budget, strict signing policy and key, recovery/pending promotion state, and compute cooldown/daily budget. A guardrail refusal records `last_refusal` in the queue and on the entry, leaves the entry open, and exits nonzero without starting a cycle. For an accepted entry, the command marks it active, runs the bounded supervisor self-development cycle, records the result and evidence-chain reference, and runs the entry capability check when a cycle completes. `done` requires a passing capability check with recorded output and no `no_reproduced_public_defect` result. A completed cycle without a passing check, or any no-change cycle, moves the entry to `attempted` with its evidence reference and check output; a failed cycle moves it to `blocked`. `summary` prints the queue with the top three next picks and the reason for each rank. Recorded evidence references report `signature_status=valid` and `verification=verified` when verification passes, or `pending` with a reason when no bundle or key is available.
 
 Unattended mode runs entries in rank order until the queue has no acceptable open entry. Use the `unattended` subcommand (aliases `run-all` and `drain`) or add `--unattended` to `run`.
 
@@ -73,7 +73,13 @@ Unattended mode runs entries in rank order until the queue has no acceptable ope
 python3 -B selfdev_queue100.py unattended --state <state> --config <supervisor.json> --review-key <ed25519-private> --local-runner --max-entries 3 --max-seconds 600 --max-blocked 1
 ```
 
-It stops on `no_acceptable_entry`, `guardrail_refusal`, `entry_limit`, `time_limit`, or `blocked_limit`, records `last_unattended` in the queue, and prints the stop reason. Each completed cycle appends a line to `<state>/work-queue-runs.jsonl` with the entry, outcome, evidence reference, reason, and time (`at` and `time`). Done entries stay done, so a restart does not rerun them.
+It stops on `no_acceptable_entry`, `guardrail_refusal`, `entry_limit`, `time_limit`, or `blocked_limit`, records `last_unattended` in the queue, and prints the stop reason. The optional `--wait-cooldown` flag waits for a compute cooldown inside the time limit and retries the same entry; other guardrail refusals still stop the loop. Each completed cycle appends a line to `<state>/work-queue-runs.jsonl` with the entry, outcome, capability check result, evidence reference, reason, and time (`at` and `time`). Done and attempted entries stay skipped, so a restart does not rerun them.
+
+To re-open an entry and keep its prior evidence as a prior attempt:
+
+```sh
+python3 -B selfdev_queue100.py reopen --state <state> --entry <entry-id> --reason "reopened for capability review" --review-key <ed25519-private>
+```
 
 ### Evidence sharing endpoint (off by default; loopback plain, TLS for remote use)
 

@@ -1,13 +1,16 @@
-import contextlib,copy,hashlib,io,json,tempfile,unittest
+import contextlib,copy,hashlib,io,json,sys,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 import project_patch71 as patchmod
 import selfdev_queue100 as q
 import selfdev_supervisor97 as supervisor
 
+PASS_CHECK=[sys.executable,"-B","-c","print('capability check ok')"]
+FAIL_CHECK=[sys.executable,"-B","-c","print('capability gap still open'); raise SystemExit(1)"]
+
 def entry(ident,impact,risk,state="open",**extra):
     item=dict(id=ident,title="Task "+ident,target="test.target",impact=impact,risk=risk,
-              evidence_needed="test evidence",state=state)
+              evidence_needed="test evidence",state=state,capability_check=list(PASS_CHECK))
     item.update(extra)
     return item
 
@@ -42,6 +45,7 @@ class WorkQueueTests(unittest.TestCase):
                 self.assertIn(key,item)
             self.assertEqual(item["state"],"open")
             self.assertTrue(item["evidence_needed"])
+            self.assertTrue(item.get("capability_check"),item["id"])
         self.assertTrue(q.queue_path(self.state).is_file())
         self.assertEqual(q.queue_path(self.state).stat().st_mode&0o077,0)
         with self.assertRaisesRegex(ValueError,"work queue already exists"):
@@ -81,7 +85,7 @@ class WorkQueueTests(unittest.TestCase):
         self.assertIn("waiting for Docker host",listed["reason"])
         self.assertEqual([item["id"] for item in summary["top_three"]],["open-lower"])
 
-    def test_cycle_moves_entry_to_done_with_evidence_reference(self):
+    def test_cycle_moves_entry_to_done_with_passing_capability_check_and_evidence_reference(self):
         self.write_queue([entry("task-a",9,2),entry("task-b",7,1)])
         seen={}
         evidence_ref=dict(record_id="a"*32,session_id="a"*32,bundle_sha256="b"*64,
@@ -91,8 +95,7 @@ class WorkQueueTests(unittest.TestCase):
             during=q.load_queue(self.state)
             seen["during"]=next(row["state"] for row in during["entries"] if row["id"]=="task-a")
             return dict(status="completed",reason="cycle completed",
-                        result={"phase":"completed","status":"no_reproduced_public_defect"},
-                        evidence_ref=evidence_ref)
+                        result={"phase":"completed"},evidence_ref=evidence_ref)
         result=q.run_next(self.state,self.conf,runner=fake_cycle,now=2_000_000_000)
         self.assertEqual(result["status"],"done")
         self.assertEqual(result["entry_id"],"task-a")
@@ -102,15 +105,161 @@ class WorkQueueTests(unittest.TestCase):
         saved=q.load_queue(self.state)
         row=next(item for item in saved["entries"] if item["id"]=="task-a")
         self.assertEqual(row["state"],"done")
-        self.assertEqual(row["reason"],"cycle completed")
-        self.assertEqual(row["evidence_ref"],evidence_ref)
+        self.assertEqual(row["reason"],"capability check passed")
+        self.assertEqual(row["evidence_ref"]["record_id"],"a"*32)
+        self.assertEqual(row["evidence_ref"]["bundle_sha256"],"b"*64)
+        self.assertEqual(row["evidence_ref"]["chain_index"],0)
+        self.assertEqual(row["evidence_ref"]["signature_status"],"pending")
         self.assertEqual(row["result"]["phase"],"completed")
+        self.assertTrue(row["capability_check_result"]["passed"])
+        self.assertIn("capability check ok",row["capability_output"])
         self.assertEqual(row["finished_at"],2_000_000_000)
         self.assertEqual(saved["last_run"]["entry_id"],"task-a")
         self.assertEqual(saved["last_run"]["state"],"done")
-        self.assertEqual(saved["last_run"]["evidence_ref"],evidence_ref)
+        self.assertEqual(saved["last_run"]["evidence_ref"]["record_id"],"a"*32)
         other=next(item for item in saved["entries"] if item["id"]=="task-b")
         self.assertEqual(other["state"],"open")
+
+    def test_completed_cycle_without_passing_capability_check_moves_to_attempted(self):
+        self.write_queue([entry("task-no-pass",9,2,capability_check=list(FAIL_CHECK))])
+        evidence_ref=dict(record_id="a"*32,session_id="a"*32,bundle_sha256="b"*64,
+                          chain_index=0,signed=True,signature_algorithm="ed25519",key_id="c"*64)
+        def fake_cycle(item,context):
+            return dict(status="completed",reason="cycle completed",
+                        result={"phase":"completed"},evidence_ref=evidence_ref)
+        result=q.run_next(self.state,self.conf,runner=fake_cycle,now=2_000_000_000)
+        self.assertEqual(result["status"],"attempted")
+        saved=q.load_queue(self.state)
+        row=next(item for item in saved["entries"] if item["id"]=="task-no-pass")
+        self.assertEqual(row["state"],"attempted")
+        self.assertNotEqual(row["state"],"done")
+        self.assertIn("capability check failed",row["reason"])
+        self.assertEqual(row["evidence_ref"]["record_id"],"a"*32)
+        check=row["capability_check_result"]
+        self.assertFalse(check["passed"])
+        self.assertEqual(check["status"],"failed")
+        self.assertEqual(check["exit_code"],1)
+        self.assertIn("capability gap still open",check["output"])
+        self.assertIn("capability gap still open",row["capability_output"])
+        self.assertEqual(saved["last_run"]["state"],"attempted")
+        log=q.load_run_log(self.state)
+        self.assertEqual(log[0]["outcome"],"attempted")
+        self.assertFalse(log[0]["capability_check_result"]["passed"])
+
+    def test_no_reproduced_public_defect_never_sets_done_even_with_passing_check(self):
+        self.write_queue([entry("task-no-change",9,2)])
+        evidence_ref=dict(record_id="d"*32,session_id="d"*32,bundle_sha256="e"*64,chain_index=0)
+        def fake_cycle(item,context):
+            return dict(status="completed",reason="cycle completed",
+                        result={"phase":"completed","status":"no_reproduced_public_defect"},
+                        evidence_ref=evidence_ref)
+        result=q.run_next(self.state,self.conf,runner=fake_cycle,now=2_000_000_000)
+        self.assertEqual(result["status"],"attempted")
+        saved=q.load_queue(self.state)
+        row=next(item for item in saved["entries"] if item["id"]=="task-no-change")
+        self.assertEqual(row["state"],"attempted")
+        self.assertTrue(row["capability_check_result"]["passed"])
+        self.assertIn("no_reproduced_public_defect",row["reason"])
+        self.assertEqual(row["evidence_ref"]["record_id"],"d"*32)
+        self.assertEqual(saved["last_run"]["state"],"attempted")
+
+    def test_passing_capability_check_sets_done_with_output(self):
+        check=[sys.executable,"-B","-c","print('capability output marker 100')"]
+        self.write_queue([entry("task-pass",9,2,capability_check=check)])
+        def fake_cycle(item,context):
+            return dict(status="completed",reason="cycle completed",
+                        result={"phase":"completed"},
+                        evidence_ref=dict(record_id="f"*32,chain_index=0))
+        result=q.run_next(self.state,self.conf,runner=fake_cycle,now=2_000_000_000)
+        self.assertEqual(result["status"],"done")
+        saved=q.load_queue(self.state)
+        row=next(item for item in saved["entries"] if item["id"]=="task-pass")
+        self.assertEqual(row["state"],"done")
+        self.assertEqual(row["reason"],"capability check passed")
+        check_result=row["capability_check_result"]
+        self.assertTrue(check_result["passed"])
+        self.assertEqual(check_result["exit_code"],0)
+        self.assertIn("capability output marker 100",check_result["output"])
+        self.assertIn("capability output marker 100",row["capability_output"])
+        self.assertTrue(row["capability_passed"])
+        log=q.load_run_log(self.state)
+        self.assertEqual(log[0]["outcome"],"done")
+        self.assertTrue(log[0]["capability_check_result"]["passed"])
+        self.assertIn("capability output marker 100",log[0]["capability_check_result"]["output"])
+        self.assertIn("capability output marker 100",log[0]["entry"]["capability_output"])
+
+    def test_reopened_entry_keeps_prior_evidence_as_prior_attempt(self):
+        evidence_ref=dict(record_id="a"*32,session_id="a"*32,bundle_sha256="b"*64,
+                          chain_index=0,signed=True,signature_algorithm="ed25519",
+                          key_id="c"*64,signature_status="valid")
+        self.write_queue([entry("task-reopen",9,2,state="done",
+                                reason="capability check passed",evidence_ref=evidence_ref,
+                                result={"phase":"completed"},
+                                capability_check_result={"passed":True,"output":"ok"},
+                                capability_output="ok",capability_passed=True)])
+        reopened=q.reopen_entry(self.state,"task-reopen",reason="capability check needs review",
+                                now=2_100_000_000)
+        self.assertEqual(reopened["state"],"open")
+        saved=q.load_queue(self.state)
+        row=next(item for item in saved["entries"] if item["id"]=="task-reopen")
+        self.assertEqual(row["state"],"open")
+        self.assertEqual(row["reason"],"capability check needs review")
+        self.assertEqual(row["reopened_at"],2_100_000_000)
+        self.assertEqual(row["evidence_ref"]["record_id"],"a"*32)
+        self.assertEqual(row["evidence_ref"]["bundle_sha256"],"b"*64)
+        self.assertNotIn("capability_check_result",row)
+        self.assertEqual(len(row["prior_attempts"]),1)
+        prior=row["prior_attempts"][0]
+        self.assertEqual(prior["state"],"done")
+        self.assertEqual(prior["reason"],"capability check passed")
+        self.assertEqual(prior["evidence_ref"]["record_id"],"a"*32)
+        self.assertEqual(prior["evidence_ref"]["bundle_sha256"],"b"*64)
+        self.assertEqual(prior["result"]["phase"],"completed")
+        self.assertEqual(saved["last_reopen"]["entry_id"],"task-reopen")
+
+    def test_recorded_reference_reports_verified_status(self):
+        session="a"*32
+        evidence_dir=self.state/"evidence";evidence_dir.mkdir()
+        (evidence_dir/(session+".json")).write_text("{}\n")
+        self.write_queue([entry("task-verify",9,2)])
+        ref=dict(record_id=session,session_id=session,bundle_file="evidence/"+session+".json",
+                 bundle_sha256="b"*64,chain_index=0,signed=True,
+                 signature_algorithm="ed25519",key_id="d"*64,signature_status="unavailable")
+        def fake_cycle(item,context):
+            return dict(status="completed",reason="cycle completed",
+                        result={"phase":"completed"},evidence_ref=ref)
+        verified=dict(valid=True,signature_status="valid",chain_status="valid",chain_length=1,
+                      keyed=True,unkeyed=False,signature_algorithm="ed25519",key_id="d"*64)
+        with patch.object(q.evidence,"verify_bundle",return_value=verified) as check:
+            result=q.run_next(self.state,self.conf,runner=fake_cycle,now=2_000_000_000)
+        self.assertTrue(check.called)
+        self.assertEqual(result["status"],"done")
+        saved=q.load_queue(self.state)
+        row=next(item for item in saved["entries"] if item["id"]=="task-verify")
+        self.assertEqual(row["evidence_ref"]["signature_status"],"valid")
+        self.assertEqual(row["evidence_ref"]["chain_status"],"valid")
+        self.assertEqual(row["evidence_ref"]["chain_length"],1)
+        self.assertEqual(row["evidence_ref"]["verification"],"verified")
+        self.assertEqual(saved["last_run"]["evidence_ref"]["signature_status"],"valid")
+        log=q.load_run_log(self.state)
+        self.assertEqual(log[0]["evidence_ref"]["signature_status"],"valid")
+        self.assertEqual(log[0]["evidence_ref"]["verification"],"verified")
+
+    def test_recorded_reference_marks_unverified_bundle_pending(self):
+        self.write_queue([entry("task-pending",9,2)])
+        ref=dict(record_id="a"*32,session_id="a"*32,bundle_sha256="b"*64,
+                 chain_index=0,signed=True,signature_algorithm="ed25519",
+                 key_id="d"*64,signature_status="unavailable")
+        def fake_cycle(item,context):
+            return dict(status="completed",reason="cycle completed",
+                        result={"phase":"completed"},evidence_ref=ref)
+        result=q.run_next(self.state,self.conf,runner=fake_cycle,now=2_000_000_000)
+        self.assertEqual(result["status"],"done")
+        saved=q.load_queue(self.state)
+        row=next(item for item in saved["entries"] if item["id"]=="task-pending")
+        self.assertEqual(row["evidence_ref"]["signature_status"],"pending")
+        self.assertEqual(row["evidence_ref"]["verification"],"pending")
+        self.assertIn("not available",row["evidence_ref"]["verification_reason"])
 
     def test_cycle_failure_moves_entry_to_blocked_with_reason(self):
         self.write_queue([entry("task-failure",9,2)])
@@ -255,6 +404,26 @@ class WorkQueueTests(unittest.TestCase):
             self.assertEqual(row["entry"]["state"],"done")
         self.assertEqual((self.state/q.RUN_LOG_NAME).stat().st_mode&0o777,0o600)
 
+    def test_unattended_continues_after_attempted_and_stops_at_entry_limit(self):
+        self.write_queue([entry("first",9,2,capability_check=list(FAIL_CHECK)),
+                          entry("second",7,1,capability_check=list(FAIL_CHECK))])
+        calls=[]
+        result=q.run_unattended(self.state,self.conf,runner=self.done_cycle(calls),
+                                max_entries=2,max_seconds=60,now=1_700_000_000)
+        self.assertEqual(calls,["first","second"])
+        self.assertEqual(result["status"],"stopped")
+        self.assertEqual(result["stop_reason"],"entry_limit")
+        self.assertEqual(result["entries_run"],2)
+        self.assertEqual(result["attempted"],2)
+        self.assertEqual(result["done"],0)
+        saved=q.load_queue(self.state)
+        self.assertEqual({item["id"]:item["state"] for item in saved["entries"]},
+                         {"first":"attempted","second":"attempted"})
+        log=q.load_run_log(self.state)
+        self.assertEqual([row["entry_id"] for row in log],["first","second"])
+        self.assertEqual([row["outcome"] for row in log],["attempted","attempted"])
+        self.assertTrue(all(not row["capability_check_result"]["passed"] for row in log))
+
     def test_unattended_stops_at_entry_limit(self):
         self.write_queue([entry("first",9,2),entry("second",7,1)])
         calls=[]
@@ -316,6 +485,26 @@ class WorkQueueTests(unittest.TestCase):
         log=q.load_run_log(self.state)
         self.assertEqual([row["entry_id"] for row in log],["first","second"])
         self.assertEqual([row["at"] for row in log],[1_700_000_000,1_700_000_100])
+
+    def test_unattended_wait_cooldown_retries_same_entry(self):
+        self.write_queue([entry("first",9,2)])
+        now=1_700_000_000
+        (self.state/"compute-budget.json").write_text(json.dumps(dict(
+            date=supervisor.day(now),reserved_seconds=10,last_start=now-30)))
+        calls=[];slept=[]
+        result=q.run_unattended(self.state,self.conf,runner=self.done_cycle(calls),
+                                max_entries=5,max_seconds=60,now=now,wait_cooldown=True,
+                                sleep=lambda seconds:slept.append(seconds))
+        self.assertEqual(calls,["first"])
+        self.assertEqual(slept,[31.0])
+        self.assertEqual(result["cooldown_waits"],1)
+        self.assertIn("31",str(result["cooldown_seconds_waited"]))
+        self.assertEqual(result["entries_run"],1)
+        self.assertEqual(result["done"],1)
+        self.assertEqual(result["stop_reason"],"no_acceptable_entry")
+        saved=q.load_queue(self.state)
+        self.assertEqual(saved["entries"][0]["state"],"done")
+        self.assertEqual(len(q.load_run_log(self.state)),1)
 
     def test_unattended_stops_on_guardrail_refusal(self):
         q.seed_queue(self.state)
@@ -379,10 +568,14 @@ class WorkQueueTests(unittest.TestCase):
         saved=q.load_queue(self.state)
         row=saved["entries"][0]
         self.assertEqual(row["state"],"done")
+        self.assertEqual(row["reason"],"capability check passed")
+        self.assertTrue(row["capability_check_result"]["passed"])
         self.assertEqual(row["evidence_ref"]["record_id"],session)
         self.assertEqual(row["evidence_ref"]["bundle_sha256"],"c"*64)
         self.assertEqual(row["evidence_ref"]["chain_index"],0)
         self.assertEqual(row["evidence_ref"]["bundle_file"],"evidence/"+session+".json")
+        self.assertEqual(row["evidence_ref"]["signature_status"],"valid")
+        self.assertEqual(row["evidence_ref"]["verification"],"verified")
         self.assertEqual(row["result"]["phase"],"awaiting_review")
         self.assertEqual(row["result"]["candidate_commit"],"e"*40)
 
