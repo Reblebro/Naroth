@@ -49,6 +49,20 @@ class SupervisorTests(unittest.TestCase):
         last["finished_at"]=101;last["candidate_commit"]="b"*40;d.atomic(self.state/"last.json",last)
         self.assertEqual(s.session_outcome(self.state,ledger,2,"child_exit")[0],"blocked")
         self.assertEqual(s.session_outcome(self.state,ledger,2,"authorization_or_pause")[0],"paused")
+    def test_completed_requires_valid_fresh_passing_summary(self):
+        import self_develop96 as d
+        ledger={"last_start":100}
+        self.assertEqual(s.session_outcome(self.state,ledger,0,"child_exit")[0],"blocked")
+        summary=dict(format="seth-development-status-v2",all_probes_passed=False,verified=0)
+        d.atomic(self.state/"summary.json",summary)
+        self.assertEqual(s.session_outcome(self.state,ledger,0,"child_exit")[0],"blocked")
+        (self.state/"summary.json").write_text("{not json")
+        self.assertEqual(s.session_outcome(self.state,ledger,0,"child_exit")[0],"blocked")
+        summary["all_probes_passed"]=True;summary["verified"]=1
+        d.atomic(self.state/"summary.json",summary)
+        self.assertEqual(s.session_outcome(self.state,ledger,0,"child_exit")[0],"completed")
+        os.utime(self.state/"summary.json",(50,50))
+        self.assertEqual(s.session_outcome(self.state,ledger,0,"child_exit")[0],"blocked")
     def test_state_symlink(self):
         (self.state/"link").symlink_to(self.conf)
         with self.assertRaises(ValueError):s.usage(self.state)

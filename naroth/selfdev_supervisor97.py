@@ -75,19 +75,24 @@ def authorized(path,original,state):
     except (OSError,ValueError,TypeError):return False
 
 def session_outcome(state,ledger,rc,reason):
-    summary={};verified=False
+    summary={};verified=False;fresh=False
     try:
-        data=d.load(state/"summary.json")
-        if data.get("format")=="seth-development-status-v2" and type(data.get("all_probes_passed")) is bool:
+        summary_path=state/"summary.json"
+        data=d.load(summary_path)
+        if (type(data) is dict and data.get("format")=="seth-development-status-v2" and type(data.get("all_probes_passed")) is bool
+                and type(data.get("verified")) is int and summary_path.stat().st_mtime>=ledger["last_start"]):
+            fresh=True
             summary={"audit_passed":data["all_probes_passed"],"summary_historical":True}
             last=d.load(state/"last.json")
-            verified=(last.get("policy")=="selfdev-v2-review-only" and last.get("status")=="verified_candidate"
+            verified=(type(last) is dict and last.get("policy")=="selfdev-v2-review-only" and last.get("status")=="verified_candidate"
                       and type(last.get("finished_at")) is int and last["finished_at"]>=ledger["last_start"]
                       and last.get("candidate_commit")==data.get("experimental_head")
-                      and type(data.get("verified")) is int and data["verified"]>0)
+                      and data["verified"]>0)
             if verified:summary.update(last_verified_candidate=last["candidate_commit"],waypoint_checkpoint=last.get("waypoint_checkpoint"))
-    except (OSError,ValueError,TypeError,KeyError):pass
-    phase="paused" if reason=="authorization_or_pause" else "completed" if rc==0 and reason=="child_exit" else "awaiting_review" if rc==2 and reason=="child_exit" and verified else "blocked"
+    except (OSError,ValueError,TypeError,KeyError,AttributeError):pass
+    phase=("paused" if reason=="authorization_or_pause" else
+           "completed" if rc==0 and reason=="child_exit" and fresh and summary.get("audit_passed") is True else
+           "awaiting_review" if rc==2 and reason=="child_exit" and verified else "blocked")
     return phase,summary
 
 def run(path):
