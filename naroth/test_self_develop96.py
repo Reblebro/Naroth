@@ -9,6 +9,12 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(d.decision(a,a),"no_measured_improvement")
         self.assertEqual(d.decision(b,b),"rejected")
         self.assertEqual(d.decision(b,{**a,"memory_cap":{"status":"timeout"}}),"infrastructure_unavailable")
+    def test_missing_suite_cannot_verify(self):
+        before={**{s:{"status":"passed"} for s in d.SUITES},"memory_cap":{"status":"failed"}}
+        after={s:{"status":"passed"} for s in d.SUITES}
+        for partial in ({s:{"status":"passed"} for s in d.SUITES if s!="regression"},{"regression":{"status":"passed"},"memory_cap":{"status":"passed"}},{}):
+            self.assertEqual(d.decision(before,partial),"infrastructure_unavailable")
+        self.assertEqual(d.decision({k:v for k,v in before.items() if k!="memory_unknown"},after),"infrastructure_unavailable")
     def test_waypoint_chain(self):
         with tempfile.TemporaryDirectory() as tmp:
             db=Path(tmp)/"w.sqlite"

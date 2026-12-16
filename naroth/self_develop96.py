@@ -117,7 +117,8 @@ def evaluate(root,checks,image):
     return {s:sandbox(root,checks,s,image) for s in SUITES}
 
 def decision(before,after):
-    if any(x["status"] not in ("passed","failed") for r in (before,after) for x in r.values()):return "infrastructure_unavailable"
+    if any(not isinstance(r,dict) or set(r)!=set(SUITES) for r in (before,after)):return "infrastructure_unavailable"
+    if any(not isinstance(x,dict) or x.get("status") not in ("passed","failed") for r in (before,after) for x in r.values()):return "infrastructure_unavailable"
     if before["regression"]["status"]!="passed":return "baseline_regression"
     if any(x["status"]!="passed" for x in after.values()):return "rejected"
     if not any(x["status"]=="failed" for x in before.values()):return "no_measured_improvement"
