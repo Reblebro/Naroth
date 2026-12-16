@@ -231,6 +231,13 @@ def review(root,bundle):
     except (OSError,ValueError,KeyError,TypeError,AttributeError):
         return dict(status='invalid',reason='invalid bundle or source',scope=REVIEW_SCOPE,live_edits=0)
 
+def apply_reviewed(root,bundle,apply):
+    """Run an explicit external apply callback only when review returns apply_ready."""
+    state=review(root,bundle)
+    if state['status']!='apply_ready':
+        raise ValueError('refusing external apply: '+state['status'])
+    return apply(bundle['patch'])
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     subs=p.add_subparsers(dest='command',required=True)

@@ -110,6 +110,30 @@ class PatchTests(unittest.TestCase):
         self.assertEqual(p.review(self.root,r)['status'],'apply_ready')
         (self.root/'app.py').write_text('pass\n')
         self.assertEqual(p.review(self.root,r)['status'],'stale')
+    def test_external_apply_guard_refuses_unless_apply_ready(self):
+        files,spec=self.setup();r=p.plan(self.root,files,spec)
+        calls=[]
+        def apply(patch): calls.append(patch); return 'applied'
+        subprocess.run(['git','init','-q'],cwd=self.root,check=True)
+        subprocess.run(['git','apply','-'],cwd=self.root,input=r['patch'].encode(),check=True)
+        with self.assertRaises(ValueError): p.apply_reviewed(self.root,r,apply)
+        invalid={**r,'patch_sha256':'0'*64}
+        with self.assertRaises(ValueError): p.apply_reviewed(self.root,invalid,apply)
+        subprocess.run(['git','apply','-R','-'],cwd=self.root,input=r['patch'].encode(),check=True)
+        (self.root/'app.py').write_text('pass\n')
+        with self.assertRaises(ValueError): p.apply_reviewed(self.root,r,apply)
+        self.assertEqual(calls,[])
+    def test_external_apply_guard_allows_apply_ready(self):
+        files,spec=self.setup();r=p.plan(self.root,files,spec)
+        calls=[]
+        def apply(patch):
+            calls.append(patch)
+            subprocess.run(['git','init','-q'],cwd=self.root,check=True)
+            subprocess.run(['git','apply','-'],cwd=self.root,input=patch.encode(),check=True)
+            return 'applied'
+        self.assertEqual(p.apply_reviewed(self.root,r,apply),'applied')
+        self.assertEqual(calls,[r['patch']])
+        self.assertEqual(p.review(self.root,r)['status'],'rollback_ready')
     def test_git_apply_fixture(self):
         files,spec=self.setup();r=p.plan(self.root,files,spec)
         original=(self.root/files[0]).read_bytes()
