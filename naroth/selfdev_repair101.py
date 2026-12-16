@@ -109,14 +109,21 @@ def _candidate_args(fn):
         if len(out)>=8:break
     return out
 
+def _module_name(rel):
+    rel=Path(rel).as_posix()
+    if rel.endswith(".py"):rel=rel[:-3]
+    return rel.replace("/",".")
+
 def _safe_call(root,source_rel,symbol,args,override_text=None):
     source=finder.source_root(root)
-    module=Path(source_rel).stem
+    module=_module_name(source_rel)
     with tempfile.TemporaryDirectory(prefix="seth-repair101-") as tmp:
         tmp=Path(tmp);paths=[str(source)]
         if override_text is not None:
             override=tmp/"override";override.mkdir()
-            (override/(module+".py")).write_text(override_text,encoding="utf-8")
+            target=override.joinpath(*module.split(".")).with_suffix(".py")
+            target.parent.mkdir(parents=True,exist_ok=True)
+            target.write_text(override_text,encoding="utf-8")
             paths.insert(0,str(override))
         payload=dict(module=module,symbol=symbol,args=args,paths=paths)
         env={"PATH":os.environ.get("PATH",os.defpath),"LANG":"C.UTF-8","LC_ALL":"C.UTF-8",
@@ -159,13 +166,13 @@ def _synthesize(root,source_rel,symbol,override_text=None):
     for args in candidates:
         value,error=_safe_call(root,source_rel,symbol,args,override_text=override_text)
         if error is None:
-            return dict(args=args,expected=value,module=Path(source_rel).stem),None
+            return dict(args=args,expected=value,module=_module_name(source_rel)),None
         last=error
     return None,"candidate call failed: "+(last or "no safe call")
 
 def _test_class(source_rel,symbol,args,expected,invalid=None):
     digest=_sha([source_rel,symbol,args,expected,invalid])[:10]
-    module=Path(source_rel).stem
+    module=_module_name(source_rel)
     cls="Repaired_"+digest
     method=f"test_{symbol}_{digest}"
     lines=["class "+cls+"(unittest.TestCase):",
@@ -420,38 +427,82 @@ def _insert_lines_after_imports(text,new_lines):
     insert=lines[:last]+[(item+"\n") for item in new_lines]+lines[last:]
     return "".join(insert)
 
-def _insert_guard(text,class_name,method_name,names,message):
-    def find_target(tree):
-        for node in tree.body:
-            if isinstance(node,ast.ClassDef) and node.name==class_name:
-                methods=[item for item in node.body if isinstance(item,(ast.FunctionDef,ast.AsyncFunctionDef))]
-                for item in methods:
-                    if item.name=="setUp":return item
-                for item in methods:
-                    if item.name==method_name:return item
-        return None
-    tree=ast.parse(text);target=find_target(tree)
-    if target is None:return None
-    body=list(target.body)
-    if body and isinstance(body[0],ast.Expr) and isinstance(body[0].value,ast.Constant) and isinstance(body[0].value.value,str):
-        body=body[1:]
-    if not body:return None
-    anchor=body[0]
-    indent=" "*(anchor.col_offset)
-    if not re.search(r"^import unittest\b",text,re.M):
-        text="import unittest\n"+text
-        # Re-parse after adding import so anchors stay correct.
-        tree=ast.parse(text);target=find_target(tree)
-        if target is None:return None
-        body=list(target.body)
-        if body and isinstance(body[0],ast.Expr) and isinstance(body[0].value,ast.Constant) and isinstance(body[0].value.value,str):body=body[1:]
-        anchor=body[0];indent=" "*(anchor.col_offset)
-    guard=[indent+"if "+" or ".join(name+" is None" for name in names)+":\n",
-           indent+"    raise unittest.SkipTest("+repr(message)+")\n"]
-    lines=text.splitlines(True)
-    index=anchor.lineno-1
-    lines[index:index]=guard
-    return "".join(lines)
+def _main_assignments(tree):
+    assignments={}
+    for node in tree.body:
+        if not isinstance(node,ast.If) or not _is_main_guard(node):continue
+        for child in node.body:
+            if isinstance(child,(ast.Assign,ast.AnnAssign)):
+                targets=child.targets if isinstance(child,ast.Assign) else [child.target]
+                value=child.value
+                if value is None:continue
+                for target in targets:
+                    if isinstance(target,ast.Name):assignments[target.id]=value
+    return assignments
+
+def _safe_main_value(root,value,local_aliases,top_defs,allowed_names,options):
+    """Allow a real fixture expression only when it comes from a local module."""
+    used_local=False
+    for node in ast.walk(value):
+        if isinstance(node,ast.Name) and isinstance(node.ctx,ast.Load):
+            if node.id not in local_aliases and node.id not in allowed_names:
+                return None,node.id
+            if node.id in local_aliases:used_local=True
+        elif isinstance(node,ast.Call):
+            func=node.func
+            if isinstance(func,ast.Name):
+                if func.id not in top_defs:return None,func.id
+            elif isinstance(func,ast.Attribute):
+                if not isinstance(func.value,ast.Name) or func.value.id not in local_aliases or func.attr.startswith("_"):
+                    return None,func.attr
+                used_local=True
+            else:
+                return None,"call"
+    if not used_local:return None,"not a local module binding"
+    return value,None
+
+def _bind_main_globals(root,rel,text,tree,name,imports,top_defs,main_names,options):
+    assignments=_main_assignments(tree)
+    local_aliases=set(imports)
+    # Include local-only from-imports as top-level names, not CLI parser values.
+    for node in tree.body:
+        if isinstance(node,ast.ImportFrom) and node.module and (finder.source_root(root)/node.module.replace(".","/")).with_suffix(".py").is_file():
+            for alias in node.names:
+                local_aliases.add(alias.asname or alias.name)
+    main_line=min((node.lineno for node in tree.body if isinstance(node,ast.If) and _is_main_guard(node)),default=len(text.splitlines())+1)
+    outside_text="".join(text.splitlines(True)[:main_line-1])
+    missing_names=[]
+    for candidate in main_names:
+        if candidate not in top_defs and re.search(r"\b"+re.escape(candidate)+r"\b",outside_text):
+            missing_names.append(candidate)
+    if name not in missing_names:missing_names.append(name)
+    allowed_names=set(local_aliases)|{n for n in top_defs if n not in set(main_names)}|{"None","True","False"}
+    lines=[];unbound=[]
+    for candidate in missing_names:
+        value=assignments.get(candidate)
+        if value is None:
+            unbound.append(candidate);continue
+        safe,bad=_safe_main_value(root,value,local_aliases,top_defs,allowed_names,options)
+        if safe is None:
+            unbound.append(candidate);continue
+        try:rhs=ast.unparse(safe)
+        except (OSError,ValueError,TypeError):
+            unbound.append(candidate);continue
+        if "\n" in rhs or not rhs.strip():
+            unbound.append(candidate);continue
+        lines.append(candidate+" = "+rhs)
+    if unbound or not lines:
+        detail=", ".join(unbound or missing_names)
+        cli=(" from CLI options "+" ".join(options)) if options else ""
+        return _refuse("cannot bind real CLI test globals ("+detail+")"+cli+
+                       " from local modules; skipping is forbidden and no real local fixture binding is available")
+    revised=_insert_lines_after_imports(text,lines)
+    try:_compile(revised,rel)
+    except SyntaxError as exc:return _refuse("real CLI test bind syntax error: "+str(exc))
+    plan=_plan("bind-cli-main-globals-from-local-modules:"+",".join(missing_names),{rel:revised},
+               f"bind real CLI test globals {','.join(missing_names)} from local modules at module load so the test runs",
+               test_globals=dict(lines=lines))
+    return dict(status="planned",plans=[plan],reason=None)
 
 def _test_failure_plan(root,finding):
     rel=finding.get("path") or ""
@@ -495,31 +546,13 @@ def _test_failure_plan(root,finding):
         plan=_plan("bind-test-name-from-local-module:"+name,{rel:revised},
                    f"bind missing test name {name} from imported local module {local_defs}.{name}")
         return dict(status="planned",plans=[plan],reason=None)
-    # Strategy 2: the name is assigned only by the CLI __main__ block; guard optional CLI tests.
+    # Strategy 2: bind real __main__ globals from local modules, never skip.
     main_names,options=_main_assigned(tree)
     top_defs=_name_definitions(tree)
     if name in main_names and name not in top_defs:
-        missing_names=[]
-        for candidate in main_names:
-            if candidate not in top_defs and re.search(r"\b"+re.escape(candidate)+r"\b",text):
-                missing_names.append(candidate)
-        if name not in missing_names:missing_names.append(name)
-        target=finding.get("test_id") or ""
-        parts=target.split(".")
-        class_name=parts[-2] if len(parts)>=3 else (parts[0] if len(parts)>=2 else None)
-        method_name=parts[-1] if parts else None
-        if not class_name:return _refuse("cannot locate test class for CLI fixture guard")
-        message="test module requires CLI arguments"+(": "+" ".join(options) if options else "")
-        revised=_insert_lines_after_imports(text,[item+" = None" for item in missing_names])
-        revised_guard=_insert_guard(revised,class_name,method_name,missing_names,message)
-        if revised_guard is None:return _refuse("cannot locate test setup method for CLI fixture guard")
-        try:_compile(revised_guard,rel)
-        except SyntaxError as exc:return _refuse("CLI guard repair syntax error: "+str(exc))
-        plan=_plan("guard-cli-test-fixture:"+name,{rel:revised_guard},
-                   f"guard CLI-only test fixture globals {','.join(missing_names)} and skip with a clear reason when CLI arguments are missing",
-                   skip_reason=message)
-        return dict(status="planned",plans=[plan],reason=None)
-    return _refuse(f"no deterministic repair for missing test name {name}; refusing to invent a fixture")
+        result=_bind_main_globals(root,rel,text,tree,name,imports,top_defs,main_names,options)
+        if result is not None:return result
+    return _refuse(f"no deterministic repair for missing test name {name}; refusing to invent a fixture or skip the test")
 
 def _probe_plan(root,finding):
     try:

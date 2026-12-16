@@ -808,6 +808,8 @@ def discover_queue(state,config_path,local_runner=False,include_probes=True,
         findings=finder.discover(repo,include_probes=include_probes,local_runner=local_runner,
                                  include_tests=include_tests,test_modules=test_modules,
                                  limit=max(limit,MAX_DISCOVERY_LIMIT),now=now)
+        source_scan=finder.scan_source_tree(repo)[1]
+        test_scan=finder.scan_test_tree(repo)[1]
         added=[];duplicates=0;skipped_unverified=0;capacity=MAX_ENTRIES-len(entries)
         for finding in findings:
             fp=finding["fingerprint"]
@@ -829,6 +831,7 @@ def discover_queue(state,config_path,local_runner=False,include_probes=True,
                      added=len(added),added_ids=[item["id"] for item in added],
                      duplicates_skipped=duplicates,unverified_skipped=skipped_unverified,
                      queue_entries=len(entries),
+                     source_scan=source_scan,test_scan=test_scan,
                      evidence=[finding["evidence"] for finding in findings[:8]],
                      capability_before_failed=sum(
                          1 for finding in findings

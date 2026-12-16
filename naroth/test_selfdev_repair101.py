@@ -92,6 +92,32 @@ class RepairPlannerTests(unittest.TestCase):
         (repo/"mod.py").write_text(BASE_SOURCE.replace("return text.strip()","return 'WRONG'"))
         self.assertFalse(finder.check_finding(repo,finding)["passed"])
 
+    def test_nested_package_discovery_and_real_repair_with_caps(self):
+        repo=self.root/"repo"
+        write_repo(repo,extra={"test_deep.py":"import unittest\nclass T(unittest.TestCase):\n    def test_ok(self):\n        self.assertTrue(True)\n"})
+        nested=repo/"pkg"/"sub"/"deep.py"
+        nested.parent.mkdir(parents=True)
+        nested.write_text("import json\n\ndef deep_value():\n    return 41\n")
+        d.git(repo,"add","--","pkg/sub/deep.py","test_deep.py")
+        d.git(repo,"-c","user.name=Fixture","-c","user.email=fixture@invalid","commit","-m","nested")
+        files,stats=finder.scan_source_tree(repo)
+        self.assertIn("pkg/sub/deep.py",[path.relative_to(repo).as_posix() for path in files])
+        self.assertTrue(stats["recursive"])
+        self.assertEqual(stats["max_files"],finder.MAX_SOURCE_FILES)
+        self.assertEqual(stats["max_file_bytes"],finder.MAX_SOURCE_BYTES)
+        self.assertEqual(stats["max_total_bytes"],finder.MAX_SOURCE_TOTAL_BYTES)
+        findings=finder.discover(repo,include_probes=False,include_tests=False,limit=200)
+        unused=next(row for row in findings if row["path"]=="pkg/sub/deep.py" and row["signal"]=="unused_import")
+        self.assertEqual(unused["line"],1)
+        covered=next(row for row in findings if row["path"]=="pkg/sub/deep.py" and row["signal"]=="uncovered_public_function")
+        self.assertEqual(covered["symbol"],"deep_value")
+        result=repair.plan_finding(repo,covered)
+        self.assertEqual(result["status"],"planned",result)
+        plan=result["plans"][0]
+        self.assertIn("pkg.sub.deep",plan["changes"]["test_deep.py"])
+        apply_plan(repo,plan)
+        self.assertTrue(finder.check_finding(repo,covered)["passed"])
+
     def test_uncovered_planner_refuses_function_without_safe_test_call(self):
         repo=self.root/"repo";write_repo(repo)
         finding=self.find(repo,"uncovered_public_function","impossible")
@@ -191,7 +217,36 @@ class RepairPlannerTests(unittest.TestCase):
         self.assertIn("assertEqual(1, 2)",(repo2/"test_mod.py").read_text())
         self.assertFalse(finder.check_finding(repo2,bad)["passed"])
 
-    def test_failing_test_planner_guards_cli_fixture_with_skip(self):
+    def test_failing_test_planner_binds_real_cli_globals_and_runs_without_skip(self):
+        repo=self.root/"repo"
+        cli_test=("import argparse,unittest\n"
+                  "import fixture as fx\n"
+                  "class Cli(unittest.TestCase):\n"
+                  "    def test_value(self):\n"
+                  "        self.assertEqual(VALUE, 7)\n"
+                  "        self.assertEqual(fx.make_value(), 7)\n"
+                  "if __name__==\"__main__\":\n"
+                  "    q=argparse.ArgumentParser();q.add_argument(\"--value\");a=q.parse_args();VALUE=fx.make_value()\n")
+        write_repo(repo,source="x = 1\n",test=cli_test,
+                   extra={"fixture.py":"def make_value():\n    return 7\n"})
+        finding=self.find(repo,"test_failure",include_tests=True,test_modules=["test_mod"])
+        self.assertFalse(finder.check_finding(repo,finding)["passed"])
+        result=repair.plan_finding(repo,finding)
+        self.assertEqual(result["status"],"planned",result)
+        plan=result["plans"][0]
+        self.assertEqual(plan["strategy"],"bind-cli-main-globals-from-local-modules:VALUE")
+        self.assertNotIn("SkipTest",plan["changes"]["test_mod.py"])
+        self.assertIn("VALUE = fx.make_value()",plan["changes"]["test_mod.py"])
+        apply_plan(repo,plan)
+        checked=finder.check_finding(repo,finding)
+        self.assertTrue(checked["passed"],checked)
+        self.assertNotIn("skipped",checked["output"])
+        self.assertIn("Ran 1 test",checked["output"])
+        # The repaired test executes the real value: a changed fixture value fails it.
+        (repo/"fixture.py").write_text("def make_value():\n    return 8\n")
+        self.assertFalse(finder.check_finding(repo,finding)["passed"])
+
+    def test_failing_test_planner_blocks_external_cli_fixture_without_skip(self):
         repo=self.root/"repo"
         cli_test=("import argparse,unittest\n"
                   "class Cli(unittest.TestCase):\n"
@@ -202,13 +257,12 @@ class RepairPlannerTests(unittest.TestCase):
         write_repo(repo,source="x = 1\n",test=cli_test)
         finding=self.find(repo,"test_failure",include_tests=True,test_modules=["test_mod"])
         result=repair.plan_finding(repo,finding)
-        self.assertEqual(result["status"],"planned",result)
-        plan=result["plans"][0]
-        self.assertIn("guard-cli-test-fixture:ART",plan["strategy"])
-        apply_plan(repo,plan)
-        checked=finder.check_finding(repo,finding)
-        self.assertTrue(checked["passed"])
-        self.assertIn("skipped",checked["output"])
+        self.assertEqual(result["status"],"refused",result)
+        self.assertIn("cannot bind real CLI test globals",result["reason"])
+        self.assertIn("--artifact",result["reason"])
+        self.assertIn("skipping is forbidden",result["reason"])
+        self.assertNotIn("SkipTest",(repo/"test_mod.py").read_text())
+        self.assertFalse(finder.check_finding(repo,finding)["passed"])
 
     def test_test_failure_capability_command_handles_test_target_without_path(self):
         import subprocess,sys

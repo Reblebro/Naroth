@@ -88,10 +88,17 @@ def source_dir(root):
     return root
 
 def repo_path(root,name):
-    if Path(name).name!=name:
+    if not isinstance(name,str) or not name or "\\" in name or name.startswith("/"):
+        raise ValueError("invalid logical source filename")
+    parts=Path(name).parts
+    if not parts or any(part in ("",".","..") for part in parts):
         raise ValueError("invalid logical source filename")
     src=source_dir(root)
-    return (src/name).relative_to(Path(root).resolve(strict=True)).as_posix()
+    target=(src/name).resolve(strict=False)
+    root_path=Path(root).resolve(strict=True)
+    if not target.is_relative_to(src.resolve(strict=True)) or not target.is_relative_to(root_path):
+        raise ValueError("invalid logical source filename")
+    return target.relative_to(root_path).as_posix()
 
 def git(root,*args):return code.git(root,*args).decode().strip()
 def oid(root):return git(root,"rev-parse","HEAD")

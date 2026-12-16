@@ -13,6 +13,9 @@ FINDER_FORMAT="seth-deficiency-discovery-v1"
 DISCOVERY_QUEUE_FORMAT="seth-work-queue-discovery-v1"
 MAX_SOURCE_FILES=512
 MAX_SOURCE_BYTES=2*1024*1024
+MAX_SOURCE_TOTAL_BYTES=16*1024*1024
+MAX_TEST_FILES=256
+MAX_TEST_TOTAL_BYTES=16*1024*1024
 MAX_FINDINGS=256
 MAX_PATCH=32*1024
 _MARKER_WORDS=("TO"+"DO","FIX"+"ME","XX"+"X","HA"+"CK")
@@ -40,28 +43,40 @@ def protected(relpath):
     name=Path(relpath).name
     return name in PROTECTED_NAMES or name.startswith(PROTECTED_PREFIXES)
 
-def repair_allowed(root,relpath):
-    if not isinstance(relpath,str) or not relpath or Path(relpath).name!=relpath or not relpath.endswith(".py"):
-        return False
-    if relpath.startswith("test_") or protected(relpath):return False
+def _safe_python_relpath(relpath):
+    if not isinstance(relpath,str) or not relpath or not relpath.endswith(".py"):
+        return None
+    if "\\" in relpath or relpath.startswith("/"):
+        return None
+    parts=Path(relpath).parts
+    if not parts or any(part in ("",".","..") for part in parts):
+        return None
+    return Path(*parts)
+
+def _safe_relative_file(root,relpath):
+    rel=_safe_python_relpath(relpath)
+    if rel is None:return None
     try:
-        src=source_root(root);path=src/relpath
-        if path.is_symlink() or not path.is_file():return False
-        return path.stat().st_size<=MAX_SOURCE_BYTES
+        src=source_root(root);target=src/rel
+        if target.is_symlink() or not target.is_file():return None
+        resolved=target.resolve(strict=True)
+        if not resolved.is_relative_to(src.resolve(strict=True)):return None
+        if target.stat().st_size>MAX_SOURCE_BYTES:return None
+        return target
     except (OSError,ValueError,TypeError):
-        return False
+        return None
+
+def repair_allowed(root,relpath):
+    rel=_safe_python_relpath(relpath)
+    if rel is None or rel.name.startswith("test_") or protected(relpath):return False
+    return _safe_relative_file(root,relpath) is not None
 
 HOST_TEST_FILE="test_discovery_repairs101.py"
 
 def test_repair_allowed(root,relpath,finding=None):
-    if not isinstance(relpath,str) or not relpath or Path(relpath).name!=relpath or not relpath.endswith(".py"):
-        return False
-    if not relpath.startswith("test_"):return False
-    try:
-        src=source_root(root);path=src/relpath
-        if path.is_symlink() or not path.is_file():return False
-        return path.stat().st_size<=MAX_SOURCE_BYTES
-    except (OSError,ValueError,TypeError):return False
+    rel=_safe_python_relpath(relpath)
+    if rel is None or not rel.name.startswith("test_"):return False
+    return _safe_relative_file(root,relpath) is not None
 
 def path_allowed_for_finding(root,finding,relpath):
     signal=finding.get("signal")
@@ -82,19 +97,60 @@ def _read(path):
     except (OSError,UnicodeDecodeError):
         return None
 
-def source_files(root):
+def _visible_python_paths(src):
+    for path in sorted(src.rglob("*.py")):
+        try:rel=path.relative_to(src)
+        except ValueError:continue
+        if any(part=="__pycache__" or part.startswith(".") for part in rel.parts[:-1]):
+            continue
+        if path.is_symlink() or not path.is_file():continue
+        yield path
+
+def scan_source_tree(root):
     src=source_root(root)
-    rows=[]
-    for path in sorted(src.glob("*.py")):
-        if len(rows)>=MAX_SOURCE_FILES:break
-        if path.name.startswith("test_") or path.is_symlink() or not path.is_file():continue
-        rows.append(path)
-    return rows
+    rows=[];total=0;considered=0;skipped_large=0;truncated=False
+    for path in _visible_python_paths(src):
+        if path.name.startswith("test_"):continue
+        considered+=1
+        if len(rows)>=MAX_SOURCE_FILES:
+            truncated=True;break
+        size=path.stat().st_size
+        if size>MAX_SOURCE_BYTES:
+            skipped_large+=1;continue
+        if total+size>MAX_SOURCE_TOTAL_BYTES:
+            truncated=True;break
+        rows.append(path);total+=size
+    stats=dict(recursive=True,files_scanned=len(rows),bytes_scanned=total,
+               files_considered=considered,skipped_large=skipped_large,truncated=truncated,
+               max_files=MAX_SOURCE_FILES,max_file_bytes=MAX_SOURCE_BYTES,
+               max_total_bytes=MAX_SOURCE_TOTAL_BYTES)
+    return rows,stats
+
+def source_files(root):
+    return scan_source_tree(root)[0]
+
+def scan_test_tree(root):
+    src=source_root(root)
+    rows=[];total=0;truncated=False;considered=0
+    for path in _visible_python_paths(src):
+        if not path.name.startswith("test_"):continue
+        considered+=1
+        if len(rows)>=MAX_TEST_FILES:
+            truncated=True;break
+        size=path.stat().st_size
+        if size>MAX_SOURCE_BYTES:
+            continue
+        if total+size>MAX_TEST_TOTAL_BYTES:
+            truncated=True;break
+        rows.append(path);total+=size
+    stats=dict(recursive=True,files_scanned=len(rows),bytes_scanned=total,
+               files_considered=considered,truncated=truncated,
+               max_files=MAX_TEST_FILES,max_file_bytes=MAX_SOURCE_BYTES,
+               max_total_bytes=MAX_TEST_TOTAL_BYTES)
+    return rows,stats
 
 def test_files(root):
-    src=source_root(root)
-    paths=sorted(set(src.glob("test_*.py"))|set(src.glob("tests/test_*.py")))
-    return [p for p in paths if not p.is_symlink() and p.is_file()]
+    return scan_test_tree(root)[0]
 
 def test_text(root):
     chunks=[]
@@ -212,19 +268,20 @@ def _capability_check(signal,relpath,finding):
     return dict(command=cmd,cwd="candidate",timeout=timeout)
 
 def _unused_findings(root):
-    rows=[]
+    rows=[];finder_root=source_root(root)
     for path in source_files(root):
         text=_read(path)
         if text is None:continue
         try:imports=unused_imports_in_text(text)
         except (SyntaxError,ValueError):continue
+        rel=path.relative_to(finder_root).as_posix()
         for item in imports:
             names=item["names"];key=",".join(names)
             message=f"unused import statement '{item['statement']}' (bound name {', '.join(names)} is never used)"
-            finding=_finding("unused_import",path.name,item["line"],message,key,
+            finding=_finding("unused_import",rel,item["line"],message,key,
                              extra=dict(names=names,statement=item["statement"],end_line=item["line"]),root=root)
             # Keep the readable names for titles.
-            finding["title"]=f"Remove unused import {', '.join(names)} in {path.name} (line {item['line']})"
+            finding["title"]=f"Remove unused import {', '.join(names)} in {rel} (line {item['line']})"
             rows.append(finding)
     return rows
 
@@ -242,7 +299,7 @@ def _marker_symbol(tree,lines,number):
     return None
 
 def _marker_findings(root):
-    rows=[]
+    rows=[];finder_root=source_root(root)
     for path in source_files(root):
         text=_read(path)
         if text is None:continue
@@ -255,7 +312,8 @@ def _marker_findings(root):
             needle=line.strip()
             message=f"{match.group(0)} marker: {needle[:220]}"
             symbol=_marker_symbol(tree,lines,number) if tree is not None else None
-            rows.append(_finding("marker",path.name,number,message,needle[:180],
+            rel=path.relative_to(finder_root).as_posix()
+            rows.append(_finding("marker",rel,number,message,needle[:180],
                                  extra=dict(marker=match.group(0),needle=needle,symbol=symbol),root=root))
     return rows
 
@@ -269,7 +327,7 @@ def _is_unconditional_raise(fn):
     return all(isinstance(stmt,ast.Raise) for stmt in body)
 
 def _raise_findings(root):
-    rows=[]
+    rows=[];finder_root=source_root(root)
     for path in source_files(root):
         text=_read(path)
         if text is None:continue
@@ -280,7 +338,8 @@ def _raise_findings(root):
             if node.name.startswith("_") or not _is_unconditional_raise(node):continue
             line=node.lineno
             message=f"public function '{node.name}' raises on its common path at line {line}"
-            rows.append(_finding("raise_common_path",path.name,line,message,node.name,
+            rel=path.relative_to(finder_root).as_posix()
+            rows.append(_finding("raise_common_path",rel,line,message,node.name,
                                  extra=dict(symbol=node.name),root=root))
     return rows
 
@@ -288,7 +347,7 @@ def _covered(symbol,tests):
     return re.search(r"(?<![A-Za-z0-9_])"+re.escape(symbol)+r"(?![A-Za-z0-9_])",tests) is not None
 
 def _uncovered_findings(root):
-    tests=test_text(root);rows=[]
+    tests=test_text(root);rows=[];finder_root=source_root(root)
     for path in source_files(root):
         text=_read(path)
         if text is None:continue
@@ -300,7 +359,8 @@ def _uncovered_findings(root):
             if _covered(node.name,tests):continue
             line=node.lineno
             message=f"public function '{node.name}' has no reference in any test file"
-            rows.append(_finding("uncovered_public_function",path.name,line,message,node.name,
+            rel=path.relative_to(finder_root).as_posix()
+            rows.append(_finding("uncovered_public_function",rel,line,message,node.name,
                                  extra=dict(symbol=node.name),root=root))
     return rows
 
