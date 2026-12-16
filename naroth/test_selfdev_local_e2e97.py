@@ -1,0 +1,183 @@
+"""Repeatable strict signing end-to-end test for the local_subprocess loop."""
+import contextlib,io,json,os,secrets,shutil,sys,tempfile,time,unittest
+from pathlib import Path
+from unittest.mock import patch as mock_patch
+
+def _local_probe_skip_reason():
+    if os.name!="posix":return "local_subprocess probes require a POSIX platform"
+    if not hasattr(os,"fork") or not hasattr(os,"killpg"):
+        return "local_subprocess probes require POSIX fork and process groups"
+    try:
+        import resource
+    except ImportError:
+        return "local_subprocess probes require the resource module"
+    if sys.version_info<(3,8):return "local_subprocess probes require Python audit hooks"
+    return None
+
+LOCAL_SKIP_REASON=_local_probe_skip_reason()
+if LOCAL_SKIP_REASON is None:
+    import project_patch71 as patch
+    import self_develop96 as d
+    import self_evolve97 as e
+    import selfdev_evidence97 as evidence
+    import selfdev_policy97 as policy
+    import selfdev_supervisor97 as supervisor
+else:
+    patch=d=e=evidence=policy=supervisor=None
+
+@unittest.skipIf(LOCAL_SKIP_REASON is not None,LOCAL_SKIP_REASON or "")
+class LocalStrictEndToEndTests(unittest.TestCase):
+    def test_strict_local_cycle_apply_supervisor_rollback_and_chain(self):
+        real={name:(Path(e.ROOT)/name).read_bytes() for name in policy.VIEW}
+        root=None
+        with tempfile.TemporaryDirectory(prefix="naroth-local-e2e-") as tmp:
+            root=Path(tmp).resolve()
+            repo=root/"repo";state=root/"state";key=root/"review.key"
+            repo.mkdir();state.mkdir(mode=0o700)
+            for name in policy.VIEW:shutil.copyfile(Path(e.ROOT)/name,repo/name)
+            (repo/patch.POLICY_NAME).write_text(json.dumps({"format":patch.POLICY_FORMAT,"require_signed":True},sort_keys=True)+"\n")
+            d.git(repo,"init");d.git(repo,"add","--",*policy.VIEW,patch.POLICY_NAME)
+            d.git(repo,"-c","user.name=E2E Fixture","-c","user.email=fixture@invalid","commit","-m","base")
+            base=d.oid(repo)
+            key.write_bytes(secrets.token_bytes(32));key.chmod(0o600)
+            self.assertEqual(key.stat().st_mode&0o777,0o600)
+            started=int(time.time())-1
+            argv=["self_evolve97.py","run","--repo",str(repo),"--state",str(state),"--cycles","1",
+                  "--session-seconds","60","--agent-seconds","30","--rounds","1","--backoff","0",
+                  "--review-key",str(key),"--require-signed","--local-runner"]
+            with mock_patch.object(e,"MAX_CANDIDATES",1):
+                with mock_patch.object(sys,"argv",argv):
+                    with contextlib.redirect_stdout(io.StringIO()) as out:
+                        rc=e.main()
+            self.assertEqual(rc,2)
+            text=out.getvalue()
+            self.assertIn("CYCLE97 ",text);self.assertIn("SUMMARY97 ",text)
+            report=d.load(state/"last.json");summary=d.load(state/"summary.json")
+            ident=report["id"];folder=state/"runs"/ident;base_repo=state/"experimental-repo"
+            # Candidate discovery and probe evaluation.
+            self.assertEqual(report["status"],"verified_candidate")
+            self.assertEqual(report["target"],"python-traceback")
+            self.assertEqual(report["component"],"project_logs.py")
+            self.assertEqual(report["selected_candidate"],0)
+            discovery={row["id"]:row for row in report["discoveries"]}
+            self.assertTrue(discovery["python-traceback"]["eligible"])
+            self.assertEqual(discovery["python-traceback"]["observed"],"failed")
+            self.assertEqual(discovery["python-traceback"]["heldout_status"],"failed")
+            selected=report["candidates"][0]
+            self.assertEqual(selected["status"],"verified_candidate")
+            self.assertEqual(selected["public"]["status"],"passed")
+            evaluation=report["evaluation"]
+            self.assertEqual(evaluation["regression"]["status"],"passed")
+            self.assertEqual(evaluation["public"]["python-traceback"]["status"],"passed")
+            self.assertEqual(evaluation["heldout"]["python-traceback"]["status"],"passed")
+            for result in e.all_results(evaluation):
+                self.assertEqual(result["isolation"],"local_subprocess")
+                self.assertEqual(result["isolation_notice"],d.LOCAL_ISOLATION_NOTICE)
+            self.assertEqual(report["isolation"],"local_subprocess")
+            self.assertEqual(report["isolation_notice"],d.LOCAL_ISOLATION_NOTICE)
+            # Review bundle and signed receipt.
+            meta=report["promotion_review"]
+            bundle_path=folder/meta["bundle"];receipt_path=folder/meta["receipt"]
+            self.assertTrue(bundle_path.is_file());self.assertTrue(receipt_path.is_file())
+            self.assertEqual(d.digest(bundle_path.read_bytes()),meta["bundle_sha256"])
+            self.assertEqual(d.digest(receipt_path.read_bytes()),meta["receipt_sha256"])
+            receipt=d.load(receipt_path)
+            self.assertEqual(receipt["format"],patch.RECEIPT_FORMAT)
+            self.assertEqual(receipt["signature_algorithm"],patch.RECEIPT_SIGNATURE_ALGORITHM)
+            self.assertTrue(receipt["signature"])
+            self.assertIn("apply_ready",receipt["authorized_actions"])
+            self.assertIn("rollback_ready",receipt["authorized_actions"])
+            review=patch.review_summary(repo,d.load(bundle_path),receipt_path,key_path=key,require_signed=True)
+            self.assertEqual(review["receipt"]["status"],"valid")
+            self.assertEqual(review["receipt"]["signature_status"],"valid")
+            self.assertTrue(review["apply_allowed"]);self.assertTrue(review["rollback_allowed"])
+            # Summary gate and journaled apply.
+            self.assertEqual(summary["format"],"seth-development-status-v2")
+            self.assertEqual(summary["cycles"],1);self.assertEqual(summary["verified"],1)
+            self.assertEqual(summary["targets"],["python-traceback"])
+            self.assertEqual(summary["statuses"],["verified_candidate"])
+            self.assertFalse(summary["all_probes_passed"])
+            self.assertEqual(summary["isolation"],"local_subprocess")
+            self.assertEqual(summary["isolation_notice"],d.LOCAL_ISOLATION_NOTICE)
+            candidate=report["candidate_commit"]
+            self.assertEqual(report["baseline"],base)
+            self.assertNotEqual(candidate,base)
+            self.assertEqual(d.oid(base_repo),candidate)
+            self.assertEqual(d.git(base_repo,"rev-parse",candidate+"^"),base)
+            self.assertTrue(d.promotion_clean(base_repo))
+            self.assertEqual(report["experimental_baseline_advanced"],True)
+            self.assertFalse((state/"pending-promotion.json").exists())
+            self.assertFalse((state/"active.json").exists())
+            self.assertFalse(patch.recovery_status(base_repo)["recovery_needed"])
+            # Supervisor verification with a valid signed chain.
+            phase,detail=supervisor.session_outcome(state,{"last_start":started},rc,"child_exit",key_path=key)
+            self.assertEqual(phase,"awaiting_review")
+            self.assertEqual(detail["signature_status"],"valid")
+            self.assertTrue(detail["keyed"]);self.assertFalse(detail["unkeyed"])
+            self.assertEqual(detail["chain_length"],1)
+            self.assertEqual(detail["last_verified_candidate"],candidate)
+            self.assertNotIn("blocking_reason",detail)
+            self.assertFalse(detail["audit_passed"])
+            self.assertTrue(detail["summary_historical"])
+            self.assertEqual(detail["isolation"],"local_subprocess")
+            self.assertEqual(detail["isolation_notice"],d.LOCAL_ISOLATION_NOTICE)
+            self.assertIsNone(supervisor.verify_promotion_review(state,report,key_path=key))
+            self.assertIsNone(supervisor.verify_evidence_chain(state,report,key_path=key))
+            # Rollback and two-record signed evidence chain.
+            argv_rb=["self_evolve97.py","run","--repo",str(repo),"--state",str(state),
+                     "--rollback-experiment",ident,"--review-key",str(key),"--require-signed","--local-runner"]
+            with mock_patch.object(sys,"argv",argv_rb):
+                with contextlib.redirect_stdout(io.StringIO()) as rb_out:
+                    rb_rc=e.main()
+            self.assertEqual(rb_rc,0)
+            self.assertIn("ROLLBACK ",rb_out.getvalue())
+            rolled=d.load(state/"last.json")
+            self.assertEqual(rolled["status"],"experimental_rollback")
+            self.assertEqual(rolled["reverted_experiment"],ident)
+            self.assertEqual(rolled["next_baseline"],base)
+            self.assertEqual(d.oid(base_repo),base)
+            self.assertFalse((state/"pending-promotion.json").exists())
+            self.assertFalse(patch.recovery_status(base_repo)["recovery_needed"])
+            initial_path=evidence.bundle_path(state,ident)
+            rollback_meta=rolled["evidence_bundle"]
+            rollback_path=evidence.bundle_path(state,rollback_meta["record_id"])
+            self.assertTrue(initial_path.is_file());self.assertTrue(rollback_path.is_file())
+            no_key=evidence.verify_bundle(initial_path,require_signed=True)
+            self.assertFalse(no_key["valid"])
+            self.assertEqual(no_key["signature_status"],"key_required")
+            initial_verify=evidence.verify_bundle(initial_path,key_path=key,require_signed=True)
+            self.assertTrue(initial_verify["valid"])
+            self.assertEqual(initial_verify["chain_status"],"valid")
+            self.assertEqual(initial_verify["record_count"],2)
+            self.assertEqual(initial_verify["signatures_checked"],2)
+            self.assertEqual(initial_verify["signature_status"],"valid")
+            self.assertEqual(initial_verify["isolation"],"local_subprocess")
+            self.assertEqual(initial_verify["isolation_notice"],d.LOCAL_ISOLATION_NOTICE)
+            self.assertEqual(initial_verify["final_state"]["record_type"],"rollback")
+            self.assertEqual(initial_verify["final_state"]["final_commit"],base)
+            rollback_verify=evidence.verify_bundle(rollback_path,key_path=key,require_signed=True)
+            self.assertTrue(rollback_verify["valid"])
+            self.assertTrue(rollback_verify["is_head"])
+            self.assertEqual(rollback_verify["chain_status"],"valid")
+            self.assertEqual(rollback_verify["chain_length"],2)
+            self.assertEqual(rollback_verify["record_count"],2)
+            self.assertEqual(rollback_verify["signatures_checked"],2)
+            self.assertEqual(rollback_verify["signature_status"],"valid")
+            self.assertEqual([row["record_type"] for row in rollback_verify["records"]],["session","rollback"])
+            self.assertEqual([row["chain_index"] for row in rollback_verify["records"]],[0,1])
+            self.assertEqual(rollback_verify["final_state"]["status"],"experimental_rollback")
+            self.assertEqual(rollback_verify["final_state"]["final_commit"],base)
+            self.assertEqual(rollback_verify["final_state"]["rollback_result"]["performed"],True)
+            self.assertEqual(rollback_verify["isolation"],"local_subprocess")
+            self.assertEqual(rollback_verify["isolation_notice"],d.LOCAL_ISOLATION_NOTICE)
+            for path in (initial_path,rollback_path):
+                body=d.load(path)
+                self.assertEqual(body["signature_algorithm"],"hmac-sha256")
+                self.assertEqual(len(body["signature"]),64)
+                self.assertIn("signature",body)
+        self.assertIsNotNone(root)
+        self.assertFalse(root.exists())
+        after_real={name:(Path(e.ROOT)/name).read_bytes() for name in policy.VIEW}
+        self.assertEqual(after_real,real)
+
+if __name__=="__main__":unittest.main()
