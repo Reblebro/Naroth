@@ -5,6 +5,7 @@ import argparse,fcntl,json,os,re,signal,stat,subprocess,sys,time
 from pathlib import Path
 from datetime import datetime,timezone
 import self_develop96 as d
+import selfdev_evidence97 as evidence
 import project_patch71 as patch
 
 ROOT=Path(__file__).resolve().parent
@@ -165,6 +166,28 @@ def verify_promotion_review(state,last,key_path=None):
     if not d.promotion_clean(base):return "experimental source is dirty"
     return None
 
+def verify_evidence_chain(state,last):
+    ident=last.get("id")
+    if type(ident) is not str or not re.fullmatch(r"[a-f0-9]{32}",ident):
+        return "evidence chain missing"
+    folder=state/"evidence"
+    if folder.is_symlink() or not folder.is_dir():return "evidence chain missing"
+    path=folder/(ident+".json")
+    if path.is_symlink() or not path.is_file():return "evidence chain missing"
+    result=evidence.verify_bundle(path)
+    if result.get("valid") is True:
+        if result.get("session_id")!=ident:return "evidence chain invalid: session mismatch"
+        final=result.get("final_state")
+        if isinstance(final,dict) and final.get("session_id")!=ident:
+            return "evidence chain invalid: session mismatch"
+        return None
+    error=str(result.get("error") or "invalid evidence chain")
+    if result.get("bundle_status")=="invalid" or "digest mismatch" in error:
+        return "evidence chain tampered or invalid: "+error
+    if result.get("chain_status")=="broken":
+        return "evidence chain broken: "+error
+    return "evidence chain invalid: "+error
+
 def session_outcome(state,ledger,rc,reason,key_path=None):
     summary={};verified=False
     try:
@@ -180,6 +203,10 @@ def session_outcome(state,ledger,rc,reason,key_path=None):
                 try:blocking=verify_promotion_review(state,last,key_path=key_path)
                 except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as exc:
                     blocking="review verification failed: "+str(exc)
+                if not blocking:
+                    try:blocking=verify_evidence_chain(state,last)
+                    except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as exc:
+                        blocking="evidence chain verification failed: "+str(exc)
                 if blocking:
                     summary["blocking_reason"]=blocking;verified=False
                 else:

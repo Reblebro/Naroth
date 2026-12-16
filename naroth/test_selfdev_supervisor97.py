@@ -1,6 +1,7 @@
 import json,os,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
+import selfdev_evidence97 as evidence
 import selfdev_supervisor97 as s
 class SupervisorTests(unittest.TestCase):
     def setUp(self):
@@ -37,6 +38,7 @@ class SupervisorTests(unittest.TestCase):
         e.promote(base,work,self.state,folder,report,patch,receipt_path=receipt,
                   key_path=key,require_signed=strict)
         report.update(finished_at=2_000_000_000,waypoint_checkpoint=3)
+        report["evidence_bundle"]=evidence.write_bundle(self.state,report,folder)
         d.atomic(folder/"report.json",report)
         summary=dict(format="seth-development-status-v2",all_probes_passed=False,verified=1,
                      experimental_head=report["candidate_commit"])
@@ -89,8 +91,9 @@ class SupervisorTests(unittest.TestCase):
         import self_develop96 as d
         ledger={"last_start":100}
         summary=dict(format="seth-development-status-v2",all_probes_passed=False,verified=1,experimental_head="a"*40)
-        last=dict(policy="selfdev-v2-review-only",status="verified_candidate",finished_at=101,candidate_commit="a"*40,waypoint_checkpoint=3)
+        last=dict(id="c"*32,policy="selfdev-v2-review-only",baseline="b"*40,status="verified_candidate",finished_at=101,candidate_commit="a"*40,waypoint_checkpoint=3)
         d.atomic(self.state/"summary.json",summary);d.atomic(self.state/"last.json",last)
+        evidence.write_bundle(self.state,last)
         phase,detail=s.session_outcome(self.state,ledger,2,"child_exit")
         self.assertEqual(phase,"awaiting_review");self.assertEqual(detail["last_verified_candidate"],"a"*40)
         last["finished_at"]=99;d.atomic(self.state/"last.json",last)
@@ -106,6 +109,46 @@ class SupervisorTests(unittest.TestCase):
         self.assertEqual(detail["last_verified_candidate"],report["candidate_commit"])
         self.assertNotIn("blocking_reason",detail)
         self.assertIsNone(s.verify_promotion_review(self.state,report))
+    def test_evidence_chain_valid_awaiting_review(self):
+        report,folder=self.promotion()
+        result=evidence.verify_bundle(evidence.bundle_path(self.state,report["id"]))
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["chain_status"],"valid")
+        phase,detail=s.session_outcome(self.state,{"last_start":100},2,"child_exit")
+        self.assertEqual(phase,"awaiting_review")
+        self.assertEqual(detail["last_verified_candidate"],report["candidate_commit"])
+        self.assertNotIn("blocking_reason",detail)
+    def test_evidence_chain_missing_blocks(self):
+        report,folder=self.promotion()
+        evidence.bundle_path(self.state,report["id"]).unlink()
+        phase,detail=s.session_outcome(self.state,{"last_start":100},2,"child_exit")
+        self.assertEqual(phase,"blocked")
+        self.assertEqual(detail["blocking_reason"],"evidence chain missing")
+    def test_evidence_chain_broken_link_blocks(self):
+        import self_develop96 as d
+        report,folder=self.promotion()
+        path=evidence.bundle_path(self.state,report["id"])
+        bundle=d.load(path)
+        bundle.update(previous_session_id="0"*32,previous_record_id="0"*32,
+                      previous_bundle_sha256="0"*64,previous_record_sha256="0"*64,
+                      chain_index=1)
+        bundle["bundle_sha256"]=evidence.bundle_sha256(bundle)
+        d.atomic(path,bundle)
+        phase,detail=s.session_outcome(self.state,{"last_start":100},2,"child_exit")
+        self.assertEqual(phase,"blocked")
+        self.assertTrue(detail["blocking_reason"].startswith("evidence chain broken:"))
+        self.assertIn("previous bundle missing",detail["blocking_reason"])
+    def test_evidence_chain_tampered_record_blocks(self):
+        import self_develop96 as d
+        report,folder=self.promotion()
+        path=evidence.bundle_path(self.state,report["id"])
+        bundle=d.load(path)
+        bundle["status"]="forged"
+        path.write_text(json.dumps(bundle,sort_keys=True))
+        phase,detail=s.session_outcome(self.state,{"last_start":100},2,"child_exit")
+        self.assertEqual(phase,"blocked")
+        self.assertTrue(detail["blocking_reason"].startswith("evidence chain tampered or invalid:"))
+        self.assertIn("bundle digest mismatch",detail["blocking_reason"])
     def test_missing_review_bundle_blocks(self):
         report,folder=self.promotion()
         (folder/"review-bundle.json").unlink()
