@@ -34,8 +34,14 @@ class SupervisorTests(unittest.TestCase):
         self.assertFalse(s.authorized(self.conf,old,self.state));self.assertEqual(s.run(self.conf),0)
     def test_status_redacted(self):
         r=s.publish(self.state,"observing",child_observed=False)
+        self.assertEqual(r["format"],s.FORMAT)
+        self.assertEqual(r["phase"],"observing")
+        self.assertEqual(r["backend"],"mutation")
+        self.assertIs(r["child_observed"],False)
+        self.assertIsInstance(r["observed_at"],int)
         self.assertFalse(r["production_activated"]);self.assertFalse(r["live_inference"])
         self.assertNotIn(str(self.root),json.dumps(r))
+        self.assertEqual(json.loads((self.state/"supervisor-status.json").read_text()),r)
     def test_partial_success_requires_fresh_matching_receipt(self):
         import self_develop96 as d
         ledger={"last_start":100}

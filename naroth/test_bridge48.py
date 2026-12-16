@@ -15,7 +15,17 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(r['diagnostics']['matched_lines'],3)
         self.assertEqual(r['diagnostics']['kinds'],{'exception':1,'missing_dependency':2})
     def test_default_no_text(self):
-        raw=b.encode(b.snapshot('anubis',self.log))
+        snap=b.snapshot('anubis',self.log)
+        raw=b.encode(snap)
+        self.assertEqual(snap['format'],'seth-report-bridge-v1')
+        self.assertEqual(snap['project'],'anubis')
+        self.assertEqual(snap['evidence_mode'],'summary')
+        self.assertEqual(snap['diagnostics']['matched_lines'],3)
+        self.assertEqual(snap['diagnostics']['kinds'],{'exception':1,'missing_dependency':2})
+        decoded=json.loads(raw)
+        self.assertEqual(decoded['format'],'seth-report-bridge-v1')
+        self.assertEqual(decoded['project'],'anubis')
+        self.assertEqual(decoded['diagnostics']['matched_lines'],3)
         for token in (b'Lsecret',b'/home/private',b'obj=681',b'Lfoo;',b'pengu-jni'):
             self.assertNotIn(token,raw)
     def test_explicit_evidence(self):

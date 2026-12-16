@@ -53,7 +53,12 @@ class ActivityTests(unittest.TestCase):
         d = json.loads(p.read_text())
         d['raw'] = 'secret'
         p.write_text(json.dumps(d))
-        self.assertNotIn('secret', json.dumps(m.snapshot(self.root)))
+        snap = m.snapshot(self.root)
+        entry = snap['anubis.json']
+        self.assertEqual(entry['state'], 'present')
+        self.assertEqual(entry['sha'], m.hashlib.sha256(p.read_bytes()).hexdigest())
+        self.assertEqual(entry['diagnostics'], 17)
+        self.assertNotIn('secret', json.dumps(snap))
 
     def test_retention(self):
         m.collect(self.root, self.db, 1800)
