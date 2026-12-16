@@ -195,6 +195,32 @@ class ResumeAfterKillTests(unittest.TestCase):
                                  str(self.conf),str(cooldown),str(max_runs)],
                                 stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
 
+    def test_service_drain_completes_all_entries_at_exact_run_limit(self):
+        entries=[queue_entry("task-%d"%index,9-index,1) for index in range(3)]
+        q.save_queue(self.state,dict(format=q.QUEUE_FORMAT,entries=entries))
+        def runner(item,context):
+            if item["id"]=="task-1":
+                return dict(status="blocked",reason="clear refusal",result={"phase":"blocked"},evidence_ref=None)
+            token=hashlib.sha256(item["id"].encode()).hexdigest()
+            return dict(status="completed",reason="cycle done",result={"phase":"completed"},
+                        evidence_ref=dict(record_id=token[:32],session_id=token[:32],
+                                          bundle_sha256=token[:64],chain_index=0,signed=True))
+        summary=q.run_service(self.state,self.conf,runner=runner,max_runs=3,daily_limit=50,
+                              cooldown_seconds=0,refusal_wait=0)
+        self.assertEqual(summary["stop_reason"],"no_acceptable_entry",summary.get("detail"))
+        self.assertEqual(summary["entries_run"],3)
+        self.assertEqual(summary["done"],2)
+        self.assertEqual(summary["blocked"],1)
+        self.assertEqual(summary["attempted"],0)
+        final=q.load_queue(self.state)
+        states={row["id"]:row["state"] for row in final["entries"]}
+        self.assertEqual(states,{"task-0":"done","task-1":"blocked","task-2":"done"})
+        self.assertFalse(any(row["state"] in ("open","active","attempted") for row in final["entries"]))
+        log=q.load_run_log(self.state)
+        self.assertEqual([row["entry_id"] for row in log],["task-0","task-1","task-2"])
+        self.assertEqual(len(log),3)
+        self.assertEqual(q.load_service_heartbeat(self.state)["stop_reason"],"no_acceptable_entry")
+
     def test_service_resumes_after_sigkill_without_lost_or_double_entry(self):
         first_proc=self.start_service(30,5)
         heartbeat=wait_for(lambda:q.load_service_heartbeat(self.state)

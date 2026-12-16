@@ -1324,17 +1324,17 @@ def run_service(state,config_path,key_path=None,local_runner=False,runner=None,
         if stop_text is not None:
             stop_reason="stop_file";stop_detail="stop file: "+str(stop_path)+": "+stop_text
             break
+        queue_obj=load_queue(state_dir)
+        next_entry_id=lookup_next(queue_obj)
+        if next_entry_id is None:
+            stop_reason="no_acceptable_entry";stop_detail="no eligible open work queue entry"
+            break
         if runs_this_start>=max_runs:
             stop_reason="run_limit";stop_detail=f"maximum runs reached ({max_runs})"
             break
         current_today=_daily_run_count(state_dir,wall_now());runs_today=current_today
         if current_today>=daily_limit:
             stop_reason="daily_limit";stop_detail=f"daily entry limit reached ({daily_limit})"
-            break
-        queue_obj=load_queue(state_dir)
-        next_entry_id=lookup_next(queue_obj)
-        if next_entry_id is None:
-            stop_reason="no_acceptable_entry";stop_detail="no eligible open work queue entry"
             break
         publish(status="running",current_entry=next_entry_id,next_planned_run=wall_now(),
                 runs_today=current_today,resume_point=resume_point())
@@ -1385,6 +1385,9 @@ def run_service(state,config_path,key_path=None,local_runner=False,runner=None,
                 last_outcome=last_outcome,last_reason=last_reason,last_work_at=last_work_at,
                 last_outcome_at=last_outcome_at,runs_this_start=runs_this_start,
                 entries_run=runs_this_start,runs_today=runs_today,resume_point=point)
+        if next_entry_id is None:
+            stop_reason="no_acceptable_entry";stop_detail="no eligible open work queue entry"
+            break
         if runs_today>=daily_limit:
             stop_reason="daily_limit";stop_detail=f"daily entry limit reached ({daily_limit})"
             break
@@ -1394,9 +1397,6 @@ def run_service(state,config_path,key_path=None,local_runner=False,runner=None,
         stop_text=_service_stop_state(stop_path)
         if stop_text is not None:
             stop_reason="stop_file";stop_detail="stop file: "+str(stop_path)+": "+stop_text
-            break
-        if next_entry_id is None:
-            stop_reason="no_acceptable_entry";stop_detail="no eligible open work queue entry"
             break
         remaining=_service_cooldown_wait_seconds(state_dir,wall_now(),cooldown_seconds)
         wait_int=int(remaining)+(1 if remaining>int(remaining) else 0)

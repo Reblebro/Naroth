@@ -12,9 +12,14 @@ import selfdev_finder101 as finder
 
 REPAIR_FORMAT="seth-discovery-repair-v1"
 RUNNER=r"""
-import copy,importlib,json,os,sys
+import ast,copy,importlib,json,os,sqlite3,sys,tempfile,types
+from pathlib import Path
 data=json.load(sys.stdin)
+fixture_tmp=tempfile.TemporaryDirectory(prefix="seth-fixture-")
+fixture_root=Path(fixture_tmp.name)
+_allow_fixture=False
 def _hook(event,args):
+    if _allow_fixture:return
     if event=="open":
         mode=args[1] if len(args)>1 else None
         flags=args[2] if len(args)>2 else 0
@@ -31,14 +36,80 @@ sys.addaudithook(_hook)
 for item in reversed(data["paths"]):sys.path.insert(0,item)
 mod=importlib.import_module(data["module"])
 fn=getattr(mod,data["symbol"])
+_db_counter=[0]
+def _norm(v):
+    if isinstance(v,dict):return {str(k):_norm(v[k]) for k in sorted(v,key=lambda x:str(x))}
+    if isinstance(v,(list,tuple)):return [_norm(x) for x in v]
+    if isinstance(v,(set,frozenset)):return sorted((_norm(x) for x in v),key=lambda x:json.dumps(x,sort_keys=True))
+    if isinstance(v,(bytes,bytearray)):return {"__bytes__":bytes(v).hex()}
+    if isinstance(v,ast.AST):return {"__ast__":ast.dump(v,include_attributes=False)}
+    if isinstance(v,range):return {"__range__":[v.start,v.stop,v.step]}
+    if isinstance(v,types.ModuleType):
+        values={k:val for k,val in vars(v).items() if not k.startswith("_") and isinstance(val,(str,int,float,bool,list,tuple,dict,bytes,set,type(None)))}
+        return {"__module__":v.__name__,"values":_norm(values)}
+    if v is None or isinstance(v,(str,int,float,bool)):return v
+    if hasattr(v,"__iter__"):
+        try:return {"__iter__":_norm(list(v))}
+        except Exception:pass
+    return {"__type__":type(v).__name__,"__repr__":repr(v)}
+def _fixture(spec):
+    global _allow_fixture
+    kind=spec.get("__fixture__")
+    _allow_fixture=True
+    try:
+        if kind=="ast":
+            m=getattr(mod,"ast",ast)
+            parsed=m.parse(spec["source"],mode=spec.get("mode","exec"))
+            return parsed.body if spec.get("mode","exec")=="eval" else parsed
+        if kind=="path":
+            target=fixture_root/spec.get("name","sample.txt")
+            target.parent.mkdir(parents=True,exist_ok=True)
+            target.write_text(spec.get("content","sample alpha\n"),encoding="utf-8")
+            return target
+        if kind=="bytes":
+            return bytes.fromhex(spec.get("hex",""))
+        if kind=="sqlite":
+            _db_counter[0]+=1
+            dbpath=fixture_root/("fixture-%d.sqlite"%_db_counter[0])
+            topics=getattr(mod,"topics",None)
+            if topics is None:
+                try:topics=importlib.import_module("topics")
+                except Exception:topics=None
+            made=False
+            if topics is not None and hasattr(topics,"dbopen"):
+                with topics.dbopen(dbpath,True):pass
+                if spec.get("seed_topic") and hasattr(topics,"create"):
+                    topics.create(dbpath,"sample")
+                made=True
+            return sqlite3.connect(str(dbpath) if made else ":memory:")
+        if kind=="parsed":
+            behavior=getattr(mod,"behavior",None)
+            if behavior is None:raise ValueError("fixture module has no behavior attribute")
+            return behavior.parse_function(spec["source"],spec["name"])
+    finally:
+        _allow_fixture=False
+    raise ValueError("unknown fixture kind")
+def _resolve(v):
+    if isinstance(v,dict) and "__fixture__" in v:return _fixture(v)
+    if isinstance(v,list):return [_resolve(x) for x in v]
+    if isinstance(v,dict):return {k:_resolve(x) for k,x in v.items()}
+    return v
 values=[]
-for _ in range(2):
-    args=copy.deepcopy(data["args"])
-    value=fn(*args)
-    values.append(json.loads(json.dumps(value,sort_keys=True,allow_nan=False)))
+try:
+    for _ in range(2):
+        args=copy.deepcopy(data["args"])
+        resolved=[_resolve(x) for x in args]
+        value=fn(*resolved)
+        normalized=_norm(value)
+        text=json.dumps(normalized,sort_keys=True,allow_nan=False)
+        if fixture_root.name in text:
+            raise RuntimeError("result contains temporary fixture path")
+        values.append(json.loads(text))
+finally:
+    _allow_fixture=True
+    fixture_tmp.cleanup()
 print(json.dumps(dict(ok=True,values=values),sort_keys=True))
 """
-
 def _sha(obj):return hashlib.sha256(json.dumps(obj,sort_keys=True,default=str).encode("utf-8")).hexdigest()
 def _read(path):return finder._read(path)
 def _compile(text,label):
@@ -68,45 +139,132 @@ def _append_test(host_text,class_source):
 def _safe_literal(value):
     return repr(value)
 
-def _param_values(param):
-    annotation=param.annotation
-    atype=annotation.id if isinstance(annotation,ast.Name) else None
+def _norm_lines(indent="        "):
+    rows=[
+        "def _norm(v):",
+        "    if isinstance(v,dict):return {str(k):_norm(v[k]) for k in sorted(v,key=lambda x:str(x))}",
+        "    if isinstance(v,(list,tuple)):return [_norm(x) for x in v]",
+        "    if isinstance(v,(set,frozenset)):return sorted((_norm(x) for x in v),key=lambda x:json.dumps(x,sort_keys=True))",
+        "    if isinstance(v,(bytes,bytearray)):return {'__bytes__':bytes(v).hex()}",
+        "    if isinstance(v,ast.AST):return {'__ast__':ast.dump(v,include_attributes=False)}",
+        "    if isinstance(v,range):return {'__range__':[v.start,v.stop,v.step]}",
+        "    if isinstance(v,types.ModuleType):",
+        "        values={k:val for k,val in vars(v).items() if not k.startswith('_') and isinstance(val,(str,int,float,bool,list,tuple,dict,bytes,set,type(None)))}",
+        "        return {'__module__':v.__name__,'values':_norm(values)}",
+        "    if v is None or isinstance(v,(str,int,float,bool)):return v",
+        "    if hasattr(v,'__iter__'):",
+        "        try:return {'__iter__':_norm(list(v))}",
+        "        except Exception:pass",
+        "    return {'__type__':type(v).__name__,'__repr__':repr(v)}",
+    ]
+    return "\n".join(indent+row for row in rows)
+
+def _annotation_kind(annotation):
+    if annotation is None:return None
+    if isinstance(annotation,ast.Name):return annotation.id.lower()
+    if isinstance(annotation,ast.Attribute):return annotation.attr.lower()
+    if isinstance(annotation,ast.Constant) and isinstance(annotation.value,str):
+        text=annotation.value.lower().strip()
+        for prefix,kind in (("list[","list"),("dict[","dict"),("tuple[","tuple"),("set[","list"),
+                            ("optional[","optional"),("path","path")):
+            if text.startswith(prefix):return kind
+        return text
+    if isinstance(annotation,ast.Subscript):
+        base=annotation.value
+        name=base.id.lower() if isinstance(base,ast.Name) else (base.attr.lower() if isinstance(base,ast.Attribute) else "")
+        if name in ("list","set","frozenset","tuple","sequence"):return "list"
+        if name in ("dict","mapping","mutablemapping"):return "dict"
+        if name=="optional":return "optional"
+        return name
+    return None
+
+def _ast_fixtures(param_name,function_src,symbol):
+    if param_name=="tree":
+        return [dict(__fixture__="ast",source="from fixture import x\n",mode="exec")]
+    if param_name in ("n","node","expr","expression"):
+        values=[]
+        if "range(" in (function_src or "") or "range" in (symbol or ""):
+            values.append(dict(__fixture__="ast",source="range(1, 3)",mode="eval"))
+        values.append(dict(__fixture__="ast",source="x + 1",mode="eval"))
+        values.append(dict(__fixture__="ast",source="range(1, 3)",mode="eval"))
+        values.append(dict(__fixture__="ast",source="1 + 2",mode="eval"))
+        return values
+    return []
+
+def _path_fixture(function_src,symbol):
+    source=function_src or ""
+    if "spec_from_file_location" in source or "exec_module" in source or symbol=="load_old":
+        return dict(__fixture__="path",name="sample.py",content="VALUE = 7\n")
+    if symbol=="replay_rows":
+        content="\n".join('{"text":"sample"}' for _ in range(193))+"\n"
+        return dict(__fixture__="path",name="replay.jsonl",content=content)
+    return dict(__fixture__="path",name="sample.txt",content="sample alpha\n")
+
+def _param_values(param,function_src="",symbol=""):
+    annotation=_annotation_kind(param.annotation)
+    name=param.arg.lower()
+    if annotation in ("ast","module","expression","expr","node"):
+        return _ast_fixtures(name,function_src,symbol)
+    if annotation in ("path","pathlike","posixpath"):
+        return [_path_fixture(function_src,symbol)]
+    if annotation=="bytes":
+        return [dict(__fixture__="bytes",hex=b"sample\n".hex())]
     choices={"int":[1,2,0],"str":["sample","alpha","x = 1"],"bool":[True,False],
              "list":[[],[1,2],[["a",1]]],"dict":[{},{"a":1}],"float":[1.0,0.5],
-             "tuple":[()]}
-    if atype in choices:return list(choices[atype])
-    if atype is not None:return []
-    name=param.arg.lower()
-    if name in ("source",):return ["def sample():\n    return 1\n","sample"]
-    if name in ("function","symbol","name","key","text","message","msg","line","prompt","s"):
+             "tuple":[()],"set":[[]]}
+    if annotation in choices:
+        return list(choices[annotation])
+    if name=="tree":return _ast_fixtures("tree",function_src,symbol)
+    if name in ("n","node","expr","expression"):return _ast_fixtures(name,function_src,symbol)
+    if name=="parsed":
+        return [dict(__fixture__="parsed",source="def sample(x):\n    return x + 1\n",name="sample")]
+    if name in ("db","database","conn","connection"):
+        return [dict(__fixture__="sqlite",seed_topic=("FROM topics" in (function_src or "") or "topics WHERE" in (function_src or "")))]
+    if name in ("path","file","filename","folder","dir"):
+        return [_path_fixture(function_src,symbol)]
+    if name=="info":
+        return [{"parameters":[{"name":"a","kind":"POSITIONAL_OR_KEYWORD","required":True}]}]
+    if name in ("env","scope"):return [{"x":1},{}]
+    if name=="names":return [["x"]]
+    if name=="args_list":return [[[1],[2]]]
+    if name=="keywords":return [[],["a"]]
+    if name=="positional":return [1,0]
+    if name in ("source_sha","sha256","digest","hash"):return ["0"*64,"sample"]
+    if name=="module":return ["fixture","sample"]
+    if name=="bound":return ["x","sample"]
+    if name in ("name","topic","symbol","function","key","text","message","msg","line","prompt","s"):
         return ["sample","alpha"]
-    if name in ("module",):return ["mod"]
+    if name in ("raw","payload"):return [dict(__fixture__="bytes",hex=b"sample\n".hex())]
+    if name=="source":return ["def sample():\n    return 1\n","sample"]
     if name in ("pairs","records"):return [[["a",1]],[]]
-    if name in ("queries",):return [["a"]]
+    if name=="queries":return [["a"]]
     if name in ("items","values","rows","cases","args","entries"):return [[],[1,2]]
-    if name in ("env","data","info","config","mapping"):return [{},{"a":1}]
+    if name in ("env","data","config","mapping"):return [{},{"a":1}]
     if name in ("flag","enabled","ok","verbose","strict","debug"):return [True,False]
-    if name in ("n","i","j","k","x","y","a","b","c","count","limit","depth","size","value","v",
-                "number","index","start","end","lo","hi","length","width","height","revision"):
+    if name in ("i","j","k","x","y","a","b","c","count","limit","depth","size","value","v",
+                "number","index","start","end","lo","hi","length","width","height","revision","rid","tid","ctx"):
         return [1,2,0]
-    if any(word in name for word in ("path","file","dir","folder","root","db","database","conn",
-                                     "model","agent","torch","tree","node","spec","socket","url","request")):
+    if any(word in name for word in ("path","file","dir","folder","root","spec","socket","url","request")):
+        return [_path_fixture(function_src,symbol)]
+    if any(word in name for word in ("db","database","conn","model","agent","torch","tree","node")):
         return []
-    return ["sample",1]
+    return ["sample",1,[]]
 
-def _candidate_args(fn):
-    if fn.args.vararg or fn.args.kwarg or fn.args.kwonlyargs:return []
+def _candidate_args(fn,function_src="",symbol=""):
+    if fn.args.vararg or fn.args.kwarg:return []
+    if fn.args.kwonlyargs and any(default is None for default in fn.args.kw_defaults):return []
     params=list(fn.args.posonlyargs)+list(fn.args.args)
     defaults=len(fn.args.defaults)
     required=params[:len(params)-defaults] if defaults else params
+    # Optional parameters are omitted so the call exercises the real defaults.
     if not required:return [[]]
-    value_lists=[_param_values(param) for param in required]
+    value_lists=[_param_values(param,function_src,symbol) for param in required]
     if any(not values for values in value_lists):return []
-    if len(value_lists)==1:return [[value] for value in value_lists[0][:5]]
+    if len(value_lists)==1:return [[value] for value in value_lists[0][:6]]
     out=[]
-    for combo in itertools.product(*[values[:2] for values in value_lists]):
+    for combo in itertools.product(*[values[:3] for values in value_lists]):
         out.append(list(combo))
-        if len(out)>=8:break
+        if len(out)>=18:break
     return out
 
 def _module_name(rel):
@@ -160,7 +318,8 @@ def _synthesize(root,source_rel,symbol,override_text=None):
     if fn is None:return None,f"function '{symbol}' not found"
     if isinstance(fn,ast.AsyncFunctionDef):return None,"async function requires manual test"
     if fn.decorator_list:return None,"decorated function requires manual test"
-    candidates=_candidate_args(fn)
+    source_text=ast.get_source_segment(text,fn) or ""
+    candidates=_candidate_args(fn,source_text,symbol)
     if not candidates:return None,"no safe argument values could be derived from the signature"
     last=None
     for args in candidates:
@@ -168,19 +327,86 @@ def _synthesize(root,source_rel,symbol,override_text=None):
         if error is None:
             return dict(args=args,expected=value,module=_module_name(source_rel)),None
         last=error
+    if last and ("side effect blocked" in last or "write side effect blocked" in last):
+        return None,"function has a real side effect: "+last
+    if last and ("ModuleNotFoundError" in last or "No module named" in last):
+        return None,"required module unavailable: "+last
     return None,"candidate call failed: "+(last or "no safe call")
+
+def _arg_lines(args):
+    lines=[]
+    for index,item in enumerate(args):
+        if isinstance(item,dict) and "__fixture__" in item:
+            kind=item.get("__fixture__")
+            if kind=="ast":
+                mode=item.get("mode","exec")
+                lines.extend([
+                    "        _m=getattr(mod,'ast',ast)",
+                    f"        args.append(_m.parse({item['source']!r},mode={mode!r}).body if {mode!r}=='eval' else _m.parse({item['source']!r}))",
+                ])
+            elif kind=="path":
+                lines.extend([
+                    f"        _p=_root/{item.get('name','sample.txt')!r}",
+                    "        _p.parent.mkdir(parents=True,exist_ok=True)",
+                    f"        _p.write_text({item.get('content','sample alpha\\n')!r},encoding='utf-8')",
+                    "        args.append(_p)",
+                ])
+            elif kind=="bytes":
+                lines.append(f"        args.append(bytes.fromhex({item.get('hex','')!r}))")
+            elif kind=="sqlite":
+                seed=bool(item.get("seed_topic"))
+                lines.extend([
+                    f"        _dbpath=_root/'fixture-{index}.sqlite'",
+                    "        _made=False",
+                    "        try:",
+                    "            import topics as _topics",
+                    "            with _topics.dbopen(_dbpath,True):pass",
+                    f"            if {seed!r} and hasattr(_topics,'create'):_topics.create(_dbpath,'sample')",
+                    "            _made=True",
+                    "        except Exception:",
+                    "            pass",
+                    "        _db=sqlite3.connect(str(_dbpath) if _made else ':memory:')",
+                    "        self.addCleanup(_db.close)",
+                    "        args.append(_db)",
+                ])
+            elif kind=="parsed":
+                lines.extend([
+                    "        _behavior=getattr(mod,'behavior',None)",
+                    "        if _behavior is None:raise RuntimeError('fixture module has no behavior attribute')",
+                    f"        args.append(_behavior.parse_function({item['source']!r},{item['name']!r}))",
+                ])
+            else:
+                raise ValueError("unknown argument fixture: "+str(kind))
+        else:
+            lines.append(f"        args.append({item!r})")
+    return lines
 
 def _test_class(source_rel,symbol,args,expected,invalid=None):
     digest=_sha([source_rel,symbol,args,expected,invalid])[:10]
     module=_module_name(source_rel)
     cls="Repaired_"+digest
     method=f"test_{symbol}_{digest}"
-    lines=["class "+cls+"(unittest.TestCase):",
-           "    def "+method+"(self):",
-           "        import importlib,json",
-           f"        mod=importlib.import_module({module!r})",
-           f"        value=mod.{symbol}({', '.join(_safe_literal(item) for item in args)})",
-           f"        self.assertEqual(json.loads(json.dumps(value,sort_keys=True)),{_safe_literal(expected)})"]
+    lines=[
+        "import ast,importlib,json,sqlite3,tempfile,types",
+        "from pathlib import Path",
+        "import unittest",
+        "",
+        "class "+cls+"(unittest.TestCase):",
+        "    def "+method+"(self):",
+    ]
+    lines.extend(_norm_lines("        ").splitlines())
+    lines.extend([
+        f"        mod=importlib.import_module({module!r})",
+        "        _td=tempfile.TemporaryDirectory()",
+        "        self.addCleanup(_td.cleanup)",
+        "        _root=Path(_td.name)",
+        "        args=[]",
+    ])
+    lines.extend(_arg_lines(args))
+    lines.extend([
+        f"        value=mod.{symbol}(*args)",
+        f"        self.assertEqual(_norm(value),{_safe_literal(expected)})",
+    ])
     if invalid:
         lines.extend(["    def "+f"test_{symbol}_invalid_{digest}"+"(self):",
                       "        import importlib",
@@ -504,6 +730,71 @@ def _bind_main_globals(root,rel,text,tree,name,imports,top_defs,main_names,optio
                test_globals=dict(lines=lines))
     return dict(status="planned",plans=[plan],reason=None)
 
+def _bind_cli_local_fixture(root,rel,text,tree,missing_names,options):
+    helper=finder.source_root(root)/"selfdev_cli_fixture103.py"
+    if helper.is_symlink() or not helper.is_file():return None
+    try:
+        htree=ast.parse(helper.read_text(encoding="utf-8"))
+    except (OSError,SyntaxError,UnicodeDecodeError):return None
+    supported=set();globals_=set()
+    for node in htree.body:
+        if not isinstance(node,ast.Assign) or len(node.targets)!=1 or not isinstance(node.targets[0],ast.Name):
+            continue
+        try:value=ast.literal_eval(node.value)
+        except (ValueError,SyntaxError,TypeError):continue
+        if node.targets[0].id=="SUPPORTED_OPTIONS":supported=set(value)
+        elif node.targets[0].id=="GLOBAL_NAMES":globals_=set(value)
+    if not options or not set(options)<=supported:return None
+    if not missing_names or not set(missing_names)<=globals_:return None
+    lines=["import selfdev_cli_fixture103 as _naroth_cli_fixture",
+           "_naroth_cli_fixture_values = _naroth_cli_fixture.build_fixture()"]
+    lines.extend(name+" = _naroth_cli_fixture_values["+repr(name)+"]" for name in missing_names)
+    revised=_insert_lines_after_imports(text,lines)
+    try:_compile(revised,rel)
+    except SyntaxError as exc:return _refuse("local CLI fixture bind syntax error: "+str(exc))
+    plan=_plan("bind-cli-main-globals-from-local-fixture:"+",".join(missing_names),{rel:revised},
+               "bind real CLI test globals "+",".join(missing_names)+" to a local fixture packet built in a temp dir",
+               test_globals=dict(lines=lines,fixture="selfdev_cli_fixture103",options=sorted(options)))
+    return dict(status="planned",plans=[plan],reason=None)
+
+def _missing_main_names(tree,text,main_names,top_defs,name):
+    candidates=set(main_names)-set(top_defs)
+    missing=[]
+    def local_bindings(node):
+        bound=set()
+        for child in ast.walk(node):
+            if isinstance(child,ast.arg):bound.add(child.arg)
+            elif isinstance(child,ast.Name) and isinstance(child.ctx,(ast.Store,ast.Del)):bound.add(child.id)
+            elif isinstance(child,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)):bound.add(child.name)
+            elif isinstance(child,(ast.Import,ast.ImportFrom)):
+                for alias in child.names:
+                    bound.add(alias.asname or alias.name.split(".")[0])
+        return bound
+    for node in tree.body:
+        if isinstance(node,ast.If) and _is_main_guard(node):continue
+        if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)):
+            bound=local_bindings(node)
+            for child in ast.walk(node):
+                if isinstance(child,ast.Name) and isinstance(child.ctx,ast.Load) and child.id in candidates and child.id not in bound:
+                    if child.id not in missing:missing.append(child.id)
+        elif isinstance(node,ast.ClassDef):
+            for member in node.body:
+                if isinstance(member,(ast.FunctionDef,ast.AsyncFunctionDef)):
+                    bound=local_bindings(member)
+                    for child in ast.walk(member):
+                        if isinstance(child,ast.Name) and isinstance(child.ctx,ast.Load) and child.id in candidates and child.id not in bound:
+                            if child.id not in missing:missing.append(child.id)
+                else:
+                    for child in ast.walk(member):
+                        if isinstance(child,ast.Name) and isinstance(child.ctx,ast.Load) and child.id in candidates:
+                            if child.id not in missing:missing.append(child.id)
+        else:
+            for child in ast.walk(node):
+                if isinstance(child,ast.Name) and isinstance(child.ctx,ast.Load) and child.id in candidates:
+                    if child.id not in missing:missing.append(child.id)
+    if name not in missing:missing.append(name)
+    return missing
+
 def _test_failure_plan(root,finding):
     rel=finding.get("path") or ""
     text=_read(finder.source_root(root)/rel)
@@ -546,12 +837,17 @@ def _test_failure_plan(root,finding):
         plan=_plan("bind-test-name-from-local-module:"+name,{rel:revised},
                    f"bind missing test name {name} from imported local module {local_defs}.{name}")
         return dict(status="planned",plans=[plan],reason=None)
-    # Strategy 2: bind real __main__ globals from local modules, never skip.
+    # Strategy 2: bind real __main__ globals from local modules or a local fixture packet, never skip.
     main_names,options=_main_assigned(tree)
     top_defs=_name_definitions(tree)
     if name in main_names and name not in top_defs:
         result=_bind_main_globals(root,rel,text,tree,name,imports,top_defs,main_names,options)
-        if result is not None:return result
+        if result is not None and result.get("status")=="planned":return result
+        missing=_missing_main_names(tree,text,main_names,top_defs,name)
+        fixture=_bind_cli_local_fixture(root,rel,text,tree,missing,options)
+        if fixture is not None:return fixture
+        if result is not None:
+            return result
     return _refuse(f"no deterministic repair for missing test name {name}; refusing to invent a fixture or skip the test")
 
 def _probe_plan(root,finding):

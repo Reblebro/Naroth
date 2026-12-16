@@ -323,6 +323,103 @@ class RepairPlannerTests(unittest.TestCase):
         self.assertFalse(saved["capability_passed"])
 
 
+    def test_argument_derivation_defaults_types_module_fixtures_path_bytes_and_side_effect(self):
+        repo=self.root/"repo"
+        source=(
+            "import ast, subprocess\n"
+            "def use_default(value: int, limit: int = 2):\n"
+            "    return value + limit\n"
+            "def use_tree(tree: ast.AST, text: str):\n"
+            "    return isinstance(tree, ast.Module) and text == 'sample'\n"
+            "def use_path(path):\n"
+            "    return path.read_bytes()\n"
+            "def use_bytes(raw: bytes):\n"
+            "    return raw.hex()\n"
+            "def dangerous():\n"
+            "    return subprocess.run(['echo','x'],capture_output=True).stdout\n"
+            "def done():\n"
+            "    return 1\n"
+        )
+        test=("import unittest\nimport mod\nclass Tests(unittest.TestCase):\n"
+              "    def test_done(self):\n        self.assertEqual(mod.done(),1)\n")
+        write_repo(repo,source=source,test=test)
+        original=(repo/"mod.py").read_text()
+        mutations={
+            "use_default":("return value + limit","return value + limit + 1"),
+            "use_tree":("return isinstance(tree, ast.Module) and text == 'sample'","return False"),
+            "use_path":("return path.read_bytes()","return b'WRONG'"),
+            "use_bytes":("return raw.hex()","return 'WRONG'"),
+        }
+        for symbol,change in mutations.items():
+            finding=dict(signal="uncovered_public_function",path="mod.py",symbol=symbol)
+            result=repair.plan_finding(repo,finding)
+            self.assertEqual(result["status"],"planned",(symbol,result))
+            plan=result["plans"][0]
+            apply_plan(repo,plan)
+            checked=finder.check_finding(repo,finding)
+            self.assertTrue(checked["passed"],(symbol,checked))
+            self.assertNotIn("skipped",checked["output"].lower())
+            (repo/"mod.py").write_text(original.replace(change[0],change[1]))
+            self.assertFalse(finder.check_finding(repo,finding)["passed"],symbol)
+            (repo/"mod.py").write_text(original)
+        dangerous=dict(signal="uncovered_public_function",path="mod.py",symbol="dangerous")
+        refused=repair.plan_finding(repo,dangerous)
+        self.assertEqual(refused["status"],"refused",refused)
+        self.assertIn("function has a real side effect",refused["reason"])
+        self.assertIn("side effect blocked",refused["reason"])
+        self.assertNotIn("test_dangerous",(repo/"test_mod.py").read_text())
+        self.assertFalse(finder.check_finding(repo,dangerous)["passed"])
+
+    def test_failing_test_planner_binds_local_cli_fixture_packet_and_runs_without_skip(self):
+        repo=self.root/"repo"
+        cli_test=("import argparse,unittest\n"
+                  "class Cli(unittest.TestCase):\n"
+                  "    def setUp(self):\n        self.value=ARTIFACT['value']\n"
+                  "    def test_art(self):\n        self.assertEqual(self.value, 7)\n"
+                  "if __name__==\"__main__\":\n"
+                  "    q=argparse.ArgumentParser();q.add_argument(\"--artifact\");a=q.parse_args();ARTIFACT={'value':int(a.artifact)}\n")
+        helper=("SUPPORTED_OPTIONS=('--artifact',)\n"
+                "GLOBAL_NAMES=('ARTIFACT',)\n"
+                "def build_fixture():\n    return {'ARTIFACT':{'value':7}}\n")
+        write_repo(repo,source="x = 1\n",test=cli_test,
+                   extra={"selfdev_cli_fixture103.py":helper})
+        finding=self.find(repo,"test_failure",include_tests=True,test_modules=["test_mod"])
+        self.assertFalse(finder.check_finding(repo,finding)["passed"])
+        result=repair.plan_finding(repo,finding)
+        self.assertEqual(result["status"],"planned",result)
+        plan=result["plans"][0]
+        self.assertEqual(plan["strategy"],"bind-cli-main-globals-from-local-fixture:ARTIFACT")
+        self.assertNotIn("SkipTest",plan["changes"]["test_mod.py"])
+        apply_plan(repo,plan)
+        checked=finder.check_finding(repo,finding)
+        self.assertTrue(checked["passed"],checked)
+        self.assertNotIn("skipped",checked["output"].lower())
+        self.assertIn("Ran 1 test",checked["output"])
+        (repo/"selfdev_cli_fixture103.py").write_text(helper.replace("'value':7","'value':8"))
+        self.assertFalse(finder.check_finding(repo,finding)["passed"])
+
+    def test_real_local_cli_fixture_runs_test_selfdev_import97_without_skip(self):
+        import shutil,subprocess,sys
+        import selfdev_cli_fixture103 as cli_fixture
+        import selfdev_import97 as import97
+        fixture=cli_fixture.build_fixture()
+        proc=subprocess.run([sys.executable,"-B","test_selfdev_import97.py",
+                             "--artifact",fixture["ART"],"--source",fixture["SOURCE"],
+                             "--digest",fixture["DIGEST"]],
+                            cwd=str(Path(__file__).resolve().parent),
+                            capture_output=True,text=True,timeout=120)
+        self.assertEqual(proc.returncode,0,proc.stdout+proc.stderr)
+        self.assertIn("Ran 9 tests",proc.stdout+proc.stderr)
+        self.assertNotIn("skipped",(proc.stdout+proc.stderr).lower())
+        packet,_=import97.packet(Path(fixture["ART"]),fixture["DIGEST"])
+        self.assertEqual(len(packet["chain"]),4)
+        import97.evidence(Path(fixture["ART"])/"evolve97",packet)
+        with tempfile.TemporaryDirectory() as tmp:
+            copy=Path(tmp)/"artifact";shutil.copytree(fixture["ART"],copy)
+            review=copy/"review97/review.json";review.write_bytes(review.read_bytes()+b" ")
+            with self.assertRaisesRegex(ValueError,"digest mismatch"):
+                import97.packet(copy,fixture["DIGEST"])
+
 @unittest.skipIf(os.name!="posix","signed local pipeline requires POSIX")
 class SignedRepairPipelineTests(unittest.TestCase):
     def test_marker_repair_uses_signed_two_file_bundle_chain_and_rollback(self):
