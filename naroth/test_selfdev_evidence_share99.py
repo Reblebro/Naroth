@@ -1372,6 +1372,268 @@ class NodeShareTests(unittest.TestCase):
         self.assertEqual(refused["code"],"duplicate_bundle")
         self.assertEqual(refused["reason"],"duplicate_bundle")
 
+class NodeRevocationTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.node_a=self.root/"node-a"
+        self.node_b=self.root/"node-b"
+        self.setup_a=share.setup_node(self.node_a,node_id="server-a",chain_id="shared-chain",now=2_000_000_000)
+        self.setup_b=share.setup_node(self.node_b,node_id="thinkpad-b",chain_id="shared-chain",now=2_000_000_001)
+        self.server_a=self.make_server(self.node_a)
+        self.server_b=self.make_server(self.node_b)
+
+    def make_server(self,state,host="127.0.0.1"):
+        server=share.ShareServer(host=host,port=0,
+                                 allowed_public_keys=[self.node_a/"node.pub",self.node_b/"node.pub"],
+                                 data_dir=state,timestamp_window=60)
+        server.start();self.addCleanup(server.stop)
+        return server
+
+    def write_record(self,state,session_id,finished_at=2_000_000_000):
+        report=dict(id=session_id,baseline="a"*40,candidate_commit="b"*40,
+                    status="verified_candidate",finished_at=finished_at)
+        return e.write_bundle(state,report,key_path=state/share.NODE_KEY_NAME,require_signed=True)
+
+    def prepare_shared_chain_with_known_b(self):
+        first=self.write_record(self.node_a,"1"*32,2_000_000_000)
+        pulled_b=share.node_pull(self.node_b,self.server_a.url,self.node_a/"node.pub")
+        self.assertEqual(pulled_b["records_landed"],1)
+        second=self.write_record(self.node_b,"2"*32,2_000_000_002)
+        landed_a=share.node_pull(self.node_a,self.server_b.url,self.node_b/"node.pub")
+        self.assertEqual(landed_a["record_ids"],[second["record_id"]])
+        known=json.loads((self.node_a/share.NODE_KNOWN_KEYS_NAME).read_text(encoding="utf-8"))
+        self.assertIn(self.setup_b["key_id"],known["keys"])
+        return first,second
+
+    def revoke_b_at_a(self,reason="left group",now=2_000_000_010):
+        return share.node_revoke(self.node_a,self.setup_b["key_id"],reason=reason,now=now)
+
+    def test_revocation_record_is_signed_and_appended(self):
+        first,second=self.prepare_shared_chain_with_known_b()
+        revoked=self.revoke_b_at_a(reason="left group",now=2_000_000_010)
+        self.assertEqual(revoked["format"],share.NODE_REVOKE_FORMAT)
+        self.assertTrue(revoked["ok"])
+        self.assertEqual(revoked["status"],"revoked")
+        self.assertEqual(revoked["code"],"accepted")
+        self.assertEqual(revoked["node_id"],"server-a")
+        self.assertEqual(revoked["key_id"],self.setup_a["key_id"])
+        self.assertEqual(revoked["revoked_key_id"],self.setup_b["key_id"])
+        self.assertEqual(revoked["signed_by_node_id"],"server-a")
+        self.assertEqual(revoked["signed_by_key_id"],self.setup_a["key_id"])
+        self.assertEqual(revoked["revoked_at"],2_000_000_010)
+        self.assertEqual(revoked["reason"],"left group")
+        self.assertEqual(revoked["chain_index"],2)
+        self.assertEqual(revoked["chain_length"],3)
+        self.assertEqual(revoked["previous_record_id"],second["record_id"])
+        record=revoked["record"]
+        self.assertEqual(record["format"],e.FORMAT)
+        self.assertEqual(record["record_type"],share.NODE_REVOCATION_RECORD_TYPE)
+        self.assertEqual(record["record_id"],revoked["record_id"])
+        self.assertEqual(record["session_id"],record["record_id"])
+        self.assertEqual(record["session_sequence"],0)
+        self.assertEqual(record["key_id"],self.setup_a["key_id"])
+        self.assertEqual(record["revoked_key_id"],self.setup_b["key_id"])
+        self.assertEqual(record["signed_by_node_id"],"server-a")
+        self.assertEqual(record["revoked_at"],2_000_000_010)
+        self.assertEqual(record["reason"],"left group")
+        self.assertEqual(record["previous_record_id"],second["record_id"])
+        self.assertEqual(record["previous_bundle_sha256"],second["bundle_sha256"])
+        self.assertEqual(record["signature_algorithm"],patch.SIGNATURE_ALGORITHM_ED25519)
+        self.assertRegex(record["signature"],r"^[0-9a-f]{128}$")
+        record_path=self.node_a/"evidence"/(record["record_id"]+".json")
+        on_disk=json.loads(record_path.read_text(encoding="utf-8"))
+        self.assertEqual(on_disk,record)
+        verified=e.verify_bundle(record_path,public_key_path=self.node_a/"node.pub",require_signed=True)
+        self.assertTrue(verified["valid"],verified.get("error"))
+        self.assertEqual(verified["signature_status"],"valid")
+        self.assertEqual(verified["key_id"],self.setup_a["key_id"])
+        self.assertEqual(verified["record_type"],"revocation")
+        self.assertEqual(verified["chain_length"],3)
+        self.assertEqual([item["record_type"] for item in verified["chain"]],
+                         ["revocation","session","session"])
+        head=json.loads((self.node_a/"evidence"/e.HEAD_NAME).read_text(encoding="utf-8"))
+        self.assertEqual(head["record_id"],record["record_id"])
+        self.assertEqual(head["chain_index"],2)
+        self.assertIn(self.setup_b["key_id"],share.read_node_revocations(self.node_a))
+        node_state=share._load_node_state(self.node_a)
+        self.assertIn(self.setup_b["key_id"],node_state["known_keys"])
+        entry=node_state["revocations"][self.setup_b["key_id"]]
+        self.assertEqual(entry["record_id"],record["record_id"])
+        self.assertEqual(entry["bundle_sha256"],record["bundle_sha256"])
+        self.assertEqual(entry["signed_by_node_id"],"server-a")
+        self.assertEqual(entry["revoked_at"],2_000_000_010)
+        self.assertEqual(entry["reason"],"left group")
+        self.assertEqual(entry["chain_index"],2)
+        self.assertEqual((self.node_a/share.NODE_REVOCATIONS_NAME).stat().st_mode & 0o777,0o600)
+        events=share.read_node_events(self.node_a)
+        self.assertEqual(events[-1]["event"],"revoke")
+        self.assertEqual(events[-1]["decision"],"accepted")
+        self.assertEqual(events[-1]["revoked_key_id"],self.setup_b["key_id"])
+
+    def test_revocation_of_unknown_key_is_refused(self):
+        before=sorted(path.name for path in (self.node_a/"evidence").iterdir())
+        bogus="f"*64
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_revoke(self.node_a,bogus,reason="unknown",now=2_000_000_010)
+        self.assertEqual(caught.exception.reason,"unknown_key")
+        self.assertEqual(caught.exception.evidence["event"],"revoke")
+        self.assertEqual(caught.exception.evidence["decision"],"refused")
+        self.assertEqual(caught.exception.evidence["code"],"unknown_key")
+        self.assertEqual(caught.exception.evidence["revoked_key_id"],bogus)
+        self.assertEqual(sorted(path.name for path in (self.node_a/"evidence").iterdir()),before)
+        self.assertNotIn(bogus,share.read_node_revocations(self.node_a))
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc=share.main(["node-revoke","--state",str(self.node_a),"--key-id",bogus,
+                           "--reason","unknown"])
+        self.assertEqual(rc,2,out.getvalue())
+        self.assertTrue(out.getvalue().startswith("NODE_REFUSED "),out.getvalue())
+        payload=json.loads(out.getvalue().split(" ",1)[1])
+        self.assertEqual(payload["format"],share.NODE_REFUSED_FORMAT)
+        self.assertEqual(payload["command"],"node-revoke")
+        self.assertEqual(payload["code"],"unknown_key")
+        self.assertNotIn(bogus,share.read_node_revocations(self.node_a))
+
+    def test_pull_of_revoked_key_bundle_is_refused(self):
+        self.prepare_shared_chain_with_known_b()
+        self.revoke_b_at_a()
+        before=share._local_chain(share._load_node_state(self.node_a))
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_pull(self.node_a,self.server_b.url,self.node_b/"node.pub")
+        self.assertEqual(caught.exception.reason,"revoked_key")
+        self.assertEqual(caught.exception.evidence["event"],"pull")
+        self.assertEqual(caught.exception.evidence["decision"],"refused")
+        self.assertEqual(caught.exception.evidence["code"],"revoked_key")
+        self.assertEqual(caught.exception.evidence["revoked_key_id"],self.setup_b["key_id"])
+        after=share._local_chain(share._load_node_state(self.node_a))
+        self.assertEqual([record["record_id"] for record in after],
+                         [record["record_id"] for record in before])
+        self.assertEqual(len(after),3)
+        self.assertEqual(after[-1]["record_type"],"revocation")
+        # A valid bundle whose chain contains a revocation for its own signing key
+        # is refused even on a node with no local revocation entry.
+        node_c=self.root/"node-c"
+        setup_c=share.setup_node(node_c,node_id="node-c",chain_id="shared-chain",now=2_000_000_003)
+        self.write_record(node_c,"3"*32,2_000_000_004)
+        share.node_revoke(node_c,setup_c["key_id"],reason="leaving",now=2_000_000_011)
+        exported_c=share.export_local_bundle(node_c,node_c/share.NODE_KEY_NAME)
+        node_d=self.root/"node-d"
+        share.setup_node(node_d,node_id="node-d",chain_id="shared-chain",now=2_000_000_005)
+        plain_dir=self.root/"plain-store"
+        plain=share.ShareServer(host="127.0.0.1",port=0,
+                                allowed_public_keys=[self.node_a/"node.pub",node_c/"node.pub",
+                                                     node_d/"node.pub"],
+                                data_dir=plain_dir,timestamp_window=60)
+        plain.start();self.addCleanup(plain.stop)
+        published=share.publish_bundle(plain.url,node_c/share.NODE_KEY_NAME,exported_c["bundle"])
+        self.assertTrue(published["ok"])
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_pull(node_d,plain.url,node_c/"node.pub",now=2_000_000_012)
+        self.assertEqual(caught.exception.reason,"revoked_key")
+        self.assertIn("chain contains a revocation for the peer key",caught.exception.detail)
+        self.assertEqual(caught.exception.evidence["code"],"revoked_key")
+        self.assertEqual(caught.exception.evidence["revoked_key_id"],setup_c["key_id"])
+        self.assertEqual(caught.exception.evidence["evidence"]["revoked_record"]["revoked_key_id"],
+                         setup_c["key_id"])
+        self.assertEqual(share._local_chain(share._load_node_state(node_d)),[])
+        self.assertIn(setup_c["key_id"],share.read_node_revocations(node_d))
+
+    def test_push_from_revoked_key_is_refused(self):
+        self.prepare_shared_chain_with_known_b()
+        self.revoke_b_at_a()
+        b_key=self.node_b/share.NODE_KEY_NAME
+        exported_b=share.export_local_bundle(self.node_b,b_key)
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.publish_bundle(self.server_a.url,b_key,exported_b["bundle"])
+        self.assertEqual(caught.exception.status,403)
+        self.assertEqual(caught.exception.reason,"revoked_key")
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_push(self.node_b,self.server_a.url)
+        self.assertEqual(caught.exception.reason,"revoked_key")
+        self.assertEqual(caught.exception.evidence["event"],"push")
+        self.assertEqual(caught.exception.evidence["decision"],"refused")
+        self.assertEqual(caught.exception.evidence["code"],"revoked_key")
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc=share.main(["node-push","--state",str(self.node_b),"--peer-url",self.server_a.url])
+        self.assertEqual(rc,2,out.getvalue())
+        self.assertTrue(out.getvalue().startswith("NODE_REFUSED "),out.getvalue())
+        payload=json.loads(out.getvalue().split(" ",1)[1])
+        self.assertEqual(payload["code"],"revoked_key")
+        refused=[entry for entry in share.read_audit_entries(self.server_a.audit_path)
+                 if entry.get("decision")=="refused" and entry.get("reason")=="revoked_key"]
+        self.assertTrue(refused)
+        self.assertTrue(all(entry.get("key_id")==self.setup_b["key_id"] for entry in refused))
+
+    def test_revoked_node_stops_after_pull_chain_has_own_revocation(self):
+        self.prepare_shared_chain_with_known_b()
+        self.revoke_b_at_a()
+        exported_a=share.export_local_bundle(self.node_a,self.node_a/share.NODE_KEY_NAME)
+        plain_dir=self.root/"plain-a-store"
+        plain=share.ShareServer(host="127.0.0.1",port=0,
+                                allowed_public_keys=[self.node_a/"node.pub",self.node_b/"node.pub"],
+                                data_dir=plain_dir,timestamp_window=60)
+        plain.start();self.addCleanup(plain.stop)
+        published=share.publish_bundle(plain.url,self.node_a/share.NODE_KEY_NAME,exported_a["bundle"])
+        self.assertTrue(published["ok"])
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_pull(self.node_b,plain.url,self.node_a/"node.pub")
+        self.assertEqual(caught.exception.reason,"revoked_key")
+        self.assertIn("chain contains a revocation for the local node key",caught.exception.detail)
+        self.assertEqual(caught.exception.evidence["revoked_key_id"],self.setup_b["key_id"])
+        self.assertIn(self.setup_b["key_id"],share.read_node_revocations(self.node_b))
+        chain_b=share._local_chain(share._load_node_state(self.node_b))
+        self.assertEqual(len(chain_b),2)
+        self.assertNotIn("revocation",[record.get("record_type") for record in chain_b])
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_push(self.node_b,plain.url)
+        self.assertEqual(caught.exception.reason,"revoked_key")
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_pull(self.node_b,plain.url,self.node_a/"node.pub")
+        self.assertEqual(caught.exception.reason,"revoked_key")
+
+    def test_revocation_survives_restart_and_blocks_every_signed_route(self):
+        self.prepare_shared_chain_with_known_b()
+        self.revoke_b_at_a(reason="left group",now=2_000_000_010)
+        revocations_before=share.read_node_revocations(self.node_a)
+        self.assertIn(self.setup_b["key_id"],revocations_before)
+        self.server_a.stop()
+        restarted=share.ShareServer(host="127.0.0.1",port=0,
+                                    allowed_public_keys=[self.node_a/"node.pub",self.node_b/"node.pub"],
+                                    data_dir=self.node_a,timestamp_window=60)
+        restarted.start();self.addCleanup(restarted.stop)
+        self.assertEqual(restarted.revoked_key_ids(),{self.setup_b["key_id"]})
+        self.assertEqual(share.read_node_revocations(self.node_a),revocations_before)
+        b_key=self.node_b/share.NODE_KEY_NAME
+        a_key=self.node_a/share.NODE_KEY_NAME
+        exported_b=share.export_local_bundle(self.node_b,b_key)
+        calls=(
+            ("list",lambda:share.list_bundles(restarted.url,b_key)),
+            ("publish",lambda:share.publish_bundle(restarted.url,b_key,exported_b["bundle"])),
+            ("fetch",lambda:share.fetch_bundle(restarted.url,b_key,self.setup_a["key_id"])),
+            ("delete",lambda:share.delete_bundle(restarted.url,b_key,self.setup_b["key_id"])),
+            ("delete_version",lambda:share.delete_bundle_version(restarted.url,b_key,
+                                                                 self.setup_b["key_id"],1)),
+            ("prune",lambda:share.prune_bundles(restarted.url,b_key,keep=1)),
+            ("migrate",lambda:share.migrate_bundles(restarted.url,b_key)),
+        )
+        for route,fn in calls:
+            with self.subTest(route=route):
+                with self.assertRaises(share.ShareClientError) as caught:
+                    fn()
+                self.assertEqual(caught.exception.status,403)
+                self.assertEqual(caught.exception.reason,"revoked_key")
+        entries=share.read_audit_entries(restarted.audit_path)
+        refused={entry.get("event") for entry in entries
+                 if entry.get("decision")=="refused" and entry.get("reason")=="revoked_key"}
+        self.assertEqual(refused,{"list","publish","fetch","delete","delete_version","prune","migrate"})
+        listed=share.list_bundles(restarted.url,a_key)
+        self.assertEqual(listed["status"],"listed")
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_pull(self.node_a,restarted.url,self.node_a/"node.pub")
+        self.assertIn(caught.exception.reason,("duplicate_bundle","chain_gap"))
+
 def _local_non_loopback_ipv4():
     candidates=[]
     try:candidates.extend(socket.gethostbyname_ex(socket.gethostname())[2])

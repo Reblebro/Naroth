@@ -350,6 +350,10 @@ def _verify_ordered_chain(ordered):
     for entry,bundle in ordered:
         by_session.setdefault(bundle["session_id"],[]).append(bundle)
     for session_id,records in by_session.items():
+        if records and records[0].get("record_type","session")=="revocation":
+            if len(records)!=1 or records[0].get("session_sequence",0)!=0:
+                raise ArchiveError("malformed revocation record sequence")
+            continue
         for index,bundle in enumerate(records):
             if index==0:
                 if bundle.get("record_type","session")!="session" or bundle.get("session_sequence",0)!=0:

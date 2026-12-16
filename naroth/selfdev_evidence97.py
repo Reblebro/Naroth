@@ -18,7 +18,7 @@ MAX_CHAIN=512
 SESSION_RE=re.compile(r"[a-f0-9]{32}")
 OID_RE=re.compile(r"[0-9a-f]{40,64}")
 SHA_RE=re.compile(r"[0-9a-f]{64}")
-RECORD_TYPES=("session","rollback")
+RECORD_TYPES=("session","rollback","revocation")
 SIGNATURE_ALGORITHM="hmac-sha256"
 ED25519_ALGORITHM="ed25519"
 UNKEYED_NOTICE="evidence chain is unkeyed (no review key supplied)"
@@ -562,6 +562,20 @@ def _validate(bundle):
             key_id=bundle.get("key_id")
             if type(key_id) is not str or not SHA_RE.fullmatch(key_id):
                 raise ValueError("malformed evidence signature")
+    if record_type=="revocation":
+        if sequence!=0:raise ValueError("malformed revocation record sequence")
+        revoked_key_id=bundle.get("revoked_key_id")
+        if type(revoked_key_id) is not str or not SHA_RE.fullmatch(revoked_key_id):
+            raise ValueError("malformed revocation key id")
+        signed_by=bundle.get("signed_by_node_id")
+        if type(signed_by) is not str or not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}",signed_by):
+            raise ValueError("malformed revocation signer node id")
+        revoked_at=bundle.get("revoked_at")
+        if type(revoked_at) is not int or revoked_at<0:
+            raise ValueError("malformed revocation timestamp")
+        reason=bundle.get("reason")
+        if type(reason) is not str or not reason.strip() or len(reason)>1000:
+            raise ValueError("malformed revocation reason")
     if record_type=="rollback":
         if sequence<1:raise ValueError("malformed rollback record sequence")
         prev_session_id=bundle.get("session_previous_record_id")
@@ -742,8 +756,15 @@ def verify_bundle(path,key_path=None,require_signed=False,public_key_path=None):
         if not rec_ok:
             chain_ok=False;chain_error=rec_error;break
     if chain_ok:
-        if not session_records or session_records[0][1].get("record_type","session")!="session":
+        if not session_records or session_records[0][1].get("record_type","session") not in ("session","revocation"):
             chain_ok=False;chain_error="rollback record missing earlier session link"
+        elif session_records[0][1].get("record_type","session")=="revocation":
+            if len(session_records)!=1:
+                chain_ok=False;chain_error="malformed revocation record sequence"
+            elif session_records[0][1].get("session_sequence",0)!=0:
+                chain_ok=False;chain_error="malformed initial session record"
+            else:
+                ordered.append(_record_summary(session_records[0][1]))
         else:
             for index,(rec_path,rec) in enumerate(session_records):
                 if index==0:

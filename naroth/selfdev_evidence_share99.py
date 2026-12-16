@@ -45,6 +45,10 @@ NODE_PULL_FORMAT="seth-node-pull-v1"
 NODE_PUSH_FORMAT="seth-node-push-v1"
 NODE_EVENT_FORMAT="seth-node-event-v1"
 NODE_REFUSED_FORMAT="seth-node-refused-v1"
+NODE_REVOKE_FORMAT="seth-node-revoke-v1"
+NODE_KNOWN_KEYS_FORMAT="seth-node-known-keys-v1"
+NODE_REVOCATIONS_FORMAT="seth-node-revocations-v1"
+NODE_REVOCATION_RECORD_TYPE="revocation"
 NODE_NAME="node.json"
 NODE_CONFIG_NAME="config.json"
 NODE_JOIN_NAME="join.json"
@@ -52,6 +56,8 @@ NODE_KEY_NAME="node.key"
 NODE_PUBLIC_NAME="node.pub"
 NODE_POLICY_NAME=".naroth-signing-policy.json"
 NODE_EVENTS_NAME="node-events.jsonl"
+NODE_KNOWN_KEYS_NAME="known-keys.json"
+NODE_REVOCATIONS_NAME="revocations.json"
 NODE_ID_RE=re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 NODE_CHAIN_RE=re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
 DEFAULT_PAGE_SIZE=100
@@ -820,6 +826,58 @@ def _read_node_json(path,limit=65536):
         raise NodeError("invalid_node_state","malformed node state file: "+path.name)
     return data
 
+def _validate_known_keys_data(data):
+    if (type(data) is not dict or data.get("format")!=NODE_KNOWN_KEYS_FORMAT
+        or type(data.get("keys")) is not dict):
+        raise NodeError("invalid_node_state","malformed node known keys file")
+    keys={}
+    for key_id,entry in data["keys"].items():
+        if type(key_id) is not str or not KEY_ID_RE.fullmatch(key_id) or type(entry) is not dict:
+            raise NodeError("invalid_node_state","malformed node known key entry")
+        node_id=entry.get("node_id");source=entry.get("source");first_seen=entry.get("first_seen")
+        if (node_id is not None and (type(node_id) is not str or not NODE_ID_RE.fullmatch(node_id))
+            or type(source) is not str or not 0<len(source)<=64
+            or type(first_seen) is not int or first_seen<0
+            or ("key_id" in entry and entry.get("key_id")!=key_id)):
+            raise NodeError("invalid_node_state","malformed node known key entry")
+        keys[key_id]=dict(key_id=key_id,node_id=node_id,source=source,first_seen=first_seen)
+    return keys
+
+def _validate_revocations_data(data):
+    if (type(data) is not dict or data.get("format")!=NODE_REVOCATIONS_FORMAT
+        or type(data.get("revocations")) is not dict):
+        raise NodeError("invalid_node_state","malformed node revocation store")
+    revocations={}
+    for key_id,entry in data["revocations"].items():
+        if type(key_id) is not str or not KEY_ID_RE.fullmatch(key_id) or type(entry) is not dict:
+            raise NodeError("invalid_node_state","malformed node revocation entry")
+        record_id=entry.get("record_id");bundle_sha=entry.get("bundle_sha256")
+        signed_by=entry.get("signed_by_node_id");revoked_at=entry.get("revoked_at")
+        reason=entry.get("reason");chain_index=entry.get("chain_index")
+        if (entry.get("revoked_key_id")!=key_id
+            or type(record_id) is not str or not e.SESSION_RE.fullmatch(record_id)
+            or type(bundle_sha) is not str or not KEY_ID_RE.fullmatch(bundle_sha)
+            or type(signed_by) is not str or not NODE_ID_RE.fullmatch(signed_by)
+            or type(revoked_at) is not int or revoked_at<0
+            or type(reason) is not str or not reason.strip() or len(reason)>1000
+            or type(chain_index) is not int or chain_index<0):
+            raise NodeError("invalid_node_state","malformed node revocation entry")
+        revocations[key_id]=dict(revoked_key_id=key_id,record_id=record_id,
+                                 bundle_sha256=bundle_sha,chain_index=chain_index,
+                                 signed_by_node_id=signed_by,revoked_at=revoked_at,reason=reason)
+    return revocations
+
+def read_node_revocations(state):
+    state=Path(state)
+    if state.is_symlink() or not state.is_dir():
+        raise NodeError("node_state_missing","node state directory missing or invalid: "+str(state))
+    path=state/NODE_REVOCATIONS_NAME
+    if path.is_symlink() or not path.is_file():
+        raise NodeError("invalid_node_state","node revocation store missing or invalid")
+    if (path.stat().st_mode & 0o777) & 0o077:
+        raise NodeError("invalid_node_state","node revocation store permissions too wide")
+    return _validate_revocations_data(_read_node_json(path,limit=1024*1024))
+
 def _load_node_state(state):
     state=Path(state)
     if state.is_symlink() or not state.is_dir():
@@ -834,6 +892,8 @@ def _load_node_state(state):
     config=_read_node_json(state/NODE_CONFIG_NAME)
     join=_read_node_json(state/NODE_JOIN_NAME)
     policy=_read_node_json(state/NODE_POLICY_NAME)
+    known_keys=_validate_known_keys_data(_read_node_json(state/NODE_KNOWN_KEYS_NAME,limit=1024*1024))
+    revocations=_validate_revocations_data(_read_node_json(state/NODE_REVOCATIONS_NAME,limit=1024*1024))
     node_id=node.get("node_id");chain_id=node.get("chain_id");key_id=node.get("key_id")
     if node.get("format")!=NODE_FORMAT:
         raise NodeError("invalid_node_state","unsupported node format")
@@ -867,7 +927,9 @@ def _load_node_state(state):
     private_path=state/NODE_KEY_NAME;public_path=state/NODE_PUBLIC_NAME
     for label,path in (("node",state/NODE_NAME),("config",state/NODE_CONFIG_NAME),
                        ("join",state/NODE_JOIN_NAME),("signing policy",state/NODE_POLICY_NAME),
-                       ("node event log",state/NODE_EVENTS_NAME),("node public key",public_path)):
+                       ("node event log",state/NODE_EVENTS_NAME),
+                       ("node known keys",state/NODE_KNOWN_KEYS_NAME),
+                       ("node revocations",state/NODE_REVOCATIONS_NAME),("node public key",public_path)):
         if path.is_symlink() or not path.is_file():
             raise NodeError("invalid_node_state","node "+label+" file missing or invalid")
         if (path.stat().st_mode & 0o777) & 0o077:
@@ -895,11 +957,12 @@ def _load_node_state(state):
     return dict(state=state,node_id=node_id,chain_id=chain_id,key_id=key_id,
                 private_key=private_path,public_key=public_path,
                 public_material=public_material,signing_material=signing_material,
-                evidence_dir=evidence_dir,node=node,config=config,join=join,policy=policy)
+                evidence_dir=evidence_dir,node=node,config=config,join=join,policy=policy,
+                known_keys=known_keys,revocations=revocations)
 
 def _record_node_event(state,event,decision,code,node=None,peer_url=None,peer_key_id=None,
                        bundle_sha256=None,chain_index=None,head_record_id=None,detail=None,
-                       evidence=None,now=None):
+                       evidence=None,now=None,revoked_key_id=None):
     events_path=Path(state)/NODE_EVENTS_NAME
     if events_path.is_symlink() or (events_path.exists() and not events_path.is_file()):
         raise NodeError("invalid_node_state","invalid node event log path")
@@ -912,6 +975,7 @@ def _record_node_event(state,event,decision,code,node=None,peer_url=None,peer_ke
     if bundle_sha256 is not None:entry["bundle_sha256"]=bundle_sha256
     if chain_index is not None:entry["chain_index"]=chain_index
     if head_record_id is not None:entry["head_record_id"]=head_record_id
+    if revoked_key_id is not None:entry["revoked_key_id"]=revoked_key_id
     if detail is not None:entry["detail"]=str(detail)[:500]
     if evidence is not None:entry["evidence"]=evidence
     line=(canonical(entry)+"\n").encode("utf-8")
@@ -947,8 +1011,59 @@ def read_node_events(state):
         entries.append(entry)
     return entries
 
+def _record_known_key(node,key_id,node_id=None,source="peer",now=None):
+    if type(key_id) is not str or not KEY_ID_RE.fullmatch(key_id):
+        raise NodeError("invalid_key_id","invalid known key id")
+    stamp=int(now if now is not None else time.time())
+    known=dict(node.get("known_keys") or {})
+    existing=known.get(key_id);changed=False
+    if existing is None:
+        known[key_id]=dict(key_id=key_id,node_id=node_id,source=source,first_seen=stamp)
+        changed=True
+    elif node_id is not None and existing.get("node_id") is None:
+        entry=dict(existing);entry["node_id"]=node_id;known[key_id]=entry
+        changed=True
+    if not changed:
+        return False
+    data=dict(format=NODE_KNOWN_KEYS_FORMAT,keys=known)
+    _write_node_file(node["state"]/NODE_KNOWN_KEYS_NAME,
+                     (canonical(data)+"\n").encode("utf-8"),0o600)
+    node["known_keys"]=known
+    return True
+
+def _store_revocation_entry(node,entry,now=None):
+    key_id=entry["revoked_key_id"]
+    revocations=dict(node.get("revocations") or {})
+    if key_id in revocations:
+        return False
+    revocations[key_id]=dict(entry)
+    data=dict(format=NODE_REVOCATIONS_FORMAT,revocations=revocations)
+    _write_node_file(node["state"]/NODE_REVOCATIONS_NAME,
+                     (canonical(data)+"\n").encode("utf-8"),0o600)
+    node["revocations"]=revocations
+    return True
+
+def _revocations_in_records(records):
+    result={}
+    for record in records:
+        if type(record) is dict and record.get("record_type")==NODE_REVOCATION_RECORD_TYPE:
+            summary=dict(revoked_key_id=record["revoked_key_id"],record_id=e._record_id(record),
+                         bundle_sha256=record["bundle_sha256"],chain_index=record["chain_index"],
+                         signed_by_node_id=record["signed_by_node_id"],
+                         revoked_at=record["revoked_at"],reason=record["reason"])
+            result.setdefault(summary["revoked_key_id"],summary)
+    return result
+
+def _apply_revocations_from_records(node,records,now=None):
+    applied=[]
+    for entry in _revocations_in_records(records).values():
+        if _store_revocation_entry(node,entry,now=now):
+            applied.append(entry)
+    return applied
+
 def _node_refusal(node,event,code,detail,now=None,peer_url=None,peer_key_id=None,
-                  bundle_sha256=None,chain_index=None,head_record_id=None,evidence=None):
+                  bundle_sha256=None,chain_index=None,head_record_id=None,evidence=None,
+                  revoked_key_id=None):
     structured=dict(evidence) if isinstance(evidence,dict) else {}
     structured.setdefault("operation",event)
     structured.setdefault("code",code)
@@ -957,7 +1072,7 @@ def _node_refusal(node,event,code,detail,now=None,peer_url=None,peer_key_id=None
                              peer_url=peer_url,peer_key_id=peer_key_id,
                              bundle_sha256=bundle_sha256,chain_index=chain_index,
                              head_record_id=head_record_id,detail=detail,
-                             evidence=structured,now=now)
+                             evidence=structured,now=now,revoked_key_id=revoked_key_id)
     return NodeError(code,detail,evidence=entry)
 
 def setup_node(state,node_id=None,chain_id="primary",now=None):
@@ -998,14 +1113,19 @@ def setup_node(state,node_id=None,chain_id="primary",now=None):
                        existing_chain=chain_id,continues_chain=chain_id,joins_existing_chain=True,
                        created_at=stamp)
         policy_json=dict(format=patch.POLICY_FORMAT,require_signed=True)
+        known_keys_json=dict(format=NODE_KNOWN_KEYS_FORMAT,
+                             keys={key_id:dict(key_id=key_id,node_id=node_id,source="self",first_seen=stamp)})
+        revocations_json=dict(format=NODE_REVOCATIONS_FORMAT,revocations={})
         for name,obj in ((NODE_NAME,node_json),(NODE_CONFIG_NAME,config_json),
-                         (NODE_JOIN_NAME,join_json),(NODE_POLICY_NAME,policy_json)):
+                         (NODE_JOIN_NAME,join_json),(NODE_POLICY_NAME,policy_json),
+                         (NODE_KNOWN_KEYS_NAME,known_keys_json),
+                         (NODE_REVOCATIONS_NAME,revocations_json)):
             _write_node_file(state/name,(canonical(obj)+"\n").encode("utf-8"),0o600)
         _write_node_file(state/NODE_EVENTS_NAME,b"",0o600)
         node=_load_node_state(state)
         files={name:("%04o"%((state/name).stat().st_mode & 0o777)) for name in
                (NODE_NAME,NODE_CONFIG_NAME,NODE_JOIN_NAME,NODE_KEY_NAME,NODE_PUBLIC_NAME,
-                NODE_POLICY_NAME,NODE_EVENTS_NAME)}
+                NODE_POLICY_NAME,NODE_EVENTS_NAME,NODE_KNOWN_KEYS_NAME,NODE_REVOCATIONS_NAME)}
         event=_record_node_event(state,"setup","accepted","accepted",node=node,
                                  detail="node state created for chain "+chain_id,
                                  evidence=dict(operation="setup",chain_id=chain_id,
@@ -1280,6 +1400,101 @@ def _list_peer_entries(peer_url,key_path,key_id,pin_file,timeout):
             break
     return entries
 
+def node_revoke(state,revoked_key_id,reason=None,now=None):
+    stamp=int(now if now is not None else time.time())
+    node=_load_node_state(state)
+    if type(revoked_key_id) is not str or not KEY_ID_RE.fullmatch(revoked_key_id):
+        raise _node_refusal(node,"revoke","invalid_key_id",
+                            "revoked key id must be 64 lowercase hex characters",now=now)
+    if reason is None:
+        reason="revoked by owner"
+    if type(reason) is not str or not reason.strip() or len(reason)>500:
+        raise _node_refusal(node,"revoke","invalid_reason",
+                            "revocation reason must be 1-500 non-blank characters",
+                            now=now,revoked_key_id=revoked_key_id)
+    if node["key_id"] in node["revocations"]:
+        raise _node_refusal(node,"revoke","revoked_key","local node key is revoked",
+                            now=now,revoked_key_id=revoked_key_id)
+    if revoked_key_id not in node["known_keys"]:
+        raise _node_refusal(node,"revoke","unknown_key","key id is not a known node key",
+                            now=now,revoked_key_id=revoked_key_id,
+                            evidence=dict(operation="revoke",revoked_key_id=revoked_key_id))
+    if revoked_key_id in node["revocations"]:
+        existing=node["revocations"][revoked_key_id]
+        raise _node_refusal(node,"revoke","already_revoked","key id is already revoked",
+                            now=now,revoked_key_id=revoked_key_id,
+                            head_record_id=existing.get("record_id"),
+                            evidence=dict(operation="revoke",revoked_key_id=revoked_key_id,
+                                          existing=existing))
+    try:
+        local_records=_local_chain(node)
+    except NodeError as exc:
+        raise _node_refusal(node,"revoke","local_chain_invalid",exc.detail,now=now,
+                            revoked_key_id=revoked_key_id) from exc
+    chain_revocations=_revocations_in_records(local_records)
+    if node["key_id"] in chain_revocations:
+        raise _node_refusal(node,"revoke","revoked_key","local node key is revoked",
+                            now=now,revoked_key_id=revoked_key_id)
+    if revoked_key_id in chain_revocations:
+        existing=chain_revocations[revoked_key_id]
+        _store_revocation_entry(node,existing,now=stamp)
+        raise _node_refusal(node,"revoke","already_revoked",
+                            "key id is already revoked in the local chain",now=now,
+                            revoked_key_id=revoked_key_id,
+                            head_record_id=existing.get("record_id"),
+                            evidence=dict(operation="revoke",revoked_key_id=revoked_key_id,
+                                          existing=existing))
+    previous=local_records[-1] if local_records else None
+    record_id=secrets.token_hex(16)
+    base_commit=(previous.get("base_commit") if isinstance(previous,dict)
+                 and isinstance(previous.get("base_commit"),str)
+                 and e.OID_RE.fullmatch(previous.get("base_commit")) else "0"*40)
+    body=dict(format=e.FORMAT,record_id=record_id,record_type=NODE_REVOCATION_RECORD_TYPE,
+              session_id=record_id,session_sequence=0,
+              chain_index=previous["chain_index"]+1 if previous else 0,
+              created_at=stamp,base_commit=base_commit,candidate_commit=None,
+              status="revocation",test_commands=[],test_results=[],
+              review_verdict="revocation",review_reason=reason,receipt_digest=None,
+              rollback_result=dict(status="not_run",performed=False,rollback_commit=None),
+              isolation="docker",production_activated=False,
+              previous_session_id=previous["session_id"] if previous else None,
+              previous_bundle_sha256=previous["bundle_sha256"] if previous else None,
+              previous_record_id=e._record_id(previous) if previous else None,
+              previous_record_sha256=previous["bundle_sha256"] if previous else None,
+              session_previous_record_id=None,session_previous_record_sha256=None,
+              revoked_key_id=revoked_key_id,signed_by_node_id=node["node_id"],
+              revoked_at=stamp,reason=reason)
+    body["bundle_sha256"]=e.bundle_sha256(body)
+    try:
+        landed,new_head=_land_peer_records(node,[body],now=stamp)
+    except (NodeError,OSError,ValueError) as exc:
+        detail=exc.detail if isinstance(exc,NodeError) else str(exc)
+        raise _node_refusal(node,"revoke","local_chain_invalid",detail,now=now,
+                            revoked_key_id=revoked_key_id) from exc
+    record=landed[0]
+    entry=dict(revoked_key_id=revoked_key_id,record_id=e._record_id(record),
+               bundle_sha256=record["bundle_sha256"],chain_index=record["chain_index"],
+               signed_by_node_id=record["signed_by_node_id"],
+               revoked_at=record["revoked_at"],reason=record["reason"])
+    _store_revocation_entry(node,entry,now=stamp)
+    event=_record_node_event(node["state"],"revoke","accepted","accepted",node=node,
+                             revoked_key_id=revoked_key_id,bundle_sha256=record["bundle_sha256"],
+                             chain_index=record["chain_index"],head_record_id=e._record_id(record),
+                             detail="revoked key "+revoked_key_id,
+                             evidence=dict(operation="revoke",revoked_key_id=revoked_key_id,
+                                           record=entry,new_head=new_head,
+                                           local_chain_before=_chain_summary(local_records)),
+                             now=stamp)
+    return dict(format=NODE_REVOKE_FORMAT,ok=True,status="revoked",code="accepted",
+                state=str(node["state"].resolve()),node_id=node["node_id"],key_id=node["key_id"],
+                chain_id=node["chain_id"],revoked_key_id=revoked_key_id,
+                signed_by_node_id=record["signed_by_node_id"],signed_by_key_id=record.get("key_id"),
+                revoked_at=record["revoked_at"],reason=record["reason"],
+                record_id=e._record_id(record),bundle_sha256=record["bundle_sha256"],
+                chain_index=record["chain_index"],chain_length=len(local_records)+len(landed),
+                previous_record_id=record.get("previous_record_id"),record=record,
+                revocation=entry,event=event)
+
 def node_pull(state,peer_url,peer_public_key,peer_key_id=None,version=None,pin_file=None,
               timeout=10.0,now=None):
     stamp=int(now if now is not None else time.time())
@@ -1307,11 +1522,28 @@ def node_pull(state,peer_url,peer_public_key,peer_key_id=None,version=None,pin_f
         raise _node_refusal(node,"pull","local_chain_invalid",exc.detail,now=now,
                             peer_url=peer_url,peer_key_id=peer_key_id) from exc
     local_summary=_chain_summary(local_records)
+    local_chain_revocations=_revocations_in_records(local_records)
+    if node["key_id"] in node["revocations"] or node["key_id"] in local_chain_revocations:
+        raise _node_refusal(node,"pull","revoked_key","local node key is revoked",now=now,
+                            peer_url=peer_url,peer_key_id=peer_key_id,
+                            chain_index=local_summary["chain_index"],
+                            head_record_id=local_summary["head_record_id"],
+                            revoked_key_id=node["key_id"],
+                            evidence=dict(operation="pull",local=local_summary))
+    if peer_key_id in node["revocations"] or peer_key_id in local_chain_revocations:
+        raise _node_refusal(node,"pull","revoked_key","peer key is revoked",now=now,
+                            peer_url=peer_url,peer_key_id=peer_key_id,
+                            chain_index=local_summary["chain_index"],
+                            head_record_id=local_summary["head_record_id"],
+                            revoked_key_id=peer_key_id,
+                            evidence=dict(operation="pull",local=local_summary,
+                                          blocked_key_id=peer_key_id))
     try:
         fetched=fetch_bundle_record(peer_url,node["private_key"],peer_key_id,timeout=timeout,
                                     pin_file=pin_file,version=version)
     except ShareClientError as exc:
-        code=("peer_unavailable" if exc.reason.startswith("network error") or exc.reason=="tls_pin_mismatch"
+        code=("revoked_key" if exc.reason=="revoked_key"
+              else "peer_unavailable" if exc.reason.startswith("network error") or exc.reason=="tls_pin_mismatch"
               else "peer_bundle_missing" if exc.reason in ("bundle_not_found","version_not_found")
               else "peer_refused")
         raise _node_refusal(node,"pull",code,exc.reason,now=now,peer_url=peer_url,
@@ -1344,6 +1576,22 @@ def node_pull(state,peer_url,peer_public_key,peer_key_id=None,version=None,pin_f
                                           peer_bundle_sha256=actual_digest,verified=False)) from exc
     verified=checked["verified"]
     peer_summary=_chain_summary(records)
+    peer_revocations=_revocations_in_records(records)
+    if peer_key_id in peer_revocations or node["key_id"] in peer_revocations:
+        blocked_key=peer_key_id if peer_key_id in peer_revocations else node["key_id"]
+        _apply_revocations_from_records(node,records,now=stamp)
+        detail=("peer bundle chain contains a revocation for the peer key"
+                if blocked_key==peer_key_id
+                else "peer bundle chain contains a revocation for the local node key")
+        raise _node_refusal(node,"pull","revoked_key",detail,now=now,peer_url=peer_url,
+                            peer_key_id=peer_key_id,bundle_sha256=actual_digest,
+                            chain_index=local_summary["chain_index"],
+                            head_record_id=local_summary["head_record_id"],
+                            revoked_key_id=blocked_key,
+                            evidence=dict(operation="pull",local=local_summary,peer=peer_summary,
+                                          peer_version=peer_version,
+                                          peer_bundle_sha256=actual_digest,
+                                          revoked_record=peer_revocations[blocked_key]))
     try:
         new_records,disposition,previous_chain_index=_plan_pull_extension(local_records,records)
     except NodeError as exc:
@@ -1364,6 +1612,8 @@ def node_pull(state,peer_url,peer_public_key,peer_key_id=None,version=None,pin_f
                             evidence=dict(operation="pull",local=local_summary,peer=peer_summary,
                                           peer_version=peer_version,peer_bundle_sha256=actual_digest)) from exc
     landed_ids=[e._record_id(record) for record in landed]
+    revocations_applied=_apply_revocations_from_records(node,landed,now=stamp)
+    _record_known_key(node,peer_key_id,source="pull",now=stamp)
     event=_record_node_event(node["state"],"pull","accepted","accepted",node=node,
                              peer_url=peer_url,peer_key_id=peer_key_id,bundle_sha256=actual_digest,
                              chain_index=new_head["chain_index"],head_record_id=new_head["record_id"],
@@ -1373,6 +1623,7 @@ def node_pull(state,peer_url,peer_public_key,peer_key_id=None,version=None,pin_f
                                            local_before=local_summary,peer=peer_summary,
                                            peer_version=peer_version,peer_bundle_sha256=actual_digest,
                                            peer_verified=True,re_attested=True,
+                                           revocations_applied=revocations_applied,
                                            local_key_id=node["key_id"],new_head=new_head),now=stamp)
     return dict(format=NODE_PULL_FORMAT,ok=True,status="accepted",code="accepted",
                 state=str(node["state"].resolve()),node_id=node["node_id"],key_id=node["key_id"],
@@ -1387,7 +1638,8 @@ def node_pull(state,peer_url,peer_public_key,peer_key_id=None,version=None,pin_f
                 chain_index=new_head["chain_index"],head_record_id=new_head["record_id"],
                 head_session_id=new_head["session_id"],head_bundle_sha256=new_head["bundle_sha256"],
                 local_signature_algorithm=patch.SIGNATURE_ALGORITHM_ED25519,
-                local_key_id=node["key_id"],re_attested=True,event=event)
+                local_key_id=node["key_id"],re_attested=True,
+                revocations_applied=revocations_applied,event=event)
 
 def node_push(state,peer_url,bundle_path=None,pin_file=None,timeout=10.0,now=None):
     stamp=int(now if now is not None else time.time())
@@ -1398,6 +1650,14 @@ def node_push(state,peer_url,bundle_path=None,pin_file=None,timeout=10.0,now=Non
         raise _node_refusal(node,"push","local_chain_invalid",exc.detail,now=now,
                             peer_url=peer_url,peer_key_id=node["key_id"]) from exc
     local_summary=_chain_summary(local_records)
+    local_chain_revocations=_revocations_in_records(local_records)
+    if node["key_id"] in node["revocations"] or node["key_id"] in local_chain_revocations:
+        raise _node_refusal(node,"push","revoked_key","local node key is revoked",now=now,
+                            peer_url=peer_url,peer_key_id=node["key_id"],
+                            chain_index=local_summary["chain_index"],
+                            head_record_id=local_summary["head_record_id"],
+                            revoked_key_id=node["key_id"],
+                            evidence=dict(operation="push",local=local_summary))
     public_bytes=node["public_material"]["public"]
     if bundle_path is None:
         try:
@@ -1451,7 +1711,8 @@ def node_push(state,peer_url,bundle_path=None,pin_file=None,timeout=10.0,now=Non
     try:
         entries=_list_peer_entries(peer_url,node["private_key"],node["key_id"],pin_file,timeout)
     except ShareClientError as exc:
-        code=("peer_unavailable" if exc.reason.startswith("network error") or exc.reason=="tls_pin_mismatch"
+        code=("revoked_key" if exc.reason=="revoked_key"
+              else "peer_unavailable" if exc.reason.startswith("network error") or exc.reason=="tls_pin_mismatch"
               else "peer_refused")
         raise _node_refusal(node,"push",code,exc.reason,now=now,peer_url=peer_url,
                             peer_key_id=node["key_id"],bundle_sha256=digest,
@@ -1489,7 +1750,8 @@ def node_push(state,peer_url,bundle_path=None,pin_file=None,timeout=10.0,now=Non
                                              timeout=timeout,pin_file=pin_file,version=latest_version)
         except ShareClientError as exc:
             if exc.reason not in ("bundle_not_found","version_not_found"):
-                code=("peer_unavailable" if exc.reason.startswith("network error") or exc.reason=="tls_pin_mismatch"
+                code=("revoked_key" if exc.reason=="revoked_key"
+                      else "peer_unavailable" if exc.reason.startswith("network error") or exc.reason=="tls_pin_mismatch"
                       else "peer_refused")
                 raise _node_refusal(node,"push",code,exc.reason,now=now,peer_url=peer_url,
                                     peer_key_id=node["key_id"],bundle_sha256=digest,
@@ -1534,7 +1796,8 @@ def node_push(state,peer_url,bundle_path=None,pin_file=None,timeout=10.0,now=Non
         published=publish_bundle(peer_url,node["private_key"],bundle_bytes,
                                  timeout=timeout,pin_file=pin_file)
     except ShareClientError as exc:
-        code=("invalid_bundle" if exc.reason=="invalid_evidence_chain"
+        code=("revoked_key" if exc.reason=="revoked_key"
+              else "invalid_bundle" if exc.reason=="invalid_evidence_chain"
               else "peer_unavailable" if exc.reason.startswith("network error") or exc.reason=="tls_pin_mismatch"
               else "peer_refused")
         detail=exc.reason
@@ -2347,6 +2610,15 @@ def _handler_class():
                 public=share.allowed_keys.get(key_id)
                 if public is None:
                     raise _Refused(403,"unknown_public_key")
+                try:
+                    revoked=share.revoked_key_ids()
+                except (NodeError,OSError,ValueError) as exc:
+                    raise _Refused(500,"invalid_revocation_state",detail=str(exc)[:300]) from exc
+                if key_id in revoked:
+                    raise _Refused(403,"revoked_key",
+                                   detail="request signed by a revoked node key")
+                if event=="fetch" and target_key_id in revoked:
+                    raise _Refused(403,"revoked_key",detail="target bundle key is revoked")
                 now=int(share.now())
                 if timestamp<now-share.timestamp_window:
                     raise _Refused(401,"stale_timestamp")
@@ -2728,6 +3000,14 @@ class ShareServer:
     def use_nonce(self,key_id,nonce,timestamp,now):
         return self.replay.use_nonce(key_id,nonce,timestamp,now)
 
+    def revoked_key_ids(self):
+        node_path=self.data_dir/NODE_NAME
+        if not node_path.exists():
+            return set()
+        if node_path.is_symlink() or not node_path.is_file():
+            raise NodeError("invalid_node_state","invalid node state marker")
+        return set(read_node_revocations(self.data_dir).keys())
+
     def store_bundle_version(self,key_id,bundle_bytes,signature_algorithm,published_at=None):
         if published_at is None:
             published_at=int(self.now())
@@ -2911,6 +3191,13 @@ def main(argv=None):
     push_cmd.add_argument("--pin-file",type=Path,metavar="PATH",
                           help="JSON config file with server_public_key_sha256; required for https")
     push_cmd.add_argument("--timeout",type=float,default=10.0,help="HTTP timeout in seconds; default 10")
+    revoke_cmd=sub.add_parser("node-revoke",aliases=["revoke"],
+                              help="Revoke a known node key and append a signed revocation record to the shared chain")
+    revoke_cmd.add_argument("--state",type=Path,required=True,help="Revoking node state directory")
+    revoke_cmd.add_argument("--key-id","--revoked-key-id",dest="revoked_key_id",required=True,
+                            help="Key id of the node key to revoke")
+    revoke_cmd.add_argument("--reason",default="revoked by owner",
+                            help="Reason recorded in the signed revocation record")
     args=parser.parse_args(argv)
     if args.cmd in ("node-setup","setup-node"):
         try:
@@ -2950,6 +3237,18 @@ def main(argv=None):
             print("NODE_REFUSED "+canonical(_node_refused_payload("node-push",error)),flush=True)
             return 2
         print("NODE_PUSH "+canonical(result),flush=True)
+        return 0
+    if args.cmd in ("node-revoke","revoke"):
+        try:
+            result=node_revoke(args.state,args.revoked_key_id,reason=args.reason)
+        except NodeError as exc:
+            print("NODE_REFUSED "+canonical(_node_refused_payload("node-revoke",exc)),flush=True)
+            return 2
+        except (OSError,ValueError) as exc:
+            error=NodeError("node_error",str(exc))
+            print("NODE_REFUSED "+canonical(_node_refused_payload("node-revoke",error)),flush=True)
+            return 2
+        print("NODE_REVOKE "+canonical(result),flush=True)
         return 0
     if args.cmd=="serve":
         try:
