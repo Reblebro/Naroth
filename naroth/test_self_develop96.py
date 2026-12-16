@@ -143,6 +143,52 @@ class LocalRunnerTests(unittest.TestCase):
             self.assertEqual(result["isolation"],"local_subprocess")
             self.assertEqual(outside.read_text(),"original")
             self.assertFalse((root/"created.txt").exists())
+    def test_local_runner_blocks_ctypes_use(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root,checks=self.tree(tmp,
+                'import ctypes\n'
+                'import json\n'
+                'print("SETH_CHECKS "+json.dumps({"suite":"regression","tests":2,"passed":True}))\n')
+            result=d.sandbox(root,checks,"regression",None,timeout=5,local_runner=True)
+            self.assertEqual(result["status"],"refused")
+            self.assertEqual(result["exit_code"],86)
+            self.assertIn("local_subprocess audit refused",result["error"])
+            self.assertIn("ctypes use blocked",result["error"])
+            self.assertIn("ctypes",result["error"])
+            self.assertEqual(result["refusal"]["kind"],"ctypes use")
+            self.assertIn("SETH_LOCAL_REFUSAL ",result["output"])
+            self.assertEqual(result["isolation"],"local_subprocess")
+            self.assertIn("weaker than a container",result["isolation_notice"])
+    def test_local_runner_blocks_native_extension_module_loading(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root,checks=self.tree(tmp,
+                'import _sqlite3\n'
+                'import json\n'
+                'print("SETH_CHECKS "+json.dumps({"suite":"regression","tests":2,"passed":True}))\n')
+            result=d.sandbox(root,checks,"regression",None,timeout=5,local_runner=True)
+            self.assertEqual(result["status"],"refused")
+            self.assertEqual(result["exit_code"],86)
+            self.assertIn("local_subprocess audit refused",result["error"])
+            self.assertIn("native extension module loading blocked",result["error"])
+            self.assertIn("_sqlite3",result["error"])
+            self.assertEqual(result["refusal"]["kind"],"native extension module loading")
+            self.assertIn("SETH_LOCAL_REFUSAL ",result["output"])
+            self.assertEqual(result["isolation"],"local_subprocess")
+            self.assertIn("weaker than a container",result["isolation_notice"])
+    def test_local_runner_normal_pure_python_probe_still_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root,checks=self.tree(tmp,
+                'import json,hashlib\n'
+                'digest=hashlib.sha256(b"pure-python").hexdigest()\n'
+                'print("DIGEST="+digest)\n'
+                'print("SETH_CHECKS "+json.dumps({"suite":"regression","tests":2,"passed":True}))\n')
+            result=d.sandbox(root,checks,"regression",None,timeout=5,local_runner=True)
+            self.assertEqual(result["status"],"passed")
+            self.assertNotIn("SETH_LOCAL_REFUSAL",result["output"])
+            self.assertNotIn("refusal",result)
+            self.assertIn("DIGEST=",result["output"])
+            self.assertEqual(result["isolation"],"local_subprocess")
+            self.assertIn("weaker than a container",result["isolation_notice"])
     def test_local_runner_timeout_is_clear_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
             root,checks=self.tree(tmp,

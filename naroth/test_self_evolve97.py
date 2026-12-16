@@ -540,6 +540,29 @@ class ContainerCycleTests(unittest.TestCase):
         self.assertEqual(result["final_state"]["isolation"],"local_subprocess")
         self.assertIn("weaker than a container",result["final_state"]["isolation_notice"])
         self.assertEqual((self.source/"build_report.py").read_bytes(),self.baseline)
+    def test_local_runner_ctypes_refusal_blocks_cycle_without_apply(self):
+        path=self.base/"hardware.py";injected=b"import ctypes\n"+path.read_bytes()
+        path.write_bytes(injected)
+        d.git(self.base,"add","--","hardware.py")
+        d.git(self.base,"-c","user.name=Fixture","-c","user.email=fixture@invalid","commit","-m","inject-ctypes")
+        base_head=d.oid(self.base)
+        source_head=d.oid(self.source);source_bytes=(self.source/"hardware.py").read_bytes()
+        report=self.run_cycle(local_runner=True)
+        self.assertEqual(report["status"],"infrastructure_unavailable")
+        self.assertEqual(report["isolation"],"local_subprocess")
+        self.assertIn("weaker than a container",report["isolation_notice"])
+        self.assertEqual(d.oid(self.base),base_head)
+        self.assertEqual((self.base/"hardware.py").read_bytes(),injected)
+        self.assertEqual(d.oid(self.source),source_head)
+        self.assertEqual((self.source/"hardware.py").read_bytes(),source_bytes)
+        self.assertFalse((self.state/"pending-promotion.json").exists())
+        observation=d.load(self.state/"observation.json")
+        self.assertEqual(observation["phase"],"blocked")
+        self.assertEqual(observation["isolation"],"local_subprocess")
+        last=d.load(self.state/"last.json")
+        regression=last["observation"]["regression"]
+        self.assertEqual(regression["status"],"refused")
+        self.assertIn("ctypes use blocked",regression["error"])
     def test_local_runner_probe_timeout_blocks_cycle_without_apply(self):
         real=d.sandbox
         def short_timeout(*args,**kwargs):

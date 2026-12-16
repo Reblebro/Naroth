@@ -110,6 +110,14 @@ def _copy_regular_tree(source,dest):
 
 def _local_guard_script(root,probe):
     script=r"""import json,os,runpy,sys
+for _name in ("hashlib","tempfile","sqlite3","shutil","statistics","decimal","unittest.mock"):
+    try:__import__(_name)
+    except Exception:pass
+for _name,_mod in list(sys.modules.items()):
+    _spec=getattr(_mod,"__spec__",None)
+    _origin=getattr(_spec,"origin",None) if _spec else None
+    if isinstance(_origin,str) and _origin.lower().endswith((".so",".pyd",".dylib",".dll")):
+        sys.modules.pop(_name,None)
 ROOT=os.path.realpath(__ROOT__)
 PROBE=__PROBE__
 refusals=[]
@@ -133,12 +141,27 @@ def _refuse(kind,event):
     refusals.append(dict(kind=kind,event=event,reason=reason))
     raise LocalIsolationRefusal(reason)
 WRITE_FLAGS=os.O_WRONLY|os.O_RDWR|os.O_CREAT|os.O_TRUNC|os.O_APPEND
+NATIVE_SUFFIXES=(".so",".pyd",".dylib",".dll")
 def _write_open(mode,flags):
     if isinstance(mode,str) and any(x in mode for x in "wax+"):return True
     return isinstance(flags,int) and bool(flags & WRITE_FLAGS)
 MUTATIONS={"os.remove","os.rmdir","os.mkdir","os.rename","os.replace","os.chmod","os.chown","os.utime","os.truncate","os.link","os.symlink","os.chflags","os.setxattr","os.removexattr"}
 PROCESS_EVENTS={"subprocess.Popen","os.system","os.exec","os.posix_spawn","os.spawn","os.fork","os.forkpty","pty.spawn"}
 def _audit(event,args):
+    if event=="import":
+        module=args[0] if len(args)>0 else None
+        filename=args[1] if len(args)>1 else None
+        if isinstance(module,str) and (module=="ctypes" or module=="_ctypes" or module.startswith("ctypes.")):
+            _refuse("ctypes use","import "+module)
+        if isinstance(filename,str) and filename.lower().endswith(NATIVE_SUFFIXES):
+            _refuse("native extension module loading","import "+str(module or "unknown"))
+        return
+    if event.startswith("ctypes."):_refuse("ctypes use",event)
+    if event=="sqlite3.connect":
+        path=args[0] if len(args)>0 else None
+        if isinstance(path,str) and path!=":memory:" and not path.startswith("file::memory:") and not _inside(path):
+            _refuse("write outside temporary copy",event)
+        return
     if event.startswith("socket."):_refuse("network socket use",event)
     if event in PROCESS_EVENTS or event.startswith(("os.exec","os.posix_spawn","os.spawn","os.fork")):
         _refuse("child process creation",event)
