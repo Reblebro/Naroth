@@ -39,6 +39,11 @@ class WorkflowTests(unittest.TestCase):
             rows=db.execute('SELECT digest FROM revisions WHERE digest IS NOT NULL').fetchall();self.assertEqual(len(rows),2);self.assertEqual(len(set(rows)),1)
     def test_scope(self):
         other=self.base/'private.py';other.write_text('private = 1');(self.root/'link.py').symlink_to(other);(self.root/'.secret.py').write_text('private = 1');self.run_step();self.assertEqual(list(workflow.show(self.db,self.id)['latest']['manifest']['files']),['main.py'])
+    def test_symlink_directory_not_indexed(self):
+        outside=self.base/'outside';outside.mkdir();(outside/'secret.py').write_text('def secret(): pass\n')
+        (self.root/'linked').symlink_to(outside,target_is_directory=True)
+        self.run_step()
+        self.assertEqual(list(workflow.show(self.db,self.id)['latest']['manifest']['files']),['main.py'])
     def test_replaced_root(self):
         a=self.run_step();self.root.rename(self.base/'saved');other=self.base/'other';other.mkdir();(other/'new.py').write_text('x = 9');self.root.symlink_to(other,target_is_directory=True)
         with self.assertRaises(ValueError):self.run_step()

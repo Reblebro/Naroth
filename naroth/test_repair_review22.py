@@ -26,6 +26,12 @@ class DomainTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.check(b='open(a)')
     def test_arity(self):
         with self.assertRaises(ValueError):rr.review(body('a+b'),'def f(a): return a',body('a+b'),'f',[[0],[0]])
+    def test_load_size_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'input.py'
+            path.write_text('a'*65537)
+            with self.assertRaises(ValueError):
+                rr.load(path)
     def test_reproducible(self):
         x=self.check();self.assertEqual(x,self.check());self.assertEqual(x['sha256']['candidate'],rr.sha(body('a+b')));self.assertIn('+    return a+b',x['diff']);self.assertTrue(x['review_required']);self.assertEqual(x['live_edits'],0)
 

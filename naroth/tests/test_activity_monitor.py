@@ -42,6 +42,13 @@ class ActivityTests(unittest.TestCase):
         m.collect(self.root, self.db, 7200)
         self.assertEqual([r[0] for r in m.history(self.db)], [7200, 1800])
 
+    def test_older_sample_does_not_overwrite(self):
+        self.report(17)
+        m.collect(self.root, self.db, 1860)
+        m.collect(self.root, self.db, 1800)
+        row = m.history(self.db)[0]
+        self.assertEqual(row[1], 1)
+        self.assertEqual(row[4], 1860)
     def test_symlink(self):
         (self.root / 'private').write_text('secret')
         (self.root / 'anubis.json').symlink_to(self.root / 'private')
