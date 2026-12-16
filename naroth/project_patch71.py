@@ -249,6 +249,60 @@ RECEIPT_ACTIONS=('apply_ready','rollback_ready')
 RECEIPT_SIGNATURE_ALGORITHM='hmac-sha256'
 RECEIPT_REASON={'apply_ready':'reviewed source matches bundle base and patch target',
                 'rollback_ready':'reviewed source matches bundle candidate and reverse target'}
+POLICY_NAME='.naroth-signing-policy.json'
+POLICY_FORMAT='seth-signing-policy-v1'
+POLICY_CONFIG_REASON={'missing':'signing policy config missing; optional signing is active',
+                      'unreadable':'signing policy config unreadable; optional signing is active',
+                      'malformed':'signing policy config malformed; optional signing is active'}
+
+def policy_path(root):
+    return Path(root).resolve()/POLICY_NAME
+
+def _read_policy_config(root):
+    path=policy_path(root)
+    if not path.exists() and not path.is_symlink():
+        return dict(status='missing',require_signed=None,reason=POLICY_CONFIG_REASON['missing'])
+    try:
+        if path.is_symlink() or not path.is_file():
+            return dict(status='unreadable',require_signed=None,reason=POLICY_CONFIG_REASON['unreadable'])
+        raw=path.read_bytes()
+    except OSError:
+        return dict(status='unreadable',require_signed=None,reason=POLICY_CONFIG_REASON['unreadable'])
+    if len(raw)>65536:
+        return dict(status='malformed',require_signed=None,reason=POLICY_CONFIG_REASON['malformed'])
+    try:
+        record=json.loads(raw)
+    except (ValueError,UnicodeDecodeError):
+        return dict(status='malformed',require_signed=None,reason=POLICY_CONFIG_REASON['malformed'])
+    if type(record) is not dict:
+        return dict(status='malformed',require_signed=None,reason=POLICY_CONFIG_REASON['malformed'])
+    if any('key' in str(k).lower() for k in record):
+        return dict(status='malformed',require_signed=None,
+                    reason='signing policy config must not contain key material or key paths; optional signing is active')
+    if (record.get('format')!=POLICY_FORMAT or set(record)!={'format','require_signed'}
+        or type(record.get('require_signed')) is not bool):
+        return dict(status='malformed',require_signed=None,reason=POLICY_CONFIG_REASON['malformed'])
+    return dict(status='valid',require_signed=record['require_signed'],reason=None)
+
+def resolve_signing_policy(root,require_signed=False,allow_unsigned=False):
+    config=_read_policy_config(root)
+    config_required=config['status']=='valid' and config['require_signed'] is True
+    base=dict(config_status=config['status'],config_require_signed=config['require_signed'],
+              caller_require_signed=bool(require_signed),caller_allow_unsigned=bool(allow_unsigned))
+    if require_signed and allow_unsigned:
+        return {**base,'require_signed':True,'source':'caller','conflict':True,
+                'reason':'conflicting signing policy flags: cannot both require signed and allow unsigned'}
+    if allow_unsigned and config_required:
+        return {**base,'require_signed':True,'source':'config','conflict':True,
+                'reason':'cannot weaken signing policy: config requires signed receipts'}
+    if config_required:
+        return {**base,'require_signed':True,'source':'config','conflict':False,'reason':None}
+    if require_signed:
+        reason=config['reason'] if config['status']!='valid' else None
+        return {**base,'require_signed':True,'source':'caller','conflict':False,'reason':reason}
+    reason=config['reason'] if config['status']!='valid' else None
+    source='config' if config['status']=='valid' else 'default'
+    return {**base,'require_signed':False,'source':source,'conflict':False,'reason':reason}
 
 def _permission_check_applies():
     return os.name=='posix'
@@ -422,10 +476,13 @@ def load_review_receipt(path,key_path=None,require_signed=False):
             raise ValueError(reason)
     return receipt
 
-def apply_with_receipt(root,bundle,receipt_path,apply,key_path=None,require_signed=False):
+def apply_with_receipt(root,bundle,receipt_path,apply,key_path=None,require_signed=False,allow_unsigned=False):
     """Apply through an external callback only when a local receipt matches current files."""
     receipt=load_review_receipt(receipt_path)
-    _,_,sig_reason,_,_=_signature_check(receipt,key_path,require_signed)
+    policy=resolve_signing_policy(root,require_signed,allow_unsigned)
+    if policy['conflict']:
+        raise ValueError(policy['reason'])
+    _,_,sig_reason,_,_=_signature_check(receipt,key_path,policy['require_signed'])
     if sig_reason is not None:
         raise ValueError(sig_reason)
     actions=_receipt_actions(receipt)
@@ -450,8 +507,13 @@ def apply_with_receipt(root,bundle,receipt_path,apply,key_path=None,require_sign
 
 RECEIPT_STATUS_SCOPE='Read-only review receipt status. No files are changed and apply is not run.'
 
-def receipt_status(root,bundle,receipt_path,key_path=None,require_signed=False):
+def receipt_status(root,bundle,receipt_path,key_path=None,require_signed=False,allow_unsigned=False):
     """Report receipt validity against current bundle and source without changing files."""
+    policy=resolve_signing_policy(root,require_signed,allow_unsigned)
+    policy_fields=dict(signing_policy='required' if policy['require_signed'] else 'optional',
+                       policy_source=policy['source'],policy_config_status=policy['config_status'],
+                       policy_config_require_signed=policy['config_require_signed'],
+                       policy_reason=policy['reason'])
     path=Path(receipt_path)
     exists=path.is_file() and not path.is_symlink()
     try:
@@ -463,23 +525,21 @@ def receipt_status(root,bundle,receipt_path,key_path=None,require_signed=False):
                     verdict=None,receipt_reason=None,authorized_action=None,
                     authorized_actions=[],apply_allowed=False,rollback_allowed=False,
                     signed=False,signature_status='unknown',signature_reason=reason,
-                    signing_policy='required' if require_signed else 'optional',
                     key_permission_status=None,key_permission_reason=None,
                     reason=reason,patch_sha256=None,current_patch_sha256=None,
                     patch_matches=False,reviewed_files={},file_matches={},
-                    source_matches=False,scope=RECEIPT_STATUS_SCOPE,live_edits=0)
+                    source_matches=False,scope=RECEIPT_STATUS_SCOPE,live_edits=0,**policy_fields)
     reviewed=dict(receipt['reviewed_files']); actions=_receipt_actions(receipt)
     result=dict(status='stale',exists=True,well_formed=True,verdict=receipt['verdict'],
                 receipt_reason=receipt['reason'],authorized_action=None,
                 authorized_actions=actions,apply_allowed=False,rollback_allowed=False,
                 signed='signature' in receipt,signature_status='unknown',signature_reason=None,
-                signing_policy='required' if require_signed else 'optional',
                 key_permission_status=None,key_permission_reason=None,
                 reason=None,patch_sha256=receipt['patch_sha256'],
                 current_patch_sha256=None,patch_matches=False,reviewed_files=reviewed,
                 file_matches={rel:dict(reviewed_sha256=digest,current_sha256=None,matches=False)
                               for rel,digest in sorted(reviewed.items())},
-                source_matches=False,scope=RECEIPT_STATUS_SCOPE,live_edits=0)
+                source_matches=False,scope=RECEIPT_STATUS_SCOPE,live_edits=0,**policy_fields)
     bundle_error=False
     try:
         _,patch_sha,revisions,paths,expected=bundle_parts(root,bundle)
@@ -525,13 +585,19 @@ def receipt_status(root,bundle,receipt_path,key_path=None,require_signed=False):
             result['apply_allowed']='apply_ready' in actions
             result['rollback_allowed']='rollback_ready' in actions
     signed,sig_status,sig_reason,key_permission,key_permission_reason=_signature_check(
-        receipt,key_path,require_signed)
+        receipt,key_path,policy['require_signed'])
     result['signed']=signed
     result['signature_status']=sig_status
     result['signature_reason']=sig_reason
     result['key_permission_status']=key_permission
     result['key_permission_reason']=key_permission_reason
-    if sig_reason is not None:
+    if policy['conflict']:
+        result['status']='refused'
+        result['reason']=policy['reason']
+        result['authorized_action']=None
+        result['apply_allowed']=False
+        result['rollback_allowed']=False
+    elif sig_reason is not None:
         result['status']='refused'
         result['reason']=sig_reason
         result['authorized_action']=None
@@ -669,9 +735,9 @@ def journal_status(root):
 
 REVIEW_SUMMARY_SCOPE='Read-only action summary. No files are changed and no apply, rollback, or recovery is run.'
 
-def review_summary(root,bundle,receipt_path,key_path=None,require_signed=False):
+def review_summary(root,bundle,receipt_path,key_path=None,require_signed=False,allow_unsigned=False):
     """Combine receipt and journal state to report allowed actions without changing files."""
-    receipt=receipt_status(root,bundle,receipt_path,key_path,require_signed)
+    receipt=receipt_status(root,bundle,receipt_path,key_path,require_signed,allow_unsigned)
     journal=journal_status(root)
     recovery_needed=bool(journal['recovery_needed'])
     recovery_possible=bool(journal.get('recovery_possible'))
@@ -699,6 +765,10 @@ def review_summary(root,bundle,receipt_path,key_path=None,require_signed=False):
     return dict(scope=REVIEW_SUMMARY_SCOPE,live_edits=0,apply_allowed=apply_allowed,
                 rollback_allowed=rollback_allowed,recovery_needed=recovery_needed,
                 recovery_possible=recovery_possible,
+                signing_policy=receipt.get('signing_policy'),policy_source=receipt.get('policy_source'),
+                policy_config_status=receipt.get('policy_config_status'),
+                policy_config_require_signed=receipt.get('policy_config_require_signed'),
+                policy_reason=receipt.get('policy_reason'),
                 blocking_reason=None if apply_allowed or rollback_allowed else block,
                 apply_blocking_reason=apply_reason,rollback_blocking_reason=rollback_reason,
                 receipt=receipt,journal=journal)
@@ -777,22 +847,25 @@ def _summary_refusal(summary,action):
         reason+='; run recover first'
     return 'refusing '+action+': '+reason
 
-def apply_receipt_transaction(root,bundle,receipt_path,key_path=None,require_signed=False):
+def apply_receipt_transaction(root,bundle,receipt_path,key_path=None,require_signed=False,allow_unsigned=False):
     """Apply only when the summary allows apply, then enforce receipt and transaction checks."""
-    summary=review_summary(root,bundle,receipt_path,key_path,require_signed)
+    summary=review_summary(root,bundle,receipt_path,key_path,require_signed,allow_unsigned)
     if not summary['apply_allowed']:
         raise ValueError(_summary_refusal(summary,'apply'))
     return apply_with_receipt(root,bundle,receipt_path,
                               lambda patch:_write_transaction(root,bundle,patch),
-                              key_path=key_path,require_signed=require_signed)
+                              key_path=key_path,require_signed=require_signed,allow_unsigned=allow_unsigned)
 
-def rollback_transaction(root,bundle,receipt_path,key_path=None,require_signed=False):
+def rollback_transaction(root,bundle,receipt_path,key_path=None,require_signed=False,allow_unsigned=False):
     """Rollback only when the summary allows rollback, then enforce review and transaction checks."""
-    summary=review_summary(root,bundle,receipt_path,key_path,require_signed)
+    summary=review_summary(root,bundle,receipt_path,key_path,require_signed,allow_unsigned)
     if not summary['rollback_allowed']:
         raise ValueError(_summary_refusal(summary,'rollback'))
+    policy=resolve_signing_policy(root,require_signed,allow_unsigned)
+    if policy['conflict']:
+        raise ValueError('refusing rollback: '+policy['reason'])
     receipt=load_review_receipt(receipt_path)
-    _,_,sig_reason,_,_=_signature_check(receipt,key_path,require_signed)
+    _,_,sig_reason,_,_=_signature_check(receipt,key_path,policy['require_signed'])
     if sig_reason is not None:
         raise ValueError('refusing rollback: '+sig_reason)
     state=review(root,bundle)
@@ -807,12 +880,12 @@ def main():
     b=subs.add_parser('check');b.add_argument('root');b.add_argument('bundle')
     c=subs.add_parser('review');c.add_argument('root');c.add_argument('bundle')
     d=subs.add_parser('receipt');d.add_argument('root');d.add_argument('bundle');d.add_argument('receipt');d.add_argument('--key','--key-file',dest='key')
-    e=subs.add_parser('apply');e.add_argument('root');e.add_argument('bundle');e.add_argument('receipt');e.add_argument('--key','--key-file',dest='key');e.add_argument('--require-signed','--require-signed-receipts',dest='require_signed',action='store_true')
-    f=subs.add_parser('rollback');f.add_argument('root');f.add_argument('bundle');f.add_argument('receipt');f.add_argument('--key','--key-file',dest='key');f.add_argument('--require-signed','--require-signed-receipts',dest='require_signed',action='store_true')
+    e=subs.add_parser('apply');e.add_argument('root');e.add_argument('bundle');e.add_argument('receipt');e.add_argument('--key','--key-file',dest='key');e.add_argument('--require-signed','--require-signed-receipts',dest='require_signed',action='store_true');e.add_argument('--allow-unsigned',dest='allow_unsigned',action='store_true')
+    f=subs.add_parser('rollback');f.add_argument('root');f.add_argument('bundle');f.add_argument('receipt');f.add_argument('--key','--key-file',dest='key');f.add_argument('--require-signed','--require-signed-receipts',dest='require_signed',action='store_true');f.add_argument('--allow-unsigned',dest='allow_unsigned',action='store_true')
     g=subs.add_parser('recover');g.add_argument('root')
     h=subs.add_parser('journal-status');h.add_argument('root')
-    i=subs.add_parser('receipt-status');i.add_argument('root');i.add_argument('bundle');i.add_argument('receipt');i.add_argument('--key','--key-file',dest='key');i.add_argument('--require-signed','--require-signed-receipts',dest='require_signed',action='store_true')
-    j=subs.add_parser('review-summary');j.add_argument('root');j.add_argument('bundle');j.add_argument('receipt');j.add_argument('--key','--key-file',dest='key');j.add_argument('--require-signed','--require-signed-receipts',dest='require_signed',action='store_true')
+    i=subs.add_parser('receipt-status');i.add_argument('root');i.add_argument('bundle');i.add_argument('receipt');i.add_argument('--key','--key-file',dest='key');i.add_argument('--require-signed','--require-signed-receipts',dest='require_signed',action='store_true');i.add_argument('--allow-unsigned',dest='allow_unsigned',action='store_true')
+    j=subs.add_parser('review-summary');j.add_argument('root');j.add_argument('bundle');j.add_argument('receipt');j.add_argument('--key','--key-file',dest='key');j.add_argument('--require-signed','--require-signed-receipts',dest='require_signed',action='store_true');j.add_argument('--allow-unsigned',dest='allow_unsigned',action='store_true')
     args=p.parse_args()
     if args.command not in ('recover','journal-status','receipt-status','review-summary'):
         state=recovery_status(args.root)
@@ -841,14 +914,14 @@ def main():
     if args.command=='apply':
         try:
             result=apply_receipt_transaction(args.root,load(args.bundle,2*1024*1024),args.receipt,
-                                             args.key,args.require_signed)
+                                             args.key,args.require_signed,args.allow_unsigned)
         except (OSError,ValueError,KeyError,TypeError) as exc:
             print(json.dumps({'status':'refused','error':str(exc)})); return 1
         print(json.dumps(result,indent=2)); return 0
     if args.command=='rollback':
         try:
             result=rollback_transaction(args.root,load(args.bundle,2*1024*1024),args.receipt,
-                                        args.key,args.require_signed)
+                                        args.key,args.require_signed,args.allow_unsigned)
         except (OSError,ValueError,KeyError,TypeError) as exc:
             print(json.dumps({'status':'refused','error':str(exc)})); return 1
         print(json.dumps(result,indent=2)); return 0
@@ -867,7 +940,7 @@ def main():
             bundle=load(args.bundle,2*1024*1024)
         except (OSError,ValueError,KeyError,TypeError):
             bundle=None
-        result=receipt_status(args.root,bundle,args.receipt,args.key,args.require_signed)
+        result=receipt_status(args.root,bundle,args.receipt,args.key,args.require_signed,args.allow_unsigned)
         print(json.dumps(result,indent=2))
         return 0 if result['status']=='valid' else 1
     if args.command=='review-summary':
@@ -875,7 +948,7 @@ def main():
             bundle=load(args.bundle,2*1024*1024)
         except (OSError,ValueError,KeyError,TypeError):
             bundle=None
-        result=review_summary(args.root,bundle,args.receipt,args.key,args.require_signed)
+        result=review_summary(args.root,bundle,args.receipt,args.key,args.require_signed,args.allow_unsigned)
         print(json.dumps(result,indent=2))
         return 0 if result['apply_allowed'] or result['rollback_allowed'] else 1
     ok=current(args.root,load(args.bundle,2*1024*1024))
