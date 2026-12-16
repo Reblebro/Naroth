@@ -79,6 +79,18 @@ class CompactLayoutTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 d.source_dir(root)
 
+    def test_resume_rejects_wrong_active_baseline(self):
+        import self_develop96 as d
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp)/"repo"; base.mkdir()
+            d.git(base,"init")
+            (base/"a.txt").write_text("x\n")
+            d.git(base,"add","a.txt")
+            d.git(base,"-c","user.name=Test","-c","user.email=test@example.invalid","commit","-m","init")
+            state=Path(tmp)/"state"; state.mkdir()
+            d.atomic(state/"active.json",{"id":"a"*32,"baseline":"b"*40})
+            with self.assertRaises(ValueError):
+                e.resume(base,state)
     def test_real_compact_patch_and_scope(self):
         import self_develop96 as d
         with tempfile.TemporaryDirectory() as tmp:

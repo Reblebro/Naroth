@@ -87,6 +87,10 @@ class MaintenancePlanTests(unittest.TestCase):
     def test_review_stale_candidate_snapshot(self):
         p=self.plan();self.write('hardware.py','x=1\n');a=self.audit();self.write('hardware.py','x=2\n')
         self.assertEqual(sp.review_delta(self.db,p['knowledge'],a)['candidate_live_differences']['changed'],['hardware.py'])
+    def test_review_rejects_same_audit(self):
+        p=self.plan()
+        with self.assertRaises(ValueError):
+            sp.review_delta(self.db,p['knowledge'],p['audit'])
     def test_review_rejects_other_root(self):
         p=self.plan();root=self.base/'other';root.mkdir()
         for name in sd.MODULES:(root/name).write_text('# new\n')

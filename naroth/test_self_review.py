@@ -26,6 +26,11 @@ class SelfReviewTests(unittest.TestCase):
         a=self.audit();self.file.write_text('def calc(x):\n    return x\n');b=self.audit();c=sr.compare(self.db,a['id'],b['id']);self.assertEqual(c['changed'][0]['path'],'native.py');self.assertEqual(c['changed'][0]['function_delta'],0);self.assertLess(c['changed'][0]['line_delta'],0);self.file.write_text(LONG);d=self.audit();self.assertEqual(d['cache_hits'],1);self.assertEqual(d['snapshot']['files']['native.py']['revision'],a['snapshot']['files']['native.py']['revision']);self.assertNotEqual(d['id'],a['id']);self.assertFalse(sr.compare(self.db,a['id'],d['id'])['changed'])
     def test_missing_and_invalid(self):
         a=self.audit();self.file.unlink();b=self.audit();self.assertEqual(sr.compare(self.db,a['id'],b['id'])['no_longer_available'],['native.py']);self.file.write_text('def bad(:');c=self.audit();self.assertTrue(c['snapshot']['files']['native.py']['analysis']['parse_error']);self.assertEqual(sr.compare(self.db,a['id'],c['id'])['changed'][0]['function_delta'],None)
+    def test_compare_rejects_different_engine(self):
+        a=self.audit()
+        b=sr.audit(self.db,self.root,modules=('native.py',),engine='other-engine')
+        with self.assertRaises(ValueError):
+            sr.compare(self.db,a['id'],b['id'])
     def test_symlink_and_scope(self):
         (self.root/'other.py').write_text(LONG);(self.root/'hardware.py').symlink_to(self.file);a=self.audit();self.assertEqual(list(a['snapshot']['files']),['native.py']);self.assertIn('hardware.py',a['snapshot']['unavailable'])
     def test_fifo_nonblocking(self):
