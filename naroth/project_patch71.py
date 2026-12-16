@@ -414,6 +414,49 @@ def recovery_status(root):
         return dict(recovery_needed=True,status='invalid_journal')
     return dict(recovery_needed=True,status='recovery_needed')
 
+JOURNAL_STATUS_SCOPE='Read-only transaction journal status. No files are changed and recovery is not run.'
+
+def journal_status(root):
+    """Report journal state and whether recovery can run, without changing files."""
+    path=journal_path(root)
+    if not path.exists() and not path.is_symlink():
+        return dict(status='clean',recovery_needed=False,recovery_possible=False,direction=None,
+                    patch_sha256=None,files={},reason=None,scope=JOURNAL_STATUS_SCOPE,live_edits=0)
+    try:
+        loaded=_load_journal(root)
+    except (OSError,ValueError,KeyError,TypeError,AttributeError) as exc:
+        return dict(status='refused',recovery_needed=True,recovery_possible=False,direction=None,
+                    patch_sha256=None,files={},reason=str(exc),scope=JOURNAL_STATUS_SCOPE,live_edits=0)
+    if loaded is None:
+        return dict(status='clean',recovery_needed=False,recovery_possible=False,direction=None,
+                    patch_sha256=None,files={},reason=None,scope=JOURNAL_STATUS_SCOPE,live_edits=0)
+    record,paths,_=loaded
+    files=record['files']; reported={}; reason=None
+    try:
+        for rel in sorted(files):
+            meta=files[rel]
+            current=sha(inventory.read_source(paths[rel]))
+            if current==meta['before_sha256']:
+                state='before'
+            elif current==meta['after_sha256']:
+                state='after'
+            else:
+                state='unmatched'
+                if reason is None: reason='refusing recovery: unmatched file '+rel
+            reported[rel]=dict(state=state,before_sha256=meta['before_sha256'],
+                               after_sha256=meta['after_sha256'],current_sha256=current)
+    except (OSError,ValueError,KeyError,TypeError,AttributeError) as exc:
+        return dict(status='refused',recovery_needed=True,recovery_possible=False,
+                    direction=record.get('direction'),patch_sha256=record.get('patch_sha256'),
+                    files=reported,reason=str(exc),scope=JOURNAL_STATUS_SCOPE,live_edits=0)
+    if reason is not None:
+        return dict(status='refused',recovery_needed=True,recovery_possible=False,
+                    direction=record['direction'],patch_sha256=record['patch_sha256'],
+                    files=reported,reason=reason,scope=JOURNAL_STATUS_SCOPE,live_edits=0)
+    return dict(status='pending',recovery_needed=True,recovery_possible=True,
+                direction=record['direction'],patch_sha256=record['patch_sha256'],
+                files=reported,reason=None,scope=JOURNAL_STATUS_SCOPE,live_edits=0)
+
 def recover_transaction(root):
     """Restore pre-transaction bytes after an interrupted apply or rollback."""
     loaded=_load_journal(root)
@@ -503,8 +546,9 @@ def main():
     e=subs.add_parser('apply');e.add_argument('root');e.add_argument('bundle');e.add_argument('receipt')
     f=subs.add_parser('rollback');f.add_argument('root');f.add_argument('bundle')
     g=subs.add_parser('recover');g.add_argument('root')
+    h=subs.add_parser('journal-status');h.add_argument('root')
     args=p.parse_args()
-    if args.command!='recover':
+    if args.command not in ('recover','journal-status'):
         state=recovery_status(args.root)
         if state['recovery_needed']:
             print(json.dumps({'status':'recovery_needed','journal':state['status'],'live_edits':0},indent=2))
@@ -545,6 +589,10 @@ def main():
         except (OSError,ValueError,KeyError,TypeError) as exc:
             print(json.dumps({'status':'refused','error':str(exc)})); return 1
         print(json.dumps(result,indent=2)); return 0
+    if args.command=='journal-status':
+        result=journal_status(args.root)
+        print(json.dumps(result,indent=2))
+        return 0 if result['status'] in ('clean','pending') else 1
     ok=current(args.root,load(args.bundle,2*1024*1024))
     print(json.dumps({'current':ok,'scope':'fingerprint check only'}))
     return 0 if ok else 1
