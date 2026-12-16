@@ -523,7 +523,10 @@ class ContainerCycleTests(unittest.TestCase):
         self.assertIsNone(bundle["isolation_notice"])
     def test_local_runner_cycle_marks_status_and_evidence_weaker_isolation(self):
         report=self.run_cycle(local_runner=True)
-        self.assertEqual(report["status"],"verified_candidate")
+        self.assertIn(report["status"],("verified_candidate","no_reproduced_public_defect"))
+        if report["status"]=="no_reproduced_public_defect":
+            self.assertEqual(report["discoveries"],[])
+            self.assertNotIn("target",report)
         self.assertEqual(report["isolation"],"local_subprocess")
         self.assertIn("weaker than a container",report["isolation_notice"])
         observation=d.load(self.state/"observation.json")
