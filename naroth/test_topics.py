@@ -52,6 +52,38 @@ class Topics(unittest.TestCase):
         finally:srv.shutdown();srv.server_close();th.join()
     def test_existing_store_migration(self):
         db=self.base/'legacy.sqlite';w.index(db,self.a);r=w.search(db,self.a,'witnessPose')[0]['revision'];t.create(db,'!Scale');t.register(db,'!Scale',self.a);self.assertEqual(t.show(db,'!Scale')['files'][0]['revision'],r);self.assertEqual(t.stats(db)['canonical_blobs'],1)
+    def test_task_memory_database_private(self):
+        import task_memory as tm
+        nested=self.base/'tasks'/'memory.sqlite'
+        tm.connect(nested).close()
+        self.assertEqual(nested.parent.stat().st_mode&0o077,0)
+        self.assertEqual(nested.stat().st_mode&0o077,0)
+        nested.chmod(0o644)
+        with self.assertRaises(ValueError):tm.connect(nested)
+        link=self.base/'tasks-link.sqlite';link.symlink_to(nested)
+        with self.assertRaises(ValueError):tm.connect(link)
+    def test_wiki_host_allowlist(self):
+        srv,url=wiki.server(self.db,0);th=threading.Thread(target=srv.serve_forever,daemon=True);th.start()
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url,headers={'Host':'evil.example'}),timeout=3) as response:
+                self.fail('unexpected response')
+        except urllib.error.HTTPError as e:
+            self.assertEqual(e.code,403)
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url,headers={'Host':f'127.0.0.1:{srv.server_port}'}),timeout=3) as response:
+                self.assertEqual(response.status,200);self.assertIn('!Scale',response.read().decode())
+        finally:srv.shutdown();srv.server_close();th.join()
+    def test_database_permissions_private(self):
+        nested=self.base/'private'/'memory.sqlite'
+        w.index(nested,self.a)
+        self.assertEqual(nested.parent.stat().st_mode&0o077,0)
+        self.assertEqual(nested.stat().st_mode&0o077,0)
+        link=self.base/'linked.sqlite';link.symlink_to(nested)
+        with self.assertRaises(ValueError):w.connect(link)
+        nested.chmod(0o644)
+        with self.assertRaises(ValueError):w.connect(nested)
+        with self.assertRaises(ValueError):
+            with w.readonly(): w.connect(nested)
     def test_wiki_read_only_and_no_new_database(self):
         before=self.db.read_bytes();page=wiki.render(self.db,'home',{},'/token')
         self.assertIn('!Scale',page);self.assertEqual(self.db.read_bytes(),before)

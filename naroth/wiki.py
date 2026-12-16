@@ -90,6 +90,9 @@ def server(db,port=8765):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*a):pass # avoid leaking access token
         def do_GET(self):
+            valid={f'127.0.0.1:{self.server.server_port}',f'localhost:{self.server.server_port}'}
+            if self.headers.get('Host') not in valid:
+                self.send_error(403);return
             parts=urlsplit(self.path)
             if not parts.path.startswith(base+'/'):
                 self.send_error(404);return
