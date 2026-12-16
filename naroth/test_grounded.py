@@ -53,4 +53,9 @@ class TestGrounding(unittest.TestCase):
         for x in test:ast.parse(x['text'])
     def test_general_evidence(self):
         self.put('src/main.rs','fn distinctive_render() {}');r=grounded.evidence(self.db,self.root,'distinctive_render');self.assertEqual(r['evidence'][0]['path'],'src/main.rs')
+    def test_invalid_completion_marks_syntax_invalid(self):
+        self.put('ref.py','def foo(a,b): return a+b')
+        self.model.generate=lambda prompt,tokens:'x +\n'
+        r=grounded.complete(self.model,self.db,self.root,self.prompt)
+        self.assertEqual(r['status'],'experimental_suggestion');self.assertFalse(r['syntax_valid'])
 if __name__=='__main__':unittest.main()

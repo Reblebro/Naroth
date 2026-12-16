@@ -49,6 +49,11 @@ class RuntimeTests(unittest.TestCase):
     def test_model_change_invalidates(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/'profile';m=Path(d)/'model';m.write_bytes(b'a');r=hardware.inventory();runtime_profile.save_profile(p,{'fingerprint':runtime_profile.fingerprint(m,r),'selected':{'threads':1,'backend':'cached','matches_reference':True}});m.write_bytes(b'b');self.assertEqual(runtime_profile.selection(m,r,p)['backend'],'baseline')
+    def test_malformed_profile_missing_keys_falls_back(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'profile.json';m=ROOT/'seed'/'best.pt';r=hardware.inventory()
+            p.write_text(json.dumps({'fingerprint':runtime_profile.fingerprint(m,r)}))
+            self.assertEqual(runtime_profile.selection(m,r,p)['backend'],'baseline')
     def test_waypoint_record_is_shared_and_idempotent(self):
         import topics
         with tempfile.TemporaryDirectory() as d:

@@ -116,5 +116,11 @@ class AcornTests(unittest.TestCase):
             conn.execute("UPDATE blobs SET body=? WHERE digest=?",("modified",self.sha))
         self.assertEqual(acorn.inspect_binding(self.db,"topics",self.sha,"topics.read_knowledge(a,b)")["status"],"unknown")
 
+    def test_async_signature_preserves_async_flag(self):
+        source="async def f(a,b=1):\n    return a+b\n"
+        receipt=acorn.learn_signature(self.db,"sample","f",source,"explicit fixture")
+        result=acorn.inspect_binding(self.db,"sample",receipt["source_sha256"],"sample.f(1)")
+        self.assertEqual(result["status"],"binding_matches_declaration");self.assertTrue(result["asynchronous"])
+
 if __name__ == "__main__":
     unittest.main()
