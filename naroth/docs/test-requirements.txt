@@ -1,0 +1,6 @@
+# Test-only packages verified for the full Naroth test suite on 2026-12-16.
+# Install with: python3 -m pip install -r naroth/docs/test-requirements.txt
+--index-url https://download.pytorch.org/whl/cpu
+--extra-index-url https://pypi.org/simple
+torch==2.6.0+cpu
+numpy==2.5.5
