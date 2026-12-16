@@ -44,7 +44,7 @@ def verify_observations(transport,rows):
     if (r.get("status")!="passed" or type(receipt) is not dict or set(receipt)!={"suite","tests","passed","observed"}
         or len(lines)!=1 or not lines[0].startswith("SETH_CHECKS ") or type(observed) is not list
         or len(observed)!=len(rows) or any(not valid_observation(v) for v in observed)):
-        r["status"]="unavailable" if r.get("status") not in ("timeout","budget_exhausted") else r["status"]
+        r["status"]="unavailable" if r.get("status") not in ("timeout","budget_exhausted","refused") else r["status"]
         return r
     try:
         if json.loads(lines[0][12:])!=receipt:raise ValueError("receipt mismatch")

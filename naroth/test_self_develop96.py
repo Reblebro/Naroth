@@ -84,6 +84,8 @@ class LocalRunnerTests(unittest.TestCase):
                 'print("SETH_CHECKS "+json.dumps({"suite":"regression","tests":2,"passed":True}))\n')
             result=d.sandbox(root,checks,"regression",None,timeout=5,local_runner=True)
             self.assertEqual(result["status"],"passed")
+            self.assertNotIn("SETH_LOCAL_REFUSAL",result["output"])
+            self.assertNotIn("refusal",result)
             self.assertEqual(result["isolation"],"local_subprocess")
             self.assertIn("local_subprocess",result["isolation_notice"])
             self.assertIn("weaker than a container",result["isolation_notice"])
@@ -92,6 +94,55 @@ class LocalRunnerTests(unittest.TestCase):
             self.assertEqual((root/"marker.txt").read_text(),"original")
             self.assertFalse((root/"created.txt").exists())
             self.assertFalse((checks/"created.txt").exists())
+    def test_local_runner_blocks_network_socket_use(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root,checks=self.tree(tmp,
+                'import json,socket\n'
+                's=socket.socket()\n'
+                'print("SETH_CHECKS "+json.dumps({"suite":"regression","tests":2,"passed":True}))\n')
+            result=d.sandbox(root,checks,"regression",None,timeout=5,local_runner=True)
+            self.assertEqual(result["status"],"refused")
+            self.assertEqual(result["exit_code"],86)
+            self.assertIn("local_subprocess audit refused",result["error"])
+            self.assertIn("network socket use blocked",result["error"])
+            self.assertIn("socket.__new__",result["error"])
+            self.assertEqual(result["refusal"]["kind"],"network socket use")
+            self.assertIn("SETH_LOCAL_REFUSAL ",result["output"])
+            self.assertEqual(result["isolation"],"local_subprocess")
+            self.assertIn("weaker than a container",result["isolation_notice"])
+    def test_local_runner_blocks_child_process_creation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root,checks=self.tree(tmp,
+                'import json,subprocess\n'
+                'subprocess.Popen(["true"]).wait()\n'
+                'print("SETH_CHECKS "+json.dumps({"suite":"regression","tests":2,"passed":True}))\n')
+            result=d.sandbox(root,checks,"regression",None,timeout=5,local_runner=True)
+            self.assertEqual(result["status"],"refused")
+            self.assertEqual(result["exit_code"],86)
+            self.assertIn("local_subprocess audit refused",result["error"])
+            self.assertIn("child process creation blocked",result["error"])
+            self.assertIn("subprocess.Popen",result["error"])
+            self.assertEqual(result["refusal"]["kind"],"child process creation")
+            self.assertIn("SETH_LOCAL_REFUSAL ",result["output"])
+            self.assertEqual(result["isolation"],"local_subprocess")
+    def test_local_runner_blocks_write_outside_temp_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root,checks=self.tree(tmp,"placeholder")
+            outside=root/"marker.txt"
+            (checks/"probe.py").write_text(
+                'import json\nfrom pathlib import Path\n'
+                'Path('+repr(str(outside))+').write_text("changed outside")\n'
+                'print("SETH_CHECKS "+json.dumps({"suite":"regression","tests":2,"passed":True}))\n')
+            result=d.sandbox(root,checks,"regression",None,timeout=5,local_runner=True)
+            self.assertEqual(result["status"],"refused")
+            self.assertEqual(result["exit_code"],86)
+            self.assertIn("local_subprocess audit refused",result["error"])
+            self.assertIn("write outside temporary copy blocked",result["error"])
+            self.assertEqual(result["refusal"]["kind"],"write outside temporary copy")
+            self.assertIn("SETH_LOCAL_REFUSAL ",result["output"])
+            self.assertEqual(result["isolation"],"local_subprocess")
+            self.assertEqual(outside.read_text(),"original")
+            self.assertFalse((root/"created.txt").exists())
     def test_local_runner_timeout_is_clear_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
             root,checks=self.tree(tmp,

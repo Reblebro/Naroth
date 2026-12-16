@@ -558,6 +558,36 @@ class ContainerCycleTests(unittest.TestCase):
         observation=d.load(self.state/"observation.json")
         self.assertEqual(observation["phase"],"blocked")
         self.assertEqual(observation["isolation"],"local_subprocess")
+    def test_verify_observations_preserves_audit_refusal(self):
+        refusal=dict(kind="network socket use",event="socket.__new__",
+                     reason="local_subprocess audit refused: network socket use blocked (socket.__new__)")
+        transport=dict(status="refused",exit_code=86,
+                       output="SETH_LOCAL_REFUSAL "+d.canonical(refusal)+"\n",
+                       error=refusal["reason"],refusal=refusal,
+                       isolation="local_subprocess",isolation_notice=d.LOCAL_ISOLATION_NOTICE)
+        result=e.verify_observations(transport,[])
+        self.assertEqual(result["status"],"refused")
+        self.assertEqual(result["error"],refusal["reason"])
+        self.assertEqual(result["refusal"],refusal)
+        self.assertEqual(result["isolation"],"local_subprocess")
+    def test_local_runner_audit_refusal_blocks_cycle_without_crash(self):
+        refusal=dict(kind="network socket use",event="socket.__new__",
+                     reason="local_subprocess audit refused: network socket use blocked (socket.__new__)")
+        blocked=dict(status="refused",exit_code=86,output="SETH_LOCAL_REFUSAL "+d.canonical(refusal)+"\n",
+                     error=refusal["reason"],refusal=refusal,receipt=None,
+                     isolation="local_subprocess",isolation_notice=d.LOCAL_ISOLATION_NOTICE)
+        with mock_patch.object(d,"sandbox",return_value=blocked):
+            report=self.run_cycle(local_runner=True)
+        self.assertEqual(report["status"],"infrastructure_unavailable")
+        self.assertEqual(report["isolation"],"local_subprocess")
+        self.assertIn("weaker than a container",report["isolation_notice"])
+        self.assertEqual(d.oid(self.base),self.old)
+        self.assertEqual((self.base/"build_report.py").read_bytes(),self.baseline)
+        self.assertEqual((self.source/"build_report.py").read_bytes(),self.baseline)
+        self.assertFalse((self.state/"pending-promotion.json").exists())
+        observation=d.load(self.state/"observation.json")
+        self.assertEqual(observation["phase"],"blocked")
+        self.assertEqual(observation["isolation"],"local_subprocess")
     def test_main_missing_container_writes_blocked_evidence(self):
         main_state=self.root/"main-state";main_state.mkdir()
         def missing(cmd,*args,**kwargs):

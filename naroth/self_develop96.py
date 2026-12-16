@@ -108,6 +108,72 @@ def _copy_regular_tree(source,dest):
         elif entry.is_file(follow_symlinks=False):
             shutil.copyfile(entry.path,dest/entry.name)
 
+def _local_guard_script(root,probe):
+    script=r"""import json,os,runpy,sys
+ROOT=os.path.realpath(__ROOT__)
+PROBE=__PROBE__
+refusals=[]
+class LocalIsolationRefusal(PermissionError):
+    pass
+def _inside(path):
+    if isinstance(path,int):return True
+    if isinstance(path,os.PathLike):
+        try:path=os.fspath(path)
+        except Exception:return False
+    if isinstance(path,bytes):
+        try:path=os.fsdecode(path)
+        except Exception:return False
+    if not isinstance(path,str):return True
+    try:real=os.path.realpath(os.path.abspath(path))
+    except Exception:return False
+    try:return os.path.commonpath([ROOT,real])==ROOT
+    except ValueError:return False
+def _refuse(kind,event):
+    reason="local_subprocess audit refused: "+kind+" blocked ("+event+")"
+    refusals.append(dict(kind=kind,event=event,reason=reason))
+    raise LocalIsolationRefusal(reason)
+WRITE_FLAGS=os.O_WRONLY|os.O_RDWR|os.O_CREAT|os.O_TRUNC|os.O_APPEND
+def _write_open(mode,flags):
+    if isinstance(mode,str) and any(x in mode for x in "wax+"):return True
+    return isinstance(flags,int) and bool(flags & WRITE_FLAGS)
+MUTATIONS={"os.remove","os.rmdir","os.mkdir","os.rename","os.replace","os.chmod","os.chown","os.utime","os.truncate","os.link","os.symlink","os.chflags","os.setxattr","os.removexattr"}
+PROCESS_EVENTS={"subprocess.Popen","os.system","os.exec","os.posix_spawn","os.spawn","os.fork","os.forkpty","pty.spawn"}
+def _audit(event,args):
+    if event.startswith("socket."):_refuse("network socket use",event)
+    if event in PROCESS_EVENTS or event.startswith(("os.exec","os.posix_spawn","os.spawn","os.fork")):
+        _refuse("child process creation",event)
+    if event=="open":
+        path=args[0] if len(args)>0 else None
+        mode=args[1] if len(args)>1 else None
+        flags=args[2] if len(args)>2 else None
+        if _write_open(mode,flags) and not _inside(path):
+            _refuse("write outside temporary copy",event)
+        return
+    if event in MUTATIONS:
+        for value in args:
+            if isinstance(value,(str,bytes,os.PathLike)) and not _inside(value):
+                _refuse("write outside temporary copy",event)
+def _report():
+    item=refusals[0] if refusals else dict(kind="local isolation",event="unknown",
+                                            reason="local_subprocess audit refused: local isolation blocked")
+    print("SETH_LOCAL_REFUSAL "+json.dumps(item,sort_keys=True,separators=(",",":")),flush=True)
+    raise SystemExit(86)
+sys.addaudithook(_audit)
+sys.argv=[PROBE]+sys.argv[1:]
+try:
+    runpy.run_path(PROBE,run_name="__main__")
+except LocalIsolationRefusal:
+    _report()
+except SystemExit:
+    if refusals:_report()
+    raise
+except BaseException:
+    if refusals:_report()
+    raise
+if refusals:_report()
+"""
+    return script.replace("__ROOT__",repr(str(root))).replace("__PROBE__",repr(str(probe)))
+
 def _local_limits():
     import resource
     def lower(kind,value):
@@ -157,10 +223,11 @@ def _local_sandbox(root,checks,suite,timeout):
                                    (b'"/checks"',str(local_checks)),(b"'/checks'",str(local_checks))):
                 data=data.replace(literal,json.dumps(target).encode() if literal.startswith(b'"') else repr(target).encode())
             probe.write_bytes(data)
+            guard=base/"guard.py";guard.write_text(_local_guard_script(base,probe))
             env={"PYTHONDONTWRITEBYTECODE":"1","HOME":str(home),"TMPDIR":str(tmpdir),
                  "TEMP":str(tmpdir),"TMP":str(tmpdir),"PATH":os.defpath,
                  "LANG":"C.UTF-8","LC_ALL":"C.UTF-8"}
-            cmd=[sys.executable,"-I","-B",str(probe),suite]
+            cmd=[sys.executable,"-I","-B",str(guard),suite]
             with tempfile.TemporaryFile() as f:
                 proc=None
                 try:
@@ -180,6 +247,12 @@ def _local_sandbox(root,checks,suite,timeout):
                     result["error"]="local_subprocess timeout after "+str(timeout)+" seconds"
                 f.seek(0);output=f.read(16000).decode("utf-8","replace")
             result.update(status=status,exit_code=rc,output=output)
+            refusal_lines=[line for line in output.splitlines() if line.startswith("SETH_LOCAL_REFUSAL ")]
+            if refusal_lines:
+                try:refusal=json.loads(refusal_lines[0].split(" ",1)[1])
+                except ValueError:refusal=None
+                if isinstance(refusal,dict) and isinstance(refusal.get("reason"),str):
+                    result.update(status="refused",refusal=refusal,error=refusal["reason"])
     except (OSError,ValueError,shutil.Error) as e:
         result.update(status="unavailable",exit_code=None,output=str(e),error=str(e))
     result["seconds"]=round(time.monotonic()-started,3)
