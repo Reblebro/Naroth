@@ -1,5 +1,7 @@
-import tempfile, unittest, sqlite3, threading, urllib.request, urllib.error
+import io, json, sys, tempfile, time, unittest, sqlite3, threading, urllib.request, urllib.error
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 import topics as t, waypoints as w, wiki
 
 class Topics(unittest.TestCase):
@@ -57,5 +59,58 @@ class Topics(unittest.TestCase):
         self.assertTrue(t.verify(self.db)['ok'])
         with t.dbopen(self.db,True) as db:db.execute('UPDATE topic_checkpoints SET parent=? WHERE id=?',(second,first))
         result=t.verify(self.db);self.assertFalse(result['ok']);self.assertIn([first,'invalid parent',second],result['checkpoint_errors'])
+
+    def test_local_wiki_serve_wrapper(self):
+        original=wiki.server;holder={};errors=[];out=io.StringIO()
+        def capture(db,port):
+            srv,url=original(db,port);holder['server']=srv;holder['url']=url;return srv,url
+        def run():
+            try:wiki.serve(self.db,0)
+            except BaseException as e:errors.append(e)
+        with patch.object(wiki,'server',capture),redirect_stdout(out):
+            thread=threading.Thread(target=run,daemon=True);thread.start()
+            deadline=time.time()+3
+            while 'server' not in holder and time.time()<deadline:time.sleep(.01)
+            self.assertIn('server',holder)
+            srv=holder['server'];url=holder['url']
+            deadline=time.time()+3
+            while 'Local read-only wiki:' not in out.getvalue() and time.time()<deadline:time.sleep(.01)
+            self.assertIn('Local read-only wiki: '+url,out.getvalue())
+            try:
+                with urllib.request.urlopen(url,timeout=3) as response:
+                    body=response.read().decode()
+                    self.assertEqual(response.status,200)
+                    self.assertIn('Knowledge topics',body)
+                    self.assertIn('!Scale',body)
+                with self.assertRaises(urllib.error.HTTPError) as raised:
+                    urllib.request.urlopen(f'http://127.0.0.1:{srv.server_port}/home',timeout=3)
+                self.assertEqual(raised.exception.code,404)
+            finally:
+                srv.shutdown();thread.join(5)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(errors,[])
+    def test_topics_cli_local_commands(self):
+        db=self.base/'cli.sqlite'
+        def run(*args):
+            out=io.StringIO()
+            with patch.object(sys,'argv',['topics.py','--db',str(db),*args]),redirect_stdout(out):
+                t.main()
+            return json.loads(out.getvalue())
+        self.assertEqual(run('topic-new','CLI Topic'),1)
+        indexed=run('topic-add-root','CLI Topic',str(self.a))
+        self.assertEqual(indexed['changed'],1)
+        shown=run('topic-show','CLI Topic')
+        self.assertEqual([f['path'] for f in shown['files']],['game.cpp'])
+        rid=shown['files'][0]['revision']
+        kid=run('topic-note','CLI Topic','finding','CLI finding','Searchable content','--revision',str(rid))
+        found=run('topic-search','CLI Topic','Searchable')
+        self.assertEqual(found[0]['title'],'CLI finding')
+        self.assertEqual(run('topic-read',str(kid))['body'],'Searchable content')
+        cp=run('topic-save','CLI Topic','CLI summary','CLI next')
+        read=run('topic-checkpoint',str(cp))
+        self.assertEqual((read['summary'],read['next_action']),('CLI summary','CLI next'))
+        self.assertIn('CLI Topic',[r['name'] for r in run('topic-list')])
+        self.assertEqual(run('topic-stats')['topics'],1)
+        self.assertTrue(run('topic-verify')['ok'])
 
 if __name__=='__main__':unittest.main()

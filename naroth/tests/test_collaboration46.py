@@ -1,10 +1,12 @@
 import http.client
 import io
 import json
+import socket
 from pathlib import Path
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from contextlib import redirect_stdout
 from unittest.mock import patch
@@ -95,6 +97,48 @@ class DashboardTests(unittest.TestCase):
                 self.assertEqual(request('GET','/../../etc/passwd')[0],404)
                 self.assertEqual(request('POST','/report.json')[0],501)
             finally: server.shutdown(); thread.join(5)
+    def test_main_json_and_loopback_server(self):
+        with tempfile.TemporaryDirectory() as t:
+            log=Path(t)/'a.log';log.write_text('E/Unity(42): NullReferenceException: Object reference not set\n')
+            out=io.StringIO()
+            with patch.object(sys,'argv',['collaboration_dashboard.py','--log',str(log),'--json']),redirect_stdout(out):
+                rc=d.main()
+            self.assertEqual(rc,0)
+            data=json.loads(out.getvalue())
+            self.assertEqual(data['format'],'seth-collaboration-snapshot-v1')
+            self.assertGreaterEqual(data['diagnostics']['current']['matched_lines'],1)
+            holder={};results=[]
+            original=d.server
+            def capture(payload,port=8765):
+                srv=original(payload,port);holder['server']=srv;return srv
+            with socket.socket() as s:
+                s.bind(('127.0.0.1',0));port=s.getsockname()[1]
+            out=io.StringIO()
+            def run():
+                try:
+                    with redirect_stdout(out):results.append(d.main())
+                except BaseException as e:results.append(e)
+            with patch.object(d,'server',capture),patch.object(sys,'argv',['collaboration_dashboard.py','--log',str(log),'--port',str(port)]):
+                thread=threading.Thread(target=run,daemon=True);thread.start()
+                deadline=time.time()+3
+                while 'server' not in holder and time.time()<deadline:time.sleep(.01)
+                self.assertIn('server',holder)
+                try:
+                    conn=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
+                    try:
+                        conn.request('GET','/report.json');response=conn.getresponse();body=response.read()
+                    finally:conn.close()
+                    self.assertEqual(response.status,200)
+                    self.assertEqual(json.loads(body),data)
+                    self.assertIn(f'Open http://127.0.0.1:{port}/',out.getvalue())
+                finally:
+                    holder['server'].shutdown();thread.join(5)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(results,[None])
+            out=io.StringIO()
+            with patch.object(sys,'argv',['collaboration_dashboard.py','--log',str(log),'--port','80']),redirect_stdout(out):
+                self.assertEqual(d.main(),2)
+            self.assertIn('Input error: port must be between 1024 and 65535',out.getvalue())
 
 class RunTests(unittest.TestCase):
     def test_order_change(self):
