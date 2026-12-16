@@ -11,27 +11,68 @@ import self_develop96 as d
 import selfdev_finder101 as finder
 
 REPAIR_FORMAT="seth-discovery-repair-v1"
-RUNNER=r"""
-import ast,copy,importlib,json,os,sqlite3,sys,tempfile,types
+RUNNER=r"""import ast,copy,importlib,json,os,shutil,sqlite3,sys,tempfile,types
 from pathlib import Path
 data=json.load(sys.stdin)
-fixture_tmp=tempfile.TemporaryDirectory(prefix="seth-fixture-")
-fixture_root=Path(fixture_tmp.name)
+workspace=Path(tempfile.mkdtemp(prefix="seth-sandbox-"))
+fixture_root=workspace
+(workspace/"tmp").mkdir()
+os.environ["HOME"]=str(workspace)
+os.environ["TMPDIR"]=str(workspace/"tmp")
+os.environ["TMP"]=str(workspace/"tmp")
+os.environ["TEMP"]=str(workspace/"tmp")
+tempfile.tempdir=str(workspace/"tmp")
+_sandbox=os.path.realpath(str(workspace))
+_allow_fixture=True
+try:os.chdir(str(workspace))
+except OSError:pass
 _allow_fixture=False
+def _inside(path):
+    if isinstance(path,int):return True
+    if path is None:return False
+    try:
+        text=os.fsdecode(path)
+        if not text:return False
+        if text==os.devnull:return True
+        full=os.path.realpath(os.path.abspath(text))
+    except (TypeError,ValueError,UnicodeError,OSError):
+        return False
+    return full==_sandbox or full.startswith(_sandbox+os.sep)
+def _block(event,detail=None):
+    if detail is not None and detail!="":
+        raise RuntimeError("side effect blocked outside sandbox: "+event+": "+str(detail))
+    raise RuntimeError("side effect blocked outside sandbox: "+event)
 def _hook(event,args):
     if _allow_fixture:return
     if event=="open":
+        path=args[0] if args else None
         mode=args[1] if len(args)>1 else None
         flags=args[2] if len(args)>2 else 0
         writeflags=os.O_WRONLY|os.O_RDWR|os.O_CREAT|os.O_TRUNC|os.O_APPEND
-        if isinstance(mode,str) and any(c in mode for c in "wxa+"):
-            raise RuntimeError("write side effect blocked")
-        if isinstance(flags,int) and flags & writeflags:
-            raise RuntimeError("write side effect blocked")
-    elif event in ("os.putenv","os.unsetenv","os.remove","os.rename","os.rmdir","os.mkdir","os.chmod","os.chown","os.link","os.symlink","os.truncate"):
-        raise RuntimeError("side effect blocked: "+event)
-    elif event.startswith(("subprocess.","socket.","urllib.","http.","ftplib.","asyncio.","shutil.")):
-        raise RuntimeError("side effect blocked: "+event)
+        writes=(isinstance(mode,str) and any(c in mode for c in "wxa+")) or (isinstance(flags,int) and bool(flags & writeflags))
+        if writes and not _inside(path):_block(event,path)
+        return
+    if event in ("os.mkdir","os.remove","os.rmdir","os.chmod","os.chown","os.truncate","os.utime"):
+        if args and not _inside(args[0]):_block(event,args[0])
+        return
+    if event in ("os.rename","os.replace"):
+        if len(args)>1 and (not _inside(args[0]) or not _inside(args[1])):_block(event,args[0])
+        return
+    if event in ("os.link","os.symlink"):
+        if len(args)>1 and (not _inside(args[0]) or not _inside(args[1])):_block(event,args[0])
+        return
+    if event=="os.chdir":
+        if args and not _inside(args[0]):_block(event,args[0])
+        return
+    if event.startswith("shutil."):
+        if event in ("shutil.rmtree","shutil.copytree","shutil.copyfile","shutil.move"):
+            paths=[x for x in args if isinstance(x,(str,bytes,os.PathLike))]
+            if any(not _inside(p) for p in paths[:2]):_block(event,paths[0] if paths else "")
+            return
+        _block(event)
+        return
+    if event in ("os.putenv","os.unsetenv") or event.startswith(("subprocess.","socket.","urllib.","http.","ftplib.","asyncio.","os.system","os.exec","os.spawn","os.posix_spawn")):
+        _block(event)
 sys.addaudithook(_hook)
 for item in reversed(data["paths"]):sys.path.insert(0,item)
 mod=importlib.import_module(data["module"])
@@ -62,26 +103,33 @@ def _fixture(spec):
             parsed=m.parse(spec["source"],mode=spec.get("mode","exec"))
             return parsed.body if spec.get("mode","exec")=="eval" else parsed
         if kind=="path":
-            target=fixture_root/spec.get("name","sample.txt")
+            target=(fixture_root/spec.get("name","sample.txt")).resolve()
+            if not _inside(str(target)):raise ValueError("fixture path outside sandbox")
             target.parent.mkdir(parents=True,exist_ok=True)
             target.write_text(spec.get("content","sample alpha\n"),encoding="utf-8")
             return target
         if kind=="bytes":
             return bytes.fromhex(spec.get("hex",""))
         if kind=="sqlite":
+            if spec.get("schema_missing"):
+                raise ValueError("no real sqlite schema could be derived from module schema or local SQL strings")
             _db_counter[0]+=1
             dbpath=fixture_root/("fixture-%d.sqlite"%_db_counter[0])
-            topics=getattr(mod,"topics",None)
-            if topics is None:
-                try:topics=importlib.import_module("topics")
-                except Exception:topics=None
-            made=False
-            if topics is not None and hasattr(topics,"dbopen"):
-                with topics.dbopen(dbpath,True):pass
-                if spec.get("seed_topic") and hasattr(topics,"create"):
-                    topics.create(dbpath,"sample")
-                made=True
-            return sqlite3.connect(str(dbpath) if made else ":memory:")
+            conn=sqlite3.connect(str(dbpath))
+            try:
+                for script in spec.get("schema_sql") or []:
+                    if not isinstance(script,str) or "CREATE TABLE" not in script.upper():continue
+                    conn.executescript(script)
+                if spec.get("schema_function"):
+                    schema_fn=getattr(mod,"schema",None)
+                    if not callable(schema_fn):raise ValueError("fixture module has no schema callable")
+                    schema_fn(conn)
+                if spec.get("seed_topic"):
+                    conn.execute("INSERT OR IGNORE INTO topics(name) VALUES(?)",("sample",))
+                    conn.commit()
+            except Exception:
+                conn.close();raise
+            return conn
         if kind=="parsed":
             behavior=getattr(mod,"behavior",None)
             if behavior is None:raise ValueError("fixture module has no behavior attribute")
@@ -102,12 +150,13 @@ try:
         value=fn(*resolved)
         normalized=_norm(value)
         text=json.dumps(normalized,sort_keys=True,allow_nan=False)
-        if fixture_root.name in text:
+        if str(workspace) in text or workspace.name in text:
             raise RuntimeError("result contains temporary fixture path")
         values.append(json.loads(text))
 finally:
     _allow_fixture=True
-    fixture_tmp.cleanup()
+    try:shutil.rmtree(str(workspace),ignore_errors=True)
+    except Exception:pass
 print(json.dumps(dict(ok=True,values=values),sort_keys=True))
 """
 def _sha(obj):return hashlib.sha256(json.dumps(obj,sort_keys=True,default=str).encode("utf-8")).hexdigest()
@@ -200,7 +249,60 @@ def _path_fixture(function_src,symbol):
         return dict(__fixture__="path",name="replay.jsonl",content=content)
     return dict(__fixture__="path",name="sample.txt",content="sample alpha\n")
 
-def _param_values(param,function_src="",symbol=""):
+def _schema_literals(text):
+    try:tree=ast.parse(text)
+    except (SyntaxError,ValueError):return []
+    out=[]
+    for node in ast.walk(tree):
+        if isinstance(node,ast.Constant) and isinstance(node.value,str) and "CREATE TABLE" in node.value.upper():
+            out.append(node.value)
+    return out
+
+def _sql_table_refs(text):
+    refs=set()
+    try:tree=ast.parse(text)
+    except (SyntaxError,ValueError):tree=None
+    strings=[]
+    if tree is not None:
+        for node in ast.walk(tree):
+            if isinstance(node,ast.Constant) and isinstance(node.value,str):strings.append(node.value)
+    else:
+        strings.append(text or "")
+    for value in strings:
+        for match in re.finditer(r"(?i)\b(?:FROM|JOIN|INTO|UPDATE)\s+([A-Za-z_][A-Za-z0-9_]*)",value):
+            refs.add(match.group(1).lower())
+    return refs
+
+def _local_sqlite_schema(root,source_rel,function_src="",module_text=""):
+    if root is None or not source_rel:return []
+    src=finder.source_root(root)
+    target_text=module_text or _read(src/source_rel) or ""
+    needed=_sql_table_refs(target_text)|_sql_table_refs(function_src or "")
+    if not needed:return []
+    priority={"waypoints.py":0,"topics.py":1,"development.py":2,"behavior.py":3,"workflow.py":4}
+    paths=[]
+    try:
+        for path in sorted(src.rglob("*.py")):
+            rel=path.relative_to(src)
+            if any(part in ("__pycache__","tests",".git") for part in rel.parts):continue
+            if path.name.startswith("test_") or path.name=="selfdev_repair101.py":continue
+            paths.append(path)
+    except OSError:
+        return []
+    paths.sort(key=lambda item:(priority.get(item.name,50),str(item)))
+    scripts=[];seen=set()
+    for path in paths[:400]:
+        text=_read(path)
+        if not text or "CREATE TABLE" not in text.upper():continue
+        for script in _schema_literals(text):
+            if script in seen:continue
+            tables={m.group(1).lower() for m in re.finditer(r"(?i)CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+([A-Za-z_][A-Za-z0-9_]*)",script)}
+            if tables & needed:
+                scripts.append(script);seen.add(script)
+    return scripts
+
+def _param_values(param,function_src="",symbol="",root=None,source_rel=None):
+
     annotation=_annotation_kind(param.annotation)
     name=param.arg.lower()
     if annotation in ("ast","module","expression","expr","node"):
@@ -219,7 +321,14 @@ def _param_values(param,function_src="",symbol=""):
     if name=="parsed":
         return [dict(__fixture__="parsed",source="def sample(x):\n    return x + 1\n",name="sample")]
     if name in ("db","database","conn","connection"):
-        return [dict(__fixture__="sqlite",seed_topic=("FROM topics" in (function_src or "") or "topics WHERE" in (function_src or "")))]
+        module_text=_read(finder.source_root(root)/source_rel) if root is not None and source_rel else ""
+        scripts=_local_sqlite_schema(root,source_rel,function_src,module_text)
+        has_schema_fn=bool(re.search(r"(?m)^\s*def\s+schema\s*\(",module_text or ""))
+        schema_function=bool(not scripts and has_schema_fn)
+        return [dict(__fixture__="sqlite",
+                     seed_topic=("FROM topics" in (function_src or "") or "topics WHERE" in (function_src or "")),
+                     schema_sql=scripts,schema_function=schema_function,
+                     schema_missing=not(scripts or schema_function))]
     if name in ("path","file","filename","folder","dir"):
         return [_path_fixture(function_src,symbol)]
     if name=="info":
@@ -250,7 +359,7 @@ def _param_values(param,function_src="",symbol=""):
         return []
     return ["sample",1,[]]
 
-def _candidate_args(fn,function_src="",symbol=""):
+def _candidate_args(fn,function_src="",symbol="",root=None,source_rel=None):
     if fn.args.vararg or fn.args.kwarg:return []
     if fn.args.kwonlyargs and any(default is None for default in fn.args.kw_defaults):return []
     params=list(fn.args.posonlyargs)+list(fn.args.args)
@@ -258,7 +367,7 @@ def _candidate_args(fn,function_src="",symbol=""):
     required=params[:len(params)-defaults] if defaults else params
     # Optional parameters are omitted so the call exercises the real defaults.
     if not required:return [[]]
-    value_lists=[_param_values(param,function_src,symbol) for param in required]
+    value_lists=[_param_values(param,function_src,symbol,root=root,source_rel=source_rel) for param in required]
     if any(not values for values in value_lists):return []
     if len(value_lists)==1:return [[value] for value in value_lists[0][:6]]
     out=[]
@@ -317,20 +426,38 @@ def _synthesize(root,source_rel,symbol,override_text=None):
     fn=_function_node(text,symbol)
     if fn is None:return None,f"function '{symbol}' not found"
     if isinstance(fn,ast.AsyncFunctionDef):return None,"async function requires manual test"
-    if fn.decorator_list:return None,"decorated function requires manual test"
     source_text=ast.get_source_segment(text,fn) or ""
-    candidates=_candidate_args(fn,source_text,symbol)
+    candidates=_candidate_args(fn,source_text,symbol,root=root,source_rel=source_rel)
     if not candidates:return None,"no safe argument values could be derived from the signature"
-    last=None
+    last=None;last_args=None;decorated=bool(fn.decorator_list)
     for args in candidates:
         value,error=_safe_call(root,source_rel,symbol,args,override_text=override_text)
         if error is None:
-            return dict(args=args,expected=value,module=_module_name(source_rel)),None
-        last=error
+            synth=dict(args=args,expected=value,module=_module_name(source_rel))
+            if decorated:synth["decorated"]=True
+            return synth,None
+        last=error;last_args=args
     if last and ("side effect blocked" in last or "write side effect blocked" in last):
         return None,"function has a real side effect: "+last
     if last and ("ModuleNotFoundError" in last or "No module named" in last):
         return None,"required module unavailable: "+last
+    if last and ("no real sqlite schema" in last or "no such table" in last):
+        return None,"no real sqlite schema could be derived from module schema or local SQL strings: "+last
+    body=list(fn.body)
+    if body and isinstance(body[0],ast.Expr) and isinstance(body[0].value,ast.Constant) and isinstance(body[0].value.value,str):
+        body=body[1:]
+    only_raises=len(body)==1 and isinstance(body[0],ast.Raise)
+    if last and last_args is not None and not only_raises:
+        match=re.match(r"^(?P<exc>[A-Za-z_][A-Za-z0-9_.]*):\s*(?P<msg>.+)$",last.strip())
+        if match:
+            full_exc=match.group("exc");base_exc=full_exc.split(".")[-1]
+            if base_exc in ("ValueError","TypeError","KeyError","LookupError","IndexError","RuntimeError"):
+                pattern=r"\braise\s+(?:"+re.escape(base_exc)+r"|"+re.escape(full_exc)+r")\b"
+                if re.search(pattern,source_text):
+                    synth=dict(args=last_args,expected=None,module=_module_name(source_rel),
+                               raises=dict(exception=base_exc,message=match.group("msg")))
+                    if decorated:synth["decorated"]=True
+                    return synth,None
     return None,"candidate call failed: "+(last or "no safe call")
 
 def _arg_lines(args):
@@ -357,18 +484,26 @@ def _arg_lines(args):
                 seed=bool(item.get("seed_topic"))
                 lines.extend([
                     f"        _dbpath=_root/'fixture-{index}.sqlite'",
-                    "        _made=False",
-                    "        try:",
-                    "            import topics as _topics",
-                    "            with _topics.dbopen(_dbpath,True):pass",
-                    f"            if {seed!r} and hasattr(_topics,'create'):_topics.create(_dbpath,'sample')",
-                    "            _made=True",
-                    "        except Exception:",
-                    "            pass",
-                    "        _db=sqlite3.connect(str(_dbpath) if _made else ':memory:')",
+                    "        _db=sqlite3.connect(str(_dbpath))",
                     "        self.addCleanup(_db.close)",
-                    "        args.append(_db)",
                 ])
+                for script in item.get("schema_sql") or []:
+                    if isinstance(script,str):lines.append("        _db.executescript("+repr(script)+")")
+                if item.get("schema_function"):
+                    lines.extend([
+                        "        _schema=getattr(mod,'schema',None)",
+                        "        if not callable(_schema):raise RuntimeError('fixture module has no schema function')",
+                        "        _schema(_db)",
+                    ])
+                if item.get("schema_missing"):
+                    lines.append("        raise RuntimeError('no real sqlite schema could be derived')")
+                lines.append("        _db.commit()")
+                if seed:
+                    lines.extend([
+                        "        _db.execute(\"INSERT OR IGNORE INTO topics(name) VALUES(?)\",('sample',))",
+                        "        _db.commit()",
+                    ])
+                lines.append("        args.append(_db)")
             elif kind=="parsed":
                 lines.extend([
                     "        _behavior=getattr(mod,'behavior',None)",
@@ -381,13 +516,13 @@ def _arg_lines(args):
             lines.append(f"        args.append({item!r})")
     return lines
 
-def _test_class(source_rel,symbol,args,expected,invalid=None):
-    digest=_sha([source_rel,symbol,args,expected,invalid])[:10]
+def _test_class(source_rel,symbol,args,expected,invalid=None,raises=None):
+    digest=_sha([source_rel,symbol,args,expected,invalid,raises])[:10]
     module=_module_name(source_rel)
     cls="Repaired_"+digest
     method=f"test_{symbol}_{digest}"
     lines=[
-        "import ast,importlib,json,sqlite3,tempfile,types",
+        "import ast,importlib,json,os,re,sqlite3,tempfile,types",
         "from pathlib import Path",
         "import unittest",
         "",
@@ -396,23 +531,42 @@ def _test_class(source_rel,symbol,args,expected,invalid=None):
     ]
     lines.extend(_norm_lines("        ").splitlines())
     lines.extend([
-        f"        mod=importlib.import_module({module!r})",
         "        _td=tempfile.TemporaryDirectory()",
         "        self.addCleanup(_td.cleanup)",
         "        _root=Path(_td.name)",
-        "        args=[]",
+        "        (_root/'tmp').mkdir()",
+        "        _old_cwd=os.getcwd()",
+        "        _old_temp=tempfile.tempdir",
+        "        os.chdir(_root)",
+        "        tempfile.tempdir=str(_root/'tmp')",
+        "        try:",
+        f"            mod=importlib.import_module({module!r})",
+        "            args=[]",
     ])
-    lines.extend(_arg_lines(args))
+    lines.extend("    "+line for line in _arg_lines(args))
+    if raises:
+        lines.extend([
+            "            with self.assertRaisesRegex("+raises["exception"]+", '^'+re.escape("+repr(raises["message"])+")+'$'):",
+            f"                mod.{symbol}(*args)",
+        ])
+    else:
+        lines.extend([
+            f"            value=mod.{symbol}(*args)",
+            f"            self.assertEqual(_norm(value),{_safe_literal(expected)})",
+        ])
     lines.extend([
-        f"        value=mod.{symbol}(*args)",
-        f"        self.assertEqual(_norm(value),{_safe_literal(expected)})",
+        "        finally:",
+        "            os.chdir(_old_cwd)",
+        "            tempfile.tempdir=_old_temp",
     ])
     if invalid:
+        arg_text=", ".join(_safe_literal(item) for item in invalid["args"])
+        call_line="            mod."+symbol+"("+arg_text+")"
         lines.extend(["    def "+f"test_{symbol}_invalid_{digest}"+"(self):",
                       "        import importlib",
                       f"        mod=importlib.import_module({module!r})",
                       f"        with self.assertRaises({invalid['exception']}):",
-                      f"            mod.{symbol}({', '.join(_safe_literal(item) for item in invalid['args'])})"])
+                      call_line])
     return "\n".join(lines)+"\n"
 
 def _plan(strategy,changes,summary,**extra):
@@ -457,10 +611,11 @@ def _uncovered_plan(root,finding):
     if synth is None:return _refuse("cannot derive a real test call: "+why)
     host_text=_read(finder.source_root(root)/host)
     if host_text is None:return _refuse("test module unreadable")
-    class_source=_test_class(rel,symbol,synth["args"],synth["expected"])
+    class_source=_test_class(rel,symbol,synth["args"],synth["expected"],raises=synth.get("raises"))
     _compile(host_text+"\n"+class_source,host)
+    expected_text=("raising "+synth["raises"]["exception"]+": "+synth["raises"]["message"]) if synth.get("raises") else repr(synth["expected"])
     plan=_plan("add-characterization-test:"+symbol,{host:_append_test(host_text,class_source)},
-               f"add real test calling {Path(rel).stem}.{symbol} with {synth['args']!r} and checking {synth['expected']!r}",
+               f"add real test calling {Path(rel).stem}.{symbol} with {synth['args']!r} and checking {expected_text}",
                test=synth)
     return dict(status="planned",plans=[plan],reason=None)
 
@@ -501,7 +656,7 @@ def _marker_plan(root,finding):
     if synth is None:return _refuse("cannot resolve marker with a real test: "+why)
     host_text=_read(finder.source_root(root)/host)
     if host_text is None:return _refuse("test module unreadable")
-    class_source=_test_class(rel,symbol,synth["args"],synth["expected"])
+    class_source=_test_class(rel,symbol,synth["args"],synth["expected"],raises=synth.get("raises"))
     _compile(host_text+"\n"+class_source,host)
     plan=_plan("resolve-marker-with-test:"+symbol,{rel:revised,host:_append_test(host_text,class_source)},
                f"remove the marker and add a real test calling {Path(rel).stem}.{symbol}",
@@ -592,7 +747,7 @@ def _raise_plan(root,finding):
         except SyntaxError as exc:return _refuse("unblocking raise broke syntax: "+str(exc))
         synth,why=_synthesize(root,rel,symbol,override_text=revised)
         if synth is None:return _refuse("shadowed implementation could not be tested: "+why)
-        class_source=_test_class(rel,symbol,synth["args"],synth["expected"])
+        class_source=_test_class(rel,symbol,synth["args"],synth["expected"],raises=synth.get("raises"))
         _compile(host_text+"\n"+class_source,host)
         plan=_plan("unblock-shadowed-raise:"+symbol,{rel:revised,host:_append_test(host_text,class_source)},
                    f"remove the leading unconditional raise so the existing implementation in {symbol} runs; add a real test",

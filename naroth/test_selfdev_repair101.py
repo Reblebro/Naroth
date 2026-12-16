@@ -472,6 +472,116 @@ class SignedRepairPipelineTests(unittest.TestCase):
         self.assertEqual(final["final_state"]["final_commit"],base)
         self.assertEqual(final["final_state"]["rollback_result"]["performed"],True)
 
+class RepairUnlockTests(unittest.TestCase):
+    CUSTOM_TEST=("import unittest\n"
+                 "class Tests(unittest.TestCase):\n"
+                 "    def test_placeholder(self):\n"
+                 "        self.assertTrue(True)\n")
+
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name).resolve()
+
+    def plan_and_check(self,repo,symbol,mutation):
+        findings=finder.discover(repo,include_probes=False,include_tests=False,limit=200)
+        finding=next(row for row in findings if row["signal"]=="uncovered_public_function" and row.get("symbol")==symbol)
+        self.assertFalse(finder.check_finding(repo,finding)["passed"])
+        result=repair.plan_finding(repo,finding)
+        self.assertEqual(result["status"],"planned",result)
+        plan=result["plans"][0]
+        apply_plan(repo,plan)
+        passed=finder.check_finding(repo,finding)
+        self.assertTrue(passed["passed"],(symbol,passed))
+        self.assertNotIn("skipped",passed["output"].lower())
+        original=(repo/"mod.py").read_text()
+        (repo/"mod.py").write_text(original.replace(*mutation))
+        self.assertFalse(finder.check_finding(repo,finding)["passed"],symbol)
+        (repo/"mod.py").write_text(original)
+        return result
+
+    def test_sandbox_allows_temp_file_deletion_inside_owned_temp_dir(self):
+        source=("import tempfile\n"
+                "from pathlib import Path\n"
+                "def temp_cleanup(value: str):\n"
+                "    with tempfile.TemporaryDirectory() as tmp:\n"
+                "        p=Path(tmp)/'note.txt'\n"
+                "        p.write_text(value)\n"
+                "        body=p.read_text()\n"
+                "    return body\n"
+                "def delete_fixture(path: Path):\n"
+                "    path.unlink()\n"
+                "    return path.exists()\n")
+        repo=self.root/"repo";write_repo(repo,source=source,test=self.CUSTOM_TEST)
+        result=self.plan_and_check(repo,"temp_cleanup",("return body","return 'WRONG'"))
+        self.assertEqual(result["plans"][0]["test"]["expected"],"sample")
+        result=self.plan_and_check(repo,"delete_fixture",("return path.exists()","return True"))
+        self.assertIs(result["plans"][0]["test"]["expected"],False)
+
+    def test_sandbox_blocks_side_effect_outside_sandbox_and_leaves_repo_clean(self):
+        source=("from pathlib import Path\n"
+                "def outside_write():\n"
+                "    target=Path(__file__).with_name('escaped.txt')\n"
+                "    target.write_text('bad')\n"
+                "    return 'wrote'\n")
+        repo=self.root/"repo";write_repo(repo,source=source,test=self.CUSTOM_TEST)
+        findings=finder.discover(repo,include_probes=False,include_tests=False,limit=200)
+        finding=next(row for row in findings if row["signal"]=="uncovered_public_function" and row.get("symbol")=="outside_write")
+        result=repair.plan_finding(repo,finding)
+        self.assertEqual(result["status"],"refused",result)
+        self.assertIn("function has a real side effect",result["reason"])
+        self.assertIn("side effect blocked outside sandbox",result["reason"])
+        self.assertFalse((repo/"escaped.txt").exists())
+        self.assertNotIn("test_outside_write",(repo/"test_mod.py").read_text())
+
+    def test_sqlite_schema_builder_uses_module_sql_strings(self):
+        source=("SCHEMA = 'CREATE TABLE IF NOT EXISTS records (name TEXT NOT NULL, score INTEGER NOT NULL);'\n"
+                "def schema(db):\n"
+                "    db.executescript(SCHEMA)\n"
+                "def count_records(db):\n"
+                "    return db.execute('SELECT COUNT(*) FROM records').fetchone()[0]\n")
+        repo=self.root/"repo";write_repo(repo,source=source,test=self.CUSTOM_TEST)
+        result=self.plan_and_check(repo,"count_records",("return db.execute('SELECT COUNT(*) FROM records').fetchone()[0]","return 1"))
+        fixture=result["plans"][0]["test"]["args"][0]
+        self.assertEqual(fixture["__fixture__"],"sqlite")
+        self.assertTrue(fixture["schema_sql"])
+        self.assertIn("CREATE TABLE IF NOT EXISTS records",fixture["schema_sql"][0])
+
+    def test_sqlite_schema_builder_uses_module_schema_function_fallback_and_blocks_missing_schema(self):
+        source=("def schema(db):\n"
+                "    db.execute('CREATE ' + 'TABLE items (value INTEGER)')\n"
+                "def count_items(db):\n"
+                "    return db.execute('SELECT COUNT(*) FROM items').fetchone()[0]\n"
+                "def orphan_rows(db):\n"
+                "    return list(db.execute('SELECT * FROM orphan_table'))\n")
+        repo=self.root/"repo";write_repo(repo,source=source,test=self.CUSTOM_TEST)
+        result=self.plan_and_check(repo,"count_items",("return db.execute('SELECT COUNT(*) FROM items').fetchone()[0]","return 2"))
+        fixture=result["plans"][0]["test"]["args"][0]
+        self.assertTrue(fixture["schema_function"])
+        self.assertFalse(fixture["schema_missing"])
+        findings=finder.discover(repo,include_probes=False,include_tests=False,limit=200)
+        orphan=next(row for row in findings if row["signal"]=="uncovered_public_function" and row.get("symbol")=="orphan_rows")
+        refused=repair.plan_finding(repo,orphan)
+        self.assertEqual(refused["status"],"refused",refused)
+        self.assertIn("no real sqlite schema",refused["reason"])
+        self.assertNotIn("test_orphan_rows",(repo/"test_mod.py").read_text())
+
+    def test_decorated_function_uses_real_decorated_behavior_and_check_is_not_weakened(self):
+        source=("import functools\n"
+                "def add_marker(fn):\n"
+                "    @functools.wraps(fn)\n"
+                "    def wrapper(*args, **kwargs):\n"
+                "        return fn(*args, **kwargs) + '!'\n"
+                "    return wrapper\n"
+                "@add_marker\n"
+                "def greeting(name: str):\n"
+                "    return 'hi ' + name\n")
+        repo=self.root/"repo";write_repo(repo,source=source,test=self.CUSTOM_TEST)
+        result=self.plan_and_check(repo,"greeting",("return fn(*args, **kwargs) + '!'","return fn(*args, **kwargs) + '?'"))
+        synth=result["plans"][0]["test"]
+        self.assertTrue(synth.get("decorated"))
+        self.assertEqual(synth["expected"],"hi sample!")
+        self.assertNotIn("SkipTest",(repo/"test_mod.py").read_text())
+
 
 if __name__=="__main__":
     unittest.main()

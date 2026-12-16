@@ -939,6 +939,60 @@ class QueueServiceTests(unittest.TestCase):
         self.assertEqual(payload["check"],"key")
         self.assertIn("signing key unreadable",payload["reason"])
 
+    def test_recover_stale_active_reopens_entry_cleans_temp_receipts_and_runs_once(self):
+        self.write_queue([entry("first",9,2,state="active",started_at=1_700_000_000,
+                                reason="cycle started before crash")])
+        receipt=self.state/".receipt-stale"
+        receipt.write_text("half written")
+        evidence_dir=self.state/"evidence";evidence_dir.mkdir()
+        evidence_receipt=evidence_dir/".receipt-evidence"
+        evidence_receipt.write_text("half written evidence")
+        calls=[]
+        result=q.run_service(self.state,self.conf,runner=self.done_cycle(calls),max_runs=1,
+                             now=1_700_000_100,sleep=lambda seconds:None)
+        self.assertEqual(calls,["first"])
+        self.assertEqual(result["status"],"stopped")
+        self.assertEqual(result["done"],1)
+        self.assertEqual(result["crash_recovery"]["recovered"],1)
+        self.assertEqual(result["crash_recovery"]["reopened"],1)
+        self.assertIn(".receipt-stale",result["crash_recovery"]["cleaned_temp_receipts"])
+        self.assertIn("evidence/.receipt-evidence",result["crash_recovery"]["cleaned_temp_receipts"])
+        self.assertFalse(receipt.exists())
+        self.assertFalse(evidence_receipt.exists())
+        saved=q.load_queue(self.state)
+        row=next(item for item in saved["entries"] if item["id"]=="first")
+        self.assertEqual(row["state"],"done")
+        self.assertTrue(row["prior_attempts"])
+        self.assertEqual(row["prior_attempts"][-1]["state"],"active")
+        self.assertEqual(row["recovery_reason"],"recovered stale active entry after interrupted active cycle")
+        log=q.load_run_log(self.state)
+        self.assertEqual([item["entry_id"] for item in log],["first"])
+        self.assertEqual(log[0]["outcome"],"done")
+        self.assertEqual(saved["last_recovery"]["reopened"],1)
+
+    def test_recover_active_with_completed_run_log_entry_is_finalized_without_rerun(self):
+        self.write_queue([entry("first",9,2,state="active",started_at=1_700_000_000)])
+        token="a"*32
+        q.append_run_log(self.state,"first",entry("first",9,2),"done",
+                         dict(record_id=token,session_id=token,bundle_sha256="b"*64,
+                              chain_index=0,bundle_file="evidence/"+token+".json",
+                              signature_status="valid",verification="verified"),
+                         {"phase":"completed"},"capability check passed",1_700_000_050,
+                         capability_check_result={"passed":True,"output":"ok","status":"passed"})
+        calls=[]
+        result=q.run_service(self.state,self.conf,runner=self.done_cycle(calls),max_runs=1,
+                             now=1_700_000_100,sleep=lambda seconds:None)
+        self.assertEqual(calls,[])
+        self.assertEqual(result["crash_recovery"]["finalized"],1)
+        self.assertEqual(result["crash_recovery"]["reopened"],0)
+        saved=q.load_queue(self.state)
+        row=next(item for item in saved["entries"] if item["id"]=="first")
+        self.assertEqual(row["state"],"done")
+        self.assertEqual(row["reason"],"capability check passed")
+        self.assertEqual(row["recovery_reason"],"recovered completed run-log row after interrupted active cycle")
+        self.assertEqual(len(q.load_run_log(self.state)),1)
+        self.assertEqual(saved["last_recovery"]["finalized"],1)
+
 
 if __name__=="__main__":
     unittest.main()

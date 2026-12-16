@@ -27,6 +27,7 @@ RESULT_FORMAT="seth-work-queue-run-v1"
 RUN_LOG_FORMAT="seth-work-queue-run-log-v1"
 UNATTENDED_FORMAT="seth-work-queue-unattended-v1"
 REOPEN_FORMAT="seth-work-queue-reopen-v1"
+RECOVERY_FORMAT="seth-work-queue-recovery-v1"
 SERVICE_FORMAT="seth-work-queue-service-v1"
 SERVICE_HEARTBEAT_FORMAT="seth-work-queue-service-heartbeat-v1"
 SERVICE_SELF_CHECK_FORMAT="seth-work-queue-service-self-check-v1"
@@ -773,6 +774,106 @@ def load_run_log(state):
         records.append(obj)
     return records
 
+def _clean_temp_receipts(state_dir):
+    """Remove stale regular .receipt-* temp files under state without following links."""
+    cleaned=[]
+    if not state_dir.exists() or state_dir.is_symlink():return cleaned
+    for base,dirs,files in os.walk(state_dir,followlinks=False):
+        base_path=Path(base)
+        kept=[]
+        for name in dirs:
+            child=base_path/name
+            if name in ("experimental-repo",".git") or child.is_symlink():continue
+            kept.append(name)
+        dirs[:]=kept
+        for name in files:
+            if not name.startswith(".receipt-"):continue
+            path=base_path/name
+            try:
+                st=path.lstat()
+                if not stat.S_ISREG(st.st_mode) or st.st_uid!=os.getuid():continue
+                path.unlink()
+                cleaned.append(str(path.relative_to(state_dir)))
+            except OSError:
+                continue
+    return sorted(cleaned)
+
+def _recover_active_locked(state_dir,queue,now,run_rows=None):
+    cleaned=_clean_temp_receipts(state_dir)
+    rows=load_run_log(state_dir) if run_rows is None else run_rows
+    entries=queue.get("entries") if isinstance(queue.get("entries"),list) else []
+    changed=False
+    entries_recovered=[]
+    for item in entries:
+        if not isinstance(item,dict) or item.get("state")!="active":continue
+        changed=True
+        entry_id=item.get("id")
+        started=item.get("started_at")
+        matching=None
+        for row in rows:
+            if not isinstance(row,dict) or row.get("entry_id")!=entry_id:continue
+            at=row.get("at")
+            if not isinstance(at,(int,float)):continue
+            if isinstance(started,(int,float)) and at<started:continue
+            matching=row
+        if matching is not None:
+            outcome=matching.get("outcome") if matching.get("outcome") in ("done","blocked","attempted") else "blocked"
+            reason=matching.get("reason") or ("recovered from recorded run-log completion" if outcome!="blocked" else "recovered blocked run-log completion")
+            item["state"]=outcome
+            item["finished_at"]=matching.get("at") or now
+            item["reason"]=reason
+            if outcome=="blocked":item["blocked_reason"]=reason
+            else:item.pop("blocked_reason",None)
+            item["result"]=copy.deepcopy(matching.get("result") if isinstance(matching.get("result"),dict) else {})
+            item["evidence_ref"]=copy.deepcopy(matching.get("evidence_ref"))
+            cap=matching.get("capability_check_result")
+            if isinstance(cap,dict):
+                item["capability_check_result"]=copy.deepcopy(cap)
+                item["capability_output"]=cap.get("output")
+                item["capability_passed"]=bool(cap.get("passed"))
+            item["recovered_at"]=now
+            item["recovery_reason"]="recovered completed run-log row after interrupted active cycle"
+            entries_recovered.append(dict(entry_id=entry_id,action="finalized_from_log",state=outcome,reason=reason))
+            continue
+        prior=item.get("prior_attempts") if isinstance(item.get("prior_attempts"),list) else []
+        snapshot={key:copy.deepcopy(item[key]) for key in ("state","started_at","evidence_ref","result","reason") if key in item and item[key] not in (None,{},"")}
+        snapshot["recovered_at"]=now
+        prior.append(snapshot)
+        item["prior_attempts"]=prior[-8:]
+        item["state"]="open"
+        item["reason"]="recovered stale active entry after interrupted active cycle"
+        item["recovered_at"]=now
+        item["recovery_reason"]="recovered stale active entry after interrupted active cycle"
+        for key in ("blocked_reason","finished_at","last_refusal","capability_check_result","capability_output","capability_passed","result"):
+            item.pop(key,None)
+        entries_recovered.append(dict(entry_id=entry_id,action="reopened",state="open",reason=item["reason"]))
+    recovery=dict(format=RECOVERY_FORMAT,at=now,recovered=len(entries_recovered),
+                  finalized=sum(1 for x in entries_recovered if x["action"]=="finalized_from_log"),
+                  reopened=sum(1 for x in entries_recovered if x["action"]=="reopened"),
+                  entries=entries_recovered,cleaned_temp_receipts=cleaned)
+    if changed or cleaned:
+        queue["updated_at"]=now
+        queue["last_recovery"]=recovery
+        save_queue(state_dir,queue)
+    return recovery
+
+def recover_stale_active(state,now=None):
+    """Recover active entries left by a dead service/runner and clean temp receipts."""
+    now=int(time.time() if now is None else now)
+    state_dir=_state_dir(state,create=True)
+    lock_path=state_dir/QUEUE_LOCK_NAME
+    if lock_path.is_symlink():raise ValueError("invalid work queue lock path")
+    with lock_path.open("a") as lock:
+        try:fcntl.flock(lock,fcntl.LOCK_EX)
+        except OSError as exc:raise ValueError("work queue lock failed") from exc
+        path=state_dir/QUEUE_NAME
+        if path.is_symlink():raise ValueError("work queue file is a symlink")
+        if not path.exists():
+            cleaned=_clean_temp_receipts(state_dir)
+            return dict(format=RECOVERY_FORMAT,at=now,recovered=0,finalized=0,reopened=0,entries=[],cleaned_temp_receipts=cleaned)
+        queue=load_queue(state_dir)
+        return _recover_active_locked(state_dir,queue,now)
+
 def empty_queue(now=None):
     return dict(format=QUEUE_FORMAT,entries=[],updated_at=int(time.time() if now is None else now),discovery_seen=[])
 
@@ -853,12 +954,13 @@ def run_next(state,config_path,key_path=None,local_runner=False,runner=None,now=
             return dict(format=RESULT_FORMAT,status="refused",
                         reason="guardrail: work queue lock busy",entry_id=None)
         queue=load_queue(state_dir,seed_if_missing=True)
+        recovery=_recover_active_locked(state_dir,queue,now)
         rows,skipped=rank_entries(queue["entries"],max_risk=max_risk)
         if not rows:
             detail="; ".join(item["id"]+": "+item["reason"] for item in skipped)
-            reason="no eligible open work queue entry"+(("; "+detail) if detail else "")
+            reason="no eligible open work queue entry"+("; "+detail if detail else "")
             return dict(format=RESULT_FORMAT,status="no_work",reason=reason,
-                        entry_id=None,skipped=skipped)
+                        entry_id=None,skipped=skipped,recovery=recovery)
         candidate=rows[0];entry_id=candidate["id"]
         refusal=_guardrail_reason(state_dir,Path(config_path),key_path,local_runner,now)
         if refusal:
@@ -936,7 +1038,7 @@ def run_next(state,config_path,key_path=None,local_runner=False,runner=None,now=
         return dict(format=RESULT_FORMAT,status=final_state,entry_id=entry_id,
                     entry=copy.deepcopy(selected),reason=reason,result=result_record,
                     evidence_ref=evidence_ref,capability_check_result=capability_result,
-                    skipped=skipped,log_file=RUN_LOG_NAME,log_entry=log_record)
+                    skipped=skipped,log_file=RUN_LOG_NAME,log_entry=log_record,recovery=recovery)
 
 def reopen_entry(state,entry_id,reason=None,now=None,review_key=None):
     """Move an entry back to open and keep its prior evidence as a prior attempt."""
@@ -1221,6 +1323,16 @@ def run_service(state,config_path,key_path=None,local_runner=False,runner=None,
                         stopped_reason="discovery_failed",entries_run=0,runs_this_start=0,
                         self_check=check,discovery=None,
                         heartbeat_file=SERVICE_HEARTBEAT_NAME)
+    try:
+        recovery_summary=recover_stale_active(state_dir,now=check_now)
+    except (OSError,ValueError,TypeError) as exc:
+        reason="active cycle recovery failed: "+_clip(exc,200)
+        return dict(format=SERVICE_FORMAT,status="refused",code="recovery_failed",
+                    check="recovery",reason=reason,detail=reason,
+                    stop_reason="recovery_failed",exit_reason="recovery_failed",
+                    stopped_reason="recovery_failed",entries_run=0,runs_this_start=0,
+                    self_check=check,discovery=discovery_summary,
+                    heartbeat_file=SERVICE_HEARTBEAT_NAME)
     stop_path=Path(stop_file) if stop_file is not None else state_dir/SERVICE_STOP_NAME
     fixed_now=int(now) if now is not None else None
     wall_offset=0
@@ -1280,7 +1392,8 @@ def run_service(state,config_path,key_path=None,local_runner=False,runner=None,
                    stop_file=str(stop_path),heartbeat_file=SERVICE_HEARTBEAT_NAME,
                    resume_entry_id=next_entry_id,resume_point=resume_point(),
                    resumed_from_entry_id=previous.get("last_entry_id") if isinstance(previous,dict) else None,
-                   previous_session_stop_reason=previous.get("stop_reason") if isinstance(previous,dict) else None)
+                   previous_session_stop_reason=previous.get("stop_reason") if isinstance(previous,dict) else None,
+                   last_recovery=recovery_summary)
     def publish(**updates):
         nonlocal heartbeat_write_error
         if updates:heartbeat.update(updates)
@@ -1438,6 +1551,7 @@ def run_service(state,config_path,key_path=None,local_runner=False,runner=None,
                  resumed_from_entry_id=heartbeat.get("resumed_from_entry_id"),
                  results=results,refusals=refusals,heartbeat=copy.deepcopy(heartbeat),
                  self_check=check,discovery=discovery_summary,
+                 crash_recovery=recovery_summary,
                  heartbeat_error=heartbeat_write_error)
     return summary
 
