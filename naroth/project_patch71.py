@@ -6,9 +6,11 @@ import ast
 import difflib
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import symtable
+import tempfile
 import project_structure as inventory
 import project_triage70 as triage
 from code_gate69 import FUN, verify
@@ -255,9 +257,29 @@ def review_receipt(root,bundle):
     return dict(format=RECEIPT_FORMAT,scope=RECEIPT_SCOPE,patch_sha256=patch_sha,
                 reviewed_files=files,verdict=state['status'],reason=reason,live_edits=0)
 
+def _atomic_write(path,data,mode=None):
+    path=Path(path)
+    fd,name=tempfile.mkstemp(dir=path.parent,prefix='.patch-')
+    try:
+        with os.fdopen(fd,'wb') as f:
+            f.write(data); f.flush(); os.fsync(f.fileno())
+        if mode is not None: os.chmod(name,mode)
+        os.replace(name,path)
+        try:
+            dir_fd=os.open(path.parent,os.O_RDONLY)
+            try: os.fsync(dir_fd)
+            finally: os.close(dir_fd)
+        except OSError: pass
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+def _replace_file(path,data):
+    _atomic_write(path,data,Path(path).stat().st_mode & 0o777)
+
 def save_review_receipt(root,bundle,path):
     receipt=review_receipt(root,bundle)
-    Path(path).write_text(json.dumps(receipt,sort_keys=True,ensure_ascii=True,indent=2)+'\n',encoding='utf-8')
+    body=(json.dumps(receipt,sort_keys=True,ensure_ascii=True,indent=2)+'\n').encode('utf-8')
+    _atomic_write(path,body,0o600)
     return receipt
 
 def load_review_receipt(path):
@@ -306,12 +328,44 @@ def apply_with_receipt(root,bundle,receipt_path,apply):
         raise ValueError('refusing external apply: '+state['status'])
     return apply(patch)
 
+def _write_transaction(root,bundle,patch):
+    try:
+        _,patch_sha,revisions,paths,expected=bundle_parts(root,bundle)
+        if sha(patch.encode('utf-8'))!=patch_sha: raise ValueError('patch digest')
+        sources={rel:inventory.read_source(path) for rel,path in paths.items()}
+        produced=apply_patch(sources,patch)
+    except (OSError,ValueError,KeyError,TypeError,AttributeError) as exc:
+        raise ValueError('transaction preflight failed') from exc
+    if any(sha(raw)!=revisions[rel] for rel,raw in sources.items()):
+        raise ValueError('transaction source changed')
+    if set(produced)!=set(expected) or any(sha(data)!=expected[rel] for rel,data in produced.items()):
+        raise ValueError('transaction metadata mismatch')
+    written=[]
+    try:
+        for rel in sorted(produced):
+            _replace_file(paths[rel],produced[rel]); written.append(rel)
+        for rel in sorted(produced):
+            if sha(inventory.read_source(paths[rel]))!=expected[rel]:
+                raise ValueError('post-apply verification failed')
+    except Exception:
+        for rel in reversed(written):
+            _replace_file(paths[rel],sources[rel])
+        raise
+    return dict(status='applied',patch_sha256=patch_sha,
+                files={rel:expected[rel] for rel in sorted(expected)},live_edits=len(expected))
+
+def apply_receipt_transaction(root,bundle,receipt_path):
+    """Apply through a receipt gate and atomically restore all files on failure."""
+    return apply_with_receipt(root,bundle,receipt_path,lambda patch:_write_transaction(root,bundle,patch))
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     subs=p.add_subparsers(dest='command',required=True)
     a=subs.add_parser('plan');a.add_argument('root');a.add_argument('spec');a.add_argument('files',nargs='+')
     b=subs.add_parser('check');b.add_argument('root');b.add_argument('bundle')
     c=subs.add_parser('review');c.add_argument('root');c.add_argument('bundle')
+    d=subs.add_parser('receipt');d.add_argument('root');d.add_argument('bundle');d.add_argument('receipt')
+    e=subs.add_parser('apply');e.add_argument('root');e.add_argument('bundle');e.add_argument('receipt')
     args=p.parse_args()
     def load(path,limit):
         with open(path,'rb') as f: raw=f.read(limit+1)
@@ -324,6 +378,19 @@ def main():
         result=review(args.root,load(args.bundle,2*1024*1024))
         print(json.dumps(result,indent=2))
         return 0 if result['status'] in ('apply_ready','rollback_ready') else 1
+    if args.command=='receipt':
+        try:
+            result=save_review_receipt(args.root,load(args.bundle,2*1024*1024),args.receipt)
+        except (OSError,ValueError,KeyError,TypeError) as exc:
+            print(json.dumps({'status':'refused','error':str(exc)})); return 1
+        print(json.dumps(result,indent=2))
+        return 0 if result['verdict'] in ('apply_ready','rollback_ready') else 1
+    if args.command=='apply':
+        try:
+            result=apply_receipt_transaction(args.root,load(args.bundle,2*1024*1024),args.receipt)
+        except (OSError,ValueError,KeyError,TypeError) as exc:
+            print(json.dumps({'status':'refused','error':str(exc)})); return 1
+        print(json.dumps(result,indent=2)); return 0
     ok=current(args.root,load(args.bundle,2*1024*1024))
     print(json.dumps({'current':ok,'scope':'fingerprint check only'}))
     return 0 if ok else 1

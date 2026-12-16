@@ -2,7 +2,9 @@ import json
 import tempfile
 import unittest
 import subprocess
+import sys
 from pathlib import Path
+from unittest.mock import patch
 import project_patch71 as p
 
 class PatchTests(unittest.TestCase):
@@ -187,6 +189,54 @@ class PatchTests(unittest.TestCase):
             p.apply_with_receipt(self.root,r,bad,lambda patch:calls.append(patch))
         self.assertEqual(calls,[])
         self.assertEqual(before,{f:(self.root/f).read_bytes() for f in files})
+    def cli(self,*args):
+        return subprocess.run([sys.executable,'-B',str(Path(p.__file__)),*args],capture_output=True,text=True)
+    def test_cli_receipt_and_apply_are_separate(self):
+        files,spec=self.setup();r=p.plan(self.root,files,spec)
+        bundle=self.root/'bundle.json';bundle.write_text(json.dumps(r))
+        receipt=self.root/'receipt.json'
+        before={f:(self.root/f).read_bytes() for f in files}
+        made=self.cli('receipt',str(self.root),str(bundle),str(receipt))
+        self.assertEqual(made.returncode,0,made.stdout+made.stderr)
+        saved=json.loads(receipt.read_text())
+        self.assertEqual(saved['verdict'],'apply_ready')
+        self.assertEqual(saved['patch_sha256'],r['patch_sha256'])
+        self.assertTrue(saved['reason'])
+        self.assertEqual(before,{f:(self.root/f).read_bytes() for f in files})
+        applied=self.cli('apply',str(self.root),str(bundle),str(receipt))
+        self.assertEqual(applied.returncode,0,applied.stdout+applied.stderr)
+        result=json.loads(applied.stdout)
+        self.assertEqual((result['status'],result['live_edits']),('applied',1))
+        self.assertEqual(p.sha((self.root/files[0]).read_bytes()),r['files'][0]['candidate_sha256'])
+        self.assertEqual(p.review(self.root,r)['status'],'rollback_ready')
+    def test_cli_apply_refuses_stale_receipt(self):
+        files,spec=self.setup();r=p.plan(self.root,files,spec)
+        bundle=self.root/'bundle.json';bundle.write_text(json.dumps(r))
+        receipt=self.root/'receipt.json'
+        self.assertEqual(self.cli('receipt',str(self.root),str(bundle),str(receipt)).returncode,0)
+        (self.root/'app.py').write_text('pass\n')
+        before={f:(self.root/f).read_bytes() for f in files}
+        refused=self.cli('apply',str(self.root),str(bundle),str(receipt))
+        self.assertEqual(refused.returncode,1)
+        self.assertEqual(json.loads(refused.stdout)['status'],'refused')
+        self.assertEqual(before,{f:(self.root/f).read_bytes() for f in files})
+    def test_transactional_apply_rolls_back_on_failure(self):
+        for n in ('a.py','b.py'):
+            self.put(n,'def total(values):\n    return sum(valus)\n')
+        r=p.plan(self.root,['a.py','b.py'],{'a.py:total':self.cases(),'b.py:total':self.cases()})
+        receipt_path=self.root/'receipt.json';p.save_review_receipt(self.root,r,receipt_path)
+        before={f:(self.root/f).read_bytes() for f in ('a.py','b.py')}
+        real=p._replace_file; calls=[]
+        def fail(path,data):
+            calls.append(path)
+            if len(calls)==2: raise OSError('simulated write failure')
+            return real(path,data)
+        with patch.object(p,'_replace_file',side_effect=fail):
+            with self.assertRaises(OSError):
+                p.apply_receipt_transaction(self.root,r,receipt_path)
+        self.assertEqual(before,{f:(self.root/f).read_bytes() for f in ('a.py','b.py')})
+        self.assertTrue(p.current(self.root,r))
+        self.assertEqual(p.review(self.root,r)['status'],'apply_ready')
     def test_git_apply_fixture(self):
         files,spec=self.setup();r=p.plan(self.root,files,spec)
         original=(self.root/files[0]).read_bytes()
