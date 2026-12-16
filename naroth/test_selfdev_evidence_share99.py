@@ -1634,6 +1634,197 @@ class NodeRevocationTests(unittest.TestCase):
             share.node_pull(self.node_a,restarted.url,self.node_a/"node.pub")
         self.assertIn(caught.exception.reason,("duplicate_bundle","chain_gap"))
 
+class NodeKeyDiscoveryTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.node_a=self.root/"node-a"
+        self.node_b=self.root/"node-b"
+        self.setup_a=share.setup_node(self.node_a,node_id="server-a",chain_id="shared-chain",now=2_000_000_000)
+        self.setup_b=share.setup_node(self.node_b,node_id="thinkpad-b",chain_id="shared-chain",now=2_000_000_001)
+        self.assertEqual(share.read_node_known_keys(self.node_a),{})
+        self.assertEqual(share.read_node_known_keys(self.node_b),{})
+        self.server_a=self.make_server(self.node_a)
+        self.server_b=self.make_server(self.node_b)
+
+    def make_server(self,state):
+        server=share.ShareServer(host="127.0.0.1",port=0,
+                                 allowed_public_keys=[self.node_a/"node.pub",self.node_b/"node.pub"],
+                                 data_dir=state,timestamp_window=60)
+        server.start();self.addCleanup(server.stop)
+        return server
+
+    def public_hex(self,state):
+        return share.load_public_material(state/"node.pub")["public"].hex()
+
+    def write_record(self,state,session_id,finished_at=2_000_000_000):
+        report=dict(id=session_id,baseline="a"*40,candidate_commit="b"*40,
+                    status="verified_candidate",finished_at=finished_at)
+        return e.write_bundle(state,report,key_path=state/share.NODE_KEY_NAME,require_signed=True)
+
+    def tamper_bundle_signature(self,bundle_bytes):
+        with zipfile.ZipFile(io.BytesIO(bundle_bytes),"r") as archive:
+            items={name:archive.read(name) for name in archive.namelist()}
+        manifest=json.loads(items[share.p.MANIFEST_NAME].decode("utf-8"))
+        record_id=manifest["record_order"][0]["record_id"]
+        record_name=share.p.RECORDS_DIR+"/"+record_id+".json"
+        record=json.loads(items[record_name].decode("utf-8"))
+        record["signature"]="0"*128
+        items[record_name]=d.canonical(record).encode("utf-8")
+        out=io.BytesIO()
+        with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED) as target:
+            for name,data in items.items():
+                target.writestr(name,data)
+        return out.getvalue()
+
+    def test_key_is_discovered_from_verified_pull(self):
+        first=self.write_record(self.node_a,"1"*32,2_000_000_000)
+        a_record=json.loads((self.node_a/"evidence"/(first["record_id"]+".json")).read_text(encoding="utf-8"))
+        self.assertEqual(a_record["signing_node_id"],"server-a")
+        self.assertEqual(a_record["signing_public_key"],self.public_hex(self.node_a))
+        self.assertEqual(a_record["key_id"],self.setup_a["key_id"])
+        pulled=share.node_pull(self.node_b,self.server_a.url,now=2_000_000_010)
+        self.assertEqual(pulled["status"],"accepted")
+        self.assertEqual(pulled["code"],"accepted")
+        self.assertTrue(pulled["peer_discovered"])
+        self.assertEqual(pulled["peer_key_id"],self.setup_a["key_id"])
+        self.assertEqual(pulled["records_landed"],1)
+        self.assertEqual(pulled["head_record_id"],first["record_id"])
+        known=share.read_node_known_keys(self.node_b)
+        self.assertEqual(set(known),{self.setup_a["key_id"]})
+        entry=known[self.setup_a["key_id"]]
+        self.assertEqual(entry["key_id"],self.setup_a["key_id"])
+        self.assertEqual(entry["public_key"],self.public_hex(self.node_a))
+        self.assertEqual(entry["node_id"],"server-a")
+        self.assertEqual(entry["record_id"],first["record_id"])
+        self.assertEqual(entry["chain_index"],0)
+        self.assertEqual(entry["source"],"pull")
+        self.assertEqual(entry["time"],2_000_000_010)
+        self.assertEqual(entry["first_seen"],2_000_000_010)
+        self.assertEqual((self.node_b/share.NODE_KNOWN_KEYS_NAME).stat().st_mode & 0o777,0o600)
+        chain_b=share._local_chain(share._load_node_state(self.node_b))
+        self.assertEqual(len(chain_b),1)
+        self.assertEqual(chain_b[0]["signing_node_id"],"thinkpad-b")
+        self.assertEqual(chain_b[0]["signing_public_key"],self.public_hex(self.node_b))
+        self.assertEqual(chain_b[0]["key_id"],self.setup_b["key_id"])
+        events=share.read_node_events(self.node_b)
+        last=events[-1]
+        self.assertEqual(last["event"],"pull")
+        self.assertEqual(last["decision"],"accepted")
+        self.assertEqual(last["evidence"]["known_key"],entry)
+        self.assertIs(last["evidence"]["known_key_added"],True)
+        self.assertIs(last["evidence"]["peer_discovered"],True)
+        # The key was discovered with no peer public key file or key id argument.
+        self.assertEqual(share.read_node_known_keys(self.node_a),{})
+
+    def test_key_is_not_added_from_unverified_bundle(self):
+        self.write_record(self.node_b,"2"*32,2_000_000_000)
+        exported=share.export_local_bundle(self.node_b,self.node_b/share.NODE_KEY_NAME)
+        tampered=self.tamper_bundle_signature(exported["bundle"])
+        plain_dir=self.root/"plain-unverified"
+        plain=share.ShareServer(host="127.0.0.1",port=0,
+                                allowed_public_keys=[self.node_a/"node.pub",self.node_b/"node.pub"],
+                                data_dir=plain_dir,timestamp_window=60)
+        plain.start();self.addCleanup(plain.stop)
+        plain.store_bundle_version(self.setup_b["key_id"],tampered,
+                                   patch.SIGNATURE_ALGORITHM_ED25519,2_000_000_001)
+        self.assertEqual(share.read_node_known_keys(self.node_a),{})
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_pull(self.node_a,plain.url,now=2_000_000_010)
+        self.assertEqual(caught.exception.reason,"invalid_bundle")
+        self.assertEqual(caught.exception.evidence["event"],"pull")
+        self.assertEqual(caught.exception.evidence["decision"],"refused")
+        self.assertEqual(caught.exception.evidence["code"],"invalid_bundle")
+        self.assertIs(caught.exception.evidence["evidence"]["verified"],False)
+        self.assertIs(caught.exception.evidence["evidence"]["discovered_key_not_added"],True)
+        self.assertEqual(share.read_node_known_keys(self.node_a),{})
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_pull(self.node_a,plain.url,self.node_b/"node.pub",version=1,now=2_000_000_011)
+        self.assertEqual(caught.exception.reason,"invalid_bundle")
+        self.assertEqual(share.read_node_known_keys(self.node_a),{})
+        self.assertFalse((self.node_a/"evidence"/"head.json").exists())
+        self.assertEqual(list((self.node_a/"evidence").glob("*.json")),[])
+
+    def test_conflicting_key_for_same_node_id_is_refused(self):
+        b_record=self.write_record(self.node_b,"2"*32,2_000_000_000)
+        pulled=share.node_pull(self.node_a,self.server_b.url,self.node_b/"node.pub",now=2_000_000_010)
+        self.assertEqual(pulled["status"],"accepted")
+        known_before=share.read_node_known_keys(self.node_a)
+        self.assertIn(self.setup_b["key_id"],known_before)
+        self.assertEqual(known_before[self.setup_b["key_id"]]["node_id"],"thinkpad-b")
+        chain_before=share._local_chain(share._load_node_state(self.node_a))
+        node_c=self.root/"node-c"
+        setup_c=share.setup_node(node_c,node_id="thinkpad-b",chain_id="shared-chain",now=2_000_000_002)
+        self.assertNotEqual(setup_c["key_id"],self.setup_b["key_id"])
+        self.write_record(node_c,"3"*32,2_000_000_003)
+        exported_c=share.export_local_bundle(node_c,node_c/share.NODE_KEY_NAME)
+        plain_dir=self.root/"plain-conflict"
+        plain=share.ShareServer(host="127.0.0.1",port=0,
+                                allowed_public_keys=[self.node_a/"node.pub",node_c/"node.pub"],
+                                data_dir=plain_dir,timestamp_window=60)
+        plain.start();self.addCleanup(plain.stop)
+        published=share.publish_bundle(plain.url,node_c/share.NODE_KEY_NAME,exported_c["bundle"])
+        self.assertTrue(published["ok"])
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_pull(self.node_a,plain.url,node_c/"node.pub",now=2_000_000_011)
+        self.assertEqual(caught.exception.reason,"conflicting_node_key")
+        self.assertEqual(caught.exception.evidence["event"],"pull")
+        self.assertEqual(caught.exception.evidence["decision"],"refused")
+        self.assertEqual(caught.exception.evidence["code"],"conflicting_node_key")
+        self.assertIn("already known",caught.exception.detail)
+        self.assertIn("node id thinkpad-b",caught.exception.detail)
+        self.assertEqual(caught.exception.evidence["evidence"]["proposed_key_id"],setup_c["key_id"])
+        self.assertEqual(caught.exception.evidence["evidence"]["proposed_node_id"],"thinkpad-b")
+        self.assertEqual(share.read_node_known_keys(self.node_a),known_before)
+        chain_after=share._local_chain(share._load_node_state(self.node_a))
+        self.assertEqual([record["record_id"] for record in chain_after],
+                         [record["record_id"] for record in chain_before])
+        self.assertEqual([record["record_id"] for record in chain_before],[b_record["record_id"]])
+
+    def test_discovered_key_can_be_revoked_and_later_records_refused(self):
+        first=self.write_record(self.node_a,"1"*32,2_000_000_000)
+        pulled_b=share.node_pull(self.node_b,self.server_a.url,now=2_000_000_010)
+        self.assertEqual(pulled_b["status"],"accepted")
+        second=self.write_record(self.node_b,"2"*32,2_000_000_011)
+        pulled_a=share.node_pull(self.node_a,self.server_b.url,now=2_000_000_012)
+        self.assertEqual(pulled_a["status"],"accepted")
+        self.assertTrue(pulled_a["peer_discovered"])
+        known_a=share.read_node_known_keys(self.node_a)
+        self.assertIn(self.setup_b["key_id"],known_a)
+        discovered=known_a[self.setup_b["key_id"]]
+        self.assertEqual(discovered["public_key"],self.public_hex(self.node_b))
+        self.assertEqual(discovered["node_id"],"thinkpad-b")
+        self.assertEqual(discovered["record_id"],second["record_id"])
+        self.assertEqual(discovered["time"],2_000_000_012)
+        revoked=share.node_revoke(self.node_a,self.setup_b["key_id"],
+                                  reason="discovered key left",now=2_000_000_013)
+        self.assertEqual(revoked["status"],"revoked")
+        self.assertEqual(revoked["revoked_key_id"],self.setup_b["key_id"])
+        self.assertEqual(revoked["chain_index"],2)
+        third=self.write_record(self.node_b,"3"*32,2_000_000_014)
+        self.assertEqual(third["chain_index"],2)
+        chain_before=share._local_chain(share._load_node_state(self.node_a))
+        self.assertEqual(len(chain_before),3)
+        self.assertEqual(chain_before[-1]["record_type"],"revocation")
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_pull(self.node_a,self.server_b.url,now=2_000_000_015)
+        self.assertEqual(caught.exception.reason,"revoked_key")
+        self.assertEqual(caught.exception.evidence["event"],"pull")
+        self.assertEqual(caught.exception.evidence["decision"],"refused")
+        self.assertEqual(caught.exception.evidence["code"],"revoked_key")
+        self.assertEqual(caught.exception.evidence["revoked_key_id"],self.setup_b["key_id"])
+        chain_after=share._local_chain(share._load_node_state(self.node_a))
+        self.assertEqual([record["record_id"] for record in chain_after],
+                         [record["record_id"] for record in chain_before])
+        self.assertNotIn(third["record_id"],[record["record_id"] for record in chain_after])
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_push(self.node_b,self.server_a.url,now=2_000_000_016)
+        self.assertEqual(caught.exception.reason,"revoked_key")
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.list_bundles(self.server_a.url,self.node_b/share.NODE_KEY_NAME)
+        self.assertEqual(caught.exception.status,403)
+        self.assertEqual(caught.exception.reason,"revoked_key")
+
 def _local_non_loopback_ipv4():
     candidates=[]
     try:candidates.extend(socket.gethostbyname_ex(socket.gethostname())[2])

@@ -25,7 +25,7 @@ UNKEYED_NOTICE="evidence chain is unkeyed (no review key supplied)"
 
 def bundle_sha256(bundle):
     if type(bundle) is not dict:raise ValueError("malformed evidence bundle")
-    body={k:v for k,v in bundle.items() if k not in ("bundle_sha256","signature_algorithm","signature","key_id")}
+    body={k:v for k,v in bundle.items() if k not in ("bundle_sha256","signature_algorithm","signature","key_id","signing_node_id","signing_public_key")}
     return d.digest(d.canonical(body).encode("utf-8"))
 
 def _read_key(key_path):
@@ -61,7 +61,7 @@ def signature_payload(bundle):
     content=d.canonical(body)
     return ("seth-development-evidence-signature-v1\0"+content+"\0"+d.canonical(previous)).encode("utf-8")
 
-def sign_record(bundle,key):
+def sign_record(bundle,key,node_id=None):
     material=_material_from_key(key,for_signing=True)
     if not material.get("key") and not material.get("seed"):
         raise ValueError("signing key unreadable")
@@ -70,6 +70,22 @@ def sign_record(bundle,key):
         raise ValueError("signing requires a private key")
     key_id=material.get("key_id") or patch.key_id_for(
         algorithm,material.get("public") if algorithm==ED25519_ALGORITHM else material.get("key"))
+    if algorithm==ED25519_ALGORITHM:
+        public=material.get("public")
+        if type(public) is not bytes or len(public)!=32:
+            raise ValueError("signing key unreadable")
+        bundle["signing_public_key"]=public.hex()
+        if type(node_id) is not str or not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}",node_id):
+            existing=bundle.get("signing_node_id")
+            if (type(existing) is str and re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}",existing)
+                and bundle.get("key_id")==key_id):
+                node_id=existing
+            else:
+                node_id="node-"+key_id[:12]
+        bundle["signing_node_id"]=node_id
+    else:
+        bundle.pop("signing_public_key",None)
+        bundle.pop("signing_node_id",None)
     bundle.pop("signature",None)
     bundle["signature_algorithm"]=algorithm
     bundle["key_id"]=key_id
@@ -105,6 +121,23 @@ def verify_record_signature(bundle,key):
 def clip(value,limit=400):
     text=value if isinstance(value,str) else str(value)
     return text if len(text)<=limit else text[:limit]+"...[clipped]"
+
+def _state_node_id(state,material):
+    if material.get("algorithm")!=ED25519_ALGORITHM or type(material.get("public")) is not bytes:
+        return None
+    node_path=Path(state)/"node.json"
+    try:
+        if node_path.is_symlink() or not node_path.is_file():return None
+        raw=node_path.read_bytes()
+        if len(raw)>65536:return None
+        data=json.loads(raw.decode("utf-8"))
+    except (OSError,ValueError,UnicodeDecodeError):return None
+    if (type(data) is not dict or data.get("format")!="seth-node-v1"
+        or data.get("key_id")!=material.get("key_id")
+        or type(data.get("node_id")) is not str
+        or not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}",data["node_id"])):
+        return None
+    return data["node_id"]
 
 def _stream(state,create=False):
     state=Path(state)
@@ -355,7 +388,7 @@ def write_bundle(state,report,folder=None,key_path=None,require_signed=False):
     if material is None and previous and previous.get("signed"):
         raise ValueError("existing evidence chain is signed; review key required")
     bundle=build_bundle(report,folder,previous)
-    if material is not None:sign_record(bundle,material)
+    if material is not None:sign_record(bundle,material,node_id=_state_node_id(state,material))
     d.atomic(target,bundle)
     head=dict(format=HEAD_FORMAT,record_id=ident,session_id=ident,
               bundle_sha256=bundle["bundle_sha256"],chain_index=bundle["chain_index"],
@@ -466,7 +499,7 @@ def write_rollback_record(state,report,receipt,final_commit,key_path=None,requir
               isolation=initial.get("isolation","docker"),isolation_notice=initial.get("isolation_notice"),
               chain_index=previous["chain_index"]+1,production_activated=False)
     body["bundle_sha256"]=bundle_sha256(body)
-    if material is not None:sign_record(body,material)
+    if material is not None:sign_record(body,material,node_id=_state_node_id(state,material))
     target=evidence_dir/(record_id+".json")
     d.atomic(target,body)
     head=dict(format=HEAD_FORMAT,record_id=record_id,session_id=ident,
@@ -547,8 +580,11 @@ def _validate(bundle):
         raise ValueError("malformed isolation notice")
     has_alg="signature_algorithm" in bundle;has_sig="signature" in bundle
     has_key_id="key_id" in bundle
+    has_signing_pub="signing_public_key" in bundle;has_signing_node="signing_node_id" in bundle
     if has_alg!=has_sig:raise ValueError("malformed evidence signature")
     if has_key_id and not has_sig:raise ValueError("malformed evidence signature")
+    if (has_signing_pub or has_signing_node) and not has_sig:
+        raise ValueError("malformed evidence signature")
     if has_sig:
         algorithm=bundle.get("signature_algorithm")
         signature=bundle.get("signature")
@@ -562,6 +598,17 @@ def _validate(bundle):
             key_id=bundle.get("key_id")
             if type(key_id) is not str or not SHA_RE.fullmatch(key_id):
                 raise ValueError("malformed evidence signature")
+        if algorithm==ED25519_ALGORITHM:
+            signing_pub=bundle.get("signing_public_key")
+            signing_node=bundle.get("signing_node_id")
+            if (type(signing_pub) is not str or not SHA_RE.fullmatch(signing_pub)
+                or type(signing_node) is not str
+                or not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}",signing_node)):
+                raise ValueError("malformed evidence signing identity")
+            try:public_bytes=bytes.fromhex(signing_pub)
+            except ValueError as exc:raise ValueError("malformed evidence signing public key") from exc
+            if len(public_bytes)!=32 or hashlib.sha256(public_bytes).hexdigest()!=bundle.get("key_id"):
+                raise ValueError("malformed evidence signing public key")
     if record_type=="revocation":
         if sequence!=0:raise ValueError("malformed revocation record sequence")
         revoked_key_id=bundle.get("revoked_key_id")
