@@ -353,6 +353,49 @@ class AcornTests(unittest.TestCase):
             self.assertFalse(result["source_executed"],caller)
             self.assertNotIn("calls",result,caller)
 
+    def test_source_call_audit_imported_function(self):
+        _,sha,receipt=self.unpacking_fixture()
+        caller=("from sample import f\n"
+                "from sample import f as g\n"
+                "f(*(1, 2), **{\"flag\": True})\n"
+                "g(*(1,), **{\"flag\": True})\n"
+                "from sample import missing\n"
+                "missing(1)\n")
+        result=acorn.inspect_calls(self.db,"sample",sha,caller)
+        self.assertEqual(result["status"],"checked")
+        self.assertEqual(result["matched_calls"],3)
+        calls=result["calls"]
+        self.assertEqual([c["line"] for c in calls],[3,4,6])
+        self.assertEqual([c["function"] for c in calls],["f","f","missing"])
+        self.assertEqual([c["status"] for c in calls],
+                         ["binding_matches_declaration","binding_mismatch","unknown"])
+        self.assertEqual(calls[0]["knowledge"],receipt["knowledge"])
+        self.assertFalse(result["source_executed"])
+
+    def test_source_call_audit_rejects_imported_function_shadowing(self):
+        _,sha,_=self.unpacking_fixture()
+        cases=[
+            "from sample import f\nf = other\nf(*(1, 2), **{'flag': True})\n",
+            "from sample import f\nfrom other import f\nf(*(1, 2), **{'flag': True})\n",
+            "from sample import f\ndef f(): pass\nf(*(1, 2), **{'flag': True})\n",
+            "from sample import f\ndef h(f):\n    f(*(1, 2), **{'flag': True})\n",
+            "import sample as f\nfrom sample import f\nf(*(1, 2), **{'flag': True})\n",
+        ]
+        for caller in cases:
+            result=acorn.inspect_calls(self.db,"sample",sha,caller)
+            self.assertEqual(result["status"],"unsupported_source",caller)
+            self.assertFalse(result["source_executed"],caller)
+        nested="def h():\n    from sample import f\n    f(*(1, 2), **{'flag': True})\n"
+        result=acorn.inspect_calls(self.db,"sample",sha,nested)
+        self.assertEqual(result["status"],"unsupported_source")
+        self.assertEqual(result["reason"],"imported function must be top-level")
+        self.assertFalse(result["source_executed"])
+        wildcard="from sample import *\nf(*(1, 2), **{'flag': True})\n"
+        result=acorn.inspect_calls(self.db,"sample",sha,wildcard)
+        self.assertEqual(result["status"],"unsupported_source")
+        self.assertEqual(result["reason"],"wildcard import from audited module")
+        self.assertFalse(result["source_executed"])
+
     def test_source_call_audit_fresh_process(self):
         _,sha,receipt=self.unpacking_fixture()
         path=Path(self.temp.name)/"caller.py"

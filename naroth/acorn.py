@@ -269,7 +269,27 @@ def module_aliases(tree,module):
                         nested.add(alias.asname)
     return aliases,nested
 
-def name_shadowed(tree,bound,module):
+def imported_functions(tree,module):
+    top={id(node) for node in tree.body}
+    imported={};nested={}
+    for node in ast.walk(tree):
+        if isinstance(node,ast.ImportFrom) and node.level==0 and node.module==module:
+            for alias in node.names:
+                if alias.name=="*":
+                    continue
+                bound=alias.asname or alias.name
+                if id(node) in top:
+                    imported[bound]=alias.name
+                else:
+                    nested[bound]=alias.name
+    return imported,nested
+
+def has_wildcard_import(tree,module):
+    return any(isinstance(node,ast.ImportFrom) and node.level==0 and node.module==module
+               and any(alias.name=="*" for alias in node.names) for node in ast.walk(tree))
+
+def name_shadowed(tree,bound,module,allowed_from=None):
+    top={id(node) for node in tree.body}
     for node in ast.walk(tree):
         if isinstance(node,ast.Name) and isinstance(node.ctx,(ast.Store,ast.Del)) and node.id==bound:
             return True
@@ -282,11 +302,18 @@ def name_shadowed(tree,bound,module):
         if isinstance(node,ast.Import):
             for alias in node.names:
                 name=alias.asname or alias.name.split(".")[0]
-                if name==bound and not (alias.name==module and alias.asname in (None,bound)):
+                if name==bound:
+                    if allowed_from is None and alias.name==module and alias.asname in (None,bound):
+                        continue
                     return True
         elif isinstance(node,ast.ImportFrom):
             for alias in node.names:
-                if alias.name=="*" or (alias.asname or alias.name)==bound:
+                if alias.name=="*":
+                    return True
+                if (alias.asname or alias.name)==bound:
+                    if (allowed_from is not None and node.module==module and node.level==0
+                        and alias.name==allowed_from and id(node) in top):
+                        continue
                     return True
         elif isinstance(node,ast.MatchAs) and node.name==bound:
             return True
@@ -303,24 +330,39 @@ def inspect_calls(dbpath,module,source_sha,caller_source):
         raise ValueError("exact source digest required")
     tree=parse(caller_source)
     aliases,nested=module_aliases(tree,module)
-    matches=[node for node in ast.walk(tree) if isinstance(node,ast.Call)
-             and isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name)
-             and node.func.value.id in aliases|nested]
-    matches.sort(key=lambda node:(node.lineno,node.col_offset))
+    imported,nested_imports=imported_functions(tree,module)
+    if has_wildcard_import(tree,module):
+        return dict(status="unsupported_source",reason="wildcard import from audited module",source_executed=False)
+    matches=[]
+    for node in ast.walk(tree):
+        if not isinstance(node,ast.Call):
+            continue
+        if (isinstance(node.func,ast.Attribute) and isinstance(node.func.value,ast.Name)
+            and node.func.value.id in aliases|nested):
+            matches.append((node,node.func.attr,node.func.value.id,node.func.value.id in nested,"module"))
+        elif (isinstance(node.func,ast.Name) and (node.func.id in imported or node.func.id in nested_imports)):
+            function=imported.get(node.func.id,nested_imports.get(node.func.id))
+            matches.append((node,function,node.func.id,node.func.id in nested_imports,"function"))
+    matches.sort(key=lambda item:(item[0].lineno,item[0].col_offset))
     if matches:
-        if any(node.func.value.id in nested for node in matches):
+        if any(kind=="module" and nested_flag for _,_,_,nested_flag,kind in matches):
             return dict(status="unsupported_source",reason="module alias must be top-level",source_executed=False)
+        if any(kind=="function" and nested_flag for _,_,_,nested_flag,kind in matches):
+            return dict(status="unsupported_source",reason="imported function must be top-level",source_executed=False)
         for alias in sorted(aliases):
             if name_shadowed(tree,alias,module):
                 reason="module name shadowed" if alias==module else "module alias shadowed"
                 return dict(status="unsupported_source",reason=reason,source_executed=False)
+        for alias in sorted(imported):
+            if name_shadowed(tree,alias,module,imported[alias]):
+                return dict(status="unsupported_source",reason="imported function shadowed",source_executed=False)
     if len(matches)>CALL_LIMIT:
         return dict(status="unsupported_source",reason="call limit",source_executed=False)
     results=[]
     with topics.dbopen(dbpath) as db:
         cache={}
-        for node in matches:
-            function=identifier(node.func.attr)
+        for node,matched_function,_,_,_ in matches:
+            function=identifier(matched_function)
             entry=dict(line=node.lineno,column=node.col_offset,function=function)
             shape_args=literal_call_shape(node)
             if shape_args is None:
