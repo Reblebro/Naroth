@@ -3,6 +3,7 @@ from pathlib import Path
 import ed25519_98 as ed25519
 import self_develop96 as d
 import selfdev_evidence97 as e
+import selfdev_evidence_portability98 as p
 import project_patch71 as patch
 import selfdev_evidence_share99 as share
 
@@ -1824,6 +1825,416 @@ class NodeKeyDiscoveryTests(unittest.TestCase):
             share.list_bundles(self.server_a.url,self.node_b/share.NODE_KEY_NAME)
         self.assertEqual(caught.exception.status,403)
         self.assertEqual(caught.exception.reason,"revoked_key")
+
+class NodeKeyRotationTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.node_a=self.root/"node-a"
+        self.node_b=self.root/"node-b"
+        self.setup_a=share.setup_node(self.node_a,node_id="server-a",chain_id="shared-chain",now=2_000_000_000)
+        self.setup_b=share.setup_node(self.node_b,node_id="thinkpad-b",chain_id="shared-chain",now=2_000_000_001)
+        self.server_a=self.make_server(self.node_a)
+        self.server_b=self.make_server(self.node_b)
+
+    def make_server(self,state):
+        server=share.ShareServer(host="127.0.0.1",port=0,
+                                 allowed_public_keys=[self.node_a/"node.pub",self.node_b/"node.pub"],
+                                 data_dir=state,timestamp_window=60)
+        server.start();self.addCleanup(server.stop)
+        return server
+
+    def write_record(self,state,session_id,finished_at=2_000_000_000):
+        report=dict(id=session_id,baseline="a"*40,candidate_commit="b"*40,
+                    status="verified_candidate",finished_at=finished_at)
+        return e.write_bundle(state,report,key_path=state/share.NODE_KEY_NAME,require_signed=True)
+
+    def backup_b_keys(self):
+        old_key=self.root/"old-b.key";old_key.write_bytes((self.node_b/"node.key").read_bytes());old_key.chmod(0o600)
+        old_pub=self.root/"old-b.pub";old_pub.write_bytes((self.node_b/"node.pub").read_bytes());old_pub.chmod(0o600)
+        return old_key,old_pub
+
+    def prepare_chain_known_b(self):
+        first=self.write_record(self.node_a,"1"*32,2_000_000_000)
+        pulled_b=share.node_pull(self.node_b,self.server_a.url,now=2_000_000_002)
+        self.assertEqual(pulled_b["status"],"accepted")
+        second=self.write_record(self.node_b,"2"*32,2_000_000_002)
+        pulled_a=share.node_pull(self.node_a,self.server_b.url,now=2_000_000_003)
+        self.assertEqual(pulled_a["status"],"accepted")
+        self.assertEqual(set(share.read_node_known_keys(self.node_a)),{self.setup_b["key_id"]})
+        return first,second
+
+    def repackage(self,records,key_id):
+        entries=[];raws={}
+        for index,record in enumerate(records):
+            raw=(d.canonical(record)+"\n").encode("utf-8")
+            entries.append(p._manifest_entry(record,raw,index))
+            raws[record["record_id"]]=raw
+        last=records[-1]
+        head=dict(format=e.HEAD_FORMAT,record_id=last["record_id"],session_id=last["session_id"],
+                  bundle_sha256=last["bundle_sha256"],chain_index=last["chain_index"],
+                  updated_at=2_000_000_000)
+        manifest=dict(format=p.FORMAT,created_at=2_000_000_000,record_count=len(entries),
+                      record_order=entries,head=head,
+                      signed_count=sum(1 for row in entries if row["signed"]),
+                      signature_algorithm=patch.SIGNATURE_ALGORITHM_ED25519,key_id=key_id)
+        manifest["top_level_digest"]=p._manifest_digest(manifest)
+        buffer=io.BytesIO()
+        with zipfile.ZipFile(buffer,"w",zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr(p.MANIFEST_NAME,(d.canonical(manifest)+"\n").encode("utf-8"))
+            for row in entries:
+                archive.writestr(row["file"],raws[row["record_id"]])
+        return buffer.getvalue()
+
+    def forged_record(self,previous,session_id,signing_material,node_id):
+        body=dict(format=e.FORMAT,record_id=session_id,record_type="session",session_id=session_id,
+                  session_sequence=0,chain_index=previous["chain_index"]+1,created_at=2_000_000_005,
+                  base_commit=previous.get("base_commit","0"*40),candidate_commit="b"*40,
+                  status="verified_candidate",test_commands=[],test_results=[],
+                  review_verdict="accepted",review_reason="forged record",receipt_digest=None,
+                  rollback_result=dict(status="not_run",performed=False,rollback_commit=None),
+                  isolation="docker",production_activated=False,
+                  previous_session_id=previous["session_id"],
+                  previous_bundle_sha256=previous["bundle_sha256"],
+                  previous_record_id=e._record_id(previous),
+                  previous_record_sha256=previous["bundle_sha256"],
+                  session_previous_record_id=None,session_previous_record_sha256=None)
+        body["bundle_sha256"]=e.bundle_sha256(body)
+        e.sign_record(body,signing_material,node_id=node_id)
+        return body
+
+    def forged_rotation(self,previous,record_id,old_key_id,new_key_id,new_public_key,
+                        rotated_at,signing_material,reason="forged rotation"):
+        body=dict(format=e.FORMAT,record_id=record_id,record_type="rotation",session_id=record_id,
+                  session_sequence=0,chain_index=previous["chain_index"]+1,created_at=rotated_at,
+                  base_commit=previous.get("base_commit","0"*40),candidate_commit=None,
+                  status="rotation",test_commands=[],test_results=[],
+                  review_verdict="rotation",review_reason=reason,receipt_digest=None,
+                  rollback_result=dict(status="not_run",performed=False,rollback_commit=None),
+                  isolation="docker",production_activated=False,
+                  previous_session_id=previous["session_id"],
+                  previous_bundle_sha256=previous["bundle_sha256"],
+                  previous_record_id=e._record_id(previous),
+                  previous_record_sha256=previous["bundle_sha256"],
+                  session_previous_record_id=None,session_previous_record_sha256=None,
+                  node_id="thinkpad-b",signed_by_node_id="thinkpad-b",old_key_id=old_key_id,
+                  new_key_id=new_key_id,new_public_key=new_public_key,rotated_at=rotated_at,
+                  reason=reason)
+        body["bundle_sha256"]=e.bundle_sha256(body)
+        e.sign_record(body,signing_material,node_id="thinkpad-b")
+        return body
+
+    def test_rotation_record_is_signed_and_appended(self):
+        old_key,old_pub=self.backup_b_keys()
+        first=self.write_record(self.node_b,"2"*32,2_000_000_000)
+        old_public_hex=self.public_hex(self.node_b)
+        rotated=share.node_rotate(self.node_b,reason="rotate B",now=2_000_000_010)
+        self.assertEqual(rotated["format"],share.NODE_ROTATE_FORMAT)
+        self.assertTrue(rotated["ok"])
+        self.assertEqual(rotated["status"],"rotated")
+        self.assertEqual(rotated["code"],"accepted")
+        self.assertEqual(rotated["node_id"],"thinkpad-b")
+        self.assertEqual(rotated["old_key_id"],self.setup_b["key_id"])
+        self.assertEqual(rotated["old_public_key"],old_public_hex)
+        self.assertNotEqual(rotated["new_key_id"],self.setup_b["key_id"])
+        self.assertEqual(rotated["rotated_at"],2_000_000_010)
+        self.assertEqual(rotated["reason"],"rotate B")
+        self.assertEqual(rotated["signed_by_node_id"],"thinkpad-b")
+        self.assertEqual(rotated["signed_by_key_id"],self.setup_b["key_id"])
+        self.assertEqual(rotated["chain_index"],first["chain_index"]+1)
+        self.assertEqual(rotated["chain_length"],2)
+        self.assertTrue(rotated["node_key_changed"])
+        record=rotated["record"]
+        self.assertEqual(record["format"],e.FORMAT)
+        self.assertEqual(record["record_type"],share.NODE_ROTATION_RECORD_TYPE)
+        self.assertEqual(record["record_id"],rotated["record_id"])
+        self.assertEqual(record["session_id"],record["record_id"])
+        self.assertEqual(record["session_sequence"],0)
+        self.assertEqual(record["node_id"],"thinkpad-b")
+        self.assertEqual(record["signed_by_node_id"],"thinkpad-b")
+        self.assertEqual(record["old_key_id"],self.setup_b["key_id"])
+        self.assertEqual(record["new_key_id"],rotated["new_key_id"])
+        self.assertEqual(record["new_public_key"],rotated["new_public_key"])
+        self.assertEqual(share.sha256_hex(bytes.fromhex(record["new_public_key"])),record["new_key_id"])
+        self.assertEqual(record["rotated_at"],2_000_000_010)
+        self.assertEqual(record["reason"],"rotate B")
+        self.assertEqual(record["signing_node_id"],"thinkpad-b")
+        self.assertEqual(record["signing_public_key"],old_public_hex)
+        self.assertEqual(record["key_id"],self.setup_b["key_id"])
+        self.assertEqual(record["signature_algorithm"],patch.SIGNATURE_ALGORITHM_ED25519)
+        self.assertRegex(record["signature"],r"^[0-9a-f]{128}$")
+        self.assertEqual(record["previous_record_id"],first["record_id"])
+        self.assertEqual(record["previous_bundle_sha256"],first["bundle_sha256"])
+        record_path=self.node_b/"evidence"/(record["record_id"]+".json")
+        on_disk=json.loads(record_path.read_text(encoding="utf-8"))
+        self.assertEqual(on_disk,record)
+        verified_new=e.verify_bundle(record_path,public_key_path=self.node_b/"node.pub",require_signed=True)
+        self.assertTrue(verified_new["valid"],verified_new.get("error"))
+        self.assertEqual(verified_new["signature_status"],"valid")
+        self.assertEqual(verified_new["record_type"],"rotation")
+        self.assertEqual(verified_new["key_id"],rotated["new_key_id"])
+        self.assertEqual(verified_new["chain_length"],2)
+        verified_old=e.verify_bundle(record_path,public_key_path=old_pub,require_signed=True)
+        self.assertTrue(verified_old["valid"],verified_old.get("error"))
+        self.assertEqual(verified_old["key_id"],self.setup_b["key_id"])
+        node_json=json.loads((self.node_b/"node.json").read_text(encoding="utf-8"))
+        join_json=json.loads((self.node_b/"join.json").read_text(encoding="utf-8"))
+        self.assertEqual(node_json["key_id"],rotated["new_key_id"])
+        self.assertEqual(join_json["key_id"],rotated["new_key_id"])
+        new_material=share.load_signing_material(self.node_b/"node.key")
+        self.assertEqual(new_material["key_id"],rotated["new_key_id"])
+        self.assertNotEqual(new_material["key_id"],self.setup_b["key_id"])
+        self.assertEqual((self.node_b/"node.key").stat().st_mode & 0o777,0o600)
+        second=self.write_record(self.node_b,"3"*32,2_000_000_011)
+        self.assertEqual(second["chain_index"],2)
+        chain=share._local_chain(share._load_node_state(self.node_b))
+        self.assertEqual([r["key_id"] for r in chain],
+                         [self.setup_b["key_id"],self.setup_b["key_id"],rotated["new_key_id"]])
+        self.assertEqual([r.get("record_type","session") for r in chain],
+                         ["session","rotation","session"])
+        head_result=e.verify_bundle(self.node_b/"evidence"/(second["record_id"]+".json"),
+                                    public_key_path=self.node_b/"node.pub",require_signed=True)
+        self.assertTrue(head_result["valid"],head_result.get("error"))
+        self.assertEqual(head_result["key_id"],rotated["new_key_id"])
+        self.assertEqual(head_result["chain_length"],3)
+        events=share.read_node_events(self.node_b)
+        self.assertEqual(events[-1]["event"],"rotate")
+        self.assertEqual(events[-1]["decision"],"accepted")
+        node_c=self.root/"node-c"
+        share.setup_node(node_c,node_id="node-c",chain_id="shared-chain",now=2_000_000_000)
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc=share.main(["node-rotate","--state",str(node_c),"--reason","cli rotate"])
+        self.assertEqual(rc,0,out.getvalue())
+        self.assertTrue(out.getvalue().startswith("NODE_ROTATE "),out.getvalue())
+        payload=json.loads(out.getvalue().split(" ",1)[1])
+        self.assertEqual(payload["status"],"rotated")
+        self.assertEqual(payload["old_key_id"],payload["record"]["old_key_id"])
+        self.assertEqual(payload["new_key_id"],payload["record"]["new_key_id"])
+
+    def public_hex(self,state):
+        return share.load_public_material(state/"node.pub")["public"].hex()
+
+    def test_rotation_record_alone_learns_new_key(self):
+        first,second=self.prepare_chain_known_b()
+        rotated=share.node_rotate(self.node_b,reason="rotate B",now=2_000_000_010)
+        pulled=share.node_pull(self.node_a,self.server_b.url,now=2_000_000_012)
+        self.assertEqual(pulled["status"],"accepted")
+        self.assertTrue(pulled["peer_discovered"])
+        self.assertEqual(pulled["records_landed"],1)
+        self.assertEqual(pulled["record_ids"],[rotated["record_id"]])
+        self.assertTrue(pulled["key_rotated"])
+        self.assertEqual(pulled["known_key"]["key_id"],rotated["new_key_id"])
+        self.assertEqual(pulled["known_key"]["source"],"rotation")
+        self.assertEqual(set(share.read_node_known_keys(self.node_a)),
+                         {self.setup_b["key_id"],rotated["new_key_id"]})
+        chain_a=share._local_chain(share._load_node_state(self.node_a))
+        self.assertEqual(len(chain_a),3)
+        self.assertEqual(chain_a[-1]["record_type"],"rotation")
+        self.assertEqual(chain_a[-1]["record_id"],rotated["record_id"])
+        verified=e.verify_bundle(self.node_a/"evidence"/(rotated["record_id"]+".json"),
+                                 public_key_path=self.node_a/"node.pub",require_signed=True)
+        self.assertTrue(verified["valid"],verified.get("error"))
+        self.assertEqual(verified["chain_length"],3)
+
+    def test_peer_learns_new_key_and_new_records_are_accepted(self):
+        first,second=self.prepare_chain_known_b()
+        old_public=self.public_hex(self.node_b)
+        rotated=share.node_rotate(self.node_b,reason="rotate B",now=2_000_000_010)
+        third=self.write_record(self.node_b,"3"*32,2_000_000_011)
+        pulled=share.node_pull(self.node_a,self.server_b.url,now=2_000_000_012)
+        self.assertEqual(pulled["status"],"accepted")
+        self.assertTrue(pulled["peer_discovered"])
+        self.assertEqual(pulled["records_landed"],2)
+        self.assertEqual(pulled["record_ids"],[rotated["record_id"],third["record_id"]])
+        self.assertTrue(pulled["key_rotated"])
+        self.assertEqual(len(pulled["rotations"]),1)
+        shows_rotation=pulled["rotations"][0]
+        self.assertEqual(shows_rotation["record_id"],rotated["record_id"])
+        self.assertEqual(shows_rotation["node_id"],"thinkpad-b")
+        self.assertEqual(shows_rotation["old_key_id"],self.setup_b["key_id"])
+        self.assertEqual(shows_rotation["new_key_id"],rotated["new_key_id"])
+        self.assertEqual(shows_rotation["new_public_key"],rotated["new_public_key"])
+        self.assertTrue(shows_rotation["known_key_added"])
+        self.assertEqual(pulled["known_key"]["key_id"],rotated["new_key_id"])
+        self.assertEqual(pulled["known_key"]["source"],"rotation")
+        self.assertEqual(pulled["known_key"]["record_id"],rotated["record_id"])
+        known=share.read_node_known_keys(self.node_a)
+        self.assertEqual(set(known),{self.setup_b["key_id"],rotated["new_key_id"]})
+        old_entry=known[self.setup_b["key_id"]]
+        new_entry=known[rotated["new_key_id"]]
+        self.assertEqual(old_entry["node_id"],"thinkpad-b")
+        self.assertEqual(old_entry["public_key"],old_public)
+        self.assertEqual(old_entry["rotated_to"],rotated["new_key_id"])
+        self.assertEqual(old_entry["rotated_at_chain_index"],rotated["chain_index"])
+        self.assertEqual(old_entry["rotated_at"],rotated["rotated_at"])
+        self.assertEqual(new_entry["node_id"],"thinkpad-b")
+        self.assertEqual(new_entry["public_key"],rotated["new_public_key"])
+        self.assertEqual(new_entry["predecessor_key_id"],self.setup_b["key_id"])
+        self.assertEqual(new_entry["valid_from_chain_index"],rotated["chain_index"])
+        self.assertEqual(new_entry["source"],"rotation")
+        self.assertEqual(new_entry["time"],2_000_000_012)
+        chain_a=share._local_chain(share._load_node_state(self.node_a))
+        self.assertEqual(len(chain_a),4)
+        landed_rotation=chain_a[2]
+        self.assertEqual(landed_rotation["record_type"],"rotation")
+        self.assertEqual(landed_rotation["node_id"],"thinkpad-b")
+        self.assertEqual(landed_rotation["old_key_id"],self.setup_b["key_id"])
+        self.assertEqual(landed_rotation["new_key_id"],rotated["new_key_id"])
+        self.assertEqual(landed_rotation["signing_node_id"],"server-a")
+        self.assertEqual(landed_rotation["key_id"],self.setup_a["key_id"])
+        self.assertEqual(chain_a[-1]["record_id"],third["record_id"])
+        self.assertEqual(chain_a[-1]["key_id"],self.setup_a["key_id"])
+        verified=e.verify_bundle(self.node_a/"evidence"/(third["record_id"]+".json"),
+                                 public_key_path=self.node_a/"node.pub",require_signed=True)
+        self.assertTrue(verified["valid"],verified.get("error"))
+        self.assertEqual(verified["chain_length"],4)
+        pushed=share.node_push(self.node_b,self.server_a.url)
+        self.assertEqual(pushed["status"],"accepted")
+        self.assertEqual(pushed["peer_version"],1)
+        fourth=self.write_record(self.node_b,"4"*32,2_000_000_014)
+        pulled_again=share.node_pull(self.node_a,self.server_b.url,self.node_b/"node.pub",now=2_000_000_015)
+        self.assertEqual(pulled_again["status"],"accepted")
+        self.assertEqual(pulled_again["records_landed"],1)
+        self.assertEqual(pulled_again["head_record_id"],fourth["record_id"])
+        self.assertFalse(pulled_again["key_rotated"])
+        self.assertEqual(set(share.read_node_known_keys(self.node_a)),
+                         {self.setup_b["key_id"],rotated["new_key_id"]})
+        listed=share.list_bundles(self.server_a.url,self.node_b/"node.key")
+        self.assertEqual(listed["status"],"listed")
+
+    def test_old_key_records_after_rotation_are_refused(self):
+        first,second=self.prepare_chain_known_b()
+        old_key,old_pub=self.backup_b_keys()
+        rotated=share.node_rotate(self.node_b,reason="rotate B",now=2_000_000_010)
+        third=self.write_record(self.node_b,"3"*32,2_000_000_011)
+        share.node_pull(self.node_a,self.server_b.url,self.node_b/"node.pub",now=2_000_000_012)
+        chain_before=share._local_chain(share._load_node_state(self.node_a))
+        known_before=share.read_node_known_keys(self.node_a)
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_pull(self.node_a,self.server_b.url,old_pub,now=2_000_000_013)
+        self.assertEqual(caught.exception.reason,"rotated_key")
+        self.assertEqual(caught.exception.evidence["code"],"rotated_key")
+        self.assertIn("peer key has been rotated",caught.exception.detail)
+        self.assertEqual([r["record_id"] for r in share._local_chain(share._load_node_state(self.node_a))],
+                         [r["record_id"] for r in chain_before])
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.list_bundles(self.server_a.url,old_key)
+        self.assertEqual(caught.exception.status,403)
+        self.assertEqual(caught.exception.reason,"rotated_key")
+        self.assertEqual(caught.exception.response.get("detail"),"request signed by a rotated node key")
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.fetch_bundle(self.server_b.url,self.node_a/"node.key",self.setup_b["key_id"])
+        self.assertEqual(caught.exception.status,403)
+        self.assertEqual(caught.exception.reason,"rotated_key")
+        self.assertEqual(caught.exception.response.get("detail"),"target bundle key is rotated")
+        records=[json.loads(d.canonical(r)) for r in share._local_chain(share._load_node_state(self.node_b))]
+        forged=self.forged_record(records[-1],"9"*32,share.load_signing_material(old_key),"thinkpad-b")
+        bundle=self.repackage(records+[forged],rotated["new_key_id"])
+        plain_dir=self.root/"plain-old-after-rotation"
+        plain=share.ShareServer(host="127.0.0.1",port=0,
+                                allowed_public_keys=[self.node_a/"node.pub",self.node_b/"node.pub"],
+                                data_dir=plain_dir,timestamp_window=60)
+        plain.start();self.addCleanup(plain.stop)
+        plain.store_bundle_version(rotated["new_key_id"],bundle,patch.SIGNATURE_ALGORITHM_ED25519,2_000_000_012)
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_pull(self.node_a,plain.url,self.node_b/"node.pub",now=2_000_000_014)
+        self.assertEqual(caught.exception.reason,"rotated_key")
+        self.assertEqual(caught.exception.evidence["code"],"rotated_key")
+        self.assertEqual([r["record_id"] for r in share._local_chain(share._load_node_state(self.node_a))],
+                         [r["record_id"] for r in chain_before])
+        self.assertEqual(share.read_node_known_keys(self.node_a),known_before)
+
+    def test_unsigned_key_change_is_refused(self):
+        first,second=self.prepare_chain_known_b()
+        records=[json.loads(d.canonical(r)) for r in share._local_chain(share._load_node_state(self.node_b))]
+        new_seed=b"N"*32
+        new_pub=ed25519.public_from_seed(new_seed)
+        new_key=self.root/"forged-new.key";new_key.write_bytes(ed25519.encode_private(new_seed));new_key.chmod(0o600)
+        new_pub_path=self.root/"forged-new.pub";new_pub_path.write_bytes(ed25519.encode_public(new_pub));new_pub_path.chmod(0o600)
+        new_key_id=share.sha256_hex(new_pub)
+        forged=self.forged_record(records[-1],"7"*32,share.load_signing_material(new_key),"thinkpad-b")
+        bundle=self.repackage(records+[forged],new_key_id)
+        plain_dir=self.root/"plain-unsigned-key-change"
+        plain=share.ShareServer(host="127.0.0.1",port=0,
+                                allowed_public_keys=[self.node_a/"node.pub",new_pub_path],
+                                data_dir=plain_dir,timestamp_window=60)
+        plain.start();self.addCleanup(plain.stop)
+        plain.store_bundle_version(new_key_id,bundle,patch.SIGNATURE_ALGORITHM_ED25519,2_000_000_006)
+        chain_before=share._local_chain(share._load_node_state(self.node_a))
+        known_before=share.read_node_known_keys(self.node_a)
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_pull(self.node_a,plain.url,new_pub_path,now=2_000_000_010)
+        self.assertEqual(caught.exception.reason,"unproven_key_rotation")
+        self.assertEqual(caught.exception.evidence["event"],"pull")
+        self.assertEqual(caught.exception.evidence["decision"],"refused")
+        self.assertEqual(caught.exception.evidence["code"],"unproven_key_rotation")
+        self.assertEqual([r["record_id"] for r in share._local_chain(share._load_node_state(self.node_a))],
+                         [r["record_id"] for r in chain_before])
+        self.assertEqual(share.read_node_known_keys(self.node_a),known_before)
+        self.assertNotIn(new_key_id,share.read_node_known_keys(self.node_a))
+
+    def test_rotation_after_revocation_is_refused(self):
+        first,second=self.prepare_chain_known_b()
+        revoked=share.node_revoke(self.node_a,self.setup_b["key_id"],reason="revoke B",now=2_000_000_010)
+        rotated=share.node_rotate(self.node_b,reason="late rotation",now=2_000_000_011)
+        third=self.write_record(self.node_b,"3"*32,2_000_000_012)
+        chain_before=share._local_chain(share._load_node_state(self.node_a))
+        known_before=share.read_node_known_keys(self.node_a)
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_pull(self.node_a,self.server_b.url,self.node_b/"node.pub",now=2_000_000_013)
+        self.assertEqual(caught.exception.reason,"revoked_key")
+        self.assertIn("rotation record arrives after a revocation",caught.exception.detail)
+        self.assertEqual(caught.exception.evidence["code"],"revoked_key")
+        chain_after=share._local_chain(share._load_node_state(self.node_a))
+        self.assertEqual([r["record_id"] for r in chain_after],[r["record_id"] for r in chain_before])
+        self.assertEqual(chain_after[-1]["record_type"],"revocation")
+        self.assertEqual(share.read_node_known_keys(self.node_a),known_before)
+        self.assertNotIn(rotated["new_key_id"],share.read_node_known_keys(self.node_a))
+        self.assertNotIn(third["record_id"],[r["record_id"] for r in chain_after])
+
+    def test_rotation_signature_and_new_key_conflict_are_refused(self):
+        first,second=self.prepare_chain_known_b()
+        old_key,old_pub=self.backup_b_keys()
+        records=[json.loads(d.canonical(r)) for r in share._local_chain(share._load_node_state(self.node_b))]
+        wrong_seed=b"W"*32
+        wrong_pub=ed25519.public_from_seed(wrong_seed)
+        wrong_key=self.root/"wrong.key";wrong_key.write_bytes(ed25519.encode_private(wrong_seed));wrong_key.chmod(0o600)
+        wrong_pub_path=self.root/"wrong.pub";wrong_pub_path.write_bytes(ed25519.encode_public(wrong_pub));wrong_pub_path.chmod(0o600)
+        wrong_id=share.sha256_hex(wrong_pub)
+        bad_rotation=self.forged_rotation(records[-1],"8"*32,self.setup_b["key_id"],
+                                          wrong_id,wrong_pub.hex(),2_000_000_010,
+                                          share.load_signing_material(wrong_key))
+        bad_bundle=self.repackage(records+[bad_rotation],wrong_id)
+        plain_wrong_dir=self.root/"plain-wrong-rotation"
+        plain_wrong=share.ShareServer(host="127.0.0.1",port=0,
+                                      allowed_public_keys=[self.node_a/"node.pub",wrong_pub_path],
+                                      data_dir=plain_wrong_dir,timestamp_window=60)
+        plain_wrong.start();self.addCleanup(plain_wrong.stop)
+        plain_wrong.store_bundle_version(wrong_id,bad_bundle,patch.SIGNATURE_ALGORITHM_ED25519,2_000_000_011)
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_pull(self.node_a,plain_wrong.url,wrong_pub_path,now=2_000_000_012)
+        self.assertEqual(caught.exception.reason,"invalid_rotation_signature")
+        self.assertEqual(caught.exception.evidence["code"],"invalid_rotation_signature")
+        self.assertIn("not signed by the trusted old key",caught.exception.detail)
+        conflict_rotation=self.forged_rotation(records[-1],"6"*32,self.setup_b["key_id"],
+                                               self.setup_a["key_id"],self.public_hex(self.node_a),
+                                               2_000_000_013,share.load_signing_material(old_key))
+        conflict_bundle=self.repackage(records+[conflict_rotation],self.setup_a["key_id"])
+        plain_conflict_dir=self.root/"plain-conflict-rotation"
+        plain_conflict=share.ShareServer(host="127.0.0.1",port=0,
+                                         allowed_public_keys=[self.node_a/"node.pub"],
+                                         data_dir=plain_conflict_dir,timestamp_window=60)
+        plain_conflict.start();self.addCleanup(plain_conflict.stop)
+        plain_conflict.store_bundle_version(self.setup_a["key_id"],conflict_bundle,
+                                            patch.SIGNATURE_ALGORITHM_ED25519,2_000_000_014)
+        with self.assertRaises(share.NodeError) as caught:
+            share.node_pull(self.node_a,plain_conflict.url,self.node_a/"node.pub",now=2_000_000_015)
+        self.assertEqual(caught.exception.reason,"conflicting_node_key")
+        self.assertEqual(caught.exception.evidence["code"],"conflicting_node_key")
+        self.assertIn("public key is already known for node id server-a",caught.exception.detail)
+        self.assertEqual(set(share.read_node_known_keys(self.node_a)),{self.setup_b["key_id"]})
+
 
 def _local_non_loopback_ipv4():
     candidates=[]

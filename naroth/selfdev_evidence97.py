@@ -18,7 +18,7 @@ MAX_CHAIN=512
 SESSION_RE=re.compile(r"[a-f0-9]{32}")
 OID_RE=re.compile(r"[0-9a-f]{40,64}")
 SHA_RE=re.compile(r"[0-9a-f]{64}")
-RECORD_TYPES=("session","rollback","revocation")
+RECORD_TYPES=("session","rollback","revocation","rotation")
 SIGNATURE_ALGORITHM="hmac-sha256"
 ED25519_ALGORITHM="ed25519"
 UNKEYED_NOTICE="evidence chain is unkeyed (no review key supplied)"
@@ -117,6 +117,55 @@ def verify_record_signature(bundle,key):
     if check in ("mismatch","key_mismatch","algorithm_mismatch","key_required"):
         return "evidence record signature mismatch"
     return "evidence record signature malformed"
+
+def public_material_from_hex(public_hex,key_id=None):
+    if type(public_hex) is not str or not SHA_RE.fullmatch(public_hex):
+        raise ValueError("malformed signing public key")
+    try:public=bytes.fromhex(public_hex)
+    except ValueError as exc:raise ValueError("malformed signing public key") from exc
+    if len(public)!=32:
+        raise ValueError("malformed signing public key")
+    derived=hashlib.sha256(public).hexdigest()
+    if key_id is not None and key_id!=derived:
+        raise ValueError("signing public key does not match key id")
+    return dict(ok=True,status="ok",algorithm=ED25519_ALGORITHM,key_id=derived,
+                public=public,kind="ed25519",seed=None,key=None,source=None,
+                permission_status=None,permission_reason=None)
+
+def _verify_record_with_expected(record,expected):
+    if expected is None:return None,None
+    if (record.get("record_type")=="rotation"
+        and record.get("signing_node_id")==record.get("node_id")):
+        expected_id=expected.get("key_id");expected_pub=bytes(expected.get("public") or b"").hex()
+        new_id=record.get("new_key_id");new_pub=record.get("new_public_key")
+        key_id=record.get("key_id");signing_pub=record.get("signing_public_key")
+        if key_id==expected_id and signing_pub==expected_pub and new_id==expected_id and new_pub==expected_pub:
+            return "rotation record not signed by old key",expected
+        if new_id==expected_id and new_pub==expected_pub and key_id!=expected_id:
+            try:old_material=public_material_from_hex(signing_pub,key_id)
+            except ValueError:return "malformed evidence signing public key",expected
+            if key_id!=record.get("old_key_id"):
+                return "rotation record signature key mismatch",expected
+            error=verify_record_signature(record,old_material)
+            if error:return error,expected
+            return None,old_material
+        if key_id==expected_id and signing_pub==expected_pub:
+            error=verify_record_signature(record,expected)
+            if error:return error,expected
+            return None,expected
+        error=verify_record_signature(record,expected)
+        if error:return error,expected
+        return "rotation record does not match trusted key",expected
+    error=verify_record_signature(record,expected)
+    if error:return error,expected
+    return None,expected
+
+def verify_record_chain(records,material):
+    expected=material
+    for record in reversed(records):
+        error,expected=_verify_record_with_expected(record,expected)
+        if error:return error
+    return None
 
 def clip(value,limit=400):
     text=value if isinstance(value,str) else str(value)
@@ -623,6 +672,32 @@ def _validate(bundle):
         reason=bundle.get("reason")
         if type(reason) is not str or not reason.strip() or len(reason)>1000:
             raise ValueError("malformed revocation reason")
+    if record_type=="rotation":
+        if sequence!=0:raise ValueError("malformed rotation record sequence")
+        node_id=bundle.get("node_id");signed_by=bundle.get("signed_by_node_id")
+        if type(node_id) is not str or not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}",node_id):
+            raise ValueError("malformed rotation node id")
+        if (type(signed_by) is not str or not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}",signed_by)
+            or signed_by!=node_id):
+            raise ValueError("malformed rotation signer node id")
+        old_key_id=bundle.get("old_key_id");new_key_id=bundle.get("new_key_id")
+        new_public_key=bundle.get("new_public_key")
+        if (type(old_key_id) is not str or not SHA_RE.fullmatch(old_key_id)
+            or type(new_key_id) is not str or not SHA_RE.fullmatch(new_key_id)
+            or type(new_public_key) is not str or not SHA_RE.fullmatch(new_public_key)):
+            raise ValueError("malformed rotation key id or public key")
+        if old_key_id==new_key_id:
+            raise ValueError("malformed rotation key change")
+        try:new_public_bytes=bytes.fromhex(new_public_key)
+        except ValueError as exc:raise ValueError("malformed rotation public key") from exc
+        if len(new_public_bytes)!=32 or hashlib.sha256(new_public_bytes).hexdigest()!=new_key_id:
+            raise ValueError("malformed rotation public key")
+        rotated_at=bundle.get("rotated_at")
+        if type(rotated_at) is not int or rotated_at<0:
+            raise ValueError("malformed rotation timestamp")
+        reason=bundle.get("reason")
+        if reason is not None and (type(reason) is not str or len(reason)>1000):
+            raise ValueError("malformed rotation reason")
     if record_type=="rollback":
         if sequence<1:raise ValueError("malformed rollback record sequence")
         prev_session_id=bundle.get("session_previous_record_id")
@@ -643,7 +718,7 @@ def _walk_chain(start,base_dir,key=None):
     current=start;chain=[];seen=set()
     while True:
         if key is not None:
-            sig_error=verify_record_signature(current,key)
+            sig_error,key=_verify_record_with_expected(current,key)
             if sig_error:return False,sig_error,chain
         record_id=_record_id(current)
         if record_id in seen:
@@ -774,7 +849,13 @@ def verify_bundle(path,key_path=None,require_signed=False,public_key_path=None):
                        signature_status="key_permissions" if key_error_status=="key_permissions" else "key_unreadable",
                        notice=key_error)
     if keyed:
-        sig_error=verify_record_signature(bundle,material)
+        if (bundle.get("record_type")=="rotation"
+            and bundle.get("signing_node_id")==bundle.get("node_id")
+            and bundle.get("new_key_id")==material.get("key_id")
+            and bundle.get("new_public_key")==bytes(material.get("public") or b"").hex()):
+            sig_error=None
+        else:
+            sig_error=verify_record_signature(bundle,material)
         if sig_error:
             return failure(sig_error,bundle_status="invalid",chain_status="invalid",
                            bundle=bundle,target=bundle,keyed=True,unkeyed=False,
@@ -803,11 +884,12 @@ def verify_bundle(path,key_path=None,require_signed=False,public_key_path=None):
         if not rec_ok:
             chain_ok=False;chain_error=rec_error;break
     if chain_ok:
-        if not session_records or session_records[0][1].get("record_type","session") not in ("session","revocation"):
+        if not session_records or session_records[0][1].get("record_type","session") not in ("session","revocation","rotation"):
             chain_ok=False;chain_error="rollback record missing earlier session link"
-        elif session_records[0][1].get("record_type","session")=="revocation":
+        elif session_records[0][1].get("record_type","session") in ("revocation","rotation"):
+            record_type=session_records[0][1].get("record_type","session")
             if len(session_records)!=1:
-                chain_ok=False;chain_error="malformed revocation record sequence"
+                chain_ok=False;chain_error="malformed "+record_type+" record sequence"
             elif session_records[0][1].get("session_sequence",0)!=0:
                 chain_ok=False;chain_error="malformed initial session record"
             else:
@@ -859,7 +941,8 @@ def verify_bundle(path,key_path=None,require_signed=False,public_key_path=None):
                 notice=None if keyed else UNKEYED_NOTICE,
                 signature_algorithm=(material.get("algorithm") if keyed and material is not None
                                      else bundle.get("signature_algorithm")),
-                key_id=(bundle.get("key_id") or (material.get("key_id") if keyed and material is not None else None)),
+                key_id=((material.get("key_id") if keyed and material is not None else None)
+                        or bundle.get("key_id")),
                 signatures_checked=len(checked_ids) if keyed else 0,
                 isolation=final_bundle.get("isolation","docker"),
                 isolation_notice=final_bundle.get("isolation_notice"),

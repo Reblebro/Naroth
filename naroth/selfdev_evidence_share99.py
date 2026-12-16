@@ -46,9 +46,11 @@ NODE_PUSH_FORMAT="seth-node-push-v1"
 NODE_EVENT_FORMAT="seth-node-event-v1"
 NODE_REFUSED_FORMAT="seth-node-refused-v1"
 NODE_REVOKE_FORMAT="seth-node-revoke-v1"
+NODE_ROTATE_FORMAT="seth-node-rotate-v1"
 NODE_KNOWN_KEYS_FORMAT="seth-node-known-keys-v1"
 NODE_REVOCATIONS_FORMAT="seth-node-revocations-v1"
 NODE_REVOCATION_RECORD_TYPE="revocation"
+NODE_ROTATION_RECORD_TYPE="rotation"
 NODE_NAME="node.json"
 NODE_CONFIG_NAME="config.json"
 NODE_JOIN_NAME="join.json"
@@ -853,9 +855,28 @@ def _validate_known_keys_data(data):
             or type(source) is not str or not 0<len(source)<=64
             or ("key_id" in entry and entry.get("key_id")!=key_id)):
             raise NodeError("invalid_node_state","malformed node known key entry")
-        keys[key_id]=dict(key_id=key_id,public_key=public_key,node_id=node_id,
-                          record_id=record_id,chain_index=chain_index,source=source,
-                          time=time_value,first_seen=first_seen)
+        normalized=dict(key_id=key_id,public_key=public_key,node_id=node_id,
+                        record_id=record_id,chain_index=chain_index,source=source,
+                        time=time_value,first_seen=first_seen)
+        rotated_to=entry.get("rotated_to")
+        if rotated_to is not None:
+            rotated_index=entry.get("rotated_at_chain_index");rotated_at=entry.get("rotated_at")
+            if (type(rotated_to) is not str or not KEY_ID_RE.fullmatch(rotated_to)
+                or rotated_to==key_id or type(rotated_index) is not int or rotated_index<0
+                or type(rotated_at) is not int or rotated_at<0):
+                raise NodeError("invalid_node_state","malformed known key rotation entry")
+            normalized["rotated_to"]=rotated_to
+            normalized["rotated_at_chain_index"]=rotated_index
+            normalized["rotated_at"]=rotated_at
+        predecessor=entry.get("predecessor_key_id")
+        if predecessor is not None:
+            valid_from=entry.get("valid_from_chain_index",chain_index)
+            if (type(predecessor) is not str or not KEY_ID_RE.fullmatch(predecessor)
+                or predecessor==key_id or type(valid_from) is not int or valid_from<0):
+                raise NodeError("invalid_node_state","malformed known key predecessor entry")
+            normalized["predecessor_key_id"]=predecessor
+            normalized["valid_from_chain_index"]=valid_from
+        keys[key_id]=normalized
     return keys
 
 def read_node_known_keys(state):
@@ -1079,6 +1100,83 @@ def _record_known_key(node,key_id,public_key,node_id,record_id,chain_index,sourc
     node["known_keys"]=known
     return True
 
+def _record_rotation_key(node,rotation,now=None):
+    if type(rotation) is not dict:
+        raise NodeError("invalid_bundle","rotation entry missing")
+    node_id=rotation.get("node_id");old_key_id=rotation.get("old_key_id")
+    new_key_id=rotation.get("new_key_id");new_public_key=rotation.get("new_public_key")
+    record_id=rotation.get("record_id");chain_index=rotation.get("chain_index")
+    rotated_at=rotation.get("rotated_at")
+    if (type(node_id) is not str or not NODE_ID_RE.fullmatch(node_id)
+        or type(old_key_id) is not str or not KEY_ID_RE.fullmatch(old_key_id)
+        or type(new_key_id) is not str or not KEY_ID_RE.fullmatch(new_key_id)
+        or type(new_public_key) is not str or not KEY_ID_RE.fullmatch(new_public_key)
+        or old_key_id==new_key_id
+        or type(record_id) is not str or not e.SESSION_RE.fullmatch(record_id)
+        or type(chain_index) is not int or chain_index<0
+        or type(rotated_at) is not int or rotated_at<0):
+        raise NodeError("invalid_bundle","invalid rotation key entry")
+    try:public_bytes=bytes.fromhex(new_public_key)
+    except ValueError as exc:
+        raise NodeError("invalid_bundle","invalid rotation public key") from exc
+    if len(public_bytes)!=32 or sha256_hex(public_bytes)!=new_key_id:
+        raise NodeError("conflicting_node_key","rotation public key does not match new key id")
+    stamp=int(now if now is not None else time.time())
+    known=dict(node.get("known_keys") or {})
+    old_entry=known.get(old_key_id)
+    if old_entry is None or old_entry.get("node_id")!=node_id:
+        raise NodeError("conflicting_node_key",
+                        "rotation old key id "+old_key_id+" is not known for node id "+node_id)
+    existing=known.get(new_key_id)
+    if existing is not None:
+        if (existing.get("node_id")!=node_id or existing.get("public_key")!=new_public_key
+            or existing.get("predecessor_key_id") not in (None,old_key_id)):
+            raise NodeError("conflicting_node_key",
+                            "key id "+new_key_id+" is already known with a different node identity")
+    if old_entry.get("rotated_to") not in (None,new_key_id):
+        raise NodeError("conflicting_node_key",
+                        "node id "+node_id+" is already rotated from "+old_key_id+
+                        " to "+str(old_entry.get("rotated_to")))
+    for kid,entry in known.items():
+        if kid in (old_key_id,new_key_id):continue
+        if entry.get("public_key")==new_public_key and entry.get("node_id")!=node_id:
+            raise NodeError("conflicting_node_key",
+                            "rotation public key is already known for node id "+
+                            str(entry.get("node_id")))
+        if entry.get("node_id")==node_id and not entry.get("rotated_to") and kid!=old_key_id:
+            raise NodeError("conflicting_node_key",
+                            "node id "+node_id+" already has active key id "+kid)
+    if existing is not None and old_entry.get("rotated_to")==new_key_id:
+        node["known_keys"]=known
+        return False
+    updated=dict(old_entry)
+    updated["rotated_to"]=new_key_id
+    updated["rotated_at_chain_index"]=chain_index
+    updated["rotated_at"]=rotated_at
+    known[old_key_id]=updated
+    if existing is None:
+        known[new_key_id]=dict(key_id=new_key_id,public_key=new_public_key,node_id=node_id,
+                               record_id=record_id,chain_index=chain_index,source="rotation",
+                               time=stamp,first_seen=stamp,predecessor_key_id=old_key_id,
+                               valid_from_chain_index=chain_index)
+    data=dict(format=NODE_KNOWN_KEYS_FORMAT,keys=known)
+    _write_node_file(node["state"]/NODE_KNOWN_KEYS_NAME,
+                     (canonical(data)+"\n").encode("utf-8"),0o600)
+    node["known_keys"]=known
+    return existing is None
+
+def _retired_key_ids(node,local_records=None):
+    retired=set()
+    for key_id,entry in (node.get("known_keys") or {}).items():
+        if entry.get("rotated_to"):
+            retired.add(key_id)
+    for record in (local_records or []):
+        if (record.get("record_type")==NODE_ROTATION_RECORD_TYPE
+            and record.get("signing_node_id")==record.get("node_id")
+            and type(record.get("old_key_id")) is str and KEY_ID_RE.fullmatch(record["old_key_id"])):
+            retired.add(record["old_key_id"])
+    return retired
+
 def _store_revocation_entry(node,entry,now=None):
     key_id=entry["revoked_key_id"]
     revocations=dict(node.get("revocations") or {})
@@ -1245,58 +1343,48 @@ def _local_chain(node):
         raise NodeError("local_chain_invalid","local evidence head mismatch")
     return records
 
-def _extract_records_from_verified_bundle(bundle_bytes,key_id,public_material):
+def _parse_bundle_records(bundle_bytes):
     if type(bundle_bytes) is not bytes or not bundle_bytes:
         raise NodeError("invalid_bundle","bundle empty")
     if len(bundle_bytes)>MAX_BUNDLE_BYTES:
         raise NodeError("invalid_bundle","bundle too large")
-    if type(public_material) is not dict or public_material.get("key_id")!=key_id:
-        raise NodeError("invalid_bundle","bundle verification key mismatch")
-    peer_public=public_material.get("public")
-    if type(peer_public) is not bytes or len(peer_public)!=32:
-        raise NodeError("invalid_bundle","bundle verification public key invalid")
-    peer_public_hex=peer_public.hex()
-    records=[];seen=set()
     try:
         with zipfile.ZipFile(io.BytesIO(bundle_bytes)) as archive:
             names=set(archive.namelist())
             if p.MANIFEST_NAME not in names:
                 raise ValueError("archive manifest missing")
-            raw=archive.read(p.MANIFEST_NAME)
-            if len(raw)>65536:
+            raw_manifest=archive.read(p.MANIFEST_NAME)
+            if len(raw_manifest)>65536:
                 raise ValueError("archive manifest too large")
-            manifest=json.loads(raw.decode("utf-8"))
-            if type(manifest) is not dict or manifest.get("format")!=p.FORMAT:
-                raise ValueError("unsupported archive format")
-            orders=manifest.get("record_order")
-            if type(orders) is not list or not 1<=len(orders)<=e.MAX_CHAIN:
-                raise ValueError("malformed archive record order")
+            try:manifest=p._parse_manifest(raw_manifest)
+            except p.ArchiveError as exc:raise ValueError(str(exc)) from exc
+            orders=manifest["record_order"]
+            expected_names={p.MANIFEST_NAME}|{row["file"] for row in orders}
+            extras=names-expected_names
+            if extras:
+                raise ValueError("unexpected archive entry "+sorted(extras)[0])
+            missing=expected_names-names
+            if missing:
+                raise ValueError("missing archive entry "+sorted(missing)[0])
+            records=[];seen=set()
             for index,row in enumerate(orders):
-                if type(row) is not dict:
-                    raise ValueError("malformed archive manifest record entry")
-                rid=row.get("record_id")
-                if type(rid) is not str or not e.SESSION_RE.fullmatch(rid) or rid in seen:
-                    raise ValueError("malformed or duplicate archive record id")
+                rid=row["record_id"]
+                if rid in seen:
+                    raise ValueError("duplicate archive record id")
                 seen.add(rid)
-                expected=p.RECORDS_DIR+"/"+rid+".json"
-                if row.get("file")!=expected or row.get("order")!=index or row.get("chain_index")!=index:
-                    raise ValueError("archive manifest record order or file mismatch")
-                raw=archive.read(expected)
+                raw=archive.read(row["file"])
                 if len(raw)>e.MAX_BUNDLE:
                     raise ValueError("archive record too large")
+                if sha256_hex(raw)!=row.get("sha256"):
+                    raise ValueError("archive record digest mismatch: "+rid)
                 record=json.loads(raw.decode("utf-8"))
                 if type(record) is not dict:
                     raise ValueError("malformed archive record")
                 e._validate(record)
                 if e._record_id(record)!=rid or record.get("bundle_sha256")!=row.get("bundle_sha256"):
                     raise ValueError("archive record identity mismatch")
-                if record.get("key_id")!=key_id:
-                    raise ValueError("record signature key id mismatch")
-                if record.get("signing_public_key")!=peer_public_hex:
-                    raise ValueError("record signing public key mismatch")
-                sig_error=e.verify_record_signature(record,public_material)
-                if sig_error:
-                    raise ValueError(sig_error)
+                if record.get("chain_index")!=index:
+                    raise ValueError("archive chain index mismatch")
                 if index==0:
                     if e._previous_id(record) is not None or e._previous_sha(record) is not None:
                         raise ValueError("broken chain link: first record has a previous pointer")
@@ -1312,15 +1400,39 @@ def _extract_records_from_verified_bundle(bundle_bytes,key_id,public_material):
         raise NodeError("invalid_bundle","bundle verification failed: "+str(exc)) from exc
     if not records:
         raise NodeError("invalid_bundle","bundle contains no records")
+    return records,manifest
+
+def _extract_records_from_verified_bundle(bundle_bytes,key_id,public_material):
+    if type(public_material) is not dict or public_material.get("key_id")!=key_id:
+        raise NodeError("invalid_bundle","bundle verification key mismatch")
+    peer_public=public_material.get("public")
+    if type(peer_public) is not bytes or len(peer_public)!=32:
+        raise NodeError("invalid_bundle","bundle verification public key invalid")
+    records,manifest=_parse_bundle_records(bundle_bytes)
+    expected=public_material
+    for record in reversed(records):
+        error,new_expected=e._verify_record_with_expected(record,expected)
+        if error:
+            if (record.get("record_type")==NODE_ROTATION_RECORD_TYPE
+                and record.get("signing_node_id")==record.get("node_id")):
+                raise NodeError("invalid_rotation_signature",
+                                "rotation record is not signed by the trusted old key")
+            expected_pub=bytes(expected.get("public") or b"").hex()
+            if (record.get("key_id")!=expected.get("key_id")
+                or record.get("signing_public_key")!=expected_pub):
+                raise NodeError("unproven_key_rotation",
+                                "record signing key changed without a rotation record")
+            raise NodeError("invalid_bundle","bundle verification failed: "+error)
+        expected=new_expected
     return records
 
 def _verify_and_extract_peer_bundle(bundle_bytes,peer_key_id,peer_public_path,peer_material):
+    records=_extract_records_from_verified_bundle(bundle_bytes,peer_key_id,peer_material)
     try:
         checked=verify_peer_bundle(bundle_bytes,peer_key_id,str(peer_public_path))
     except (ValueError,OSError,TypeError) as exc:
         raise NodeError("invalid_bundle","peer bundle verification failed: "+str(exc)) from exc
     imported=checked["imported"];verified=checked["verified"]
-    records=_extract_records_from_verified_bundle(bundle_bytes,peer_key_id,peer_material)
     head=records[-1]
     if (imported.get("head_record_id")!=e._record_id(head)
         or verified.get("record_id")!=e._record_id(head)
@@ -1330,71 +1442,63 @@ def _verify_and_extract_peer_bundle(bundle_bytes,peer_key_id,peer_public_path,pe
     return records,checked
 
 def _discover_bundle_signing_identity(bundle_bytes,expected_key_id):
-    if type(bundle_bytes) is not bytes or not bundle_bytes:
-        raise NodeError("invalid_bundle","bundle empty")
-    if len(bundle_bytes)>MAX_BUNDLE_BYTES:
-        raise NodeError("invalid_bundle","bundle too large")
-    try:
-        with zipfile.ZipFile(io.BytesIO(bundle_bytes)) as archive:
-            names=set(archive.namelist())
-            if p.MANIFEST_NAME not in names:
-                raise ValueError("archive manifest missing")
-            raw=archive.read(p.MANIFEST_NAME)
-            if len(raw)>65536:
-                raise ValueError("archive manifest too large")
-            manifest=json.loads(raw.decode("utf-8"))
-            if type(manifest) is not dict or manifest.get("format")!=p.FORMAT:
-                raise ValueError("unsupported archive format")
-            orders=manifest.get("record_order")
-            if type(orders) is not list or not 1<=len(orders)<=e.MAX_CHAIN:
-                raise ValueError("malformed archive record order")
-            records=[]
-            for index,row in enumerate(orders):
-                if type(row) is not dict:
-                    raise ValueError("malformed archive manifest record entry")
-                rid=row.get("record_id")
-                if type(rid) is not str or not e.SESSION_RE.fullmatch(rid):
-                    raise ValueError("malformed archive record id")
-                expected=p.RECORDS_DIR+"/"+rid+".json"
-                if row.get("file")!=expected or row.get("order")!=index or row.get("chain_index")!=index:
-                    raise ValueError("archive manifest record order or file mismatch")
-                raw=archive.read(expected)
-                if len(raw)>e.MAX_BUNDLE:
-                    raise ValueError("archive record too large")
-                record=json.loads(raw.decode("utf-8"))
-                if type(record) is not dict:
-                    raise ValueError("malformed archive record")
-                records.append(record)
-            if not records:
-                raise ValueError("bundle contains no records")
-            identities=[]
-            for record in records:
-                key_id=record.get("key_id");public_key=record.get("signing_public_key")
-                node_id=record.get("signing_node_id")
-                if type(key_id) is not str or not KEY_ID_RE.fullmatch(key_id) or key_id!=expected_key_id:
-                    raise ValueError("record key id does not match peer key id")
-                if type(public_key) is not str or not KEY_ID_RE.fullmatch(public_key):
-                    raise ValueError("record signing public key missing")
-                try:public_bytes=bytes.fromhex(public_key)
-                except ValueError as exc:
-                    raise ValueError("record signing public key malformed") from exc
-                if len(public_bytes)!=32 or sha256_hex(public_bytes)!=key_id:
-                    raise ValueError("record signing public key does not match key id")
-                if type(node_id) is not str or not NODE_ID_RE.fullmatch(node_id):
-                    raise ValueError("record signing node id malformed")
-                identities.append((node_id,public_key,public_bytes))
-            if len(set(identities))!=1:
-                raise NodeError("conflicting_node_key",
-                                "bundle records name conflicting signing node keys")
-            node_id,public_key,public_bytes=identities[0]
-            head=records[-1]
-            return dict(key_id=expected_key_id,public_key=public_key,
-                        public_key_bytes=public_bytes,node_id=node_id,
-                        record_id=e._record_id(head),chain_index=head.get("chain_index"))
-    except NodeError:
-        raise
-    except (OSError,ValueError,UnicodeDecodeError,KeyError,zipfile.BadZipFile,zlib.error,RuntimeError) as exc:
-        raise NodeError("invalid_bundle","cannot read signing key from bundle: "+str(exc)) from exc
+    records,_manifest=_parse_bundle_records(bundle_bytes)
+    identities=set();public_candidates=set()
+    for record in records:
+        key_id=record.get("key_id");public_key=record.get("signing_public_key")
+        node_id=record.get("signing_node_id")
+        if type(key_id) is not str or not KEY_ID_RE.fullmatch(key_id):
+            raise NodeError("invalid_bundle","record signing key id malformed")
+        if type(public_key) is not str or not KEY_ID_RE.fullmatch(public_key):
+            raise NodeError("invalid_bundle","record signing public key missing")
+        try:public_bytes=bytes.fromhex(public_key)
+        except ValueError as exc:
+            raise NodeError("invalid_bundle","record signing public key malformed") from exc
+        if len(public_bytes)!=32 or sha256_hex(public_bytes)!=key_id:
+            raise NodeError("invalid_bundle","record signing public key does not match key id")
+        if type(node_id) is not str or not NODE_ID_RE.fullmatch(node_id):
+            raise NodeError("invalid_bundle","record signing node id malformed")
+        identities.add(node_id)
+        if key_id==expected_key_id:
+            public_candidates.add(public_key)
+        if (record.get("record_type")==NODE_ROTATION_RECORD_TYPE
+            and record.get("signing_node_id")==record.get("node_id")
+            and record.get("new_key_id")==expected_key_id):
+            new_public=record.get("new_public_key")
+            try:new_bytes=bytes.fromhex(new_public)
+            except (TypeError,ValueError):new_bytes=b""
+            if len(new_bytes)!=32 or sha256_hex(new_bytes)!=expected_key_id:
+                raise NodeError("invalid_bundle","rotation new public key malformed")
+            public_candidates.add(new_public)
+    if len(identities)!=1:
+        raise NodeError("conflicting_node_key",
+                        "bundle records name conflicting signing node ids")
+    if len(public_candidates)!=1:
+        raise NodeError("invalid_bundle","cannot determine signing public key from bundle")
+    public_hex=next(iter(public_candidates))
+    try:material=e.public_material_from_hex(public_hex,expected_key_id)
+    except ValueError as exc:
+        raise NodeError("invalid_bundle",str(exc)) from exc
+    expected=material
+    for record in reversed(records):
+        error,new_expected=e._verify_record_with_expected(record,expected)
+        if error:
+            if (record.get("record_type")==NODE_ROTATION_RECORD_TYPE
+                and record.get("signing_node_id")==record.get("node_id")):
+                raise NodeError("invalid_rotation_signature",
+                                "rotation record is not signed by the trusted old key")
+            expected_pub=bytes(expected.get("public") or b"").hex()
+            if (record.get("key_id")!=expected.get("key_id")
+                or record.get("signing_public_key")!=expected_pub):
+                raise NodeError("unproven_key_rotation",
+                                "record signing key changed without a rotation record")
+            raise NodeError("invalid_bundle","bundle verification failed: "+error)
+        expected=new_expected
+    node_id=next(iter(identities))
+    head=records[-1]
+    return dict(key_id=expected_key_id,public_key=public_hex,
+                public_key_bytes=bytes.fromhex(public_hex),node_id=node_id,
+                record_id=e._record_id(head),chain_index=head.get("chain_index"))
 
 def _verify_discovered_peer_bundle(bundle_bytes,peer_key_id,candidate):
     public=bytes(candidate["public_key_bytes"])
@@ -1411,35 +1515,152 @@ def _verify_discovered_peer_bundle(bundle_bytes,peer_key_id,candidate):
         records,checked=_verify_and_extract_peer_bundle(bundle_bytes,peer_key_id,pub_path,material)
     return records,checked,material
 
-def _peer_identity_from_verified_chain(node,records,peer_key_id,peer_public_hex):
+def _peer_identity_from_verified_chain(node,records,peer_key_id,peer_public_hex,
+                                       local_chain_revocations=None):
+    if not records:
+        raise NodeError("invalid_bundle","bundle contains no records")
     identities=set()
     for record in records:
-        public_key=record.get("signing_public_key");node_id=record.get("signing_node_id")
-        if (record.get("key_id")!=peer_key_id or public_key!=peer_public_hex
-            or type(node_id) is not str or not NODE_ID_RE.fullmatch(node_id)):
-            raise NodeError("invalid_bundle","verified record signing identity mismatch")
-        identities.add((node_id,public_key))
+        node_id=record.get("signing_node_id")
+        if type(node_id) is not str or not NODE_ID_RE.fullmatch(node_id):
+            raise NodeError("invalid_bundle","verified record signing node id malformed")
+        identities.add(node_id)
     if len(identities)!=1:
         raise NodeError("conflicting_node_key",
-                        "verified chain names multiple signing node ids for one key")
-    node_id,public_key=next(iter(identities))
-    local_public=bytes(node["public_material"]["public"]).hex()
-    if node_id==node["node_id"] and (peer_key_id!=node["key_id"] or public_key!=local_public):
+                        "bundle records name conflicting signing node ids")
+    node_id=next(iter(identities))
+    known=node.get("known_keys") or {}
+    node_known={kid:entry for kid,entry in known.items() if entry.get("node_id")==node_id}
+    local_revoked=set(node.get("revocations") or {}) | set((local_chain_revocations or {}).keys())
+    if node_known:
+        roots=[entry for entry in node_known.values()
+               if not entry.get("predecessor_key_id") or entry["predecessor_key_id"] not in node_known]
+        if len(roots)!=1:
+            raise NodeError("conflicting_node_key",
+                            "node id "+node_id+" has no single trusted key root")
+        root=roots[0];expected_id=root["key_id"];expected_pub=root["public_key"]
+    else:
+        first=records[0]
+        if (first.get("record_type")==NODE_ROTATION_RECORD_TYPE
+            and first.get("signing_node_id")==first.get("node_id")):
+            expected_id=first.get("old_key_id");expected_pub=first.get("signing_public_key")
+            if first.get("key_id")!=expected_id:
+                raise NodeError("invalid_rotation_signature",
+                                "rotation record is not signed by the trusted old key")
+        else:
+            expected_id=first.get("key_id");expected_pub=first.get("signing_public_key")
+    try:expected_mat=e.public_material_from_hex(expected_pub,expected_id)
+    except ValueError as exc:
+        raise NodeError("invalid_bundle","record signing identity malformed") from exc
+    root_key_id=expected_id;root_public_key=expected_pub
+    retired=set()
+    for kid,entry in node_known.items():
+        if entry.get("rotated_to"):retired.add(kid)
+    rotations=[];chain_revoked=set()
+    local_node_id=node["node_id"];local_key_id=node["key_id"]
+    local_pub=bytes(node["public_material"]["public"]).hex()
+    for index,record in enumerate(records):
+        rtype=record.get("record_type","session")
+        genuine=(rtype==NODE_ROTATION_RECORD_TYPE
+                 and record.get("signing_node_id")==record.get("node_id"))
+        if genuine:
+            if record.get("node_id")!=node_id or record.get("signed_by_node_id")!=node_id:
+                raise NodeError("conflicting_node_key",
+                                "rotation record names a different node id")
+            if (record.get("old_key_id")!=expected_id or record.get("key_id")!=expected_id
+                or record.get("signing_public_key")!=expected_pub):
+                raise NodeError("invalid_rotation_signature",
+                                "rotation record is not signed by the trusted old key for node id "+node_id)
+            sig_error=e.verify_record_signature(record,expected_mat)
+            if sig_error:
+                raise NodeError("invalid_rotation_signature",
+                                "rotation record is not signed by the trusted old key for node id "+node_id)
+            node_key_ids=set(node_known)|{expected_id}
+            if any(k in local_revoked or k in chain_revoked for k in node_key_ids):
+                raise NodeError("revoked_key",
+                                "rotation record arrives after a revocation for node id "+node_id)
+            new_id=record["new_key_id"];new_pub=record["new_public_key"]
+            if new_id in local_revoked or new_id in chain_revoked:
+                raise NodeError("revoked_key","rotation new key is revoked")
+            if node_id!=local_node_id and (new_id==local_key_id or new_pub==local_pub):
+                raise NodeError("conflicting_node_key",
+                                "public key is already known for node id "+local_node_id)
+            for kid,entry in known.items():
+                if kid==new_id and (entry.get("node_id")!=node_id
+                                    or entry.get("public_key")!=new_pub):
+                    raise NodeError("conflicting_node_key",
+                                    "key id "+new_id+" is already known for node id "+
+                                    str(entry.get("node_id")))
+                if entry.get("public_key")==new_pub and entry.get("node_id")!=node_id:
+                    raise NodeError("conflicting_node_key",
+                                    "public key is already known for node id "+
+                                    str(entry.get("node_id")))
+                if (entry.get("node_id")==node_id and kid==expected_id
+                    and entry.get("rotated_to") not in (None,new_id)):
+                    raise NodeError("conflicting_node_key",
+                                    "node id "+node_id+" is already rotated from "+expected_id+
+                                    " to "+str(entry.get("rotated_to")))
+                if (entry.get("node_id")==node_id and kid==new_id
+                    and entry.get("predecessor_key_id") not in (None,expected_id)):
+                    raise NodeError("conflicting_node_key",
+                                    "node id "+node_id+" new key predecessor does not match")
+                if (entry.get("node_id")==node_id and kid==new_id
+                    and entry.get("public_key")!=new_pub):
+                    raise NodeError("conflicting_node_key",
+                                    "key id "+new_id+" is already known with a different public key")
+            rotations.append(dict(record_id=e._record_id(record),
+                                  bundle_sha256=record["bundle_sha256"],
+                                  chain_index=record["chain_index"],node_id=node_id,
+                                  old_key_id=expected_id,new_key_id=new_id,
+                                  new_public_key=new_pub,rotated_at=record["rotated_at"],
+                                  reason=record.get("reason"),
+                                  signed_by_node_id=node_id,
+                                  signed_by_key_id=expected_id,
+                                  signing_public_key=expected_pub))
+            retired.add(expected_id)
+            expected_id=new_id;expected_pub=new_pub
+            try:expected_mat=e.public_material_from_hex(new_pub,new_id)
+            except ValueError as exc:
+                raise NodeError("invalid_bundle","rotation new public key invalid") from exc
+            continue
+        if record.get("key_id")!=expected_id or record.get("signing_public_key")!=expected_pub:
+            if record.get("key_id") in retired:
+                raise NodeError("rotated_key",
+                                "record at chain index "+str(record.get("chain_index"))+
+                                " is signed by rotated key "+str(record.get("key_id")))
+            if index==0 and node_known:
+                raise NodeError("conflicting_node_key",
+                                "node id "+node_id+" is already known with key id "+expected_id+
+                                " not "+str(record.get("key_id")))
+            raise NodeError("unproven_key_rotation",
+                            "record at chain index "+str(record.get("chain_index"))+
+                            " changes signing key without a rotation record")
+        sig_error=e.verify_record_signature(record,expected_mat)
+        if sig_error:
+            raise NodeError("invalid_bundle","bundle verification failed: "+sig_error)
+        if rtype==NODE_REVOCATION_RECORD_TYPE:
+            chain_revoked.add(record.get("revoked_key_id"))
+    if expected_id!=peer_key_id:
+        if peer_key_id in retired or (peer_key_id in node_known and node_known[peer_key_id].get("rotated_to")):
+            raise NodeError("rotated_key","bundle is signed by rotated key id "+peer_key_id)
+        raise NodeError("unproven_key_rotation",
+                        "bundle publisher key does not match the chain rotation result")
+    if peer_public_hex is not None and peer_public_hex!=expected_pub:
+        raise NodeError("invalid_bundle",
+                        "peer public key does not match the verified chain signer")
+    if node_id==local_node_id and (expected_id!=local_key_id or expected_pub!=local_pub):
         raise NodeError("conflicting_node_key",
                         "node id "+node_id+" is the local node with a different public key")
-    for existing in (node.get("known_keys") or {}).values():
-        if existing.get("node_id")==node_id and (existing.get("key_id")!=peer_key_id
-                                                or existing.get("public_key")!=public_key):
-            raise NodeError("conflicting_node_key",
-                            "node id "+node_id+" is already known with key id "+
-                            existing.get("key_id","unknown")+" not "+peer_key_id)
-        if existing.get("public_key")==public_key and existing.get("node_id")!=node_id:
-            raise NodeError("conflicting_node_key",
-                            "public key is already known for node id "+
-                            existing.get("node_id","unknown"))
     head=records[-1]
-    return dict(key_id=peer_key_id,public_key=public_key,node_id=node_id,
-                record_id=e._record_id(head),chain_index=head["chain_index"])
+    identity=dict(key_id=peer_key_id,public_key=expected_pub,node_id=node_id,
+                  record_id=e._record_id(head),chain_index=head["chain_index"])
+    context=dict(rotations=rotations,
+                 root=(dict(key_id=root_key_id,public_key=root_public_key,node_id=node_id,
+                            record_id=e._record_id(records[0]),
+                            chain_index=records[0]["chain_index"])
+                       if not node_known else None),
+                 known_node_keys=set(node_known)|{peer_key_id})
+    return identity,context
 
 def _plan_pull_extension(local_records,peer_records):
     if not peer_records:
@@ -1660,6 +1881,120 @@ def node_revoke(state,revoked_key_id,reason=None,now=None):
                 previous_record_id=record.get("previous_record_id"),record=record,
                 revocation=entry,event=event)
 
+def node_rotate(state,reason=None,now=None):
+    stamp=int(now if now is not None else time.time())
+    node=_load_node_state(state)
+    if reason is None:
+        reason="rotated by owner"
+    if type(reason) is not str or not reason.strip() or len(reason)>500:
+        raise _node_refusal(node,"rotate","invalid_reason",
+                            "rotation reason must be 1-500 non-blank characters",now=now)
+    try:
+        local_records=_local_chain(node)
+    except NodeError as exc:
+        raise _node_refusal(node,"rotate","local_chain_invalid",exc.detail,now=now) from exc
+    chain_revocations=_revocations_in_records(local_records)
+    if node["key_id"] in node["revocations"] or node["key_id"] in chain_revocations:
+        raise _node_refusal(node,"rotate","revoked_key","local node key is revoked",
+                            now=now,revoked_key_id=node["key_id"],
+                            evidence=dict(operation="rotate",local_key_id=node["key_id"]))
+    old_key_id=node["key_id"]
+    old_public_hex=bytes(node["public_material"]["public"]).hex()
+    new_seed=secrets.token_bytes(32)
+    new_public=ed25519.public_from_seed(new_seed)
+    new_key_id=sha256_hex(new_public)
+    new_public_hex=new_public.hex()
+    if new_key_id==old_key_id:
+        raise _node_refusal(node,"rotate","invalid_rotation","new key must differ from old key",now=now)
+    for kid,entry in (node.get("known_keys") or {}).items():
+        if (kid==new_key_id or entry.get("public_key")==new_public_hex) and entry.get("node_id")!=node["node_id"]:
+            raise _node_refusal(node,"rotate","conflicting_node_key",
+                                "new key is already known for another node",now=now,
+                                evidence=dict(operation="rotate",new_key_id=new_key_id,
+                                              existing_node_id=entry.get("node_id")))
+    previous=local_records[-1] if local_records else None
+    record_id=secrets.token_hex(16)
+    base_commit=(previous.get("base_commit") if isinstance(previous,dict)
+                 and isinstance(previous.get("base_commit"),str)
+                 and e.OID_RE.fullmatch(previous.get("base_commit")) else "0"*40)
+    body=dict(format=e.FORMAT,record_id=record_id,record_type=NODE_ROTATION_RECORD_TYPE,
+              session_id=record_id,session_sequence=0,
+              chain_index=previous["chain_index"]+1 if previous else 0,
+              created_at=stamp,base_commit=base_commit,candidate_commit=None,
+              status="rotation",test_commands=[],test_results=[],
+              review_verdict="rotation",review_reason=reason,receipt_digest=None,
+              rollback_result=dict(status="not_run",performed=False,rollback_commit=None),
+              isolation="docker",production_activated=False,
+              previous_session_id=previous["session_id"] if previous else None,
+              previous_bundle_sha256=previous["bundle_sha256"] if previous else None,
+              previous_record_id=e._record_id(previous) if previous else None,
+              previous_record_sha256=previous["bundle_sha256"] if previous else None,
+              session_previous_record_id=None,session_previous_record_sha256=None,
+              node_id=node["node_id"],signed_by_node_id=node["node_id"],
+              old_key_id=old_key_id,new_key_id=new_key_id,new_public_key=new_public_hex,
+              rotated_at=stamp,reason=reason)
+    body["bundle_sha256"]=e.bundle_sha256(body)
+    try:
+        landed,new_head=_land_peer_records(node,[body],now=stamp)
+    except (NodeError,OSError,ValueError) as exc:
+        detail=exc.detail if isinstance(exc,NodeError) else str(exc)
+        raise _node_refusal(node,"rotate","local_chain_invalid",detail,now=now) from exc
+    record=landed[0]
+    rotation=dict(record_id=e._record_id(record),bundle_sha256=record["bundle_sha256"],
+                  chain_index=record["chain_index"],node_id=record["node_id"],
+                  old_key_id=old_key_id,new_key_id=new_key_id,
+                  new_public_key=new_public_hex,rotated_at=record["rotated_at"],
+                  signed_by_node_id=record.get("signed_by_node_id"),
+                  signing_node_id=record.get("signing_node_id"),
+                  signed_by_key_id=record.get("key_id"),reason=record.get("reason"))
+    backups={}
+    for path in (node["private_key"],node["public_key"],node["state"]/NODE_NAME,
+                 node["state"]/NODE_JOIN_NAME):
+        backups[path]=path.read_bytes()
+    target=node["evidence_dir"]/(record_id+".json")
+    head_path=node["evidence_dir"]/e.HEAD_NAME
+    head_before=head_path.read_bytes() if head_path.exists() else None
+    try:
+        new_node=dict(node["node"]);new_node["key_id"]=new_key_id
+        new_join=dict(node["join"]);new_join["key_id"]=new_key_id
+        _write_node_file(node["private_key"],ed25519.encode_private(new_seed),0o600)
+        _write_node_file(node["public_key"],ed25519.encode_public(new_public),0o600)
+        _write_node_file(node["state"]/NODE_NAME,
+                         (canonical(new_node)+"\n").encode("utf-8"),0o600)
+        _write_node_file(node["state"]/NODE_JOIN_NAME,
+                         (canonical(new_join)+"\n").encode("utf-8"),0o600)
+    except Exception:
+        for path,raw in backups.items():
+            try:_write_node_file(path,raw,0o600)
+            except OSError:pass
+        if head_before is not None:
+            try:_write_node_file(head_path,head_before,0o600)
+            except OSError:pass
+        try:target.unlink(missing_ok=True)
+        except OSError:pass
+        raise
+    event=_record_node_event(node["state"],"rotate","accepted","accepted",node=node,
+                             bundle_sha256=record["bundle_sha256"],
+                             chain_index=record["chain_index"],
+                             head_record_id=e._record_id(record),
+                             detail="rotated node key from "+old_key_id+" to "+new_key_id,
+                             evidence=dict(operation="rotate",rotation=rotation,
+                                           record=rotation,new_head=new_head,
+                                           local_chain_before=_chain_summary(local_records)),
+                             now=stamp)
+    return dict(format=NODE_ROTATE_FORMAT,ok=True,status="rotated",code="accepted",
+                state=str(node["state"].resolve()),node_id=node["node_id"],
+                chain_id=node["chain_id"],old_key_id=old_key_id,
+                old_public_key=old_public_hex,new_key_id=new_key_id,
+                new_public_key=new_public_hex,rotated_at=record["rotated_at"],
+                reason=record.get("reason"),node_key_changed=True,
+                signed_by_node_id=record.get("signed_by_node_id"),
+                signed_by_key_id=record.get("key_id"),key_id=new_key_id,
+                record_id=e._record_id(record),bundle_sha256=record["bundle_sha256"],
+                chain_index=record["chain_index"],chain_length=len(local_records)+len(landed),
+                previous_record_id=record.get("previous_record_id"),
+                rotation=rotation,record=record,event=event)
+
 def node_pull(state,peer_url,peer_public_key=None,peer_key_id=None,version=None,pin_file=None,
               timeout=10.0,now=None):
     stamp=int(now if now is not None else time.time())
@@ -1693,6 +2028,7 @@ def node_pull(state,peer_url,peer_public_key=None,peer_key_id=None,version=None,
                             peer_url=peer_url,peer_key_id=peer_key_id) from exc
     local_summary=_chain_summary(local_records)
     local_chain_revocations=_revocations_in_records(local_records)
+    retired_keys=_retired_key_ids(node,local_records)
     if node["key_id"] in node["revocations"] or node["key_id"] in local_chain_revocations:
         raise _node_refusal(node,"pull","revoked_key","local node key is revoked",now=now,
                             peer_url=peer_url,peer_key_id=peer_key_id,
@@ -1724,7 +2060,12 @@ def node_pull(state,peer_url,peer_public_key=None,peer_key_id=None,version=None,
                                 evidence=dict(operation="pull",local=local_summary))
         candidates=sorted({item.get("key_id") for item in entries
                            if isinstance(item,dict) and type(item.get("key_id")) is str
-                           and KEY_ID_RE.fullmatch(item["key_id"]) and item["key_id"]!=node["key_id"]})
+                           and KEY_ID_RE.fullmatch(item["key_id"]) and item["key_id"]!=node["key_id"]
+                           and item["key_id"] not in retired_keys})
+        if len(candidates)>1:
+            unknown=[key_id for key_id in candidates if key_id not in node.get("known_keys",{})]
+            if len(unknown)==1:
+                candidates=unknown
         if len(candidates)!=1:
             raise _node_refusal(node,"pull","peer_key_required",
                                 "cannot determine one peer key id from the peer list; pass --peer-key-id or --peer-public-key",
@@ -1741,6 +2082,16 @@ def node_pull(state,peer_url,peer_public_key=None,peer_key_id=None,version=None,
                             revoked_key_id=peer_key_id,
                             evidence=dict(operation="pull",local=local_summary,
                                           blocked_key_id=peer_key_id))
+    if peer_key_id in retired_keys:
+        entry=node["known_keys"].get(peer_key_id) or {}
+        raise _node_refusal(node,"pull","rotated_key",
+                            "peer key has been rotated to "+str(entry.get("rotated_to")),
+                            now=now,peer_url=peer_url,peer_key_id=peer_key_id,
+                            chain_index=local_summary["chain_index"],
+                            head_record_id=local_summary["head_record_id"],
+                            evidence=dict(operation="pull",local=local_summary,
+                                          rotated_key_id=peer_key_id,
+                                          rotated_to=entry.get("rotated_to")))
     try:
         fetched=fetch_bundle_record(peer_url,node["private_key"],peer_key_id,timeout=timeout,
                                     pin_file=pin_file,version=version)
@@ -1769,7 +2120,20 @@ def node_pull(state,peer_url,peer_public_key=None,peer_key_id=None,version=None,
                             evidence=dict(operation="pull",local=local_summary,peer_version=peer_version,
                                           peer_bundle_sha256=actual_digest,header_bundle_sha256=fetched.get("bundle_sha256")))
     peer_discovered=False
+    try:
+        parsed_records,_manifest=_parse_bundle_records(bundle_bytes)
+    except NodeError as exc:
+        evidence=dict(operation="pull",local=local_summary,peer_version=peer_version,
+                      peer_bundle_sha256=actual_digest,verified=False)
+        if peer_material is None:evidence["discovered_key_not_added"]=True
+        raise _node_refusal(node,"pull",exc.reason,exc.detail,now=now,peer_url=peer_url,
+                            peer_key_id=peer_key_id,bundle_sha256=actual_digest,
+                            chain_index=local_summary["chain_index"],
+                            head_record_id=local_summary["head_record_id"],
+                            evidence=evidence) from exc
+    candidate=None
     if peer_material is None:
+        peer_discovered=True
         try:
             candidate=_discover_bundle_signing_identity(bundle_bytes,peer_key_id)
         except NodeError as exc:
@@ -1781,47 +2145,44 @@ def node_pull(state,peer_url,peer_public_key=None,peer_key_id=None,version=None,
                                               peer_version=peer_version,
                                               peer_bundle_sha256=actual_digest,verified=False,
                                               discovered_key_not_added=True)) from exc
-        try:
-            records,checked,peer_material=_verify_discovered_peer_bundle(bundle_bytes,peer_key_id,candidate)
-        except NodeError as exc:
-            raise _node_refusal(node,"pull","invalid_bundle",exc.detail,now=now,peer_url=peer_url,
-                                peer_key_id=peer_key_id,bundle_sha256=actual_digest,
-                                chain_index=local_summary["chain_index"],
-                                head_record_id=local_summary["head_record_id"],
-                                evidence=dict(operation="pull",local=local_summary,
-                                              peer_version=peer_version,
-                                              peer_bundle_sha256=actual_digest,verified=False,
-                                              discovered_key_not_added=True,
-                                              discovered_node_id=candidate["node_id"],
-                                              discovered_key_id=candidate["key_id"])) from exc
-        peer_discovered=True
+        peer_public_hex=candidate["public_key"]
     else:
-        try:
-            records,checked=_verify_and_extract_peer_bundle(bundle_bytes,peer_key_id,peer_public_path,peer_material)
-        except NodeError as exc:
-            raise _node_refusal(node,"pull","invalid_bundle",exc.detail,now=now,peer_url=peer_url,
-                                peer_key_id=peer_key_id,bundle_sha256=actual_digest,
-                                chain_index=local_summary["chain_index"],
-                                head_record_id=local_summary["head_record_id"],
-                                evidence=dict(operation="pull",local=local_summary,peer_version=peer_version,
-                                              peer_bundle_sha256=actual_digest,verified=False)) from exc
-    verified=checked["verified"]
-    peer_summary=_chain_summary(records)
-    peer_public_hex=bytes(peer_material["public"]).hex()
+        peer_public_hex=bytes(peer_material["public"]).hex()
+    peer_summary=_chain_summary(parsed_records)
     try:
-        peer_identity=_peer_identity_from_verified_chain(node,records,peer_key_id,peer_public_hex)
+        peer_identity,rotation_context=_peer_identity_from_verified_chain(
+            node,parsed_records,peer_key_id,peer_public_hex,
+            local_chain_revocations=local_chain_revocations)
     except NodeError as exc:
-        proposed_node_id=records[-1].get("signing_node_id") if records else None
+        proposed_node_id=parsed_records[-1].get("signing_node_id") if parsed_records else None
+        evidence=dict(operation="pull",local=local_summary,peer=peer_summary,
+                      peer_version=peer_version,peer_bundle_sha256=actual_digest,
+                      verified=True,known_keys=node["known_keys"],
+                      proposed_key_id=peer_key_id,
+                      proposed_public_key=peer_public_hex,
+                      proposed_node_id=proposed_node_id)
+        if peer_material is None:evidence["discovered_key_not_added"]=True
         raise _node_refusal(node,"pull",exc.reason,exc.detail,now=now,peer_url=peer_url,
                             peer_key_id=peer_key_id,bundle_sha256=actual_digest,
                             chain_index=local_summary["chain_index"],
                             head_record_id=local_summary["head_record_id"],
-                            evidence=dict(operation="pull",local=local_summary,peer=peer_summary,
-                                          peer_version=peer_version,peer_bundle_sha256=actual_digest,
-                                          verified=True,known_keys=node["known_keys"],
-                                          proposed_key_id=peer_key_id,
-                                          proposed_public_key=peer_public_hex,
-                                          proposed_node_id=proposed_node_id)) from exc
+                            evidence=evidence) from exc
+    try:
+        if peer_material is None:
+            records,checked,peer_material=_verify_discovered_peer_bundle(bundle_bytes,peer_key_id,candidate)
+        else:
+            records,checked=_verify_and_extract_peer_bundle(bundle_bytes,peer_key_id,peer_public_path,peer_material)
+    except NodeError as exc:
+        evidence=dict(operation="pull",local=local_summary,peer_version=peer_version,
+                      peer_bundle_sha256=actual_digest,verified=False)
+        if peer_material is None:evidence["discovered_key_not_added"]=True
+        raise _node_refusal(node,"pull",exc.reason,exc.detail,now=now,peer_url=peer_url,
+                            peer_key_id=peer_key_id,bundle_sha256=actual_digest,
+                            chain_index=local_summary["chain_index"],
+                            head_record_id=local_summary["head_record_id"],
+                            evidence=evidence) from exc
+    verified=checked["verified"]
+    peer_summary=_chain_summary(records)
     peer_revocations=_revocations_in_records(records)
     if peer_key_id in peer_revocations or node["key_id"] in peer_revocations:
         blocked_key=peer_key_id if peer_key_id in peer_revocations else node["key_id"]
@@ -1859,9 +2220,24 @@ def node_pull(state,peer_url,peer_public_key=None,peer_key_id=None,version=None,
                                           peer_version=peer_version,peer_bundle_sha256=actual_digest)) from exc
     landed_ids=[e._record_id(record) for record in landed]
     revocations_applied=_apply_revocations_from_records(node,landed,now=stamp)
-    known_key_added=_record_known_key(node,peer_identity["key_id"],peer_identity["public_key"],
-                                      peer_identity["node_id"],peer_identity["record_id"],
-                                      peer_identity["chain_index"],source="pull",now=stamp)
+    rotations=rotation_context["rotations"]
+    key_rotations=[];key_rotated=False
+    if rotations:
+        added_any=False
+        root=rotation_context.get("root")
+        if root is not None and root["key_id"] not in node["known_keys"]:
+            if _record_known_key(node,root["key_id"],root["public_key"],root["node_id"],
+                                 root["record_id"],root["chain_index"],source="pull",now=stamp):
+                added_any=True
+        for rotation in rotations:
+            added=_record_rotation_key(node,rotation,now=stamp)
+            if added:added_any=True
+            key_rotations.append(dict(rotation,known_key_added=added))
+        known_key_added=added_any;key_rotated=added_any
+    else:
+        known_key_added=_record_known_key(node,peer_identity["key_id"],peer_identity["public_key"],
+                                          peer_identity["node_id"],peer_identity["record_id"],
+                                          peer_identity["chain_index"],source="pull",now=stamp)
     known_key_entry=node["known_keys"][peer_identity["key_id"]]
     event=_record_node_event(node["state"],"pull","accepted","accepted",node=node,
                              peer_url=peer_url,peer_key_id=peer_key_id,bundle_sha256=actual_digest,
@@ -1875,6 +2251,8 @@ def node_pull(state,peer_url,peer_public_key=None,peer_key_id=None,version=None,
                                            peer_discovered=peer_discovered,
                                            known_key=known_key_entry,
                                            known_key_added=known_key_added,
+                                           key_rotated=key_rotated,
+                                           rotations=key_rotations,
                                            revocations_applied=revocations_applied,
                                            local_key_id=node["key_id"],new_head=new_head),now=stamp)
     return dict(format=NODE_PULL_FORMAT,ok=True,status="accepted",code="accepted",
@@ -1892,6 +2270,7 @@ def node_pull(state,peer_url,peer_public_key=None,peer_key_id=None,version=None,
                 local_signature_algorithm=patch.SIGNATURE_ALGORITHM_ED25519,
                 local_key_id=node["key_id"],re_attested=True,peer_discovered=peer_discovered,
                 known_key=known_key_entry,known_key_added=known_key_added,
+                key_rotated=key_rotated,rotations=key_rotations,
                 revocations_applied=revocations_applied,event=event)
 
 def node_push(state,peer_url,bundle_path=None,pin_file=None,timeout=10.0,now=None):
@@ -2860,6 +3239,7 @@ def _handler_class():
                     if pin_header!="matched":
                         raise _Refused(400,"malformed_tls_pin")
                     signing_tls_pin=pin_header
+                share._refresh_allowed_keys()
                 public=share.allowed_keys.get(key_id)
                 if public is None:
                     raise _Refused(403,"unknown_public_key")
@@ -2870,8 +3250,14 @@ def _handler_class():
                 if key_id in revoked:
                     raise _Refused(403,"revoked_key",
                                    detail="request signed by a revoked node key")
+                retired=share.retired_key_ids()
+                if key_id in retired:
+                    raise _Refused(403,"rotated_key",
+                                   detail="request signed by a rotated node key")
                 if event=="fetch" and target_key_id in revoked:
                     raise _Refused(403,"revoked_key",detail="target bundle key is revoked")
+                if event=="fetch" and target_key_id in retired:
+                    raise _Refused(403,"rotated_key",detail="target bundle key is rotated")
                 now=int(share.now())
                 if timestamp<now-share.timestamp_window:
                     raise _Refused(401,"stale_timestamp")
@@ -3261,6 +3647,49 @@ class ShareServer:
             raise NodeError("invalid_node_state","invalid node state marker")
         return set(read_node_revocations(self.data_dir).keys())
 
+    def _refresh_allowed_keys(self):
+        node_path=self.data_dir/NODE_NAME
+        if not node_path.exists() or node_path.is_symlink() or not node_path.is_file():
+            return
+        try:
+            node=_load_node_state(self.data_dir)
+            public=node["public_material"]["public"]
+            self.allowed_keys[sha256_hex(public)]=public
+        except Exception:
+            pass
+        try:
+            known=read_node_known_keys(self.data_dir)
+            for key_id,entry in known.items():
+                try:public=bytes.fromhex(entry["public_key"])
+                except (KeyError,TypeError,ValueError):continue
+                if len(public)==32 and sha256_hex(public)==key_id:
+                    self.allowed_keys[key_id]=public
+        except Exception:
+            pass
+
+    def retired_key_ids(self):
+        retired=set()
+        node_path=self.data_dir/NODE_NAME
+        if not node_path.exists() or node_path.is_symlink() or not node_path.is_file():
+            return retired
+        try:
+            for key_id,entry in read_node_known_keys(self.data_dir).items():
+                if entry.get("rotated_to"):
+                    retired.add(key_id)
+        except Exception:
+            pass
+        try:
+            node=_load_node_state(self.data_dir)
+            for record in _local_chain(node):
+                if (record.get("record_type")==NODE_ROTATION_RECORD_TYPE
+                    and record.get("signing_node_id")==record.get("node_id")
+                    and type(record.get("old_key_id")) is str
+                    and KEY_ID_RE.fullmatch(record["old_key_id"])):
+                    retired.add(record["old_key_id"])
+        except Exception:
+            pass
+        return retired
+
     def store_bundle_version(self,key_id,bundle_bytes,signature_algorithm,published_at=None):
         if published_at is None:
             published_at=int(self.now())
@@ -3312,9 +3741,10 @@ class ShareServer:
             return None
         with self._sync_lock:
             try:
+                self._refresh_allowed_keys()
                 node=_load_node_state(self.data_dir)
                 if node["key_id"] not in self.allowed_keys:
-                    return None
+                    self.allowed_keys[node["key_id"]]=node["public_material"]["public"]
                 records=_local_chain(node)
                 if not records:
                     return None
@@ -3451,6 +3881,11 @@ def main(argv=None):
                             help="Key id of the node key to revoke")
     revoke_cmd.add_argument("--reason",default="revoked by owner",
                             help="Reason recorded in the signed revocation record")
+    rotate_cmd=sub.add_parser("node-rotate",aliases=["rotate"],
+                              help="Generate a new node key and append a signed rotation record made with the old key")
+    rotate_cmd.add_argument("--state",type=Path,required=True,help="Node state directory")
+    rotate_cmd.add_argument("--reason",default="rotated by owner",
+                            help="Reason recorded in the signed rotation record")
     args=parser.parse_args(argv)
     if args.cmd in ("node-setup","setup-node"):
         try:
@@ -3502,6 +3937,18 @@ def main(argv=None):
             print("NODE_REFUSED "+canonical(_node_refused_payload("node-revoke",error)),flush=True)
             return 2
         print("NODE_REVOKE "+canonical(result),flush=True)
+        return 0
+    if args.cmd in ("node-rotate","rotate"):
+        try:
+            result=node_rotate(args.state,reason=args.reason)
+        except NodeError as exc:
+            print("NODE_REFUSED "+canonical(_node_refused_payload("node-rotate",exc)),flush=True)
+            return 2
+        except (OSError,ValueError) as exc:
+            error=NodeError("node_error",str(exc))
+            print("NODE_REFUSED "+canonical(_node_refused_payload("node-rotate",error)),flush=True)
+            return 2
+        print("NODE_ROTATE "+canonical(result),flush=True)
         return 0
     if args.cmd=="serve":
         try:

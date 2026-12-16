@@ -350,9 +350,10 @@ def _verify_ordered_chain(ordered):
     for entry,bundle in ordered:
         by_session.setdefault(bundle["session_id"],[]).append(bundle)
     for session_id,records in by_session.items():
-        if records and records[0].get("record_type","session")=="revocation":
+        if records and records[0].get("record_type","session") in ("revocation","rotation"):
+            record_type=records[0].get("record_type","session")
             if len(records)!=1 or records[0].get("session_sequence",0)!=0:
-                raise ArchiveError("malformed revocation record sequence")
+                raise ArchiveError("malformed "+record_type+" record sequence")
             continue
         for index,bundle in enumerate(records):
             if index==0:
@@ -398,11 +399,18 @@ def _verify_records(raw_files,manifest,material):
             or type(bundle.get("chain_index")) is not int or bundle["chain_index"]!=row["chain_index"]
             or bundle.get("bundle_sha256")!=row["bundle_sha256"]):
             raise ArchiveError("archive manifest record mismatch: "+record_id)
-        if material is not None:
-            error=e.verify_record_signature(bundle,material)
-            if error:raise ArchiveError("invalid record "+record_id+": "+error)
         ordered.append((row,bundle));raw_by_id[record_id]=raw
     _verify_ordered_chain(ordered)
+    if material is not None:
+        if not any(bundle.get("record_type")=="rotation" for _,bundle in ordered):
+            for row,bundle in ordered:
+                error=e.verify_record_signature(bundle,material)
+                if error:raise ArchiveError("invalid record "+row["record_id"]+": "+error)
+        else:
+            expected=material
+            for row,bundle in reversed(ordered):
+                error,expected=e._verify_record_with_expected(bundle,expected)
+                if error:raise ArchiveError("invalid record "+row["record_id"]+": "+error)
     return ordered,raw_by_id
 
 def import_archive(archive,target,key_path=None,require_signed=False,confirm_overwrite=False,public_key_path=None):
@@ -470,7 +478,7 @@ def import_archive(archive,target,key_path=None,require_signed=False,confirm_ove
                 signed_count=manifest["signed_count"],signatures_checked=signatures_checked,
                 signature_status="valid" if material is not None else "unkeyed_unverified",
                 signature_algorithm=(material.get("algorithm") if material is not None else None),
-                key_id=((ordered[-1][1].get("key_id") or material.get("key_id"))
+                key_id=((material.get("key_id") or ordered[-1][1].get("key_id"))
                         if material is not None and ordered else None),
                 keyed=material is not None,unkeyed=material is None,
                 notice=None if material is not None else UNKEYED_WARNING,
