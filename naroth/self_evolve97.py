@@ -423,8 +423,16 @@ def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline,key_path
             if discovery_target:chosen_policy=None
             chosen_finding=None;requested_error=None;planner_refusal=None;plan_result=None
             if chosen_policy is None:
+                target_tests=bool(discovery_target and discovery_target.startswith("discovery:test_failure:"))
+                target_modules=None
+                if target_tests:
+                    parts=discovery_target.split(":",3)
+                    relpath=parts[2] if len(parts)>2 else ""
+                    if relpath.endswith(".py"):
+                        target_modules=[relpath[:-3].replace("/",".")]
                 dfindings=finder.discover(base,include_probes=True,local_runner=local,
-                                           observation=before,limit=128)
+                                           observation=before,include_tests=target_tests,
+                                           test_modules=target_modules,limit=128)
                 report["deficiency_discoveries"]=[
                     {k:f.get(k) for k in ("id","signal","path","line","message","evidence",
                                           "impact","risk","fingerprint","target","source_sha256",
