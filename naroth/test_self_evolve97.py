@@ -1,4 +1,4 @@
-import contextlib,io,json,tempfile,unittest
+import contextlib,io,json,shutil,subprocess,tempfile,time,unittest
 from pathlib import Path
 from unittest.mock import patch as mock_patch
 import project_patch71 as patchmod
@@ -197,6 +197,108 @@ class PromotionReceiptTests(unittest.TestCase):
         self.assertEqual(result["status"],"applied")
         self.assertEqual(d.oid(self.base),self.report["candidate_commit"])
         self.assertEqual((self.base/"hardware.py").read_text(),"def value():\n    return 2\n")
+
+class ContainerCycleTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.source=self.root/"source";self.source.mkdir()
+        for name in p.VIEW:shutil.copyfile(e.ROOT/name,self.source/name)
+        d.git(self.source,"init");d.git(self.source,"add","--",*p.VIEW)
+        d.git(self.source,"-c","user.name=Fixture","-c","user.email=fixture@invalid","commit","-m","base")
+        self.old=d.oid(self.source)
+        self.state=self.root/"state";self.state.mkdir()
+        self.base=self.state/"experimental-repo";d.make_clone(self.source,self.base)
+        self.image="sha256:"+"b"*64
+        self.key=self.root/"cycle.key";self.key.write_bytes(b"naroth-cycle-test-key");self.key.chmod(0o600)
+        self.target=p.BY_ID["compiler-source-file"]
+        self.baseline=(self.source/"build_report.py").read_bytes()
+        self.expected={}
+        for probe in p.PROBES:
+            for row in probe.public+probe.hidden:
+                self.expected[(row[0],row[1],json.dumps(row[2],sort_keys=True))]=row[-1]
+    def mount_root(self,cmd,target):
+        for i,arg in enumerate(cmd):
+            if arg=="--mount":
+                spec=cmd[i+1]
+                if "target="+target in spec:
+                    for part in spec.split(","):
+                        if part.startswith("source="):return Path(part[7:])
+        raise AssertionError("mount missing")
+    def fake_runner(self,candidate_passes=True,container_error=None,container_rc=0):
+        def run(cmd,*args,**kwargs):
+            if cmd[:2]==["docker","rm"]:return subprocess.CompletedProcess(cmd,0)
+            if cmd[:2]==["docker","image"]:
+                return subprocess.CompletedProcess(cmd,0,stdout=self.image+"\n",stderr="")
+            if cmd[:2]!=["docker","run"]:raise AssertionError(cmd)
+            if container_error is not None:raise container_error
+            checks=self.mount_root(cmd,"/checks");root=self.mount_root(cmd,"/work")
+            out=kwargs.get("stdout")
+            if container_rc:
+                if hasattr(out,"write"):out.write(b"container failed\n");out.flush()
+                return subprocess.CompletedProcess(cmd,container_rc)
+            config=json.loads((checks/"cases.json").read_text())
+            if config.get("regression"):
+                line=dict(suite="regression",tests=2,passed=True)
+            else:
+                fixed=(root/self.target.path).read_bytes()!=self.baseline
+                observed=[]
+                for module,fn,args in config["requests"]:
+                    expected=self.expected[(module,fn,json.dumps(args,sort_keys=True))]
+                    if module=="build_report" and not (fixed and candidate_passes):
+                        observed.append("wrong")
+                    else:
+                        observed.append(expected)
+                line=dict(suite="regression",tests=2,passed=True,observed=observed)
+            if hasattr(out,"write"):
+                out.write(b"SETH_CHECKS "+json.dumps(line).encode()+b"\n");out.flush()
+            return subprocess.CompletedProcess(cmd,0)
+        return run
+    def run_cycle(self,strict=False):
+        if strict:
+            patchmod.policy_path(self.base).write_text(json.dumps({"format":patchmod.POLICY_FORMAT,
+                                                                    "require_signed":True}))
+        return e.cycle(self.base,self.state,self.image,"mutation",None,30,1,0,time.monotonic()+120,
+                       key_path=self.key if strict else None,require_signed=strict)
+    def test_candidate_discovery_moves_to_review_gate(self):
+        import selfdev_supervisor97 as supervisor
+        with mock_patch.object(d,"CONTAINER_RUNNER",side_effect=self.fake_runner()):
+            report=self.run_cycle(strict=True)
+        self.assertEqual(report["status"],"verified_candidate")
+        self.assertEqual(d.oid(self.base),report["candidate_commit"])
+        self.assertNotEqual(d.oid(self.base),self.old)
+        self.assertNotEqual((self.base/"build_report.py").read_bytes(),self.baseline)
+        folder=self.state/"runs"/report["id"]
+        self.assertTrue((folder/"review-bundle.json").is_file())
+        self.assertTrue((folder/"review-receipt.json").is_file())
+        self.assertIn("promotion_review",report)
+        self.assertIsNone(supervisor.verify_promotion_review(self.state,report,key_path=self.key))
+        self.assertEqual(d.load(self.state/"observation.json")["phase"],"awaiting_review")
+        self.assertFalse((self.state/"pending-promotion.json").exists())
+    def test_probe_failure_does_not_apply(self):
+        with mock_patch.object(d,"CONTAINER_RUNNER",side_effect=self.fake_runner(candidate_passes=False)):
+            report=self.run_cycle()
+        self.assertEqual(report["status"],"rejected")
+        self.assertEqual(d.oid(self.base),self.old)
+        self.assertEqual((self.base/"build_report.py").read_bytes(),self.baseline)
+        self.assertFalse((self.state/"pending-promotion.json").exists())
+        self.assertEqual(list((self.state/"runs").rglob("review-receipt.json")),[])
+        self.assertTrue(report["candidates"] and report["candidates"][0]["status"]=="rejected")
+    def test_missing_container_blocks(self):
+        with mock_patch.object(d,"CONTAINER_RUNNER",
+                               side_effect=self.fake_runner(container_error=FileNotFoundError("docker"))):
+            report=self.run_cycle()
+        self.assertEqual(report["status"],"infrastructure_unavailable")
+        self.assertEqual(d.load(self.state/"observation.json")["phase"],"blocked")
+        self.assertEqual(d.oid(self.base),self.old)
+        self.assertEqual(list((self.state/"runs").rglob("review-receipt.json")),[])
+    def test_failing_container_blocks(self):
+        with mock_patch.object(d,"CONTAINER_RUNNER",side_effect=self.fake_runner(container_rc=125)):
+            report=self.run_cycle()
+        self.assertEqual(report["status"],"infrastructure_unavailable")
+        self.assertEqual(d.load(self.state/"observation.json")["phase"],"blocked")
+        self.assertEqual(d.oid(self.base),self.old)
+        self.assertEqual(list((self.state/"runs").rglob("review-receipt.json")),[])
 
 class CompactLayoutTests(unittest.TestCase):
     def test_source_dir_and_patch_path(self):

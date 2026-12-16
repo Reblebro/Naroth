@@ -26,6 +26,7 @@ MAX_PATCH=128*1024
 MAX_STORAGE=64*1024*1024
 POLICY="selfdev-v1-review-only"
 MODEL="qwen3.5:4b-q4_K_M"
+CONTAINER_RUNNER=subprocess.run
 
 def canonical(d):return json.dumps(d,sort_keys=True,ensure_ascii=True,allow_nan=False,separators=(",",":"))
 def digest(b):return hashlib.sha256(b).hexdigest()
@@ -71,15 +72,17 @@ def make_clone(source,dest):
     if not clean(dest):raise ValueError("clone not clean")
     return head,dirty
 
-def image_id():
-    p=subprocess.run(["docker","image","inspect","--format","{{.Id}}","python:3.12-slim"],capture_output=True,text=True,timeout=15,check=True)
+def image_id(runner=None):
+    run=CONTAINER_RUNNER if runner is None else runner
+    p=run(["docker","image","inspect","--format","{{.Id}}","python:3.12-slim"],capture_output=True,text=True,timeout=15,check=True)
     i=p.stdout.strip()
     if not re.fullmatch(r"sha256:[0-9a-f]{64}",i):raise ValueError("unresolved sandbox image")
     return i
 
-def sandbox(root,checks,suite,image,timeout=TEST_TIMEOUT):
+def sandbox(root,checks,suite,image,timeout=TEST_TIMEOUT,runner=None):
     if suite not in SUITES:raise ValueError("unknown approved test")
     if not re.fullmatch(r"sha256:[0-9a-f]{64}",image):raise ValueError("image must be digest-bound")
+    run=CONTAINER_RUNNER if runner is None else runner
     root=source_dir(root);checks=checks.resolve(strict=True)
     if any("," in str(p) for p in (root,checks)):raise ValueError("unsupported mount path")
     name="seth-exp-"+uuid.uuid4().hex
@@ -98,13 +101,13 @@ def sandbox(root,checks,suite,image,timeout=TEST_TIMEOUT):
     try:
         with tempfile.TemporaryFile() as f:
             try:
-                p=subprocess.run(cmd,stdin=subprocess.DEVNULL,stdout=f,stderr=subprocess.STDOUT,timeout=timeout,preexec_fn=limits)
+                p=run(cmd,stdin=subprocess.DEVNULL,stdout=f,stderr=subprocess.STDOUT,timeout=timeout,preexec_fn=limits)
                 rc=p.returncode;status="passed" if rc==0 else "failed" if rc==1 else "unavailable"
             except subprocess.TimeoutExpired:rc=None;status="timeout"
             f.seek(0);output=f.read(16000).decode("utf-8","replace")
     except OSError as e:rc=None;status="unavailable";output=str(e)
     finally:
-        try:subprocess.run(["docker","rm","-f",name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=10)
+        try:run(["docker","rm","-f",name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=10)
         except (OSError,subprocess.SubprocessError):pass
     # A zero process exit is insufficient: require the independent harness\x27s counted receipt.
     marker=[line for line in output.splitlines() if line.startswith("SETH_CHECKS ")]
