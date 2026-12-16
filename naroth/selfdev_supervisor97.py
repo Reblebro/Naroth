@@ -166,31 +166,50 @@ def verify_promotion_review(state,last,key_path=None):
     if not d.promotion_clean(base):return "experimental source is dirty"
     return None
 
-def verify_evidence_chain(state,last,key_path=None):
+def evidence_chain_fields(result=None):
+    result=result if isinstance(result,dict) else {}
+    notice=result.get("notice") if result.get("valid") is True and result.get("unkeyed") else None
+    chain_length=result.get("chain_length")
+    if type(chain_length) is not int or chain_length<0:chain_length=0
+    final=result.get("final_state") if isinstance(result.get("final_state"),dict) else None
+    core=dict(signature_status=result.get("signature_status"),
+              keyed=bool(result.get("keyed")),unkeyed=bool(result.get("unkeyed")),
+              unkeyed_notice=notice,notice=notice,chain_length=chain_length,final_state=final)
+    return dict(core,evidence_chain=dict(core))
+
+def _verify_evidence_chain(state,last,key_path=None):
     ident=last.get("id")
     if type(ident) is not str or not re.fullmatch(r"[a-f0-9]{32}",ident):
-        return "evidence chain missing"
+        return "evidence chain missing",evidence_chain_fields()
     folder=state/"evidence"
-    if folder.is_symlink() or not folder.is_dir():return "evidence chain missing"
+    if folder.is_symlink() or not folder.is_dir():
+        return "evidence chain missing",evidence_chain_fields()
     path=folder/(ident+".json")
-    if path.is_symlink() or not path.is_file():return "evidence chain missing"
+    if path.is_symlink() or not path.is_file():
+        return "evidence chain missing",evidence_chain_fields()
     require_signed=evidence.state_policy_requires_signed(state)
     result=evidence.verify_bundle(path,key_path=key_path,require_signed=require_signed)
+    fields=evidence_chain_fields(result)
     if result.get("valid") is True:
-        if result.get("session_id")!=ident:return "evidence chain invalid: session mismatch"
+        if result.get("session_id")!=ident:
+            return "evidence chain invalid: session mismatch",fields
         final=result.get("final_state")
         if isinstance(final,dict) and final.get("session_id")!=ident:
-            return "evidence chain invalid: session mismatch"
-        return None
+            return "evidence chain invalid: session mismatch",fields
+        return None,fields
     error=str(result.get("error") or "invalid evidence chain")
     lowered=error.lower()
     if ("signature" in lowered or "signing policy" in lowered or "review key" in lowered):
-        return "evidence chain signature verification refused: "+error
+        return "evidence chain signature verification refused: "+error,fields
     if result.get("bundle_status")=="invalid" or "digest mismatch" in error:
-        return "evidence chain tampered or invalid: "+error
+        return "evidence chain tampered or invalid: "+error,fields
     if result.get("chain_status")=="broken":
-        return "evidence chain broken: "+error
-    return "evidence chain invalid: "+error
+        return "evidence chain broken: "+error,fields
+    return "evidence chain invalid: "+error,fields
+
+def verify_evidence_chain(state,last,key_path=None):
+    reason,_=_verify_evidence_chain(state,last,key_path=key_path)
+    return reason
 
 def session_outcome(state,ledger,rc,reason,key_path=None):
     summary={};verified=False
@@ -208,7 +227,9 @@ def session_outcome(state,ledger,rc,reason,key_path=None):
                 except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as exc:
                     blocking="review verification failed: "+str(exc)
                 if not blocking:
-                    try:blocking=verify_evidence_chain(state,last,key_path=key_path)
+                    try:
+                        blocking,evidence_fields=_verify_evidence_chain(state,last,key_path=key_path)
+                        summary.update(evidence_fields)
                     except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as exc:
                         blocking="evidence chain verification failed: "+str(exc)
                 if blocking:
@@ -216,7 +237,11 @@ def session_outcome(state,ledger,rc,reason,key_path=None):
                 else:
                     summary.update(last_verified_candidate=last["candidate_commit"],
                                    waypoint_checkpoint=last.get("waypoint_checkpoint"))
+            if "signature_status" not in summary:
+                summary.update(evidence_chain_fields())
     except (OSError,ValueError,TypeError,KeyError):pass
+    if "signature_status" not in summary:
+        summary.update(evidence_chain_fields())
     if reason=="authorization_or_pause":phase="paused"
     elif summary.get("blocking_reason"):phase="blocked"
     elif rc==0 and reason=="child_exit":phase="completed"
