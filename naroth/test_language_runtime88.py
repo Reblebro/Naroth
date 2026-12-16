@@ -1,4 +1,6 @@
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 import language_runtime88 as l
 import native_chat_adapter as a
@@ -26,6 +28,13 @@ class LanguageRuntimeTests(unittest.TestCase):
         self.assertEqual(r["method"],"authored-knowledge88")
     def test_failed_gate(self):
         self.assertFalse(l.gate({"research_gate":False}))
+    def test_bounded_file_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / 'data.bin'
+            p.write_bytes(b'abcd')
+            self.assertEqual(l.bounded(p, 4), b'abcd')
+            with self.assertRaisesRegex(ValueError, 'size limit'):
+                l.bounded(p, 3)
     def test_status(self):
         self.assertTrue(a.status()["dialogue_knowledge_available"])
 if __name__=="__main__":unittest.main()
