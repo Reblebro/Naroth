@@ -90,6 +90,10 @@ def atomic_json(path, data):
 def download(endpoint, target, expected=None, size=None):
     if target.is_symlink():
         raise ValueError('unexpected symlink')
+    if type(expected) is not str or not re.fullmatch(r'[0-9a-f]{64}', expected):
+        raise ValueError('expected SHA-256 digest required')
+    if type(size) is not int or not 0 < size <= MAX:
+        raise ValueError('expected size required')
     if target.is_file() and expected and target.stat().st_size == size and digest(target) == expected:
         return 'already verified'
     fd, tmp = tempfile.mkstemp(prefix='.download-', dir=target.parent)
@@ -187,6 +191,9 @@ def poll(root, installed):
         except subprocess.CalledProcessError:
             rel = None
         a = asset(rel, max(installed + 1, version(announced['version'])))
+        # Only the explicitly announced release version may be used.
+        if a and a['tag'] != announced['version']:
+            a = None
         if a:
             target = root / a['name']
             status.update(state='package staged', file=target.name, version=a['tag'])

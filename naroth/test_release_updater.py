@@ -180,6 +180,36 @@ class UpdateTests(unittest.TestCase):
             self.assertEqual(u.poll(self.root, 56), 0)
         self.assertEqual(json.loads((self.root / 'status.json').read_text())['state'], 'package staged')
 
+    def test_unannounced_release_version_not_staged(self):
+        newer = release(self.raw)
+        newer['tag_name'] = 'v0.99'
+        newer['assets'][0].update(name='Seth-Native-v0.99.zip', id=99)
+        staged = []
+        def source(commit, target):
+            staged.append(commit); target.write_bytes(self.raw); return 'downloaded via Git'
+        with patch.object(u, 'gh_json', side_effect=[envelope(), newer]), \
+             patch.object(u, 'stage_source', side_effect=source), \
+             patch.object(u.subprocess, 'run', side_effect=self.fake_transfer) as run:
+            self.assertEqual(u.poll(self.root, 56), 0)
+        status = json.loads((self.root / 'status.json').read_text())
+        self.assertEqual(status['state'], 'source staged')
+        self.assertEqual(status['version'], 'v0.57')
+        self.assertEqual(staged, ['a'*40])
+        self.assertFalse((self.root / 'Seth-Native-v0.99.zip').exists())
+        run.assert_not_called()
+
+    def test_download_requires_digest_and_size(self):
+        target = self.root / 'package.zip'
+        sha = hashlib.sha256(self.raw).hexdigest()
+        with patch.object(u.subprocess, 'run', side_effect=self.fake_transfer) as run:
+            for args in (('fixed', target), ('fixed', target, sha),
+                         ('fixed', target, sha, None), ('fixed', target, sha, True),
+                         ('fixed', target, '', len(self.raw)), ('fixed', target, '0'*63, len(self.raw))):
+                with self.subTest(args=args), self.assertRaises(ValueError):
+                    u.download(*args)
+            run.assert_not_called()
+        self.assertFalse(target.exists())
+
     def test_failure_status(self):
         with patch.object(u, 'gh_json', side_effect=OSError):
             self.assertEqual(u.poll(self.root, 56), 1)
