@@ -51,6 +51,42 @@ python3 -B project_patch71.py receipt-status <base> <bundle.json> <receipt.json>
 
 A different public key is refused with `evidence record signature mismatch` or `receipt signature invalid`. Private key permission checks still refuse group or other read or write bits with the same messages as before. The archive also carries SHA-256 digests, so a changed record or manifest field is refused before import or verification; a tampered signed bundle refused during verification still reports the key metadata it was checked with. No network transfer is performed; move the ZIP file yourself.
 
+### Evidence sharing endpoint (off by default, loopback only)
+
+`naroth/selfdev_evidence_share99.py` provides a small signed evidence-sharing endpoint. It does nothing unless the `serve` subcommand is started. No outbound internet access is performed.
+
+Settings:
+
+- **Bind host:** `--host`, default `127.0.0.1` (loopback). A non-loopback host also requires the owner flag `--allow-non-loopback`; without it the server refuses to bind. Tests use loopback only.
+- **Port:** `--port`, default `8765`. Port `0` lets the operating system choose a free port.
+- **Allowed public keys:** repeatable `--allowed-public-key PATH`; at least one Ed25519 public key file is required. The allowed key id is the SHA-256 hex digest of that public key. Requests from other keys are refused with `unknown_public_key`.
+- **Timestamp window:** `--timestamp-window SECONDS`, default `60`, range 1 to 86400. Requests whose timestamp is more than this window before or after server time are refused.
+- **Storage:** `--data-dir PATH` is required. It holds `bundles/` and `audit.jsonl`.
+
+Start the server when you choose to share:
+
+```sh
+cd naroth
+python3 -B selfdev_evidence_share99.py serve --host 127.0.0.1 --port 8765 --allowed-public-key <peer>.pub --data-dir <share-data-dir>
+```
+
+Routes:
+
+- `POST /publish` accepts a raw evidence-chain ZIP bundle and stores it under the signer key id.
+- `GET /bundle/<key-id>` returns the stored bundle for that key id.
+
+Every request must carry an Ed25519 signature in headers `X-Naroth-Key-Id`, `X-Naroth-Nonce`, `X-Naroth-Timestamp`, and `X-Naroth-Signature`. The signature covers the canonical request fields `method`, `path`, `key_id`, `nonce`, `timestamp`, and `body_sha256`. Unsigned requests, invalid signatures, unknown public keys, timestamps outside the window, and repeated nonces are refused. Nonces are cached in memory per key id for the replay window.
+
+The audit log `audit.jsonl` records every accepted publish and every refused request with `key_id` and `reason`; accepted fetches are also recorded. The endpoint uses plain HTTP, so use loopback or a trusted network path; it does not provide transport encryption.
+
+The client command on another machine exports the local chain as a ZIP bundle, signs and publishes it, signs and fetches the peer bundle by peer key id, and verifies the fetched chain with only the peer public key:
+
+```sh
+python3 -B selfdev_evidence_share99.py client --state <state-A> --key <alice.key> --peer-url http://127.0.0.1:8765 --peer-key-id <bob-key-id> --peer-public-key <bob>.pub
+```
+
+It prints one `EVIDENCE_SHARE` JSON result line.
+
 Private local runtime data, credentials and raw diagnostics should not be committed.
 
 ### Regression test layout
