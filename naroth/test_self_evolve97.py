@@ -94,6 +94,9 @@ class CompactLayoutTests(unittest.TestCase):
             self.assertEqual(d.repo_path(src,"hardware.py"),"hardware.py")
             with self.assertRaises(ValueError):
                 d.repo_path(root,"../hardware.py")
+            for bad in ("",".","..","..\\hardware.py","a/b"):
+                with self.assertRaises(ValueError):
+                    d.repo_path(root,bad)
             (root/"native.py").write_text("# ambiguous\n")
             with self.assertRaises(ValueError):
                 d.source_dir(root)

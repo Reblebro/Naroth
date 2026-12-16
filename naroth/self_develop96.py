@@ -52,7 +52,7 @@ def source_dir(root):
     return root
 
 def repo_path(root,name):
-    if Path(name).name!=name:
+    if not isinstance(name,str) or name in ("",".","..") or "\\" in name or "\x00" in name or Path(name).name!=name:
         raise ValueError("invalid logical source filename")
     src=source_dir(root)
     return (src/name).relative_to(Path(root).resolve(strict=True)).as_posix()
