@@ -1,7 +1,7 @@
 import contextlib, json, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
-import torch, native, batch_decode, waypoints, grounded, topics
+import torch, native, batch_decode, waypoints, grounded, topics, speed_benchmark11
 
 ROOT=Path(__file__).parent
 class Speed11Tests(unittest.TestCase):
@@ -67,4 +67,12 @@ class Speed11Tests(unittest.TestCase):
     def test_topic_zero_score_title_and_unicode(self):
         with tempfile.TemporaryDirectory() as d:
             db=Path(d)/'db';topics.create(db,'topic');body='no matches\n'*60;k=topics.note(db,'topic','note','uniquetitle',body);rows=topics.search(db,'topic','uniquetitle');self.assertEqual(rows[0]['id'],k);self.assertEqual(rows[0]['start_line'],1);self.assertEqual(rows[0]['excerpt'],'\n'.join(body.splitlines()[:35]));topics.note(db,'topic','note','another','Straße');self.assertEqual(topics.search(db,'topic','STRASSE')[0]['score'],4)
+    def test_median_measures_repeated_local_function(self):
+        calls=[]
+        result,value=speed_benchmark11.median(lambda:calls.append(1) or 11,3)
+        self.assertEqual(len(calls),3)
+        self.assertEqual(value,11)
+        self.assertEqual(len(result['samples_ms']),3)
+        self.assertGreaterEqual(result['median_ms'],min(result['samples_ms']))
+        self.assertLessEqual(result['median_ms'],max(result['samples_ms']))
 if __name__=='__main__':unittest.main()
