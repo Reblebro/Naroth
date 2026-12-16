@@ -11,8 +11,10 @@ class RouterTests(unittest.TestCase):
  def test_persisted_candidate(self):
   torch.set_num_threads(2)
   m=Router();m.load_state_dict(torch.load("neural77-output/router.pt",weights_only=True))
-  self.assertEqual(evaluate(m,TRAIN)["correct"],44)
+  train=evaluate(m,TRAIN)
+  self.assertEqual((train["correct"],train["total"]),(44,44))
   result=evaluate(m,TEST)
-  self.assertGreaterEqual(result["correct"],12)
+  self.assertEqual((result["correct"],result["total"]),(14,15))
+  self.assertEqual(len(result["examples"]),15)
   print("Verified raw classifier accuracy:",result["correct"],"/",result["total"])
 if __name__=="__main__":unittest.main()
