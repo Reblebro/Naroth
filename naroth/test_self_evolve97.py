@@ -1,8 +1,9 @@
-import contextlib,io,json,shutil,subprocess,tempfile,time,unittest
+import contextlib,io,json,shutil,subprocess,sys,tempfile,time,unittest
 from pathlib import Path
 from unittest.mock import patch as mock_patch
 import project_patch71 as patchmod
 import self_develop96 as d
+import selfdev_evidence97 as evidence
 import self_evolve97 as e
 import selfdev_policy97 as p
 class EvolutionTests(unittest.TestCase):
@@ -275,6 +276,139 @@ class ContainerCycleTests(unittest.TestCase):
         self.assertIsNone(supervisor.verify_promotion_review(self.state,report,key_path=self.key))
         self.assertEqual(d.load(self.state/"observation.json")["phase"],"awaiting_review")
         self.assertFalse((self.state/"pending-promotion.json").exists())
+    def test_main_missing_container_writes_blocked_evidence(self):
+        main_state=self.root/"main-state";main_state.mkdir()
+        def missing(cmd,*args,**kwargs):
+            if cmd[:2]==["docker","image"]:raise FileNotFoundError("docker")
+            raise AssertionError(cmd)
+        argv=["self_evolve97.py","run","--repo",str(self.source),"--state",str(main_state),
+              "--cycles","1","--session-seconds","60","--agent-seconds","30","--rounds","1","--backoff","0"]
+        with mock_patch.object(d,"CONTAINER_RUNNER",side_effect=missing):
+            with mock_patch.object(sys,"argv",argv):
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    rc=e.main()
+        self.assertEqual(rc,2)
+        self.assertIn("BLOCKED ",out.getvalue())
+        files=[p for p in (main_state/"evidence").iterdir() if p.name!="head.json"]
+        self.assertEqual(len(files),1)
+        result=evidence.verify_bundle(files[0])
+        self.assertTrue(result["valid"])
+        bundle=d.load(files[0])
+        self.assertEqual(bundle["status"],"infrastructure_unavailable")
+        self.assertEqual(bundle["review_verdict"],"not_reviewed")
+        self.assertTrue(bundle["review_reason"])
+        self.assertEqual(bundle["rollback_result"]["status"],"not_run")
+        self.assertEqual(bundle["chain_index"],0)
+    def run_two_cycles(self):
+        with mock_patch.object(d,"CONTAINER_RUNNER",side_effect=self.fake_runner()):
+            return self.run_cycle(),self.run_cycle()
+    def test_valid_evidence_bundle_and_chain(self):
+        with mock_patch.object(d,"CONTAINER_RUNNER",side_effect=self.fake_runner()):
+            report=self.run_cycle(strict=True)
+        folder=self.state/"runs"/report["id"]
+        path=evidence.bundle_path(self.state,report["id"])
+        self.assertTrue(path.is_file())
+        bundle=d.load(path)
+        self.assertEqual(bundle["format"],evidence.FORMAT)
+        self.assertEqual(bundle["session_id"],report["id"])
+        self.assertEqual(bundle["base_commit"],self.old)
+        self.assertEqual(bundle["candidate_commit"],report["candidate_commit"])
+        self.assertEqual(bundle["status"],"verified_candidate")
+        self.assertIn("regression",bundle["test_commands"])
+        self.assertIn("probe:compiler-source-file:public",bundle["test_commands"])
+        self.assertEqual(len(bundle["test_commands"]),len(bundle["test_results"]))
+        self.assertTrue(any(r["command"]=="regression" and r["status"]=="passed" for r in bundle["test_results"]))
+        receipt_raw=(folder/"review-receipt.json").read_bytes()
+        self.assertEqual(bundle["review_verdict"],"apply_ready")
+        self.assertTrue(bundle["review_reason"])
+        self.assertEqual(bundle["receipt_digest"],d.digest(receipt_raw))
+        self.assertEqual(bundle["rollback_result"]["status"],"not_run")
+        self.assertIsNone(bundle["previous_session_id"])
+        self.assertIsNone(bundle["previous_bundle_sha256"])
+        self.assertEqual(bundle["chain_index"],0)
+        self.assertEqual(bundle["bundle_sha256"],evidence.bundle_sha256(bundle))
+        result=evidence.verify_bundle(path)
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["status"],"valid")
+        self.assertEqual(result["bundle_status"],"valid")
+        self.assertEqual(result["chain_status"],"valid")
+        self.assertEqual(result["chain_length"],1)
+        self.assertTrue(result["is_head"])
+        self.assertTrue(result["read_only"])
+        self.assertFalse(result["production_activated"])
+    def test_tampered_evidence_bundle_rejected(self):
+        with mock_patch.object(d,"CONTAINER_RUNNER",side_effect=self.fake_runner()):
+            report=self.run_cycle()
+        path=evidence.bundle_path(self.state,report["id"])
+        bundle=d.load(path)
+        bundle["test_results"][0]["status"]="forged"
+        before=json.dumps(bundle,sort_keys=True).encode()
+        path.write_bytes(before)
+        result=evidence.verify_bundle(path)
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["status"],"invalid")
+        self.assertEqual(result["bundle_status"],"invalid")
+        self.assertEqual(result["chain_status"],"invalid")
+        self.assertIn("bundle digest mismatch",result["error"])
+        self.assertEqual(path.read_bytes(),before)
+    def test_broken_evidence_chain_link_rejected(self):
+        first,second=self.run_two_cycles()
+        first_path=evidence.bundle_path(self.state,first["id"])
+        second_path=evidence.bundle_path(self.state,second["id"])
+        original=second_path.read_bytes()
+        bad=d.load(second_path)
+        bad["previous_bundle_sha256"]="0"*64
+        bad["bundle_sha256"]=evidence.bundle_sha256(bad)
+        d.atomic(second_path,bad)
+        result=evidence.verify_bundle(second_path)
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["bundle_status"],"valid")
+        self.assertEqual(result["chain_status"],"broken")
+        self.assertIn("previous bundle digest mismatch",result["error"])
+        second_path.write_bytes(original)
+        first_path.unlink()
+        result=evidence.verify_bundle(second_path)
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["bundle_status"],"valid")
+        self.assertEqual(result["chain_status"],"broken")
+        self.assertIn("previous bundle missing",result["error"])
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            rc=evidence.main(["verify","--bundle",str(second_path)])
+        self.assertEqual(rc,2)
+        self.assertIn("EVIDENCE97 ",out.getvalue())
+    def test_evidence_verify_loads_earlier_bundle(self):
+        first,second=self.run_two_cycles()
+        first_path=evidence.bundle_path(self.state,first["id"])
+        second_path=evidence.bundle_path(self.state,second["id"])
+        first_bundle=d.load(first_path)
+        second_bundle=d.load(second_path)
+        self.assertEqual(first_bundle["chain_index"],0)
+        self.assertEqual(second_bundle["chain_index"],1)
+        self.assertEqual(second_bundle["previous_session_id"],first["id"])
+        self.assertEqual(second_bundle["previous_bundle_sha256"],first_bundle["bundle_sha256"])
+        snapshot={p.name:p.read_bytes() for p in (self.state/"evidence").iterdir() if p.is_file()}
+        earlier=evidence.verify_bundle(first_path)
+        self.assertTrue(earlier["valid"])
+        self.assertEqual(earlier["chain_status"],"valid")
+        self.assertEqual(earlier["chain_length"],1)
+        self.assertEqual(earlier["session_id"],first["id"])
+        self.assertFalse(earlier["is_head"])
+        latest=evidence.verify_bundle(second_path)
+        self.assertTrue(latest["valid"])
+        self.assertEqual(latest["chain_status"],"valid")
+        self.assertEqual(latest["chain_length"],2)
+        self.assertEqual([row["session_id"] for row in latest["chain"]],[second["id"],first["id"]])
+        self.assertTrue(latest["is_head"])
+        with mock_patch.object(sys,"argv",["self_evolve97.py","verify-evidence","--bundle",str(first_path)]):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                rc=e.main()
+        self.assertEqual(rc,0)
+        printed=json.loads(out.getvalue().strip().split("EVIDENCE97 ",1)[1])
+        self.assertTrue(printed["valid"])
+        self.assertEqual(printed["session_id"],first["id"])
+        self.assertTrue(printed["read_only"])
+        after={p.name:p.read_bytes() for p in (self.state/"evidence").iterdir() if p.is_file()}
+        self.assertEqual(after,snapshot)
     def test_probe_failure_does_not_apply(self):
         with mock_patch.object(d,"CONTAINER_RUNNER",side_effect=self.fake_runner(candidate_passes=False)):
             report=self.run_cycle()

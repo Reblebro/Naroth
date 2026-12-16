@@ -365,6 +365,8 @@ def cycle(base,state,image,model,rounds,seconds,allow_model,key_path=None,requir
     # Record evidence before starting the next cycle. No model-authored
     # instructions are interpreted by the controller.
     report["waypoint_checkpoint"]=archive(db,report)
+    import selfdev_evidence97 as evidence
+    report["evidence_bundle"]=evidence.write_bundle(state,report,folder)
     atomic(folder/"report.json",report)
     atomic(state/"last.json",report)
     (state/"pending-promotion.json").unlink(missing_ok=True)
@@ -479,7 +481,10 @@ def main():
         except (OSError,ValueError,subprocess.SubprocessError) as e:
             # Infrastructure failures are preserved as a diagnostic, no fallback.
             report=dict(id=uuid.uuid4().hex,status="infrastructure_unavailable",error=str(e),policy=POLICY,baseline=oid(base),production_activated=False)
-            report["waypoint_checkpoint"]=archive(state/"waypoints.sqlite",report);atomic(state/"last.json",report);print("CYCLE",canonical(report),flush=True);return 2
+            report["waypoint_checkpoint"]=archive(state/"waypoints.sqlite",report)
+            import selfdev_evidence97 as evidence
+            report["evidence_bundle"]=evidence.write_bundle(state,report)
+            atomic(state/"last.json",report);print("CYCLE",canonical(report),flush=True);return 2
         reports=[]
         for _ in range(a.cycles):
             # Limit retained reports/patches, excluding the single Git clone.

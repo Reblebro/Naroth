@@ -7,6 +7,7 @@ An explicitly configured loopback Ollama backend is optional and never downloade
 import argparse,ast,collections,dataclasses,difflib,fcntl,json,os,re,shutil,subprocess,sys,tempfile,time,uuid
 from pathlib import Path
 import self_develop96 as d
+import selfdev_evidence97 as evidence
 import seth_code91 as code
 import selfdev_policy97 as policy
 import selfdev_resource97 as resource_contract
@@ -396,6 +397,7 @@ def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline,key_path
         if (state/"pending-promotion.json").exists():raise
     report.update(next_baseline=d.oid(base),finished_at=int(time.time()))
     report["waypoint_checkpoint"]=d.archive(db,report)
+    report["evidence_bundle"]=evidence.write_bundle(state,report,folder)
     d.atomic(folder/"report.json",report);d.atomic(state/"last.json",report)
     (state/"pending-promotion.json").unlink(missing_ok=True);(state/"active.json").unlink(missing_ok=True)
     publish_status(state,report,"awaiting_review" if report["status"]=="verified_candidate" else "completed" if report["status"]=="no_reproduced_public_defect" else "blocked")
@@ -435,7 +437,10 @@ def main():
     w=sub.add_parser("worker");w.add_argument("--repo",type=Path,required=True);w.add_argument("--state",type=Path,required=True)
     for k in ("target","image","model"):w.add_argument("--"+k,required=True)
     w.add_argument("--rounds",type=int,required=True)
+    ev=sub.add_parser("verify-evidence",aliases=["evidence-verify"],help="Read-only verify one evidence bundle and report chain state")
+    ev.add_argument("--bundle",type=Path);ev.add_argument("--state",type=Path);ev.add_argument("--session")
     a=p.parse_args()
+    if a.cmd in ("verify-evidence","evidence-verify"):return evidence.run_cli(a)
     if a.cmd=="worker":return worker(a)
     if not 1<=a.cycles<=8 or not 60<=a.session_seconds<=3600 or not 30<=a.agent_seconds<=600 or not 1<=a.rounds<=18 or not 0<=a.backoff<=86400:p.error("session budget")
     if a.engine=="ollama" and (not a.model or not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,128}",a.model)):p.error("explicit existing model required")
@@ -457,7 +462,9 @@ def main():
         try:image=d.image_id()
         except (OSError,ValueError,subprocess.SubprocessError) as e:
             receipt=dict(id=uuid.uuid4().hex,status="infrastructure_unavailable",baseline=d.oid(base),error=str(e),production_activated=False,finished_at=int(time.time()))
-            receipt["waypoint_checkpoint"]=d.archive(state/"waypoints.sqlite",receipt);d.atomic(state/"last.json",receipt);print("BLOCKED",d.canonical(receipt),flush=True);return 2
+            receipt["waypoint_checkpoint"]=d.archive(state/"waypoints.sqlite",receipt)
+            receipt["evidence_bundle"]=evidence.write_bundle(state,receipt)
+            d.atomic(state/"last.json",receipt);print("BLOCKED",d.canonical(receipt),flush=True);return 2
         deadline=time.monotonic()+a.session_seconds;reports=[]
         if not a.audit_only:
             for _ in range(a.cycles):
