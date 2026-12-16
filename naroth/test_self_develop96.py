@@ -42,6 +42,20 @@ class LoopTests(unittest.TestCase):
         self.assertNotIn("test_hardware_refactor.py",d.ALLOWED)
         self.assertEqual(d.EDITABLE,{"hardware.py"})
         self.assertNotIn("memory_unknown",d.AGENT_SUITES)
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/"repo";root.mkdir()
+            for name in ("hardware.py","build_report.py","release_updater.py","test_hardware_refactor.py"):
+                (root/name).write_text('value = 1\n')
+            d.git(root,"init");d.git(root,"add",".")
+            d.git(root,"-c","user.name=Test","-c","user.email=test@example.invalid","commit","-m","fixture")
+            ws=d.ScopedWorkspace(root,root,"unused")
+            self.assertEqual(set(ws.files()),{"build_report.py","hardware.py"})
+            with self.assertRaisesRegex(ValueError,"read scope"):
+                ws.dispatch({"tool":"read","path":"release_updater.py"})
+            with self.assertRaisesRegex(ValueError,"edit scope"):
+                ws.dispatch({"tool":"replace","path":"build_report.py","old":"value = 1","new":"value = 2"})
+            with self.assertRaisesRegex(ValueError,"edit scope"):
+                ws.dispatch({"tool":"replace","path":"release_updater.py","old":"value = 1","new":"value = 2"})
     def test_docker_processes_do_not_inherit_environment(self):
         import json,os,subprocess
         from unittest.mock import patch

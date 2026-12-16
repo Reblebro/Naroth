@@ -39,6 +39,11 @@ class UpdateTests(unittest.TestCase):
     def test_canonical_repository(self):
         self.assertEqual(u.REPO, 'repos/Reblebro/Naroth')
         self.assertEqual(u.CHANNEL, u.REPO + '/contents/collaboration/update-channel.json?ref=main')
+        with patch.object(u, 'gh_json', side_effect=[envelope(), release(self.raw)]) as gh, \
+             patch.object(u.subprocess, 'run', side_effect=self.fake_transfer):
+            self.assertEqual(u.poll(self.root, 56), 0)
+        self.assertEqual(gh.call_args_list[0].args[0], u.CHANNEL)
+        self.assertEqual(gh.call_args_list[1].args[0], u.REPO + '/releases/latest')
 
     def test_version(self):
         self.assertGreater(u.version('v0.100'), u.version('v0.99'))

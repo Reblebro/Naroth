@@ -81,6 +81,21 @@ class EvolutionTests(unittest.TestCase):
         self.assertFalse(e.valid_observation({"MemTotal":-1}))
     def test_no_controller_edit(self):
         self.assertFalse({"self_evolve97.py","selfdev_policy97.py","release_updater.py","seth_code91.py"}&p.EDITABLE)
+        import types
+        import self_develop96 as d
+        self.assertIn("report_bridge.py",p.VIEW)
+        self.assertNotIn("report_bridge.py",p.EDITABLE)
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/"repo";root.mkdir()
+            (root/"report_bridge.py").write_text("value = 1\n")
+            d.git(root,"init");d.git(root,"add",".")
+            d.git(root,"-c","user.name=Test","-c","user.email=test@example.invalid","commit","-m","fixture")
+            probe=types.SimpleNamespace(path="report_bridge.py")
+            patch=e.patch_for(root,probe,"value = 2\n")
+            with self.assertRaisesRegex(ValueError,"scope violation"):
+                e.apply(root,probe,patch)
+            self.assertEqual(d.git(root,"diff","--name-only","HEAD","--"),"report_bridge.py")
+            d.git(root,"reset","--hard","HEAD")
     def test_worker_process_does_not_inherit_environment(self):
         import os,subprocess
         from unittest.mock import patch
