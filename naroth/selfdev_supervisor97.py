@@ -62,11 +62,19 @@ def reserve(state,a,now):
 
 def usage(state):
     # Bounded traversal; do not follow symlinks. Git data is counted too.
+    # Atomic writers create and remove .receipt-* files concurrently; skip entries
+    # that disappear between directory listing and lstat instead of failing the scan.
     total=0;count=0
     for base,dirs,files in os.walk(state,followlinks=False):
-        if any((Path(base)/n).is_symlink() for n in dirs+files):raise ValueError("symlink in supervisor state")
+        base_path=Path(base)
+        for n in dirs:
+            try:info=os.lstat(base_path/n)
+            except FileNotFoundError:continue
+            if stat.S_ISLNK(info.st_mode):raise ValueError("symlink in supervisor state")
         for n in files:
-            s=(Path(base)/n).stat()
+            try:s=os.lstat(base_path/n)
+            except FileNotFoundError:continue
+            if stat.S_ISLNK(s.st_mode):raise ValueError("symlink in supervisor state")
             if not stat.S_ISREG(s.st_mode):raise ValueError("nonregular state file")
             count+=1;total+=s.st_size
             if total>MAX_STATE or count>100000:return MAX_STATE+1

@@ -462,6 +462,24 @@ class SupervisorTests(unittest.TestCase):
     def test_state_symlink(self):
         (self.state/"link").symlink_to(self.conf)
         with self.assertRaises(ValueError):s.usage(self.state)
+    def test_usage_tolerates_receipt_removed_during_scan(self):
+        import self_develop96 as d
+        d.atomic(self.state/"last.json",{"format":"usage-race-test"})
+        baseline=s.usage(self.state)
+        receipt=self.state/".receipt-racing"
+        receipt.write_text("temporary atomic receipt")
+        real_walk=os.walk;removed=[]
+        def racing_walk(root,*args,**kwargs):
+            for base,dirs,files in real_walk(root,*args,**kwargs):
+                names=list(files)
+                if Path(base)==self.state and receipt.name in names:
+                    receipt.unlink()
+                    removed.append(receipt.name)
+                yield base,dirs,names
+        with patch.object(s.os,"walk",side_effect=racing_walk):
+            measured=s.usage(self.state)
+        self.assertEqual(removed,[".receipt-racing"])
+        self.assertEqual(measured,baseline)
     def test_ed25519_status_reports_algorithm_key_id_and_public_key_verifies(self):
         import hashlib,ed25519_98 as ed25519
         report,folder,priv,pub=self.promotion(strict=True,key_file=True,key_kind="ed25519")
