@@ -397,7 +397,8 @@ def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline,key_path
         if (state/"pending-promotion.json").exists():raise
     report.update(next_baseline=d.oid(base),finished_at=int(time.time()))
     report["waypoint_checkpoint"]=d.archive(db,report)
-    report["evidence_bundle"]=evidence.write_bundle(state,report,folder)
+    try:report["evidence_bundle"]=evidence.write_bundle(state,report,folder,key_path=key_path,require_signed=require_signed)
+    except ValueError as exc:report["evidence_error"]=str(exc)
     d.atomic(folder/"report.json",report);d.atomic(state/"last.json",report)
     (state/"pending-promotion.json").unlink(missing_ok=True);(state/"active.json").unlink(missing_ok=True)
     publish_status(state,report,"awaiting_review" if report["status"]=="verified_candidate" else "completed" if report["status"]=="no_reproduced_public_defect" else "blocked")
@@ -439,6 +440,7 @@ def main():
     w.add_argument("--rounds",type=int,required=True)
     ev=sub.add_parser("verify-evidence",aliases=["evidence-verify"],help="Read-only verify one evidence record and report session chain state")
     ev.add_argument("--bundle",type=Path);ev.add_argument("--state",type=Path);ev.add_argument("--session");ev.add_argument("--record")
+    ev.add_argument("--review-key");ev.add_argument("--require-signed",action="store_true")
     a=p.parse_args()
     if a.cmd in ("verify-evidence","evidence-verify"):return evidence.run_cli(a)
     if a.cmd=="worker":return worker(a)
@@ -463,7 +465,8 @@ def main():
         except (OSError,ValueError,subprocess.SubprocessError) as e:
             receipt=dict(id=uuid.uuid4().hex,status="infrastructure_unavailable",baseline=d.oid(base),error=str(e),production_activated=False,finished_at=int(time.time()))
             receipt["waypoint_checkpoint"]=d.archive(state/"waypoints.sqlite",receipt)
-            receipt["evidence_bundle"]=evidence.write_bundle(state,receipt)
+            try:receipt["evidence_bundle"]=evidence.write_bundle(state,receipt,key_path=a.review_key,require_signed=a.require_signed)
+            except ValueError as exc:receipt["evidence_error"]=str(exc)
             d.atomic(state/"last.json",receipt);print("BLOCKED",d.canonical(receipt),flush=True);return 2
         deadline=time.monotonic()+a.session_seconds;reports=[]
         if not a.audit_only:

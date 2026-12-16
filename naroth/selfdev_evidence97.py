@@ -3,8 +3,9 @@
 
 No networking, deployment, activation, or source mutation occurs here.
 """
-import argparse,json,re,time,uuid
+import argparse,hashlib,hmac,json,re,time,uuid
 from pathlib import Path
+import project_patch71 as patch
 import self_develop96 as d
 
 FORMAT="seth-development-evidence-v1"
@@ -18,11 +19,44 @@ SESSION_RE=re.compile(r"[a-f0-9]{32}")
 OID_RE=re.compile(r"[0-9a-f]{40,64}")
 SHA_RE=re.compile(r"[0-9a-f]{64}")
 RECORD_TYPES=("session","rollback")
+SIGNATURE_ALGORITHM="hmac-sha256"
+UNKEYED_NOTICE="evidence chain is unkeyed (no review key supplied)"
 
 def bundle_sha256(bundle):
     if type(bundle) is not dict:raise ValueError("malformed evidence bundle")
-    body={k:v for k,v in bundle.items() if k!="bundle_sha256"}
+    body={k:v for k,v in bundle.items() if k not in ("bundle_sha256","signature_algorithm","signature")}
     return d.digest(d.canonical(body).encode("utf-8"))
+
+def _read_key(key_path):
+    if key_path is None:return None
+    result=patch._read_key_result(key_path)
+    if not result["ok"]:raise ValueError(result["reason"])
+    return result["key"]
+
+def signature_payload(bundle):
+    body={k:v for k,v in bundle.items() if k not in ("signature_algorithm","signature")}
+    previous={k:body.get(k) for k in ("previous_session_id","previous_bundle_sha256",
+                                      "previous_record_id","previous_record_sha256",
+                                      "session_previous_record_id","session_previous_record_sha256")}
+    content=d.canonical(body)
+    return ("seth-development-evidence-signature-v1\0"+content+"\0"+d.canonical(previous)).encode("utf-8")
+
+def sign_record(bundle,key):
+    if not key:raise ValueError("signing key unreadable")
+    bundle["signature_algorithm"]=SIGNATURE_ALGORITHM
+    bundle["signature"]=hmac.new(key,signature_payload(bundle),hashlib.sha256).hexdigest()
+    return bundle
+
+def verify_record_signature(bundle,key):
+    if "signature_algorithm" not in bundle and "signature" not in bundle:
+        return "evidence record signature missing"
+    if (bundle.get("signature_algorithm")!=SIGNATURE_ALGORITHM
+        or type(bundle.get("signature")) is not str or not SHA_RE.fullmatch(bundle["signature"])):
+        return "evidence record signature malformed"
+    expected=hmac.new(key,signature_payload(bundle),hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected,bundle["signature"]):
+        return "evidence record signature mismatch"
+    return None
 
 def clip(value,limit=400):
     text=value if isinstance(value,str) else str(value)
@@ -207,9 +241,10 @@ def build_bundle(report,folder=None,previous=None,now=None):
 
 def _validated_ref(bundle):
     return dict(record_id=_record_id(bundle),session_id=bundle["session_id"],
-                bundle_sha256=bundle["bundle_sha256"],chain_index=bundle["chain_index"])
+                bundle_sha256=bundle["bundle_sha256"],chain_index=bundle["chain_index"],
+                signed="signature" in bundle)
 
-def _previous_ref(evidence_dir):
+def _previous_ref(evidence_dir,key_path=None):
     evidence_dir=Path(evidence_dir)
     head_path=evidence_dir/HEAD_NAME
     if head_path.exists() or head_path.is_symlink():
@@ -232,7 +267,7 @@ def _previous_ref(evidence_dir):
             raise ValueError("existing evidence chain invalid: head mismatch")
         try:_validate(bundle)
         except ValueError as exc:raise ValueError("existing evidence chain invalid: "+str(exc)) from exc
-        result=verify_bundle(path)
+        result=verify_bundle(path,key_path=key_path)
         if not result["valid"]:
             raise ValueError("existing evidence chain invalid: "+str(result.get("error")))
         return _validated_ref(bundle)
@@ -248,19 +283,26 @@ def _previous_ref(evidence_dir):
         candidates.append(bundle)
     if not candidates:return None
     latest=max(candidates,key=lambda b:b["chain_index"])
-    result=verify_bundle(evidence_dir/(_record_id(latest)+".json"))
+    result=verify_bundle(evidence_dir/(_record_id(latest)+".json"),key_path=key_path)
     if not result["valid"]:
         raise ValueError("existing evidence chain invalid: "+str(result.get("error")))
     return _validated_ref(latest)
 
-def write_bundle(state,report,folder=None):
+def write_bundle(state,report,folder=None,key_path=None,require_signed=False):
     state,evidence_dir=_stream(state,create=True)
+    if not require_signed and state_policy_requires_signed(state):require_signed=True
+    if require_signed and key_path is None:
+        raise ValueError("evidence signing policy requires signed records but no review key was provided")
+    key=_read_key(key_path)
     ident=report.get("id") if isinstance(report,dict) else None
     if type(ident) is not str or not SESSION_RE.fullmatch(ident):raise ValueError("invalid session id")
     target=evidence_dir/(ident+".json")
     if target.exists() or target.is_symlink():raise ValueError("evidence bundle already exists")
-    previous=_previous_ref(evidence_dir)
+    previous=_previous_ref(evidence_dir,key_path=key_path)
+    if key is None and previous and previous.get("signed"):
+        raise ValueError("existing evidence chain is signed; review key required")
     bundle=build_bundle(report,folder,previous)
+    if key is not None:sign_record(bundle,key)
     d.atomic(target,bundle)
     head=dict(format=HEAD_FORMAT,record_id=ident,session_id=ident,
               bundle_sha256=bundle["bundle_sha256"],chain_index=bundle["chain_index"],
@@ -268,10 +310,13 @@ def write_bundle(state,report,folder=None):
     d.atomic(evidence_dir/HEAD_NAME,head)
     return dict(file=target.name,record_id=ident,bundle_sha256=bundle["bundle_sha256"],
                 chain_index=bundle["chain_index"],previous_session_id=bundle["previous_session_id"],
-                previous_record_id=bundle["previous_record_id"])
+                previous_record_id=bundle["previous_record_id"],signed=key is not None)
 
-def require_session_record(state,session_id):
+def require_session_record(state,session_id,key_path=None,require_signed=False):
     state,evidence_dir=_stream(state,create=False)
+    if not require_signed and state_policy_requires_signed(state):require_signed=True
+    if require_signed and key_path is None:
+        raise ValueError("evidence signing policy requires signed records but no review key was provided")
     if type(session_id) is not str or not SESSION_RE.fullmatch(session_id):
         raise ValueError("invalid session id")
     path=evidence_dir/(session_id+".json")
@@ -283,6 +328,10 @@ def require_session_record(state,session_id):
     except ValueError as exc:raise ValueError("earlier session bundle invalid: "+str(exc)) from exc
     if bundle.get("session_id")!=session_id or bundle.get("record_type","session")!="session":
         raise ValueError("earlier session bundle does not match the session")
+    if key_path is not None:
+        result=verify_bundle(path,key_path=key_path,require_signed=True)
+        if not result["valid"]:
+            raise ValueError("earlier session evidence invalid: "+str(result.get("error")))
     return bundle
 
 def _scan_session_records(evidence_dir,session_id,strict=False):
@@ -308,12 +357,16 @@ def _scan_session_records(evidence_dir,session_id,strict=False):
         raise ValueError("earlier session evidence invalid: "+errors[0][1])
     return records,errors
 
-def write_rollback_record(state,report,receipt,final_commit):
+def write_rollback_record(state,report,receipt,final_commit,key_path=None,require_signed=False):
     state,evidence_dir=_stream(state,create=True)
+    if not require_signed and state_policy_requires_signed(state):require_signed=True
+    if require_signed and key_path is None:
+        raise ValueError("evidence signing policy requires signed records but no review key was provided")
+    key=_read_key(key_path)
     ident=report.get("id") if isinstance(report,dict) else None
     if type(ident) is not str or not SESSION_RE.fullmatch(ident):
         raise ValueError("invalid session id")
-    initial=require_session_record(state,ident)
+    initial=require_session_record(state,ident,key_path=key_path,require_signed=require_signed)
     if type(final_commit) is not str or not OID_RE.fullmatch(final_commit):
         raise ValueError("invalid final commit")
     if type(receipt) is not dict:raise ValueError("invalid rollback receipt")
@@ -321,8 +374,10 @@ def write_rollback_record(state,report,receipt,final_commit):
     if any(b.get("record_type","session")=="rollback" for _,b in records):
         raise ValueError("rollback evidence already exists for session")
     session_previous=records[-1][1] if records else initial
-    previous=_previous_ref(evidence_dir)
+    previous=_previous_ref(evidence_dir,key_path=key_path)
     if previous is None:raise ValueError("earlier session bundle missing")
+    if key is None and (previous.get("signed") or "signature" in initial):
+        raise ValueError("existing evidence chain is signed; review key required")
     next_baseline=receipt.get("next_baseline")
     if next_baseline is not None and next_baseline!=final_commit:
         raise ValueError("rollback final commit mismatch")
@@ -351,6 +406,7 @@ def write_rollback_record(state,report,receipt,final_commit):
               session_previous_record_sha256=session_previous["bundle_sha256"],
               chain_index=previous["chain_index"]+1,production_activated=False)
     body["bundle_sha256"]=bundle_sha256(body)
+    if key is not None:sign_record(body,key)
     target=evidence_dir/(record_id+".json")
     d.atomic(target,body)
     head=dict(format=HEAD_FORMAT,record_id=record_id,session_id=ident,
@@ -360,7 +416,8 @@ def write_rollback_record(state,report,receipt,final_commit):
     return dict(file=target.name,record_id=record_id,session_id=ident,
                 bundle_sha256=body["bundle_sha256"],chain_index=body["chain_index"],
                 previous_record_id=body["previous_record_id"],
-                session_previous_record_id=body["session_previous_record_id"])
+                session_previous_record_id=body["session_previous_record_id"],
+                signed=key is not None)
 
 def _validate(bundle):
     declared=bundle.get("bundle_sha256")
@@ -418,6 +475,12 @@ def _validate(bundle):
         raise ValueError("malformed previous record digest")
     if bundle.get("production_activated") is not False:
         raise ValueError("evidence must be review-only")
+    has_alg="signature_algorithm" in bundle;has_sig="signature" in bundle
+    if has_alg!=has_sig:raise ValueError("malformed evidence signature")
+    if has_sig:
+        if (bundle.get("signature_algorithm")!=SIGNATURE_ALGORITHM
+            or type(bundle.get("signature")) is not str or not SHA_RE.fullmatch(bundle["signature"])):
+            raise ValueError("malformed evidence signature")
     if record_type=="rollback":
         if sequence<1:raise ValueError("malformed rollback record sequence")
         prev_session_id=bundle.get("session_previous_record_id")
@@ -434,9 +497,12 @@ def _validate(bundle):
                 raise ValueError("malformed rollback final commits")
     return True
 
-def _walk_chain(start,base_dir):
+def _walk_chain(start,base_dir,key=None):
     current=start;chain=[];seen=set()
     while True:
+        if key is not None:
+            sig_error=verify_record_signature(current,key)
+            if sig_error:return False,sig_error,chain
         record_id=_record_id(current)
         if record_id in seen:
             return False,"broken chain link: cycle detected",chain
@@ -498,9 +564,10 @@ def _final_state(bundle):
                 rollback_result=summary["rollback_result"],final_commits=summary["final_commits"],
                 bundle_sha256=summary["bundle_sha256"],chain_index=summary["chain_index"])
 
-def verify_bundle(path):
+def verify_bundle(path,key_path=None,require_signed=False):
     path=Path(path)
-    def failure(error,bundle_status="invalid",chain_status="invalid",bundle=None,target=None,chain=None):
+    def failure(error,bundle_status="invalid",chain_status="invalid",bundle=None,target=None,chain=None,
+                keyed=False,unkeyed=True,signature_status="unkeyed",notice=UNKEYED_NOTICE):
         out=dict(format=VERIFY_FORMAT,valid=False,status="invalid",bundle_status=bundle_status,
                  chain_status=chain_status,error=error,session_id=target.get("session_id") if isinstance(target,dict) else None,
                  bundle_sha256=target.get("bundle_sha256") if isinstance(target,dict) else None,
@@ -508,24 +575,67 @@ def verify_bundle(path):
                  record_type=target.get("record_type","session") if isinstance(target,dict) else None,
                  chain_length=len(chain) if chain else 0,chain=chain or [],
                  records=[],record_count=0,final_state=None,
+                 signature_status=signature_status,keyed=keyed,unkeyed=unkeyed,
+                 notice=notice,signatures_checked=0,
                  production_activated=False,read_only=True)
         if isinstance(target,dict):
             out["previous_session_id"]=target.get("previous_session_id")
             out["previous_bundle_sha256"]=target.get("previous_bundle_sha256")
         return out
+    def sig_status(error,default="invalid"):
+        if "signature missing" in error or "missing signature" in error:return "missing"
+        if "signature malformed" in error or "malformed evidence signature" in error:return "malformed"
+        if "signature mismatch" in error:return "mismatch"
+        return default
     try:bundle=_load(path)
     except ValueError as exc:return failure(str(exc))
     try:_validate(bundle)
-    except ValueError as exc:return failure(str(exc),bundle=bundle,target=bundle)
-    ok,error,chain=_walk_chain(bundle,path.parent)
-    if not ok:return failure(error,bundle_status="valid",chain_status="broken",bundle=bundle,target=bundle,chain=chain)
+    except ValueError as exc:
+        err=str(exc)
+        return failure(err,bundle=bundle,target=bundle,
+                       signature_status=sig_status(err) if "signature" in err else "unkeyed",
+                       keyed=False,unkeyed="signature" not in err,
+                       notice=None if "signature" in err else UNKEYED_NOTICE)
+    if not require_signed and path.parent.name=="evidence":
+        if state_policy_requires_signed(path.parent.parent):require_signed=True
+    if require_signed and key_path is None:
+        err="evidence signing policy requires signed records but no review key was provided"
+        return failure(err,bundle_status="valid",chain_status="invalid",bundle=bundle,target=bundle,
+                       keyed=False,unkeyed=True,signature_status="key_required",notice=err)
+    key=None;keyed=False
+    if key_path is not None:
+        try:key=_read_key(key_path)
+        except ValueError as exc:
+            err=str(exc)
+            return failure(err,bundle_status="valid",chain_status="invalid",bundle=bundle,target=bundle,
+                           keyed=False,unkeyed=True,signature_status="key_unreadable",notice=err)
+        keyed=True
+        sig_error=verify_record_signature(bundle,key)
+        if sig_error:
+            return failure(sig_error,bundle_status="invalid",chain_status="invalid",
+                           bundle=bundle,target=bundle,keyed=True,unkeyed=False,
+                           signature_status=sig_status(sig_error),notice=None)
+    chain_key=key if keyed else None
+    ok,error,chain=_walk_chain(bundle,path.parent,key=chain_key)
+    if not ok:
+        status=sig_status(error,"valid") if keyed else "unkeyed"
+        return failure(error,bundle_status="valid",chain_status="broken",bundle=bundle,
+                       target=bundle,chain=chain,keyed=keyed,unkeyed=not keyed,
+                       signature_status=status,notice=None if keyed else UNKEYED_NOTICE)
     session_records,errors=_scan_session_records(path.parent,bundle["session_id"],strict=False)
     if errors:
-        return failure("session record invalid: "+errors[0][1],bundle_status="valid",chain_status="broken",
-                       bundle=bundle,target=bundle,chain=chain)
+        err="session record invalid: "+errors[0][1]
+        if keyed and "signature" in err:
+            return failure(err,bundle_status="valid",chain_status="broken",bundle=bundle,
+                           target=bundle,chain=chain,keyed=True,unkeyed=False,
+                           signature_status=sig_status(err),notice=None)
+        return failure(err,bundle_status="valid",chain_status="broken",bundle=bundle,
+                       target=bundle,chain=chain,keyed=keyed,unkeyed=not keyed,
+                       signature_status="valid" if keyed else "unkeyed",
+                       notice=None if keyed else UNKEYED_NOTICE)
     ordered=[];chain_ok=True;chain_error=None
     for rec_path,rec in session_records:
-        rec_ok,rec_error,rec_chain=_walk_chain(rec,path.parent)
+        rec_ok,rec_error,rec_chain=_walk_chain(rec,path.parent,key=chain_key)
         if not rec_ok:
             chain_ok=False;chain_error=rec_error;break
     if chain_ok:
@@ -547,14 +657,25 @@ def verify_bundle(path):
                         chain_ok=False;chain_error="rollback record missing earlier session link";break
                 ordered.append(_record_summary(rec))
     if not chain_ok:
-        return failure(chain_error or "broken chain link: session evidence invalid",
-                       bundle_status="valid",chain_status="broken",bundle=bundle,target=bundle,chain=chain)
+        err=chain_error or "broken chain link: session evidence invalid"
+        if keyed and "signature" in err:
+            return failure(err,bundle_status="valid",chain_status="broken",bundle=bundle,
+                           target=bundle,chain=chain,keyed=True,unkeyed=False,
+                           signature_status=sig_status(err),notice=None)
+        return failure(err,bundle_status="valid",chain_status="broken",bundle=bundle,
+                       target=bundle,chain=chain,keyed=keyed,unkeyed=not keyed,
+                       signature_status="valid" if keyed else "unkeyed",
+                       notice=None if keyed else UNKEYED_NOTICE)
     # Ensure the target record is one of the verified session records.
     target_id=_record_id(bundle)
     if not any(row["record_id"]==target_id for row in ordered):
         return failure("target record missing from session evidence",bundle_status="valid",
-                       chain_status="broken",bundle=bundle,target=bundle,chain=chain)
+                       chain_status="broken",bundle=bundle,target=bundle,chain=chain,
+                       keyed=keyed,unkeyed=not keyed,
+                       signature_status="valid" if keyed else "unkeyed",
+                       notice=None if keyed else UNKEYED_NOTICE)
     final_bundle=session_records[-1][1]
+    checked_ids=set(row["record_id"] for row in chain)|set(row["record_id"] for row in ordered)
     result=dict(format=VERIFY_FORMAT,valid=True,status="valid",bundle_status="valid",
                 chain_status="valid",error=None,session_id=bundle["session_id"],
                 bundle_sha256=bundle["bundle_sha256"],record_id=_record_id(bundle),
@@ -563,6 +684,10 @@ def verify_bundle(path):
                 records=ordered,record_count=len(ordered),final_state=_final_state(final_bundle),
                 previous_session_id=bundle.get("previous_session_id"),
                 previous_bundle_sha256=bundle.get("previous_bundle_sha256"),
+                signature_status="valid" if keyed else "unkeyed",keyed=keyed,unkeyed=not keyed,
+                notice=None if keyed else UNKEYED_NOTICE,
+                signature_algorithm=SIGNATURE_ALGORITHM if keyed else None,
+                signatures_checked=len(checked_ids) if keyed else 0,
                 production_activated=False,read_only=True)
     head_path=path.parent/HEAD_NAME
     head=None
@@ -579,6 +704,16 @@ def verify_bundle(path):
                           and head.get("bundle_sha256")==bundle["bundle_sha256"])
     return result
 
+def state_policy_requires_signed(state):
+    if state is None:return False
+    try:
+        base=Path(state)/"experimental-repo"
+        if base.is_dir() and not base.is_symlink():
+            return bool(patch.resolve_signing_policy(base).get("require_signed"))
+    except (OSError,ValueError,TypeError):
+        return True
+    return False
+
 def resolve_bundle(args):
     bundle=getattr(args,"bundle",None)
     if bundle is not None:return Path(bundle)
@@ -594,8 +729,13 @@ def run_cli(args):
         result=dict(format=VERIFY_FORMAT,valid=False,status="invalid",bundle_status="invalid",
                     chain_status="invalid",error=str(exc),session_id=None,bundle_sha256=None,
                     record_id=None,record_type=None,chain_length=0,chain=[],records=[],
-                    record_count=0,final_state=None,production_activated=False,read_only=True)
-    else:result=verify_bundle(path)
+                    record_count=0,final_state=None,signature_status="unkeyed",keyed=False,
+                    unkeyed=True,notice=UNKEYED_NOTICE,signatures_checked=0,
+                    production_activated=False,read_only=True)
+    else:
+        require_signed=bool(getattr(args,"require_signed",False))
+        if state_policy_requires_signed(getattr(args,"state",None)):require_signed=True
+        result=verify_bundle(path,key_path=getattr(args,"review_key",None),require_signed=require_signed)
     print("EVIDENCE97",d.canonical(result),flush=True)
     return 0 if result["valid"] else 2
 
@@ -607,6 +747,8 @@ def main(argv=None):
     verify.add_argument("--state",type=Path)
     verify.add_argument("--session")
     verify.add_argument("--record")
+    verify.add_argument("--review-key")
+    verify.add_argument("--require-signed",action="store_true")
     args=parser.parse_args(argv)
     return run_cli(args)
 

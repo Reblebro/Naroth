@@ -38,7 +38,7 @@ class SupervisorTests(unittest.TestCase):
         e.promote(base,work,self.state,folder,report,patch,receipt_path=receipt,
                   key_path=key,require_signed=strict)
         report.update(finished_at=2_000_000_000,waypoint_checkpoint=3)
-        report["evidence_bundle"]=evidence.write_bundle(self.state,report,folder)
+        report["evidence_bundle"]=evidence.write_bundle(self.state,report,folder,key_path=key,require_signed=strict)
         d.atomic(folder/"report.json",report)
         summary=dict(format="seth-development-status-v2",all_probes_passed=False,verified=1,
                      experimental_head=report["candidate_commit"])
@@ -183,6 +183,17 @@ class SupervisorTests(unittest.TestCase):
         self.assertEqual(phase,"blocked")
         self.assertEqual(detail["blocking_reason"],
                          "unsigned receipt refused: signing policy requires signed receipt")
+    def test_signed_evidence_chain_refused_without_key_under_strict_policy(self):
+        report,folder,key=self.promotion(strict=True,key_file=True)
+        reason=s.verify_evidence_chain(self.state,report,key_path=None)
+        self.assertIsNotNone(reason)
+        self.assertTrue(reason.startswith("evidence chain signature verification refused:"))
+        self.assertIn("no review key",reason)
+        phase,detail=s.session_outcome(self.state,{"last_start":100},2,"child_exit")
+        self.assertEqual(phase,"blocked")
+        phase,detail=s.session_outcome(self.state,{"last_start":100},2,"child_exit",key_path=key)
+        self.assertEqual(phase,"awaiting_review")
+        self.assertNotIn("blocking_reason",detail)
     def test_cli_valid_key_strict_policy_passes_verification(self):
         report,folder,key=self.promotion(strict=True,key_file=True)
         rc,popen,status=self.run_cli(key)

@@ -366,7 +366,8 @@ def cycle(base,state,image,model,rounds,seconds,allow_model,key_path=None,requir
     # instructions are interpreted by the controller.
     report["waypoint_checkpoint"]=archive(db,report)
     import selfdev_evidence97 as evidence
-    report["evidence_bundle"]=evidence.write_bundle(state,report,folder)
+    try:report["evidence_bundle"]=evidence.write_bundle(state,report,folder,key_path=key_path,require_signed=require_signed)
+    except ValueError as e:report["evidence_error"]=str(e)
     atomic(folder/"report.json",report)
     atomic(state/"last.json",report)
     (state/"pending-promotion.json").unlink(missing_ok=True)
@@ -416,7 +417,7 @@ def rollback(base,state,ident,key_path=None,require_signed=False,allow_unsigned=
     r=load(folder/"report.json")
     import selfdev_evidence97 as evidence
     rollback_evidence=(state/"evidence").exists()
-    if rollback_evidence:evidence.require_session_record(state,ident)
+    if rollback_evidence:evidence.require_session_record(state,ident,key_path=key_path,require_signed=require_signed)
     info=patch.recovery_status(base)
     if info["recovery_needed"]:
         detail="pending transaction journal" if info["status"]=="recovery_needed" else info["status"]
@@ -452,7 +453,7 @@ def rollback(base,state,ident,key_path=None,require_signed=False,allow_unsigned=
     receipt=dict(id=uuid.uuid4().hex,status="experimental_rollback",baseline=new,next_baseline=old,reverted_experiment=ident,production_activated=False,policy=POLICY)
     receipt["waypoint_checkpoint"]=archive(state/"waypoints.sqlite",receipt)
     if rollback_evidence:
-        receipt["evidence_bundle"]=evidence.write_rollback_record(state,r,receipt,oid(base))
+        receipt["evidence_bundle"]=evidence.write_rollback_record(state,r,receipt,oid(base),key_path=key_path,require_signed=require_signed)
     atomic(state/"last.json",receipt)
     print("ROLLBACK",canonical(receipt),flush=True)
     return 0
@@ -489,7 +490,8 @@ def main():
             report=dict(id=uuid.uuid4().hex,status="infrastructure_unavailable",error=str(e),policy=POLICY,baseline=oid(base),production_activated=False)
             report["waypoint_checkpoint"]=archive(state/"waypoints.sqlite",report)
             import selfdev_evidence97 as evidence
-            report["evidence_bundle"]=evidence.write_bundle(state,report)
+            try:report["evidence_bundle"]=evidence.write_bundle(state,report,key_path=a.review_key,require_signed=a.require_signed)
+            except ValueError as exc:report["evidence_error"]=str(exc)
             atomic(state/"last.json",report);print("CYCLE",canonical(report),flush=True);return 2
         reports=[]
         for _ in range(a.cycles):
