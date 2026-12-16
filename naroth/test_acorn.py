@@ -338,6 +338,21 @@ class AcornTests(unittest.TestCase):
         self.assertEqual(result["reason"],"module alias must be top-level")
         self.assertFalse(result["source_executed"])
 
+    def test_source_call_audit_rejects_wildcard_import_shadowing(self):
+        _,sha,_=self.unpacking_fixture()
+        cases=[
+            ("from other import *\nsample.f(1, 2, flag=True)\n", "module name shadowed"),
+            ("from other import *\nsample.f(*(1, 2), **{'flag': True})\n", "module name shadowed"),
+            ("from other import *\nimport sample as s\ns.f(*(1, 2), **{'flag': True})\n", "module alias shadowed"),
+            ("import sample as s\nfrom other import *\ns.f(*(1, 2), **{'flag': True})\n", "module alias shadowed"),
+        ]
+        for caller,reason in cases:
+            result=acorn.inspect_calls(self.db,"sample",sha,caller)
+            self.assertEqual(result["status"],"unsupported_source",caller)
+            self.assertEqual(result["reason"],reason,caller)
+            self.assertFalse(result["source_executed"],caller)
+            self.assertNotIn("calls",result,caller)
+
     def test_source_call_audit_fresh_process(self):
         _,sha,receipt=self.unpacking_fixture()
         path=Path(self.temp.name)/"caller.py"

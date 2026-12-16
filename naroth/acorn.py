@@ -286,7 +286,7 @@ def name_shadowed(tree,bound,module):
                     return True
         elif isinstance(node,ast.ImportFrom):
             for alias in node.names:
-                if (alias.asname or alias.name)==bound:
+                if alias.name=="*" or (alias.asname or alias.name)==bound:
                     return True
         elif isinstance(node,ast.MatchAs) and node.name==bound:
             return True
