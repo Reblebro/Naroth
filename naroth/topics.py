@@ -5,6 +5,13 @@ import waypoints, settings
 
 @contextlib.contextmanager
 def dbopen(path, write=False):
+    if waypoints.READONLY.get():
+        if write:raise ValueError('write not allowed in read-only context')
+        db=waypoints.connect(path)
+        try:yield db
+        except BaseException:db.rollback();raise
+        finally:db.close()
+        return
     db=waypoints.connect(path)
     try:
         db.executescript('''

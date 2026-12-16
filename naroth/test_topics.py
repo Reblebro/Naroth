@@ -52,5 +52,21 @@ class Topics(unittest.TestCase):
         finally:srv.shutdown();srv.server_close();th.join()
     def test_existing_store_migration(self):
         db=self.base/'legacy.sqlite';w.index(db,self.a);r=w.search(db,self.a,'witnessPose')[0]['revision'];t.create(db,'!Scale');t.register(db,'!Scale',self.a);self.assertEqual(t.show(db,'!Scale')['files'][0]['revision'],r);self.assertEqual(t.stats(db)['canonical_blobs'],1)
+    def test_wiki_read_only_and_no_new_database(self):
+        before=self.db.read_bytes();page=wiki.render(self.db,'home',{},'/token')
+        self.assertIn('!Scale',page);self.assertEqual(self.db.read_bytes(),before)
+        missing=self.base/'missing.sqlite'
+        with self.assertRaises(FileNotFoundError):wiki.render(missing,'home',{},'/token')
+        self.assertFalse(missing.exists())
+        legacy=self.base/'legacy.sqlite';w.index(legacy,self.a);before=legacy.read_bytes()
+        with self.assertRaises(sqlite3.OperationalError):wiki.render(legacy,'home',{},'/token')
+        self.assertEqual(legacy.read_bytes(),before)
+        with sqlite3.connect(legacy) as db:self.assertIsNone(db.execute("SELECT name FROM sqlite_master WHERE name='topics'").fetchone())
+        srv,url=wiki.server(self.db,0);th=threading.Thread(target=srv.serve_forever,daemon=True);th.start()
+        try:
+            before=self.db.read_bytes()
+            with urllib.request.urlopen(url,timeout=3) as response:self.assertIn('!Scale',response.read().decode())
+            self.assertEqual(self.db.read_bytes(),before)
+        finally:srv.shutdown();srv.server_close();th.join()
 
 if __name__=='__main__':unittest.main()

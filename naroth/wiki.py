@@ -7,6 +7,10 @@ import topics, waypoints, workflow, development, behavior, atlas
 def esc(s):return html.escape(str(s),quote=True)
 
 def render(db,route,params,base):
+    with waypoints.readonly():
+        return _render(db,route,params,base)
+
+def _render(db,route,params,base):
     def url(route,**kw):return base+'/'+route+('?' + urlencode(kw) if kw else '')
     def link(label,route,**kw):return f'<a href="{esc(url(route,**kw))}">{esc(label)}</a>'
     def field(k):return params.get(k,[''])[0]
