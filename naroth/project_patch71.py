@@ -513,6 +513,41 @@ def journal_status(root):
                 direction=record['direction'],patch_sha256=record['patch_sha256'],
                 files=reported,reason=None,scope=JOURNAL_STATUS_SCOPE,live_edits=0)
 
+REVIEW_SUMMARY_SCOPE='Read-only action summary. No files are changed and no apply, rollback, or recovery is run.'
+
+def review_summary(root,bundle,receipt_path):
+    """Combine receipt and journal state to report allowed actions without changing files."""
+    receipt=receipt_status(root,bundle,receipt_path)
+    journal=journal_status(root)
+    recovery_needed=bool(journal['recovery_needed'])
+    recovery_possible=bool(journal.get('recovery_possible'))
+    if recovery_needed:
+        detail='pending transaction journal' if journal['status']=='pending' else (journal.get('reason') or journal['status'])
+        block='recovery needed before apply or rollback: '+detail
+    elif receipt['status']!='valid':
+        block=receipt.get('reason') or ('receipt '+receipt['status'])
+    else:
+        block=None
+    authorized=receipt.get('authorized_action') if receipt['status']=='valid' else None
+    apply_allowed=(not recovery_needed) and authorized=='apply_ready'
+    rollback_allowed=(not recovery_needed) and authorized=='rollback_ready'
+    if recovery_needed:
+        apply_reason=rollback_reason=block
+    elif apply_allowed:
+        apply_reason=None
+        rollback_reason='receipt authorizes apply_ready, not rollback_ready'
+    elif rollback_allowed:
+        rollback_reason=None
+        apply_reason='receipt authorizes rollback_ready, not apply_ready'
+    else:
+        apply_reason=rollback_reason=block
+    return dict(scope=REVIEW_SUMMARY_SCOPE,live_edits=0,apply_allowed=apply_allowed,
+                rollback_allowed=rollback_allowed,recovery_needed=recovery_needed,
+                recovery_possible=recovery_possible,
+                blocking_reason=None if apply_allowed or rollback_allowed else block,
+                apply_blocking_reason=apply_reason,rollback_blocking_reason=rollback_reason,
+                receipt=receipt,journal=journal)
+
 def recover_transaction(root):
     """Restore pre-transaction bytes after an interrupted apply or rollback."""
     loaded=_load_journal(root)
@@ -604,8 +639,9 @@ def main():
     g=subs.add_parser('recover');g.add_argument('root')
     h=subs.add_parser('journal-status');h.add_argument('root')
     i=subs.add_parser('receipt-status');i.add_argument('root');i.add_argument('bundle');i.add_argument('receipt')
+    j=subs.add_parser('review-summary');j.add_argument('root');j.add_argument('bundle');j.add_argument('receipt')
     args=p.parse_args()
-    if args.command not in ('recover','journal-status','receipt-status'):
+    if args.command not in ('recover','journal-status','receipt-status','review-summary'):
         state=recovery_status(args.root)
         if state['recovery_needed']:
             print(json.dumps({'status':'recovery_needed','journal':state['status'],'live_edits':0},indent=2))
@@ -658,6 +694,14 @@ def main():
         result=receipt_status(args.root,bundle,args.receipt)
         print(json.dumps(result,indent=2))
         return 0 if result['status']=='valid' else 1
+    if args.command=='review-summary':
+        try:
+            bundle=load(args.bundle,2*1024*1024)
+        except (OSError,ValueError,KeyError,TypeError):
+            bundle=None
+        result=review_summary(args.root,bundle,args.receipt)
+        print(json.dumps(result,indent=2))
+        return 0 if result['apply_allowed'] or result['rollback_allowed'] else 1
     ok=current(args.root,load(args.bundle,2*1024*1024))
     print(json.dumps({'current':ok,'scope':'fingerprint check only'}))
     return 0 if ok else 1
