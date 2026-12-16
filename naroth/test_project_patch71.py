@@ -33,7 +33,7 @@ class PatchTests(unittest.TestCase):
         Path(path).write_text(json.dumps(record))
         return record
     def make_key(self,name='signing.key',data=b'naroth-test-signing-key-material'):
-        path=self.root/name;path.write_bytes(data);return path,data
+        path=self.root/name;path.write_bytes(data);path.chmod(0o600);return path,data
     def setup(self):
         self.put('src/mathlib.py','def total(values):\n    return sum(valus)\n')
         self.put('app.py','from mathlib import total\n')
@@ -884,6 +884,86 @@ class PatchTests(unittest.TestCase):
         rolled=self.cli('rollback',str(self.root),str(bundle_path),str(receipt_path))
         self.assertEqual(rolled.returncode,0,rolled.stdout+rolled.stderr)
         self.assertEqual(p.review(self.root,r)['status'],'apply_ready')
+    def test_key_file_safe_permissions_allowed(self):
+        files,spec=self.setup();r=p.plan(self.root,files,spec)
+        key,key_data=self.make_key()
+        self.assertEqual(key.stat().st_mode & 0o777,0o600)
+        receipt_path=self.root/'signed-receipt.json'
+        p.save_review_receipt(self.root,r,receipt_path,key_path=key)
+        status=p.receipt_status(self.root,r,receipt_path,key_path=key)
+        self.assertEqual(status['status'],'valid')
+        self.assertTrue(status['signed'])
+        self.assertEqual(status['signature_status'],'valid')
+        self.assertEqual(status['key_permission_status'],'safe')
+        self.assertIsNone(status['key_permission_reason'])
+        summary=p.review_summary(self.root,r,receipt_path,key_path=key)
+        self.assertTrue(summary['apply_allowed'])
+        self.assertTrue(summary['rollback_allowed'])
+        p.apply_receipt_transaction(self.root,r,receipt_path,key_path=key)
+        p.rollback_transaction(self.root,r,receipt_path,key_path=key)
+        self.assertEqual(p.review(self.root,r)['status'],'apply_ready')
+        self.assertEqual(key.read_bytes(),key_data)
+    def test_key_file_loose_permissions_refused(self):
+        files,spec=self.setup();r=p.plan(self.root,files,spec)
+        key,key_data=self.make_key()
+        receipt_path=self.root/'signed-receipt.json'
+        p.save_review_receipt(self.root,r,receipt_path,key_path=key)
+        bundle_path=self.root/'bundle.json';bundle_path.write_text(json.dumps(r))
+        reason='signing key permissions too open: other users can read or write the key file'
+        for mode in (0o644,0o602):
+            with self.subTest(mode=oct(mode)):
+                key.chmod(mode)
+                before=self.snapshot_tree(self.root)
+                status=p.receipt_status(self.root,r,receipt_path,key_path=key)
+                self.assertEqual(status['status'],'refused')
+                self.assertEqual(status['signature_status'],'key_permissions')
+                self.assertEqual(status['key_permission_status'],'too_open')
+                self.assertEqual(status['key_permission_reason'],reason)
+                self.assertEqual(status['reason'],reason)
+                self.assertFalse(status['apply_allowed'])
+                self.assertFalse(status['rollback_allowed'])
+                summary=p.review_summary(self.root,r,receipt_path,key_path=key)
+                self.assertFalse(summary['apply_allowed'])
+                self.assertFalse(summary['rollback_allowed'])
+                self.assertEqual(summary['blocking_reason'],reason)
+                with self.assertRaisesRegex(ValueError,reason):
+                    p.apply_receipt_transaction(self.root,r,receipt_path,key_path=key)
+                with self.assertRaisesRegex(ValueError,reason):
+                    p.rollback_transaction(self.root,r,receipt_path,key_path=key)
+                cli_status=self.cli('receipt-status',str(self.root),str(bundle_path),str(receipt_path),'--key',str(key))
+                self.assertEqual(cli_status.returncode,1)
+                self.assertEqual(json.loads(cli_status.stdout)['reason'],reason)
+                for command in ('apply','rollback'):
+                    refused=self.cli(command,str(self.root),str(bundle_path),str(receipt_path),'--key',str(key))
+                    self.assertEqual(refused.returncode,1)
+                    self.assertIn(reason,json.loads(refused.stdout)['error'])
+                self.assertEqual(before,self.snapshot_tree(self.root))
+                self.assertEqual(key.stat().st_mode & 0o777,mode)
+                self.assertEqual(key.read_bytes(),key_data)
+        key.chmod(0o644)
+        bad_receipt=self.root/'loose-key-receipt.json'
+        with self.assertRaisesRegex(ValueError,reason):
+            p.save_review_receipt(self.root,r,bad_receipt,key_path=key)
+        self.assertFalse(bad_receipt.exists())
+        made=self.cli('receipt',str(self.root),str(bundle_path),str(bad_receipt),'--key',str(key))
+        self.assertEqual(made.returncode,1)
+        self.assertIn(reason,json.loads(made.stdout)['error'])
+        self.assertFalse(bad_receipt.exists())
+    def test_key_permission_check_not_applicable_reported(self):
+        files,spec=self.setup();r=p.plan(self.root,files,spec)
+        key,key_data=self.make_key()
+        key.chmod(0o644)
+        receipt_path=self.root/'signed-receipt.json'
+        with patch.object(p,'_permission_check_applies',return_value=False):
+            p.save_review_receipt(self.root,r,receipt_path,key_path=key)
+            status=p.receipt_status(self.root,r,receipt_path,key_path=key)
+        self.assertEqual(status['status'],'valid')
+        self.assertTrue(status['signed'])
+        self.assertEqual(status['signature_status'],'valid')
+        self.assertEqual(status['key_permission_status'],'not_applicable')
+        self.assertEqual(status['key_permission_reason'],
+                         'key permission check does not apply on this platform')
+        self.assertEqual(key.read_bytes(),key_data)
     def test_apply_and_rollback_refuse_stale_receipt(self):
         files,spec=self.setup();r=p.plan(self.root,files,spec)
         bundle=self.root/'bundle.json';bundle.write_text(json.dumps(r))

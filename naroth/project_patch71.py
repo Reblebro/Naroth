@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import symtable
 import tempfile
 import project_structure as inventory
@@ -249,17 +250,40 @@ RECEIPT_SIGNATURE_ALGORITHM='hmac-sha256'
 RECEIPT_REASON={'apply_ready':'reviewed source matches bundle base and patch target',
                 'rollback_ready':'reviewed source matches bundle candidate and reverse target'}
 
-def _read_key(key_path):
+def _permission_check_applies():
+    return os.name=='posix'
+
+def _read_key_result(key_path):
     try:
         path=Path(key_path)
         if path.is_symlink() or not path.is_file():
             raise ValueError('signing key unreadable')
         key=path.read_bytes()
-    except (OSError,ValueError) as exc:
-        raise ValueError('signing key unreadable') from exc
+    except (OSError,ValueError):
+        return dict(ok=False,status='unreadable',permission_status='unreadable',
+                    reason='signing key unreadable',permission_reason='signing key unreadable')
     if not key:
-        raise ValueError('signing key unreadable')
-    return key
+        return dict(ok=False,status='unreadable',permission_status='unreadable',
+                    reason='signing key unreadable',permission_reason='signing key unreadable')
+    if not _permission_check_applies():
+        return dict(ok=True,status='ok',key=key,permission_status='not_applicable',
+                    permission_reason='key permission check does not apply on this platform')
+    try:
+        mode=path.stat().st_mode
+    except OSError:
+        return dict(ok=False,status='unreadable',permission_status='unreadable',
+                    reason='signing key unreadable',permission_reason='signing key unreadable')
+    if mode & (stat.S_IROTH | stat.S_IWOTH):
+        reason='signing key permissions too open: other users can read or write the key file'
+        return dict(ok=False,status='key_permissions',permission_status='too_open',
+                    reason=reason,permission_reason=reason)
+    return dict(ok=True,status='ok',key=key,permission_status='safe',permission_reason=None)
+
+def _read_key(key_path):
+    result=_read_key_result(key_path)
+    if not result['ok']:
+        raise ValueError(result['reason'])
+    return result['key']
 
 def _receipt_digest(receipt):
     body={k:v for k,v in receipt.items()
@@ -273,24 +297,27 @@ def _signature_payload(receipt):
 
 def _signature_check(receipt,key_path,require_signed=False):
     signed='signature' in receipt or 'signature_algorithm' in receipt
-    key=None
+    key=None; key_permission=None; key_permission_reason=None
     if key_path is not None:
-        try:
-            key=_read_key(key_path)
-        except ValueError as exc:
-            return bool(signed),'key_unreadable',str(exc)
+        loaded=_read_key_result(key_path)
+        key_permission=loaded['permission_status']
+        key_permission_reason=loaded['permission_reason']
+        if not loaded['ok']:
+            sig_status='key_permissions' if loaded['status']=='key_permissions' else 'key_unreadable'
+            return bool(signed),sig_status,loaded['reason'],key_permission,key_permission_reason
+        key=loaded['key']
     if not signed:
         if key is not None:
-            return False,'unsigned','receipt unsigned while signing key was given'
+            return False,'unsigned','receipt unsigned while signing key was given',key_permission,key_permission_reason
         if require_signed:
-            return False,'unsigned','unsigned receipt refused: signing policy requires signed receipt'
-        return False,'unsigned',None
+            return False,'unsigned','unsigned receipt refused: signing policy requires signed receipt',key_permission,key_permission_reason
+        return False,'unsigned',None,key_permission,key_permission_reason
     if key is None:
-        return True,'unverified','signed receipt requires signing key'
+        return True,'unverified','signed receipt requires signing key',key_permission,key_permission_reason
     expected=hmac.new(key,_signature_payload(receipt),hashlib.sha256).hexdigest()
     if not hmac.compare_digest(expected,receipt['signature']):
-        return True,'invalid','receipt signature invalid'
-    return True,'valid',None
+        return True,'invalid','receipt signature invalid',key_permission,key_permission_reason
+    return True,'valid',None,key_permission,key_permission_reason
 
 def _receipt_actions(receipt):
     if 'authorized_actions' in receipt:
@@ -390,7 +417,7 @@ def load_review_receipt(path,key_path=None,require_signed=False):
             or type(receipt['signature']) is not str or not hexsha(receipt['signature'])):
             raise ValueError('malformed review receipt')
     if key_path is not None or require_signed:
-        _,_,reason=_signature_check(receipt,key_path,require_signed)
+        _,_,reason,_,_=_signature_check(receipt,key_path,require_signed)
         if reason is not None:
             raise ValueError(reason)
     return receipt
@@ -398,7 +425,7 @@ def load_review_receipt(path,key_path=None,require_signed=False):
 def apply_with_receipt(root,bundle,receipt_path,apply,key_path=None,require_signed=False):
     """Apply through an external callback only when a local receipt matches current files."""
     receipt=load_review_receipt(receipt_path)
-    _,_,sig_reason=_signature_check(receipt,key_path,require_signed)
+    _,_,sig_reason,_,_=_signature_check(receipt,key_path,require_signed)
     if sig_reason is not None:
         raise ValueError(sig_reason)
     actions=_receipt_actions(receipt)
@@ -437,6 +464,7 @@ def receipt_status(root,bundle,receipt_path,key_path=None,require_signed=False):
                     authorized_actions=[],apply_allowed=False,rollback_allowed=False,
                     signed=False,signature_status='unknown',signature_reason=reason,
                     signing_policy='required' if require_signed else 'optional',
+                    key_permission_status=None,key_permission_reason=None,
                     reason=reason,patch_sha256=None,current_patch_sha256=None,
                     patch_matches=False,reviewed_files={},file_matches={},
                     source_matches=False,scope=RECEIPT_STATUS_SCOPE,live_edits=0)
@@ -446,6 +474,7 @@ def receipt_status(root,bundle,receipt_path,key_path=None,require_signed=False):
                 authorized_actions=actions,apply_allowed=False,rollback_allowed=False,
                 signed='signature' in receipt,signature_status='unknown',signature_reason=None,
                 signing_policy='required' if require_signed else 'optional',
+                key_permission_status=None,key_permission_reason=None,
                 reason=None,patch_sha256=receipt['patch_sha256'],
                 current_patch_sha256=None,patch_matches=False,reviewed_files=reviewed,
                 file_matches={rel:dict(reviewed_sha256=digest,current_sha256=None,matches=False)
@@ -495,10 +524,13 @@ def receipt_status(root,bundle,receipt_path,key_path=None,require_signed=False):
             result['authorized_action']=verdict
             result['apply_allowed']='apply_ready' in actions
             result['rollback_allowed']='rollback_ready' in actions
-    signed,sig_status,sig_reason=_signature_check(receipt,key_path,require_signed)
+    signed,sig_status,sig_reason,key_permission,key_permission_reason=_signature_check(
+        receipt,key_path,require_signed)
     result['signed']=signed
     result['signature_status']=sig_status
     result['signature_reason']=sig_reason
+    result['key_permission_status']=key_permission
+    result['key_permission_reason']=key_permission_reason
     if sig_reason is not None:
         result['status']='refused'
         result['reason']=sig_reason
@@ -760,7 +792,7 @@ def rollback_transaction(root,bundle,receipt_path,key_path=None,require_signed=F
     if not summary['rollback_allowed']:
         raise ValueError(_summary_refusal(summary,'rollback'))
     receipt=load_review_receipt(receipt_path)
-    _,_,sig_reason=_signature_check(receipt,key_path,require_signed)
+    _,_,sig_reason,_,_=_signature_check(receipt,key_path,require_signed)
     if sig_reason is not None:
         raise ValueError('refusing rollback: '+sig_reason)
     state=review(root,bundle)
