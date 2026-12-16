@@ -17,6 +17,9 @@ collect2: error: ld returned 1 exit status
 '''
 
 class BuildReportTests(unittest.TestCase):
+    def test_msvc_include_message_is_missing_file(self):
+        x=b.analyze(b"main.cpp(3): fatal error C1083: Cannot open include file: 'foo.h': Permission denied\n")
+        self.assertEqual(x['recognized_lines'],1);self.assertEqual(x['categories'],{'missing_file':1})
     def test_counts(self):
         x=b.analyze(FIXTURE)
         self.assertEqual(x['recognized_lines'],8)

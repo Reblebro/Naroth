@@ -100,5 +100,8 @@ class ProjectLogsTests(unittest.TestCase):
         p=self.write('a.log',b'[12:01:02.123] error: failure\n12:01:03 error: failure\nother\xff\n')
         r=pl.read_log(p)
         self.assertEqual((r['unique_groups'],r['matched_lines'],r['replacement_characters']),(1,2,1))
+    def test_abort_message_is_panic_or_abort(self):
+        p=self.write('abort.log','11-28 18:00:01.000 1 2 F libc: abort message: heap corruption\n')
+        r=pl.read_log(p);self.assertEqual([g['kind'] for g in r['groups']],['panic_or_abort'])
 
 if __name__=='__main__': unittest.main()

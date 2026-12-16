@@ -62,3 +62,7 @@ class CrashFramesTests(unittest.TestCase):
         p=self.write('a','ready\n');r=cf.report(p,p)
         self.assertEqual(r['frame_changes'],[])
         self.assertEqual(r['current']['native_frames']['parsed_native_frames'],0)
+    def test_only_frame_zero_counts_as_top(self):
+        p=self.write('top','#00 pc 00001abc /lib/libunity.so\n#01 pc 00001abc /lib/libunity.so\n')
+        x=cf.read(p)['native_frames']['frames'][0]
+        self.assertEqual((x['count'],x['top_frame_count']),(2,1))

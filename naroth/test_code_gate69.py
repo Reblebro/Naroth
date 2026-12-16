@@ -38,4 +38,8 @@ class GateTests(unittest.TestCase):
         self.assertTrue(verify('def f(a): return a and 1//a','f',('a',),[((0,),0)]))
     def test_comprehension_scope(self):
         self.assertFalse(verify('def f(a): return [x for x in a] if True else x','f',('a',),[(([1],),[1])]))
+    def test_nested_argument_value_depth_bounded(self):
+        deep=[1]
+        for _ in range(4):deep=[deep]
+        self.assertFalse(verify('def f(x): return x','f',('x',),[((deep,),deep)]))
         self.assertTrue(verify('def f(a): return [x*2 for x in [y+1 for y in a]]','f',('a',),[(([1,2],),[4,6])]))
