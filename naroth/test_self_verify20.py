@@ -61,7 +61,11 @@ class Tests:
     def test_nested_def_not_attributed(self):
         rows,_=sv.test_map('import hardware\ndef test_x():\n    def inner():\n        hardware.budget(1)\n','hardware',{'budget'});self.assertEqual(rows[0]['matches'],[])
     def test_no_execution(self):
-        marker=self.root.parent/'marker';(self.root/'test_runtime.py').write_text(f'import hardware\nfrom pathlib import Path\nPath({str(marker)!r}).touch()\ndef test_x():\n    hardware.budget(1)\n');sv.report(self.db,self.plan());self.assertFalse(marker.exists())
+        marker=self.root.parent/'marker';(self.root/'test_runtime.py').write_text(f'import hardware\nfrom pathlib import Path\nPath({str(marker)!r}).touch()\ndef test_x():\n    hardware.budget(1)\n');r=sv.report(self.db,self.plan());self.assertFalse(marker.exists())
+        self.assertEqual(r['target'],'hardware.py')
+        self.assertEqual(r['tests_executed'],0)
+        self.assertTrue(r['archive_only'])
+        self.assertEqual({c['test'] for c in r['matched_cases']},{'test_x'})
     def test_missing_file(self):
         (self.root/'test_runtime.py').unlink();r=sv.report(self.db,self.plan());self.assertIn('test_runtime.py',r['unavailable'])
     def test_parse_error(self):

@@ -31,7 +31,11 @@ class SelfReviewTests(unittest.TestCase):
     def test_fifo_nonblocking(self):
         os.mkfifo(self.root/'hardware.py');self.assertIn('hardware.py',self.audit()['snapshot']['unavailable'])
     def test_no_source_execution(self):
-        marker=self.base/'BAD';self.file.write_text(f'from pathlib import Path\nPath({str(marker)!r}).touch()\n'+LONG);before=self.file.read_bytes();self.audit();self.assertFalse(marker.exists());self.assertEqual(before,self.file.read_bytes())
+        marker=self.base/'BAD';self.file.write_text(f'from pathlib import Path\nPath({str(marker)!r}).touch()\n'+LONG);before=self.file.read_bytes();a=self.audit();self.assertFalse(marker.exists());self.assertEqual(before,self.file.read_bytes())
+        self.assertEqual(a['status'],'recorded')
+        f=a['snapshot']['files']['native.py']
+        self.assertIsNone(f['analysis']['parse_error'])
+        self.assertEqual([fn['name'] for fn in f['analysis']['functions']],['calc'])
     def test_branch_counts_nested(self):
         report=sr.analyze('def outer(x):\n    if x: pass\n    def inner(y):\n        if y: pass\n');self.assertEqual([(f['name'],f['branch_nodes']) for f in report['functions']],[('outer',1),('outer.inner',1)])
     def test_audit_transaction_rolls_back(self):
