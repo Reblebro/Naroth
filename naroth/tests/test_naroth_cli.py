@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import unittest
 from unittest import mock
 
-from naroth_cli import chat, config, core, full_access, levels, repo as repo_mod, runner, theme
+from naroth_cli import chat, config, core, full_access, levels, repo as repo_mod, runner, theme, voice
 
 NAROTH_DIR = Path(__file__).resolve().parents[1]
 TOY_TEST = (
@@ -893,6 +893,189 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("=" * 64, alias.stdout)
         self.assertIn("OMNIVARETH [Ultra] > ", alias.stdout)
 
+    def test_chat_level_voices_greetings_and_small_talk(self):
+        prompts = ["Hello :3", "hi", "thanks", "who are you", "what can you do"]
+        greetings = {}
+        for level in levels.LEVEL_NAMES:
+            expected = [voice.reply(prompt, level) for prompt in prompts]
+            self.assertTrue(all(expected))
+            script = "\n".join(prompts + ["/exit"]) + "\n"
+            proc = self.run_cli("--level", level, "--plain", cwd=self.root, input_text=script)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertNotIn("planner_failed", proc.stdout)
+            self.assertNotIn("running task", proc.stdout)
+            self.assertNotIn("no target repository", proc.stdout)
+            self.assertNotIn("\x1b[", proc.stdout)
+            self.assertIn("NAROTH // " + level, proc.stdout)
+            for reply in expected:
+                self.assertIn(reply, proc.stdout)
+                self.assertNotIn("\n", reply)
+                self.assertTrue("/help" in reply.lower() or "task" in reply.lower())
+            greetings[level] = expected[0]
+            if level == "MAX":
+                for reply in expected:
+                    self.assertIn("MAX", reply)
+                    self.assertNotIn("max", reply)
+                    self.assertEqual(reply, reply.upper())
+        self.assertEqual(len(set(greetings.values())), 5)
+        self.assertNotIn("\n", voice.reply("Hello :3", "Simple"))
+
+    def test_chat_level_switch_changes_voice(self):
+        script = "\n".join([
+            "/level Simple", "Hello :3",
+            "/level Smart", "Hello :3",
+            "/level Super", "Hello :3",
+            "/level Ultra", "Hello :3",
+            "/level MAX", "Hello :3",
+            "/exit",
+        ]) + "\n"
+        proc = self.run_cli("--plain", cwd=self.root, input_text=script)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("planner_failed", proc.stdout)
+        self.assertNotIn("running task", proc.stdout)
+        self.assertNotIn("\x1b[", proc.stdout)
+        positions = []
+        for level in levels.LEVEL_NAMES:
+            reply = voice.reply("Hello :3", level)
+            self.assertIn(reply, proc.stdout)
+            positions.append(proc.stdout.index(reply))
+            self.assertIn("level: " + level, proc.stdout)
+        self.assertEqual(positions, sorted(positions))
+        self.assertEqual(len(set(positions)), 5)
+        max_reply = voice.reply("Hello :3", "MAX")
+        self.assertIn("MAX", max_reply)
+        self.assertNotIn("max", max_reply)
+        self.assertEqual(max_reply, max_reply.upper())
+        self.assertIn("NAROTH // MAX", proc.stdout)
+
+    def test_chat_small_talk_never_calls_task_runner(self):
+        prompts = iter(["Hello :3", "hi", "thanks", "who are you", "what can you do", "/exit"])
+
+        def fake_input(_prompt):
+            return next(prompts)
+
+        def fail_run(*_args, **_kwargs):
+            raise AssertionError("small talk must not run a coding task")
+
+        stream = io.StringIO()
+        session = chat.ChatSession(level="Smart", plain=True, stream=stream,
+                                   input_fn=fake_input, run_task_fn=fail_run)
+        self.assertEqual(session.run(), 0)
+        out = stream.getvalue()
+        for prompt in ("Hello :3", "hi", "thanks", "who are you", "what can you do"):
+            self.assertIn(voice.reply(prompt, "Smart"), out)
+        self.assertNotIn("planner_failed", out)
+
+    def test_chat_ui_plain_panels_status_bar_help_menu_and_hint(self):
+        repo = self.make_repo()
+        resolved = repo.resolve()
+        proc = self.run_cli("--plain", cwd=repo, input_text="/help\n/\n\n/exit\n")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        out = proc.stdout
+        self.assertNotIn("\x1b[", out)
+        for char in ("╭", "╮", "╰", "╯", "│"):
+            self.assertIn(char, out)
+        self.assertIn("OMNIVARETH CHAT", out)
+        self.assertIn(f"Omnivareth chat | level: Smart | repo: {resolved}", out)
+        self.assertIn("LEVEL Smart", out)
+        self.assertIn(f"REPO {resolved}", out)
+        self.assertIn("STATE ready", out)
+        self.assertIn("hint:", out)
+        self.assertIn("COMMANDS", out)
+        for command in ("/repo [PATH]", "/level [NAME]", "/help", "/exit",
+                        "Simple, Smart, Super, Ultra, MAX"):
+            self.assertIn(command, out)
+        self.assertIn("OMNIVARETH [Smart] > ", out)
+        self.assertGreaterEqual(out.count("Commands:"), 2)
+
+    def test_chat_real_cli_ui_panels_and_diff_markers(self):
+        repo = self.make_repo()
+        resolved = repo.resolve()
+        proc = self.run_cli("--allow-tests", "--plain", cwd=repo,
+                            input_text="Fix add() so 2 + 3 = 5.\n/exit\n")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        out = proc.stdout
+        self.assertNotIn("\x1b[", out)
+        for char in ("╭", "╮", "╰", "╯"):
+            self.assertIn(char, out)
+        for text in ("TASK RESULT", "TEST SUMMARY", "diff:", "+ added", "- removed",
+                     "LEVEL Smart", f"REPO {resolved}", "STATE passed", "result: PASSED",
+                     "+    return a + b", "-    return a - b", "OMNIVARETH [Smart] > "):
+            self.assertIn(text, out)
+
+    def test_chat_fake_tty_spinner_and_max_animation(self):
+        class FakeTTY(io.StringIO):
+            def isatty(self):
+                return True
+
+        repo = self.make_repo(name="fake-tty-repo")
+        report = dict(self._sample_report(), level="MAX")
+        inputs = iter(["Fix add() so 2 + 3 = 5.", "/exit"])
+        stream = FakeTTY()
+
+        def fake_input(prompt):
+            stream.write(prompt)
+            return next(inputs)
+
+        def fake_run_task(_repo, **_kwargs):
+            return report
+
+        session = chat.ChatSession(repo=repo, level="MAX", stream=stream,
+                                   input_fn=fake_input, run_task_fn=fake_run_task)
+        self.assertEqual(session.run(), 0)
+        out = stream.getvalue()
+        self.assertIn("\x1b[?25l", out)
+        self.assertIn("\x1b[?25h", out)
+        self.assertIn("⠋", out)
+        self.assertIn("running task at level MAX", out)
+        self.assertIn("TASK RESULT", out)
+        self.assertIn("result: PASSED", out)
+        self.assertIn("#" * 64, out)
+        self.assertIn("OMNIVARETH [MAX] > ", out)
+
+    def test_chat_plain_no_color_non_tty_and_json_clean(self):
+        repo = self.make_repo()
+        report = self._sample_report()
+
+        class FakeTTY(io.StringIO):
+            def isatty(self):
+                return True
+
+        def run_session(stream, *, plain=False, env=None):
+            inputs = iter(["Fix add() so 2 + 3 = 5.", "/exit"])
+
+            def fake_input(_prompt):
+                return next(inputs)
+
+            def fake_run_task(_repo, **_kwargs):
+                return report
+
+            session = chat.ChatSession(repo=repo, level="Smart", plain=plain, stream=stream,
+                                       input_fn=fake_input, run_task_fn=fake_run_task)
+            with mock.patch.dict(os.environ, env or {}, clear=False):
+                self.assertEqual(session.run(), 0)
+            return stream.getvalue()
+
+        plain_tty = run_session(FakeTTY(), plain=True)
+        self.assertNotIn("\x1b[", plain_tty)
+        self.assertNotIn("⠋", plain_tty)
+        self.assertIn("running task at level Smart", plain_tty)
+        no_color_tty = run_session(FakeTTY(), env={"NO_COLOR": "1"})
+        self.assertNotIn("\x1b[", no_color_tty)
+        self.assertNotIn("⠋", no_color_tty)
+        self.assertIn("running task at level Smart", no_color_tty)
+        non_tty = run_session(io.StringIO())
+        self.assertNotIn("\x1b[", non_tty)
+        self.assertNotIn("⠋", non_tty)
+        self.assertIn("running task at level Smart", non_tty)
+        plan = self.write_plan()
+        json_proc = self.run_cli("run", "--repo", repo, "--task-file", plan,
+                                 "--allow-tests", "--json")
+        self.assertEqual(json_proc.returncode, 0, json_proc.stderr)
+        self.assertNotIn("\x1b[", json_proc.stdout)
+        self.assertNotIn("⠋", json_proc.stdout)
+        self.assertEqual(json.loads(json_proc.stdout)["status"], "passed")
+
     def test_skipped_zero_and_early_exit_tests_never_pass_or_apply(self):
         cases = [
             (
@@ -1429,6 +1612,27 @@ class NarothCliTests(unittest.TestCase):
             "artifacts": {"changes_patch": "/runs/1/changes.patch", "outside_patch": "/runs/1/outside.patch",
                           "report": "/runs/1/report.json"},
         }
+
+    def test_theme_rounded_panels_status_bar_diff_markers_and_sanitization(self):
+        report = self._sample_report()
+        plain = theme.render_human(report, level="MAX", color=False)
+        colored = theme.render_human(report, level="MAX", color=True)
+        self.assertNotIn("\x1b[", plain)
+        self.assertIn("\x1b[", colored)
+        self.assertEqual(theme.strip_ansi(colored), plain)
+        for char in ("╭", "╮", "╰", "╯", "│"):
+            self.assertIn(char, plain)
+        for text in ("TASK RESULT", "TEST SUMMARY", "diff:", "+ added", "- removed",
+                     "LEVEL MAX", "REPO /repo", "STATE passed", "result: PASSED",
+                     "-    return a - b", "+    return a + b", "baseline=failed after=passed"):
+            self.assertIn(text, plain)
+        bad = dict(report, goal="bad \x1b[31mgoal\x07", repo="/repo\x1b[2J",
+                   diff="+bad\x1b[31m\n")
+        bad_plain = theme.render_human(bad, level="Smart", color=False)
+        for raw in ("\x1b", "\x07"):
+            self.assertNotIn(raw, bad_plain)
+        self.assertIn("\\x1b", bad_plain)
+        self.assertIn("\\x07", bad_plain)
 
     def test_theme_levels_color_plain_fallback_and_animation_gate(self):
         report = self._sample_report()
