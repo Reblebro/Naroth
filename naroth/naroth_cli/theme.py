@@ -162,6 +162,33 @@ def _banner_lines(level: str, color: bool, frame=None) -> list[str]:
     return lines
 
 
+def render_banner(level: str = DEFAULT_LEVEL, *, color: bool = False) -> str:
+    """Render only the Omnivareth banner for a level."""
+    spec = get_level(level)
+    return "\n".join(_banner_lines(spec.name, color)) + "\n"
+
+
+def emit_banner(stream=None, *, level: str = DEFAULT_LEVEL, force_color: bool = False,
+                plain: bool = False, animate: bool = False, sleep=time.sleep) -> None:
+    """Write the banner for interactive level changes; animate only MAX on a color TTY."""
+    stream = sys.stdout if stream is None else stream
+    spec = get_level(level)
+    color = color_enabled(stream, force_color=force_color, plain=plain)
+    if animate and animation_enabled(stream, level=spec.name, color=color, plain=plain):
+        frames = animation_frames(spec.name, color=True)
+        if frames:
+            height = frames[0].rstrip("\n").count("\n") + 1
+            stream.write("\x1b[?25l")
+            for frame in frames:
+                stream.write(frame.replace("\n", "\r\n"))
+                stream.flush()
+                sleep(0.07)
+                stream.write(f"\x1b[{height}A\r")
+            stream.write("\x1b[?25h")
+    stream.write(render_banner(spec.name, color=color))
+    stream.flush()
+
+
 def animation_frames(level: str, *, color=True) -> list[str]:
     """Return MAX banner animation frames. Other levels never animate."""
     spec = get_level(level)

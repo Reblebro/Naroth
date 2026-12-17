@@ -1,0 +1,230 @@
+"""Interactive Omnivareth chat loop for the Naroth local coding CLI.
+
+The chat uses only Naroth code and the Python standard library. It runs the
+real CLI task flow with the same guards and opt-in flags, keeps the chosen
+level for the session, and makes no network or external model calls.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+import sys
+
+from . import core, levels, theme
+from .config import CliError
+
+PROMPT_NAME = "OMNIVARETH"
+
+
+class ChatSession:
+    """Interactive task and command loop around the real CLI task flow."""
+
+    def __init__(
+        self,
+        *,
+        repo=None,
+        level: str = levels.DEFAULT_LEVEL,
+        allow_tests: bool = False,
+        full_access: bool = False,
+        root: bool = False,
+        apply_patch: bool = False,
+        test_timeout=None,
+        rounds=None,
+        plain: bool = False,
+        color: bool = False,
+        stream=None,
+        err=None,
+        input_fn=None,
+        emit=None,
+        run_task_fn=None,
+    ):
+        try:
+            spec = levels.get_level(level)
+        except (ValueError, TypeError) as exc:
+            raise CliError("level must be one of: " + ", ".join(levels.LEVEL_NAMES)) from exc
+        if root and not full_access:
+            raise CliError("--root requires --full-access; default mode stays limited")
+        self.level = spec.name
+        self.allow_tests = bool(allow_tests)
+        self.full_access = bool(full_access)
+        self.root = bool(root)
+        self.apply_patch = bool(apply_patch)
+        self.test_timeout = test_timeout
+        self.rounds = rounds
+        self.plain = bool(plain)
+        self.color = bool(color)
+        self.stream = sys.stdout if stream is None else stream
+        self.err = sys.stderr if err is None else err
+        self.input_fn = input_fn
+        self.emit = emit
+        self.run_task_fn = core.run_task if run_task_fn is None else run_task_fn
+        if repo is not None:
+            self.repo = core.resolve_repo(Path(repo))
+        else:
+            try:
+                self.repo = core.resolve_repo(Path.cwd())
+            except CliError:
+                self.repo = None
+
+    def _out(self, text: str = "") -> None:
+        self.stream.write(str(text) + "\n")
+        self.stream.flush()
+
+    def _show_banner(self, *, animate: bool = True) -> None:
+        theme.emit_banner(
+            self.stream,
+            level=self.level,
+            force_color=self.color,
+            plain=self.plain,
+            animate=animate,
+        )
+
+    def _prompt(self) -> str:
+        return f"{PROMPT_NAME} [{self.level}] > "
+
+    def _read(self, prompt: str) -> str:
+        if self.input_fn is not None:
+            return self.input_fn(prompt)
+        if self.stream is sys.stdout:
+            return input(prompt)
+        self.stream.write(prompt)
+        self.stream.flush()
+        line = sys.stdin.readline()
+        if line == "":
+            raise EOFError
+        return line.rstrip("\n")
+
+    def _startup(self) -> None:
+        self._show_banner(animate=True)
+        repo_text = str(self.repo) if self.repo is not None else "(none; use /repo <path>)"
+        self._out(f"Omnivareth chat | level: {self.level} | repo: {repo_text}")
+        self._out("Type /help for commands, or enter a task. Ctrl+D or /exit leaves.")
+
+    def _show_repo(self) -> None:
+        self._out("repo: " + (str(self.repo) if self.repo is not None else "(none)"))
+
+    def _set_repo(self, value: str) -> None:
+        raw = value.strip()
+        if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ("'", '"'):
+            raw = raw[1:-1]
+        if not raw:
+            self._out("naroth: /repo needs a path")
+            return
+        try:
+            target = core.resolve_repo(Path(raw))
+        except CliError as exc:
+            self._out("naroth: invalid repo: " + str(exc))
+            return
+        self.repo = target
+        self._out("repo: " + str(target))
+
+    def _show_help(self) -> None:
+        self._out("Commands:")
+        self._out("  /repo [PATH]   show or change the target Git repository")
+        self._out("  /level [NAME]  show or change the level: " + ", ".join(levels.LEVEL_NAMES))
+        self._out("  /help          show this help")
+        self._out("  /exit          leave the chat (Ctrl+D also leaves)")
+        self._out("Enter a task line to run the native Naroth CLI task flow.")
+        self._out("Full access, root, apply-patch, and allow-tests are off unless set at startup.")
+
+    def _set_level(self, value: str) -> None:
+        if not value:
+            self._out("level: " + self.level)
+            return
+        try:
+            spec = levels.get_level(value)
+        except CliError:
+            self._out(
+                "invalid level: " + value + ". Use one of: " + ", ".join(levels.LEVEL_NAMES)
+            )
+            return
+        self.level = spec.name
+        self._show_banner(animate=True)
+        self._out("level: " + self.level)
+
+    def _command(self, line: str) -> bool:
+        name, _, value = line.partition(" ")
+        name = name.lower()
+        value = value.strip()
+        if name in ("/exit", "/quit"):
+            self._out("naroth: goodbye.")
+            return True
+        if name == "/help":
+            self._show_help()
+            return False
+        if name == "/repo":
+            if value:
+                self._set_repo(value)
+            else:
+                self._show_repo()
+            return False
+        if name == "/level":
+            self._set_level(value)
+            return False
+        self._out("unknown command: " + name + ". Use /help.")
+        return False
+
+    def _run_task(self, goal: str) -> None:
+        if self.repo is None:
+            self._out("naroth: no target repository. Use /repo <path> first.")
+            return
+        self._out(f"naroth: running task at level {self.level} in {self.repo}")
+        try:
+            report = self.run_task_fn(
+                self.repo,
+                task=goal,
+                allow_tests=self.allow_tests,
+                test_timeout=self.test_timeout,
+                rounds=self.rounds,
+                level=self.level,
+                full_access=self.full_access,
+                root=self.root,
+                apply_patch=self.apply_patch,
+                emit=self.emit,
+            )
+        except KeyboardInterrupt:
+            self._out("")
+            self._out("naroth: task interrupted; chat is still open.")
+            return
+        except CliError as exc:
+            self._out("naroth: error: " + str(exc))
+            return
+        if not isinstance(report, dict):
+            self._out("naroth: error: task returned no report")
+            return
+        theme.emit_human(
+            report,
+            self.stream,
+            force_color=self.color,
+            plain=self.plain,
+        )
+
+    def run(self) -> int:
+        try:
+            self._startup()
+            while True:
+                try:
+                    raw = self._read(self._prompt())
+                except (EOFError, StopIteration):
+                    self._out("")
+                    self._out("naroth: chat closed.")
+                    return 0
+                except KeyboardInterrupt:
+                    self._out("")
+                    self._out("naroth: interrupted. Type /exit or press Ctrl+D to leave.")
+                    continue
+                if raw is None:
+                    continue
+                text = str(raw).strip()
+                if not text:
+                    continue
+                if text.startswith("/"):
+                    if self._command(text):
+                        return 0
+                else:
+                    self._run_task(text)
+        except KeyboardInterrupt:
+            self._out("")
+            self._out("naroth: interrupted; chat closed.")
+            return 130
+        except BrokenPipeError:
+            return 0
