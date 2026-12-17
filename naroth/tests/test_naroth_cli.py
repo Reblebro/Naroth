@@ -1179,6 +1179,54 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn(voice.reply("what are your current capabilities", "MAX"),
                       self._flat_panel_text(proc.stdout))
 
+    def test_chat_capability_questions_accept_naroth_suffix_at_all_levels(self):
+        prompts = [
+            "what can you do naroth",
+            "what do you do naroth",
+            "what can you currently do naroth",
+            "what can you do for me naroth",
+            "what can naroth do naroth",
+            "what can i do naroth",
+            "what are your capabilities naroth",
+            "what are your current capabilities naroth",
+            "what are your skills naroth",
+            "what are your features naroth",
+            "what is naroth's capabilities naroth",
+            "how can you help naroth",
+            "how can you help me naroth",
+            "how do you work naroth",
+            "what is this naroth",
+            "help me understand what you do naroth",
+            "help me understand what naroth can do naroth",
+            "help me understand your capabilities naroth",
+            "tell me what you do naroth",
+            "tell me what naroth can do naroth",
+        ]
+        for prompt in prompts:
+            self.assertEqual(voice.classify_small_talk(prompt), "capability", prompt)
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                repo = self.make_repo(name="capability-suffix-" + level.lower())
+                script = "\n".join(prompts + ["/exit"]) + "\n"
+                proc = self.run_cli(
+                    "--repo", repo, "--level", level, "--plain", input_text=script,
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertNotIn("running task", proc.stdout)
+                self.assertNotIn("planner_failed", proc.stdout)
+                self.assertNotIn("no target repository", proc.stdout)
+                flat = self._flat_panel_text(proc.stdout)
+                for prompt in prompts:
+                    reply = voice.reply(prompt, level)
+                    self.assertTrue(reply)
+                    self.assertIn(reply, flat)
+                    if level == "MAX":
+                        self.assertIn("MAX", reply)
+                        self.assertNotIn("max", reply)
+                        self.assertEqual(reply, reply.upper())
+                self.assertFalse((repo / ".git" / "naroth-runs").exists())
+                self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+
     def test_config_messages_and_exact_no_overwrite_setup(self):
         expected = ["env", "PYTHONPATH=naroth", "python3", "-B", "-m", "unittest",
                     "discover", "-s", "naroth/tests", "-p", "test_naroth_cli.py", "-q"]

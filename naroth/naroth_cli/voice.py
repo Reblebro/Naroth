@@ -34,7 +34,7 @@ _CAPABILITY = re.compile(
     r"|help me understand what (?:you|naroth) (?:do|can do|does)"
     r"|help me understand your (?:current )?(?:capabilities|skills|features)"
     r"|tell me what (?:you|naroth) (?:do|can do)"
-    r")$"
+    r")(?: naroth)?$"
 )
 _FAREWELL = re.compile(r"^(?:bye|goodbye|see you|see ya|later|take care)(?: naroth)?$")
 _CHECKIN = re.compile(
