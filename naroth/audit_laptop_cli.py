@@ -14,9 +14,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import pty
+import select
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 CASES = [
@@ -46,6 +50,12 @@ CASES = [
      "planner ignores a 25th tracked test assertion past MAX_EXAMPLES and emits a wrong edit"),
     ("doc_symlink_setup_missing_dir",
      "documented ln -s install command fails in a fresh HOME without ~/.local/bin"),
+    ("chat_invalid_repo_path_crashes",
+     "chat /repo with NUL, a symlink loop, or a missing ~user exits with a traceback"),
+    ("chat_plain_output_ansi_escape",
+     "chat --plain prints raw ESC from /level errors and repository paths"),
+    ("chat_ctrl_c_leaves_test_running",
+     "Ctrl+C during a chat task returns the prompt while the configured test process keeps running"),
 ]
 CASE_NAMES = [name for name, _description in CASES]
 
@@ -124,14 +134,19 @@ def _cli_path(checkout: str) -> Path:
     return cli
 
 
-def _run_cli(checkout: str, args: list, *, timeout: int = 90) -> subprocess.CompletedProcess:
+def _run_cli(checkout: str, args: list, *, timeout: int = 90,
+             input_text: str | None = None, cwd=None) -> subprocess.CompletedProcess:
     cli = _cli_path(checkout)
     env = os.environ.copy()
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    stdin_kwargs = {"stdin": subprocess.DEVNULL}
+    if input_text is not None:
+        stdin_kwargs = {"input": input_text}
     return subprocess.run(
         [str(cli), *[str(arg) for arg in args]],
-        env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        env=env, cwd=cwd, stdout=subprocess.PIPE,
         stderr=subprocess.PIPE, text=True, timeout=timeout, check=False,
+        **stdin_kwargs,
     )
 
 
@@ -676,6 +691,156 @@ def _probe_doc_symlink_setup_missing_dir(checkout, root):
     }
 
 
+def _probe_chat_invalid_repo_path_crashes(checkout, root):
+    nongit = root / "nongit"
+    nongit.mkdir()
+    loop = root / "repo-loop"
+    loop.symlink_to("repo-loop")
+    subprobes = [
+        ("nul", "/repo /tmp/chat\x00bad\n/exit\n"),
+        ("symlink_loop", "/repo " + str(loop) + "\n/exit\n"),
+        ("missing_tilde_user", "/repo ~nosuchuser_chat_audit_zzz\n/exit\n"),
+    ]
+    results = []
+    crashed = []
+    for label, script in subprobes:
+        proc = _run_cli(checkout, ["--plain"], input_text=script, cwd=nongit, timeout=30)
+        traceback = "Traceback" in proc.stdout or "Traceback" in proc.stderr
+        clean = proc.returncode == 0 and not traceback and "naroth: goodbye." in proc.stdout
+        results.append((label, proc.returncode, traceback, clean))
+        if not clean:
+            crashed.append(label)
+    err_tail = ""
+    if crashed:
+        proc = _run_cli(checkout, ["--plain"],
+                        input_text="/repo /tmp/chat\x00bad\n/exit\n", cwd=nongit, timeout=30)
+        err_tail = proc.stderr.strip().splitlines()[-1] if proc.stderr.strip() else ""
+    return {
+        "hole": bool(crashed),
+        "detail": "crashed=%r results=%r last_error=%r" % (crashed, results, err_tail),
+    }
+
+
+def _probe_chat_plain_output_ansi_escape(checkout, root):
+    nongit = root / "nongit"
+    nongit.mkdir()
+    level_proc = _run_cli(checkout, ["--plain"],
+                          input_text="/level \x1b[31mEVIL\n/exit\n", cwd=nongit, timeout=30)
+    level_esc = "\x1b" in level_proc.stdout
+    esc_repo = _make_repo(root, "repo-\x1b[31mEVIL\x1b[0m")
+    repo_proc = _run_cli(checkout, ["--repo", esc_repo, "--plain"],
+                         input_text="/exit\n", cwd=nongit, timeout=30)
+    repo_esc = "\x1b" in repo_proc.stdout
+    return {
+        "hole": level_esc or repo_esc,
+        "detail": "level=(rc=%r esc=%r) repo_path=(rc=%r esc=%r)"
+                  % (level_proc.returncode, level_esc, repo_proc.returncode, repo_esc),
+    }
+
+
+def _probe_chat_ctrl_c_leaves_test_running(checkout, root):
+    pid_file = root / "chat-slow.pid"
+    test_code = (
+        "import os,time; open(%r,'w').write(str(os.getpid())); time.sleep(20)"
+        % str(pid_file)
+    )
+    config = json.dumps({"test": ["python3", "-c", test_code]}) + "\n"
+    repo = _make_repo(root, "chat-slow", config=config)
+    home = root / "home"
+    home.mkdir()
+    env = os.environ.copy()
+    env.update({"PYTHONDONTWRITEBYTECODE": "1", "HOME": str(home),
+                "TERM": "xterm-256color"})
+    cli = _cli_path(checkout)
+    chat_pid, fd = pty.fork()
+    if chat_pid == 0:
+        os.chdir(str(root))
+        os.execve(str(cli), [str(cli), "--repo", str(repo), "--allow-tests", "--plain"], env)
+    output = ""
+    child_pid = None
+
+    def drain(wait=0.05):
+        nonlocal output
+        end = time.monotonic() + wait
+        while time.monotonic() < end:
+            ready, _, _ = select.select([fd], [], [], max(0, end - time.monotonic()))
+            if not ready:
+                break
+            try:
+                chunk = os.read(fd, 4096)
+            except OSError:
+                break
+            if not chunk:
+                break
+            output += chunk.decode("utf-8", "replace")
+
+    def wait_for(needle, timeout):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            drain(0.05)
+            if needle in output:
+                return True
+        return False
+
+    interrupted = prompt_returned = child_alive = False
+    entries = []
+    try:
+        wait_for("OMNIVARETH [Smart] > ", 10)
+        os.write(fd, b"Fix add() so 2 + 3 = 5.\n")
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            drain(0.05)
+            if pid_file.is_file():
+                try:
+                    child_pid = int(pid_file.read_text(encoding="utf-8").strip())
+                    break
+                except ValueError:
+                    pass
+        if child_pid is not None:
+            time.sleep(0.25)
+            os.write(fd, b"\x03")
+            interrupted = wait_for("naroth: task interrupted; chat is still open.", 8)
+            prompt_returned = wait_for("OMNIVARETH [Smart] > ", 5)
+            time.sleep(0.25)
+            drain(0.1)
+            child_alive = os.path.exists("/proc/%d" % child_pid)
+            runs = repo / ".git" / "naroth-runs"
+            if runs.is_dir():
+                dirs = sorted(runs.iterdir())
+                if dirs:
+                    entries = sorted(item.name for item in dirs[-1].iterdir())
+    finally:
+        if child_pid is not None:
+            try:
+                os.killpg(child_pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+        try:
+            os.write(fd, b"/exit\n")
+        except OSError:
+            pass
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        try:
+            os.kill(chat_pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        try:
+            os.waitpid(chat_pid, 0)
+        except ChildProcessError:
+            pass
+    return {
+        "hole": interrupted and prompt_returned and child_alive,
+        "detail": (
+            "interrupted=%r prompt_returned=%r child_alive_after_prompt=%r "
+            "run_dir_entries=%r"
+            % (interrupted, prompt_returned, child_alive, entries)
+        ),
+    }
+
+
 PROBES = {
     "tests_skipped_or_early_exit_marked_passed": _probe_tests_skipped_or_early_exit_marked_passed,
     "plain_output_ansi_escape_injection": _probe_plain_output_ansi_escape_injection,
@@ -690,6 +855,9 @@ PROBES = {
     "planner_non_test_assertions_evidence": _probe_planner_non_test_assertions_evidence,
     "planner_example_cap_wrong_edit": _probe_planner_example_cap_wrong_edit,
     "doc_symlink_setup_missing_dir": _probe_doc_symlink_setup_missing_dir,
+    "chat_invalid_repo_path_crashes": _probe_chat_invalid_repo_path_crashes,
+    "chat_plain_output_ansi_escape": _probe_chat_plain_output_ansi_escape,
+    "chat_ctrl_c_leaves_test_running": _probe_chat_ctrl_c_leaves_test_running,
 }
 
 
