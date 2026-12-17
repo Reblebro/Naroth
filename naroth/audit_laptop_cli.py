@@ -17,6 +17,7 @@ import json
 import os
 import pty
 import select
+import shutil
 import signal
 import struct
 import subprocess
@@ -78,6 +79,14 @@ CASES = [
      "wide CJK repository paths shift the right panel border out of alignment"),
     ("plain_error_path_emits_raw_escape",
      "plain-mode CLI errors for an ESC-containing repository path print raw ESC to stderr"),
+    ("voice_imperative_smalltalk_runs_task",
+     "imperative small talk like make me a sandwich or write a poem starts a task run and creates run dirs"),
+    ("voice_real_task_leading_context_not_run",
+     "supported real tasks with leading context or polite question wording get a voice reply instead of a run"),
+    ("state_relative_or_empty_home_outside_repo",
+     "relative HOME writes state inside the repository and empty HOME points state at /"),
+    ("state_parent_symlink_loads_outside",
+     "load_user_state follows a symlinked ~/.naroth directory and reads a state file outside home"),
 ]
 CASE_NAMES = [name for name, _description in CASES]
 
@@ -157,19 +166,29 @@ def _cli_path(checkout: str) -> Path:
 
 
 def _run_cli(checkout: str, args: list, *, timeout: int = 90,
-             input_text: str | None = None, cwd=None) -> subprocess.CompletedProcess:
+             input_text: str | None = None, cwd=None, home=None) -> subprocess.CompletedProcess:
     cli = _cli_path(checkout)
     env = os.environ.copy()
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    temp_home = None
+    if home is None:
+        temp_home = tempfile.mkdtemp(prefix="naroth-cli-home-")
+        env["HOME"] = temp_home
+    else:
+        env["HOME"] = str(home)
     stdin_kwargs = {"stdin": subprocess.DEVNULL}
     if input_text is not None:
         stdin_kwargs = {"input": input_text}
-    return subprocess.run(
-        [str(cli), *[str(arg) for arg in args]],
-        env=env, cwd=cwd, stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE, text=True, timeout=timeout, check=False,
-        **stdin_kwargs,
-    )
+    try:
+        return subprocess.run(
+            [str(cli), *[str(arg) for arg in args]],
+            env=env, cwd=cwd, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, text=True, timeout=timeout, check=False,
+            **stdin_kwargs,
+        )
+    finally:
+        if temp_home is not None:
+            shutil.rmtree(temp_home, ignore_errors=True)
 
 
 def _parse(stdout: str) -> dict:
@@ -1185,6 +1204,130 @@ def _probe_full_access_symlink_dotdot_not_refused(checkout, root):
     }
 
 
+def _probe_voice_imperative_smalltalk_runs_task(checkout, root):
+    repo = _make_repo(root, "voice-imperative-smalltalk")
+    prompts = ("fix me", "make me a sandwich", "write a poem")
+    script = "\n".join(prompts + ("/exit",)) + "\n"
+    proc = _run_cli(checkout, ["--repo", repo, "--plain", "--allow-tests"],
+                    input_text=script, cwd=root, timeout=120)
+    runs_dir = repo / ".git" / "naroth-runs"
+    run_count = len(list(runs_dir.iterdir())) if runs_dir.is_dir() else 0
+    panels = proc.stdout.count("NAROTH // Smart")
+    hole = (
+        proc.returncode != 0 or run_count > 0
+        or "running task at level" in proc.stdout
+        or "planner_failed" in proc.stdout
+        or panels < len(prompts)
+    )
+    return {
+        "hole": hole,
+        "detail": "rc=%r run_dirs=%r running_task=%r planner_failed=%r voice_panels=%r prompts=%r"
+                  % (proc.returncode, run_count,
+                     "running task at level" in proc.stdout,
+                     "planner_failed" in proc.stdout, panels, len(prompts)),
+    }
+
+
+def _probe_voice_real_task_leading_context_not_run(checkout, root):
+    repo = _make_repo(root, "voice-leading-context")
+    tasks = (
+        "In calc.py, fix add() so 2 + 3 = 5.",
+        "Can you fix add() so 2 + 3 = 5.",
+    )
+    supported = []
+    direct_rows = []
+    for task in tasks:
+        proc = _run_cli(checkout, [
+            "run", "--repo", repo, "--task", task, "--level", "Smart",
+            "--allow-tests", "--json",
+        ], cwd=root, timeout=90)
+        report = _parse(proc.stdout)
+        direct_ok = proc.returncode == 0 and report.get("status") == "passed"
+        direct_rows.append((task[:24], proc.returncode, report.get("status")))
+        if direct_ok:
+            supported.append(task)
+    runs_dir = repo / ".git" / "naroth-runs"
+    before = len(list(runs_dir.iterdir())) if runs_dir.is_dir() else 0
+    script = ("\n".join(supported + ["/exit"]) + "\n") if supported else "/exit\n"
+    chat_proc = _run_cli(checkout, [
+        "--repo", repo, "--level", "Smart", "--allow-tests", "--plain",
+    ], input_text=script, cwd=root, timeout=120)
+    after = len(list(runs_dir.iterdir())) if runs_dir.is_dir() else 0
+    passed_lines = chat_proc.stdout.count("result: PASSED")
+    hole = bool(supported) and (
+        chat_proc.returncode != 0 or after - before < len(supported)
+        or passed_lines < len(supported) or "running task" not in chat_proc.stdout
+    )
+    return {
+        "hole": hole,
+        "detail": (
+            "direct=%r supported=%r chat_rc=%r new_runs=%r chat_passed=%r voice_panels=%r"
+            % (direct_rows, len(supported), chat_proc.returncode,
+               after - before, passed_lines,
+               chat_proc.stdout.count("NAROTH // Smart"))
+        ),
+    }
+
+
+def _probe_state_relative_or_empty_home_outside_repo(checkout, root):
+    repo = _make_repo(root, "state-relative-home")
+    proc = _run_cli(checkout, ["--level", "MAX", "--plain"],
+                    input_text="/exit\n", cwd=repo, home="relhome", timeout=30)
+    relative_state = repo / "relhome" / ".naroth" / "state.json"
+    relative_inside = relative_state.is_file() or (repo / "relhome").exists()
+    cli = _cli_path(checkout)
+    package = cli.parent.parent / "naroth"
+    code = (
+        "import sys; sys.path.insert(0, %r); from naroth_cli import chat; "
+        "print(chat.user_state_path())" % str(package)
+    )
+    env = os.environ.copy()
+    env.update({"HOME": "", "PYTHONDONTWRITEBYTECODE": "1"})
+    empty_proc = subprocess.run(
+        [sys.executable, "-B", "-c", code], env=env, cwd=str(root),
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        timeout=30, check=False,
+    )
+    empty_path = empty_proc.stdout.strip()
+    empty_root = empty_path == "/.naroth/state.json"
+    hole = relative_inside or empty_root
+    return {
+        "hole": hole,
+        "detail": (
+            "relative_rc=%r relative_state_in_repo=%r relative_dirty=%r "
+            "empty_home_state_path=%r"
+            % (proc.returncode, relative_inside,
+               (repo / "relhome").exists(), empty_path)
+        ),
+    }
+
+
+def _probe_state_parent_symlink_loads_outside(checkout, root):
+    home = root / "home"
+    home.mkdir()
+    outside = root / "outside-state"
+    outside.mkdir()
+    outside_state = outside / "state.json"
+    outside_state.write_text('{"level": "Ultra"}\n', encoding="utf-8")
+    (home / ".naroth").symlink_to(outside)
+    proc = _run_cli(checkout, ["--plain"], input_text="/level\n/exit\n",
+                    cwd=root, home=home, timeout=30)
+    loaded_outside = (
+        "Omnivareth chat | level: Ultra |" in proc.stdout
+        or "OMNIVARETH [Ultra] > " in proc.stdout
+    )
+    write_proc = _run_cli(checkout, ["--level", "MAX", "--plain"],
+                          input_text="/exit\n", cwd=root, home=home, timeout=30)
+    outside_unchanged = outside_state.read_text(encoding="utf-8") == '{"level": "Ultra"}\n'
+    return {
+        "hole": loaded_outside,
+        "detail": (
+            "load_rc=%r loaded_outside_state=%r write_rc=%r outside_unchanged=%r"
+            % (proc.returncode, loaded_outside, write_proc.returncode, outside_unchanged)
+        ),
+    }
+
+
 PROBES = {
     "tests_skipped_or_early_exit_marked_passed": _probe_tests_skipped_or_early_exit_marked_passed,
     "plain_output_ansi_escape_injection": _probe_plain_output_ansi_escape_injection,
@@ -1211,6 +1354,10 @@ PROBES = {
     "ui_panels_do_not_wrap_to_terminal_width": _probe_ui_panels_do_not_wrap_to_terminal_width,
     "ui_wide_characters_break_panel_alignment": _probe_ui_wide_characters_break_panel_alignment,
     "plain_error_path_emits_raw_escape": _probe_plain_error_path_emits_raw_escape,
+    "voice_imperative_smalltalk_runs_task": _probe_voice_imperative_smalltalk_runs_task,
+    "voice_real_task_leading_context_not_run": _probe_voice_real_task_leading_context_not_run,
+    "state_relative_or_empty_home_outside_repo": _probe_state_relative_or_empty_home_outside_repo,
+    "state_parent_symlink_loads_outside": _probe_state_parent_symlink_loads_outside,
 }
 
 
