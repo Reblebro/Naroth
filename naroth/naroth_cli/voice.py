@@ -1,10 +1,11 @@
-"""Deterministic local level voices for chat small talk.
+"""Deterministic local level voices for chat small talk and chat replies.
 
 Each level has a distinct voice built from fixed local text. No external
 service, network call, or third-party package is used.
 """
 from __future__ import annotations
 
+import os
 import re
 
 from . import levels
@@ -36,10 +37,31 @@ _CAPABILITY = re.compile(
     r"|tell me what (?:you|naroth) (?:do|can do)"
     r")(?: naroth)?$"
 )
+_HELP = re.compile(
+    r"^(?:help|help me(?: please)?|please help(?: me)?|help naroth|i need help|"
+    r"need help|can you help(?: me)?|help a bruh out)(?: naroth)?$"
+)
 _FAREWELL = re.compile(r"^(?:bye|goodbye|see you|see ya|later|take care)(?: naroth)?$")
 _CHECKIN = re.compile(
     r"^(?:how are you|how's it going|hows it going|how are things|"
     r"you ok|you okay|what's up|whats up)(?: naroth)?$"
+)
+_ACK = re.compile(
+    r"^(?:bruh|bro|dude|mate|wow|whoa|huh|hm+|hmm+|ok|okay|k|cool|nice|"
+    r"alright|sure|yes|yeah|yep|no|nope|nah|whatever|lol|lmao|rofl)(?: naroth)?$"
+)
+_QUESTION = re.compile(
+    r"^(?:(?:and|but|so|wait|um|uh|well|bruh|bro|dude)[ ,]+)*"
+    r"(?:what|why|how|when|where|who|which|whose|is|are|am|was|were|do|does|did|"
+    r"can|could|would|should|will|may|might|have|has)\b"
+)
+_TASK_REQUEST = re.compile(
+    r"^(?:(?:hey|hi|hello|yo|naroth|please|pls|now|ok|okay|bruh|bro|dude)[,:\s]+)*"
+    r"(?:fix|repair|correct|change|update|modify|edit|alter|adjust|replace|rename|"
+    r"refactor|implement|add|remove|delete|create|write|make|set|ensure|prevent|"
+    r"avoid|allow|enable|disable|handle|support|move|copy|clean|simplify|improve|"
+    r"patch|return|use|keep|stop|start|apply)\b",
+    re.I,
 )
 
 _REPLIES = {
@@ -50,6 +72,10 @@ _REPLIES = {
         "capability": "I run local coding tasks with tests and diffs. Type /help or give me a task.",
         "farewell": "Goodbye. Your repository stays unchanged unless you ask to apply. Type /help next time.",
         "checkin": "Ready. Give me a task or type /help.",
+        "help": "Tell me a task in one line, or type /help for commands. Use /level to change my voice.",
+        "ack": "Hello. Naroth is here. Give me a task or type /help.",
+        "question": "I answer as Naroth, a local coding CLI. Ask for a code fix in a repo, or type /help.",
+        "unclear": "I did not catch a task. Tell me what to fix in a repo, or type /help.",
     },
     "Smart": {
         "greeting": "Hi there! Naroth here. Tell me what you'd like to fix, or type /help to see the commands.",
@@ -58,6 +84,10 @@ _REPLIES = {
         "capability": "I can run local coding tasks, explicit edit plans, narrow free-text repairs, tests, and diffs. Type /help or give me a real task.",
         "farewell": "Goodbye! Your checkout stays untouched unless you ask to apply a patch. Type /help when you return.",
         "checkin": "I'm doing well, thanks! Ready to help with a task or a /help command.",
+        "help": "Happy to help! Describe the code fix you want, or type /help for the command list. /level changes my voice.",
+        "ack": "Hey, I hear you! Give me a task when ready, or type /help for commands.",
+        "question": "Good question. I'm your local coding helper: describe a fix and I'll check the repo, or type /help for commands.",
+        "unclear": "I'm not sure what you want yet. Tell me what to fix, or type /help and I'll show the commands.",
     },
     "Super": {
         "greeting": "Hey, Naroth here. Give me the task and I'll take a look, or hit /help for the command list.",
@@ -66,6 +96,10 @@ _REPLIES = {
         "capability": "I handle local coding tasks, explicit edit plans, narrow free-text repairs, tests, and diffs. Type /help or hand me a task.",
         "farewell": "See you around. Your repo stays as it is unless you opt in to apply. Type /help next time.",
         "checkin": "Running sharp and ready. What are we fixing next? Type /help if you want the menu.",
+        "help": "Tell me the fix and I'll dig in. Hit /help for commands, or /level to switch my voice.",
+        "ack": "Yo, I'm here. What are we fixing? Hit /help if you want the menu.",
+        "question": "Fair question. I'm Naroth, your local coding CLI. Hand me a code fix, or hit /help for commands.",
+        "unclear": "That didn't land as a task. Give me the fix in one line, or hit /help for commands.",
     },
     "Ultra": {
         "greeting": "Hello. Naroth is ready. State the task, or use /help for the available commands.",
@@ -74,6 +108,10 @@ _REPLIES = {
         "capability": "I support explicit edit plans, narrow evidence-backed free-text repairs, isolated test runs, and diffs. Use /help or state a concrete task.",
         "farewell": "Goodbye. The original checkout remains unchanged unless you explicitly apply a patch. Use /help when you return.",
         "checkin": "Steady and ready. Give me a concrete task or type /help.",
+        "help": "State the code task in one line. Use /help for commands, or /level to change the voice.",
+        "ack": "I heard you. State the task when ready, or use /help for the command list.",
+        "question": "I am Naroth, a local deterministic coding CLI. State a concrete code task, or use /help for commands.",
+        "unclear": "I could not parse that as a task. State the fix you want, or use /help for commands.",
     },
     "MAX": {
         "greeting": "MAX IS ONLINE. GIVE ME THE TASK AND WE'LL GO FULL SEND.",
@@ -82,6 +120,10 @@ _REPLIES = {
         "capability": "AT MAX I RUN LOCAL CODING TASKS, EXPLICIT PLANS, NARROW FREE-TEXT REPAIRS, TESTS, AND DIFFS. GIVE ME A REAL TASK.",
         "farewell": "GOODBYE. YOUR REPO STAYS SAFE UNLESS YOU ASK TO APPLY. MAX OUT. NEXT TASK WHEN READY.",
         "checkin": "MAX IS READY. FULL SEND. WHAT ARE WE BUILDING?",
+        "help": "MAX IS READY TO HELP. GIVE MAX THE CODE TASK OR TYPE /HELP FOR COMMANDS. /LEVEL CHANGES THE VOICE.",
+        "ack": "MAX HEARD YOU. GIVE MAX THE TASK OR TYPE /HELP FOR COMMANDS.",
+        "question": "MAX ANSWERS: NAROTH IS A LOCAL CODING CLI. GIVE MAX A REAL CODE TASK OR TYPE /HELP.",
+        "unclear": "MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP.",
     },
 }
 
@@ -97,7 +139,7 @@ def _normalize(text: str) -> str:
 
 
 def classify_small_talk(text: str) -> str | None:
-    """Return a small-talk category for a short social message, else None."""
+    """Return a conversational category for social or non-task input, else None."""
     if not isinstance(text, str):
         return None
     value = _normalize(text)
@@ -107,19 +149,69 @@ def classify_small_talk(text: str) -> str | None:
         ("thanks", _THANKS),
         ("identity", _IDENTITY),
         ("capability", _CAPABILITY),
+        ("help", _HELP),
         ("farewell", _FAREWELL),
         ("checkin", _CHECKIN),
         ("greeting", _GREETING),
+        ("ack", _ACK),
     ):
         if pattern.fullmatch(value):
             return category
+    if str(text).strip().endswith("?") or _QUESTION.match(value):
+        return "question"
     return None
 
 
+def is_task_request(text: str) -> bool:
+    """Return True only for a clear imperative coding task."""
+    if not isinstance(text, str):
+        return False
+    value = text.strip()
+    if not value or value.endswith("?"):
+        return False
+    if len(re.findall(r"[a-z0-9]+", value, re.I)) < 2:
+        return False
+    if classify_small_talk(value) is not None:
+        return False
+    return bool(_TASK_REQUEST.match(value))
+
+
 def reply(text: str, level: str) -> str | None:
-    """Return a deterministic in-character reply for small talk, else None."""
-    category = classify_small_talk(text)
-    if category is None:
+    """Return a deterministic in-character reply for any non-empty chat input."""
+    if not isinstance(text, str) or not text.strip():
         return None
+    category = classify_small_talk(text) or "unclear"
     spec = levels.get_level(level)
     return _REPLIES[spec.name][category]
+
+
+def repo_picked_reply(repo, level: str) -> str:
+    """Return an in-voice notice that names the auto-picked repository."""
+    spec = levels.get_level(level)
+    path = str(repo)
+    templates = {
+        "Simple": "Auto-picked repo: {path}. Use /repo <path> to change it.",
+        "Smart": "I found your repo and picked {path}. Use /repo <path> if you want another one.",
+        "Super": "Picked repo {path} for you. Use /repo <path> to switch.",
+        "Ultra": "Auto-selected repository {path}. Use /repo <path> to override.",
+        "MAX": "MAX AUTO-PICKED REPO {path}. USE /REPO <PATH> TO SWITCH.",
+    }
+    return templates[spec.name].format(path=path)
+
+
+def no_repo_reply(scanned, level: str) -> str:
+    """Return an in-voice reply that says what was scanned and asks for a path."""
+    spec = levels.get_level(level)
+    if isinstance(scanned, (str, os.PathLike)):
+        locations = str(scanned)
+    else:
+        items = [str(item) for item in (scanned or []) if str(item)]
+        locations = ", ".join(items) if items else "the home directory"
+    templates = {
+        "Simple": "I scanned {locations} for Git repos and found none. Which repo path should I use? Try /repo <path>.",
+        "Smart": "I scanned {locations} for Git repos but found none. Which repo should I use? Add it with /repo <path>, like /repo ~/Naroth.",
+        "Super": "I scanned {locations} for Git repos and found nothing yet. Point me at one with /repo <path>; try /repo ~/Naroth.",
+        "Ultra": "I scanned {locations} for Git repos and found none. Give me a repo path with /repo <path>, for example /repo ~/Naroth.",
+        "MAX": "MAX SCANNED {locations} FOR GIT REPOS AND FOUND NONE. WHICH REPO PATH SHOULD MAX USE? TRY /REPO <PATH>.",
+    }
+    return templates[spec.name].format(locations=locations)

@@ -36,11 +36,11 @@ def _emit(event) -> None:
 def _add_chat_options(parser: argparse.ArgumentParser, prefix: str) -> None:
     parser.add_argument(
         "--repo", type=Path, default=None, dest=prefix + "repo", metavar="PATH",
-        help="chat target Git repository (default: current directory if it is a Git repository)",
+        help="chat target Git repository (default: current directory, or a bounded auto-scan under home)",
     )
     parser.add_argument(
         "--level", choices=levels.LEVEL_NAMES, default=None, dest=prefix + "level",
-        help="initial chat level in order Simple, Smart, Super, Ultra, MAX (default Smart)",
+        help="initial chat level Simple, Smart, Super, Ultra, MAX (default: saved level, else Smart)",
     )
     parser.add_argument(
         "--allow-tests", action="store_true", dest=prefix + "allow_tests",
@@ -151,7 +151,7 @@ def main(argv=None) -> int:
         return run_self_test(keep=args.keep)
     if args.command in (None, "chat"):
         repo_arg = _chat_arg(args, "repo")
-        level_arg = _chat_arg(args, "level", levels.DEFAULT_LEVEL)
+        level_arg = _chat_arg(args, "level")
         allow_tests = _chat_arg(args, "allow_tests", False)
         full_access = _chat_arg(args, "full_access", False)
         root = _chat_arg(args, "root", False)

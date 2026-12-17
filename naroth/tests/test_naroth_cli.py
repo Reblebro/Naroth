@@ -38,11 +38,16 @@ class NarothCliTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
+        self.home = self.root / "home"
+        self.home.mkdir()
+        env_patch = mock.patch.dict(os.environ, {"HOME": str(self.home)})
+        env_patch.start()
+        self.addCleanup(env_patch.stop)
 
     def make_repo(self, *, calc="def add(a, b):\n    return a - b\n", test=TOY_TEST,
-                  config_value=None, files=None, name="repo") -> Path:
-        repo = self.root / name
-        repo.mkdir()
+                  config_value=None, files=None, name="repo", base=None) -> Path:
+        repo = (self.root if base is None else Path(base)) / name
+        repo.mkdir(parents=True)
         (repo / "calc.py").write_text(calc, encoding="utf-8")
         (repo / "test_calc.py").write_text(test, encoding="utf-8")
         (repo / ".naroth.json").write_text(
@@ -829,7 +834,13 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("repo: (none; use /repo <path>)", proc.stdout)
         self.assertIn("repo: (none)", proc.stdout)
-        self.assertIn("naroth: no target repository. Use /repo <path> first.", proc.stdout)
+        self.assertNotIn("no target repository", proc.stdout)
+        flat = self._flat_panel_text(proc.stdout)
+        self.assertIn(str(self.home.resolve()), flat)
+        self.assertIn("which repo should i use", flat.lower())
+        self.assertIn("/repo <path>", flat.lower())
+        self.assertNotIn("running task", proc.stdout)
+        self.assertNotIn("planner_failed", proc.stdout)
         self.assertIn("naroth: invalid repo:", proc.stdout)
         self.assertIn(f"repo: {resolved}", proc.stdout)
         self.assertEqual(proc.stdout.count(f"repo: {resolved}"), 2)
@@ -1226,6 +1237,242 @@ class NarothCliTests(unittest.TestCase):
                         self.assertEqual(reply, reply.upper())
                 self.assertFalse((repo / ".git" / "naroth-runs").exists())
                 self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+
+    def test_chat_saved_level_resumes_default_smart_and_max_caps(self):
+        state_path = self.home / ".naroth" / "state.json"
+        self.assertEqual(chat.user_state_path(), state_path)
+
+        fresh = self.run_cli("--plain", cwd=self.root, input_text="/level\n/exit\n")
+        self.assertEqual(fresh.returncode, 0, fresh.stderr)
+        self.assertIn("Omnivareth chat | level: Smart |", fresh.stdout)
+        self.assertIn("OMNIVARETH [Smart] > ", fresh.stdout)
+        self.assertIn("level: Smart", fresh.stdout)
+        self.assertFalse(state_path.exists())
+
+        changed = self.run_cli("--plain", cwd=self.root,
+                               input_text="/level MAX\n/exit\n")
+        self.assertEqual(changed.returncode, 0, changed.stderr)
+        self.assertIn("OMNIVARETH [MAX] > ", changed.stdout)
+        self.assertTrue(state_path.is_file())
+        saved = json.loads(state_path.read_text(encoding="utf-8"))
+        self.assertEqual(saved.get("level"), "MAX")
+        self.assertEqual(saved["level"], saved["level"].upper())
+        self.assertNotIn("max", saved["level"])
+
+        resumed = self.run_cli("--plain", cwd=self.root, input_text="/level\n/exit\n")
+        self.assertEqual(resumed.returncode, 0, resumed.stderr)
+        self.assertIn("Omnivareth chat | level: MAX |", resumed.stdout)
+        self.assertIn("OMNIVARETH [MAX] > ", resumed.stdout)
+        self.assertIn("#" * 64, resumed.stdout)
+        self.assertIn("level: MAX", resumed.stdout)
+
+        refused = self.run_cli("--plain", cwd=self.root,
+                               input_text="/level max\n/level\n/exit\n")
+        self.assertEqual(refused.returncode, 0, refused.stderr)
+        self.assertIn("invalid level: max", refused.stdout)
+        self.assertEqual(json.loads(state_path.read_text(encoding="utf-8"))["level"], "MAX")
+
+        explicit = self.run_cli("--level", "Ultra", "--plain", cwd=self.root,
+                                input_text="/exit\n")
+        self.assertEqual(explicit.returncode, 0, explicit.stderr)
+        self.assertEqual(json.loads(state_path.read_text(encoding="utf-8"))["level"], "Ultra")
+        resumed_ultra = self.run_cli("--plain", cwd=self.root, input_text="/level\n/exit\n")
+        self.assertEqual(resumed_ultra.returncode, 0, resumed_ultra.stderr)
+        self.assertIn("Omnivareth chat | level: Ultra |", resumed_ultra.stdout)
+        self.assertIn("OMNIVARETH [Ultra] > ", resumed_ultra.stdout)
+
+    def test_chat_auto_scan_zero_repos_replies_in_voice_and_never_runs(self):
+        empty_cwd = self.root / "empty-cwd"
+        empty_cwd.mkdir()
+        (self.home / "code").mkdir()
+        script = "\n".join([
+            "help me",
+            "Bruh",
+            "what is going on?",
+            "random words here",
+            "Fix add() so 2 + 3 = 5.",
+            "/exit",
+        ]) + "\n"
+        proc = self.run_cli("--level", "MAX", "--allow-tests", "--plain", cwd=empty_cwd,
+                            input_text=script)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        out = proc.stdout
+        self.assertIn("Omnivareth chat | level: MAX | repo: (none; use /repo <path>)", out)
+        self.assertIn("REPO (none)", out)
+        self.assertIn("STATE needs-repo", out)
+        self.assertNotIn("no target repository", out)
+        self.assertNotIn("no target repository", proc.stderr)
+        flat = self._flat_panel_text(out)
+        for prompt in ("help me", "Bruh", "what is going on?", "random words here"):
+            reply = voice.reply(prompt, "MAX")
+            self.assertTrue(reply)
+            self.assertEqual(reply, reply.upper())
+            self.assertIn("MAX", reply)
+            self.assertNotIn("max", reply)
+            self.assertIn(reply, flat)
+        home_real = str(self.home.resolve())
+        code_real = str((self.home / "code").resolve())
+        missing = voice.no_repo_reply([home_real, code_real], "MAX")
+        self.assertIn(missing, flat)
+        self.assertIn(home_real, flat)
+        self.assertIn(code_real, flat)
+        self.assertIn("which repo path should max use", missing.lower())
+        self.assertIn("/repo", missing.lower())
+        self.assertNotIn("running task", out)
+        self.assertNotIn("planner_failed", out)
+        self.assertNotIn("naroth: error:", out)
+        self.assertEqual(list(self.root.rglob("naroth-runs")), [])
+        self.assertIn("naroth: goodbye.", out)
+
+    def test_chat_auto_scan_single_repo_autopicks_shows_status_and_runs_task(self):
+        repo = self.make_repo(name="only-repo", base=self.home / "code")
+        resolved = repo.resolve()
+        cwd = self.root / "outside-cwd"
+        cwd.mkdir()
+        before = (repo / "calc.py").read_text(encoding="utf-8")
+        proc = self.run_cli("--allow-tests", "--plain", cwd=cwd,
+                            input_text="Bruh\nFix add() so 2 + 3 = 5.\n/exit\n")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        out = proc.stdout
+        self.assertIn(f"Omnivareth chat | level: Smart | repo: {resolved}", out)
+        self.assertIn(f"REPO {resolved}", out)
+        self.assertIn("STATE ready", out)
+        self.assertIn(f"repo: {resolved}", out)
+        flat = self._flat_panel_text(out)
+        self.assertIn(voice.repo_picked_reply(resolved, "Smart"), flat)
+        self.assertIn(voice.reply("Bruh", "Smart"), flat)
+        self.assertIn("running task at level Smart in " + str(resolved), out)
+        self.assertIn("result: PASSED", out)
+        self.assertIn("STATE passed", out)
+        self.assertNotIn("no target repository", out)
+        self.assertIn("naroth: goodbye.", out)
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
+        report = self.latest_report(repo)
+        self.assertEqual(report["repo"], str(resolved))
+        self.assertEqual(report["level"], "Smart")
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(len(list((repo / ".git" / "naroth-runs").iterdir())), 1)
+
+    def test_chat_auto_scan_multiple_repos_keyword_pick_and_last_repo_memory(self):
+        alpha = self.make_repo(name="alpha-service", base=self.home)
+        beta = self.make_repo(name="beta-service", base=self.home)
+        resolved_alpha = alpha.resolve()
+        resolved_beta = beta.resolve()
+        cwd = self.root / "somewhere"
+        cwd.mkdir()
+        state_path = self.home / ".naroth" / "state.json"
+
+        proc = self.run_cli("--allow-tests", "--plain", cwd=cwd,
+                            input_text="Fix add() in beta-service so 2 + 3 = 5.\n/exit\n")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        out = proc.stdout
+        self.assertIn(f"repo: {resolved_beta}", out)
+        self.assertIn(f"REPO {resolved_beta}", out)
+        self.assertIn("running task at level Smart in " + str(resolved_beta), out)
+        self.assertNotIn("running task at level Smart in " + str(resolved_alpha), out)
+        self.assertIn("result: PASSED", out)
+        self.assertNotIn("no target repository", out)
+        flat = self._flat_panel_text(out)
+        self.assertIn(voice.repo_picked_reply(resolved_beta, "Smart"), flat)
+        self.assertFalse((alpha / ".git" / "naroth-runs").exists())
+        report = self.latest_report(beta)
+        self.assertEqual(report["repo"], str(resolved_beta))
+        self.assertEqual(report["status"], "passed")
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        self.assertEqual(state.get("last_repo"), str(resolved_beta))
+
+        restarted = self.run_cli("--plain", cwd=cwd, input_text="/repo\n/exit\n")
+        self.assertEqual(restarted.returncode, 0, restarted.stderr)
+        self.assertIn(f"Omnivareth chat | level: Smart | repo: {resolved_beta}", restarted.stdout)
+        self.assertIn(f"REPO {resolved_beta}", restarted.stdout)
+        self.assertIn(f"repo: {resolved_beta}", restarted.stdout)
+        self.assertIn(voice.repo_picked_reply(resolved_beta, "Smart"),
+                      self._flat_panel_text(restarted.stdout))
+        self.assertNotIn(f"REPO {resolved_alpha}", restarted.stdout)
+
+        override = self.run_cli("--plain", cwd=cwd, input_text=f"/repo {alpha}\n/exit\n")
+        self.assertEqual(override.returncode, 0, override.stderr)
+        self.assertIn(f"repo: {resolved_alpha}", override.stdout)
+        self.assertIn(f"REPO {resolved_alpha}", override.stdout)
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        self.assertEqual(state.get("last_repo"), str(resolved_alpha))
+        again = self.run_cli("--plain", cwd=cwd, input_text="/repo\n/exit\n")
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertIn(f"Omnivareth chat | level: Smart | repo: {resolved_alpha}", again.stdout)
+        self.assertIn(f"REPO {resolved_alpha}", again.stdout)
+
+    def test_chat_arbitrary_input_replies_all_levels_no_dead_end_or_runs(self):
+        prompts = ["Bruh", "help me", "why is this broken?", "wibble wobble",
+                   "what is going on?"]
+        seen = {prompt: set() for prompt in prompts}
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                script = "\n".join(prompts + ["/exit"]) + "\n"
+                proc = self.run_cli("--level", level, "--plain", cwd=self.root,
+                                    input_text=script)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+                out = proc.stdout
+                self.assertNotIn("no target repository", out)
+                self.assertNotIn("no target repository", proc.stderr)
+                self.assertNotIn("running task", out)
+                self.assertNotIn("planner_failed", out)
+                self.assertIn("NAROTH // " + level, out)
+                flat = self._flat_panel_text(out)
+                for prompt in prompts:
+                    reply = voice.reply(prompt, level)
+                    self.assertTrue(reply, (level, prompt))
+                    self.assertIn(reply, flat)
+                    seen[prompt].add(reply)
+                    if level == "MAX":
+                        self.assertEqual(reply, reply.upper())
+                        self.assertIn("MAX", reply)
+                        self.assertNotIn("max", reply)
+        for prompt, replies in seen.items():
+            self.assertEqual(len(replies), 5, prompt)
+        self.assertEqual(list(self.root.rglob("naroth-runs")), [])
+
+    def test_chat_small_talk_and_unclear_in_repo_never_create_run_dir_or_call_runner(self):
+        repo = self.make_repo(name="quiet-repo")
+        prompts = ["Hello :3", "Bruh", "help me", "thanks", "what can you do",
+                   "why?", "blah blah"]
+        inputs = iter(prompts + ["/exit"])
+
+        def fake_input(_prompt):
+            return next(inputs)
+
+        def fail_run(*_args, **_kwargs):
+            raise AssertionError("small talk or unclear input must not run a coding task")
+
+        stream = io.StringIO()
+        session = chat.ChatSession(repo=repo, level="Smart", plain=True, stream=stream,
+                                   input_fn=fake_input, run_task_fn=fail_run)
+        self.assertEqual(session.run(), 0)
+        out = stream.getvalue()
+        flat = self._flat_panel_text(out)
+        for prompt in prompts:
+            self.assertIn(voice.reply(prompt, "Smart"), flat)
+        self.assertNotIn("running task", out)
+        self.assertNotIn("no target repository", out)
+        self.assertFalse((repo / ".git" / "naroth-runs").exists())
+
+    def test_chat_auto_scan_ignores_symlinks_outside_home(self):
+        outside = self.make_repo(name="outside-repo")
+        os.symlink(outside, self.home / "linked-repo")
+        (self.home / "code").mkdir()
+        os.symlink(outside, self.home / "code" / "linked-inside-code")
+        os.symlink(self.root, self.home / "projects")
+        cwd = self.root / "elsewhere"
+        cwd.mkdir()
+        proc = self.run_cli("--plain", cwd=cwd, input_text="hello\n/exit\n")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("repo: (none; use /repo <path>)", proc.stdout)
+        self.assertIn("REPO (none)", proc.stdout)
+        self.assertIn("STATE needs-repo", proc.stdout)
+        self.assertNotIn(f"REPO {outside.resolve()}", proc.stdout)
+        self.assertNotIn("running task", proc.stdout)
+        self.assertFalse((outside / ".git" / "naroth-runs").exists())
 
     def test_config_messages_and_exact_no_overwrite_setup(self):
         expected = ["env", "PYTHONPATH=naroth", "python3", "-B", "-m", "unittest",

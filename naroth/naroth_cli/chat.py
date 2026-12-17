@@ -2,17 +2,232 @@
 
 The chat uses only Naroth code and the Python standard library. It runs the
 real CLI task flow with the same guards and opt-in flags, keeps the chosen
-level for the session, and makes no network or external model calls.
+level for the session, remembers the last level and repo in a small user-level
+state file, and makes no network or external model calls.
 """
 from __future__ import annotations
 
+import json
+import os
 from pathlib import Path
+import re
+import stat
 import sys
+import tempfile
 
 from . import core, levels, theme, voice
 from .config import CliError, load_config
 
 PROMPT_NAME = "OMNIVARETH"
+USER_STATE_DIR = ".naroth"
+USER_STATE_FILE = "state.json"
+MAX_USER_STATE_BYTES = 8 * 1024
+COMMON_REPO_DIRS = (
+    "repos", "repo", "repositories", "src", "source", "code", "projects",
+    "project", "workspace", "work", "dev", "Developer", "git", "Documents",
+    "Desktop",
+)
+SCAN_SKIP_DIRS = frozenset({
+    ".git", ".hg", ".svn", "node_modules", ".venv", "venv", "__pycache__",
+    "site-packages", "Library", "Applications", "Downloads",
+})
+MAX_SCAN_DIRS = 300
+MAX_SCAN_REPOS = 50
+_WORD = re.compile(r"[a-z0-9]+")
+_CHUNK = re.compile(r"[a-z0-9][a-z0-9_-]*")
+_TASK_STOPWORDS = frozenset({
+    "a", "an", "and", "are", "as", "at", "be", "by", "do", "for", "from",
+    "in", "into", "is", "it", "its", "me", "my", "of", "on", "or", "please",
+    "so", "that", "the", "this", "to", "use", "with", "fix", "make", "change",
+    "update", "add", "remove", "repair", "rename", "refactor", "implement",
+    "correct", "replace", "create", "write", "edit", "patch", "return", "set",
+})
+
+
+def user_state_path(home=None) -> Path:
+    """Return the user-level state file path, outside any repository."""
+    base = Path.home() if home is None else Path(home)
+    return base / USER_STATE_DIR / USER_STATE_FILE
+
+
+def load_user_state(home=None) -> dict:
+    """Read saved level and last repo; ignore absent, unsafe, or bad state."""
+    path = user_state_path(home)
+    try:
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_USER_STATE_BYTES:
+            return {}
+        raw = path.read_bytes()
+    except OSError:
+        return {}
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeError, ValueError, RecursionError):
+        return {}
+    if type(data) is not dict:
+        return {}
+    clean = {}
+    level = data.get("level")
+    if type(level) is str and level in levels.LEVEL_NAMES:
+        clean["level"] = level
+    last_repo = data.get("last_repo")
+    if (type(last_repo) is str and 1 <= len(last_repo) <= 4096
+            and "\0" not in last_repo and Path(last_repo).is_absolute()):
+        clean["last_repo"] = last_repo
+    return clean
+
+
+def save_user_state(state: dict, home=None) -> None:
+    """Atomically write the small user-level state file with owner-only perms."""
+    path = user_state_path(home)
+    clean = {}
+    if state.get("level") in levels.LEVEL_NAMES:
+        clean["level"] = state["level"]
+    last_repo = state.get("last_repo")
+    if type(last_repo) is str and last_repo and "\0" not in last_repo:
+        clean["last_repo"] = last_repo
+    parent = path.parent
+    tmp = None
+    try:
+        if parent.is_symlink():
+            return
+        parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if parent.is_symlink() or not parent.is_dir():
+            return
+        fd, tmp = tempfile.mkstemp(prefix=".state-", dir=str(parent))
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(json.dumps(clean, sort_keys=True) + "\n")
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+    except OSError:
+        if tmp is not None:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+
+
+def scan_repos(home=None) -> tuple[list[Path], list[str]]:
+    """Scan bounded common places under home for valid Git repositories.
+
+    Symlinks are never followed, and every candidate must resolve inside home.
+    """
+    base = Path.home() if home is None else Path(home)
+    try:
+        home_real = base.resolve(strict=True)
+    except (OSError, RuntimeError, ValueError):
+        return [], [str(base)]
+    if not home_real.is_dir():
+        return [], [str(base)]
+    repos: list[Path] = []
+    seen: set[Path] = set()
+    scanned: list[str] = []
+    scanned_set: set[str] = set()
+    visited = 0
+
+    def note_scanned(path: Path) -> None:
+        text = str(path)
+        if text not in scanned_set:
+            scanned_set.add(text)
+            scanned.append(text)
+
+    def add_repo(path: Path) -> bool:
+        gitdir = path / ".git"
+        try:
+            if gitdir.is_symlink() or not gitdir.is_dir():
+                return False
+            target = core.resolve_repo(path)
+        except (CliError, ValueError, RuntimeError, OSError, TypeError):
+            return False
+        if not target.is_relative_to(home_real) or target in seen:
+            return True
+        if len(repos) >= MAX_SCAN_REPOS:
+            return True
+        seen.add(target)
+        repos.append(target)
+        return True
+
+    def scan_dir(directory: Path, depth: int, *, common_children: bool = False) -> None:
+        nonlocal visited
+        if visited >= MAX_SCAN_DIRS or len(repos) >= MAX_SCAN_REPOS:
+            return
+        try:
+            with os.scandir(directory) as entries_iter:
+                entries = sorted(entries_iter, key=lambda item: item.name)
+        except OSError:
+            return
+        for entry in entries:
+            if visited >= MAX_SCAN_DIRS or len(repos) >= MAX_SCAN_REPOS:
+                break
+            if entry.name.startswith(".") or entry.name in SCAN_SKIP_DIRS:
+                continue
+            try:
+                if entry.is_symlink() or not entry.is_dir(follow_symlinks=False):
+                    continue
+                child = Path(entry.path)
+                resolved = child.resolve(strict=True)
+            except (OSError, RuntimeError):
+                continue
+            if not resolved.is_relative_to(home_real) or resolved == home_real:
+                continue
+            visited += 1
+            if add_repo(resolved):
+                continue
+            if common_children and entry.name in COMMON_REPO_DIRS:
+                note_scanned(resolved)
+                scan_dir(resolved, 1)
+            elif depth > 0:
+                scan_dir(resolved, depth - 1)
+
+    note_scanned(home_real)
+    scan_dir(home_real, 0, common_children=True)
+    return sorted(repos, key=lambda item: str(item)), scanned
+
+
+def task_keywords(text: str) -> set[str]:
+    """Return lower-case task keywords usable for repo matching."""
+    value = str(text).casefold()
+    words = {word for word in _WORD.findall(value)
+             if len(word) >= 2 and word not in _TASK_STOPWORDS}
+    chunks = {chunk for chunk in _CHUNK.findall(value)
+              if len(chunk) >= 2 and chunk not in _TASK_STOPWORDS}
+    return words | chunks
+
+
+def repo_keyword_score(text: str, repo) -> int:
+    """Score how well a task text matches a repository path name."""
+    name = Path(repo).name.casefold()
+    if not name:
+        return 0
+    score = 0
+    if len(name) >= 2 and name in str(text).casefold():
+        score += 5
+    name_tokens = {token for token in _WORD.findall(name) if len(token) >= 2}
+    score += 2 * len(name_tokens & task_keywords(text))
+    return score
+
+
+def choose_repo_for_task(text: str, repos, *, last_repo=None):
+    """Pick the best keyword match, breaking ties by last-repo memory."""
+    scored = []
+    for repo in repos:
+        score = repo_keyword_score(text, repo)
+        if score > 0:
+            scored.append((score, Path(repo)))
+    if not scored:
+        return None
+    best_score = max(score for score, _repo in scored)
+    tied = sorted((repo for score, repo in scored if score == best_score), key=str)
+    if last_repo:
+        try:
+            saved = Path(last_repo).resolve(strict=True)
+        except (OSError, RuntimeError, ValueError):
+            saved = None
+        if saved is not None:
+            for repo in tied:
+                if repo.resolve() == saved:
+                    return repo
+    return tied[0]
 
 
 class ChatSession:
@@ -22,7 +237,7 @@ class ChatSession:
         self,
         *,
         repo=None,
-        level: str = levels.DEFAULT_LEVEL,
+        level: str | None = None,
         allow_tests: bool = False,
         full_access: bool = False,
         root: bool = False,
@@ -37,6 +252,13 @@ class ChatSession:
         emit=None,
         run_task_fn=None,
     ):
+        self.home = Path.home()
+        saved = load_user_state(self.home)
+        if level is None:
+            level = saved.get("level", levels.DEFAULT_LEVEL)
+            save_level = False
+        else:
+            save_level = True
         try:
             spec = levels.get_level(level)
         except (ValueError, TypeError) as exc:
@@ -57,6 +279,12 @@ class ChatSession:
         self.input_fn = input_fn
         self.emit = emit
         self.run_task_fn = core.run_task if run_task_fn is None else run_task_fn
+        self.repo = None
+        self.repo_source = None
+        self.repo_candidates: list[Path] = []
+        self.scanned_locations: list[str] = []
+        if save_level:
+            self._remember(level=self.level)
         if repo is not None:
             try:
                 self.repo = core.resolve_repo(Path(repo))
@@ -64,12 +292,47 @@ class ChatSession:
                 raise
             except (ValueError, RuntimeError, OSError, TypeError) as exc:
                 raise CliError("repository path is not accessible: " + str(exc)) from exc
+            self.repo_source = "explicit"
+            self._remember(last_repo=str(self.repo))
         else:
             try:
-                self.repo = core.resolve_repo(Path.cwd())
+                current = core.resolve_repo(Path.cwd())
             except (CliError, ValueError, RuntimeError, OSError, TypeError):
-                self.repo = None
+                current = None
+            if current is not None:
+                self.repo = current
+                self.repo_source = "cwd"
+                self._remember(last_repo=str(self.repo))
+            else:
+                repos, scanned = scan_repos(self.home)
+                self.repo_candidates = repos
+                self.scanned_locations = scanned
+                if repos:
+                    self.repo = self._pick_startup_repo(repos, saved.get("last_repo"))
+                    self.repo_source = "auto"
+                    self._remember(last_repo=str(self.repo))
         self.state = "unknown"
+
+    def _remember(self, *, level=None, last_repo=None) -> None:
+        state = load_user_state(self.home)
+        if level is not None:
+            state["level"] = level
+        if last_repo is not None:
+            state["last_repo"] = str(last_repo)
+        save_user_state(state, self.home)
+
+    @staticmethod
+    def _pick_startup_repo(repos, saved_last=None):
+        if saved_last:
+            try:
+                saved = Path(saved_last).resolve(strict=True)
+            except (OSError, RuntimeError, ValueError):
+                saved = None
+            if saved is not None:
+                for repo in repos:
+                    if Path(repo).resolve() == saved:
+                        return repo
+        return sorted(repos, key=lambda item: str(item))[0]
 
     def _out(self, text: str = "") -> None:
         self.stream.write(str(text) + "\n")
@@ -82,6 +345,9 @@ class ChatSession:
         safe_lines = [theme.sanitize_text(line) for line in lines]
         panel = theme.render_panel(title, safe_lines, color=self._color(), level=self.level)
         self._out("\n".join(panel))
+
+    def _say(self, text: str) -> None:
+        self._out_panel(f"NAROTH // {self.level}", [text])
 
     def _show_status(self, state: str = "ready") -> None:
         repo_text = str(self.repo) if self.repo is not None else "(none)"
@@ -143,6 +409,8 @@ class ChatSession:
             "hint: type a task, /help for commands, /level to switch voice.",
         ])
         self._show_status(state)
+        if self.repo_source == "auto" and self.repo is not None:
+            self._say(voice.repo_picked_reply(self.repo, self.level))
         if error is not None:
             self._show_error(error)
 
@@ -163,6 +431,8 @@ class ChatSession:
             self._out("naroth: invalid repo: " + theme.sanitize_text(str(exc)))
             return
         self.repo = target
+        self.repo_source = "explicit"
+        self._remember(last_repo=str(target))
         self._out("repo: " + theme.sanitize_text(str(target)))
         state, error = self._config_state()
         self.state = state
@@ -194,6 +464,7 @@ class ChatSession:
             )
             return
         self.level = spec.name
+        self._remember(level=self.level)
         self._show_banner(animate=True)
         self._out("level: " + self.level)
         state, error = self._config_state()
@@ -224,9 +495,36 @@ class ChatSession:
         self._out("unknown command: " + theme.sanitize_text(name) + ". Use /help.")
         return False
 
+    def _select_repo_for_task(self, goal: str) -> None:
+        if self.repo_source != "auto" or len(self.repo_candidates) < 2:
+            return
+        saved_last = load_user_state(self.home).get("last_repo")
+        picked = choose_repo_for_task(goal, self.repo_candidates, last_repo=saved_last)
+        if picked is None or self.repo is None or Path(picked) == Path(self.repo):
+            return
+        self.repo = picked
+        self._remember(last_repo=str(picked))
+        self._out("repo: " + theme.sanitize_text(str(picked)))
+        state, _error = self._config_state()
+        self.state = state
+        self._show_status(state)
+        self._say(voice.repo_picked_reply(picked, self.level))
+
+    def _missing_repo_reply(self) -> None:
+        locations = self.scanned_locations or [str(self.home)]
+        self._say(voice.no_repo_reply(locations, self.level))
+
+    def _handle_task(self, goal: str) -> None:
+        self._select_repo_for_task(goal)
+        if self.repo is None:
+            self._missing_repo_reply()
+            return
+        self._remember(last_repo=str(self.repo))
+        self._run_task(goal)
+
     def _run_task(self, goal: str) -> None:
         if self.repo is None:
-            self._out("naroth: no target repository. Use /repo <path> first.")
+            self._missing_repo_reply()
             return
         state, error = self._config_state()
         if error is not None:
@@ -298,12 +596,11 @@ class ChatSession:
                 if text.startswith("/"):
                     if self._command(text):
                         return 0
+                elif voice.is_task_request(text):
+                    self._handle_task(text)
                 else:
                     reply = voice.reply(text, self.level)
-                    if reply is not None:
-                        self._out_panel(f"NAROTH // {self.level}", [reply])
-                        continue
-                    self._run_task(text)
+                    self._say(reply if reply is not None else voice.reply("unclear", self.level))
         except KeyboardInterrupt:
             self._out("")
             self._out("naroth: interrupted; chat closed.")
