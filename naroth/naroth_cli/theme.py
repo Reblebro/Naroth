@@ -225,9 +225,11 @@ def render_human(report: dict, *, level=None, color=False) -> str:
     lines.append(row("run dir", report.get("run_dir")))
     lines.append(row("work copy", report.get("work_copy")))
     lines.append(row("work branch", report.get("work_branch")))
-    planner_text = str(planner.get("kind")) + (
-        " (local model: " + str(planner.get("model")) + ", not native Naroth)" if planner.get("model") else " (no model)"
-    )
+    planner_kind = str(planner.get("kind"))
+    if planner_kind == "native-naroth-planner":
+        planner_text = planner_kind + " (deterministic, no external service)"
+    else:
+        planner_text = planner_kind + " (explicit edit plan)"
     lines.append(row("planner", planner_text))
     access_text = "enabled (opt-in)" if full_access.get("enabled") else "off (default limited)"
     if full_access.get("enabled"):

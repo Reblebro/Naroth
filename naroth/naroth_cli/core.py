@@ -14,12 +14,9 @@ import sys
 import tempfile
 import time
 
-import seth_code91 as code
-
-from . import FORMAT, full_access as full_access_mod, levels, runner as runner_mod, theme
+from . import FORMAT, full_access as full_access_mod, levels, native_planner as native_mod, repo as repo_mod, runner as runner_mod, theme
 from .config import CONFIG_NAME, MAX_CONFIG_BYTES, CliError, load_config, load_task_plan
 
-DEFAULT_MODEL = "qwen3.5:9b-codex-32k"
 MAX_PATCH = 4 * 1024 * 1024
 MAX_OVERLAY_BYTES = 8 * 1024 * 1024
 EXIT_PASSED = 0
@@ -45,14 +42,14 @@ def resolve_repo(path) -> Path:
     if not candidate.is_dir():
         raise CliError("repository path must be a directory: " + str(candidate))
     try:
-        top = Path(code.git(candidate, "rev-parse", "--show-toplevel").decode("utf-8").strip()).resolve(strict=True)
+        top = Path(repo_mod.git(candidate, "rev-parse", "--show-toplevel").decode("utf-8").strip()).resolve(strict=True)
     except (ValueError, OSError, UnicodeError) as exc:
         raise CliError("target is not a Git repository: " + str(exc)) from exc
     gitdir = top / ".git"
     if gitdir.is_symlink() or not gitdir.is_dir():
         raise CliError("target repository must use a normal .git directory; linked worktrees are not supported")
     try:
-        code.git(top, "rev-parse", "--verify", "HEAD")
+        repo_mod.git(top, "rev-parse", "--verify", "HEAD")
     except ValueError as exc:
         raise CliError("target repository needs at least one commit: " + str(exc)) from exc
     return top
@@ -68,7 +65,7 @@ def _zlist(raw: bytes) -> list[str]:
 
 def _work_path(work: Path, rel: str) -> Path:
     try:
-        clean = code.relpath(rel)
+        clean = repo_mod.relpath(rel)
     except ValueError as exc:
         raise CliError(f"invalid or protected path {rel!r}: {exc}") from exc
     root = Path(work).resolve()
@@ -132,23 +129,23 @@ def _prepare_work_copy(repo: Path, run_dir: Path, run_id: str) -> dict:
     """Clone committed HEAD into the target repo's .git and overlay current worktree edits."""
     work = run_dir / "repo"
     try:
-        source, head, dirty = code.snapshot(repo, work)
+        source, head, dirty = repo_mod.snapshot(repo, work)
     except (ValueError, OSError) as exc:
         raise CliError(str(exc)) from exc
     if source != repo:
         raise CliError("resolved target repository changed")
     try:
-        code.git(work, "checkout", "-b", f"naroth/{run_id}")
-        for remote in [line for line in code.git(work, "remote").decode("utf-8").splitlines() if line.strip()]:
-            code.git(work, "remote", "remove", remote)
-        tracked_changed = _zlist(code.git(repo, "diff", "--name-only", "-z", "HEAD", "--"))
-        untracked = _zlist(code.git(repo, "ls-files", "--others", "--exclude-standard", "-z"))
+        repo_mod.git(work, "checkout", "-b", f"naroth/{run_id}")
+        for remote in [line for line in repo_mod.git(work, "remote").decode("utf-8").splitlines() if line.strip()]:
+            repo_mod.git(work, "remote", "remove", remote)
+        tracked_changed = _zlist(repo_mod.git(repo, "diff", "--name-only", "-z", "HEAD", "--"))
+        untracked = _zlist(repo_mod.git(repo, "ls-files", "--others", "--exclude-standard", "-z"))
     except ValueError as exc:
         raise CliError(str(exc)) from exc
     skipped = []
     for name in tracked_changed:
         try:
-            rel = code.relpath(name)
+            rel = repo_mod.relpath(name)
         except ValueError:
             skipped.append(name)
             continue
@@ -170,7 +167,7 @@ def _prepare_work_copy(repo: Path, run_dir: Path, run_id: str) -> dict:
     copied_untracked = 0
     for name in untracked:
         try:
-            rel = code.relpath(name)
+            rel = repo_mod.relpath(name)
         except ValueError:
             skipped.append(name)
             continue
@@ -198,7 +195,7 @@ def _prepare_work_copy(repo: Path, run_dir: Path, run_id: str) -> dict:
 def _tree_snapshot(work: Path, run_dir: Path, label: str) -> str:
     """Write a Git tree object for the current working copy without a commit."""
     index = Path(run_dir) / f".index-{label}"
-    env = code.git_env()
+    env = repo_mod.git_env()
     env["GIT_INDEX_FILE"] = str(index)
 
     def git_with_index(*args: str) -> bytes:
@@ -240,7 +237,7 @@ def _tree_snapshot(work: Path, run_dir: Path, label: str) -> str:
 
 def _diff(work: Path, old: str, new: str) -> bytes:
     try:
-        return code.git(
+        return repo_mod.git(
             work, "diff", "--binary", "--no-ext-diff", "--no-textconv", "--no-color",
             old, new, "--", limit=MAX_PATCH,
         )
@@ -250,7 +247,7 @@ def _diff(work: Path, old: str, new: str) -> bytes:
 
 def _changed_files(work: Path, old: str, new: str) -> list[str]:
     try:
-        raw = code.git(work, "diff", "--name-only", "--no-renames", old, new, "--", limit=MAX_PATCH)
+        raw = repo_mod.git(work, "diff", "--name-only", "--no-renames", old, new, "--", limit=MAX_PATCH)
     except ValueError as exc:
         raise CliError(str(exc)) from exc
     return sorted({line for line in raw.decode("utf-8", "replace").splitlines() if line})
@@ -258,7 +255,7 @@ def _changed_files(work: Path, old: str, new: str) -> list[str]:
 
 def _list_tracked(work: Path) -> set[str]:
     try:
-        return set(_zlist(code.git(work, "ls-files", "-z")))
+        return set(_zlist(repo_mod.git(work, "ls-files", "-z")))
     except ValueError as exc:
         raise CliError(str(exc)) from exc
 
@@ -283,7 +280,7 @@ def _validate_plan_edits(work: Path, plan: dict, *, full_access: bool = False,
     for number, edit in enumerate(plan["edits"], 1):
         raw_path = edit["path"]
         try:
-            norm = code.relpath(raw_path).as_posix()
+            norm = repo_mod.relpath(raw_path).as_posix()
         except ValueError as exc:
             if not full_access:
                 raise CliError(f"edit {number}: invalid or protected path: {exc}") from exc
@@ -295,7 +292,7 @@ def _validate_plan_edits(work: Path, plan: dict, *, full_access: bool = False,
                 raise CliError(f"edit {number}: invalid or protected path: {exc2}") from exc2
             if kind == "work":
                 try:
-                    norm = code.relpath(value).as_posix()
+                    norm = repo_mod.relpath(value).as_posix()
                 except ValueError as exc3:
                     raise CliError(f"edit {number}: invalid or protected path: {exc3}") from exc3
             else:
@@ -303,7 +300,7 @@ def _validate_plan_edits(work: Path, plan: dict, *, full_access: bool = False,
                 if target.is_symlink() or not target.is_file():
                     raise CliError(f"edit {number}: outside file must be an existing regular file: {target}")
                 try:
-                    _raw, text = code.read_text(target)
+                    _raw, text = repo_mod.read_text(target)
                 except (OSError, ValueError, UnicodeError) as exc2:
                     raise CliError(f"edit {number}: {target}: {exc2}") from exc2
                 key = str(target)
@@ -328,7 +325,7 @@ def _validate_plan_edits(work: Path, plan: dict, *, full_access: bool = False,
         path = _work_path(work, norm)
         if norm not in staged:
             try:
-                raw, text = code.read_text(path)
+                raw, text = repo_mod.read_text(path)
             except (OSError, ValueError) as exc:
                 raise CliError(f"edit {number}: {norm}: {exc}") from exc
             staged[norm] = {
@@ -349,12 +346,12 @@ def _validate_plan_edits(work: Path, plan: dict, *, full_access: bool = False,
         raise CliError("no_patch: plan produced no file change")
     for name, state in staged.items():
         raw = state["text"].encode("utf-8")
-        if len(raw) > code.MAX_FILE or b"\0" in raw:
-            raise CliError(f"edited file is binary or exceeds {code.MAX_FILE} bytes: {name}")
+        if len(raw) > repo_mod.MAX_FILE or b"\0" in raw:
+            raise CliError(f"edited file is binary or exceeds {repo_mod.MAX_FILE} bytes: {name}")
     for key, state in outside_staged.items():
         raw = state["text"].encode("utf-8")
-        if len(raw) > code.MAX_FILE or b"\0" in raw:
-            raise CliError(f"edited file is binary or exceeds {code.MAX_FILE} bytes: {key}")
+        if len(raw) > repo_mod.MAX_FILE or b"\0" in raw:
+            raise CliError(f"edited file is binary or exceeds {repo_mod.MAX_FILE} bytes: {key}")
     return staged, changed, outside_staged, outside_changed
 
 
@@ -366,7 +363,7 @@ def _write_plan_edits(work: Path, staged: dict, changed: list[str], *,
         state = staged[name]
         path = _work_path(work, name)
         try:
-            _raw, text_now = code.read_text(path)
+            _raw, text_now = repo_mod.read_text(path)
         except (OSError, ValueError) as exc:
             raise CliError(f"{name}: {exc}") from exc
         if text_now != state["original"]:
@@ -377,7 +374,7 @@ def _write_plan_edits(work: Path, staged: dict, changed: list[str], *,
         if target.is_symlink() or not target.is_file():
             raise CliError("outside file changed during task: " + key)
         try:
-            _raw, text_now = code.read_text(target)
+            _raw, text_now = repo_mod.read_text(target)
         except (OSError, ValueError) as exc:
             raise CliError(f"{key}: {exc}") from exc
         if text_now != state["original"]:
@@ -385,14 +382,14 @@ def _write_plan_edits(work: Path, staged: dict, changed: list[str], *,
     for name in changed:
         state = staged[name]
         try:
-            code.write_atomic(state["path"], state["text"], state["mode"])
+            repo_mod.write_atomic(state["path"], state["text"], state["mode"])
         except (OSError, ValueError) as exc:
             raise CliError(f"{name}: {exc}") from exc
     outside_results = []
     for key in outside_changed:
         state = outside_staged[key]
         try:
-            code.write_atomic(Path(state["path"]), state["text"], state["mode"])
+            repo_mod.write_atomic(Path(state["path"]), state["text"], state["mode"])
         except (OSError, ValueError) as exc:
             raise CliError(f"{key}: {exc}") from exc
         outside_results.append({
@@ -419,49 +416,8 @@ def _run_phase_tests(work: Path, run_dir: Path, selection: dict, argv: list[str]
         shutil.rmtree(test_copy, ignore_errors=True)
 
 
-def _run_ollama_planner(workspace, goal: str, model_obj, rounds: int, retry_budget: int = 0, emit=None) -> dict:
-    """Run the local model loop once, or retry model errors within the level budget."""
-    attempts = 0
-    retry_count = int(retry_budget) if int(retry_budget) > 0 else 0
-    max_attempts = 1 + retry_count
-    status = "model_error"
-    summary = "model did not run"
-    actions_count = 0
-    while attempts < max_attempts:
-        attempts += 1
-        try:
-            _raw_patch, receipt = code.run_agent(workspace, goal, model_obj, rounds, emit=emit)
-        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
-            status = "model_error"
-            summary = code.clip(str(exc), 1000)
-            actions_count = 0
-        else:
-            status = str(receipt.get("status", "error"))
-            summary = code.clip(str(receipt.get("summary", "")), 2000)
-            actions_count = len(receipt.get("actions", []))
-        if status != "model_error" or attempts >= max_attempts:
-            break
-        if getattr(workspace, "changed", set()) or getattr(workspace, "outside_paths", set()):
-            break
-        if emit:
-            emit({"round": attempts, "tool": None, "path": None, "status": "planner_retry",
-                  "reason": "model error; retrying within level budget"})
-    return {
-        "kind": "local-ollama",
-        "model": model_obj.model,
-        "native_naroth_model": False,
-        "status": status,
-        "summary": summary,
-        "actions_count": actions_count,
-        "attempts": attempts,
-        "max_attempts": max_attempts,
-        "retry_budget": retry_count,
-        "round_budget": rounds,
-    }
-
-
 def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
-             test_timeout=None, model: str = DEFAULT_MODEL, rounds=None,
+             test_timeout=None, rounds=None,
              level: str = levels.DEFAULT_LEVEL, full_access: bool = False,
              root: bool = False, apply_patch: bool = False, emit=None) -> dict:
     """Run one coding task in a working copy of the target repository.
@@ -487,13 +443,8 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
     plan = load_task_plan(task_file, edit_budget=spec.edit_budget) if task_file is not None else None
     if plan is not None:
         goal = plan["goal"]
-        model_obj = None
     else:
         goal = _validate_task_text(task)
-        try:
-            model_obj = code.Ollama(model)
-        except ValueError as exc:
-            raise CliError("invalid local model name: " + str(exc)) from exc
 
     run_id = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + secrets.token_hex(4)
     run_dir = _new_run_dir(target, run_id)
@@ -541,11 +492,12 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             "report": str(run_dir / "report.json"),
         },
         "tests": {},
-        "native_naroth_coding_model": False,
+        "native_naroth_coding_model": bool(plan is None),
         "scope": (
-            "No commit or push is made. Structured plans use no model. Free-text tasks use "
-            "optional local Ollama, not native Naroth. Docker reduces risk but is not a "
-            "security guarantee. Full access and --apply-patch are explicit opt-ins."
+            "No commit or push is made. Explicit plans and free-text tasks use no external "
+            "service or network. Free-text tasks use Naroth's deterministic native planner. "
+            "Docker reduces risk but is not a security guarantee. Full access and "
+            "--apply-patch are explicit opt-ins."
         ),
     }
     tests_report = {
@@ -564,15 +516,22 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         "after": {"status": "not_run"},
     }
     planner_report = {
-        "kind": "explicit-edit-plan" if plan is not None else "local-ollama",
-        "model": None if plan is not None else model_obj.model,
+        "kind": "explicit-edit-plan" if plan is not None else "native-naroth-planner",
+        "native_naroth": True,
+        "model": None,
         "native_naroth_model": False,
         "status": "not_started",
         "summary": goal,
         "edit_count": len(plan["edits"]) if plan is not None else None,
         "round_budget": budgets["round_budget"],
+        "step_budget": budgets["step_budget"],
         "retry_budget": spec.retry_budget,
-        "attempts": None,
+        "attempts": None if plan is not None else 0,
+        "strategy": None,
+        "steps": 0,
+        "modules": list(native_mod.MODULES) if plan is None else [],
+        "evidence": {},
+        "note": native_mod.NATIVE_NOTE if plan is None else "Explicit edit plan; no planner or external service is used.",
     }
     patches = {"before": b"", "changes": b"", "after": b""}
     changed_files: list[str] = []
@@ -665,6 +624,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         plan_changed: list[str] = []
         outside_staged = {}
         outside_plan_changed: list[str] = []
+        active_plan = plan
         if plan is not None:
             try:
                 staged, plan_changed, outside_staged, outside_plan_changed = _validate_plan_edits(
@@ -677,7 +637,49 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 status = "no_patch" if str(exc).startswith("no_patch:") else "task_rejected"
                 return finish(status, error=str(exc))
             planner_report["status"] = "validated"
-
+        else:
+            native_result = native_mod.plan(
+                work, goal, step_budget=budgets["step_budget"],
+                retry_budget=spec.retry_budget, emit=emit,
+            )
+            planner_report.update({
+                "status": native_result.get("status", "unsupported"),
+                "summary": native_result.get("summary", ""),
+                "strategy": native_result.get("strategy"),
+                "steps": native_result.get("steps", 0),
+                "attempts": native_result.get("attempts", 0),
+                "step_budget": budgets["step_budget"],
+                "retry_budget": native_result.get("retry_budget", spec.retry_budget),
+                "evidence": native_result.get("evidence", {}),
+                "modules": native_result.get("modules", list(native_mod.MODULES)),
+                "note": native_result.get("note", native_mod.NATIVE_NOTE),
+                "target": native_result.get("target"),
+            })
+            active_plan = native_result.get("plan")
+            if active_plan is None:
+                planner_report["edit_count"] = 0
+                patches["changes"] = b""
+                patches["after"] = patches["before"]
+                return finish(
+                    "planner_failed",
+                    error=native_result.get("summary") or (
+                        "Naroth native planner could not plan this task; use --task-file PLAN.json"
+                    ),
+                )
+            planner_report["edit_count"] = len(active_plan["edits"])
+            try:
+                staged, plan_changed, outside_staged, outside_plan_changed = _validate_plan_edits(
+                    work, active_plan, full_access=full_access, original_repo=target
+                )
+            except CliError as exc:
+                planner_report["status"] = "rejected"
+                patches["changes"] = b""
+                patches["after"] = patches["before"]
+                return finish(
+                    "planner_failed",
+                    error="native planner edit could not be validated: " + str(exc),
+                )
+            planner_report["status"] = "validated"
         if selection["name"] != "skipped":
             if not full_access_warned:
                 warning = (
@@ -698,7 +700,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                         "warning": tests_report.get("warning"),
                         "full_access": True, "run_as_root": True,
                     }
-                    planner_report["status"] = "not_applied" if plan is not None else "not_started"
+                    planner_report["status"] = "not_applied" if active_plan is not None else "not_started"
                     patches["changes"] = b""
                     patches["after"] = patches["before"]
                     return finish(
@@ -715,7 +717,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 patches["after"] = patches["before"]
                 return finish("baseline_test_error", error="baseline test runner " + baseline["status"] + "; no patch was applied")
 
-        if plan is not None:
+        if active_plan is not None:
             try:
                 outside_changes = _write_plan_edits(
                     work, staged, plan_changed,
@@ -725,20 +727,8 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 planner_report["status"] = "rejected"
                 patches["changes"] = b""
                 patches["after"] = patches["before"]
-                return finish("task_rejected", error=str(exc))
+                return finish("task_rejected" if plan is not None else "planner_failed", error=str(exc))
             planner_report["status"] = "applied"
-        else:
-            if full_access:
-                workspace = full_access_mod.FullAccessWorkspace(work, original_repo=target, tests=[])
-            else:
-                workspace = code.Workspace(work, tests=[])
-            planner_report = _run_ollama_planner(
-                workspace, goal, model_obj, budgets["round_budget"], spec.retry_budget, emit
-            )
-            planner_report["note"] = "Local Ollama is an external model, not native Naroth; loopback only."
-            if full_access and hasattr(workspace, "outside_changes"):
-                outside_changes = workspace.outside_changes()
-
         config_unchanged = _config_matches(work, config)
         after_tree = _tree_snapshot(work, run_dir, "after")
         patches["changes"] = _diff(work, before_tree, after_tree)
@@ -748,7 +738,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
 
         if not config_unchanged:
             return finish("task_rejected", error="the task changed .naroth.json; tests were not run")
-        if plan is None and planner_report.get("status") != "finished":
+        if planner_report.get("status") != "applied":
             return finish("planner_failed", error=planner_report.get("summary") or "planner did not finish")
         if (not patches["changes"] or not changed_files) and not outside_changes:
             return finish("no_patch", error="planner produced no file change")
@@ -775,8 +765,8 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 patch_path = run_dir / "changes.patch"
                 _write_run_file(patch_path, patches["changes"])
                 try:
-                    code.git(target, "apply", "--check", str(patch_path))
-                    code.git(target, "apply", str(patch_path))
+                    repo_mod.git(target, "apply", "--check", str(patch_path))
+                    repo_mod.git(target, "apply", str(patch_path))
                 except (ValueError, OSError) as exc:
                     report["apply"].update(status="failed", reason=str(exc)[:1000])
                     return finish("apply_failed", error="could not apply patch to the original checkout: " + str(exc)[:500])

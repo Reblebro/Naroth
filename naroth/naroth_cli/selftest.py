@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 
-import seth_code91 as code
+from . import repo as repo_lib
 
 PACKAGE_PARENT = Path(__file__).resolve().parent.parent
 
@@ -23,7 +23,7 @@ def _cli_env() -> dict:
 
 
 def _git(repo: Path, *args: str) -> str:
-    return code.git(repo, *args).decode("utf-8").strip()
+    return repo_lib.git(repo, *args).decode("utf-8").strip()
 
 
 def _make_toy_repo(root: Path) -> tuple[Path, dict]:
@@ -106,7 +106,7 @@ def run_self_test(keep: bool = False) -> int:
             patch_path = Path(str(artifacts.get("changes_patch")))
             check("changes.patch contains the edit", patch_path.is_file() and "+    return a + b" in patch_path.read_text(encoding="utf-8"))
             try:
-                code.git(repo, "apply", "--check", str(patch_path))
+                repo_lib.git(repo, "apply", "--check", str(patch_path))
                 patch_valid = True
             except (OSError, ValueError):
                 patch_valid = False
@@ -129,6 +129,42 @@ def run_self_test(keep: bool = False) -> int:
             check("clear test warning was printed", "WARNING" in proc.stderr and "unittest" in proc.stderr)
         check("warning names direct or Docker execution",
               "WITHOUT a sandbox" in proc.stderr or "Docker container" in proc.stderr)
+
+        # Also exercise the real native free-text planner through the CLI.
+        native_proc = subprocess.run(
+            [
+                sys.executable, "-B", "-m", "naroth_cli", "run",
+                "--repo", str(repo), "--task", "Fix add() so 2 + 3 = 5.",
+                "--allow-tests", "--json",
+            ],
+            cwd=str(PACKAGE_PARENT),
+            env=_cli_env(),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        try:
+            native_report = json.loads(native_proc.stdout)
+        except (ValueError, TypeError):
+            native_report = None
+        check("native free-text CLI returned exit code 0", native_proc.returncode == 0, f"exit={native_proc.returncode}")
+        if isinstance(native_report, dict):
+            check("native planner report is passed", native_report.get("status") == "passed",
+                  str(native_report.get("status")))
+            check("native planner kind is native-naroth-planner",
+                  (native_report.get("planner") or {}).get("kind") == "native-naroth-planner",
+                  str((native_report.get("planner") or {}).get("kind")))
+            check("native planner made the calc.py edit",
+                  "+    return a + b" in (native_report.get("diff") or ""),
+                  str(native_report.get("changed_files")))
+            check("native run left original checkout clean",
+                  (repo / "calc.py").read_text(encoding="utf-8") == before_calc and
+                  _git(repo, "rev-parse", "HEAD") == before_head and
+                  _git(repo, "status", "--porcelain") == "")
+        check("native free-text warning was printed",
+              "WITHOUT a sandbox" in native_proc.stderr or "Docker container" in native_proc.stderr)
 
         failed = [item for item in checks if not item["ok"]]
         if failed:

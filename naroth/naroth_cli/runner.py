@@ -16,7 +16,7 @@ import signal
 import subprocess
 import time
 
-import seth_code91 as code
+from . import repo
 
 MAX_TEST_OUTPUT = 16 * 1000
 MAX_TEST_LOG_BYTES = 16 * 1024 * 1024
@@ -206,7 +206,7 @@ def _read_log(path: Path) -> str:
             raw = stream.read(MAX_TEST_LOG_BYTES)
     except OSError:
         return ""
-    return code.clip(raw.decode("utf-8", "replace"), MAX_TEST_OUTPUT)
+    return repo.clip(raw.decode("utf-8", "replace"), MAX_TEST_OUTPUT)
 
 
 def _base_result(phase: str, runner: str, sandbox: str, argv: list[str], log_path: Path, warning: str) -> dict:

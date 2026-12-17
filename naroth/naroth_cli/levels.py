@@ -37,9 +37,11 @@ LEVEL_SPECS = {
 }
 
 _SCOPE_NOTE = (
-    "Edit budget, test timeout, and effects apply to every run. Model rounds and "
-    "planner retries apply only to free-text --task mode. The project test command "
-    "is never retried automatically. Effects change presentation only."
+    "Edit budget, test timeout, and effects apply to every run. The planner step "
+    "budget applies only to free-text --task mode, which uses Naroth's deterministic "
+    "native planner. The planner retry budget unlocks the deterministic fallback pass; "
+    "values above 1 do not add more fallback passes yet. The project test command is "
+    "never retried automatically. Effects change presentation only."
 )
 
 
@@ -66,12 +68,14 @@ def resolve_budgets(name: str, *, test_timeout=None, rounds=None) -> dict:
     else:
         if type(rounds) is not int or not 1 <= rounds <= spec.round_budget:
             raise CliError(
-                f"rounds must be an integer from 1 to {spec.round_budget} for level {spec.name}"
+                f"rounds (native planner steps) must be an integer from 1 to {spec.round_budget} for level {spec.name}"
             )
         round_count = rounds
     return {
         "level": spec.name,
         "edit_budget": spec.edit_budget,
+        "step_budget": round_count,
+        "step_cap": spec.round_budget,
         "round_budget": round_count,
         "round_cap": spec.round_budget,
         "retry_budget": spec.retry_budget,
@@ -82,7 +86,7 @@ def resolve_budgets(name: str, *, test_timeout=None, rounds=None) -> dict:
         "animation": spec.animation,
         "applies": {
             "every_run": ["edit_budget", "test_timeout", "effects"],
-            "free_text_only": ["round_budget", "retry_budget"],
+            "free_text_native_planner": ["step_budget", "retry_budget"],
             "not_retried": ["project test command"],
         },
         "note": _SCOPE_NOTE,

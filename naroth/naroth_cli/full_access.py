@@ -1,9 +1,10 @@
-"""Opt-in full-access path helpers and model workspace.
+"""Opt-in full-access path helpers and local workspace.
 
 Default mode never imports this behavior into its path guards. Full access is
 only enabled by an explicit launch flag. It lifts the repository boundary for
-existing regular text files, while the original target checkout stays untouched
-unless the separate --apply-patch flag is used after tests pass.
+existing regular text files and external path tools, while the original target
+checkout stays untouched unless the separate --apply-patch flag is used after
+tests pass.
 """
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ import os
 from pathlib import Path
 import stat
 
-import seth_code91 as code
+from . import repo
 
 
 def resolve_external_path(raw_path: str, *, original_repo: Path, work: Path):
@@ -53,7 +54,7 @@ def unified_diff_for(path, old_text: str, new_text: str, *, created: bool = Fals
     return "\n".join(lines) + "\n"
 
 
-class FullAccessWorkspace(code.Workspace):
+class FullAccessWorkspace(repo.Workspace):
     """Workspace subclass that allows explicit read/replace/create outside the repo.
 
     Tools without an explicit external path use the original Naroth guards.
@@ -71,7 +72,7 @@ class FullAccessWorkspace(code.Workspace):
 
     def edit_allowed(self, path):
         if path not in self.changed and path not in self.outside_paths:
-            if len(self.changed) + len(self.outside_paths) >= code.MAX_FILES:
+            if len(self.changed) + len(self.outside_paths) >= repo.MAX_FILES:
                 raise ValueError("changed-file budget exhausted")
 
     def _resolve(self, raw_path):
@@ -105,23 +106,23 @@ class FullAccessWorkspace(code.Workspace):
         if tool == "read":
             if target.is_symlink() or not target.is_file():
                 raise ValueError("not a regular file")
-            raw, text = code.read_text(target)
+            raw, text = repo.read_text(target)
             start, end = action.get("start", 1), action.get("end", 100)
             if type(start) is not int or type(end) is not int or not 1 <= start <= end or end - start > 199:
                 raise ValueError("invalid line range")
             lines = text.splitlines()
             return {
                 "path": str(target),
-                "sha256": code.sha(raw),
+                "sha256": repo.sha(raw),
                 "total_lines": len(lines),
-                "text": code.clip("\n".join(f"{i}: {lines[i - 1]}" for i in range(start, min(end, len(lines)) + 1))),
+                "text": repo.clip("\n".join(f"{i}: {lines[i - 1]}" for i in range(start, min(end, len(lines)) + 1))),
             }
         if tool == "replace":
             if target.is_symlink() or not target.is_file():
                 raise ValueError("not a regular file")
             self.edit_allowed(str(target))
-            raw, text = code.read_text(target)
-            if action.get("sha256") != code.sha(raw):
+            raw, text = repo.read_text(target)
+            if action.get("sha256") != repo.sha(raw):
                 raise ValueError("stale source; read again")
             old, new = action.get("old"), action.get("new")
             if not isinstance(old, str) or not old or not isinstance(new, str) or text.count(old) != 1:
@@ -131,8 +132,8 @@ class FullAccessWorkspace(code.Workspace):
                 raise ValueError("no change")
             mode = stat.S_IMODE(target.stat().st_mode)
             self._outside_change(str(target), text, mode)
-            code.write_atomic(target, updated, mode)
-            return {"path": str(target), "sha256": code.sha(updated.encode("utf-8")), "status": "edited"}
+            repo.write_atomic(target, updated, mode)
+            return {"path": str(target), "sha256": repo.sha(updated.encode("utf-8")), "status": "edited"}
         # create
         self.edit_allowed(str(target))
         if target.exists() or target.is_symlink():
@@ -142,7 +143,7 @@ class FullAccessWorkspace(code.Workspace):
             raise ValueError("content must be text")
         self._outside_change(str(target), None, 0o644)
         try:
-            code.write_atomic(target, content, 0o644)
+            repo.write_atomic(target, content, 0o644)
         except Exception:
             self.outside.pop(str(target), None)
             self.outside_paths.discard(str(target))

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import __version__, levels, theme
 from .config import CliError
-from .core import DEFAULT_MODEL, run_task
+from .core import run_task
 from .selftest import run_self_test
 
 
@@ -40,8 +40,8 @@ def build_parser() -> argparse.ArgumentParser:
     run = sub.add_parser("run", help="run one coding task in an isolated working copy")
     run.add_argument("--repo", type=Path, required=True, help="target Git repository (or a directory inside it)")
     source = run.add_mutually_exclusive_group(required=True)
-    source.add_argument("--task-file", type=Path, help="JSON edit plan; uses no model or network")
-    source.add_argument("--task", help="free-text task; uses optional local Ollama on 127.0.0.1:11434")
+    source.add_argument("--task-file", type=Path, help="JSON edit plan; uses no planner or network")
+    source.add_argument("--task", help="free-text task; uses Naroth's deterministic native planner, no network or external service")
     run.add_argument(
         "--level", choices=levels.LEVEL_NAMES, default=levels.DEFAULT_LEVEL,
         help="level in order Simple, Smart, Super, Ultra, MAX; each has real budgets and Omnivareth effects",
@@ -64,9 +64,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--test-timeout", type=int, default=None,
                       help="test timeout in seconds; default and cap depend on --level (MAX cap 900)")
-    run.add_argument("--model", default=DEFAULT_MODEL, help="local Ollama model for --task (optional external tool)")
     run.add_argument("--rounds", type=int, default=None,
-                      help="model round budget for --task; default and cap depend on --level (MAX cap 80)")
+                      help="native planner step budget for --task; default and cap depend on --level (MAX cap 80)")
     output = run.add_mutually_exclusive_group()
     output.add_argument("--plain", action="store_true", help="plain terminal output with no color or animation")
     output.add_argument("--color", action="store_true",
@@ -97,7 +96,6 @@ def main(argv=None) -> int:
             task=args.task,
             allow_tests=args.allow_tests,
             test_timeout=args.test_timeout,
-            model=args.model,
             rounds=args.rounds,
             level=args.level,
             full_access=args.full_access,
