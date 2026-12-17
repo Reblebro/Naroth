@@ -38,6 +38,10 @@ Standalone regression tests are being organized under `naroth/tests/`. Run the r
 
 **Layout migration:** existing releases and activation records are unchanged. Historical proof bundles remain tied to their original commits and controller digests; old receipts must not be accepted as proof of a changed controller. The pre-migration source is retained at `archive/pre-compact-root-20261203`. New mobile integration configuration uses the `naroth/` source directory, while existing flat installations remain unchanged. The repository layout does not itself authorize installation or activation. Open worker branches must be reconciled with this layout before integration.
 
+## Local coding CLI
+
+`naroth/naroth_cli` is a local coding CLI for real Git repositories. It makes a working copy on a branch inside the target repository, applies an explicit edit plan or an optional local Ollama task, runs the repository's configured test command only with `--allow-tests` or Docker, and records before/after patches and a report. No commit, push, API key, or cloud service is used. See [laptop setup and usage](collaboration/laptop-coding-cli.md).
+
 ## Acorn 001
 
 The local `naroth/acorn.py` module records explicitly supplied Python declarations with exact source hashes and immutable Waypoint evidence, then checks simple positional call shapes against those declarations. It never imports or runs supplied source. This is a static observation and retrieval capability, not proof of runtime behavior, neural learning, or autonomous development. The regression suite compares cold and warm calls in separate processes and rejects stale or altered evidence. No external AI service or network access is required.
