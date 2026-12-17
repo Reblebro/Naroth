@@ -69,6 +69,74 @@ class ChatTests(unittest.TestCase):
         with patch.object(e, 'request', return_value={'model':e.config_model(),'done':True,'done_reason':'length','message':{'role':'assistant','content':'partial'}}):
             self.assertTrue(e.reply('hi')['truncated'])
 
+    def test_request_real_loopback(self):
+        import http.server
+        import json
+        import threading
+
+        captured = {}
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                captured.setdefault('paths', []).append(('GET', self.path))
+                if self.path == '/api/tags':
+                    body = json.dumps({'models': [{'name': e.config_model()}]}).encode()
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.send_header('Content-Length', str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                elif self.path == '/api/error':
+                    self.send_response(503)
+                    self.end_headers()
+                elif self.path == '/api/large':
+                    body = b'x' * (e.MAX_RESPONSE + 1)
+                    self.send_response(200)
+                    self.send_header('Content-Length', str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+
+            def do_POST(self):
+                length = int(self.headers.get('Content-Length', '0'))
+                raw = self.rfile.read(length)
+                captured['post'] = {
+                    'path': self.path,
+                    'content_type': self.headers.get('Content-Type'),
+                    'accept': self.headers.get('Accept'),
+                    'body': json.loads(raw),
+                }
+                body = json.dumps({'received': captured['post']['body'], 'done': True}).encode()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 11434), Handler)
+        server.daemon_threads = True
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            self.assertEqual(e.request('/api/tags'), {'models': [{'name': e.config_model()}]})
+            self.assertEqual(e.request('/api/echo', {'x': 7}), {'received': {'x': 7}, 'done': True})
+            self.assertEqual(captured['post']['path'], '/api/echo')
+            self.assertEqual(captured['post']['content_type'], 'application/json')
+            self.assertEqual(captured['post']['accept'], 'application/json')
+            with self.assertRaisesRegex(RuntimeError, 'HTTP 503'):
+                e.request('/api/error')
+            with self.assertRaisesRegex(ValueError, 'oversized'):
+                e.request('/api/large')
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
+
 
 if __name__ == '__main__':
     unittest.main()

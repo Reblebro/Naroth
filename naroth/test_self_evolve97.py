@@ -63,6 +63,70 @@ class EvolutionTests(unittest.TestCase):
     def test_no_controller_edit(self):
         self.assertFalse({"self_evolve97.py","selfdev_policy97.py","release_updater.py","seth_code91.py"}&p.EDITABLE)
 
+    def test_candidates_mutation_apply_real_patch(self):
+        import shutil
+        import self_develop96 as d
+        source_root=Path(__file__).resolve().parent
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/"repo";src=root/"naroth";src.mkdir(parents=True)
+            (src/"native.py").write_text("# layout marker\n")
+            for name in p.VIEW:
+                shutil.copyfile(source_root/name,src/name)
+            d.git(root,"init");d.git(root,"add",".")
+            d.git(root,"-c","user.name=Test","-c","user.email=test@example.invalid","commit","-m","fixture")
+            probe=p.BY_ID["python-traceback"];old=(src/"project_logs.py").read_text()
+            folder=Path(tmp)/"folder";folder.mkdir()
+            options=list(e.candidates(root,probe,"unused-image",folder,"mutation",None,None,None))
+            self.assertGreaterEqual(len(options),1)
+            self.assertLessEqual(len(options),e.MAX_CANDIDATES)
+            strategy,patch=options[0]
+            self.assertIsInstance(strategy,str)
+            self.assertTrue(patch.startswith(b"--- "))
+            self.assertIn(b"naroth/project_logs.py",patch)
+            e.apply(root,probe,patch)
+            self.assertNotEqual((src/"project_logs.py").read_text(),old)
+            d.git(root,"checkout","--","naroth/project_logs.py")
+            self.assertTrue(d.clean(root))
+
+    def test_promote_commits_verifies_and_writes_review_handoff(self):
+        import json
+        import shutil
+        import self_develop96 as d
+        source_root=Path(__file__).resolve().parent
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/"repo";src=root/"naroth";src.mkdir(parents=True)
+            (src/"native.py").write_text("# layout marker\n")
+            shutil.copyfile(source_root/"hardware.py",src/"hardware.py")
+            d.git(root,"init");d.git(root,"add",".")
+            d.git(root,"-c","user.name=Test","-c","user.email=test@example.invalid","commit","-m","fixture")
+            base=root;work=Path(tmp)/"work";d.make_clone(base,work)
+            state=Path(tmp)/"state";folder=Path(tmp)/"folder";state.mkdir();folder.mkdir()
+            probe=p.BY_ID["meminfo-unit-integrity"]
+            newtext=(src/"hardware.py").read_text()+"# promoted candidate\n"
+            patch=e.patch_for(base,probe,newtext)
+            e.apply(work,probe,patch)
+            baseline=d.oid(base)
+            report={"id":"experiment-1","component":"hardware.py","baseline":baseline}
+            e.promote(base,work,state,folder,report,patch)
+            candidate=report["candidate_commit"]
+            self.assertEqual(report["status"],"verified_candidate")
+            self.assertTrue(report["experimental_baseline_advanced"])
+            self.assertEqual(report["rollback_commit"],baseline)
+            self.assertNotEqual(candidate,baseline)
+            self.assertEqual(d.oid(base),candidate)
+            self.assertTrue(d.clean(base))
+            self.assertEqual(report["candidate_tree"],d.git(base,"rev-parse","HEAD^{tree}"))
+            self.assertEqual((folder/"changes.patch").read_bytes(),patch)
+            self.assertTrue((folder/"candidate.bundle").is_file())
+            pending=json.loads((state/"pending-promotion.json").read_text())
+            self.assertEqual(pending,{"id":"experiment-1","baseline":baseline,"candidate":candidate})
+            review=json.loads((folder/"integration-review.json").read_text())
+            self.assertEqual(review["format"],"seth-integration-review-v1")
+            self.assertEqual(review["base"],baseline)
+            self.assertEqual(review["candidate"],candidate)
+            self.assertFalse(review["authorized"])
+            self.assertFalse(review["installed"])
+
 class CompactLayoutTests(unittest.TestCase):
     def test_source_dir_and_patch_path(self):
         import self_develop96 as d

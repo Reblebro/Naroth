@@ -41,6 +41,18 @@ class ProposalValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'source guard changed'):
             cp.candidate_text("def memory_values(text):\n    return {}\n", "len(fields) == 3")
 
+    def test_generate_with_real_checkpoint(self):
+        import torch
+        import native
+        torch.set_num_threads(1)
+        model, checkpoint = native.load('seed/best.pt')
+        self.assertIn('step', checkpoint)
+        text, calls = cp.generate(model, cp.PROMPTS[0], budget=4)
+        self.assertIsInstance(text, str)
+        self.assertGreaterEqual(calls, 1)
+        self.assertLessEqual(calls, 4)
+        self.assertNotIn('\x00', text)
+
 
 if __name__ == '__main__':
     unittest.main()

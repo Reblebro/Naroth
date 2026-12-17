@@ -44,4 +44,67 @@ class Context86Tests(unittest.TestCase):
         _,_,_,y=encode_batch([(r,"x"),(r,"y")])
         self.assertEqual(y.tolist(),[1,MAX_RECORDS])
 
+class ContextMainTests(unittest.TestCase):
+    def test_main_runs_short_real_training(self):
+        import contextlib
+        import io
+        import json
+        import sys
+        import tempfile
+        from pathlib import Path
+        import context86
+        with tempfile.TemporaryDirectory() as tmp:
+            out=Path(tmp)/'out'
+            digits=Path('trained76/digit-brain.pt').resolve()
+            old=sys.argv
+            sys.argv=['context86.py','--digits',str(digits),'--out',str(out),'--steps','100']
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    with self.assertRaisesRegex(SystemExit,'research gate failed'):
+                        context86.main()
+            finally:
+                sys.argv=old
+            report=json.loads((out/'report.json').read_text())
+            self.assertEqual(report['steps'],100)
+            self.assertFalse(report['research_gate'])
+            self.assertIn('results',report)
+            self.assertIn('old_context',report)
+            self.assertEqual(report['digit_sha256'],__import__('hashlib').sha256(digits.read_bytes()).hexdigest())
+
+
+class ApprovalContextTests(unittest.TestCase):
+    def test_main_packages_real_passing_context_candidate(self):
+        import contextlib
+        import hashlib
+        import io
+        import json
+        import sys
+        import tempfile
+        from pathlib import Path
+        import binding87
+        import approve_context89
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp=Path(tmp);pointer=tmp/'pointer.pt'
+            with contextlib.redirect_stdout(io.StringIO()):
+                torch.manual_seed(87)
+                model=binding87.train(50)
+            torch.save(model.state_dict(),pointer)
+            digits=Path('trained76/digit-brain.pt').resolve()
+            out=tmp/'out'
+            old=sys.argv
+            sys.argv=['approve_context89.py','--pointer',str(pointer),'--digits',str(digits),'--out',str(out)]
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    approve_context89.main()
+            finally:
+                sys.argv=old
+            report=json.loads((out/'report.json').read_text())
+            self.assertTrue(report['research_gate'])
+            self.assertEqual(report['stress'],{'correct':256,'total':256})
+            self.assertEqual(report['pointer_sha256'],hashlib.sha256(pointer.read_bytes()).hexdigest())
+            self.assertEqual(report['digit_sha256'],hashlib.sha256(digits.read_bytes()).hexdigest())
+            self.assertEqual((out/'pointer.pt').read_bytes(),pointer.read_bytes())
+            self.assertEqual((out/'digit-brain.pt').read_bytes(),digits.read_bytes())
+
+
 if __name__=="__main__":unittest.main()
