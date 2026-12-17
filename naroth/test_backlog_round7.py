@@ -537,12 +537,24 @@ class DockerFixtureTests(unittest.TestCase):
             self.assertTrue(all(row['status'] == 'passed' for row in self_evolve97.all_results(observed)))
             self.assertEqual(len(self_evolve97.all_results(observed)), 1 + 2 * len(selfdev_policy97.PROBES))
             self.assertTrue(all(len(value) == 64 for value in observed['source'].values()))
+            wrong = dict(mapping)
+            first_row = probe.public[0]
+            wrong_value = None if first_row[-1] is not None else 'wrong'
+            wrong[json.dumps(list(first_row[:3]))] = wrong_value
+            with patch.dict(os.environ, self.env(FAKE_OBSERVED=json.dumps(wrong)), clear=False):
+                failed = self_evolve97.run_probe(repo, VALID_IMAGE, probe)
+            self.assertEqual(failed['status'], 'failed')
+            self.assertEqual(failed['checked_cases'], len(probe.public))
+            self.assertEqual(failed['failed_cases'], 1)
+            self.assertEqual(json.loads(failed['output'])['failures'],
+                             [{'index': 0, 'actual': wrong_value, 'expected': first_row[-1]}])
         with patch.dict(os.environ, self.env(FAKE_DOCKER_RUN_MODE='badreceipt'), clear=False):
             retried = self_evolve97.run_probe(repo, VALID_IMAGE)
         self.assertEqual(retried['status'], 'unavailable')
         self.assertTrue(retried['infrastructure_retry'])
 
     def test_import_full_tests_cli_mains_and_supervisor_run(self):
+        """Test full_tests guards, CLI argument wiring, and supervisor completion."""
         candidate = make_repo(self.root / 'candidate', {'README.txt': 'fixture\n'})
         counts = {'brain': 120, 'development': 30, 'diagnostics': 31, 'operations': 11}
         with patch.dict(os.environ, self.env(FAKE_DOCKER_COUNTS=json.dumps(counts)), clear=False):
@@ -550,12 +562,25 @@ class DockerFixtureTests(unittest.TestCase):
         self.assertEqual(result['status'], 'passed')
         self.assertEqual(result['receipt']['counts'], counts)
 
+        with patch.dict(os.environ, self.env(FAKE_DOCKER_COUNTS=json.dumps(counts),
+                                             FAKE_DOCKER_RUN_EXIT='1'), clear=False):
+            with self.assertRaisesRegex(ValueError, 'imported regression failed'):
+                selfdev_import97.full_tests(candidate, VALID_IMAGE, profile='current')
+        missing = {'brain': 120, 'development': 29, 'diagnostics': 31}
+        low = {'brain': 119, 'development': 29, 'diagnostics': 31, 'operations': 11}
+        for bad_counts in (missing, low):
+            with self.subTest(counts=bad_counts), \
+                    patch.dict(os.environ, self.env(FAKE_DOCKER_COUNTS=json.dumps(bad_counts)), clear=False):
+                with self.assertRaisesRegex(ValueError, 'incomplete tests'):
+                    selfdev_import97.full_tests(candidate, VALID_IMAGE, profile='current')
+
         repo = make_repo(self.root / 'cli-repo', {'README.txt': 'fixture\n'})
         artifact = self.root / 'artifact'
         artifact.mkdir()
         state = self.root / 'cli-state'
         state.mkdir()
         dest = self.root / 'dest'
+        # CLI wiring only: integrate/build/transfer bodies are patched below.
         with patch.dict(os.environ, self.env(), clear=False):
             with patch.object(selfdev_import97, 'integrate') as integrate:
                 argv = ['selfdev_import97.py', '--repo', str(repo), '--artifact', str(artifact),
