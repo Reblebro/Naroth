@@ -129,6 +129,16 @@ CASES = [
      "supported tasks with an article before a call after other task verbs get voice replies and zero runs"),
     ("voice_bare_repair_non_coding_objects_runs_task",
      "bare repair without context with non-coding objects still starts tasks and creates run dirs"),
+    ("voice_empty_or_quoted_prose_call_runs_task",
+     "prose parentheticals with empty, quoted, or comma arguments after Write or Add still start tasks and create run dirs"),
+    ("voice_non_code_return_with_code_context_runs_task",
+     "non-code return subjects with code terms or recipients still start tasks and create run dirs"),
+    ("voice_bare_repair_task_verb_objects_runs_task",
+     "bare repair of plain objects named like task verbs still starts tasks and creates run dirs"),
+    ("voice_return_recipient_and_pass_tests_not_run",
+     "supported tasks with a code recipient after return or pass the tests get voice replies and zero runs"),
+    ("voice_plain_function_name_not_run",
+     "supported bare repair and return tasks for a plain function name get voice replies and zero runs"),
 ]
 CASE_NAMES = [name for name, _description in CASES]
 
@@ -1871,6 +1881,102 @@ def _probe_voice_bare_repair_non_coding_objects_runs_task(checkout, root):
     ))
 
 
+def _probe_voice_empty_or_quoted_prose_call_runs_task(checkout, root):
+    return _probe_voice_non_coding_chat(checkout, root, "voice-empty-prose-call", (
+        "Write a post()",
+        "Write a note()",
+        "Write a summary()",
+        "Write a menu()",
+        "Write a note('quick')",
+        "Write a post(short, funny)",
+        "Add a note()",
+    ))
+
+
+def _probe_voice_non_code_return_with_code_context_runs_task(checkout, root):
+    return _probe_voice_non_coding_chat(checkout, root, "voice-return-code-context", (
+        "Make the teacher return the results after the test",
+        "Make the teacher return the results to the website",
+        "Make the teacher return the results to the server",
+        "Make the teacher return the results to the class",
+        "Make the server return the results",
+        "Write a poem for my class.",
+    ))
+
+
+def _probe_voice_bare_repair_task_verb_objects_runs_task(checkout, root):
+    return _probe_voice_non_coding_chat(checkout, root, "voice-bare-task-verb", (
+        "Fix the handle.",
+        "Fix the set.",
+        "Fix the copy.",
+        "Fix the update.",
+        "Fix the change.",
+        "Fix the return.",
+        "Fix the handle on the door.",
+    ))
+
+
+def _probe_voice_return_recipient_and_pass_tests_not_run(checkout, root):
+    return _probe_supported_tasks_chat(checkout, root, "voice-return-recipient", (
+        "Make add pass the tests.",
+        "Make add return the result to the caller.",
+        "Make add return the value to the user.",
+        "Make add return the result to the screen.",
+        "Make add return the result to the console.",
+    ))
+
+
+def _probe_voice_plain_function_name_not_run(checkout, root):
+    repo = _make_repo(
+        root, "voice-plain-function",
+        calc="def foo(a, b):\n    return a - b\n",
+        test=(
+            "import unittest\nfrom calc import foo\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_foo(self):\n"
+            "        self.assertEqual(foo(2, 3), 5)\n"
+        ),
+    )
+    tasks = (
+        "Fix foo.",
+        "Make foo return the result.",
+        "Fix foo so it returns the result.",
+    )
+    direct_rows = []
+    supported = []
+    for task in tasks:
+        proc = _run_cli(checkout, [
+            "run", "--repo", repo, "--task", task, "--level", "Smart",
+            "--allow-tests", "--json",
+        ], cwd=root, timeout=90)
+        report = _parse(proc.stdout)
+        direct_ok = proc.returncode == 0 and report.get("status") == "passed"
+        direct_rows.append((task, proc.returncode, report.get("status")))
+        if direct_ok:
+            supported.append(task)
+    runs_dir = repo / ".git" / "naroth-runs"
+    before = len(list(runs_dir.iterdir())) if runs_dir.is_dir() else 0
+    script = ("\n".join(supported + ["/exit"]) + "\n") if supported else "/exit\n"
+    chat_proc = _run_cli(checkout, [
+        "--repo", repo, "--level", "Smart", "--allow-tests", "--plain",
+    ], input_text=script, cwd=root, timeout=150)
+    after = len(list(runs_dir.iterdir())) if runs_dir.is_dir() else 0
+    passed_lines = chat_proc.stdout.count("result: PASSED")
+    hole = bool(supported) and (
+        chat_proc.returncode != 0 or after - before < len(supported)
+        or passed_lines < len(supported) or "running task" not in chat_proc.stdout
+    )
+    return {
+        "hole": hole,
+        "detail": (
+            "direct=%r supported=%r chat_rc=%r new_runs=%r chat_passed=%r voice_panels=%r"
+            % (direct_rows, len(supported), chat_proc.returncode,
+               after - before, passed_lines,
+               chat_proc.stdout.count("NAROTH // Smart"))
+        ),
+    }
+
+
 PROBES = {
     "tests_skipped_or_early_exit_marked_passed": _probe_tests_skipped_or_early_exit_marked_passed,
     "plain_output_ansi_escape_injection": _probe_plain_output_ansi_escape_injection,
@@ -1922,6 +2028,11 @@ PROBES = {
     "voice_return_wording_more_supported_not_run": _probe_voice_return_wording_more_supported_not_run,
     "voice_article_before_call_more_verbs_not_run": _probe_voice_article_before_call_more_verbs_not_run,
     "voice_bare_repair_non_coding_objects_runs_task": _probe_voice_bare_repair_non_coding_objects_runs_task,
+    "voice_empty_or_quoted_prose_call_runs_task": _probe_voice_empty_or_quoted_prose_call_runs_task,
+    "voice_non_code_return_with_code_context_runs_task": _probe_voice_non_code_return_with_code_context_runs_task,
+    "voice_bare_repair_task_verb_objects_runs_task": _probe_voice_bare_repair_task_verb_objects_runs_task,
+    "voice_return_recipient_and_pass_tests_not_run": _probe_voice_return_recipient_and_pass_tests_not_run,
+    "voice_plain_function_name_not_run": _probe_voice_plain_function_name_not_run,
 }
 
 
