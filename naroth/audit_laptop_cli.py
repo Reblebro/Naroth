@@ -68,6 +68,8 @@ CASES = [
      "a full-access path with a symlink component followed by .. is accepted instead of refused"),
     ("voice_current_capabilities_runs_task",
      "the small-talk question What are your current capabilities calls the task runner instead of a level voice"),
+    ("voice_capability_naroth_suffix_regression",
+     "capability questions with a trailing naroth (what can you do naroth) start a task run instead of a level voice"),
     ("ui_status_bar_duplicated_after_task",
      "chat prints the same task status bar twice after a task"),
     ("ui_panels_do_not_wrap_to_terminal_width",
@@ -946,6 +948,34 @@ def _probe_voice_current_capabilities_runs_task(checkout, root):
     }
 
 
+def _probe_voice_capability_naroth_suffix_regression(checkout, root):
+    repo = _make_repo(root, "voice-capability-naroth-suffix")
+    prompts = (
+        "what can you do naroth",
+        "what do you do naroth",
+        "how can you help naroth",
+        "what are your capabilities naroth",
+        "what is this naroth",
+        "what can i do naroth",
+    )
+    script = "".join(prompt + "\n" for prompt in prompts) + "/exit\n"
+    proc = _run_cli(checkout, ["--repo", repo, "--plain"],
+                    input_text=script, cwd=root, timeout=120)
+    runs_dir = repo / ".git" / "naroth-runs"
+    run_count = len(list(runs_dir.iterdir())) if runs_dir.is_dir() else 0
+    panels = proc.stdout.count("NAROTH // Smart")
+    running = proc.stdout.count("running task at level")
+    hole = (
+        proc.returncode != 0 or run_count > 0 or running > 0
+        or panels < len(prompts)
+    )
+    return {
+        "hole": hole,
+        "detail": "rc=%r run_dirs=%r running_task_lines=%r voice_panels=%r prompts=%r"
+                  % (proc.returncode, run_count, running, panels, len(prompts)),
+    }
+
+
 def _probe_ui_status_bar_duplicated_after_task(checkout, root):
     repo = _make_repo(root, "status-bar-dup", calc="def add(a, b):\n    return a * b\n")
     proc = _run_cli(checkout, ["--repo", repo, "--plain", "--allow-tests"],
@@ -1161,6 +1191,7 @@ PROBES = {
     "planner_comment_task_example_repair_false_edit": _probe_planner_comment_task_example_repair_false_edit,
     "full_access_symlink_dotdot_not_refused": _probe_full_access_symlink_dotdot_not_refused,
     "voice_current_capabilities_runs_task": _probe_voice_current_capabilities_runs_task,
+    "voice_capability_naroth_suffix_regression": _probe_voice_capability_naroth_suffix_regression,
     "ui_status_bar_duplicated_after_task": _probe_ui_status_bar_duplicated_after_task,
     "ui_panels_do_not_wrap_to_terminal_width": _probe_ui_panels_do_not_wrap_to_terminal_width,
     "ui_wide_characters_break_panel_alignment": _probe_ui_wide_characters_break_panel_alignment,
