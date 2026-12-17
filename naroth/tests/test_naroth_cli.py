@@ -1179,25 +1179,189 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn(voice.reply("what are your current capabilities", "MAX"),
                       self._flat_panel_text(proc.stdout))
 
-    def test_chat_missing_or_non_regular_config_gives_actionable_message(self):
-        for case in ("missing", "directory"):
+    def test_config_messages_and_exact_no_overwrite_setup(self):
+        expected = ["env", "PYTHONPATH=naroth", "python3", "-B", "-m", "unittest",
+                    "discover", "-s", "naroth/tests", "-p", "test_naroth_cli.py", "-q"]
+        self.assertEqual(config.DEFAULT_CONFIG_TEST, expected)
+        self.assertEqual(config.CONFIG_TEST_JSON, json.dumps(expected, separators=(",", ":")))
+        self.assertIn(config.CONFIG_TEST_JSON, config.SETUP_COMMAND)
+        self.assertIn("! -e .naroth.json", config.SETUP_COMMAND)
+        self.assertIn("! -L .naroth.json", config.SETUP_COMMAND)
+        repo = self.root / "config-messages"
+        repo.mkdir()
+        cfg = repo / ".naroth.json"
+
+        with self.assertRaises(config.CliError) as missing:
+            config.load_config(repo)
+        missing_text = str(missing.exception)
+        self.assertIn("repo root config is missing", missing_text)
+        self.assertIn(config.CONFIG_TEST_JSON, missing_text)
+        self.assertIn(config.SETUP_COMMAND, missing_text)
+        self.assertIn("Do not overwrite an existing .naroth.json", missing_text)
+        self.assertIn("/repo <path>", missing_text)
+        self.assertNotIn("must be a regular file", missing_text)
+        self.assertFalse(cfg.exists())
+
+        cfg.write_text("", encoding="utf-8")
+        with self.assertRaises(config.CliError) as empty:
+            config.load_config(repo)
+        empty_text = str(empty.exception)
+        self.assertIn("is empty", empty_text)
+        self.assertNotIn("missing", empty_text.lower())
+        self.assertNotIn("not valid JSON", empty_text)
+        self.assertNotIn("regular file", empty_text)
+
+        cfg.write_text("{broken", encoding="utf-8")
+        with self.assertRaises(config.CliError) as invalid:
+            config.load_config(repo)
+        invalid_text = str(invalid.exception)
+        self.assertIn("not valid JSON", invalid_text)
+        self.assertNotIn("missing", invalid_text.lower())
+        self.assertNotIn("empty", invalid_text.lower())
+        self.assertNotIn("regular file", invalid_text)
+
+        cfg.unlink()
+        cfg.mkdir()
+        with self.assertRaises(config.CliError) as directory:
+            config.load_config(repo)
+        directory_text = str(directory.exception)
+        self.assertIn(".naroth.json must be a regular file", directory_text)
+        self.assertIn("directory", directory_text)
+        self.assertNotIn("repo root config is missing", directory_text)
+        cfg.rmdir()
+
+        target = self.root / "config-target.json"
+        target.write_text('{"test":["python3"]}\n', encoding="utf-8")
+        before_target = target.read_text(encoding="utf-8")
+        os.symlink(target, cfg)
+        with self.assertRaises(config.CliError) as symlink:
+            config.load_config(repo)
+        symlink_text = str(symlink.exception)
+        self.assertIn(".naroth.json must be a regular file", symlink_text)
+        self.assertIn("symlink", symlink_text)
+        self.assertNotIn("repo root config is missing", symlink_text)
+        self.assertEqual(target.read_text(encoding="utf-8"), before_target)
+        self.assertTrue(cfg.is_symlink())
+        cfg.unlink()
+        target.unlink()
+
+        cfg.write_text('{"test":["keep"]}\n', encoding="utf-8")
+        keep = subprocess.run(["bash", "-c", config.SETUP_COMMAND], cwd=repo,
+                              capture_output=True, text=True, check=False)
+        self.assertEqual(keep.returncode, 0, keep.stderr)
+        self.assertEqual(cfg.read_text(encoding="utf-8"), '{"test":["keep"]}\n')
+        cfg.unlink()
+        setup = subprocess.run(["bash", "-c", config.SETUP_COMMAND], cwd=repo,
+                               capture_output=True, text=True, check=False)
+        self.assertEqual(setup.returncode, 0, setup.stderr)
+        self.assertEqual(json.loads(cfg.read_text(encoding="utf-8")), {"test": expected})
+        loaded = config.load_config(repo)
+        self.assertEqual(loaded["test"], expected)
+
+    def test_chat_missing_config_blocks_ready_and_keeps_chat_open(self):
+        repo = self.make_repo(name="cfg")
+        cfg = repo / ".naroth.json"
+        cfg.unlink()
+        proc = self.run_cli("--plain", cwd=repo,
+                            input_text="Fix add() so 2 + 3 = 5.\n/repo\n/exit\n")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        out = proc.stdout
+        self.assertNotIn("STATE ready", out)
+        self.assertNotIn("state: ready", out)
+        self.assertIn("STATE needs-config", out)
+        self.assertIn("state: needs-config", out)
+        self.assertIn("repo root config is missing", out)
+        self.assertIn(config.CONFIG_TEST_JSON, out)
+        self.assertIn(config.SETUP_COMMAND, out)
+        self.assertIn("Do not overwrite an existing .naroth.json", out)
+        self.assertIn("/repo <path>", out)
+        self.assertIn("naroth: error:", out)
+        self.assertNotIn("running task", out)
+        self.assertNotIn("planner_failed", out)
+        self.assertIn(f"repo: {repo.resolve()}", out)
+        self.assertIn("naroth: goodbye.", out)
+        self.assertFalse(cfg.exists())
+        self.assertFalse((repo / ".git" / "naroth-runs").exists())
+
+        setup = subprocess.run(["bash", "-c", config.SETUP_COMMAND], cwd=repo,
+                               capture_output=True, text=True, check=False)
+        self.assertEqual(setup.returncode, 0, setup.stderr)
+        ready = self.run_cli("--plain", cwd=repo, input_text="/exit\n")
+        self.assertEqual(ready.returncode, 0, ready.stderr)
+        self.assertIn("STATE ready", ready.stdout)
+        self.assertNotIn("needs-config", ready.stdout)
+        self.assertNotIn("naroth: error:", ready.stdout)
+
+    def test_chat_config_startup_states_for_wrong_type_empty_invalid_and_valid(self):
+        cases = ("dir", "link", "empty", "invalid", "valid")
+        for index, case in enumerate(cases):
             with self.subTest(case=case):
-                repo = self.make_repo(name="config-chat-" + case)
-                config_path = repo / ".naroth.json"
-                config_path.unlink()
-                if case == "directory":
-                    config_path.mkdir()
-                proc = self.run_cli("--plain", cwd=repo,
-                                    input_text="Fix add() so 2 + 3 = 5.\n/repo\n/exit\n")
+                repo = self.make_repo(name="c" + str(index))
+                cfg = repo / ".naroth.json"
+                target = self.root / ("target-" + str(index) + ".json")
+                if case == "dir":
+                    cfg.unlink()
+                    cfg.mkdir()
+                elif case == "link":
+                    target.write_text('{"test":["python3"]}\n', encoding="utf-8")
+                    cfg.unlink()
+                    os.symlink(target, cfg)
+                elif case == "empty":
+                    cfg.write_text("", encoding="utf-8")
+                elif case == "invalid":
+                    cfg.write_text("{not json", encoding="utf-8")
+                proc = self.run_cli("--plain", cwd=repo, input_text="/exit\n")
                 self.assertEqual(proc.returncode, 0, proc.stderr)
                 self.assertNotIn("Traceback", proc.stderr)
-                self.assertIn("naroth: error:", proc.stdout)
-                self.assertIn("no usable .naroth.json", proc.stdout)
-                self.assertIn("/repo <path>", proc.stdout)
-                self.assertIn("valid .naroth.json", proc.stdout)
-                self.assertNotIn(".naroth.json must be a regular file", proc.stdout)
-                self.assertIn(f"repo: {repo.resolve()}", proc.stdout)
-                self.assertIn("naroth: goodbye.", proc.stdout)
+                out = proc.stdout
+                self.assertIn("naroth: goodbye.", out)
+                self.assertFalse((repo / ".git" / "naroth-runs").exists())
+                if case == "valid":
+                    self.assertIn("STATE ready", out)
+                    self.assertNotIn("needs-config", out)
+                    self.assertNotIn("naroth: error:", out)
+                    continue
+                self.assertNotIn("STATE ready", out)
+                self.assertNotIn("state: ready", out)
+                self.assertIn("STATE needs-config", out)
+                self.assertIn("state: needs-config", out)
+                self.assertIn("naroth: error:", out)
+                if case == "dir":
+                    self.assertIn(".naroth.json must be a regular file", out)
+                    self.assertIn("directory", out)
+                    self.assertNotIn("repo root config is missing", out)
+                    self.assertTrue(cfg.is_dir())
+                    self.assertFalse(cfg.is_symlink())
+                elif case == "link":
+                    self.assertIn(".naroth.json must be a regular file", out)
+                    self.assertIn("symlink", out)
+                    self.assertNotIn("repo root config is missing", out)
+                    self.assertTrue(cfg.is_symlink())
+                    self.assertEqual(target.read_text(encoding="utf-8"), '{"test":["python3"]}\n')
+                elif case == "empty":
+                    self.assertIn("is empty", out)
+                    self.assertNotIn("missing", out.lower())
+                    self.assertNotIn("not valid JSON", out)
+                    self.assertNotIn("must be a regular file", out)
+                    self.assertEqual(cfg.read_text(encoding="utf-8"), "")
+                elif case == "invalid":
+                    self.assertIn("not valid JSON", out)
+                    self.assertNotIn("missing", out.lower())
+                    self.assertNotIn("is empty", out)
+                    self.assertNotIn("must be a regular file", out)
+                    self.assertEqual(cfg.read_text(encoding="utf-8"), "{not json")
+
+    def test_chat_task_prints_one_status_bar_per_state_change(self):
+        repo = self.make_repo(name="bar")
+        proc = self.run_cli("--allow-tests", "--plain", cwd=repo,
+                            input_text="Fix add() so 2 + 3 = 5.\n/exit\n")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        out = proc.stdout
+        self.assertEqual(out.count("STATE "), 2)
+        self.assertIn("STATE ready", out)
+        self.assertIn("STATE passed", out)
+        self.assertIn("result: PASSED", out)
 
     def test_chat_ui_plain_panels_status_bar_help_menu_and_hint(self):
         repo = self.make_repo()
@@ -2069,6 +2233,57 @@ class NarothCliTests(unittest.TestCase):
             "artifacts": {"changes_patch": "/runs/1/changes.patch", "outside_patch": "/runs/1/outside.patch",
                           "report": "/runs/1/report.json"},
         }
+
+    def test_plain_startup_and_run_errors_sanitize_esc_on_stderr(self):
+        bad = "\x1b[31mRED\x1b[0m\x07"
+        startup = self.run_cli("--repo", self.root / ("missing-" + bad), "--plain",
+                               cwd=self.root, input_text="/exit\n")
+        self.assertEqual(startup.returncode, 1)
+        self.assertNotIn("Traceback", startup.stderr)
+        self.assertIn("naroth: error:", startup.stderr)
+        self.assertNotIn("\x1b", startup.stderr)
+        self.assertNotIn("\x07", startup.stderr)
+        self.assertIn("\\x1b", startup.stderr)
+
+        repo = self.make_repo(name="run-" + bad)
+        (repo / ".naroth.json").unlink()
+        plan = self.write_plan()
+        run = self.run_cli("run", "--repo", repo, "--task-file", plan,
+                           "--allow-tests", "--plain")
+        self.assertEqual(run.returncode, 1)
+        self.assertNotIn("Traceback", run.stderr)
+        self.assertIn("naroth: error:", run.stderr)
+        self.assertNotIn("\x1b", run.stderr)
+        self.assertNotIn("\x07", run.stderr)
+        self.assertIn("\\x1b", run.stderr)
+        self.assertFalse((repo / ".git" / "naroth-runs").exists())
+
+    def test_theme_panel_display_width_with_wide_cjk_characters(self):
+        self.assertEqual(theme._visible_len("你好"), 4)
+        self.assertEqual(theme._visible_len("A中B"), 4)
+        self.assertEqual(theme._pad_visible("你好", 6), "你好  ")
+        text = "你好，世界！这是一段很长的中文文本，用来测试宽度。"
+        for width in (20, 40, 80):
+            with self.subTest(width=width):
+                plain = theme.render_panel("标题栏目", [text], color=False, level="MAX", width=width)
+                colored = theme.render_panel("标题栏目", [text], color=True, level="MAX", width=width)
+                for line in plain:
+                    self.assertEqual(theme._visible_len(line), width)
+                    self.assertTrue(line.startswith(("╭", "│", "╰")))
+                    self.assertTrue(line.endswith(("╮", "│", "╯")))
+                for line in colored:
+                    self.assertEqual(theme._visible_len(line), width)
+                self.assertEqual([theme.strip_ansi(line) for line in colored], plain)
+                content = "".join(line[2:-2] for line in plain[1:-1])
+                self.assertEqual(content.replace(" ", ""), text)
+        bar = theme.render_status_bar("MAX", "/仓库/中文路径", "需要配置",
+                                      color=False, width=30)
+        for line in bar.splitlines():
+            self.assertEqual(theme._visible_len(line), 30)
+        colored_bar = theme.render_status_bar("MAX", "/仓库/中文路径", "需要配置",
+                                              color=True, width=30)
+        self.assertEqual([theme.strip_ansi(line) for line in colored_bar.splitlines()],
+                         bar.splitlines())
 
     def test_theme_panel_wrapping_widths_ansi_and_narrow_terminal(self):
         text = "A long reply with a URL https://example.com/very/long/path?x=1 and a longword " + "x" * 60

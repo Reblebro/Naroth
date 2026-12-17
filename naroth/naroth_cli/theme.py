@@ -14,6 +14,7 @@ import shutil
 import sys
 import threading
 import time
+import unicodedata
 
 from .levels import DEFAULT_LEVEL, get_level
 
@@ -112,8 +113,22 @@ def sanitize_text(value) -> str:
     return _CONTROL.sub(lambda match: f"\\x{ord(match.group(0)):02x}", str(value))
 
 
+def _char_width(char: str) -> int:
+    if unicodedata.combining(char):
+        return 0
+    if unicodedata.category(char).startswith("C"):
+        return 0
+    if unicodedata.east_asian_width(char) in ("W", "F"):
+        return 2
+    return 1
+
+
+def _display_width(text: str) -> int:
+    return sum(_char_width(char) for char in text)
+
+
 def _visible_len(text: str) -> int:
-    return len(strip_ansi(str(text)))
+    return _display_width(strip_ansi(str(text)))
 
 
 def _pad_visible(text: str, width: int) -> str:
@@ -133,7 +148,7 @@ def _terminal_width() -> int:
 
 
 def _wrap_visible_ranges(text: str, width: int) -> list[tuple[int, int]]:
-    """Return visible-text ranges wrapped to width, breaking long words."""
+    """Return visible-text ranges wrapped to display width, breaking long words."""
     if width <= 0:
         return [(0, len(text))]
     ranges: list[tuple[int, int]] = []
@@ -146,12 +161,19 @@ def _wrap_visible_ranges(text: str, width: int) -> list[tuple[int, int]]:
             continue
         start = 0
         while start < n:
-            if n - start <= width:
+            limit = start
+            cells = 0
+            while limit < n:
+                char_cells = _char_width(segment[limit])
+                if cells + char_cells > width and limit > start:
+                    break
+                cells += char_cells
+                limit += 1
+            if limit >= n:
                 ranges.append((base + start, base + n))
                 break
-            limit = start + width
             break_at = None
-            if limit < n and segment[limit].isspace():
+            if segment[limit].isspace():
                 break_at = limit
             else:
                 for index in range(limit - 1, start - 1, -1):
@@ -169,6 +191,8 @@ def _wrap_visible_ranges(text: str, width: int) -> list[tuple[int, int]]:
                     next_start += 1
                 start = next_start
                 continue
+            if limit <= start:
+                limit = start + 1
             ranges.append((base + start, base + limit))
             start = limit
         base += n + 1
@@ -248,7 +272,7 @@ def render_panel(title: str, lines: list[str], *, color: bool = False,
     title_chunks = _wrap_plain_text(clean_title, max(1, inner - 2)) if clean_title else []
     if title_chunks and inner >= 3:
         first = title_chunks[0]
-        fill = max(0, inner - 2 - len(first))
+        fill = max(0, inner - 2 - _visible_len(first))
         top = BOX_TL + BOX_H + " " + first + " " + BOX_H * fill + BOX_H + BOX_TR
         extra_title = title_chunks[1:]
     else:

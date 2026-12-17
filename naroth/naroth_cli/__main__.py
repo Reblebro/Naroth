@@ -12,6 +12,10 @@ from .core import run_task
 from .selftest import run_self_test
 
 
+def _print_error(exc) -> None:
+    print("naroth: error: " + theme.sanitize_text(str(exc)), file=sys.stderr)
+
+
 def _emit(event) -> None:
     if not isinstance(event, dict):
         return
@@ -177,8 +181,8 @@ def main(argv=None) -> int:
                 emit=_emit,
             )
             return session.run()
-        except CliError as exc:
-            print("naroth: error: " + theme.sanitize_text(str(exc)), file=sys.stderr)
+        except (CliError, ValueError, RuntimeError, OSError, TypeError) as exc:
+            _print_error(exc)
             return 1
         except KeyboardInterrupt:
             print("naroth: interrupted", file=sys.stderr)
@@ -212,8 +216,8 @@ def main(argv=None) -> int:
                 report = _execute_run()
         else:
             report = _execute_run()
-    except CliError as exc:
-        print("naroth: error: " + theme.sanitize_text(str(exc)), file=sys.stderr)
+    except (CliError, ValueError, RuntimeError, OSError, TypeError) as exc:
+        _print_error(exc)
         return 1
     except KeyboardInterrupt:
         print("naroth: interrupted", file=sys.stderr)
