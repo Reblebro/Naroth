@@ -93,6 +93,18 @@ The exact config test list is:
 
 Do not overwrite an existing `.naroth.json`. A directory or symlink at `.naroth.json` gives a wrong-file-type error. An empty file and invalid JSON each give their own clear error. Use `/repo <path>` to switch to another repository. The chat shows `STATE ready` only after the config passes validation.
 
+## Verified state and worker safety
+
+The verified interactive launch from the repository root is:
+
+```bash
+./bin/naroth --level MAX --full-access
+```
+
+No `--allow-tests` flag and no sudo are used. `--full-access` runs configured tests directly with real user permissions, not in Docker. Use it only on trusted toy or test repositories. Each worker must use its own worktree and must not share a folder with another worker or edit the live `~/Naroth` checkout.
+
+The 20-task set is practice, not proof of general capability. Worker 7 keeps separate hidden holdout tasks. Do not chase a 20/20 practice score. Honest abstain is fine. Blocked, unsupported, and tests-skipped runs are never passes.
+
 ## Start on a sample repository
 
 These commands make a small Git repository in your home directory. The toy test fails before the edit and passes after it.
@@ -469,7 +481,7 @@ No `--allow-tests` flag and no sudo were used. Full access ran the configured te
 - The real task `Fix add() so 2 + 3 = 5.` ran the exact configured test command. Baseline tests failed on the disposable fixture, after-edit tests passed (`Ran 81 tests`, `OK`), report status was `passed`, level was `MAX`, and the original checkout stayed unchanged.
 - The disposable checkout and temporary files were removed afterward.
 
-A separate 20-task coverage run used disposable toy repositories with the exact configured test list and the same interactive launch (`./bin/naroth --level MAX --full-access`, no `--allow-tests`, no sudo). Before the planner fixes, 5 tasks passed and 15 abstained honestly. After the fixes, 16 tasks passed, 4 abstained honestly (comment-only, docstring-only, test-only, and an unsupported authentication task), and 0 failed. Every abstain left the original checkout unchanged. All 16 passing tasks ran the configured tests directly as the normal user with `root_requested: false` and `run_as_root: false`.
+A separate 20-task practice run used disposable toy repositories with the exact configured test list and the same interactive launch (`./bin/naroth --level MAX --full-access`, no `--allow-tests`, no sudo). Before the planner fixes, 5 tasks passed and 15 abstained honestly. After the fixes, 16 tasks passed, 4 abstained honestly (comment-only, docstring-only, test-only, and an unsupported authentication task), and 0 failed. Every abstain left the original checkout unchanged. All 16 passing tasks ran the configured tests directly as the normal user with `root_requested: false` and `run_as_root: false`. This practice result is not proof of general capability; Worker 7 keeps separate hidden holdout tasks.
 
 ## What Naroth cannot do yet
 
