@@ -122,6 +122,13 @@ _PLACEHOLDER_FUNCTION_NAMES = frozenset({
     "waldo", "fred", "plugh", "xyzzy", "thud", "foobar", "fizz", "buzz",
     "func", "fn",
 })
+_AMBIGUOUS_CREATIVE_WORK_TERMS = frozenset({
+    "script", "scripts", "program", "programs",
+})
+_USING_PHRASE = re.compile(
+    r"\busing\b[^.;?!]*?(?=\s+(?:to|for|and|so|that|which|where|when|in|on|from)\b|[.;?!]|$)",
+    re.I,
+)
 _PROSE_ARG_WORDS = frozenset({
     "please", "pls", "thanks", "thank", "you", "spring", "summer", "autumn",
     "winter", "book", "books", "sandwich", "sandwiches", "poem", "poems",
@@ -139,7 +146,22 @@ _NON_CODE_CALL_NAMES = frozenset({
     "articles", "report", "reports", "painting", "paintings", "drawing",
     "drawings", "movie", "movies", "film", "films", "chapter", "chapters",
     "paragraph", "paragraphs", "limerick", "limericks", "fable", "fables",
-    "caption", "captions",
+    "caption", "captions", "post", "posts", "note", "notes", "summary",
+    "summaries", "menu", "menus", "kitchen", "kitchens", "room", "rooms",
+})
+_NON_CODE_PLAIN_WORDS = frozenset({
+    "mom", "mum", "dad", "mother", "father", "sister", "brother", "friend",
+    "teacher", "student", "office", "team", "server", "printer", "scanner",
+    "website", "class", "copy", "update", "set", "change", "handle", "return",
+    "car", "bike", "road", "menu", "answer", "kitchen", "room", "door",
+    "house", "home", "garden", "yard", "table", "chair", "desk", "bed",
+    "lamp", "light", "phone", "computer", "screen", "book", "books",
+    "paper", "papers", "post", "posts", "note", "notes", "summary",
+    "summaries", "window", "wall", "floor", "roof", "tree", "plant",
+    "flower", "shirt", "dress", "shoe", "shoes", "coat", "hat", "food",
+    "meal", "bread", "cake", "cookie", "letter", "card", "ticket",
+    "bag", "box", "bottle", "cup", "plate", "spoon", "fork", "knife",
+    "dog", "cat", "bird", "fish", "child", "children",
 })
 _CODE_SYNTAX = re.compile(
     r"""(?x)
@@ -180,6 +202,12 @@ _RETURN_CONTEXT = re.compile(
     )
     """
 )
+_RETURN_VALUE_HINT = re.compile(
+    r"(?ix)\b(?:result|value|sum|total|answer|output|product|difference|"
+    r"average|remainder|quotient|count|amount|score|length|index|number|"
+    r"string|boolean|list|array|dict|dictionary|object|sequence|true|false|"
+    r"none|null)\b"
+)
 _CODE_CONTEXT = re.compile(
     r"\b(?:tests?|testing|tested|fails?|failing|failed|broken|breaks?|"
     r"asserts?|assertion|assertions?|passes|passing|passed)\b",
@@ -200,7 +228,9 @@ _TEST_TASK = re.compile(
 _TOPIC_ABOUT = re.compile(r"\b(?:about|regarding)\b[^.;?!]*", re.I)
 _TOPIC_WITH = re.compile(r"\bwith\b[^.;?!]*", re.I)
 _NEGATED_TOPIC = re.compile(
-    r"\b(?:not|no|without|instead\s+of|rather\s+than)\b[^.;?!]*", re.I
+    r",\s*(?:not|instead\s+of|rather\s+than)\b[^.;?!]*"
+    r"|\b(?:instead\s+of|rather\s+than)\b[^.;?!]*",
+    re.I,
 )
 _PASS_TESTS_TASK = re.compile(
     r"^(?:(?:hey|hi|hello|yo|naroth|please|pls|now|ok|okay|bruh|bro|dude)[:,\s]+)*"
@@ -377,6 +407,17 @@ def _is_placeholder_name(name: str) -> bool:
     return name.casefold() in _PLACEHOLDER_FUNCTION_NAMES
 
 
+def _is_prose_word(name: str) -> bool:
+    """Return True for words that read as prose objects or actors."""
+    folded = name.casefold()
+    return (
+        folded in _BARE_PROSE_TARGETS
+        or folded in _NON_CODE_PLAIN_WORDS
+        or folded in _NON_CODE_CALL_NAMES
+        or folded in _PROSE_ARG_WORDS
+    )
+
+
 def _looks_like_code_name(name: str) -> bool:
     """Return True when a word is code-shaped, a placeholder, a code term, or a task verb."""
     if _is_code_shaped(name) or _is_placeholder_name(name):
@@ -405,7 +446,8 @@ def _has_code_call(text: str) -> bool:
         if name.casefold() in _NON_CODE_CALL_NAMES:
             continue
         if _ARTICLE_CALL_PREFIX.search(prefix) and not _looks_like_code_name(name):
-            continue
+            if not (_REPAIR_LEAD.match(text) and not _is_prose_word(name)):
+                continue
         if (creative and not _looks_like_code_name(name)
                 and not _has_code_context(text) and not _RETURN_CONTEXT.search(text)
                 and not _REPAIR_LEAD.match(text)):
@@ -449,7 +491,17 @@ def _has_return_signal(text: str) -> bool:
     if match is None:
         return False
     subject = match.group("subject")
-    return _looks_like_code_name(subject)
+    if match.group("article"):
+        return (
+            _is_code_shaped(subject)
+            or _is_placeholder_name(subject)
+            or bool(_CODE_TERMS.search(subject))
+        )
+    if _looks_like_code_name(subject):
+        return True
+    if _is_prose_word(subject):
+        return False
+    return bool(_RETURN_VALUE_HINT.search(text))
 
 
 def _has_coding_signal(text: str) -> bool:
@@ -466,10 +518,14 @@ def _has_coding_signal(text: str) -> bool:
     if _CODE_TERMS.search(code_focus):
         creative = _CREATIVE_PROSE.match(code_focus)
         if creative:
-            if not _CODE_TERMS.search(creative.group("object")):
+            obj = creative.group("object")
+            if not _looks_like_code_name(obj):
                 return False
-            if not _CODE_TERMS.search(code_focus[creative.end():]):
-                return False
+            if obj.casefold() in _AMBIGUOUS_CREATIVE_WORK_TERMS:
+                rest = code_focus[creative.end():]
+                rest = _USING_PHRASE.sub(" ", rest)
+                if not _CODE_TERMS.search(rest):
+                    return False
         return True
     return False
 
@@ -496,7 +552,9 @@ def is_task_request(text: str) -> bool:
         return False
     if match.group("article"):
         target = match.group("target")
-        return _is_code_shaped(target) or _is_placeholder_name(target)
+        if _is_code_shaped(target) or _is_placeholder_name(target):
+            return True
+        return target.casefold() not in _TASK_VERB_NAMES and not _is_prose_word(target)
     return match.group("target").casefold() not in _BARE_PROSE_TARGETS
 
 

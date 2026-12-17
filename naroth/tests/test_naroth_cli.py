@@ -2614,6 +2614,156 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("planner_failed", out)
         self.assertFalse((repo / ".git" / "naroth-runs").exists())
 
+    def test_voice_and_chat_non_placeholder_plain_function_name_runs(self):
+        prompts = (
+            "Make wobble return the result.",
+            "Make wobble return the result to the caller.",
+            "Fix the wobble().",
+            "Fix the wobble.",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertTrue(voice.is_task_request(prompt))
+        repo = self.make_repo(name="non-placeholder-function-repo")
+        inputs = iter(prompts + ("/exit",))
+        seen = []
+
+        def fake_input(_prompt):
+            return next(inputs)
+
+        def fake_run_task(repo_arg, **kwargs):
+            seen.append(kwargs["task"])
+            return self._sample_report()
+
+        stream = io.StringIO()
+        session = chat.ChatSession(repo=repo, level="Smart", plain=True,
+                                   stream=stream, input_fn=fake_input,
+                                   run_task_fn=fake_run_task)
+        self.assertEqual(session.run(), 0)
+        self.assertEqual(seen, list(prompts))
+        self.assertNotIn("NAROTH // Smart", stream.getvalue())
+
+    def test_voice_and_chat_negation_keeps_coding_wording_runs(self):
+        prompts = (
+            "Make add work without errors.",
+            "Make add pass without errors.",
+            "Make add handle no arguments.",
+            "Make add not use the database.",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertTrue(voice.is_task_request(prompt))
+        repo = self.make_repo(name="negation-coding-wording-repo")
+        inputs = iter(prompts + ("/exit",))
+        seen = []
+
+        def fake_input(_prompt):
+            return next(inputs)
+
+        def fake_run_task(repo_arg, **kwargs):
+            seen.append(kwargs["task"])
+            return self._sample_report()
+
+        stream = io.StringIO()
+        session = chat.ChatSession(repo=repo, level="Smart", plain=True,
+                                   stream=stream, input_fn=fake_input,
+                                   run_task_fn=fake_run_task)
+        self.assertEqual(session.run(), 0)
+        self.assertEqual(seen, list(prompts))
+        self.assertNotIn("NAROTH // Smart", stream.getvalue())
+
+    def test_voice_and_chat_creative_function_object_runs_task(self):
+        prompts = (
+            "Create a function that adds two numbers.",
+            "Write a function that adds two numbers.",
+            "Write a function.",
+            "Create a function.",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertTrue(voice.is_task_request(prompt))
+        repo = self.make_repo(name="creative-function-object-repo")
+        inputs = iter(prompts + ("/exit",))
+        seen = []
+
+        def fake_input(_prompt):
+            return next(inputs)
+
+        def fake_run_task(repo_arg, **kwargs):
+            seen.append(kwargs["task"])
+            return self._sample_report()
+
+        stream = io.StringIO()
+        session = chat.ChatSession(repo=repo, level="Smart", plain=True,
+                                   stream=stream, input_fn=fake_input,
+                                   run_task_fn=fake_run_task)
+        self.assertEqual(session.run(), 0)
+        self.assertEqual(seen, list(prompts))
+        self.assertNotIn("NAROTH // Smart", stream.getvalue())
+
+    def test_voice_and_chat_article_task_verb_return_subjects_not_tasks(self):
+        prompts = (
+            "Make the copy return the books.",
+            "Make the update return the results.",
+            "Make the set return the values.",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertFalse(voice.is_task_request(prompt))
+                self.assertTrue(voice.reply(prompt, "Smart"))
+        repo = self.make_repo(name="article-task-verb-return-repo")
+        inputs = iter(prompts + ("/exit",))
+
+        def fake_input(_prompt):
+            return next(inputs)
+
+        def fail_run(*_args, **_kwargs):
+            raise AssertionError("non-code return subject must not run a coding task")
+
+        stream = io.StringIO()
+        session = chat.ChatSession(repo=repo, level="Smart", plain=True,
+                                   stream=stream, input_fn=fake_input,
+                                   run_task_fn=fail_run)
+        self.assertEqual(session.run(), 0)
+        out = stream.getvalue()
+        flat = self._flat_panel_text(out)
+        for prompt in prompts:
+            self.assertIn(voice.reply(prompt, "Smart"), flat)
+        self.assertNotIn("running task", out)
+        self.assertNotIn("planner_failed", out)
+        self.assertFalse((repo / ".git" / "naroth-runs").exists())
+
+    def test_voice_and_chat_creative_code_word_with_using_template_not_tasks(self):
+        prompts = (
+            "Write a script for the school play using a template.",
+            "Write a program for the concert using a template.",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertFalse(voice.is_task_request(prompt))
+                self.assertTrue(voice.reply(prompt, "Smart"))
+        repo = self.make_repo(name="creative-using-template-repo")
+        inputs = iter(prompts + ("/exit",))
+
+        def fake_input(_prompt):
+            return next(inputs)
+
+        def fail_run(*_args, **_kwargs):
+            raise AssertionError("creative code-word object must not run a coding task")
+
+        stream = io.StringIO()
+        session = chat.ChatSession(repo=repo, level="Smart", plain=True,
+                                   stream=stream, input_fn=fake_input,
+                                   run_task_fn=fail_run)
+        self.assertEqual(session.run(), 0)
+        out = stream.getvalue()
+        flat = self._flat_panel_text(out)
+        for prompt in prompts:
+            self.assertIn(voice.reply(prompt, "Smart"), flat)
+        self.assertNotIn("running task", out)
+        self.assertNotIn("planner_failed", out)
+        self.assertFalse((repo / ".git" / "naroth-runs").exists())
+
     def test_chat_auto_scan_ignores_symlinks_outside_home(self):
         outside = self.make_repo(name="outside-repo")
         os.symlink(outside, self.home / "linked-repo")
