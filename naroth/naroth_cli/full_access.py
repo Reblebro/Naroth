@@ -4,7 +4,8 @@ Default mode never imports this behavior into its path guards. Full access is
 only enabled by an explicit launch flag. It lifts the repository boundary for
 existing regular text files and external path tools, while the original target
 checkout stays untouched unless the separate --apply-patch flag is used after
-tests pass.
+tests pass. Protected names and paths with any symlink component stay refused
+before any read or write.
 """
 from __future__ import annotations
 
@@ -14,6 +15,21 @@ from pathlib import Path
 import stat
 
 from . import repo
+
+
+def _has_symlink_component(path: Path) -> bool:
+    """Return True when the path or any parent directory is a symlink."""
+    current = Path(os.path.abspath(str(path)))
+    while True:
+        try:
+            if current.is_symlink():
+                return True
+        except OSError:
+            return True
+        parent = current.parent
+        if parent == current:
+            return False
+        current = parent
 
 
 def resolve_external_path(raw_path: str, *, original_repo: Path, work: Path):
@@ -33,7 +49,15 @@ def resolve_external_path(raw_path: str, *, original_repo: Path, work: Path):
     original = Path(original_repo).resolve()
     root = Path(work).resolve()
     candidate = Path(os.path.abspath(str(path if path.is_absolute() else original / path)))
+    if repo.has_protected_path(candidate):
+        raise ValueError("protected outside path refused: " + str(candidate))
+    if _has_symlink_component(candidate):
+        raise ValueError("outside symlink path refused: " + str(candidate))
     resolved = candidate.resolve(strict=False)
+    if repo.has_protected_path(resolved):
+        raise ValueError("protected outside path refused: " + str(resolved))
+    if _has_symlink_component(resolved):
+        raise ValueError("outside symlink path refused: " + str(resolved))
     if resolved.is_relative_to(root):
         return "work", resolved.relative_to(root).as_posix()
     if resolved.is_relative_to(original):
@@ -76,6 +100,9 @@ class FullAccessWorkspace(repo.Workspace):
                 raise ValueError("changed-file budget exhausted")
 
     def _resolve(self, raw_path):
+        path = Path(raw_path) if isinstance(raw_path, str) else None
+        if path is not None and (path.is_absolute() or ".." in path.parts):
+            return resolve_external_path(raw_path, original_repo=self.original_repo, work=self.root)
         try:
             return resolve_external_path(raw_path, original_repo=self.original_repo, work=self.root)
         except ValueError:
@@ -103,6 +130,8 @@ class FullAccessWorkspace(repo.Workspace):
             return super().dispatch(action)
 
         target = Path(value)
+        if repo.has_protected_path(target):
+            raise ValueError("protected path refused")
         if tool == "read":
             if target.is_symlink() or not target.is_file():
                 raise ValueError("not a regular file")

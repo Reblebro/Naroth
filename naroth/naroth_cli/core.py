@@ -297,6 +297,8 @@ def _validate_plan_edits(work: Path, plan: dict, *, full_access: bool = False,
                     raise CliError(f"edit {number}: invalid or protected path: {exc3}") from exc3
             else:
                 target = Path(value)
+                if repo_mod.has_protected_path(target):
+                    raise CliError(f"edit {number}: protected outside path refused: {target}")
                 if target.is_symlink() or not target.is_file():
                     raise CliError(f"edit {number}: outside file must be an existing regular file: {target}")
                 try:
@@ -371,7 +373,7 @@ def _write_plan_edits(work: Path, staged: dict, changed: list[str], *,
     for key in outside_changed:
         state = outside_staged[key]
         target = Path(state["path"])
-        if target.is_symlink() or not target.is_file():
+        if target.is_symlink() or not target.is_file() or repo_mod.has_protected_path(target):
             raise CliError("outside file changed during task: " + key)
         try:
             _raw, text_now = repo_mod.read_text(target)
@@ -756,6 +758,12 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             status, error = "tests_failed", "configured tests ended with status failed"
         elif after["status"] == "timeout":
             status, error = "test_timeout", "configured tests timed out"
+        elif after["status"] == "tests_skipped":
+            status, error = "tests_skipped", "configured tests skipped; a pass requires executed tests with 0 failures, 0 errors, and 0 skipped: " + str(after.get("reason") or "skipped tests")
+        elif after["status"] == "no_tests":
+            status, error = "no_tests", "configured tests ran no tests; a pass requires at least 1 executed test: " + str(after.get("reason") or "0 tests")
+        elif after["status"] == "incomplete_tests":
+            status, error = "incomplete_tests", "configured tests did not finish with a complete pass summary: " + str(after.get("reason") or "incomplete output")
         else:
             status, error = "test_runner_error", "test runner reported " + after["status"]
         if status == "passed" and apply_patch and report["apply"]["status"] == "pending":

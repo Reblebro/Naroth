@@ -19,6 +19,14 @@ MAX_FILE = 256 * 1024
 MAX_OUTPUT = 16000
 MAX_PATCH = 4 * 1024 * 1024
 MAX_FILES = 64
+_PROTECTED_NAMES = frozenset({
+    ".git", ".env", ".ssh", ".gnupg", ".aws", ".netrc", ".npmrc", ".pypirc",
+    "credentials", "secrets",
+})
+_PRIVATE_KEY_NAMES = frozenset({
+    "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "id_ecdsa_sk", "id_ed25519_sk",
+    "ssh_host_rsa_key", "ssh_host_dsa_key", "ssh_host_ecdsa_key", "ssh_host_ed25519_key",
+})
 
 
 def sha(raw: bytes) -> str:
@@ -62,6 +70,22 @@ def clip(text: str, n: int = MAX_OUTPUT) -> str:
     return text if len(text) <= n else text[: n // 2] + "\n[output truncated]\n" + text[-n // 2 :]
 
 
+def _protected_part(part: str) -> bool:
+    low = part.lower()
+    return (
+        low in _PROTECTED_NAMES
+        or low in _PRIVATE_KEY_NAMES
+        or low.startswith(".env.")
+        or low.endswith((".pem", ".key", ".p12", ".pfx", ".ppk"))
+    )
+
+
+def has_protected_path(path) -> bool:
+    """Return True when any path component is a protected secret or key name."""
+    parts = Path(str(path)).parts
+    return any(part not in ("", "/", ".") and _protected_part(part) for part in parts)
+
+
 def relpath(value: str) -> PurePosixPath:
     if not isinstance(value, str) or not value or len(value) > 400 or "\\" in value or any(ord(c) < 32 for c in value):
         raise ValueError("invalid relative path")
@@ -69,15 +93,7 @@ def relpath(value: str) -> PurePosixPath:
     if path.is_absolute() or any(part in ("", "..", ".") for part in value.split("/")):
         raise ValueError("relative path required")
     for part in path.parts:
-        low = part.lower()
-        if (
-            low in {
-                ".git", ".env", ".ssh", ".gnupg", ".aws", ".netrc", ".npmrc", ".pypirc",
-                "credentials", "secrets",
-            }
-            or low.startswith(".env.")
-            or low.endswith((".pem", ".key", ".p12", ".pfx"))
-        ):
+        if _protected_part(part):
             raise ValueError("protected path")
     return path
 
@@ -106,7 +122,8 @@ def safe_path(root, value: str, create: bool = False) -> Path:
 
 def read_text(path) -> tuple[bytes, str]:
     path = Path(path)
-    if not stat.S_ISREG(path.stat().st_mode):
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode):
         raise ValueError("not a regular file")
     with path.open("rb") as stream:
         raw = stream.read(MAX_FILE + 1)
