@@ -80,11 +80,14 @@ def load_config(repo: Path) -> dict:
     }
 
 
-def load_task_plan(path: Path) -> dict:
+def load_task_plan(path: Path, *, edit_budget: int = MAX_EDITS) -> dict:
     """Read and validate an explicit edit plan.
 
     Schema:
       {"goal": "...", "edits": [{"path": "file.py", "old": "...", "new": "..."}]}
+
+    ``edit_budget`` comes from the selected level. The schema default is the
+    MAX budget so existing callers that do not select a level stay valid.
     """
     raw, text = _read_regular(path, MAX_TASK_BYTES, "task plan")
     data = _parse_json(text, "task plan")
@@ -94,14 +97,16 @@ def load_task_plan(path: Path) -> dict:
     if type(goal) is not str or not goal.strip() or len(goal) > MAX_GOAL_CHARS or "\0" in goal:
         raise CliError(f"task plan 'goal' must be nonempty text of at most {MAX_GOAL_CHARS} characters")
     edits = data["edits"]
-    if type(edits) is not list or not 1 <= len(edits) <= MAX_EDITS:
-        raise CliError(f"task plan 'edits' must be a list of 1 to {MAX_EDITS} edits")
+    if type(edit_budget) is not int or not 1 <= edit_budget <= MAX_EDITS:
+        raise CliError("invalid edit budget")
+    if type(edits) is not list or not 1 <= len(edits) <= edit_budget:
+        raise CliError(f"task plan 'edits' must be a list of 1 to {edit_budget} edits")
     clean = []
     for index, edit in enumerate(edits, 1):
         if type(edit) is not dict or set(edit) != {"path", "old", "new"}:
             raise CliError(f"task plan edit {index} must contain exactly 'path', 'old', and 'new'")
         path_value, old, new = edit["path"], edit["old"], edit["new"]
-        if type(path_value) is not str or not path_value or len(path_value) > 400 or "\0" in path_value:
+        if type(path_value) is not str or not path_value or len(path_value) > 1000 or "\0" in path_value:
             raise CliError(f"task plan edit {index} has an invalid path")
         if type(old) is not str or not old or "\0" in old:
             raise CliError(f"task plan edit {index} 'old' must be nonempty text without NUL")

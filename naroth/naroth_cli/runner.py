@@ -37,6 +37,22 @@ def direct_warning(argv: list[str]) -> str:
     )
 
 
+def full_access_warning(argv: list[str], *, run_as_root: bool = False, root_requested: bool = False,
+                        euid: int | None = None) -> str:
+    mode = "AS ROOT (uid 0)" if run_as_root else "as your user"
+    text = (
+        "WARNING: FULL ACCESS mode: running project tests directly on the host WITHOUT a container or sandbox, "
+        + mode + ": " + shlex.join(argv) + ". This command can read or write files outside the target repository, "
+        "and full-access edits can change files outside the target repository too. Docker isolation is bypassed."
+    )
+    if run_as_root and root_requested and euid not in (0, None):
+        text += " Naroth asks for root with a normal sudo prompt; the password is handled by sudo and never stored."
+    elif run_as_root:
+        text += " The command runs as root because this CLI is running as root or sudo was requested."
+    text += " Review changes before continuing."
+    return text
+
+
 def docker_warning(image_id: str, argv: list[str]) -> str:
     return (
         "WARNING: running project tests in a Docker container (image "
@@ -75,8 +91,28 @@ def docker_image_id(image: str) -> str:
     return image_id
 
 
-def choose_runner(allow_tests: bool, docker_image: str) -> dict:
-    """Pick Docker when usable, direct only with explicit approval, else skip."""
+def choose_runner(allow_tests: bool, docker_image: str, *, full_access: bool = False,
+                  root_requested: bool = False, euid: int | None = None) -> dict:
+    """Pick Docker when usable, direct only with explicit approval, else skip.
+
+    Full access is an explicit opt-in launch mode. It selects direct host
+    execution so tests and edits can reach outside the target repository.
+    """
+    if root_requested and not full_access:
+        raise RunnerUnavailable("--root requires --full-access; default mode stays limited")
+    actual_euid = os.geteuid() if euid is None else euid
+    if full_access:
+        return {
+            "name": "direct-unsandboxed",
+            "sandbox": "none",
+            "docker": {"available": False, "image": docker_image, "image_id": None,
+                       "reason": "full-access bypasses Docker and container isolation"},
+            "reason": "full-access: direct host execution; commands and edits can reach outside the target repository.",
+            "full_access": True,
+            "root_requested": bool(root_requested),
+            "run_as_root": bool(root_requested or actual_euid == 0),
+            "euid": actual_euid,
+        }
     try:
         image_id = docker_image_id(docker_image)
     except RunnerUnavailable as exc:
@@ -84,13 +120,18 @@ def choose_runner(allow_tests: bool, docker_image: str) -> dict:
     else:
         docker = {"available": True, "image": docker_image, "image_id": image_id, "reason": None}
     if docker["available"]:
-        return {"name": "docker", "sandbox": "docker", "docker": docker, "reason": None}
+        return {"name": "docker", "sandbox": "docker", "docker": docker, "reason": None,
+                "full_access": False, "root_requested": False, "run_as_root": False, "euid": actual_euid}
     if allow_tests:
         return {
             "name": "direct-unsandboxed",
             "sandbox": "none",
             "docker": docker,
             "reason": "Docker unavailable (" + docker["reason"] + "); --allow-tests given.",
+            "full_access": False,
+            "root_requested": False,
+            "run_as_root": bool(actual_euid == 0),
+            "euid": actual_euid,
         }
     return {
         "name": "skipped",
@@ -101,7 +142,31 @@ def choose_runner(allow_tests: bool, docker_image: str) -> dict:
             + ". Pass --allow-tests to run them directly on the host, or install Docker "
             "and preload the image (" + docker_image + ")."
         ),
+        "full_access": False, "root_requested": False, "run_as_root": False, "euid": actual_euid,
     }
+
+
+def preauthenticate_sudo() -> str:
+    """Use a normal sudo prompt to authorize root tests, without storing a password.
+
+    sudo handles the prompt on the owner's terminal. Naroth only checks that
+    authentication succeeded and then runs the configured test argv with sudo.
+    """
+    sudo = shutil.which("sudo")
+    if not sudo:
+        raise RunnerUnavailable("sudo command not found; cannot run tests as root")
+    try:
+        proc = subprocess.run([sudo, "-v"], check=False, env=os.environ.copy())
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RunnerUnavailable(f"sudo authentication could not start: {exc}") from exc
+    if proc.returncode != 0:
+        raise RunnerUnavailable("sudo authentication failed or was cancelled; tests were not run")
+    return sudo
+
+
+def root_command(sudo: str, argv: list[str]) -> list[str]:
+    """Build an explicit sudo command for the configured test argv."""
+    return [sudo, "--", *argv]
 
 
 def build_docker_command(docker: str, name: str, image_id: str, work: Path, argv: list[str]) -> list[str]:
@@ -248,10 +313,27 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
         return result
 
     # Direct, unsandboxed host execution. The caller has already checked
-    # --allow-tests and printed the warning.
-    warning = direct_warning(argv)
+    # --allow-tests or explicit --full-access and printed the warning.
+    if selection.get("full_access"):
+        warning = full_access_warning(
+            argv, run_as_root=bool(selection.get("run_as_root")),
+            root_requested=bool(selection.get("root_requested")), euid=selection.get("euid"),
+        )
+    else:
+        warning = direct_warning(argv)
     result = _base_result(phase, "direct-unsandboxed", "none", argv, log_path, warning)
-    rc, timed_out, error = _run_process(list(argv), cwd=Path(work), log_path=log_path,
+    result["full_access"] = bool(selection.get("full_access"))
+    result["run_as_root"] = bool(selection.get("run_as_root") if selection.get("full_access") else False)
+    command = list(argv)
+    if selection.get("full_access") and selection.get("run_as_root") and os.geteuid() != 0:
+        sudo = selection.get("sudo_path")
+        if not sudo:
+            error_text = "root preauthentication was not completed; refusing to run tests as root"
+            log_path.write_text("runner error: " + error_text + "\n", encoding="utf-8")
+            result.update(status="runner_error", output=_read_log(log_path), seconds=round(time.monotonic() - started, 3))
+            return result
+        command = root_command(sudo, argv)
+    rc, timed_out, error = _run_process(command, cwd=Path(work), log_path=log_path,
                                         timeout=timeout, env=os.environ.copy())
     if error is not None:
         status = "runner_error"

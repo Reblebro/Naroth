@@ -16,7 +16,7 @@ import time
 
 import seth_code91 as code
 
-from . import FORMAT, runner as runner_mod
+from . import FORMAT, full_access as full_access_mod, levels, runner as runner_mod, theme
 from .config import CONFIG_NAME, MAX_CONFIG_BYTES, CliError, load_config, load_task_plan
 
 DEFAULT_MODEL = "qwen3.5:9b-codex-32k"
@@ -275,14 +275,52 @@ def _config_matches(work: Path, config: dict) -> bool:
     return len(raw) <= MAX_CONFIG_BYTES and hashlib.sha256(raw).hexdigest() == config["sha256"]
 
 
-def _validate_plan_edits(work: Path, plan: dict) -> tuple[dict, list[str]]:
+def _validate_plan_edits(work: Path, plan: dict, *, full_access: bool = False,
+                         original_repo: Path | None = None) -> tuple[dict, list[str], dict, list[str]]:
     tracked = _list_tracked(work)
     staged = {}
+    outside_staged = {}
     for number, edit in enumerate(plan["edits"], 1):
+        raw_path = edit["path"]
         try:
-            norm = code.relpath(edit["path"]).as_posix()
+            norm = code.relpath(raw_path).as_posix()
         except ValueError as exc:
-            raise CliError(f"edit {number}: invalid or protected path: {exc}") from exc
+            if not full_access:
+                raise CliError(f"edit {number}: invalid or protected path: {exc}") from exc
+            try:
+                kind, value = full_access_mod.resolve_external_path(
+                    raw_path, original_repo=Path(original_repo), work=work
+                )
+            except ValueError as exc2:
+                raise CliError(f"edit {number}: invalid or protected path: {exc2}") from exc2
+            if kind == "work":
+                try:
+                    norm = code.relpath(value).as_posix()
+                except ValueError as exc3:
+                    raise CliError(f"edit {number}: invalid or protected path: {exc3}") from exc3
+            else:
+                target = Path(value)
+                if target.is_symlink() or not target.is_file():
+                    raise CliError(f"edit {number}: outside file must be an existing regular file: {target}")
+                try:
+                    _raw, text = code.read_text(target)
+                except (OSError, ValueError, UnicodeError) as exc2:
+                    raise CliError(f"edit {number}: {target}: {exc2}") from exc2
+                key = str(target)
+                if key not in outside_staged:
+                    outside_staged[key] = {
+                        "path": target,
+                        "original": text,
+                        "text": text,
+                        "mode": stat.S_IMODE(target.stat().st_mode),
+                    }
+                state = outside_staged[key]
+                old, new = edit["old"], edit["new"]
+                count = state["text"].count(old)
+                if count != 1:
+                    raise CliError(f"edit {number}: old text must occur exactly once in {target} (found {count})")
+                state["text"] = state["text"].replace(old, new, 1)
+                continue
         if norm == CONFIG_NAME:
             raise CliError(f"edit {number}: {CONFIG_NAME} is the test configuration and cannot be edited")
         if norm not in tracked:
@@ -306,16 +344,24 @@ def _validate_plan_edits(work: Path, plan: dict) -> tuple[dict, list[str]]:
             raise CliError(f"edit {number}: old text must occur exactly once in {norm} (found {count})")
         state["text"] = state["text"].replace(old, new, 1)
     changed = sorted(name for name, state in staged.items() if state["text"] != state["original"])
-    if not changed:
+    outside_changed = sorted(key for key, state in outside_staged.items() if state["text"] != state["original"])
+    if not changed and not outside_changed:
         raise CliError("no_patch: plan produced no file change")
     for name, state in staged.items():
         raw = state["text"].encode("utf-8")
         if len(raw) > code.MAX_FILE or b"\0" in raw:
             raise CliError(f"edited file is binary or exceeds {code.MAX_FILE} bytes: {name}")
-    return staged, changed
+    for key, state in outside_staged.items():
+        raw = state["text"].encode("utf-8")
+        if len(raw) > code.MAX_FILE or b"\0" in raw:
+            raise CliError(f"edited file is binary or exceeds {code.MAX_FILE} bytes: {key}")
+    return staged, changed, outside_staged, outside_changed
 
 
-def _write_plan_edits(work: Path, staged: dict, changed: list[str]) -> None:
+def _write_plan_edits(work: Path, staged: dict, changed: list[str], *,
+                      outside_staged: dict | None = None, outside_changed: list[str] | None = None) -> list[dict]:
+    outside_staged = outside_staged or {}
+    outside_changed = outside_changed or []
     for name in changed:
         state = staged[name]
         path = _work_path(work, name)
@@ -325,12 +371,36 @@ def _write_plan_edits(work: Path, staged: dict, changed: list[str]) -> None:
             raise CliError(f"{name}: {exc}") from exc
         if text_now != state["original"]:
             raise CliError("working copy changed during task: " + name)
+    for key in outside_changed:
+        state = outside_staged[key]
+        target = Path(state["path"])
+        if target.is_symlink() or not target.is_file():
+            raise CliError("outside file changed during task: " + key)
+        try:
+            _raw, text_now = code.read_text(target)
+        except (OSError, ValueError) as exc:
+            raise CliError(f"{key}: {exc}") from exc
+        if text_now != state["original"]:
+            raise CliError("outside file changed during task: " + key)
     for name in changed:
         state = staged[name]
         try:
             code.write_atomic(state["path"], state["text"], state["mode"])
         except (OSError, ValueError) as exc:
             raise CliError(f"{name}: {exc}") from exc
+    outside_results = []
+    for key in outside_changed:
+        state = outside_staged[key]
+        try:
+            code.write_atomic(Path(state["path"]), state["text"], state["mode"])
+        except (OSError, ValueError) as exc:
+            raise CliError(f"{key}: {exc}") from exc
+        outside_results.append({
+            "path": key,
+            "change": "modified",
+            "diff": full_access_mod.unified_diff_for(key, state["original"], state["text"]),
+        })
+    return outside_results
 
 
 def _run_phase_tests(work: Path, run_dir: Path, selection: dict, argv: list[str],
@@ -349,48 +419,72 @@ def _run_phase_tests(work: Path, run_dir: Path, selection: dict, argv: list[str]
         shutil.rmtree(test_copy, ignore_errors=True)
 
 
-def _run_ollama_planner(work: Path, goal: str, model_obj, rounds: int, emit) -> dict:
-    workspace = code.Workspace(work, tests=[])
-    try:
-        _raw_patch, receipt = code.run_agent(workspace, goal, model_obj, rounds, emit=emit)
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
-        return {
-            "kind": "local-ollama",
-            "model": model_obj.model,
-            "native_naroth_model": False,
-            "status": "model_error",
-            "summary": code.clip(str(exc), 1000),
-            "actions_count": 0,
-        }
+def _run_ollama_planner(workspace, goal: str, model_obj, rounds: int, retry_budget: int = 0, emit=None) -> dict:
+    """Run the local model loop once, or retry model errors within the level budget."""
+    attempts = 0
+    retry_count = int(retry_budget) if int(retry_budget) > 0 else 0
+    max_attempts = 1 + retry_count
+    status = "model_error"
+    summary = "model did not run"
+    actions_count = 0
+    while attempts < max_attempts:
+        attempts += 1
+        try:
+            _raw_patch, receipt = code.run_agent(workspace, goal, model_obj, rounds, emit=emit)
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+            status = "model_error"
+            summary = code.clip(str(exc), 1000)
+            actions_count = 0
+        else:
+            status = str(receipt.get("status", "error"))
+            summary = code.clip(str(receipt.get("summary", "")), 2000)
+            actions_count = len(receipt.get("actions", []))
+        if status != "model_error" or attempts >= max_attempts:
+            break
+        if getattr(workspace, "changed", set()) or getattr(workspace, "outside_paths", set()):
+            break
+        if emit:
+            emit({"round": attempts, "tool": None, "path": None, "status": "planner_retry",
+                  "reason": "model error; retrying within level budget"})
     return {
         "kind": "local-ollama",
         "model": model_obj.model,
         "native_naroth_model": False,
-        "status": receipt.get("status", "error"),
-        "summary": code.clip(str(receipt.get("summary", "")), 2000),
-        "actions_count": len(receipt.get("actions", [])),
+        "status": status,
+        "summary": summary,
+        "actions_count": actions_count,
+        "attempts": attempts,
+        "max_attempts": max_attempts,
+        "retry_budget": retry_count,
+        "round_budget": rounds,
     }
 
 
 def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
-             test_timeout: int = 120, model: str = DEFAULT_MODEL, rounds: int = 30,
-             emit=None) -> dict:
+             test_timeout=None, model: str = DEFAULT_MODEL, rounds=None,
+             level: str = levels.DEFAULT_LEVEL, full_access: bool = False,
+             root: bool = False, apply_patch: bool = False, emit=None) -> dict:
     """Run one coding task in a working copy of the target repository.
 
-    Returns a report dict. No commit or push is performed, and no file outside
-    the target repository is written by this function.
+    Default mode writes only inside the target repo's .git/naroth-runs folder.
+    Explicit --full-access can edit files outside the target repo and run tests
+    directly on the host. Explicit --apply-patch can apply the saved repo patch
+    to the original checkout after tests pass. No commit or push is performed.
     """
     if task_file is None and task is None:
         raise CliError("give exactly one of --task-file or --task")
     if task_file is not None and task is not None:
         raise CliError("give only one of --task-file or --task")
-    if type(test_timeout) is not int or not 1 <= test_timeout <= 900:
-        raise CliError("test timeout must be an integer from 1 to 900 seconds")
-    if type(rounds) is not int or not 1 <= rounds <= code.MAX_ROUNDS:
-        raise CliError(f"rounds must be an integer from 1 to {code.MAX_ROUNDS}")
+    if root and not full_access:
+        raise CliError("--root requires --full-access; default mode stays limited")
+    try:
+        spec = levels.get_level(level)
+    except (ValueError, TypeError):
+        raise CliError("level must be one of: " + ", ".join(levels.LEVEL_NAMES))
+    budgets = levels.resolve_budgets(spec.name, test_timeout=test_timeout, rounds=rounds)
     target = resolve_repo(repo)
     config = load_config(target)
-    plan = load_task_plan(task_file) if task_file is not None else None
+    plan = load_task_plan(task_file, edit_budget=spec.edit_budget) if task_file is not None else None
     if plan is not None:
         goal = plan["goal"]
         model_obj = None
@@ -417,6 +511,20 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         "base_commit": None,
         "original_dirty": None,
         "dirty_overlay": None,
+        "level": spec.name,
+        "level_budgets": budgets,
+        "full_access": {
+            "enabled": bool(full_access),
+            "root_requested": bool(root),
+            "run_as_root": False,
+            "outside_edits": [],
+            "outside_patch": str(run_dir / "outside.patch"),
+        },
+        "apply": {
+            "requested": bool(apply_patch),
+            "status": "pending" if apply_patch else "not_requested",
+            "reason": None,
+        },
         "planner": None,
         "changed_files": [],
         "diff": "",
@@ -429,6 +537,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             "before_patch": str(run_dir / "before.patch"),
             "changes_patch": str(run_dir / "changes.patch"),
             "after_patch": str(run_dir / "after.patch"),
+            "outside_patch": str(run_dir / "outside.patch"),
             "report": str(run_dir / "report.json"),
         },
         "tests": {},
@@ -436,12 +545,16 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         "scope": (
             "No commit or push is made. Structured plans use no model. Free-text tasks use "
             "optional local Ollama, not native Naroth. Docker reduces risk but is not a "
-            "security guarantee."
+            "security guarantee. Full access and --apply-patch are explicit opt-ins."
         ),
     }
     tests_report = {
         "configured_command": list(config["test"]),
         "allow_tests_flag": bool(allow_tests),
+        "full_access": bool(full_access),
+        "root_requested": bool(root),
+        "run_as_root": False,
+        "test_timeout": budgets["test_timeout"],
         "runner": "not_selected",
         "sandbox": "none",
         "docker": None,
@@ -457,21 +570,38 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         "status": "not_started",
         "summary": goal,
         "edit_count": len(plan["edits"]) if plan is not None else None,
+        "round_budget": budgets["round_budget"],
+        "retry_budget": spec.retry_budget,
+        "attempts": None,
     }
     patches = {"before": b"", "changes": b"", "after": b""}
     changed_files: list[str] = []
+    outside_changes: list[dict] = []
     after_ready = False
+    full_access_warned = False
 
     def finish(status: str, *, error=None, exit_code=None, write_patches=True) -> dict:
         if write_patches:
             _write_run_file(run_dir / "before.patch", patches["before"])
             _write_run_file(run_dir / "changes.patch", patches["changes"])
             _write_run_file(run_dir / "after.patch", patches["after"])
+            outside_bytes = "".join(str(item.get("diff") or "") for item in outside_changes).encode("utf-8")
+            _write_run_file(run_dir / "outside.patch", outside_bytes)
+            report["full_access"]["outside_edits"] = [
+                {"path": item.get("path"), "change": item.get("change", "modified")}
+                for item in outside_changes
+            ]
+            report["outside_patch_sha256"] = hashlib.sha256(outside_bytes).hexdigest()
             report["changed_files"] = list(changed_files)
             report["diff"] = patches["changes"].decode("utf-8", "replace")
             report["before_patch_sha256"] = hashlib.sha256(patches["before"]).hexdigest()
             report["after_patch_sha256"] = hashlib.sha256(patches["after"]).hexdigest()
             report["diff_sha256"] = hashlib.sha256(patches["changes"]).hexdigest()
+        if report["apply"]["requested"] and report["apply"]["status"] == "pending":
+            report["apply"].update(
+                status="not_applied",
+                reason="--apply-patch requires passed tests; task status is " + status,
+            )
         if exit_code is None:
             exit_code = EXIT_PASSED if status == "passed" else EXIT_TESTS_NOT_RUN if status == "tests_not_run" else EXIT_FAILED
         report["status"] = status
@@ -508,19 +638,38 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         before_tree = _tree_snapshot(work, run_dir, "before")
         patches["before"] = _diff(work, head, before_tree)
 
-        selection = runner_mod.choose_runner(allow_tests, config["docker_image"])
+        selection = runner_mod.choose_runner(
+            allow_tests, config["docker_image"], full_access=full_access, root_requested=bool(root)
+        )
         tests_report.update({
             "runner": selection["name"],
             "sandbox": selection["sandbox"],
             "docker": selection["docker"],
             "reason": selection["reason"],
+            "full_access": bool(full_access),
+            "run_as_root": bool(selection.get("run_as_root")),
+            "root_requested": bool(root),
         })
+        report["full_access"]["run_as_root"] = bool(selection.get("run_as_root"))
+        if full_access:
+            warning = runner_mod.full_access_warning(
+                config["test"], run_as_root=bool(selection.get("run_as_root")),
+                root_requested=bool(root), euid=selection.get("euid"),
+            )
+            tests_report["warning"] = warning
+            print(warning, file=sys.stderr, flush=True)
+            full_access_warned = True
+        effective_timeout = budgets["test_timeout"]
 
         staged = None
         plan_changed: list[str] = []
+        outside_staged = {}
+        outside_plan_changed: list[str] = []
         if plan is not None:
             try:
-                staged, plan_changed = _validate_plan_edits(work, plan)
+                staged, plan_changed, outside_staged, outside_plan_changed = _validate_plan_edits(
+                    work, plan, full_access=full_access, original_repo=target
+                )
             except CliError as exc:
                 planner_report["status"] = "rejected"
                 patches["changes"] = b""
@@ -530,14 +679,35 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             planner_report["status"] = "validated"
 
         if selection["name"] != "skipped":
-            warning = (
-                runner_mod.docker_warning(selection["docker"]["image_id"], config["test"])
-                if selection["name"] == "docker"
-                else runner_mod.direct_warning(config["test"])
+            if not full_access_warned:
+                warning = (
+                    runner_mod.docker_warning(selection["docker"]["image_id"], config["test"])
+                    if selection["name"] == "docker"
+                    else runner_mod.direct_warning(config["test"])
+                )
+                tests_report["warning"] = warning
+                print(warning, file=sys.stderr, flush=True)
+            if selection.get("run_as_root") and os.geteuid() != 0:
+                try:
+                    selection["sudo_path"] = runner_mod.preauthenticate_sudo()
+                except runner_mod.RunnerUnavailable as exc:
+                    tests_report["baseline"] = {
+                        "phase": "baseline", "runner": "direct-unsandboxed", "sandbox": "none",
+                        "command": list(config["test"]), "status": "runner_error", "exit_code": None,
+                        "seconds": 0.0, "output": str(exc), "log_path": None,
+                        "warning": tests_report.get("warning"),
+                        "full_access": True, "run_as_root": True,
+                    }
+                    planner_report["status"] = "not_applied" if plan is not None else "not_started"
+                    patches["changes"] = b""
+                    patches["after"] = patches["before"]
+                    return finish(
+                        "baseline_test_error",
+                        error="root authentication failed; no tests or edits were applied: " + str(exc),
+                    )
+            baseline = _run_phase_tests(
+                work, run_dir, selection, config["test"], effective_timeout, "baseline", run_id
             )
-            tests_report["warning"] = warning
-            print(warning, file=sys.stderr, flush=True)
-            baseline = _run_phase_tests(work, run_dir, selection, config["test"], test_timeout, "baseline", run_id)
             tests_report["baseline"] = baseline
             if baseline["status"] in ("timeout", "runner_error"):
                 planner_report["status"] = "not_applied" if plan is not None else "not_started"
@@ -547,7 +717,10 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
 
         if plan is not None:
             try:
-                _write_plan_edits(work, staged, plan_changed)
+                outside_changes = _write_plan_edits(
+                    work, staged, plan_changed,
+                    outside_staged=outside_staged, outside_changed=outside_plan_changed,
+                )
             except CliError as exc:
                 planner_report["status"] = "rejected"
                 patches["changes"] = b""
@@ -555,8 +728,16 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 return finish("task_rejected", error=str(exc))
             planner_report["status"] = "applied"
         else:
-            planner_report = _run_ollama_planner(work, goal, model_obj, rounds, emit)
+            if full_access:
+                workspace = full_access_mod.FullAccessWorkspace(work, original_repo=target, tests=[])
+            else:
+                workspace = code.Workspace(work, tests=[])
+            planner_report = _run_ollama_planner(
+                workspace, goal, model_obj, budgets["round_budget"], spec.retry_budget, emit
+            )
             planner_report["note"] = "Local Ollama is an external model, not native Naroth; loopback only."
+            if full_access and hasattr(workspace, "outside_changes"):
+                outside_changes = workspace.outside_changes()
 
         config_unchanged = _config_matches(work, config)
         after_tree = _tree_snapshot(work, run_dir, "after")
@@ -569,13 +750,15 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             return finish("task_rejected", error="the task changed .naroth.json; tests were not run")
         if plan is None and planner_report.get("status") != "finished":
             return finish("planner_failed", error=planner_report.get("summary") or "planner did not finish")
-        if not patches["changes"] or not changed_files:
+        if (not patches["changes"] or not changed_files) and not outside_changes:
             return finish("no_patch", error="planner produced no file change")
         if selection["name"] == "skipped":
             print("naroth: " + selection["reason"], file=sys.stderr, flush=True)
             return finish("tests_not_run", error=None)
 
-        after = _run_phase_tests(work, run_dir, selection, config["test"], test_timeout, "after", run_id)
+        after = _run_phase_tests(
+            work, run_dir, selection, config["test"], effective_timeout, "after", run_id
+        )
         tests_report["after"] = after
         if after["status"] == "passed":
             status, error = "passed", None
@@ -585,6 +768,22 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             status, error = "test_timeout", "configured tests timed out"
         else:
             status, error = "test_runner_error", "test runner reported " + after["status"]
+        if status == "passed" and apply_patch and report["apply"]["status"] == "pending":
+            if not changed_files or not patches["changes"]:
+                report["apply"].update(status="not_applied", reason="no repository patch to apply")
+            else:
+                patch_path = run_dir / "changes.patch"
+                _write_run_file(patch_path, patches["changes"])
+                try:
+                    code.git(target, "apply", "--check", str(patch_path))
+                    code.git(target, "apply", str(patch_path))
+                except (ValueError, OSError) as exc:
+                    report["apply"].update(status="failed", reason=str(exc)[:1000])
+                    return finish("apply_failed", error="could not apply patch to the original checkout: " + str(exc)[:500])
+                report["apply"].update(
+                    status="applied",
+                    reason="changes.patch applied to the original checkout; no commit or push was made",
+                )
         return finish(status, error=error)
     except (CliError, ValueError, OSError, subprocess.SubprocessError, UnicodeError, KeyError, TypeError) as exc:
         if not after_ready:
@@ -593,45 +792,6 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         return finish("error", error=str(exc), write_patches=True)
 
 
-def format_human(report: dict) -> str:
-    tests = report.get("tests") or {}
-    baseline = tests.get("baseline") or {}
-    after = tests.get("after") or {}
-    planner = report.get("planner") or {}
-    lines = [
-        "Naroth coding CLI",
-        "status: " + str(report.get("status")),
-        "goal: " + str(report.get("goal")),
-        "repo: " + str(report.get("repo")),
-        "run dir: " + str(report.get("run_dir")),
-        "work copy: " + str(report.get("work_copy")),
-        "work branch: " + str(report.get("work_branch")),
-        "planner: " + str(planner.get("kind")) + (
-            " (local model: " + str(planner.get("model")) + ", not native Naroth)" if planner.get("model") else " (no model)"
-        ),
-    ]
-    if report.get("error"):
-        lines.append("error: " + str(report.get("error")))
-    changed = report.get("changed_files") or []
-    lines.append("changed files: " + (", ".join(changed) if changed else "(none)"))
-    diff = report.get("diff") or ""
-    if diff:
-        lines.append("diff:")
-        lines.append(diff.rstrip("\n"))
-    else:
-        lines.append("diff: (empty)")
-    lines.append(
-        "tests: runner={} sandbox={} baseline={} after={}".format(
-            tests.get("runner", "not_selected"), tests.get("sandbox", "none"),
-            baseline.get("status", "not_run"), after.get("status", "not_run"),
-        )
-    )
-    if tests.get("reason"):
-        lines.append("tests note: " + str(tests["reason"]))
-    if tests.get("warning"):
-        lines.append("warning: " + str(tests["warning"]))
-    artifacts = report.get("artifacts") or {}
-    lines.append("patch: " + str(artifacts.get("changes_patch")))
-    lines.append("report: " + str(artifacts.get("report")))
-    lines.append("result: " + str(report.get("status", "error")).upper())
-    return "\n".join(lines)
+def format_human(report: dict, *, color: bool = False) -> str:
+    """Render the Omnivareth human report. Plain output is the default."""
+    return theme.render_human(report, level=report.get("level") or levels.DEFAULT_LEVEL, color=color)

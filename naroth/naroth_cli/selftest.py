@@ -91,6 +91,10 @@ def run_self_test(keep: bool = False) -> int:
         if isinstance(report, dict):
             tests = report.get("tests") or {}
             check("report status is passed", report.get("status") == "passed", str(report.get("status")))
+            check("report has a valid level", report.get("level") in ("Simple", "Smart", "Super", "Ultra", "MAX"),
+                  str(report.get("level")))
+            check("full access is off by default", (report.get("full_access") or {}).get("enabled") is False)
+            check("apply patch is off by default", (report.get("apply") or {}).get("requested") is False)
             check("baseline test failed before the edit", (tests.get("baseline") or {}).get("status") == "failed",
                   str((tests.get("baseline") or {}).get("status")))
             check("test passed after the edit", (tests.get("after") or {}).get("status") == "passed",
@@ -122,7 +126,7 @@ def run_self_test(keep: bool = False) -> int:
             check("original calc.py is unchanged", original_unchanged)
             check("no commit was created in the target repo", _git(repo, "rev-parse", "HEAD") == before_head)
             check("target working tree is still clean", _git(repo, "status", "--porcelain") == "")
-        check("clear test warning was printed", "WARNING" in proc.stderr and "unittest" in proc.stderr)
+            check("clear test warning was printed", "WARNING" in proc.stderr and "unittest" in proc.stderr)
         check("warning names direct or Docker execution",
               "WITHOUT a sandbox" in proc.stderr or "Docker container" in proc.stderr)
 
