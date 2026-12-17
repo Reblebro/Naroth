@@ -309,11 +309,22 @@ class ExplorationChatBranchTests(unittest.TestCase):
         self.assertIsNone(status['model'])
 
     def test_native_mode_calls_real_adapter(self):
-        result = exploration_chat.reply('hi', mode='native')
+        direct = native_chat_adapter.reply('hi')
+        self.assertEqual(direct['status'], 'answer')
+        self.assertEqual(direct['method'], 'authored-knowledge88')
+        self.assertTrue(direct['answer'])
+        with patch.object(native_chat_adapter, 'reply', wraps=native_chat_adapter.reply) as adapter_reply:
+            result = exploration_chat.reply('hi', mode='native')
+        adapter_reply.assert_called_once_with('hi')
         self.assertEqual(result['engine'], 'native')
         self.assertEqual(result['mode'], 'native')
         self.assertEqual(result['history_used'], 0)
-        self.assertIn('answer', result)
+        self.assertEqual(result['status'], 'answer')
+        self.assertEqual(result['method'], 'authored-knowledge88')
+        self.assertEqual(result['model'], native_chat_adapter.MODEL)
+        self.assertFalse(result['verified'])
+        self.assertEqual(result['answer'], direct['answer'])
+        self.assertEqual(result['answer'], "Hello! I'm Seth. It's good to talk with you.")
 
 
 class BuildReportBranchTests(unittest.TestCase):
