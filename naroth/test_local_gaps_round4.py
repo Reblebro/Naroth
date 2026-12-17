@@ -108,7 +108,7 @@ class WikiRouteTests(unittest.TestCase):
     def test_serve_stops_cleanly_on_real_sigint(self):
         old_handler = signal.getsignal(signal.SIGINT)
         signal.signal(signal.SIGINT, signal.default_int_handler)
-        timer = threading.Timer(0.3, lambda: os.kill(os.getpid(), signal.SIGINT))
+        timer = threading.Timer(0.5, lambda: os.kill(os.getpid(), signal.SIGINT))
         timer.start()
         out = io.StringIO()
         try:
@@ -488,9 +488,11 @@ class NativeCliBranchTests(unittest.TestCase):
             output = temp / 'm.pt'
             args = types.SimpleNamespace(corpus=corpus, output=output, resume=False, steps=100000, every=100000,
                                          batch=2, context=8, dim=8, heads=2, layers=1, threads=1)
+            import torch
+            torch.optim.AdamW([torch.nn.Parameter(torch.zeros(1))])
             old_handler = signal.getsignal(signal.SIGINT)
             signal.signal(signal.SIGINT, signal.default_int_handler)
-            timer = threading.Timer(0.25, lambda: os.kill(os.getpid(), signal.SIGINT))
+            timer = threading.Timer(0.5, lambda: os.kill(os.getpid(), signal.SIGINT))
             out = io.StringIO()
             timer.start()
             try:
