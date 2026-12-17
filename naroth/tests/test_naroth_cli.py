@@ -120,6 +120,12 @@ class NarothCliTests(unittest.TestCase):
         return marker in bytes(output[start:])
 
     @staticmethod
+    def _flat_panel_text(text):
+        for char in ("│", "╭", "╮", "╰", "╯", "─"):
+            text = text.replace(char, " ")
+        return " ".join(text.split())
+
+    @staticmethod
     def unavailable(*_args, **_kwargs):
         raise runner.RunnerUnavailable("docker missing in test")
 
@@ -1067,8 +1073,9 @@ class NarothCliTests(unittest.TestCase):
             self.assertNotIn("no target repository", proc.stdout)
             self.assertNotIn("\x1b[", proc.stdout)
             self.assertIn("NAROTH // " + level, proc.stdout)
+            flat = self._flat_panel_text(proc.stdout)
             for reply in expected:
-                self.assertIn(reply, proc.stdout)
+                self.assertIn(reply, flat)
                 self.assertNotIn("\n", reply)
                 self.assertTrue("/help" in reply.lower() or "task" in reply.lower())
             greetings[level] = expected[0]
@@ -1094,11 +1101,12 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("planner_failed", proc.stdout)
         self.assertNotIn("running task", proc.stdout)
         self.assertNotIn("\x1b[", proc.stdout)
+        flat = self._flat_panel_text(proc.stdout)
         positions = []
         for level in levels.LEVEL_NAMES:
             reply = voice.reply("Hello :3", level)
-            self.assertIn(reply, proc.stdout)
-            positions.append(proc.stdout.index(reply))
+            self.assertIn(reply, flat)
+            positions.append(flat.index(reply))
             self.assertIn("level: " + level, proc.stdout)
         self.assertEqual(positions, sorted(positions))
         self.assertEqual(len(set(positions)), 5)
@@ -1122,9 +1130,74 @@ class NarothCliTests(unittest.TestCase):
                                    input_fn=fake_input, run_task_fn=fail_run)
         self.assertEqual(session.run(), 0)
         out = stream.getvalue()
+        flat = self._flat_panel_text(out)
         for prompt in ("Hello :3", "hi", "thanks", "who are you", "what can you do"):
-            self.assertIn(voice.reply(prompt, "Smart"), out)
+            self.assertIn(voice.reply(prompt, "Smart"), flat)
         self.assertNotIn("planner_failed", out)
+
+    def test_chat_capability_questions_get_voice_and_never_call_task_runner(self):
+        prompts = [
+            "what can you do",
+            "what are your capabilities",
+            "what are your current capabilities",
+            "help me understand what you do",
+        ]
+        for level in levels.LEVEL_NAMES:
+            for prompt in prompts:
+                with self.subTest(level=level, prompt=prompt):
+                    self.assertEqual(voice.classify_small_talk(prompt), "capability")
+                    reply = voice.reply(prompt, level)
+                    self.assertTrue(reply)
+                    if level == "MAX":
+                        self.assertIn("MAX", reply)
+                        self.assertNotIn("max", reply)
+                        self.assertEqual(reply, reply.upper())
+        inputs = iter(prompts + ["/exit"])
+
+        def fake_input(_prompt):
+            return next(inputs)
+
+        def fail_run(*_args, **_kwargs):
+            raise AssertionError("capability questions must not run a coding task")
+
+        stream = io.StringIO()
+        session = chat.ChatSession(level="Smart", plain=True, stream=stream,
+                                   input_fn=fake_input, run_task_fn=fail_run)
+        self.assertEqual(session.run(), 0)
+        out = stream.getvalue()
+        flat = self._flat_panel_text(out)
+        for prompt in prompts:
+            self.assertIn(voice.reply(prompt, "Smart"), flat)
+        self.assertNotIn("running task", out)
+        self.assertNotIn("planner_failed", out)
+
+        proc = self.run_cli("--level", "MAX", "--plain", cwd=self.root,
+                            input_text="What are your current capabilities\n/exit\n")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("running task", proc.stdout)
+        self.assertNotIn("planner_failed", proc.stdout)
+        self.assertIn(voice.reply("what are your current capabilities", "MAX"),
+                      self._flat_panel_text(proc.stdout))
+
+    def test_chat_missing_or_non_regular_config_gives_actionable_message(self):
+        for case in ("missing", "directory"):
+            with self.subTest(case=case):
+                repo = self.make_repo(name="config-chat-" + case)
+                config_path = repo / ".naroth.json"
+                config_path.unlink()
+                if case == "directory":
+                    config_path.mkdir()
+                proc = self.run_cli("--plain", cwd=repo,
+                                    input_text="Fix add() so 2 + 3 = 5.\n/repo\n/exit\n")
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+                self.assertIn("naroth: error:", proc.stdout)
+                self.assertIn("no usable .naroth.json", proc.stdout)
+                self.assertIn("/repo <path>", proc.stdout)
+                self.assertIn("valid .naroth.json", proc.stdout)
+                self.assertNotIn(".naroth.json must be a regular file", proc.stdout)
+                self.assertIn(f"repo: {repo.resolve()}", proc.stdout)
+                self.assertIn("naroth: goodbye.", proc.stdout)
 
     def test_chat_ui_plain_panels_status_bar_help_menu_and_hint(self):
         repo = self.make_repo()
@@ -1354,6 +1427,66 @@ class NarothCliTests(unittest.TestCase):
             self.assertNotIn(raw, out)
         self.assertIn("\\x1b", out)
         self.assertIn("naroth: goodbye.", out)
+
+    def test_plain_python_script_passes_and_unittest_script_summary_parses(self):
+        self.assertFalse(runner._is_unittest_command(["python3", "check.py"]))
+        self.assertTrue(runner._is_unittest_command(["python3", "-m", "unittest", "-q"]))
+        plain_repo = self.make_repo(
+            files={"check.py": "print('checks ok')\n"},
+            config_value={"test": ["python3", "check.py"], "docker_image": MISSING_IMAGE},
+            name="plain-script-repo",
+        )
+        plan = self.write_plan()
+        proc = self.run_cli("run", "--repo", plain_repo, "--task-file", plan,
+                            "--allow-tests", "--apply-patch", "--json")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["tests"]["baseline"]["status"], "passed")
+        self.assertEqual(report["tests"]["after"]["status"], "passed")
+        self.assertIn("checks ok", report["tests"]["after"]["output"])
+        self.assertEqual(report["apply"]["status"], "applied")
+        self.assertIn("return a + b", (plain_repo / "calc.py").read_text(encoding="utf-8"))
+
+        fail_repo = self.make_repo(
+            files={"check.py": "print('checks failed')\nraise SystemExit(1)\n"},
+            config_value={"test": ["python3", "check.py"], "docker_image": MISSING_IMAGE},
+            name="plain-script-fail-repo",
+        )
+        fail_plan = self.write_plan(name="plain-fail-plan.json")
+        fail_proc = self.run_cli("run", "--repo", fail_repo, "--task-file", fail_plan,
+                                 "--allow-tests", "--apply-patch", "--json")
+        self.assertEqual(fail_proc.returncode, 1, fail_proc.stderr)
+        fail_report = json.loads(fail_proc.stdout)
+        self.assertEqual(fail_report["status"], "tests_failed")
+        self.assertEqual(fail_report["tests"]["baseline"]["status"], "failed")
+        self.assertEqual(fail_report["tests"]["after"]["status"], "failed")
+        self.assertEqual(fail_report["apply"]["status"], "not_applied")
+
+        unittest_script = (
+            "import unittest\n"
+            "from calc import add\n\n"
+            "class CheckTests(unittest.TestCase):\n"
+            "    def test_add(self):\n"
+            "        self.assertEqual(add(2, 3), 5)\n\n"
+            "if __name__ == '__main__':\n"
+            "    unittest.main()\n"
+        )
+        unittest_repo = self.make_repo(
+            test=unittest_script,
+            config_value={"test": ["python3", "test_calc.py"], "docker_image": MISSING_IMAGE},
+            name="unittest-script-repo",
+        )
+        unittest_plan = self.write_plan(name="unittest-script-plan.json")
+        unittest_proc = self.run_cli("run", "--repo", unittest_repo, "--task-file", unittest_plan,
+                                     "--allow-tests", "--apply-patch", "--json")
+        self.assertEqual(unittest_proc.returncode, 0, unittest_proc.stderr)
+        unittest_report = json.loads(unittest_proc.stdout)
+        self.assertEqual(unittest_report["status"], "passed")
+        self.assertEqual(unittest_report["tests"]["baseline"]["status"], "failed")
+        self.assertEqual(unittest_report["tests"]["after"]["status"], "passed")
+        self.assertEqual(unittest_report["tests"]["after"]["unittest"]["ran"], 1)
+        self.assertEqual(unittest_report["apply"]["status"], "applied")
 
     def test_skipped_zero_and_early_exit_tests_never_pass_or_apply(self):
         cases = [
@@ -1612,6 +1745,21 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("fallback expression did not match all gathered examples", report["error"])
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
 
+    def test_native_planner_abstains_on_prose_comment_task_with_examples(self):
+        repo = self.make_repo()
+        before = (repo / "calc.py").read_text(encoding="utf-8")
+        proc = self.run_cli("run", "--repo", repo, "--task", "Add a comment to add().",
+                            "--level", "MAX", "--allow-tests", "--json")
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "planner_failed")
+        self.assertEqual(report["changed_files"], [])
+        self.assertEqual(report["diff"], "")
+        self.assertIsNone(report["planner"]["strategy"])
+        self.assertIn("prose", report["error"].lower())
+        self.assertIn("no clear operator intent", report["error"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
+
     def test_native_keyword_fallback_requires_intent_and_examples(self):
         no_example_test = (
             "import unittest\n\n"
@@ -1855,6 +2003,36 @@ class NarothCliTests(unittest.TestCase):
                          "[core]\n\trepositoryformatversion = 0\n")
         self.assertEqual(parent_target.read_text(encoding="utf-8"), "old parent\n")
 
+    def test_full_access_refuses_symlink_before_dotdot_normalization(self):
+        repo = self.make_repo()
+        out2 = self.root / "out2"
+        out2.mkdir()
+        secret = out2 / "secret.txt"
+        secret.write_text("old secret\n", encoding="utf-8")
+        real = out2 / "real"
+        real.mkdir()
+        link2 = out2 / "link2"
+        os.symlink(real, link2)
+        raw_abs = str(out2 / "link2" / ".." / "secret.txt")
+        raw_rel = "../out2/link2/../secret.txt"
+        for label, edit_path in (("absolute", raw_abs), ("relative", raw_rel)):
+            with self.subTest(case=label):
+                plan = self.write_plan(
+                    [{"path": edit_path, "old": "old secret\n", "new": "new secret\n"}],
+                    name="full-access-dotdot-" + label + ".json",
+                )
+                proc = self.run_cli("run", "--repo", repo, "--task-file", plan,
+                                    "--full-access", "--apply-patch", "--json")
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                report = json.loads(proc.stdout)
+                self.assertEqual(report["status"], "task_rejected")
+                self.assertIn("symlink", report["error"].lower())
+                self.assertEqual(report["changed_files"], [])
+                self.assertEqual(report["apply"]["status"], "not_applied")
+                self.assertEqual(secret.read_text(encoding="utf-8"), "old secret\n")
+        with self.assertRaises(ValueError):
+            full_access.resolve_external_path(raw_abs, original_repo=repo, work=repo)
+
     def test_tracked_private_key_names_are_protected(self):
         for name in ("id_rsa", "id_ed25519"):
             with self.subTest(key=name):
@@ -1891,6 +2069,52 @@ class NarothCliTests(unittest.TestCase):
             "artifacts": {"changes_patch": "/runs/1/changes.patch", "outside_patch": "/runs/1/outside.patch",
                           "report": "/runs/1/report.json"},
         }
+
+    def test_theme_panel_wrapping_widths_ansi_and_narrow_terminal(self):
+        text = "A long reply with a URL https://example.com/very/long/path?x=1 and a longword " + "x" * 60
+        for width in (8, 16, 24, 40, 80):
+            with self.subTest(width=width):
+                plain = theme.render_panel("T", [text], color=False, level="Smart", width=width)
+                colored = theme.render_panel("T", [text], color=True, level="MAX", width=width)
+                for line in plain:
+                    self.assertEqual(len(theme.strip_ansi(line)), width)
+                    self.assertEqual(theme.strip_ansi(line), line)
+                for line in colored:
+                    self.assertEqual(len(theme.strip_ansi(line)), width)
+                self.assertEqual([theme.strip_ansi(line) for line in colored], plain)
+                visible = [theme.strip_ansi(line) for line in plain]
+                self.assertTrue(visible[0].startswith("╭") and visible[0].endswith("╮"))
+                self.assertTrue(visible[-1].startswith("╰") and visible[-1].endswith("╯"))
+                for line in visible[1:-1]:
+                    self.assertTrue(line.startswith("│") and line.endswith("│"))
+                content = "".join(line[2:-2] for line in visible[1:-1])
+                self.assertEqual(content.replace(" ", ""), text.replace(" ", ""))
+        long_title = theme.render_panel("A very long panel title that must wrap", ["body"], width=20)
+        for line in long_title:
+            self.assertEqual(len(theme.strip_ansi(line)), 20)
+        self.assertIn("body", "".join(theme.strip_ansi(line) for line in long_title))
+        ansi_line = "\x1b[1m\x1b[38;2;236;188;72m" + text + "\x1b[0m"
+        ansi_plain = theme.render_panel("T", [text], color=False, level="MAX", width=30)
+        ansi_colored = theme.render_panel("T", [ansi_line], color=True, level="MAX", width=30)
+        self.assertEqual([theme.strip_ansi(line) for line in ansi_colored], ansi_plain)
+        for line in ansi_colored[1:-1]:
+            self.assertEqual(len(theme.strip_ansi(line)), 30)
+            self.assertIn("\x1b[", line)
+        report = self._sample_report()
+        plain_report = theme.render_human(report, level="MAX", color=False, width=40)
+        colored_report = theme.render_human(report, level="MAX", color=True, width=40)
+        self.assertEqual(theme.strip_ansi(colored_report), plain_report)
+        for line in plain_report.splitlines():
+            if line:
+                self.assertLessEqual(len(theme.strip_ansi(line)), 40)
+        self.assertIn("TASK RESULT", plain_report)
+        self.assertIn("TEST SUMMARY", plain_report)
+        bar = theme.render_status_bar("Smart", "/tmp/" + "x" * 40, "ready", color=False, width=30)
+        for line in bar.splitlines():
+            self.assertEqual(len(theme.strip_ansi(line)), 30)
+        banner = theme.render_banner("MAX", color=False, width=30)
+        for line in banner.splitlines():
+            self.assertEqual(len(theme.strip_ansi(line)), 30)
 
     def test_theme_rounded_panels_status_bar_diff_markers_and_sanitization(self):
         report = self._sample_report()

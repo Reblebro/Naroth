@@ -41,6 +41,20 @@ _SUMMARY_UNSUPPORTED = (
     "or a clear two-argument operator request. Use --task-file PLAN.json for an explicit edit plan."
 )
 
+_PROSE_TASK = re.compile(
+    r"(?:^|\b(?:please|can you|could you|would you)\s+)add\s+"
+    r"(?:(?:a|an|the|some|more|new)\s+)?"
+    r"(?:comments?|docstrings?|notes?|tests?|logging|support|checks?|features?|"
+    r"error handling|blank lines?|spaces?|imports?|headers?|type hints?|examples?|"
+    r"files?|functions?|methods?|classes?|modules?|parameters?|arguments?)\b",
+    re.I,
+)
+
+
+def _is_prose_or_comment_task(task: str) -> bool:
+    """Return True when the task asks for prose/comments, not an expression repair."""
+    return bool(_PROSE_TASK.search(str(task)))
+
 
 def _tokens(text: str) -> set[str]:
     return set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text))
@@ -572,14 +586,7 @@ def _try_keyword_operator(name: str, target: dict, task: str, examples: dict, bu
             r"parameter|parameters|number|numbers|input|inputs|operand|operands|instead|currently|should|must)\b",
             cleaned, re.I,
         )
-        prose = re.search(
-            r"^\s*add\s+(?:a|an|the|some|more|new)\s+"
-            r"(?:comment|docstring|note|test|logging|support|error|check|feature|line|blank|space|"
-            r"import|header|type|hint|example|file|function|method|class|module|parameter|argument)\b"
-            r"|^\s*add\s+(?:tests?|comments?|docstrings?|notes?|logging|support|checks?|features?)\b",
-            cleaned, re.I,
-        )
-        if context and not prose:
+        if context and not _is_prose_or_comment_task(task):
             matched = ["+"]
     if len(matched) != 1:
         info["reason"] = "no clear operator intent found" if not matched else "ambiguous operator words found"
@@ -702,6 +709,21 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
         if emit:
             emit({"round": 1, "tool": "native_planner", "path": target["path"], "status": "unsupported",
                   "reason": detail[:300]})
+        return result
+    if _is_prose_or_comment_task(task):
+        detail = (
+            "task asks for prose or comments, not an expression repair; "
+            "no clear operator intent for an expression change"
+        )
+        if not examples:
+            detail += "; no gathered examples are available to verify operator intent"
+        result["summary"] = (
+            "Naroth native planner cannot plan this task yet: " + detail +
+            ". Use --task-file PLAN.json for an explicit edit plan."
+        )
+        if emit:
+            emit({"round": 1, "tool": "native_planner", "path": target["path"],
+                  "status": "unsupported", "reason": detail[:300]})
         return result
     edit = None
     strategy = None

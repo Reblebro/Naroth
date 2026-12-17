@@ -321,13 +321,16 @@ def _run_process(executable: list[str], *, cwd: Path, log_path: Path, timeout: i
 
 def _is_unittest_command(argv: list[str]) -> bool:
     texts = [str(part) for part in argv]
-    for token in texts:
+    if not texts:
+        return False
+    if os.path.basename(texts[0].lower()) in ("unittest", "unittest.py"):
+        return True
+    for index, token in enumerate(texts):
         low = token.lower()
-        base = os.path.basename(low)
-        if base in ("unittest", "unittest.py") or re.search(r"(?<![a-z0-9_])unittest(?![a-z0-9_])", low):
-            return True
-    if texts and os.path.basename(texts[0]).lower().startswith("python"):
-        return any(token.endswith(".py") and not token.startswith("-") for token in texts[1:])
+        if low == "-m" and index + 1 < len(texts):
+            module = texts[index + 1].lower()
+            if module in ("unittest", "unittest.py") or module.startswith("unittest."):
+                return True
     return False
 
 
@@ -376,6 +379,10 @@ def _parse_unittest_output(output: str):
 def _classify_exit(argv: list[str], rc: int, output: str):
     parsed = _parse_unittest_output(output)
     expected = _is_unittest_command(argv)
+    if (parsed is not None and not expected
+            and parsed["status"] == "incomplete_tests" and parsed.get("counts") is None):
+        # A bare OK/FAILED word without a Ran line is not a real unittest run.
+        parsed = None
     if parsed is None:
         if expected:
             if rc == 0:

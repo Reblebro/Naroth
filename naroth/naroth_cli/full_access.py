@@ -32,6 +32,29 @@ def _has_symlink_component(path: Path) -> bool:
         current = parent
 
 
+def _raw_has_symlink_component(path: Path, base: Path) -> bool:
+    """Check raw path components for symlinks before lexical normalization."""
+    if path.is_absolute():
+        current = Path(path.anchor)
+        parts = path.parts[1:] if path.anchor else path.parts
+    else:
+        current = Path(base)
+        parts = path.parts
+    for part in parts:
+        if part in ("", ".", path.anchor):
+            continue
+        if part == "..":
+            current = current.parent
+            continue
+        current = current / part
+        try:
+            if current.is_symlink():
+                return True
+        except OSError:
+            return True
+    return False
+
+
 def resolve_external_path(raw_path: str, *, original_repo: Path, work: Path):
     """Resolve an absolute or parent-escaping path.
 
@@ -48,7 +71,10 @@ def resolve_external_path(raw_path: str, *, original_repo: Path, work: Path):
         raise ValueError("invalid or protected path inside the working copy")
     original = Path(original_repo).resolve()
     root = Path(work).resolve()
-    candidate = Path(os.path.abspath(str(path if path.is_absolute() else original / path)))
+    raw = path if path.is_absolute() else original / path
+    if _raw_has_symlink_component(path, original):
+        raise ValueError("outside symlink path refused: " + str(raw))
+    candidate = Path(os.path.abspath(str(raw)))
     if repo.has_protected_path(candidate):
         raise ValueError("protected outside path refused: " + str(candidate))
     if _has_symlink_component(candidate):
