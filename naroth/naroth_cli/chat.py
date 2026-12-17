@@ -10,7 +10,7 @@ from pathlib import Path
 import sys
 
 from . import core, levels, theme, voice
-from .config import CliError
+from .config import CliError, load_config
 
 PROMPT_NAME = "OMNIVARETH"
 
@@ -69,6 +69,7 @@ class ChatSession:
                 self.repo = core.resolve_repo(Path.cwd())
             except (CliError, ValueError, RuntimeError, OSError, TypeError):
                 self.repo = None
+        self.state = "unknown"
 
     def _out(self, text: str = "") -> None:
         self.stream.write(str(text) + "\n")
@@ -85,6 +86,18 @@ class ChatSession:
     def _show_status(self, state: str = "ready") -> None:
         repo_text = str(self.repo) if self.repo is not None else "(none)"
         self._out(theme.render_status_bar(self.level, repo_text, state, color=self._color()))
+
+    def _show_error(self, message: str) -> None:
+        self._out("naroth: error: " + theme.sanitize_text(message))
+
+    def _config_state(self) -> tuple[str, str | None]:
+        if self.repo is None:
+            return "needs-repo", None
+        try:
+            load_config(self.repo)
+        except (CliError, ValueError, RuntimeError, OSError, TypeError) as exc:
+            return "needs-config", str(exc)
+        return "ready", None
 
     def _show_hint(self) -> None:
         self._out("hint: type a task, /help for commands, /level to switch voice.")
@@ -116,12 +129,22 @@ class ChatSession:
     def _startup(self) -> None:
         self._show_banner(animate=True)
         repo_text = str(self.repo) if self.repo is not None else "(none; use /repo <path>)"
+        state, error = self._config_state()
+        self.state = state
+        if state == "ready":
+            state_help = "Type /help for commands, or enter a task. Ctrl+D or /exit leaves."
+        elif state == "needs-config":
+            state_help = "Fix the repo config below or use /repo <path>. /help lists commands; Ctrl+D or /exit leaves."
+        else:
+            state_help = "Use /repo <path> to choose a Git repository. /help lists commands; Ctrl+D or /exit leaves."
         self._out_panel("OMNIVARETH CHAT", [
             f"Omnivareth chat | level: {self.level} | repo: {repo_text}",
-            "state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves.",
+            f"state: {state} | {state_help}",
             "hint: type a task, /help for commands, /level to switch voice.",
         ])
-        self._show_status("ready")
+        self._show_status(state)
+        if error is not None:
+            self._show_error(error)
 
     def _show_repo(self) -> None:
         repo_text = str(self.repo) if self.repo is not None else "(none)"
@@ -141,7 +164,11 @@ class ChatSession:
             return
         self.repo = target
         self._out("repo: " + theme.sanitize_text(str(target)))
-        self._show_status("ready")
+        state, error = self._config_state()
+        self.state = state
+        self._show_status(state)
+        if error is not None:
+            self._show_error(error)
 
     def _show_help(self) -> None:
         self._out_panel("COMMANDS", [
@@ -169,7 +196,11 @@ class ChatSession:
         self.level = spec.name
         self._show_banner(animate=True)
         self._out("level: " + self.level)
-        self._show_status("ready")
+        state, error = self._config_state()
+        self.state = state
+        self._show_status(state)
+        if error is not None:
+            self._show_error(error)
 
     def _command(self, line: str) -> bool:
         name, _, value = line.partition(" ")
@@ -197,6 +228,16 @@ class ChatSession:
         if self.repo is None:
             self._out("naroth: no target repository. Use /repo <path> first.")
             return
+        state, error = self._config_state()
+        if error is not None:
+            if self.state != state:
+                self.state = state
+                self._show_status(state)
+            self._show_error(error)
+            return
+        if self.state != "ready":
+            self.state = "ready"
+            self._show_status("ready")
         label = f"running task at level {self.level} in {self.repo}"
         color = self._color()
         kwargs = dict(
@@ -221,15 +262,8 @@ class ChatSession:
             self._out("")
             self._out("naroth: task interrupted; chat is still open.")
             return
-        except (CliError, ValueError, RuntimeError, OSError) as exc:
-            message = str(exc)
-            if ".naroth.json must be a regular file" in message:
-                message = (
-                    "this repo has no usable .naroth.json. "
-                    "Use /repo <path> to choose another repository, or add a valid .naroth.json "
-                    "with a test command."
-                )
-            self._out("naroth: error: " + theme.sanitize_text(message))
+        except (CliError, ValueError, RuntimeError, OSError, TypeError) as exc:
+            self._show_error(str(exc))
             return
         if not isinstance(report, dict):
             self._out("naroth: error: task returned no report")
@@ -240,7 +274,6 @@ class ChatSession:
             force_color=self.color,
             plain=self.plain,
         )
-        self._show_status(str(report.get("status", "done")))
 
     def run(self) -> int:
         try:

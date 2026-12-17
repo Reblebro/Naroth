@@ -14,6 +14,43 @@ MAX_EDITS = 32
 MAX_GOAL_CHARS = 4000
 MAX_TEST_ARGS = 64
 _DOCKER_IMAGE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}\Z")
+DEFAULT_CONFIG_TEST = [
+    "env", "PYTHONPATH=naroth", "python3", "-B", "-m", "unittest",
+    "discover", "-s", "naroth/tests", "-p", "test_naroth_cli.py", "-q",
+]
+CONFIG_TEST_JSON = json.dumps(DEFAULT_CONFIG_TEST, separators=(",", ":"))
+DEFAULT_CONFIG_JSON = '{"test":' + CONFIG_TEST_JSON + "}"
+SETUP_COMMAND = (
+    "if [ ! -e .naroth.json ] && [ ! -L .naroth.json ]; then "
+    f"printf '%s\\n' '{DEFAULT_CONFIG_JSON}' > .naroth.json; fi"
+)
+
+
+def _missing_config_message(path: Path) -> str:
+    return (
+        f"this repo has no usable {CONFIG_NAME}: repo root config is missing at {path}. "
+        f"Create {CONFIG_NAME} at the repo root without overwriting an existing file. "
+        f"Do not overwrite an existing {CONFIG_NAME}. From the repo root, run: {SETUP_COMMAND} "
+        f"The config test list is {CONFIG_TEST_JSON}. "
+        "Or use /repo <path> in chat to choose another repository, or add a valid "
+        f"{CONFIG_NAME} with a test command, then retry."
+    )
+
+
+def _wrong_type_config_message(path: Path, detail: str) -> str:
+    return (
+        f"repo root {CONFIG_NAME} must be a regular file (found {detail}): {path}. "
+        f"Replace it with one regular {CONFIG_NAME} JSON file; do not use a directory or symlink. "
+        "Use /repo <path> in chat to choose another repository."
+    )
+
+
+def _empty_config_message(path: Path) -> str:
+    return (
+        f"repo root {CONFIG_NAME} is empty: {path}. "
+        f"Add a JSON object with a test argv list, for example {DEFAULT_CONFIG_JSON}. "
+        f"Fix or replace the file explicitly; Naroth never overwrites an existing {CONFIG_NAME}."
+    )
 
 
 class CliError(Exception):
@@ -51,14 +88,26 @@ def load_config(repo: Path) -> dict:
     this CLI.
     """
     path = Path(repo) / CONFIG_NAME
-    if path.is_symlink() or not path.is_file():
-        raise CliError(
-            f"this repo has no usable {CONFIG_NAME}: {path}. "
-            f"Use /repo <path> to choose another repository, or add a valid {CONFIG_NAME} "
-            "with a test command."
-        )
-    raw, text = _read_regular(path, MAX_CONFIG_BYTES, CONFIG_NAME)
-    data = _parse_json(text, CONFIG_NAME)
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        if path.is_symlink():
+            detail = "symlink"
+        elif path.is_dir():
+            detail = "directory"
+        else:
+            detail = "non-regular file"
+        raise CliError(_wrong_type_config_message(path, detail))
+    if not path.exists():
+        raise CliError(_missing_config_message(path))
+    try:
+        raw, text = _read_regular(path, MAX_CONFIG_BYTES, CONFIG_NAME)
+    except OSError as exc:
+        raise CliError(f"repo root {CONFIG_NAME} cannot be read: {path}: {exc}") from exc
+    if not raw.strip():
+        raise CliError(_empty_config_message(path))
+    try:
+        data = _parse_json(text, CONFIG_NAME)
+    except CliError as exc:
+        raise CliError(f"repo root {exc}: {path}") from exc
     if type(data) is not dict:
         raise CliError(f"{CONFIG_NAME} must contain one JSON object")
     extra = set(data) - {"test", "docker_image"}
