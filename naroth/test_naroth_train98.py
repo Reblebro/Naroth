@@ -15,4 +15,13 @@ class PermutationTests(unittest.TestCase):
         loss.backward()
         self.assertTrue(torch.isfinite(loss))
         self.assertTrue(any(p.grad is not None and p.grad.abs().sum()>0 for p in m.parameters()))
+    def test_dev_counts_paired_consistency(self):
+        rows=prev.items(24,98116,True)
+        torch.manual_seed(5)
+        model=native.Seth(context=64,dim=16,heads=2,layers=1)
+        result=n.dev(model,rows,64)
+        self.assertEqual(result['total'],24)
+        self.assertEqual(len(result['domains']),6)
+        self.assertEqual(sum(result['domains']),result['correct_both'])
+        self.assertTrue(0<=result['consistent']<=24)
 if __name__=="__main__":unittest.main()

@@ -29,4 +29,22 @@ class GroundedTests(unittest.TestCase):
         def r(s,u):
             return {"groups":{k:dict(correct=u if k=="missing" else s,wrong=0) for k in KINDS}}
         self.assertGreater(rank(r(1,0)),rank(r(0,99)))
+    def test_generate_and_evaluate_small_model(self):
+        tok=Tokenizer();m=CopyBrain(len(tok.bytes),32)
+        prompts=["What is red?","red"]
+        outputs=generate(m,tok,prompts,limit=4)
+        self.assertEqual(len(outputs),2)
+        self.assertTrue(all(isinstance(x,str) for x in outputs))
+        rows=[("What is red?","red","single"),("What is blue?","blue","missing")]
+        report=evaluate(m,tok,rows)
+        self.assertEqual(report['total'],2)
+        self.assertEqual(set(report['groups']),set(KINDS))
+        self.assertEqual(sum(g['total'] for g in report['groups'].values()),2)
+        self.assertEqual(report['correct'],sum(g['correct'] for g in report['groups'].values()))
+        self.assertEqual(len(report['details']),2)
+        self.assertEqual([d['answer'] for d in report['details']],generate(m,tok,[p for p,a,k in rows]))
+        for detail in report['details']:
+            self.assertIn(detail['kind'],KINDS)
+            self.assertEqual(detail['exact'],detail['answer']==detail['expected'])
+            self.assertEqual(report['groups'][detail['kind']]['total'],1)
 if __name__=="__main__":unittest.main()

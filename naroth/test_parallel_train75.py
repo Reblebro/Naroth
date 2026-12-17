@@ -1,6 +1,6 @@
 import random,unittest
-from parallel_train75 import problem,split,batch_reasoning
-import native
+from parallel_train75 import problem,split,batch_reasoning,evaluate,ranking,passes,HELD_OUT,SMOKE
+import torch,native
 class Training(unittest.TestCase):
     def test_splits(self):
         a,b=split()
@@ -30,4 +30,24 @@ class Training(unittest.TestCase):
                     else:v*=n
                     trace.append(v)
                 self.assertEqual(a," "+", ".join(map(str,trace))+".")
+    def test_evaluate_ranking_and_passes_with_small_model(self):
+        torch.set_num_threads(1);torch.manual_seed(5)
+        m=native.Seth(context=192,dim=16,heads=2,layers=1)
+        dev,_=split()
+        result=evaluate(m,dev[:1])
+        self.assertEqual(result['total'],1)
+        self.assertEqual(sum(v['total'] for v in result['levels'].values()),1)
+        self.assertEqual(len(result['examples']),1)
+        self.assertEqual(len(result['chat_details']),len(HELD_OUT))
+        self.assertEqual(len(result['smoke_details']),len(SMOKE))
+        self.assertEqual(result['code'],sum(x['behavior'] for x in result['code_details']))
+        self.assertEqual(result['syntax'],sum(x['syntax'] for x in result['code_details']))
+        self.assertEqual(result['chat'],sum(x['pass'] for x in result['chat_details']))
+        self.assertEqual(result['smoke'],sum(x['pass'] for x in result['smoke_details']))
+        base=result
+        self.assertEqual(ranking(result,base),(True,result['trace'],result['levels']['3']['correct'],result['chat'],result['smoke'],result['code']))
+        good=dict(result,trace=base['trace']+1,code=base['code'],syntax=8,chat=8,smoke=4,
+                  levels={'1':{'correct':38},'2':{'correct':24},'3':{'correct':19}})
+        self.assertTrue(passes(good,base))
+        self.assertFalse(passes(dict(good,trace=base['trace']),base))
 if __name__=="__main__":unittest.main()

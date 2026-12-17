@@ -1,6 +1,15 @@
 import copy
+import io
+import json
+import sys
+import tempfile
 import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
 import cognition_eval97 as c
+
+ROOT = Path(__file__).resolve().parent
 
 
 class CognitionEvalTests(unittest.TestCase):
@@ -49,6 +58,40 @@ class CognitionEvalTests(unittest.TestCase):
         self.assertLessEqual(interval[0], interval[1])
         with self.assertRaisesRegex(ValueError, 'unmatched benchmark'):
             c.compare(a, dict(b, benchmark='other'))
+
+    def test_evaluate_real_seed_on_frozen_battery(self):
+        model = ROOT / 'seed/best.pt'
+        report = c.evaluate(model)
+        self.assertEqual(report['benchmark'], 'seth-broad-mc-v1')
+        self.assertEqual(report['total'], 240)
+        self.assertEqual(len(report['rows']), 240)
+        self.assertEqual(len(report['groups']), 6)
+        self.assertTrue(all(group['total'] == 40 for group in report['groups'].values()))
+        self.assertEqual(report['correct'], sum(group['correct'] for group in report['groups'].values()))
+        self.assertEqual(report['correct'], sum(row['correct'] for row in report['rows']))
+        self.assertEqual(report['truncated'], sum(row['truncated'] for row in report['rows']))
+        self.assertEqual(report['checkpoint_sha256'], c.sha(model))
+        self.assertEqual(report['dataset_sha256'], c.sha(c.DATA))
+        self.assertEqual(report['evaluator_sha256'], c.sha(Path(c.__file__)))
+        self.assertEqual(report['native_source_sha256'], c.sha(Path(c.native.__file__)))
+        self.assertEqual(report['step'], 10100)
+        self.assertGreater(report['parameters'], 0)
+        self.assertGreaterEqual(report['seconds'], 0)
+
+    def test_main_writes_report_and_prints_summary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / 'evaluation.json'
+            stdout = io.StringIO()
+            argv = ['cognition_eval97.py', '--model', str(ROOT / 'seed/best.pt'), '--out', str(out)]
+            with patch.object(sys, 'argv', argv), redirect_stdout(stdout):
+                c.main()
+            self.assertTrue(out.is_file())
+            report = json.loads(out.read_text())
+            self.assertEqual(report['benchmark'], 'seth-broad-mc-v1')
+            self.assertEqual(report['total'], 240)
+            self.assertEqual(len(report['rows']), 240)
+            self.assertEqual(report['checkpoint_sha256'], c.sha(ROOT / 'seed/best.pt'))
+            self.assertIn('COGNITION', stdout.getvalue())
 
 
 if __name__ == '__main__':
