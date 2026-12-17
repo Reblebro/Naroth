@@ -76,6 +76,10 @@ class ImportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"dirty or stale"):i.exact(repo,a)
     def test_actual_packet(self):
         a,_=i.packet(self.art,DIGEST);i.evidence(self.art/"evolve97",a);self.assertEqual(len(a["chain"]),4)
+    def test_chain_path_uses_flat_repo_contract(self):
+        expected=d.repo_path(SOURCE,"hardware.py") if hasattr(d,"repo_path") else "hardware.py"
+        self.assertEqual(i.chain_path(SOURCE,"hardware.py"),expected)
+        self.assertTrue(expected.endswith("hardware.py"))
 if __name__=="__main__":
     q=argparse.ArgumentParser();q.add_argument("--artifact",type=Path,required=True);q.add_argument("--source",type=Path,required=True);q.add_argument("--digest",required=True)
     a=q.parse_args();ART=a.artifact;SOURCE=a.source;DIGEST=a.digest

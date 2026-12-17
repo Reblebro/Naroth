@@ -1,4 +1,4 @@
-import json,os,subprocess,sys,tempfile,unittest
+import json,os,signal,subprocess,sys,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 import selfdev_supervisor97 as s
@@ -80,4 +80,12 @@ class SupervisorTests(unittest.TestCase):
     def test_state_symlink(self):
         (self.state/"link").symlink_to(self.conf)
         with self.assertRaises(ValueError):s.usage(self.state)
+    def test_main_disabled_config_returns_zero(self):
+        self.a["enabled"]=False;self.write()
+        old={sig:signal.getsignal(sig) for sig in (signal.SIGTERM,signal.SIGINT)}
+        try:
+            with patch.object(sys,"argv",["selfdev_supervisor97.py","--config",str(self.conf)]):
+                self.assertEqual(s.main(),0)
+        finally:
+            for sig,handler in old.items():signal.signal(sig,handler)
 if __name__=="__main__":unittest.main()
