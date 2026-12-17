@@ -68,4 +68,34 @@ class MultiplicityTests(unittest.TestCase):
         grads=[p.grad for p in net.parameters() if p.grad is not None]
         self.assertTrue(grads)
         self.assertTrue(all(torch.isfinite(g).all() for g in grads))
+    def test_worker_main_runs_one_real_step_in_temp(self):
+        torch.set_num_threads(2)
+        with tempfile.TemporaryDirectory() as tmp:
+            temp=Path(tmp);torch.manual_seed(123)
+            parent=native.Seth(**m.PARENT_CONFIG);parent.eval()
+            parent_path=temp/'parent.pt';native.save(dict(config=parent.config,model=parent.state_dict(),step=13050),parent_path)
+            parent_hash=m.digest(parent_path)
+            plan=json.loads((m.ROOT/'multiplicity/plan.json').read_text());plan['parent_sha256']=parent_hash;plan['steps']=1
+            commit,run='a'*40,'1';now=time.time()
+            with patch.object(m,'plan',lambda: plan):
+                manifest=m.manifest('control',commit,run,now);manifest_path=temp/'manifest.json';m.save(manifest_path,manifest)
+                out=temp/'worker';stdout=io.StringIO()
+                argv=['multiplicity_worker99.py','--parent',str(parent_path),'--manifest',str(manifest_path),'--out',str(out),'--arm','control','--commit',commit,'--run',run]
+                with patch.object(sys,'argv',argv),redirect_stdout(stdout):
+                    w.main()
+                self.assertEqual(sorted(p.name for p in out.iterdir()),['candidate.pt','receipt.json','resume.pt'])
+                receipt=m.load(out/'receipt.json')
+                self.assertEqual(receipt['format'],'naroth-worker-receipt-v1')
+                self.assertEqual(receipt['status'],'complete')
+                self.assertEqual(receipt['updates'],1)
+                self.assertIn(receipt['selected_step'],(0,1))
+                self.assertEqual(receipt['candidate_sha256'],m.digest(out/'candidate.pt'))
+                self.assertEqual(receipt['resume_sha256'],m.digest(out/'resume.pt'))
+                self.assertEqual(receipt['candidate_bytes'],(out/'candidate.pt').stat().st_size)
+                self.assertEqual(receipt['parameters'],m.count(parent))
+                self.assertGreater(receipt['tokens'],0)
+                self.assertLessEqual(receipt['tokens'],receipt['padded_positions'])
+                self.assertEqual(receipt['base']['choice']['total'],240)
+                self.assertEqual(receipt['selected']['free']['total'],48)
+                self.assertIn('WORKER',stdout.getvalue())
 if __name__=="__main__":unittest.main()
