@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 import sys
 
-from . import core, levels, theme
+from . import core, levels, theme, voice
 from .config import CliError
 
 PROMPT_NAME = "OMNIVARETH"
@@ -69,6 +69,21 @@ class ChatSession:
         self.stream.write(str(text) + "\n")
         self.stream.flush()
 
+    def _color(self) -> bool:
+        return theme.color_enabled(self.stream, force_color=self.color, plain=self.plain)
+
+    def _out_panel(self, title: str, lines: list[str]) -> None:
+        safe_lines = [theme.sanitize_text(line) for line in lines]
+        panel = theme.render_panel(title, safe_lines, color=self._color(), level=self.level)
+        self._out("\n".join(panel))
+
+    def _show_status(self, state: str = "ready") -> None:
+        repo_text = str(self.repo) if self.repo is not None else "(none)"
+        self._out(theme.render_status_bar(self.level, repo_text, state, color=self._color()))
+
+    def _show_hint(self) -> None:
+        self._out("hint: type a task, /help for commands, /level to switch voice.")
+
     def _show_banner(self, *, animate: bool = True) -> None:
         theme.emit_banner(
             self.stream,
@@ -96,11 +111,16 @@ class ChatSession:
     def _startup(self) -> None:
         self._show_banner(animate=True)
         repo_text = str(self.repo) if self.repo is not None else "(none; use /repo <path>)"
-        self._out(f"Omnivareth chat | level: {self.level} | repo: {repo_text}")
-        self._out("Type /help for commands, or enter a task. Ctrl+D or /exit leaves.")
+        self._out_panel("OMNIVARETH CHAT", [
+            f"Omnivareth chat | level: {self.level} | repo: {repo_text}",
+            "state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves.",
+            "hint: type a task, /help for commands, /level to switch voice.",
+        ])
+        self._show_status("ready")
 
     def _show_repo(self) -> None:
-        self._out("repo: " + (str(self.repo) if self.repo is not None else "(none)"))
+        repo_text = str(self.repo) if self.repo is not None else "(none)"
+        self._out("repo: " + theme.sanitize_text(repo_text))
 
     def _set_repo(self, value: str) -> None:
         raw = value.strip()
@@ -112,19 +132,23 @@ class ChatSession:
         try:
             target = core.resolve_repo(Path(raw))
         except CliError as exc:
-            self._out("naroth: invalid repo: " + str(exc))
+            self._out("naroth: invalid repo: " + theme.sanitize_text(str(exc)))
             return
         self.repo = target
-        self._out("repo: " + str(target))
+        self._out("repo: " + theme.sanitize_text(str(target)))
+        self._show_status("ready")
 
     def _show_help(self) -> None:
-        self._out("Commands:")
-        self._out("  /repo [PATH]   show or change the target Git repository")
-        self._out("  /level [NAME]  show or change the level: " + ", ".join(levels.LEVEL_NAMES))
-        self._out("  /help          show this help")
-        self._out("  /exit          leave the chat (Ctrl+D also leaves)")
-        self._out("Enter a task line to run the native Naroth CLI task flow.")
-        self._out("Full access, root, apply-patch, and allow-tests are off unless set at startup.")
+        self._out_panel("COMMANDS", [
+            "Commands:",
+            "  /repo [PATH]   show or change the target Git repository",
+            "  /level [NAME]  show or change the level: " + ", ".join(levels.LEVEL_NAMES),
+            "  /help          show this help",
+            "  /              show this command menu",
+            "  /exit          leave the chat (Ctrl+D also leaves)",
+            "Enter a task line to run the native Naroth CLI task flow.",
+            "Full access, root, apply-patch, and allow-tests are off unless set at startup.",
+        ])
 
     def _set_level(self, value: str) -> None:
         if not value:
@@ -134,12 +158,13 @@ class ChatSession:
             spec = levels.get_level(value)
         except CliError:
             self._out(
-                "invalid level: " + value + ". Use one of: " + ", ".join(levels.LEVEL_NAMES)
+                "invalid level: " + theme.sanitize_text(value) + ". Use one of: " + ", ".join(levels.LEVEL_NAMES)
             )
             return
         self.level = spec.name
         self._show_banner(animate=True)
         self._out("level: " + self.level)
+        self._show_status("ready")
 
     def _command(self, line: str) -> bool:
         name, _, value = line.partition(" ")
@@ -148,7 +173,7 @@ class ChatSession:
         if name in ("/exit", "/quit"):
             self._out("naroth: goodbye.")
             return True
-        if name == "/help":
+        if name == "/help" or name == "/":
             self._show_help()
             return False
         if name == "/repo":
@@ -160,27 +185,33 @@ class ChatSession:
         if name == "/level":
             self._set_level(value)
             return False
-        self._out("unknown command: " + name + ". Use /help.")
+        self._out("unknown command: " + theme.sanitize_text(name) + ". Use /help.")
         return False
 
     def _run_task(self, goal: str) -> None:
         if self.repo is None:
             self._out("naroth: no target repository. Use /repo <path> first.")
             return
-        self._out(f"naroth: running task at level {self.level} in {self.repo}")
+        label = f"running task at level {self.level} in {self.repo}"
+        color = self._color()
+        kwargs = dict(
+            task=goal,
+            allow_tests=self.allow_tests,
+            test_timeout=self.test_timeout,
+            rounds=self.rounds,
+            level=self.level,
+            full_access=self.full_access,
+            root=self.root,
+            apply_patch=self.apply_patch,
+            emit=self.emit,
+        )
         try:
-            report = self.run_task_fn(
-                self.repo,
-                task=goal,
-                allow_tests=self.allow_tests,
-                test_timeout=self.test_timeout,
-                rounds=self.rounds,
-                level=self.level,
-                full_access=self.full_access,
-                root=self.root,
-                apply_patch=self.apply_patch,
-                emit=self.emit,
-            )
+            if theme.spinner_enabled(self.stream, color=color, plain=self.plain):
+                with theme.Spinner(self.stream, label, color=True):
+                    report = self.run_task_fn(self.repo, **kwargs)
+            else:
+                self._out("naroth: " + theme.sanitize_text(label))
+                report = self.run_task_fn(self.repo, **kwargs)
         except KeyboardInterrupt:
             self._out("")
             self._out("naroth: task interrupted; chat is still open.")
@@ -197,6 +228,7 @@ class ChatSession:
             force_color=self.color,
             plain=self.plain,
         )
+        self._show_status(str(report.get("status", "done")))
 
     def run(self) -> int:
         try:
@@ -216,11 +248,16 @@ class ChatSession:
                     continue
                 text = str(raw).strip()
                 if not text:
+                    self._show_hint()
                     continue
                 if text.startswith("/"):
                     if self._command(text):
                         return 0
                 else:
+                    reply = voice.reply(text, self.level)
+                    if reply is not None:
+                        self._out_panel(f"NAROTH // {self.level}", [reply])
+                        continue
                     self._run_task(text)
         except KeyboardInterrupt:
             self._out("")
