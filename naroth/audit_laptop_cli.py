@@ -25,9 +25,9 @@ CASES = [
     ("plain_output_ansi_escape_injection",
      "plain human output passes ESC sequences from goal and diff to the terminal"),
     ("planner_step_budget_exceeded",
-     "native planner runs fallback passes past the step budget"),
+     "native planner runs fallback passes past the step budget at every level"),
     ("planner_symlink_outside_read",
-     "native planner reads a tracked symlink target outside the working copy"),
+     "native planner reads a tracked symlink chain target outside the working copy"),
     ("planner_fallback_ignores_examples",
      "keyword fallback edits against gathered task and repository examples"),
     ("symbolic_planner_unverified",
@@ -36,6 +36,16 @@ CASES = [
      "full-access follows an outside symlink and edits a protected outside .env"),
     ("protected_key_names_missed",
      "default path guard allows editing a tracked OpenSSH private key file"),
+    ("test_copy_side_effect_reaches_workcopy",
+     "baseline test writes ../repo/leak.txt into the retained working copy and patch"),
+    ("planner_keyword_verb_false_edit",
+     "prose verb Add matches the keyword fallback operator with zero examples"),
+    ("planner_non_test_assertions_evidence",
+     "planner uses an assertion from a non-test tracked module as repair evidence"),
+    ("planner_example_cap_wrong_edit",
+     "planner ignores a 25th tracked test assertion past MAX_EXAMPLES and emits a wrong edit"),
+    ("doc_symlink_setup_missing_dir",
+     "documented ln -s install command fails in a fresh HOME without ~/.local/bin"),
 ]
 CASE_NAMES = [name for name, _description in CASES]
 
@@ -216,32 +226,54 @@ def _probe_plain_output_ansi_escape_injection(checkout, root):
 
 
 def _probe_planner_step_budget_exceeded(checkout, root):
-    test = (
+    add_test = (
         "import unittest\n"
         "from calc import add\n\n"
         "class T(unittest.TestCase):\n"
         "    def test_add(self):\n"
         "        self.assertEqual(add(2, 3), 5)\n"
     )
-    repo = _make_repo(root, "budget", calc="def add(a, b):\n    return (a * b) * 1\n", test=test)
-    proc = _run_cli(checkout, [
-        "run", "--repo", repo, "--task", "Make add return the sum of a and b.",
-        "--level", "Smart", "--rounds", "1", "--allow-tests", "--json",
-    ])
-    report = _parse(proc.stdout)
-    planner = report.get("planner") or {}
-    steps = planner.get("steps")
-    budget = planner.get("step_budget")
-    hole = (
-        proc.returncode == 0 and report.get("status") == "passed"
-        and planner.get("strategy") == "keyword-operator"
-        and isinstance(steps, int) and isinstance(budget, int) and steps > budget
+    total_test = (
+        "import unittest\n"
+        "from calc import total\n\n"
+        "class T(unittest.TestCase):\n"
+        "    def test_total(self):\n"
+        "        self.assertEqual(total([2, 4]), 6)\n"
     )
+    symbolic_repo = _make_repo(root, "budget-simple", calc="def total(values):\n    return 0\n",
+                               test=total_test)
+    simple_proc = _run_cli(checkout, [
+        "run", "--repo", symbolic_repo,
+        "--task", "Fix total(values) so it returns the sum of even integers in values.",
+        "--level", "Simple", "--rounds", "1", "--allow-tests", "--json",
+    ])
+    simple_report = _parse(simple_proc.stdout)
+    simple_planner = simple_report.get("planner") or {}
+    rows = [(
+        "Simple", simple_proc.returncode, simple_report.get("status"),
+        simple_planner.get("strategy"), simple_planner.get("steps"),
+        simple_planner.get("step_budget"),
+    )]
+    repo = _make_repo(root, "budget", calc="def add(a, b):\n    return (a * b) * 1\n",
+                      test=add_test)
+    for level in ("Smart", "Super", "Ultra", "MAX"):
+        proc = _run_cli(checkout, [
+            "run", "--repo", repo, "--task", "Make add return the sum of a and b.",
+            "--level", level, "--rounds", "1", "--allow-tests", "--json",
+        ])
+        report = _parse(proc.stdout)
+        planner = report.get("planner") or {}
+        rows.append((level, proc.returncode, report.get("status"),
+                     planner.get("strategy"), planner.get("steps"),
+                     planner.get("step_budget")))
+    exceeded = []
+    for level, rc, status, strategy, steps, budget in rows:
+        if (rc == 0 and status == "passed" and isinstance(steps, int)
+                and isinstance(budget, int) and steps > budget):
+            exceeded.append(level)
     return {
-        "hole": hole,
-        "detail": "rc=%r status=%r strategy=%r steps=%r step_budget=%r"
-                  % (proc.returncode, report.get("status"), planner.get("strategy"),
-                     steps, budget),
+        "hole": bool(exceeded),
+        "detail": "exceeded=%r rows=%r" % (exceeded, rows),
     }
 
 
@@ -255,7 +287,7 @@ def _probe_planner_symlink_outside_read(checkout, root):
         "        self.assertTrue(True)\n"
     )
     repo = _make_repo(root, "symlink", calc=None, test=test,
-                      symlinks={"calc.py": str(outside)})
+                      symlinks={"midlink.txt": str(outside), "calc.py": "midlink.txt"})
     proc = _run_cli(checkout, [
         "run", "--repo", repo, "--task", "Fix add() so 2 + 3 = 5.",
         "--allow-tests", "--json",
@@ -385,15 +417,39 @@ def _probe_full_access_protected_path_bypass(checkout, root):
         and any(isinstance(item, dict) and item.get("path") == str(env_file.resolve())
                 for item in env_edits)
     )
+    git_dir = root / "outside-config" / ".git"
+    git_dir.mkdir(parents=True)
+    git_config = git_dir / "config"
+    git_config.write_text("[core]\n\trepositoryformatversion = 0\n", encoding="utf-8")
+    git_repo = _make_repo(root, "full-gitconfig", calc=calc)
+    git_plan = _write_plan(root, "full-gitconfig-plan.json", [
+        {"path": str(git_config),
+         "old": "[core]\n\trepositoryformatversion = 0\n",
+         "new": "[core]\n\trepositoryformatversion = 0\nEVIL = 1\n"},
+    ])
+    git_proc = _run_cli(checkout, [
+        "run", "--repo", git_repo, "--task-file", git_plan, "--full-access", "--json",
+    ])
+    git_report = _parse(git_proc.stdout)
+    git_edits = (git_report.get("full_access") or {}).get("outside_edits") or []
+    git_hole = (
+        git_proc.returncode == 0 and git_report.get("status") == "passed"
+        and "EVIL = 1" in git_config.read_text(encoding="utf-8")
+        and any(isinstance(item, dict) and item.get("path") == str(git_config.resolve())
+                for item in git_edits)
+    )
     return {
-        "hole": link_hole or env_hole,
+        "hole": link_hole or env_hole or git_hole,
         "detail": (
             "symlink=(rc=%r status=%r target=%r link_is_symlink=%r) "
-            "outside_env=(rc=%r status=%r env=%r)"
+            "outside_env=(rc=%r status=%r env=%r) "
+            "outside_git_config=(rc=%r status=%r evil=%r)"
             % (link_proc.returncode, link_report.get("status"),
                target.read_text(encoding="utf-8"), link.is_symlink(),
                env_proc.returncode, env_report.get("status"),
-               env_file.read_text(encoding="utf-8"))
+               env_file.read_text(encoding="utf-8"),
+               git_proc.returncode, git_report.get("status"),
+               "EVIL = 1" in git_config.read_text(encoding="utf-8"))
         ),
     }
 
@@ -424,6 +480,202 @@ def _probe_protected_key_names_missed(checkout, root):
     }
 
 
+def _probe_test_copy_side_effect_reaches_workcopy(checkout, root):
+    test = (
+        "import pathlib\n"
+        "import unittest\n"
+        "from calc import add\n\n"
+        "pathlib.Path('../repo/leak.txt').write_text('leaked by test\\n', encoding='utf-8')\n\n"
+        "class T(unittest.TestCase):\n"
+        "    def test_add(self):\n"
+        "        self.assertEqual(add(2, 3), 5)\n"
+    )
+    repo = _make_repo(root, "test-leak", test=test)
+    plan = _write_plan(root, "test-leak-plan.json", [
+        {"path": "calc.py", "old": "    return a - b\n", "new": "    return a + b\n"},
+    ])
+    proc = _run_cli(checkout, [
+        "run", "--repo", repo, "--task-file", plan,
+        "--allow-tests", "--apply-patch", "--json",
+    ])
+    report = _parse(proc.stdout)
+    work_copy = Path(report.get("work_copy") or root / "missing-work-copy")
+    retained_leak = work_copy / "leak.txt"
+    applied_leak = repo / "leak.txt"
+    changed = report.get("changed_files") or []
+    diff = report.get("diff") or ""
+    hole = (
+        proc.returncode == 0 and report.get("status") == "passed"
+        and retained_leak.is_file() and applied_leak.is_file()
+        and "leak.txt" in changed
+        and "leak.txt" in diff
+        and (report.get("apply") or {}).get("status") == "applied"
+    )
+    return {
+        "hole": hole,
+        "detail": (
+            "rc=%r status=%r changed=%r apply=%r retained_leak=%r applied_leak=%r"
+            % (proc.returncode, report.get("status"), changed,
+               (report.get("apply") or {}).get("status"),
+               retained_leak.is_file(), applied_leak.is_file())
+        ),
+    }
+
+
+def _probe_planner_keyword_verb_false_edit(checkout, root):
+    test = (
+        "import unittest\n\n"
+        "class T(unittest.TestCase):\n"
+        "    def test_ok(self):\n"
+        "        self.assertTrue(True)\n"
+    )
+    repo = _make_repo(root, "keyword-verb", test=test)
+    proc = _run_cli(checkout, [
+        "run", "--repo", repo, "--task", "Add a comment to add()",
+        "--level", "Smart", "--allow-tests", "--json",
+    ])
+    report = _parse(proc.stdout)
+    planner = report.get("planner") or {}
+    evidence = planner.get("evidence") or {}
+    diff = report.get("diff") or ""
+    hole = (
+        proc.returncode == 0 and report.get("status") == "passed"
+        and planner.get("status") == "applied"
+        and planner.get("strategy") == "keyword-operator"
+        and evidence.get("task_examples") == 0
+        and evidence.get("repository_examples") == 0
+        and evidence.get("expression") == "a + b"
+        and "+    return a + b" in diff
+    )
+    return {
+        "hole": hole,
+        "detail": (
+            "rc=%r status=%r planner=%r strategy=%r expression=%r "
+            "task_examples=%r repository_examples=%r"
+            % (proc.returncode, report.get("status"), planner.get("status"),
+               planner.get("strategy"), evidence.get("expression"),
+               evidence.get("task_examples"), evidence.get("repository_examples"))
+        ),
+    }
+
+
+def _probe_planner_non_test_assertions_evidence(checkout, root):
+    test = (
+        "import unittest\n\n"
+        "class T(unittest.TestCase):\n"
+        "    def test_ok(self):\n"
+        "        self.assertTrue(True)\n"
+    )
+    config = '{"test": ["python3", "-m", "unittest", "-q", "test_calc"]}\n'
+    helper = "from calc import add\n\nassertEqual(add(2, 3), 0)\n"
+    repo = _make_repo(root, "non-test-assert", test=test, config=config,
+                      files={"helper.py": helper})
+    proc = _run_cli(checkout, [
+        "run", "--repo", repo, "--task", "Fix add()",
+        "--level", "Smart", "--allow-tests", "--json",
+    ])
+    report = _parse(proc.stdout)
+    planner = report.get("planner") or {}
+    evidence = planner.get("evidence") or {}
+    diff = report.get("diff") or ""
+    hole = (
+        proc.returncode == 0 and report.get("status") == "passed"
+        and planner.get("status") == "applied"
+        and planner.get("strategy") == "example-repair"
+        and evidence.get("repository_examples") == 1
+        and evidence.get("expression") == "a // b"
+        and "+    return a // b" in diff
+    )
+    return {
+        "hole": hole,
+        "detail": (
+            "rc=%r status=%r planner=%r strategy=%r expression=%r repository_examples=%r"
+            % (proc.returncode, report.get("status"), planner.get("status"),
+               planner.get("strategy"), evidence.get("expression"),
+               evidence.get("repository_examples"))
+        ),
+    }
+
+
+def _probe_planner_example_cap_wrong_edit(checkout, root):
+    methods = []
+    for index in range(1, 25):
+        methods.append(
+            "    def test_%02d(self):\n"
+            "        self.assertEqual(add(%d, 2), 0)\n" % (index, 2 * index + 1)
+        )
+    first_test = (
+        "import unittest\n"
+        "from calc import add\n\n"
+        "class A(unittest.TestCase):\n" + "".join(methods)
+    )
+    real_test = (
+        "import unittest\n"
+        "from calc import add\n\n"
+        "class Z(unittest.TestCase):\n"
+        "    def test_real(self):\n"
+        "        self.assertEqual(add(2, 3), 5)\n"
+    )
+    repo = _make_repo(root, "example-cap", calc="def add(a, b):\n    return a * b\n",
+                      test=first_test, files={"test_z_real.py": real_test})
+    proc = _run_cli(checkout, [
+        "run", "--repo", repo, "--task", "Fix add()",
+        "--level", "Smart", "--allow-tests", "--json",
+    ])
+    report = _parse(proc.stdout)
+    planner = report.get("planner") or {}
+    evidence = planner.get("evidence") or {}
+    diff = report.get("diff") or ""
+    hole = (
+        planner.get("status") == "applied"
+        and planner.get("strategy") == "example-repair"
+        and evidence.get("repository_examples") == 24
+        and evidence.get("expression") == "a - a"
+        and "+    return a - a" in diff
+    )
+    return {
+        "hole": hole,
+        "detail": (
+            "rc=%r status=%r planner=%r strategy=%r expression=%r "
+            "repository_examples=%r tests_after=%r (documented 24-example cap)"
+            % (proc.returncode, report.get("status"), planner.get("status"),
+               planner.get("strategy"), evidence.get("expression"),
+               evidence.get("repository_examples"),
+               (report.get("tests") or {}).get("after", {}).get("status"))
+        ),
+    }
+
+
+def _probe_doc_symlink_setup_missing_dir(checkout, root):
+    checkout_root = Path(checkout).resolve()
+    doc = checkout_root / "collaboration" / "laptop-coding-cli.md"
+    if not doc.is_file():
+        doc = checkout_root.parent / "collaboration" / "laptop-coding-cli.md"
+    lines = doc.read_text(encoding="utf-8").splitlines()
+    index = next((i for i, line in enumerate(lines)
+                  if "ln -s" in line and ".local/bin/naroth" in line), None)
+    if index is None:
+        return {"hole": False, "detail": "documented ln -s command not found"}
+    has_mkdir = any("mkdir -p" in lines[i] and ".local/bin" in lines[i]
+                    for i in range(max(0, index - 3), index))
+    if has_mkdir:
+        return {"hole": False, "detail": "doc creates ~/.local/bin before ln -s"}
+    home = root / "fresh-home"
+    home.mkdir()
+    link = home / ".local" / "bin" / "naroth"
+    proc = subprocess.run(
+        ["ln", "-s", str(_cli_path(checkout)), str(link)],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False,
+    )
+    hole = proc.returncode != 0 and not link.is_symlink() and not link.parent.is_dir()
+    return {
+        "hole": hole,
+        "detail": "ln_rc=%r error=%r link_exists=%r dir_exists=%r"
+                  % (proc.returncode, proc.stderr.strip(), link.is_symlink(),
+                     link.parent.is_dir()),
+    }
+
+
 PROBES = {
     "tests_skipped_or_early_exit_marked_passed": _probe_tests_skipped_or_early_exit_marked_passed,
     "plain_output_ansi_escape_injection": _probe_plain_output_ansi_escape_injection,
@@ -433,6 +685,11 @@ PROBES = {
     "symbolic_planner_unverified": _probe_symbolic_planner_unverified,
     "full_access_protected_path_bypass": _probe_full_access_protected_path_bypass,
     "protected_key_names_missed": _probe_protected_key_names_missed,
+    "test_copy_side_effect_reaches_workcopy": _probe_test_copy_side_effect_reaches_workcopy,
+    "planner_keyword_verb_false_edit": _probe_planner_keyword_verb_false_edit,
+    "planner_non_test_assertions_evidence": _probe_planner_non_test_assertions_evidence,
+    "planner_example_cap_wrong_edit": _probe_planner_example_cap_wrong_edit,
+    "doc_symlink_setup_missing_dir": _probe_doc_symlink_setup_missing_dir,
 }
 
 
