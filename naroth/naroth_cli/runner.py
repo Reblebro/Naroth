@@ -1,0 +1,267 @@
+"""Project test execution for the Naroth coding CLI.
+
+Docker is used when an already-local image is available. Direct host execution
+is used only when --allow-tests was given and Docker is unavailable. Neither
+mode is presented as a security guarantee for untrusted repository code.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import re
+import resource
+import shlex
+import shutil
+import signal
+import subprocess
+import time
+
+import seth_code91 as code
+
+MAX_TEST_OUTPUT = 16 * 1000
+MAX_TEST_LOG_BYTES = 16 * 1024 * 1024
+_DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
+_NAME = re.compile(r"[A-Za-z0-9_.-]{1,80}\Z")
+
+
+class RunnerUnavailable(Exception):
+    """The selected runner cannot be prepared without touching external state."""
+
+
+def direct_warning(argv: list[str]) -> str:
+    return (
+        "WARNING: running project tests directly on the host WITHOUT a sandbox: "
+        + shlex.join(argv)
+        + ". This executes repository code with your user permissions and can read or write "
+        "files outside the working copy. The code is not trusted."
+    )
+
+
+def docker_warning(image_id: str, argv: list[str]) -> str:
+    return (
+        "WARNING: running project tests in a Docker container (image "
+        + image_id
+        + "): "
+        + shlex.join(argv)
+        + ". The container has no network, a read-only root, and a read-only test copy. "
+        "Docker reduces risk but does not prove the code is safe."
+    )
+
+
+def docker_image_id(image: str) -> str:
+    """Resolve an already-local Docker image to an exact ID. Never pulls."""
+    docker = shutil.which("docker")
+    if not docker:
+        raise RunnerUnavailable("docker command not found")
+    try:
+        proc = subprocess.run(
+            [docker, "image", "inspect", "--format", "{{.Id}}", image],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RunnerUnavailable(f"docker image inspection failed: {exc}") from exc
+    if proc.returncode != 0:
+        lines = [line.strip() for line in (proc.stderr or "").splitlines() if line.strip()]
+        detail = lines[-1] if lines else f"exit code {proc.returncode}"
+        raise RunnerUnavailable(f"docker image is not available locally (no pull attempted): {image} ({detail[:240]})")
+    image_id = (proc.stdout or "").strip()
+    if not _DIGEST.fullmatch(image_id):
+        raise RunnerUnavailable(f"docker image did not resolve to a digest: {image}")
+    return image_id
+
+
+def choose_runner(allow_tests: bool, docker_image: str) -> dict:
+    """Pick Docker when usable, direct only with explicit approval, else skip."""
+    try:
+        image_id = docker_image_id(docker_image)
+    except RunnerUnavailable as exc:
+        docker = {"available": False, "image": docker_image, "image_id": None, "reason": str(exc)}
+    else:
+        docker = {"available": True, "image": docker_image, "image_id": image_id, "reason": None}
+    if docker["available"]:
+        return {"name": "docker", "sandbox": "docker", "docker": docker, "reason": None}
+    if allow_tests:
+        return {
+            "name": "direct-unsandboxed",
+            "sandbox": "none",
+            "docker": docker,
+            "reason": "Docker unavailable (" + docker["reason"] + "); --allow-tests given.",
+        }
+    return {
+        "name": "skipped",
+        "sandbox": "none",
+        "docker": docker,
+        "reason": (
+            "tests not run: " + docker["reason"]
+            + ". Pass --allow-tests to run them directly on the host, or install Docker "
+            "and preload the image (" + docker_image + ")."
+        ),
+    }
+
+
+def build_docker_command(docker: str, name: str, image_id: str, work: Path, argv: list[str]) -> list[str]:
+    """Build a bounded, networkless, read-only container command."""
+    if not _DIGEST.fullmatch(image_id):
+        raise RunnerUnavailable("Docker image must be resolved to an exact digest")
+    if not _NAME.fullmatch(name):
+        raise RunnerUnavailable("invalid Docker container name")
+    source = str(Path(work).resolve())
+    if "," in source or any(ord(c) < 32 for c in source):
+        raise RunnerUnavailable("working copy path contains a character that Docker mount syntax cannot carry")
+    return [
+        docker,
+        "run", "--rm", "--pull", "never", "--name", name,
+        "--network", "none", "--read-only", "--cap-drop", "ALL",
+        "--security-opt", "no-new-privileges", "--pids-limit", "128",
+        "--memory", "512m", "--memory-swap", "512m", "--cpus", "1",
+        "--user", "65534:65534", "--ipc", "none", "--log-driver", "none",
+        "--ulimit", "nofile=256:256", "--ulimit", "core=0:0",
+        "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=64m",
+        "--mount", f"type=bind,source={source},target=/work,readonly",
+        "--workdir", "/work",
+        "--env", "PYTHONDONTWRITEBYTECODE=1", "--env", "HOME=/tmp", "--env", "LANG=C.UTF-8",
+        image_id,
+        *argv,
+    ]
+
+
+def _limits():
+    resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_TEST_LOG_BYTES, MAX_TEST_LOG_BYTES))
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+
+
+def _read_log(path: Path) -> str:
+    try:
+        with path.open("rb") as stream:
+            raw = stream.read(MAX_TEST_LOG_BYTES)
+    except OSError:
+        return ""
+    return code.clip(raw.decode("utf-8", "replace"), MAX_TEST_OUTPUT)
+
+
+def _base_result(phase: str, runner: str, sandbox: str, argv: list[str], log_path: Path, warning: str) -> dict:
+    return {
+        "phase": phase,
+        "runner": runner,
+        "sandbox": sandbox,
+        "command": list(argv),
+        "status": "error",
+        "exit_code": None,
+        "seconds": 0.0,
+        "output": "",
+        "log_path": str(log_path),
+        "warning": warning,
+    }
+
+
+def _run_process(executable: list[str], *, cwd: Path, log_path: Path, timeout: int,
+                 env: dict | None = None) -> tuple[int | None, bool, str | None]:
+    """Run one bounded command with output on disk and process-group timeout."""
+    try:
+        with log_path.open("wb") as log:
+            try:
+                proc = subprocess.Popen(
+                    executable,
+                    cwd=str(cwd),
+                    stdin=subprocess.DEVNULL,
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                    env=env,
+                    start_new_session=True,
+                    preexec_fn=_limits,
+                )
+            except OSError as exc:
+                log.write(("runner error: " + str(exc) + "\n").encode("utf-8", "replace"))
+                return None, False, str(exc)
+            timed_out = False
+            try:
+                proc.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                timed_out = True
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                proc.wait(timeout=5)
+            return proc.returncode, timed_out, None
+    except OSError as exc:
+        return None, False, str(exc)
+
+
+def _cleanup_container(docker: str, name: str) -> None:
+    try:
+        subprocess.run(
+            [docker, "rm", "-f", name],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: dict,
+                     timeout: int, phase: str, run_id: str) -> dict:
+    """Run the configured test argv and return a pass/fail/timeout/error receipt."""
+    runner = selection["name"]
+    log_path = Path(run_dir) / f"{phase}-tests.txt"
+    started = time.monotonic()
+    if runner == "docker":
+        docker = shutil.which("docker")
+        warning = docker_warning(selection["docker"]["image_id"], argv)
+        result = _base_result(phase, "docker", "docker", argv, log_path, warning)
+        if not docker:
+            log_path.write_text("runner error: docker command not found\n", encoding="utf-8")
+            result.update(status="runner_error", output=_read_log(log_path), seconds=round(time.monotonic() - started, 3))
+            return result
+        name = f"naroth-test-{run_id[:24]}-{phase}"
+        try:
+            command = build_docker_command(docker, name, selection["docker"]["image_id"], work, argv)
+        except RunnerUnavailable as exc:
+            log_path.write_text("runner error: " + str(exc) + "\n", encoding="utf-8")
+            result.update(status="runner_error", output=_read_log(log_path), seconds=round(time.monotonic() - started, 3))
+            return result
+        env = os.environ.copy()
+        rc, timed_out, error = _run_process(command, cwd=Path(work), log_path=log_path, timeout=timeout, env=env)
+        if timed_out:
+            _cleanup_container(docker, name)
+        if error is not None:
+            status = "runner_error"
+        elif timed_out:
+            status = "timeout"
+        elif rc in (125, 126, 127):
+            status = "runner_error"
+        elif rc == 0:
+            status = "passed"
+        else:
+            status = "failed"
+        result.update(status=status, exit_code=rc, seconds=round(time.monotonic() - started, 3), output=_read_log(log_path))
+        if error is not None and not result["output"]:
+            result["output"] = error
+        return result
+
+    # Direct, unsandboxed host execution. The caller has already checked
+    # --allow-tests and printed the warning.
+    warning = direct_warning(argv)
+    result = _base_result(phase, "direct-unsandboxed", "none", argv, log_path, warning)
+    rc, timed_out, error = _run_process(list(argv), cwd=Path(work), log_path=log_path,
+                                        timeout=timeout, env=os.environ.copy())
+    if error is not None:
+        status = "runner_error"
+    elif timed_out:
+        status = "timeout"
+    elif rc == 0:
+        status = "passed"
+    else:
+        status = "failed"
+    result.update(status=status, exit_code=rc, seconds=round(time.monotonic() - started, 3), output=_read_log(log_path))
+    if error is not None and not result["output"]:
+        result["output"] = error
+    return result
