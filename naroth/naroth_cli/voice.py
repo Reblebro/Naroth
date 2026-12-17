@@ -114,11 +114,28 @@ _NON_CODE_CALL_NAMES = frozenset({
     "recipe", "recipes", "joke", "jokes", "speech", "speeches", "article",
     "articles", "report", "reports", "painting", "paintings", "drawing",
     "drawings", "movie", "movies", "film", "films", "chapter", "chapters",
-    "paragraph", "paragraphs",
+    "paragraph", "paragraphs", "limerick", "limericks", "fable", "fables",
+    "caption", "captions",
 })
-_PROSE_CALL_PREFIX = re.compile(
+_ARTICLE_CALL_PREFIX = re.compile(
     r"(?:\b(?:a|an|the|some|my|our|your|his|her|their)\s+)$", re.I
 )
+_CREATIVE_CALL_PREFIX = re.compile(
+    r"^(?:(?:hey|hi|hello|yo|naroth|please|pls|now|ok|okay|bruh|bro|dude)"
+    r"[:,\s]+)*"
+    r"(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?)?"
+    r"(?:please\s+)?"
+    r"(?:write|make|create|use)\s+"
+    r"(?:(?:me|us)\s+)?"
+    r"(?:(?:a|an|the|some|my|our|your|his|her|their)\s+)?"
+    r"(?:[A-Za-z][A-Za-z'-]*\s+){0,2}$",
+    re.I,
+)
+_CODE_LEAD_VERBS = frozenset({
+    "fix", "repair", "patch", "correct", "update", "change", "modify",
+    "edit", "alter", "adjust", "replace", "rename", "refactor",
+    "implement", "add", "remove", "delete", "debug", "simplify", "improve",
+})
 _CODE_SYNTAX = re.compile(
     r"""(?x)
     \b[A-Za-z_][A-Za-z0-9_]*\.(?i:py|pyw|js|jsx|ts|tsx|json|ya?ml|toml|ini|cfg|conf|
@@ -175,22 +192,26 @@ _TEST_TASK = re.compile(
 )
 _TOPIC_ABOUT = re.compile(r"\b(?:about|regarding)\b[^.;?!]*", re.I)
 _TOPIC_WITH = re.compile(r"\bwith\b[^.;?!]*", re.I)
-_CONTEXT_CODE_TERMS = re.compile(
-    r"""(?ix)\b(?:tests?|testing|fails?|failing|failed|broken|breaks?|asserts?
-    |assertion|assertions?|passes|passing|passed)\b"""
+_RETURN_SUBJECT = re.compile(
+    r"^(?:(?:hey|hi|hello|yo|naroth|please|pls|now|ok|okay|bruh|bro|dude)"
+    r"[:,\s]+)*"
+    r"(?:fix|repair|patch|correct|update|change|modify|edit|adjust|replace|"
+    r"rename|refactor|implement|add|make)\s+(?:the\s+)?"
+    r"([A-Za-z_][A-Za-z0-9_]*)\b",
+    re.I,
 )
 _BARE_REPAIR_TASK = re.compile(
     r"^(?:(?:hey|hi|hello|yo|naroth|please|pls|now|ok|okay|bruh|bro|dude)"
     r"[:,\s]+)*"
     r"(?:fix|repair|patch|correct|update|change|modify|edit|adjust|replace|"
     r"rename|refactor)\s+(?:the\s+)?"
-    r"([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\s*"
-    r"(?:\(\s*\))?\s*[.!?]?$",
+    r"([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\b"
+    r"(?:\s*\(\s*\))?(?:\s+.*|[.!?]?)$",
     re.I,
 )
 _NON_CODE_REPAIR_TARGETS = _PROSE_ARG_WORDS | _NON_CODE_CALL_NAMES | frozenset({
-    "me", "us", "you", "it", "this", "that", "them", "him", "her",
-    "these", "those", "everything", "nothing", "something", "anything",
+    "a", "an", "me", "us", "you", "it", "this", "that", "them", "him",
+    "her", "these", "those", "everything", "nothing", "something", "anything",
     "everybody", "nobody", "somebody", "anybody", "kitchen", "house",
     "home", "car", "room", "door", "window", "thing", "stuff", "life",
     "people",
@@ -318,14 +339,29 @@ def _strip_task_prefixes(value: str) -> str:
     return _split_task_prefixes(value)[1]
 
 
+def _has_prose_article_prefix(prefix: str) -> bool:
+    """Return True when an article before a call is not a code repair lead."""
+    match = _ARTICLE_CALL_PREFIX.search(prefix)
+    if match is None:
+        return False
+    before = prefix[:match.start()].strip()
+    if not before:
+        return True
+    last = before.rsplit(None, 1)[-1].strip(".,;:").casefold()
+    return last not in _CODE_LEAD_VERBS
+
+
 def _has_code_call(text: str) -> bool:
     """Return True for a code-shaped call, not a prose parenthetical."""
     for match in _FUNCTION_CALL.finditer(text):
         name = match.group(1).casefold()
         args = match.group(3).strip()
+        prefix = text[:match.start()]
         if name in _NON_CODE_CALL_NAMES:
             continue
-        if _PROSE_CALL_PREFIX.search(text[:match.start()]):
+        if _CREATIVE_CALL_PREFIX.match(prefix) and not _CODE_TERMS.search(prefix):
+            continue
+        if _has_prose_article_prefix(prefix):
             continue
         if not args:
             return True
@@ -336,14 +372,22 @@ def _has_code_call(text: str) -> bool:
     return False
 
 
+def _has_return_signal(text: str) -> bool:
+    """Return True for return-value wording about a code subject."""
+    if not _RETURN_CONTEXT.search(text):
+        return False
+    match = _RETURN_SUBJECT.match(text)
+    return bool(match and match.group(1).casefold() not in _NON_CODE_REPAIR_TARGETS)
+
+
 def _has_coding_signal(text: str) -> bool:
     """Return True when the task clause contains code syntax or software context."""
     focus = _TOPIC_ABOUT.sub(" ", text)
-    if _RETURN_CONTEXT.search(focus):
+    focus = _TOPIC_WITH.sub(" ", focus)
+    if _has_return_signal(focus):
         return True
     if _TEST_TASK.search(focus):
         return True
-    focus = _TOPIC_WITH.sub(" ", focus)
     if _has_code_call(focus) or _CODE_SYNTAX.search(focus):
         return True
     return bool(_CODE_TERMS.search(focus))
@@ -361,18 +405,13 @@ def is_task_request(text: str) -> bool:
     category = classify_small_talk(value)
     if category is not None and category != "question":
         return False
-    context_text, task_text = _split_task_prefixes(value)
+    task_text = _strip_task_prefixes(value)
     if not task_text or not _TASK_REQUEST.match(task_text):
         return False
     if _has_coding_signal(task_text):
         return True
-    if not context_text:
-        return False
     match = _BARE_REPAIR_TASK.match(task_text)
-    if match is None or match.group(1).casefold() in _NON_CODE_REPAIR_TARGETS:
-        return False
-    return (_has_coding_signal(context_text)
-            or bool(_CONTEXT_CODE_TERMS.search(context_text)))
+    return bool(match and match.group(1).casefold() not in _NON_CODE_REPAIR_TARGETS)
 
 
 def reply(text: str, level: str) -> str | None:
