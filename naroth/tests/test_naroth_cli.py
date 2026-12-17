@@ -383,6 +383,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(report["planner"]["kind"], "native-naroth-planner")
         self.assertEqual(report["planner"]["strategy"], "symbolic65-list")
         self.assertEqual(report["planner"]["evidence"]["description"], "sum even integers in values.")
+        self.assertTrue(report["planner"]["evidence"]["verified"])
         self.assertIn("x % 2 == 0", report["diff"])
         self.assertIn("sum(xdata)", report["diff"])
         self.assertIn("return 0", (repo / "calc.py").read_text(encoding="utf-8"))
@@ -844,6 +845,253 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("level: Ultra", alias.stdout)
         self.assertIn("=" * 64, alias.stdout)
         self.assertIn("OMNIVARETH [Ultra] > ", alias.stdout)
+
+    def test_skipped_zero_and_early_exit_tests_never_pass_or_apply(self):
+        cases = [
+            (
+                "skipped",
+                "import unittest\n"
+                "from calc import add\n\n"
+                "class SkipTests(unittest.TestCase):\n"
+                "    @unittest.skip('skip')\n"
+                "    def test_skipped(self):\n"
+                "        self.assertEqual(add(2, 3), 5)\n",
+                "tests_skipped",
+                "skipped",
+            ),
+            (
+                "zero",
+                "import unittest\n\n"
+                "class EmptyTests(unittest.TestCase):\n"
+                "    pass\n",
+                "no_tests",
+                "0 tests",
+            ),
+            (
+                "early-exit",
+                "import os\n"
+                "import unittest\n\n"
+                "class EarlyTests(unittest.TestCase):\n"
+                "    def test_a_exit(self):\n"
+                "        os._exit(0)\n\n"
+                "    def test_b_fail(self):\n"
+                "        self.fail('later test must run')\n",
+                "incomplete_tests",
+                "no final OK/FAILED summary",
+            ),
+        ]
+        for label, test_source, expected_status, reason_fragment in cases:
+            with self.subTest(case=label):
+                repo = self.make_repo(test=test_source, name="tests-" + label)
+                plan = self.write_plan()
+                before = (repo / "calc.py").read_text(encoding="utf-8")
+                proc = self.run_cli(
+                    "run", "--repo", repo, "--task-file", plan,
+                    "--allow-tests", "--apply-patch", "--json",
+                )
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                report = json.loads(proc.stdout)
+                self.assertEqual(report["status"], expected_status)
+                self.assertEqual(report["tests"]["baseline"]["status"], expected_status)
+                self.assertEqual(report["tests"]["after"]["status"], expected_status)
+                self.assertFalse(report["all_after_tests_passed"])
+                self.assertEqual(report["apply"]["status"], "not_applied")
+                self.assertIn("requires passed tests", report["apply"]["reason"])
+                self.assertIn(reason_fragment, report["tests"]["after"].get("reason", ""))
+                self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
+                self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+
+    def test_plain_output_sanitizes_escape_and_control_bytes_in_goal_and_diff(self):
+        repo = self.make_repo(files={"note.txt": "hello\n"})
+        goal = "Fix add() \x1b[31mRED\x1b[0m\x07\r\nnext"
+        new_note = "hello\x1b[32mGREEN\x1b[0m\x07\r\n"
+        plan = self.write_plan(
+            [
+                {"path": "calc.py", "old": "    return a - b\n", "new": "    return a + b\n"},
+                {"path": "note.txt", "old": "hello\n", "new": new_note},
+            ],
+            goal=goal,
+        )
+        proc = self.run_cli("run", "--repo", repo, "--task-file", plan, "--allow-tests", "--plain")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        out = proc.stdout
+        for bad in ("\x1b", "\x07", "\r", "\x08", "\x7f"):
+            self.assertNotIn(bad, out)
+        self.assertNotIn("\x1b[", out)
+        self.assertIn("Fix add() \\x1b[31mRED", out)
+        self.assertIn("\\x1b[32mGREEN", out)
+        self.assertIn("\\x07", out)
+        self.assertIn("result: PASSED", out)
+
+    def test_native_planner_steps_never_exceed_step_budget(self):
+        calc = "def total(values):\n    return 0\n"
+        test = (
+            "import unittest\n"
+            "from calc import total\n\n"
+            "class TotalTests(unittest.TestCase):\n"
+            "    def test_total(self):\n"
+            "        self.assertEqual(total([1, 2, 3, 4]), 6)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="budget-repo")
+        proc = self.run_cli(
+            "run", "--repo", repo, "--task",
+            "Fix total(values) so it returns the sum of even integers in values.",
+            "--rounds", "1", "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "planner_failed")
+        self.assertEqual(report["planner"]["step_budget"], 1)
+        self.assertEqual(report["planner"]["steps"], 1)
+        self.assertLessEqual(report["planner"]["steps"], report["planner"]["step_budget"])
+        self.assertEqual(report["changed_files"], [])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_skips_tracked_symlink_without_reading_outside(self):
+        outside = self.root / "outside-secret.py"
+        outside.write_text("def leak(a, b):\n    return a * b\n", encoding="utf-8")
+        repo = self.make_repo(name="symlink-scan-repo")
+        link = repo / "linked.py"
+        os.symlink(str(outside), str(link))
+        repo_mod.git(repo, "add", "linked.py")
+        repo_mod.git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                     "commit", "-m", "add tracked symlink")
+        before_outside = outside.read_text(encoding="utf-8")
+        proc = self.run_cli(
+            "run", "--repo", repo, "--task", "Fix leak() so 2 + 3 = 6.",
+            "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "planner_failed")
+        self.assertIsNone(report["planner"].get("target"))
+        self.assertEqual(report["planner"]["evidence"]["steps_scanned"], 2)
+        self.assertEqual(report["changed_files"], [])
+        self.assertEqual(outside.read_text(encoding="utf-8"), before_outside)
+        self.assertTrue(link.is_symlink())
+
+    def test_native_keyword_fallback_abstains_when_examples_disagree(self):
+        repo = self.make_repo(name="fallback-example-repo")
+        proc = self.run_cli(
+            "run", "--repo", repo, "--task",
+            "Make add return the sum of a and b for 2 + 3 = 7.",
+            "--level", "MAX", "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "planner_failed")
+        self.assertEqual(report["changed_files"], [])
+        self.assertLessEqual(report["planner"]["steps"], report["planner"]["step_budget"])
+        self.assertIn("fallback expression did not match all gathered examples", report["error"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"),
+                         "def add(a, b):\n    return a - b\n")
+
+    def test_symbolic_planner_requires_examples_before_applying(self):
+        calc = "def total(values):\n    return 0\n"
+        cases = [
+            (
+                "wrong-example",
+                "import unittest\n"
+                "from calc import total\n\n"
+                "class TotalTests(unittest.TestCase):\n"
+                "    def test_total(self):\n"
+                "        self.assertEqual(total([1, 2, 3, 4]), 5)\n",
+                "did not match gathered example",
+            ),
+            (
+                "no-example",
+                "import unittest\n"
+                "from calc import total\n\n"
+                "class TotalTests(unittest.TestCase):\n"
+                "    def test_total(self):\n"
+                "        self.assertTrue(True)\n",
+                "no gathered examples",
+            ),
+        ]
+        for label, test_source, reason_fragment in cases:
+            with self.subTest(case=label):
+                repo = self.make_repo(calc=calc, test=test_source, name="symbolic-" + label)
+                proc = self.run_cli(
+                    "run", "--repo", repo, "--task",
+                    "Fix total(values) so it returns the sum of even integers in values.",
+                    "--allow-tests", "--json",
+                )
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                report = json.loads(proc.stdout)
+                self.assertEqual(report["status"], "planner_failed")
+                self.assertEqual(report["changed_files"], [])
+                self.assertFalse(report["planner"]["evidence"]["verified"])
+                self.assertIn(reason_fragment, report["error"])
+                self.assertIn("unverified", report["error"])
+                self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_full_access_refuses_outside_symlink_and_protected_names(self):
+        repo = self.make_repo()
+        outside_target = self.root / "outside-target.txt"
+        outside_target.write_text("old target\n", encoding="utf-8")
+        outside_link = self.root / "outside-link.txt"
+        os.symlink(str(outside_target), str(outside_link))
+        outside_env = self.root / ".env"
+        outside_env.write_text("SECRET=old\n", encoding="utf-8")
+        cases = [
+            ("symlink", str(outside_link), "old target\n", "new target\n", "symlink"),
+            ("protected-env", "../.env", "SECRET=old\n", "SECRET=new\n", "protected"),
+        ]
+        for label, edit_path, old, new, error_fragment in cases:
+            with self.subTest(case=label):
+                plan = self.write_plan(
+                    [{"path": edit_path, "old": old, "new": new}],
+                    name="full-access-" + label + ".json",
+                )
+                proc = self.run_cli(
+                    "run", "--repo", repo, "--task-file", plan,
+                    "--full-access", "--apply-patch", "--json",
+                )
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                report = json.loads(proc.stdout)
+                self.assertEqual(report["status"], "task_rejected")
+                self.assertTrue(report["full_access"]["enabled"])
+                self.assertIn(error_fragment, report["error"].lower())
+                self.assertEqual(report["changed_files"], [])
+                self.assertEqual(report["apply"]["status"], "not_applied")
+                self.assertEqual(outside_target.read_text(encoding="utf-8"), "old target\n")
+                self.assertEqual(outside_env.read_text(encoding="utf-8"), "SECRET=old\n")
+                self.assertTrue(outside_link.is_symlink())
+                self.assertIn("return a - b", (repo / "calc.py").read_text(encoding="utf-8"))
+        work = self.root / "full-access-guard-work"
+        repo_mod.snapshot(repo, work)
+        workspace = full_access.FullAccessWorkspace(work, original_repo=repo)
+        with self.assertRaises(ValueError):
+            workspace.dispatch({"tool": "read", "path": str(outside_link), "start": 1, "end": 5})
+        with self.assertRaises(ValueError):
+            workspace.dispatch({"tool": "replace", "path": str(outside_env), "sha256": "0" * 64,
+                                "old": "SECRET=old\n", "new": "SECRET=new\n"})
+        with self.assertRaises(ValueError):
+            workspace.dispatch({"tool": "create", "path": str(outside_link), "content": "x\n"})
+        self.assertEqual(outside_target.read_text(encoding="utf-8"), "old target\n")
+        self.assertEqual(outside_env.read_text(encoding="utf-8"), "SECRET=old\n")
+
+    def test_tracked_private_key_names_are_protected(self):
+        for name in ("id_rsa", "id_ed25519"):
+            with self.subTest(key=name):
+                repo = self.make_repo(files={name: "PRIVATE KEY\n"},
+                                      name="keys-" + name.replace("_", "-"))
+                before = (repo / name).read_text(encoding="utf-8")
+                plan = self.write_plan(
+                    [{"path": name, "old": "PRIVATE KEY\n", "new": "LEAKED\n"}],
+                    name="key-plan-" + name + ".json",
+                )
+                proc = self.run_cli(
+                    "run", "--repo", repo, "--task-file", plan,
+                    "--allow-tests", "--apply-patch", "--json",
+                )
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                report = json.loads(proc.stdout)
+                self.assertEqual(report["status"], "task_rejected")
+                self.assertIn("protected path", report["error"].lower())
+                self.assertEqual(report["apply"]["status"], "not_applied")
+                self.assertEqual((repo / name).read_text(encoding="utf-8"), before)
+                self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
 
     def _sample_report(self):
         return {
