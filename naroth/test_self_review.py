@@ -1,7 +1,10 @@
+import io
 import json
 import os
+import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 import self_review as sr
@@ -58,4 +61,21 @@ class SelfReviewTests(unittest.TestCase):
     def test_old_topic_compatible(self):
         topics.create(self.db,'!Scale');cp=topics.checkpoint(self.db,'!Scale','Before','Continue');self.audit();self.assertEqual(topics.read_checkpoint(self.db,cp)['topic'],'!Scale');self.assertTrue(topics.verify(self.db)['ok'])
 
+    def test_main_self_audit_and_history_cli(self):
+        stdout=io.StringIO()
+        with patch.object(sys,'argv',['self_review.py','--db',str(self.db),'self-audit']),redirect_stdout(stdout):
+            sr.main()
+        result=json.loads(stdout.getvalue())
+        self.assertEqual(result['status'],'recorded')
+        self.assertEqual(result['root'],str(sr.ROOT.resolve()))
+        self.assertEqual(set(result['snapshot']['files']),set(sr.MODULES))
+        self.assertEqual(result['snapshot']['unavailable'],{})
+        self.assertEqual(result['cache_hits'],0)
+        self.assertEqual(result['cache_misses'],len(sr.MODULES))
+        self.assertTrue(topics.verify(self.db)['ok'])
+        stdout=io.StringIO()
+        with patch.object(sys,'argv',['self_review.py','--db',str(self.db),'self-history']),redirect_stdout(stdout):
+            sr.main()
+        history=json.loads(stdout.getvalue())
+        self.assertEqual([row['id'] for row in history],[result['id']])
 if __name__=='__main__':unittest.main()

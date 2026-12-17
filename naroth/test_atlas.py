@@ -1,7 +1,10 @@
+import io
 import json
 import sqlite3
+import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 import atlas, topics, workflow, development, behavior, self_review, runtime_profile, wiki
@@ -73,4 +76,13 @@ class AtlasTests(unittest.TestCase):
         import subprocess,sys
         subprocess.run([sys.executable,'-c','import atlas,sys; assert "torch" not in sys.modules'],cwd=Path(__file__).parent,check=True)
 
+    def test_main_overview_prints_json(self):
+        stdout=io.StringIO()
+        with patch.object(sys,'argv',['atlas.py','--db',str(self.db),'atlas']),redirect_stdout(stdout):
+            atlas.main()
+        data=json.loads(stdout.getvalue())
+        self.assertEqual(data['scope'],atlas.SCOPE)
+        self.assertEqual(data['totals']['topics'],1)
+        self.assertEqual(data['topics'][0]['id'],1)
+        self.assertEqual(data['topics'][0]['name'],'Math')
 if __name__=='__main__':unittest.main()
