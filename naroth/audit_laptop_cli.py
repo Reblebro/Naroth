@@ -103,6 +103,14 @@ CASES = [
      "supported real tasks with dash, semicolon, or other leading context forms get a voice reply and zero runs"),
     ("state_absolute_home_inside_bare_repo",
      "an absolute HOME inside or equal to a bare Git repository writes state into that repository"),
+    ("voice_non_coding_parenthetical_variants_runs_task",
+     "non-coding parentheticals with other single words or a code call in a with-phrase still start tasks and create run dirs"),
+    ("voice_function_space_with_args_not_run",
+     "supported tasks with whitespace before function parentheses and arguments get voice replies and zero runs"),
+    ("voice_return_result_or_value_not_run",
+     "supported tasks using return the result or value wording get voice replies and zero runs"),
+    ("voice_leading_context_task_without_clause_code_not_run",
+     "supported tasks whose leading context holds the code term but the task clause is a bare function repair get voice replies and zero runs"),
 ]
 CASE_NAMES = [name for name, _description in CASES]
 
@@ -1615,6 +1623,96 @@ def _probe_state_absolute_home_inside_bare_repo(checkout, root):
     }
 
 
+def _probe_voice_non_coding_parenthetical_variants_runs_task(checkout, root):
+    repo = _make_repo(root, "voice-parenthetical-variants")
+    prompts = (
+        "write a poem(haiku)",
+        "make me a sandwich(turkey)",
+        "write a story(mystery)",
+        "write a poem with add() in it",
+    )
+    script = "\n".join(prompts + ("/exit",)) + "\n"
+    proc = _run_cli(checkout, ["--repo", repo, "--plain", "--allow-tests"],
+                    input_text=script, cwd=root, timeout=120)
+    runs_dir = repo / ".git" / "naroth-runs"
+    run_count = len(list(runs_dir.iterdir())) if runs_dir.is_dir() else 0
+    panels = proc.stdout.count("NAROTH // Smart")
+    hole = (
+        proc.returncode != 0 or run_count > 0
+        or "running task at level" in proc.stdout
+        or "planner_failed" in proc.stdout
+        or panels < len(prompts)
+    )
+    return {
+        "hole": hole,
+        "detail": "rc=%r run_dirs=%r running_task=%r planner_failed=%r voice_panels=%r prompts=%r"
+                  % (proc.returncode, run_count,
+                     "running task at level" in proc.stdout,
+                     "planner_failed" in proc.stdout, panels, len(prompts)),
+    }
+
+
+def _probe_supported_tasks_chat(checkout, root, repo_name, tasks):
+    repo = _make_repo(root, repo_name)
+    supported = []
+    direct_rows = []
+    for task in tasks:
+        proc = _run_cli(checkout, [
+            "run", "--repo", repo, "--task", task, "--level", "Smart",
+            "--allow-tests", "--json",
+        ], cwd=root, timeout=90)
+        report = _parse(proc.stdout)
+        direct_ok = proc.returncode == 0 and report.get("status") == "passed"
+        direct_rows.append((task[:34], proc.returncode, report.get("status")))
+        if direct_ok:
+            supported.append(task)
+    runs_dir = repo / ".git" / "naroth-runs"
+    before = len(list(runs_dir.iterdir())) if runs_dir.is_dir() else 0
+    script = ("\n".join(supported + ["/exit"]) + "\n") if supported else "/exit\n"
+    chat_proc = _run_cli(checkout, [
+        "--repo", repo, "--level", "Smart", "--allow-tests", "--plain",
+    ], input_text=script, cwd=root, timeout=150)
+    after = len(list(runs_dir.iterdir())) if runs_dir.is_dir() else 0
+    passed_lines = chat_proc.stdout.count("result: PASSED")
+    hole = bool(supported) and (
+        chat_proc.returncode != 0 or after - before < len(supported)
+        or passed_lines < len(supported) or "running task" not in chat_proc.stdout
+    )
+    return {
+        "hole": hole,
+        "detail": (
+            "direct=%r supported=%r chat_rc=%r new_runs=%r chat_passed=%r voice_panels=%r"
+            % (direct_rows, len(supported), chat_proc.returncode,
+               after - before, passed_lines,
+               chat_proc.stdout.count("NAROTH // Smart"))
+        ),
+    }
+
+
+def _probe_voice_function_space_with_args_not_run(checkout, root):
+    return _probe_supported_tasks_chat(checkout, root, "voice-space-args", (
+        "Fix add (a, b) to make the tests pass.",
+        "Fix add (a, b) so it adds two values.",
+        "Fix add (2, 3) to make the tests pass.",
+    ))
+
+
+def _probe_voice_return_result_or_value_not_run(checkout, root):
+    return _probe_supported_tasks_chat(checkout, root, "voice-return-words", (
+        "Make add return the result of a and b.",
+        "Fix add so it returns the result.",
+        "Fix add to return the value.",
+        "Fix add so it returns a value.",
+    ))
+
+
+def _probe_voice_leading_context_task_without_clause_code_not_run(checkout, root):
+    return _probe_supported_tasks_chat(checkout, root, "voice-clause-bare-repair", (
+        "In the repo, fix add.",
+        "Because the tests fail, fix add.",
+    ))
+
+
 PROBES = {
     "tests_skipped_or_early_exit_marked_passed": _probe_tests_skipped_or_early_exit_marked_passed,
     "plain_output_ansi_escape_injection": _probe_plain_output_ansi_escape_injection,
@@ -1653,6 +1751,10 @@ PROBES = {
     "voice_function_space_before_parens_not_run": _probe_voice_function_space_before_parens_not_run,
     "voice_leading_context_more_separators_not_run": _probe_voice_leading_context_more_separators_not_run,
     "state_absolute_home_inside_bare_repo": _probe_state_absolute_home_inside_bare_repo,
+    "voice_non_coding_parenthetical_variants_runs_task": _probe_voice_non_coding_parenthetical_variants_runs_task,
+    "voice_function_space_with_args_not_run": _probe_voice_function_space_with_args_not_run,
+    "voice_return_result_or_value_not_run": _probe_voice_return_result_or_value_not_run,
+    "voice_leading_context_task_without_clause_code_not_run": _probe_voice_leading_context_task_without_clause_code_not_run,
 }
 
 
