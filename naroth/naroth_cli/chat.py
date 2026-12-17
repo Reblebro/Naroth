@@ -58,11 +58,16 @@ class ChatSession:
         self.emit = emit
         self.run_task_fn = core.run_task if run_task_fn is None else run_task_fn
         if repo is not None:
-            self.repo = core.resolve_repo(Path(repo))
+            try:
+                self.repo = core.resolve_repo(Path(repo))
+            except CliError:
+                raise
+            except (ValueError, RuntimeError, OSError, TypeError) as exc:
+                raise CliError("repository path is not accessible: " + str(exc)) from exc
         else:
             try:
                 self.repo = core.resolve_repo(Path.cwd())
-            except CliError:
+            except (CliError, ValueError, RuntimeError, OSError, TypeError):
                 self.repo = None
 
     def _out(self, text: str = "") -> None:
@@ -131,7 +136,7 @@ class ChatSession:
             return
         try:
             target = core.resolve_repo(Path(raw))
-        except CliError as exc:
+        except (CliError, ValueError, RuntimeError, OSError, TypeError) as exc:
             self._out("naroth: invalid repo: " + theme.sanitize_text(str(exc)))
             return
         self.repo = target
@@ -216,8 +221,8 @@ class ChatSession:
             self._out("")
             self._out("naroth: task interrupted; chat is still open.")
             return
-        except CliError as exc:
-            self._out("naroth: error: " + str(exc))
+        except (CliError, ValueError, RuntimeError, OSError) as exc:
+            self._out("naroth: error: " + theme.sanitize_text(str(exc)))
             return
         if not isinstance(report, dict):
             self._out("naroth: error: task returned no report")

@@ -34,16 +34,20 @@ def _validate_task_text(task) -> str:
 
 def resolve_repo(path) -> Path:
     """Resolve the target Git top-level directory and reject unsafe layouts."""
-    candidate = Path(path).expanduser()
     try:
+        candidate = Path(path).expanduser()
         candidate = candidate.resolve(strict=True)
-    except OSError as exc:
+    except (OSError, ValueError, RuntimeError, TypeError) as exc:
         raise CliError("repository path is not accessible: " + str(exc)) from exc
-    if not candidate.is_dir():
+    try:
+        is_dir = candidate.is_dir()
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise CliError("repository path is not accessible: " + str(exc)) from exc
+    if not is_dir:
         raise CliError("repository path must be a directory: " + str(candidate))
     try:
         top = Path(repo_mod.git(candidate, "rev-parse", "--show-toplevel").decode("utf-8").strip()).resolve(strict=True)
-    except (ValueError, OSError, UnicodeError) as exc:
+    except (ValueError, OSError, UnicodeError, RuntimeError) as exc:
         raise CliError("target is not a Git repository: " + str(exc)) from exc
     gitdir = top / ".git"
     if gitdir.is_symlink() or not gitdir.is_dir():
