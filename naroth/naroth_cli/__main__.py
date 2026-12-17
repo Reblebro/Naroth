@@ -190,8 +190,8 @@ def main(argv=None) -> int:
         parser.error("--test-timeout must be from 1 to 900")
     if args.rounds is not None and not 1 <= args.rounds <= 80:
         parser.error("--rounds must be from 1 to 80")
-    try:
-        report = run_task(
+    def _execute_run():
+        return run_task(
             args.repo,
             task_file=args.task_file,
             task=args.task,
@@ -204,6 +204,14 @@ def main(argv=None) -> int:
             apply_patch=args.apply_patch,
             emit=_emit,
         )
+
+    try:
+        color = theme.color_enabled(sys.stdout, force_color=args.color, plain=args.plain)
+        if not args.json and theme.spinner_enabled(sys.stdout, color=color, plain=args.plain):
+            with theme.Spinner(sys.stdout, f"running task at level {args.level}", color=True):
+                report = _execute_run()
+        else:
+            report = _execute_run()
     except CliError as exc:
         print("naroth: error: " + str(exc), file=sys.stderr)
         return 1

@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+import threading
 import time
 
 from .levels import DEFAULT_LEVEL, get_level
@@ -23,6 +24,13 @@ BRIGHT_GOLD = (255, 222, 128)
 RESET = "\x1b[0m"
 _SGR = re.compile(r"\x1b\[[0-9;]*m")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+BOX_TL = "╭"
+BOX_TR = "╮"
+BOX_BL = "╰"
+BOX_BR = "╯"
+BOX_H = "─"
+BOX_V = "│"
+SPINNER_FRAMES = ("⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏")
 
 _GLYPHS = {
     "O": [" ### ", "#   #", "#   #", "#   #", " ### "],
@@ -103,6 +111,130 @@ def sanitize_text(value) -> str:
     return _CONTROL.sub(lambda match: f"\\x{ord(match.group(0)):02x}", str(value))
 
 
+def _visible_len(text: str) -> int:
+    return len(strip_ansi(str(text)))
+
+
+def _pad_visible(text: str, width: int) -> str:
+    return text + " " * max(0, width - _visible_len(text))
+
+
+def render_panel(title: str, lines: list[str], *, color: bool = False,
+                 level: str | None = None) -> list[str]:
+    """Return rounded box lines. Content lines must already be safe text."""
+    spec = get_level(level or DEFAULT_LEVEL)
+    border_rgb = GOLD if spec.effects in ("strong", "full") else CRIMSON
+    title_rgb = GOLD
+    clean_title = sanitize_text(title)
+    content = [str(line) for line in lines]
+    inner = max([len(clean_title) + 2, 24] + [_visible_len(line) for line in content])
+    top = (
+        BOX_TL + BOX_H + " " + clean_title + " " +
+        BOX_H * max(0, inner - len(clean_title) - 2) + BOX_H + BOX_TR
+    )
+    bottom = BOX_BL + BOX_H * (inner + 2) + BOX_BR
+    if color:
+        top = _paint(top, title_rgb, True, bold=True,
+                     background=DEEP_PURPLE if spec.effects == "full" else None)
+        bottom = _paint(bottom, border_rgb, True, bold=True)
+    out = [top]
+    for line in content:
+        padded = _pad_visible(line, inner)
+        if color:
+            left = _paint(BOX_V, border_rgb, True, bold=True)
+            right = _paint(BOX_V, border_rgb, True, bold=True)
+            out.append(left + " " + padded + " " + right)
+        else:
+            out.append(BOX_V + " " + padded + " " + BOX_V)
+    out.append(bottom)
+    return out
+
+
+def render_status_bar(level: str, repo, state, *, color: bool = False) -> str:
+    """Return a compact header line with level, repo, and run state."""
+    spec = get_level(level)
+    repo_text = sanitize_text(repo if repo not in (None, "") else "(none)")
+    state_text = sanitize_text(state if state not in (None, "") else "unknown")
+    parts = [f"LEVEL {spec.name}", f"REPO {repo_text}", f"STATE {state_text}"]
+    if not color:
+        return BOX_V + " " + (" " + BOX_V + " ").join(parts) + " " + BOX_V
+    sep = _paint(" " + BOX_V + " ", CRIMSON, True, bold=True)
+    left = _paint(BOX_V, CRIMSON, True, bold=True)
+    right = _paint(BOX_V, CRIMSON, True, bold=True)
+    level_part = _paint(parts[0], GOLD, True, bold=True)
+    repo_part = _paint(parts[1], BRIGHT_GOLD, True)
+    state_part = _paint(parts[2], GOLD, True, bold=True)
+    return left + " " + level_part + sep + repo_part + sep + state_part + " " + right
+
+
+def spinner_enabled(stream, *, color: bool, plain: bool = False, env=None) -> bool:
+    """Enable the progress spinner only on a color TTY outside plain mode."""
+    if plain or not color:
+        return False
+    environment = os.environ if env is None else env
+    if "NO_COLOR" in environment or environment.get("TERM") == "dumb":
+        return False
+    try:
+        return bool(stream.isatty())
+    except (AttributeError, OSError, ValueError):
+        return False
+
+
+class Spinner:
+    """Small TTY progress spinner; disabled for plain, NO_COLOR, and non-TTY."""
+
+    def __init__(self, stream, label: str, *, color: bool = True, interval: float = 0.08):
+        self.stream = stream
+        self.label = sanitize_text(label)
+        self.color = color
+        self.interval = interval
+        self._stop = threading.Event()
+        self._thread = None
+        self.enabled = False
+
+    def _frame_text(self, index: int) -> str:
+        frame = SPINNER_FRAMES[index % len(SPINNER_FRAMES)]
+        text = f"{frame} {self.label}"
+        if self.color:
+            text = _paint(text, GOLD, True, bold=True)
+        return "\r" + text + "\x1b[K"
+
+    def _run(self) -> None:
+        index = 1
+        while not self._stop.wait(self.interval):
+            try:
+                self.stream.write(self._frame_text(index))
+                self.stream.flush()
+            except (OSError, ValueError):
+                return
+            index += 1
+
+    def __enter__(self):
+        self.enabled = True
+        try:
+            self.stream.write("\x1b[?25l" + self._frame_text(0))
+            self.stream.flush()
+        except (OSError, ValueError):
+            self.enabled = False
+            return self
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        if not self.enabled:
+            return False
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=1.0)
+        try:
+            self.stream.write("\r\x1b[2K\x1b[?25h")
+            self.stream.flush()
+        except (OSError, ValueError):
+            pass
+        return False
+
+
 def color_enabled(stream, *, force_color=False, plain=False, env=None) -> bool:
     if plain:
         return False
@@ -135,7 +267,7 @@ def block_wordmark() -> list[str]:
     return rows
 
 
-def _banner_lines(level: str, color: bool, frame=None) -> list[str]:
+def _banner_content_lines(level: str, color: bool, frame=None) -> list[str]:
     spec = get_level(level)
     lines: list[str] = []
     if spec.effects == "quiet" and level == "Simple":
@@ -166,6 +298,12 @@ def _banner_lines(level: str, color: bool, frame=None) -> list[str]:
         rule = "-" * 40
         lines.append(_paint(rule, CRIMSON, color, bold=True))
     return lines
+
+
+def _banner_lines(level: str, color: bool, frame=None) -> list[str]:
+    spec = get_level(level)
+    content = _banner_content_lines(spec.name, color, frame=frame)
+    return render_panel(f"OMNIVARETH // LEVEL {spec.name}", content, color=color, level=spec.name)
 
 
 def render_banner(level: str = DEFAULT_LEVEL, *, color: bool = False) -> str:
@@ -213,8 +351,18 @@ def _diff_line(line: str, level: str, color: bool) -> str:
     if not color:
         return line
     if spec.effects in ("quiet",):
+        if line.startswith("+") and not line.startswith("+++"):
+            return _paint(line, GOLD, color, bold=False)
+        if line.startswith("-") and not line.startswith("---"):
+            return _paint(line, CRIMSON, color, bold=False)
+        if line.startswith("diff --git") or line.startswith("---") or line.startswith("+++") or line.startswith("@@"):
+            return _paint(line, GOLD, color, bold=False)
         return line
     if spec.effects == "accent":
+        if line.startswith("+") and not line.startswith("+++"):
+            return _paint(line, GOLD, color, bold=True)
+        if line.startswith("-") and not line.startswith("---"):
+            return _paint(line, CRIMSON, color, bold=True)
         if line.startswith("diff --git") or line.startswith("---") or line.startswith("+++") or line.startswith("@@"):
             return _paint(line, GOLD, color, bold=True)
         return line
@@ -228,20 +376,16 @@ def _diff_line(line: str, level: str, color: bool) -> str:
 
 
 def render_human(report: dict, *, level=None, color=False) -> str:
-    """Render the readable Omnivareth report. Colored output strips to plain."""
+    """Render the readable Omnivareth report in rounded panels. Colored output strips to plain."""
     chosen = level or report.get("level") or DEFAULT_LEVEL
     spec = get_level(chosen)
     label_rgb = GOLD if spec.effects != "quiet" else BRIGHT_GOLD
-    value_rgb = BRIGHT_GOLD
 
     def row(label: str, value: str) -> str:
         return _paint(
             sanitize_text(label + ": " + str(value)),
             label_rgb, color, bold=(spec.effects in ("strong", "full")),
         )
-
-    lines = _banner_lines(chosen, color)
-    lines.append("")
 
     tests = report.get("tests") or {}
     baseline = tests.get("baseline") or {}
@@ -251,64 +395,46 @@ def render_human(report: dict, *, level=None, color=False) -> str:
     apply_info = report.get("apply") or {}
     artifacts = report.get("artifacts") or {}
 
+    lines = _banner_lines(chosen, color)
+    lines.append("")
+    lines.append(render_status_bar(spec.name, report.get("repo"), report.get("status"), color=color))
+    lines.append("")
+
+    result_rows: list[str] = []
     if spec.effects in ("strong", "full"):
         bar = " " + f"OMNIVARETH  //  LEVEL {spec.name}  //  EFFECTS {spec.effects.upper()} " + " "
-        lines.append(_paint(bar, GOLD, color, bold=True, background=DEEP_PURPLE if color else None))
-    lines.append(row("level", spec.name))
-    lines.append(row("effects", spec.effects))
-    lines.append(row("status", report.get("status")))
-    lines.append(row("goal", report.get("goal")))
-    lines.append(row("repo", report.get("repo")))
-    lines.append(row("run dir", report.get("run_dir")))
-    lines.append(row("work copy", report.get("work_copy")))
-    lines.append(row("work branch", report.get("work_branch")))
+        result_rows.append(_paint(bar, GOLD, color, bold=True, background=DEEP_PURPLE if color else None))
+    result_rows.append(row("level", spec.name))
+    result_rows.append(row("effects", spec.effects))
+    result_rows.append(row("status", report.get("status")))
+    result_rows.append(row("goal", report.get("goal")))
+    result_rows.append(row("repo", report.get("repo")))
+    result_rows.append(row("run dir", report.get("run_dir")))
+    result_rows.append(row("work copy", report.get("work_copy")))
+    result_rows.append(row("work branch", report.get("work_branch")))
     planner_kind = str(planner.get("kind"))
     if planner_kind == "native-naroth-planner":
         planner_text = planner_kind + " (deterministic, no external service)"
     else:
         planner_text = planner_kind + " (explicit edit plan)"
-    lines.append(row("planner", planner_text))
+    result_rows.append(row("planner", planner_text))
     access_text = "enabled (opt-in)" if full_access.get("enabled") else "off (default limited)"
     if full_access.get("enabled"):
         access_text += "; run tests as root: " + ("yes" if full_access.get("run_as_root") else "no")
-    lines.append(row("full access", access_text))
+    result_rows.append(row("full access", access_text))
     if report.get("error"):
-        lines.append(row("error", report.get("error")))
+        result_rows.append(row("error", report.get("error")))
     outside = full_access.get("outside_edits") or []
     if outside:
-        lines.append(row("outside edits", ", ".join(str(item.get("path")) for item in outside if isinstance(item, dict))))
+        result_rows.append(row("outside edits", ", ".join(str(item.get("path")) for item in outside if isinstance(item, dict))))
     changed = report.get("changed_files") or []
-    lines.append(row("changed files", ", ".join(changed) if changed else "(none)"))
-    diff = report.get("diff") or ""
-    if diff:
-        lines.append(row("diff", ""))
-        for diff_line in diff.rstrip("\n").splitlines():
-            lines.append(_diff_line(diff_line, chosen, color))
-    else:
-        lines.append(row("diff", "(empty)"))
-    if outside:
-        lines.append(row("outside diff", ""))
-        for item in outside:
-            if isinstance(item, dict) and item.get("diff"):
-                for diff_line in str(item["diff"]).rstrip("\n").splitlines():
-                    lines.append(_diff_line(diff_line, chosen, color))
-    lines.append(row(
-        "tests",
-        "runner={} sandbox={} baseline={} after={}".format(
-            tests.get("runner", "not_selected"), tests.get("sandbox", "none"),
-            baseline.get("status", "not_run"), after.get("status", "not_run"),
-        ),
-    ))
-    if tests.get("reason"):
-        lines.append(row("tests note", tests["reason"]))
-    if tests.get("warning"):
-        lines.append(row("warning", tests["warning"]))
-    lines.append(row("patch", artifacts.get("changes_patch")))
+    result_rows.append(row("changed files", ", ".join(changed) if changed else "(none)"))
+    result_rows.append(row("patch", artifacts.get("changes_patch")))
     if full_access.get("enabled") or artifacts.get("outside_patch"):
-        lines.append(row("outside patch", artifacts.get("outside_patch")))
-    lines.append(row("report", artifacts.get("report")))
+        result_rows.append(row("outside patch", artifacts.get("outside_patch")))
+    result_rows.append(row("report", artifacts.get("report")))
     if apply_info.get("requested"):
-        lines.append(row("apply", apply_info.get("status") + (": " + str(apply_info["reason"]) if apply_info.get("reason") else "")))
+        result_rows.append(row("apply", apply_info.get("status") + (": " + str(apply_info["reason"]) if apply_info.get("reason") else "")))
     result_text = sanitize_text(str(report.get("status", "error")).upper())
     if color:
         result_rgb = GOLD if report.get("status") == "passed" else CRIMSON
@@ -317,7 +443,40 @@ def render_human(report: dict, *, level=None, color=False) -> str:
             result_line = _paint("result: " + result_text, result_rgb, color, bold=True, background=DEEP_PURPLE)
     else:
         result_line = "result: " + result_text
-    lines.append(result_line)
+    result_rows.append(result_line)
+    lines.extend(render_panel("TASK RESULT", result_rows, color=color, level=chosen))
+    lines.append("")
+
+    diff = report.get("diff") or ""
+    diff_rows: list[str] = []
+    if diff:
+        for diff_line in diff.rstrip("\n").splitlines():
+            diff_rows.append(_diff_line(diff_line, chosen, color))
+    else:
+        diff_rows.append(row("diff", "(empty)"))
+    if outside:
+        diff_rows.append(row("outside diff", ""))
+        for item in outside:
+            if isinstance(item, dict) and item.get("diff"):
+                for diff_line in str(item["diff"]).rstrip("\n").splitlines():
+                    diff_rows.append(_diff_line(diff_line, chosen, color))
+    lines.extend(render_panel("diff: (+ added, - removed)", diff_rows, color=color, level=chosen))
+    lines.append("")
+
+    test_rows = [
+        row(
+            "tests",
+            "runner={} sandbox={} baseline={} after={}".format(
+                tests.get("runner", "not_selected"), tests.get("sandbox", "none"),
+                baseline.get("status", "not_run"), after.get("status", "not_run"),
+            ),
+        )
+    ]
+    if tests.get("reason"):
+        test_rows.append(row("tests note", tests["reason"]))
+    if tests.get("warning"):
+        test_rows.append(row("warning", tests["warning"]))
+    lines.extend(render_panel("TEST SUMMARY", test_rows, color=color, level=chosen))
     return "\n".join(lines) + "\n"
 
 
