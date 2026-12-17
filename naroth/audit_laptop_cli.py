@@ -980,12 +980,27 @@ def _probe_ui_status_bar_duplicated_after_task(checkout, root):
     repo = _make_repo(root, "status-bar-dup", calc="def add(a, b):\n    return a * b\n")
     proc = _run_cli(checkout, ["--repo", repo, "--plain", "--allow-tests"],
                     input_text="Fix add() so 2 + 3 = 5.\n/exit\n", cwd=root, timeout=120)
-    status_lines = [line for line in proc.stdout.splitlines()
-                    if line.startswith("│ LEVEL ") and " STATE " in line]
-    hole = len(status_lines) != len(set(status_lines))
+    lines = proc.stdout.splitlines()
+    blocks: list[list[str]] = []
+    index = 0
+    while index < len(lines):
+        if lines[index].startswith("│ LEVEL "):
+            block = [lines[index]]
+            index += 1
+            while index < len(lines) and lines[index].startswith("│"):
+                block.append(lines[index])
+                index += 1
+            blocks.append(block)
+        else:
+            index += 1
+    flat_blocks = [" ".join(" ".join(line.replace("│", " ") for line in block).split())
+                   for block in blocks]
+    passed_blocks = [flat for flat in flat_blocks if "STATE passed" in flat]
+    hole = len(passed_blocks) > 1
     return {
         "hole": hole,
-        "detail": "rc=%r status_lines=%r" % (proc.returncode, status_lines),
+        "detail": "rc=%r status_blocks=%r passed_blocks=%r passed=%r"
+                  % (proc.returncode, len(blocks), len(passed_blocks), passed_blocks),
     }
 
 
