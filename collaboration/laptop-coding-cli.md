@@ -75,6 +75,24 @@ Optional extras:
 - **Free-text tasks:** No extra install is needed. `--task "..."` uses Naroth's native deterministic planner inside the CLI. It has a narrow supported set; for anything else use `--task-file` with an explicit edit plan.
 - **Root tests:** `--root` uses the normal `sudo` command from your system. Naroth never stores a password and never captures one. It only runs `sudo -v` to let sudo prompt on your terminal, then runs the configured test command with `sudo --`.
 
+## First-run repository config
+
+A repository needs a regular `.naroth.json` file at its root before chat shows `STATE ready`. The file holds the test command. If it is missing, the chat shows `needs-config`, keeps the chat open, and prints the no-overwrite setup step. It never creates or overwrites `.naroth.json` itself.
+
+For Naroth itself, run this from the repository root. It creates `.naroth.json` only when no file or symlink exists:
+
+```bash
+if [ ! -e .naroth.json ] && [ ! -L .naroth.json ]; then printf '%s\n' '{"test":["env","PYTHONPATH=naroth","python3","-B","-m","unittest","discover","-s","naroth/tests","-p","test_naroth_cli.py","-q"]}' > .naroth.json; fi
+```
+
+The exact config test list is:
+
+```json
+["env","PYTHONPATH=naroth","python3","-B","-m","unittest","discover","-s","naroth/tests","-p","test_naroth_cli.py","-q"]
+```
+
+Do not overwrite an existing `.naroth.json`. A directory or symlink at `.naroth.json` gives a wrong-file-type error. An empty file and invalid JSON each give their own clear error. Use `/repo <path>` to switch to another repository. The chat shows `STATE ready` only after the config passes validation.
+
 ## Start on a sample repository
 
 These commands make a small Git repository in your home directory. The toy test fails before the edit and passes after it.
@@ -161,7 +179,7 @@ Or choose the repository and starting level at startup:
 naroth --repo "$HOME/naroth-sample" --level Ultra --allow-tests
 ```
 
-The startup line shows the current level and repository. The prompt shows the current level, for example `OMNIVARETH [Smart] > `. If the current directory is a Git repository, it is the default target. If not, start with `--repo PATH` or use `/repo PATH` inside the chat. The chat keeps the chosen repository and level for the rest of the session. Enter a task line to run the real CLI task flow: native planner, isolated working copy, configured tests, diff, and honest report. The chat stays open after a task and after failures.
+The startup line shows the current level and repository. The prompt shows the current level, for example `OMNIVARETH [Smart] > `. If the current directory is a Git repository, it is the default target. If not, start with `--repo PATH` or use `/repo PATH` inside the chat. The chat keeps the chosen repository and level for the rest of the session. It validates `.naroth.json` at startup and after `/repo` and `/level` changes. Before the config is valid, the state is `needs-config` (or `needs-repo` with no repository), never `ready`. Enter a task line to run the real CLI task flow: native planner, isolated working copy, configured tests, diff, and honest report. The chat stays open after a task and after failures. Each state change prints one status bar, and task output includes one result status bar without a duplicate.
 
 Each level has its own deterministic local voice for greetings and small talk such as `Hello :3`, `hi`, `thanks`, `who are you`, and `what can you do`. `Simple` is quiet and plain-spoken, `Smart` is a warm helpdesk voice, `Super` is sharp and chatty, `Ultra` is a calm senior engineer, and `MAX` is dramatic and full-send with `MAX` always in capitals. Switching `/level` changes the voice for the next reply. The chat shows rounded panels for the banner, task result, diff, and test summary, a compact status bar with level, repo, and state, a short prompt hint, and a slash-command menu on `/help` or `/`. A spinner runs while a task is active on a color TTY; plain mode, `NO_COLOR`, non-TTY, and JSON output stay clean with no animation.
 
@@ -426,6 +444,23 @@ What the native planner cannot do yet:
 - Apply `changes.patch` to the original checkout only with explicit `--apply-patch`, only after a real passing test run. Still no auto-commit and no auto-push.
 - Report pass, test failure, skipped tests, no tests, incomplete test runs, no patch, rejected task, planner failure, root auth failure, or apply failure honestly.
 
+## Disposable checkout verification
+
+On December 17, 2026, a fresh temporary clone of `work/laptop-coding-cli` was checked outside the live `~/Naroth` checkout. The exact no-overwrite setup step above created `.naroth.json` with the exact test list. A temporary tracked task fixture was added only inside that disposable checkout.
+
+The exact interactive launch command was run from the disposable checkout root:
+
+```bash
+./bin/naroth --level MAX --full-access
+```
+
+No `--allow-tests` flag and no sudo were used. Full access ran the configured tests directly on the host as the normal user (`root_requested: false`, `run_as_root: false`).
+
+- Startup validated the config and showed `STATE ready`.
+- `Hello`, `Who are you`, and `What are your current capabilities` each got the MAX voice reply and made no run directory.
+- The real task `Fix add() so 2 + 3 = 5.` ran the exact configured test command. Baseline tests failed on the disposable fixture, after-edit tests passed (`Ran 81 tests`, `OK`), report status was `passed`, level was `MAX`, and the original checkout stayed unchanged.
+- The disposable checkout and temporary files were removed afterward.
+
 ## What Naroth cannot do yet
 
 - The native free-text planner cannot plan general repository edits. It handles only the narrow evidence-backed cases listed above. For other tasks, write an explicit `--task-file` plan.
@@ -460,4 +495,4 @@ python3 -B -m unittest -v test_seth_code91 test_acorn test_selfdev_supervisor97 
   test_chat65 test_language_runtime88 test_topics
 ```
 
-The real Docker runner path, real sudo prompts, and real TTY animation and key handling were not run in the build container because Docker was not available and the container is not the owner's terminal. Their command construction, gating, and failure handling are covered by unit tests. The chat uses real subprocess tests with piped stdin, fake input for Ctrl+C/Ctrl+D, and both `bin/naroth` and `bin/Naroth` launchers. Regression tests cover skipped, zero-test, and early-exit test runs not passing or applying; test-copy side effects not reaching the work copy or patch; control-byte sanitization in plain output; planner step caps at every level with `--rounds 1`; tracked symlink and symlink-chain scan refusal; prose fallback refusal and example verification; test-file-only assertion evidence and configured test targets; example overflow and conflict abstention; full-access symlink, symlinked-parent, `.git/config`, and protected-name refusal; protected private-key filenames; setup commands in a fresh HOME; level voices and level-switch voice changes; rounded panels, status bar, slash menu, and diff markers; fake-TTY spinner and MAX animation; and plain, `NO_COLOR`, non-TTY, and JSON cleanliness. The native free-text planner was tested on real local toy repositories through the real CLI, but broad repository tasks remain unsupported and untested. The owner should verify Docker, sudo, animated output, the TTY spinner, interactive key handling, and their own real repositories on the laptop.
+The real Docker runner path, real sudo prompts, and real TTY animation and key handling on the owner's laptop were not run in the build container because Docker was not available and the container is not the owner's ThinkPad terminal. Their command construction, gating, and failure handling are covered by unit tests. The chat uses real subprocess tests with piped stdin, fake input for Ctrl+C/Ctrl+D, and both `bin/naroth` and `bin/Naroth` launchers. The MAX interactive launch was also run in a PTY on a disposable checkout. Regression tests cover first-run config states (missing, directory, symlink, empty, invalid JSON, valid), the exact no-overwrite setup step and test list, one status bar per state change, CJK display-width alignment, plain startup and run errors sanitized on stderr, skipped, zero-test, and early-exit test runs not passing or applying; test-copy side effects not reaching the work copy or patch; control-byte sanitization in plain output; planner step caps at every level with `--rounds 1`; tracked symlink and symlink-chain scan refusal; prose fallback refusal and example verification; test-file-only assertion evidence and configured test targets; example overflow and conflict abstention; full-access symlink, symlinked-parent, `.git/config`, and protected-name refusal; protected private-key filenames; setup commands in a fresh HOME; level voices and level-switch voice changes; rounded panels, status bar, slash menu, and diff markers; fake-TTY spinner and MAX animation; and plain, `NO_COLOR`, non-TTY, and JSON cleanliness. The native free-text planner was tested on real local toy repositories through the real CLI, but broad repository tasks remain unsupported and untested. The owner should verify Docker, sudo, animated output, the TTY spinner, interactive key handling, and their own real repositories on the laptop.
