@@ -1457,6 +1457,126 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("no target repository", out)
         self.assertFalse((repo / ".git" / "naroth-runs").exists())
 
+    def test_voice_imperative_small_talk_and_non_coding_are_not_tasks(self):
+        prompts = (
+            "fix me",
+            "make me a sandwich",
+            "write a poem",
+            "clean the kitchen",
+            "Can you make me a sandwich?",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertFalse(voice.is_task_request(prompt))
+                reply = voice.reply(prompt, "Smart")
+                self.assertTrue(reply)
+        for prompt in ("what is going on?", "why is this broken?",
+                       "Can you explain add()?"):
+            with self.subTest(prompt=prompt):
+                self.assertFalse(voice.is_task_request(prompt))
+
+    def test_voice_leading_context_and_polite_task_requests_are_tasks(self):
+        prompts = (
+            "In calc.py, fix add() so 2 + 3 = 5.",
+            "Can you fix add() so 2 + 3 = 5.",
+            "Can you fix add() so 2 + 3 = 5?",
+            "Could you fix add() so it adds its arguments?",
+            "Please fix add().",
+            "Fix add().",
+            "Make add return the sum of a and b.",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertTrue(voice.is_task_request(prompt))
+
+    def test_chat_imperative_small_talk_replies_in_voice_and_never_runs(self):
+        repo = self.make_repo(name="imperative-smalltalk")
+        prompts = ("fix me", "make me a sandwich", "write a poem")
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                inputs = iter(prompts + ("/exit",))
+
+                def fake_input(_prompt):
+                    return next(inputs)
+
+                def fail_run(*_args, **_kwargs):
+                    raise AssertionError("non-coding imperative must not run a coding task")
+
+                stream = io.StringIO()
+                session = chat.ChatSession(repo=repo, level=level, plain=True,
+                                           stream=stream, input_fn=fake_input,
+                                           run_task_fn=fail_run)
+                self.assertEqual(session.run(), 0)
+                out = stream.getvalue()
+                flat = self._flat_panel_text(out)
+                for prompt in prompts:
+                    reply = voice.reply(prompt, level)
+                    self.assertIn(reply, flat)
+                    if level == "MAX":
+                        self.assertEqual(reply, reply.upper())
+                        self.assertIn("MAX", reply)
+                        self.assertNotIn("max", reply)
+                self.assertNotIn("running task", out)
+                self.assertNotIn("planner_failed", out)
+        self.assertFalse((repo / ".git" / "naroth-runs").exists())
+
+    def test_chat_leading_context_and_polite_tasks_run_and_pass_real_cli(self):
+        repo = self.make_repo(name="leading-context-polish")
+        resolved = repo.resolve()
+        before = (repo / "calc.py").read_text(encoding="utf-8")
+        script = "\n".join([
+            "In calc.py, fix add() so 2 + 3 = 5.",
+            "Can you fix add() so 2 + 3 = 5.",
+            "/exit",
+        ]) + "\n"
+        proc = self.run_cli("--repo", repo, "--level", "Smart", "--allow-tests",
+                            "--plain", cwd=self.root, input_text=script)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.count("result: PASSED"), 2, proc.stdout)
+        self.assertIn("running task at level Smart in " + str(resolved), proc.stdout)
+        self.assertNotIn("planner_failed", proc.stdout)
+        runs = repo / ".git" / "naroth-runs"
+        self.assertEqual(len(list(runs.iterdir())), 2)
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
+
+    def test_chat_unsafe_home_values_rejected_for_state_and_scan(self):
+        repo = self.make_repo(name="unsafe-home-repo")
+        with mock.patch.dict(os.environ, {"HOME": "relhome"}):
+            with self.assertRaises(config.CliError):
+                chat.user_state_path()
+            self.assertEqual(chat.scan_repos(), ([], []))
+            proc = self.run_cli("--level", "MAX", "--plain", cwd=repo,
+                                input_text="/exit\n")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        self.assertIn("Omnivareth chat | level: MAX |", proc.stdout)
+        self.assertFalse((repo / "relhome").exists())
+        self.assertFalse((repo / ".naroth").exists())
+        with mock.patch.dict(os.environ, {"HOME": ""}):
+            with self.assertRaises(config.CliError):
+                chat.user_state_path()
+            self.assertEqual(chat.scan_repos(), ([], []))
+        self.assertFalse((repo / "relhome").exists())
+
+    def test_chat_ignores_symlinked_state_directory_and_defaults_smart(self):
+        outside = self.root / "outside-state"
+        outside.mkdir()
+        outside_state = outside / "state.json"
+        outside_state.write_text('{"level": "Ultra"}\n', encoding="utf-8")
+        os.symlink(outside, self.home / ".naroth")
+        self.assertEqual(chat.load_user_state(self.home), {})
+        repo = self.make_repo(name="symlink-state-repo")
+        stream = io.StringIO()
+        session = chat.ChatSession(repo=repo, plain=True, stream=stream, err=io.StringIO())
+        self.assertEqual(session.level, "Smart")
+        chat.save_user_state({"level": "MAX"}, self.home)
+        self.assertEqual(outside_state.read_text(encoding="utf-8"),
+                         '{"level": "Ultra"}\n')
+        proc = self.run_cli("--plain", cwd=repo, input_text="/level\n/exit\n")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("Omnivareth chat | level: Smart |", proc.stdout)
+        self.assertNotIn("level: Ultra", proc.stdout)
+
     def test_chat_auto_scan_ignores_symlinks_outside_home(self):
         outside = self.make_repo(name="outside-repo")
         os.symlink(outside, self.home / "linked-repo")

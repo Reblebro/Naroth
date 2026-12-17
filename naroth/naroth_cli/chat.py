@@ -44,21 +44,50 @@ _TASK_STOPWORDS = frozenset({
 })
 
 
+def _safe_home(home=None) -> Path | None:
+    """Return a resolved absolute home directory, or None for unsafe values."""
+    try:
+        base = Path.home() if home is None else Path(home)
+        if not base.is_absolute():
+            return None
+        resolved = base.resolve(strict=True)
+    except (OSError, RuntimeError, ValueError, TypeError):
+        return None
+    if not resolved.is_dir() or resolved == Path(resolved.anchor):
+        return None
+    return resolved
+
+
 def user_state_path(home=None) -> Path:
     """Return the user-level state file path, outside any repository."""
-    base = Path.home() if home is None else Path(home)
+    base = _safe_home(home)
+    if base is None:
+        raise CliError("HOME must be an absolute directory other than /")
     return base / USER_STATE_DIR / USER_STATE_FILE
 
 
 def load_user_state(home=None) -> dict:
     """Read saved level and last repo; ignore absent, unsafe, or bad state."""
-    path = user_state_path(home)
     try:
+        path = user_state_path(home)
+    except CliError:
+        return {}
+    try:
+        parent = path.parent
+        parent_info = parent.lstat()
+        if not stat.S_ISDIR(parent_info.st_mode):
+            return {}
+        resolved_parent = parent.resolve(strict=True)
+        if resolved_parent != parent:
+            return {}
         info = path.lstat()
         if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_USER_STATE_BYTES:
             return {}
+        resolved_path = path.resolve(strict=True)
+        if not resolved_path.is_relative_to(resolved_parent):
+            return {}
         raw = path.read_bytes()
-    except OSError:
+    except (OSError, RuntimeError, ValueError):
         return {}
     try:
         data = json.loads(raw.decode("utf-8"))
@@ -79,7 +108,10 @@ def load_user_state(home=None) -> dict:
 
 def save_user_state(state: dict, home=None) -> None:
     """Atomically write the small user-level state file with owner-only perms."""
-    path = user_state_path(home)
+    try:
+        path = user_state_path(home)
+    except CliError:
+        return
     clean = {}
     if state.get("level") in levels.LEVEL_NAMES:
         clean["level"] = state["level"]
@@ -93,6 +125,10 @@ def save_user_state(state: dict, home=None) -> None:
             return
         parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         if parent.is_symlink() or not parent.is_dir():
+            return
+        home_real = path.parents[1]
+        resolved_parent = parent.resolve(strict=True)
+        if resolved_parent != parent or not resolved_parent.is_relative_to(home_real):
             return
         fd, tmp = tempfile.mkstemp(prefix=".state-", dir=str(parent))
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
@@ -112,13 +148,18 @@ def scan_repos(home=None) -> tuple[list[Path], list[str]]:
 
     Symlinks are never followed, and every candidate must resolve inside home.
     """
-    base = Path.home() if home is None else Path(home)
     try:
-        home_real = base.resolve(strict=True)
-    except (OSError, RuntimeError, ValueError):
-        return [], [str(base)]
-    if not home_real.is_dir():
-        return [], [str(base)]
+        base = Path.home() if home is None else Path(home)
+    except (OSError, RuntimeError, ValueError, TypeError):
+        return [], []
+    home_real = _safe_home(base)
+    if home_real is None:
+        try:
+            if base.is_absolute() and base != Path(base.anchor):
+                return [], [str(base)]
+        except (OSError, RuntimeError, ValueError):
+            pass
+        return [], []
     repos: list[Path] = []
     seen: set[Path] = set()
     scanned: list[str] = []
@@ -252,8 +293,8 @@ class ChatSession:
         emit=None,
         run_task_fn=None,
     ):
-        self.home = Path.home()
-        saved = load_user_state(self.home)
+        self.home = _safe_home()
+        saved = load_user_state(self.home) if self.home is not None else {}
         if level is None:
             level = saved.get("level", levels.DEFAULT_LEVEL)
             save_level = False
@@ -304,7 +345,7 @@ class ChatSession:
                 self.repo_source = "cwd"
                 self._remember(last_repo=str(self.repo))
             else:
-                repos, scanned = scan_repos(self.home)
+                repos, scanned = scan_repos(self.home) if self.home is not None else ([], [])
                 self.repo_candidates = repos
                 self.scanned_locations = scanned
                 if repos:
@@ -314,6 +355,8 @@ class ChatSession:
         self.state = "unknown"
 
     def _remember(self, *, level=None, last_repo=None) -> None:
+        if self.home is None:
+            return
         state = load_user_state(self.home)
         if level is not None:
             state["level"] = level
@@ -498,7 +541,8 @@ class ChatSession:
     def _select_repo_for_task(self, goal: str) -> None:
         if self.repo_source != "auto" or len(self.repo_candidates) < 2:
             return
-        saved_last = load_user_state(self.home).get("last_repo")
+        saved_last = (load_user_state(self.home).get("last_repo")
+                      if self.home is not None else None)
         picked = choose_repo_for_task(goal, self.repo_candidates, last_repo=saved_last)
         if picked is None or self.repo is None or Path(picked) == Path(self.repo):
             return
@@ -511,7 +555,12 @@ class ChatSession:
         self._say(voice.repo_picked_reply(picked, self.level))
 
     def _missing_repo_reply(self) -> None:
-        locations = self.scanned_locations or [str(self.home)]
+        if self.scanned_locations:
+            locations = self.scanned_locations
+        elif self.home is not None:
+            locations = [str(self.home)]
+        else:
+            locations = []
         self._say(voice.no_repo_reply(locations, self.level))
 
     def _handle_task(self, goal: str) -> None:

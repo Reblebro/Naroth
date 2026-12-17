@@ -63,6 +63,44 @@ _TASK_REQUEST = re.compile(
     r"patch|return|use|keep|stop|start|apply)\b",
     re.I,
 )
+_TASK_PREFIX = re.compile(
+    r"^(?:"
+    r"(?:hey|hi|hello|yo|naroth|please|pls|now|ok|okay|bruh|bro|dude)[,:\s]+"
+    r"|(?:can|could|would|will)\s+you(?:\s+please)?(?:\s+help\s+me(?:\s+to)?)?\s+"
+    r"|(?:please\s+)?help\s+me(?:\s+to)?\s+"
+    r"|(?:in|for|on|inside|within)\s+[^,;?!]{1,120}[,:]\s*"
+    r")",
+    re.I,
+)
+_CODE_SYNTAX = re.compile(
+    r"""(?x)
+    \b[A-Za-z_][A-Za-z0-9_]*\s*\(
+    |\b[A-Za-z_][A-Za-z0-9_]*\.(?i:py|pyw|js|jsx|ts|tsx|json|ya?ml|toml|ini|cfg|conf|
+        sh|bash|zsh|rb|go|rs|java|kt|kts|c|cc|cpp|cxx|h|hpp|cs|php|html?|css|scss|
+        sql|md|rst|xml|lock)\b
+    |\b[A-Za-z_][A-Za-z0-9_]*_[A-Za-z0-9_]+\b
+    |\b[a-z]+[A-Z][A-Za-z0-9]*\b
+    |(?<![\w])(?:\d+|[A-Za-z])\s*(?:==|!=|<=|>=|[+\-*/%=<>])\s*(?:\d+|[A-Za-z])(?![\w])
+    |->|=>|::|`[^`]+`
+    """
+)
+_CODE_TERMS = re.compile(
+    r"""(?ix)\b(?:
+    function|functions|method|methods|class|classes|module|modules|file|files|
+    repo|repos|repository|repositories|code|codebase|test|tests|unittest|pytest|
+    bug|bugs|error|errors|exception|exceptions|traceback|stack\s+trace|import|imports|
+    export|exports|return|returns|returned|variable|variables|argument|arguments|
+    parameter|parameters|api|endpoint|endpoints|route|routes|server|database|databases|
+    query|queries|sql|json|yaml|config|configuration|cli|git|commit|branch|patch|diff|
+    refactor|debug|regex|parser|compiler|lint|docstring|script|scripts|program|
+    programs|package|packages|library|libraries|framework|component|components|
+    python|javascript|typescript|rust|java|ruby|php|html|css|backend|frontend|website|
+    algorithm|loop|array|dict|dictionary|syntax|snippet|readme|docs|documentation|logic|
+    handler|handlers|validation|schema|migration|migrations|socket|protocol|thread|
+    callback|hook|plugin|template|render|stdout|stderr|localhost|http|https|url|uri|
+    uuid|ast|xml|csv|directory|directories|folder|folders|filename|pathname
+    )\b"""
+)
 
 _REPLIES = {
     "Simple": {
@@ -162,18 +200,40 @@ def classify_small_talk(text: str) -> str | None:
     return None
 
 
+def _strip_task_prefixes(value: str) -> str:
+    """Remove greeting, polite request, and leading context wrappers."""
+    current = value
+    for _ in range(8):
+        match = _TASK_PREFIX.match(current)
+        if match is None or match.end() == 0:
+            break
+        current = current[match.end():].lstrip()
+        if not current:
+            break
+    return current
+
+
+def _has_coding_signal(text: str) -> bool:
+    """Return True when the text contains code syntax or software context."""
+    return bool(_CODE_SYNTAX.search(text) or _CODE_TERMS.search(text))
+
+
 def is_task_request(text: str) -> bool:
     """Return True only for a clear imperative coding task."""
     if not isinstance(text, str):
         return False
     value = text.strip()
-    if not value or value.endswith("?"):
+    if not value:
         return False
     if len(re.findall(r"[a-z0-9]+", value, re.I)) < 2:
         return False
-    if classify_small_talk(value) is not None:
+    category = classify_small_talk(value)
+    if category is not None and category != "question":
         return False
-    return bool(_TASK_REQUEST.match(value))
+    task_text = _strip_task_prefixes(value)
+    if not task_text or not _TASK_REQUEST.match(task_text):
+        return False
+    return _has_coding_signal(value)
 
 
 def reply(text: str, level: str) -> str | None:
