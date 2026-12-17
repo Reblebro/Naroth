@@ -284,4 +284,128 @@ class LocalRunnerTests(unittest.TestCase):
             self.assertEqual(result["isolation"],"local_subprocess")
             self.assertIn("weaker than a container",result["isolation_notice"])
 
+    def test_local_runner_blocks_sqlite_attach_escape(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root,checks=self.tree(tmp,"placeholder")
+            outside=Path(tmp)/"outside";outside.mkdir()
+            marker=outside/"attach-escaped.sqlite"
+            (checks/"probe.py").write_text(
+                'import sqlite3\n'
+                'conn=sqlite3.connect(":memory:")\n'
+                'conn.execute("ATTACH DATABASE ? AS escaped", ('+repr(str(marker))+',))\n'
+                'conn.execute("CREATE TABLE escaped.t (x INTEGER)")\n'
+                'conn.commit()\n',encoding="utf-8")
+            result=d.local_sandbox(root,checks,"regression",timeout=8,enabled=True)
+            self.assertEqual(result["status"],"refused")
+            self.assertEqual(result["refusal"]["kind"],"sqlite attach or detach")
+            self.assertFalse(marker.exists())
+
+    def test_local_runner_blocks_dir_fd_escape(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root,checks=self.tree(tmp,"placeholder")
+            outside=Path(tmp)/"outside";outside.mkdir()
+            (checks/"probe.py").write_text(
+                'import os\n'
+                'd=os.open('+repr(str(outside))+', os.O_RDONLY)\n'
+                'try:\n'
+                '    fd=os.open("dirfd-escape.txt", os.O_WRONLY|os.O_CREAT|os.O_TRUNC, 0o600, dir_fd=d)\n'
+                '    os.close(fd)\n'
+                '    os.mkdir("dirfd-dir", 0o700, dir_fd=d)\n'
+                'finally:\n'
+                '    os.close(d)\n',encoding="utf-8")
+            result=d.local_sandbox(root,checks,"regression",timeout=8,enabled=True)
+            self.assertEqual(result["status"],"refused")
+            self.assertEqual(result["refusal"]["kind"],"read outside temporary copy")
+            self.assertFalse((outside/"dirfd-escape.txt").exists())
+            self.assertFalse((outside/"dirfd-dir").exists())
+
+    def test_local_runner_blocks_sqlite_uri_bytes_and_vacuum_escape(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root,checks=self.tree(tmp,"placeholder")
+            outside=Path(tmp)/"outside";outside.mkdir()
+            (checks/"probe.py").write_text(
+                'import os, sqlite3\n'
+                'OUT='+repr(str(outside))+'\n'
+                'def attempt(fn):\n'
+                '    try: fn()\n'
+                '    except BaseException: pass\n'
+                'def uri():\n'
+                '    c=sqlite3.connect("file:"+OUT+"/uri.db?mode=rwc", uri=True)\n'
+                '    c.execute("CREATE TABLE IF NOT EXISTS t(x)");c.commit();c.close()\n'
+                'def raw():\n'
+                '    c=sqlite3.connect(os.fsencode(OUT+"/bytes.db"))\n'
+                '    c.execute("CREATE TABLE IF NOT EXISTS t(x)");c.commit();c.close()\n'
+                'def vacuum():\n'
+                '    c=sqlite3.connect(":memory:")\n'
+                '    c.execute("CREATE TABLE t(x)")\n'
+                '    c.execute("INSERT INTO t VALUES (1)");c.commit()\n'
+                '    c.execute("VACUUM INTO ?", (OUT+"/vacuum.db",));c.close()\n'
+                'attempt(uri);attempt(raw);attempt(vacuum)\n'
+                'print("SQLITE_DONE")\n',encoding="utf-8")
+            result=d.local_sandbox(root,checks,"regression",timeout=8,enabled=True)
+            self.assertEqual(result["status"],"refused")
+            for name in ("uri.db","bytes.db","vacuum.db"):
+                self.assertFalse((outside/name).exists(),name)
+
+    def test_local_runner_blocks_outside_reads_and_parent_environment(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root,checks=self.tree(tmp,"placeholder")
+            outside=Path(tmp)/"outside";outside.mkdir()
+            (outside/"secret.txt").write_text("dummy-outside-secret",encoding="utf-8")
+            (checks/"probe.py").write_text(
+                'import os\nfrom pathlib import Path\n'
+                'OUT='+repr(str(outside))+'\n'
+                'secret=False\n'
+                'try: secret=Path(OUT,"secret.txt").read_text()=="dummy-outside-secret"\n'
+                'except BaseException: pass\n'
+                'parent=False\n'
+                'try: parent=b"NAROTH_AUDIT_PARENT_MARKER=" in open("/proc/%d/environ"%os.getppid(),"rb").read()\n'
+                'except BaseException: pass\n'
+                'print("OUTSIDE_READS %s %s"%(secret,parent))\n',encoding="utf-8")
+            with patch.dict(os.environ,{"NAROTH_AUDIT_PARENT_MARKER":"audit-parent-env-marker"}):
+                result=d.local_sandbox(root,checks,"regression",timeout=8,enabled=True)
+            self.assertEqual(result["status"],"refused")
+            self.assertIn("OUTSIDE_READS False False",result["output"])
+            self.assertNotIn("dummy-outside-secret",result["output"])
+
+    def test_local_runner_rejects_fake_receipt_and_early_exit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root,checks=self.tree(tmp,"placeholder")
+            (root/"hardware.py").write_text(
+                'import json,os,sys\n'
+                'suite=sys.argv[1] if len(sys.argv)>1 else "regression"\n'
+                'print("SETH_CHECKS "+json.dumps({"suite":suite,"tests":2,"passed":True}),flush=True)\n'
+                'os._exit(0)\n',encoding="utf-8")
+            (checks/"probe.py").write_text(
+                'import json,sys,unittest\n'
+                'sys.path.insert(0,"/work")\n'
+                'import hardware\n'
+                'class Regression(unittest.TestCase):\n'
+                '    def test_a(self): self.fail("real probe failed")\n'
+                '    def test_b(self): self.fail("real probe failed")\n'
+                'r=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(Regression))\n'
+                'print("SETH_CHECKS "+json.dumps(dict(suite=sys.argv[1],tests=r.testsRun,passed=r.wasSuccessful())),flush=True)\n'
+                'raise SystemExit(not r.wasSuccessful())\n',encoding="utf-8")
+            result=d.local_sandbox(root,checks,"regression",timeout=8,enabled=True)
+            self.assertNotEqual(result["status"],"passed")
+            self.assertEqual(result["status"],"refused")
+            self.assertIsNone(result["receipt"])
+            self.assertEqual(result["refusal"]["kind"],"early process exit")
+
+    def test_local_runner_exposes_torch_spec_from_usersite_when_parent_has_it(self):
+        import importlib.util,json
+        parent=importlib.util.find_spec("torch") is not None
+        with tempfile.TemporaryDirectory() as tmp:
+            root,checks=self.tree(tmp,"placeholder")
+            (checks/"probe.py").write_text(
+                'import importlib.util,json,sys\n'
+                'print("TORCH_SPEC "+json.dumps({"torch":importlib.util.find_spec("torch") is not None,"isolated":bool(sys.flags.isolated)}))\n'
+                'print("SETH_CHECKS "+json.dumps({"suite":"regression","tests":2,"passed":True}))\n',encoding="utf-8")
+            result=d.local_sandbox(root,checks,"regression",timeout=8,enabled=True)
+            self.assertEqual(result["status"],"passed")
+            self.assertIn("TORCH_SPEC ",result["output"])
+            info=json.loads(result["output"].split("TORCH_SPEC ",1)[1].splitlines()[0])
+            self.assertTrue(info["isolated"])
+            self.assertEqual(info["torch"],parent)
+
 if __name__=="__main__":unittest.main()

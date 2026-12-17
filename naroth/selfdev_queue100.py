@@ -10,7 +10,7 @@ evidence-chain reference on the entry. A completed cycle is only done when the
 entry capability check passes; otherwise it is attempted with the check output.
 The summary command prints the queue and the top three next picks with reasons.
 """
-import argparse,copy,fcntl,ipaddress,json,os,re,shlex,stat,subprocess,sys,time
+import argparse,copy,datetime,fcntl,ipaddress,json,os,re,shlex,signal,stat,subprocess,sys,time
 from pathlib import Path
 import self_develop96 as d
 import project_patch71 as patch
@@ -58,6 +58,7 @@ DEFAULT_MAX_BLOCKED=1
 MAX_UNATTENDED_ENTRIES=100
 MAX_UNATTENDED_SECONDS=86400
 MAX_QUEUE_BYTES=4*1024*1024
+TEMP_RECEIPT_GRACE_SECONDS=300
 ID_RE=re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 SUCCESS_STATUSES=frozenset(("done","completed","ok","success","verified_candidate",
                             "awaiting_review","no_reproduced_public_defect",
@@ -104,6 +105,8 @@ def validate_live_tls_evidence(data):
         return False,"address must be an IP address"
     if parsed.is_loopback:
         return False,"address must not be loopback"
+    if parsed.is_unspecified:
+        return False,"address must be a concrete reachable address"
     port=data.get("port")
     if type(port) is not int or isinstance(port,bool) or not 1<=port<=65535:
         return False,"missing or invalid port"
@@ -326,15 +329,22 @@ def load_queue(state,seed_if_missing=False):
         if seed_if_missing:return seed_queue(state_dir)
         raise ValueError("work queue missing")
     if not path.is_file():raise ValueError("invalid work queue file")
-    if path.stat().st_size>MAX_QUEUE_BYTES:raise ValueError("work queue too large")
-    try:obj=d.load(path)
-    except (OSError,ValueError,TypeError) as exc:
+    try:
+        with path.open("rb") as handle:
+            raw=handle.read(MAX_QUEUE_BYTES+1)
+    except OSError as exc:
+        raise ValueError("work queue unreadable or malformed") from exc
+    if len(raw)>MAX_QUEUE_BYTES:raise ValueError("work queue too large")
+    try:obj=json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError,ValueError) as exc:
         raise ValueError("work queue unreadable or malformed") from exc
     return _validate_queue(obj)
 
 def save_queue(state,queue):
     state_dir=_state_dir(state,create=True)
     normalized=_validate_queue(queue)
+    encoded=(d.canonical(normalized)+"\n").encode("utf-8")
+    if len(encoded)>MAX_QUEUE_BYTES:raise ValueError("work queue too large")
     path=state_dir/QUEUE_NAME
     if path.is_symlink():raise ValueError("work queue file is a symlink")
     if path.exists() and not path.is_file():raise ValueError("invalid work queue file")
@@ -418,6 +428,15 @@ def _clip(value,limit=400):
     text=value if isinstance(value,str) else str(value)
     return text if len(text)<=limit else text[:limit]+"...[clipped]"
 
+def _valid_ledger_date(value):
+    if type(value) is not str or not re.fullmatch(r"\d{4}-\d{2}-\d{2}",value):
+        return False
+    try:
+        datetime.date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
 def _budget_guardrail(state,a,now):
     path=state/"compute-budget.json"
     if not path.exists() and not path.is_symlink():return None
@@ -427,7 +446,7 @@ def _budget_guardrail(state,a,now):
     except (OSError,ValueError,TypeError):
         return "guardrail: compute budget ledger unreadable or malformed"
     if (type(old) is not dict or set(old)!={"date","reserved_seconds","last_start"}
-        or type(old.get("date")) is not str or not re.fullmatch(r"\d{4}-\d{2}-\d{2}",old["date"])
+        or not _valid_ledger_date(old.get("date"))
         or type(old.get("reserved_seconds")) is not int or not 0<=old["reserved_seconds"]<=18000
         or type(old.get("last_start")) is not int or old["last_start"]<0
         or old["date"]>supervisor.day(now)):
@@ -507,10 +526,7 @@ def _verify_evidence_ref(state,value,key_path=None):
     ref=_normalize_evidence_ref(value)
     if not ref:return None
     status=ref.get("signature_status")
-    if status=="valid":
-        ref.setdefault("verification","verified")
-        return _normalize_evidence_ref(ref)
-    if status not in (None,"","unavailable","pending"):
+    if status not in (None,"","unavailable","pending","valid"):
         return ref
     if not (ref.get("signed") is True or ref.get("signature_algorithm") or ref.get("bundle_file")):
         return ref
@@ -601,21 +617,36 @@ def run_capability_check(entry,context,now=None):
          "NAROTH_QUEUE_STATE":str(state),"NAROTH_QUEUE_ENTRY_ID":str(entry.get("id",""))}
     result=dict(passed=False,status="failed",exit_code=None,output="",command=argv,
                 checked_at=now,timeout_seconds=timeout)
+    proc=None
     try:
-        proc=subprocess.run(argv,shell=False,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT,timeout=timeout,cwd=cwd,env=env,
-                            text=True,encoding="utf-8",errors="replace")
-        output=_clip(proc.stdout or "",MAX_CAPABILITY_OUTPUT)
-        passed=proc.returncode==expect
-        result.update(passed=passed,exit_code=proc.returncode,output=output,
-                      status="passed" if passed else "failed")
+        proc=subprocess.Popen(argv,shell=False,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT,cwd=cwd,env=env,text=True,
+                              encoding="utf-8",errors="replace",start_new_session=True)
+        try:
+            stdout,_=proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            try:os.killpg(proc.pid,signal.SIGKILL)
+            except (ProcessLookupError,OSError):pass
+            try:stdout,_=proc.communicate(timeout=5)
+            except subprocess.TimeoutExpired:
+                try:proc.kill()
+                except OSError:pass
+                try:stdout,_=proc.communicate(timeout=5)
+                except (subprocess.TimeoutExpired,OSError):stdout=""
+            output=((stdout or "")+" capability check timed out after "+str(timeout)+" seconds").strip()
+            result.update(status="timeout",output=_clip(output,MAX_CAPABILITY_OUTPUT))
+        else:
+            output=_clip(stdout or "",MAX_CAPABILITY_OUTPUT)
+            passed=proc.returncode==expect
+            if passed:
+                try:parsed=json.loads((stdout or "").strip())
+                except (ValueError,TypeError):parsed=None
+                if isinstance(parsed,dict) and parsed.get("passed") is False:
+                    passed=False
+            result.update(passed=passed,exit_code=proc.returncode,output=output,
+                          status="passed" if passed else "failed")
     except FileNotFoundError as exc:
         result.update(status="error",output=_clip("capability check command not found: "+str(exc),MAX_CAPABILITY_OUTPUT))
-    except subprocess.TimeoutExpired as exc:
-        raw_out=exc.stdout
-        if isinstance(raw_out,(bytes,bytearray)):raw_out=raw_out.decode("utf-8","replace")
-        output=((raw_out or "")+" capability check timed out after "+str(timeout)+" seconds").strip()
-        result.update(status="timeout",output=_clip(output,MAX_CAPABILITY_OUTPUT))
     except OSError as exc:
         result.update(status="error",output=_clip("capability check could not run: "+str(exc),MAX_CAPABILITY_OUTPUT))
     if not result["output"]:result["output"]=result["status"]
@@ -708,16 +739,6 @@ def _normalize_outcome(outcome,state):
     else:
         result={key:outcome[key] for key in ("status","phase","return_code","reason","target","session_id")
                 if key in outcome and (type(outcome[key]) in (str,int,bool) or outcome[key] is None)}
-    if evidence is None:
-        status_record={};last={}
-        try:
-            status_path=state/"supervisor-status.json"
-            if status_path.is_file() and not status_path.is_symlink():status_record=d.load(status_path)
-            last_path=state/"last.json"
-            if last_path.is_file() and not last_path.is_symlink():last=d.load(last_path)
-        except (OSError,ValueError,TypeError):
-            status_record={};last={}
-        evidence=_evidence_ref_from_state(state,last,status_record)
     evidence_ref=_normalize_evidence_ref(evidence)
     if explicit=="blocked":
         done=False
@@ -774,9 +795,22 @@ def load_run_log(state):
         records.append(obj)
     return records
 
-def _clean_temp_receipts(state_dir):
+def _heartbeat_alive(state_dir):
+    try:heartbeat=load_service_heartbeat(state_dir)
+    except (OSError,ValueError,TypeError):return False
+    if not isinstance(heartbeat,dict) or heartbeat.get("alive") is not True:return False
+    if heartbeat.get("status") not in ("starting","running","waiting"):return False
+    pid=heartbeat.get("pid")
+    if type(pid) is not int or isinstance(pid,bool) or pid<=0:return False
+    try:os.kill(pid,0)
+    except PermissionError:return True
+    except OSError:return False
+    return True
+
+def _clean_temp_receipts(state_dir,now):
     """Remove stale regular .receipt-* temp files under state without following links."""
     cleaned=[]
+    now=int(now)
     if not state_dir.exists() or state_dir.is_symlink():return cleaned
     for base,dirs,files in os.walk(state_dir,followlinks=False):
         base_path=Path(base)
@@ -792,6 +826,7 @@ def _clean_temp_receipts(state_dir):
             try:
                 st=path.lstat()
                 if not stat.S_ISREG(st.st_mode) or st.st_uid!=os.getuid():continue
+                if st.st_mtime>now or now-st.st_mtime<TEMP_RECEIPT_GRACE_SECONDS:continue
                 path.unlink()
                 cleaned.append(str(path.relative_to(state_dir)))
             except OSError:
@@ -799,7 +834,14 @@ def _clean_temp_receipts(state_dir):
     return sorted(cleaned)
 
 def _recover_active_locked(state_dir,queue,now,run_rows=None):
-    cleaned=_clean_temp_receipts(state_dir)
+    cleaned=_clean_temp_receipts(state_dir,now)
+    if _heartbeat_alive(state_dir):
+        recovery=dict(format=RECOVERY_FORMAT,at=now,recovered=0,finalized=0,reopened=0,
+                      entries=[],cleaned_temp_receipts=cleaned)
+        if cleaned:
+            queue["updated_at"]=now;queue["last_recovery"]=recovery
+            save_queue(state_dir,queue)
+        return recovery
     rows=load_run_log(state_dir) if run_rows is None else run_rows
     entries=queue.get("entries") if isinstance(queue.get("entries"),list) else []
     changed=False
@@ -814,7 +856,12 @@ def _recover_active_locked(state_dir,queue,now,run_rows=None):
             if not isinstance(row,dict) or row.get("entry_id")!=entry_id:continue
             at=row.get("at")
             if not isinstance(at,(int,float)):continue
-            if isinstance(started,(int,float)) and at<started:continue
+            row_entry=row.get("entry")
+            row_started=row_entry.get("started_at") if isinstance(row_entry,dict) else None
+            if isinstance(started,(int,float)):
+                if isinstance(row_started,(int,float)):
+                    if row_started!=started:continue
+                elif at<=started:continue
             matching=row
         if matching is not None:
             outcome=matching.get("outcome") if matching.get("outcome") in ("done","blocked","attempted") else "blocked"
@@ -869,7 +916,7 @@ def recover_stale_active(state,now=None):
         path=state_dir/QUEUE_NAME
         if path.is_symlink():raise ValueError("work queue file is a symlink")
         if not path.exists():
-            cleaned=_clean_temp_receipts(state_dir)
+            cleaned=_clean_temp_receipts(state_dir,now)
             return dict(format=RECOVERY_FORMAT,at=now,recovered=0,finalized=0,reopened=0,entries=[],cleaned_temp_receipts=cleaned)
         queue=load_queue(state_dir)
         return _recover_active_locked(state_dir,queue,now)
@@ -997,6 +1044,15 @@ def run_next(state,config_path,key_path=None,local_runner=False,runner=None,now=
         else:
             final_state,reason,result_record,evidence_ref=_normalize_outcome(outcome,state_dir)
             evidence_ref=_verify_evidence_ref(state_dir,evidence_ref,key_path=key_path)
+            if final_state=="done" and isinstance(evidence_ref,dict):
+                sig=evidence_ref.get("signature_status")
+                bad_evidence=(evidence_ref.get("verification")=="failed"
+                              or sig in ("invalid","mismatch","malformed","missing")
+                              or evidence_ref.get("chain_status")=="broken")
+                if bad_evidence:
+                    final_state="blocked"
+                    why=evidence_ref.get("verification_reason") or sig or "verification failed"
+                    reason="evidence verification failed: "+_clip(str(why),200)
             if final_state=="done":
                 cycle_status=result_record.get("status")
                 cycle_no_change=cycle_status in NO_CHANGE_STATUSES
@@ -1103,7 +1159,7 @@ def _budget_ledger_problem(state,a,now):
     except (OSError,ValueError,TypeError):
         return "compute budget ledger unreadable or malformed"
     if (type(old) is not dict or set(old)!={"date","reserved_seconds","last_start"}
-        or type(old.get("date")) is not str or not re.fullmatch(r"\d{4}-\d{2}-\d{2}",old["date"])
+        or not _valid_ledger_date(old.get("date"))
         or type(old.get("reserved_seconds")) is not int or not 0<=old["reserved_seconds"]<=18000
         or type(old.get("last_start")) is not int or old["last_start"]<0
         or old["date"]>supervisor.day(now)):

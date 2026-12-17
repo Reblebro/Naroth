@@ -1410,8 +1410,8 @@ def _extract_records_from_verified_bundle(bundle_bytes,key_id,public_material):
         raise NodeError("invalid_bundle","bundle verification public key invalid")
     records,manifest=_parse_bundle_records(bundle_bytes)
     expected=public_material
-    for record in reversed(records):
-        error,new_expected=e._verify_record_with_expected(record,expected)
+    for index,record in enumerate(reversed(records)):
+        error,new_expected=e._verify_record_with_expected(record,expected,has_newer=index>0)
         if error:
             if (record.get("record_type")==NODE_ROTATION_RECORD_TYPE
                 and record.get("signing_node_id")==record.get("node_id")):
@@ -1480,8 +1480,8 @@ def _discover_bundle_signing_identity(bundle_bytes,expected_key_id):
     except ValueError as exc:
         raise NodeError("invalid_bundle",str(exc)) from exc
     expected=material
-    for record in reversed(records):
-        error,new_expected=e._verify_record_with_expected(record,expected)
+    for index,record in enumerate(reversed(records)):
+        error,new_expected=e._verify_record_with_expected(record,expected,has_newer=index>0)
         if error:
             if (record.get("record_type")==NODE_ROTATION_RECORD_TYPE
                 and record.get("signing_node_id")==record.get("node_id")):
@@ -2594,9 +2594,10 @@ class ReplayStore:
                 if changed:
                     self._save_locked(data)
                 return False
-            while len(entries)>=self.max_entries:
-                oldest=min(entries,key=lambda key:entries[key]["expires_at"])
-                del entries[oldest]
+            if len(entries)>=self.max_entries:
+                if changed:
+                    self._save_locked(data)
+                return False
             expires_at=max(int(now),int(timestamp))+self.window+1
             entries[token]=dict(key_id=key_id,nonce=nonce,timestamp=int(timestamp),
                                 expires_at=int(expires_at))
@@ -2802,6 +2803,13 @@ class BundleStore:
                 raise ValueError("half-migrated bundle store for key "+key_id+": version digest mismatch "+str(item["version"]))
         return index
 
+    def validate_key_history(self,key_id):
+        if type(key_id) is not str or not KEY_ID_RE.fullmatch(key_id):
+            raise ValueError("invalid key id")
+        with self._locked():
+            self._validate_complete_key_locked(key_id)
+            return True
+
     def _encode_cursor(self,payload):
         raw=canonical(payload).encode("utf-8")
         return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
@@ -2972,22 +2980,53 @@ class BundleStore:
                             or ("token",item["bundle_sha256"]) in explicit
                             or ("token",item["key_id"]) in explicit):
                             protected.append(item["version"])
-                    candidate_versions={item["version"] for item in candidates}
-                    candidate_digests={item["bundle_sha256"]:item["version"] for item in candidates}
-                    for other in versions:
-                        if other["version"] in candidate_versions:continue
-                        target=key_dir/self._bundle_name(other["version"])
-                        try:raw=target.read_bytes()
-                        except OSError:continue
-                        tokens=_bundle_reference_tokens(raw)
-                        for digest,candidate_version in candidate_digests.items():
-                            if digest in tokens and candidate_version not in protected:
-                                protected.append(candidate_version)
                 if protected:
                     protected=sorted(set(protected))
                     raise ValueError("cannot prune referenced bundle version(s): "+
                                      ",".join(str(version) for version in protected))
                 plans.append((kid,index,candidates,versions))
+            deleted={(kid,item["version"]) for kid,index,candidates,versions in plans
+                     for item in candidates}
+            candidate_digests={}
+            for kid,index,candidates,versions in plans:
+                for item in candidates:
+                    candidate_digests[item["bundle_sha256"]]=item["version"]
+            if candidate_digests:
+                protected=[]
+                remaining_entries=[]
+                for kid,index,candidates,versions in plans:
+                    remaining_entries.extend(dict(item) for item in versions
+                                             if (kid,item["version"]) not in deleted)
+                selected={kid for kid,index,candidates,versions in plans}
+                all_entries=self._list_entries_locked()
+                for item in all_entries:
+                    if item["key_id"] in selected:continue
+                    remaining_entries.append(dict(item))
+                for entry in remaining_entries:
+                    target=self.dir/entry["key_id"]/self._bundle_name(entry["version"])
+                    try:raw=target.read_bytes()
+                    except OSError:continue
+                    tokens=_bundle_reference_tokens(raw)
+                    for digest,candidate_version in candidate_digests.items():
+                        if digest in tokens and candidate_version not in protected:
+                            protected.append(candidate_version)
+                try:children=sorted(self.dir.iterdir(),key=lambda path:path.name)
+                except OSError as exc:
+                    raise OSError("bundle store unreadable") from exc
+                for child in children:
+                    if not child.name.endswith(".bundle") or child.is_symlink() or not child.is_file():
+                        continue
+                    if not KEY_ID_RE.fullmatch(child.name[:-len(".bundle")]):continue
+                    try:raw=child.read_bytes()
+                    except OSError:continue
+                    tokens=_bundle_reference_tokens(raw)
+                    for digest,candidate_version in candidate_digests.items():
+                        if digest in tokens and candidate_version not in protected:
+                            protected.append(candidate_version)
+                if protected:
+                    protected=sorted(set(protected))
+                    raise ValueError("cannot prune referenced bundle version(s): "+
+                                     ",".join(str(version) for version in protected))
             removed=[];kept=[]
             for kid,index,candidates,versions in plans:
                 if candidates:
@@ -3173,17 +3212,24 @@ def _handler_class():
                             opts[key]=value
                         if "key_id" in opts and not KEY_ID_RE.fullmatch(opts["key_id"]):
                             raise _Refused(400,"malformed_key_id")
+                        page_size_value=None
                         if "page_size" in opts:
-                            if not re.fullmatch(r"[1-9][0-9]*",opts["page_size"]):
+                            raw_page=opts["page_size"]
+                            if (not re.fullmatch(r"[1-9][0-9]*",raw_page)
+                                or len(raw_page)>18):
                                 raise _Refused(400,"malformed_page_size",
                                                detail="page_size must be a positive integer")
-                            if int(opts["page_size"])>MAX_PAGE_SIZE:
+                            try:page_size_value=int(raw_page)
+                            except ValueError as exc:
+                                raise _Refused(400,"malformed_page_size",
+                                               detail="page_size must be a positive integer") from exc
+                            if page_size_value>MAX_PAGE_SIZE:
                                 raise _Refused(400,"malformed_page_size",
                                                detail="page_size exceeds maximum")
                         if "cursor" in opts and not opts["cursor"]:
                             raise _Refused(400,"invalid_cursor",detail="invalid cursor")
                         list_opts=dict(key_id=opts.get("key_id"),
-                                       page_size=int(opts["page_size"]) if "page_size" in opts else None,
+                                       page_size=page_size_value,
                                        cursor=opts.get("cursor"))
                 elif method=="GET" and path.startswith("/bundle/"):
                     event="fetch"
@@ -3194,9 +3240,12 @@ def _handler_class():
                     if query:
                         pairs=parse_qsl(query,keep_blank_values=True)
                         if (len(pairs)!=1 or pairs[0][0]!="version"
-                            or not re.fullmatch(r"[1-9][0-9]*",pairs[0][1])):
+                            or not re.fullmatch(r"[1-9][0-9]*",pairs[0][1])
+                            or len(pairs[0][1])>18):
                             raise _Refused(400,"malformed_version")
-                        fetch_version=int(pairs[0][1])
+                        try:fetch_version=int(pairs[0][1])
+                        except ValueError as exc:
+                            raise _Refused(400,"malformed_version") from exc
                 elif method=="DELETE" and path.startswith("/bundle/"):
                     target=path[len("/bundle/"):]
                     if not KEY_ID_RE.fullmatch(target):
@@ -3205,9 +3254,13 @@ def _handler_class():
                     if query:
                         pairs=parse_qsl(query,keep_blank_values=True)
                         if (len(pairs)!=1 or pairs[0][0]!="version"
-                            or not re.fullmatch(r"[1-9][0-9]*",pairs[0][1])):
+                            or not re.fullmatch(r"[1-9][0-9]*",pairs[0][1])
+                            or len(pairs[0][1])>18):
                             raise _Refused(400,"malformed_version")
-                        event="delete_version";delete_version=int(pairs[0][1])
+                        try:delete_version=int(pairs[0][1])
+                        except ValueError as exc:
+                            raise _Refused(400,"malformed_version") from exc
+                        event="delete_version"
                     else:
                         event="delete"
                 else:
@@ -3225,9 +3278,11 @@ def _handler_class():
                     raise _Refused(400,"malformed_key_id")
                 if not NONCE_RE.fullmatch(nonce):
                     raise _Refused(400,"malformed_nonce")
-                if not re.fullmatch(r"[0-9]+",timestamp_raw):
+                if not re.fullmatch(r"[0-9]+",timestamp_raw) or len(timestamp_raw)>18:
                     raise _Refused(400,"malformed_timestamp")
-                timestamp=int(timestamp_raw)
+                try:timestamp=int(timestamp_raw)
+                except ValueError as exc:
+                    raise _Refused(400,"malformed_timestamp") from exc
                 if not SIGNATURE_RE.fullmatch(signature):
                     raise _Refused(400,"malformed_signature")
                 signing_tls_pin=None
@@ -3239,18 +3294,25 @@ def _handler_class():
                     if pin_header!="matched":
                         raise _Refused(400,"malformed_tls_pin")
                     signing_tls_pin=pin_header
-                share._refresh_allowed_keys()
+                try:
+                    share._refresh_allowed_keys()
+                    share._require_node_integrity()
+                except (NodeError,OSError,ValueError) as exc:
+                    raise _Refused(500,"invalid_node_state",detail=str(exc)[:300]) from exc
                 public=share.allowed_keys.get(key_id)
                 if public is None:
                     raise _Refused(403,"unknown_public_key")
                 try:
                     revoked=share.revoked_key_ids()
                 except (NodeError,OSError,ValueError) as exc:
-                    raise _Refused(500,"invalid_revocation_state",detail=str(exc)[:300]) from exc
+                    raise _Refused(500,"invalid_node_state",detail=str(exc)[:300]) from exc
                 if key_id in revoked:
                     raise _Refused(403,"revoked_key",
                                    detail="request signed by a revoked node key")
-                retired=share.retired_key_ids()
+                try:
+                    retired=share.retired_key_ids()
+                except (NodeError,OSError,ValueError) as exc:
+                    raise _Refused(500,"invalid_node_state",detail=str(exc)[:300]) from exc
                 if key_id in retired:
                     raise _Refused(403,"rotated_key",
                                    detail="request signed by a rotated node key")
@@ -3267,9 +3329,16 @@ def _handler_class():
                 if content_length_raw is None:
                     length=0
                 else:
-                    if not re.fullmatch(r"[0-9]+",content_length_raw.strip()):
+                    stripped_length=content_length_raw.strip()
+                    if not re.fullmatch(r"[0-9]+",stripped_length):
                         raise _Refused(400,"malformed_content_length")
-                    length=int(content_length_raw)
+                    if len(stripped_length)>18:
+                        raise _Refused(413,"bundle_too_large",
+                                       detail="request body exceeds limit")
+                    try:length=int(stripped_length)
+                    except ValueError as exc:
+                        raise _Refused(413,"bundle_too_large",
+                                       detail="request body exceeds limit") from exc
                     if length>MAX_BUNDLE_BYTES:
                         raise _Refused(413,"bundle_too_large")
                 body=self.rfile.read(length) if length else b""
@@ -3345,7 +3414,7 @@ def _handler_class():
                                 raise _Refused(400,"invalid_cursor",detail=detail) from exc
                             if "half-migrated" in detail:
                                 raise _Refused(409,"half_migrated_store",detail=detail) from exc
-                            raise _Refused(400,"malformed_list_query",detail=detail) from exc
+                            raise
                         share.audit(event="list",decision="accepted",key_id=key_id,
                                     reason="accepted_list",nonce=nonce,
                                     tls=is_tls,tls_pin=audit_tls_pin,
@@ -3385,7 +3454,7 @@ def _handler_class():
                         detail=str(exc)
                         if "half-migrated" in detail:
                             raise _Refused(409,"half_migrated_store",detail=detail) from exc
-                        raise _Refused(400,"malformed_version",detail=detail) from exc
+                        raise
                     if deleted==0:
                         raise _Refused(404,"version_not_found")
                     evidence=dict(operation="delete_version",key_id=key_id,
@@ -3409,9 +3478,23 @@ def _handler_class():
                                        detail="unknown request field(s): "+",".join(unknown))
                     if "format" in request and request.get("format")!=PRUNE_REQUEST_FORMAT:
                         raise _Refused(400,"malformed_prune_request",detail="invalid request format")
+                    scope_key=request.get("key_id")
+                    if scope_key is not None:
+                        if type(scope_key) is not str or not KEY_ID_RE.fullmatch(scope_key):
+                            raise _Refused(400,"malformed_prune_request",detail="invalid key_id")
+                        if scope_key!=key_id:
+                            try:
+                                share.bundle_store.validate_key_history(scope_key)
+                            except ValueError as exc:
+                                if "half-migrated" in str(exc):
+                                    raise _Refused(409,"half_migrated_store",
+                                                   detail=str(exc)) from exc
+                                raise
+                            raise _Refused(403,"delete_forbidden",
+                                           detail="prune key_id must match the signing key")
                     try:
                         result=share.prune_history(
-                            key_id=request.get("key_id"),keep=request.get("keep"),
+                            key_id=key_id,keep=request.get("keep"),
                             older_than=request.get("older_than"),
                             referenced=request.get("referenced"),now=request.get("now"),
                             max_versions=request.get("max_versions"),
@@ -3514,6 +3597,34 @@ def _handler_class():
                                     target_key_id=target_key_id))
     return Handler
 
+def _share_node_state_present(data_dir):
+    data_dir=Path(data_dir)
+    for name in (NODE_NAME,NODE_CONFIG_NAME,NODE_JOIN_NAME,NODE_KEY_NAME,NODE_PUBLIC_NAME,
+                 NODE_POLICY_NAME,NODE_EVENTS_NAME,NODE_KNOWN_KEYS_NAME,NODE_REVOCATIONS_NAME,
+                 e.DIRNAME):
+        path=data_dir/name
+        if path.exists() or path.is_symlink():
+            return True
+    return False
+
+def _check_share_existing_path(path,kind,label):
+    if path.is_symlink():
+        raise ValueError("invalid share "+label+" path: symlink")
+    if not path.exists():
+        return
+    if kind=="dir":
+        if not path.is_dir():
+            raise ValueError("invalid share "+label+" path: not a directory")
+        mode=path.stat().st_mode & 0o777
+        if (mode & 0o077) or (mode & 0o700)!=0o700:
+            raise ValueError("share "+label+" permissions must be owner-only 0700; chmod 0700 "+str(path))
+    else:
+        if not path.is_file():
+            raise ValueError("invalid share "+label+" path: not a regular file")
+        mode=path.stat().st_mode & 0o777
+        if (mode & 0o077) or (mode & 0o600)!=0o600:
+            raise ValueError("share "+label+" permissions must be owner-only 0600; chmod 0600 "+str(path))
+
 class ShareServer:
     def __init__(self,host=DEFAULT_HOST,port=DEFAULT_PORT,allowed_public_keys=None,data_dir=None,
                  timestamp_window=DEFAULT_TIMESTAMP_WINDOW,allow_non_loopback=False,now=None,
@@ -3536,18 +3647,15 @@ class ShareServer:
         if data_dir is None:
             raise ValueError("share data directory required")
         self.data_dir=Path(data_dir)
-        if self.data_dir.is_symlink() or (self.data_dir.exists() and not self.data_dir.is_dir()):
-            raise ValueError("invalid share data directory")
+        _check_share_existing_path(self.data_dir,"dir","data directory")
         if not self.data_dir.exists():
             self.data_dir.mkdir(mode=0o700,parents=True,exist_ok=True)
         self.bundle_dir=self.data_dir/BUNDLE_DIR
-        if self.bundle_dir.is_symlink() or (self.bundle_dir.exists() and not self.bundle_dir.is_dir()):
-            raise ValueError("invalid bundle directory")
+        _check_share_existing_path(self.bundle_dir,"dir","bundle directory")
         if not self.bundle_dir.exists():
             self.bundle_dir.mkdir(mode=0o700,exist_ok=True)
         self.audit_path=self.data_dir/AUDIT_NAME
-        if self.audit_path.is_symlink() or (self.audit_path.exists() and not self.audit_path.is_file()):
-            raise ValueError("invalid audit log path")
+        _check_share_existing_path(self.audit_path,"file","audit log")
         if not self.audit_path.exists():
             fd=os.open(self.audit_path,os.O_WRONLY|os.O_CREAT|os.O_APPEND|os.O_NOFOLLOW,0o600)
             try:os.fsync(fd)
@@ -3555,6 +3663,10 @@ class ShareServer:
         self._now_fn=now or time.time
         self.replay_path=self.data_dir/REPLAY_NAME
         self.replay_lock_path=self.data_dir/REPLAY_LOCK_NAME
+        for path,label in ((self.bundle_dir/STORE_LOCK_NAME,"bundle store lock"),
+                           (self.replay_path,"replay store"),
+                           (self.replay_lock_path,"replay lock")):
+            _check_share_existing_path(path,"file",label)
         self.replay=ReplayStore(self.data_dir,self.timestamp_window,self._now_fn)
         self.bundle_store=BundleStore(self.bundle_dir)
         self._audit_lock=threading.Lock()
@@ -3639,56 +3751,65 @@ class ShareServer:
     def use_nonce(self,key_id,nonce,timestamp,now):
         return self.replay.use_nonce(key_id,nonce,timestamp,now)
 
+    def _node_state_or_none(self):
+        if not _share_node_state_present(self.data_dir):
+            return None
+        try:
+            return _load_node_state(self.data_dir)
+        except NodeError:
+            raise
+        except (OSError,ValueError,TypeError,KeyError) as exc:
+            raise NodeError("invalid_node_state","invalid node state: "+str(exc)) from exc
+
+    def _require_node_integrity(self):
+        node=self._node_state_or_none()
+        if node is None:
+            return None
+        _local_chain(node)
+        return node
+
     def revoked_key_ids(self):
-        node_path=self.data_dir/NODE_NAME
-        if not node_path.exists():
+        if not _share_node_state_present(self.data_dir):
             return set()
-        if node_path.is_symlink() or not node_path.is_file():
-            raise NodeError("invalid_node_state","invalid node state marker")
-        return set(read_node_revocations(self.data_dir).keys())
+        try:
+            node=self._node_state_or_none()
+            records=_local_chain(node)
+            revoked=set((node.get("revocations") or {}).keys())
+            revoked.update(_revocations_in_records(records).keys())
+            return revoked
+        except (NodeError,OSError,ValueError,TypeError,KeyError):
+            return set(self.allowed_keys)
 
     def _refresh_allowed_keys(self):
-        node_path=self.data_dir/NODE_NAME
-        if not node_path.exists() or node_path.is_symlink() or not node_path.is_file():
+        if not _share_node_state_present(self.data_dir):
             return
-        try:
-            node=_load_node_state(self.data_dir)
-            public=node["public_material"]["public"]
-            self.allowed_keys[sha256_hex(public)]=public
-        except Exception:
-            pass
-        try:
-            known=read_node_known_keys(self.data_dir)
-            for key_id,entry in known.items():
-                try:public=bytes.fromhex(entry["public_key"])
-                except (KeyError,TypeError,ValueError):continue
-                if len(public)==32 and sha256_hex(public)==key_id:
-                    self.allowed_keys[key_id]=public
-        except Exception:
-            pass
+        node=self._node_state_or_none()
+        public=node["public_material"]["public"]
+        self.allowed_keys[sha256_hex(public)]=public
+        for key_id,entry in (node.get("known_keys") or {}).items():
+            try:public=bytes.fromhex(entry["public_key"])
+            except (KeyError,TypeError,ValueError):continue
+            if len(public)==32 and sha256_hex(public)==key_id:
+                self.allowed_keys[key_id]=public
 
     def retired_key_ids(self):
-        retired=set()
-        node_path=self.data_dir/NODE_NAME
-        if not node_path.exists() or node_path.is_symlink() or not node_path.is_file():
-            return retired
+        if not _share_node_state_present(self.data_dir):
+            return set()
         try:
-            for key_id,entry in read_node_known_keys(self.data_dir).items():
+            node=self._node_state_or_none()
+            retired=set()
+            for key_id,entry in (node.get("known_keys") or {}).items():
                 if entry.get("rotated_to"):
                     retired.add(key_id)
-        except Exception:
-            pass
-        try:
-            node=_load_node_state(self.data_dir)
             for record in _local_chain(node):
                 if (record.get("record_type")==NODE_ROTATION_RECORD_TYPE
                     and record.get("signing_node_id")==record.get("node_id")
                     and type(record.get("old_key_id")) is str
                     and KEY_ID_RE.fullmatch(record["old_key_id"])):
                     retired.add(record["old_key_id"])
-        except Exception:
-            pass
-        return retired
+            return retired
+        except (NodeError,OSError,ValueError,TypeError,KeyError):
+            return set(self.allowed_keys)
 
     def store_bundle_version(self,key_id,bundle_bytes,signature_algorithm,published_at=None):
         if published_at is None:

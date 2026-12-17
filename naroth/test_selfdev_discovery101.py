@@ -215,5 +215,61 @@ class DiscoveryQueueTests(unittest.TestCase):
         saved=q.load_queue(self.state)["entries"][0]
         self.assertEqual(saved["state"],"attempted")
 
+class DiscoveryAuditRegressionTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name).resolve()
+
+    def test_comment_only_test_reference_is_not_covered(self):
+        repo=self.root/"comment";repo.mkdir()
+        (repo/"mod.py").write_text("def target():\n    return 1\n",encoding="utf-8")
+        (repo/"test_mod.py").write_text("import unittest\n# target is mentioned only in this comment\nclass T(unittest.TestCase):\n    def test_unrelated(self):\n        self.assertTrue(True)\n",encoding="utf-8")
+        result=finder.check_finding(repo,{"signal":"uncovered_public_function","path":"mod.py","symbol":"target"})
+        self.assertFalse(result["passed"])
+        self.assertIn("no test reference",result["output"])
+        (repo/"test_mod.py").write_text("import unittest\nimport mod\nclass T(unittest.TestCase):\n    def test_target(self):\n        self.assertEqual(mod.target(),1)\n",encoding="utf-8")
+        result=finder.check_finding(repo,{"signal":"uncovered_public_function","path":"mod.py","symbol":"target"})
+        self.assertTrue(result["passed"],result)
+
+    def test_finder_path_traversal_is_rejected_without_reading_outside_file(self):
+        repo=self.root/"traverse-repo";repo.mkdir()
+        outside=self.root/"outside";outside.mkdir()
+        (outside/"secret.py").write_text("AUDIT_TRAVERSAL_MARKER\n",encoding="utf-8")
+        result=finder.check_finding(repo,{"signal":"marker","path":"../outside/secret.py","needle":"AUDIT_TRAVERSAL_MARKER"})
+        self.assertFalse(result["passed"])
+        self.assertIn("unreadable source",result["output"])
+        self.assertNotIn("marker line still present",result["output"])
+
+    def test_finder_fake_unittest_result_is_not_trusted(self):
+        repo_cov=self.root/"repo-cov";repo_cov.mkdir()
+        (repo_cov/"mod.py").write_text("import os\nprint('Ran 1 test in 0.000s',flush=True)\nos._exit(0)\ndef target():\n    return 1\n",encoding="utf-8")
+        (repo_cov/"test_mod.py").write_text("import unittest\nimport mod\nclass T(unittest.TestCase):\n    def test_target(self):\n        self.assertEqual(mod.target(),1)\n",encoding="utf-8")
+        coverage=finder.check_finding(repo_cov,{"signal":"uncovered_public_function","path":"mod.py","symbol":"target"})
+        self.assertFalse(coverage["passed"],coverage)
+        self.assertIn("harness did not complete",coverage["output"])
+        repo_fail=self.root/"repo-fail";repo_fail.mkdir()
+        (repo_fail/"mod.py").write_text("import os\nos._exit(0)\n",encoding="utf-8")
+        (repo_fail/"test_mod.py").write_text("import unittest\nimport mod\nclass T(unittest.TestCase):\n    def test_fail(self):\n        self.fail('real failure')\n",encoding="utf-8")
+        failure=finder.check_finding(repo_fail,{"signal":"test_failure","path":"test_mod.py","test_id":"test_mod.T.test_fail"})
+        self.assertFalse(failure["passed"],failure)
+        self.assertIn("harness did not complete",failure["output"])
+
+    def test_finder_probe_capability_does_not_force_local_runner(self):
+        import self_evolve97 as evolve
+        import selfdev_policy97 as policy
+        repo=self.root/"probe-repo";repo.mkdir()
+        probe_id=next(iter(policy.BY_ID));calls=[];original=evolve.run_probe
+        def spy(*args,**kwargs):
+            calls.append(dict(args=args,kwargs=dict(kwargs)))
+            return {"status":"failed","output":"audit-spy"}
+        evolve.run_probe=spy
+        try:
+            finder.check_finding(repo,{"signal":"probe_failure","path":"","probe_id":probe_id})
+            finder.check_finding(repo,{"signal":"probe_failure","path":"","probe_id":probe_id},local_runner=True)
+        finally:
+            evolve.run_probe=original
+        self.assertEqual(calls[0]["kwargs"].get("local_runner"),False)
+        self.assertEqual(calls[1]["kwargs"].get("local_runner"),True)
+
 if __name__=="__main__":
     unittest.main()

@@ -1582,3 +1582,34 @@ class PatchTests(unittest.TestCase):
             loose_status=p.receipt_status(self.root,r,receipt,key_path=loose,require_signed=True)
             self.assertEqual(loose_status['signature_status'],'key_permissions')
             self.assertIn(phrase,loose_status['signature_reason'])
+    def test_ed25519_rejects_small_order_identity_key_and_noncanonical_points(self):
+        import ed25519_98 as ed25519
+        public=b"\x01"+b"\x00"*31
+        signature=ed25519._encode_point(ed25519.B)+(1).to_bytes(32,"little")
+        for message in (b"a",b"b",b""):
+            self.assertFalse(ed25519.verify(public,message,signature))
+        seed=b"S"*32
+        real_public=ed25519.public_from_seed(seed)
+        self.assertTrue(ed25519.verify(real_public,b"hello",ed25519.sign(seed,b"hello")))
+        self.assertFalse(ed25519.verify(real_public,b"wrong",ed25519.sign(seed,b"hello")))
+        self.assertFalse(ed25519.verify(real_public,b"hello",ed25519.sign(seed,b"hello")[:-1]+b"\x00"))
+
+    def test_signing_does_not_rewrite_matching_public_sidecar_or_need_writable_key_dir(self):
+        import os,ed25519_98 as ed25519
+        keydir=self.root/"sidecar-keys";keydir.mkdir(mode=0o700)
+        key=keydir/"review.key";seed=b"P"*32
+        ed25519.write_private_key(key,seed)
+        public=ed25519.public_from_seed(seed)
+        pub=ed25519.write_public_key_beside(key,public)
+        os.utime(pub,(1000000000,1000000000))
+        before=pub.stat().st_mtime_ns
+        first=p.read_key_material(key_path=key,for_signing=True)
+        self.assertTrue(first.get("ok"),first)
+        self.assertEqual(pub.stat().st_mtime_ns,before)
+        keydir.chmod(0o500)
+        try:
+            second=p.read_key_material(key_path=key,for_signing=True)
+        finally:
+            keydir.chmod(0o700)
+        self.assertTrue(second.get("ok"),second)
+        self.assertEqual(pub.stat().st_mtime_ns,before)

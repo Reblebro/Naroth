@@ -251,4 +251,22 @@ class QualityGateTests(unittest.TestCase):
             self.assertNotIn("[STALE]",out3)
             self.assertNotIn("stale=true",out3)
 
+class QualityGateAuditTests(unittest.TestCase):
+    def test_parse_unittest_counts_subtracts_skipped_from_failed_totals(self):
+        counts=qg.parse_unittest_counts("Ran 10 tests in 0.100s\n\nFAILED (failures=2, errors=1, skipped=2)\n",1)
+        self.assertEqual(counts["tests_run"],10)
+        self.assertEqual(counts["tests_failed"],3)
+        self.assertEqual(counts["tests_passed"],5)
+
+    def test_zero_tests_is_a_failed_gate(self):
+        import types
+        with tempfile.TemporaryDirectory() as tmp:
+            state=Path(tmp)/"state"
+            def runner(*args,**kwargs):
+                return types.SimpleNamespace(returncode=0,stdout="Ran 0 tests in 0.000s\n\nOK\n",stderr="")
+            report=qg.run_gate(state,runner=runner)
+            self.assertEqual(report["state"],"fail")
+            self.assertNotEqual(report["exit_code"],0)
+            self.assertTrue(all(row["status"]=="failed" for row in report["commands"]))
+
 if __name__=="__main__":unittest.main()

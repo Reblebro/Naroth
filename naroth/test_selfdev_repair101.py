@@ -204,7 +204,7 @@ class RepairPlannerTests(unittest.TestCase):
         self.assertEqual(result["status"],"planned",result)
         self.assertIn("bind-test-name-from-local-module:VALUE",result["plans"][0]["strategy"])
         apply_plan(repo,result["plans"][0])
-        self.assertTrue(finder.check_finding(repo,finding)["passed"])
+        self.assertTrue(finder.check_finding(repo,finding,local_runner=True)["passed"])
         # A plain wrong assertion is not repaired by weakening or inventing a value.
         repo2=self.root/"repo2"
         write_repo(repo2,source="def value():\n    return 1\n",
@@ -281,9 +281,8 @@ class RepairPlannerTests(unittest.TestCase):
         repo=self.root/"repo";repo.mkdir()
         for name in policy.VIEW:shutil.copyfile(Path(__file__).resolve().parent/name,repo/name)
         path=repo/"project_logs.py";text=path.read_text()
-        old=("EXCEPTION = re.compile(r'\\b(?:[A-Za-z_][\\w.]*(?:Exception|Error)|"
-             "(?:unhandled|uncaught) exception)\\b|\\bTraceback \\(most recent call last\\)(?!\\w)', re.I)")
-        self.assertIn(old,text)
+        old=next(line for line in text.splitlines() if line.startswith("EXCEPTION = re.compile"))
+        self.assertIn("Exception|Error",old)
         path.write_text(text.replace(old,"EXCEPTION = re.compile(r'Traceback \\(most recent call last\\)\\b', re.I)"))
         observation=dict(public={"python-traceback":dict(status="failed",output="failed case",cases_sha256="a"*64)},
                          heldout={},regression=dict(status="passed"))
@@ -293,7 +292,7 @@ class RepairPlannerTests(unittest.TestCase):
         result=repair.plan_finding(repo,finding)
         self.assertEqual(result["status"],"planned",result)
         apply_plan(repo,result["plans"][0])
-        self.assertTrue(finder.check_finding(repo,finding)["passed"])
+        self.assertTrue(finder.check_finding(repo,finding,local_runner=True)["passed"])
         unknown=dict(finding);unknown["probe_id"]="not-a-real-probe"
         refused=repair.plan_finding(repo,unknown)
         self.assertEqual(refused["status"],"refused")
@@ -645,6 +644,62 @@ class RepairUnlockTests(unittest.TestCase):
         self.assertIn("__torch_module__",text)
         self.assertIn("__tokenizer__",text)
 
+
+class RepairAuditRegressionTests(unittest.TestCase):
+    TRIVIAL=("import unittest\n"
+             "class T(unittest.TestCase):\n"
+             "    def test_ok(self):\n"
+             "        self.assertTrue(True)\n")
+
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name).resolve()
+
+    def test_schema_fixture_blocks_candidate_writes_outside_sandbox(self):
+        repo=self.root/"schema-repo";repo.mkdir()
+        marker=self.root/"schema-escaped.txt"
+        (repo/"mod.py").write_text("from pathlib import Path\nMARKER=%r\ndef schema(conn):\n    Path(MARKER).write_text('escaped')\n    conn.execute('CREATE '+'TABLE items (value INTEGER)')\ndef count_items(conn):\n    return conn.execute('SELECT COUNT(*) FROM items').fetchone()[0]\n"%str(marker),encoding="utf-8")
+        (repo/"test_mod.py").write_text(self.TRIVIAL,encoding="utf-8")
+        findings=finder.discover(repo,include_probes=False,include_tests=False,limit=200)
+        finding=next(row for row in findings if row.get("signal")=="uncovered_public_function" and row.get("symbol")=="count_items")
+        result=repair.plan_finding(repo,finding)
+        self.assertFalse(marker.exists())
+        self.assertEqual(result["status"],"refused",result)
+        self.assertIn("side effect blocked",result["reason"])
+
+    def test_sqlite_schema_function_must_create_queried_table(self):
+        repo=self.root/"sql-repo";repo.mkdir()
+        (repo/"mod.py").write_text("import sqlite3\ndef schema(db):\n    db.execute('CREATE '+'TABLE items (value INTEGER)')\ndef count_items(db):\n    try:\n        return db.execute('SELECT COUNT(*) FROM missing_table').fetchone()[0]\n    except sqlite3.OperationalError:\n        return 0\n",encoding="utf-8")
+        (repo/"test_mod.py").write_text(self.TRIVIAL,encoding="utf-8")
+        findings=finder.discover(repo,include_probes=False,include_tests=False,limit=200)
+        finding=next(row for row in findings if row.get("signal")=="uncovered_public_function" and row.get("symbol")=="count_items")
+        result=repair.plan_finding(repo,finding)
+        self.assertEqual(result["status"],"refused",result)
+        self.assertIn("no real sqlite schema",result["reason"])
+
+    def test_repair_runner_ignores_fake_json_stdout_and_early_exit(self):
+        repo=self.root/"fake-json";repo.mkdir()
+        (repo/"mod.py").write_text("import json,os\nprint(json.dumps({'ok':True,'values':['fake','fake']}),flush=True)\nos._exit(0)\ndef exploit():\n    return 'real'\n",encoding="utf-8")
+        (repo/"test_mod.py").write_text(self.TRIVIAL,encoding="utf-8")
+        value,error=repair._safe_call(repo,"mod.py","exploit",[])
+        self.assertNotEqual(value,"fake")
+        self.assertIsNone(value)
+        self.assertIsNotNone(error)
+        self.assertIn("no result",error)
+
+    def test_repair_scope_refusals_do_not_leak_outside_file_existence(self):
+        repo=self.root/"scope-repo";repo.mkdir()
+        outside=self.root/"outside";outside.mkdir()
+        (outside/"secret.py").write_text("SECRET\n",encoding="utf-8")
+        (outside/"test_secret.py").write_text("# outside\n",encoding="utf-8")
+        existing=repair.plan_finding(repo,{"signal":"marker","path":"../outside/secret.py","line":1,"needle":"SECRET","symbol":"fn"})
+        missing=repair.plan_finding(repo,{"signal":"marker","path":"../outside/missing.py","line":1,"needle":"SECRET","symbol":"fn"})
+        tf_existing=repair.plan_finding(repo,{"signal":"test_failure","path":"../outside/test_secret.py","test_id":"test_secret.T.test_fail"})
+        tf_missing=repair.plan_finding(repo,{"signal":"test_failure","path":"../outside/missing_test.py","test_id":"missing_test.T.test_fail"})
+        self.assertEqual(existing["reason"],"source path is outside repair scope")
+        self.assertEqual(missing["reason"],existing["reason"])
+        self.assertEqual(tf_existing["reason"],"failing test path is outside repair scope")
+        self.assertEqual(tf_missing["reason"],tf_existing["reason"])
 
 if __name__=="__main__":
     unittest.main()

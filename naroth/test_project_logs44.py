@@ -57,6 +57,11 @@ class ProjectLogsTests(unittest.TestCase):
             with self.subTest(body=body):
                 self.assertEqual(pl.classify("", body, ""), expected)
 
+    def test_terror_is_not_an_exception_name(self):
+        self.assertIsNone(pl.classify("I","terror happened",""))
+        self.assertEqual(pl.classify("","ValueError: failed",""),"exception")
+        self.assertEqual(pl.classify("","java.lang.NullPointerException",""),"exception")
+
     def test_python_builtin_error_names(self):
         cases = [
             ("ValueError: diagnostic failure", "exception"),

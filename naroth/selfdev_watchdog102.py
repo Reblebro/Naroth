@@ -156,13 +156,16 @@ def run_watchdog(args,launch=None,poll=None):
                        runs_completed=runs_now,heartbeat_stop_reason=heartbeat_stop,
                        finished_at=None)
         if stop.exists() or stop.is_symlink():
-            final=dict(completed,reason="stop_file",clean=True,finished_at=int(time.time()))
+            stop_clean=bool(clean and rc==0)
+            final=dict(completed,reason="stop_file",clean=stop_clean,
+                       detail=None if stop_clean else "stop file observed after abnormal child exit",
+                       finished_at=int(time.time()))
             emit("stop",final);return final
         if clean:
             final=dict(completed,reason=heartbeat_stop,finished_at=int(time.time()))
             emit("stop",final);return final
         if args.max_total_runs is not None and runs_now>=args.max_total_runs:
-            final=dict(completed,reason="overall_limit",clean=True,
+            final=dict(completed,reason="overall_limit",clean=bool(clean and rc==0),
                        detail="maximum total work cycles reached after child exit",
                        finished_at=int(time.time()))
             emit("stop",final);return final

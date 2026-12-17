@@ -199,13 +199,16 @@ def export_chain(state,output,key_path=None,require_signed=False,confirm_overwri
                 keyed=material is not None,unkeyed=material is None,
                 top_level_digest=manifest["top_level_digest"],written_at=int(time.time()))
 
+class _BoundedArchiveEntries(dict):
+    over_limit=False
+
 def _read_archive_entries(archive):
     archive=Path(archive)
     raw=_read_limited(archive,MAX_ARCHIVE)
     try:zf=zipfile.ZipFile(io.BytesIO(raw),"r")
     except (OSError,ValueError,zipfile.BadZipFile) as exc:
         raise ArchiveError("invalid archive: cannot read zip file") from exc
-    raw_files={};infos={}
+    raw_files=_BoundedArchiveEntries();infos={};declared_total=0;actual_total=0
     try:
         for info in zf.infolist():
             name=info.filename
@@ -219,18 +222,28 @@ def _read_archive_entries(archive):
                     raise ArchiveError("invalid archive entry: "+name)
             limit=MAX_MANIFEST if name==MANIFEST_NAME else e.MAX_BUNDLE
             if info.file_size>limit:raise ArchiveError("archive entry too large: "+name)
+            if info.file_size<0:raise ArchiveError("invalid archive entry: "+name)
+            if declared_total+info.file_size>MAX_ARCHIVE:
+                raw_files.over_limit=True
+                break
+            declared_total+=info.file_size
             infos[name]=info
-        if MANIFEST_NAME not in infos:
-            raise ArchiveError("incomplete archive: manifest.json missing")
-        if len(infos)>MAX_CHAIN+1:
-            raise ArchiveError("invalid archive: too many entries")
-        for name,info in infos.items():
-            limit=MAX_MANIFEST if name==MANIFEST_NAME else e.MAX_BUNDLE
-            try:raw=zf.read(info)
-            except (OSError,ValueError,RuntimeError,zipfile.BadZipFile,zlib.error) as exc:
-                raise ArchiveError("invalid archive entry: "+name) from exc
-            if len(raw)>limit:raise ArchiveError("archive entry too large: "+name)
-            raw_files[name]=raw
+        if not raw_files.over_limit:
+            if MANIFEST_NAME not in infos:
+                raise ArchiveError("incomplete archive: manifest.json missing")
+            if len(infos)>MAX_CHAIN+1:
+                raise ArchiveError("invalid archive: too many entries")
+            for name,info in infos.items():
+                limit=MAX_MANIFEST if name==MANIFEST_NAME else e.MAX_BUNDLE
+                try:raw_data=zf.read(info)
+                except (OSError,ValueError,RuntimeError,zipfile.BadZipFile,zlib.error) as exc:
+                    raise ArchiveError("invalid archive entry: "+name) from exc
+                if len(raw_data)>limit:raise ArchiveError("archive entry too large: "+name)
+                if actual_total+len(raw_data)>MAX_ARCHIVE:
+                    raw_files.over_limit=True
+                    break
+                actual_total+=len(raw_data)
+                raw_files[name]=raw_data
     finally:
         zf.close()
     return raw_files
@@ -408,8 +421,8 @@ def _verify_records(raw_files,manifest,material):
                 if error:raise ArchiveError("invalid record "+row["record_id"]+": "+error)
         else:
             expected=material
-            for row,bundle in reversed(ordered):
-                error,expected=e._verify_record_with_expected(bundle,expected)
+            for index,(row,bundle) in enumerate(reversed(ordered)):
+                error,expected=e._verify_record_with_expected(bundle,expected,has_newer=index>0)
                 if error:raise ArchiveError("invalid record "+row["record_id"]+": "+error)
     return ordered,raw_by_id
 
@@ -425,6 +438,8 @@ def import_archive(archive,target,key_path=None,require_signed=False,confirm_ove
     if policy_required and key_path is None and public_key_path is None:
         raise ArchiveError("local signing policy requires signed receipts; unkeyed import is refused without a review key")
     raw_files=_read_archive_entries(archive)
+    if getattr(raw_files,"over_limit",False):
+        raise ArchiveError("archive expanded size too large")
     manifest=_parse_manifest(raw_files[MANIFEST_NAME])
     if policy_required and manifest["signed_count"]!=manifest["record_count"]:
         if manifest["signed_count"]==0:

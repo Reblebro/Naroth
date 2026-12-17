@@ -5,7 +5,7 @@ Each planner must produce a real source change and/or a real test that
 exercises the target. A planner refuses when it cannot derive behavior from
 the source and public signature instead of inventing a fake fix.
 """
-import ast,hashlib,importlib,itertools,json,os,re,subprocess,sys,tempfile
+import ast,hashlib,importlib,itertools,json,os,re,secrets,subprocess,sys,tempfile
 from pathlib import Path
 import self_develop96 as d
 import selfdev_finder101 as finder
@@ -14,6 +14,7 @@ REPAIR_FORMAT="seth-discovery-repair-v1"
 RUNNER=r"""import ast,contextlib,copy,importlib,io,json,os,shutil,sqlite3,sys,tempfile,types
 from pathlib import Path
 data=json.load(sys.stdin)
+token=data["token"]
 workspace=Path(tempfile.mkdtemp(prefix="seth-sandbox-"))
 fixture_root=workspace
 (workspace/"tmp").mkdir()
@@ -134,9 +135,15 @@ def _fixture(spec):
                     if not isinstance(script,str) or "CREATE TABLE" not in script.upper():continue
                     conn.executescript(script)
                 if spec.get("schema_function"):
+                    _allow_fixture=False
                     schema_fn=getattr(mod,"schema",None)
                     if not callable(schema_fn):raise ValueError("fixture module has no schema callable")
                     schema_fn(conn)
+                required=[str(name).lower() for name in (spec.get("required_tables") or []) if isinstance(name,str)]
+                if required:
+                    present={str(row[0]).lower() for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                    if any(name not in present for name in required):
+                        raise ValueError("no real sqlite schema could be derived from module schema or local SQL strings")
                 if spec.get("seed_topic"):
                     conn.execute("INSERT OR IGNORE INTO topics(name) VALUES(?)",("sample",))
                     conn.commit()
@@ -144,6 +151,7 @@ def _fixture(spec):
                 conn.close();raise
             return conn
         if kind=="parsed":
+            _allow_fixture=False
             behavior=getattr(mod,"behavior",None)
             if behavior is None:raise ValueError("fixture module has no behavior attribute")
             return behavior.parse_function(spec["source"],spec["name"])
@@ -174,7 +182,7 @@ finally:
     _allow_fixture=True
     try:shutil.rmtree(str(workspace),ignore_errors=True)
     except Exception:pass
-print(json.dumps(dict(ok=True,values=values),sort_keys=True))
+print("SETH_REPAIR_RESULT "+token+" "+json.dumps(dict(ok=True,values=values),sort_keys=True))
 """
 def _sha(obj):return hashlib.sha256(json.dumps(obj,sort_keys=True,default=str).encode("utf-8")).hexdigest()
 def _read(path):return finder._read(path)
@@ -402,10 +410,12 @@ def _param_values(param,function_src="",symbol="",root=None,source_rel=None):
         scripts=_local_sqlite_schema(root,source_rel,function_src,module_text)
         has_schema_fn=bool(re.search(r"(?m)^\s*def\s+schema\s*\(",module_text or ""))
         schema_function=bool(not scripts and has_schema_fn)
+        required_tables=sorted(_sql_table_refs(function_src or "") or _sql_table_refs(module_text or ""))
         return [dict(__fixture__="sqlite",
                      seed_topic=("FROM topics" in (function_src or "") or "topics WHERE" in (function_src or "")),
                      schema_sql=scripts,schema_function=schema_function,
-                     schema_missing=not(scripts or schema_function))]
+                     schema_missing=not(scripts or schema_function),
+                     required_tables=required_tables)]
     if name in ("path","file","filename","folder","dir"):
         return [_path_fixture(function_src,symbol)]
     if name=="info":
@@ -461,37 +471,95 @@ def _module_name(rel):
 def _safe_call(root,source_rel,symbol,args,override_text=None):
     source=finder.source_root(root)
     module=_module_name(source_rel)
-    with tempfile.TemporaryDirectory(prefix="seth-repair101-") as tmp:
-        tmp=Path(tmp);paths=[str(source)]
-        if override_text is not None:
-            override=tmp/"override";override.mkdir()
-            target=override.joinpath(*module.split(".")).with_suffix(".py")
-            target.parent.mkdir(parents=True,exist_ok=True)
-            target.write_text(override_text,encoding="utf-8")
-            paths.insert(0,str(override))
-        payload=dict(module=module,symbol=symbol,args=args,paths=paths)
-        env={"PATH":os.environ.get("PATH",os.defpath),"LANG":"C.UTF-8","LC_ALL":"C.UTF-8",
-             "PYTHONDONTWRITEBYTECODE":"1","HOME":str(tmp)}
+    torch_needed=False
+    try:
+        import _torch_fixtures104 as _tf
+        _key=source_rel+":"+symbol
+        torch_needed=_key in getattr(_tf,"_ARITY",{}) or _key in getattr(_tf,"_REFUSE",{})
+    except Exception:
+        pass
+    if not torch_needed:
+        _module_path=source/module.replace(".","/")
+        _module_file=_module_path.with_suffix(".py")
         try:
-            proc=subprocess.run([sys.executable,"-B","-c",RUNNER],input=json.dumps(payload),
-                                cwd=str(source),env=env,stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT,text=True,encoding="utf-8",errors="replace",
-                                timeout=20)
-        except subprocess.TimeoutExpired:
+            _text=_module_file.read_text(encoding="utf-8")
+            if "torch" in _text or "_torch_fixtures104" in _text:torch_needed=True
+        except OSError:
+            pass
+    memory_bytes=2048*1024*1024 if torch_needed else None
+    token=secrets.token_hex(16)
+    payload=dict(module=module,symbol=symbol,args=args,token=token,paths=[])
+    override_repr=repr(override_text)
+    runner_source=RUNNER
+    runner_source=runner_source.replace('data=json.load(sys.stdin)',
+        'data=json.loads('+repr(json.dumps(payload))+')',1)
+    probe='''import json,os,sys,tempfile
+from pathlib import Path
+_work=str(Path.cwd())
+_base=Path(_work)/".repair-base"
+_base.mkdir(exist_ok=True)
+(_base/"tmp").mkdir(exist_ok=True)
+os.environ["HOME"]=str(_base)
+os.environ["TMPDIR"]=str(_base/"tmp")
+os.environ["TMP"]=str(_base/"tmp")
+os.environ["TEMP"]=str(_base/"tmp")
+tempfile.tempdir=str(_base/"tmp")
+_override=__OVERRIDE__
+data_override_path=None
+if _override is not None:
+    _op=_base/"override"
+    _op.mkdir(parents=True,exist_ok=True)
+    _target=_op.joinpath(*__MODULE__.split(".")).with_suffix(".py")
+    _target.parent.mkdir(parents=True,exist_ok=True)
+    _target.write_text(_override,encoding="utf-8")
+    data_override_path=str(_op)
+'''
+    # Insert override path setup after data line, because RUNNER inserts its paths there.
+    setup='''
+import os as _os, sys as _sys
+_sys.path.insert(0,_work)
+if _override is not None:_sys.path.insert(0,str(_base/"override"))
+'''
+    runner_source=runner_source.replace('data=json.loads('+repr(json.dumps(payload))+')',
+        'data=json.loads('+repr(json.dumps(payload))+')'+chr(10)+setup,1)
+    probe=probe.replace('__OVERRIDE__',override_repr).replace('__MODULE__',repr(module))+chr(10)+runner_source
+    import tempfile as _tempfile
+    with _tempfile.TemporaryDirectory(prefix="seth-repair101-") as tmp:
+        checks=Path(tmp)/"checks";checks.mkdir()
+        (checks/"probe.py").write_text(probe,encoding="utf-8")
+        result=d.guarded_local_run(source,checks,suite="regression",timeout=20,memory_bytes=memory_bytes)
+        raw=result.get("output") or ""
+        status=result.get("status")
+        if status=="timeout":
             return None,"candidate call timed out"
-        except OSError as exc:
-            return None,"candidate call could not start: "+str(exc)
-        if proc.returncode!=0:
-            lines=[line.strip() for line in (proc.stdout or "").splitlines() if line.strip()]
+        if status=="refused":
+            refusal=None
+            for line in raw.splitlines():
+                if line.startswith("SETH_LOCAL_REFUSAL "):
+                    try:refusal=json.loads(line.split(" ",1)[1])
+                    except ValueError:refusal=None
+            reason=(refusal or {}).get("reason") or raw[-240:] or "sandbox refused candidate call"
+            kind=(refusal or {}).get("kind") or ""
+            if kind=="early process exit":
+                return None,"candidate call returned no result: "+reason
+            return None,"side effect blocked outside sandbox: "+reason
+        if status not in ("passed","failed") or not result.get("guard_complete"):
+            return None,"candidate call could not complete: "+raw[-240:]
+        if status=="failed":
+            lines=[line.strip() for line in raw.splitlines() if line.strip()]
             detail=lines[-1] if lines else "candidate call failed"
             return None,detail[:240]
-        try:
-            rows=[json.loads(line) for line in (proc.stdout or "").splitlines() if line.strip().startswith("{")]
-        except ValueError:
-            rows=[]
-        if not rows or not rows[-1].get("ok"):
+        prefix="SETH_REPAIR_RESULT "+token+" "
+        lines=[line for line in raw.splitlines() if line.startswith(prefix)]
+        if not lines:
             return None,"candidate call returned no result"
-        values=rows[-1].get("values") or []
+        try:
+            result_data=json.loads(lines[-1][len(prefix):])
+        except ValueError:
+            return None,"candidate call returned malformed result"
+        if not isinstance(result_data,dict) or result_data.get("ok") is not True:
+            return None,"candidate call returned no result"
+        values=result_data.get("values") or []
         if len(values)!=2 or values[0]!=values[1]:
             return None,"candidate call was not deterministic"
         return values[0],None
@@ -697,6 +765,7 @@ def _uncovered_plan(root,finding):
 
 def _marker_plan(root,finding):
     rel=finding.get("path");symbol=finding.get("symbol")
+    if not finder.repair_allowed(root,rel):return _refuse("source path is outside repair scope")
     text=_read(finder.source_root(root)/rel)
     if text is None:return _refuse("source unreadable")
     lines=text.splitlines(True)
@@ -1028,14 +1097,23 @@ def _missing_main_names(tree,text,main_names,top_defs,name):
 
 def _test_failure_plan(root,finding):
     rel=finding.get("path") or ""
-    text=_read(finder.source_root(root)/rel)
-    if text is None:
+    if rel:
+        safe=finder._safe_python_relpath(rel)
+        if safe is None or not safe.name.startswith("test_"):
+            return _refuse("failing test path is outside repair scope")
+        if not finder.test_repair_allowed(root,rel,finding):
+            return _refuse("failing test file not found")
+    else:
         # Derive top-level test module path from the target test id.
         module=(finding.get("test_id") or "").split(".")[0]
         rel=module+".py"
-        text=_read(finder.source_root(root)/rel)
+        safe=finder._safe_python_relpath(rel)
+        if safe is None or not safe.name.startswith("test_"):
+            return _refuse("failing test path is outside repair scope")
+        if not finder.test_repair_allowed(root,rel,finding):
+            return _refuse("failing test file not found")
+    text=_read(finder.source_root(root)/rel)
     if text is None:return _refuse("failing test file not found")
-    if not finder.test_repair_allowed(root,rel,finding):return _refuse("failing test path is outside repair scope")
     missing=re.search(r"NameError:\s*name '([A-Za-z_][A-Za-z0-9_]*)' is not defined",finding.get("message") or "")
     if not missing:
         test_id=finding.get("test_id") or ""

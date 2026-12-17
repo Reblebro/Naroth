@@ -529,4 +529,77 @@ class PortabilityTests(unittest.TestCase):
         self.assertEqual(result["signature_algorithm"],"hmac-sha256")
         self.assertEqual(result["key_id"],patch.key_id_for("hmac-sha256",raw))
 
+
+class EvidenceAuditRegressionTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+
+    def test_fake_review_receipt_with_matching_digest_is_refused(self):
+        import ed25519_98 as ed25519
+        key=self.root/"review.key";ed25519.write_private_key(key,b"R"*32)
+        ed25519.write_public_key_beside(key,ed25519.public_from_seed(b"R"*32));key.chmod(0o600)
+        state=self.root/"state";state.mkdir()
+        folder=self.root/"folder";folder.mkdir()
+        raw=b'{"verdict":"apply_ready","reason":"not a valid receipt"}\n'
+        (folder/"review-receipt.json").write_bytes(raw)
+        report=dict(id="a"*32,baseline="b"*40,candidate_commit="c"*40,
+                    status="completed",finished_at=2_000_000_000,
+                    promotion_review=dict(receipt="review-receipt.json",
+                                          receipt_sha256=hashlib.sha256(raw).hexdigest()))
+        with self.assertRaises(ValueError):
+            e.write_bundle(state,report,folder=folder,key_path=key,require_signed=True)
+        self.assertEqual(list((state/e.DIRNAME).glob("*.json")) if (state/e.DIRNAME).exists() else [],[])
+
+    def test_old_rotated_key_rejected_by_verify_export_import(self):
+        import selfdev_evidence_share99 as share
+        node=self.root/"node"
+        share.setup_node(node,node_id="audit-node",chain_id="audit-chain",now=2_000_000_000)
+        old_key=self.root/"old.key";old_key.write_bytes((node/"node.key").read_bytes());old_key.chmod(0o600)
+        old_pub=self.root/"old.pub";old_pub.write_bytes((node/"node.pub").read_bytes());old_pub.chmod(0o600)
+        first=dict(id="1"*32,baseline="a"*40,candidate_commit="b"*40,
+                   status="verified_candidate",finished_at=2_000_000_000)
+        e.write_bundle(node,first,key_path=node/"node.key",require_signed=True)
+        rotated=share.node_rotate(node,reason="audit rotation",now=2_000_000_010)
+        previous=rotated["record"]
+        body=dict(format=e.FORMAT,record_id="3"*32,record_type="session",session_id="3"*32,
+                  session_sequence=0,chain_index=previous["chain_index"]+1,created_at=2_000_000_012,
+                  base_commit=previous.get("base_commit","0"*40),candidate_commit="b"*40,
+                  status="verified_candidate",test_commands=[],test_results=[],
+                  review_verdict="accepted",review_reason="forged after rotation",receipt_digest=None,
+                  rollback_result=dict(status="not_run",performed=False,rollback_commit=None),
+                  isolation="docker",production_activated=False,
+                  previous_session_id=previous["session_id"],
+                  previous_bundle_sha256=previous["bundle_sha256"],
+                  previous_record_id=e._record_id(previous),
+                  previous_record_sha256=previous["bundle_sha256"],
+                  session_previous_record_id=None,session_previous_record_sha256=None)
+        body["bundle_sha256"]=e.bundle_sha256(body)
+        old_material=patch.read_key_material(key_path=old_key,for_signing=True)
+        e.sign_record(body,old_material,node_id="audit-node")
+        d.atomic(node/e.DIRNAME/(body["record_id"]+".json"),body)
+        head=dict(format=e.HEAD_FORMAT,record_id=body["record_id"],session_id=body["session_id"],
+                  bundle_sha256=body["bundle_sha256"],chain_index=body["chain_index"],
+                  updated_at=2_000_000_012)
+        d.atomic(node/e.DIRNAME/e.HEAD_NAME,head)
+        head_path=node/e.DIRNAME/(body["record_id"]+".json")
+        self.assertFalse(e.verify_bundle(head_path,public_key_path=old_pub,require_signed=True)["valid"])
+        archive=self.root/"old-export.zip"
+        with self.assertRaises(p.ArchiveError):
+            p.export_chain(node,archive,key_path=old_key,require_signed=True)
+        self.assertFalse(archive.exists())
+
+    def test_archive_expansion_is_bounded_and_import_refused(self):
+        archive=self.root/"expanded.zip"
+        blob=b"0"*950000
+        with zipfile.ZipFile(archive,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=9) as zf:
+            zf.writestr(p.MANIFEST_NAME,b"{}")
+            for index in range(72):zf.writestr("records/%032x.json"%index,blob)
+        raw=p._read_archive_entries(archive)
+        self.assertTrue(getattr(raw,"over_limit",False))
+        self.assertLessEqual(sum(len(value) for value in raw.values()),p.MAX_ARCHIVE)
+        self.assertNotEqual(len(raw),73)
+        with self.assertRaises(p.ArchiveError):
+            p.import_archive(archive,self.root/"imported")
+
 if __name__=="__main__":unittest.main()

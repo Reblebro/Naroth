@@ -447,7 +447,7 @@ def read_key_material(key_path=None,public_key_path=None,for_signing=False):
             return _key_read_error('malformed Ed25519 private key',permission_status=permission_status,
                                    permission_reason=permission_reason)
         public=ed25519.public_from_seed(seed)
-        if for_signing and not fd_key:
+        if for_signing and not fd_key and not _public_sidecar_matches(key_path,public):
             try:
                 ed25519.write_public_key_beside(key_path,public,pem=private_pem)
             except (OSError,ValueError):
@@ -489,7 +489,7 @@ def read_key_material(key_path=None,public_key_path=None,for_signing=False):
             except (OSError,ValueError):
                 public=None
             if public is not None and public==ed25519.public_from_seed(raw):
-                if for_signing:
+                if for_signing and not _public_sidecar_matches(key_path,public):
                     try:
                         side_pem=sidecar.read_bytes().startswith(ed25519.PUBLIC_PEM_HEADER)
                         ed25519.write_public_key_beside(key_path,public,pem=side_pem)
@@ -505,6 +505,12 @@ def read_key_material(key_path=None,public_key_path=None,for_signing=False):
                 key_id=key_id_for(SIGNATURE_ALGORITHM_HMAC,raw),kind='hmac',public=None,
                 seed=None,key=raw,permission_status=permission_status,
                 permission_reason=permission_reason,source=source)
+
+def _public_sidecar_matches(key_path,public):
+    sidecar=ed25519.public_key_path(key_path)
+    if sidecar.is_symlink() or not sidecar.is_file():return False
+    try:return ed25519.decode_public(sidecar.read_bytes())==public
+    except (OSError,ValueError):return False
 
 def sign_payload(material,payload):
     algorithm=material['algorithm']

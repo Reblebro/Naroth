@@ -343,11 +343,47 @@ def _raise_findings(root):
                                  extra=dict(symbol=node.name),root=root))
     return rows
 
+def _executable_names(text):
+    names=set()
+    try:tree=ast.parse(text)
+    except (SyntaxError,ValueError,TypeError):return names
+    for node in ast.walk(tree):
+        if isinstance(node,ast.Name):
+            names.add(node.id)
+        elif isinstance(node,ast.Attribute):
+            names.add(node.attr)
+        elif isinstance(node,(ast.Import,ast.ImportFrom)):
+            for alias in node.names:
+                if alias.asname:
+                    names.add(alias.asname)
+                else:
+                    names.add(alias.name.split(".")[0])
+                if "." in alias.name:
+                    names.add(alias.name.split(".")[-1])
+    return names
+
+_TEST_IDENTIFIER_CACHE={}
+
+def _test_identifiers(root):
+    names=set()
+    for path in test_files(root):
+        try:st=path.stat()
+        except OSError:continue
+        key=(st.st_mtime_ns,st.st_size)
+        cached=_TEST_IDENTIFIER_CACHE.get(str(path))
+        if cached is None or cached[0]!=key:
+            text=_read(path)
+            cached=(key,_executable_names(text) if text is not None else set())
+            _TEST_IDENTIFIER_CACHE[str(path)]=cached
+        names.update(cached[1])
+    return names
+
 def _covered(symbol,tests):
-    return re.search(r"(?<![A-Za-z0-9_])"+re.escape(symbol)+r"(?![A-Za-z0-9_])",tests) is not None
+    if isinstance(tests,str):return symbol in _executable_names(tests)
+    return symbol in tests
 
 def _uncovered_findings(root):
-    tests=test_text(root);rows=[];finder_root=source_root(root)
+    tests=_test_identifiers(root);rows=[];finder_root=source_root(root)
     for path in source_files(root):
         text=_read(path)
         if text is None:continue
@@ -369,22 +405,121 @@ def _module_name(path):
     if rel.endswith(".py"):rel=rel[:-3]
     return rel.replace("/",".")
 
+_UNITTEST_WRAPPER=r"""
+import contextlib,io,json,os,sys,unittest
+result_path=sys.argv[1]
+targets=sys.argv[2:]
+sys.argv=[sys.argv[0]]
+sys.path.insert(0,os.getcwd())
+buffer=io.StringIO()
+payload={"completed":False,"tests_run":0}
+try:
+    with contextlib.redirect_stdout(buffer),contextlib.redirect_stderr(buffer):
+        suite=unittest.TestLoader().loadTestsFromNames(targets)
+        result=unittest.TextTestRunner(stream=buffer,verbosity=2).run(suite)
+    payload={"completed":True,"tests_run":int(result.testsRun),
+             "failures":len(result.failures),"errors":len(result.errors),
+             "skipped":len(result.skipped),
+             "expected_failures":len(getattr(result,"expectedFailures",[])),
+             "was_successful":bool(result.wasSuccessful())}
+except BaseException as exc:
+    payload={"completed":False,"tests_run":0,"error":type(exc).__name__+": "+str(exc)}
+with open(result_path,"w",encoding="utf-8") as handle:
+    json.dump(payload,handle,sort_keys=True)
+sys.stdout.write(buffer.getvalue())
+sys.stdout.flush()
+raise SystemExit(0 if payload.get("completed") and payload.get("was_successful") and payload.get("tests_run",0)>0 else 1)
+"""
+
+_RUN_UNITTEST_CACHE={}
+
 def _run_unittest(root,targets,timeout=60):
     src=source_root(root)
-    env={"PATH":os.environ.get("PATH",os.defpath),"LANG":"C.UTF-8","LC_ALL":"C.UTF-8",
-         "PYTHONDONTWRITEBYTECODE":"1","HOME":str(src)}
+    targets=list(targets)
     try:
-        proc=subprocess.run([sys.executable,"-B","-m","unittest","-v",*targets],
-                            cwd=str(src),env=env,stdin=subprocess.DEVNULL,
-                            stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
-                            text=True,encoding="utf-8",errors="replace",timeout=timeout)
-        return proc.returncode,proc.stdout
-    except subprocess.TimeoutExpired as exc:
-        output=exc.stdout or ""
-        if isinstance(output,(bytes,bytearray)):output=output.decode("utf-8","replace")
-        return 124,output+"\nunittest timed out after "+str(timeout)+" seconds"
-    except OSError as exc:
-        return 2,str(exc)
+        fingerprint=tuple((str(path),path.stat().st_mtime_ns,path.stat().st_size)
+                          for path in _visible_python_paths(src))
+    except OSError:
+        fingerprint=None
+    cache_key=(str(src),tuple(targets),fingerprint)
+    if fingerprint is not None:
+        cached=_RUN_UNITTEST_CACHE.get(cache_key)
+        if cached is not None:return cached
+    torch_needed=False
+    for target in targets:
+        parts=str(target).split(".")
+        for i in range(len(parts),0,-1):
+            candidate=src.joinpath(*parts[:i]).with_suffix(".py")
+            if candidate.is_file():
+                text=_read(candidate) or ""
+                if "torch" in text or "_torch_fixtures104" in text:torch_needed=True
+                break
+        if torch_needed:break
+    memory_bytes=2048*1024*1024 if torch_needed else None
+    import tempfile
+    token=os.urandom(16).hex()
+    marker="SETH_FINDER_RESULT "+token+" "
+    probe=r"""import contextlib,io,json,os,sys,unittest
+targets=__TARGETS__
+sys.argv=[sys.argv[0]]
+sys.path.insert(0,os.getcwd())
+buffer=io.StringIO()
+payload={"completed":False,"tests_run":0}
+try:
+    with contextlib.redirect_stdout(buffer),contextlib.redirect_stderr(buffer):
+        suite=unittest.TestLoader().loadTestsFromNames(targets)
+        result=unittest.TextTestRunner(stream=buffer,verbosity=2).run(suite)
+    payload={"completed":True,"tests_run":int(result.testsRun),
+             "failures":len(result.failures),"errors":len(result.errors),
+             "skipped":len(result.skipped),
+             "expected_failures":len(getattr(result,"expectedFailures",[])),
+             "was_successful":bool(result.wasSuccessful())}
+except BaseException as exc:
+    payload={"completed":False,"tests_run":0,"error":type(exc).__name__+": "+str(exc)}
+sys.stdout.write(buffer.getvalue())
+sys.stdout.write("\n"+__MARKER__+json.dumps(payload,sort_keys=True)+"\n")
+sys.stdout.flush()
+raise SystemExit(0 if payload.get("completed") and payload.get("was_successful") and payload.get("tests_run",0)>0 else 1)
+""".replace("__TARGETS__",repr(list(targets))).replace("__MARKER__",repr(marker))
+    with tempfile.TemporaryDirectory(prefix="seth-finder-unittest-") as tmp:
+        checks=Path(tmp)/"checks";checks.mkdir()
+        (checks/"probe.py").write_text(probe,encoding="utf-8")
+        result=d.guarded_local_run(src,checks,suite="regression",timeout=timeout,memory_bytes=memory_bytes)
+        raw=result.get("output") or ""
+        if result.get("status")=="timeout":
+            return 124,raw+"\nunittest timed out after "+str(timeout)+" seconds"
+        if result.get("status")=="refused" or not result.get("guard_complete"):
+            refusal=None
+            for line in raw.splitlines():
+                if line.startswith("SETH_LOCAL_REFUSAL "):
+                    try:refusal=json.loads(line.split(" ",1)[1])
+                    except ValueError:refusal=None
+            reason=(refusal or {}).get("reason") or "sandbox refused candidate tests"
+            return 1,"unittest harness did not complete; sandbox refused: "+str(reason)[:160]
+        rows=[line for line in raw.splitlines() if line.startswith(marker)]
+        if not rows:
+            return 1,"unittest harness did not complete; exit %r\n%s" % (result.get("exit_code"),raw[-2000:])
+        try:
+            payload=json.loads(rows[-1][len(marker):])
+        except ValueError:
+            return 1,"unittest harness did not complete; malformed result\n%s" % raw[-2000:]
+        completed=payload.get("completed") is True
+        tests=payload.get("tests_run")
+        if not completed or not isinstance(tests,int) or isinstance(tests,bool) or tests<1:
+            return 1,"unittest harness did not complete or ran no tests; exit %r\n%s" % (result.get("exit_code"),raw[-2000:])
+        failures=payload.get("failures")
+        errors=payload.get("errors")
+        successful=payload.get("was_successful") is True and failures==0 and errors==0
+        count="Ran %d test%s in 0.000s\n" % (tests,"" if tests==1 else "s")
+        body="\n".join(line for line in raw.splitlines() if not line.startswith(marker))
+        if successful:
+            answer=(0,count+"OK\n"+body)
+        else:
+            answer=(1,count+"FAILED (failures=%r, errors=%r)\n" % (failures,errors)+body)
+        if fingerprint is not None:
+            if len(_RUN_UNITTEST_CACHE)>256:_RUN_UNITTEST_CACHE.clear()
+            _RUN_UNITTEST_CACHE[cache_key]=answer
+        return answer
 
 def _test_failure_rows(root,output,modules):
     src=source_root(root)
@@ -475,7 +610,7 @@ def _referencing_test_modules(root,symbol):
     paths=sorted(test_files(root),key=lambda p:(0 if p.name=="test_discovery_repairs101.py" else 1,p.as_posix()))
     for path in paths:
         text=_read(path)
-        if text is None or not _covered(symbol,text):continue
+        if text is None or symbol not in _executable_names(text):continue
         mod=path.relative_to(source).as_posix()
         if mod.endswith(".py"):mod=mod[:-3]
         mod=mod.replace("/",".")
@@ -485,7 +620,7 @@ def _referencing_test_modules(root,symbol):
 
 def _coverage_check(root,symbol):
     source=source_root(root)
-    if not _covered(symbol,test_text(root)):
+    if symbol not in _test_identifiers(root):
         return dict(passed=False,status="failed",output=f"no test reference for '{symbol}'")
     modules=_referencing_test_modules(root,symbol)
     if not modules:
@@ -496,15 +631,15 @@ def _coverage_check(root,symbol):
         return dict(passed=True,status="passed",output=f"test reference for '{symbol}' found; ran {ran.group(1)} tests")
     return dict(passed=False,status="failed",output=(f"test reference for '{symbol}' found but tests failed: exit {rc}\n"+out)[-400:])
 
-def check_finding(root,finding):
+def check_finding(root,finding,local_runner=False):
     """Run the candidate's real capability check against root (no candidate execution)."""
     signal=finding.get("signal") or finding.get("capability_kind")
     relpath=finding.get("path") or finding.get("file") or ""
     source=source_root(root)
-    path=(source/relpath) if relpath else None
+    path=_safe_relative_file(root,relpath) if relpath else None
     try:
         if signal=="unused_import":
-            text=_read(path)
+            text=_read(path) if path is not None else None
             if text is None:return dict(passed=False,status="failed",output=f"{relpath}: unreadable source")
             imports=unused_imports_in_text(text)
             wanted=set(finding.get("names",[]));hits=[]
@@ -514,7 +649,7 @@ def check_finding(root,finding):
             if hits:return dict(passed=False,status="failed",output="\n".join(hits))
             return dict(passed=True,status="passed",output=f"{relpath}: unused import signal cleared")
         if signal=="marker":
-            text=_read(path)
+            text=_read(path) if path is not None else None
             if text is None:return dict(passed=False,status="failed",output=f"{relpath}: unreadable source")
             needle=finding.get("needle","")
             if any(line.strip()==needle for line in text.splitlines()):
@@ -527,7 +662,7 @@ def check_finding(root,finding):
                 return dict(passed=True,status="passed",output=f"{relpath}: marker cleared; {cov.get('output','')}")
             return dict(passed=True,status="passed",output=f"{relpath}: marker cleared")
         if signal=="raise_common_path":
-            text=_read(path)
+            text=_read(path) if path is not None else None
             if text is None:return dict(passed=False,status="failed",output=f"{relpath}: unreadable source")
             tree=ast.parse(text);symbol=finding.get("symbol","")
             for node in tree.body:
@@ -552,7 +687,7 @@ def check_finding(root,finding):
             import selfdev_policy97 as policy
             probe=policy.BY_ID.get(finding.get("probe_id",""))
             if probe is None:return dict(passed=False,status="error",output="unknown probe id")
-            result=evolve.run_probe(source,None,probe,deadline=time.monotonic()+60,local_runner=True)
+            result=evolve.run_probe(source,None,probe,deadline=time.monotonic()+60,local_runner=local_runner)
             passed=result.get("status")=="passed"
             return dict(passed=passed,status="passed" if passed else "failed",
                         output=f"probe {probe.id}: {result.get('status')} {str(result.get('output') or '')[:300]}"[:400])
@@ -669,6 +804,7 @@ def main(argv=None):
     probe=sub.add_parser("check-probe")
     probe.add_argument("--root",type=Path,default=Path("."))
     probe.add_argument("--probe",required=True)
+    probe.add_argument("--local-runner",action="store_true")
     test=sub.add_parser("check-test")
     test.add_argument("--root",type=Path,default=Path("."))
     test.add_argument("--target",required=True)
@@ -691,7 +827,7 @@ def main(argv=None):
         finding=dict(signal="probe_failure",path="",probe_id=args.probe)
     else:
         finding=dict(signal="test_failure",path="",test_id=args.target)
-    result=check_finding(args.root,finding)
+    result=check_finding(args.root,finding,local_runner=bool(getattr(args,"local_runner",False)))
     print(canonical(result),flush=True)
     return 0 if result.get("passed") else 1
 

@@ -111,6 +111,15 @@ def _inspect_policy(path):
         result["status"]="unreadable";result["reason"]="signing policy file is a symlink or not a regular file"
         return result
     try:
+        policy_mode=path.stat().st_mode & 0o777
+    except OSError:
+        result["status"]="unreadable";result["reason"]="signing policy file is unreadable"
+        return result
+    if policy_mode & 0o077:
+        result["status"]="permissions"
+        result["reason"]="signing policy permissions too open; require owner-only 0600"
+        return result
+    try:
         raw=path.read_bytes()
     except OSError:
         result["status"]="unreadable";result["reason"]="signing policy file is unreadable"
@@ -152,6 +161,11 @@ def _policy_check(path):
         return _check("signing_policy","Signing policy","warn",
                       f"Signing policy file does not exist at {info['path']}.",
                       "Create the policy file with require_signed true if this machine must require signed receipts, or accept optional signing.",
+                      **details),details
+    if info["status"]=="permissions":
+        return _check("signing_policy","Signing policy","blocked",
+                      f"Signing policy file has permissions too open at {info['path']}.",
+                      f"Restrict the signing policy with chmod 600 {shlex.quote(str(Path(info['path']).resolve()))} and rerun the doctor.",
                       **details),details
     return _check("signing_policy","Signing policy","blocked",
                   f"Signing policy file is invalid at {info['path']}: {info['reason']}.",
@@ -213,6 +227,11 @@ def _state_check(state):
     details=dict(path=str(path),resolved_path=resolved,exists=True,is_directory=True,
                  writable=writable)
     if writable:
+        if mode & 0o077:
+            return _check("state_directory","State directory","blocked",
+                          f"State directory permissions are too open: {path}.",
+                          f"Restrict the state directory with chmod 700 {shlex.quote(resolved)} and rerun the doctor.",
+                          **details),details
         return _check("state_directory","State directory","ok",
                       f"State directory exists and is writable: {path}.",
                       "No action needed; the state directory is ready.",**details),details

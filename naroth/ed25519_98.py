@@ -103,7 +103,14 @@ def _decode_point(raw):
     x = recover_x(y, sign)
     if x is None:
         return None
-    return (x, y, 1, x * y % P)
+    point = (x, y, 1, x * y % P)
+    if _encode_point(point) != raw:
+        return None
+    return point
+
+
+def _is_small_order(point):
+    return point_equal(point_mul(8, point), (0, 1, 1, 0))
 
 
 def _secret_expand(seed):
@@ -145,6 +152,8 @@ def verify(public, message, signature):
     A = _decode_point(public)
     R = _decode_point(R_raw)
     if A is None or R is None:
+        return False
+    if _is_small_order(A) or _is_small_order(R):
         return False
     k = int.from_bytes(hashlib.sha512(R_raw + public + message).digest(), "little") % L
     return point_equal(point_mul(S, B), point_add(R, point_mul(k, A)))

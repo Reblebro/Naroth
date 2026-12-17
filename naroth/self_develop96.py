@@ -130,16 +130,40 @@ def _copy_regular_tree(source,dest):
         elif entry.is_file(follow_symlinks=False):
             shutil.copyfile(entry.path,dest/entry.name)
 
-def _local_guard_script(root,probe):
+def _local_guard_script(root,probe,user_site=None):
     script=r"""import json,os,runpy,sys
-for _name in ("hashlib","tempfile","sqlite3","shutil","statistics","decimal","unittest.mock"):
+for _name in ("hashlib","tempfile","sqlite3","sqlite3.dbapi2","shutil","statistics","decimal","unittest.mock",
+              "unittest","pathlib","io","re","contextlib","traceback","types","time","random","string",
+              "collections","functools","itertools","math","copy","base64","binascii","errno","stat",
+              "fnmatch","glob","linecache","tokenize","token","dis","signal","importlib.util","site"):
     try:__import__(_name)
     except Exception:pass
-for _name,_mod in list(sys.modules.items()):
-    _spec=getattr(_mod,"__spec__",None)
-    _origin=getattr(_spec,"origin",None) if _spec else None
-    if isinstance(_origin,str) and _origin.lower().endswith((".so",".pyd",".dylib",".dll")):
-        sys.modules.pop(_name,None)
+_NONCE=os.environ.pop("SETH_GUARD_NONCE","")
+try:_GUARD_FD=int(os.environ.pop("SETH_GUARD_FD",""))
+except Exception:_GUARD_FD=None
+USER_SITE=__USER_SITE__
+TORCH_DIR=None
+if isinstance(USER_SITE,str) and USER_SITE:
+    if USER_SITE not in sys.path:sys.path.append(USER_SITE)
+    _candidate=os.path.join(USER_SITE,"torch")
+    if os.path.isdir(_candidate):TORCH_DIR=os.path.realpath(_candidate)
+    try:
+        import resource as _resource
+        _soft,_hard=_resource.getrlimit(_resource.RLIMIT_AS)
+        _enough=(_soft==_resource.RLIM_INFINITY or _soft>=1536*1024*1024)
+    except Exception:_enough=False
+    if _enough:
+        try:
+            import torch as _torch
+            _origin=getattr(_torch,"__file__",None)
+            if isinstance(_origin,str):TORCH_DIR=os.path.realpath(os.path.dirname(_origin))
+        except BaseException:
+            for _name in list(sys.modules):
+                if _name=="torch" or _name.startswith("torch."):
+                    sys.modules.pop(_name,None)
+import sqlite3 as _sqlite3
+for _name in ("_sqlite3","ctypes","_ctypes"):
+    sys.modules.pop(_name,None)
 ROOT=os.path.realpath(__ROOT__)
 PROBE=__PROBE__
 refusals=[]
@@ -158,6 +182,32 @@ def _inside(path):
     except Exception:return False
     try:return os.path.commonpath([ROOT,real])==ROOT
     except ValueError:return False
+import sysconfig as _sysconfig
+_READ_ROOTS=[]
+for _key in ("stdlib","platstdlib","purelib","platlib"):
+    try:_p=_sysconfig.get_path(_key)
+    except Exception:_p=None
+    if _p:
+        _rp=os.path.realpath(_p)
+        if _rp not in _READ_ROOTS:_READ_ROOTS.append(_rp)
+if TORCH_DIR and TORCH_DIR not in _READ_ROOTS:_READ_ROOTS.append(TORCH_DIR)
+def _trusted_read(path):
+    if path is None or isinstance(path,int):return True
+    if isinstance(path,os.PathLike):
+        try:path=os.fspath(path)
+        except Exception:return False
+    if isinstance(path,bytes):
+        try:path=os.fsdecode(path)
+        except Exception:return False
+    if not isinstance(path,str):return False
+    try:real=os.path.realpath(os.path.abspath(path))
+    except Exception:return False
+    if real=="/proc" or real.startswith("/proc/"):return False
+    if real==ROOT or real.startswith(ROOT+os.sep):return True
+    if isinstance(USER_SITE,str) and USER_SITE and real==os.path.realpath(USER_SITE):return True
+    for _root in _READ_ROOTS:
+        if real==_root or real.startswith(_root+os.sep):return True
+    return False
 def _refuse(kind,event):
     reason="local_subprocess audit refused: "+kind+" blocked ("+event+")"
     refusals.append(dict(kind=kind,event=event,reason=reason))
@@ -169,6 +219,11 @@ def _write_open(mode,flags):
     return isinstance(flags,int) and bool(flags & WRITE_FLAGS)
 MUTATIONS={"os.remove","os.rmdir","os.mkdir","os.rename","os.replace","os.chmod","os.chown","os.utime","os.truncate","os.link","os.symlink","os.chflags","os.setxattr","os.removexattr"}
 PROCESS_EVENTS={"subprocess.Popen","os.system","os.exec","os.posix_spawn","os.spawn","os.fork","os.forkpty","pty.spawn"}
+def _check_access(path,write,event):
+    if write:
+        if not _inside(path):_refuse("write outside temporary copy",event)
+    else:
+        if not _trusted_read(path):_refuse("read outside temporary copy",event)
 def _audit(event,args):
     if event=="import":
         module=args[0] if len(args)>0 else None
@@ -181,23 +236,137 @@ def _audit(event,args):
     if event.startswith("ctypes."):_refuse("ctypes use",event)
     if event=="sqlite3.connect":
         path=args[0] if len(args)>0 else None
-        if isinstance(path,str) and path!=":memory:" and not path.startswith("file::memory:") and not _inside(path):
+        if isinstance(path,str) and path not in (":memory:","") and not path.startswith("file::memory:") and not _inside(path):
             _refuse("write outside temporary copy",event)
         return
     if event.startswith("socket."):_refuse("network socket use",event)
     if event in PROCESS_EVENTS or event.startswith(("os.exec","os.posix_spawn","os.spawn","os.fork")):
         _refuse("child process creation",event)
+    if event in ("os.listdir","os.scandir"):
+        path=args[0] if args else None
+        if not _trusted_read(path):_refuse("read outside temporary copy",event)
+        return
+    if event=="os.chdir":
+        path=args[0] if args else None
+        if not _inside(path):_refuse("directory change outside temporary copy",event)
+        return
     if event=="open":
         path=args[0] if len(args)>0 else None
         mode=args[1] if len(args)>1 else None
         flags=args[2] if len(args)>2 else None
-        if _write_open(mode,flags) and not _inside(path):
-            _refuse("write outside temporary copy",event)
+        _check_access(path,_write_open(mode,flags),event)
         return
     if event in MUTATIONS:
         for value in args:
             if isinstance(value,(str,bytes,os.PathLike)) and not _inside(value):
                 _refuse("write outside temporary copy",event)
+def _path_arg(value):
+    if isinstance(value,os.PathLike):
+        try:return os.fspath(value)
+        except Exception:return value
+    return value
+def _dirfd_base(dir_fd,event):
+    if dir_fd is None:return None
+    if isinstance(dir_fd,bool) or not isinstance(dir_fd,int):
+        _refuse("descriptor-relative path operation",event)
+    try:
+        target=os.readlink("/proc/self/fd/"+str(dir_fd))
+    except OSError:
+        _refuse("descriptor-relative path operation",event)
+    real=os.path.realpath(target)
+    if real!=ROOT and not real.startswith(ROOT+os.sep):
+        _refuse("descriptor-relative path operation",event)
+    return real
+def _resolve_relative(path,dir_fd,event):
+    if dir_fd is None:return path
+    base=_dirfd_base(dir_fd,event)
+    if isinstance(path,os.PathLike):
+        try:path=os.fspath(path)
+        except Exception:pass
+    if isinstance(path,bytes):
+        try:path=os.fsdecode(path)
+        except Exception:return path
+    if isinstance(path,str) and not os.path.isabs(path):
+        return os.path.join(base,path)
+    return path
+def _guard_os_open(path,flags,mode=0o777,*,dir_fd=None):
+    target=_resolve_relative(path,dir_fd,"os.open")
+    _check_access(target,_write_open(None,flags),"os.open")
+    return _orig_os_open(path,flags,mode,dir_fd=dir_fd)
+def _guard_mutation(name,orig):
+    def wrapper(path,*args,**kwargs):
+        target=_resolve_relative(path,kwargs.get("dir_fd"),name)
+        _check_access(target,True,name)
+        return orig(path,*args,**kwargs)
+    return wrapper
+def _guard_two_path(name,orig):
+    def wrapper(src,dst,*args,**kwargs):
+        _resolve_relative(src,kwargs.get("src_dir_fd",kwargs.get("dir_fd")),name)
+        _resolve_relative(dst,kwargs.get("dst_dir_fd",kwargs.get("dir_fd")),name)
+        _check_access(_resolve_relative(src,kwargs.get("src_dir_fd",kwargs.get("dir_fd")),name),True,name)
+        _check_access(_resolve_relative(dst,kwargs.get("dst_dir_fd",kwargs.get("dir_fd")),name),True,name)
+        return orig(src,dst,*args,**kwargs)
+    return wrapper
+_orig_os_open=os.open
+os.open=_guard_os_open
+for _name in ("os.mkdir","os.rmdir","os.remove","os.unlink","os.chmod","os.chown","os.utime","os.truncate","os.chflags","os.setxattr","os.removexattr"):
+    if hasattr(os,_name):setattr(os,_name,_guard_mutation(_name,getattr(os,_name)))
+for _name in ("os.rename","os.replace","os.link","os.symlink"):
+    if hasattr(os,_name):setattr(os,_name,_guard_two_path(_name,getattr(os,_name)))
+try:
+    import posix as _posix
+    if hasattr(_posix,"open"):_posix.open=os.open
+except Exception:pass
+def _blocked_exit(code=0):
+    _refuse("early process exit","os._exit")
+os._exit=_blocked_exit
+try:
+    import posix as _posix
+    if hasattr(_posix,"_exit"):_posix._exit=_blocked_exit
+except Exception:pass
+_SQLITE_ORIG_CONN=_sqlite3.Connection
+def _sqlite_check(database,event="sqlite3.connect"):
+    if isinstance(database,os.PathLike):
+        try:database=os.fspath(database)
+        except Exception:_refuse("invalid sqlite path",event)
+    if isinstance(database,bytes):
+        try:database=os.fsdecode(database)
+        except Exception:_refuse("invalid sqlite path",event)
+    if not isinstance(database,str):_refuse("invalid sqlite path",event)
+    low=database.lower()
+    if database in ("",":memory:"):return
+    if low in ("file::memory:","file::memory:?cache=shared"):return
+    if low.startswith("file:"):_refuse("sqlite file uri","sqlite3.connect")
+    if not _inside(database):_refuse("write outside temporary copy","sqlite3.connect")
+def _sqlite_authorizer(action,arg1,arg2,dbname,source):
+    if action in (_sqlite3.SQLITE_ATTACH,_sqlite3.SQLITE_DETACH):
+        _refuse("sqlite attach or detach","sqlite3 authorizer")
+    return _sqlite3.SQLITE_OK
+class GuardedConnection(_SQLITE_ORIG_CONN):
+    def __init__(self,database,*args,**kwargs):
+        uri=kwargs.get("uri",args[5] if len(args)>5 else False)
+        _sqlite_check(database)
+        super().__init__(database,*args,**kwargs)
+        self._seth_guard_authorizer=True
+        _SQLITE_ORIG_CONN.set_authorizer(self,_sqlite_authorizer)
+    def set_authorizer(self,callback):
+        if getattr(self,"_seth_guard_authorizer",False):
+            _refuse("sqlite authorizer change","sqlite3.Connection.set_authorizer")
+        return _SQLITE_ORIG_CONN.set_authorizer(self,callback)
+def _guarded_connect(database,timeout=5.0,detect_types=0,isolation_level="",check_same_thread=True,
+                     factory=None,cached_statements=128,uri=False):
+    _sqlite_check(database)
+    if factory is not None and factory is not GuardedConnection:
+        _refuse("sqlite connection factory","sqlite3.connect")
+    return GuardedConnection(database,timeout=timeout,detect_types=detect_types,isolation_level=isolation_level,
+                             check_same_thread=check_same_thread,cached_statements=cached_statements,uri=uri)
+_sqlite3.Connection=GuardedConnection
+_sqlite3.connect=_guarded_connect
+try:
+    import sqlite3.dbapi2 as _dbapi
+    _dbapi.Connection=GuardedConnection
+    _dbapi.connect=_guarded_connect
+except Exception:pass
 def _report():
     item=refusals[0] if refusals else dict(kind="local isolation",event="unknown",
                                             reason="local_subprocess audit refused: local isolation blocked")
@@ -205,35 +374,52 @@ def _report():
     raise SystemExit(86)
 sys.addaudithook(_audit)
 sys.argv=[PROBE]+sys.argv[1:]
+_exit_code=0
 try:
     runpy.run_path(PROBE,run_name="__main__")
 except LocalIsolationRefusal:
     _report()
-except SystemExit:
+except SystemExit as _exc:
     if refusals:_report()
+    _code=_exc.code
+    if _code is None:_exit_code=0
+    elif isinstance(_code,int):_exit_code=int(_code)
+    else:_exit_code=1
     raise
 except BaseException:
     if refusals:_report()
+    _exit_code=1
     raise
+finally:
+    if not refusals and _GUARD_FD is not None:
+        try:
+            os.write(_GUARD_FD,("SETH_GUARD_COMPLETE "+_NONCE+" "+str(_exit_code)+"\n").encode())
+            os.close(_GUARD_FD)
+        except Exception:pass
 if refusals:_report()
 """
-    return script.replace("__ROOT__",repr(str(root))).replace("__PROBE__",repr(str(probe)))
+    return script.replace("__ROOT__",repr(str(root))).replace("__PROBE__",repr(str(probe))).replace("__USER_SITE__",repr(user_site))
 
-def _local_limits():
+def _local_limits(memory_bytes=LOCAL_MEMORY_BYTES):
     import resource
-    def lower(kind,value):
-        try:
-            soft,hard=resource.getrlimit(kind)
-            if hard!=resource.RLIM_INFINITY:value=min(value,hard)
-            resource.setrlimit(kind,(value,value))
-        except (AttributeError,OSError,ValueError):pass
-    lower(resource.RLIMIT_CORE,0)
-    lower(resource.RLIMIT_FSIZE,LOCAL_FSIZE_BYTES)
-    lower(resource.RLIMIT_NOFILE,128)
-    lower(resource.RLIMIT_AS,LOCAL_MEMORY_BYTES)
-    if hasattr(resource,"RLIMIT_NPROC"):lower(resource.RLIMIT_NPROC,LOCAL_PIDS_LIMIT)
+    def apply():
+        def lower(kind,value):
+            try:
+                soft,hard=resource.getrlimit(kind)
+                if hard!=resource.RLIM_INFINITY:value=min(value,hard)
+                resource.setrlimit(kind,(value,value))
+            except (AttributeError,OSError,ValueError):pass
+        lower(resource.RLIMIT_CORE,0)
+        lower(resource.RLIMIT_FSIZE,LOCAL_FSIZE_BYTES)
+        lower(resource.RLIMIT_NOFILE,128)
+        lower(resource.RLIMIT_AS,memory_bytes)
+        if hasattr(resource,"RLIMIT_NPROC"):lower(resource.RLIMIT_NPROC,LOCAL_PIDS_LIMIT)
+    return apply
 
 def _sandbox_receipt(result,suite):
+    if result.get("status") not in ("passed","failed"):
+        result["receipt"]=None
+        return result
     output=result.get("output","")
     marker=[line for line in output.splitlines() if line.startswith("SETH_CHECKS ")]
     receipt=None
@@ -247,14 +433,17 @@ def _sandbox_receipt(result,suite):
             result["status"]="unavailable"
     return result
 
-def _local_sandbox(root,checks,suite,timeout):
+def _local_sandbox(root,checks,suite,timeout,require_receipt=True,memory_bytes=None):
     root=source_dir(root);checks=checks.resolve(strict=True)
     if not checks.is_dir():raise ValueError("checks directory missing")
     timeout=float(timeout) if timeout and timeout>0 else float(TEST_TIMEOUT)
+    if memory_bytes is None:memory_bytes=LOCAL_MEMORY_BYTES
+    if isinstance(memory_bytes,bool) or not isinstance(memory_bytes,int) or memory_bytes<LOCAL_MEMORY_BYTES:
+        raise ValueError("invalid local memory limit")
     started=time.monotonic()
     result=dict(suite=suite,status="unavailable",exit_code=None,seconds=0,output="",image=None,receipt=None,
                 isolation=ISOLATION_LOCAL,isolation_notice=LOCAL_ISOLATION_NOTICE,
-                limits=dict(memory_bytes=LOCAL_MEMORY_BYTES,pids=LOCAL_PIDS_LIMIT,timeout_seconds=timeout))
+                limits=dict(memory_bytes=memory_bytes,pids=LOCAL_PIDS_LIMIT,timeout_seconds=timeout))
     try:
         with tempfile.TemporaryDirectory(prefix="seth-local-") as tmp:
             base=Path(tmp);work=base/"work";local_checks=base/"checks"
@@ -268,17 +457,26 @@ def _local_sandbox(root,checks,suite,timeout):
                                    (b'"/checks"',str(local_checks)),(b"'/checks'",str(local_checks))):
                 data=data.replace(literal,json.dumps(target).encode() if literal.startswith(b'"') else repr(target).encode())
             probe.write_bytes(data)
-            guard=base/"guard.py";guard.write_text(_local_guard_script(base,probe))
+            try:import site as _site;user_site=_site.getusersitepackages()
+            except Exception:user_site=None
+            nonce=uuid.uuid4().hex
+            guard=base/"guard.py";guard.write_text(_local_guard_script(base,probe,user_site=user_site))
+            proof_r,proof_w=os.pipe()
+            os.set_inheritable(proof_w,True)
             env={"PYTHONDONTWRITEBYTECODE":"1","HOME":str(home),"TMPDIR":str(tmpdir),
                  "TEMP":str(tmpdir),"TMP":str(tmpdir),"PATH":os.defpath,
-                 "LANG":"C.UTF-8","LC_ALL":"C.UTF-8"}
+                 "LANG":"C.UTF-8","LC_ALL":"C.UTF-8","SETH_GUARD_NONCE":nonce,
+                 "SETH_GUARD_FD":str(proof_w),
+                 "OPENBLAS_NUM_THREADS":"1","OMP_NUM_THREADS":"1","MKL_NUM_THREADS":"1"}
             cmd=[sys.executable,"-I","-B",str(guard),suite]
+            proof=b""
             with tempfile.TemporaryFile() as f:
                 proc=None
                 try:
                     proc=subprocess.Popen(cmd,stdin=subprocess.DEVNULL,stdout=f,stderr=subprocess.STDOUT,
-                                          cwd=str(work),env=env,preexec_fn=_local_limits,
-                                          start_new_session=True,close_fds=True)
+                                          cwd=str(work),env=env,preexec_fn=_local_limits(memory_bytes),
+                                          start_new_session=True,close_fds=True,pass_fds=(proof_w,))
+                    os.close(proof_w);proof_w=None
                     rc=proc.wait(timeout=timeout)
                     status="passed" if rc==0 else "failed" if rc==1 else "unavailable"
                 except subprocess.TimeoutExpired:
@@ -291,6 +489,14 @@ def _local_sandbox(root,checks,suite,timeout):
                     rc=None;status="timeout"
                     result["error"]="local_subprocess timeout after "+str(timeout)+" seconds"
                 f.seek(0);output=f.read(16000).decode("utf-8","replace")
+            if proof_w is not None:
+                try:os.close(proof_w)
+                except OSError:pass
+            try:
+                proof=os.read(proof_r,4096)
+            finally:
+                try:os.close(proof_r)
+                except OSError:pass
             result.update(status=status,exit_code=rc,output=output)
             refusal_lines=[line for line in output.splitlines() if line.startswith("SETH_LOCAL_REFUSAL ")]
             if refusal_lines:
@@ -298,16 +504,37 @@ def _local_sandbox(root,checks,suite,timeout):
                 except ValueError:refusal=None
                 if isinstance(refusal,dict) and isinstance(refusal.get("reason"),str):
                     result.update(status="refused",refusal=refusal,error=refusal["reason"])
+            else:
+                complete=[line for line in proof.decode("utf-8","replace").splitlines()
+                          if line.startswith("SETH_GUARD_COMPLETE ")]
+                valid_complete=(len(complete)==1 and len(complete[0].split())==3
+                                and complete[0].split()[1]==nonce
+                                and complete[0].split()[2]==str(rc if rc is not None else -1))
+                result["guard_complete"]=bool(valid_complete)
+                if result["status"] in ("passed","failed") and not valid_complete:
+                    result.update(status="unavailable",receipt=None,
+                                  error="local guard completion proof missing or invalid")
     except (OSError,ValueError,shutil.Error) as e:
         result.update(status="unavailable",exit_code=None,output=str(e),error=str(e))
     result["seconds"]=round(time.monotonic()-started,3)
-    return _sandbox_receipt(result,suite)
+    return _sandbox_receipt(result,suite) if require_receipt else result
 
 def local_sandbox(root,checks,suite,timeout=TEST_TIMEOUT,enabled=False):
     if not enabled:
         raise ValueError("local_subprocess runner is disabled by default; enable explicitly with local_runner=True or --local-runner")
     if suite not in SUITES:raise ValueError("unknown approved test")
     return _local_sandbox(root,checks,suite,timeout)
+
+def guarded_local_run(root,checks,suite="regression",timeout=TEST_TIMEOUT,memory_bytes=None):
+    """Run a trusted probe through the hardened local guard without an approval receipt.
+
+    The root is copied to a private temporary work view and the checks directory to a
+    private temporary checks view. The returned dict has raw status, exit_code, output,
+    refusal, guard_complete and limits. Callers must require guard_complete and use the
+    structured result, never candidate stdout alone.
+    """
+    if suite not in SUITES:raise ValueError("unknown approved test")
+    return _local_sandbox(root,checks,suite,timeout,require_receipt=False,memory_bytes=memory_bytes)
 
 def container_command(root,checks,suite,image,name):
     """Build the hardened container command for one probe.

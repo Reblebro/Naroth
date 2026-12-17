@@ -202,4 +202,17 @@ class EnvironmentDoctorTests(unittest.TestCase):
         self.assertEqual(self.snapshot(),before)
         self.assertEqual(self.state.stat().st_mode&0o777,0o555)
 
+    @unittest.skipUnless(os.name=="posix","permission check applies on POSIX")
+    def test_permissive_state_and_policy_modes_are_blocked(self):
+        self.state.chmod(0o777)
+        self.policy.chmod(0o666)
+        result=doctor.run_doctor(self.state,review_key=self.key,docker=self.docker)
+        checks=self.checks(result)
+        self.assertEqual(checks["state_directory"]["status"],"blocked")
+        self.assertIn("chmod 700",checks["state_directory"]["next_step"])
+        self.assertEqual(checks["signing_policy"]["status"],"blocked")
+        self.assertIn("chmod 600",checks["signing_policy"]["next_step"])
+        self.assertEqual(result["status"],"blocked")
+        self.assertTrue(result["blocked"])
+
 if __name__=="__main__":unittest.main()

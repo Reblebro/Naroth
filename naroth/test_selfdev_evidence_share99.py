@@ -2337,4 +2337,255 @@ class LiveNonLoopbackTLSTests(unittest.TestCase):
         self.assertIn("TLS certificate unreadable",out.getvalue())
         self.assertFalse(refused_dir.exists())
 
+
+class ShareAuditRegressionTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.private=self.root/"alice.key";ed25519.write_private_key(self.private,b"A"*32)
+        self.public=ed25519.write_public_key_beside(self.private,ed25519.public_from_seed(b"A"*32))
+        self.alice_id=hashlib.sha256(ed25519.public_from_seed(b"A"*32)).hexdigest()
+        self.bob_private=self.root/"bob.key";ed25519.write_private_key(self.bob_private,b"B"*32)
+        self.bob_public=ed25519.write_public_key_beside(self.bob_private,ed25519.public_from_seed(b"B"*32))
+        self.bob_id=hashlib.sha256(ed25519.public_from_seed(b"B"*32)).hexdigest()
+
+    def start_server(self,allowed=None,data_dir=None,now=None):
+        server=share.ShareServer(host="127.0.0.1",port=0,
+                                 allowed_public_keys=allowed or [self.public,self.bob_public],
+                                 data_dir=data_dir or self.root/"server",
+                                 timestamp_window=60,now=now)
+        server.start();self.addCleanup(server.stop)
+        return server
+
+    def test_cross_key_prune_refused_and_versions_remain(self):
+        server=self.start_server()
+        for version in (1,2,3):
+            server.bundle_store.publish(self.alice_id,b"version-%d"%version,"ed25519",version)
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.prune_bundles(server.url,self.bob_private,key_id=self.alice_id,keep=1,now=1000)
+        self.assertEqual(caught.exception.status,403)
+        self.assertEqual(caught.exception.reason,"delete_forbidden")
+        versions=[row["version"] for row in server.bundle_store.list_entries()
+                  if row["key_id"]==self.alice_id]
+        self.assertEqual(versions,[1,2,3])
+
+    def test_prune_refuses_cross_key_reference(self):
+        server=self.start_server()
+        server.bundle_store.publish(self.alice_id,b"first-bundle","ed25519",1)
+        server.bundle_store.publish(self.alice_id,b"second-bundle","ed25519",2)
+        digest=share.sha256_hex(b"first-bundle")
+        buffer=io.BytesIO()
+        with zipfile.ZipFile(buffer,"w") as archive:
+            archive.writestr("manifest.json",json.dumps({"previous_bundle_sha256":digest}))
+        server.bundle_store.publish(self.bob_id,buffer.getvalue(),"ed25519",1)
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.prune_bundles(server.url,self.private,key_id=self.alice_id,keep=1,now=1000)
+        self.assertEqual(caught.exception.status,409)
+        self.assertEqual(caught.exception.reason,"prune_referenced_version")
+        rows=server.bundle_store.list_entries()
+        self.assertEqual([r["version"] for r in rows if r["key_id"]==self.alice_id],[1,2])
+        self.assertEqual([r["version"] for r in rows if r["key_id"]==self.bob_id],[1])
+
+    def test_replay_cache_does_not_evict_valid_nonce(self):
+        data=self.root/"replay";data.mkdir(mode=0o700)
+        store=share.ReplayStore(data,60,lambda:1000,max_entries=2)
+        self.assertTrue(store.use_nonce("a"*64,"nonce-0001",1000,1000))
+        self.assertTrue(store.use_nonce("a"*64,"nonce-0002",1000,1000))
+        self.assertFalse(store.use_nonce("a"*64,"nonce-0003",1000,1000))
+        self.assertFalse(store.use_nonce("a"*64,"nonce-0001",1000,1000))
+
+    def test_rotated_and_revoked_keys_fail_closed_when_node_state_corrupt(self):
+        node=self.root/"node-rot"
+        setup=share.setup_node(node,node_id="audit-rot",chain_id="audit-chain",now=2_000_000_000)
+        old_key=self.root/"old.key";old_key.write_bytes((node/"node.key").read_bytes());old_key.chmod(0o600)
+        old_public=self.root/"old.pub";old_public.write_bytes((node/"node.pub").read_bytes());old_public.chmod(0o600)
+        share.node_rotate(node,reason="audit rotation",now=2_000_000_010)
+        server=share.ShareServer(host="127.0.0.1",port=0,allowed_public_keys=[old_public],
+                                 data_dir=node,timestamp_window=60,now=lambda:2_000_000_020)
+        server.start();self.addCleanup(server.stop)
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.list_bundles(server.url,old_key,timestamp=2_000_000_020,timeout=5)
+        self.assertEqual(caught.exception.status,403);self.assertEqual(caught.exception.reason,"rotated_key")
+        marker=node/share.NODE_NAME
+        marker.write_text("{broken",encoding="utf-8");marker.chmod(0o600)
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.list_bundles(server.url,old_key,timestamp=2_000_000_020,timeout=5)
+        self.assertEqual(caught.exception.status,500);self.assertEqual(caught.exception.reason,"invalid_node_state")
+        self.assertTrue(server.retired_key_ids())
+
+    def test_revocation_crash_window_rejects_key_from_chain(self):
+        node=self.root/"node-rev"
+        setup=share.setup_node(node,node_id="audit-rev",chain_id="audit-chain",now=2_000_000_000)
+        report=dict(id="1"*32,baseline="a"*40,candidate_commit="b"*40,
+                    status="verified_candidate",finished_at=2_000_000_000)
+        e.write_bundle(node,report,key_path=node/"node.key",require_signed=True)
+        original=share._store_revocation_entry
+        def crash(node_obj,entry,now=None):raise RuntimeError("crash before store")
+        share._store_revocation_entry=crash
+        try:
+            with self.assertRaises(RuntimeError):
+                share.node_revoke(node,setup["key_id"],reason="audit crash",now=2_000_000_010)
+        finally:
+            share._store_revocation_entry=original
+        self.assertEqual(share.read_node_revocations(node),{})
+        server=share.ShareServer(host="127.0.0.1",port=0,
+                                 allowed_public_keys=[node/"node.pub"],data_dir=node,
+                                 timestamp_window=60,now=lambda:2_000_000_020)
+        self.assertIn(setup["key_id"],server.revoked_key_ids())
+        server.start();self.addCleanup(server.stop)
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.list_bundles(server.url,node/"node.key",timestamp=2_000_000_020,timeout=5)
+        self.assertEqual(caught.exception.status,403);self.assertEqual(caught.exception.reason,"revoked_key")
+
+    def test_share_refuses_permissive_existing_state_modes(self):
+        node=self.root/"mode-node"
+        share.setup_node(node,node_id="audit-modes",chain_id="audit-chain",now=2_000_000_000)
+        data=self.root/"share-data";data.mkdir(mode=0o700);os.chmod(data,0o777)
+        bundles=data/share.BUNDLE_DIR;bundles.mkdir(mode=0o700);os.chmod(bundles,0o777)
+        audit=data/share.AUDIT_NAME;audit.write_text("",encoding="utf-8");os.chmod(audit,0o666)
+        replay=data/share.REPLAY_NAME
+        replay.write_text(json.dumps({"format":share.REPLAY_FORMAT,"entries":{}}),encoding="utf-8")
+        os.chmod(replay,0o644)
+        with self.assertRaisesRegex(ValueError,"owner-only"):
+            share.ShareServer(host="127.0.0.1",port=0,
+                              allowed_public_keys=[node/share.NODE_PUBLIC_NAME],
+                              data_dir=data,timestamp_window=60)
+
+    def test_corrupt_index_is_server_error_and_missing_version_404(self):
+        server=self.start_server()
+        server.bundle_store.publish(self.alice_id,b"stored-bundle","ed25519",1)
+        index=server.bundle_dir/self.alice_id/share.INDEX_NAME
+        original=index.read_bytes()
+        index.write_text("{broken",encoding="utf-8")
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.delete_bundle_version(server.url,self.private,self.alice_id,1)
+        self.assertEqual(caught.exception.status,500)
+        self.assertNotEqual(caught.exception.reason,"malformed_version")
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.list_bundles(server.url,self.private,page_size=1)
+        self.assertEqual(caught.exception.status,500)
+        self.assertNotEqual(caught.exception.reason,"malformed_list_query")
+        index.write_bytes(original)
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.delete_bundle_version(server.url,self.private,self.alice_id,99)
+        self.assertEqual(caught.exception.status,404)
+        self.assertEqual(caught.exception.reason,"version_not_found")
+
+    def test_old_rotated_key_rejected_by_publish(self):
+        node=self.root/"publish-rot"
+        setup=share.setup_node(node,node_id="audit-pub",chain_id="audit-chain",now=2_000_000_000)
+        old_key=self.root/"pub-old.key";old_key.write_bytes((node/"node.key").read_bytes());old_key.chmod(0o600)
+        old_pub=self.root/"pub-old.pub";old_pub.write_bytes((node/"node.pub").read_bytes());old_pub.chmod(0o600)
+        first=dict(id="1"*32,baseline="a"*40,candidate_commit="b"*40,
+                   status="verified_candidate",finished_at=2_000_000_000)
+        e.write_bundle(node,first,key_path=node/"node.key",require_signed=True)
+        rotated=share.node_rotate(node,reason="audit rotation",now=2_000_000_010)
+        previous=rotated["record"]
+        body=dict(format=e.FORMAT,record_id="4"*32,record_type="session",session_id="4"*32,
+                  session_sequence=0,chain_index=previous["chain_index"]+1,created_at=2_000_000_012,
+                  base_commit=previous.get("base_commit","0"*40),candidate_commit="b"*40,
+                  status="verified_candidate",test_commands=[],test_results=[],
+                  review_verdict="accepted",review_reason="forged after rotation",receipt_digest=None,
+                  rollback_result=dict(status="not_run",performed=False,rollback_commit=None),
+                  isolation="docker",production_activated=False,
+                  previous_session_id=previous["session_id"],
+                  previous_bundle_sha256=previous["bundle_sha256"],
+                  previous_record_id=e._record_id(previous),
+                  previous_record_sha256=previous["bundle_sha256"],
+                  session_previous_record_id=None,session_previous_record_sha256=None)
+        body["bundle_sha256"]=e.bundle_sha256(body)
+        e.sign_record(body,patch.read_key_material(key_path=old_key,for_signing=True),node_id="audit-pub")
+        d.atomic(node/e.DIRNAME/(body["record_id"]+".json"),body)
+        d.atomic(node/e.DIRNAME/e.HEAD_NAME,dict(format=e.HEAD_FORMAT,record_id=body["record_id"],
+            session_id=body["session_id"],bundle_sha256=body["bundle_sha256"],
+            chain_index=body["chain_index"],updated_at=2_000_000_012))
+        records=[]
+        for path in sorted((node/e.DIRNAME).glob("*.json")):
+            if path.name==e.HEAD_NAME:continue
+            raw=path.read_bytes();obj=json.loads(raw.decode("utf-8"))
+            records.append((obj["chain_index"],obj,raw))
+        records.sort(key=lambda item:item[0])
+        entries=[];raws={}
+        for order,(_,obj,raw) in enumerate(records):
+            entry=p._manifest_entry(obj,raw,order)
+            entries.append(entry);raws[entry["file"]]=raw
+        latest=records[-1][1]
+        manifest=dict(format=p.FORMAT,created_at=2_000_000_012,record_count=len(entries),
+                      record_order=entries,
+                      head=dict(format=e.HEAD_FORMAT,record_id=latest["record_id"],
+                                session_id=latest["session_id"],bundle_sha256=latest["bundle_sha256"],
+                                chain_index=latest["chain_index"],updated_at=2_000_000_012),
+                      signed_count=len(entries),signature_algorithm="ed25519",key_id=setup["key_id"])
+        manifest["top_level_digest"]=p._manifest_digest(manifest)
+        buffer=io.BytesIO()
+        with zipfile.ZipFile(buffer,"w") as archive:
+            archive.writestr(p.MANIFEST_NAME,(d.canonical(manifest)+"\n").encode("utf-8"))
+            for name,raw in raws.items():archive.writestr(name,raw)
+        bundle=buffer.getvalue()
+        server=self.start_server(allowed=[old_pub],data_dir=self.root/"server-pub")
+        with self.assertRaises((share.ShareClientError,ValueError)):
+            share.publish_bundle(server.url,old_key,bundle,timeout=5)
+        self.assertEqual(server.bundle_store.list_entries(),[])
+
+    def test_retired_key_known_keys_corrupt_and_revoked_missing_marker_refused(self):
+        node=self.root/"retired-corrupt"
+        share.setup_node(node,node_id="audit-ret",chain_id="audit-chain",now=2_000_000_000)
+        old_key=self.root/"ret-old.key";old_key.write_bytes((node/"node.key").read_bytes());old_key.chmod(0o600)
+        old_pub=self.root/"ret-old.pub";old_pub.write_bytes((node/"node.pub").read_bytes());old_pub.chmod(0o600)
+        share.node_rotate(node,reason="audit rotation",now=2_000_000_010)
+        server=share.ShareServer(host="127.0.0.1",port=0,allowed_public_keys=[old_pub],
+                                 data_dir=node,timestamp_window=60,now=lambda:2_000_000_020)
+        server.start();self.addCleanup(server.stop)
+        known=node/share.NODE_KNOWN_KEYS_NAME
+        known.write_text("{broken",encoding="utf-8");known.chmod(0o600)
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.list_bundles(server.url,old_key,timestamp=2_000_000_020,timeout=5)
+        self.assertEqual(caught.exception.status,500);self.assertEqual(caught.exception.reason,"invalid_node_state")
+        self.assertTrue(server.retired_key_ids())
+        rev=self.root/"revoked-missing"
+        setup=share.setup_node(rev,node_id="audit-revm",chain_id="audit-chain",now=2_000_000_000)
+        share.node_revoke(rev,setup["key_id"],reason="audit revoke",now=2_000_000_005)
+        rev_server=share.ShareServer(host="127.0.0.1",port=0,
+                                     allowed_public_keys=[rev/share.NODE_PUBLIC_NAME],
+                                     data_dir=rev,timestamp_window=60,now=lambda:2_000_000_020)
+        rev_server.start();self.addCleanup(rev_server.stop)
+        (rev/share.NODE_NAME).unlink()
+        with self.assertRaises(share.ShareClientError) as caught:
+            share.list_bundles(rev_server.url,rev/share.NODE_KEY_NAME,timestamp=2_000_000_020,timeout=5)
+        self.assertEqual(caught.exception.status,500);self.assertEqual(caught.exception.reason,"invalid_node_state")
+        self.assertTrue(rev_server.revoked_key_ids())
+
+    def test_numeric_overflow_returns_client_refusal(self):
+        server=self.start_server()
+        def raw(method,path,headers=None,extra=None):
+            conn=http.client.HTTPConnection("127.0.0.1",server.port,timeout=5)
+            try:
+                conn.putrequest(method,path,skip_host=True,skip_accept_encoding=True)
+                conn.putheader("Host","127.0.0.1")
+                for key,value in (headers or {}).items():conn.putheader(key,value)
+                for key,value in (extra or []):conn.putheader(key,value)
+                conn.endheaders(None)
+                response=conn.getresponse();data=response.read(65536)
+                try:payload=json.loads(data)
+                except Exception:payload={}
+                return response.status,payload.get("reason")
+            finally:conn.close()
+        huge="9"*5000;stamp=str(int(time.time()))
+        cases={
+            "page_size":raw("GET","/list?page_size="+huge),
+            "version":raw("GET","/bundle/"+self.alice_id+"?version="+huge),
+            "timestamp":raw("GET","/list",headers={share.HEADER_KEY_ID:self.alice_id,
+                share.HEADER_NONCE:"nonce-0001",share.HEADER_TIMESTAMP:huge,
+                share.HEADER_SIGNATURE:"0"*128}),
+            "content_length":raw("POST","/prune",headers={share.HEADER_KEY_ID:self.alice_id,
+                share.HEADER_NONCE:"nonce-0002",share.HEADER_TIMESTAMP:stamp,
+                share.HEADER_SIGNATURE:"0"*128},extra=[("Content-Length",huge)])}
+        for key,(status,reason) in cases.items():
+            self.assertNotEqual(status,500,(key,status,reason))
+            self.assertNotEqual(reason,"server_error",(key,status,reason))
+        self.assertEqual(cases["content_length"][0],413)
+        self.assertEqual(cases["page_size"][0],400)
+        self.assertEqual(cases["version"][0],400)
+        self.assertEqual(cases["timestamp"][0],400)
+
 if __name__=="__main__":unittest.main()

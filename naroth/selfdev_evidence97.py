@@ -132,7 +132,7 @@ def public_material_from_hex(public_hex,key_id=None):
                 public=public,kind="ed25519",seed=None,key=None,source=None,
                 permission_status=None,permission_reason=None)
 
-def _verify_record_with_expected(record,expected):
+def _verify_record_with_expected(record,expected,has_newer=False):
     if expected is None:return None,None
     if (record.get("record_type")=="rotation"
         and record.get("signing_node_id")==record.get("node_id")):
@@ -152,6 +152,8 @@ def _verify_record_with_expected(record,expected):
         if key_id==expected_id and signing_pub==expected_pub:
             error=verify_record_signature(record,expected)
             if error:return error,expected
+            if has_newer:
+                return "record after rotation signed by retired key",expected
             return None,expected
         error=verify_record_signature(record,expected)
         if error:return error,expected
@@ -162,8 +164,8 @@ def _verify_record_with_expected(record,expected):
 
 def verify_record_chain(records,material):
     expected=material
-    for record in reversed(records):
-        error,expected=_verify_record_with_expected(record,expected)
+    for index,record in enumerate(reversed(records)):
+        error,expected=_verify_record_with_expected(record,expected,has_newer=index>0)
         if error:return error
     return None
 
@@ -274,31 +276,34 @@ def test_results(report):
             if isinstance(row,dict):rows.append(dict(row))
     return rows
 
-def _review(report,folder):
+def _review(report,folder,key_path=None,public_key_path=None,require_signed=False):
     meta=report.get("promotion_review")
     meta=meta if isinstance(meta,dict) else {}
-    raw=None;receipt=None
+    raw=None;receipt=None;receipt_path=None
     if folder is not None:
         rel=meta.get("receipt","review-receipt.json")
         if type(rel) is str and rel and Path(rel).name==rel:
             path=Path(folder)/rel
             if path.is_file() and not path.is_symlink():
+                receipt_path=path
                 try:raw=path.read_bytes()
                 except OSError:raw=None
-        if raw is not None:
-            try:receipt=json.loads(raw)
-            except (ValueError,UnicodeDecodeError):receipt=None
     if raw is not None:
         receipt_digest=d.digest(raw)
         expected=meta.get("receipt_sha256")
         if expected is not None and expected!=receipt_digest:
             raise ValueError("promotion receipt digest mismatch")
-        if isinstance(receipt,dict):
-            verdict=receipt.get("verdict") if isinstance(receipt.get("verdict"),str) else "malformed"
-            reason=receipt.get("reason") if isinstance(receipt.get("reason"),str) else "malformed review receipt"
-        else:
-            verdict="malformed";reason="malformed review receipt"
-        return verdict,reason,receipt_digest
+        receipt=patch.load_review_receipt(receipt_path,key_path=key_path,
+                                         require_signed=require_signed,
+                                         public_key_path=public_key_path)
+        declared=report.get("patch_sha256")
+        if declared is None:declared=meta.get("patch_sha256")
+        if declared is not None:
+            if type(declared) is not str or not SHA_RE.fullmatch(declared):
+                raise ValueError("malformed promotion patch digest")
+            if receipt.get("patch_sha256")!=declared:
+                raise ValueError("promotion receipt patch digest mismatch")
+        return receipt["verdict"],receipt["reason"],receipt_digest
     verdict=report.get("review_verdict")
     if not isinstance(verdict,str) or not verdict:verdict="not_reviewed"
     reason=report.get("review_reason")
@@ -318,7 +323,7 @@ def _rollback_result(report):
                     base_commit=report.get("baseline"),next_baseline=report.get("next_baseline"))
     return dict(status="not_run",performed=False,rollback_commit=report.get("rollback_commit"))
 
-def build_bundle(report,folder=None,previous=None,now=None):
+def build_bundle(report,folder=None,previous=None,now=None,key_path=None,public_key_path=None,require_signed=False):
     if type(report) is not dict:raise ValueError("invalid session report")
     ident=report.get("id")
     if type(ident) is not str or not SESSION_RE.fullmatch(ident):
@@ -332,7 +337,9 @@ def build_bundle(report,folder=None,previous=None,now=None):
     status=report.get("status")
     if type(status) is not str or not status:raise ValueError("invalid session status")
     rows=test_results(report)
-    verdict,reason,receipt_digest=_review(report,folder)
+    verdict,reason,receipt_digest=_review(report,folder,key_path=key_path,
+                                           public_key_path=public_key_path,
+                                           require_signed=require_signed)
     if receipt_digest is not None and (type(receipt_digest) is not str or not SHA_RE.fullmatch(receipt_digest)):
         raise ValueError("invalid receipt digest")
     created=report.get("finished_at")
@@ -436,7 +443,7 @@ def write_bundle(state,report,folder=None,key_path=None,require_signed=False):
     previous=_previous_ref(evidence_dir,key_path=key_path)
     if material is None and previous and previous.get("signed"):
         raise ValueError("existing evidence chain is signed; review key required")
-    bundle=build_bundle(report,folder,previous)
+    bundle=build_bundle(report,folder,previous,key_path=key_path,require_signed=require_signed)
     if material is not None:sign_record(bundle,material,node_id=_state_node_id(state,material))
     d.atomic(target,bundle)
     head=dict(format=HEAD_FORMAT,record_id=ident,session_id=ident,
@@ -718,7 +725,7 @@ def _walk_chain(start,base_dir,key=None):
     current=start;chain=[];seen=set()
     while True:
         if key is not None:
-            sig_error,key=_verify_record_with_expected(current,key)
+            sig_error,key=_verify_record_with_expected(current,key,has_newer=bool(chain))
             if sig_error:return False,sig_error,chain
         record_id=_record_id(current)
         if record_id in seen:

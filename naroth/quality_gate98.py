@@ -92,13 +92,13 @@ def parse_unittest_counts(output,exit_code):
     if match:
         for key,value in re.findall(r"(failures|errors)=(\d+)",match.group(1)):
             failed+=int(value)
+    skipped=0
+    skipped_match=re.search(r"skipped=(\d+)",output)
+    if skipped_match:skipped=int(skipped_match.group(1))
     if exit_code!=0:
         if failed==0:failed=1
-        passed=max(0,(total or 0)-failed)
+        passed=max(0,(total if total is not None else 0)-failed-skipped)
     else:
-        skipped=0
-        skipped_match=re.search(r"skipped=(\d+)",output)
-        if skipped_match:skipped=int(skipped_match.group(1))
         passed=max(0,(total if total is not None else 1)-skipped) if total is not None else 1
     return dict(tests_run=total if total is not None else 0,
                 tests_passed=passed,tests_failed=failed)
@@ -150,7 +150,10 @@ def run_gate(state,fast=False,runner=None,only=None):
         row["exit_code"]=exit_code
         row["status"]="passed" if exit_code==0 else "failed"
         row.update(parse_unittest_counts(output,exit_code))
-        if exit_code!=0:
+        if exit_code==0 and row["tests_run"]<=0:
+            row["status"]="failed";row["exit_code"]=1;row["tests_failed"]=max(1,row["tests_failed"])
+            row["output_tail"]=("no tests ran\n"+output)[-2000:]
+        elif exit_code!=0:
             row["output_tail"]=output[-2000:]
         row["last_run_at"]=int(time.time());row["last_run_iso"]=_iso(row["last_run_at"])
         commands.append(row)

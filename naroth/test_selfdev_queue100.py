@@ -1,7 +1,9 @@
-import contextlib,copy,hashlib,io,json,sys,tempfile,unittest
+import contextlib,copy,hashlib,io,json,os,sys,tempfile,time,unittest
 from pathlib import Path
 from unittest.mock import patch
+import ed25519_98 as ed25519
 import project_patch71 as patchmod
+import selfdev_evidence97 as evidence
 import selfdev_queue100 as q
 import selfdev_supervisor97 as supervisor
 
@@ -96,6 +98,9 @@ class WorkQueueTests(unittest.TestCase):
         self.assertFalse(ok)
         ok,reason=q.validate_live_tls_evidence(self.live_evidence(address="127.0.0.1"))
         self.assertFalse(ok)
+        for unspecified in ("0.0.0.0","::"):
+            ok,reason=q.validate_live_tls_evidence(self.live_evidence(address=unspecified))
+            self.assertFalse(ok,unspecified)
         bad_path=self.root/"live-bad.json"
         bad_path.write_text(json.dumps(self.live_evidence(loopback=True)),encoding="utf-8")
         ok,reason=q.validate_live_tls_evidence_file(bad_path)
@@ -631,8 +636,12 @@ class WorkQueueTests(unittest.TestCase):
                                              file=session+".json"))
             q.d.atomic(self.state/"last.json",report)
             return 2
-        with patch.object(q.supervisor,"run",side_effect=fake_supervisor):
+        verified=dict(valid=True,signature_status="valid",chain_status="valid",chain_length=1,
+                      keyed=True,unkeyed=False,signature_algorithm="ed25519",key_id="d"*64)
+        with patch.object(q.supervisor,"run",side_effect=fake_supervisor), \
+             patch.object(q.evidence,"verify_bundle",return_value=verified) as check:
             result=q.run_next(self.state,self.conf,now=2_000_000_000)
+        self.assertTrue(check.called)
         self.assertEqual(calls,[(self.conf,None,False)])
         self.assertEqual(result["status"],"done")
         saved=q.load_queue(self.state)
@@ -648,6 +657,146 @@ class WorkQueueTests(unittest.TestCase):
         self.assertEqual(row["evidence_ref"]["verification"],"verified")
         self.assertEqual(row["result"]["phase"],"awaiting_review")
         self.assertEqual(row["result"]["candidate_commit"],"e"*40)
+
+    def write_signed_bundle(self,seed=b"S"*32):
+        key=self.root/"review.key"
+        ed25519.write_private_key(key,seed=seed)
+        report=dict(id="c"*32,policy="selfdev-v2-review-only",baseline="a"*40,
+                    rollback_commit="a"*40,component="hardware.py",status="verified_candidate",
+                    finished_at=2_000_000_000,waypoint_checkpoint=3)
+        bundle=evidence.write_bundle(self.state,report,key_path=key,require_signed=True)
+        return key,bundle
+
+    def test_capability_check_fails_closed_on_false_json(self):
+        check=[sys.executable,"-B","-c","print('{\"passed\": false}')"]
+        self.write_queue([entry("task-false-json",9,2,capability_check=check)])
+        def fake_cycle(item,context):
+            return dict(status="completed",reason="cycle completed",
+                        result={"phase":"completed"},evidence_ref=None)
+        result=q.run_next(self.state,self.conf,runner=fake_cycle,now=2_000_000_000)
+        self.assertEqual(result["status"],"attempted")
+        self.assertFalse(result["capability_check_result"]["passed"])
+        self.assertEqual(result["capability_check_result"]["status"],"failed")
+        self.assertEqual(result["capability_check_result"]["exit_code"],0)
+
+    def test_service_does_not_mark_done_when_evidence_verification_fails(self):
+        key,bundle=self.write_signed_bundle()
+        path=self.state/"evidence"/(bundle["record_id"]+".json")
+        data=json.loads(path.read_text(encoding="utf-8"));data["status"]="tampered"
+        path.write_text(json.dumps(data),encoding="utf-8")
+        self.write_queue([entry("task-tampered",9,2)])
+        def runner(item,context):
+            return dict(status="completed",reason="cycle completed",
+                        result={"status":"completed"},
+                        evidence_ref=dict(record_id=bundle["record_id"],session_id=bundle["record_id"],
+                                          bundle_file="evidence/"+bundle["record_id"]+".json",
+                                          signed=True,signature_status="unavailable"))
+        result=q.run_next(self.state,self.conf,key_path=key,runner=runner,now=1000)
+        ref=result.get("evidence_ref") or {}
+        self.assertNotEqual(result["status"],"done")
+        self.assertEqual(result["status"],"blocked")
+        self.assertEqual(ref.get("verification"),"failed")
+        self.assertIn(ref.get("signature_status"),("invalid","mismatch","malformed","missing"))
+
+    def test_claimed_valid_ref_without_bundle_is_pending(self):
+        self.write_queue([entry("task-claimed",9,2)])
+        def runner(item,context):
+            return dict(status="completed",reason="cycle completed",
+                        result={"phase":"completed"},
+                        evidence_ref=dict(record_id="b"*32,session_id="b"*32,
+                                          signed=True,signature_status="valid"))
+        result=q.run_next(self.state,self.conf,runner=runner,now=1000)
+        ref=result.get("evidence_ref") or {}
+        self.assertEqual(ref.get("signature_status"),"pending")
+        self.assertEqual(ref.get("verification"),"pending")
+        self.assertFalse((self.state/"evidence"/("b"*32+".json")).exists())
+
+    def test_live_temp_receipt_is_not_cleaned(self):
+        self.write_queue([entry("task-live-temp",9,2)])
+        live=self.state/".receipt-live"
+        handle=live.open("w",encoding="utf-8")
+        try:
+            handle.write("partial");handle.flush()
+            result=q.recover_stale_active(self.state,now=int(time.time()))
+            exists=live.exists()
+        finally:
+            handle.close()
+        self.assertTrue(exists)
+        self.assertNotIn(".receipt-live",result.get("cleaned_temp_receipts") or [])
+
+    def test_recovery_leaves_active_entry_alone_while_heartbeat_alive(self):
+        self.write_queue([entry("task-live",9,2,state="active",started_at=1_700_000_000)])
+        heartbeat=dict(format=q.SERVICE_HEARTBEAT_FORMAT,alive=True,status="running",
+                       pid=os.getpid(),started_at=1_700_000_000,current_entry="task-live",
+                       current_entry_id="task-live",entry_id="task-live",stop_reason=None,
+                       time=1_700_000_000,updated_at=1_700_000_000,heartbeat_at=1_700_000_000)
+        q.write_service_heartbeat(self.state,heartbeat)
+        result=q.recover_stale_active(self.state,now=1_700_000_100)
+        row=next(item for item in q.load_queue(self.state)["entries"] if item["id"]=="task-live")
+        self.assertEqual(result.get("reopened"),0)
+        self.assertEqual(row["state"],"active")
+
+    def test_same_second_old_done_row_does_not_finalize_new_attempt(self):
+        started=1_700_000_000
+        self.write_queue([entry("task-old",9,2,state="active",started_at=started)])
+        q.append_run_log(self.state,"task-old",{"id":"task-old","title":"Old row task"},
+                         "done",None,{"phase":"completed"},"old done row",started)
+        result=q.recover_stale_active(self.state,now=started+100)
+        row=next(item for item in q.load_queue(self.state)["entries"] if item["id"]=="task-old")
+        self.assertEqual(result.get("finalized"),0)
+        self.assertEqual(row["state"],"open")
+
+    def test_capability_timeout_kills_grandchild(self):
+        marker=self.root/"grandchild-survived.txt"
+        grandchild=self.root/"grandchild.py"
+        grandchild.write_text("import time\nfrom pathlib import Path\n"
+                              "time.sleep(0.8)\nPath(%r).write_text('GRANDCHILD_SURVIVED')\n" % str(marker),
+                              encoding="utf-8")
+        parent=self.root/"parent.py"
+        parent.write_text("import subprocess,sys,time\n"
+                          "subprocess.Popen([sys.executable,'-B',%r],stdin=subprocess.DEVNULL,"
+                          "stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\n"
+                          "print('parent-started',flush=True)\n"
+                          "time.sleep(5)\n" % str(grandchild),encoding="utf-8")
+        result=q.run_capability_check(
+            {"id":"audit-timeout","capability_check":{
+                "command":[sys.executable,"-B",str(parent)],"timeout":0.5,"cwd":"state"}},
+            {"state":str(self.state),"config_path":str(self.root/"missing-supervisor.json")},
+            now=1_700_000_000)
+        time.sleep(1.0)
+        self.assertEqual(result.get("status"),"timeout")
+        self.assertFalse(marker.exists())
+
+    def test_queue_save_and_load_share_byte_bound(self):
+        base_entry=entry("task-size",9,2,padding="")
+        base_queue={"format":q.QUEUE_FORMAT,"entries":[base_entry]}
+        normalized=q._validate_queue(base_queue)
+        base_len=len((q.d.canonical(normalized)+"\n").encode("utf-8"))
+        pad_len=q.MAX_QUEUE_BYTES-base_len-64
+        self.assertGreater(pad_len,2*1024*1024)
+        below=q._validate_queue({"format":q.QUEUE_FORMAT,
+                                 "entries":[entry("task-size",9,2,padding="x"*pad_len)]})
+        q.save_queue(self.state,below)
+        loaded=q.load_queue(self.state)
+        self.assertEqual(len(loaded["entries"][0]["padding"]),pad_len)
+        before=q.queue_path(self.state).read_bytes()
+        above={"format":q.QUEUE_FORMAT,"entries":[entry("task-size",9,2,padding="x"*(pad_len+256))]}
+        with self.assertRaisesRegex(ValueError,"too large"):
+            q.save_queue(self.state,above)
+        self.assertEqual(q.queue_path(self.state).read_bytes(),before)
+        self.assertEqual(q.load_queue(self.state)["entries"][0]["id"],"task-size")
+
+    def test_budget_invalid_calendar_date_is_malformed(self):
+        ledger_path=self.state/"compute-budget.json"
+        config={"session_seconds":180,"daily_seconds":360}
+        now=1_700_000_000
+        for bad in ("0000-00-00","2024-02-30"):
+            ledger_path.write_text(json.dumps({"date":bad,"reserved_seconds":0,"last_start":0}),
+                                   encoding="utf-8")
+            self.assertEqual(q._budget_guardrail(self.state,config,now),
+                             "guardrail: compute budget ledger malformed")
+            self.assertEqual(q._budget_ledger_problem(self.state,config,now),
+                             "compute budget ledger malformed")
 
 class QueueServiceTests(unittest.TestCase):
     def setUp(self):
@@ -944,9 +1093,11 @@ class QueueServiceTests(unittest.TestCase):
                                 reason="cycle started before crash")])
         receipt=self.state/".receipt-stale"
         receipt.write_text("half written")
+        os.utime(receipt,(1_699_999_000,1_699_999_000))
         evidence_dir=self.state/"evidence";evidence_dir.mkdir()
         evidence_receipt=evidence_dir/".receipt-evidence"
         evidence_receipt.write_text("half written evidence")
+        os.utime(evidence_receipt,(1_699_999_000,1_699_999_000))
         calls=[]
         result=q.run_service(self.state,self.conf,runner=self.done_cycle(calls),max_runs=1,
                              now=1_700_000_100,sleep=lambda seconds:None)
@@ -993,6 +1144,57 @@ class QueueServiceTests(unittest.TestCase):
         self.assertEqual(len(q.load_run_log(self.state)),1)
         self.assertEqual(saved["last_recovery"]["finalized"],1)
 
+
+    def test_stale_last_json_is_not_attached_to_new_cycle(self):
+        key=self.root/"review.key"
+        ed25519.write_private_key(key,seed=b"S"*32)
+        report=dict(id="d"*32,policy="selfdev-v2-review-only",baseline="a"*40,
+                    rollback_commit="a"*40,component="hardware.py",status="verified_candidate",
+                    finished_at=2_000_000_000,waypoint_checkpoint=3)
+        bundle=evidence.write_bundle(self.state,report,key_path=key,require_signed=True)
+        (self.state/"last.json").write_text(
+            json.dumps({"id":bundle["record_id"],"evidence_bundle":bundle}),encoding="utf-8")
+        self.write_queue([entry("entry-stale",9,2)])
+        def runner(item,context):
+            return {"status":"completed","reason":"cycle completed","result":{"status":"completed"}}
+        result=q.run_next(self.state,self.conf,key_path=key,runner=runner,now=1000)
+        ref=result.get("evidence_ref") or {}
+        self.assertEqual(result["status"],"done")
+        self.assertNotEqual(ref.get("record_id"),bundle["record_id"])
+        self.assertNotEqual(ref.get("verification"),"verified")
+        saved=q.load_queue(self.state)
+        row=next(item for item in saved["entries"] if item["id"]=="entry-stale")
+        self.assertNotEqual((row.get("evidence_ref") or {}).get("record_id"),bundle["record_id"])
+
+    def test_service_does_not_reopen_entry_with_live_heartbeat(self):
+        self.write_queue([entry("entry-a",9,2,state="active",started_at=100)])
+        heartbeat=dict(format=q.SERVICE_HEARTBEAT_FORMAT,alive=True,status="running",
+                       pid=os.getpid(),started_at=100,current_entry="entry-a",
+                       current_entry_id="entry-a",entry_id="entry-a",stop_reason=None,
+                       time=100,updated_at=100,heartbeat_at=100)
+        q.write_service_heartbeat(self.state,heartbeat)
+        calls=[]
+        result=q.run_service(self.state,self.conf,runner=self.done_cycle(calls),max_runs=1,
+                             now=1000,clock=lambda:0.0,sleep=lambda seconds:None,
+                             cooldown_seconds=0,refusal_wait=0)
+        row=next(item for item in q.load_queue(self.state)["entries"] if item["id"]=="entry-a")
+        self.assertEqual(calls,[])
+        self.assertEqual(row["state"],"active")
+        self.assertEqual(result.get("crash_recovery",{}).get("reopened"),0)
+
+    def test_service_runs_entry_instead_of_using_old_same_second_done_row(self):
+        self.write_queue([entry("entry-a",9,2,state="active",started_at=100)])
+        q.append_run_log(self.state,"entry-a",{"id":"entry-a","title":"Audit entry"},
+                         "done",None,{"phase":"completed"},"old done row",100)
+        calls=[]
+        result=q.run_service(self.state,self.conf,runner=self.done_cycle(calls),max_runs=1,
+                             now=1000,clock=lambda:0.0,sleep=lambda seconds:None,
+                             cooldown_seconds=0,refusal_wait=0)
+        row=next(item for item in q.load_queue(self.state)["entries"] if item["id"]=="entry-a")
+        self.assertEqual(calls,["entry-a"])
+        self.assertEqual(row["state"],"done")
+        self.assertEqual(result.get("crash_recovery",{}).get("finalized"),0)
+        self.assertEqual(result.get("entries_run"),1)
 
 if __name__=="__main__":
     unittest.main()

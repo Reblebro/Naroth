@@ -156,6 +156,45 @@ class WatchdogTests(unittest.TestCase):
         self.assertEqual(final["restarts"],1)
         self.assertEqual(len(self.starts()),2)
 
+    def test_watchdog_overall_limit_does_not_report_failed_child_clean(self):
+        import contextlib,io
+        state=self.root/"state-overall";state.mkdir()
+        cfg=self.root/"supervisor-overall.json";cfg.write_text("{}")
+        args=w.parser().parse_args(["--state",str(state),"--config",str(cfg),
+                                    "--service-script",str(self.fake),
+                                    "--max-total-runs","1","--max-runs","1",
+                                    "--max-restarts","0","--restart-delay","0"])
+        class FakeProc:
+            pid=424242
+            def poll(self):return 1
+        def launch(command):
+            q.append_run_log(state,"task-watchdog",{"id":"task-watchdog"},
+                             "done",None,{},"done",int(time.time()))
+            return FakeProc()
+        with contextlib.redirect_stdout(io.StringIO()):
+            final=w.run_watchdog(args,launch=launch,poll=lambda proc,timeout:1)
+        self.assertFalse(final["clean"])
+        self.assertEqual(final["child_returncode"],1)
+
+    def test_watchdog_stop_file_does_not_mask_failed_child(self):
+        import contextlib,io
+        state=self.root/"state-stop";state.mkdir()
+        cfg=self.root/"supervisor-stop.json";cfg.write_text("{}")
+        args=w.parser().parse_args(["--state",str(state),"--config",str(cfg),
+                                    "--service-script",str(self.fake),
+                                    "--max-restarts","0","--restart-delay","0"])
+        class FakeProc:
+            pid=424243
+            def poll(self):return 1
+        def launch(command):
+            (state/q.SERVICE_STOP_NAME).write_text("stop\n")
+            return FakeProc()
+        with contextlib.redirect_stdout(io.StringIO()):
+            final=w.run_watchdog(args,launch=launch,poll=lambda proc,timeout:1)
+        self.assertEqual(final["reason"],"stop_file")
+        self.assertFalse(final["clean"])
+        self.assertEqual(final["child_returncode"],1)
+
     def test_watchdog_respects_overall_run_limit_and_caps_child_runs(self):
         for index in range(2):
             q.append_run_log(self.state,"done-%d"%index,dict(id="done-%d"%index,title="Done"),
