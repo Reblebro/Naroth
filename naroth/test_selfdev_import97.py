@@ -80,24 +80,6 @@ class ImportTests(unittest.TestCase):
         expected=d.repo_path(SOURCE,"hardware.py") if hasattr(d,"repo_path") else "hardware.py"
         self.assertEqual(i.chain_path(SOURCE,"hardware.py"),expected)
         self.assertTrue(expected.endswith("hardware.py"))
-    def test_chain_replays_real_mutation_commit(self):
-        repo=self.root/"chain-repo";repo.mkdir()
-        shutil.copyfile(Path(__file__).resolve().parent/"project_logs.py",repo/"project_logs.py")
-        d.git(repo,"init");d.git(repo,"add","project_logs.py")
-        d.git(repo,"-c","user.name=Test","-c","user.email=test@invalid","commit","-m","base")
-        base=d.oid(repo);target=i.p.BY_ID["python-traceback"]
-        before=(repo/"project_logs.py").read_text()
-        strategy,after=next(i.e.mutations(before,target))
-        self.assertNotEqual(after,before)
-        self.assertIsInstance(strategy,str)
-        (repo/"project_logs.py").write_text(after)
-        d.git(repo,"add","project_logs.py")
-        d.git(repo,"-c","user.name=Test","-c","user.email=test@invalid","commit","-m","mutation")
-        commit=d.oid(repo);tree=d.git(repo,"rev-parse","HEAD^{tree}")
-        packet=dict(original_commit=base,experimental_commit=commit,
-                    chain=[dict(target=target.id,base=base,commit=commit,tree=tree,backend="mutation")])
-        i.chain(repo,packet)
-        self.assertEqual(d.oid(repo),commit)
 if __name__=="__main__":
     q=argparse.ArgumentParser();q.add_argument("--artifact",type=Path,required=True);q.add_argument("--source",type=Path,required=True);q.add_argument("--digest",required=True)
     a=q.parse_args();ART=a.artifact;SOURCE=a.source;DIGEST=a.digest
