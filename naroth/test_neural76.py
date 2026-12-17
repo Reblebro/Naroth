@@ -1,12 +1,17 @@
 """Test actual persisted neural predictions, not a replacement arithmetic oracle."""
-import json,unittest
+import subprocess,sys,tempfile,unittest
 from pathlib import Path
 import torch
 from neural76 import Brain,table,Compose,evaluate
+SCRIPT=Path(__file__).resolve().with_name("neural76.py")
 class Specialist(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  torch.set_num_threads(2);m=Brain();m.load_state_dict(torch.load("neural76-output/digit-brain.pt",weights_only=True));cls.t,cls.correct,cls.total=table(m)
+  torch.set_num_threads(2)
+  cls.tmp=tempfile.TemporaryDirectory();cls.addClassCleanup(cls.tmp.cleanup)
+  out=Path(cls.tmp.name)/"neural76-output"
+  subprocess.run([sys.executable,"-B",str(SCRIPT),"--threads","2","--steps","2500","--out",str(out)],cwd=SCRIPT.parent,check=True,capture_output=True,text=True,timeout=120)
+  m=Brain();m.load_state_dict(torch.load(out/"digit-brain.pt",weights_only=True));cls.t,cls.correct,cls.total=table(m)
  def test_all_facts(self):
   self.assertEqual(self.correct,self.total);self.assertEqual(self.total,1400)
  def test_new_compositions(self):
