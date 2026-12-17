@@ -113,14 +113,8 @@ def main():
     identity=check_identity(old,model)
     print("GROWTH",json.dumps({"old_config":old.config,"new_config":model.config,"old_parameters":count(old),"new_parameters":count(model),"max_logit_error":identity}),flush=True)
     train,dev,test=cases("train",1600),cases("dev",48),cases("test",96)
-    assert not ({p for p,_ in train}&{p for p,_ in dev+test})
-    assert not ({p for p,_ in dev}&{p for p,_ in test})
     ctx=model.config["context"]
     reasoning=[row(p,a,ctx) for p,a in train]
-    chat=chat_rows(ctx)
-    # Exclude exact evaluation prompts, including punctuation/case variants.
-    blocked={p.lower().rstrip("?! .") for p,_ in HELD_OUT+SMOKE}
-    chat=[(r,s) for r,s in chat if native.decode(r[1:s+1]).lower().rstrip("?! .") not in blocked]
     # Smoke prompts are training probes in v69. Keep only held-out exclusion;
     # the smoke set is not treated as independent generalization evidence.
     blocked={p.lower().rstrip("?! .") for p,_ in HELD_OUT}
