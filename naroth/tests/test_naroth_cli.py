@@ -1577,6 +1577,91 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("Omnivareth chat | level: Smart |", proc.stdout)
         self.assertNotIn("level: Ultra", proc.stdout)
 
+    def test_voice_non_coding_with_code_signal_parenthetical_or_return_not_tasks(self):
+        prompts = (
+            "write a poem (about spring)",
+            "write a poem about Python",
+            "make me a sandwich with tests",
+            "return the book to the library",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertFalse(voice.is_task_request(prompt))
+                self.assertTrue(voice.reply(prompt, "Smart"))
+        repo = self.make_repo(name="noncoding-signal-repo")
+        inputs = iter(prompts + ("/exit",))
+
+        def fake_input(_prompt):
+            return next(inputs)
+
+        def fail_run(*_args, **_kwargs):
+            raise AssertionError("non-coding text must not run a coding task")
+
+        stream = io.StringIO()
+        session = chat.ChatSession(repo=repo, level="Smart", plain=True,
+                                   stream=stream, input_fn=fake_input,
+                                   run_task_fn=fail_run)
+        self.assertEqual(session.run(), 0)
+        out = stream.getvalue()
+        flat = self._flat_panel_text(out)
+        for prompt in prompts:
+            self.assertIn(voice.reply(prompt, "Smart"), flat)
+        self.assertNotIn("running task", out)
+        self.assertNotIn("planner_failed", out)
+        self.assertFalse((repo / ".git" / "naroth-runs").exists())
+
+    def test_voice_and_chat_leading_context_variants_run_tasks(self):
+        prompts = (
+            "In calc.py fix add() so 2 + 3 = 5.",
+            "In calc.py please fix add() so 2 + 3 = 5.",
+            "calc.py: fix add() so 2 + 3 = 5.",
+            "In calc.py, the add function, fix add() so 2 + 3 = 5.",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertTrue(voice.is_task_request(prompt))
+        repo = self.make_repo(name="leading-context-variants")
+        inputs = iter(prompts + ("/exit",))
+        seen = []
+
+        def fake_input(_prompt):
+            return next(inputs)
+
+        def fake_run_task(repo_arg, **kwargs):
+            seen.append(kwargs["task"])
+            return self._sample_report()
+
+        stream = io.StringIO()
+        session = chat.ChatSession(repo=repo, level="Smart", plain=True,
+                                   stream=stream, input_fn=fake_input,
+                                   run_task_fn=fake_run_task)
+        self.assertEqual(session.run(), 0)
+        self.assertEqual(seen, list(prompts))
+        self.assertIn("running task at level Smart in " + str(repo.resolve()),
+                      stream.getvalue())
+        self.assertNotIn("NAROTH // Smart", stream.getvalue())
+
+    def test_home_inside_or_equal_to_git_repo_never_stores_state(self):
+        repo = self.make_repo(name="home-in-repo")
+        nested_home = repo / "home"
+        nested_home.mkdir()
+        for label, home in (("nested", nested_home), ("repo-root", repo)):
+            with self.subTest(label=label):
+                with mock.patch.dict(os.environ, {"HOME": str(home)}):
+                    with self.assertRaises(config.CliError):
+                        chat.user_state_path()
+                    self.assertEqual(chat.load_user_state(), {})
+                    chat.save_user_state({"level": "MAX"}, home)
+                    proc = self.run_cli(
+                        "--level", "MAX", "--plain", "--repo", repo,
+                        input_text="/exit\n",
+                    )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+                self.assertIn("Omnivareth chat | level: MAX |", proc.stdout)
+                self.assertFalse((home / ".naroth").exists())
+                self.assertFalse((home / ".naroth" / "state.json").exists())
+
     def test_chat_auto_scan_ignores_symlinks_outside_home(self):
         outside = self.make_repo(name="outside-repo")
         os.symlink(outside, self.home / "linked-repo")

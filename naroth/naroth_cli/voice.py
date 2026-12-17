@@ -55,12 +55,20 @@ _QUESTION = re.compile(
     r"(?:what|why|how|when|where|who|which|whose|is|are|am|was|were|do|does|did|"
     r"can|could|would|should|will|may|might|have|has)\b"
 )
-_TASK_REQUEST = re.compile(
-    r"^(?:(?:hey|hi|hello|yo|naroth|please|pls|now|ok|okay|bruh|bro|dude)[,:\s]+)*"
-    r"(?:fix|repair|correct|change|update|modify|edit|alter|adjust|replace|rename|"
+_TASK_VERBS = (
+    r"fix|repair|correct|change|update|modify|edit|alter|adjust|replace|rename|"
     r"refactor|implement|add|remove|delete|create|write|make|set|ensure|prevent|"
     r"avoid|allow|enable|disable|handle|support|move|copy|clean|simplify|improve|"
-    r"patch|return|use|keep|stop|start|apply)\b",
+    r"patch|return|use|keep|stop|start|apply"
+)
+_FILE_TOKEN = (
+    r"[A-Za-z0-9_./\\-]+\.(?:py|pyw|js|jsx|ts|tsx|json|ya?ml|toml|ini|cfg|conf|"
+    r"sh|bash|zsh|rb|go|rs|java|kt|kts|c|cc|cpp|cxx|h|hpp|cs|php|html?|css|scss|"
+    r"sql|md|rst|xml|lock)\b"
+)
+_TASK_REQUEST = re.compile(
+    r"^(?:(?:hey|hi|hello|yo|naroth|please|pls|now|ok|okay|bruh|bro|dude)[,:\s]+)*"
+    r"(?:" + _TASK_VERBS + r")\b",
     re.I,
 )
 _TASK_PREFIX = re.compile(
@@ -69,12 +77,19 @@ _TASK_PREFIX = re.compile(
     r"|(?:can|could|would|will)\s+you(?:\s+please)?(?:\s+help\s+me(?:\s+to)?)?\s+"
     r"|(?:please\s+)?help\s+me(?:\s+to)?\s+"
     r"|(?:in|for|on|inside|within)\s+[^,;?!]{1,120}[,:]\s*"
+    r"|(?:in|for|on|inside|within)\s+" + _FILE_TOKEN + r"(?:\s+please)?\s+"
+    r"|" + _FILE_TOKEN + r"\s*[:,]\s*"
+    r"|" + _FILE_TOKEN + r"\s+(?:please\s+)?"
     r")",
+    re.I,
+)
+_CLAUSE_PREFIX = re.compile(
+    r"^(?!(?:" + _TASK_VERBS + r")\b)[^,;?!]{1,120},\s*",
     re.I,
 )
 _CODE_SYNTAX = re.compile(
     r"""(?x)
-    \b[A-Za-z_][A-Za-z0-9_]*\s*\(
+    \b[A-Za-z_][A-Za-z0-9_]*\(
     |\b[A-Za-z_][A-Za-z0-9_]*\.(?i:py|pyw|js|jsx|ts|tsx|json|ya?ml|toml|ini|cfg|conf|
         sh|bash|zsh|rb|go|rs|java|kt|kts|c|cc|cpp|cxx|h|hpp|cs|php|html?|css|scss|
         sql|md|rst|xml|lock)\b
@@ -87,20 +102,42 @@ _CODE_SYNTAX = re.compile(
 _CODE_TERMS = re.compile(
     r"""(?ix)\b(?:
     function|functions|method|methods|class|classes|module|modules|file|files|
-    repo|repos|repository|repositories|code|codebase|test|tests|unittest|pytest|
+    repo|repos|repository|repositories|code|codebase|unittest|pytest|
     bug|bugs|error|errors|exception|exceptions|traceback|stack\s+trace|import|imports|
-    export|exports|return|returns|returned|variable|variables|argument|arguments|
+    export|exports|variable|variables|argument|arguments|
     parameter|parameters|api|endpoint|endpoints|route|routes|server|database|databases|
     query|queries|sql|json|yaml|config|configuration|cli|git|commit|branch|patch|diff|
     refactor|debug|regex|parser|compiler|lint|docstring|script|scripts|program|
-    programs|package|packages|library|libraries|framework|component|components|
-    python|javascript|typescript|rust|java|ruby|php|html|css|backend|frontend|website|
-    algorithm|loop|array|dict|dictionary|syntax|snippet|readme|docs|documentation|logic|
-    handler|handlers|validation|schema|migration|migrations|socket|protocol|thread|
-    callback|hook|plugin|template|render|stdout|stderr|localhost|http|https|url|uri|
-    uuid|ast|xml|csv|directory|directories|folder|folders|filename|pathname
+    programs|package|packages|framework|component|components|
+    backend|frontend|website|algorithm|loop|array|dict|dictionary|syntax|snippet|
+    readme|docs|documentation|logic|handler|handlers|validation|schema|migration|
+    migrations|socket|protocol|thread|callback|hook|plugin|template|render|stdout|
+    stderr|localhost|http|https|url|uri|uuid|ast|xml|csv|directory|directories|
+    folder|folders|filename|pathname
     )\b"""
 )
+_RETURN_CONTEXT = re.compile(
+    r"""(?ix)
+    \b(?:return|returns|returning|returned)\b\s+
+    (?:the\s+|a\s+|an\s+|its\s+|their\s+)?
+    (?:sum|total|product|difference|average|mean|result|value|values|boolean|bool|
+       string|integer|float|list|dict|dictionary|count|number|true|false|none|null|[01])\b
+    |\b(?:sum|total|product|difference|average)\s+of\s+[A-Za-z]\s+and\s+[A-Za-z]\b
+    """
+)
+_TEST_TASK = re.compile(
+    r"""(?ix)
+    ^(?:(?:hey|hi|hello|yo|naroth|please|pls|now|ok|okay|bruh|bro|dude)[,:\s]+)*
+    (?:add|write|create|implement|fix|update|remove|delete|repair|improve|run|
+       enable|disable|support|keep|ensure|make)\s+
+    (?:(?:me|us)\s+)?
+    (?:(?:a|an|the|some|new|missing|failing|broken|unit|integration|regression|
+          more|better)\s+){0,5}
+    (?:(?:python|javascript|typescript|js)\s+)?
+    tests?\b
+    """
+)
+_TOPIC_PHRASE = re.compile(r"\b(?:about|regarding|with)\b[^.;?!]*", re.I)
 
 _REPLIES = {
     "Simple": {
@@ -206,6 +243,8 @@ def _strip_task_prefixes(value: str) -> str:
     for _ in range(8):
         match = _TASK_PREFIX.match(current)
         if match is None or match.end() == 0:
+            match = _CLAUSE_PREFIX.match(current)
+        if match is None or match.end() == 0:
             break
         current = current[match.end():].lstrip()
         if not current:
@@ -213,9 +252,14 @@ def _strip_task_prefixes(value: str) -> str:
     return current
 
 
-def _has_coding_signal(text: str) -> bool:
+def _has_coding_signal(text: str, task_text: str | None = None) -> bool:
     """Return True when the text contains code syntax or software context."""
-    return bool(_CODE_SYNTAX.search(text) or _CODE_TERMS.search(text))
+    if _CODE_SYNTAX.search(text) or _RETURN_CONTEXT.search(text):
+        return True
+    if _TEST_TASK.search(task_text if task_text is not None else text):
+        return True
+    filtered = _TOPIC_PHRASE.sub(" ", text)
+    return bool(_CODE_TERMS.search(filtered))
 
 
 def is_task_request(text: str) -> bool:
@@ -233,7 +277,7 @@ def is_task_request(text: str) -> bool:
     task_text = _strip_task_prefixes(value)
     if not task_text or not _TASK_REQUEST.match(task_text):
         return False
-    return _has_coding_signal(value)
+    return _has_coding_signal(value, task_text)
 
 
 def reply(text: str, level: str) -> str | None:

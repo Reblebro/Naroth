@@ -44,6 +44,23 @@ _TASK_STOPWORDS = frozenset({
 })
 
 
+def _inside_git_repo(path: Path) -> bool:
+    """Return True when path is a Git repository or inside one."""
+    current = path
+    while True:
+        try:
+            (current / ".git").lstat()
+            return True
+        except FileNotFoundError:
+            pass
+        except OSError:
+            return True
+        parent = current.parent
+        if parent == current:
+            return False
+        current = parent
+
+
 def _safe_home(home=None) -> Path | None:
     """Return a resolved absolute home directory, or None for unsafe values."""
     try:
@@ -55,6 +72,8 @@ def _safe_home(home=None) -> Path | None:
         return None
     if not resolved.is_dir() or resolved == Path(resolved.anchor):
         return None
+    if _inside_git_repo(resolved):
+        return None
     return resolved
 
 
@@ -62,7 +81,7 @@ def user_state_path(home=None) -> Path:
     """Return the user-level state file path, outside any repository."""
     base = _safe_home(home)
     if base is None:
-        raise CliError("HOME must be an absolute directory other than /")
+        raise CliError("HOME must be an absolute directory other than / and outside any Git repository")
     return base / USER_STATE_DIR / USER_STATE_FILE
 
 
