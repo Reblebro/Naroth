@@ -1,7 +1,7 @@
 import ast, tempfile, unittest, json
 from pathlib import Path
 from unittest.mock import Mock
-import torch,native,adaptive,intelligence,topics
+import torch,native,adaptive,intelligence,topics,benchmark
 ROOT=Path(__file__).parent
 class Intelligence(unittest.TestCase):
     @classmethod
@@ -41,4 +41,18 @@ class Intelligence(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             out=Path(d);(out/'latest.pt').write_bytes((ROOT/'seed/composition-latest.pt').read_bytes());a=argparse.Namespace(output=out,model=ROOT/'seed/best.pt',resume=True,threads=2,batch=4,lr=.0004,steps=1,every=1)
             with self.assertRaises(ValueError):intelligence.train(a)
+    def test_evaluate_model_scores_small_real_group(self):
+        torch.set_num_threads(1);torch.manual_seed(14)
+        model=native.Seth(context=256,dim=16,heads=2,layers=1);model.eval()
+        item=benchmark.CASES[0]
+        result=intelligence.evaluate_model(model,{'tiny':[item]})
+        self.assertEqual(result['tiny']['total'],1)
+        self.assertEqual(len(result['tiny']['cases']),1)
+        row=result['tiny']['cases'][0]
+        self.assertEqual(row['prompt'],item[0])
+        self.assertEqual(row['expected'],item[1])
+        self.assertIsInstance(row['actual'],str)
+        self.assertIn(row['match'],(False,True,0,1))
+        self.assertEqual(result['tiny']['correct'],int(row['match']))
+        self.assertEqual(result['tiny']['correct'],sum(int(x['match']) for x in result['tiny']['cases']))
 if __name__=='__main__':unittest.main()

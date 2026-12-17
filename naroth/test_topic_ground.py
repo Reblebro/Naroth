@@ -1,6 +1,9 @@
-import tempfile,unittest
+import io,json,sys,tempfile,unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 import topics as t,topic_ground as g
+ROOT=Path(__file__).resolve().parent
 class FakeModel:
     config={'context':192}
     def generate(self,prompt,tokens):
@@ -14,4 +17,19 @@ class TopicGroundTests(unittest.TestCase):
         (self.b/'duplicate.py').write_text(self.file.read_text());t.register(self.db,'Math',self.b);self.assertEqual(g.complete_topic(self.model,self.db,'Math',self.prompt)['status'],'experimental_suggestion');t.link_revision(self.db,'!Scale',self.rid);self.file.write_text('def add(a,b): return a-b');t.refresh(self.db,'Math');self.assertEqual(g.complete_topic(self.model,self.db,'!Scale',self.prompt)['status'],'no_reference')
     def test_ambiguity(self):
         (self.b/'different.py').write_text('def add(a,b): return a-b');t.register(self.db,'Math',self.b);self.assertEqual(g.complete_topic(self.model,self.db,'Math',self.prompt)['status'],'no_reference');self.assertEqual(g.complete_topic(self.model,self.db,'Math',self.prompt,'math.py')['evidence']['revision'],self.rid)
+    def test_main_prints_grounded_topic_completion(self):
+        stdout=io.StringIO()
+        argv=['topic_ground.py','Math',self.prompt,'--db',str(self.db),'--model',str(ROOT/'seed/best.pt'),'--tokens','4']
+        with patch.object(sys,'argv',argv),redirect_stdout(stdout):
+            g.main()
+        result=json.loads(stdout.getvalue())
+        self.assertEqual(result['status'],'experimental_suggestion')
+        self.assertEqual(result['topic'],'Math')
+        self.assertEqual(Path(result['evidence']['path']),self.a/'math.py')
+        self.assertEqual(result['evidence']['revision'],self.rid)
+        self.assertIn('return a + b',result['evidence']['reference'])
+        self.assertIsInstance(result['completion'],str)
+        self.assertIsInstance(result['syntax_valid'],bool)
+        self.assertFalse(result['verified'])
+        self.assertGreater(result['context_bytes'],0)
 if __name__=='__main__':unittest.main()

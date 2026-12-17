@@ -1,7 +1,7 @@
 import unittest
 import torch
-from dialogue82 import UNKNOWN, normalized
-from dialogue84 import groups, words, WordView, choose, score, accept, passes
+from dialogue82 import UNKNOWN, normalized, Dialogue
+from dialogue84 import groups, words, WordView, choose, score, accept, passes, word_model, rows_for
 
 class Dialogue84Tests(unittest.TestCase):
     def test_split_isolation(self):
@@ -42,4 +42,21 @@ class Dialogue84Tests(unittest.TestCase):
         results["blind"]["wrong_answers"]=1
         self.assertFalse(passes(results))
 
+    def test_word_model_and_rows_for_small_rows(self):
+        torch.set_num_threads(1);torch.manual_seed(84)
+        train=[("hello seth",0),("goodbye now",1),("unrelated item",UNKNOWN)]
+        view=WordView(train)
+        word=word_model(len(view.vocab))
+        char=Dialogue()
+        rows=rows_for(char,word,view,train)
+        self.assertEqual(len(rows),len(train))
+        for (prompt,label),row in zip(train,rows):
+            self.assertEqual(row["prompt"],prompt)
+            self.assertEqual(row["expected"],label)
+            self.assertIn(row["predicted"],range(UNKNOWN+1))
+            self.assertIn(row["word"],range(UNKNOWN+1))
+            self.assertTrue(0<=row["word_conf"]<=1)
+            self.assertGreaterEqual(row["word_margin"],0)
+            self.assertIn("confidence",row)
+            self.assertIn("margin",row)
 if __name__=="__main__":unittest.main()

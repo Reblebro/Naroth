@@ -1,7 +1,7 @@
 import unittest
 import torch
 import native
-from native_growth73 import grow, count, check_identity, cases, row, pack
+from native_growth73 import grow, count, check_identity, cases, row, pack, metrics
 from fast_decode import Decoder
 class Growth(unittest.TestCase):
     def setUp(self):
@@ -33,4 +33,17 @@ class Growth(unittest.TestCase):
         self.assertEqual(tuple(x.shape),tuple(y.shape))
         self.assertEqual(int(y[0,0]),-100)
         self.assertIn(native.EOS,y[0].tolist())
+    def test_metrics_scores_small_examples(self):
+        torch.set_num_threads(1);torch.manual_seed(73)
+        m=native.Seth(context=64,dim=16,heads=2,layers=1)
+        prompt,answer=cases("dev",2)[0]
+        result=metrics(m,[(prompt,answer)])
+        self.assertEqual(result["total"],1)
+        self.assertEqual(len(result["examples"]),1)
+        sample=result["examples"][0]
+        self.assertEqual(sample["prompt"],prompt)
+        self.assertEqual(sample["expected"],answer.strip())
+        self.assertIsInstance(sample["answer"],str)
+        self.assertEqual(sample["pass"],sample["answer"]==sample["expected"])
+        self.assertEqual(result["correct"],int(sample["pass"]))
 if __name__=="__main__":unittest.main()

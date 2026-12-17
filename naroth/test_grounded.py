@@ -1,9 +1,13 @@
 """Regression tests for local, read-only retrieval and neural context budgeting."""
-import ast, tempfile, unittest
+import ast, io, json, sys, tempfile, unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 import grounded, waypoints
 from retrieval_curriculum import build
+
+ROOT = Path(__file__).resolve().parent
 
 class Stub:
     config={'context':192}
@@ -58,4 +62,23 @@ class TestGrounding(unittest.TestCase):
         self.model.generate=lambda prompt,tokens:'x +\n'
         r=grounded.complete(self.model,self.db,self.root,self.prompt)
         self.assertEqual(r['status'],'experimental_suggestion');self.assertFalse(r['syntax_valid'])
+    def test_main_ground_and_complete_project_cli(self):
+        self.put('src/ref.py','def foo(a,b): return a+b\ndef distinctive_render():\n    return 1\n')
+        stdout=io.StringIO()
+        argv=['grounded.py','--db',str(self.db),'ground',str(self.root),'distinctive_render']
+        with patch.object(sys,'argv',argv),redirect_stdout(stdout):
+            grounded.main()
+        evidence=json.loads(stdout.getvalue())
+        self.assertEqual(evidence['evidence'][0]['path'],'src/ref.py')
+        stdout=io.StringIO()
+        argv=['grounded.py','--db',str(self.db),'complete-project',str(self.root),self.prompt,'--model',str(ROOT/'seed/best.pt'),'--tokens','4']
+        with patch.object(sys,'argv',argv),redirect_stdout(stdout):
+            grounded.main()
+        result=json.loads(stdout.getvalue())
+        self.assertEqual(result['status'],'experimental_suggestion')
+        self.assertEqual(result['evidence']['path'],'src/ref.py')
+        self.assertIsInstance(result['completion'],str)
+        self.assertIsInstance(result['syntax_valid'],bool)
+        self.assertFalse(result['verified'])
+        self.assertGreater(result['context_bytes'],0)
 if __name__=='__main__':unittest.main()

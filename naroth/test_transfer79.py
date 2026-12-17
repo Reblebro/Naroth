@@ -1,6 +1,8 @@
 import random,re,unittest
-from transfer79 import problem,datasets,batch_new,short,rank
-import native
+import torch,native
+from transfer79 import problem,datasets,batch_new,short,rank,suite,assess,report
+from parallel_train75 import split,evaluate
+from continue78 import FRESH,accuracy
 from native_growth73 import grow,check_identity
 class Transfer(unittest.TestCase):
     def test_oracle(self):
@@ -32,4 +34,29 @@ class Transfer(unittest.TestCase):
         self.assertEqual(reduced["new"],{"groups":{"4":{"correct":1,"total":1,"final":1}},"correct":1,"total":1})
         self.assertEqual(rank(r,{"old":old}),(True,True,1,8,6,9))
         self.assertFalse(rank(r,{"old":dict(old,trace=13)})[1])
+    def test_assess_and_report_small_model(self):
+        torch.set_num_threads(1);torch.manual_seed(790)
+        model=native.Seth(context=512,dim=16,heads=2,layers=1)
+        cases=suite(7902,1)
+        self.assertEqual(len(cases),4)
+        scored=assess(model,cases)
+        self.assertEqual(scored['total'],4)
+        self.assertEqual(len(scored['examples']),4)
+        self.assertEqual(scored['correct'],sum(g['correct'] for g in scored['groups'].values()))
+        for (kind,prompt,answer),sample in zip(cases,scored['examples']):
+            self.assertEqual(sample['kind'],kind)
+            self.assertEqual(sample['prompt'],prompt)
+            self.assertEqual(sample['expected'],answer.strip())
+            self.assertIsInstance(sample['answer'],str)
+            self.assertEqual(sample['pass'],sample['answer']==sample['expected'])
+        old=split()[0][:1]
+        new=suite(7902,1)
+        chat=FRESH[:1]
+        combined=report(model,old,new,chat)
+        self.assertEqual(combined['old'],evaluate(model,old))
+        self.assertEqual(combined['new']['total'],scored['total'])
+        self.assertEqual(combined['new']['correct'],scored['correct'])
+        self.assertEqual(combined['new']['groups'],scored['groups'])
+        self.assertEqual(combined['fresh_chat'],accuracy(model,chat))
+        self.assertIsInstance(combined['fresh_chat'],int)
 if __name__=="__main__":unittest.main()
