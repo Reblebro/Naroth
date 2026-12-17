@@ -1,3 +1,7 @@
+import contextlib
+import io
+import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -61,5 +65,22 @@ class DossierTests(unittest.TestCase):
             with self.assertRaises(ValueError):sr.audit(self.db,self.root,modules=names,engine='test')
     def test_static_delta_import_changes(self):
         a=self.audit();self.write('native.py','import hardware\n'+LONG);b=self.audit();d=sd.delta(self.db,a['id'],b['id']);self.assertEqual(d['modules'][0]['imports_added'],['hardware.py'])
+
+    def cli(self,*args):
+        old=sys.argv;sys.argv=['self_dossier.py',*map(str,args)]
+        buf=io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):sd.main()
+        finally:sys.argv=old
+        return json.loads(buf.getvalue())
+    def test_main_audit_dossier_and_delta(self):
+        a=self.cli('--db',self.db,'self-audit-full')
+        self.assertEqual(Path(a['root']),sr.ROOT.resolve())
+        d=self.cli('--db',self.db,'self-dossier',a['id'])
+        self.assertEqual(len(d['categories']),5)
+        self.assertEqual(sum(c['archived_modules'] for c in d['categories']),len(sd.MODULES))
+        z=self.cli('--db',self.db,'self-delta',a['id'],a['id'])
+        self.assertTrue(z['modules'])
+        self.assertTrue(all(m['status']=='identical_source' for m in z['modules']))
 
 if __name__=='__main__':unittest.main()

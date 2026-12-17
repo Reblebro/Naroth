@@ -1,3 +1,7 @@
+import contextlib
+import io
+import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -68,5 +72,19 @@ class Tests:
         (self.root/'test_runtime.py').write_text('def x(:');r=sv.report(self.db,self.plan());self.assertIn('test_runtime.py',r['unavailable'])
     def test_direct_preferred(self):
         rows,_=sv.test_map('import hardware\ndef helper():\n    hardware.budget(1)\ndef test_x():\n    helper()\n    hardware.budget(2)\n','hardware',{'budget'});self.assertEqual(rows[0]['matches'][0]['relation'],'direct')
+
+    def cli(self,*args):
+        old=sys.argv;sys.argv=['self_verify.py','--db',str(self.db),*map(str,args)]
+        buf=io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):sv.main()
+        finally:sys.argv=old
+        return json.loads(buf.getvalue())
+    def test_main_report(self):
+        p=self.plan()
+        r=self.cli('self-verify',p,'--symbol','budget')
+        self.assertEqual(r['symbol'],'budget')
+        self.assertEqual({x['test'] for x in r['matched_cases']},{'Tests.test_direct','Tests.test_indirect'})
+        self.assertEqual(r['tests_executed'],0)
 
 if __name__=='__main__':unittest.main()

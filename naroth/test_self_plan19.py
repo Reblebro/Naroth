@@ -1,3 +1,7 @@
+import contextlib
+import io
+import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -98,5 +102,27 @@ class MaintenancePlanTests(unittest.TestCase):
         with self.assertRaises(ValueError):sp.review_delta(self.db,p['knowledge'],a)
     def test_full_regression_always_required(self):
         p=self.plan('settings.py');self.assertEqual(p['selected_tests'],[]);self.assertTrue(p['full_regression_required']);self.assertTrue(sp.check(self.db,p['knowledge'])['full_regression_required'])
+
+    def cli(self,*args):
+        old=sys.argv;sys.argv=['self_plan.py',*map(str,args)]
+        buf=io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):sp.main()
+        finally:sys.argv=old
+        return json.loads(buf.getvalue())
+    def test_main_plan_check_and_review(self):
+        a=self.audit()
+        p=self.cli('--db',self.db,'self-plan',a,'hardware.py')
+        self.assertEqual(p['target'],'hardware.py')
+        self.assertNotEqual(p['status'],'reused')
+        self.assertEqual(len(p['selected_tests']),3)
+        c=self.cli('--db',self.db,'self-plan-check',p['knowledge'])
+        self.assertEqual(c['status'],'matches_observed_files')
+        self.assertEqual(c['tests_executed'],0)
+        self.write('hardware.py','def budget(x):\n    return x * 3\n')
+        b=self.audit()
+        r=self.cli('--db',self.db,'self-plan-review',p['knowledge'],b)
+        self.assertTrue(r['target_changed'])
+        self.assertEqual(r['tests_executed'],0)
 
 if __name__=='__main__':unittest.main()

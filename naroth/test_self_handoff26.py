@@ -1,3 +1,7 @@
+import contextlib
+import io
+import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -40,3 +44,13 @@ class HandoffTests(unittest.TestCase):
     def test_huge_definition(self):
         body='def f():\n    return '+repr('x'*25000)+'\n'
         with self.assertRaises(ValueError):h.excerpt('a.py',body,'f',{'revision':1,'sha256':sp.digest(body)})
+    def test_main_export(self):
+        old=sys.argv;sys.argv=['self_handoff.py','--db',str(self.db),'self-handoff',str(self.k),'budget','--max-tests','1']
+        buf=io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):h.main()
+        finally:sys.argv=old
+        r=json.loads(buf.getvalue())
+        self.assertEqual(r['schema'],'seth-maintenance-handoff-v1')
+        self.assertEqual(len(r['included_tests']),1);self.assertEqual(len(r['omitted_tests']),1)
+        self.assertEqual(r['tests_executed'],0)

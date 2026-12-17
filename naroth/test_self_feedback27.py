@@ -1,5 +1,8 @@
+import contextlib
 import copy
+import io
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -58,3 +61,25 @@ class FeedbackTests(unittest.TestCase):
         with self.assertRaises(ValueError):f.load(p)
         p.write_text(' '* (f.MAX_JSON+1))
         with self.assertRaises(ValueError):f.load(p)
+    def cli(self,*args):
+        old=sys.argv;sys.argv=['self_feedback.py','--db',str(self.db),*map(str,args)]
+        buf=io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):f.main()
+        finally:sys.argv=old
+        return json.loads(buf.getvalue())
+    def test_main_ticket_check_and_archive(self):
+        issued=self.cli('self-feedback-ticket',self.k,'budget')
+        self.assertEqual(issued['kind'],'maintenance-review-ticket-v1')
+        self.assertEqual(issued['handoff']['target']['symbol'],'budget')
+        tf=self.root.parent/'ticket.json';tf.write_text(json.dumps(issued))
+        a=issued['handoff']['target']
+        reply=dict(kind='maintenance-review-notes-v1',ticket=issued['fingerprint'],notes=[dict(file=a['file'],symbol=a['symbol'],excerpt_sha256=a['excerpt_sha256'],first_line=2,last_line=2,category='question',text='What is the valid input domain?')])
+        rf=self.root.parent/'reply.json';rf.write_text(json.dumps(reply))
+        checked=self.cli('self-feedback-check',tf,rf)
+        self.assertEqual(checked['status'],'anchors_matched')
+        self.assertFalse(checked['claims_verified']);self.assertEqual(checked['tests_executed'],0)
+        first=self.cli('self-feedback-archive',tf,rf)
+        second=self.cli('self-feedback-archive',tf,rf)
+        self.assertTrue(first['created']);self.assertFalse(second['created'])
+        self.assertEqual(first['knowledge'],second['knowledge'])
