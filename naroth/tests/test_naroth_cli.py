@@ -2097,6 +2097,412 @@ class NarothCliTests(unittest.TestCase):
                 self.assertIn("unverified", report["error"])
                 self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
 
+    def test_native_planner_repairs_return_literals_and_comparison(self):
+        cases = [
+            (
+                "constant",
+                "def status_code():\n    return 200\n",
+                "import unittest\nfrom calc import status_code\n\n"
+                "class StatusTests(unittest.TestCase):\n"
+                "    def test_status(self):\n"
+                "        self.assertEqual(status_code(), 201)\n",
+                "Fix status_code() to return 201.",
+                "return 201",
+            ),
+            (
+                "far-constant",
+                "def status_code():\n    return 200\n",
+                "import unittest\nfrom calc import status_code\n\n"
+                "class StatusTests(unittest.TestCase):\n"
+                "    def test_status(self):\n"
+                "        self.assertEqual(status_code(), 500)\n",
+                "Fix status_code() to return 500.",
+                "return 500",
+            ),
+            (
+                "string",
+                'def version_label():\n    return "v1"\n',
+                "import unittest\nfrom calc import version_label\n\n"
+                "class LabelTests(unittest.TestCase):\n"
+                "    def test_label(self):\n"
+                '        self.assertEqual(version_label(), "v2")\n',
+                'Fix version_label() to return "v2".',
+                "v2",
+            ),
+            (
+                "comparison",
+                "def is_adult(age):\n    return age > 18\n",
+                "import unittest\nfrom calc import is_adult\n\n"
+                "class AdultTests(unittest.TestCase):\n"
+                "    def test_adult(self):\n"
+                "        self.assertEqual(is_adult(18), True)\n"
+                "        self.assertEqual(is_adult(17), False)\n",
+                "Fix is_adult(age) so an 18-year-old is an adult.",
+                "return age >= 18",
+            ),
+        ]
+        for label, calc, test, task, expected_text in cases:
+            with self.subTest(case=label):
+                repo = self.make_repo(calc=calc, test=test, name="literal-" + label)
+                before = (repo / "calc.py").read_text(encoding="utf-8")
+                proc = self.run_cli(
+                    "run", "--repo", repo, "--task", task,
+                    "--allow-tests", "--json",
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                report = json.loads(proc.stdout)
+                self.assertEqual(report["status"], "passed")
+                self.assertEqual(report["planner"]["strategy"], "example-repair")
+                self.assertIn(expected_text, report["diff"])
+                self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
+                self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+
+    def test_native_planner_repairs_off_by_one_literal_and_wrapper(self):
+        cases = [
+            (
+                "literal",
+                "def next_page(page):\n    return page + 2\n",
+                "import unittest\nfrom calc import next_page\n\n"
+                "class PageTests(unittest.TestCase):\n"
+                "    def test_next(self):\n"
+                "        self.assertEqual(next_page(3), 4)\n"
+                "        self.assertEqual(next_page(10), 11)\n",
+                "Fix next_page(page) so page 3 becomes the next page 4.",
+                "return page + 1",
+            ),
+            (
+                "wrapper",
+                "def last_index(items):\n    return len(items)\n",
+                "import unittest\nfrom calc import last_index\n\n"
+                "class IndexTests(unittest.TestCase):\n"
+                "    def test_last(self):\n"
+                "        self.assertEqual(last_index([1, 2, 3]), 2)\n"
+                '        self.assertEqual(last_index(["a"]), 0)\n',
+                "Fix last_index(items) so it returns the final valid index of a list.",
+                "return len(items) - 1",
+            ),
+        ]
+        for label, calc, test, task, expected_text in cases:
+            with self.subTest(case=label):
+                repo = self.make_repo(calc=calc, test=test, name="off-by-one-" + label)
+                before = (repo / "calc.py").read_text(encoding="utf-8")
+                proc = self.run_cli(
+                    "run", "--repo", repo, "--task", task,
+                    "--allow-tests", "--json",
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                report = json.loads(proc.stdout)
+                self.assertEqual(report["status"], "passed")
+                self.assertEqual(report["planner"]["strategy"], "example-repair")
+                self.assertIn(expected_text, report["diff"])
+                self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
+
+    def test_native_planner_adds_missing_stdlib_imports_and_refuses_others(self):
+        cases = [
+            (
+                "math",
+                "def hypotenuse(a, b):\n    return math.hypot(a, b)\n",
+                "import unittest\nfrom calc import hypotenuse\n\n"
+                "class HypTests(unittest.TestCase):\n"
+                "    def test_hypotenuse(self):\n"
+                "        self.assertEqual(hypotenuse(3, 4), 5)\n",
+                "Fix hypotenuse(a, b): the missing import for math breaks it.",
+                "import math",
+            ),
+            (
+                "re",
+                'def digit_count(text):\n    return len(re.findall(r"\\d", text))\n',
+                "import unittest\nfrom calc import digit_count\n\n"
+                "class DigitTests(unittest.TestCase):\n"
+                "    def test_digits(self):\n"
+                '        self.assertEqual(digit_count("a1b2"), 2)\n'
+                '        self.assertEqual(digit_count("xyz"), 0)\n',
+                "Fix digit_count(text): the missing import for re breaks it.",
+                "import re",
+            ),
+        ]
+        for label, calc, test, task, expected_import in cases:
+            with self.subTest(case=label):
+                repo = self.make_repo(calc=calc, test=test, name="import-" + label)
+                before = (repo / "calc.py").read_text(encoding="utf-8")
+                proc = self.run_cli(
+                    "run", "--repo", repo, "--task", task,
+                    "--allow-tests", "--json",
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                report = json.loads(proc.stdout)
+                self.assertEqual(report["status"], "passed")
+                self.assertEqual(report["planner"]["strategy"], "missing-import")
+                self.assertIn("+" + expected_import, report["diff"])
+                self.assertTrue((Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8").startswith(expected_import + "\n"))
+                self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
+
+        third_party = self.make_repo(
+            calc="def parse(text):\n    return yaml.safe_load(text)\n",
+            test="import unittest\nfrom calc import parse\n\n"
+                 "class ParseTests(unittest.TestCase):\n"
+                 "    def test_parse(self):\n"
+                 '        self.assertEqual(parse("x"), 1)\n',
+            name="import-third-party",
+        )
+        before = (third_party / "calc.py").read_text(encoding="utf-8")
+        proc = self.run_cli(
+            "run", "--repo", third_party, "--task",
+            "Fix parse(text): the missing import for yaml breaks it.",
+            "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "planner_failed")
+        self.assertEqual(report["changed_files"], [])
+        self.assertIn("not a Python standard library module", report["error"])
+        self.assertEqual((third_party / "calc.py").read_text(encoding="utf-8"), before)
+
+    def test_native_planner_renames_function_single_and_multifile(self):
+        single_test = (
+            "import unittest\nimport calc\nfrom calc import grand_total\n\n"
+            "class RenameTests(unittest.TestCase):\n"
+            "    def test_rename(self):\n"
+            "        self.assertEqual(grand_total(100, 10), 110)\n"
+            '        self.assertFalse(hasattr(calc, "total_price"))\n'
+        )
+        single = self.make_repo(
+            calc="def total_price(price, tax):\n    return price + tax\n",
+            test=single_test,
+            name="rename-single",
+        )
+        before = (single / "calc.py").read_text(encoding="utf-8")
+        proc = self.run_cli(
+            "run", "--repo", single, "--task", "Rename total_price() to grand_total().",
+            "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["planner"]["strategy"], "rename-function")
+        self.assertEqual(report["changed_files"], ["calc.py"])
+        self.assertIn("+def grand_total", report["diff"])
+        self.assertIn("-def total_price", report["diff"])
+        self.assertEqual((single / "calc.py").read_text(encoding="utf-8"), before)
+
+        multi_test = (
+            "import unittest\nimport calc\nfrom calc import service_fee\nfrom app import fee\n\n"
+            "class RenameTests(unittest.TestCase):\n"
+            "    def test_multi_file_rename(self):\n"
+            "        self.assertEqual(service_fee(10), 15)\n"
+            "        self.assertEqual(fee(10), 15)\n"
+            '        self.assertFalse(hasattr(calc, "legacy_fee"))\n'
+        )
+        multi = self.make_repo(
+            calc="def legacy_fee(amount):\n    return amount + 5\n",
+            test=multi_test,
+            files={
+                "app.py": "from calc import legacy_fee\n\n\ndef fee(amount):\n    return legacy_fee(amount)\n",
+            },
+            name="rename-multi",
+        )
+        before_calc = (multi / "calc.py").read_text(encoding="utf-8")
+        before_app = (multi / "app.py").read_text(encoding="utf-8")
+        proc = self.run_cli(
+            "run", "--repo", multi, "--task",
+            "Rename legacy_fee() to service_fee() across the project.",
+            "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["planner"]["strategy"], "rename-function")
+        self.assertEqual(report["changed_files"], ["app.py", "calc.py"])
+        work = Path(report["work_copy"])
+        self.assertIn("def service_fee", (work / "calc.py").read_text(encoding="utf-8"))
+        self.assertNotIn("legacy_fee", (work / "calc.py").read_text(encoding="utf-8"))
+        app_text = (work / "app.py").read_text(encoding="utf-8")
+        self.assertIn("from calc import service_fee", app_text)
+        self.assertIn("return service_fee(amount)", app_text)
+        self.assertNotIn("legacy_fee", app_text)
+        self.assertEqual((multi / "calc.py").read_text(encoding="utf-8"), before_calc)
+        self.assertEqual((multi / "app.py").read_text(encoding="utf-8"), before_app)
+
+        ambiguous = self.make_repo(
+            calc="def old(x):\n    return x\n\n\ndef use(old):\n    return old\n",
+            test="import unittest\nfrom calc import old\n\n"
+                 "class OldTests(unittest.TestCase):\n"
+                 "    def test_old(self):\n"
+                 "        self.assertEqual(old(1), 1)\n",
+            name="rename-ambiguous",
+        )
+        before = (ambiguous / "calc.py").read_text(encoding="utf-8")
+        proc = self.run_cli(
+            "run", "--repo", ambiguous, "--task", "Rename old() to fresh().",
+            "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "planner_failed")
+        self.assertEqual(report["changed_files"], [])
+        self.assertIn("ambiguous rename", report["error"])
+        self.assertEqual((ambiguous / "calc.py").read_text(encoding="utf-8"), before)
+
+    def test_native_planner_adds_helper_and_uses_it(self):
+        test = (
+            "import unittest\nfrom calc import area, square\n\n"
+            "class HelperTests(unittest.TestCase):\n"
+            "    def test_helper(self):\n"
+            "        self.assertEqual(square(4), 16)\n"
+            "        self.assertEqual(area(3), 9)\n"
+        )
+        repo = self.make_repo(
+            calc="def area(radius):\n    return radius * radius\n",
+            test=test,
+            name="helper-repo",
+        )
+        before = (repo / "calc.py").read_text(encoding="utf-8")
+        proc = self.run_cli(
+            "run", "--repo", repo, "--task",
+            "Add a helper square(n) and use it in area(radius).",
+            "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["planner"]["strategy"], "add-helper")
+        self.assertIn("+def square(n):", report["diff"])
+        self.assertIn("+    return square(radius)", report["diff"])
+        work_calc = (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8")
+        self.assertIn("def square(n):", work_calc)
+        self.assertIn("return square(radius)", work_calc)
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
+
+        no_example = self.make_repo(
+            calc="def area(radius):\n    return radius * radius\n",
+            test="import unittest\nfrom calc import area\n\n"
+                 "class AreaTests(unittest.TestCase):\n"
+                 "    def test_area(self):\n"
+                 "        self.assertEqual(area(3), 9)\n",
+            name="helper-no-example",
+        )
+        before = (no_example / "calc.py").read_text(encoding="utf-8")
+        proc = self.run_cli(
+            "run", "--repo", no_example, "--task",
+            "Add a helper square(n) and use it in area(radius).",
+            "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "planner_failed")
+        self.assertEqual(report["changed_files"], [])
+        self.assertIn("no repository examples found for helper square", report["error"])
+        self.assertEqual((no_example / "calc.py").read_text(encoding="utf-8"), before)
+
+    def test_native_planner_adds_zero_divisor_guard(self):
+        test = (
+            "import unittest\nfrom calc import safe_ratio\n\n"
+            "class GuardTests(unittest.TestCase):\n"
+            "    def test_guard(self):\n"
+            "        self.assertEqual(safe_ratio(6, 2), 3)\n"
+            "        self.assertEqual(safe_ratio(1, 0), 0)\n"
+            "        self.assertEqual(safe_ratio(0, 5), 0)\n"
+        )
+        repo = self.make_repo(
+            calc="def safe_ratio(a, b):\n    return a // b\n",
+            test=test,
+            name="guard-repo",
+        )
+        before = (repo / "calc.py").read_text(encoding="utf-8")
+        proc = self.run_cli(
+            "run", "--repo", repo, "--task",
+            "Add a guard to safe_ratio(a, b) so dividing by zero returns 0.",
+            "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["planner"]["strategy"], "add-guard")
+        self.assertIn("+    if b == 0:", report["diff"])
+        self.assertIn("+        return 0", report["diff"])
+        self.assertIn("return a // b", report["diff"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
+
+        conflict = self.make_repo(
+            calc="def safe_ratio(a, b):\n    return a // b\n",
+            test="import unittest\nfrom calc import safe_ratio\n\n"
+                 "class GuardTests(unittest.TestCase):\n"
+                 "    def test_guard(self):\n"
+                 "        self.assertEqual(safe_ratio(6, 2), 3)\n"
+                 "        self.assertEqual(safe_ratio(1, 0), 1)\n",
+            name="guard-conflict",
+        )
+        before = (conflict / "calc.py").read_text(encoding="utf-8")
+        proc = self.run_cli(
+            "run", "--repo", conflict, "--task",
+            "Add a guard to safe_ratio(a, b) so dividing by zero returns 0.",
+            "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "planner_failed")
+        self.assertEqual(report["changed_files"], [])
+        self.assertIn("conflicts with repository examples", report["error"])
+        self.assertEqual((conflict / "calc.py").read_text(encoding="utf-8"), before)
+
+    def test_native_planner_keeps_honest_abstain_for_docstring_test_and_unsupported(self):
+        for label, task in (
+            ("docstring", "Add a docstring to add()."),
+            ("test-only", "Add a test for add() with negative numbers."),
+            ("unsupported", "Add full user authentication with password hashing, sessions, and a database."),
+        ):
+            with self.subTest(case=label):
+                repo = self.make_repo(name="abstain-" + label)
+                before = (repo / "calc.py").read_text(encoding="utf-8")
+                proc = self.run_cli(
+                    "run", "--repo", repo, "--task", task,
+                    "--level", "MAX", "--allow-tests", "--json",
+                )
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                report = json.loads(proc.stdout)
+                self.assertEqual(report["status"], "planner_failed")
+                self.assertEqual(report["changed_files"], [])
+                self.assertEqual(report["diff"], "")
+                self.assertIsNone(report["planner"]["strategy"])
+                self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
+                self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+
+    def test_native_planner_full_access_without_allow_tests_runs_configured_tests(self):
+        repo = self.make_repo(name="native-full-access")
+        before = (repo / "calc.py").read_text(encoding="utf-8")
+        proc = self.run_cli(
+            "run", "--repo", repo, "--task", "Fix add() so 2 + 3 = 5.",
+            "--level", "MAX", "--full-access", "--json",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["level"], "MAX")
+        self.assertEqual(report["planner"]["strategy"], "example-repair")
+        self.assertEqual(report["tests"]["runner"], "direct-unsandboxed")
+        self.assertTrue(report["full_access"]["enabled"])
+        self.assertFalse(report["full_access"]["root_requested"])
+        self.assertFalse(report["full_access"]["run_as_root"])
+        self.assertEqual(report["tests"]["baseline"]["status"], "failed")
+        self.assertEqual(report["tests"]["after"]["status"], "passed")
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+
+        abstain_repo = self.make_repo(name="native-full-access-abstain")
+        before = (abstain_repo / "calc.py").read_text(encoding="utf-8")
+        proc = self.run_cli(
+            "run", "--repo", abstain_repo, "--task", "Add a comment to add().",
+            "--level", "MAX", "--full-access", "--json",
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "planner_failed")
+        self.assertEqual(report["changed_files"], [])
+        self.assertEqual(report["tests"]["baseline"]["status"], "not_run")
+        self.assertEqual(report["tests"]["after"]["status"], "not_run")
+        self.assertEqual((abstain_repo / "calc.py").read_text(encoding="utf-8"), before)
+        self.assertEqual(repo_mod.git(abstain_repo, "status", "--porcelain").decode(), "")
+
     def test_full_access_refuses_outside_symlink_and_protected_names(self):
         repo = self.make_repo()
         outside_target = self.root / "outside-target.txt"
