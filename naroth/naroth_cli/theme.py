@@ -22,6 +22,7 @@ GOLD = (236, 188, 72)
 BRIGHT_GOLD = (255, 222, 128)
 RESET = "\x1b[0m"
 _SGR = re.compile(r"\x1b\[[0-9;]*m")
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 
 _GLYPHS = {
     "O": [" ### ", "#   #", "#   #", "#   #", " ### "],
@@ -95,6 +96,11 @@ def _paint(text, rgb, color, *, bold=False, background=None):
 
 def strip_ansi(text: str) -> str:
     return _SGR.sub("", text)
+
+
+def sanitize_text(value) -> str:
+    """Escape terminal control bytes so report data cannot inject escape codes."""
+    return _CONTROL.sub(lambda match: f"\\x{ord(match.group(0)):02x}", str(value))
 
 
 def color_enabled(stream, *, force_color=False, plain=False, env=None) -> bool:
@@ -202,6 +208,7 @@ def animation_frames(level: str, *, color=True) -> list[str]:
 
 
 def _diff_line(line: str, level: str, color: bool) -> str:
+    line = sanitize_text(line)
     spec = get_level(level)
     if not color:
         return line
@@ -228,7 +235,10 @@ def render_human(report: dict, *, level=None, color=False) -> str:
     value_rgb = BRIGHT_GOLD
 
     def row(label: str, value: str) -> str:
-        return _paint(label + ": " + str(value), label_rgb, color, bold=(spec.effects in ("strong", "full")))
+        return _paint(
+            sanitize_text(label + ": " + str(value)),
+            label_rgb, color, bold=(spec.effects in ("strong", "full")),
+        )
 
     lines = _banner_lines(chosen, color)
     lines.append("")
@@ -299,7 +309,7 @@ def render_human(report: dict, *, level=None, color=False) -> str:
     lines.append(row("report", artifacts.get("report")))
     if apply_info.get("requested"):
         lines.append(row("apply", apply_info.get("status") + (": " + str(apply_info["reason"]) if apply_info.get("reason") else "")))
-    result_text = str(report.get("status", "error")).upper()
+    result_text = sanitize_text(str(report.get("status", "error")).upper())
     if color:
         result_rgb = GOLD if report.get("status") == "passed" else CRIMSON
         result_line = _paint("result: " + result_text, result_rgb, color, bold=True)

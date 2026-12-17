@@ -22,6 +22,9 @@ MAX_TEST_OUTPUT = 16 * 1000
 MAX_TEST_LOG_BYTES = 16 * 1024 * 1024
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
 _NAME = re.compile(r"[A-Za-z0-9_.-]{1,80}\Z")
+_UNITTEST_RAN = re.compile(r"(?m)^Ran (\d+) tests? in [0-9.]+s\s*$")
+_UNITTEST_SUMMARY = re.compile(r"(?m)^(OK|FAILED|NO TESTS RAN)(?: \(([^)\n]*)\))?\s*$")
+_UNITTEST_DETAIL = re.compile(r"([a-z][a-z ]*?)=(\d+)")
 
 
 class RunnerUnavailable(Exception):
@@ -258,6 +261,77 @@ def _run_process(executable: list[str], *, cwd: Path, log_path: Path, timeout: i
         return None, False, str(exc)
 
 
+def _is_unittest_command(argv: list[str]) -> bool:
+    texts = [str(part) for part in argv]
+    for token in texts:
+        low = token.lower()
+        base = os.path.basename(low)
+        if base in ("unittest", "unittest.py") or re.search(r"(?<![a-z0-9_])unittest(?![a-z0-9_])", low):
+            return True
+    if texts and os.path.basename(texts[0]).lower().startswith("python"):
+        return any(token.endswith(".py") and not token.startswith("-") for token in texts[1:])
+    return False
+
+
+def _parse_unittest_output(output: str):
+    """Parse unittest summary counts. Return None when output is not unittest."""
+    ran_matches = list(_UNITTEST_RAN.finditer(output))
+    summary_matches = list(_UNITTEST_SUMMARY.finditer(output))
+    if not ran_matches and not summary_matches:
+        return None
+    if not ran_matches:
+        return {"status": "incomplete_tests",
+                "reason": "unittest summary is missing the Ran N tests line", "counts": None}
+    ran_match = ran_matches[-1]
+    ran = int(ran_match.group(1))
+    tail = output[ran_match.end():]
+    summaries = list(_UNITTEST_SUMMARY.finditer(tail))
+    counts = {"ran": ran, "failures": 0, "errors": 0, "skipped": 0}
+    if not summaries:
+        return {"status": "incomplete_tests",
+                "reason": "unittest output has no final OK/FAILED summary (possible early exit)",
+                "counts": counts}
+    summary = summaries[-1]
+    word = summary.group(1)
+    detail = (summary.group(2) or "").strip()
+    for name, value in _UNITTEST_DETAIL.findall(detail):
+        key = name.strip().lower()
+        if key in counts:
+            counts[key] = int(value)
+    if word == "NO TESTS RAN" or ran == 0:
+        return {"status": "no_tests", "reason": "unittest reported 0 tests", "counts": counts}
+    if word == "FAILED" or counts["failures"] or counts["errors"]:
+        return {"status": "failed",
+                "reason": f"unittest reported failures={counts['failures']} errors={counts['errors']}",
+                "counts": counts}
+    if counts["skipped"]:
+        return {"status": "tests_skipped",
+                "reason": f"unittest reported skipped={counts['skipped']}; skipped tests are not a pass",
+                "counts": counts}
+    if word == "OK" and not detail:
+        return {"status": "passed", "reason": None, "counts": counts}
+    return {"status": "incomplete_tests",
+            "reason": "unittest summary has non-pass details: " + (word + (" (" + detail + ")" if detail else "")).strip(),
+            "counts": counts}
+
+
+def _classify_exit(argv: list[str], rc: int, output: str):
+    parsed = _parse_unittest_output(output)
+    expected = _is_unittest_command(argv)
+    if parsed is None:
+        if expected:
+            if rc == 0:
+                return "incomplete_tests", "unittest command produced no complete unittest summary: no final OK/FAILED summary (possible early exit)", None
+            return "failed", f"unittest command exited with code {rc} without a complete unittest summary", None
+        return ("passed", None, None) if rc == 0 else ("failed", f"process exited with code {rc}", None)
+    status = parsed["status"]
+    reason = parsed["reason"]
+    counts = parsed["counts"]
+    if rc != 0 and status == "passed":
+        return "failed", f"unittest reported OK but process exited with code {rc}", counts
+    return status, reason, counts
+
+
 def _cleanup_container(docker: str, name: str) -> None:
     try:
         subprocess.run(
@@ -297,17 +371,22 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
         rc, timed_out, error = _run_process(command, cwd=Path(work), log_path=log_path, timeout=timeout, env=env)
         if timed_out:
             _cleanup_container(docker, name)
+        output = _read_log(log_path)
+        reason = None
+        counts = None
         if error is not None:
             status = "runner_error"
         elif timed_out:
             status = "timeout"
         elif rc in (125, 126, 127):
             status = "runner_error"
-        elif rc == 0:
-            status = "passed"
         else:
-            status = "failed"
-        result.update(status=status, exit_code=rc, seconds=round(time.monotonic() - started, 3), output=_read_log(log_path))
+            status, reason, counts = _classify_exit(argv, rc, output)
+        result.update(status=status, exit_code=rc, seconds=round(time.monotonic() - started, 3), output=output)
+        if reason:
+            result["reason"] = reason
+        if counts is not None:
+            result["unittest"] = counts
         if error is not None and not result["output"]:
             result["output"] = error
         return result
@@ -335,15 +414,20 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
         command = root_command(sudo, argv)
     rc, timed_out, error = _run_process(command, cwd=Path(work), log_path=log_path,
                                         timeout=timeout, env=os.environ.copy())
+    output = _read_log(log_path)
+    reason = None
+    counts = None
     if error is not None:
         status = "runner_error"
     elif timed_out:
         status = "timeout"
-    elif rc == 0:
-        status = "passed"
     else:
-        status = "failed"
-    result.update(status=status, exit_code=rc, seconds=round(time.monotonic() - started, 3), output=_read_log(log_path))
+        status, reason, counts = _classify_exit(argv, rc, output)
+    result.update(status=status, exit_code=rc, seconds=round(time.monotonic() - started, 3), output=output)
+    if reason:
+        result["reason"] = reason
+    if counts is not None:
+        result["unittest"] = counts
     if error is not None and not result["output"]:
         result["output"] = error
     return result
