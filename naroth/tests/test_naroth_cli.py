@@ -7,6 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -183,6 +184,50 @@ class NarothCliTests(unittest.TestCase):
         proc = self.run_cli("self-test")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("NAROTH SELF-TEST PASSED", proc.stdout)
+
+    def test_doc_setup_commands_work_in_fresh_home(self):
+        doc = (NAROTH_DIR.parent / "collaboration" / "laptop-coding-cli.md").read_text(encoding="utf-8")
+        mkdir_at = doc.find('mkdir -p "$HOME/.local/bin"')
+        link_at = doc.find("ln -sfn /path/to/Naroth/bin/naroth")
+        self.assertGreaterEqual(mkdir_at, 0)
+        self.assertGreater(link_at, mkdir_at)
+        blocks = re.findall(r"```bash\n(.*?)```", doc, re.S)
+        install_block = next(block for block in blocks if "ln -sfn" in block)
+        sample_block = next(block for block in blocks if "naroth-sample" in block and "git init" in block)
+        repo_root = str(NAROTH_DIR.parent)
+        install_script = install_block.replace("/path/to/Naroth", repo_root)
+        sample_script = sample_block.replace("/path/to/Naroth", repo_root)
+        with tempfile.TemporaryDirectory() as home:
+            env = os.environ.copy()
+            env["HOME"] = home
+            env["PYTHONDONTWRITEBYTECODE"] = "1"
+            install = subprocess.run(
+                ["bash", "-euo", "pipefail", "-c", install_script],
+                cwd=repo_root, env=env, capture_output=True, text=True, timeout=60, check=False,
+            )
+            self.assertEqual(install.returncode, 0, install.stdout + install.stderr)
+            self.assertTrue((Path(home) / ".local/bin/naroth").is_symlink())
+            self.assertTrue((Path(home) / ".local/bin/Naroth").is_symlink())
+            self.assertIn('export PATH="$HOME/.local/bin:$PATH"',
+                          (Path(home) / ".bashrc").read_text(encoding="utf-8"))
+            env["PATH"] = str(Path(home) / ".local/bin") + os.pathsep + env.get("PATH", "")
+            sample = subprocess.run(
+                ["bash", "-euo", "pipefail", "-c", sample_script],
+                cwd=home, env=env, capture_output=True, text=True, timeout=60, check=False,
+            )
+            self.assertEqual(sample.returncode, 0, sample.stdout + sample.stderr)
+            sample_repo = Path(home) / "naroth-sample"
+            self.assertTrue((sample_repo / "calc.py").is_file())
+            self.assertTrue((sample_repo / "task.json").is_file())
+            run = subprocess.run(
+                ["naroth", "run", "--repo", str(sample_repo),
+                 "--task-file", str(sample_repo / "task.json"),
+                 "--allow-tests", "--level", "Smart"],
+                cwd=home, env=env, capture_output=True, text=True, timeout=120, check=False,
+            )
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            self.assertIn("result: PASSED", run.stdout)
+            self.assertIn("return a - b", (sample_repo / "calc.py").read_text(encoding="utf-8"))
 
     def test_direct_flag_warning_and_pass_with_docker_unavailable(self):
         repo = self.make_repo()
@@ -566,14 +611,16 @@ class NarothCliTests(unittest.TestCase):
                          ["step_budget", "retry_budget"])
 
     def test_native_planner_fallback_retry_budget_changes_real_attempts(self):
+        calc = "def add(a, b):\n    return 0\n"
         test = (
-            "import unittest\n\n"
+            "import unittest\n"
+            "from calc import add\n\n"
             "class Smoke(unittest.TestCase):\n"
-            "    def test_ok(self):\n"
-            "        self.assertTrue(True)\n"
+            "    def test_zero(self):\n"
+            "        self.assertEqual(add(0, 0), 0)\n"
         )
-        simple_repo = self.make_repo(test=test, name="simple-retry-repo")
-        smart_repo = self.make_repo(test=test, name="smart-retry-repo")
+        simple_repo = self.make_repo(calc=calc, test=test, name="simple-retry-repo")
+        smart_repo = self.make_repo(calc=calc, test=test, name="smart-retry-repo")
         with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
                 contextlib.redirect_stderr(io.StringIO()):
             simple = core.run_task(simple_repo, task="Make add return the sum of a and b.",
@@ -901,6 +948,33 @@ class NarothCliTests(unittest.TestCase):
                 self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
                 self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
 
+    def test_test_copy_side_effect_cannot_reach_work_copy_or_patch(self):
+        test = (
+            "import pathlib\n"
+            "import unittest\n"
+            "from calc import add\n\n"
+            "class SideEffectTests(unittest.TestCase):\n"
+            "    def test_add(self):\n"
+            "        pathlib.Path('../repo/leak.txt').write_text('leak\\n', encoding='utf-8')\n"
+            "        self.assertEqual(add(2, 3), 5)\n"
+        )
+        repo = self.make_repo(test=test, name="test-copy-isolation-repo")
+        plan = self.write_plan()
+        proc = self.run_cli(
+            "run", "--repo", repo, "--task-file", plan,
+            "--allow-tests", "--apply-patch", "--json",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["changed_files"], ["calc.py"])
+        self.assertNotIn("leak.txt", report["diff"])
+        work = Path(report["work_copy"])
+        self.assertFalse((work / "leak.txt").exists())
+        self.assertFalse((repo / "leak.txt").exists())
+        self.assertIn("return a + b", (repo / "calc.py").read_text(encoding="utf-8"))
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode().strip(), "M calc.py")
+
     def test_plain_output_sanitizes_escape_and_control_bytes_in_goal_and_diff(self):
         repo = self.make_repo(files={"note.txt": "hello\n"})
         goal = "Fix add() \x1b[31mRED\x1b[0m\x07\r\nnext"
@@ -947,6 +1021,63 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(report["changed_files"], [])
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
 
+    def test_native_planner_step_budget_at_every_level_with_rounds_one(self):
+        symbolic_calc = "def total(values):\n    return 0\n"
+        symbolic_test = (
+            "import unittest\n"
+            "from calc import total\n\n"
+            "class TotalTests(unittest.TestCase):\n"
+            "    def test_total(self):\n"
+            "        self.assertEqual(total([1, 2, 3, 4]), 6)\n"
+        )
+        simple_repo = self.make_repo(
+            calc=symbolic_calc, test=symbolic_test, name="budget-simple-symbolic-repo",
+        )
+        simple_proc = self.run_cli(
+            "run", "--repo", simple_repo, "--task",
+            "Fix total(values) so it returns the sum of even integers in values.",
+            "--level", "Simple", "--rounds", "1", "--allow-tests", "--json",
+        )
+        self.assertEqual(simple_proc.returncode, 1, simple_proc.stderr)
+        simple_report = json.loads(simple_proc.stdout)
+        self.assertEqual(simple_report["status"], "planner_failed")
+        self.assertEqual(simple_report["planner"]["step_budget"], 1)
+        self.assertEqual(simple_report["planner"]["steps"], 1)
+        self.assertLessEqual(simple_report["planner"]["steps"], simple_report["planner"]["step_budget"])
+        self.assertEqual(simple_report["changed_files"], [])
+        self.assertEqual((simple_repo / "calc.py").read_text(encoding="utf-8"), symbolic_calc)
+
+        fallback_calc = "def add(a, b):\n    return 0\n"
+        fallback_test = (
+            "import unittest\n"
+            "from calc import add\n\n"
+            "class ZeroTests(unittest.TestCase):\n"
+            "    def test_zero(self):\n"
+            "        self.assertEqual(add(0, 0), 0)\n"
+        )
+        for level in ("Smart", "Super", "Ultra", "MAX"):
+            with self.subTest(level=level):
+                repo = self.make_repo(
+                    calc=fallback_calc, test=fallback_test,
+                    name="budget-fallback-" + level.lower() + "-repo",
+                )
+                proc = self.run_cli(
+                    "run", "--repo", repo, "--task",
+                    "Make add return the sum of a and b.",
+                    "--level", level, "--rounds", "1", "--allow-tests", "--json",
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                report = json.loads(proc.stdout)
+                self.assertEqual(report["status"], "passed")
+                self.assertEqual(report["planner"]["step_budget"], 1)
+                self.assertEqual(report["planner"]["steps"], 1)
+                self.assertLessEqual(report["planner"]["steps"], report["planner"]["step_budget"])
+                self.assertEqual(report["planner"]["strategy"], "keyword-operator")
+                self.assertEqual(report["planner"]["evidence"]["expression"], "a + b")
+                self.assertEqual(report["changed_files"], ["calc.py"])
+                self.assertEqual(report["tests"]["after"]["status"], "passed")
+                self.assertIn("return a + b", (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"))
+
     def test_native_planner_skips_tracked_symlink_without_reading_outside(self):
         outside = self.root / "outside-secret.py"
         outside.write_text("def leak(a, b):\n    return a * b\n", encoding="utf-8")
@@ -970,8 +1101,42 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(outside.read_text(encoding="utf-8"), before_outside)
         self.assertTrue(link.is_symlink())
 
+    def test_native_planner_skips_tracked_symlink_chain_without_reading_outside(self):
+        repo = self.make_repo(name="symlink-chain-repo")
+        (repo / "calc.py").unlink()
+        outside = self.root / "outside-chain.py"
+        outside.write_text("def add(a, b):\n    return a - b\n", encoding="utf-8")
+        midlink = repo / "midlink.txt"
+        os.symlink(str(outside), str(midlink))
+        os.symlink("midlink.txt", str(repo / "calc.py"))
+        repo_mod.git(repo, "add", "-A")
+        repo_mod.git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                     "commit", "-m", "replace calc with symlink chain")
+        before_outside = outside.read_text(encoding="utf-8")
+        proc = self.run_cli(
+            "run", "--repo", repo, "--task", "Fix add() so 2 + 3 = 5.",
+            "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "planner_failed")
+        self.assertIsNone(report["planner"].get("target"))
+        self.assertEqual(report["planner"]["evidence"]["steps_scanned"], 1)
+        self.assertEqual(report["changed_files"], [])
+        self.assertEqual(outside.read_text(encoding="utf-8"), before_outside)
+        self.assertTrue((repo / "calc.py").is_symlink())
+        self.assertTrue(midlink.is_symlink())
+
     def test_native_keyword_fallback_abstains_when_examples_disagree(self):
-        repo = self.make_repo(name="fallback-example-repo")
+        calc = "def add(a, b):\n    return 0\n"
+        test = (
+            "import unittest\n"
+            "from calc import add\n\n"
+            "class ZeroTests(unittest.TestCase):\n"
+            "    def test_zero(self):\n"
+            "        self.assertEqual(add(0, 0), 0)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="fallback-example-repo")
         proc = self.run_cli(
             "run", "--repo", repo, "--task",
             "Make add return the sum of a and b for 2 + 3 = 7.",
@@ -983,7 +1148,140 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(report["changed_files"], [])
         self.assertLessEqual(report["planner"]["steps"], report["planner"]["step_budget"])
         self.assertIn("fallback expression did not match all gathered examples", report["error"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_keyword_fallback_requires_intent_and_examples(self):
+        no_example_test = (
+            "import unittest\n\n"
+            "class Smoke(unittest.TestCase):\n"
+            "    def test_ok(self):\n"
+            "        self.assertTrue(True)\n"
+        )
+        repo = self.make_repo(test=no_example_test, name="prose-fallback-no-examples-repo")
+        proc = self.run_cli(
+            "run", "--repo", repo, "--task", "Add a comment to add().",
+            "--level", "MAX", "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "planner_failed")
+        self.assertEqual(report["changed_files"], [])
+        self.assertIn("no gathered examples", report["error"])
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"),
+                         "def add(a, b):\n    return a - b\n")
+
+        calc = "def add(a, b):\n    return 0\n"
+        example_test = (
+            "import unittest\n"
+            "from calc import add\n\n"
+            "class ZeroTests(unittest.TestCase):\n"
+            "    def test_zero(self):\n"
+            "        self.assertEqual(add(0, 0), 0)\n"
+        )
+        repo2 = self.make_repo(calc=calc, test=example_test, name="prose-fallback-examples-repo")
+        proc2 = self.run_cli(
+            "run", "--repo", repo2, "--task", "Add a comment to add().",
+            "--level", "MAX", "--allow-tests", "--json",
+        )
+        self.assertEqual(proc2.returncode, 1, proc2.stderr)
+        report2 = json.loads(proc2.stdout)
+        self.assertEqual(report2["status"], "planner_failed")
+        self.assertEqual(report2["changed_files"], [])
+        self.assertIn("no clear operator intent", report2["error"])
+        self.assertEqual((repo2 / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_ignores_non_test_assertions(self):
+        smoke_test = (
+            "import unittest\n\n"
+            "class Smoke(unittest.TestCase):\n"
+            "    def test_ok(self):\n"
+            "        self.assertTrue(True)\n"
+        )
+        helper = "from calc import add\nassert add(2, 3) == 6\n"
+        repo = self.make_repo(
+            test=smoke_test, files={"helper.py": helper}, name="non-test-assertions-repo",
+        )
+        proc = self.run_cli(
+            "run", "--repo", repo, "--task", "Make add return the sum of a and b.",
+            "--level", "MAX", "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "planner_failed")
+        self.assertEqual(report["planner"]["evidence"]["repository_examples"], 0)
+        self.assertEqual(report["changed_files"], [])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"),
+                         "def add(a, b):\n    return a - b\n")
+
+        configured_test = (
+            "import unittest\n"
+            "from calc import add\n\n"
+            "class CheckTests(unittest.TestCase):\n"
+            "    def test_add(self):\n"
+            "        self.assertEqual(add(2, 3), 5)\n"
+        )
+        repo2 = self.make_repo(
+            test=smoke_test,
+            files={"check_impl.py": configured_test},
+            config_value={
+                "test": ["python3", "-m", "unittest", "-q", "check_impl"],
+                "docker_image": MISSING_IMAGE,
+            },
+            name="configured-target-repo",
+        )
+        proc2 = self.run_cli(
+            "run", "--repo", repo2, "--task", "Make add return the sum of a and b.",
+            "--allow-tests", "--json",
+        )
+        self.assertEqual(proc2.returncode, 0, proc2.stderr)
+        report2 = json.loads(proc2.stdout)
+        self.assertEqual(report2["status"], "passed")
+        self.assertEqual(report2["planner"]["strategy"], "example-repair")
+        self.assertGreaterEqual(report2["planner"]["evidence"]["repository_examples"], 1)
+        self.assertIn("return a + b", (Path(report2["work_copy"]) / "calc.py").read_text(encoding="utf-8"))
+
+    def test_native_planner_abstains_on_example_overflow_and_conflict(self):
+        conflict_lines = [
+            "import unittest", "from calc import add", "",
+            "class ManyTests(unittest.TestCase):", "    def test_many(self):",
+        ]
+        for i in range(1, 25):
+            conflict_lines.append(f"        self.assertEqual(add({i}, 0), {i})")
+        conflict_lines.append("        self.assertEqual(add(1, 0), 2)")
+        conflict_repo = self.make_repo(
+            test="\n".join(conflict_lines) + "\n", name="example-conflict-repo",
+        )
+        conflict_proc = self.run_cli(
+            "run", "--repo", conflict_repo, "--task", "Fix add() so it adds its arguments.",
+            "--allow-tests", "--json",
+        )
+        self.assertEqual(conflict_proc.returncode, 1, conflict_proc.stderr)
+        conflict_report = json.loads(conflict_proc.stdout)
+        self.assertEqual(conflict_report["status"], "planner_failed")
+        self.assertEqual(conflict_report["changed_files"], [])
+        self.assertIn("conflicting examples", conflict_report["error"])
+        self.assertEqual((conflict_repo / "calc.py").read_text(encoding="utf-8"),
+                         "def add(a, b):\n    return a - b\n")
+
+        overflow_lines = [
+            "import unittest", "from calc import add", "",
+            "class ManyTests(unittest.TestCase):", "    def test_many(self):",
+        ]
+        for i in range(1, 26):
+            overflow_lines.append(f"        self.assertEqual(add({i}, 0), {i})")
+        overflow_repo = self.make_repo(
+            test="\n".join(overflow_lines) + "\n", name="example-overflow-repo",
+        )
+        overflow_proc = self.run_cli(
+            "run", "--repo", overflow_repo, "--task", "Fix add() so it adds its arguments.",
+            "--allow-tests", "--json",
+        )
+        self.assertEqual(overflow_proc.returncode, 1, overflow_proc.stderr)
+        overflow_report = json.loads(overflow_proc.stdout)
+        self.assertEqual(overflow_report["status"], "planner_failed")
+        self.assertEqual(overflow_report["changed_files"], [])
+        self.assertIn("more than 24 gathered examples", overflow_report["error"])
+        self.assertEqual((overflow_repo / "calc.py").read_text(encoding="utf-8"),
                          "def add(a, b):\n    return a - b\n")
 
     def test_symbolic_planner_requires_examples_before_applying(self):
@@ -1033,9 +1331,22 @@ class NarothCliTests(unittest.TestCase):
         os.symlink(str(outside_target), str(outside_link))
         outside_env = self.root / ".env"
         outside_env.write_text("SECRET=old\n", encoding="utf-8")
+        outside_git = self.root / ".git"
+        outside_git.mkdir()
+        outside_git_config = outside_git / "config"
+        outside_git_config.write_text("[core]\n\trepositoryformatversion = 0\n", encoding="utf-8")
+        real_parent = self.root / "real-parent"
+        real_parent.mkdir()
+        parent_target = real_parent / "target.txt"
+        parent_target.write_text("old parent\n", encoding="utf-8")
+        link_parent = self.root / "link-parent"
+        os.symlink(str(real_parent), str(link_parent))
         cases = [
             ("symlink", str(outside_link), "old target\n", "new target\n", "symlink"),
             ("protected-env", "../.env", "SECRET=old\n", "SECRET=new\n", "protected"),
+            ("protected-git-config", "../.git/config", "[core]\n\trepositoryformatversion = 0\n",
+             "[core]\n\trepositoryformatversion = 1\n", "protected"),
+            ("symlinked-parent", str(link_parent / "target.txt"), "old parent\n", "new parent\n", "symlink"),
         ]
         for label, edit_path, old, new, error_fragment in cases:
             with self.subTest(case=label):
@@ -1056,7 +1367,11 @@ class NarothCliTests(unittest.TestCase):
                 self.assertEqual(report["apply"]["status"], "not_applied")
                 self.assertEqual(outside_target.read_text(encoding="utf-8"), "old target\n")
                 self.assertEqual(outside_env.read_text(encoding="utf-8"), "SECRET=old\n")
+                self.assertEqual(outside_git_config.read_text(encoding="utf-8"),
+                                 "[core]\n\trepositoryformatversion = 0\n")
+                self.assertEqual(parent_target.read_text(encoding="utf-8"), "old parent\n")
                 self.assertTrue(outside_link.is_symlink())
+                self.assertTrue(link_parent.is_symlink())
                 self.assertIn("return a - b", (repo / "calc.py").read_text(encoding="utf-8"))
         work = self.root / "full-access-guard-work"
         repo_mod.snapshot(repo, work)
@@ -1068,8 +1383,15 @@ class NarothCliTests(unittest.TestCase):
                                 "old": "SECRET=old\n", "new": "SECRET=new\n"})
         with self.assertRaises(ValueError):
             workspace.dispatch({"tool": "create", "path": str(outside_link), "content": "x\n"})
+        with self.assertRaises(ValueError):
+            workspace.dispatch({"tool": "read", "path": str(outside_git_config), "start": 1, "end": 5})
+        with self.assertRaises(ValueError):
+            workspace.dispatch({"tool": "read", "path": str(link_parent / "target.txt"), "start": 1, "end": 5})
         self.assertEqual(outside_target.read_text(encoding="utf-8"), "old target\n")
         self.assertEqual(outside_env.read_text(encoding="utf-8"), "SECRET=old\n")
+        self.assertEqual(outside_git_config.read_text(encoding="utf-8"),
+                         "[core]\n\trepositoryformatversion = 0\n")
+        self.assertEqual(parent_target.read_text(encoding="utf-8"), "old parent\n")
 
     def test_tracked_private_key_names_are_protected(self):
         for name in ("id_rsa", "id_ed25519"):
