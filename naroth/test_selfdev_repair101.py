@@ -583,6 +583,33 @@ class RepairUnlockTests(unittest.TestCase):
         self.assertNotIn("SkipTest",(repo/"test_mod.py").read_text())
 
 
+    def test_long_sequence_of_repairs_stays_under_evidence_limit_and_tests_run(self):
+        import subprocess,sys
+        import project_structure
+        repo=self.root/"longrepo";repo.mkdir(parents=True)
+        funcs="\n".join(f"def value_{i:03d}():\n    return {i}\n" for i in range(210))
+        (repo/"longmod.py").write_text(funcs)
+        host=repo/finder.HOST_TEST_FILE
+        host.write_text('"""Host tests for long sequence proof."""\nimport unittest\n')
+        d.git(repo,"init")
+        d.git(repo,"add","--","longmod.py",finder.HOST_TEST_FILE)
+        d.git(repo,"-c","user.name=Fixture","-c","user.email=fixture@invalid","commit","-m","base")
+        findings=[f for f in finder.discover(repo,include_probes=False,include_tests=False,limit=500)
+                  if f["signal"]=="uncovered_public_function"]
+        self.assertEqual(len(findings),210)
+        for finding in findings:
+            result=repair.plan_finding(repo,finding)
+            self.assertEqual(result["status"],"planned",result)
+            apply_plan(repo,result["plans"][0])
+        raw=project_structure.read_source(host)
+        self.assertLess(len(raw),256*1024)
+        self.assertGreater(len(raw),20000)
+        proc=subprocess.run([sys.executable,"-B","-m","unittest",finder.HOST_TEST_FILE[:-3]],
+                            cwd=str(repo),stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,timeout=120)
+        self.assertEqual(proc.returncode,0,proc.stderr)
+        self.assertIn("Ran 210 tests",proc.stderr)
+        self.assertIn("OK",proc.stderr)
+
     def test_planner_runner_captures_noisy_function_stdout(self):
         source=("import json\n"
                 "def noisy():\n"

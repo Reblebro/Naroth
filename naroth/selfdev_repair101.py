@@ -198,7 +198,61 @@ def _test_host(root,source_rel):
             return name
     return None
 
+REPAIR_HELPER_MARKER="# seth-repair-test-runtime-v104"
+REPAIR_HELPER_SOURCE='''# seth-repair-test-runtime-v104
+import ast, contextlib as _repair_ctx, hashlib as _repair_hash, importlib, json, os, re, sqlite3, tempfile, types, unittest
+from pathlib import Path as _RepairPath
+
+def _repair_norm(v):
+    if isinstance(v,dict):return {str(k):_repair_norm(v[k]) for k in sorted(v,key=lambda x:str(x))}
+    if isinstance(v,(list,tuple)):return [_repair_norm(x) for x in v]
+    if isinstance(v,(set,frozenset)):return sorted((_repair_norm(x) for x in v),key=lambda x:json.dumps(x,sort_keys=True))
+    if isinstance(v,(bytes,bytearray)):return {"__bytes__":bytes(v).hex()}
+    if isinstance(v,ast.AST):return {"__ast__":ast.dump(v,include_attributes=False)}
+    if isinstance(v,range):return {"__range__":[v.start,v.stop,v.step]}
+    if isinstance(v,types.ModuleType):
+        values={k:val for k,val in vars(v).items() if not k.startswith("_") and isinstance(val,(str,int,float,bool,list,tuple,dict,bytes,set,type(None)))}
+        return {"__module__":v.__name__,"values":_repair_norm(values)}
+    if type(v).__name__=="Tokenizer" and hasattr(v,"merges") and hasattr(v,"bytes"):
+        return {"__tokenizer__":{"merges":_repair_norm(v.merges),"bytes":len(v.bytes)}}
+    if hasattr(v,"detach") and hasattr(v,"tolist") and hasattr(v,"shape") and hasattr(v,"dtype"):
+        return {"__tensor__":{"dtype":str(v.dtype),"shape":list(v.shape),"values":_repair_norm(v.detach().cpu().tolist())}}
+    if hasattr(v,"state_dict") and callable(getattr(v,"state_dict")) and hasattr(v,"__dict__"):
+        return {"__torch_module__":type(v).__name__,"__repr__":repr(v)}
+    if v is None or isinstance(v,(str,int,float,bool)):return v
+    if hasattr(v,"__iter__"):
+        try:return {"__iter__":_repair_norm(list(v))}
+        except Exception:pass
+    return {"__type__":type(v).__name__,"__repr__":repr(v)}
+
+def _repair_digest(v):
+    text=json.dumps(_repair_norm(v),sort_keys=True,allow_nan=False)
+    return _repair_hash.sha256(text.encode("utf-8")).hexdigest()
+
+@_repair_ctx.contextmanager
+def _repair_sandbox(test):
+    td=tempfile.TemporaryDirectory()
+    test.addCleanup(td.cleanup)
+    root=_RepairPath(td.name)
+    (root/"tmp").mkdir()
+    old_cwd=os.getcwd()
+    old_temp=tempfile.tempdir
+    os.chdir(root)
+    tempfile.tempdir=str(root/"tmp")
+    try:
+        yield root
+    finally:
+        os.chdir(old_cwd)
+        tempfile.tempdir=old_temp
+'''
+
+def _repair_helper(host_text):
+    if REPAIR_HELPER_MARKER in host_text:return host_text
+    if not host_text.endswith("\n"):host_text+="\n"
+    return host_text+"\n"+REPAIR_HELPER_SOURCE
+
 def _append_test(host_text,class_source):
+    host_text=_repair_helper(host_text)
     if not host_text.endswith("\n"):host_text+="\n"
     return host_text+"\n"+class_source
 
@@ -559,27 +613,12 @@ def _test_class(source_rel,symbol,args,expected,invalid=None,raises=None):
     cls="Repaired_"+digest
     method=f"test_{symbol}_{digest}"
     lines=[
-        "import ast,importlib,json,os,re,sqlite3,tempfile,types",
-        "from pathlib import Path",
-        "import unittest",
-        "",
         "class "+cls+"(unittest.TestCase):",
         "    def "+method+"(self):",
-    ]
-    lines.extend(_norm_lines("        ").splitlines())
-    lines.extend([
-        "        _td=tempfile.TemporaryDirectory()",
-        "        self.addCleanup(_td.cleanup)",
-        "        _root=Path(_td.name)",
-        "        (_root/'tmp').mkdir()",
-        "        _old_cwd=os.getcwd()",
-        "        _old_temp=tempfile.tempdir",
-        "        os.chdir(_root)",
-        "        tempfile.tempdir=str(_root/'tmp')",
-        "        try:",
+        "        with _repair_sandbox(self) as _root:",
         f"            mod=importlib.import_module({module!r})",
         "            args=[]",
-    ])
+    ]
     lines.extend("    "+line for line in _arg_lines(args))
     if raises:
         lines.extend([
@@ -587,20 +626,20 @@ def _test_class(source_rel,symbol,args,expected,invalid=None,raises=None):
             f"                mod.{symbol}(*args)",
         ])
     else:
+        literal=_safe_literal(expected)
+        if len(literal)<=180:
+            check=f"self.assertEqual(_repair_norm(value),{literal})"
+        else:
+            expected_digest=hashlib.sha256(json.dumps(expected,sort_keys=True,allow_nan=False).encode("utf-8")).hexdigest()
+            check=f"self.assertEqual(_repair_digest(value),{expected_digest!r})"
         lines.extend([
             f"            value=mod.{symbol}(*args)",
-            f"            self.assertEqual(_norm(value),{_safe_literal(expected)})",
+            "            "+check,
         ])
-    lines.extend([
-        "        finally:",
-        "            os.chdir(_old_cwd)",
-        "            tempfile.tempdir=_old_temp",
-    ])
     if invalid:
         arg_text=", ".join(_safe_literal(item) for item in invalid["args"])
         call_line="            mod."+symbol+"("+arg_text+")"
         lines.extend(["    def "+f"test_{symbol}_invalid_{digest}"+"(self):",
-                      "        import importlib",
                       f"        mod=importlib.import_module({module!r})",
                       f"        with self.assertRaises({invalid['exception']}):",
                       call_line])
