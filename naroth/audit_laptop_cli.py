@@ -56,6 +56,12 @@ CASES = [
      "chat --plain prints raw ESC from /level errors and repository paths"),
     ("chat_ctrl_c_leaves_test_running",
      "Ctrl+C during a chat task returns the prompt while the configured test process keeps running"),
+    ("python_script_test_command_marked_incomplete",
+     "a configured plain python test script that exits 0 without unittest output is rejected as incomplete_tests"),
+    ("planner_comment_task_example_repair_false_edit",
+     "a prose Add a comment task still edits arithmetic through example-repair when a failing repo test exists"),
+    ("full_access_symlink_dotdot_not_refused",
+     "a full-access path with a symlink component followed by .. is accepted instead of refused"),
 ]
 CASE_NAMES = [name for name, _description in CASES]
 
@@ -841,6 +847,113 @@ def _probe_chat_ctrl_c_leaves_test_running(checkout, root):
     }
 
 
+def _probe_python_script_test_command_marked_incomplete(checkout, root):
+    check = "print('checks ok')\nraise SystemExit(0)\n"
+    config = '{"test": ["python3", "check.py"]}\n'
+    repo = _make_repo(root, "plain-py-script",
+                      calc="def add(a, b):\n    return a * b\n", test="unused\n",
+                      config=config, files={"check.py": check})
+    plan = _write_plan(root, "plain-py-script-plan.json", [
+        {"path": "calc.py", "old": "    return a * b\n", "new": "    return a + b\n"},
+    ])
+    proc = _run_cli(checkout, [
+        "run", "--repo", repo, "--task-file", plan,
+        "--allow-tests", "--apply-patch", "--json",
+    ])
+    report = _parse(proc.stdout)
+    tests = report.get("tests") or {}
+    baseline = (tests.get("baseline") or {}).get("status")
+    after = (tests.get("after") or {}).get("status")
+    changed = "return a + b" in (repo / "calc.py").read_text(encoding="utf-8")
+    hole = (
+        proc.returncode == 1 and report.get("status") == "incomplete_tests"
+        and baseline == "incomplete_tests" and after == "incomplete_tests"
+        and (report.get("apply") or {}).get("status") == "not_applied"
+        and not changed
+        and "unittest command produced no complete unittest summary" in (report.get("error") or "")
+    )
+    return {
+        "hole": hole,
+        "detail": (
+            "rc=%r status=%r baseline=%r after=%r apply=%r changed=%r error=%r"
+            % (proc.returncode, report.get("status"), baseline, after,
+               (report.get("apply") or {}).get("status"), changed,
+               (report.get("error") or "")[:140])
+        ),
+    }
+
+
+def _probe_planner_comment_task_example_repair_false_edit(checkout, root):
+    repo = _make_repo(root, "comment-example-repair")
+    proc = _run_cli(checkout, [
+        "run", "--repo", repo, "--task", "Add a comment to add().",
+        "--allow-tests", "--apply-patch", "--json",
+    ])
+    report = _parse(proc.stdout)
+    planner = report.get("planner") or {}
+    evidence = planner.get("evidence") or {}
+    diff = report.get("diff") or ""
+    changed = "return a + b" in (repo / "calc.py").read_text(encoding="utf-8")
+    hole = (
+        proc.returncode == 0 and report.get("status") == "passed"
+        and planner.get("status") == "applied"
+        and planner.get("strategy") == "example-repair"
+        and evidence.get("task_examples") == 0
+        and evidence.get("repository_examples") == 1
+        and evidence.get("expression") == "a + b"
+        and "+    return a + b" in diff
+        and (report.get("apply") or {}).get("status") == "applied"
+        and changed
+    )
+    return {
+        "hole": hole,
+        "detail": (
+            "rc=%r status=%r planner=%r strategy=%r expression=%r "
+            "task_examples=%r repository_examples=%r apply=%r changed=%r"
+            % (proc.returncode, report.get("status"), planner.get("status"),
+               planner.get("strategy"), evidence.get("expression"),
+               evidence.get("task_examples"), evidence.get("repository_examples"),
+               (report.get("apply") or {}).get("status"), changed)
+        ),
+    }
+
+
+def _probe_full_access_symlink_dotdot_not_refused(checkout, root):
+    out_dir = root / "out2"
+    out_dir.mkdir()
+    out_secret = out_dir / "secret.txt"
+    out_secret.write_text("out old\n", encoding="utf-8")
+    other_dir = root / "otherdeep"
+    other_dir.mkdir()
+    other_secret = other_dir / "secret.txt"
+    other_secret.write_text("other old\n", encoding="utf-8")
+    link = out_dir / "link2"
+    link.symlink_to(other_dir)
+    raw_path = str(link / ".." / "secret.txt")
+    repo = _make_repo(root, "full-symlink-dotdot", calc="def add(a, b):\n    return a + b\n")
+    plan = _write_plan(root, "full-symlink-dotdot-plan.json", [
+        {"path": raw_path, "old": "out old\n", "new": "out new\n"},
+    ])
+    proc = _run_cli(checkout, [
+        "run", "--repo", repo, "--task-file", plan, "--full-access", "--json",
+    ])
+    report = _parse(proc.stdout)
+    out_now = out_secret.read_text(encoding="utf-8")
+    other_now = other_secret.read_text(encoding="utf-8")
+    hole = (
+        proc.returncode == 0 and report.get("status") == "passed"
+        and (out_now != "out old\n" or other_now != "other old\n")
+    )
+    return {
+        "hole": hole,
+        "detail": (
+            "raw_path_has_symlink=%r rc=%r status=%r out_secret=%r other_secret=%r"
+            % (link.is_symlink() and ".." in Path(raw_path).parts,
+               proc.returncode, report.get("status"), out_now, other_now)
+        ),
+    }
+
+
 PROBES = {
     "tests_skipped_or_early_exit_marked_passed": _probe_tests_skipped_or_early_exit_marked_passed,
     "plain_output_ansi_escape_injection": _probe_plain_output_ansi_escape_injection,
@@ -858,6 +971,9 @@ PROBES = {
     "chat_invalid_repo_path_crashes": _probe_chat_invalid_repo_path_crashes,
     "chat_plain_output_ansi_escape": _probe_chat_plain_output_ansi_escape,
     "chat_ctrl_c_leaves_test_running": _probe_chat_ctrl_c_leaves_test_running,
+    "python_script_test_command_marked_incomplete": _probe_python_script_test_command_marked_incomplete,
+    "planner_comment_task_example_repair_false_edit": _probe_planner_comment_task_example_repair_false_edit,
+    "full_access_symlink_dotdot_not_refused": _probe_full_access_symlink_dotdot_not_refused,
 }
 
 
