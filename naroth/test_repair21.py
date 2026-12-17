@@ -1,4 +1,4 @@
-import ast, tempfile, unittest, subprocess, sys
+import ast, contextlib, io, json, tempfile, unittest, subprocess, sys
 from pathlib import Path
 from unittest.mock import patch
 import repair as r, behavior, synthesis, workflow, development, topics
@@ -40,6 +40,10 @@ class RepairTests(unittest.TestCase):
             with self.assertRaises(ValueError):r.propose(self.body,self.fit,self.audit,**kw)
     def test_bool(self):
         x=r.propose('def f(a): return a<0',samples('f',lambda a:a<=0,1),samples('f',lambda a:a<=0,1,range(10,15)));self.assertEqual(x['status'],'validated_proposal');self.assertIs(type(x['after_search']['cases'][0]['actual']),bool)
+    def test_candidate_fails_independent_fit_check(self):
+        with patch.object(r.synthesis,'synthesize',return_value={'attempted':1,'stop':'stub','completion':'a*b'}):
+            with self.assertRaisesRegex(RuntimeError,'Selected candidate failed independent fit check'):
+                r.propose(self.body,self.fit,self.audit,local_limit=0)
 
 class ArchiveRepairTests(unittest.TestCase):
     def setUp(self):
@@ -51,4 +55,15 @@ class ArchiveRepairTests(unittest.TestCase):
         with self.assertRaises(ValueError):r.archive(self.db,self.iid,self.fit,self.audit)
     def test_failed_archive(self):
         x=r.archive(self.db,self.iid,self.fit,samples('f',lambda a,b:a*b,vals=range(10,15)));self.assertEqual(x['status'],'validation_failed');self.assertNotEqual(x['validation_evidence']['verdict'],'cases_passed')
+    def test_archive_no_candidate(self):
+        x=r.archive(self.db,self.iid,self.fit,self.audit,local_limit=0,attempts=1)
+        self.assertEqual(x['status'],'no_candidate');self.assertIsNone(x['candidate'])
+    def test_main_work_repair(self):
+        fit_path=self.file.parent/'fit.json';fit_path.write_text(json.dumps(self.fit))
+        audit_path=self.file.parent/'audit.json';audit_path.write_text(json.dumps(self.audit))
+        argv=['repair.py','--db',str(self.db),'work-repair',str(self.iid),str(fit_path),str(audit_path)]
+        buf=io.StringIO()
+        with patch.object(sys,'argv',argv),contextlib.redirect_stdout(buf):r.main()
+        out=json.loads(buf.getvalue())
+        self.assertEqual(out['archived_candidate']['origin']['kind'],'arithmetic_repair')
 if __name__=='__main__':unittest.main()

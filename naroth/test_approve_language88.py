@@ -1,5 +1,10 @@
+import contextlib
 import io
+import sys
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 import torch
 import approve_language88 as approval
 from language87 import Brain, Tokenizer
@@ -36,6 +41,21 @@ class ApprovalCheckpointTests(unittest.TestCase):
                    for k, v in self.weights.items()}
         with self.assertRaisesRegex(ValueError, 'nonfinite'):
             approval.validate_checkpoint(self.checkpoint(weights=weights))
+
+    def test_main_real_candidate_gate_failure_writes_no_package(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            candidate = base / 'candidate.pt'
+            candidate.write_bytes(self.checkpoint())
+            out = base / 'approved'
+            argv = ['approve_language88.py', '--candidate', str(candidate), '--out', str(out)]
+            capture = io.StringIO()
+            with patch.object(sys, 'argv', argv), contextlib.redirect_stdout(capture):
+                with self.assertRaises(SystemExit) as raised:
+                    approval.main()
+            self.assertEqual(str(raised.exception), 'Language gate failed; no deployable package produced.')
+            self.assertFalse(out.exists())
+            self.assertTrue(capture.getvalue().startswith('APPROVAL '))
 
 
 if __name__ == '__main__':

@@ -44,6 +44,9 @@ class HandoffTests(unittest.TestCase):
     def test_huge_definition(self):
         body='def f():\n    return '+repr('x'*25000)+'\n'
         with self.assertRaises(ValueError):h.excerpt('a.py',body,'f',{'revision':1,'sha256':sp.digest(body)})
+    def test_unknown_definition(self):
+        with self.assertRaisesRegex(ValueError,'Expected unique archived definition: missing'):
+            h.excerpt('hardware.py',self.body,'missing',{'revision':1,'sha256':sp.digest(self.body)})
     def test_main_export(self):
         old=sys.argv;sys.argv=['self_handoff.py','--db',str(self.db),'self-handoff',str(self.k),'budget','--max-tests','1']
         buf=io.StringIO()

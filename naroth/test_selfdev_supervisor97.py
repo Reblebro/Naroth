@@ -1,4 +1,4 @@
-import json,os,signal,subprocess,sys,tempfile,unittest
+import fcntl,json,os,signal,subprocess,sys,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 import selfdev_supervisor97 as s
@@ -88,4 +88,45 @@ class SupervisorTests(unittest.TestCase):
                 self.assertEqual(s.main(),0)
         finally:
             for sig,handler in old.items():signal.signal(sig,handler)
+    def test_run_records_sandbox_unavailable(self):
+        (self.root/"repo").mkdir()
+        empty=self.root/"empty-bin";empty.mkdir()
+        with patch.dict(os.environ,{"PATH":str(empty)}):
+            self.assertEqual(s.run(self.conf),2)
+        status=json.loads((self.state/"supervisor-status.json").read_text())
+        self.assertEqual(status["phase"],"blocked")
+        self.assertEqual(status["reason"],"sandbox_unavailable")
+        self.assertFalse(status["production_activated"])
+    def test_run_returns_busy_when_supervisor_lock_held(self):
+        (self.root/"repo").mkdir()
+        with (self.state/"supervisor.lock").open("a") as held:
+            fcntl.flock(held,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            self.assertEqual(s.run(self.conf),3)
+    def test_session_outcome_ignores_invalid_summary(self):
+        (self.state/"summary.json").write_text("{bad")
+        phase,summary=s.session_outcome(self.state,{"last_start":0},0,"child_exit")
+        self.assertEqual((phase,summary),("completed",{}))
+    def test_terminate_handles_process_lookup_race(self):
+        proc=subprocess.Popen([sys.executable,"-c","import time; time.sleep(30)"],start_new_session=True)
+        try:
+            with patch.object(s.os,"killpg",side_effect=ProcessLookupError):
+                s.terminate(proc)
+            self.assertIsNone(proc.poll())
+            with self.assertRaises(subprocess.TimeoutExpired):
+                proc.wait(timeout=0.2)
+        finally:
+            if proc.poll() is None:
+                proc.kill();proc.wait(timeout=5)
+    def test_terminate_escalates_when_sigterm_ignored(self):
+        code="import signal,sys,time; signal.signal(signal.SIGTERM,signal.SIG_IGN); print('ready',flush=True); time.sleep(30)"
+        proc=subprocess.Popen([sys.executable,"-c",code],stdout=subprocess.PIPE,text=True,start_new_session=True)
+        try:
+            self.assertEqual(proc.stdout.readline().strip(),"ready")
+            s.terminate(proc)
+            self.assertIsNotNone(proc.poll())
+            self.assertEqual(proc.returncode,-signal.SIGKILL)
+        finally:
+            if proc.poll() is None:
+                proc.kill();proc.wait(timeout=5)
+            proc.stdout.close()
 if __name__=="__main__":unittest.main()
