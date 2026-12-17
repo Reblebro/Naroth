@@ -1,6 +1,7 @@
 """Tests for the Naroth local coding CLI, including a real toy-repository smoke test."""
 from __future__ import annotations
 
+import ast
 import contextlib
 import io
 import json
@@ -13,7 +14,7 @@ from types import SimpleNamespace
 import unittest
 from unittest import mock
 
-from naroth_cli import config, core, runner
+from naroth_cli import config, core, full_access, levels, runner, theme
 import seth_code91 as code
 
 NAROTH_DIR = Path(__file__).resolve().parents[1]
@@ -144,6 +145,9 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("+    return a + b", proc.stdout)
         self.assertIn("baseline=failed after=passed", proc.stdout)
         self.assertIn("result: PASSED", proc.stdout)
+        self.assertIn("OMNIVARETH", proc.stdout)
+        self.assertIn("level: Smart", proc.stdout)
+        self.assertNotIn("\x1b[", proc.stdout)
         self.assertIn("WARNING", proc.stderr)
 
     def test_cli_skips_tests_without_flag_and_returns_exit_3(self):
@@ -394,6 +398,463 @@ class NarothCliTests(unittest.TestCase):
             with self.assertRaises(runner.RunnerUnavailable) as caught:
                 runner.docker_image_id("python:3.12-slim")
         self.assertIn("no pull attempted", str(caught.exception))
+
+    def test_level_order_max_capitalization_and_help(self):
+        self.assertEqual(levels.LEVEL_NAMES, ("Simple", "Smart", "Super", "Ultra", "MAX"))
+        self.assertEqual(tuple(levels.LEVEL_SPECS), levels.LEVEL_NAMES)
+        self.assertEqual(levels.DEFAULT_LEVEL, "Smart")
+        self.assertEqual(levels.get_level("MAX").name, "MAX")
+        with self.assertRaises(config.CliError):
+            levels.get_level("max")
+        with self.assertRaises(config.CliError):
+            levels.get_level("Max")
+        proc = self.run_cli("run", "--help")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("{Simple,Smart,Super,Ultra,MAX}", proc.stdout)
+        self.assertNotIn("Max", proc.stdout)
+        for flag in ("--level", "--full-access", "--root", "--apply-patch", "--plain", "--color"):
+            self.assertIn(flag, proc.stdout)
+
+    def test_level_budgets_are_real_monotonic_and_max_is_largest(self):
+        specs = [levels.get_level(name) for name in levels.LEVEL_NAMES]
+        fields = ("edit_budget", "round_budget", "retry_budget", "default_timeout", "timeout_cap")
+        for field in fields:
+            values = [getattr(spec, field) for spec in specs]
+            self.assertEqual(values, sorted(values), field)
+            self.assertEqual(len(values), len(set(values)), field)
+        self.assertEqual(specs[-1].edit_budget, config.MAX_EDITS)
+        self.assertEqual(specs[-1].round_budget, code.MAX_ROUNDS)
+        self.assertEqual(specs[-1].timeout_cap, 900)
+        self.assertTrue(specs[-1].animation)
+        self.assertTrue(all(not spec.animation for spec in specs[:-1]))
+        self.assertLess(levels.get_level("Ultra").timeout_cap, levels.get_level("MAX").timeout_cap)
+        self.assertEqual([spec.effects for spec in specs], ["quiet", "quiet", "accent", "strong", "full"])
+        self.assertEqual(levels.resolve_budgets("MAX")["test_timeout"], 480)
+        self.assertEqual(levels.resolve_budgets("Smart")["test_timeout"], 120)
+        with self.assertRaises(config.CliError):
+            levels.resolve_budgets("Simple", test_timeout=61)
+        with self.assertRaises(config.CliError):
+            levels.resolve_budgets("Ultra", test_timeout=601)
+        with self.assertRaises(config.CliError):
+            levels.resolve_budgets("Simple", rounds=5)
+        with self.assertRaises(config.CliError):
+            levels.resolve_budgets("MAX", rounds=81)
+
+    def test_real_cli_level_edit_budget_and_timeout_cap(self):
+        repo = self.make_repo(files={"multi.txt": "a\nb\nc\nd\n"})
+        edits = [{"path": "calc.py", "old": "    return a - b\n", "new": "    return a + b\n"}]
+        edits += [{"path": "multi.txt", "old": letter + "\n", "new": letter.upper() + "\n"} for letter in "abcd"]
+        plan = self.write_plan(edits)
+        simple = self.run_cli("run", "--repo", repo, "--task-file", plan, "--level", "Simple", "--allow-tests", "--json")
+        self.assertEqual(simple.returncode, 1)
+        self.assertIn("1 to 4 edits", simple.stderr)
+        self.assertFalse((repo / ".git" / "naroth-runs").exists())
+        self.assertIn("return a - b", (repo / "calc.py").read_text(encoding="utf-8"))
+        smart = self.run_cli("run", "--repo", repo, "--task-file", plan, "--level", "Smart", "--allow-tests", "--json")
+        self.assertEqual(smart.returncode, 0, smart.stderr)
+        report = json.loads(smart.stdout)
+        self.assertEqual(report["level"], "Smart")
+        self.assertEqual(report["level_budgets"]["edit_budget"], 8)
+        self.assertIn("multi.txt", report["changed_files"])
+        self.assertEqual((Path(report["work_copy"]) / "multi.txt").read_text(encoding="utf-8"), "A\nB\nC\nD\n")
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), "def add(a, b):\n    return a - b\n")
+        ultra = self.run_cli("run", "--repo", repo, "--task-file", plan, "--level", "Ultra",
+                             "--test-timeout", "601", "--allow-tests", "--json")
+        self.assertEqual(ultra.returncode, 1)
+        self.assertIn("1 to 600", ultra.stderr)
+        rounds = self.run_cli("run", "--repo", repo, "--task", "Fix add().", "--level", "Simple",
+                              "--rounds", "5", "--json")
+        self.assertEqual(rounds.returncode, 1)
+        self.assertIn("1 to 4", rounds.stderr)
+        full = self.run_cli("run", "--repo", repo, "--task-file", plan, "--level", "MAX",
+                            "--test-timeout", "900", "--allow-tests", "--json")
+        self.assertEqual(full.returncode, 0, full.stderr)
+        full_report = json.loads(full.stdout)
+        self.assertEqual(full_report["level"], "MAX")
+        self.assertEqual(full_report["level_budgets"]["test_timeout"], 900)
+        self.assertEqual(full_report["level_budgets"]["round_budget"], 80)
+        self.assertEqual(full_report["level_budgets"]["retry_budget"], 5)
+
+    def test_model_planner_retry_budget_changes_real_attempts(self):
+        repo = self.make_repo()
+        with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
+                mock.patch.object(code.Ollama, "__call__", side_effect=OSError("loopback refused")), \
+                contextlib.redirect_stderr(io.StringIO()):
+            simple = core.run_task(repo, task="Fix add().", level="Simple")
+            smart = core.run_task(repo, task="Fix add().", level="Smart")
+        self.assertEqual(simple["status"], "planner_failed")
+        self.assertEqual(simple["planner"]["attempts"], 1)
+        self.assertEqual(simple["planner"]["retry_budget"], 0)
+        self.assertEqual(smart["status"], "planner_failed")
+        self.assertEqual(smart["planner"]["attempts"], 2)
+        self.assertEqual(smart["planner"]["retry_budget"], 1)
+        self.assertEqual(simple["changed_files"], [])
+        self.assertEqual(smart["changed_files"], [])
+
+    def _sample_report(self):
+        return {
+            "level": "Smart", "status": "passed", "goal": "Fix add()", "repo": "/repo",
+            "run_dir": "/runs/1", "work_copy": "/runs/1/repo", "work_branch": "naroth/1",
+            "planner": {"kind": "explicit-edit-plan"}, "changed_files": ["calc.py"],
+            "diff": "diff --git a/calc.py b/calc.py\n--- a/calc.py\n+++ b/calc.py\n@@ -1,2 +1,2 @@\n def add(a, b):\n-    return a - b\n+    return a + b\n",
+            "tests": {"runner": "direct-unsandboxed", "sandbox": "none",
+                      "baseline": {"status": "failed"}, "after": {"status": "passed"},
+                      "warning": "WARNING example"},
+            "full_access": {"enabled": False, "run_as_root": False, "outside_edits": []},
+            "apply": {"requested": False, "status": "not_requested"},
+            "artifacts": {"changes_patch": "/runs/1/changes.patch", "outside_patch": "/runs/1/outside.patch",
+                          "report": "/runs/1/report.json"},
+        }
+
+    def test_theme_levels_color_plain_fallback_and_animation_gate(self):
+        report = self._sample_report()
+        rendered = {}
+        for name in levels.LEVEL_NAMES:
+            current = dict(report, level=name)
+            plain = theme.render_human(current, level=name, color=False)
+            colored = theme.render_human(current, level=name, color=True)
+            rendered[name] = plain
+            self.assertNotIn("\x1b[", plain)
+            self.assertIn("\x1b[", colored)
+            self.assertEqual(theme.strip_ansi(colored), plain)
+            self.assertIn("OMNIVARETH", plain)
+            self.assertIn("level: " + name, plain)
+            self.assertIn("level: " + name, colored)
+            self.assertIn("-    return a - b", plain)
+            self.assertIn("+    return a + b", plain)
+        self.assertEqual(len(set(rendered.values())), 5)
+        self.assertNotIn("###", rendered["Simple"])
+        self.assertIn("###", rendered["Ultra"])
+        self.assertIn("###", rendered["MAX"])
+        self.assertIn("=" * 64, rendered["Ultra"])
+        self.assertIn("#" * 64, rendered["MAX"])
+        frames = theme.animation_frames("MAX", color=True)
+        self.assertGreaterEqual(len(frames), 3)
+        self.assertTrue(all("OMNIVARETH" in frame and "\x1b[" in frame for frame in frames))
+        self.assertEqual(len(set(frames)), len(frames))
+        for name in levels.LEVEL_NAMES[:-1]:
+            self.assertEqual(theme.animation_frames(name, color=True), [])
+
+        class FakeTTY(io.StringIO):
+            def isatty(self):
+                return True
+
+        tty = FakeTTY()
+        non_tty = io.StringIO()
+        self.assertTrue(theme.color_enabled(tty))
+        self.assertTrue(theme.color_enabled(non_tty, force_color=True))
+        self.assertFalse(theme.color_enabled(tty, plain=True))
+        self.assertFalse(theme.color_enabled(tty, env={"NO_COLOR": "1"}))
+        self.assertFalse(theme.color_enabled(tty, env={"TERM": "dumb"}))
+        self.assertTrue(theme.animation_enabled(tty, level="MAX", color=True))
+        self.assertFalse(theme.animation_enabled(tty, level="Ultra", color=True))
+        self.assertFalse(theme.animation_enabled(tty, level="MAX", color=False))
+        self.assertFalse(theme.animation_enabled(tty, level="MAX", color=True, plain=True))
+        self.assertFalse(theme.animation_enabled(tty, level="MAX", color=True, env={"NO_COLOR": "1"}))
+        self.assertFalse(theme.animation_enabled(non_tty, level="MAX", color=True))
+        max_report = dict(report, level="MAX")
+        animated = FakeTTY()
+        theme.emit_human(max_report, animated, sleep=lambda _seconds: None)
+        animated_text = animated.getvalue()
+        self.assertIn("\x1b[?25l", animated_text)
+        self.assertIn("level: MAX", animated_text)
+        plain_stream = io.StringIO()
+        theme.emit_human(max_report, plain_stream, sleep=lambda _seconds: None)
+        self.assertNotIn("\x1b[", plain_stream.getvalue())
+        self.assertNotIn("\x1b[?25l", plain_stream.getvalue())
+        self.assertIn("OMNIVARETH", plain_stream.getvalue())
+        self.assertIn("level: MAX", plain_stream.getvalue())
+
+    def test_real_cli_theme_plain_fallback_and_forced_color_no_animation(self):
+        repo = self.make_repo()
+        plan = self.write_plan()
+        plain = self.run_cli("run", "--repo", repo, "--task-file", plan, "--allow-tests", "--level", "Simple")
+        self.assertEqual(plain.returncode, 0, plain.stderr)
+        self.assertNotIn("\x1b[", plain.stdout)
+        self.assertIn("OMNIVARETH", plain.stdout)
+        self.assertIn("level: Simple", plain.stdout)
+        self.assertIn("result: PASSED", plain.stdout)
+        colored = self.run_cli("run", "--repo", repo, "--task-file", plan, "--allow-tests",
+                               "--level", "MAX", "--color")
+        self.assertEqual(colored.returncode, 0, colored.stderr)
+        self.assertIn("\x1b[", colored.stdout)
+        self.assertIn("OMNIVARETH", colored.stdout)
+        self.assertIn("level: MAX", colored.stdout)
+        self.assertNotIn("\x1b[?25l", colored.stdout)
+        self.assertIn("#" * 64, colored.stdout)
+        forced_plain = self.run_cli("run", "--repo", repo, "--task-file", plan, "--allow-tests",
+                                    "--level", "MAX", "--plain")
+        self.assertEqual(forced_plain.returncode, 0, forced_plain.stderr)
+        self.assertNotIn("\x1b[", forced_plain.stdout)
+        self.assertIn("level: MAX", forced_plain.stdout)
+
+    def test_real_cli_full_access_default_refusal_and_explicit_allow(self):
+        repo = self.make_repo()
+        outside = self.root / "outside.txt"
+        outside.write_text("old outside\n", encoding="utf-8")
+        outside_abs = self.root / "outside-abs.txt"
+        outside_abs.write_text("old absolute\n", encoding="utf-8")
+        plan = self.write_plan([
+            {"path": "calc.py", "old": "    return a - b\n", "new": "    return a + b\n"},
+            {"path": "../outside.txt", "old": "old outside\n", "new": "new outside\n"},
+            {"path": str(outside_abs), "old": "old absolute\n", "new": "new absolute\n"},
+        ])
+        default = self.run_cli("run", "--repo", repo, "--task-file", plan, "--allow-tests", "--json")
+        self.assertEqual(default.returncode, 1)
+        default_report = json.loads(default.stdout)
+        self.assertEqual(default_report["status"], "task_rejected")
+        self.assertIn("invalid or protected path", default_report["error"])
+        self.assertFalse(default_report["full_access"]["enabled"])
+        self.assertEqual(outside.read_text(encoding="utf-8"), "old outside\n")
+        self.assertEqual(outside_abs.read_text(encoding="utf-8"), "old absolute\n")
+        self.assertIn("return a - b", (repo / "calc.py").read_text(encoding="utf-8"))
+        full = self.run_cli("run", "--repo", repo, "--task-file", plan, "--full-access", "--json")
+        self.assertEqual(full.returncode, 0, full.stderr)
+        report = json.loads(full.stdout)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["tests"]["runner"], "direct-unsandboxed")
+        self.assertTrue(report["full_access"]["enabled"])
+        self.assertFalse(report["full_access"]["root_requested"])
+        self.assertFalse(report["full_access"]["run_as_root"])
+        self.assertEqual(outside.read_text(encoding="utf-8"), "new outside\n")
+        self.assertEqual(outside_abs.read_text(encoding="utf-8"), "new absolute\n")
+        self.assertIn("return a - b", (repo / "calc.py").read_text(encoding="utf-8"))
+        self.assertIn("FULL ACCESS", full.stderr)
+        self.assertIn("outside the target repository", full.stderr)
+        self.assertIn("WITHOUT a container or sandbox", full.stderr)
+        self.assertIn("FULL ACCESS", report["tests"]["warning"])
+        changed_paths = {item["path"] for item in report["full_access"]["outside_edits"]}
+        self.assertEqual(changed_paths, {str(outside.resolve()), str(outside_abs.resolve())})
+        outside_patch = Path(report["full_access"]["outside_patch"]).read_text(encoding="utf-8")
+        self.assertIn("-old outside", outside_patch)
+        self.assertIn("+new outside", outside_patch)
+        self.assertIn("-old absolute", outside_patch)
+        self.assertIn("+new absolute", outside_patch)
+        self.assertEqual(code.git(repo, "status", "--porcelain").decode(), "")
+
+    def test_real_cli_apply_patch_only_after_tests_pass(self):
+        repo = self.make_repo()
+        plan = self.write_plan()
+        before_head = self.head(repo)
+        proc = self.run_cli("run", "--repo", repo, "--task-file", plan,
+                            "--allow-tests", "--apply-patch", "--json")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["apply"]["status"], "applied")
+        self.assertIn("return a + b", (repo / "calc.py").read_text(encoding="utf-8"))
+        self.assertEqual(self.head(repo), before_head)
+        self.assertEqual(len(code.git(repo, "log", "--oneline").decode().splitlines()), 1)
+        self.assertIn("calc.py", code.git(repo, "status", "--porcelain").decode())
+        bad_repo = self.make_repo(name="bad-repo")
+        bad_plan = self.write_plan([{"path": "calc.py", "old": "    return a - b\n", "new": "    return a * b\n"}],
+                                   name="bad-plan.json")
+        bad_before = self.head(bad_repo)
+        bad = self.run_cli("run", "--repo", bad_repo, "--task-file", bad_plan,
+                           "--allow-tests", "--apply-patch", "--json")
+        self.assertEqual(bad.returncode, 1)
+        bad_report = json.loads(bad.stdout)
+        self.assertEqual(bad_report["status"], "tests_failed")
+        self.assertEqual(bad_report["apply"]["status"], "not_applied")
+        self.assertIn("requires passed tests", bad_report["apply"]["reason"])
+        self.assertIn("return a - b", (bad_repo / "calc.py").read_text(encoding="utf-8"))
+        self.assertEqual(self.head(bad_repo), bad_before)
+        self.assertEqual(code.git(bad_repo, "status", "--porcelain").decode(), "")
+
+    def test_full_access_root_flag_gating_selection_and_warning(self):
+        repo = self.make_repo()
+        plan = self.write_plan()
+        proc = self.run_cli("run", "--repo", repo, "--task-file", plan, "--root",
+                            "--allow-tests", "--json")
+        self.assertIn(proc.returncode, (1, 2))
+        self.assertIn("--root requires --full-access", proc.stderr)
+        self.assertFalse((repo / ".git" / "naroth-runs").exists())
+        with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable) as inspect:
+            with self.assertRaises(runner.RunnerUnavailable):
+                runner.choose_runner(True, "image", root_requested=True)
+        inspect.assert_not_called()
+        selected = runner.choose_runner(True, "image", full_access=True, root_requested=True, euid=1000)
+        self.assertEqual(selected["name"], "direct-unsandboxed")
+        self.assertEqual(selected["sandbox"], "none")
+        self.assertTrue(selected["full_access"])
+        self.assertTrue(selected["root_requested"])
+        self.assertTrue(selected["run_as_root"])
+        self.assertIn("bypasses Docker", selected["docker"]["reason"])
+        no_root = runner.choose_runner(False, "image", full_access=True, euid=1000)
+        self.assertFalse(no_root["run_as_root"])
+        as_root = runner.choose_runner(False, "image", full_access=True, euid=0)
+        self.assertTrue(as_root["run_as_root"])
+        warning = runner.full_access_warning(["python3", "-m", "unittest"], run_as_root=True,
+                                             root_requested=True, euid=1000)
+        for text in ("FULL ACCESS", "AS ROOT", "outside the target repository", "Docker isolation is bypassed",
+                     "sudo prompt", "never stored"):
+            self.assertIn(text, warning)
+        self.assertEqual(runner.root_command("/usr/bin/sudo", ["python3", "-m", "unittest"]),
+                         ["/usr/bin/sudo", "--", "python3", "-m", "unittest"])
+
+    def test_real_cli_full_access_root_uses_sudo_command_path(self):
+        if os.geteuid() == 0:
+            self.skipTest("non-root process needed to exercise the sudo prompt path")
+        repo = self.make_repo()
+        plan = self.write_plan()
+        fake_bin = self.root / "fake-bin"
+        fake_bin.mkdir()
+        sudo_log = self.root / "sudo.log"
+        fake_sudo = fake_bin / "sudo"
+        fake_sudo.write_text(
+            "#!/bin/sh\n"
+            "if [ \"$1\" = \"-v\" ]; then\n"
+            "  printf '%s\\n' \"-v\" >> \"$SUDO_LOG\"\n"
+            "  exit 0\n"
+            "fi\n"
+            "if [ \"$1\" = \"--\" ]; then\n"
+            "  shift\n"
+            "  printf '%s\\n' \"-- $*\" >> \"$SUDO_LOG\"\n"
+            "  exec \"$@\"\n"
+            "fi\n"
+            "exit 1\n",
+            encoding="utf-8",
+        )
+        fake_sudo.chmod(0o755)
+        env_update = {
+            "PATH": str(fake_bin) + os.pathsep + os.environ.get("PATH", ""),
+            "SUDO_LOG": str(sudo_log),
+        }
+        with mock.patch.dict(os.environ, env_update):
+            proc = self.run_cli("run", "--repo", repo, "--task-file", plan, "--full-access",
+                                "--root", "--level", "Simple", "--json")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "passed")
+        self.assertTrue(report["full_access"]["root_requested"])
+        self.assertTrue(report["full_access"]["run_as_root"])
+        self.assertTrue(report["tests"]["run_as_root"])
+        self.assertIn("AS ROOT", report["tests"]["warning"])
+        self.assertIn("sudo prompt", report["tests"]["warning"])
+        self.assertIn("never stored", report["tests"]["warning"])
+        calls = sudo_log.read_text(encoding="utf-8").splitlines()
+        self.assertIn("-v", calls)
+        self.assertIn("-- python3 -m unittest -q", calls)
+        self.assertIn("return a - b", (repo / "calc.py").read_text(encoding="utf-8"))
+        self.assertEqual(code.git(repo, "status", "--porcelain").decode(), "")
+
+    def test_sudo_preauthentication_uses_normal_prompt_only(self):
+        ok = SimpleNamespace(returncode=0)
+        with mock.patch.object(runner.shutil, "which", return_value="/usr/bin/sudo"), \
+                mock.patch.object(runner.subprocess, "run", return_value=ok) as run:
+            self.assertEqual(runner.preauthenticate_sudo(), "/usr/bin/sudo")
+        self.assertEqual(run.call_args.args[0], ["/usr/bin/sudo", "-v"])
+        self.assertNotIn("-S", run.call_args.args[0])
+        self.assertNotIn("input", run.call_args.kwargs)
+        failed = SimpleNamespace(returncode=1)
+        with mock.patch.object(runner.shutil, "which", return_value="/usr/bin/sudo"), \
+                mock.patch.object(runner.subprocess, "run", return_value=failed):
+            with self.assertRaises(runner.RunnerUnavailable) as caught:
+                runner.preauthenticate_sudo()
+        self.assertIn("authentication failed", str(caught.exception))
+        with mock.patch.object(runner.shutil, "which", return_value=None):
+            with self.assertRaises(runner.RunnerUnavailable) as caught:
+                runner.preauthenticate_sudo()
+        self.assertIn("sudo command not found", str(caught.exception))
+
+    def test_full_access_rooted_selection_and_auth_failure_are_honest(self):
+        repo = self.make_repo()
+        plan = self.write_plan()
+        with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
+                mock.patch.object(runner.os, "geteuid", return_value=0), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            report = core.run_task(repo, task_file=plan, full_access=True, level="Simple")
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["tests"]["runner"], "direct-unsandboxed")
+        self.assertTrue(report["full_access"]["run_as_root"])
+        self.assertTrue(report["tests"]["run_as_root"])
+        self.assertIn("AS ROOT", report["tests"]["warning"])
+        self.assertIn("AS ROOT", err.getvalue())
+        self.assertIn("return a - b", (repo / "calc.py").read_text(encoding="utf-8"))
+        blocked_repo = self.make_repo(name="blocked-repo")
+        blocked_plan = self.write_plan(name="blocked-plan.json")
+        with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
+                mock.patch.object(runner.os, "geteuid", return_value=1000), \
+                mock.patch.object(runner, "preauthenticate_sudo",
+                                  side_effect=runner.RunnerUnavailable("sudo authentication failed or was cancelled")), \
+                contextlib.redirect_stderr(io.StringIO()) as err2:
+            failed = core.run_task(blocked_repo, task_file=blocked_plan, full_access=True, root=True, level="Simple")
+        self.assertEqual(failed["status"], "baseline_test_error")
+        self.assertEqual(failed["exit_code"], 1)
+        self.assertIn("root authentication failed", failed["error"])
+        self.assertEqual(failed["tests"]["baseline"]["status"], "runner_error")
+        self.assertTrue(failed["full_access"]["run_as_root"])
+        self.assertIn("AS ROOT", err2.getvalue())
+        self.assertIn("return a - b", (blocked_repo / "calc.py").read_text(encoding="utf-8"))
+
+    def test_full_access_workspace_and_default_model_guard(self):
+        repo = self.make_repo()
+        work = self.root / "workspace-work"
+        code.snapshot(repo, work)
+        outside = self.root / "outside-ws.txt"
+        outside.write_text("hello\n", encoding="utf-8")
+        workspace = full_access.FullAccessWorkspace(work, original_repo=repo)
+        read = workspace.dispatch({"tool": "read", "path": str(outside), "start": 1, "end": 10})
+        self.assertIn("hello", read["text"])
+        edited = workspace.dispatch({"tool": "replace", "path": str(outside), "sha256": read["sha256"],
+                                     "old": "hello", "new": "changed"})
+        self.assertEqual(edited["status"], "edited")
+        self.assertEqual(outside.read_text(encoding="utf-8"), "changed\n")
+        changes = workspace.outside_changes()
+        self.assertEqual(changes[0]["path"], str(outside.resolve()))
+        self.assertEqual(changes[0]["change"], "modified")
+        self.assertIn("-hello", changes[0]["diff"])
+        self.assertIn("+changed", changes[0]["diff"])
+        created = self.root / "created-ws.txt"
+        result = workspace.dispatch({"tool": "create", "path": str(created), "content": "new file\n"})
+        self.assertEqual(result["status"], "created")
+        self.assertEqual(created.read_text(encoding="utf-8"), "new file\n")
+        self.assertTrue(any(item["change"] == "created" for item in workspace.outside_changes()))
+        self.assertIn("changed", workspace.patch().decode("utf-8"))
+        original_calc = repo / "calc.py"
+        original_before = original_calc.read_text(encoding="utf-8")
+        read_repo = workspace.dispatch({"tool": "read", "path": str(original_calc), "start": 1, "end": 10})
+        workspace.dispatch({"tool": "replace", "path": str(original_calc), "sha256": read_repo["sha256"],
+                            "old": "return a - b", "new": "return a + b"})
+        self.assertEqual(original_calc.read_text(encoding="utf-8"), original_before)
+        self.assertIn("return a + b", (work / "calc.py").read_text(encoding="utf-8"))
+        default_workspace = code.Workspace(work)
+        blocked = self.root / "blocked-outside.txt"
+        with self.assertRaises(ValueError):
+            default_workspace.dispatch({"tool": "create", "path": str(blocked), "content": "x"})
+        self.assertFalse(blocked.exists())
+
+    def test_shipped_cli_uses_only_stdlib_and_naroth_code(self):
+        package_dir = NAROTH_DIR / "naroth_cli"
+        stdlib = set(sys.stdlib_module_names) | {"__future__"}
+        allowed = stdlib | {"seth_code91"}
+        roots = set()
+
+        def collect(tree, ignore_relative=False):
+            found = set()
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        found.add(alias.name.split(".")[0])
+                elif isinstance(node, ast.ImportFrom):
+                    if ignore_relative and node.level:
+                        continue
+                    if node.module:
+                        found.add(node.module.split(".")[0])
+            return found
+
+        for path in sorted(package_dir.glob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            file_roots = collect(tree, ignore_relative=True)
+            self.assertTrue(file_roots <= allowed, f"{path.name}: {sorted(file_roots - allowed)}")
+            roots |= file_roots
+        self.assertIn("seth_code91", roots)
+        self.assertNotIn("ollama", roots)
+        self.assertNotIn("torch", roots)
+        self.assertNotIn("requests", roots)
+        seth_roots = collect(ast.parse((NAROTH_DIR / "seth_code91.py").read_text(encoding="utf-8")))
+        self.assertTrue(seth_roots <= stdlib, sorted(seth_roots - stdlib))
+        self.assertNotIn("ollama", seth_roots)
 
     def test_config_and_plan_schema_reject_bad_input(self):
         repo = self.root / "config-check"
