@@ -106,6 +106,8 @@ class WikiRouteTests(unittest.TestCase):
         self.assertEqual(err.exception.code, 500)
 
     def test_serve_stops_cleanly_on_real_sigint(self):
+        old_handler = signal.getsignal(signal.SIGINT)
+        signal.signal(signal.SIGINT, signal.default_int_handler)
         timer = threading.Timer(0.3, lambda: os.kill(os.getpid(), signal.SIGINT))
         timer.start()
         out = io.StringIO()
@@ -114,6 +116,7 @@ class WikiRouteTests(unittest.TestCase):
                 wiki.serve(self.db, 0)
         finally:
             timer.cancel()
+            signal.signal(signal.SIGINT, old_handler)
         self.assertIn('Local read-only wiki:', out.getvalue())
 
 
@@ -485,6 +488,8 @@ class NativeCliBranchTests(unittest.TestCase):
             output = temp / 'm.pt'
             args = types.SimpleNamespace(corpus=corpus, output=output, resume=False, steps=100000, every=100000,
                                          batch=2, context=8, dim=8, heads=2, layers=1, threads=1)
+            old_handler = signal.getsignal(signal.SIGINT)
+            signal.signal(signal.SIGINT, signal.default_int_handler)
             timer = threading.Timer(0.25, lambda: os.kill(os.getpid(), signal.SIGINT))
             out = io.StringIO()
             timer.start()
@@ -493,6 +498,7 @@ class NativeCliBranchTests(unittest.TestCase):
                     native.train(args)
             finally:
                 timer.cancel()
+                signal.signal(signal.SIGINT, old_handler)
             self.assertIn('Stopped. Last periodic checkpoint remains available.', out.getvalue())
 
     def test_complete_remember_recall_cli(self):
