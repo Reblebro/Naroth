@@ -28,6 +28,7 @@ import native_chat_adapter
 import native_conversation68 as conv
 import project_triage70 as triage
 import report_bridge
+import runtime_profile
 import self_dossier
 import topics
 import wiki
@@ -105,19 +106,51 @@ class WikiRouteTests(unittest.TestCase):
                 urllib.request.urlopen(url, timeout=5)
         self.assertEqual(err.exception.code, 500)
 
-    def test_serve_stops_cleanly_on_real_sigint(self):
+    def test_serve_blocks_and_serves_until_real_sigint(self):
         old_handler = signal.getsignal(signal.SIGINT)
         signal.signal(signal.SIGINT, signal.default_int_handler)
-        timer = threading.Timer(0.5, lambda: os.kill(os.getpid(), signal.SIGINT))
-        timer.start()
-        out = io.StringIO()
+        state = {'url': None, 'status': None, 'error': None, 'sent': False, 'active': True}
+        started = threading.Event()
+
+        class StartupOutput(io.StringIO):
+            def write(self, text):
+                result = super().write(text)
+                if state['url'] is None and 'Local read-only wiki: ' in text:
+                    state['url'] = text.split('Local read-only wiki: ', 1)[1].strip()
+                    started.set()
+                return result
+
+        def request_then_interrupt():
+            if not started.wait(5):
+                state['error'] = 'server did not start'
+                return
+            try:
+                with urllib.request.urlopen(state['url'], timeout=5) as response:
+                    state['status'] = response.status
+                    state['body'] = response.read().decode('utf-8')
+            except Exception as exc:
+                state['error'] = repr(exc)
+            if state['active']:
+                state['sent'] = True
+                os.kill(os.getpid(), signal.SIGINT)
+
+        helper = threading.Thread(target=request_then_interrupt, daemon=True)
+        out = StartupOutput()
+        helper.start()
         try:
             with redirect_stdout(out):
                 wiki.serve(self.db, 0)
         finally:
-            timer.cancel()
+            state['active'] = False
+            helper.join(5)
             signal.signal(signal.SIGINT, old_handler)
-        self.assertIn('Local read-only wiki:', out.getvalue())
+        self.assertIsNotNone(state['url'])
+        self.assertEqual(state['status'], 200)
+        self.assertIsNone(state['error'])
+        self.assertTrue(state['sent'])
+        self.assertFalse(helper.is_alive())
+        self.assertIn('Math', state['body'])
+        self.assertIn('Local read-only wiki: ' + state['url'], out.getvalue())
 
 
 class ReportBridgeBranchTests(unittest.TestCase):
@@ -228,10 +261,19 @@ class ProjectTriageBranchTests(unittest.TestCase):
             triage.validate_spec(invalid_case)
 
     def test_latin1_cookie_file_skips_utf8_scan(self):
-        path = self.file('latin.py', b'# -*- coding: latin-1 -*-\nx = "\xe9"\n')
-        result = triage.report([path])
-        self.assertEqual(result['files'][0]['status'], 'parsed')
-        self.assertEqual(result['findings'], [])
+        source = '# -*- coding: {encoding} -*-\n# café\ndef total(values):\n    return sum(valus)\n'
+        latin = self.file('latin.py', source.format(encoding='latin-1').encode('latin-1'))
+        utf8 = self.file('utf.py', source.format(encoding='utf-8').encode('utf-8'))
+        latin_result = triage.report([latin])
+        self.assertEqual(latin_result['files'][0]['status'], 'parsed')
+        self.assertEqual(latin_result['findings'], [])
+        latin_tree = triage.parse(latin.read_bytes(), 'latin.py')
+        self.assertEqual(sum(isinstance(n, __import__('ast').FunctionDef) for n in __import__('ast').walk(latin_tree)), 1)
+        utf8_result = triage.report([utf8])
+        self.assertEqual(utf8_result['files'][0]['status'], 'parsed')
+        self.assertEqual(utf8_result['findings'][0]['kind'], 'unresolved_name_hint')
+        self.assertEqual(utf8_result['findings'][0]['name'], 'valus')
+        self.assertEqual(utf8_result['findings'][0]['possible_parameter'], 'values')
 
     def test_cli_rejects_oversized_spec_and_accepts_valid_spec(self):
         path = self.file('maths.py', 'def total(values):\n    return sum(valus)\n')
@@ -396,23 +438,68 @@ class DevelopmentCliTests(unittest.TestCase):
         workflow.step(self.db, self.wid)
         item = next(i for i in development.list_items(self.db, self.wid) if i['path'] == 'bad.py' and i['evidence_status'] == 'current_index')
         resolved = self.cli('work-resolve', str(item['id']), '--reference-path', 'reference.py')
-        self.assertIn(resolved['status'], ('candidate_archived', 'no_candidate'))
+        self.assertEqual(resolved['status'], 'candidate_archived')
+        self.assertEqual(resolved['resolution']['status'], 'reference_adapted')
+        self.assertEqual(resolved['resolution']['completion'], 'x + y')
+        self.assertEqual(resolved['candidate']['verdict'], 'static_pass')
+        self.assertEqual(resolved['candidate']['origin']['kind'], 'symbolic_reference')
+        self.assertEqual(resolved['candidate']['origin']['completion'], 'x + y')
         suggested = self.cli('work-suggest', str(item['id']), '--model', str(SEED), '--reference-path', 'reference.py', '--tokens', '48')
-        self.assertIn(suggested['status'], ('candidate_archived', 'no_candidate'))
+        self.assertEqual(suggested['status'], 'candidate_archived')
+        self.assertEqual(suggested['inference']['status'], 'experimental_suggestion')
+        self.assertEqual(suggested['candidate']['origin']['kind'], 'native_suggestion')
+        self.assertEqual(suggested['candidate']['origin']['completion'], suggested['inference']['completion'])
+        self.assertEqual(suggested['inference']['completion'], 'a y')
+        self.assertEqual(suggested['candidate']['verdict'], 'static_failed')
 
 
 class NativeConversationBranchTests(unittest.TestCase):
-    def test_long_chat_and_code_rows_are_skipped(self):
-        self.assertEqual(conv.chat_rows(4), [])
+    def test_chat_and_code_row_filtering_boundaries(self):
+        all_chat = conv.chat_rows(10000)
+        self.assertEqual(len(all_chat), 1520)
+        self.assertEqual(len(conv.chat_rows(4)), 0)
+        self.assertEqual(len(conv.chat_rows(16)), 0)
+        self.assertEqual(len(conv.chat_rows(96)), 1005)
+        lengths = [len(ids) - 1 for ids, _ in all_chat]
+        minimum = min(lengths)
+        expected_at_min = sum(length <= minimum for length in lengths)
+        self.assertGreater(expected_at_min, 0)
+        self.assertEqual(len(conv.chat_rows(minimum)), expected_at_min)
+        self.assertEqual(len(conv.chat_rows(minimum - 1)), 0)
+        self.assertLess(sum(length <= 96 for length in lengths), len(all_chat))
+        for ids, start in all_chat[:20]:
+            self.assertEqual(ids[0], native.BOS)
+            self.assertEqual(ids[-1], native.EOS)
+            self.assertEqual(start, len(native.encode(native.decode(ids[1:start + 1]))))
+            self.assertTrue(native.decode(ids[1:start + 1]))
+            self.assertTrue(native.decode(ids[start + 1:-1]).startswith(' '))
         old = os.getcwd()
         with tempfile.TemporaryDirectory() as tmp:
             temp = Path(tmp)
-            line = json.dumps({'text': 'def demo(x):\n    return x+1\n'}) + '\n'
-            (temp / 'corpus.jsonl').write_text('\n' + line)
-            (temp / 'copy-corpus.jsonl').write_text('\n' + line)
+            text = 'def demo(x):\n    return x+1\n'
+            (temp / 'corpus.jsonl').write_text('\n' + json.dumps({'text': text}) + '\n')
+            (temp / 'copy-corpus.jsonl').write_text('\n' + json.dumps({'text': text + '\n'}) + '\n')
             os.chdir(temp)
             try:
-                self.assertEqual(conv.code_rows(4), [])
+                all_code = conv.code_rows(10000)
+                self.assertEqual(len(all_code), 2322)
+                lengths = [len(ids) - 1 for ids, _ in all_code]
+                self.assertEqual(len(conv.code_rows(4)), 0)
+                self.assertEqual(len(conv.code_rows(96)), 2322)
+                self.assertGreater(len(conv.code_rows(96)), 0)
+                minimum = min(lengths)
+                expected_at_min = sum(length <= minimum for length in lengths)
+                self.assertGreater(expected_at_min, 0)
+                self.assertEqual(len(conv.code_rows(minimum)), expected_at_min)
+                self.assertEqual(len(conv.code_rows(minimum - 1)), 0)
+                decoded = [native.decode(ids[1:-1]) for ids, _ in all_code]
+                self.assertEqual(decoded.count(text), 1)
+                self.assertEqual(decoded.count(text + '\n'), 1)
+                self.assertEqual(sum(item.startswith('def add(') for item in decoded), 400)
+                for ids, start in all_code[:20]:
+                    self.assertEqual(ids[0], native.BOS)
+                    self.assertEqual(ids[-1], native.EOS)
+                    self.assertEqual(start, 0)
             finally:
                 os.chdir(old)
 
@@ -455,9 +542,21 @@ class NativeCliBranchTests(unittest.TestCase):
         return corpus
 
     def test_generate_temperature_branch(self):
+        import torch
         model = native.Seth(context=8, dim=8, heads=2, layers=1)
-        text = model.generate('def f(x):\n', n=2, temp=1.0)
-        self.assertIsInstance(text, str)
+        prompt = 'def f(x):\n    return '
+        torch.manual_seed(7)
+        sampled = model.generate(prompt, n=4, temp=1.0)
+        torch.manual_seed(7)
+        repeated = model.generate(prompt, n=4, temp=1.0)
+        greedy = model.generate(prompt, n=4, temp=0.0)
+        torch.manual_seed(7)
+        empty = model.generate(prompt, n=0, temp=1.0)
+        self.assertEqual(len(sampled), 4)
+        self.assertGreater(len(sampled), 0)
+        self.assertEqual(sampled, repeated)
+        self.assertNotEqual(sampled, greedy)
+        self.assertEqual(empty, '')
 
     def test_train_resume_and_batch_mismatch(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -481,34 +580,49 @@ class NativeCliBranchTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'unchanged corpus and batch'):
                     native.main()
 
-    def test_train_stops_on_real_sigint(self):
+    def test_train_stops_on_real_sigint_during_first_step(self):
         with tempfile.TemporaryDirectory() as tmp:
             temp = Path(tmp)
             corpus = self.make_corpus(temp)
             output = temp / 'm.pt'
-            args = types.SimpleNamespace(corpus=corpus, output=output, resume=False, steps=100000, every=100000,
+            args = types.SimpleNamespace(corpus=corpus, output=output, resume=False, steps=10, every=1,
                                          batch=2, context=8, dim=8, heads=2, layers=1, threads=1)
-            import torch
-            torch.optim.AdamW([torch.nn.Parameter(torch.zeros(1))])
             old_handler = signal.getsignal(signal.SIGINT)
             signal.signal(signal.SIGINT, signal.default_int_handler)
-            timer = threading.Timer(0.5, lambda: os.kill(os.getpid(), signal.SIGINT))
-            out = io.StringIO()
-            timer.start()
+
+            class StepOutput(io.StringIO):
+                triggered = False
+
+                def write(self, text):
+                    result = super().write(text)
+                    if not self.triggered and text.startswith('Step '):
+                        self.triggered = True
+                        os.kill(os.getpid(), signal.SIGINT)
+                    return result
+
+            out = StepOutput()
             try:
                 with redirect_stdout(out):
                     native.train(args)
             finally:
-                timer.cancel()
                 signal.signal(signal.SIGINT, old_handler)
+            self.assertTrue(out.triggered)
+            self.assertIn('Step 1:', out.getvalue())
             self.assertIn('Stopped. Last periodic checkpoint remains available.', out.getvalue())
+            saved = __import__('torch').load(output, map_location='cpu', weights_only=True)
+            self.assertEqual(saved['step'], 1)
+            self.assertLess(saved['step'], args.steps)
 
     def test_complete_remember_recall_cli(self):
+        prompt = 'def add(x, y):\n    return '
+        expected_model, _ = runtime_profile.load_for_inference(SEED)
+        expected = expected_model.generate(prompt, 8, 0.0)
+        self.assertEqual(expected.strip(), 'x + y')
         out = io.StringIO()
-        with patch.object(sys, 'argv', ['native.py', 'complete', 'def f(x):\n    return ', '--tokens', '2',
+        with patch.object(sys, 'argv', ['native.py', 'complete', prompt, '--tokens', '8',
                                          '--temperature', '0', '--model', str(SEED)]), redirect_stdout(out):
             native.main()
-        self.assertIsInstance(out.getvalue(), str)
+        self.assertEqual(out.getvalue(), expected + '\n')
         with tempfile.TemporaryDirectory() as tmp:
             with patch.object(native, 'HOME', Path(tmp)):
                 out = io.StringIO()
@@ -552,8 +666,13 @@ class AdaptiveCliBranchTests(unittest.TestCase):
             with patch.object(sys, 'argv', ['adaptive.py', 'resolve-topic', 'Math', 'def add(x, y):\n    return ', '--db', str(db)]), redirect_stdout(out):
                 adaptive.main()
             result = json.loads(out.getvalue())
-            self.assertIn('status', result)
+            self.assertEqual(result['status'], 'reference_adapted')
+            self.assertEqual(result['completion'], 'x - y')
+            self.assertTrue(result['syntax_valid'])
+            self.assertTrue(result['structural_match'])
             self.assertEqual(result['topic'], 'Math')
+            self.assertEqual(result['reference'], 'def add(x, y): return x - y')
+            self.assertEqual(result['evidence']['reference'], 'def add(x, y): return x - y')
 
     def test_main_benchmark_writes_output(self):
         item = __import__('benchmark').CASES[0]
@@ -566,8 +685,21 @@ class AdaptiveCliBranchTests(unittest.TestCase):
                 adaptive.main()
             self.assertTrue(target.is_file())
             printed = json.loads(out.getvalue())
-            self.assertEqual(printed['plain']['total'], 1)
-            self.assertEqual(json.loads(target.read_text())['plain']['total'], 1)
+            stored = json.loads(target.read_text())
+            self.assertEqual(stored['plain']['total'], 1)
+            self.assertEqual(len(stored['plain']['cases']), 1)
+            case = stored['plain']['cases'][0]
+            self.assertEqual(case['prompt'], item[0])
+            self.assertEqual(case['expected'], item[1])
+            self.assertEqual(case['baseline'], 'orange + peach')
+            self.assertEqual(case['adaptive'], 'orange + peach')
+            self.assertEqual(case['route'], 'general')
+            self.assertIs(case['baseline_match'], True)
+            self.assertIs(case['adaptive_match'], True)
+            self.assertEqual(stored['plain']['baseline'], 1)
+            self.assertEqual(stored['plain']['adaptive'], 1)
+            self.assertEqual(stored['plain']['specialist_routes'], 0)
+            self.assertEqual(printed['plain'], {k: v for k, v in stored['plain'].items() if k != 'cases'})
 
 
 class NativeChatAdapterBranchTests(unittest.TestCase):
