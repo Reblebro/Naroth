@@ -77,8 +77,6 @@ def parse(body, name, *, literal_loops=False):
         raise b.Unsupported('Range binding is reserved in loop mode')
     locals_seen = set()
     def expression(node, defined):
-        if len(defined) > 16:
-            raise b.Unsupported('Too many parameters and locals')
         b.parse_function('def check(' + ','.join(sorted(defined)) + '):\n    return ' + ast.unparse(node), 'check')
     def block(stmts, defined, in_loop=False):
         defined = set(defined)

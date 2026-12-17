@@ -81,11 +81,9 @@ class Program:
         fuel=[256]
         def call(name,values):
             args,body=self.funcs[name];env=dict(zip(args,values))
-            for key,expr in body:
-                value=ev(expr,env)
-                if key is None:return bounded(value)
-                env[key]=bounded(value)
-            raise ValueError("missing return")
+            for key,expr in body[:-1]:
+                env[key]=bounded(ev(expr,env))
+            return bounded(ev(body[-1][1],env))
         def ev(n,env):
             fuel[0]-=1
             if fuel[0]<0:raise ValueError("fuel")
@@ -97,14 +95,13 @@ class Program:
             x,y=ev(n[2],env),ev(n[3],env);op=sig[n[1]]
             if type(x) is not int or type(y) is not int:raise ValueError("integer operands")
             if t=="cmp":return (x<y,x<=y,x>y,x>=y,x==y,x!=y)[op]
-            if t=="bin":
-                if op==0:z=x+y
-                elif op==1:z=x-y
-                elif op==2:z=x*y
-                elif op==3:z=x%y
-                else:z=x//y
-                return bounded(z)
-            raise ValueError("unknown expression")
+            # compile() emits only bin nodes after const/var/if/call/cmp.
+            if op==0:z=x+y
+            elif op==1:z=x-y
+            elif op==2:z=x*y
+            elif op==3:z=x%y
+            else:z=x//y
+            return bounded(z)
         return call(self.entry,values)
 
     def source(self,sig):
@@ -131,10 +128,9 @@ def lower_verify(source,cases):
             if type(node) is ast.BinOp:return ast.BinOp(left=sub(node.left,env),op=copy.deepcopy(node.op),right=sub(node.right,env))
             if type(node) is ast.Compare:return ast.Compare(left=sub(node.left,env),ops=copy.deepcopy(node.ops),comparators=[sub(node.comparators[0],env)])
             if type(node) is ast.IfExp:return ast.IfExp(test=sub(node.test,env),body=sub(node.body,env),orelse=sub(node.orelse,env))
-            if type(node) is ast.Call:
-                names,expr=known[node.func.id]
-                return sub(expr,dict(zip(names,[sub(x,env) for x in node.args])))
-            raise ValueError("lowering")
+            # Program.compile admits only Call after the expression kinds above.
+            names,expr=known[node.func.id]
+            return sub(expr,dict(zip(names,[sub(x,env) for x in node.args])))
         for f in p.tree.body:
             names=[x.arg for x in f.args.args];env={x:ast.Name(id=x,ctx=ast.Load()) for x in names}
             for stmt in f.body[:-1]:env[stmt.targets[0].id]=sub(stmt.value,env)

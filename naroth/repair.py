@@ -88,8 +88,6 @@ def propose(source, examples, validation, *, constants=(0,1,2,3), attempts=60_00
                   budgets=dict(constants=list(constants),attempts=attempts,states=states,max_size=max_size,local_limit=local_limit))
     if before['status'] == 'pass':
         return dict(result, status='baseline_fits_search')
-    if before['status'] == 'unsupported':
-        raise ValueError('Unsupported baseline')
     candidate = None
     for alt in mutations(expr, params, constants):
         if result['local_attempts'] >= local_limit:
