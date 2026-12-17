@@ -41,7 +41,10 @@ class ActivityMonitorEvidenceTests(unittest.TestCase):
             folder = base / 'reports'
             folder.mkdir()
             os.mkfifo(folder / 'mailbox-receipt.json')
-            (folder / 'anubis.json').write_bytes(b'x' * (activity_monitor.MAX_BYTES + 1))
+            valid_report = json.dumps({'format': 'seth-report-bridge-v1', 'project': 'anubis'}).encode()
+            oversized = valid_report + b' ' * (activity_monitor.MAX_BYTES + 1 - len(valid_report))
+            self.assertEqual(len(oversized), activity_monitor.MAX_BYTES + 1)
+            (folder / 'anubis.json').write_bytes(oversized)
             (folder / 'scale.json').write_text('[]')
             raw = json.dumps({'format': 'seth-build-report-v1', 'project': 'scale-build',
                               'diagnostics': {'matched_lines': 7}, 'reported_exit_code': 3}).encode()
@@ -125,15 +128,21 @@ class CollaborationMailboxLocalTests(unittest.TestCase):
             self.assertEqual(raised.exception.code, 1)
             self.assertEqual(err.getvalue(), 'Mailbox poll failed; previous receipt retained.\n')
             self.assertEqual(existing.read_text(), 'previous receipt\n')
+            valid = base / 'valid-inbox.json'
+            valid.write_text(json.dumps({'format': 'seth-inbox-v1',
+                                         'requests': [{'id': 'ping-1', 'action': 'ping'}]}))
             not_dir = base / 'not-a-directory'
             not_dir.write_text('file')
             err = io.StringIO()
-            argv = ['collaboration_mailbox.py', '--destination', str(not_dir), '--inbox', str(bad)]
-            with patch.object(sys, 'argv', argv), contextlib.redirect_stderr(err):
-                with self.assertRaises(SystemExit) as raised:
-                    collaboration_mailbox.main()
+            argv = ['collaboration_mailbox.py', '--destination', str(not_dir), '--inbox', str(valid)]
+            with patch.object(collaboration_mailbox, 'respond', wraps=collaboration_mailbox.respond) as respond:
+                with patch.object(sys, 'argv', argv), contextlib.redirect_stderr(err):
+                    with self.assertRaises(SystemExit) as raised:
+                        collaboration_mailbox.main()
             self.assertEqual(raised.exception.code, 1)
             self.assertEqual(err.getvalue(), 'Mailbox poll failed; previous receipt retained.\n')
+            respond.assert_not_called()
+            self.assertEqual(not_dir.read_text(), 'file')
 
 
 class TopicRefreshTests(unittest.TestCase):
@@ -237,6 +246,16 @@ class LocalHelperGuardTests(unittest.TestCase):
             sparse.unlink()
             (state / 'small').write_bytes(b'12345')
             self.assertEqual(selfdev_supervisor97.usage(state), 5)
+            config = base / 'config.json'
+            original = dict(format=selfdev_supervisor97.FORMAT, enabled=True,
+                            repo=str(base / 'repo'), state=str(state), profile='laptop',
+                            session_seconds=180, daily_seconds=360, cycles=1)
+            config.write_text(json.dumps(original))
+            config.chmod(0o600)
+            self.assertTrue(selfdev_supervisor97.authorized(config, original, state))
+            (state / 'pause').touch()
+            self.assertFalse(selfdev_supervisor97.authorized(config, original, state))
+            (state / 'pause').unlink()
             self.assertFalse(selfdev_supervisor97.authorized(base / 'missing.json', {}, state))
 
     def test_native_adapter_busy_branch(self):
@@ -326,11 +345,16 @@ class LocalHelperGuardTests(unittest.TestCase):
         options = list(self_evolve97.mutations(source, probe))
         self.assertEqual([name for name, _ in options],
                          ['class-suffix:Error(?=:)', 'class-suffix:Error'])
-        for name, revised in options:
+        by_name = dict(options)
+        strict = by_name['class-suffix:Error(?=:)']
+        general = by_name['class-suffix:Error']
+        self.assertNotEqual(strict, general)
+        self.assertEqual(strict.count('(?:Exception|Error(?=:))'), 1)
+        self.assertEqual(general.count('(?:Exception|Error)'), 1)
+        for revised in (strict, general):
             self.assertNotEqual(revised, source)
             self.assertIn('(?:Exception|Error', revised)
             compile(revised, '<candidate>', 'exec')
-            self.assertTrue(name.startswith('class-suffix:'))
 
     def test_local_verification_unavailable_paths(self):
         self.assertEqual(local_verification66.page('/', b'<html'), {'status': 'unavailable'})
