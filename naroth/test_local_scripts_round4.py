@@ -43,21 +43,28 @@ def redirect_script_outputs(directory, names):
 
 
 class LocalScriptEntrypointTests(unittest.TestCase):
-    def test_dossier_demo18_on_disposable_copy(self):
+    def test_dossier_demo18_runs_real_script_and_redirects_output(self):
         with tempfile.TemporaryDirectory() as tmp:
             temp = Path(tmp)
-            for name in self_dossier.MODULES:
-                shutil.copyfile(ROOT / name, temp / name)
+            repo_output = ROOT / 'self-development-v18.json'
+            self.assertFalse(repo_output.exists())
             out = io.StringIO()
             with redirect_script_outputs(temp, {'self-development-v18.json'}), contextlib.redirect_stdout(out):
                 runpy.run_path(str(ROOT / 'dossier_demo18.py'), run_name='__main__')
             data = json.loads((temp / 'self-development-v18.json').read_text())
+            self.assertFalse(repo_output.exists())
             self.assertTrue(data['integrity_ok'])
             self.assertTrue(data['restored_revision_reused'])
             self.assertEqual(data['expanded']['modules'], len(self_dossier.MODULES))
             self.assertEqual(data['repeat_audit_status'], 'unchanged')
             self.assertEqual(data['comment_only_delta']['path'], 'hardware.py')
             self.assertEqual(data['added_function_delta']['path'], 'hardware.py')
+            self.assertEqual(data['comment_only_delta']['status'], 'same_module_ast')
+            self.assertTrue(all(f['status'] == 'unchanged_ast' for f in data['comment_only_delta']['functions']))
+            self.assertEqual(data['comment_only_delta']['imports_added'], [])
+            added = [f for f in data['added_function_delta']['functions'] if f['function'] == 'demo_added_function']
+            self.assertEqual(len(added), 1)
+            self.assertEqual(added[0]['status'], 'added')
             self.assertIsInstance(data['median_repeat_seconds'], float)
             self.assertGreater(data['atlas_audit_records'], 0)
             self.assertEqual(json.loads(out.getvalue())['integrity_ok'], True)
