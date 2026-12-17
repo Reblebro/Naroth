@@ -11,7 +11,7 @@ Naroth is an experimental local AI built from original neural weights, Waypoint 
 - [Naroth reserve benchmark](collaboration/naroth-benchmark-reserve.md): frozen independent-of-training evaluation for the next native research candidate.
 - [Native generalization workflow](.github/workflows/naroth-native98.yml): real weight updates, option-permutation consistency and coding replay. Results are only established by completed workflow evidence.
 
-The deterministic evolution engine is software, not evidence of native neural intelligence. The separately configured Ollama coding agent is optional and is not the native model. No external model is required for native training.
+The deterministic evolution engine is software, not evidence of native neural intelligence. No external model or network service is required for native training or for the local coding CLI.
 
 ## Repository and deployment
 
@@ -19,7 +19,7 @@ See [published releases](https://github.com/Reblebro/Naroth/releases). Current s
 
 - [Experimental development controller](naroth/self_evolve97.py)
 - [Bounded supervisor](naroth/selfdev_supervisor97.py)
-- [Legacy coding agent](naroth/seth_code91.py)
+- [Legacy tool loop](naroth/seth_code91.py)
 - [Brain regression](.github/workflows/seth-regression.yml)
 - [Full changelog](CHANGELOG.md)
 
@@ -40,11 +40,11 @@ Standalone regression tests are being organized under `naroth/tests/`. Run the r
 
 ## Local coding CLI
 
-`naroth/naroth_cli` is a local coding CLI for real Git repositories. It uses only Naroth code and the Python standard library; no pip package or third-party library is needed. Local Ollama is optional and external, never required and never bundled.
+`naroth/naroth_cli` is a local coding CLI for real Git repositories. It uses only Naroth code and the Python standard library; no pip package, third-party library, network call, or external model service is needed.
 
-It makes a working copy on a branch inside the target repository, applies an explicit edit plan or an optional local Ollama task, runs the repository's configured test command under the test rules, and records before/after patches and a report. It has an Omnivareth terminal theme with deep purple, crimson, and gold accents, an eclipse banner, and an `OMNIVARETH` wordmark. Plain fallback is automatic when color or animation is unavailable.
+It makes a working copy on a branch inside the target repository, applies an explicit edit plan or a narrow native deterministic plan made from a free-text task, runs the repository's configured test command under the test rules, and records before/after patches and a report. Free-text planning uses Naroth's stdlib-only `project_structure`, `code_gate69`, and `synthesis65` modules for small evidence-backed cases. If it cannot plan, it fails honestly with `planner_failed` and tells you to use `--task-file`. It has an Omnivareth terminal theme with deep purple, crimson, and gold accents, an eclipse banner, and an `OMNIVARETH` wordmark. Plain fallback is automatic when color or animation is unavailable.
 
-The five levels are `Simple`, `Smart`, `Super`, `Ultra`, `MAX`, in that order. Each level has real edit, model round, planner retry, and test timeout budgets plus distinct effects. `MAX` is always written in capitals and gives the largest budgets and full animated effects on a color TTY.
+The five levels are `Simple`, `Smart`, `Super`, `Ultra`, `MAX`, in that order. Each level has real edit, planner step, planner fallback, and test timeout budgets plus distinct effects. `MAX` is always written in capitals and gives the largest budgets and full animated effects on a color TTY.
 
 Default mode stays limited and keeps edits inside the working copy. Optional `--full-access` permits edits and direct host test commands outside the target repository with a plain warning. `--root` runs tests as root through a normal sudo prompt and requires `--full-access`. Optional `--apply-patch` applies the repository patch to the original checkout after tests pass. No commit, push, API key, or cloud service is used. See [laptop setup and usage](collaboration/laptop-coding-cli.md).
 

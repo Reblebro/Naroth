@@ -1,24 +1,26 @@
 # Naroth local coding CLI for Pop!_OS
 
-This document explains how to run Naroth as a local coding assistant on a Linux laptop. It needs no API key and no cloud service. The first version is a terminal command. It has no GUI.
+This document explains how to run Naroth as a local coding assistant on a Linux laptop. It needs no API key, no cloud service, and no network service. The first version is a terminal command. It has no GUI.
 
-The CLI keeps the owner's checkout separate from the edit by default. It makes a working copy inside the target repository, on a new branch. It writes patches, runs the repository's configured test command under the rules below, records before and after diffs, and reports pass or fail. It never commits or pushes. Full access, root tests, and applying a patch to the original checkout each need a separate explicit flag.
+The CLI keeps the owner's checkout separate from the edit by default. It makes a working copy inside the target repository on a new branch. It writes patches, runs the repository's configured test command under the rules below, records before and after diffs, and reports pass or fail. It never commits or pushes. Full access, root tests, and applying a patch to the original checkout each need a separate explicit flag.
 
-The shipped CLI uses only Naroth's own code and the Python standard library. It uses no pip packages and no third-party libraries. Local Ollama is an optional external tool only. It is never required and never bundled. Docker is optional and is used only when available and selected by the rules below.
+The shipped CLI uses only Naroth's own code and the Python standard library. It uses no pip packages and no third-party libraries. Free-text planning uses Naroth's small deterministic native planner. It needs no external model service and makes no network calls. Docker is optional and is used only when available and selected by the rules below.
 
-## What already existed
+## What already existed and what changed
 
-The repository already has useful parts, but none of them did this full job for a real project.
+The repository already had useful pieces, but none of them did this full job for a real project.
 
-- `naroth/seth_code91.py` is a real coding loop. It can list, search, read, replace, create, show a diff, run owner-approved tests, and finish. It uses a separate local Ollama model. It works in a scratch clone of committed HEAD, not in the owner's current working tree. It does not apply a patch or run a repository test command by itself. Its test runner needs Bubblewrap.
-- `naroth/native_chat_adapter.py` and `naroth/synthesis65.py` make small function suggestions from a strict grammar. They do not edit a repository or run tests. They are not general coding agents.
+- `naroth/seth_code91.py` is an older coding loop with a separately configured service connector. The shipped CLI does not import or use it. Its local path, Git, and text helpers were copied into `naroth/naroth_cli/repo.py` as Naroth-owned standard-library code.
+- `naroth/synthesis65.py` turns strict list-operation wording into bounded small Python functions. The native planner uses it for supported list-function tasks.
+- `naroth/project_structure.py` builds a static syntax inventory of selected Python files without executing them. The native planner uses it to find top-level function definitions.
+- `naroth/code_gate69.py` is a bounded AST interpreter and verifier for pure return expressions. The native planner uses it to check candidate expressions against gathered examples without executing repository code.
 - `naroth/acorn.py`, `naroth/topics.py`, and `naroth/waypoints.py` record static Python declarations and persistent knowledge. They do not edit files or run code.
-- `naroth/project_triage70.py`, `naroth/project_patch71.py`, `naroth/development.py`, `naroth/repair.py`, and `naroth/code_gate69.py` do static checks and bounded repair proposals. They do not make live edits or run project tests.
-- `naroth/self_develop96.py`, `naroth/self_evolve97.py`, and `naroth/selfdev_supervisor97.py` run bounded experiments on fixed Naroth diagnostic files with Docker. They are not a general coding assistant for other repositories. Ollama is optional there.
+- `naroth/project_triage70.py`, `naroth/project_patch71.py`, `naroth/development.py`, `naroth/repair.py` do static checks and bounded repair proposals. They do not make live edits or run project tests.
+- `naroth/self_develop96.py`, `naroth/self_evolve97.py`, and `naroth/selfdev_supervisor97.py` run bounded experiments on fixed Naroth diagnostic files with Docker. They are not a general coding assistant for other repositories and are not used by this CLI.
 - The development queue and worker in `ios-companion/monitor.py` and `ios-companion/server.py` are durable and bounded. The worker only does read-only observations and records inert review intent. It does not edit code or run commands.
-- The neural and language modules (`neural76.py`, `neural77.py`, `language87.py`, `language89.py`, `language_runtime88.py`, `native_reason81.py`, `code_reading.py`) are narrow specialists. Most need PyTorch. They do not plan repository edits.
+- The neural and language modules (`neural76.py`, `neural77.py`, `language87.py`, `language89.py`, `language_runtime88.py`, `native_reason81.py`, `code_reading.py`) are narrow specialists. Most need PyTorch. The shipped CLI does not import them and does not use PyTorch.
 
-The missing part was one local command that opens a real repository, makes an isolated edit, runs the configured test command with clear consent, saves before and after diffs, and reports an honest result. The new `naroth_cli` package adds that part. It reuses `seth_code91` helpers for safe paths, Git snapshots, text reads and writes, and the optional loopback Ollama connector. Existing guards are unchanged in default mode.
+The missing part was one local command that opens a real repository, makes an isolated edit, runs the configured test command with clear consent, saves before and after diffs, and reports an honest result. The `naroth_cli` package adds that part. It uses Naroth-owned standard-library helpers for safe paths, Git snapshots, text reads and writes, and local test execution. Default-mode guards are unchanged. The CLI does not import `seth_code91` and contains no external model or network client.
 
 ## Install on Pop!_OS
 
@@ -29,7 +31,7 @@ python3 --version
 git --version
 ```
 
-You do not need `apt`, `pip`, PyTorch, NumPy, or any third-party package. You do not need an API key or a cloud service. The terminal theme uses ANSI escape codes and the Python standard library only.
+You do not need `apt`, `pip`, PyTorch, NumPy, or any third-party package. You do not need an API key, cloud service, or network service. The terminal theme uses ANSI escape codes and the Python standard library only.
 
 Use the Naroth checkout directly:
 
@@ -64,7 +66,7 @@ python3 -B -m naroth_cli --help
 Optional extras:
 
 - **Docker:** Install it separately if you want container test runs in default mode. Preload the image you want, for example `docker pull python:3.12-slim`. The CLI never pulls an image. It only uses an image that already exists on the laptop. Set `"docker_image"` in `.naroth.json` if your project needs another image.
-- **Free-text tasks:** Install and start a local Ollama server yourself if you want `--task "..."` mode. This feature does not install Ollama or download a model. It only connects to `http://127.0.0.1:11434`. There is no cloud endpoint and no API key. The model is an external local model, not native Naroth. Ollama is never bundled and never required for explicit edit plans.
+- **Free-text tasks:** No extra install is needed. `--task "..."` uses Naroth's native deterministic planner inside the CLI. It has a narrow supported set; for anything else use `--task-file` with an explicit edit plan.
 - **Root tests:** `--root` uses the normal `sudo` command from your system. Naroth never stores a password and never captures one. It only runs `sudo -v` to let sudo prompt on your terminal, then runs the configured test command with `sudo --`.
 
 ## Start on a sample repository
@@ -102,7 +104,7 @@ git add .
 git -c user.name="Sample Owner" -c user.email="owner@example.invalid" commit -m "sample repo"
 ```
 
-Run Naroth on the sample. The default level is `Smart`. `--allow-tests` is required here when Docker is not available. Without it, tests are skipped and the exit code is 3.
+Run Naroth on the sample with an explicit plan. The default level is `Smart`. `--allow-tests` is required here when Docker is not available. Without it, tests are skipped and the exit code is 3.
 
 ```bash
 naroth run --repo "$HOME/naroth-sample" \
@@ -111,9 +113,18 @@ naroth run --repo "$HOME/naroth-sample" \
   --level Smart
 ```
 
+You can also try the narrow native free-text planner on the same sample:
+
+```bash
+naroth run --repo "$HOME/naroth-sample" \
+  --task "Fix add() so 2 + 3 = 5." \
+  --allow-tests \
+  --level Smart
+```
+
 If `naroth` is not on `PATH`, use `/path/to/Naroth/bin/naroth` in place of `naroth`.
 
-You should see the Omnivareth wordmark and status lines, a warning that the test command will run without a sandbox, a unified diff that changes `a - b` to `a + b`, `level: Smart`, `baseline=failed after=passed`, and `result: PASSED`. The exit code is 0.
+You should see the Omnivareth wordmark and status lines, a warning that the test command will run without a sandbox, a unified diff that changes `a - b` to `a + b`, `level: Smart`, `baseline=failed after=passed`, and `result: PASSED`. The exit code is 0. The planner line shows `explicit-edit-plan` for a task file and `native-naroth-planner (deterministic, no external service)` for free text.
 
 After the run:
 
@@ -121,7 +132,7 @@ After the run:
 - No new commit exists in the sample repository.
 - A new working copy and patches are under `$HOME/naroth-sample/.git/naroth-runs/<run-id>/`.
 - `changes.patch` is the real patch. It passes `git apply --check` against the sample checkout.
-- `report.json` records the level, budgets, before and after diffs, test results, and paths.
+- `report.json` records the level, budgets, planner details, before and after diffs, test results, and paths.
 
 Run the built-in smoke check at any time. It creates a temporary toy repository and runs the real CLI as a subprocess:
 
@@ -140,16 +151,15 @@ naroth self-test [--keep]
 Options for `run`:
 
 - `--repo PATH` is the target Git checkout. You can pass a subdirectory; the top-level Git root is used.
-- `--task-file PLAN.json` reads an explicit edit plan. This mode uses no model and no network.
-- `--task TEXT` asks an optional local Ollama model to work on a free-text task. The default model is `qwen3.5:9b-codex-32k`. If Ollama is not running or the model is missing, the CLI stops with status `planner_failed` and no fake patch.
+- `--task-file PLAN.json` reads an explicit edit plan. This mode uses no planner and no network.
+- `--task TEXT` uses Naroth's native deterministic planner on a free-text task. It reads the repository locally with Naroth's static and symbolic modules and makes a real edit plan for narrow supported cases. It makes no network call and uses no external service. If the task is outside its supported set, the CLI stops with status `planner_failed`, makes no edit, and tells you to use `--task-file` for an explicit edit plan.
 - `--level LEVEL` sets one of `Simple`, `Smart`, `Super`, `Ultra`, `MAX`. The names are case-sensitive. `MAX` is always all capitals. The default is `Smart`. See the Levels section.
 - `--allow-tests` explicitly allows the configured test command to run directly on the host if Docker is not usable. If Docker is usable in default mode, tests still run in Docker.
-- `--full-access` opts in to full host access. It allows edits outside the target repo and runs configured tests directly on the host. It prints a plain warning. See the Full access section.
+- `--full-access` opts in to full host access. It allows edits outside the target repo in explicit plans and runs configured tests directly on the host. It prints a plain warning. See the Full access section.
 - `--root` runs configured tests as root via a normal `sudo` prompt. It requires `--full-access`. Naroth never stores a password and never escalates by itself.
 - `--apply-patch` applies `changes.patch` to the original checkout after tests pass. It still makes no commit and no push. It must be given explicitly. See the Apply section.
 - `--test-timeout SECONDS` sets the test timeout. The default and cap depend on the level. `MAX` allows up to 900 seconds.
-- `--rounds N` overrides the free-text model round budget for this run. It must be within the level round cap. `MAX` allows up to 80.
-- `--model NAME` sets the local Ollama model for `--task`.
+- `--rounds N` overrides the native planner step budget for free-text `--task` for this run. It must be within the level step cap. `MAX` allows up to 80.
 - `--plain` forces plain output with no ANSI color and no animation.
 - `--color` forces ANSI color output. Animation still needs a real color TTY and level `MAX`.
 - `--json` prints only the JSON report on stdout. It never prints the banner or animation to stdout. Warnings still go to stderr.
@@ -157,7 +167,7 @@ Options for `run`:
 Exit codes:
 
 - `0`: patch made, after-edit tests passed. If `--apply-patch` was given and there is a repository patch, the patch was applied.
-- `1`: failure. This includes a rejected plan, no patch, a planner or model error, a failed or timed-out test, a runner error, root authentication failure, or a patch apply error.
+- `1`: failure. This includes a rejected plan, no patch, a planner failure, a failed or timed-out test, a runner error, root authentication failure, or a patch apply error.
 - `3`: patch made, but tests were not run because Docker was not usable and neither `--allow-tests` nor `--full-access` was given. This is not a pass.
 - `2`: command-line usage error from the argument parser, such as a bad level name or `--root` without `--full-access`.
 
@@ -165,7 +175,7 @@ Exit codes:
 
 There are five levels in this exact order and spelling: `Simple`, `Smart`, `Super`, `Ultra`, `MAX`. `MAX` always uses all capitals in code, help, docs, and terminal output. The default level is `Smart`.
 
-| Level | Plan edit budget | Free-text model rounds | Planner retries | Test timeout default / cap | Omnivareth effects |
+| Level | Plan edit budget | Planner step budget | Planner fallback budget | Test timeout default / cap | Omnivareth effects |
 | --- | ---: | ---: | ---: | ---: | --- |
 | Simple | 4 | 4 | 0 | 30 / 60 s | quiet: wordmark and plain status lines, no animation |
 | Smart | 8 | 8 | 1 | 120 / 180 s | quiet: compact eclipse and wordmark, no animation |
@@ -175,14 +185,14 @@ There are five levels in this exact order and spelling: `Simple`, `Smart`, `Supe
 
 How the budgets work, and where they do not apply:
 
-- **Edit budget** applies to every run. It is the number of edits allowed in an explicit plan. A plan with more edits is rejected before any edit. `Simple` allows 4 edits. `Smart` allows 8. `Super` allows 16. `Ultra` allows 24. `MAX` allows 32, the global limit in `config.MAX_EDITS`.
+- **Edit budget** applies to every run. It is the number of edits allowed in an explicit plan. The native free-text planner returns one edit in its current supported cases. A plan with more edits is rejected before any edit. `Simple` allows 4 edits. `Smart` allows 8. `Super` allows 16. `Ultra` allows 24. `MAX` allows 32, the global limit in `config.MAX_EDITS`.
 - **Test timeout** applies to every test run when tests run. If `--test-timeout` is omitted, the level default is used. If it is above the level cap, the CLI refuses the run before edits. `Ultra` has a real cap of 600 seconds, one step below `MAX` at 900 seconds.
-- **Model rounds** apply only to free-text `--task` mode. Explicit plan mode uses no model, so this budget cannot change plan mode. `MAX` uses 80, the global cap in `seth_code91.MAX_ROUNDS`.
-- **Planner retries** apply only to free-text `--task` mode. A retry happens only for a model error with no file changes, up to the level budget. The reused `seth_code91.run_agent` also has its own fixed internal model-error retry guard of 3 tries per call. That fixed guard is not controlled by the level.
-- **Project tests are never retried automatically** at any level. A failed test stops the task. Only the model planner retry count scales with the level.
+- **Planner step budget** applies only to free-text `--task` mode. It caps how many candidate return expressions the native planner may check in one run. Explicit plan mode uses no planner, so this budget cannot change plan mode. `MAX` uses 80, the global cap.
+- **Planner fallback budget** applies only to free-text `--task` mode. At `Simple` the value is 0, so only the primary evidence-backed pass and the symbolic list pass run. At `Smart` and above the value is at least 1, which unlocks one deterministic fallback pass for clear two-argument operator wording. Values above 1 do not add more fallback passes yet. There is no external model retry logic.
+- **Project tests are never retried automatically** at any level. A failed test stops the task. Only the native planner fallback pass depends on the fallback budget.
 - **Effects** change presentation only. They do not change correctness, tests, or permissions.
-- In explicit plan mode, the level changes the edit budget, test timeout cap and default, and terminal effects. It does not change model rounds, planner retries, or test retry behavior. This is stated in every report under `level_budgets.applies` and `level_budgets.note`.
-- `MAX` gives everything Naroth has in this CLI: the largest edit budget, largest model round budget, largest planner retry budget, largest test timeout cap, and full animated effects on a color TTY. `Ultra` is one step below `MAX` and keeps real resource caps below it. Full access, root tests, and `--apply-patch` are explicit launch flags. They are available at every level and are not hidden by the level choice.
+- In explicit plan mode, the level changes the edit budget, test timeout cap and default, and terminal effects. It does not change planner step or fallback budgets or test retry behavior. This is stated in every report under `level_budgets.applies` and `level_budgets.note`.
+- `MAX` gives the largest configured edit budget, planner step budget, planner fallback budget, test timeout cap, and full animated effects on a color TTY. `Ultra` is one step below `MAX` and keeps real resource caps below it. Full access, root tests, and `--apply-patch` are explicit launch flags. They are available at every level and are not hidden by the level choice.
 
 ## Omnivareth terminal theme
 
@@ -227,14 +237,14 @@ Rules for running tests in default mode (no `--full-access`):
 5. If Docker is usable, a Docker warning is printed before the run. The warning names the command and image ID. It says that Docker reduces risk but does not prove the code is safe.
 6. A baseline failing assertion does not stop the task. It is recorded, and the edit goes ahead. A baseline timeout or runner error stops before edits. A failed, timed-out, or errored test after the edit stops the task with a failing status. The CLI does not retry or auto-fix.
 
-The warning is honest about what runs. Direct test execution is not sandboxed. Docker is a reduced-risk container, not a security proof against hostile code, test spoofing, or kernel and container escape. Do not run hostile repository code just because this CLI adds limits. The existing Naroth test guards were not changed or weakened. Default mode still keeps edits inside the working copy and the original checkout untouched.
+The warning is honest about what runs. Direct test execution is not sandboxed. Docker is a reduced-risk container, not a security proof against hostile code, test spoofing, or kernel and container escape. Do not run hostile repository code just because this CLI adds limits. Default mode still keeps edits inside the working copy and the original checkout untouched.
 
 ## Full access, root, and applying patches
 
 Default mode stays limited. Without `--full-access`:
 
-- A plan edit outside the working copy is rejected. Paths like `../file` or `/abs/file` fail with `task_rejected`.
-- Free-text model tools use the original `seth_code91.Workspace` path guard. They stay inside the working copy and refuse outside paths.
+- A plan edit or native free-text edit outside the working copy is rejected. Paths like `../file` or `/abs/file` fail.
+- Free-text native planner reads tracked files inside the working copy only. It has no arbitrary file tool and no shell tool.
 - Tests use Docker when usable. Otherwise tests need `--allow-tests` and run directly with a warning. `--root` is refused.
 - The original checkout is never edited. No patch is applied without `--apply-patch`.
 - No commit or push is made at any time.
@@ -243,17 +253,17 @@ Default mode stays limited. Without `--full-access`:
 
 `--full-access` is an explicit opt-in at launch. It prints a plain warning on stderr and records `full_access.enabled: true` in the report. It does these things:
 
-- **Edits outside the target repo:** In plan mode, an edit path can be absolute or use `..` to point outside the target repository. The outside file must be an existing regular UTF-8 text file of at most 256 KiB, and the old text must occur exactly once. The edit is written directly to the real outside file. Outside edits are recorded in `outside.patch` and in the report under `full_access.outside_edits`. They are not part of the Git repository patch. An absolute path that points into the target repo is mapped to the matching working-copy path, so the original checkout stays untouched unless `--apply-patch` is used.
-- **Model edits outside the target repo:** Free-text model mode uses a full-access workspace. Normal relative paths stay in the working copy. Absolute paths and paths with `..` can read, replace, or create files outside the target repo. Paths that resolve into the original target checkout are redirected to the matching working-copy path. List and search tools stay repo-scoped. Outside creates and edits are written directly to the host files and recorded in `outside.patch`.
+- **Edits outside the target repo:** In explicit plan mode, an edit path can be absolute or use `..` to point outside the target repository. The outside file must be an existing regular UTF-8 text file of at most 256 KiB, and the old text must occur exactly once. The edit is written directly to the real outside file. Outside edits are recorded in `outside.patch` and in the report under `full_access.outside_edits`. They are not part of the Git repository patch. An absolute path that points into the target repo is mapped to the matching working-copy path, so the original checkout stays untouched unless `--apply-patch` is used.
+- **Free-text planner scope:** The native free-text planner only plans edits to tracked Python files inside the working copy, even when `--full-access` is enabled. Use an explicit `--task-file` plan with `--full-access` for edits outside the target repository.
 - **Commands outside the target repo:** Configured tests and commands run directly on the host, not in Docker. They keep the test copy as the starting directory, but they are not sandboxed and can read or write other host paths with your permissions. Docker isolation is bypassed even when Docker is installed. The flag itself is the explicit test authorization, so `--allow-tests` is not needed with `--full-access`.
 - **Root capability:** If you launch the whole CLI with `sudo` (effective user ID 0) and pass `--full-access`, the configured tests run as root without another prompt. The warning says `AS ROOT`. Alternatively, pass `--root` with `--full-access`. If the CLI is not already root, Naroth finds `sudo`, runs `sudo -v` with your normal terminal so sudo can prompt, then runs the configured test command as `sudo -- <command>`. Naroth never reads or stores a password, never uses `sudo -S`, and never escalates without `--root` or an already-root launch. If sudo authentication fails or is cancelled, the run stops with `baseline_test_error` before any edit is applied. Root runs may reset environment variables through sudo, and created files or run artifacts may be owned by root.
 
 Full-access risks, stated plainly:
 
-- Full access bypasses the target repository boundary and the Docker sandbox. A task or test command can change or delete files anywhere your user or root can reach.
+- Full access bypasses the target repository boundary and the Docker sandbox. A plan or test command can change or delete files anywhere your user or root can reach.
 - Outside file edits are written directly. Naroth saves a unified diff in `outside.patch`, but it does not automatically roll those files back if tests fail.
 - A test command runs repository code. Only use `--full-access` on repositories and commands you choose to trust.
-- The model still has no arbitrary shell tool. Full access applies to its file tools and to the configured test command. It does not give the model a new shell command tool.
+- The native planner has no arbitrary shell tool. Full access applies to explicit plan edits and to the configured test command.
 - The warning is plain text so it stays readable in every terminal and in logs.
 
 ### `--root`
@@ -298,7 +308,7 @@ Each run gets a private directory inside the target repository:
 
   The CLI never commits or pushes. Runs stay on disk until you remove them. `--apply-patch` is the only way the CLI applies the repository patch to the original checkout.
 
-Protected paths stay blocked by the existing `seth_code91` path checks in default mode. This includes `.git`, `.env`, SSH and cloud credentials, private keys, and symlink paths. `.naroth.json` is the test configuration and cannot be edited by a task in the repository. The CLI checks that the working copy `.naroth.json` did not change before it runs tests. In full-access mode, outside paths are limited to existing regular UTF-8 text files for plan edits, and outside creates are allowed for model tools. The original target `.naroth.json` stays protected because an absolute path into the original repo is mapped to the working copy.
+Protected paths stay blocked by the Naroth-owned path checks in `naroth_cli/repo.py`. This includes `.git`, `.env`, SSH and cloud credentials, private keys, and symlink paths. `.naroth.json` is the test configuration and cannot be edited by a task in the repository. The CLI checks that the working copy `.naroth.json` did not change before it runs tests. In full-access mode, outside paths are limited to existing regular UTF-8 text files for explicit plan edits, and the original target `.naroth.json` stays protected because an absolute path into the original repo is mapped to the working copy.
 
 ## Task formats
 
@@ -324,48 +334,53 @@ Rules:
 - Each `old` text must occur exactly once in that file at the time of the edit.
 - All edits are checked against the evolving text before any file is written. A rejected plan makes no edit.
 - A plan that changes nothing returns `no_patch`.
-- Plan mode cannot create or delete files. Free-text model mode can create files through the existing `seth_code91` tool protocol, including outside files with `--full-access`.
+- Plan mode cannot create or delete files. It cannot edit untracked files inside the repo.
 - With `--full-access`, outside files are edited directly. Inside edits still go to the working copy, and the original checkout stays untouched unless `--apply-patch` is given.
 
 This is deterministic. It is useful for small, known edits and for smoke tests. It does not understand arbitrary natural language.
 
 ### Free-text task (`--task`)
 
-This mode reuses the existing `seth_code91` tool loop and its loopback Ollama connector. The model can list, search, read, replace, create, show a diff, and finish. It cannot run shell commands or tests during generation. After it finishes, the CLI records the real diff and runs the configured tests according to the rules above.
+`--task` uses Naroth's own native deterministic planner. It reads tracked Python files with `project_structure`, checks candidate return expressions with `code_gate69`, and can use `synthesis65` for supported list wording. It does not call any network or external service, does not use PyTorch, and does not execute repository code while planning. After it makes a plan, the CLI applies the edit in the working copy and runs the configured tests under the rules above.
 
-Limits:
+What the native planner can do now:
 
-- The model runs on `127.0.0.1:11434`. No cloud endpoint and no API key are used. Ollama is optional and external. It is never required for explicit plans and never bundled.
-- The model is an external local model, not native Naroth. The report sets `native_naroth_coding_model: false`.
-- If Ollama is not running, the model is missing, the model errors, or it does not finish, the CLI returns `planner_failed` or `no_patch`. It never invents a model reply or patch.
-- The model gets the level's round budget and planner retry budget. The reused `seth_code91` internal retry guard stays fixed.
-- The model does not see test output in this version. It patches once; the CLI tests once and stops on failure. There is no automatic repair loop.
-- Live free-text inference was not available in the test environment. The code path reuses tested `seth_code91` helpers, but real Ollama coding quality on the laptop is unverified.
+- **Example-backed single-return repair:** Match an explicitly named top-level Python function (for example `add(...)`, `fix add`, or `the add function`) and gather numeric examples from the task (for example `2 + 3 = 5`) and literal assertions in tracked tests (for example `assertEqual(add(2, 3), 5)`). It tries a bounded set of safe expression changes and accepts one only when `code_gate69` verifies it against every gathered example. It then proposes the minimal text edit from the real file contents.
+- **Symbolic list wording:** Match a one-argument function to wording accepted by `synthesis65` (for example `sum of even integers in values`). It replaces the function with the verified symbolic program produced by `synthesis65`.
+- **Clear operator wording fallback:** At level `Smart` or higher, if no examples match, it can handle a simple two-argument single-return function when the task uses one clear operator word (`sum`/`add` -> `+`, `subtract` -> `-`, `multiply` -> `*`, `divide` -> `//`, `remainder` -> `%`). It checks the candidate with `code_gate69` before proposing the edit.
+
+What the native planner cannot do yet:
+
+- It is not a general coding agent. It does not claim to understand arbitrary requests or plans outside the narrow cases above.
+- It does not handle classes or methods, multi-statement function bodies, decorators, default arguments, `*args`/`**kwargs`, non-Python files, file creation or deletion, or edits outside the working copy.
+- It reads at most 80 tracked Python files, gathers at most 24 examples, and checks only a bounded number of candidate expressions controlled by `--rounds` and the level step budget.
+- It does not call a neural model or use the PyTorch-dependent `code_reading.py`. The shipped path stays Naroth-owned standard-library code.
+- If it cannot make an evidence-backed plan, it stops honestly with status `planner_failed`, no changed files, and an error that tells you to use `--task-file` explicit plans.
+- It does not see test output and there is no automatic repair loop after a failed test. A failed test stops the task.
 
 ## What Naroth can do now
 
-- Run a local CLI on Linux with no `apt`, `pip`, PyTorch, API key, cloud service, or third-party package. It uses only Naroth code and the Python standard library.
+- Run a local CLI on Linux with no `apt`, `pip`, PyTorch, API key, cloud service, external model service, or third-party package. It uses only Naroth code and the Python standard library.
 - Run `naroth self-test` to prove the loop on a temporary toy repository.
 - Make a real isolated working copy and branch inside a target Git repository by default.
-- Apply a validated explicit edit plan, or use an optional local Ollama model for a free-text task.
+- Apply a validated explicit edit plan, or use the narrow native deterministic planner for supported free-text tasks with no network calls.
 - Choose one of five levels in this order: `Simple`, `Smart`, `Super`, `Ultra`, `MAX`. Each level has real budgets and distinct Omnivareth effects.
 - Show the current level, clean status lines, eclipse banner, and `OMNIVARETH` wordmark. Fall back to plain text when color or animation is unavailable.
 - Record before, task, and after patches, plus a JSON report.
 - Run the repository's configured test command with an explicit `--allow-tests` flag or in Docker when a local image is usable in default mode.
 - Print a clear warning about what test command runs and whether it is sandboxed.
-- Opt in to `--full-access` for edits and configured commands outside the target repo, and opt in to `--root` for tests as root via a normal sudo prompt. Launching the CLI with `sudo` and `--full-access` runs tests as root directly.
+- Opt in to `--full-access` for explicit plan edits and configured commands outside the target repo, and opt in to `--root` for tests as root via a normal sudo prompt. Launching the CLI with `sudo` and `--full-access` runs tests as root directly.
 - Apply `changes.patch` to the original checkout only with explicit `--apply-patch`, only after tests pass. Still no auto-commit and no auto-push.
 - Report pass, test failure, skipped tests, no patch, rejected task, planner failure, root auth failure, or apply failure honestly.
 
 ## What Naroth cannot do yet
 
-- Naroth's own neural and language modules cannot plan general repository edits. They are narrow specialists. Without optional local Ollama, only explicit edit plans work.
+- The native free-text planner cannot plan general repository edits. It handles only the narrow evidence-backed cases listed above. For other tasks, write an explicit `--task-file` plan.
 - There is no GUI.
-- Plan mode cannot create or delete files, edit untracked files inside the repo, edit binary or oversized files, or follow symlinks. Outside plan edits are limited to existing regular text files.
-- The model has no arbitrary shell command tool. Full access gives it outside file tools and runs the configured test command directly, not arbitrary model-chosen shell commands.
+- Plan mode and the native free-text planner cannot create or delete files, edit untracked files inside the repo, edit binary or oversized files, or follow symlinks. Native free-text edits are limited to tracked Python source in the working copy. Outside plan edits require `--full-access` and an existing regular text file.
+- There is no arbitrary shell command tool. Full access applies to explicit plan edits and the configured test command.
 - There is no automatic repair loop after a failed test. Project tests are never retried automatically.
-- Model rounds and planner retries do not change explicit plan mode. The fixed internal retry guard in `seth_code91` is not level-scaled.
-- Free-text model mode is not verified with live Ollama in this environment.
+- Planner step and fallback budgets do not change explicit plan mode. Fallback values above 1 do not add more fallback passes yet.
 - Root sudo prompt behavior and real TTY animation were not verified in the build container. They need a terminal on the laptop.
 - Docker mode needs a locally preloaded image with your project's tools. Tests that need to write inside the repository may fail because the test copy is read-only. Full access bypasses Docker.
 - Linked Git worktrees (a `.git` file instead of a directory) are refused.
@@ -374,7 +389,7 @@ Limits:
 
 ## Checks
 
-Run the new tests and the self-test from the Naroth checkout:
+Run the CLI tests and the self-test from the Naroth checkout:
 
 ```bash
 cd /path/to/Naroth
@@ -392,4 +407,4 @@ python3 -B -m unittest -v test_seth_code91 test_acorn test_selfdev_supervisor97 
   test_chat65 test_language_runtime88 test_topics
 ```
 
-The real Docker runner path, live local Ollama inference, real sudo prompts, and real TTY animation were not run in the build container because Docker and Ollama were not available, and the container is not the owner's terminal. Their command construction, gating, and failure handling are covered by unit tests. The owner should verify Docker, Ollama, sudo, and animated output on the laptop.
+The real Docker runner path, real sudo prompts, and real TTY animation were not run in the build container because Docker was not available and the container is not the owner's terminal. Their command construction, gating, and failure handling are covered by unit tests. The native free-text planner was tested on real local toy repositories through the real CLI, but broad repository tasks remain unsupported and untested. The owner should verify Docker, sudo, animated output, and their own real repositories on the laptop.
