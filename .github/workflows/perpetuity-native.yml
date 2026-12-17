@@ -1,0 +1,69 @@
+name: Perpetuity native runtime acceptance
+on:
+  push:
+    branches: [review/perpetuity-native]
+    paths:
+      - 'perpetuity/**'
+      - .github/workflows/perpetuity-native.yml
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: perpetuity-native
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -B perpetuity/build.py --source perpetuity --native-source . --sequence 103 --commit "$GITHUB_SHA" --tree "$(git rev-parse HEAD^{tree})" --out "$RUNNER_TEMP/bundle"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: perpetuity-native-unsigned
+          path: ${{ runner.temp }}/bundle/
+  native:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name perpetuity-native-unsigned --dir "$RUNNER_TEMP/bundle"
+          git show 79fe30724f35ccdcbec5b4c44c6340eb4318c199:research/multiplicity-99/parent/candidate.pt > "$RUNNER_TEMP/v98.pt"
+          echo "814bc35a930cf583de601eff0efaf2fa3bd6269e8aad75352eb926f5e0e40707  $RUNNER_TEMP/v98.pt" | sha256sum -c
+          python3 - <<'PY'
+          import json,os,subprocess
+          from pathlib import Path
+          a=json.loads((Path(os.environ["RUNNER_TEMP"])/"bundle/manifest.json").read_text())
+          assert a["commit"]==os.environ["GITHUB_SHA"] and a["tree"]==subprocess.check_output(["git","rev-parse","HEAD^{tree}"],text=True).strip()
+          PY
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - run: python3 -B perpetuity/native_acceptance.py --model "$RUNNER_TEMP/v98.pt" --source . --artifact "$RUNNER_TEMP/bundle" --out "$RUNNER_TEMP/evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: perpetuity-native-evidence
+          path: ${{ runner.temp }}/evidence/
+  transaction:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest discover -s perpetuity -p 'test_*.py' -v
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest -v test_release_updater test_selfdev_supervisor97 test_selfdev_rollback96 test_collaboration_mailbox test_hardware_refactor

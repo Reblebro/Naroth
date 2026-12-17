@@ -1,0 +1,39 @@
+name: Perpetuity exact artifact and native compatibility review
+on:
+  push:
+    branches: [review/perpetuity-artifact]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  exact:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Recover exact producer artifact and archived model
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/artifacts/15468160053 --jq .digest)" = sha256:3d1654d1add0d86e0f80dd199a1aadc87067e69cfd2a7dd8b99e374de9af3a86
+          gh run download 46609757622 --repo "$GITHUB_REPOSITORY" --name perpetuity-unsigned-candidate --dir "$RUNNER_TEMP/candidate"
+          echo "c7c55d5512588afdec89abae10553e613fa0b4caa2266a4fa5b0bbc1ed18238b  $RUNNER_TEMP/candidate/manifest.json" | sha256sum -c
+          echo "8b9ed762b04a4c8f9359f53b866e503c4b85c6f4f3fc3761229b54c6898e9d99  $RUNNER_TEMP/candidate/bundle.zip" | sha256sum -c
+          git show 79fe30724f35ccdcbec5b4c44c6340eb4318c199:research/multiplicity-99/parent/candidate.pt > "$RUNNER_TEMP/v98.pt"
+          echo "814bc35a930cf583de601eff0efaf2fa3bd6269e8aad75352eb926f5e0e40707  $RUNNER_TEMP/v98.pt" | sha256sum -c
+          python3 - <<'PY'
+          import json,os,subprocess
+          from pathlib import Path
+          m=json.loads((Path(os.environ["RUNNER_TEMP"])/"candidate/manifest.json").read_text())
+          assert m["commit"]=="31dcf63e547badbb6468c34e5cbc91d2b33d9bad"
+          assert m["tree"]==subprocess.check_output(["git","rev-parse",m["commit"]+"^{tree}"],text=True).strip()
+          PY
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - run: python3 -B perpetuity/exact_acceptance.py --artifact "$RUNNER_TEMP/candidate" --model "$RUNNER_TEMP/v98.pt" --native-source "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/acceptance"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: perpetuity-exact-acceptance
+          path: ${{ runner.temp }}/acceptance/

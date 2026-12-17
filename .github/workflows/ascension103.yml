@@ -1,0 +1,111 @@
+name: Ascension GitHub delivery acceptance
+on:
+  push:
+    branches: [review/ascension-103, review/ascension-integrated, review/ascension-candidate]
+    paths: ['perpetuity/**','.github/workflows/ascension103.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ascension103
+  cancel-in-progress: false
+jobs:
+  produce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -B perpetuity/ascension_produce.py --out "$RUNNER_TEMP/fixtures"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ascension-fixture-201
+          path: ${{ runner.temp }}/fixtures/201/bundle.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ascension-fixture-202
+          path: ${{ runner.temp }}/fixtures/202/bundle.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ascension-fixture-203
+          path: ${{ runner.temp }}/fixtures/203/bundle.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ascension-fixture-204
+          path: ${{ runner.temp }}/fixtures/204/bundle.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ascension-templates
+          path: ${{ runner.temp }}/fixtures/*/template.json
+  delivery:
+    needs: produce
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify exact prior archive and fetch fixture templates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git archive 86f1cb7ca60387036d8ca3f5c1700390142f4b0a research/perpetuity-102 | tar -x -C "$RUNNER_TEMP"
+          (cd "$RUNNER_TEMP/research/perpetuity-102" && sha256sum -c SHA256SUMS)
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name ascension-templates --dir "$RUNNER_TEMP/templates"
+          git show 79fe30724f35ccdcbec5b4c44c6340eb4318c199:research/multiplicity-99/parent/candidate.pt > "$RUNNER_TEMP/v98.pt"
+          echo '814bc35a930cf583de601eff0efaf2fa3bd6269e8aad75352eb926f5e0e40707  '"$RUNNER_TEMP/v98.pt" | sha256sum -c
+      - run: python3 -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+      - name: Actual signed fixture delivery and rollback
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B perpetuity/ascension_accept.py --templates "$RUNNER_TEMP/templates" --model "$RUNNER_TEMP/v98.pt" --out "$RUNNER_TEMP/evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ascension-delivery-evidence
+          path: ${{ runner.temp }}/evidence/
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest discover -s perpetuity -p 'test_*.py' -v
+      - run: python3 -B -m unittest -v test_release_updater test_selfdev_supervisor97 test_selfdev_rollback96 test_collaboration_mailbox test_hardware_refactor
+  environment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - run: |
+          if systemctl --user show-environment >/dev/null 2>&1; then echo USER_MANAGER_AVAILABLE; else echo USER_MANAGER_UNAVAILABLE; fi
+          python3 --version
+          openssl version
+  systemd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          if systemctl --user show-environment >/dev/null 2>&1; then
+            PYTHONPATH=perpetuity python3 -B -m unittest -v ascension_systemd_test
+          else
+            echo USER_MANAGER_UNAVAILABLE
+            exit 78
+          fi
+  migration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -B perpetuity/package_review.py "$RUNNER_TEMP/migration"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ascension-migration-review
+          path: ${{ runner.temp }}/migration/

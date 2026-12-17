@@ -1,0 +1,59 @@
+name: Perpetuity signed update acceptance
+on:
+  push:
+    branches: [review/perpetuity-102]
+    paths:
+      - 'perpetuity/**'
+      - .github/workflows/perpetuity102.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: perpetuity-102
+  cancel-in-progress: false
+jobs:
+  transaction:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12']
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          python3 --version
+          openssl version
+          python3 -B -m unittest discover -s perpetuity -p 'test_*.py' -v
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -B perpetuity/build.py --source perpetuity --sequence 102 --commit "$GITHUB_SHA" --tree "$(git rev-parse HEAD^{tree})" --out "$RUNNER_TEMP/candidate"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: perpetuity-unsigned-candidate
+          path: ${{ runner.temp }}/candidate/
+          retention-days: 90
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest -v test_release_updater test_selfdev_supervisor97 test_selfdev_rollback96 test_collaboration_mailbox test_hardware_refactor
+  legacy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 15832671e680865fe1aa8941d65a2ea91fb0579b
+          persist-credentials: false
+      - run: python3 -B website/test_runtime_health.py -v
