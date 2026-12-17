@@ -404,18 +404,17 @@ def _write_plan_edits(work: Path, staged: dict, changed: list[str], *,
 
 def _run_phase_tests(work: Path, run_dir: Path, selection: dict, argv: list[str],
                      timeout: int, phase: str, run_id: str) -> dict:
-    """Run tests in a disposable copy so test side effects cannot change the patch."""
-    test_copy = Path(run_dir) / f"{phase}-test-repo"
-    if test_copy.exists() or test_copy.is_symlink():
-        raise CliError(f"unsafe test copy path: {test_copy}")
-    shutil.copytree(work, test_copy, symlinks=True)
+    """Run tests in a disposable copy outside the target repo so side effects cannot change the patch."""
+    temp_root = Path(tempfile.mkdtemp(prefix="naroth-test-"))
+    test_copy = temp_root / "repo"
     try:
+        shutil.copytree(work, test_copy, symlinks=True)
         return runner_mod.run_test_command(
             argv=list(argv), work=test_copy, run_dir=run_dir, selection=selection,
             timeout=timeout, phase=phase, run_id=run_id,
         )
     finally:
-        shutil.rmtree(test_copy, ignore_errors=True)
+        shutil.rmtree(temp_root, ignore_errors=True)
 
 
 def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
@@ -643,6 +642,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             native_result = native_mod.plan(
                 work, goal, step_budget=budgets["step_budget"],
                 retry_budget=spec.retry_budget, emit=emit,
+                test_command=config["test"],
             )
             planner_report.update({
                 "status": native_result.get("status", "unsupported"),
