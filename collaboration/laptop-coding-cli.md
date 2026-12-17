@@ -1,6 +1,8 @@
 # Naroth local coding CLI for Pop!_OS
 
-This document explains how to run Naroth as a local coding assistant on a Linux laptop. It needs no API key, no cloud service, and no network service. The first version is a terminal command. It has no GUI.
+This document explains how to run Naroth as a local coding assistant on a Linux laptop. It needs no API key, no cloud service, and no network service. It is a terminal command-line tool with an interactive Omnivareth chat. It has no GUI.
+
+Run `naroth`, `Naroth`, or `naroth chat` with no `run` subcommand to open the chat. It shows the current level and target repo, runs the real CLI task flow for each task line, and stays open for the next input. It also has `/repo`, `/level`, `/help`, and `/exit`.
 
 The CLI keeps the owner's checkout separate from the edit by default. It makes a working copy inside the target repository on a new branch. It writes patches, runs the repository's configured test command under the rules below, records before and after diffs, and reports pass or fail. It never commits or pushes. Full access, root tests, and applying a patch to the original checkout each need a separate explicit flag.
 
@@ -38,23 +40,27 @@ Use the Naroth checkout directly:
 ```bash
 cd /path/to/Naroth
 ./bin/naroth --help
+./bin/Naroth --help
 ./bin/naroth self-test
 ```
 
-If the wrapper file lost its execute bit, run `chmod +x bin/naroth` once.
+If a wrapper file lost its execute bit, run `chmod +x bin/naroth` once. `bin/Naroth` is a symlink to `bin/naroth`.
 
-To use the `naroth` command from any directory, add the wrapper directory to `PATH`:
+To put both launch names on your `PATH` without `sudo`, link them into your own `~/.local/bin` directory and make sure that directory is on `PATH`. Replace `/path/to/Naroth` with the real checkout path and run:
 
 ```bash
-export PATH="/path/to/Naroth/bin:$PATH"
+mkdir -p "$HOME/.local/bin"
+ln -sfn /path/to/Naroth/bin/naroth "$HOME/.local/bin/naroth"
+ln -sfn /path/to/Naroth/bin/Naroth "$HOME/.local/bin/Naroth"
+grep -qxF 'export PATH="$HOME/.local/bin:$PATH"' "$HOME/.bashrc" || \
+  echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc"
+export PATH="$HOME/.local/bin:$PATH"
+hash -r
 naroth --help
+Naroth --help
 ```
 
-You can also make a symlink in your own bin directory:
-
-```bash
-ln -s /path/to/Naroth/bin/naroth "$HOME/.local/bin/naroth"
-```
+Open a new terminal, or run `export PATH="$HOME/.local/bin:$PATH"` in the current one. Then typing `naroth` or `Naroth` from any terminal starts the chat. The wrapper resolves symlinks with `readlink -f`, so both names start the same launcher. You can also run the two launch names directly from the checkout: `./bin/naroth` and `./bin/Naroth`. If you use `zsh`, add the same `export PATH` line to `~/.zshrc` instead of `~/.bashrc`. The install uses no `sudo` and no pip packages.
 
 The wrapper starts Python with `-B`, so it does not write `__pycache__` files into the Naroth checkout. You can also run the package without the wrapper from the `naroth` directory:
 
@@ -140,13 +146,52 @@ Run the built-in smoke check at any time. It creates a temporary toy repository 
 naroth self-test
 ```
 
+## Interactive chat
+
+With no `run` subcommand, `naroth` or `Naroth` starts the Omnivareth chat. From the sample repository:
+
+```bash
+cd "$HOME/naroth-sample"
+naroth --allow-tests
+```
+
+Or choose the repository and starting level at startup:
+
+```bash
+naroth --repo "$HOME/naroth-sample" --level Ultra --allow-tests
+```
+
+The startup line shows the current level and repository. The prompt shows the current level, for example `OMNIVARETH [Smart] >`. If the current directory is a Git repository, it is the default target. If not, start with `--repo PATH` or use `/repo PATH` inside the chat. The chat keeps the chosen repository and level for the rest of the session. Enter a task line to run the real CLI task flow: native planner, isolated working copy, configured tests, diff, and honest report. The chat stays open after a task and after failures.
+
+Commands start with `/`:
+
+- `/help` shows the command list and a short usage note.
+- `/repo` shows the current repository. `/repo PATH` changes it. Quotes around a path with spaces are accepted.
+- `/level` shows the current level. `/level Simple`, `/level Smart`, `/level Super`, `/level Ultra`, or `/level MAX` switches it for the rest of the session. Names are exact and case-sensitive. `MAX` is always all capitals. A wrong name such as `max` is refused with a clear message and the level stays as it was. Switching to `MAX` prints the full banner and animation on a color TTY; `Ultra` prints the strong banner. Switching back prints the chosen level's banner.
+- `/exit` leaves the chat. `/quit` is an alias. `Ctrl+D` also leaves cleanly.
+- `Ctrl+C` while a prompt is waiting clears the line and keeps the chat open. `Ctrl+C` during a task interrupts the task and keeps the chat open. A second `Ctrl+C` that reaches the outer handler closes the chat with exit code 130.
+
+The chat accepts the startup flags `--repo`, `--level`, `--allow-tests`, `--full-access`, `--root`, `--apply-patch`, `--test-timeout`, `--rounds`, `--plain`, and `--color`. They keep the same meaning as for `run`. Full access, root, apply-patch, and allow-tests are off in chat unless you pass them at startup; a task line never turns them on by itself. `naroth run ...` and `naroth self-test` keep their existing behavior. `naroth chat` is an explicit alias for the chat mode.
+
 ## Commands
 
 ```text
+naroth [--repo PATH] [--level LEVEL] [chat options]
+naroth chat [--repo PATH] [--level LEVEL] [chat options]
 naroth run --repo PATH --task-file PLAN.json [options]
 naroth run --repo PATH --task "free-text task" [options]
 naroth self-test [--keep]
 ```
+
+With no subcommand, `naroth` and `Naroth` open the interactive chat. `naroth chat` is the explicit form. Options for chat:
+
+- `--repo PATH` sets the starting target Git checkout. Without it, the current directory is used when it is a Git repository; otherwise the chat starts with no repository and asks for `/repo PATH`.
+- `--level LEVEL` sets the starting level. The default is `Smart`. The names are `Simple`, `Smart`, `Super`, `Ultra`, `MAX` in that order and are case-sensitive.
+- `--allow-tests`, `--full-access`, `--root`, `--apply-patch`, `--test-timeout SECONDS`, and `--rounds N` have the same meaning and guards as for `run`. They apply to task lines in the chat and stay off unless you pass them at startup.
+- `--plain` forces plain chat output with no ANSI color and no animation.
+- `--color` forces ANSI color output. Animation still needs a real color TTY and level `MAX`.
+
+Chat exit codes: `0` on `/exit`, `/quit`, or `Ctrl+D`; `130` if an outer `Ctrl+C` closes the chat; `2` for a startup argument error such as a bad level or `--root` without `--full-access`; `1` for a startup repository error.
 
 Options for `run`:
 
@@ -173,7 +218,7 @@ Exit codes:
 
 ## Levels
 
-There are five levels in this exact order and spelling: `Simple`, `Smart`, `Super`, `Ultra`, `MAX`. `MAX` always uses all capitals in code, help, docs, and terminal output. The default level is `Smart`.
+There are five levels in this exact order and spelling: `Simple`, `Smart`, `Super`, `Ultra`, `MAX`. `MAX` always uses all capitals in code, help, docs, and terminal output. The default level is `Smart`. Use `--level` at startup to set the initial level, and `/level [NAME]` inside the chat to show or change it for the rest of the session. Switching levels prints the new level's banner, including the full effects for `MAX` and the strong look for `Ultra`, and switches cleanly back to lower levels.
 
 | Level | Plan edit budget | Planner step budget | Planner fallback budget | Test timeout default / cap | Omnivareth effects |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -361,6 +406,7 @@ What the native planner cannot do yet:
 ## What Naroth can do now
 
 - Run a local CLI on Linux with no `apt`, `pip`, PyTorch, API key, cloud service, external model service, or third-party package. It uses only Naroth code and the Python standard library.
+- Open an interactive Omnivareth chat from `naroth`, `Naroth`, or `naroth chat`, with `/level` switching, `/repo`, `/help`, and `/exit`, using the real CLI task flow and keeping optional flags off by default.
 - Run `naroth self-test` to prove the loop on a temporary toy repository.
 - Make a real isolated working copy and branch inside a target Git repository by default.
 - Apply a validated explicit edit plan, or use the narrow native deterministic planner for supported free-text tasks with no network calls.
@@ -381,7 +427,7 @@ What the native planner cannot do yet:
 - There is no arbitrary shell command tool. Full access applies to explicit plan edits and the configured test command.
 - There is no automatic repair loop after a failed test. Project tests are never retried automatically.
 - Planner step and fallback budgets do not change explicit plan mode. Fallback values above 1 do not add more fallback passes yet.
-- Root sudo prompt behavior and real TTY animation were not verified in the build container. They need a terminal on the laptop.
+- Root sudo prompt behavior, real interactive TTY line input, Ctrl+C/Ctrl+D key handling, and real TTY animation were not verified in the build container. They need a terminal on the laptop. The chat loop, piped input, level banners, and both launcher names are covered by tests.
 - Docker mode needs a locally preloaded image with your project's tools. Tests that need to write inside the repository may fail because the test copy is read-only. Full access bypasses Docker.
 - Linked Git worktrees (a `.git` file instead of a directory) are refused.
 - Default mode does not apply the patch or edit outside the repo. Full access and `--apply-patch` are explicit owner opt-ins.
@@ -407,4 +453,4 @@ python3 -B -m unittest -v test_seth_code91 test_acorn test_selfdev_supervisor97 
   test_chat65 test_language_runtime88 test_topics
 ```
 
-The real Docker runner path, real sudo prompts, and real TTY animation were not run in the build container because Docker was not available and the container is not the owner's terminal. Their command construction, gating, and failure handling are covered by unit tests. The native free-text planner was tested on real local toy repositories through the real CLI, but broad repository tasks remain unsupported and untested. The owner should verify Docker, sudo, animated output, and their own real repositories on the laptop.
+The real Docker runner path, real sudo prompts, and real TTY animation and key handling were not run in the build container because Docker was not available and the container is not the owner's terminal. Their command construction, gating, and failure handling are covered by unit tests. The chat uses real subprocess tests with piped stdin, fake input for Ctrl+C/Ctrl+D, and both `bin/naroth` and `bin/Naroth` launchers. The native free-text planner was tested on real local toy repositories through the real CLI, but broad repository tasks remain unsupported and untested. The owner should verify Docker, sudo, animated output, interactive key handling, and their own real repositories on the laptop.
