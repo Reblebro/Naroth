@@ -8,8 +8,7 @@ Usage:
 
 Each case runs in an isolated child process with a temporary directory. The
 checkout is read only. The only network use is a loopback ShareServer for the
-rotated-key publish and revocation crash probes. No real keys or owner data are
-used.
+ShareServer and node-state probes. No real keys or owner data are used.
 
 Output per case:
   PASS <case>: hole still present - <detail>
@@ -81,6 +80,11 @@ CASES = [
     ("repair_fake_json_result", "repair runner trusts candidate JSON and early os._exit(0)"),
     ("repair_scope_read_oracle", "repair planners read paths before checking repair scope"),
     ("project_logs_terror_exception", "project_logs regex classifies terror as exception"),
+    ("node_marker_fail_open", "missing or corrupt node.json disables revocation and retirement checks"),
+    ("prune_cross_key_reference", "prune ignores references in another key's stored bundle"),
+    ("share_permissive_state_modes", "ShareServer accepts existing group/world-accessible state paths"),
+    ("corrupt_index_wrong_status", "corrupt bundle index returns 400 malformed client error"),
+    ("numeric_overflow_status", "long numeric request fields return 500 server_error"),
 ]
 CASE_NAMES = [name for name, _ in CASES]
 
@@ -1830,6 +1834,299 @@ def _probe_project_logs_terror_exception(source, root):
     }
 
 
+def _probe_node_marker_fail_open(source, root):
+    import selfdev_evidence_share99 as share
+
+    now = 2_000_000_020
+
+    def attempt(server, key):
+        try:
+            payload = share.list_bundles(server.url, key, timestamp=now, timeout=5)
+            return {"ok": True, "status": payload.get("status"), "count": payload.get("count")}
+        except Exception as exc:
+            return {"ok": False, "status": getattr(exc, "status", None),
+                    "reason": getattr(exc, "reason", None),
+                    "error": "%s: %s" % (type(exc).__name__, exc)}
+
+    node = root / "node-rot"
+    share.setup_node(node, node_id="audit-rot", chain_id="audit-chain", now=2_000_000_000)
+    old_key = root / "old.key"
+    old_public = root / "old.pub"
+    old_key.write_bytes((node / share.NODE_KEY_NAME).read_bytes())
+    old_key.chmod(0o600)
+    old_public.write_bytes((node / share.NODE_PUBLIC_NAME).read_bytes())
+    old_public.chmod(0o600)
+    share.node_rotate(node, reason="audit rotation", now=2_000_000_010)
+    server = share.ShareServer(
+        host="127.0.0.1", port=0, allowed_public_keys=[old_public],
+        data_dir=node, timestamp_window=60, now=lambda: now,
+    )
+    server.start()
+    try:
+        before = attempt(server, old_key)
+        marker = node / share.NODE_NAME
+        original = marker.read_bytes()
+        marker.write_text("{broken", encoding="utf-8")
+        marker.chmod(0o600)
+        corrupt = attempt(server, old_key)
+        retired_corrupt = sorted(server.retired_key_ids())
+        marker.write_bytes(original)
+        marker.chmod(0o600)
+        marker.unlink()
+        missing = attempt(server, old_key)
+        retired_missing = sorted(server.retired_key_ids())
+        revoked_missing = sorted(server.revoked_key_ids())
+    finally:
+        server.stop()
+
+    node_rev = root / "node-rev"
+    setup = share.setup_node(node_rev, node_id="audit-rev", chain_id="audit-chain", now=2_000_000_000)
+    share.node_revoke(node_rev, setup["key_id"], reason="audit revoke", now=2_000_000_005)
+    server_rev = share.ShareServer(
+        host="127.0.0.1", port=0, allowed_public_keys=[node_rev / share.NODE_PUBLIC_NAME],
+        data_dir=node_rev, timestamp_window=60, now=lambda: now,
+    )
+    server_rev.start()
+    try:
+        revoked_before = attempt(server_rev, node_rev / share.NODE_KEY_NAME)
+        (node_rev / share.NODE_NAME).unlink()
+        revoked_after_missing = attempt(server_rev, node_rev / share.NODE_KEY_NAME)
+        revoked_after_ids = sorted(server_rev.revoked_key_ids())
+    finally:
+        server_rev.stop()
+
+    hole = (
+        before.get("status") == 403 and before.get("reason") == "rotated_key"
+        and corrupt.get("status") == "listed" and missing.get("status") == "listed"
+        and revoked_before.get("status") == 403 and revoked_before.get("reason") == "revoked_key"
+        and revoked_after_missing.get("status") == "listed"
+        and retired_corrupt == [] and retired_missing == [] and revoked_after_ids == []
+    )
+    detail = (
+        "rotate_before=%r corrupt=%r missing=%r revoked_before=%r revoked_missing=%r "
+        "retired_corrupt=%r retired_missing=%r revoked_ids_after_missing=%r"
+        % (before, corrupt, missing, revoked_before, revoked_after_missing,
+           retired_corrupt, retired_missing, revoked_after_ids)
+    )
+    return {"hole": hole, "detail": detail}
+
+
+def _probe_prune_cross_key_reference(source, root):
+    import hashlib
+    import io
+    import zipfile
+
+    import ed25519_98 as ed25519
+    import selfdev_evidence_share99 as share
+
+    private = root / "alice.key"
+    seed = b"A" * 32
+    ed25519.write_private_key(private, seed)
+    public_bytes = ed25519.public_from_seed(seed)
+    public_path = ed25519.write_public_key_beside(private, public_bytes)
+    alice_id = hashlib.sha256(public_bytes).hexdigest()
+    bob_id = "b" * 64
+    server = share.ShareServer(
+        host="127.0.0.1", port=0, allowed_public_keys=[public_path],
+        data_dir=root / "server", timestamp_window=60,
+    )
+    result = None
+    error = None
+    alice_versions = []
+    bob_versions = []
+    server.start()
+    try:
+        server.bundle_store.publish(alice_id, b"first-bundle", "ed25519", 1)
+        server.bundle_store.publish(alice_id, b"second-bundle", "ed25519", 2)
+        digest = share.sha256_hex(b"first-bundle")
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("manifest.json", json.dumps({"previous_bundle_sha256": digest}))
+        server.bundle_store.publish(bob_id, buffer.getvalue(), "ed25519", 1)
+        try:
+            result = share.prune_bundles(
+                server.url, private, key_id=alice_id, keep=1, now=1000)
+        except Exception as exc:
+            error = {"type": type(exc).__name__, "status": getattr(exc, "status", None),
+                     "reason": getattr(exc, "reason", None), "msg": str(exc)}
+        entries = server.bundle_store.list_entries()
+        alice_versions = [item["version"] for item in entries if item["key_id"] == alice_id]
+        bob_versions = [item["version"] for item in entries if item["key_id"] == bob_id]
+    finally:
+        server.stop()
+    hole = (
+        isinstance(result, dict) and result.get("status") == "pruned"
+        and result.get("removed_versions") == [1]
+        and alice_versions == [2] and bob_versions == [1]
+        and error is None
+    )
+    return {
+        "hole": hole,
+        "detail": "result_status=%r removed=%r alice_versions=%r bob_versions=%r error=%r" % (
+            result.get("status") if isinstance(result, dict) else None,
+            result.get("removed_versions") if isinstance(result, dict) else None,
+            alice_versions, bob_versions, error),
+    }
+
+
+def _probe_share_permissive_state_modes(source, root):
+    import selfdev_evidence_share99 as share
+
+    node = root / "mode-node"
+    share.setup_node(node, node_id="audit-modes", chain_id="audit-chain", now=2_000_000_000)
+    data = root / "share-data"
+    data.mkdir(mode=0o700)
+    os.chmod(data, 0o777)
+    bundles = data / share.BUNDLE_DIR
+    bundles.mkdir(mode=0o777)
+    os.chmod(bundles, 0o777)
+    audit = data / share.AUDIT_NAME
+    audit.write_text("", encoding="utf-8")
+    os.chmod(audit, 0o666)
+    replay = data / share.REPLAY_NAME
+    replay.write_text(json.dumps({"format": share.REPLAY_FORMAT, "entries": {}}), encoding="utf-8")
+    os.chmod(replay, 0o644)
+    server = None
+    error = None
+    modes = {}
+    try:
+        server = share.ShareServer(
+            host="127.0.0.1", port=0, allowed_public_keys=[node / share.NODE_PUBLIC_NAME],
+            data_dir=data, timestamp_window=60,
+        )
+        server.start()
+    except Exception as exc:
+        error = "%s: %s" % (type(exc).__name__, exc)
+    finally:
+        if server is not None:
+            server.stop()
+    for label, path in (("data", data), ("bundles", bundles), ("audit", audit), ("replay", replay)):
+        if path.exists():
+            modes[label] = path.stat().st_mode & 0o777
+    permissive = any(mode & 0o077 for mode in modes.values())
+    hole = error is None and len(modes) == 4 and permissive
+    formatted = {key: oct(value) for key, value in sorted(modes.items())}
+    return {
+        "hole": hole,
+        "detail": "error=%r modes=%r" % (error, formatted),
+    }
+
+
+def _probe_corrupt_index_wrong_status(source, root):
+    import hashlib
+
+    import ed25519_98 as ed25519
+    import selfdev_evidence_share99 as share
+
+    private = root / "alice.key"
+    seed = b"A" * 32
+    ed25519.write_private_key(private, seed)
+    public_bytes = ed25519.public_from_seed(seed)
+    public_path = ed25519.write_public_key_beside(private, public_bytes)
+    alice_id = hashlib.sha256(public_bytes).hexdigest()
+    server = share.ShareServer(
+        host="127.0.0.1", port=0, allowed_public_keys=[public_path],
+        data_dir=root / "server", timestamp_window=60,
+    )
+
+    def attempt(action):
+        try:
+            payload = action()
+            return {"ok": True, "status": payload.get("status")}
+        except Exception as exc:
+            return {"ok": False, "status": getattr(exc, "status", None),
+                    "reason": getattr(exc, "reason", None),
+                    "error": "%s: %s" % (type(exc).__name__, exc)}
+
+    server.start()
+    try:
+        server.bundle_store.publish(alice_id, b"stored-bundle", "ed25519", 1)
+        index = server.bundle_dir / alice_id / share.INDEX_NAME
+        index.write_text("{broken", encoding="utf-8")
+        delete_version = attempt(
+            lambda: share.delete_bundle_version(server.url, private, alice_id, 1))
+        list_page = attempt(
+            lambda: share.list_bundles(server.url, private, page_size=1))
+        delete_all = attempt(
+            lambda: share.delete_bundle(server.url, private, alice_id))
+    finally:
+        server.stop()
+    delete_bad = (delete_version.get("status") == 400
+                  and delete_version.get("reason") == "malformed_version")
+    list_bad = (list_page.get("status") == 400
+                and list_page.get("reason") == "malformed_list_query")
+    return {
+        "hole": delete_bad or list_bad,
+        "detail": "delete_version=%r list_page=%r delete_all=%r" % (
+            delete_version, list_page, delete_all),
+    }
+
+
+def _probe_numeric_overflow_status(source, root):
+    import hashlib
+    import http.client
+    import time
+
+    import ed25519_98 as ed25519
+    import selfdev_evidence_share99 as share
+
+    private = root / "alice.key"
+    seed = b"A" * 32
+    ed25519.write_private_key(private, seed)
+    public_bytes = ed25519.public_from_seed(seed)
+    public_path = ed25519.write_public_key_beside(private, public_bytes)
+    alice_id = hashlib.sha256(public_bytes).hexdigest()
+    server = share.ShareServer(
+        host="127.0.0.1", port=0, allowed_public_keys=[public_path],
+        data_dir=root / "server", timestamp_window=60,
+    )
+
+    def raw(method, path, headers=None, extra_headers=None):
+        connection = http.client.HTTPConnection("127.0.0.1", server.port, timeout=5)
+        try:
+            connection.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
+            connection.putheader("Host", "127.0.0.1")
+            for key, value in (headers or {}).items():
+                connection.putheader(key, value)
+            for key, value in (extra_headers or []):
+                connection.putheader(key, value)
+            connection.endheaders(None)
+            response = connection.getresponse()
+            data = response.read(65536)
+            try:
+                payload = json.loads(data)
+            except Exception:
+                payload = {}
+            reason = payload.get("reason") if isinstance(payload, dict) else None
+            return response.status, reason
+        finally:
+            connection.close()
+
+    server.start()
+    try:
+        huge = "9" * 5000
+        timestamp = str(int(time.time()))
+        cases = {}
+        cases["page_size"] = raw("GET", "/list?page_size=" + huge)
+        cases["version"] = raw("GET", "/bundle/" + alice_id + "?version=" + huge)
+        cases["timestamp"] = raw(
+            "GET", "/list",
+            headers={share.HEADER_KEY_ID: alice_id, share.HEADER_NONCE: "nonce-0001",
+                     share.HEADER_TIMESTAMP: huge, share.HEADER_SIGNATURE: "0" * 128})
+        cases["content_length"] = raw(
+            "POST", "/prune",
+            headers={share.HEADER_KEY_ID: alice_id, share.HEADER_NONCE: "nonce-0002",
+                     share.HEADER_TIMESTAMP: timestamp, share.HEADER_SIGNATURE: "0" * 128},
+            extra_headers=[("Content-Length", huge)])
+    finally:
+        server.stop()
+    bad = {key: value for key, value in cases.items()
+           if value[0] == 500 or value[1] == "server_error"}
+    detail = " ".join("%s=%r/%r" % (key, cases[key][0], cases[key][1])
+                      for key in sorted(cases))
+    return {"hole": bool(bad), "detail": detail}
+
+
 PROBES = {
     "capability_passed_false": _probe_capability_passed_false,
     "schema_sandbox_escape": _probe_schema_sandbox_escape,
@@ -1876,6 +2173,11 @@ PROBES = {
     "repair_fake_json_result": _probe_repair_fake_json_result,
     "repair_scope_read_oracle": _probe_repair_scope_read_oracle,
     "project_logs_terror_exception": _probe_project_logs_terror_exception,
+    "node_marker_fail_open": _probe_node_marker_fail_open,
+    "prune_cross_key_reference": _probe_prune_cross_key_reference,
+    "share_permissive_state_modes": _probe_share_permissive_state_modes,
+    "corrupt_index_wrong_status": _probe_corrupt_index_wrong_status,
+    "numeric_overflow_status": _probe_numeric_overflow_status,
 }
 
 
