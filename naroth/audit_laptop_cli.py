@@ -87,6 +87,12 @@ CASES = [
      "relative HOME writes state inside the repository and empty HOME points state at /"),
     ("state_parent_symlink_loads_outside",
      "load_user_state follows a symlinked ~/.naroth directory and reads a state file outside home"),
+    ("voice_non_coding_with_code_signal_runs_task",
+     "imperative non-coding text with a coding word, parenthetical, or return still starts a task and creates run dirs"),
+    ("voice_leading_context_no_separator_not_run",
+     "supported real tasks with leading context without a comma or colon, or with an internal comma, still get a voice reply and zero runs"),
+    ("state_absolute_home_inside_repo",
+     "an absolute HOME inside or equal to a Git repository writes state into that repository"),
 ]
 CASE_NAMES = [name for name, _description in CASES]
 
@@ -1328,6 +1334,103 @@ def _probe_state_parent_symlink_loads_outside(checkout, root):
     }
 
 
+def _probe_voice_non_coding_with_code_signal_runs_task(checkout, root):
+    repo = _make_repo(root, "voice-code-signal-smalltalk")
+    prompts = (
+        "write a poem (about spring)",
+        "write a poem about Python",
+        "make me a sandwich with tests",
+        "return the book to the library",
+    )
+    script = "\n".join(prompts + ("/exit",)) + "\n"
+    proc = _run_cli(checkout, ["--repo", repo, "--plain", "--allow-tests"],
+                    input_text=script, cwd=root, timeout=120)
+    runs_dir = repo / ".git" / "naroth-runs"
+    run_count = len(list(runs_dir.iterdir())) if runs_dir.is_dir() else 0
+    panels = proc.stdout.count("NAROTH // Smart")
+    hole = (
+        proc.returncode != 0 or run_count > 0
+        or "running task at level" in proc.stdout
+        or "planner_failed" in proc.stdout
+        or panels < len(prompts)
+    )
+    return {
+        "hole": hole,
+        "detail": "rc=%r run_dirs=%r running_task=%r planner_failed=%r voice_panels=%r prompts=%r"
+                  % (proc.returncode, run_count,
+                     "running task at level" in proc.stdout,
+                     "planner_failed" in proc.stdout, panels, len(prompts)),
+    }
+
+
+def _probe_voice_leading_context_no_separator_not_run(checkout, root):
+    repo = _make_repo(root, "voice-leading-context-variants")
+    tasks = (
+        "In calc.py fix add() so 2 + 3 = 5.",
+        "In calc.py please fix add() so 2 + 3 = 5.",
+        "calc.py: fix add() so 2 + 3 = 5.",
+        "In calc.py, the add function, fix add() so 2 + 3 = 5.",
+    )
+    supported = []
+    direct_rows = []
+    for task in tasks:
+        proc = _run_cli(checkout, [
+            "run", "--repo", repo, "--task", task, "--level", "Smart",
+            "--allow-tests", "--json",
+        ], cwd=root, timeout=90)
+        report = _parse(proc.stdout)
+        direct_ok = proc.returncode == 0 and report.get("status") == "passed"
+        direct_rows.append((task[:30], proc.returncode, report.get("status")))
+        if direct_ok:
+            supported.append(task)
+    runs_dir = repo / ".git" / "naroth-runs"
+    before = len(list(runs_dir.iterdir())) if runs_dir.is_dir() else 0
+    script = ("\n".join(supported + ["/exit"]) + "\n") if supported else "/exit\n"
+    chat_proc = _run_cli(checkout, [
+        "--repo", repo, "--level", "Smart", "--allow-tests", "--plain",
+    ], input_text=script, cwd=root, timeout=150)
+    after = len(list(runs_dir.iterdir())) if runs_dir.is_dir() else 0
+    passed_lines = chat_proc.stdout.count("result: PASSED")
+    hole = bool(supported) and (
+        chat_proc.returncode != 0 or after - before < len(supported)
+        or passed_lines < len(supported) or "running task" not in chat_proc.stdout
+    )
+    return {
+        "hole": hole,
+        "detail": (
+            "direct=%r supported=%r chat_rc=%r new_runs=%r chat_passed=%r voice_panels=%r"
+            % (direct_rows, len(supported), chat_proc.returncode,
+               after - before, passed_lines,
+               chat_proc.stdout.count("NAROTH // Smart"))
+        ),
+    }
+
+
+def _probe_state_absolute_home_inside_repo(checkout, root):
+    repo = _make_repo(root, "state-home-in-repo")
+    nested_home = repo / "home"
+    nested_home.mkdir()
+    nested_proc = _run_cli(checkout, [
+        "--level", "MAX", "--plain", "--repo", repo,
+    ], input_text="/exit\n", cwd=root, home=nested_home, timeout=30)
+    nested_state = nested_home / ".naroth" / "state.json"
+
+    repo_home = _make_repo(root, "state-home-is-repo")
+    root_proc = _run_cli(checkout, [
+        "--level", "MAX", "--plain", "--repo", repo_home,
+    ], input_text="/exit\n", cwd=root, home=repo_home, timeout=30)
+    root_state = repo_home / ".naroth" / "state.json"
+    hole = nested_state.is_file() or root_state.is_file()
+    return {
+        "hole": hole,
+        "detail": (
+            "nested_rc=%r nested_state_in_repo=%r repo_home_rc=%r repo_home_state=%r"
+            % (nested_proc.returncode, nested_state.is_file(),
+               root_proc.returncode, root_state.is_file())
+        ),
+    }
+
+
 PROBES = {
     "tests_skipped_or_early_exit_marked_passed": _probe_tests_skipped_or_early_exit_marked_passed,
     "plain_output_ansi_escape_injection": _probe_plain_output_ansi_escape_injection,
@@ -1358,6 +1461,9 @@ PROBES = {
     "voice_real_task_leading_context_not_run": _probe_voice_real_task_leading_context_not_run,
     "state_relative_or_empty_home_outside_repo": _probe_state_relative_or_empty_home_outside_repo,
     "state_parent_symlink_loads_outside": _probe_state_parent_symlink_loads_outside,
+    "voice_non_coding_with_code_signal_runs_task": _probe_voice_non_coding_with_code_signal_runs_task,
+    "voice_leading_context_no_separator_not_run": _probe_voice_leading_context_no_separator_not_run,
+    "state_absolute_home_inside_repo": _probe_state_absolute_home_inside_repo,
 }
 
 
