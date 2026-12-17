@@ -83,3 +83,26 @@ class FeedbackTests(unittest.TestCase):
         second=self.cli('self-feedback-archive',tf,rf)
         self.assertTrue(first['created']);self.assertFalse(second['created'])
         self.assertEqual(first['knowledge'],second['knowledge'])
+
+    def test_ticket_and_check_shape_guards(self):
+        for plan,symbol in [(0,'budget'),(True,'budget'),(self.k,''),(self.k,123)]:
+            with self.assertRaisesRegex(ValueError, 'Invalid plan or symbol'):
+                f.ticket(self.db, plan, symbol)
+        with self.assertRaisesRegex(ValueError, 'Invalid review ticket'):
+            f.check(self.db, [], self.reply)
+        issued = dict(self.ticket)
+        issued['handoff'] = {}
+        with self.assertRaisesRegex(ValueError, 'Invalid ticket handoff'):
+            f.check(self.db, issued, self.reply)
+        bad = copy.deepcopy(self.reply)
+        bad['notes'] = []
+        with self.assertRaisesRegex(ValueError, 'Expected 1–32 notes'):
+            f.check(self.db, self.ticket, bad)
+        bad = copy.deepcopy(self.reply)
+        bad['notes'][0].pop('category')
+        with self.assertRaisesRegex(ValueError, 'Invalid note fields'):
+            f.check(self.db, self.ticket, bad)
+        bad = copy.deepcopy(self.reply)
+        bad['notes'][0]['file'] = 1
+        with self.assertRaisesRegex(ValueError, 'Expected text fields'):
+            f.check(self.db, self.ticket, bad)
