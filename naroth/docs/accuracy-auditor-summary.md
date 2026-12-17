@@ -2,7 +2,8 @@
 
 - Branch: `work/accuracy-auditor`
 - Base: `da71b3e`
-- HEAD before this handoff: `ee31dca`
+- HEAD before initial handoff: `ee31dca`
+- HEAD when results below were re-run: `2c6f3b5`
 - Review branch audited: `review/acorn-wildcard-shadowing` at `63ffe56`
 
 ## Test results
@@ -13,9 +14,9 @@ Full suite command:
 cd naroth && python3 -m unittest discover -s . -t . -p 'test_*.py'
 ```
 
-Result: `Ran 1007 tests in 21.761s`, `FAILED (errors=12)`.
+Result: `Ran 1009 tests in 21.371s`, `FAILED (errors=12)`.
 
-Counts: 995 passed, 0 failed, 12 errors, 0 skipped.
+Counts: 997 passed, 0 failed, 12 errors, 0 skipped.
 
 The 12 errors are not caused by this branch:
 
@@ -29,13 +30,13 @@ cd naroth && python3 -m unittest discover -s tests -v
 # Ran 154 tests, OK
 
 cd naroth && python3 -m unittest $(git -C .. diff --name-only da71b3e..HEAD -- 'naroth/test_*.py' | sed 's#naroth/##; s#\.py$##' | grep -vE 'test_(neural76|neural77|reason81_weights)$')
-# Ran 360 tests, OK
+# Ran 362 tests, OK
 
 cd ios-companion && python3 -m unittest discover -s tests -v
 # Ran 93 tests, OK (skipped=4)
 
 python3 -B naroth/audit_review_branch.py <review-checkout>
-# On 63ffe56: 12 PASS, 0 FIXED, 0 ERROR
+# On 63ffe56: 19 PASS, 0 FIXED, 0 ERROR
 ```
 
 ## Behavior changes the owner must know
@@ -51,14 +52,14 @@ python3 -B naroth/audit_review_branch.py <review-checkout>
 - Handoff evidence: archived plans with files outside the fixed source, test, and helper scopes are refused (`ea03a47`).
 - Archive extraction: the speed benchmark and Atlas/refinement demos reject unsafe paths, non-regular entries, and over-limit counts or bytes (`79cfff8`, `4fcde92`).
 - Subprocess environment: the evolve worker, Docker CLI, and native workshop launcher get minimal environments. Host tokens and daemon overrides are not inherited (`c6713b3`, `6ba07ff`).
-- Code gate: hardcoded example tables are rejected. Owner-controlled extra cases are added and literal tables are bounded (`6ee60b2`).
+- Code gate: hardcoded example tables are rejected. Owner-controlled extra cases are added and literal tables in table branches are bounded (`6ee60b2`, `2c6f3b5`).
 - Verification gates: missing or malformed suite results, mismatched probe evidence, fake receipt metadata, stale or non-passing summaries, skipped tests, repair plans that target tests, and code-agent edits to tracked tests are refused (`476caa1`, `e5dead2`, `ab9eee9`, `59a989f`, `e22fc1c`, `076ce76`).
 - Test-only commits strengthen assertions and do not change production behavior (`1476f1c`, `09c851c`, `82bfebc`, `a32c5ad`, `a2a5989`, `3de195c`, `d1595a4`, `a202009`, `0ba85e3`).
 
 ## Open items
 
 - The full suite still has 12 errors from missing generated model files and the CLI-only `test_selfdev_import97.py`. Neither is caused by this branch. Generate the model files or run that test with its required arguments for a clean full-suite run.
-- Review branch `63ffe56` still has all 12 audited holes. Acorn Dev owns those fixes. Re-run `audit_review_branch.py` after the fixes; use `--require-fixed` to fail while any hole remains.
+- Review branch `63ffe56` still has all 19 audited holes. Acorn Dev owns those fixes. Re-run `audit_review_branch.py` after the fixes; use `--require-fixed` to fail while any hole remains.
 - No push, merge, deploy, secrets, or owner data changes were made.
 
 ## Commits on this branch
@@ -97,3 +98,8 @@ python3 -B naroth/audit_review_branch.py <review-checkout>
 | `a202009` | Assert exact persisted router counts and totals | Replaces a loose threshold and checks that the report has all 15 examples. |
 | `0ba85e3` | Require a valid route before checking rejection paths | Prevents always-abstaining behavior from passing corrupted-weight and digest tests. |
 | `ee31dca` | Add reusable review-branch audit script | Adds the 12-case audit script for review-branch findings. |
+| `fdcecc4` | Add service and revocation audit cases | Expands the audit script to 19 cases covering service evidence, heartbeat and done rows, revocation crash window, and the user-site Torch owner check. |
+| `38a3ed2` | Fail native growth publish when capability gate fails | Stops publishing native growth artifacts when the capability gate fails. |
+| `87e30fc` | Use current repository in workflow artifact downloads | Updates workflow artifact downloads from the old repository name to the current repository. |
+| `d0299b0` | Only approve language checkpoints after successful v87 run | Restricts language checkpoint approval to successful v87 runs. |
+| `2c6f3b5` | Scope literal-table cap to table branches, not arithmetic constants | Applies the literal-table cap only to table branches, not arithmetic constants. |
