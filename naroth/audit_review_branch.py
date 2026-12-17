@@ -8,7 +8,8 @@ Usage:
 
 Each case runs in an isolated child process with a temporary directory. The
 checkout is read only. The only network use is a loopback ShareServer for the
-rotated-key publish probe. No real keys or owner data are used.
+rotated-key publish and revocation crash probes. No real keys or owner data are
+used.
 
 Output per case:
   PASS <case>: hole still present - <detail>
@@ -47,6 +48,13 @@ CASES = [
     ("watchdog_clean_after_failure", "watchdog reports clean=true after a failed child exit"),
     ("fake_review_receipt", "fake review-receipt.json is trusted in signed evidence"),
     ("old_rotated_key", "old rotated key is accepted by verify/export/import/publish"),
+    ("service_evidence_tampered_done", "service marks done after tampered evidence verification fails"),
+    ("service_evidence_claimed_valid_done", "service marks done on claimed valid evidence with no bundle"),
+    ("service_evidence_stale_last_json", "service marks done with stale last.json evidence fallback"),
+    ("service_live_heartbeat_double_run", "resumed service reruns active entry while heartbeat is alive"),
+    ("service_old_done_row_drop", "resumed service finalizes active entry from old same-second done row"),
+    ("revocation_crash_window", "revocation crash leaves chain record but server accepts revoked key"),
+    ("owner_check_user_site_torch", "documented owner check fails when local runner -I hides user-site torch"),
 ]
 CASE_NAMES = [name for name, _ in CASES]
 
@@ -328,6 +336,393 @@ def _probe_old_done_row_recovery(source, root):
     }
 
 
+def _service_env(root, entries):
+    import selfdev_queue100 as q
+    import selfdev_supervisor97 as supervisor
+
+    repo = root / "repo"
+    repo.mkdir()
+    state = root / "state"
+    state.mkdir()
+    config = root / "supervisor.json"
+    data = {
+        "format": supervisor.FORMAT,
+        "enabled": True,
+        "repo": str(repo),
+        "state": str(state),
+        "profile": "laptop",
+        "session_seconds": 180,
+        "daily_seconds": 360,
+        "cycles": 1,
+    }
+    config.write_text(json.dumps(data), encoding="utf-8")
+    config.chmod(0o600)
+    q.save_queue(state, dict(format=q.QUEUE_FORMAT, entries=entries, updated_at=100))
+    return state, config
+
+
+def _service_entry(ident="entry-a", state="open", started_at=None):
+    entry = {
+        "id": ident,
+        "title": "Audit entry",
+        "target": "selfdev",
+        "evidence_needed": "audit evidence",
+        "impact": 50,
+        "risk": 2,
+        "state": state,
+        "capability_check": {
+            "command": [sys.executable, "-B", "-c", "print('ok')"],
+            "timeout": 10,
+            "cwd": "repo",
+        },
+    }
+    if started_at is not None:
+        entry["started_at"] = started_at
+    return entry
+
+
+def _service_runner_ok(entry, context):
+    return {
+        "status": "completed",
+        "reason": "cycle completed",
+        "result": {"status": "completed"},
+        "evidence_ref": {
+            "record_id": "a" * 32,
+            "session_id": "a" * 32,
+            "signed": True,
+            "signature_status": "valid",
+        },
+    }
+
+
+def _probe_service_evidence_tampered_done(source, root):
+    import ed25519_98 as ed25519
+    import selfdev_evidence97 as e
+    import selfdev_queue100 as q
+
+    state, config = _service_env(root, [_service_entry()])
+    key = root / "review.key"
+    ed25519.write_private_key(key, seed=b"S" * 32)
+    report = {
+        "id": "c" * 32,
+        "policy": "selfdev-v2-review-only",
+        "baseline": "a" * 40,
+        "rollback_commit": "a" * 40,
+        "component": "hardware.py",
+        "status": "verified_candidate",
+        "finished_at": 2_000_000_000,
+        "waypoint_checkpoint": 3,
+    }
+    bundle = e.write_bundle(state, report, key_path=key, require_signed=True)
+    path = state / "evidence" / (bundle["record_id"] + ".json")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["status"] = "tampered"
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    def runner(entry, context):
+        return {
+            "status": "completed",
+            "reason": "cycle completed",
+            "result": {"status": "completed"},
+            "evidence_ref": {
+                "record_id": bundle["record_id"],
+                "session_id": bundle["record_id"],
+                "bundle_file": "evidence/" + bundle["record_id"] + ".json",
+                "signed": True,
+                "signature_status": "unavailable",
+            },
+        }
+
+    result = q.run_next(state, config, key_path=key, runner=runner, now=1000)
+    ref = result.get("evidence_ref") or {}
+    hole = (
+        result.get("status") == "done"
+        and ref.get("verification") == "failed"
+        and ref.get("signature_status") in ("invalid", "mismatch", "malformed", "missing")
+    )
+    return {
+        "hole": hole,
+        "detail": "status=%r verification=%r signature_status=%r reason=%r" % (
+            result.get("status"), ref.get("verification"),
+            ref.get("signature_status"), result.get("reason")),
+    }
+
+
+def _probe_service_evidence_claimed_valid_done(source, root):
+    import selfdev_queue100 as q
+
+    state, config = _service_env(root, [_service_entry()])
+
+    def runner(entry, context):
+        return {
+            "status": "completed",
+            "reason": "cycle completed",
+            "result": {"status": "completed"},
+            "evidence_ref": {
+                "record_id": "b" * 32,
+                "session_id": "b" * 32,
+                "signed": True,
+                "signature_status": "valid",
+            },
+        }
+
+    result = q.run_next(state, config, runner=runner, now=1000)
+    ref = result.get("evidence_ref") or {}
+    bundle_path = state / "evidence" / ("b" * 32 + ".json")
+    hole = (
+        result.get("status") == "done"
+        and ref.get("verification") == "verified"
+        and not bundle_path.exists()
+    )
+    return {
+        "hole": hole,
+        "detail": "status=%r verification=%r signature_status=%r bundle_exists=%r" % (
+            result.get("status"), ref.get("verification"),
+            ref.get("signature_status"), bundle_path.exists()),
+    }
+
+
+def _probe_service_evidence_stale_last_json(source, root):
+    import ed25519_98 as ed25519
+    import selfdev_evidence97 as e
+    import selfdev_queue100 as q
+
+    state, config = _service_env(root, [_service_entry()])
+    key = root / "review.key"
+    ed25519.write_private_key(key, seed=b"S" * 32)
+    report = {
+        "id": "d" * 32,
+        "policy": "selfdev-v2-review-only",
+        "baseline": "a" * 40,
+        "rollback_commit": "a" * 40,
+        "component": "hardware.py",
+        "status": "verified_candidate",
+        "finished_at": 2_000_000_000,
+        "waypoint_checkpoint": 3,
+    }
+    bundle = e.write_bundle(state, report, key_path=key, require_signed=True)
+    (state / "last.json").write_text(
+        json.dumps({"id": bundle["record_id"], "evidence_bundle": bundle}),
+        encoding="utf-8",
+    )
+
+    def runner(entry, context):
+        return {"status": "completed", "reason": "cycle completed", "result": {"status": "completed"}}
+
+    result = q.run_next(state, config, key_path=key, runner=runner, now=1000)
+    ref = result.get("evidence_ref") or {}
+    hole = (
+        result.get("status") == "done"
+        and ref.get("record_id") == bundle["record_id"]
+        and ref.get("verification") == "verified"
+    )
+    return {
+        "hole": hole,
+        "detail": "status=%r evidence_record=%r old_record=%r verification=%r" % (
+            result.get("status"), ref.get("record_id"),
+            bundle["record_id"], ref.get("verification")),
+    }
+
+
+def _probe_service_live_heartbeat_double_run(source, root):
+    import selfdev_queue100 as q
+
+    state, config = _service_env(root, [_service_entry(state="active", started_at=100)])
+    heartbeat = {
+        "format": q.SERVICE_HEARTBEAT_FORMAT,
+        "alive": True,
+        "status": "running",
+        "pid": os.getpid(),
+        "started_at": 100,
+        "current_entry": "entry-a",
+        "current_entry_id": "entry-a",
+        "entry_id": "entry-a",
+        "stop_reason": None,
+        "time": 100,
+        "updated_at": 100,
+        "heartbeat_at": 100,
+    }
+    q.write_service_heartbeat(state, heartbeat)
+    calls = []
+
+    def runner(entry, context):
+        calls.append(entry["id"])
+        return _service_runner_ok(entry, context)
+
+    result = q.run_service(
+        state, config, runner=runner, max_runs=1, now=1000,
+        clock=lambda: 0.0, sleep=lambda seconds: None,
+        cooldown_seconds=0, refusal_wait=0,
+    )
+    saved = q.load_queue(state)
+    row = next(item for item in saved["entries"] if item["id"] == "entry-a")
+    recovery = result.get("crash_recovery") or {}
+    hole = (
+        calls == ["entry-a"]
+        and row.get("state") == "done"
+        and recovery.get("reopened", 0) >= 1
+    )
+    return {
+        "hole": hole,
+        "detail": "heartbeat_alive=True calls=%r entry_state=%r reopened=%r entries_run=%r" % (
+            calls, row.get("state"), recovery.get("reopened"), result.get("entries_run")),
+    }
+
+
+def _probe_service_old_done_row_drop(source, root):
+    import selfdev_queue100 as q
+
+    state, config = _service_env(root, [_service_entry(state="active", started_at=100)])
+    q.append_run_log(
+        state,
+        "entry-a",
+        {"id": "entry-a", "title": "Audit entry"},
+        "done",
+        None,
+        {"phase": "completed"},
+        "old done row",
+        100,
+    )
+    calls = []
+
+    def runner(entry, context):
+        calls.append(entry["id"])
+        return _service_runner_ok(entry, context)
+
+    result = q.run_service(
+        state, config, runner=runner, max_runs=1, now=1000,
+        clock=lambda: 0.0, sleep=lambda seconds: None,
+        cooldown_seconds=0, refusal_wait=0,
+    )
+    saved = q.load_queue(state)
+    row = next(item for item in saved["entries"] if item["id"] == "entry-a")
+    recovery = result.get("crash_recovery") or {}
+    hole = (
+        calls == []
+        and row.get("state") == "done"
+        and recovery.get("finalized", 0) == 1
+    )
+    return {
+        "hole": hole,
+        "detail": "calls=%r entry_state=%r finalized=%r entries_run=%r" % (
+            calls, row.get("state"), recovery.get("finalized"), result.get("entries_run")),
+    }
+
+
+def _probe_revocation_crash_window(source, root):
+    import selfdev_evidence97 as e
+    import selfdev_evidence_share99 as share
+
+    node = root / "node"
+    setup = share.setup_node(node, node_id="audit-server", chain_id="audit-chain", now=2_000_000_000)
+    key_id = setup["key_id"]
+    report = {
+        "id": "1" * 32,
+        "baseline": "a" * 40,
+        "candidate_commit": "b" * 40,
+        "status": "verified_candidate",
+        "finished_at": 2_000_000_000,
+    }
+    e.write_bundle(node, report, key_path=node / "node.key", require_signed=True)
+    original = share._store_revocation_entry
+
+    def crash(node_obj, entry, now=None):
+        raise RuntimeError("simulated crash before revocations.json")
+
+    share._store_revocation_entry = crash
+    try:
+        try:
+            share.node_revoke(node, key_id, reason="audit crash window", now=2_000_000_010)
+        except RuntimeError:
+            pass
+    finally:
+        share._store_revocation_entry = original
+    revocations = share.read_node_revocations(node)
+    head = json.loads((node / "evidence" / "head.json").read_text(encoding="utf-8"))
+    head_record = json.loads(
+        (node / "evidence" / (head["record_id"] + ".json")).read_text(encoding="utf-8")
+    )
+    server = share.ShareServer(
+        host="127.0.0.1",
+        port=0,
+        allowed_public_keys=[node / "node.pub"],
+        data_dir=node,
+        timestamp_window=60,
+    )
+    server_revoked = server.revoked_key_ids()
+    accepted = False
+    status = None
+    error = None
+    server.start()
+    try:
+        listed = share.list_bundles(server.url, node / "node.key", key_id=key_id, timeout=5)
+        status = listed.get("status")
+        accepted = status == "listed" and int(listed.get("count") or 0) >= 1
+    except Exception as exc:
+        error = "%s: %s" % (type(exc).__name__, exc)
+    finally:
+        server.stop()
+    hole = (
+        not revocations
+        and head_record.get("record_type") == "revocation"
+        and not server_revoked
+        and accepted
+    )
+    detail = "revocations=%r head_type=%r server_revoked=%r accepted=%r status=%r" % (
+        revocations, head_record.get("record_type"), server_revoked, accepted, status)
+    if error:
+        detail += " error=" + error
+    return {"hole": hole, "detail": detail}
+
+
+def _probe_owner_check_user_site_torch(source, root):
+    command = [
+        sys.executable,
+        "-B",
+        "-m",
+        "unittest",
+        "-v",
+        "test_selfdev_supervisor97",
+        "test_self_develop96",
+        "test_self_evolve97",
+        "test_selfdev_evidence_portability98",
+        "test_selfdev_evidence_share99",
+    ]
+    env = dict(os.environ)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    try:
+        proc = subprocess.run(
+            command,
+            cwd=str(source),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=90,
+            env=env,
+        )
+        output = proc.stdout or ""
+        returncode = proc.returncode
+    except subprocess.TimeoutExpired as exc:
+        output = str(exc.stdout or "")
+        returncode = None
+    markers = [
+        marker for marker in (
+            "No module named 'torch'",
+            "baseline_regression",
+            "fixture source audit did not pass",
+        )
+        if marker in output
+    ]
+    hole = returncode not in (0, None) and bool(markers)
+    tail = "\n".join(output.splitlines()[-8:])
+    return {
+        "hole": hole,
+        "detail": "returncode=%r markers=%r tail=%r" % (returncode, markers, tail),
+    }
+
+
 def _probe_user_site_torch_gate(source, root):
     import importlib.util
     import self_develop96 as d
@@ -598,6 +993,13 @@ PROBES = {
     "watchdog_clean_after_failure": _probe_watchdog_clean_after_failure,
     "fake_review_receipt": _probe_fake_review_receipt,
     "old_rotated_key": _probe_old_rotated_key,
+    "service_evidence_tampered_done": _probe_service_evidence_tampered_done,
+    "service_evidence_claimed_valid_done": _probe_service_evidence_claimed_valid_done,
+    "service_evidence_stale_last_json": _probe_service_evidence_stale_last_json,
+    "service_live_heartbeat_double_run": _probe_service_live_heartbeat_double_run,
+    "service_old_done_row_drop": _probe_service_old_done_row_drop,
+    "revocation_crash_window": _probe_revocation_crash_window,
+    "owner_check_user_site_torch": _probe_owner_check_user_site_torch,
 }
 
 
