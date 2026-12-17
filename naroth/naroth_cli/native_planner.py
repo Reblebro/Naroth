@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import ast
 import copy
+from pathlib import Path
 import re
 
 import code_gate69
@@ -144,9 +145,8 @@ def _simple_params(node: ast.FunctionDef) -> list[str] | None:
     return [arg.arg for arg in args.args]
 
 
-def _add_example(store: dict, args, expected, source: str, params: list[str]) -> None:
-    if len(store) >= MAX_EXAMPLES:
-        return
+def _add_example(store: dict, args, expected, source: str, params: list[str],
+                 issues: list[str] | None = None) -> None:
     if len(args) != len(params):
         return
     try:
@@ -154,12 +154,30 @@ def _add_example(store: dict, args, expected, source: str, params: list[str]) ->
         clean_expected = code_gate69.bounded(expected)
     except ValueError:
         return
+    for existing_args, existing_expected, _existing_source in store.values():
+        if existing_args == clean_args and existing_expected != clean_expected:
+            if issues is not None:
+                message = (
+                    f"conflicting examples for arguments {clean_args!r}: "
+                    f"{existing_expected!r} and {clean_expected!r}"
+                )
+                if message not in issues:
+                    issues.append(message)
+            return
     key = (repr(clean_args), repr(clean_expected))
-    if key not in store:
-        store[key] = (clean_args, clean_expected, source)
+    if key in store:
+        return
+    if len(store) >= MAX_EXAMPLES:
+        if issues is not None:
+            message = f"more than {MAX_EXAMPLES} gathered examples; refusing to guess"
+            if message not in issues:
+                issues.append(message)
+        return
+    store[key] = (clean_args, clean_expected, source)
 
 
-def _task_examples(task: str, name: str, params: list[str]) -> dict:
+def _task_examples(task: str, name: str, params: list[str],
+                   issues: list[str] | None = None) -> dict:
     store = {}
     call = re.compile(
         rf"\b{re.escape(name)}\s*\(([^()\n]{{0,120}})\)\s*"
@@ -169,11 +187,11 @@ def _task_examples(task: str, name: str, params: list[str]) -> dict:
     for match in call.finditer(task):
         pieces = [piece.strip() for piece in match.group(1).split(",")]
         if pieces and all(re.fullmatch(r"-?\d+", piece) for piece in pieces) and len(pieces) == len(params):
-            _add_example(store, [int(piece) for piece in pieces], int(match.group(2)), "task", params)
+            _add_example(store, [int(piece) for piece in pieces], int(match.group(2)), "task", params, issues)
     arithmetic = re.compile(r"(?<![\w.])(-?\d+)\s*([+\-*/])\s*(-?\d+)\s*==?\s*(-?\d+)(?![0-9A-Za-z_])")
     if len(params) == 2:
         for match in arithmetic.finditer(task):
-            _add_example(store, [int(match.group(1)), int(match.group(3))], int(match.group(4)), "task", params)
+            _add_example(store, [int(match.group(1)), int(match.group(3))], int(match.group(4)), "task", params, issues)
     return store
 
 
@@ -185,8 +203,68 @@ def _call_name(node) -> str | None:
     return None
 
 
-def _repo_examples(files: dict, name: str, params: list[str]) -> dict:
+def _configured_test_targets(test_command, work=None) -> tuple[set[str], set[str]]:
+    """Extract relative test file and directory targets from the configured command."""
+    files: set[str] = set()
+    dirs: set[str] = set()
+    if not test_command:
+        return files, dirs
+    work_resolved = None
+    if work is not None:
+        try:
+            work_resolved = Path(work).resolve()
+        except OSError:
+            work_resolved = None
+    skip = {"python", "python3", "unittest", "pytest", "discover"}
+    for token in test_command:
+        if not isinstance(token, str) or not token or token.startswith("-"):
+            continue
+        norm = token.replace("\\", "/")
+        if Path(token).is_absolute() and work_resolved is not None:
+            try:
+                norm = Path(token).resolve().relative_to(work_resolved).as_posix()
+            except (OSError, ValueError):
+                continue
+        norm = norm.lstrip("./")
+        if not norm:
+            continue
+        if norm.endswith(".py"):
+            files.add(norm)
+        elif "/" in norm:
+            dirs.add(norm.rstrip("/"))
+        elif "." in norm and all(part.isidentifier() for part in norm.split(".")):
+            files.add("/".join(norm.split(".")) + ".py")
+        elif norm.isidentifier() and norm not in skip:
+            files.add(norm + ".py")
+            dirs.add(norm)
+    return files, dirs
+
+
+def _is_test_file(path: str, test_files: set[str], test_dirs: set[str]) -> bool:
+    norm = path.replace("\\", "/").lstrip("./")
+    low = norm.lower()
+    parts = low.split("/")
+    base = parts[-1]
+    if base.startswith("test_") and base.endswith(".py"):
+        return True
+    if base.endswith("_test.py"):
+        return True
+    if any(part in ("tests", "test") for part in parts[:-1]):
+        return True
+    if norm in test_files or low in test_files:
+        return True
+    for directory in test_dirs:
+        target = directory.lower().strip("/")
+        if target and (low == target or low.startswith(target + "/")):
+            return True
+    return False
+
+
+def _repo_examples(files: dict, name: str, params: list[str], *,
+                   test_command=None, work=None,
+                   issues: list[str] | None = None) -> dict:
     store = {}
+    test_files, test_dirs = _configured_test_targets(test_command, work)
 
     def record(call_node, expected_node, path):
         if not isinstance(call_node, ast.Call) or not isinstance(call_node.func, ast.Name):
@@ -199,9 +277,11 @@ def _repo_examples(files: dict, name: str, params: list[str]) -> dict:
         expected = _literal(expected_node)
         if any(value is _UNSET for value in args) or expected is _UNSET:
             return
-        _add_example(store, args, expected, f"repository:{path}", params)
+        _add_example(store, args, expected, f"repository:{path}", params, issues)
 
     for path, data in files.items():
+        if not _is_test_file(path, test_files, test_dirs):
+            continue
         tree = data["tree"]
         if tree is None:
             continue
@@ -474,19 +554,37 @@ def _try_keyword_operator(name: str, target: dict, task: str, examples: dict, bu
     if params is None or len(params) != 2:
         info["reason"] = "keyword operator fallback needs a simple two-argument function"
         return None, info
+    if not examples:
+        info["reason"] = "no gathered examples are available to verify operator intent"
+        return None, info
     cleaned = re.sub(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", " ", task)
-    mapping = (
-        ("+", r"\b(?:add|adds|adding|sum|sums|plus|total)\b"),
+    unambiguous = (
+        ("+", r"\b(?:sum|sums|plus|total)\b"),
         ("-", r"\b(?:subtract|subtracts|minus|difference)\b"),
         ("*", r"\b(?:multiply|multiplies|product|times)\b"),
         ("//", r"\b(?:divide|divides|quotient)\b"),
         ("%", r"\b(?:remainder|modulo)\b"),
     )
-    matched = [(op, pattern) for op, pattern in mapping if re.search(pattern, cleaned, re.I)]
+    matched = [op for op, pattern in unambiguous if re.search(pattern, cleaned, re.I)]
+    if not matched and re.search(r"\b(?:add|adds|adding)\b", cleaned, re.I):
+        context = re.search(
+            r"\b(?:return|returns|returning|result|results|value|values|argument|arguments|"
+            r"parameter|parameters|number|numbers|input|inputs|operand|operands|instead|currently|should|must)\b",
+            cleaned, re.I,
+        )
+        prose = re.search(
+            r"^\s*add\s+(?:a|an|the|some|more|new)\s+"
+            r"(?:comment|docstring|note|test|logging|support|error|check|feature|line|blank|space|"
+            r"import|header|type|hint|example|file|function|method|class|module|parameter|argument)\b"
+            r"|^\s*add\s+(?:tests?|comments?|docstrings?|notes?|logging|support|checks?|features?)\b",
+            cleaned, re.I,
+        )
+        if context and not prose:
+            matched = ["+"]
     if len(matched) != 1:
-        info["reason"] = "no single clear operator word found" if not matched else "ambiguous operator words found"
+        info["reason"] = "no clear operator intent found" if not matched else "ambiguous operator words found"
         return None, info
-    op_text, _pattern = matched[0]
+    op_text = matched[0]
     if budget <= 0:
         info["reason"] = "planner step budget exhausted"
         return None, info
@@ -503,11 +601,10 @@ def _try_keyword_operator(name: str, target: dict, task: str, examples: dict, bu
         return None, info
     candidate_text = ast.unparse(candidate)
     cases = [(args, expected) for args, expected, _source in examples.values()]
-    if cases:
-        source = _verify_source(name, params, candidate_text)
-        if not code_gate69.verify(source, name, params, cases):
-            info["reason"] = "fallback expression did not match all gathered examples"
-            return None, info
+    source = _verify_source(name, params, candidate_text)
+    if not code_gate69.verify(source, name, params, cases):
+        info["reason"] = "fallback expression did not match all gathered examples"
+        return None, info
     edit = _replace_expr_edit(target, expr, candidate_text)
     if edit is None:
         info["reason"] = "no change from current expression"
@@ -518,7 +615,8 @@ def _try_keyword_operator(name: str, target: dict, task: str, examples: dict, bu
     return edit, info
 
 
-def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None) -> dict:
+def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
+         test_command=None) -> dict:
     """Build a deterministic edit plan from the real repository contents."""
     step_budget = step_budget if type(step_budget) is int and step_budget > 0 else 1
     retry_budget = retry_budget if type(retry_budget) is int and retry_budget > 0 else 0
@@ -557,15 +655,54 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
             emit({"round": 1, "tool": "native_planner", "path": target["path"], "status": "unsupported",
                   "reason": "unsupported target function"})
         return result
-    task_examples = _task_examples(task, name, params)
-    repo_examples = _repo_examples(files, name, params)
-    examples = dict(task_examples)
-    examples.update(repo_examples)
+    task_issues: list[str] = []
+    repo_issues: list[str] = []
+    task_examples = _task_examples(task, name, params, task_issues)
+    repo_examples = _repo_examples(
+        files, name, params, test_command=test_command, work=work, issues=repo_issues,
+    )
+    examples = {}
+    issues = list(task_issues) + list(repo_issues)
+    for source_store in (task_examples, repo_examples):
+        for args, expected, source in source_store.values():
+            conflict = False
+            for existing_args, existing_expected, _existing_source in examples.values():
+                if existing_args == args and existing_expected != expected:
+                    message = (
+                        f"conflicting examples for arguments {args!r}: "
+                        f"{existing_expected!r} and {expected!r}"
+                    )
+                    if message not in issues:
+                        issues.append(message)
+                    conflict = True
+                    break
+            if conflict:
+                continue
+            key = (repr(args), repr(expected))
+            if key in examples:
+                continue
+            if len(examples) >= MAX_EXAMPLES:
+                message = f"more than {MAX_EXAMPLES} gathered examples; refusing to guess"
+                if message not in issues:
+                    issues.append(message)
+                continue
+            examples[key] = (args, expected, source)
     result["evidence"] = {
         "task_examples": len(task_examples),
         "repository_examples": len(repo_examples),
         "steps_scanned": len(files),
     }
+    if issues:
+        result["evidence"]["example_issues"] = issues[:10]
+        detail = "; ".join(issues[:3])
+        result["summary"] = (
+            "Naroth native planner cannot plan this task yet: " + detail +
+            ". Use --task-file PLAN.json for an explicit edit plan."
+        )
+        if emit:
+            emit({"round": 1, "tool": "native_planner", "path": target["path"], "status": "unsupported",
+                  "reason": detail[:300]})
+        return result
     edit = None
     strategy = None
     spent = 0
