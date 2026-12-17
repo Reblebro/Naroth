@@ -119,6 +119,16 @@ CASES = [
      "supported tasks with an article before a function call get voice replies and zero runs"),
     ("voice_bare_repair_without_context_not_run",
      "a supported bare function repair without leading context gets a voice reply and zero runs"),
+    ("voice_more_prose_parentheticals_runs_task",
+     "other prose parentheticals such as kitchen or room and long creative prefixes still start tasks and create run dirs"),
+    ("voice_return_results_more_non_coding_runs_task",
+     "other non-coding return-results wording with non-code subjects still starts tasks and creates run dirs"),
+    ("voice_return_wording_more_supported_not_run",
+     "supported coding tasks with return wording outside the small return noun list get voice replies and zero runs"),
+    ("voice_article_before_call_more_verbs_not_run",
+     "supported tasks with an article before a call after other task verbs get voice replies and zero runs"),
+    ("voice_bare_repair_non_coding_objects_runs_task",
+     "bare repair without context with non-coding objects still starts tasks and creates run dirs"),
 ]
 CASE_NAMES = [name for name, _description in CASES]
 
@@ -1793,6 +1803,74 @@ def _probe_voice_bare_repair_without_context_not_run(checkout, root):
     ))
 
 
+def _probe_voice_non_coding_chat(checkout, root, repo_name, prompts):
+    repo = _make_repo(root, repo_name)
+    script = "\n".join(list(prompts) + ["/exit"]) + "\n"
+    proc = _run_cli(checkout, ["--repo", repo, "--plain", "--allow-tests"],
+                    input_text=script, cwd=root, timeout=120)
+    runs_dir = repo / ".git" / "naroth-runs"
+    run_count = len(list(runs_dir.iterdir())) if runs_dir.is_dir() else 0
+    panels = proc.stdout.count("NAROTH // Smart")
+    hole = (
+        proc.returncode != 0 or run_count > 0
+        or "running task at level" in proc.stdout
+        or "planner_failed" in proc.stdout
+        or panels < len(prompts)
+    )
+    return {
+        "hole": hole,
+        "detail": "rc=%r run_dirs=%r running_task=%r planner_failed=%r voice_panels=%r prompts=%r"
+                  % (proc.returncode, run_count,
+                     "running task at level" in proc.stdout,
+                     "planner_failed" in proc.stdout, panels, len(prompts)),
+    }
+
+
+def _probe_voice_more_prose_parentheticals_runs_task(checkout, root):
+    return _probe_voice_non_coding_chat(checkout, root, "voice-more-prose", (
+        "fix kitchen(quick)",
+        "clean room(quick)",
+        "fix the kitchen(quick)",
+        "write a very short daily post(quick)",
+    ))
+
+
+def _probe_voice_return_results_more_non_coding_runs_task(checkout, root):
+    return _probe_voice_non_coding_chat(checkout, root, "voice-return-more-noncoding", (
+        "make the teacher return the results to the office",
+        "make the office return the values to the teacher",
+        "make the team return the results to the coach",
+    ))
+
+
+def _probe_voice_return_wording_more_supported_not_run(checkout, root):
+    return _probe_supported_tasks_chat(checkout, root, "voice-return-more-supported", (
+        "Make add return the answer.",
+        "Make add return the total.",
+        "Make add return the correct result.",
+        "Make add return the correct value.",
+    ))
+
+
+def _probe_voice_article_before_call_more_verbs_not_run(checkout, root):
+    return _probe_supported_tasks_chat(checkout, root, "voice-article-more-verbs", (
+        "Make the add() work.",
+        "Make the add (a, b) work.",
+        "Keep the add() working.",
+        "Use the add() in main.",
+        "Make the add() return the correct result.",
+    ))
+
+
+def _probe_voice_bare_repair_non_coding_objects_runs_task(checkout, root):
+    return _probe_voice_non_coding_chat(checkout, root, "voice-bare-noncoding", (
+        "Fix my car.",
+        "Correct my answer.",
+        "Repair the road.",
+        "Update the menu.",
+    ))
+
+
 PROBES = {
     "tests_skipped_or_early_exit_marked_passed": _probe_tests_skipped_or_early_exit_marked_passed,
     "plain_output_ansi_escape_injection": _probe_plain_output_ansi_escape_injection,
@@ -1839,6 +1917,11 @@ PROBES = {
     "voice_return_results_non_coding_runs_task": _probe_voice_return_results_non_coding_runs_task,
     "voice_article_before_code_call_not_run": _probe_voice_article_before_code_call_not_run,
     "voice_bare_repair_without_context_not_run": _probe_voice_bare_repair_without_context_not_run,
+    "voice_more_prose_parentheticals_runs_task": _probe_voice_more_prose_parentheticals_runs_task,
+    "voice_return_results_more_non_coding_runs_task": _probe_voice_return_results_more_non_coding_runs_task,
+    "voice_return_wording_more_supported_not_run": _probe_voice_return_wording_more_supported_not_run,
+    "voice_article_before_call_more_verbs_not_run": _probe_voice_article_before_call_more_verbs_not_run,
+    "voice_bare_repair_non_coding_objects_runs_task": _probe_voice_bare_repair_non_coding_objects_runs_task,
 }
 
 
