@@ -48,3 +48,11 @@ class GateTests(unittest.TestCase):
         self.assertFalse(verify(strip_table,n,args,cases))
     def test_custom_spec_not_overconstrained(self):
         self.assertTrue(verify('def add(x, y): return x - y','add',('x','y'),[((1,4),-3)]))
+    def test_long_arithmetic_not_treated_as_table(self):
+        expr='+'.join(['1']*13)
+        self.assertTrue(verify('def f(a): return a + '+expr,'f',('a',),[((0,),13)]))
+    def test_literal_table_bound_still_rejects_custom_spec_table(self):
+        table='def f(x, y):\n    return 0 if x==0 and y==0 else (5 if x==1 and y==4 else (1 if x==-2 and y==3 else (-1 if x==8 and y==-9 else -11)))\n'
+        cases=[((0,0),0),((1,4),5),((-2,3),1),((8,-9),-1),((3,5),-11)]
+        self.assertFalse(verify(table,'f',('x','y'),cases))
+        self.assertFalse(verify('def f(a): return ['+','.join(['1']*13)+']','f',('a',),[((0,),[1]*13)]))

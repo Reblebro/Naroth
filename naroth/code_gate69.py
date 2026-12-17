@@ -27,6 +27,18 @@ def bounded(v,depth=0,budget=None):
 def exact(a,b):
     return type(a) is type(b) and (all(exact(x,y) for x,y in zip(a,b)) and len(a)==len(b) if type(a) in (list,tuple) else a==b)
 
+def table_literals(node,in_table=False):
+    # Bound lookup tables and branch chains, not repeated arithmetic constants.
+    if type(node) is ast.IfExp:
+        return sum(table_literals(x,True) for x in (node.test,node.body,node.orelse))
+    if type(node) is ast.Compare:
+        return sum(table_literals(x,True) for x in (node.left,*node.comparators))
+    if type(node) in (ast.List,ast.Tuple):
+        return sum(table_literals(x,True) for x in node.elts)
+    if type(node) is ast.Constant and type(node.value) in (bool,int,str):
+        return int(in_table)
+    return sum(table_literals(x,in_table) for x in ast.iter_child_nodes(node))
+
 def evaluate(node,env,fuel):
     fuel[0]-=1
     if fuel[0]<0: raise ValueError('budget')
@@ -152,7 +164,7 @@ def verify(source,name,args,cases):
         if a.posonlyargs or a.kwonlyargs or a.vararg or a.kwarg or a.defaults or a.kw_defaults or any(x.annotation for x in a.args): return False
         if [x.arg for x in a.args]!=list(args) or len(f.body)!=1 or type(f.body[0]) is not ast.Return: return False
         validate_expression(f.body[0].value,set(args))
-        if sum(1 for n in ast.walk(tree) if type(n) is ast.Constant and type(n.value) in (bool,int,str))>MAX_LITERALS:
+        if table_literals(tree)>MAX_LITERALS:
             return False
         for values,expected in cases:
             if type(values) not in (list,tuple) or len(values)!=len(args): return False
