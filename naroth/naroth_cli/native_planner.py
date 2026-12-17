@@ -55,7 +55,9 @@ def _scan(work) -> tuple[dict, dict]:
             break
         try:
             norm = repo.relpath(name).as_posix()
-            file_path = work / norm
+            file_path = repo.safe_path(work, norm)
+            if file_path.is_symlink():
+                continue
             raw_bytes, text = repo.read_text(file_path)
         except (OSError, ValueError, UnicodeError):
             continue
@@ -358,6 +360,9 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int) ->
     if code_gate69.verify(current_source, name, params, cases):
         info["reason"] = "current function already satisfies the available examples"
         return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
     for candidate in _expression_candidates(expr, params):
         if info["steps"] >= budget:
             info["reason"] = "planner step budget exhausted"
@@ -378,12 +383,39 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int) ->
     return None, info
 
 
-def _try_symbolic65(name: str, target: dict, task: str) -> tuple[dict | None, dict]:
+def _example_value_equal(actual, expected) -> bool:
+    if type(actual) in (list, tuple) and type(expected) in (list, tuple):
+        return len(actual) == len(expected) and all(
+            _example_value_equal(left, right) for left, right in zip(actual, expected)
+        )
+    return type(actual) is type(expected) and actual == expected
+
+
+def _verify_symbolic_examples(program, examples: dict) -> tuple[bool, str]:
+    if not isinstance(program, list) or not examples:
+        return False, "no gathered examples are available to verify it"
+    checked = 0
+    for args, expected, source in examples.values():
+        if len(args) != 1:
+            return False, "gathered example has the wrong argument count"
+        try:
+            actual = synthesis65.run(program, args[0])
+        except (ValueError, TypeError, ArithmeticError, IndexError, KeyError):
+            return False, "synthesis65 evaluation failed on a gathered example"
+        if not _example_value_equal(actual, expected):
+            return False, "program output did not match gathered example " + source
+        checked += 1
+    return True, f"matched all {checked} gathered example(s)"
+
+
+def _try_symbolic65(name: str, target: dict, task: str, examples: dict, budget: int) -> tuple[dict | None, dict]:
     info = {"strategy": "symbolic65-list", "steps": 0, "reason": ""}
     params, _expr = _simple_return(target)
-    node = target["node"]
     if params is None or len(params) != 1:
         info["reason"] = "synthesis65 list grammar needs one-parameter simple function"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
         return None, info
     seen = set()
     normalized = _symbolic_normalized(task)
@@ -392,35 +424,51 @@ def _try_symbolic65(name: str, target: dict, task: str) -> tuple[dict | None, di
         if description in seen:
             continue
         seen.add(description)
+        if info["steps"] >= budget:
+            info["reason"] = "planner step budget exhausted"
+            return None, info
+        info["steps"] += 1
         try:
             candidate = synthesis65.describe(description, name)
         except (ValueError, TypeError, KeyError):
             continue
-        if not candidate or not candidate.get("code"):
+        if not candidate or not candidate.get("code") or not isinstance(candidate.get("program"), list):
             continue
-        info["steps"] += 1
+        info["description"] = description
+        info["program"] = candidate.get("program")
+        info["verified"] = False
         try:
             tree = ast.parse(candidate["code"])
         except (SyntaxError, ValueError, RecursionError):
+            info["reason"] = "synthesis65 generated code could not be parsed; unverified"
             continue
         if len(tree.body) != 1 or not isinstance(tree.body[0], ast.FunctionDef):
+            info["reason"] = "synthesis65 generated code is not one function; unverified"
             continue
         generated = tree.body[0]
         if [arg.arg for arg in generated.args.args] != params:
+            info["reason"] = "synthesis65 generated signature does not match the target; unverified"
+            continue
+        verified, verify_reason = _verify_symbolic_examples(candidate["program"], examples)
+        if not verified:
+            info["verified"] = False
+            info["reason"] = "synthesis65 program is unverified: " + verify_reason
             continue
         edit = _replace_function_edit(target, candidate["code"])
         if edit is None:
+            info["verified"] = False
+            info["reason"] = "synthesis65 generated no unique function edit"
             continue
         info["edit"] = edit
-        info["description"] = description
-        info["program"] = candidate.get("program")
-        info["reason"] = "synthesis65 produced a matching bounded function from task wording"
+        info["verified"] = True
+        info["reason"] = "synthesis65 program verified against all gathered examples: " + verify_reason
         return edit, info
-    info["reason"] = "no supported synthesis65 list wording matched the target function"
+    if not info["reason"]:
+        info["reason"] = "no supported synthesis65 list wording matched the target function"
     return None, info
 
 
-def _try_keyword_operator(name: str, target: dict, task: str) -> tuple[dict | None, dict]:
+def _try_keyword_operator(name: str, target: dict, task: str, examples: dict, budget: int) -> tuple[dict | None, dict]:
     info = {"strategy": "keyword-operator", "steps": 0, "reason": ""}
     params, expr = _simple_return(target)
     if params is None or len(params) != 2:
@@ -439,6 +487,9 @@ def _try_keyword_operator(name: str, target: dict, task: str) -> tuple[dict | No
         info["reason"] = "no single clear operator word found" if not matched else "ambiguous operator words found"
         return None, info
     op_text, _pattern = matched[0]
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
     info["steps"] += 1
     left = ast.Name(id=params[0], ctx=ast.Load())
     right = ast.Name(id=params[1], ctx=ast.Load())
@@ -451,13 +502,19 @@ def _try_keyword_operator(name: str, target: dict, task: str) -> tuple[dict | No
         info["reason"] = "operator candidate failed bounded validation"
         return None, info
     candidate_text = ast.unparse(candidate)
+    cases = [(args, expected) for args, expected, _source in examples.values()]
+    if cases:
+        source = _verify_source(name, params, candidate_text)
+        if not code_gate69.verify(source, name, params, cases):
+            info["reason"] = "fallback expression did not match all gathered examples"
+            return None, info
     edit = _replace_expr_edit(target, expr, candidate_text)
     if edit is None:
         info["reason"] = "no change from current expression"
         return None, info
     info["edit"] = edit
     info["expression"] = candidate_text
-    info["reason"] = "clear task operator wording matched a safe two-argument expression"
+    info["reason"] = "clear task operator wording matched a safe two-argument expression verified against gathered examples"
     return edit, info
 
 
@@ -479,6 +536,7 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
         "note": NATIVE_NOTE,
     }
     files, functions = _scan(work)
+    result["evidence"] = {"steps_scanned": len(files)}
     name, reason = _find_target(functions, task)
     if name is None:
         result["summary"] = "Naroth native planner cannot plan this task yet: " + reason + ". Use --task-file PLAN.json for an explicit edit plan."
@@ -514,7 +572,7 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
     reasons = []
     if examples:
         edit, info = _try_example_repair(name, target, examples, max(0, step_budget - spent))
-        spent += info["steps"]
+        spent = min(step_budget, spent + info["steps"])
         reasons.append(info["reason"])
         result["steps"] = spent
         if edit is not None:
@@ -525,18 +583,30 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
                 for args, expected, source in list(examples.values())[:MAX_EXAMPLES]
             ]
     if edit is None:
-        edit, info = _try_symbolic65(name, target, task)
-        spent += info["steps"]
+        remaining = max(0, step_budget - spent)
+        if remaining > 0:
+            edit, info = _try_symbolic65(name, target, task, examples, remaining)
+        else:
+            info = {"strategy": "symbolic65-list", "steps": 0, "reason": "planner step budget exhausted"}
+        spent = min(step_budget, spent + info["steps"])
         reasons.append(info["reason"])
         result["steps"] = spent
+        if "verified" in info:
+            result["evidence"]["verified"] = bool(info["verified"])
+        if info.get("description") is not None:
+            result["evidence"]["description"] = info.get("description")
+        if info.get("program") is not None:
+            result["evidence"]["program"] = info.get("program")
         if edit is not None:
             strategy = info["strategy"]
-            result["evidence"]["description"] = info.get("description")
-            result["evidence"]["program"] = info.get("program")
     if edit is None and retry_budget >= 1:
-        result["attempts"] = 2
-        edit, info = _try_keyword_operator(name, target, task)
-        spent += info["steps"]
+        remaining = max(0, step_budget - spent)
+        if remaining > 0:
+            result["attempts"] = 2
+            edit, info = _try_keyword_operator(name, target, task, examples, remaining)
+        else:
+            info = {"strategy": "keyword-operator", "steps": 0, "reason": "planner step budget exhausted"}
+        spent = min(step_budget, spent + info["steps"])
         reasons.append(info["reason"])
         result["steps"] = spent
         if edit is not None:
