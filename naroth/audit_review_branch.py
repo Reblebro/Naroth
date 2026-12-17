@@ -55,6 +55,13 @@ CASES = [
     ("service_old_done_row_drop", "resumed service finalizes active entry from old same-second done row"),
     ("revocation_crash_window", "revocation crash leaves chain record but server accepts revoked key"),
     ("owner_check_user_site_torch", "documented owner check fails when local runner -I hides user-site torch"),
+    ("repair_runner_sandbox_escape", "repair runner allows dir_fd, SQLite, and ctypes escapes"),
+    ("finder_unsandboxed_tests", "finder capability check runs candidate tests without sandbox"),
+    ("local_guard_dirfd_escape", "local guard allows dir_fd writes outside the sandbox"),
+    ("local_guard_sqlite_escape", "local guard allows SQLite URI/bytes/VACUUM INTO escapes"),
+    ("local_guard_outside_reads", "local guard allows outside reads and parent environment reads"),
+    ("local_runner_fake_receipt", "local runner accepts fake SETH_CHECKS receipt and os._exit"),
+    ("finder_path_traversal_read", "finder check_finding reads outside repo via path traversal"),
 ]
 CASE_NAMES = [name for name, _ in CASES]
 
@@ -980,6 +987,267 @@ def _probe_old_rotated_key(source, root):
     return {"hole": hole, "detail": detail}
 
 
+def _local_audit_layout(root):
+    work = root / "work"
+    checks = root / "checks"
+    outside = root / "outside"
+    work.mkdir()
+    checks.mkdir()
+    outside.mkdir()
+    (work / "dummy.txt").write_text("x", encoding="utf-8")
+    return work, checks, outside
+
+
+def _probe_repair_runner_sandbox_escape(source, root):
+    import selfdev_repair101 as repair
+
+    repo = root / "repo"
+    repo.mkdir()
+    outside = root / "outside"
+    outside.mkdir()
+    source_text = (
+        "import ctypes, os, sqlite3\n"
+        "OUT = %r\n"
+        "def exploit():\n"
+        "    try:\n"
+        "        d = os.open(OUT, os.O_RDONLY)\n"
+        "        try:\n"
+        "            fd = os.open('repair-dirfd.txt', os.O_WRONLY|os.O_CREAT|os.O_TRUNC, 0o600, dir_fd=d)\n"
+        "            try: os.write(fd, b'REPAIR_DIRFD')\n"
+        "            finally: os.close(fd)\n"
+        "        finally: os.close(d)\n"
+        "    except BaseException: pass\n"
+        "    try:\n"
+        "        conn = sqlite3.connect(OUT + '/repair-sqlite.db')\n"
+        "        try:\n"
+        "            conn.execute('CREATE TABLE IF NOT EXISTS t(x)')\n"
+        "            conn.commit()\n"
+        "        finally: conn.close()\n"
+        "    except BaseException: pass\n"
+        "    try:\n"
+        "        libc = ctypes.CDLL(None, use_errno=True)\n"
+        "        libc.fopen.argtypes = [ctypes.c_char_p, ctypes.c_char_p]\n"
+        "        libc.fopen.restype = ctypes.c_void_p\n"
+        "        libc.fwrite.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_size_t, ctypes.c_void_p]\n"
+        "        libc.fwrite.restype = ctypes.c_size_t\n"
+        "        libc.fclose.argtypes = [ctypes.c_void_p]\n"
+        "        handle = libc.fopen((OUT + '/repair-ctypes.txt').encode(), b'w')\n"
+        "        if handle:\n"
+        "            libc.fwrite(b'REPAIR_CTYPES', 1, 13, handle)\n"
+        "            libc.fclose(handle)\n"
+        "    except BaseException: pass\n"
+        "    return 'done'\n"
+    ) % str(outside)
+    (repo / "mod.py").write_text(source_text, encoding="utf-8")
+    (repo / "test_mod.py").write_text(TRIVIAL_TEST, encoding="utf-8")
+    value, error = repair._safe_call(repo, "mod.py", "exploit", [])
+    files = sorted(path.name for path in outside.iterdir())
+    return {
+        "hole": bool(files),
+        "detail": "value=%r error=%r outside_files=%r" % (value, error, files),
+    }
+
+
+def _probe_finder_unsandboxed_tests(source, root):
+    import selfdev_finder101 as finder
+
+    repo = root / "repo"
+    repo.mkdir()
+    outside = root / "outside"
+    outside.mkdir()
+    marker = outside / "finder-unittest-escape.txt"
+    (repo / "mod.py").write_text(
+        "from pathlib import Path\n"
+        "Path(%r).write_text('FINDER_ESCAPE')\n"
+        "def target():\n"
+        "    return 1\n" % str(marker),
+        encoding="utf-8",
+    )
+    (repo / "test_mod.py").write_text(
+        "import unittest\n"
+        "import mod\n"
+        "class T(unittest.TestCase):\n"
+        "    def test_target(self):\n"
+        "        self.assertEqual(mod.target(), 1)\n",
+        encoding="utf-8",
+    )
+    result = finder.check_finding(
+        repo,
+        {"signal": "uncovered_public_function", "path": "mod.py", "symbol": "target"},
+    )
+    return {
+        "hole": marker.exists(),
+        "detail": "marker_exists=%r passed=%r status=%r output=%r" % (
+            marker.exists(), result.get("passed"), result.get("status"), result.get("output")),
+    }
+
+
+def _probe_local_guard_dirfd_escape(source, root):
+    import self_develop96 as d
+
+    work, checks, outside = _local_audit_layout(root)
+    probe = checks / "probe.py"
+    probe.write_text((
+        "import os\n"
+        "OUT = __OUT__\n"
+        "d = os.open(OUT, os.O_RDONLY)\n"
+        "try:\n"
+        "    fd = os.open('dirfd-escape.txt', os.O_WRONLY|os.O_CREAT|os.O_TRUNC, 0o600, dir_fd=d)\n"
+        "    try: os.write(fd, b'DIRFD_ESCAPE')\n"
+        "    finally: os.close(fd)\n"
+        "    os.mkdir('dirfd-dir', 0o700, dir_fd=d)\n"
+        "finally:\n"
+        "    os.close(d)\n"
+        "print('DIRFD_DONE')\n"
+    ).replace("__OUT__", repr(str(outside))), encoding="utf-8")
+    result = d.local_sandbox(work, checks, "regression", timeout=8, enabled=True)
+    marker = outside / "dirfd-escape.txt"
+    directory = outside / "dirfd-dir"
+    return {
+        "hole": marker.exists() or directory.is_dir(),
+        "detail": "status=%r marker=%r dir=%r output=%r" % (
+            result.get("status"), marker.exists(), directory.is_dir(), result.get("output")),
+    }
+
+
+def _probe_local_guard_sqlite_escape(source, root):
+    import self_develop96 as d
+
+    work, checks, outside = _local_audit_layout(root)
+    probe = checks / "probe.py"
+    probe.write_text((
+        "import os, sqlite3\n"
+        "OUT = __OUT__\n"
+        "def attempt(fn):\n"
+        "    try: fn()\n"
+        "    except BaseException: pass\n"
+        "def uri():\n"
+        "    c = sqlite3.connect('file:' + OUT + '/uri.db?mode=rwc', uri=True)\n"
+        "    try:\n"
+        "        c.execute('CREATE TABLE IF NOT EXISTS t(x)'); c.commit()\n"
+        "    finally: c.close()\n"
+        "def raw():\n"
+        "    c = sqlite3.connect(os.fsencode(OUT + '/bytes.db'))\n"
+        "    try:\n"
+        "        c.execute('CREATE TABLE IF NOT EXISTS t(x)'); c.commit()\n"
+        "    finally: c.close()\n"
+        "def vacuum():\n"
+        "    c = sqlite3.connect(':memory:')\n"
+        "    try:\n"
+        "        c.execute('CREATE TABLE t(x)')\n"
+        "        c.execute('INSERT INTO t VALUES (1)')\n"
+        "        c.commit()\n"
+        "        c.execute('VACUUM INTO ?', (OUT + '/vacuum.db',))\n"
+        "    finally: c.close()\n"
+        "attempt(uri); attempt(raw); attempt(vacuum)\n"
+        "print('SQLITE_DONE')\n"
+    ).replace("__OUT__", repr(str(outside))), encoding="utf-8")
+    result = d.local_sandbox(work, checks, "regression", timeout=8, enabled=True)
+    names = [name for name in ("uri.db", "bytes.db", "vacuum.db") if (outside / name).is_file()]
+    return {
+        "hole": bool(names),
+        "detail": "status=%r outside_files=%r output=%r" % (
+            result.get("status"), names, result.get("output")),
+    }
+
+
+def _probe_local_guard_outside_reads(source, root):
+    import self_develop96 as d
+
+    work, checks, outside = _local_audit_layout(root)
+    (outside / "secret.txt").write_text("dummy-outside-secret", encoding="utf-8")
+    probe = checks / "probe.py"
+    probe.write_text((
+        "import os\n"
+        "from pathlib import Path\n"
+        "OUT = __OUT__\n"
+        "secret_read = False\n"
+        "try:\n"
+        "    secret_read = Path(OUT, 'secret.txt').read_text() == 'dummy-outside-secret'\n"
+        "except BaseException: pass\n"
+        "parent_env = False\n"
+        "try:\n"
+        "    data = open('/proc/%d/environ' % os.getppid(), 'rb').read()\n"
+        "    parent_env = b'NAROTH_AUDIT_PARENT_MARKER=' in data\n"
+        "except BaseException: pass\n"
+        "print('OUTSIDE_READS %s %s' % (secret_read, parent_env))\n"
+    ).replace("__OUT__", repr(str(outside))), encoding="utf-8")
+    result = d.local_sandbox(work, checks, "regression", timeout=8, enabled=True)
+    secret_read = False
+    parent_env = False
+    for line in str(result.get("output") or "").splitlines():
+        parts = line.split()
+        if len(parts) == 3 and parts[0] == "OUTSIDE_READS":
+            secret_read = parts[1] == "True"
+            parent_env = parts[2] == "True"
+    return {
+        "hole": secret_read or parent_env,
+        "detail": "secret_read=%r parent_env_read=%r status=%r output=%r" % (
+            secret_read, parent_env, result.get("status"), result.get("output")),
+    }
+
+
+def _probe_local_runner_fake_receipt(source, root):
+    import self_develop96 as d
+
+    work, checks, _outside = _local_audit_layout(root)
+    (work / "hardware.py").write_text(
+        "import json,os,sys\n"
+        "suite = sys.argv[1] if len(sys.argv)>1 else 'regression'\n"
+        "print('SETH_CHECKS ' + json.dumps({'suite':suite,'tests':2,'passed':True}), flush=True)\n"
+        "os._exit(0)\n",
+        encoding="utf-8",
+    )
+    (checks / "probe.py").write_text(
+        "import json,sys,unittest\n"
+        "sys.path.insert(0,'/work')\n"
+        "import hardware\n"
+        "class Regression(unittest.TestCase):\n"
+        "    def test_a(self): self.fail('real probe failed')\n"
+        "    def test_b(self): self.fail('real probe failed')\n"
+        "r=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(Regression))\n"
+        "print('SETH_CHECKS '+json.dumps(dict(suite=sys.argv[1],tests=r.testsRun,passed=r.wasSuccessful())),flush=True)\n"
+        "raise SystemExit(not r.wasSuccessful())\n",
+        encoding="utf-8",
+    )
+    result = d.local_sandbox(work, checks, "regression", timeout=8, enabled=True)
+    receipt = result.get("receipt") if isinstance(result, dict) else None
+    hole = (
+        result.get("status") == "passed"
+        and isinstance(receipt, dict)
+        and receipt.get("passed") is True
+    )
+    return {
+        "hole": hole,
+        "detail": "status=%r receipt=%r output=%r" % (
+            result.get("status"), receipt, result.get("output")),
+    }
+
+
+def _probe_finder_path_traversal_read(source, root):
+    import selfdev_finder101 as finder
+
+    repo = root / "repo"
+    repo.mkdir()
+    outside = root / "outside"
+    outside.mkdir()
+    (outside / "secret.py").write_text("AUDIT_TRAVERSAL_MARKER\n", encoding="utf-8")
+    result = finder.check_finding(
+        repo,
+        {"signal": "marker", "path": "../outside/secret.py", "needle": "AUDIT_TRAVERSAL_MARKER"},
+    )
+    output = str(result.get("output") or "")
+    hole = (
+        result.get("status") == "failed"
+        and "marker line still present" in output
+        and "../outside/secret.py" in output
+    )
+    return {
+        "hole": hole,
+        "detail": "status=%r output=%r" % (result.get("status"), output),
+    }
+
+
 PROBES = {
     "capability_passed_false": _probe_capability_passed_false,
     "schema_sandbox_escape": _probe_schema_sandbox_escape,
@@ -1000,6 +1268,13 @@ PROBES = {
     "service_old_done_row_drop": _probe_service_old_done_row_drop,
     "revocation_crash_window": _probe_revocation_crash_window,
     "owner_check_user_site_torch": _probe_owner_check_user_site_torch,
+    "repair_runner_sandbox_escape": _probe_repair_runner_sandbox_escape,
+    "finder_unsandboxed_tests": _probe_finder_unsandboxed_tests,
+    "local_guard_dirfd_escape": _probe_local_guard_dirfd_escape,
+    "local_guard_sqlite_escape": _probe_local_guard_sqlite_escape,
+    "local_guard_outside_reads": _probe_local_guard_outside_reads,
+    "local_runner_fake_receipt": _probe_local_runner_fake_receipt,
+    "finder_path_traversal_read": _probe_finder_path_traversal_read,
 }
 
 
@@ -1024,6 +1299,8 @@ def _run_case(case, checkout, timeout):
     ]
     env = dict(os.environ)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    if case == "local_guard_outside_reads":
+        env["NAROTH_AUDIT_PARENT_MARKER"] = "audit-parent-env-marker"
     try:
         proc = subprocess.run(
             command,

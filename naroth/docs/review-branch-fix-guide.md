@@ -9,7 +9,7 @@ Each case name below matches `naroth/audit_review_branch.py`. After a fix, run:
 python3 -B naroth/audit_review_branch.py <review-checkout> --case <case> --require-fixed
 ```
 
-The case must print `FIXED` (not `PASS`). Fixes must keep existing tests green and must not weaken checks or remove owner data. No audit case was found wrong, so `audit_review_branch.py` is unchanged.
+The case must print `FIXED` (not `PASS`). Fixes must keep existing tests green and must not weaken checks or remove owner data. The original 19 audit cases were not wrong. The script now has 26 cases: the original 19 plus the 7 new sandbox boundary cases in section 8.
 
 ## 1. Capability and service evidence (queue)
 
@@ -117,6 +117,44 @@ The case must print `FIXED` (not `PASS`). Fixes must keep existing tests green a
   - Fix: make the signed local chain the source of truth. In `ShareServer.revoked_key_ids`, merge store keys with `_revocations_in_records(_local_chain(_load_node_state(self.data_dir)))`; if the chain cannot be read or validated, fail closed by raising `NodeError` (do not return an empty set). Optionally heal `revocations.json` on startup/refresh from chain records; `node_revoke` already stores an existing chain revocation at lines 1824-1826. No owner data is deleted.
   - Prove: add `NodeRevocationTests.test_revocation_crash_before_store_still_rejects_signed_request` simulating the crash at `_store_revocation_entry`, then starting `ShareServer` and checking `revoked_key_ids()` contains the key and a signed list/fetch request is refused with `403 revoked_key`. Audit case `revocation_crash_window`.
 
+## 8. New sandbox boundary holes
+
+- **`repair_runner_sandbox_escape`** — `naroth/selfdev_repair101.py:45-75` (`_hook`), `:150` (candidate call), `:399` (`_safe_call`).
+  - Cause: the repair runner has a second, weak audit hook. It does not block `ctypes`, has no `sqlite3.connect` check, and ignores `dir_fd`. A candidate function can write outside the temporary workspace through `os.open(..., dir_fd=...)`, `sqlite3.connect(outside)`, or `ctypes` libc calls.
+  - Fix at the boundary: do not keep a separate ad hoc hook. Run all repair fixture and candidate calls through the same hardened execution boundary as the local runner or container. Deny native and `ctypes` loading, all SQLite file access and URI/bytes/ATTACH/VACUUM writes, and `dir_fd` path operations at that boundary. Treat a blocked call as a refusal. Do not add one check per function.
+  - Prove: audit case `repair_runner_sandbox_escape` must print `FIXED`. Add a `naroth/test_selfdev_repair101.py` test where the candidate function tries `dir_fd`, SQLite, and `ctypes` writes; no outside marker files may exist.
+
+- **`finder_unsandboxed_tests`** — `naroth/selfdev_finder101.py:372-380` (`_run_unittest`), callers at `:427`, `:493`, `:561`; candidate work call at `naroth/self_evolve97.py:515`; also `naroth/selfdev_repair101.py:967`.
+  - Cause: `_run_unittest` starts `python -m unittest` with a minimal environment but no sandbox guard. A candidate module imported by a test can write outside while the finder checks coverage or a test.
+  - Fix at the boundary: run candidate tests through the same sandbox boundary as other candidate code (container by default; shared guard for local fallback). Mount or copy only the approved view and test files read-only. Do not import candidate tests in a plain subprocess.
+  - Prove: audit case `finder_unsandboxed_tests` must print `FIXED`. Add a `naroth/test_selfdev_discovery101.py` or `naroth/test_selfdev_repair101.py` test where a candidate module writes a marker on import; the marker must not exist and the check must not pass.
+
+- **`local_guard_dirfd_escape`** — `naroth/self_develop96.py:190-200`.
+  - Cause: the `open` audit check reads only the path string. Python's `open` audit event does not include `dir_fd`, and the mutation checks skip integer values. `os.open` and `os.mkdir` with `dir_fd` can write or create directories outside the temporary copy.
+  - Fix at the boundary: reject descriptor-relative path operations (`dir_fd`, `src_dir_fd`, `dst_dir_fd`) in wrapped `os`/`posix` calls, or use an OS-level sandbox that resolves `*at` paths under the sandbox root. A Python audit hook alone cannot see `dir_fd` in the `open` event. Keep the ordinary realpath checks and share this boundary with the repair runner.
+  - Prove: audit case `local_guard_dirfd_escape` must print `FIXED`. Add a `LocalRunnerTests` test in `naroth/test_self_develop96.py` with `dir_fd` write and mkdir; the marker and directory must be absent and the run must be refused.
+
+- **`local_guard_sqlite_escape`** — `naroth/self_develop96.py:182-186`.
+  - Cause: the SQLite check accepts only `str` paths and only exempts `file::memory:`. A `file:` URI with `uri=True`, a bytes path (not `str`), and `VACUUM INTO` write files outside with no Python audit event.
+  - Fix at the boundary: enforce one SQLite policy on every connection, not a string check. Install a guarded connection factory or authorizer that denies file open/create outside the sandbox, `SQLITE_ATTACH`, `SQLITE_DETACH`, and outside `VACUUM INTO`, and reject all `file:` URIs except safe in-memory forms. Normalize bytes, URI, and `PathLike` inputs. Apply this with the `sql_attach_sandbox_escape` fix; native bypasses still need the container or OS boundary.
+  - Prove: audit cases `local_guard_sqlite_escape` and `sql_attach_sandbox_escape` must print `FIXED`. Add a `naroth/test_self_develop96.py` test for URI, bytes, and `VACUUM INTO`; no outside files may exist.
+
+- **`local_guard_outside_reads`** — `naroth/self_develop96.py:190-196`.
+  - Cause: the guard checks only write opens. Reads outside the sandbox are allowed, including `/proc/<ppid>/environ`, so candidate code can read host files and parent environment secrets under the same user.
+  - Fix at the boundary: deny reads and directory access outside the sandbox root too. For the local Python guard, check read opens and `os.listdir`/`os.scandir`, and block `/proc` parent and other-process access. Native paths (SQLite/ctypes) require the container or OS-level boundary with only the view and checks mounted. Keep the child environment minimal and do not expose parent process data.
+  - Prove: audit case `local_guard_outside_reads` must print `FIXED` with outside secret read false and parent environment marker false. Add a `naroth/test_self_develop96.py` test with an outside secret and a parent marker; the probe must not read either.
+
+- **`local_runner_fake_receipt`** — `naroth/self_develop96.py:236-248` (`_sandbox_receipt`), `:276-300` (`_local_sandbox`), `:208-214` (guard catches exceptions, not `os._exit`).
+  - Cause: the parent trusts a single `SETH_CHECKS` line printed by the child. A candidate module imported by the probe can print a fake passing receipt with flush and call `os._exit(0)` before the real tests run.
+  - Fix at the boundary: do not treat candidate stdout as proof of a pass. Run trusted tests and receipt generation where candidate code cannot exit early or forge output, or run candidate code in a separate confined process and make the trusted parent compute the result. Treat an early exit, missing proof, or unexpected process identity as unavailable or failed. In-process Python isolation is not enough because candidate code can forge stdout and call `os._exit`.
+  - Prove: audit case `local_runner_fake_receipt` must print `FIXED`, with status not `passed` and the fake receipt rejected. Add a `naroth/test_self_develop96.py` test where fake `hardware.py` prints a passing receipt and exits; the result must be failed or unavailable.
+
+- **`finder_path_traversal_read`** — `naroth/selfdev_finder101.py:499-504` (`check_finding` joins `source/relpath`), `:90-98` (`_read`).
+  - Cause: `check_finding` joins a finding path without checking that the resolved path stays inside the source root. `../outside/secret.py` reads an outside file and changes the check result.
+  - Fix at the boundary: use one safe path resolver for every finder and repair read and write, like `_safe_relative_file` or `repo_path`. Reject absolute paths, backslashes, `..`, symlinks, and any resolved path outside the source root before reading. Apply it to CLI `--file` inputs and return unreadable or an error.
+  - Prove: audit case `finder_path_traversal_read` must print `FIXED`. Add a `DiscoverySignalTests` test in `naroth/test_selfdev_discovery101.py` using `../outside/secret.py`; it must return unreadable or an error and must not read the marker line.
+
 ## Owner decisions still open
 
 - `user_site_torch_gate` and `owner_check_user_site_torch`: choose Option A (allow trusted user-site torch with pre-import and keep the local-runner warning) or Option B (keep strict native-extension blocking and change the owner check/expectations with owner approval). All other cases in this guide have a direct fix.
+- The 7 new sandbox cases do not need a separate owner decision; each has a direct boundary fix. The existing local-runner weakness means `local_subprocess` must not be treated as a safe place for untrusted candidate code until this boundary is fixed.
