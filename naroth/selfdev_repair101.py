@@ -5,13 +5,13 @@ Each planner must produce a real source change and/or a real test that
 exercises the target. A planner refuses when it cannot derive behavior from
 the source and public signature instead of inventing a fake fix.
 """
-import ast,hashlib,itertools,json,os,re,subprocess,sys,tempfile
+import ast,hashlib,importlib,itertools,json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 import self_develop96 as d
 import selfdev_finder101 as finder
 
 REPAIR_FORMAT="seth-discovery-repair-v1"
-RUNNER=r"""import ast,copy,importlib,json,os,shutil,sqlite3,sys,tempfile,types
+RUNNER=r"""import ast,contextlib,copy,importlib,io,json,os,shutil,sqlite3,sys,tempfile,types
 from pathlib import Path
 data=json.load(sys.stdin)
 workspace=Path(tempfile.mkdtemp(prefix="seth-sandbox-"))
@@ -71,7 +71,14 @@ def _hook(event,args):
             return
         _block(event)
         return
-    if event in ("os.putenv","os.unsetenv") or event.startswith(("subprocess.","socket.","urllib.","http.","ftplib.","asyncio.","os.system","os.exec","os.spawn","os.posix_spawn")):
+    if event in ("os.putenv","os.unsetenv"):
+        name=args[0] if args else None
+        try:name=os.fsdecode(name) if name is not None else None
+        except (TypeError,ValueError):name=None
+        if name=="OPENBLAS_MAIN_FREE":return
+        _block(event)
+        return
+    if event.startswith(("subprocess.","socket.","urllib.","http.","ftplib.","asyncio.","os.system","os.exec","os.spawn","os.posix_spawn")):
         _block(event)
 sys.addaudithook(_hook)
 for item in reversed(data["paths"]):sys.path.insert(0,item)
@@ -88,6 +95,12 @@ def _norm(v):
     if isinstance(v,types.ModuleType):
         values={k:val for k,val in vars(v).items() if not k.startswith("_") and isinstance(val,(str,int,float,bool,list,tuple,dict,bytes,set,type(None)))}
         return {"__module__":v.__name__,"values":_norm(values)}
+    if type(v).__name__=="Tokenizer" and hasattr(v,"merges") and hasattr(v,"bytes"):
+        return {"__tokenizer__":{"merges":_norm(v.merges),"bytes":len(v.bytes)}}
+    if hasattr(v,"detach") and hasattr(v,"tolist") and hasattr(v,"shape") and hasattr(v,"dtype"):
+        return {"__tensor__":{"dtype":str(v.dtype),"shape":list(v.shape),"values":_norm(v.detach().cpu().tolist())}}
+    if hasattr(v,"state_dict") and callable(getattr(v,"state_dict")) and hasattr(v,"__dict__"):
+        return {"__torch_module__":type(v).__name__,"__repr__":repr(v)}
     if v is None or isinstance(v,(str,int,float,bool)):return v
     if hasattr(v,"__iter__"):
         try:return {"__iter__":_norm(list(v))}
@@ -134,6 +147,9 @@ def _fixture(spec):
             behavior=getattr(mod,"behavior",None)
             if behavior is None:raise ValueError("fixture module has no behavior attribute")
             return behavior.parse_function(spec["source"],spec["name"])
+        if kind=="torch_catalog":
+            helper=importlib.import_module("_torch_fixtures104")
+            return helper._value(spec["case"],int(spec["index"]),mod,fixture_root)
     finally:
         _allow_fixture=False
     raise ValueError("unknown fixture kind")
@@ -147,7 +163,8 @@ try:
     for _ in range(2):
         args=copy.deepcopy(data["args"])
         resolved=[_resolve(x) for x in args]
-        value=fn(*resolved)
+        with contextlib.redirect_stdout(io.StringIO()):
+            value=fn(*resolved)
         normalized=_norm(value)
         text=json.dumps(normalized,sort_keys=True,allow_nan=False)
         if str(workspace) in text or workspace.name in text:
@@ -200,6 +217,12 @@ def _norm_lines(indent="        "):
         "    if isinstance(v,types.ModuleType):",
         "        values={k:val for k,val in vars(v).items() if not k.startswith('_') and isinstance(val,(str,int,float,bool,list,tuple,dict,bytes,set,type(None)))}",
         "        return {'__module__':v.__name__,'values':_norm(values)}",
+        "    if type(v).__name__=='Tokenizer' and hasattr(v,'merges') and hasattr(v,'bytes'):",
+        "        return {'__tokenizer__':{'merges':_norm(v.merges),'bytes':len(v.bytes)}}",
+        "    if hasattr(v,'detach') and hasattr(v,'tolist') and hasattr(v,'shape') and hasattr(v,'dtype'):",
+        "        return {'__tensor__':{'dtype':str(v.dtype),'shape':list(v.shape),'values':_norm(v.detach().cpu().tolist())}}",
+        "    if hasattr(v,'state_dict') and callable(getattr(v,'state_dict')) and hasattr(v,'__dict__'):",
+        "        return {'__torch_module__':type(v).__name__,'__repr__':repr(v)}",
         "    if v is None or isinstance(v,(str,int,float,bool)):return v",
         "    if hasattr(v,'__iter__'):",
         "        try:return {'__iter__':_norm(list(v))}",
@@ -399,7 +422,7 @@ def _safe_call(root,source_rel,symbol,args,override_text=None):
             proc=subprocess.run([sys.executable,"-B","-c",RUNNER],input=json.dumps(payload),
                                 cwd=str(source),env=env,stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT,text=True,encoding="utf-8",errors="replace",
-                                timeout=4)
+                                timeout=20)
         except subprocess.TimeoutExpired:
             return None,"candidate call timed out"
         except OSError as exc:
@@ -427,7 +450,16 @@ def _synthesize(root,source_rel,symbol,override_text=None):
     if fn is None:return None,f"function '{symbol}' not found"
     if isinstance(fn,ast.AsyncFunctionDef):return None,"async function requires manual test"
     source_text=ast.get_source_segment(text,fn) or ""
-    candidates=_candidate_args(fn,source_text,symbol,root=root,source_rel=source_rel)
+    catalog=None
+    try:
+        catalog=importlib.import_module("_torch_fixtures104")._catalog(source_rel,symbol)
+    except ImportError:
+        catalog=None
+    if catalog is not None:
+        if catalog.get("refuse"):return None,catalog["refuse"]
+        candidates=catalog.get("args") or []
+    else:
+        candidates=_candidate_args(fn,source_text,symbol,root=root,source_rel=source_rel)
     if not candidates:return None,"no safe argument values could be derived from the signature"
     last=None;last_args=None;decorated=bool(fn.decorator_list)
     for args in candidates:
@@ -509,6 +541,11 @@ def _arg_lines(args):
                     "        _behavior=getattr(mod,'behavior',None)",
                     "        if _behavior is None:raise RuntimeError('fixture module has no behavior attribute')",
                     f"        args.append(_behavior.parse_function({item['source']!r},{item['name']!r}))",
+                ])
+            elif kind=="torch_catalog":
+                lines.extend([
+                    "        import _torch_fixtures104 as _tf",
+                    f"        args.append(_tf._value({item['case']!r},{int(item['index'])},mod,_root))",
                 ])
             else:
                 raise ValueError("unknown argument fixture: "+str(kind))

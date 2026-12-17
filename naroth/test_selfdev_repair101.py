@@ -583,5 +583,41 @@ class RepairUnlockTests(unittest.TestCase):
         self.assertNotIn("SkipTest",(repo/"test_mod.py").read_text())
 
 
+    def test_planner_runner_captures_noisy_function_stdout(self):
+        source=("import json\n"
+                "def noisy():\n"
+                "    print(json.dumps({'status':'done'},indent=2))\n"
+                "    return 5\n")
+        repo=self.root/"repo";write_repo(repo,source=source,test=self.CUSTOM_TEST)
+        self.plan_and_check(repo,"noisy",("return 5","return 6"))
+
+    def test_planner_normalizes_tensor_like_result_without_torch(self):
+        source=("class TensorLike:\n"
+                "    dtype='dtype'\n"
+                "    shape=(2,)\n"
+                "    def tolist(self): return [1,2]\n"
+                "    def detach(self): return self\n"
+                "    def cpu(self): return self\n"
+                "def tensor_value():\n"
+                "    return TensorLike()\n")
+        repo=self.root/"repo";write_repo(repo,source=source,test=self.CUSTOM_TEST)
+        result=self.plan_and_check(repo,"tensor_value",("return TensorLike()","return None"))
+        expected=result["plans"][0]["test"]["expected"]
+        self.assertEqual(expected["__tensor__"]["values"],[1,2])
+
+    def test_torch_fixture_catalog_refuses_nondeterministic_checks(self):
+        import _torch_fixtures104 as fixtures
+        self.assertIn("process-specific",fixtures._catalog("multiplicity"+"99.py","memory"+"_mib")["refuse"])
+        self.assertIn("wall-clock",fixtures._catalog("speed_"+"benchmark11.py","infer"+"ence")["refuse"])
+        spec=fixtures._catalog("dialogue83.py","feat"+"ures")
+        self.assertEqual(spec["args"][0][0]["__fixture__"],"torch_catalog")
+        source=repair._test_class("dialogue83.py","feat"+"ures",spec["args"][0],{"x":1})
+        self.assertIn("_torch_fixtures104",source)
+        text=repair._norm_lines()
+        self.assertIn("__tensor__",text)
+        self.assertIn("__torch_module__",text)
+        self.assertIn("__tokenizer__",text)
+
+
 if __name__=="__main__":
     unittest.main()

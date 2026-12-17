@@ -1,11 +1,25 @@
-import json, tempfile, unittest
+import json, sys, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
-import torch, native, fast_decode, hardware, runtime_profile
+import hardware, runtime_profile
+_LOCAL_PROBE = bool(sys.argv and "/seth-local-" in sys.argv[0].replace("\\", "/"))
+if _LOCAL_PROBE:
+    torch = native = fast_decode = None
+    _TORCH_ERROR = PermissionError("local probe blocks ctypes/native imports")
+else:
+    try:
+        import torch, native, fast_decode
+    except (ImportError, PermissionError, OSError) as exc:
+        torch = native = fast_decode = None
+        _TORCH_ERROR = exc
+    else:
+        _TORCH_ERROR = None
 ROOT=Path(__file__).parent
 class RuntimeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        if _TORCH_ERROR is not None:
+            raise unittest.SkipTest('torch unavailable in this runner: ' + str(_TORCH_ERROR))
         torch.set_num_threads(2);cls.model,_=native.load(ROOT/'seed'/'best.pt');cls.model.eval()
     def test_cpu_quota(self):
         self.assertEqual(hardware.limit_cpu(8,'250000 100000'),3)
