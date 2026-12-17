@@ -114,4 +114,21 @@ class CodeAgentTests(unittest.TestCase):
         self.assertEqual(report["actions"][2]["status"],"ok")
     def test_search(self):
         self.assertEqual(self.ws.dispatch({"tool":"search","query":"return"})["matches"][0]["path"],"calc.py")
+    def test_replace_requires_unique_existing_text(self):
+        before=(self.scratch/"calc.py").read_bytes()
+        with self.assertRaisesRegex(ValueError,"old text must occur exactly once"):
+            self.ws.dispatch({"tool":"replace","path":"calc.py","sha256":sha(before),
+                              "old":"absent text","new":"replacement"})
+        self.assertEqual((self.scratch/"calc.py").read_bytes(),before)
+    def test_model_errors_three_times_report_model_error(self):
+        calls=[]
+        def model(messages):
+            calls.append(messages)
+            raise ValueError("local model failed")
+        patch_bytes,report=run_agent(self.ws,"inspect",model,5)
+        self.assertEqual(len(calls),3)
+        self.assertEqual(report["status"],"model_error")
+        self.assertEqual(report["summary"],"local model failed")
+        self.assertEqual([a["status"] for a in report["actions"]],["retry","retry","model_error"])
+        self.assertEqual(patch_bytes,b"")
 if __name__=="__main__":unittest.main()
