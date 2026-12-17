@@ -1,7 +1,7 @@
 import contextlib, json, os, subprocess, sys, tempfile, unittest, zipfile
 from pathlib import Path
 from unittest.mock import patch
-import torch, native, batch_decode, waypoints, grounded, topics, speed_benchmark11
+import torch, native, batch_decode, waypoints, grounded, topics, speed_benchmark11, benchmark, retrieval_curriculum
 
 ROOT=Path(__file__).parent
 class Speed11Tests(unittest.TestCase):
@@ -87,4 +87,23 @@ class Speed11Tests(unittest.TestCase):
             self.assertIn('scale',result)
             self.assertTrue(result['scale']['integrity']['ok'])
             self.assertTrue(result['scale']['matches'])
+    def test_inference_compares_methods_on_small_real_workloads(self):
+        check=list(retrieval_curriculum.build(48,62397,'check_'))[:1]
+        speed=list(retrieval_curriculum.build(128,890123,'speed_'))[:1]
+        with patch.object(benchmark,'CASES',benchmark.CASES[:1]), patch.object(retrieval_curriculum,'build',side_effect=[check,speed]):
+            result=speed_benchmark11.inference()
+        self.assertEqual(result['threads'],2)
+        self.assertEqual(result['step'],10100)
+        self.assertEqual(set(result['workloads']),{'previous_86','additional_128'})
+        self.assertEqual(result['workloads']['previous_86']['prompts'],2)
+        self.assertEqual(result['workloads']['additional_128']['prompts'],1)
+        expected=['sequential_baseline','sequential_cached','batch_4','batch_8','batch_16','batch_32']
+        for workload in result['workloads'].values():
+            self.assertEqual([row['method'] for row in workload['rows']],expected)
+            for row in workload['rows']:
+                self.assertTrue(row['all_outputs_identical'])
+                self.assertEqual(len(row['samples_ms']),5)
+                self.assertGreaterEqual(row['median_ms'],min(row['samples_ms']))
+                self.assertLessEqual(row['median_ms'],max(row['samples_ms']))
+        self.assertIn('CPU greedy batch throughput',result['scope'])
 if __name__=='__main__':unittest.main()
