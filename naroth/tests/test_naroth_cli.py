@@ -2045,6 +2045,169 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(seen, ["Fix add."])
         self.assertNotIn("NAROTH // Smart", stream.getvalue())
 
+    def test_voice_and_chat_article_before_call_more_verbs_runs(self):
+        prompts = (
+            "Make the add() work.",
+            "Make the add (a, b) work.",
+            "Keep the add() working.",
+            "Use the add() in main.",
+            "Make the add() return the correct result.",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertTrue(voice.is_task_request(prompt))
+        repo = self.make_repo(name="article-before-call-more-verbs-repo")
+        inputs = iter(prompts + ("/exit",))
+        seen = []
+
+        def fake_input(_prompt):
+            return next(inputs)
+
+        def fake_run_task(repo_arg, **kwargs):
+            seen.append(kwargs["task"])
+            return self._sample_report()
+
+        stream = io.StringIO()
+        session = chat.ChatSession(repo=repo, level="Smart", plain=True,
+                                   stream=stream, input_fn=fake_input,
+                                   run_task_fn=fake_run_task)
+        self.assertEqual(session.run(), 0)
+        self.assertEqual(seen, list(prompts))
+        self.assertNotIn("NAROTH // Smart", stream.getvalue())
+
+    def test_voice_and_chat_return_wording_more_supported_runs(self):
+        prompts = (
+            "Make add return the answer.",
+            "Make add return the total.",
+            "Make add return the correct result.",
+            "Make add return the correct value.",
+            "Make add return the output.",
+            "Make add return the product.",
+            "Make add return the difference.",
+            "Make add return the average.",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertTrue(voice.is_task_request(prompt))
+        repo = self.make_repo(name="return-wording-more-repo")
+        inputs = iter(prompts + ("/exit",))
+        seen = []
+
+        def fake_input(_prompt):
+            return next(inputs)
+
+        def fake_run_task(repo_arg, **kwargs):
+            seen.append(kwargs["task"])
+            return self._sample_report()
+
+        stream = io.StringIO()
+        session = chat.ChatSession(repo=repo, level="Smart", plain=True,
+                                   stream=stream, input_fn=fake_input,
+                                   run_task_fn=fake_run_task)
+        self.assertEqual(session.run(), 0)
+        self.assertEqual(seen, list(prompts))
+        self.assertNotIn("NAROTH // Smart", stream.getvalue())
+
+    def test_voice_non_coding_more_prose_parentheticals_not_tasks(self):
+        prompts = (
+            "fix kitchen(quick)",
+            "clean room(quick)",
+            "fix the kitchen(quick)",
+            "write a very short daily post(quick)",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertFalse(voice.is_task_request(prompt))
+                self.assertTrue(voice.reply(prompt, "Smart"))
+        repo = self.make_repo(name="more-prose-parentheticals-repo")
+        inputs = iter(prompts + ("/exit",))
+
+        def fake_input(_prompt):
+            return next(inputs)
+
+        def fail_run(*_args, **_kwargs):
+            raise AssertionError("prose parenthetical must not run a coding task")
+
+        stream = io.StringIO()
+        session = chat.ChatSession(repo=repo, level="Smart", plain=True,
+                                   stream=stream, input_fn=fake_input,
+                                   run_task_fn=fail_run)
+        self.assertEqual(session.run(), 0)
+        out = stream.getvalue()
+        flat = self._flat_panel_text(out)
+        for prompt in prompts:
+            self.assertIn(voice.reply(prompt, "Smart"), flat)
+        self.assertNotIn("running task", out)
+        self.assertNotIn("planner_failed", out)
+        self.assertFalse((repo / ".git" / "naroth-runs").exists())
+
+    def test_voice_non_coding_return_results_more_subjects_not_tasks(self):
+        prompts = (
+            "make the teacher return the results to the office",
+            "make the office return the values to the teacher",
+            "make the team return the results to the coach",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertFalse(voice.is_task_request(prompt))
+                self.assertTrue(voice.reply(prompt, "Smart"))
+        repo = self.make_repo(name="return-more-subjects-repo")
+        inputs = iter(prompts + ("/exit",))
+
+        def fake_input(_prompt):
+            return next(inputs)
+
+        def fail_run(*_args, **_kwargs):
+            raise AssertionError("non-code return wording must not run a task")
+
+        stream = io.StringIO()
+        session = chat.ChatSession(repo=repo, level="Smart", plain=True,
+                                   stream=stream, input_fn=fake_input,
+                                   run_task_fn=fail_run)
+        self.assertEqual(session.run(), 0)
+        out = stream.getvalue()
+        flat = self._flat_panel_text(out)
+        for prompt in prompts:
+            self.assertIn(voice.reply(prompt, "Smart"), flat)
+        self.assertNotIn("running task", out)
+        self.assertNotIn("planner_failed", out)
+        self.assertFalse((repo / ".git" / "naroth-runs").exists())
+
+    def test_voice_non_coding_bare_repair_objects_not_tasks(self):
+        self.assertTrue(voice.is_task_request("Fix add."))
+        self.assertFalse(voice.is_task_request("Fix me."))
+        prompts = (
+            "Fix my car.",
+            "Correct my answer.",
+            "Repair the road.",
+            "Update the menu.",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertFalse(voice.is_task_request(prompt))
+                self.assertTrue(voice.reply(prompt, "Smart"))
+        repo = self.make_repo(name="bare-repair-objects-repo")
+        inputs = iter(prompts + ("/exit",))
+
+        def fake_input(_prompt):
+            return next(inputs)
+
+        def fail_run(*_args, **_kwargs):
+            raise AssertionError("non-code bare repair must not run a task")
+
+        stream = io.StringIO()
+        session = chat.ChatSession(repo=repo, level="Smart", plain=True,
+                                   stream=stream, input_fn=fake_input,
+                                   run_task_fn=fail_run)
+        self.assertEqual(session.run(), 0)
+        out = stream.getvalue()
+        flat = self._flat_panel_text(out)
+        for prompt in prompts:
+            self.assertIn(voice.reply(prompt, "Smart"), flat)
+        self.assertNotIn("running task", out)
+        self.assertNotIn("planner_failed", out)
+        self.assertFalse((repo / ".git" / "naroth-runs").exists())
+
     def test_chat_auto_scan_ignores_symlinks_outside_home(self):
         outside = self.make_repo(name="outside-repo")
         os.symlink(outside, self.home / "linked-repo")
