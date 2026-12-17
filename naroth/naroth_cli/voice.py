@@ -71,26 +71,48 @@ _TASK_REQUEST = re.compile(
     r"(?:" + _TASK_VERBS + r")\b",
     re.I,
 )
+_CONTEXT_START = r"(?=(?:" + _TASK_VERBS + r"|can|could|would|will)\b)"
 _TASK_PREFIX = re.compile(
     r"^(?:"
     r"(?:hey|hi|hello|yo|naroth|please|pls|now|ok|okay|bruh|bro|dude)[,:\s]+"
     r"|(?:can|could|would|will)\s+you(?:\s+please)?(?:\s+help\s+me(?:\s+to)?)?\s+"
     r"|(?:please\s+)?help\s+me(?:\s+to)?\s+"
-    r"|(?:in|for|on|inside|within)\s+[^,;?!]{1,120}[,:]\s*"
-    r"|(?:in|for|on|inside|within)\s+" + _FILE_TOKEN + r"(?:\s+please)?\s+"
-    r"|" + _FILE_TOKEN + r"\s*[:,]\s*"
-    r"|" + _FILE_TOKEN + r"\s+(?:please\s+)?"
+    r"|(?:in|for|on|inside|within)\s+"
+    r"(?:(?:the\s+)?(?:file|repo|repository|module|script|program)\s+)?"
+    + _FILE_TOKEN + r"\s+(?:please\s+)?" + _CONTEXT_START +
+    r"|" + _FILE_TOKEN + r"\s*(?:(?:[,;:–—-]\s*)?(?:please\s+)?)" + _CONTEXT_START +
+    r"|(?:in|for|on|inside|within)\s+[^,;:?!\-–—]{1,120}\s*[,;:–—-]\s*"
     r")",
     re.I,
 )
-_CLAUSE_PREFIX = re.compile(
-    r"^(?!(?:" + _TASK_VERBS + r")\b)[^,;?!]{1,120},\s*",
+_CONTEXT_DESCRIPTION = re.compile(
+    r"^(?:the|this|that|a|an|my|our)\s+[^,;?!]{0,60}?\b"
+    r"(?:function|method|class|module|file|repo|repository|script|program|code|test)\b"
+    r"\s+(?=(?:" + _TASK_VERBS + r")\b)",
     re.I,
 )
+_CLAUSE_PREFIX = re.compile(
+    r"^(?!(?:" + _TASK_VERBS + r")\b)[^,;:?!\-–—]{1,120}\s*[,;:–—-]\s*",
+    re.I,
+)
+_FUNCTION_CALL = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)(\s*)\(([^()\n]{0,120})\)")
+_CODE_ARG = r"(?:[A-Za-z_][A-Za-z0-9_.\[\]]*|[-+]?\d+(?:\.\d+)?|\"[^\"\n]*\"|'[^'\n]*')"
+_CODE_ARGS = re.compile(r"\s*" + _CODE_ARG + r"(?:\s*,\s*" + _CODE_ARG + r")*\s*\Z")
+_PROSE_ARG_WORDS = frozenset({
+    "please", "pls", "thanks", "thank", "you", "spring", "summer", "autumn",
+    "winter", "book", "books", "sandwich", "sandwiches", "poem", "poems",
+    "library", "shop", "store", "cake", "cookie", "song", "story", "letter",
+    "message", "email", "note", "gift", "present", "about", "around", "without",
+    "today", "tomorrow", "yesterday", "again", "soon",
+})
+_NON_CODE_CALL_NAMES = frozenset({
+    "poem", "poems", "sandwich", "sandwiches", "story", "stories", "song",
+    "songs", "book", "books", "letter", "letters", "cake", "cakes",
+    "cookie", "cookies", "coffee", "tea", "lunch", "dinner", "breakfast",
+})
 _CODE_SYNTAX = re.compile(
     r"""(?x)
-    \b[A-Za-z_][A-Za-z0-9_]*\(
-    |\b[A-Za-z_][A-Za-z0-9_]*\.(?i:py|pyw|js|jsx|ts|tsx|json|ya?ml|toml|ini|cfg|conf|
+    \b[A-Za-z_][A-Za-z0-9_]*\.(?i:py|pyw|js|jsx|ts|tsx|json|ya?ml|toml|ini|cfg|conf|
         sh|bash|zsh|rb|go|rs|java|kt|kts|c|cc|cpp|cxx|h|hpp|cs|php|html?|css|scss|
         sql|md|rst|xml|lock)\b
     |\b[A-Za-z_][A-Za-z0-9_]*_[A-Za-z0-9_]+\b
@@ -118,11 +140,15 @@ _CODE_TERMS = re.compile(
 )
 _RETURN_CONTEXT = re.compile(
     r"""(?ix)
-    \b(?:return|returns|returning|returned)\b\s+
+    \b(?:return|returns)\b\s+
     (?:the\s+|a\s+|an\s+|its\s+|their\s+)?
-    (?:sum|total|product|difference|average|mean|result|value|values|boolean|bool|
-       string|integer|float|list|dict|dictionary|count|number|true|false|none|null|[01])\b
-    |\b(?:sum|total|product|difference|average)\s+of\s+[A-Za-z]\s+and\s+[A-Za-z]\b
+    (?:
+        (?:sum|total|product|difference|average|mean)\s+of\b
+      | sum\b
+      | (?:boolean|bool|integer|float|string|list|dict|dictionary|number)\b
+      | (?:true|false|none|null)\b
+      | [01]\b
+    )
     """
 )
 _TEST_TASK = re.compile(
@@ -137,7 +163,8 @@ _TEST_TASK = re.compile(
     tests?\b
     """
 )
-_TOPIC_PHRASE = re.compile(r"\b(?:about|regarding|with)\b[^.;?!]*", re.I)
+_TOPIC_ABOUT = re.compile(r"\b(?:about|regarding)\b[^.;?!]*", re.I)
+_TOPIC_WITH = re.compile(r"\bwith\b[^.;?!]*", re.I)
 
 _REPLIES = {
     "Simple": {
@@ -243,6 +270,8 @@ def _strip_task_prefixes(value: str) -> str:
     for _ in range(8):
         match = _TASK_PREFIX.match(current)
         if match is None or match.end() == 0:
+            match = _CONTEXT_DESCRIPTION.match(current)
+        if match is None or match.end() == 0:
             match = _CLAUSE_PREFIX.match(current)
         if match is None or match.end() == 0:
             break
@@ -252,14 +281,31 @@ def _strip_task_prefixes(value: str) -> str:
     return current
 
 
-def _has_coding_signal(text: str, task_text: str | None = None) -> bool:
-    """Return True when the text contains code syntax or software context."""
-    if _CODE_SYNTAX.search(text) or _RETURN_CONTEXT.search(text):
+def _has_code_call(text: str) -> bool:
+    """Return True for a code-shaped call, not a prose parenthetical."""
+    for match in _FUNCTION_CALL.finditer(text):
+        name = match.group(1).casefold()
+        spaced = match.group(2)
+        args = match.group(3).strip()
+        if not args:
+            if name not in _NON_CODE_CALL_NAMES:
+                return True
+            continue
+        if spaced or args.casefold() in _PROSE_ARG_WORDS:
+            continue
+        if _CODE_ARGS.fullmatch(args):
+            return True
+    return False
+
+
+def _has_coding_signal(text: str) -> bool:
+    """Return True when the task clause contains code syntax or software context."""
+    focus = _TOPIC_ABOUT.sub(" ", text)
+    if _has_code_call(focus) or _CODE_SYNTAX.search(focus) or _RETURN_CONTEXT.search(focus):
         return True
-    if _TEST_TASK.search(task_text if task_text is not None else text):
+    if _TEST_TASK.search(focus):
         return True
-    filtered = _TOPIC_PHRASE.sub(" ", text)
-    return bool(_CODE_TERMS.search(filtered))
+    return bool(_CODE_TERMS.search(_TOPIC_WITH.sub(" ", focus)))
 
 
 def is_task_request(text: str) -> bool:
@@ -277,7 +323,7 @@ def is_task_request(text: str) -> bool:
     task_text = _strip_task_prefixes(value)
     if not task_text or not _TASK_REQUEST.match(task_text):
         return False
-    return _has_coding_signal(value, task_text)
+    return _has_coding_signal(task_text)
 
 
 def reply(text: str, level: str) -> str | None:

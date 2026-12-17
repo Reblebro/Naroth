@@ -44,8 +44,20 @@ _TASK_STOPWORDS = frozenset({
 })
 
 
+def _is_bare_git_dir(path: Path) -> bool:
+    """Return True when path has the layout of a bare Git repository."""
+    try:
+        return (
+            (path / "HEAD").is_file()
+            and (path / "objects").is_dir()
+            and ((path / "refs").is_dir() or (path / "packed-refs").is_file())
+        )
+    except OSError:
+        return True
+
+
 def _inside_git_repo(path: Path) -> bool:
-    """Return True when path is a Git repository or inside one."""
+    """Return True when path is inside a normal or bare Git repository."""
     current = path
     while True:
         try:
@@ -54,6 +66,8 @@ def _inside_git_repo(path: Path) -> bool:
         except FileNotFoundError:
             pass
         except OSError:
+            return True
+        if _is_bare_git_dir(current):
             return True
         parent = current.parent
         if parent == current:
