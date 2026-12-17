@@ -7,10 +7,14 @@ import io
 import json
 import os
 from pathlib import Path
+import pty
 import re
+import select
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from types import SimpleNamespace
 import unittest
 from unittest import mock
@@ -88,6 +92,32 @@ class NarothCliTests(unittest.TestCase):
     @staticmethod
     def head(repo: Path) -> str:
         return repo_mod.git(repo, "rev-parse", "HEAD").decode().strip()
+
+    @staticmethod
+    def _pty_drain(fd, output, timeout=0.05):
+        try:
+            ready, _, _ = select.select([fd], [], [], timeout)
+        except OSError:
+            return False
+        if not ready:
+            return False
+        try:
+            chunk = os.read(fd, 4096)
+        except OSError:
+            return False
+        if not chunk:
+            return False
+        output.extend(chunk)
+        return True
+
+    @classmethod
+    def _pty_read_until(cls, fd, output, marker, *, timeout=20, start=0):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if marker in bytes(output[start:]):
+                return True
+            cls._pty_drain(fd, output, timeout=0.1)
+        return marker in bytes(output[start:])
 
     @staticmethod
     def unavailable(*_args, **_kwargs):
@@ -806,6 +836,136 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("naroth: error:", bad.stderr)
         self.assertIn("repository path is not accessible", bad.stderr)
 
+    def test_chat_invalid_repo_nul_symlink_loop_and_nosuchuser_keep_chat_open(self):
+        repo = self.make_repo()
+        resolved = repo.resolve()
+        loop_a = self.root / "loop-a"
+        loop_b = self.root / "loop-b"
+        os.symlink(loop_a, loop_b)
+        os.symlink(loop_b, loop_a)
+        cases = [
+            ("nul", "bad\0path"),
+            ("symlink-loop", str(loop_a)),
+            ("nosuchuser", "~naroth_no_such_user_xyz"),
+        ]
+        for label, bad_path in cases:
+            with self.subTest(label=label):
+                with self.assertRaises(config.CliError):
+                    core.resolve_repo(bad_path)
+                script = f"/repo {bad_path}\n/repo\n/exit\n"
+                proc = self.run_cli("--plain", cwd=repo, input_text=script)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+                self.assertNotIn("Traceback", proc.stdout)
+                self.assertIn("naroth: invalid repo:", proc.stdout)
+                self.assertIn(f"repo: {resolved}", proc.stdout)
+                self.assertIn("naroth: goodbye.", proc.stdout)
+
+    def test_chat_ctrl_c_kills_test_process_group_and_keeps_chat_open(self):
+        pid_file = self.root / "ctrl-c-child.pid"
+        test_script = (
+            "import subprocess, sys, time\n"
+            "from pathlib import Path\n"
+            "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+            f"Path({str(pid_file)!r}).write_text(str(child.pid), encoding='utf-8')\n"
+            "time.sleep(60)\n"
+        )
+        repo = self.make_repo(
+            test=test_script,
+            config_value={"test": ["python3", "test_calc.py"], "docker_image": MISSING_IMAGE},
+            name="ctrl-c-repo",
+        )
+        env = os.environ.copy()
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env["PYTHONPATH"] = str(NAROTH_DIR) + (
+            os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
+        )
+        pid, master_fd = pty.fork()
+        if pid == 0:
+            try:
+                os.chdir(repo)
+                os.execvpe(
+                    sys.executable,
+                    [sys.executable, "-B", "-m", "naroth_cli", "--plain", "--allow-tests",
+                     "--repo", str(repo)],
+                    env,
+                )
+            except BaseException:
+                os._exit(127)
+        output = bytearray()
+        child_pid = None
+        try:
+            self.assertTrue(
+                self._pty_read_until(master_fd, output, b"OMNIVARETH [Smart] > ", timeout=20),
+                output.decode("utf-8", "replace"),
+            )
+            os.write(master_fd, b"Fix add() so 2 + 3 = 5.\n")
+            deadline = time.monotonic() + 20
+            while not pid_file.exists() and time.monotonic() < deadline:
+                self._pty_drain(master_fd, output, timeout=0.05)
+                time.sleep(0.02)
+            self.assertTrue(pid_file.exists(), output.decode("utf-8", "replace"))
+            child_pid = int(pid_file.read_text(encoding="utf-8").strip())
+            os.kill(child_pid, 0)
+            start = len(output)
+            os.write(master_fd, b"\x03")
+            self.assertTrue(
+                self._pty_read_until(master_fd, output, b"task interrupted; chat is still open.",
+                                     timeout=20, start=start),
+                output.decode("utf-8", "replace"),
+            )
+            self.assertTrue(
+                self._pty_read_until(master_fd, output, b"OMNIVARETH [Smart] > ",
+                                     timeout=20, start=start),
+                output.decode("utf-8", "replace"),
+            )
+            deadline = time.monotonic() + 10
+            gone = False
+            while time.monotonic() < deadline:
+                try:
+                    os.kill(child_pid, 0)
+                except ProcessLookupError:
+                    gone = True
+                    break
+                self._pty_drain(master_fd, output, timeout=0.05)
+                time.sleep(0.05)
+            self.assertTrue(gone, f"test child {child_pid} is still alive")
+            os.write(master_fd, b"/exit\n")
+            status = None
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                self._pty_drain(master_fd, output, timeout=0.05)
+                done_pid, status = os.waitpid(pid, os.WNOHANG)
+                if done_pid == pid:
+                    break
+                time.sleep(0.02)
+            else:
+                os.kill(pid, signal.SIGKILL)
+                _, status = os.waitpid(pid, 0)
+                self.fail("chat did not exit after /exit: " + output.decode("utf-8", "replace"))
+            self.assertTrue(os.WIFEXITED(status), output.decode("utf-8", "replace"))
+            self.assertEqual(os.WEXITSTATUS(status), 0, output.decode("utf-8", "replace"))
+            text = output.decode("utf-8", "replace")
+            self.assertIn("naroth: goodbye.", text)
+            self.assertNotIn("Traceback", text)
+        finally:
+            try:
+                os.close(master_fd)
+            except OSError:
+                pass
+            try:
+                done_pid, _ = os.waitpid(pid, os.WNOHANG)
+                if done_pid == 0:
+                    os.kill(pid, signal.SIGKILL)
+                    os.waitpid(pid, 0)
+            except (ChildProcessError, ProcessLookupError, OSError):
+                pass
+            if child_pid is not None:
+                try:
+                    os.kill(child_pid, signal.SIGKILL)
+                except OSError:
+                    pass
+
     def test_chat_ctrl_c_ctrl_d_eof_and_clean_close(self):
         eof = self.run_cli("--plain", cwd=self.root, input_text="")
         self.assertEqual(eof.returncode, 0, eof.stderr)
@@ -1075,6 +1235,125 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("\x1b[", json_proc.stdout)
         self.assertNotIn("⠋", json_proc.stdout)
         self.assertEqual(json.loads(json_proc.stdout)["status"], "passed")
+
+    def test_chat_plain_output_sanitizes_repo_commands_errors_and_report(self):
+        bad = "\x1b[31mRED\x1b[0m\x07"
+        repo = self.make_repo(name="repo-\x1b[31mred")
+        resolved = repo.resolve()
+        script = "\n".join([
+            "/repo",
+            "/repo /no/" + bad + "path",
+            "/level " + bad,
+            "/" + bad + "command",
+            "/exit",
+        ]) + "\n"
+        proc = self.run_cli("--plain", cwd=repo, input_text=script)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        for raw in ("\x1b", "\x07", "\r"):
+            self.assertNotIn(raw, proc.stdout)
+            self.assertNotIn(raw, proc.stderr)
+        self.assertIn("\\x1b", proc.stdout)
+        self.assertIn("naroth: invalid repo:", proc.stdout)
+        self.assertIn("invalid level:", proc.stdout)
+        self.assertIn("unknown command:", proc.stdout)
+        self.assertIn("repo: ", proc.stdout)
+        self.assertIn("naroth: goodbye.", proc.stdout)
+
+        missing = self.root / ("missing-" + bad)
+        startup = self.run_cli("--repo", missing, "--plain", cwd=self.root, input_text="/exit\n")
+        self.assertEqual(startup.returncode, 1)
+        self.assertNotIn("\x1b", startup.stderr)
+        self.assertIn("naroth: error:", startup.stderr)
+        self.assertIn("\\x1b", startup.stderr)
+
+        inputs = iter(["Fix add() so 2 + 3 = 5.", "/exit"])
+
+        def fake_input(_prompt):
+            return next(inputs)
+
+        def fail_run(*_args, **_kwargs):
+            raise config.CliError("bad " + bad)
+
+        stream = io.StringIO()
+        session = chat.ChatSession(repo=repo, level="Smart", plain=True, stream=stream,
+                                   input_fn=fake_input, run_task_fn=fail_run)
+        self.assertEqual(session.run(), 0)
+        out = stream.getvalue()
+        for raw in ("\x1b", "\x07", "\r"):
+            self.assertNotIn(raw, out)
+        self.assertIn("naroth: error: bad \\x1b[31mRED", out)
+        self.assertIn("naroth: goodbye.", out)
+
+        for exc in (ValueError("value " + bad), RuntimeError("runtime " + bad)):
+            inputs = iter(["Fix add() so 2 + 3 = 5.", "/exit"])
+
+            def fake_input(_prompt):
+                return next(inputs)
+
+            def fail_run(*_args, _exc=exc, **_kwargs):
+                raise _exc
+
+            stream = io.StringIO()
+            session = chat.ChatSession(repo=repo, level="Smart", plain=True, stream=stream,
+                                       input_fn=fake_input, run_task_fn=fail_run)
+            self.assertEqual(session.run(), 0)
+            out = stream.getvalue()
+            self.assertNotIn("\x1b", out)
+            self.assertIn("naroth: error:", out)
+            self.assertIn("naroth: goodbye.", out)
+
+        report = dict(
+            self._sample_report(), level="Smart", status="passed" + bad,
+            goal="goal " + bad, repo="/repo" + bad, run_dir="/run" + bad,
+            work_copy="/work" + bad, work_branch="branch" + bad, error="error " + bad,
+            changed_files=["calc.py" + bad],
+            diff="diff --git a/x b/x\n+bad " + bad + "\n-bad " + bad + "\n",
+            planner={"kind": "explicit-edit-plan" + bad},
+            tests={"runner": "direct" + bad, "sandbox": "none" + bad,
+                   "baseline": {"status": "failed" + bad},
+                   "after": {"status": "passed" + bad},
+                   "reason": "reason " + bad, "warning": "warning " + bad},
+            full_access={"enabled": True, "run_as_root": False,
+                         "outside_edits": [{"path": "outside" + bad, "diff": "+outside " + bad}]},
+            apply={"requested": True, "status": "applied" + bad, "reason": "reason " + bad},
+            artifacts={"changes_patch": "/patch" + bad, "outside_patch": "/outside" + bad,
+                       "report": "/report" + bad},
+        )
+        plain_report = theme.render_human(report, level="Smart", color=False)
+        colored_report = theme.render_human(report, level="Smart", color=True)
+        self.assertEqual(theme.strip_ansi(colored_report), plain_report)
+        for raw in ("\x1b", "\x07", "\r"):
+            self.assertNotIn(raw, plain_report)
+        self.assertIn("\\x1b", plain_report)
+        panel = "\n".join(theme.render_panel("TITLE", ["bad " + bad], color=False))
+        self.assertNotIn("\x1b", panel)
+        self.assertIn("\\x1b", panel)
+        status_bar = theme.render_status_bar("Smart", "/repo" + bad, "state" + bad, color=False)
+        self.assertNotIn("\x1b", status_bar)
+        self.assertIn("\\x1b", status_bar)
+        emitted = io.StringIO()
+        theme.emit_human(report, emitted, plain=True)
+        self.assertNotIn("\x1b", emitted.getvalue())
+        self.assertIn("\\x1b", emitted.getvalue())
+
+        inputs = iter(["Fix add() so 2 + 3 = 5.", "/exit"])
+
+        def fake_input(_prompt):
+            return next(inputs)
+
+        def fake_run_task(_repo, **_kwargs):
+            return report
+
+        stream = io.StringIO()
+        session = chat.ChatSession(repo=repo, level="Smart", plain=True, stream=stream,
+                                   input_fn=fake_input, run_task_fn=fake_run_task)
+        self.assertEqual(session.run(), 0)
+        out = stream.getvalue()
+        for raw in ("\x1b", "\x07", "\r"):
+            self.assertNotIn(raw, out)
+        self.assertIn("\\x1b", out)
+        self.assertIn("naroth: goodbye.", out)
 
     def test_skipped_zero_and_early_exit_tests_never_pass_or_apply(self):
         cases = [
