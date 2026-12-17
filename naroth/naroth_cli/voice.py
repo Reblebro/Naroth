@@ -72,6 +72,12 @@ _TASK_REQUEST = re.compile(
     re.I,
 )
 _TASK_VERB_NAMES = frozenset(_TASK_VERBS.split("|"))
+_RETURN_LEAD_VERBS = "|".join(sorted(_TASK_VERB_NAMES - {"return"}))
+_REPAIR_VERBS = (
+    r"fix|repair|patch|correct|update|change|modify|edit|adjust|replace|"
+    r"rename|refactor"
+)
+_REPAIR_LEAD = re.compile(r"^(?:" + _REPAIR_VERBS + r")\b", re.I)
 _CONTEXT_START = r"(?=(?:" + _TASK_VERBS + r"|can|could|would|will)\b)"
 _TASK_PREFIX = re.compile(
     r"^(?:"
@@ -100,6 +106,17 @@ _FUNCTION_CALL = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)(\s*)\(([^()\n]{0,120})\
 _CODE_ARG = r"(?:[A-Za-z_][A-Za-z0-9_.\[\]]*|[-+]?\d+(?:\.\d+)?|\"[^\"\n]*\"|'[^'\n]*')"
 _CODE_ARGS = re.compile(r"\s*" + _CODE_ARG + r"(?:\s*,\s*" + _CODE_ARG + r")*\s*\Z")
 _QUOTED_ARG = re.compile(r"""(?:"[^"\n]*"|'[^'\n]*')""")
+_ARTICLE_CALL_PREFIX = re.compile(
+    r"(?:\b(?:a|an|the|some|my|our|your|his|her|their|its)\s+)$", re.I
+)
+_CREATIVE_PROSE = re.compile(
+    r"^(?:(?:hey|hi|hello|yo|naroth|please|pls|now|ok|okay|bruh|bro|dude)[:,\s]+)*"
+    r"(?:write|make|create|draw|paint|compose|tell)\s+"
+    r"(?:(?:me|us)\s+)?"
+    r"(?:(?:a|an|the|some|my|our|your|his|her|their)\s+)?"
+    r"(?P<object>[A-Za-z][A-Za-z'-]*)",
+    re.I,
+)
 _PROSE_ARG_WORDS = frozenset({
     "please", "pls", "thanks", "thank", "you", "spring", "summer", "autumn",
     "winter", "book", "books", "sandwich", "sandwiches", "poem", "poems",
@@ -132,15 +149,15 @@ _CODE_SYNTAX = re.compile(
 )
 _CODE_TERMS = re.compile(
     r"""(?ix)\b(?:
-    function|functions|method|methods|class|classes|module|modules|file|files|
+    function|functions|method|methods|module|modules|file|files|
     repo|repos|repository|repositories|code|codebase|unittest|pytest|
     bug|bugs|error|errors|exception|exceptions|traceback|stack\s+trace|import|imports|
     export|exports|variable|variables|argument|arguments|
-    parameter|parameters|api|endpoint|endpoints|route|routes|server|database|databases|
+    parameter|parameters|api|endpoint|endpoints|route|routes|database|databases|
     query|queries|sql|json|yaml|config|configuration|cli|git|commit|branch|patch|diff|
     refactor|debug|regex|parser|compiler|lint|docstring|script|scripts|program|
     programs|package|packages|framework|component|components|
-    backend|frontend|website|algorithm|loop|array|dict|dictionary|syntax|snippet|
+    backend|frontend|algorithm|loop|array|dict|dictionary|syntax|snippet|
     readme|docs|documentation|logic|handler|handlers|validation|schema|migration|
     migrations|socket|protocol|thread|callback|hook|plugin|template|render|stdout|
     stderr|localhost|http|https|url|uri|uuid|ast|xml|csv|directory|directories|
@@ -152,7 +169,7 @@ _RETURN_CONTEXT = re.compile(
     \b(?:return|returns|returning|returned)\b\s+
     (?:
         (?:(?:the|a|an|its|their|our|my|your|some)\s+)?
-        (?:[A-Za-z][A-Za-z'-]*\s+){0,2}[A-Za-z][A-Za-z0-9_]*\b
+        (?:[A-Za-z][A-Za-z'-]*\s+){0,3}[A-Za-z][A-Za-z0-9_]*\b
       | (?:true|false|none|null)\b
       | -?\d+(?:\.\d+)?\b
     )
@@ -180,24 +197,37 @@ _TEST_TASK = re.compile(
 )
 _TOPIC_ABOUT = re.compile(r"\b(?:about|regarding)\b[^.;?!]*", re.I)
 _TOPIC_WITH = re.compile(r"\bwith\b[^.;?!]*", re.I)
+_PASS_TESTS_TASK = re.compile(
+    r"^(?:(?:hey|hi|hello|yo|naroth|please|pls|now|ok|okay|bruh|bro|dude)[:,\s]+)*"
+    r"(?:" + _TASK_VERBS + r")\s+"
+    r"(?!(?:the|a|an|some|my|our|your|his|her|their|its)\b)"
+    r"[A-Za-z_][A-Za-z0-9_]*\s+pass(?:es|ing)?\s+(?:the\s+|all\s+)?tests?\b",
+    re.I,
+)
 _RETURN_SUBJECT = re.compile(
     r"^(?:(?:hey|hi|hello|yo|naroth|please|pls|now|ok|okay|bruh|bro|dude)"
     r"[:,\s]+)*"
-    r"(?:fix|repair|patch|correct|update|change|modify|edit|adjust|replace|"
-    r"rename|refactor|implement|add|make)\s+"
-    r"(?:(?:the|a|an|my|our|your|his|her|their|its)\s+)?"
+    r"(?:" + _RETURN_LEAD_VERBS + r")\s+"
+    r"(?:(?P<article>the|a|an|my|our|your|his|her|their|its|some)\s+)?"
     r"(?P<subject>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\b",
     re.I,
 )
 _BARE_REPAIR_TASK = re.compile(
     r"^(?:(?:hey|hi|hello|yo|naroth|please|pls|now|ok|okay|bruh|bro|dude)"
     r"[:,\s]+)*"
-    r"(?:fix|repair|patch|correct|update|change|modify|edit|adjust|replace|"
-    r"rename|refactor)\s+(?:the\s+)?"
-    r"([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\b"
+    r"(?:" + _REPAIR_VERBS + r")\s+"
+    r"(?:(?P<article>the|a|an|my|our|your|his|her|their|its|some)\s+)?"
+    r"(?P<target>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\b"
     r"(?:\s*\(\s*\))?(?:\s+.*|[.!?]?)$",
     re.I,
 )
+_BARE_PROSE_TARGETS = frozenset({
+    "a", "an", "the", "me", "us", "you", "it", "this", "that", "them", "him",
+    "her", "these", "those", "my", "our", "your", "his", "their", "some",
+    "everything", "nothing", "something", "anything", "everybody", "nobody",
+    "somebody", "anybody", "everyone", "someone", "anyone", "myself",
+    "yourself", "itself", "ourselves", "themselves",
+})
 
 _REPLIES = {
     "Simple": {
@@ -321,8 +351,8 @@ def _strip_task_prefixes(value: str) -> str:
     return _split_task_prefixes(value)[1]
 
 
-def _looks_like_code_name(name: str) -> bool:
-    """Return True when a word has the shape of a code identifier or term."""
+def _is_code_shaped(name: str) -> bool:
+    """Return True for identifier shapes with dots, underscores, digits, or camelCase."""
     if not name:
         return False
     base = name.rsplit(".", 1)[-1]
@@ -332,9 +362,14 @@ def _looks_like_code_name(name: str) -> bool:
         return True
     if any(char.isdigit() for char in base):
         return True
-    if re.search(r"[a-z][A-Z]", base):
+    return bool(re.search(r"[a-z][A-Z]", base))
+
+
+def _looks_like_code_name(name: str) -> bool:
+    """Return True when a word is a code-shaped identifier, code term, or task verb."""
+    if _is_code_shaped(name):
         return True
-    folded = base.casefold()
+    folded = name.casefold()
     return folded in _TASK_VERB_NAMES or bool(_CODE_TERMS.search(folded))
 
 
@@ -350,24 +385,44 @@ def _has_code_context(text: str) -> bool:
 
 def _has_code_call(text: str) -> bool:
     """Return True for a code-shaped call, not a prose parenthetical."""
+    creative = _CREATIVE_PROSE.match(text)
     for match in _FUNCTION_CALL.finditer(text):
         name = match.group(1)
         args = match.group(3).strip()
+        prefix = text[:match.start()]
         if name.casefold() in _NON_CODE_CALL_NAMES:
             continue
+        if _ARTICLE_CALL_PREFIX.search(prefix) and not _looks_like_code_name(name):
+            continue
+        if (creative and not _looks_like_code_name(name)
+                and not _has_code_context(text) and not _RETURN_CONTEXT.search(text)
+                and not _REPAIR_LEAD.match(text)):
+            continue
+        code_call = bool(
+            _looks_like_code_name(name) or _has_code_context(text)
+            or _RETURN_CONTEXT.search(text) or _REPAIR_LEAD.match(text)
+        )
         if not args:
-            return True
+            if code_call:
+                return True
+            continue
         if not _CODE_ARGS.fullmatch(args):
             continue
         if _QUOTED_ARG.fullmatch(args):
-            return True
+            if code_call:
+                return True
+            continue
         tokens = [part.strip() for part in args.split(",")]
         if all(token.casefold() in _PROSE_ARG_WORDS for token in tokens):
             continue
         if len(tokens) > 1:
-            return True
+            if code_call:
+                return True
+            continue
         if re.fullmatch(r"[-+]?\d+(?:\.\d+)?", tokens[0]):
-            return True
+            if code_call:
+                return True
+            continue
         if (_looks_like_code_name(name) or _has_code_context(text)
                 or _RETURN_CONTEXT.search(text)):
             return True
@@ -376,16 +431,15 @@ def _has_code_call(text: str) -> bool:
 
 def _has_return_signal(text: str) -> bool:
     """Return True for return-value wording about a code subject."""
-    context = _RETURN_CONTEXT.search(text)
-    if context is None:
+    if _RETURN_CONTEXT.search(text) is None:
         return False
     match = _RETURN_SUBJECT.match(text)
     if match is None:
         return False
     subject = match.group("subject")
-    if not _looks_like_code_name(subject) and not _has_code_context(text):
+    if match.group("article") and not _looks_like_code_name(subject):
         return False
-    if _RECIPIENT_TAIL.search(text):
+    if _RECIPIENT_TAIL.search(text) and not _looks_like_code_name(subject):
         return False
     return True
 
@@ -396,11 +450,16 @@ def _has_coding_signal(text: str) -> bool:
     focus = _TOPIC_WITH.sub(" ", focus)
     if _has_return_signal(focus):
         return True
-    if _TEST_TASK.search(focus):
+    if _TEST_TASK.search(focus) or _PASS_TESTS_TASK.search(focus):
         return True
     if _has_code_call(focus) or _CODE_SYNTAX.search(focus):
         return True
-    return bool(_CODE_TERMS.search(focus))
+    if _CODE_TERMS.search(focus):
+        creative = _CREATIVE_PROSE.match(focus)
+        if creative and not _CODE_TERMS.search(creative.group("object")):
+            return False
+        return True
+    return False
 
 
 def is_task_request(text: str) -> bool:
@@ -421,7 +480,11 @@ def is_task_request(text: str) -> bool:
     if _has_coding_signal(task_text):
         return True
     match = _BARE_REPAIR_TASK.match(task_text)
-    return bool(match and _looks_like_code_name(match.group(1)))
+    if match is None:
+        return False
+    if match.group("article"):
+        return _is_code_shaped(match.group("target"))
+    return match.group("target").casefold() not in _BARE_PROSE_TARGETS
 
 
 def reply(text: str, level: str) -> str | None:
