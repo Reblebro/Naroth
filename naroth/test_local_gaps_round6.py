@@ -358,10 +358,18 @@ class ReleaseLocalGuardTests(unittest.TestCase):
         self.assertIsNone(release_updater.asset(base, 57))
         asset = {'name': 'Seth-Native-v0.57.zip', 'id': 42, 'size': len(self.raw),
                  'digest': 'sha256:' + 'a' * 64}
+        valid = {**base, 'assets': [asset]}
+        self.assertEqual(release_updater.asset(valid, 57), dict(asset, tag='v0.57'))
+        self.assertIsNone(release_updater.asset({**valid, 'draft': True}, 57))
+        self.assertIsNone(release_updater.asset({**valid, 'prerelease': True}, 57))
+        bad = dict(asset, digest='sha256:' + 'g' * 64)
+        self.assertIsNone(release_updater.asset({**valid, 'assets': [bad]}, 57))
+        bad = dict(asset, digest=None)
+        self.assertIsNone(release_updater.asset({**valid, 'assets': [bad]}, 57))
         bad = dict(asset, id=0)
-        self.assertIsNone(release_updater.asset({**base, 'assets': [bad]}, 57))
+        self.assertIsNone(release_updater.asset({**valid, 'assets': [bad]}, 57))
         bad = dict(asset, size=0)
-        self.assertIsNone(release_updater.asset({**base, 'assets': [bad]}, 57))
+        self.assertIsNone(release_updater.asset({**valid, 'assets': [bad]}, 57))
 
     def test_gh_json_size_and_json_parse(self):
         too_large = subprocess.CompletedProcess([], 0, stdout=b'x' * (1024 * 1024 + 1))
@@ -446,10 +454,14 @@ class ReleaseLocalGuardTests(unittest.TestCase):
         self.assertFalse(target.with_name('fresh.zip').exists())
 
     def test_poll_announcement_archive_and_error_branches(self):
-        bad_envelope = {'encoding': 'utf-8', 'type': 'file', 'content': ''}
+        announcement = {'format': 'seth-update-v1', 'version': 'v0.57', 'commit': 'a' * 40}
+        bad_envelope = {'content': __import__('base64').b64encode(
+            json.dumps(announcement).encode()).decode()}
         with patch.object(release_updater, 'gh_json', return_value=bad_envelope):
-            self.assertEqual(release_updater.poll(self.root, 56), 1)
-        self.assertEqual(json.loads((self.root / 'status.json').read_text())['state'], 'check failed')
+            self.assertEqual(release_updater.poll(self.root, 57), 1)
+        status = json.loads((self.root / 'status.json').read_text())
+        self.assertEqual(status['state'], 'check failed')
+        self.assertEqual(status['error'], 'ValueError')
 
         def envelope(version='v0.57'):
             data = {'format': 'seth-update-v1', 'version': version, 'commit': 'a' * 40}
@@ -563,6 +575,11 @@ class SmallLocalGuardTests(unittest.TestCase):
         import composition63
         self.assertIsNone(composition63.suggest(None))
         self.assertIsNone(composition63.suggest('x' * 1025))
+        long_name = 'calc_' + 'a' * 1000
+        long_prompt = '# sum of (a) and (a)\ndef ' + long_name + '(a):\n    return '
+        self.assertGreater(len(long_prompt), 1024)
+        self.assertIsNotNone(composition63.HEADER.fullmatch(long_prompt))
+        self.assertIsNone(composition63.suggest(long_prompt))
         self.assertIsNone(composition63.suggest('# sum of (a\ndef calc(a):\n    return '))
         nested = 'a'
         for _ in range(9):
@@ -638,9 +655,16 @@ class SmallLocalGuardTests(unittest.TestCase):
 
     def test_fast_decode_sampled_generation(self):
         import fast_decode
+        import torch
+        torch.manual_seed(0)
         model = native.Seth(context=8, dim=8, heads=2, layers=1).eval()
+        torch.manual_seed(0)
+        expected = model.generate_baseline('a', n=1, temp=1.0)
+        self.assertTrue(expected and expected != 'WRONG')
+        self.assertEqual(expected, '7')
+        torch.manual_seed(0)
         text = fast_decode.generate(model, 'a', n=1, temp=1.0)
-        self.assertIsInstance(text, str)
+        self.assertEqual(text, expected)
 
     def test_grounded_reference_catalog_invalid_source(self):
         import grounded
