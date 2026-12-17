@@ -1,12 +1,12 @@
 # Seth.Main → Seth.Extra: native chat handoff (v0.61)
 
-The brain-side adapter is available at repository root, native_chat_adapter.py. Website files are intentionally unchanged. Keep existing Ollama/Qwen chat available and distinctly labeled. Do not silently substitute Qwen for native Seth.
+The brain-side adapter is available at `naroth/native_chat_adapter.py`. Website files are intentionally unchanged. Keep existing Ollama/Qwen chat available and distinctly labeled. Do not silently substitute Qwen for native Seth.
 
 ## Local contract
 
 Use an explicitly configured, trusted extracted v0.59 or v0.60 workshop directory through the environment variable SETH_NATIVE_CHAT_DIR. A v0.60 workshop uses the retained v0.59 unified model by default; the v0.60 composition candidate is not activated. The existing launcher locates a local Python/PyTorch interpreter. Configuration is local, not accepted from website messages or GitHub mailbox.
 
-The Python website backend may import native_chat_adapter and call status() or reply(message). Use one persistent server process and a background request worker so the UI stays responsive during inference. The in-process lock prevents overlapping native calls. Alternatively invoke python3 native_chat_adapter.py --status or send a JSON object {"message":"write a function f(u) that sum all values in u using loop"} via stdin to python3 native_chat_adapter.py; serialize CLI calls at the website layer. Never invoke from a shell command constructed from message text.
+The Python website backend may import native_chat_adapter and call status() or reply(message). Use one persistent server process and a background request worker so the UI stays responsive during inference. The in-process lock prevents overlapping native calls. Alternatively invoke `python3 naroth/native_chat_adapter.py --status` or send a JSON object {"message":"write a function f(u) that sum all values in u using loop"} via stdin to `python3 naroth/native_chat_adapter.py`; serialize CLI calls at the website layer. Never invoke from a shell command constructed from message text.
 
 status() returns model, available (configured files present, not proof of working inference), busy (in-process only), scope, activation.
 
