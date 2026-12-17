@@ -1,4 +1,5 @@
-import json,tempfile,unittest
+import io,json,sys,tempfile,unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 import behavior as b,development as d,workflow as w,topics as t,wiki
@@ -69,3 +70,14 @@ class EvidenceTests(unittest.TestCase):
         ref.write_text('def add(a,b): return a-b');w.step(self.db,self.wid);self.assertRaises(ValueError,b.run,self.db,r['candidate']['id'],self.spec)
     def test_many_cases_deterministic(self):
         s={'function':'add','cases':[{'args':[n,2-n],'expected':2} for n in range(-64,64)]};r=b.run(self.db,self.c['id'],s);self.assertEqual(r['after']['passed'],128);self.assertEqual(b.replay(self.db,r['id'],self.c['id'])['id'],r['id'])
+    def test_main_runs_behavior_cli_on_local_db(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            temp=Path(tmp);db=temp/'db.sqlite';root=temp/'src';root.mkdir();f=root/'add.py';f.write_text('def add(x,y): return x-y\n')
+            wid=w.create(db,'Arithmetic',root,'Investigate add');w.step(db,wid);item=d.list_items(db,wid)[0];c=d.check_candidate(db,item['id'],'def add(x,y): return x+y\n')
+            spec=temp/'spec.json';spec.write_text(json.dumps({'function':'add','cases':[{'args':[2,0],'expected':2},{'args':[2,3],'expected':5},{'args':[-4,2],'expected':-2}]}))
+            stdout=io.StringIO()
+            with patch.object(sys,'argv',['behavior.py','--db',str(db),'behavior-run',str(c['id']),str(spec)]),redirect_stdout(stdout):
+                b.main()
+            result=json.loads(stdout.getvalue())
+            self.assertEqual(result['verdict'],'cases_passed')
+            self.assertEqual(result['after']['passed'],3)

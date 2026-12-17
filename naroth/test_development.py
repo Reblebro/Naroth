@@ -1,4 +1,5 @@
-import tempfile,unittest,json
+import io,sys,tempfile,unittest,json
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 import development as d,workflow as w,topics as t,waypoints,wiki
@@ -77,5 +78,13 @@ class WorkbenchTests(unittest.TestCase):
     def test_review_reference_change_requires_reassessment(self):
         self.src.write_text('def add(x,y):\n    return \n');ref=self.root/'ref.py';ref.write_text('def add(a,b): return a+b\n');w.step(self.db,self.wid);item=next(i for i in d.list_items(self.db,self.wid) if i['path']=='bad.py' and i['evidence_status']=='current_index');rid=next(i['revision'] for i in d.list_items(self.db,self.wid) if i['path']=='ref.py');c=d.check_candidate(self.db,item['id'],'def add(x,y): return x+y',{'kind':'native_suggestion','reference':{'revision':rid}});d.review(self.db,item['id'],'ready_for_external_test','Inspect behavior',c['id']);self.assertEqual(d.show(self.db,item['id'])['status'],'ready_for_external_test');ref.write_text('def add(a,b): return a-b');w.step(self.db,self.wid);self.assertEqual(d.show(self.db,item['id'])['status'],'needs_review');self.assertFalse(d.show(self.db,item['id'])['review_evidence_current']);self.assertRaises(ValueError,d.review,self.db,item['id'],'ready_for_external_test','Stale',c['id'])
     def test_reference_contract_and_symbolic_scope(self):
-        prompt='def add(x, y):\n    return ';reference='def add(a, b): return a + b';self.assertEqual(d.renamed_reference(prompt,reference),'x + y');self.assertEqual(d.reference_check(prompt,reference,'b')['status'],'fail');self.assertEqual(d.reference_check(prompt,reference,'x+y')['status'],'pass');self.assertIsNone(d.renamed_reference(prompt,'def add(a,b): return f(a,b)'));self.assertIsNone(d.renamed_reference(prompt,'def add(a,b): return a + outside'))
+        prompt='def add(x, y):\n    return ';reference='def add(a, b): return a + b';self.assertEqual(d.renamed_reference(prompt,reference),'x + y');self.assertEqual(d.reference_check(prompt,reference,'b')['status'],'fail');self.assertEqual(d.reference_check(prompt,reference,'x+y')['status'],'pass');        self.assertIsNone(d.renamed_reference(prompt,'def add(a,b): return f(a,b)'));self.assertIsNone(d.renamed_reference(prompt,'def add(a,b): return a + outside'))
+    def test_main_runs_work_plan_cli(self):
+        stdout=io.StringIO()
+        with patch.object(sys,'argv',['development.py','--db',str(self.db),'work-plan',str(self.wid)]),redirect_stdout(stdout):
+            d.main()
+        result=json.loads(stdout.getvalue())
+        self.assertEqual(result['items'],sorted(i['id'] for i in d.list_items(self.db,self.wid)))
+        self.assertIn(self.iid,result['items'])
+        self.assertEqual(result['created'],0)
 if __name__=='__main__':unittest.main()
