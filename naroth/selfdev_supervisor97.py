@@ -37,10 +37,15 @@ def publish(state,phase,**fields):
     return record
 
 def day(now):return datetime.fromtimestamp(now,timezone.utc).strftime("%Y-%m-%d")
+def valid_day(value):
+    if type(value) is not str or not re.fullmatch(r"\d{4}-\d{2}-\d{2}",value):return False
+    try:datetime.strptime(value,"%Y-%m-%d")
+    except ValueError:return False
+    return True
 def reserve(state,a,now):
     f=state/"compute-budget.json";today=day(now)
     old=d.load(f) if f.exists() else {"date":today,"reserved_seconds":0,"last_start":0}
-    if type(old) is not dict or set(old)!={"date","reserved_seconds","last_start"} or not re.fullmatch(r"\d{4}-\d{2}-\d{2}",old["date"]) or type(old["reserved_seconds"]) is not int or not 0<=old["reserved_seconds"]<=18000 or type(old["last_start"]) is not int or old["last_start"]<0 or old["date"]>today:raise ValueError("corrupted compute ledger")
+    if type(old) is not dict or set(old)!={"date","reserved_seconds","last_start"} or not valid_day(old["date"]) or type(old["reserved_seconds"]) is not int or not 0<=old["reserved_seconds"]<=18000 or type(old["last_start"]) is not int or old["last_start"]<0 or old["date"]>today:raise ValueError("corrupted compute ledger")
     if old["date"]!=today:old={"date":today,"reserved_seconds":0,"last_start":0}
     if now-old["last_start"]<60:return None,"cooldown"
     if old["reserved_seconds"]+a["session_seconds"]>a["daily_seconds"]:return None,"daily_budget"

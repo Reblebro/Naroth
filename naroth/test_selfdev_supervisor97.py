@@ -21,6 +21,11 @@ class SupervisorTests(unittest.TestCase):
     def test_corrupted_ledger(self):
         (self.state/"compute-budget.json").write_text('{"date":"garbage"}')
         with self.assertRaises((ValueError,KeyError)):s.reserve(self.state,self.a,1700000000)
+    def test_impossible_calendar_date_is_corruption(self):
+        for value in ("0000-00-00", "2023-02-30", "0000-01-01"):
+            (self.state/"compute-budget.json").write_text(json.dumps(
+                {"date":value,"reserved_seconds":0,"last_start":0}))
+            with self.assertRaises(ValueError,msg=value):s.reserve(self.state,self.a,1700000000)
     def test_config_scope_and_mode(self):
         self.assertEqual(s.config(self.conf),self.a)
         self.conf.chmod(0o644)
