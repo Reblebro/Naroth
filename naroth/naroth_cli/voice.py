@@ -59,7 +59,7 @@ _TASK_VERBS = (
     r"fix|repair|correct|change|update|modify|edit|alter|adjust|replace|rename|"
     r"refactor|implement|add|remove|delete|create|write|make|set|ensure|prevent|"
     r"avoid|allow|enable|disable|handle|support|move|copy|clean|simplify|improve|"
-    r"patch|return|use|keep|stop|start|apply"
+    r"patch|return|use|keep|stop|start|run|execute|apply"
 )
 _FILE_TOKEN = (
     r"[A-Za-z0-9_./\\-]+\.(?:py|pyw|js|jsx|ts|tsx|json|ya?ml|toml|ini|cfg|conf|"
@@ -117,6 +117,11 @@ _CREATIVE_PROSE = re.compile(
     r"(?P<object>[A-Za-z][A-Za-z'-]*)",
     re.I,
 )
+_PLACEHOLDER_FUNCTION_NAMES = frozenset({
+    "foo", "bar", "baz", "qux", "quux", "quuz", "corge", "grault", "garply",
+    "waldo", "fred", "plugh", "xyzzy", "thud", "foobar", "fizz", "buzz",
+    "func", "fn",
+})
 _PROSE_ARG_WORDS = frozenset({
     "please", "pls", "thanks", "thank", "you", "spring", "summer", "autumn",
     "winter", "book", "books", "sandwich", "sandwiches", "poem", "poems",
@@ -180,28 +185,30 @@ _CODE_CONTEXT = re.compile(
     r"asserts?|assertion|assertions?|passes|passing|passed)\b",
     re.I,
 )
-_RECIPIENT_TAIL = re.compile(
-    r"\bto\s+(?:the|a|an|his|her|their|my|our|your|its)\s+[A-Za-z]", re.I
-)
 _TEST_TASK = re.compile(
     r"""(?ix)
     ^(?:(?:hey|hi|hello|yo|naroth|please|pls|now|ok|okay|bruh|bro|dude)[,:\s]+)*
     (?:add|write|create|implement|fix|update|remove|delete|repair|improve|run|
-       enable|disable|support|keep|ensure|make)\s+
+       start|execute|enable|disable|support|keep|ensure|make)\s+
     (?:(?:me|us)\s+)?
-    (?:(?:a|an|the|some|new|missing|failing|broken|unit|integration|regression|
-          more|better)\s+){0,5}
+    (?:(?:a|an|the|some|my|our|your|his|her|their|its|all|new|missing|failing|
+          broken|unit|integration|regression|more|better)\s+){0,5}
     (?:(?:python|javascript|typescript|js)\s+)?
     tests?\b
     """
 )
 _TOPIC_ABOUT = re.compile(r"\b(?:about|regarding)\b[^.;?!]*", re.I)
 _TOPIC_WITH = re.compile(r"\bwith\b[^.;?!]*", re.I)
+_NEGATED_TOPIC = re.compile(
+    r"\b(?:not|no|without|instead\s+of|rather\s+than)\b[^.;?!]*", re.I
+)
 _PASS_TESTS_TASK = re.compile(
     r"^(?:(?:hey|hi|hello|yo|naroth|please|pls|now|ok|okay|bruh|bro|dude)[:,\s]+)*"
     r"(?:" + _TASK_VERBS + r")\s+"
     r"(?!(?:the|a|an|some|my|our|your|his|her|their|its)\b)"
-    r"[A-Za-z_][A-Za-z0-9_]*\s+pass(?:es|ing)?\s+(?:the\s+|all\s+)?tests?\b",
+    r"[A-Za-z_][A-Za-z0-9_]*\s+"
+    r"(?:pass(?:es|ing)?|work(?:s|ing)?)\s+"
+    r"(?:with\s+)?(?:the\s+|all\s+)?tests?\b",
     re.I,
 )
 _RETURN_SUBJECT = re.compile(
@@ -365,9 +372,14 @@ def _is_code_shaped(name: str) -> bool:
     return bool(re.search(r"[a-z][A-Z]", base))
 
 
+def _is_placeholder_name(name: str) -> bool:
+    """Return True for common placeholder function names such as foo."""
+    return name.casefold() in _PLACEHOLDER_FUNCTION_NAMES
+
+
 def _looks_like_code_name(name: str) -> bool:
-    """Return True when a word is a code-shaped identifier, code term, or task verb."""
-    if _is_code_shaped(name):
+    """Return True when a word is code-shaped, a placeholder, a code term, or a task verb."""
+    if _is_code_shaped(name) or _is_placeholder_name(name):
         return True
     folded = name.casefold()
     return folded in _TASK_VERB_NAMES or bool(_CODE_TERMS.search(folded))
@@ -437,27 +449,27 @@ def _has_return_signal(text: str) -> bool:
     if match is None:
         return False
     subject = match.group("subject")
-    if match.group("article") and not _looks_like_code_name(subject):
-        return False
-    if _RECIPIENT_TAIL.search(text) and not _looks_like_code_name(subject):
-        return False
-    return True
+    return _looks_like_code_name(subject)
 
 
 def _has_coding_signal(text: str) -> bool:
     """Return True when the task clause contains code syntax or software context."""
     focus = _TOPIC_ABOUT.sub(" ", text)
     focus = _TOPIC_WITH.sub(" ", focus)
+    code_focus = _NEGATED_TOPIC.sub(" ", focus)
     if _has_return_signal(focus):
         return True
-    if _TEST_TASK.search(focus) or _PASS_TESTS_TASK.search(focus):
+    if _TEST_TASK.search(text) or _PASS_TESTS_TASK.search(text):
         return True
-    if _has_code_call(focus) or _CODE_SYNTAX.search(focus):
+    if _has_code_call(code_focus) or _CODE_SYNTAX.search(code_focus):
         return True
-    if _CODE_TERMS.search(focus):
-        creative = _CREATIVE_PROSE.match(focus)
-        if creative and not _CODE_TERMS.search(creative.group("object")):
-            return False
+    if _CODE_TERMS.search(code_focus):
+        creative = _CREATIVE_PROSE.match(code_focus)
+        if creative:
+            if not _CODE_TERMS.search(creative.group("object")):
+                return False
+            if not _CODE_TERMS.search(code_focus[creative.end():]):
+                return False
         return True
     return False
 
@@ -483,7 +495,8 @@ def is_task_request(text: str) -> bool:
     if match is None:
         return False
     if match.group("article"):
-        return _is_code_shaped(match.group("target"))
+        target = match.group("target")
+        return _is_code_shaped(target) or _is_placeholder_name(target)
     return match.group("target").casefold() not in _BARE_PROSE_TARGETS
 
 
