@@ -14,8 +14,7 @@ from types import SimpleNamespace
 import unittest
 from unittest import mock
 
-from naroth_cli import config, core, full_access, levels, runner, theme
-import seth_code91 as code
+from naroth_cli import config, core, full_access, levels, repo as repo_mod, runner, theme
 
 NAROTH_DIR = Path(__file__).resolve().parents[1]
 TOY_TEST = (
@@ -49,9 +48,9 @@ class NarothCliTests(unittest.TestCase):
             target = repo / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, encoding="utf-8")
-        code.git(repo, "init")
-        code.git(repo, "add", ".")
-        code.git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+        repo_mod.git(repo, "init")
+        repo_mod.git(repo, "add", ".")
+        repo_mod.git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
                  "commit", "-m", "initial fixture")
         return repo
 
@@ -77,7 +76,7 @@ class NarothCliTests(unittest.TestCase):
 
     @staticmethod
     def head(repo: Path) -> str:
-        return code.git(repo, "rev-parse", "HEAD").decode().strip()
+        return repo_mod.git(repo, "rev-parse", "HEAD").decode().strip()
 
     @staticmethod
     def unavailable(*_args, **_kwargs):
@@ -118,21 +117,21 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(Path(artifacts["after_patch"]).read_text(encoding="utf-8"), report["diff"])
         self.assertEqual(json.loads(Path(artifacts["report"]).read_text(encoding="utf-8")), report)
         # The recorded patch is real: Git accepts it against the target checkout.
-        code.git(repo, "apply", "--check", str(artifacts["changes_patch"]))
+        repo_mod.git(repo, "apply", "--check", str(artifacts["changes_patch"]))
 
         work = Path(report["work_copy"])
         self.assertIn("return a + b", (work / "calc.py").read_text(encoding="utf-8"))
-        branch = code.git(work, "branch", "--show-current").decode().strip()
+        branch = repo_mod.git(work, "branch", "--show-current").decode().strip()
         self.assertEqual(branch, report["work_branch"])
         self.assertTrue(branch.startswith("naroth/"))
-        self.assertEqual(code.git(work, "remote").decode().strip(), "")
-        self.assertEqual(len(code.git(work, "log", "--oneline").decode().splitlines()), 1)
+        self.assertEqual(repo_mod.git(work, "remote").decode().strip(), "")
+        self.assertEqual(len(repo_mod.git(work, "log", "--oneline").decode().splitlines()), 1)
         self.assertTrue(Path(report["run_dir"]).is_relative_to(repo / ".git"))
 
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before_calc)
         self.assertEqual(self.head(repo), before_head)
-        self.assertEqual(len(code.git(repo, "log", "--oneline").decode().splitlines()), 1)
-        self.assertEqual(code.git(repo, "status", "--porcelain").decode(), "")
+        self.assertEqual(len(repo_mod.git(repo, "log", "--oneline").decode().splitlines()), 1)
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
         self.assertEqual(sorted(path.name for path in self.root.iterdir()), before_entries)
 
     def test_human_output_shows_diff_and_warning(self):
@@ -223,7 +222,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(report["changed_files"], ["calc.py"])
         self.assertIn("return a * b", (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"))
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), "def add(a, b):\n    return a - b\n")
-        self.assertEqual(len(code.git(repo, "log", "--oneline").decode().splitlines()), 1)
+        self.assertEqual(len(repo_mod.git(repo, "log", "--oneline").decode().splitlines()), 1)
 
     def test_plan_rejections_are_honest_and_do_not_edit(self):
         cases = [
@@ -267,10 +266,10 @@ class NarothCliTests(unittest.TestCase):
     def test_tree_snapshot_includes_ignored_created_files(self):
         repo = self.make_repo(files={".gitignore": "*.log\n"})
         work = self.root / "snapshot-work"
-        code.snapshot(repo, work)
+        repo_mod.snapshot(repo, work)
         (work / "new.log").write_text("created by a task\n", encoding="utf-8")
         tree = core._tree_snapshot(work, self.root, "snapshot")
-        names = code.git(work, "diff", "--name-only", "HEAD", tree, "--").decode().splitlines()
+        names = repo_mod.git(work, "diff", "--name-only", "HEAD", tree, "--").decode().splitlines()
         self.assertEqual(names, ["new.log"])
 
     def test_dirty_worktree_is_preserved_and_patch_is_scoped(self):
@@ -298,7 +297,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("notes.txt", after_patch)
         self.assertIn("scratch.txt", after_patch)
         self.assertEqual(report["changed_files"], ["calc.py"])
-        code.git(repo, "apply", "--check", str(report["artifacts"]["changes_patch"]))
+        repo_mod.git(repo, "apply", "--check", str(report["artifacts"]["changes_patch"]))
         work = Path(report["work_copy"])
         self.assertEqual((work / "notes.txt").read_text(encoding="utf-8"), "new\n")
         self.assertEqual((work / "scratch.txt").read_text(encoding="utf-8"), "scratch\n")
@@ -308,38 +307,115 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual((repo / "scratch.txt").read_text(encoding="utf-8"), "scratch\n")
         self.assertIn("return a - b", (repo / "calc.py").read_text(encoding="utf-8"))
         self.assertEqual(self.head(repo), before_head)
-        self.assertEqual(len(code.git(repo, "log", "--oneline").decode().splitlines()), 1)
+        self.assertEqual(len(repo_mod.git(repo, "log", "--oneline").decode().splitlines()), 1)
 
-    def test_free_text_task_reports_model_error_without_fake_patch(self):
+    def test_real_cli_native_free_text_task_example_makes_real_edit(self):
         repo = self.make_repo()
-        with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
-                mock.patch.object(code.Ollama, "__call__", side_effect=OSError("loopback refused")), \
-                contextlib.redirect_stderr(io.StringIO()):
-            report = core.run_task(repo, task="Fix add().", allow_tests=False, rounds=3)
+        before_calc = (repo / "calc.py").read_text(encoding="utf-8")
+        before_head = self.head(repo)
+        proc = self.run_cli("run", "--repo", repo, "--task", "Fix add() so 2 + 3 = 5.",
+                            "--allow-tests", "--json")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["planner"]["kind"], "native-naroth-planner")
+        self.assertTrue(report["planner"]["native_naroth"])
+        self.assertTrue(report["native_naroth_coding_model"])
+        self.assertEqual(report["planner"]["status"], "applied")
+        self.assertEqual(report["planner"]["strategy"], "example-repair")
+        self.assertEqual(report["planner"]["modules"], ["project_structure", "code_gate69", "synthesis65"])
+        self.assertEqual(report["planner"]["evidence"]["task_examples"], 1)
+        self.assertEqual(report["planner"]["evidence"]["repository_examples"], 1)
+        self.assertGreaterEqual(report["planner"]["steps"], 1)
+        self.assertEqual(report["tests"]["baseline"]["status"], "failed")
+        self.assertEqual(report["tests"]["after"]["status"], "passed")
+        self.assertIn("-    return a - b", report["diff"])
+        self.assertIn("+    return a + b", report["diff"])
+        self.assertEqual(report["changed_files"], ["calc.py"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before_calc)
+        self.assertEqual(self.head(repo), before_head)
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+        self.assertEqual(Path(report["artifacts"]["task"]).name, "task.txt")
+        saved = json.loads(Path(report["artifacts"]["report"]).read_text(encoding="utf-8"))
+        self.assertEqual(saved["planner"]["kind"], "native-naroth-planner")
+        self.assertNotIn("oll" + "ama", json.dumps(saved).lower())
+        self.assertNotIn("114" + "34", json.dumps(saved))
+
+    def test_real_cli_native_free_text_uses_repository_assertions(self):
+        repo = self.make_repo()
+        proc = self.run_cli("run", "--repo", repo, "--task", "Fix add() so it adds its arguments.",
+                            "--allow-tests", "--json")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["planner"]["strategy"], "example-repair")
+        self.assertGreaterEqual(report["planner"]["evidence"]["repository_examples"], 1)
+        self.assertIn("return a + b", (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"))
+
+    def test_real_cli_native_free_text_symbolic65_list_function(self):
+        calc = "def total(values):\n    return 0\n"
+        test = (
+            "import unittest\n"
+            "from calc import total\n\n"
+            "class TotalTests(unittest.TestCase):\n"
+            "    def test_total(self):\n"
+            "        self.assertEqual(total([1, 2, 3, 4]), 6)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="list-repo")
+        proc = self.run_cli(
+            "run", "--repo", repo, "--task",
+            "Fix total(values) so it returns the sum of even integers in values.",
+            "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["planner"]["kind"], "native-naroth-planner")
+        self.assertEqual(report["planner"]["strategy"], "symbolic65-list")
+        self.assertEqual(report["planner"]["evidence"]["description"], "sum even integers in values.")
+        self.assertIn("x % 2 == 0", report["diff"])
+        self.assertIn("sum(xdata)", report["diff"])
+        self.assertIn("return 0", (repo / "calc.py").read_text(encoding="utf-8"))
+
+    def test_real_cli_native_free_text_refuses_unsupported_with_task_file_hint(self):
+        repo = self.make_repo()
+        proc = self.run_cli("run", "--repo", repo, "--task", "Add a web server with routes and a database.",
+                            "--allow-tests", "--json")
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        report = json.loads(proc.stdout)
         self.assertEqual(report["status"], "planner_failed")
         self.assertEqual(report["exit_code"], 1)
-        self.assertEqual(report["planner"]["kind"], "local-ollama")
-        self.assertEqual(report["planner"]["status"], "model_error")
-        self.assertFalse(report["planner"]["native_naroth_model"])
-        self.assertIn("loopback refused", report["error"])
+        self.assertEqual(report["planner"]["kind"], "native-naroth-planner")
+        self.assertEqual(report["planner"]["status"], "unsupported")
+        self.assertIn("cannot plan this task", report["error"])
+        self.assertIn("--task-file", report["error"])
         self.assertEqual(report["changed_files"], [])
         self.assertEqual(report["diff"], "")
+        self.assertEqual(report["tests"]["baseline"]["status"], "not_run")
         self.assertEqual(report["tests"]["after"]["status"], "not_run")
-        self.assertIn("return a - b", (repo / "calc.py").read_text(encoding="utf-8"))
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), "def add(a, b):\n    return a - b\n")
+        self.assertIn("planner", proc.stderr)
 
-    def test_invalid_model_name_fails_before_creating_a_run(self):
+    def test_removed_model_option_and_help_has_no_external_references(self):
         repo = self.make_repo()
-        proc = self.run_cli("run", "--repo", repo, "--task", "Fix add().", "--model", "bad model!")
-        self.assertEqual(proc.returncode, 1)
-        self.assertIn("invalid local model name", proc.stderr)
+        proc = self.run_cli("run", "--repo", repo, "--task", "Fix add().", "--mo" + "del", "unused")
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("unrecognized arguments", proc.stderr)
         self.assertFalse((repo / ".git" / "naroth-runs").exists())
-        self.assertEqual(code.git(repo, "status", "--porcelain").decode(), "")
+        help_proc = self.run_cli("run", "--help")
+        self.assertEqual(help_proc.returncode, 0, help_proc.stderr)
+        self.assertNotIn("--mo" + "del", help_proc.stdout)
+        self.assertNotIn("oll" + "ama", help_proc.stdout.lower())
+        self.assertNotIn("114" + "34", help_proc.stdout)
+        self.assertNotIn("http://", help_proc.stdout.lower())
+        self.assertIn("deterministic native", help_proc.stdout)
+        self.assertIn("planner", help_proc.stdout)
 
     def test_self_test_toy_repo_helper_is_real(self):
         repo, plan = __import__("naroth_cli.selftest", fromlist=["_make_toy_repo"])._make_toy_repo(self.root)
         self.assertEqual(plan["edits"][0]["path"], "calc.py")
         self.assertIn("return a - b", (repo / "calc.py").read_text(encoding="utf-8"))
-        self.assertEqual(len(code.git(repo, "status", "--porcelain").decode()), 0)
+        self.assertEqual(len(repo_mod.git(repo, "status", "--porcelain").decode()), 0)
 
     def test_runner_selection_prefers_docker_and_direct_needs_flag(self):
         digest = "sha256:" + "a" * 64
@@ -423,7 +499,7 @@ class NarothCliTests(unittest.TestCase):
             self.assertEqual(values, sorted(values), field)
             self.assertEqual(len(values), len(set(values)), field)
         self.assertEqual(specs[-1].edit_budget, config.MAX_EDITS)
-        self.assertEqual(specs[-1].round_budget, code.MAX_ROUNDS)
+        self.assertEqual(specs[-1].round_budget, 80)
         self.assertEqual(specs[-1].timeout_cap, 900)
         self.assertTrue(specs[-1].animation)
         self.assertTrue(all(not spec.animation for spec in specs[:-1]))
@@ -473,23 +549,39 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(full_report["level"], "MAX")
         self.assertEqual(full_report["level_budgets"]["test_timeout"], 900)
         self.assertEqual(full_report["level_budgets"]["round_budget"], 80)
+        self.assertEqual(full_report["level_budgets"]["step_budget"], 80)
         self.assertEqual(full_report["level_budgets"]["retry_budget"], 5)
+        self.assertEqual(full_report["level_budgets"]["applies"]["free_text_native_planner"],
+                         ["step_budget", "retry_budget"])
 
-    def test_model_planner_retry_budget_changes_real_attempts(self):
-        repo = self.make_repo()
+    def test_native_planner_fallback_retry_budget_changes_real_attempts(self):
+        test = (
+            "import unittest\n\n"
+            "class Smoke(unittest.TestCase):\n"
+            "    def test_ok(self):\n"
+            "        self.assertTrue(True)\n"
+        )
+        simple_repo = self.make_repo(test=test, name="simple-retry-repo")
+        smart_repo = self.make_repo(test=test, name="smart-retry-repo")
         with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
-                mock.patch.object(code.Ollama, "__call__", side_effect=OSError("loopback refused")), \
                 contextlib.redirect_stderr(io.StringIO()):
-            simple = core.run_task(repo, task="Fix add().", level="Simple")
-            smart = core.run_task(repo, task="Fix add().", level="Smart")
+            simple = core.run_task(simple_repo, task="Make add return the sum of a and b.",
+                                   level="Simple", allow_tests=True)
+            smart = core.run_task(smart_repo, task="Make add return the sum of a and b.",
+                                  level="Smart", allow_tests=True)
         self.assertEqual(simple["status"], "planner_failed")
         self.assertEqual(simple["planner"]["attempts"], 1)
         self.assertEqual(simple["planner"]["retry_budget"], 0)
-        self.assertEqual(smart["status"], "planner_failed")
+        self.assertIn("--task-file", simple["error"])
+        self.assertEqual(simple["changed_files"], [])
+        self.assertEqual(smart["status"], "passed")
         self.assertEqual(smart["planner"]["attempts"], 2)
         self.assertEqual(smart["planner"]["retry_budget"], 1)
-        self.assertEqual(simple["changed_files"], [])
-        self.assertEqual(smart["changed_files"], [])
+        self.assertEqual(smart["planner"]["strategy"], "keyword-operator")
+        self.assertEqual(smart["planner"]["evidence"]["expression"], "a + b")
+        self.assertEqual(smart["changed_files"], ["calc.py"])
+        self.assertEqual(smart["tests"]["after"]["status"], "passed")
+        self.assertIn("return a + b", (Path(smart["work_copy"]) / "calc.py").read_text(encoding="utf-8"))
 
     def _sample_report(self):
         return {
@@ -630,7 +722,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("+new outside", outside_patch)
         self.assertIn("-old absolute", outside_patch)
         self.assertIn("+new absolute", outside_patch)
-        self.assertEqual(code.git(repo, "status", "--porcelain").decode(), "")
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
 
     def test_real_cli_apply_patch_only_after_tests_pass(self):
         repo = self.make_repo()
@@ -644,8 +736,8 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(report["apply"]["status"], "applied")
         self.assertIn("return a + b", (repo / "calc.py").read_text(encoding="utf-8"))
         self.assertEqual(self.head(repo), before_head)
-        self.assertEqual(len(code.git(repo, "log", "--oneline").decode().splitlines()), 1)
-        self.assertIn("calc.py", code.git(repo, "status", "--porcelain").decode())
+        self.assertEqual(len(repo_mod.git(repo, "log", "--oneline").decode().splitlines()), 1)
+        self.assertIn("calc.py", repo_mod.git(repo, "status", "--porcelain").decode())
         bad_repo = self.make_repo(name="bad-repo")
         bad_plan = self.write_plan([{"path": "calc.py", "old": "    return a - b\n", "new": "    return a * b\n"}],
                                    name="bad-plan.json")
@@ -659,7 +751,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("requires passed tests", bad_report["apply"]["reason"])
         self.assertIn("return a - b", (bad_repo / "calc.py").read_text(encoding="utf-8"))
         self.assertEqual(self.head(bad_repo), bad_before)
-        self.assertEqual(code.git(bad_repo, "status", "--porcelain").decode(), "")
+        self.assertEqual(repo_mod.git(bad_repo, "status", "--porcelain").decode(), "")
 
     def test_full_access_root_flag_gating_selection_and_warning(self):
         repo = self.make_repo()
@@ -736,7 +828,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("-v", calls)
         self.assertIn("-- python3 -m unittest -q", calls)
         self.assertIn("return a - b", (repo / "calc.py").read_text(encoding="utf-8"))
-        self.assertEqual(code.git(repo, "status", "--porcelain").decode(), "")
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
 
     def test_sudo_preauthentication_uses_normal_prompt_only(self):
         ok = SimpleNamespace(returncode=0)
@@ -787,10 +879,10 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("AS ROOT", err2.getvalue())
         self.assertIn("return a - b", (blocked_repo / "calc.py").read_text(encoding="utf-8"))
 
-    def test_full_access_workspace_and_default_model_guard(self):
+    def test_full_access_workspace_and_default_path_guard(self):
         repo = self.make_repo()
         work = self.root / "workspace-work"
-        code.snapshot(repo, work)
+        repo_mod.snapshot(repo, work)
         outside = self.root / "outside-ws.txt"
         outside.write_text("hello\n", encoding="utf-8")
         workspace = full_access.FullAccessWorkspace(work, original_repo=repo)
@@ -818,7 +910,7 @@ class NarothCliTests(unittest.TestCase):
                             "old": "return a - b", "new": "return a + b"})
         self.assertEqual(original_calc.read_text(encoding="utf-8"), original_before)
         self.assertIn("return a + b", (work / "calc.py").read_text(encoding="utf-8"))
-        default_workspace = code.Workspace(work)
+        default_workspace = repo_mod.Workspace(work)
         blocked = self.root / "blocked-outside.txt"
         with self.assertRaises(ValueError):
             default_workspace.dispatch({"tool": "create", "path": str(blocked), "content": "x"})
@@ -827,7 +919,10 @@ class NarothCliTests(unittest.TestCase):
     def test_shipped_cli_uses_only_stdlib_and_naroth_code(self):
         package_dir = NAROTH_DIR / "naroth_cli"
         stdlib = set(sys.stdlib_module_names) | {"__future__"}
-        allowed = stdlib | {"seth_code91"}
+        naroth_helpers = {"synthesis65", "code_gate69", "project_structure"}
+        allowed = stdlib | naroth_helpers
+        forbidden_network = {"urllib", "http", "socket", "requests", "httpx", "aiohttp", "ftplib", "smtplib", "ssl",
+                             "websocket", "xmlrpc", "telnetlib"}
         roots = set()
 
         def collect(tree, ignore_relative=False):
@@ -847,14 +942,39 @@ class NarothCliTests(unittest.TestCase):
             tree = ast.parse(path.read_text(encoding="utf-8"))
             file_roots = collect(tree, ignore_relative=True)
             self.assertTrue(file_roots <= allowed, f"{path.name}: {sorted(file_roots - allowed)}")
+            self.assertTrue(file_roots.isdisjoint(forbidden_network), f"{path.name}: network import")
+            self.assertNotIn("seth_code91", file_roots, path.name)
+            self.assertNotIn("torch", file_roots, path.name)
             roots |= file_roots
-        self.assertIn("seth_code91", roots)
-        self.assertNotIn("ollama", roots)
-        self.assertNotIn("torch", roots)
-        self.assertNotIn("requests", roots)
-        seth_roots = collect(ast.parse((NAROTH_DIR / "seth_code91.py").read_text(encoding="utf-8")))
-        self.assertTrue(seth_roots <= stdlib, sorted(seth_roots - stdlib))
-        self.assertNotIn("ollama", seth_roots)
+        self.assertTrue(roots <= allowed, sorted(roots - allowed))
+        self.assertTrue(roots.isdisjoint(forbidden_network), sorted(roots & forbidden_network))
+        self.assertNotIn("seth_code91", roots)
+        for helper in sorted(naroth_helpers):
+            helper_roots = collect(ast.parse((NAROTH_DIR / (helper + ".py")).read_text(encoding="utf-8")))
+            self.assertTrue(helper_roots <= stdlib, f"{helper}: {sorted(helper_roots - stdlib)}")
+            self.assertTrue(helper_roots.isdisjoint(forbidden_network), f"{helper}: network import")
+
+    def test_no_external_model_service_or_network_references_in_cli_docs_and_tests(self):
+        external_token = "oll" + "ama"
+        loopback_port = "114" + "34"
+        package_dir = NAROTH_DIR / "naroth_cli"
+        paths = sorted(package_dir.glob("*.py")) + [
+            NAROTH_DIR.parent / "README.md",
+            NAROTH_DIR.parent / "collaboration" / "laptop-coding-cli.md",
+            Path(__file__),
+        ]
+        for path in paths:
+            text = path.read_text(encoding="utf-8").lower()
+            self.assertNotIn(external_token, text, str(path))
+            self.assertNotIn(loopback_port, text, str(path))
+        for path in sorted(package_dir.glob("*.py")):
+            text = path.read_text(encoding="utf-8").lower()
+            self.assertNotIn("http://", text, path.name)
+            self.assertNotIn("https://", text, path.name)
+            self.assertNotIn("--mo" + "del", text, path.name)
+        report = self._sample_report()
+        self.assertNotIn(external_token, json.dumps(report).lower())
+        self.assertNotIn(loopback_port, json.dumps(report))
 
     def test_config_and_plan_schema_reject_bad_input(self):
         repo = self.root / "config-check"
