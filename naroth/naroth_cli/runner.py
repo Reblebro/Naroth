@@ -227,6 +227,57 @@ def _base_result(phase: str, runner: str, sandbox: str, argv: list[str], log_pat
     }
 
 
+def _terminate_process_group(proc: subprocess.Popen, *, grace: float = 2.0) -> None:
+    """Terminate the whole test process group and wait until it is gone."""
+    pgid = proc.pid
+    try:
+        os.killpg(pgid, signal.SIGTERM)
+    except OSError:
+        pass
+    deadline = time.monotonic() + grace
+    while time.monotonic() < deadline:
+        try:
+            proc.poll()
+            os.killpg(pgid, 0)
+        except ProcessLookupError:
+            break
+        except OSError:
+            break
+        except KeyboardInterrupt:
+            continue
+        try:
+            time.sleep(0.05)
+        except KeyboardInterrupt:
+            continue
+    try:
+        os.killpg(pgid, signal.SIGKILL)
+    except OSError:
+        pass
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
+    except KeyboardInterrupt:
+        try:
+            proc.wait(timeout=5)
+        except (subprocess.TimeoutExpired, KeyboardInterrupt):
+            pass
+    deadline = time.monotonic() + 5.0
+    while time.monotonic() < deadline:
+        try:
+            os.killpg(pgid, 0)
+        except ProcessLookupError:
+            break
+        except OSError:
+            break
+        except KeyboardInterrupt:
+            continue
+        try:
+            time.sleep(0.05)
+        except KeyboardInterrupt:
+            continue
+
+
 def _run_process(executable: list[str], *, cwd: Path, log_path: Path, timeout: int,
                  env: dict | None = None) -> tuple[int | None, bool, str | None]:
     """Run one bounded command with output on disk and process-group timeout."""
@@ -255,7 +306,14 @@ def _run_process(executable: list[str], *, cwd: Path, log_path: Path, timeout: i
                     os.killpg(proc.pid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
-                proc.wait(timeout=5)
+                try:
+                    proc.wait(timeout=5)
+                except KeyboardInterrupt:
+                    _terminate_process_group(proc)
+                    raise
+            except KeyboardInterrupt:
+                _terminate_process_group(proc)
+                raise
             return proc.returncode, timed_out, None
     except OSError as exc:
         return None, False, str(exc)
@@ -368,7 +426,11 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
             result.update(status="runner_error", output=_read_log(log_path), seconds=round(time.monotonic() - started, 3))
             return result
         env = os.environ.copy()
-        rc, timed_out, error = _run_process(command, cwd=Path(work), log_path=log_path, timeout=timeout, env=env)
+        try:
+            rc, timed_out, error = _run_process(command, cwd=Path(work), log_path=log_path, timeout=timeout, env=env)
+        except KeyboardInterrupt:
+            _cleanup_container(docker, name)
+            raise
         if timed_out:
             _cleanup_container(docker, name)
         output = _read_log(log_path)
