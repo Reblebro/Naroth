@@ -3,7 +3,7 @@
 - Branch: `work/accuracy-auditor`
 - Base: `da71b3e`
 - HEAD before initial handoff: `ee31dca`
-- HEAD when results below were re-run: `2c6f3b5`
+- HEAD when results below were re-run: `7e33e38`
 - Review branch audited: `review/acorn-wildcard-shadowing` at `63ffe56`
 
 ## Test results
@@ -14,14 +14,11 @@ Full suite command:
 cd naroth && python3 -m unittest discover -s . -t . -p 'test_*.py'
 ```
 
-Result: `Ran 1009 tests in 21.371s`, `FAILED (errors=12)`.
+Result: `Ran 1017 tests in 37.552s`, `OK`.
 
-Counts: 997 passed, 0 failed, 12 errors, 0 skipped.
+Counts: 1017 passed, 0 failed, 0 errors, 0 skipped.
 
-The 12 errors are not caused by this branch:
-
-- 3 errors are missing generated model files: `neural76-output/digit-brain.pt`, `neural77-output/router.pt`, and `trained76/digit-brain.pt`. These affect `test_neural76`, `test_neural77`, and `test_reason81_weights`.
-- 9 errors are in `test_selfdev_import97.py`. That test needs CLI arguments `--artifact --source --digest`; `ART`, `SOURCE`, and `DIGEST` are undefined under unittest discovery. The file is unchanged on this branch and has been CLI-only since migration commit `acb221b`.
+The previously reported 12 errors are fixed. The model tests train deterministic models through `neural76.py` and `neural77.py` in temporary directories. `test_selfdev_import97.py` builds a real temporary Git and artifact fixture for discovery; direct CLI use still accepts `--artifact --source --digest` (`c4cac12`, `7e33e38`).
 
 Passing commands:
 
@@ -30,7 +27,7 @@ cd naroth && python3 -m unittest discover -s tests -v
 # Ran 154 tests, OK
 
 cd naroth && python3 -m unittest $(git -C .. diff --name-only da71b3e..HEAD -- 'naroth/test_*.py' | sed 's#naroth/##; s#\.py$##' | grep -vE 'test_(neural76|neural77|reason81_weights)$')
-# Ran 362 tests, OK
+# Ran 371 tests, OK
 
 cd ios-companion && python3 -m unittest discover -s tests -v
 # Ran 93 tests, OK (skipped=4)
@@ -58,7 +55,6 @@ python3 -B naroth/audit_review_branch.py <review-checkout>
 
 ## Open items
 
-- The full suite still has 12 errors from missing generated model files and the CLI-only `test_selfdev_import97.py`. Neither is caused by this branch. Generate the model files or run that test with its required arguments for a clean full-suite run.
 - Review branch `63ffe56` still has all 19 audited holes. Acorn Dev owns those fixes. Re-run `audit_review_branch.py` after the fixes; use `--require-fixed` to fail while any hole remains.
 - No push, merge, deploy, secrets, or owner data changes were made.
 
@@ -103,3 +99,5 @@ python3 -B naroth/audit_review_branch.py <review-checkout>
 | `87e30fc` | Use current repository in workflow artifact downloads | Updates workflow artifact downloads from the old repository name to the current repository. |
 | `d0299b0` | Only approve language checkpoints after successful v87 run | Restricts language checkpoint approval to successful v87 runs. |
 | `2c6f3b5` | Scope literal-table cap to table branches, not arithmetic constants | Applies the literal-table cap only to table branches, not arithmetic constants. |
+| `c4cac12` | Train neural model fixtures in temporary directories | Runs the real training scripts in temporary directories so the persisted-model tests create deterministic models without missing files or skipped tests. |
+| `7e33e38` | Build real selfdev import fixture for discovery tests | Creates a temporary source repository, mutation commits, patches, bundles, and Waypoint records so the import tests run under discovery and direct CLI use. |
