@@ -121,12 +121,14 @@ def _pad_visible(text: str, width: int) -> str:
 
 def render_panel(title: str, lines: list[str], *, color: bool = False,
                  level: str | None = None) -> list[str]:
-    """Return rounded box lines. Content lines must already be safe text."""
+    """Return rounded box lines. Plain content is sanitized; colored content must be safe."""
     spec = get_level(level or DEFAULT_LEVEL)
     border_rgb = GOLD if spec.effects in ("strong", "full") else CRIMSON
     title_rgb = GOLD
     clean_title = sanitize_text(title)
     content = [str(line) for line in lines]
+    if not color:
+        content = [sanitize_text(line) for line in content]
     inner = max([len(clean_title) + 2, 24] + [_visible_len(line) for line in content])
     top = (
         BOX_TL + BOX_H + " " + clean_title + " " +

@@ -17,15 +17,15 @@ def _emit(event) -> None:
         return
     parts = [
         "naroth planner",
-        "round " + str(event.get("round", "?")),
-        str(event.get("status", "?")),
+        "round " + theme.sanitize_text(event.get("round", "?")),
+        theme.sanitize_text(event.get("status", "?")),
     ]
     if event.get("tool"):
-        parts.append("tool=" + str(event.get("tool")))
+        parts.append("tool=" + theme.sanitize_text(event.get("tool")))
     if event.get("path"):
-        parts.append("path=" + str(event.get("path")))
+        parts.append("path=" + theme.sanitize_text(event.get("path")))
     if event.get("reason"):
-        parts.append("reason=" + str(event.get("reason"))[:300])
+        parts.append("reason=" + theme.sanitize_text(str(event.get("reason"))[:300]))
     print(" ".join(parts), file=sys.stderr, flush=True)
 
 
@@ -178,7 +178,7 @@ def main(argv=None) -> int:
             )
             return session.run()
         except CliError as exc:
-            print("naroth: error: " + str(exc), file=sys.stderr)
+            print("naroth: error: " + theme.sanitize_text(str(exc)), file=sys.stderr)
             return 1
         except KeyboardInterrupt:
             print("naroth: interrupted", file=sys.stderr)
@@ -213,7 +213,7 @@ def main(argv=None) -> int:
         else:
             report = _execute_run()
     except CliError as exc:
-        print("naroth: error: " + str(exc), file=sys.stderr)
+        print("naroth: error: " + theme.sanitize_text(str(exc)), file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         print("naroth: interrupted", file=sys.stderr)
