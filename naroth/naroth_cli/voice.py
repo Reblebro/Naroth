@@ -109,7 +109,16 @@ _NON_CODE_CALL_NAMES = frozenset({
     "poem", "poems", "sandwich", "sandwiches", "story", "stories", "song",
     "songs", "book", "books", "letter", "letters", "cake", "cakes",
     "cookie", "cookies", "coffee", "tea", "lunch", "dinner", "breakfast",
+    "essay", "essays", "novel", "novels", "haiku", "haikus", "verse",
+    "verses", "lyric", "lyrics", "melody", "melodies", "tune", "tunes",
+    "recipe", "recipes", "joke", "jokes", "speech", "speeches", "article",
+    "articles", "report", "reports", "painting", "paintings", "drawing",
+    "drawings", "movie", "movies", "film", "films", "chapter", "chapters",
+    "paragraph", "paragraphs",
 })
+_PROSE_CALL_PREFIX = re.compile(
+    r"(?:\b(?:a|an|the|some|my|our|your|his|her|their)\s+)$", re.I
+)
 _CODE_SYNTAX = re.compile(
     r"""(?x)
     \b[A-Za-z_][A-Za-z0-9_]*\.(?i:py|pyw|js|jsx|ts|tsx|json|ya?ml|toml|ini|cfg|conf|
@@ -140,12 +149,13 @@ _CODE_TERMS = re.compile(
 )
 _RETURN_CONTEXT = re.compile(
     r"""(?ix)
-    \b(?:return|returns)\b\s+
+    \b(?:return|returns|returning|returned)\b\s+
     (?:the\s+|a\s+|an\s+|its\s+|their\s+)?
     (?:
         (?:sum|total|product|difference|average|mean)\s+of\b
       | sum\b
-      | (?:boolean|bool|integer|float|string|list|dict|dictionary|number)\b
+      | (?:result|results|value|values|count|number|boolean|bool|integer|
+         float|string|list|dict|dictionary)\b
       | (?:true|false|none|null)\b
       | [01]\b
     )
@@ -165,6 +175,26 @@ _TEST_TASK = re.compile(
 )
 _TOPIC_ABOUT = re.compile(r"\b(?:about|regarding)\b[^.;?!]*", re.I)
 _TOPIC_WITH = re.compile(r"\bwith\b[^.;?!]*", re.I)
+_CONTEXT_CODE_TERMS = re.compile(
+    r"""(?ix)\b(?:tests?|testing|fails?|failing|failed|broken|breaks?|asserts?
+    |assertion|assertions?|passes|passing|passed)\b"""
+)
+_BARE_REPAIR_TASK = re.compile(
+    r"^(?:(?:hey|hi|hello|yo|naroth|please|pls|now|ok|okay|bruh|bro|dude)"
+    r"[:,\s]+)*"
+    r"(?:fix|repair|patch|correct|update|change|modify|edit|adjust|replace|"
+    r"rename|refactor)\s+(?:the\s+)?"
+    r"([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\s*"
+    r"(?:\(\s*\))?\s*[.!?]?$",
+    re.I,
+)
+_NON_CODE_REPAIR_TARGETS = _PROSE_ARG_WORDS | _NON_CODE_CALL_NAMES | frozenset({
+    "me", "us", "you", "it", "this", "that", "them", "him", "her",
+    "these", "those", "everything", "nothing", "something", "anything",
+    "everybody", "nobody", "somebody", "anybody", "kitchen", "house",
+    "home", "car", "room", "door", "window", "thing", "stuff", "life",
+    "people",
+})
 
 _REPLIES = {
     "Simple": {
@@ -264,9 +294,10 @@ def classify_small_talk(text: str) -> str | None:
     return None
 
 
-def _strip_task_prefixes(value: str) -> str:
-    """Remove greeting, polite request, and leading context wrappers."""
+def _split_task_prefixes(value: str) -> tuple[str, str]:
+    """Return the leading context and the remaining task clause."""
     current = value
+    context_parts = []
     for _ in range(8):
         match = _TASK_PREFIX.match(current)
         if match is None or match.end() == 0:
@@ -275,23 +306,30 @@ def _strip_task_prefixes(value: str) -> str:
             match = _CLAUSE_PREFIX.match(current)
         if match is None or match.end() == 0:
             break
+        context_parts.append(current[:match.end()])
         current = current[match.end():].lstrip()
         if not current:
             break
-    return current
+    return " ".join(context_parts), current
+
+
+def _strip_task_prefixes(value: str) -> str:
+    """Remove greeting, polite request, and leading context wrappers."""
+    return _split_task_prefixes(value)[1]
 
 
 def _has_code_call(text: str) -> bool:
     """Return True for a code-shaped call, not a prose parenthetical."""
     for match in _FUNCTION_CALL.finditer(text):
         name = match.group(1).casefold()
-        spaced = match.group(2)
         args = match.group(3).strip()
-        if not args:
-            if name not in _NON_CODE_CALL_NAMES:
-                return True
+        if name in _NON_CODE_CALL_NAMES:
             continue
-        if spaced or args.casefold() in _PROSE_ARG_WORDS:
+        if _PROSE_CALL_PREFIX.search(text[:match.start()]):
+            continue
+        if not args:
+            return True
+        if args.casefold() in _PROSE_ARG_WORDS:
             continue
         if _CODE_ARGS.fullmatch(args):
             return True
@@ -301,11 +339,14 @@ def _has_code_call(text: str) -> bool:
 def _has_coding_signal(text: str) -> bool:
     """Return True when the task clause contains code syntax or software context."""
     focus = _TOPIC_ABOUT.sub(" ", text)
-    if _has_code_call(focus) or _CODE_SYNTAX.search(focus) or _RETURN_CONTEXT.search(focus):
+    if _RETURN_CONTEXT.search(focus):
         return True
     if _TEST_TASK.search(focus):
         return True
-    return bool(_CODE_TERMS.search(_TOPIC_WITH.sub(" ", focus)))
+    focus = _TOPIC_WITH.sub(" ", focus)
+    if _has_code_call(focus) or _CODE_SYNTAX.search(focus):
+        return True
+    return bool(_CODE_TERMS.search(focus))
 
 
 def is_task_request(text: str) -> bool:
@@ -320,10 +361,18 @@ def is_task_request(text: str) -> bool:
     category = classify_small_talk(value)
     if category is not None and category != "question":
         return False
-    task_text = _strip_task_prefixes(value)
+    context_text, task_text = _split_task_prefixes(value)
     if not task_text or not _TASK_REQUEST.match(task_text):
         return False
-    return _has_coding_signal(task_text)
+    if _has_coding_signal(task_text):
+        return True
+    if not context_text:
+        return False
+    match = _BARE_REPAIR_TASK.match(task_text)
+    if match is None or match.group(1).casefold() in _NON_CODE_REPAIR_TARGETS:
+        return False
+    return (_has_coding_signal(context_text)
+            or bool(_CONTEXT_CODE_TERMS.search(context_text)))
 
 
 def reply(text: str, level: str) -> str | None:
