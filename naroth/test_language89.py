@@ -1,8 +1,9 @@
 import unittest
 import torch
-from language89 import Brain89,selection,metrics,gen_loss
+from language89 import Brain89,selection,metrics,gen_loss,inspect
 from language87 import Tokenizer,pad
 from dialogue82 import UNKNOWN
+from dialogue85 import answer,canonical,ABSTAIN
 class Language89Tests(unittest.TestCase):
     def test_coverage_selection(self):
         a=[dict(expected=0,pred=UNKNOWN,confidence=.9,margin=.8,exact=False,refusal=True)]
@@ -21,4 +22,28 @@ class Language89Tests(unittest.TestCase):
         self.assertTrue(torch.isfinite(l))
         self.assertIsNotNone(m.latent.weight.grad)
         self.assertIsNotNone(m.intent[1].weight.grad)
+    def test_encode_and_inspect_real_examples(self):
+        torch.manual_seed(89)
+        t=Tokenizer.train(['hello','goodbye','how are you'])
+        m=Brain89(len(t.bytes),32);m.eval()
+        x=pad([t.encode('hello'),t.encode('goodbye')])
+        h,mask=m.encode(x)
+        raw_h,raw_mask,z=m.raw(x)
+        self.assertEqual(h.shape,(2,raw_h.shape[1]+1,32))
+        self.assertEqual(mask.shape,(2,raw_mask.shape[1]+1))
+        self.assertTrue(torch.allclose(h[:,:raw_h.shape[1]],raw_h))
+        self.assertTrue(torch.equal(mask[:,:raw_mask.shape[1]],raw_mask))
+        self.assertFalse(bool(mask[:,-1].any()))
+        self.assertTrue(torch.allclose(h[:,raw_h.shape[1]:],(z.softmax(-1)@m.latent.weight)[:,None,:]))
+        self.assertTrue(torch.isfinite(z).all())
+        rows=inspect(m,t,[('hello',0),('goodbye',1)])
+        self.assertEqual(len(rows),2)
+        for r in rows:
+            self.assertEqual(set(r),{'prompt','expected','generated','pred','confidence','margin','exact','refusal'})
+            self.assertIsInstance(r['generated'],str)
+            self.assertTrue(0<=r['pred']<=UNKNOWN)
+            self.assertTrue(0.0<=r['confidence']<=1.0)
+            self.assertGreaterEqual(r['margin'],0.0)
+            self.assertEqual(r['exact'],canonical(r['generated'])==canonical(answer(r['expected'])))
+            self.assertEqual(r['refusal'],canonical(r['generated'])==canonical(ABSTAIN))
 if __name__=="__main__":unittest.main()

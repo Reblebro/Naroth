@@ -3,7 +3,7 @@ import torch
 import native
 from dialogue82 import UNKNOWN
 from dialogue85 import row,pack,extend,generate_batch,prompt_text,per_row_loss,rank
-from dialogue85 import answer,canonical,compact,evaluate,passes,ABSTAIN
+from dialogue85 import answer,canonical,compact,evaluate,passes,ABSTAIN,conditional_test
 
 class NativeDialogueTests(unittest.TestCase):
     def setUp(self):
@@ -61,5 +61,12 @@ class NativeDialogueTests(unittest.TestCase):
         self.assertEqual(result['wrong_answers'],sum(not d['exact'] and not d['abstained'] for d in result['details']))
         self.assertEqual(result['unknown_rejected'],sum(d['label']==UNKNOWN and d['abstained'] for d in result['details']))
         self.assertEqual(result['abstained'],sum(d['abstained'] for d in result['details']))
+
+    def test_conditional_test_filters_unknown_and_measures_margin(self):
+        m=extend(self.m,128)
+        result=conditional_test(m,[('hello',0),('bye',3),('unknown',UNKNOWN)])
+        self.assertEqual(result['count'],2)
+        self.assertIn(result['preferred'],(0,1,2))
+        self.assertTrue(torch.isfinite(torch.tensor(result['mean_margin'])))
 
 if __name__=="__main__":unittest.main()

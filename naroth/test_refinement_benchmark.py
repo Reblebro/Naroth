@@ -2,6 +2,8 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
+import intelligence
 import refinement_benchmark
 import refinement15_benchmark
 
@@ -30,6 +32,25 @@ class RefinementBenchmarkTests(unittest.TestCase):
         self.assertEqual(len({p for p, e in rows}), 64)
         self.assertTrue(all(isinstance(p, str) and isinstance(e, str) and p.endswith('return ')
                             for p, e in rows))
+
+    def test_run_small_real_group_subset(self):
+        real = intelligence.groups(True)
+        small = {k: real[k][:1] for k in ('plain', 'reference', 'reference_fresh', 'composition')}
+        fresh = refinement15_benchmark.fresh()[:1]
+        with patch.object(refinement15_benchmark.intelligence, 'groups', lambda *a, **k: small), \
+                patch.object(refinement15_benchmark, 'fresh', lambda: list(fresh)):
+            result = refinement15_benchmark.run()
+        expected = ('plain', 'reference', 'reference_fresh', 'composition', 'new_structures')
+        self.assertEqual(set(result['groups']), set(expected))
+        self.assertTrue(all(result['groups'][k]['total'] == 1 for k in expected))
+        self.assertEqual(result['groups']['plain']['old'], 1)
+        self.assertEqual(result['groups']['plain']['new'], 1)
+        self.assertEqual(result['groups']['reference']['new'], 1)
+        self.assertEqual(result['groups']['composition']['new'], 1)
+        self.assertEqual(result['groups']['new_structures']['new'], 1)
+        self.assertEqual(result['timing']['requests'], 3)
+        self.assertEqual(len(result['model_hashes']), 2)
+        self.assertTrue(all(len(v) == 64 for v in result['model_hashes'].values()))
 
 
 if __name__ == '__main__':
