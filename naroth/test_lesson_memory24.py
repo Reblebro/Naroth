@@ -1,4 +1,7 @@
+import contextlib
+import io
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -70,5 +73,28 @@ class LessonMemoryTests(unittest.TestCase):
     def test_changed_domain(self):
         p=self.run_task()['proposal']
         with self.assertRaises(ValueError):m.check_proposal(p,SOURCE,REF,[[-12,12],[10,11]])
+
+    def test_main_cli_learn_and_proposal_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp)
+            def write(name,value):
+                p=base/name;p.write_text(value if isinstance(value,str) else json.dumps(value));return p
+            source=write('source.py',SOURCE);reference=write('reference.py',REF)
+            seed=write('seed.json',SEED);domains=write('domains.json',{'learning_axes':LEARN,'final_axes':FINAL})
+            def cli(*args):
+                old=sys.argv;sys.argv=['lesson_memory.py','--db',str(self.db),*map(str,args)]
+                buf=io.StringIO()
+                try:
+                    with contextlib.redirect_stdout(buf):m.main()
+                finally:sys.argv=old
+                return json.loads(buf.getvalue())
+            first=cli('arithmetic-learn',source,reference,seed,domains)
+            second=cli('arithmetic-learn',source,reference,seed,domains)
+            self.assertTrue(first['lesson_created']);self.assertFalse(first['memory_hit']);self.assertIsNotNone(first['proposal'])
+            self.assertTrue(second['memory_hit']);self.assertFalse(second['lesson_created'])
+            proposal=write('proposal.json',first['proposal'])
+            checked=cli('arithmetic-proposal-check',proposal,source,reference,domains)
+            self.assertEqual(checked['status'],'review_reproduced');self.assertEqual(checked['live_edits'],0)
+            self.assertEqual(checked['fingerprint'],first['proposal']['fingerprint'])
 
 if __name__=='__main__':unittest.main()

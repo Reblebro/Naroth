@@ -1,4 +1,10 @@
+import contextlib
+import io
+import json
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 import calculation_construct as cc
 import calculation_review as cr
@@ -75,3 +81,21 @@ class CalculationConstructionTests(unittest.TestCase):
     def test_no_candidate_reports_no_edit(self):
         r=cc.propose(self.src,self.fit,self.held,limit=0)
         self.assertIsNone(r['candidate']);self.assertEqual(r['live_edits'],0)
+
+    def test_main_cli_propose_and_zero_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp)
+            src=base/'source.py';src.write_text(self.src)
+            ex=base/'fit.json';ex.write_text(json.dumps(self.fit))
+            val=base/'held.json';val.write_text(json.dumps(self.held))
+            def cli(*extra):
+                old=sys.argv;sys.argv=['calculation_construct.py','calculation-propose',str(src),str(ex),str(val),*extra]
+                buf=io.StringIO()
+                try:
+                    with contextlib.redirect_stdout(buf):cc.main()
+                finally:sys.argv=old
+                return json.loads(buf.getvalue())
+            r=cli()
+            self.assertEqual(r['status'],'validated_proposal');self.assertIn('# preserve this',r['candidate']);self.assertEqual(r['live_edits'],0)
+            z=cli('--limit','0')
+            self.assertEqual(z['attempts'],0);self.assertIsNone(z['candidate']);self.assertEqual(z['live_edits'],0)

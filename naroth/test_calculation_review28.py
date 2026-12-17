@@ -1,4 +1,10 @@
+import contextlib
+import io
+import json
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 import calculation_review as c
 import behavior as b
 
@@ -39,3 +45,17 @@ class CalculationReviewTests(unittest.TestCase):
         with self.assertRaises(ValueError):c.review(*['def f(x,y):return x+y']*3,'f',[list(range(65)),list(range(65))])
     def test_parameter_mismatch(self):
         with self.assertRaises(ValueError):c.review('def f(x):return x','def f(x,y):return x+y','def f(x):return x','f',[[1]])
+
+    def test_main_cli_review(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp);paths={}
+            for name,text in [('baseline','def f(x):\n y=x-1\n return y'),('candidate','def f(x):\n y=x+1\n return y'),('reference','def f(x):return x+1')]:
+                p=base/(name+'.py');p.write_text(text);paths[name]=p
+            dom=base/'domain.json';dom.write_text(json.dumps({'function':'f','axes':[list(range(-5,6))]}))
+            old=sys.argv;sys.argv=['calculation_review.py','calculation-review',str(paths['baseline']),str(paths['candidate']),str(paths['reference']),str(dom)]
+            buf=io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):c.main()
+            finally:sys.argv=old
+            r=json.loads(buf.getvalue())
+            self.assertEqual(r['status'],'domain_matched');self.assertEqual(r['counts']['improvements'],11);self.assertEqual(r['live_edits'],0)

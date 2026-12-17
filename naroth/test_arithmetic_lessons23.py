@@ -1,6 +1,13 @@
+import contextlib
+import io
+import json
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 import arithmetic_lessons as lesson
 import behavior
+import repair_review as rr
 
 SOURCE='def f(a,b):\n    return a-b\n'
 REF='def f(a,b):\n    return a+b if a>=0 else a*b\n'
@@ -50,3 +57,19 @@ class ArithmeticLessonsTests(unittest.TestCase):
     def test_no_improvement(self):
         r=lesson.teach(REF,REF,SEED,LEARN,FINAL)
         self.assertEqual(r['final_review']['status'],'no_observed_improvement')
+    def test_main_cli_lesson(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp)
+            source=base/'source.py';source.write_text(SOURCE)
+            reference=base/'reference.py';reference.write_text(REF)
+            seed=base/'seed.json';seed.write_text(json.dumps(SEED))
+            domains=base/'domains.json';domains.write_text(json.dumps({'learning_axes':LEARN,'final_axes':FINAL}))
+            old=sys.argv;sys.argv=['arithmetic_lessons.py','arithmetic-lesson',str(source),str(reference),str(seed),str(domains),'--rounds','2']
+            buf=io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):lesson.main()
+            finally:sys.argv=old
+            r=json.loads(buf.getvalue())
+            self.assertEqual(r['status'],'learning_matched');self.assertEqual(len(r['rounds']),2)
+            self.assertEqual(r['final_review']['status'],'domain_matched');self.assertEqual(r['live_edits'],0)
+            self.assertEqual(r['source_sha256'],rr.sha(SOURCE))
