@@ -1,4 +1,6 @@
 """Independent cold/warm task and persistence witnesses for Acorn."""
+import contextlib
+import io
 import json
 from pathlib import Path
 import subprocess
@@ -121,6 +123,30 @@ class AcornTests(unittest.TestCase):
         receipt=acorn.learn_signature(self.db,"sample","f",source,"explicit fixture")
         result=acorn.inspect_binding(self.db,"sample",receipt["source_sha256"],"sample.f(1)")
         self.assertEqual(result["status"],"binding_matches_declaration");self.assertTrue(result["asynchronous"])
+
+    def test_main_cli_learn_signature_inspect_and_binding(self):
+        source = "def add(a,b=1):\n    return a+b\n"
+        f = Path(self.temp.name)/'source.py'; f.write_text(source)
+        def cli(*args):
+            old = sys.argv; sys.argv = ['acorn.py', *map(str, args)]
+            buf = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf): acorn.main()
+            finally: sys.argv = old
+            return json.loads(buf.getvalue())
+        learned = cli('--db', self.db, 'learn', '--module', 'sample', '--function', 'add', '--provenance', 'fixture', '--source', f)
+        sha = acorn.digest(source)
+        self.assertEqual(learned['source_sha256'], sha)
+        self.assertIn('knowledge', learned)
+        called = cli('--db', self.db, 'inspect', '--module', 'sample', '--sha', sha, '--expression', 'sample.add(1)')
+        self.assertEqual(called['status'], 'arity_matches_declaration')
+        self.assertFalse(called['source_executed'])
+        signed = cli('--db', self.db, 'learn-signature', '--module', 'sample', '--function', 'add', '--provenance', 'fixture', '--source', f)
+        self.assertEqual(signed['source_sha256'], sha)
+        bound = cli('--db', self.db, 'inspect-binding', '--module', 'sample', '--sha', sha, '--expression', 'sample.add(1,b=2)')
+        self.assertEqual(bound['status'], 'binding_matches_declaration')
+        self.assertFalse(bound['source_executed'])
+        self.assertTrue(topics.verify(self.db)['ok'])
 
 if __name__ == "__main__":
     unittest.main()
