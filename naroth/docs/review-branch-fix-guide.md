@@ -9,7 +9,7 @@ Each case name below matches `naroth/audit_review_branch.py`. After a fix, run:
 python3 -B naroth/audit_review_branch.py <review-checkout> --case <case> --require-fixed
 ```
 
-The case must print `FIXED` (not `PASS`). Fixes must keep existing tests green and must not weaken checks or remove owner data. The original 19 audit cases were not wrong. The script now has 26 cases: the original 19 plus the 7 new sandbox boundary cases in section 8.
+The case must print `FIXED` (not `PASS`). Fixes must keep existing tests green and must not weaken checks or remove owner data. The original 19 audit cases were not wrong. The script now has 45 cases: the original 19, the 7 new sandbox boundary cases in section 8, and the 19 fresh full-diff review cases in section 9.
 
 ## 1. Capability and service evidence (queue)
 
@@ -154,7 +154,104 @@ The case must print `FIXED` (not `PASS`). Fixes must keep existing tests green a
   - Fix at the boundary: use one safe path resolver for every finder and repair read and write, like `_safe_relative_file` or `repo_path`. Reject absolute paths, backslashes, `..`, symlinks, and any resolved path outside the source root before reading. Apply it to CLI `--file` inputs and return unreadable or an error.
   - Prove: audit case `finder_path_traversal_read` must print `FIXED`. Add a `DiscoverySignalTests` test in `naroth/test_selfdev_discovery101.py` using `../outside/secret.py`; it must return unreadable or an error and must not read the marker line.
 
+## 9. Fresh full-diff review cases
+
+- **`share_cross_key_prune`** — `naroth/selfdev_evidence_share99.py:3402-3447` (`prune` route), `BundleStore.prune` at `:2910-2950`.
+  - Cause: `delete` and `delete_version` refuse a signing key that differs from `target_key_id` (`:3358-3360`, `:3378-3380`), but `prune` passes the request's `key_id` straight to `prune_history` with no owner check. Any allowed key can prune another key's versions.
+  - Fix: before calling `prune_history`, require the target key to match the signing key. Refuse another key with `403 delete_forbidden` (or a documented prune-specific reason) and an audit refusal. If `key_id` is omitted, limit the prune to the signing key's own history or refuse it.
+  - Prove: publish three versions for Alice, call `prune_bundles` signed by Bob with `key_id=alice, keep=1`; expect 403 and all three versions remain. Audit case `share_cross_key_prune`.
+
+- **`retired_key_fail_open`** — `naroth/selfdev_evidence_share99.py:3650-3691` (`_refresh_allowed_keys`, `retired_key_ids`), auth at `:3242-3256`.
+  - Cause: both retired-key sources catch every `Exception` and continue. A corrupt `known-keys.json` makes `retired_key_ids()` return an empty set while `allowed_keys` still has the old key, so a retired key changes from `403 rotated_key` to an accepted request.
+  - Fix: fail closed on corrupt/missing node state for signed routes, like revocations do. Derive retired keys from validated known keys and the verified local chain; if either cannot be read, refuse the request (500 `invalid_node_state`) instead of treating it as empty.
+  - Prove: rotate a node key, confirm the old key gets `403 rotated_key`, corrupt `known-keys.json`, and confirm the old key is still refused (never `200 listed`). Audit case `retired_key_fail_open`.
+
+- **`replay_eviction_replay`** — `naroth/selfdev_evidence_share99.py:2580-2604` (`ReplayStore.use_nonce`), `:2499`.
+  - Cause: when the replay cache is full, `use_nonce` evicts the entry with the earliest expiry even when it is still valid. With capacity 2, nonces 1, 2, 3 are accepted and nonce 1 is then accepted again inside the timestamp window.
+  - Fix: delete only expired entries. When the cache is full of unexpired entries, refuse the new request (for example 503 `replay_cache_full` or 409) rather than evicting a valid nonce. Keep the persistent store bounded.
+  - Prove: create `ReplayStore(..., max_entries=2)` at fixed time; use three nonces; replaying the first must be refused, or the third request must be refused without evicting the first. Audit case `replay_eviction_replay`.
+
+- **`portability_archive_expansion`** — `naroth/selfdev_evidence_portability98.py:202-236` (`_read_archive_entries`), called at `:427`; export already enforces the sum at `:170-171`.
+  - Cause: import limits each entry to `MAX_BUNDLE` but never tracks the total decompressed size. A 79,616-byte ZIP with 72 entries expands to 68,400,002 bytes (over the 67,108,864-byte `MAX_ARCHIVE`) and all entries are returned.
+  - Fix: accumulate declared and actual expanded sizes across entries and raise `ArchiveError` once the total would exceed `MAX_ARCHIVE` (do this before reading more entries). Keep the per-entry limit and count limit.
+  - Prove: build a small compressed ZIP with entries summing over `MAX_ARCHIVE`; `_read_archive_entries` must raise `ArchiveError`. Audit case `portability_archive_expansion`.
+
+- **`watchdog_stop_masks_failure`** — `naroth/selfdev_watchdog102.py:158-160`.
+  - Cause: after a child exits with return code 1, the later stop-file check overwrites the result with `reason="stop_file"`, `clean=True` even though the heartbeat has no clean stop and `child_returncode=1`.
+  - Fix: classify a stop file as clean only when the child exited 0 and the heartbeat reports a clean stopped status. Otherwise keep `clean=False` and report the abnormal exit or a stop-file-after-failure reason; never discard `child_returncode`.
+  - Prove: watchdog launch writes the stop file and returns a child with return code 1; final record must have `clean=False`. Audit case `watchdog_stop_masks_failure`.
+
+- **`capability_timeout_grandchild`** — `naroth/selfdev_queue100.py:605-618` (`run_capability_check`).
+  - Cause: `subprocess.run(..., timeout=...)` kills only the direct child on timeout. A grandchild process survives and can write files after the result reports `status="timeout"`.
+  - Fix: start the capability command in its own process group/session (`start_new_session=True`), kill the whole process group on timeout, reap the child, and keep the minimal environment. Repeat for any other timed runner where descendants can survive.
+  - Prove: parent spawns a grandchild that writes a marker after the timeout; result must be `timeout` and the marker must not appear. Audit case `capability_timeout_grandchild`.
+
+- **`queue_size_limit_mismatch`** — `naroth/selfdev_queue100.py:60` (`MAX_QUEUE_BYTES`), `:321-342` (`load_queue`, `save_queue`), `self_develop96.py:74-77` (`d.load`).
+  - Cause: `load_queue` checks a 4 MiB file limit but then calls `d.load`, which rejects files over 2 MiB. `save_queue` has no size check. A 2,212,254-byte queue saves but fails to load as unreadable/malformed; a 4,294,334-byte queue saves and then fails as too large.
+  - Fix: use one shared byte limit for save and load and a bounded loader that accepts up to `MAX_QUEUE_BYTES` (not `d.load`'s 2 MiB receipt limit). Reject oversized queues before writing so the state file stays readable.
+  - Prove: add boundary tests just below and above the limit; oversized `save_queue` must refuse and leave the old queue intact. Audit case `queue_size_limit_mismatch`.
+
+- **`budget_invalid_date`** — `naroth/selfdev_queue100.py:429-435` (`_budget_guardrail`), `:1105-1110` (`_budget_ledger_problem`).
+  - Cause: the date check only uses `\d{4}-\d{2}-\d{2}`, so `0000-00-00` passes validation and both functions return `None` (treated as stale/absent budget).
+  - Fix: parse with `datetime.date.fromisoformat` or validate a real calendar date; reject impossible dates as malformed guardrail/ledger state.
+  - Prove: write `compute-budget.json` with `date="0000-00-00"`; both guardrail and ledger check must report malformed. Audit case `budget_invalid_date`.
+
+- **`live_tls_unspecified_address`** — `naroth/selfdev_queue100.py:98-106` (`validate_live_tls_evidence`).
+  - Cause: the validator rejects loopback but accepts the unspecified addresses `0.0.0.0` and `::` as a verified non-loopback live TLS proof.
+  - Fix: reject `parsed.is_unspecified` (and other invalid bind/reserved cases as appropriate); require a concrete reachable non-loopback address from the live proof.
+  - Prove: feed `address="0.0.0.0"` with all required routes; validation must fail. Audit case `live_tls_unspecified_address`.
+
+- **`doctor_permissive_modes`** — `naroth/environment_doctor98.py:104-137` (`_inspect_policy`), `:208-218` (`_state_check`).
+  - Cause: state directory mode `0777` and signing policy file mode `0666` both report `status="ok"` and overall `ok`; the doctor checks only writability and JSON validity, not unsafe permission bits.
+  - Fix: reject group/other access on the state directory (ideally require owner-only `0700`) and reject group/other write on the policy file (align with key permission checks). Return blocked with a `chmod` next step.
+  - Prove: run the doctor on state `0777` and policy `0666`; both checks must be blocked. Audit case `doctor_permissive_modes`.
+
+- **`quality_gate_zero_tests`** — `naroth/quality_gate98.py:87-104` (`parse_unittest_counts`), `:125-187` (`run_gate`).
+  - Cause: a runner exiting 0 with `Ran 0 tests` gives each suite `status="passed"`, `tests_run=0`, and the full gate reports `state="pass"`, exit 0.
+  - Fix: treat a missing or zero test count as failed; require each executed suite to have a positive `tests_run` and matching successful result before marking passed. Do not let command exit 0 alone prove a suite.
+  - Prove: fake runner returning exit 0 and `Ran 0 tests` must produce a failed gate. Audit case `quality_gate_zero_tests`.
+
+- **`quality_gate_skipped_count`** — `naroth/quality_gate98.py:91-104`.
+  - Cause: skipped tests are parsed only when `exit_code==0`. On a failing run with `Ran 10` and `FAILED (failures=2, errors=1, skipped=2)`, `tests_passed` is 7 instead of 5.
+  - Fix: parse `skipped` regardless of exit code and subtract skipped from total when computing passed on failure; avoid inventing a passed count when `Ran` is missing.
+  - Prove: `parse_unittest_counts` on `Ran 10 tests` + `FAILED (failures=2, errors=1, skipped=2)` must return `tests_passed=5`. Audit case `quality_gate_skipped_count`.
+
+- **`ed25519_small_order_key`** — `naroth/ed25519_98.py:59-61` (base point), `:96-106` (`_decode_point`), `:138-150` (`verify`).
+  - Cause: verification accepts a small-order identity public key and a signature with `S=1`, `R=B`; `verify` returns true for every message. The point decoder does not reject small-order points and the equation uses cofactored/small-order behavior.
+  - Fix: implement strict RFC 8032 verification checks: reject small-order public keys and `R` points, require canonical point encodings and `S < L`, and compare against standard Ed25519 vectors. This protects evidence, receipts, and node authentication.
+  - Prove: identity public key `01` followed by 31 zero bytes with `R=B`, `S=1` must return false for `a`, `b`, and empty message. Audit case `ed25519_small_order_key`.
+
+- **`patch_signing_rewrites_pub`** — `naroth/project_patch71.py:450-456` (`read_key_material`, Ed25519 signing branch), `naroth/ed25519_98.py:269-273`.
+  - Cause: every signing key read calls `write_public_key_beside`, even when a matching `.pub` sidecar exists. It changes the sidecar mtime, and if the key directory is read-only (`0500`) signing fails with `cannot write public key beside private key`.
+  - Fix: only write the sidecar when it is missing or does not match the derived public key; reading a private key for signing must not require writing anything beside it.
+  - Prove: set an old mtime on a matching `.pub`, sign once, and verify mtime is unchanged; also verify signing works with a `0500` key directory. Audit case `patch_signing_rewrites_pub`.
+
+- **`finder_fake_unittest_result`** — `naroth/selfdev_finder101.py:372-381` (`_run_unittest`), `:486-496` (`_coverage_check`), `:559-564` (`test_failure`).
+  - Cause: a candidate module imported by a test can print `Ran 1 test in 0.000s` and call `os._exit(0)`, making the coverage check pass; `os._exit(0)` also makes a failing `test_failure` test appear passed because only the exit code is checked.
+  - Fix: do not trust candidate-controlled stdout or early exit. Run candidate tests through an isolated boundary and have a trusted harness report structured results; reject early exit, zero tests, and forged counts. Coverage must require a real executed test, and test failure checks must require real unittest success.
+  - Prove: a module that prints fake `Ran 1 test` and exits must fail coverage; a failing test importing a module that exits 0 must fail `test_failure`. Audit case `finder_fake_unittest_result`.
+
+- **`finder_forced_local_runner`** — `naroth/selfdev_finder101.py:550-558` (line `:555`).
+  - Cause: the `probe_failure` capability branch hardcodes `local_runner=True` in `evolve.run_probe`, bypassing the default container runner and any explicit opt-in policy.
+  - Fix: pass the caller's runner/isolation choice through `check_finding` (and CLI) instead of forcing local mode. Default to isolated/container execution and allow local only with explicit opt-in.
+  - Prove: monkeypatch `run_probe` and confirm the probe call does not force `local_runner=True` unless requested. Audit case `finder_forced_local_runner`.
+
+- **`repair_fake_json_result`** — `naroth/selfdev_repair101.py:384-420` (`_safe_call`).
+  - Cause: the parent accepts any JSON line starting with `{` from the candidate process's combined stdout/stderr. A candidate module that prints `{"ok": true, "values": ["fake", "fake"]}` and calls `os._exit(0)` returns `('fake', None)` without the real call finishing.
+  - Fix: use a trusted structured channel/process boundary that candidate code cannot forge or terminate early; reject early exit and require the wrapper's real completion result. Do not parse candidate stdout as the result.
+  - Prove: candidate `mod.py` prints the fake JSON and exits 0; `_safe_call` must return an error, not `fake`. Audit case `repair_fake_json_result`.
+
+- **`repair_scope_read_oracle`** — `naroth/selfdev_repair101.py:622-625` (`_marker_plan`), `:953-962` (`_test_failure_plan`).
+  - Cause: both planners read the target path before checking repair scope. An existing path outside the repo returns `source path is outside repair scope` / `failing test path is outside repair scope`, while an absent path returns `source unreadable` / `failing test file not found`, leaking outside-file existence through the refusal reason.
+  - Fix: resolve and validate the path with the safe scope resolver (`repair_allowed` or `test_repair_allowed`) before any `_read`; return one refusal for out-of-scope paths regardless of existence.
+  - Prove: call both planners on existing and missing `../outside/...` paths; reasons must be identical outside-scope refusals and no outside file may be read. Audit case `repair_scope_read_oracle`.
+
+- **`project_logs_terror_exception`** — `naroth/project_logs.py:26` (`EXCEPTION` regex), used at `:84`.
+  - Cause: with `re.I`, `[A-Za-z_][\w.]*(?:Exception|Error)` matches `t` + `error` in `terror`, so `classify("I", "terror happened")` returns `"exception"`.
+  - Fix: require an exception/error token boundary or a recognized separator/camel-case boundary instead of allowing any leading letter before `Error`. Keep real names such as `ValueError` and `RuntimeException`, and add a regression line for `terror`.
+  - Prove: `classify` on `terror happened` must not return `exception`. Audit case `project_logs_terror_exception`.
+
 ## Owner decisions still open
 
 - `user_site_torch_gate` and `owner_check_user_site_torch`: choose Option A (allow trusted user-site torch with pre-import and keep the local-runner warning) or Option B (keep strict native-extension blocking and change the owner check/expectations with owner approval). All other cases in this guide have a direct fix.
-- The 7 new sandbox cases do not need a separate owner decision; each has a direct boundary fix. The existing local-runner weakness means `local_subprocess` must not be treated as a safe place for untrusted candidate code until this boundary is fixed.
+- The 7 new sandbox cases and 19 fresh-review cases do not need a separate owner decision; each has a direct boundary or validation fix. The existing local-runner weakness means `local_subprocess` must not be treated as a safe place for untrusted candidate code until this boundary is fixed.

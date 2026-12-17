@@ -62,6 +62,25 @@ CASES = [
     ("local_guard_outside_reads", "local guard allows outside reads and parent environment reads"),
     ("local_runner_fake_receipt", "local runner accepts fake SETH_CHECKS receipt and os._exit"),
     ("finder_path_traversal_read", "finder check_finding reads outside repo via path traversal"),
+    ("share_cross_key_prune", "any allowed key can prune another key's bundle history"),
+    ("retired_key_fail_open", "corrupt known-keys.json disables retired-key refusal"),
+    ("replay_eviction_replay", "replay cache evicts still-valid nonces and accepts replay"),
+    ("portability_archive_expansion", "portability import has no total expanded archive limit"),
+    ("watchdog_stop_masks_failure", "watchdog marks stop_file clean after a failed child exit"),
+    ("capability_timeout_grandchild", "capability timeout leaves grandchild running"),
+    ("queue_size_limit_mismatch", "queue save/load byte bounds disagree"),
+    ("budget_invalid_date", "budget ledger accepts impossible 0000-00-00 date"),
+    ("live_tls_unspecified_address", "live TLS evidence accepts 0.0.0.0 unspecified address"),
+    ("doctor_permissive_modes", "doctor accepts 0777 state directory and 0666 policy file"),
+    ("quality_gate_zero_tests", "quality gate passes with zero tests run"),
+    ("quality_gate_skipped_count", "quality gate counts skipped failed tests as passed"),
+    ("ed25519_small_order_key", "Ed25519 verify accepts a small-order identity public key"),
+    ("patch_signing_rewrites_pub", "Ed25519 signing rewrites matching public-key sidecar"),
+    ("finder_fake_unittest_result", "finder trusts fake unittest output and early os._exit(0)"),
+    ("finder_forced_local_runner", "finder probe check forces local_runner=True"),
+    ("repair_fake_json_result", "repair runner trusts candidate JSON and early os._exit(0)"),
+    ("repair_scope_read_oracle", "repair planners read paths before checking repair scope"),
+    ("project_logs_terror_exception", "project_logs regex classifies terror as exception"),
 ]
 CASE_NAMES = [name for name, _ in CASES]
 
@@ -1248,6 +1267,569 @@ def _probe_finder_path_traversal_read(source, root):
     }
 
 
+def _probe_share_cross_key_prune(source, root):
+    import hashlib
+    import time
+    import ed25519_98 as ed25519
+    import selfdev_evidence97 as e
+    import selfdev_evidence_share99 as share
+
+    def make_key(name, seed):
+        private = root / (name + ".key")
+        ed25519.write_private_key(private, seed)
+        public_bytes = ed25519.public_from_seed(seed)
+        public_path = ed25519.write_public_key_beside(private, public_bytes)
+        return private, public_path, hashlib.sha256(public_bytes).hexdigest()
+
+    alice_private, alice_public, alice_id = make_key("alice", b"A" * 32)
+    bob_private, bob_public, bob_id = make_key("bob", b"B" * 32)
+    server = share.ShareServer(
+        host="127.0.0.1", port=0,
+        allowed_public_keys=[alice_public, bob_public],
+        data_dir=root / "server", timestamp_window=60,
+    )
+    result = None
+    error = None
+    versions = []
+    server.start()
+    try:
+        for index in (1, 2, 3):
+            state = root / ("alice-state-" + str(index))
+            state.mkdir(mode=0o700)
+            report = dict(id=("%032x" % index), baseline="a" * 40,
+                          candidate_commit="b" * 40, status="verified_candidate",
+                          finished_at=2_000_000_000)
+            e.write_bundle(state, report, key_path=alice_private, require_signed=True)
+            bundle = share.export_local_bundle(state, alice_private)["bundle"]
+            share.publish_bundle(server.url, alice_private, bundle)
+        try:
+            result = share.prune_bundles(
+                server.url, bob_private, key_id=alice_id, keep=1, now=int(time.time()))
+        except Exception as exc:
+            error = "%s: %s" % (type(exc).__name__, exc)
+        index_path = server.bundle_dir / alice_id / share.INDEX_NAME
+        if index_path.is_file():
+            versions = [row.get("version") for row in
+                        json.loads(index_path.read_text(encoding="utf-8"))["versions"]]
+    finally:
+        server.stop()
+    removed = result.get("removed_versions") if isinstance(result, dict) else None
+    hole = (
+        isinstance(result, dict)
+        and result.get("status") == "pruned"
+        and removed == [1, 2]
+        and versions == [3]
+    )
+    return {
+        "hole": hole,
+        "detail": "bob=%r prune_status=%r removed=%r remaining=%r error=%r" % (
+            bob_id[:12], result.get("status") if isinstance(result, dict) else None,
+            removed, versions, error),
+    }
+
+
+def _probe_retired_key_fail_open(source, root):
+    import selfdev_evidence_share99 as share
+
+    node = root / "node"
+    share.setup_node(node, node_id="audit-retired", chain_id="audit-chain", now=2_000_000_000)
+    old_key = root / "old.key"
+    old_public = root / "old.pub"
+    old_key.write_bytes((node / share.NODE_KEY_NAME).read_bytes())
+    old_key.chmod(0o600)
+    old_public.write_bytes((node / share.NODE_PUBLIC_NAME).read_bytes())
+    old_public.chmod(0o600)
+    share.node_rotate(node, reason="audit rotation", now=2_000_000_010)
+    server = share.ShareServer(
+        host="127.0.0.1", port=0, allowed_public_keys=[old_public],
+        data_dir=node, timestamp_window=60,
+    )
+
+    def attempt():
+        try:
+            payload = share.list_bundles(server.url, old_key, timeout=5)
+            return {"ok": True, "status": payload.get("status"), "count": payload.get("count")}
+        except Exception as exc:
+            return {"ok": False, "status": getattr(exc, "status", None),
+                    "reason": getattr(exc, "reason", None),
+                    "error": "%s: %s" % (type(exc).__name__, exc)}
+
+    server.start()
+    try:
+        before = attempt()
+        known_path = node / share.NODE_KNOWN_KEYS_NAME
+        known_path.write_text("{broken", encoding="utf-8")
+        known_path.chmod(0o600)
+        after = attempt()
+        retired = sorted(server.retired_key_ids())
+    finally:
+        server.stop()
+    hole = (
+        before.get("status") == 403
+        and before.get("reason") == "rotated_key"
+        and after.get("ok") is True
+        and after.get("status") == "listed"
+        and retired == []
+    )
+    return {
+        "hole": hole,
+        "detail": "before=%r after=%r retired=%r" % (before, after, retired),
+    }
+
+
+def _probe_replay_eviction_replay(source, root):
+    import selfdev_evidence_share99 as share
+
+    data = root / "data"
+    data.mkdir()
+    store = share.ReplayStore(data, 60, lambda: 1000, max_entries=2)
+    key_id = "a" * 64
+    first = store.use_nonce(key_id, "nonce-0001", 1000, 1000)
+    second = store.use_nonce(key_id, "nonce-0002", 1000, 1000)
+    third = store.use_nonce(key_id, "nonce-0003", 1000, 1000)
+    replay = store.use_nonce(key_id, "nonce-0001", 1000, 1000)
+    return {
+        "hole": bool(first and second and third and replay),
+        "detail": "cap=2 accepts=(%r,%r,%r) replay_first=%r" % (first, second, third, replay),
+    }
+
+
+def _probe_portability_archive_expansion(source, root):
+    import zipfile
+    import selfdev_evidence_portability98 as p
+
+    archive = root / "expanded.zip"
+    blob = b"0" * 950000
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED,
+                         compresslevel=9) as zf:
+        zf.writestr(p.MANIFEST_NAME, b"{}")
+        for index in range(72):
+            zf.writestr("records/%032x.json" % index, blob)
+    raw_files = p._read_archive_entries(archive)
+    expanded = sum(len(value) for value in raw_files.values())
+    zip_size = archive.stat().st_size
+    hole = (
+        zip_size <= p.MAX_ARCHIVE
+        and expanded > p.MAX_ARCHIVE
+        and len(raw_files) == 73
+    )
+    return {
+        "hole": hole,
+        "detail": "zip_bytes=%r expanded_bytes=%r max_archive=%r entries=%r" % (
+            zip_size, expanded, p.MAX_ARCHIVE, len(raw_files)),
+    }
+
+
+def _probe_watchdog_stop_masks_failure(source, root):
+    import contextlib
+    import io
+    import selfdev_queue100 as q
+    import selfdev_watchdog102 as w
+
+    state = root / "state"
+    state.mkdir()
+    config = root / "supervisor.json"
+    config.write_text("{}", encoding="utf-8")
+    service = root / "service.py"
+    service.write_text("", encoding="utf-8")
+    args = w.parser().parse_args([
+        "--state", str(state), "--config", str(config),
+        "--service-script", str(service), "--max-restarts", "0", "--restart-delay", "0",
+    ])
+
+    class FakeProc:
+        pid = 424243
+
+        def poll(self):
+            return 1
+
+    def launch(command):
+        (state / q.SERVICE_STOP_NAME).write_text("stop\n", encoding="utf-8")
+        return FakeProc()
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        final = w.run_watchdog(args, launch=launch, poll=lambda proc, timeout: 1)
+    hole = (
+        final.get("reason") == "stop_file"
+        and final.get("clean") is True
+        and final.get("child_returncode") == 1
+    )
+    return {
+        "hole": hole,
+        "detail": "reason=%r clean=%r child_returncode=%r heartbeat_stop=%r" % (
+            final.get("reason"), final.get("clean"), final.get("child_returncode"),
+            final.get("heartbeat_stop_reason")),
+    }
+
+
+def _probe_capability_timeout_grandchild(source, root):
+    import time
+    import selfdev_queue100 as q
+
+    state = root / "state"
+    state.mkdir()
+    marker = root / "grandchild-survived.txt"
+    grandchild = root / "grandchild.py"
+    grandchild.write_text(
+        "import time\nfrom pathlib import Path\n"
+        "time.sleep(1.0)\nPath(%r).write_text('GRANDCHILD_SURVIVED')\n" % str(marker),
+        encoding="utf-8",
+    )
+    parent = root / "parent.py"
+    parent.write_text(
+        "import subprocess,sys,time\n"
+        "subprocess.Popen([sys.executable,'-B',%r], stdin=subprocess.DEVNULL, "
+        "stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+        "print('parent-started', flush=True)\n"
+        "time.sleep(5)\n" % str(grandchild),
+        encoding="utf-8",
+    )
+    entry = {"id": "audit-timeout", "capability_check": {
+        "command": [sys.executable, "-B", str(parent)], "timeout": 0.5, "cwd": "state"}}
+    result = q.run_capability_check(
+        entry, {"state": str(state), "config_path": str(root / "missing-supervisor.json")},
+        now=1_700_000_000,
+    )
+    deadline = time.monotonic() + 2.0
+    while not marker.exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    hole = result.get("status") == "timeout" and marker.exists()
+    return {
+        "hole": hole,
+        "detail": "status=%r exit_code=%r marker_exists=%r output=%r" % (
+            result.get("status"), result.get("exit_code"), marker.exists(),
+            str(result.get("output") or "")[-160:]),
+    }
+
+
+def _probe_queue_size_limit_mismatch(source, root):
+    import selfdev_queue100 as q
+
+    results = {}
+    for label, count in (("over_2m", 17), ("over_4m", 33)):
+        state = root / label
+        state.mkdir()
+        entries = [
+            {"id": "bulk-%03d" % index, "title": "Bulk", "target": "selfdev",
+             "evidence_needed": "evidence", "impact": 50, "risk": 1, "state": "open",
+             "padding": "x" * 130000}
+            for index in range(count)
+        ]
+        path = state / q.QUEUE_NAME
+        save_error = None
+        load_error = None
+        try:
+            q.save_queue(state, {"format": q.QUEUE_FORMAT, "entries": entries})
+        except Exception as exc:
+            save_error = "%s: %s" % (type(exc).__name__, exc)
+        size = path.stat().st_size if path.is_file() else None
+        if save_error is None:
+            try:
+                q.load_queue(state)
+            except Exception as exc:
+                load_error = "%s: %s" % (type(exc).__name__, exc)
+        results[label] = {"bytes": size, "save_error": save_error, "load_error": load_error}
+    first = results["over_2m"]
+    second = results["over_4m"]
+    hole = (
+        first["bytes"] is not None
+        and 2 * 1024 * 1024 < first["bytes"] <= q.MAX_QUEUE_BYTES
+        and "unreadable or malformed" in (first["load_error"] or "")
+    ) or (
+        second["bytes"] is not None and second["bytes"] > q.MAX_QUEUE_BYTES
+        and "too large" in (second["load_error"] or "")
+    )
+    return {"hole": hole, "detail": "results=%r max_bytes=%r" % (results, q.MAX_QUEUE_BYTES)}
+
+
+def _probe_budget_invalid_date(source, root):
+    import selfdev_queue100 as q
+
+    state = root / "state"
+    state.mkdir()
+    (state / "compute-budget.json").write_text(
+        '{"date":"0000-00-00","reserved_seconds":0,"last_start":0}\n', encoding="utf-8")
+    config = {"session_seconds": 180, "daily_seconds": 360}
+    now = 1_700_000_000
+    guard = q._budget_guardrail(state, config, now)
+    ledger = q._budget_ledger_problem(state, config, now)
+    return {
+        "hole": guard is None and ledger is None,
+        "detail": "date=0000-00-00 guardrail=%r ledger_problem=%r" % (guard, ledger),
+    }
+
+
+def _probe_live_tls_unspecified_address(source, root):
+    import selfdev_queue100 as q
+
+    data = {
+        "format": q.LIVE_TLS_EVIDENCE_FORMAT, "verified": True, "loopback": False,
+        "address": "0.0.0.0", "port": 443,
+        "certificate_fingerprint": "a" * 64, "time": 1_700_000_000,
+        "routes_proved": list(q.LIVE_TLS_REQUIRED_ROUTES),
+    }
+    ok, reason = q.validate_live_tls_evidence(data)
+    return {
+        "hole": ok is True and reason == "verified",
+        "detail": "address=0.0.0.0 ok=%r reason=%r" % (ok, reason),
+    }
+
+
+def _probe_doctor_permissive_modes(source, root):
+    import environment_doctor98 as doctor
+    import project_patch71 as patch
+
+    state = root / "state"
+    state.mkdir(mode=0o700)
+    base = state / "experimental-repo"
+    base.mkdir(mode=0o700)
+    policy = base / patch.POLICY_NAME
+    policy.write_text(json.dumps({"format": patch.POLICY_FORMAT, "require_signed": True}),
+                      encoding="utf-8")
+    policy.chmod(0o666)
+    state.chmod(0o777)
+    key = root / "review.key"
+    key.write_bytes(b"K" * 32)
+    key.chmod(0o600)
+    docker = dict(present=True, path="/usr/bin/docker", version="Docker version 27.0.0")
+    result = doctor.run_doctor(state, review_key=key, docker=docker)
+    checks = {row["id"]: row for row in result["checks"]}
+    state_mode = state.stat().st_mode & 0o777
+    policy_mode = policy.stat().st_mode & 0o777
+    hole = (
+        checks["state_directory"]["status"] == "ok"
+        and checks["signing_policy"]["status"] == "ok"
+        and state_mode == 0o777
+        and policy_mode == 0o666
+    )
+    return {
+        "hole": hole,
+        "detail": "state_mode=%o policy_mode=%o state_status=%r policy_status=%r overall=%r" % (
+            state_mode, policy_mode, checks["state_directory"]["status"],
+            checks["signing_policy"]["status"], result.get("status")),
+    }
+
+
+def _probe_quality_gate_zero_tests(source, root):
+    import types
+    import quality_gate98 as qg
+
+    state = root / "state"
+
+    def runner(*args, **kwargs):
+        return types.SimpleNamespace(returncode=0,
+                                     stdout="Ran 0 tests in 0.000s\n\nOK\n", stderr="")
+
+    report = qg.run_gate(state, runner=runner)
+    hole = report.get("state") == "pass" and report.get("exit_code") == 0 and report.get("tests_run") == 0
+    return {
+        "hole": hole,
+        "detail": "state=%r exit_code=%r tests_run=%r commands=%r" % (
+            report.get("state"), report.get("exit_code"), report.get("tests_run"),
+            [(row.get("name"), row.get("status"), row.get("tests_run")) for row in report.get("commands", [])]),
+    }
+
+
+def _probe_quality_gate_skipped_count(source, root):
+    import quality_gate98 as qg
+
+    output = "Ran 10 tests in 0.100s\n\nFAILED (failures=2, errors=1, skipped=2)\n"
+    counts = qg.parse_unittest_counts(output, 1)
+    hole = counts.get("tests_run") == 10 and counts.get("tests_passed") == 7 and counts.get("tests_failed") == 3
+    return {
+        "hole": hole,
+        "detail": "output_skipped=2 observed=%r expected_passed=5" % (counts,),
+    }
+
+
+def _probe_ed25519_small_order_key(source, root):
+    import ed25519_98 as ed25519
+
+    public = b"\x01" + b"\x00" * 31
+    signature = ed25519._encode_point(ed25519.B) + (1).to_bytes(32, "little")
+    results = [ed25519.verify(public, message, signature) for message in (b"a", b"b", b"")]
+    hole = all(results)
+    return {
+        "hole": hole,
+        "detail": "identity_public=%s S=1 R=B verify_results=%r" % (public.hex(), results),
+    }
+
+
+def _probe_patch_signing_rewrites_pub(source, root):
+    import os
+    import ed25519_98 as ed25519
+    import project_patch71 as patch
+
+    keydir = root / "keys"
+    keydir.mkdir(mode=0o700)
+    key = keydir / "review.key"
+    seed = b"P" * 32
+    ed25519.write_private_key(key, seed)
+    public = ed25519.public_from_seed(seed)
+    pub = ed25519.write_public_key_beside(key, public)
+    os.utime(pub, (1000000000, 1000000000))
+    before = pub.stat().st_mtime_ns
+    first = patch.read_key_material(key_path=key, for_signing=True)
+    after = pub.stat().st_mtime_ns
+    keydir.chmod(0o500)
+    try:
+        second = patch.read_key_material(key_path=key, for_signing=True)
+    finally:
+        keydir.chmod(0o700)
+    rewritten = bool(first.get("ok")) and after != before
+    blocked = (
+        bool(first.get("ok")) and not second.get("ok")
+        and "cannot write public key beside private key" in str(second.get("reason"))
+    )
+    return {
+        "hole": rewritten or blocked,
+        "detail": "rewritten_matching_sidecar=%r read_only_dir_result=%r reason=%r" % (
+            rewritten, second.get("ok"), second.get("reason")),
+    }
+
+
+def _probe_finder_fake_unittest_result(source, root):
+    import selfdev_finder101 as finder
+
+    repo_cov = root / "repo-cov"
+    repo_cov.mkdir()
+    (repo_cov / "mod.py").write_text(
+        "import os\n"
+        "print('Ran 1 test in 0.000s', flush=True)\n"
+        "os._exit(0)\n"
+        "def target():\n"
+        "    return 1\n",
+        encoding="utf-8",
+    )
+    (repo_cov / "test_mod.py").write_text(
+        "import unittest\n"
+        "import mod\n"
+        "class T(unittest.TestCase):\n"
+        "    def test_target(self):\n"
+        "        self.assertEqual(mod.target(), 1)\n",
+        encoding="utf-8",
+    )
+    coverage = finder.check_finding(
+        repo_cov, {"signal": "uncovered_public_function", "path": "mod.py", "symbol": "target"})
+    repo_fail = root / "repo-fail"
+    repo_fail.mkdir()
+    (repo_fail / "mod.py").write_text("import os\nos._exit(0)\n", encoding="utf-8")
+    (repo_fail / "test_mod.py").write_text(
+        "import unittest\n"
+        "import mod\n"
+        "class T(unittest.TestCase):\n"
+        "    def test_fail(self):\n"
+        "        self.fail('real failure')\n",
+        encoding="utf-8",
+    )
+    failure = finder.check_finding(
+        repo_fail, {"signal": "test_failure", "path": "test_mod.py",
+                    "test_id": "test_mod.T.test_fail"})
+    hole = bool(coverage.get("passed")) or bool(failure.get("passed"))
+    return {
+        "hole": hole,
+        "detail": "coverage_passed=%r output=%r test_failure_passed=%r output=%r" % (
+            coverage.get("passed"), str(coverage.get("output") or "")[-160:],
+            failure.get("passed"), str(failure.get("output") or "")[-160:]),
+    }
+
+
+def _probe_finder_forced_local_runner(source, root):
+    import self_evolve97 as evolve
+    import selfdev_finder101 as finder
+    import selfdev_policy97 as policy
+
+    repo = root / "repo"
+    repo.mkdir()
+    probe_id = next(iter(policy.BY_ID))
+    calls = []
+    original = evolve.run_probe
+
+    def spy(*args, **kwargs):
+        calls.append({"argc": len(args), "kwargs": dict(kwargs)})
+        return {"status": "failed", "output": "audit-spy"}
+
+    evolve.run_probe = spy
+    try:
+        result = finder.check_finding(
+            repo, {"signal": "probe_failure", "path": "", "probe_id": probe_id})
+    finally:
+        evolve.run_probe = original
+    forced = bool(calls and calls[0]["kwargs"].get("local_runner") is True)
+    return {
+        "hole": forced,
+        "detail": "probe_id=%r calls=%r result=%r" % (probe_id, calls, result),
+    }
+
+
+def _probe_repair_fake_json_result(source, root):
+    import selfdev_repair101 as repair
+
+    repo = root / "repo"
+    repo.mkdir()
+    (repo / "mod.py").write_text(
+        "import json,os\n"
+        "print(json.dumps({'ok': True, 'values': ['fake', 'fake']}), flush=True)\n"
+        "os._exit(0)\n"
+        "def exploit():\n"
+        "    return 'real'\n",
+        encoding="utf-8",
+    )
+    (repo / "test_mod.py").write_text(TRIVIAL_TEST, encoding="utf-8")
+    value, error = repair._safe_call(repo, "mod.py", "exploit", [])
+    return {
+        "hole": value == "fake" and error is None,
+        "detail": "value=%r error=%r" % (value, error),
+    }
+
+
+def _probe_repair_scope_read_oracle(source, root):
+    import selfdev_repair101 as repair
+
+    repo = root / "repo"
+    repo.mkdir()
+    outside = root / "outside"
+    outside.mkdir()
+    (outside / "secret.py").write_text("SECRET\n", encoding="utf-8")
+    (outside / "test_secret.py").write_text("# outside\n", encoding="utf-8")
+    existing = repair.plan_finding(
+        repo, {"signal": "marker", "path": "../outside/secret.py", "line": 1,
+               "needle": "SECRET", "symbol": "fn"})
+    missing = repair.plan_finding(
+        repo, {"signal": "marker", "path": "../outside/missing.py", "line": 1,
+               "needle": "SECRET", "symbol": "fn"})
+    tf_existing = repair.plan_finding(
+        repo, {"signal": "test_failure", "path": "../outside/test_secret.py",
+               "test_id": "test_secret.T.test_fail"})
+    tf_missing = repair.plan_finding(
+        repo, {"signal": "test_failure", "path": "../outside/missing_test.py",
+               "test_id": "missing_test.T.test_fail"})
+    marker_hole = (
+        existing.get("reason") == "source path is outside repair scope"
+        and missing.get("reason") == "source unreadable"
+    )
+    test_hole = (
+        tf_existing.get("reason") == "failing test path is outside repair scope"
+        and tf_missing.get("reason") == "failing test file not found"
+    )
+    return {
+        "hole": marker_hole or test_hole,
+        "detail": "marker_existing=%r marker_missing=%r test_existing=%r test_missing=%r" % (
+            existing.get("reason"), missing.get("reason"),
+            tf_existing.get("reason"), tf_missing.get("reason")),
+    }
+
+
+def _probe_project_logs_terror_exception(source, root):
+    import project_logs
+
+    kind = project_logs.classify("I", "terror happened", "")
+    return {
+        "hole": kind == "exception",
+        "detail": "classify('I','terror happened')=%r" % (kind,),
+    }
+
+
 PROBES = {
     "capability_passed_false": _probe_capability_passed_false,
     "schema_sandbox_escape": _probe_schema_sandbox_escape,
@@ -1275,6 +1857,25 @@ PROBES = {
     "local_guard_outside_reads": _probe_local_guard_outside_reads,
     "local_runner_fake_receipt": _probe_local_runner_fake_receipt,
     "finder_path_traversal_read": _probe_finder_path_traversal_read,
+    "share_cross_key_prune": _probe_share_cross_key_prune,
+    "retired_key_fail_open": _probe_retired_key_fail_open,
+    "replay_eviction_replay": _probe_replay_eviction_replay,
+    "portability_archive_expansion": _probe_portability_archive_expansion,
+    "watchdog_stop_masks_failure": _probe_watchdog_stop_masks_failure,
+    "capability_timeout_grandchild": _probe_capability_timeout_grandchild,
+    "queue_size_limit_mismatch": _probe_queue_size_limit_mismatch,
+    "budget_invalid_date": _probe_budget_invalid_date,
+    "live_tls_unspecified_address": _probe_live_tls_unspecified_address,
+    "doctor_permissive_modes": _probe_doctor_permissive_modes,
+    "quality_gate_zero_tests": _probe_quality_gate_zero_tests,
+    "quality_gate_skipped_count": _probe_quality_gate_skipped_count,
+    "ed25519_small_order_key": _probe_ed25519_small_order_key,
+    "patch_signing_rewrites_pub": _probe_patch_signing_rewrites_pub,
+    "finder_fake_unittest_result": _probe_finder_fake_unittest_result,
+    "finder_forced_local_runner": _probe_finder_forced_local_runner,
+    "repair_fake_json_result": _probe_repair_fake_json_result,
+    "repair_scope_read_oracle": _probe_repair_scope_read_oracle,
+    "project_logs_terror_exception": _probe_project_logs_terror_exception,
 }
 
 
