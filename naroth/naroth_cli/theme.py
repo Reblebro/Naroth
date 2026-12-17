@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import sys
 import threading
 import time
@@ -119,9 +120,122 @@ def _pad_visible(text: str, width: int) -> str:
     return text + " " * max(0, width - _visible_len(text))
 
 
+def _terminal_width() -> int:
+    try:
+        columns = shutil.get_terminal_size(fallback=(80, 24)).columns
+    except (OSError, ValueError):
+        columns = 80
+    try:
+        columns = int(columns)
+    except (TypeError, ValueError):
+        columns = 80
+    return max(5, columns)
+
+
+def _wrap_visible_ranges(text: str, width: int) -> list[tuple[int, int]]:
+    """Return visible-text ranges wrapped to width, breaking long words."""
+    if width <= 0:
+        return [(0, len(text))]
+    ranges: list[tuple[int, int]] = []
+    base = 0
+    for segment in text.split("\n"):
+        n = len(segment)
+        if n == 0 or not segment.strip():
+            ranges.append((base, base))
+            base += n + 1
+            continue
+        start = 0
+        while start < n:
+            if n - start <= width:
+                ranges.append((base + start, base + n))
+                break
+            limit = start + width
+            break_at = None
+            if limit < n and segment[limit].isspace():
+                break_at = limit
+            else:
+                for index in range(limit - 1, start - 1, -1):
+                    if segment[index].isspace():
+                        break_at = index
+                        break
+            if break_at is not None and break_at > start and segment[start:break_at].strip():
+                end = break_at
+                while end > start and segment[end - 1].isspace():
+                    end -= 1
+                if end > start:
+                    ranges.append((base + start, base + end))
+                next_start = break_at
+                while next_start < n and segment[next_start].isspace():
+                    next_start += 1
+                start = next_start
+                continue
+            ranges.append((base + start, base + limit))
+            start = limit
+        base += n + 1
+    return ranges
+
+
+def _ansi_parts(text: str):
+    visible: list[str] = []
+    prefixes: list[str] = []
+    active_before: list[str] = []
+    active = ""
+    pending = ""
+    pos = 0
+    for match in _SGR.finditer(text):
+        for char in text[pos:match.start()]:
+            prefixes.append(pending)
+            pending = ""
+            visible.append(char)
+            active_before.append(active)
+        sequence = match.group(0)
+        pending += sequence
+        if sequence in ("\x1b[0m", "\x1b[m"):
+            active = ""
+        else:
+            active += sequence
+        pos = match.end()
+    for char in text[pos:]:
+        prefixes.append(pending)
+        pending = ""
+        visible.append(char)
+        active_before.append(active)
+    prefixes.append(pending)
+    return "".join(visible), prefixes, active_before
+
+
+def _render_ansi_range(visible: str, prefixes: list[str], active_before: list[str],
+                       start: int, end: int) -> str:
+    if start >= end:
+        return ""
+    out = active_before[start] if start < len(active_before) else ""
+    for index in range(start, end):
+        if index > start:
+            out += prefixes[index]
+        out += visible[index]
+    if end == len(visible):
+        out += prefixes[len(visible)]
+    if "\x1b[" in out and not out.endswith(RESET):
+        out += RESET
+    return out
+
+
+def _wrap_ansi_line(text: str, width: int) -> list[str]:
+    visible, prefixes, active_before = _ansi_parts(text)
+    ranges = _wrap_visible_ranges(visible, width)
+    return [
+        _render_ansi_range(visible, prefixes, active_before, start, end)
+        for start, end in ranges
+    ]
+
+
+def _wrap_plain_text(text: str, width: int) -> list[str]:
+    return [text[start:end] for start, end in _wrap_visible_ranges(text, width)]
+
+
 def render_panel(title: str, lines: list[str], *, color: bool = False,
-                 level: str | None = None) -> list[str]:
-    """Return rounded box lines. Plain content is sanitized; colored content must be safe."""
+                 level: str | None = None, width: int | None = None) -> list[str]:
+    """Return rounded box lines wrapped and padded to the terminal or given width."""
     spec = get_level(level or DEFAULT_LEVEL)
     border_rgb = GOLD if spec.effects in ("strong", "full") else CRIMSON
     title_rgb = GOLD
@@ -129,18 +243,29 @@ def render_panel(title: str, lines: list[str], *, color: bool = False,
     content = [str(line) for line in lines]
     if not color:
         content = [sanitize_text(line) for line in content]
-    inner = max([len(clean_title) + 2, 24] + [_visible_len(line) for line in content])
-    top = (
-        BOX_TL + BOX_H + " " + clean_title + " " +
-        BOX_H * max(0, inner - len(clean_title) - 2) + BOX_H + BOX_TR
-    )
+    total_width = _terminal_width() if width is None else max(5, int(width))
+    inner = total_width - 4
+    title_chunks = _wrap_plain_text(clean_title, max(1, inner - 2)) if clean_title else []
+    if title_chunks and inner >= 3:
+        first = title_chunks[0]
+        fill = max(0, inner - 2 - len(first))
+        top = BOX_TL + BOX_H + " " + first + " " + BOX_H * fill + BOX_H + BOX_TR
+        extra_title = title_chunks[1:]
+    else:
+        top = BOX_TL + BOX_H * (inner + 2) + BOX_TR
+        extra_title = title_chunks
     bottom = BOX_BL + BOX_H * (inner + 2) + BOX_BR
     if color:
         top = _paint(top, title_rgb, True, bold=True,
                      background=DEEP_PURPLE if spec.effects == "full" else None)
         bottom = _paint(bottom, border_rgb, True, bold=True)
-    out = [top]
+        if extra_title:
+            extra_title = [_paint(chunk, title_rgb, True, bold=True) for chunk in extra_title]
+    wrapped_content: list[str] = list(extra_title)
     for line in content:
+        wrapped_content.extend(_wrap_ansi_line(line, inner))
+    out = [top]
+    for line in wrapped_content:
         padded = _pad_visible(line, inner)
         if color:
             left = _paint(BOX_V, border_rgb, True, bold=True)
@@ -152,21 +277,32 @@ def render_panel(title: str, lines: list[str], *, color: bool = False,
     return out
 
 
-def render_status_bar(level: str, repo, state, *, color: bool = False) -> str:
-    """Return a compact header line with level, repo, and run state."""
+def render_status_bar(level: str, repo, state, *, color: bool = False,
+                      width: int | None = None) -> str:
+    """Return a compact width-aware header with level, repo, and run state."""
     spec = get_level(level)
     repo_text = sanitize_text(repo if repo not in (None, "") else "(none)")
     state_text = sanitize_text(state if state not in (None, "") else "unknown")
     parts = [f"LEVEL {spec.name}", f"REPO {repo_text}", f"STATE {state_text}"]
-    if not color:
-        return BOX_V + " " + (" " + BOX_V + " ").join(parts) + " " + BOX_V
-    sep = _paint(" " + BOX_V + " ", CRIMSON, True, bold=True)
-    left = _paint(BOX_V, CRIMSON, True, bold=True)
-    right = _paint(BOX_V, CRIMSON, True, bold=True)
-    level_part = _paint(parts[0], GOLD, True, bold=True)
-    repo_part = _paint(parts[1], BRIGHT_GOLD, True)
-    state_part = _paint(parts[2], GOLD, True, bold=True)
-    return left + " " + level_part + sep + repo_part + sep + state_part + " " + right
+    total_width = _terminal_width() if width is None else max(5, int(width))
+    inner = total_width - 4
+    plain_inner = (" " + BOX_V + " ").join(parts)
+    if color:
+        sep = _paint(" " + BOX_V + " ", CRIMSON, True, bold=True)
+        level_part = _paint(parts[0], GOLD, True, bold=True)
+        repo_part = _paint(parts[1], BRIGHT_GOLD, True)
+        state_part = _paint(parts[2], GOLD, True, bold=True)
+        colored_inner = level_part + sep + repo_part + sep + state_part
+        left = _paint(BOX_V, CRIMSON, True, bold=True)
+        right = _paint(BOX_V, CRIMSON, True, bold=True)
+        wrapped = _wrap_ansi_line(colored_inner, inner)
+        return "\n".join(
+            left + " " + _pad_visible(line, inner) + " " + right for line in wrapped
+        )
+    wrapped = _wrap_plain_text(plain_inner, inner)
+    return "\n".join(
+        BOX_V + " " + _pad_visible(line, inner) + " " + BOX_V for line in wrapped
+    )
 
 
 def spinner_enabled(stream, *, color: bool, plain: bool = False, env=None) -> bool:
@@ -302,26 +438,30 @@ def _banner_content_lines(level: str, color: bool, frame=None) -> list[str]:
     return lines
 
 
-def _banner_lines(level: str, color: bool, frame=None) -> list[str]:
+def _banner_lines(level: str, color: bool, frame=None, width: int | None = None) -> list[str]:
     spec = get_level(level)
     content = _banner_content_lines(spec.name, color, frame=frame)
-    return render_panel(f"OMNIVARETH // LEVEL {spec.name}", content, color=color, level=spec.name)
+    return render_panel(f"OMNIVARETH // LEVEL {spec.name}", content, color=color,
+                        level=spec.name, width=width)
 
 
-def render_banner(level: str = DEFAULT_LEVEL, *, color: bool = False) -> str:
+def render_banner(level: str = DEFAULT_LEVEL, *, color: bool = False,
+                  width: int | None = None) -> str:
     """Render only the Omnivareth banner for a level."""
     spec = get_level(level)
-    return "\n".join(_banner_lines(spec.name, color)) + "\n"
+    return "\n".join(_banner_lines(spec.name, color, width=width)) + "\n"
 
 
 def emit_banner(stream=None, *, level: str = DEFAULT_LEVEL, force_color: bool = False,
-                plain: bool = False, animate: bool = False, sleep=time.sleep) -> None:
+                plain: bool = False, animate: bool = False, sleep=time.sleep,
+                width: int | None = None) -> None:
     """Write the banner for interactive level changes; animate only MAX on a color TTY."""
     stream = sys.stdout if stream is None else stream
     spec = get_level(level)
     color = color_enabled(stream, force_color=force_color, plain=plain)
+    panel_width = _terminal_width() if width is None else max(5, int(width))
     if animate and animation_enabled(stream, level=spec.name, color=color, plain=plain):
-        frames = animation_frames(spec.name, color=True)
+        frames = animation_frames(spec.name, color=True, width=panel_width)
         if frames:
             height = frames[0].rstrip("\n").count("\n") + 1
             stream.write("\x1b[?25l")
@@ -331,18 +471,19 @@ def emit_banner(stream=None, *, level: str = DEFAULT_LEVEL, force_color: bool = 
                 sleep(0.07)
                 stream.write(f"\x1b[{height}A\r")
             stream.write("\x1b[?25h")
-    stream.write(render_banner(spec.name, color=color))
+    stream.write(render_banner(spec.name, color=color, width=panel_width))
     stream.flush()
 
 
-def animation_frames(level: str, *, color=True) -> list[str]:
+def animation_frames(level: str, *, color=True, width: int | None = None) -> list[str]:
     """Return MAX banner animation frames. Other levels never animate."""
     spec = get_level(level)
     if not spec.animation:
         return []
+    panel_width = _terminal_width() if width is None else max(5, int(width))
     frames = []
     for frame in range(len(_ECLIPSE_FRAMES)):
-        banner = "\n".join(_banner_lines("MAX", color, frame=frame)) + "\n"
+        banner = "\n".join(_banner_lines("MAX", color, frame=frame, width=panel_width)) + "\n"
         frames.append(banner)
     return frames
 
@@ -377,11 +518,12 @@ def _diff_line(line: str, level: str, color: bool) -> str:
     return line
 
 
-def render_human(report: dict, *, level=None, color=False) -> str:
+def render_human(report: dict, *, level=None, color=False, width: int | None = None) -> str:
     """Render the readable Omnivareth report in rounded panels. Colored output strips to plain."""
     chosen = level or report.get("level") or DEFAULT_LEVEL
     spec = get_level(chosen)
     label_rgb = GOLD if spec.effects != "quiet" else BRIGHT_GOLD
+    panel_width = _terminal_width() if width is None else max(5, int(width))
 
     def row(label: str, value: str) -> str:
         return _paint(
@@ -397,9 +539,10 @@ def render_human(report: dict, *, level=None, color=False) -> str:
     apply_info = report.get("apply") or {}
     artifacts = report.get("artifacts") or {}
 
-    lines = _banner_lines(chosen, color)
+    lines = _banner_lines(chosen, color, width=panel_width)
     lines.append("")
-    lines.append(render_status_bar(spec.name, report.get("repo"), report.get("status"), color=color))
+    lines.append(render_status_bar(spec.name, report.get("repo"), report.get("status"),
+                                   color=color, width=panel_width))
     lines.append("")
 
     result_rows: list[str] = []
@@ -446,7 +589,8 @@ def render_human(report: dict, *, level=None, color=False) -> str:
     else:
         result_line = "result: " + result_text
     result_rows.append(result_line)
-    lines.extend(render_panel("TASK RESULT", result_rows, color=color, level=chosen))
+    lines.extend(render_panel("TASK RESULT", result_rows, color=color, level=chosen,
+                              width=panel_width))
     lines.append("")
 
     diff = report.get("diff") or ""
@@ -462,7 +606,8 @@ def render_human(report: dict, *, level=None, color=False) -> str:
             if isinstance(item, dict) and item.get("diff"):
                 for diff_line in str(item["diff"]).rstrip("\n").splitlines():
                     diff_rows.append(_diff_line(diff_line, chosen, color))
-    lines.extend(render_panel("diff: (+ added, - removed)", diff_rows, color=color, level=chosen))
+    lines.extend(render_panel("diff: (+ added, - removed)", diff_rows, color=color, level=chosen,
+                              width=panel_width))
     lines.append("")
 
     test_rows = [
@@ -478,18 +623,21 @@ def render_human(report: dict, *, level=None, color=False) -> str:
         test_rows.append(row("tests note", tests["reason"]))
     if tests.get("warning"):
         test_rows.append(row("warning", tests["warning"]))
-    lines.extend(render_panel("TEST SUMMARY", test_rows, color=color, level=chosen))
+    lines.extend(render_panel("TEST SUMMARY", test_rows, color=color, level=chosen,
+                              width=panel_width))
     return "\n".join(lines) + "\n"
 
 
-def emit_human(report: dict, stream=None, *, force_color=False, plain=False, sleep=time.sleep) -> None:
+def emit_human(report: dict, stream=None, *, force_color=False, plain=False,
+               sleep=time.sleep, width: int | None = None) -> None:
     """Write the human report. Animate only MAX on a color TTY; else static."""
     stream = sys.stdout if stream is None else stream
     color = color_enabled(stream, force_color=force_color, plain=plain)
     level = report.get("level") or DEFAULT_LEVEL
+    panel_width = _terminal_width() if width is None else max(5, int(width))
     animate = animation_enabled(stream, level=level, color=color, plain=plain)
     if animate:
-        frames = animation_frames(level, color=True)
+        frames = animation_frames(level, color=True, width=panel_width)
         if frames:
             height = frames[0].rstrip("\n").count("\n") + 1
             stream.write("\x1b[?25l")
@@ -499,5 +647,5 @@ def emit_human(report: dict, stream=None, *, force_color=False, plain=False, sle
                 sleep(0.07)
                 stream.write(f"\x1b[{height}A\r")
             stream.write("\x1b[?25h")
-    stream.write(render_human(report, level=level, color=color))
+    stream.write(render_human(report, level=level, color=color, width=panel_width))
     stream.flush()

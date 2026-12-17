@@ -24,9 +24,17 @@ _IDENTITY = re.compile(
     r"tell me about yourself)(?: naroth)?$"
 )
 _CAPABILITY = re.compile(
-    r"^(?:what can you do|what do you do|what can naroth do|how can you help|"
-    r"how do you work|what is this|what are your capabilities|what can i do)"
-    r"(?: for me)?(?: naroth)?$"
+    r"^(?:"
+    r"what (?:can|do) (?:you|naroth) (?:do|currently do)(?: for me)?"
+    r"|what can i do(?: for me)?"
+    r"|what (?:are|is) (?:your|naroth's|naroth) (?:current )?(?:capabilities|skills|features)"
+    r"|how can you help(?: me)?"
+    r"|how do you work"
+    r"|what is this"
+    r"|help me understand what (?:you|naroth) (?:do|can do|does)"
+    r"|help me understand your (?:current )?(?:capabilities|skills|features)"
+    r"|tell me what (?:you|naroth) (?:do|can do)"
+    r")$"
 )
 _FAREWELL = re.compile(r"^(?:bye|goodbye|see you|see ya|later|take care)(?: naroth)?$")
 _CHECKIN = re.compile(

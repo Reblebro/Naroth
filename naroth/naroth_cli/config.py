@@ -51,6 +51,12 @@ def load_config(repo: Path) -> dict:
     this CLI.
     """
     path = Path(repo) / CONFIG_NAME
+    if path.is_symlink() or not path.is_file():
+        raise CliError(
+            f"this repo has no usable {CONFIG_NAME}: {path}. "
+            f"Use /repo <path> to choose another repository, or add a valid {CONFIG_NAME} "
+            "with a test command."
+        )
     raw, text = _read_regular(path, MAX_CONFIG_BYTES, CONFIG_NAME)
     data = _parse_json(text, CONFIG_NAME)
     if type(data) is not dict:

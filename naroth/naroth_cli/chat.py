@@ -222,7 +222,14 @@ class ChatSession:
             self._out("naroth: task interrupted; chat is still open.")
             return
         except (CliError, ValueError, RuntimeError, OSError) as exc:
-            self._out("naroth: error: " + theme.sanitize_text(str(exc)))
+            message = str(exc)
+            if ".naroth.json must be a regular file" in message:
+                message = (
+                    "this repo has no usable .naroth.json. "
+                    "Use /repo <path> to choose another repository, or add a valid .naroth.json "
+                    "with a test command."
+                )
+            self._out("naroth: error: " + theme.sanitize_text(message))
             return
         if not isinstance(report, dict):
             self._out("naroth: error: task returned no report")
