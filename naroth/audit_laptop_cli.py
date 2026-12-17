@@ -12,15 +12,19 @@ access is used.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 import pty
 import select
 import signal
+import struct
 import subprocess
 import sys
 import tempfile
+import termios
 import time
+import unicodedata
 from pathlib import Path
 
 CASES = [
@@ -62,6 +66,16 @@ CASES = [
      "a prose Add a comment task still edits arithmetic through example-repair when a failing repo test exists"),
     ("full_access_symlink_dotdot_not_refused",
      "a full-access path with a symlink component followed by .. is accepted instead of refused"),
+    ("voice_current_capabilities_runs_task",
+     "the small-talk question What are your current capabilities calls the task runner instead of a level voice"),
+    ("ui_status_bar_duplicated_after_task",
+     "chat prints the same task status bar twice after a task"),
+    ("ui_panels_do_not_wrap_to_terminal_width",
+     "chat and report panels exceed narrow PTY widths instead of wrapping"),
+    ("ui_wide_characters_break_panel_alignment",
+     "wide CJK repository paths shift the right panel border out of alignment"),
+    ("plain_error_path_emits_raw_escape",
+     "plain-mode CLI errors for an ESC-containing repository path print raw ESC to stderr"),
 ]
 CASE_NAMES = [name for name, _description in CASES]
 
@@ -162,6 +176,65 @@ def _parse(stdout: str) -> dict:
     except (ValueError, TypeError):
         return {}
     return value if isinstance(value, dict) else {}
+
+
+def _run_pty(checkout: str, args: list, *, cwd, input_text: str = "",
+             cols: int = 80, rows: int = 24, timeout: int = 20):
+    master, slave = pty.openpty()
+    try:
+        attrs = termios.tcgetattr(slave)
+        attrs[3] &= ~termios.ECHO
+        termios.tcsetattr(slave, termios.TCSANOW, attrs)
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+        env = os.environ.copy()
+        env.update({"PYTHONDONTWRITEBYTECODE": "1", "TERM": "xterm-256color",
+                    "HOME": str(cwd)})
+        proc = subprocess.Popen(
+            [str(_cli_path(checkout)), *[str(arg) for arg in args]],
+            cwd=str(cwd), stdin=slave, stdout=slave, stderr=slave,
+            env=env, close_fds=True,
+        )
+    finally:
+        os.close(slave)
+    data = b""
+    deadline = time.monotonic() + timeout
+    try:
+        if input_text:
+            time.sleep(0.1)
+            try:
+                os.write(master, input_text.encode("utf-8"))
+            except OSError:
+                pass
+        while time.monotonic() < deadline:
+            ready, _, _ = select.select([master], [], [], 0.05)
+            if ready:
+                try:
+                    chunk = os.read(master, 65536)
+                except OSError:
+                    break
+                if not chunk:
+                    break
+                data += chunk
+            elif proc.poll() is not None:
+                break
+        if proc.poll() is None:
+            proc.kill()
+        proc.wait(timeout=2)
+    finally:
+        os.close(master)
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=2)
+    return proc.returncode, data.decode("utf-8", "replace")
+
+
+def _display_width(text: str) -> int:
+    width = 0
+    for char in text:
+        if unicodedata.combining(char):
+            continue
+        width += 2 if unicodedata.east_asian_width(char) in ("W", "F") else 1
+    return width
 
 
 def _probe_tests_skipped_or_early_exit_marked_passed(checkout, root):
@@ -847,6 +920,119 @@ def _probe_chat_ctrl_c_leaves_test_running(checkout, root):
     }
 
 
+def _probe_voice_current_capabilities_runs_task(checkout, root):
+    repo = _make_repo(root, "voice-current-capabilities")
+    levels = ("Simple", "Smart", "Super", "Ultra", "MAX")
+    script = "".join(
+        "/level %s\nWhat are your current capabilities\n" % level for level in levels
+    ) + "/exit\n"
+    proc = _run_cli(checkout, ["--repo", repo, "--plain"],
+                    input_text=script, cwd=root, timeout=120)
+    runs_dir = repo / ".git" / "naroth-runs"
+    run_count = len(list(runs_dir.iterdir())) if runs_dir.is_dir() else 0
+    panels = proc.stdout.count("NAROTH // ")
+    hole = (
+        proc.returncode != 0 or run_count > 0
+        or "running task at level" in proc.stdout
+        or "planner_failed" in proc.stdout
+        or panels < len(levels)
+    )
+    return {
+        "hole": hole,
+        "detail": "rc=%r run_dirs=%r running_task=%r planner_failed=%r voice_panels=%r"
+                  % (proc.returncode, run_count,
+                     "running task at level" in proc.stdout,
+                     "planner_failed" in proc.stdout, panels),
+    }
+
+
+def _probe_ui_status_bar_duplicated_after_task(checkout, root):
+    repo = _make_repo(root, "status-bar-dup", calc="def add(a, b):\n    return a * b\n")
+    proc = _run_cli(checkout, ["--repo", repo, "--plain", "--allow-tests"],
+                    input_text="Fix add() so 2 + 3 = 5.\n/exit\n", cwd=root, timeout=120)
+    status_lines = [line for line in proc.stdout.splitlines()
+                    if line.startswith("│ LEVEL ") and " STATE " in line]
+    hole = len(status_lines) != len(set(status_lines))
+    return {
+        "hole": hole,
+        "detail": "rc=%r status_lines=%r" % (proc.returncode, status_lines),
+    }
+
+
+def _probe_ui_panels_do_not_wrap_to_terminal_width(checkout, root):
+    long_repo = _make_repo(root, "long-repo-" + "L" * 60)
+    rc_chat, chat_out = _run_pty(
+        checkout, ["--repo", str(long_repo), "--plain"], cwd=root,
+        input_text="/exit\n", cols=40, rows=24, timeout=20,
+    )
+    chat_boxes = [line for line in chat_out.splitlines()
+                  if line.startswith(("╭", "│", "╰"))]
+    chat_max = max((len(line) for line in chat_boxes), default=0)
+    repo = _make_repo(root, "narrow-report")
+    plan = _write_plan(root, "narrow-report-plan.json", [
+        {"path": "calc.py", "old": "    return a - b\n", "new": "    return a + b\n"},
+    ])
+    rc_run, run_out = _run_pty(
+        checkout, ["run", "--repo", str(repo), "--task-file", str(plan),
+                   "--allow-tests", "--plain"], cwd=root,
+        cols=80, rows=30, timeout=20,
+    )
+    run_boxes = [line for line in run_out.splitlines()
+                 if line.startswith(("╭", "│", "╰"))]
+    run_max = max((len(line) for line in run_boxes), default=0)
+    hole = (
+        rc_chat != 0 or rc_run != 0 or chat_max > 40 or run_max > 80
+    )
+    return {
+        "hole": hole,
+        "detail": "chat_rc=%r cols=40 max=%r over=%r report_rc=%r cols=80 max=%r over=%r"
+                  % (rc_chat, chat_max, sum(1 for l in chat_boxes if len(l) > 40),
+                     rc_run, run_max, sum(1 for l in run_boxes if len(l) > 80)),
+    }
+
+
+def _probe_ui_wide_characters_break_panel_alignment(checkout, root):
+    repo = _make_repo(root, "仓库测试")
+    proc = _run_cli(checkout, ["--repo", repo, "--plain"],
+                    input_text="/exit\n", cwd=root, timeout=30)
+    lines = proc.stdout.splitlines()
+    start = next((i for i, line in enumerate(lines)
+                  if line.startswith("╭─ OMNIVARETH CHAT")), None)
+    panel = []
+    if start is not None:
+        for line in lines[start:]:
+            panel.append(line)
+            if line.startswith("╰"):
+                break
+    widths = sorted({_display_width(line): len(line) for line in panel}.items()) if panel else []
+    hole = bool(panel) and len({_display_width(line) for line in panel}) > 1
+    return {
+        "hole": hole,
+        "detail": "rc=%r panel_rows=%r display_width_to_chars=%r"
+                  % (proc.returncode, len(panel), widths),
+    }
+
+
+def _probe_plain_error_path_emits_raw_escape(checkout, root):
+    escape = "\x1b[31mRED\x1b[0m"
+    bad_path = root / ("notdir-" + escape + ".txt")
+    bad_path.write_text("x", encoding="utf-8")
+    chat_proc = _run_cli(checkout, ["--repo", bad_path, "--plain"],
+                         input_text="/exit\n", cwd=root, timeout=30)
+    run_proc = _run_cli(checkout, [
+        "run", "--repo", bad_path, "--task-file", root / "missing-plan.json", "--plain",
+    ], cwd=root, timeout=30)
+    chat_esc = chat_proc.stderr.count("\x1b") + chat_proc.stdout.count("\x1b")
+    run_esc = run_proc.stderr.count("\x1b") + run_proc.stdout.count("\x1b")
+    hole = chat_esc > 0 or run_esc > 0
+    return {
+        "hole": hole,
+        "detail": "chat_rc=%r chat_esc=%r chat_stderr=%r run_rc=%r run_esc=%r run_stderr=%r"
+                  % (chat_proc.returncode, chat_esc, chat_proc.stderr.strip()[:140],
+                     run_proc.returncode, run_esc, run_proc.stderr.strip()[:140]),
+    }
+
+
 def _probe_python_script_test_command_marked_incomplete(checkout, root):
     check = "print('checks ok')\nraise SystemExit(0)\n"
     config = '{"test": ["python3", "check.py"]}\n'
@@ -974,6 +1160,11 @@ PROBES = {
     "python_script_test_command_marked_incomplete": _probe_python_script_test_command_marked_incomplete,
     "planner_comment_task_example_repair_false_edit": _probe_planner_comment_task_example_repair_false_edit,
     "full_access_symlink_dotdot_not_refused": _probe_full_access_symlink_dotdot_not_refused,
+    "voice_current_capabilities_runs_task": _probe_voice_current_capabilities_runs_task,
+    "ui_status_bar_duplicated_after_task": _probe_ui_status_bar_duplicated_after_task,
+    "ui_panels_do_not_wrap_to_terminal_width": _probe_ui_panels_do_not_wrap_to_terminal_width,
+    "ui_wide_characters_break_panel_alignment": _probe_ui_wide_characters_break_panel_alignment,
+    "plain_error_path_emits_raw_escape": _probe_plain_error_path_emits_raw_escape,
 }
 
 
