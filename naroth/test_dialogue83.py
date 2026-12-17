@@ -15,4 +15,16 @@ class Agreement(unittest.TestCase):
               {"predicted":1,"expected":UNKNOWN,"confidence":.99,"margin":.98,"lexical":UNKNOWN,"similarity":.8,"lexical_margin":.4}]
         r=summarize(rows,calibrate(rows))
         self.assertEqual(r["wrong_answers"],0);self.assertEqual(r["unknown_rejected"],1);self.assertEqual(r["correct_answers"],1)
+    def test_decorate_adds_lexical_evidence(self):
+        from dialogue83 import decorate
+        train,dev,old,historical,fresh=augmented()
+        evidence=Evidence(train)
+        rows=[{'prompt':'hello seth','predicted':0,'confidence':.9,'margin':.8,'expected':0}]
+        result=decorate(rows,evidence)
+        self.assertEqual(len(result),1)
+        self.assertEqual(result[0]['prompt'],'hello seth')
+        self.assertIn(result[0]['lexical'],range(UNKNOWN+1))
+        self.assertIsInstance(result[0]['similarity'],float)
+        self.assertIsInstance(result[0]['lexical_margin'],float)
+        self.assertGreaterEqual(result[0]['similarity'],0)
 if __name__=="__main__":unittest.main()

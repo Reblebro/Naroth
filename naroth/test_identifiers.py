@@ -38,6 +38,15 @@ class IdentifierTests(unittest.TestCase):
         after = {p: (p.read_bytes() if p.exists() else None) for p in repo_outputs}
         self.assertEqual(before, after)
 
+    def test_name_generates_valid_identifiers_directly(self):
+        import identifiers
+        names = [identifiers.name() for _ in range(50)]
+        self.assertGreater(len(set(names)), 25)
+        for value in names:
+            self.assertRegex(value, r'^[a-z]{2,8}$')
+            self.assertNotIn(value, identifiers.blocked)
+            self.assertNotIn(value, KEYWORDS)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1,6 +1,6 @@
 import random,re,unittest
 import native
-from context80 import KINDS,problem,datasets,context_batch,short,rank
+from context80 import KINDS,problem,datasets,context_batch,short,rank,suite,context_score,evaluate_all
 
 class Context(unittest.TestCase):
     def test_oracle_and_context_bound(self):
@@ -40,4 +40,20 @@ class Context(unittest.TestCase):
         base={"old":dict(old,trace=9,code=6)}
         self.assertEqual(rank(r,base),(True,True,2,8,7))
         self.assertFalse(rank(r,{"old":dict(old,code=8)})[0])
+    def test_context_score_and_evaluate_all_with_small_model(self):
+        import torch,parallel_train75,continue78
+        torch.set_num_threads(1);torch.manual_seed(5)
+        m=native.Seth(context=192,dim=16,heads=2,layers=1)
+        cases=suite(8002,1)
+        scored=context_score(m,cases)
+        self.assertEqual(scored['total'],4)
+        self.assertEqual(sum(g['total'] for g in scored['groups'].values()),4)
+        self.assertEqual(scored['correct'],sum(g['correct'] for g in scored['groups'].values()))
+        self.assertEqual(len(scored['examples']),4)
+        old=parallel_train75.split()[0][:1]
+        combined=evaluate_all(m,old,cases,continue78.FRESH[:1])
+        self.assertEqual(set(combined),{'old','context','fresh_chat'})
+        self.assertEqual(combined['old']['total'],1)
+        self.assertEqual(combined['context']['total'],4)
+        self.assertIn(combined['fresh_chat'],(0,1))
 if __name__=="__main__":unittest.main()
