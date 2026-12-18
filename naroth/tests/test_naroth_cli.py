@@ -5895,6 +5895,34 @@ class NarothCliTests(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             code_gate69.constant_value(ast.parse("1 << 256", mode="eval").body)
+        self.assertEqual(
+            code_gate69.constant_value(ast.parse("unicodedata.combining('\\u0301')", mode="eval").body),
+            230,
+        )
+        self.assertEqual(
+            code_gate69.constant_value(ast.parse("unicodedata.category('a')", mode="eval").body),
+            "Ll",
+        )
+        with self.assertRaises(ValueError):
+            code_gate69.constant_value(ast.parse("unicodedata.normalize('NFC', 'a')", mode="eval").body)
+        with self.assertRaises(ValueError):
+            code_gate69.constant_value(ast.parse("unicodedata.combining('ab')", mode="eval").body)
+        raise_source = "def f(x):\n    if x < 0:\n        raise ValueError('bad')\n    return x\n"
+        self.assertTrue(code_gate69.verify_function(
+            raise_source, "f", ["x"], [], raise_cases=[(((-1,), "ValueError"))],
+        ))
+        self.assertFalse(code_gate69.verify_function(
+            raise_source, "f", ["x"], [], raise_cases=[(((-1,), "TypeError"))],
+        ))
+        substring_source = "def f(x):\n    return f'found {x}'\n"
+        self.assertTrue(code_gate69.verify_function(
+            substring_source, "f", ["x"], [],
+            substring_cases=[(('directory',), ('found', 'directory'))],
+        ))
+        self.assertFalse(code_gate69.verify_function(
+            substring_source, "f", ["x"], [],
+            substring_cases=[(('directory',), ('found', 'missing'))],
+        ))
         with self.assertRaises(ValueError):
             code_gate69.constant_value(ast.parse("f'{1!r}'", mode="eval").body)
         unsafe = (
@@ -6108,13 +6136,73 @@ class NarothCliTests(unittest.TestCase):
             "            relpath(\"a/./b\")\n"
         )
         repo = self.make_repo(calc=m35_calc, test=m35_test, name="multi-m35-repo")
+        report = self.run_task_direct(
+            repo, "Fix calc.relpath; it is missing the dot segment rejection case."
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "example-repair")
+        self.assertEqual(report["planner"]["steps"], 1)
+        self.assertEqual(report["planner"]["evidence"]["stringified_examples"], 1)
+        self.assertEqual(report["planner"]["evidence"]["raised_examples"], 1)
+        self.assertEqual(report["planner"]["evidence"]["expression"], "part in ('', '..', '.')")
+        expected_m35 = m35_calc.replace('part in ("", "..")', "part in ('', '..', '.')")
+        work_text = (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8")
+        self.assertEqual(work_text, expected_m35)
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), m35_calc)
+
+        m35_wrapped_test = (
+            "import unittest\n"
+            "from calc import relpath\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_relpath(self):\n"
+            "        self.assertEqual(str(relpath(\"a/b\")), \"a/b\")\n"
+            "        with self.assertRaises(ValueError):\n"
+            "            str(relpath(\"a/./b\"))\n"
+        )
+        repo = self.make_repo(calc=m35_calc, test=m35_wrapped_test, name="multi-m35-wrapped-repo")
+        wrapped_report = self.run_task_direct(
+            repo, "Fix calc.relpath; it is missing the dot segment rejection case."
+        )
+        self.assertEqual(wrapped_report["status"], "passed", wrapped_report.get("error"))
+        self.assertEqual(wrapped_report["planner"]["evidence"]["raised_examples"], 1)
+        self.assertEqual(
+            (Path(wrapped_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            expected_m35,
+        )
+
+        no_raise_test = (
+            "import unittest\n"
+            "from calc import relpath\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_relpath(self):\n"
+            "        self.assertEqual(str(relpath(\"a/b\")), \"a/b\")\n"
+        )
+        no_raise = self.make_repo(calc=m35_calc, test=no_raise_test, name="multi-m35-no-raise-repo")
         failed = self.run_task_direct(
-            repo, "Fix calc.relpath; it is missing the case when a path contains a dot component."
+            no_raise, "Fix calc.relpath; it is missing the dot segment rejection case."
         )
         self.assertEqual(failed["status"], "planner_failed")
         self.assertEqual(failed["changed_files"], [])
         self.assertIn("current function already satisfies the available examples", failed["error"])
-        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), m35_calc)
+        self.assertEqual((no_raise / "calc.py").read_text(encoding="utf-8"), m35_calc)
+
+        wrong_exception_test = (
+            "import unittest\n"
+            "from calc import relpath\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_relpath(self):\n"
+            "        with self.assertRaises(TypeError):\n"
+            "            relpath(\"a/./b\")\n"
+        )
+        wrong_exception = self.make_repo(
+            calc=m35_calc, test=wrong_exception_test, name="multi-m35-wrong-exception-repo"
+        )
+        failed = self.run_task_direct(
+            wrong_exception, "Fix calc.relpath; it is missing the dot segment rejection case."
+        )
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertEqual((wrong_exception / "calc.py").read_text(encoding="utf-8"), m35_calc)
 
     def test_native_planner_fstring_argument_swap_and_bounded_limits(self):
         fstring_calc = (
@@ -6197,6 +6285,247 @@ class NarothCliTests(unittest.TestCase):
             core._write_plan_edits(repo, staged, changed)
         self.assertIn("working copy changed during task", str(raised.exception))
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), stale)
+
+    def test_native_planner_module_attribute_examples_and_missing_branch(self):
+        theme_code = (
+            "import unicodedata\n\n"
+            "def _char_width(char: str) -> int:\n"
+            "    if unicodedata.category(char).startswith(\"C\"):\n"
+            "        return 0\n"
+            "    if unicodedata.east_asian_width(char) in (\"W\", \"F\"):\n"
+            "        return 2\n"
+            "    return 1\n"
+        )
+        expected_theme = theme_code.replace(
+            "def _char_width(char: str) -> int:\n",
+            "def _char_width(char: str) -> int:\n"
+            "    if unicodedata.combining(char):\n"
+            "        return 0\n",
+        )
+        test = (
+            "import unittest\n"
+            "from pkg import theme\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_width(self):\n"
+            "        self.assertEqual(theme._char_width(\"\\u0301\"), 0)\n"
+            "        self.assertEqual(theme._char_width(\"a\"), 1)\n"
+        )
+        repo = self.make_repo(
+            test=test,
+            files={"pkg/__init__.py": "", "pkg/theme.py": theme_code},
+            name="module-attribute-m36-repo",
+        )
+        report = self.run_task_direct(
+            repo, "Fix theme._char_width; it is missing the combining character case."
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "missing-branch")
+        self.assertEqual(report["planner"]["steps"], 1)
+        self.assertEqual(report["planner"]["evidence"]["repository_examples"], 2)
+        self.assertEqual(report["planner"]["evidence"]["branch_parameter"], "char")
+        self.assertEqual(report["planner"]["evidence"]["branch_value"], 0)
+        self.assertEqual(
+            report["planner"]["evidence"]["branch_condition"],
+            "unicodedata.combining(char)",
+        )
+        work_text = (Path(report["work_copy"]) / "pkg/theme.py").read_text(encoding="utf-8")
+        self.assertEqual(work_text, expected_theme)
+        self.assertIn("def _char_width(char: str) -> int:", work_text)
+        self.assertEqual((repo / "pkg/theme.py").read_text(encoding="utf-8"), theme_code)
+
+        alias_test = (
+            "import unittest\n"
+            "import pkg.theme as tm\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_width(self):\n"
+            "        self.assertEqual(tm._char_width(\"\\u0301\"), 0)\n"
+            "        self.assertEqual(tm._char_width(\"a\"), 1)\n"
+        )
+        alias_repo = self.make_repo(
+            test=alias_test,
+            files={"pkg/__init__.py": "", "pkg/theme.py": theme_code},
+            name="module-attribute-alias-repo",
+        )
+        alias_report = self.run_task_direct(
+            alias_repo, "Fix theme._char_width; it is missing the combining character case."
+        )
+        self.assertEqual(alias_report["status"], "passed", alias_report.get("error"))
+        self.assertEqual(alias_report["planner"]["evidence"]["repository_examples"], 2)
+
+        dotted_test = (
+            "import unittest\n"
+            "import pkg.theme\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_width(self):\n"
+            "        self.assertEqual(pkg.theme._char_width(\"\\u0301\"), 0)\n"
+            "        self.assertEqual(pkg.theme._char_width(\"a\"), 1)\n"
+        )
+        dotted_repo = self.make_repo(
+            test=dotted_test,
+            files={"pkg/__init__.py": "", "pkg/theme.py": theme_code},
+            name="module-attribute-dotted-repo",
+        )
+        dotted_report = self.run_task_direct(
+            dotted_repo, "Fix theme._char_width; it is missing the combining character case."
+        )
+        self.assertEqual(dotted_report["status"], "passed", dotted_report.get("error"))
+        self.assertEqual(dotted_report["planner"]["evidence"]["repository_examples"], 2)
+
+        unrelated_test = (
+            "import unittest\n"
+            "import other as theme\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_width(self):\n"
+            "        self.assertEqual(theme._char_width(\"\\u0301\"), 0)\n"
+        )
+        unrelated = self.make_repo(
+            test=unrelated_test,
+            files={
+                "pkg/__init__.py": "",
+                "pkg/theme.py": theme_code,
+                "other.py": "def helper(x):\n    return x\n",
+            },
+            name="module-attribute-unrelated-repo",
+        )
+        failed = self.run_task_direct(
+            unrelated, "Fix theme._char_width; it is missing the combining character case."
+        )
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertIn("no gathered examples", failed["error"])
+        self.assertEqual((unrelated / "pkg/theme.py").read_text(encoding="utf-8"), theme_code)
+
+        overfit_code = (
+            "def _char_width(char: str) -> int:\n"
+            "    if char == \"y\":\n"
+            "        return 2\n"
+            "    return 1\n"
+        )
+        overfit_test = (
+            "import unittest\n"
+            "from calc import _char_width\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_width(self):\n"
+            "        self.assertEqual(_char_width(\"x\"), 0)\n"
+        )
+        overfit = self.make_repo(calc=overfit_code, test=overfit_test, name="m36-no-overfit-repo")
+        failed = self.run_task_direct(
+            overfit, "Fix calc._char_width; it is missing the combining character case."
+        )
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertEqual((overfit / "calc.py").read_text(encoding="utf-8"), overfit_code)
+
+    def test_native_planner_assert_in_substring_examples(self):
+        message_code = (
+            'CONFIG_NAME = ".naroth.json"\n\n'
+            'def _wrong_type_config_message(path: str, detail: str) -> str:\n'
+            '    return (\n'
+            '        f"repo root {CONFIG_NAME} must be a regular file (found {path}): {detail}. "\n'
+            '        "Replace it with one regular config file. "\n'
+            '        "Use /repo <path> in chat to choose another repository."\n'
+            '    )\n'
+        )
+        test = (
+            "import unittest\n"
+            "import calc as config\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_message(self):\n"
+            "        message = config._wrong_type_config_message(\"cfg.json\", \"directory\")\n"
+            "        self.assertIn(\"found directory\", message)\n"
+            "        self.assertIn(\": cfg.json.\", message)\n"
+        )
+        repo = self.make_repo(calc=message_code, test=test, name="assert-in-repo")
+        report = self.run_task_direct(
+            repo,
+            "Fix calc._wrong_type_config_message; its path and detail arguments are reversed.",
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "argument-handling")
+        self.assertEqual(report["planner"]["steps"], 1)
+        self.assertEqual(report["planner"]["evidence"]["substring_assertions"], 2)
+        self.assertEqual(report["planner"]["evidence"]["repository_examples"], 0)
+        work_text = (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8")
+        self.assertIn("found {detail}): {path}.", work_text)
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), message_code)
+
+        direct_test = (
+            "import unittest\n"
+            "import calc as config\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_message(self):\n"
+            "        self.assertIn(\"found directory\", config._wrong_type_config_message(\"cfg.json\", \"directory\"))\n"
+            "        self.assertIn(\": cfg.json.\", config._wrong_type_config_message(\"cfg.json\", \"directory\"))\n"
+        )
+        direct_repo = self.make_repo(calc=message_code, test=direct_test, name="assert-in-direct-repo")
+        direct_report = self.run_task_direct(
+            direct_repo,
+            "Fix calc._wrong_type_config_message; its path and detail arguments are reversed.",
+        )
+        self.assertEqual(direct_report["status"], "passed", direct_report.get("error"))
+        self.assertEqual(direct_report["planner"]["strategy"], "argument-handling")
+        self.assertEqual(direct_report["planner"]["evidence"]["substring_assertions"], 2)
+        direct_work = (Path(direct_report["work_copy"]) / "calc.py").read_text(encoding="utf-8")
+        self.assertIn("found {detail}): {path}.", direct_work)
+        self.assertEqual((direct_repo / "calc.py").read_text(encoding="utf-8"), message_code)
+
+        correct_code = message_code.replace(
+            "(found {path}): {detail}.", "(found {detail}): {path}."
+        )
+        weak_test = (
+            "import unittest\n"
+            "import calc as config\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_message(self):\n"
+            "        message = config._wrong_type_config_message(\"cfg.json\", \"directory\")\n"
+            "        self.assertIn(\"repo root\", message)\n"
+        )
+        weak = self.make_repo(calc=correct_code, test=weak_test, name="assert-in-current-satisfies-repo")
+        failed = self.run_task_direct(
+            weak,
+            "Fix calc._wrong_type_config_message; its path and detail arguments are reversed.",
+        )
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertIn("current expression already satisfies all gathered substring assertions", failed["error"])
+        self.assertEqual((weak / "calc.py").read_text(encoding="utf-8"), correct_code)
+
+        impossible_test = (
+            "import unittest\n"
+            "import calc as config\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_message(self):\n"
+            "        message = config._wrong_type_config_message(\"cfg.json\", \"directory\")\n"
+            "        self.assertIn(\"found directory\", message)\n"
+            "        self.assertIn(\"never present\", message)\n"
+        )
+        impossible = self.make_repo(calc=message_code, test=impossible_test, name="assert-in-impossible-repo")
+        failed = self.run_task_direct(
+            impossible,
+            "Fix calc._wrong_type_config_message; its path and detail arguments are reversed.",
+        )
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertIn("argument candidate did not satisfy all gathered substring assertions", failed["error"])
+        self.assertEqual((impossible / "calc.py").read_text(encoding="utf-8"), message_code)
+
+        indirect_test = (
+            "import unittest\n"
+            "import calc as config\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_message(self):\n"
+            "        message = config._wrong_type_config_message(\"cfg.json\", \"directory\")\n"
+            "        self.assertIn(\"found directory\", message.upper())\n"
+        )
+        indirect = self.make_repo(calc=message_code, test=indirect_test, name="assert-in-indirect-repo")
+        failed = self.run_task_direct(
+            indirect,
+            "Fix calc._wrong_type_config_message; its path and detail arguments are reversed.",
+        )
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertIn("no gathered examples are available to verify argument handling", failed["error"])
+        self.assertEqual((indirect / "calc.py").read_text(encoding="utf-8"), message_code)
 
     def test_config_and_plan_schema_reject_bad_input(self):
         repo = self.root / "config-check"

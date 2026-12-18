@@ -450,6 +450,39 @@ def _function_header(target: dict) -> str:
     return raw[start:header_end].decode("utf-8").rstrip("\n")
 
 
+def _add_substring(store: dict, args, text, source: str, params: list[str],
+                   issues: list[str] | None = None) -> None:
+    if len(args) != len(params):
+        return
+    try:
+        clean_args = tuple(code_gate69.bounded(arg) for arg in args)
+        clean_text = code_gate69.bounded(text)
+    except ValueError:
+        return
+    if type(clean_text) is not str or not clean_text:
+        return
+    key = repr(clean_args)
+    if key in store:
+        existing_args, substrings, existing_source = store[key]
+        if clean_text in substrings:
+            return
+        if len(substrings) >= 8:
+            if issues is not None:
+                message = f"more than 8 substring assertions for arguments {clean_args!r}; refusing to guess"
+                if message not in issues:
+                    issues.append(message)
+            return
+        store[key] = (existing_args, substrings + (clean_text,), existing_source)
+        return
+    if len(store) >= MAX_EXAMPLES:
+        if issues is not None:
+            message = f"more than {MAX_EXAMPLES} gathered substring example groups; refusing to guess"
+            if message not in issues:
+                issues.append(message)
+        return
+    store[key] = (clean_args, (clean_text,), source)
+
+
 def _add_example(store: dict, args, expected, source: str, params: list[str],
                  issues: list[str] | None = None) -> None:
     if len(args) != len(params):
@@ -575,27 +608,128 @@ def _is_test_file(path: str, test_files: set[str], test_dirs: set[str]) -> bool:
     return False
 
 
+def _module_path_parts(path: str):
+    norm = str(path).replace("\\", "/").lstrip("./")
+    if not norm.endswith(".py"):
+        return None
+    parts = norm[:-3].split("/")
+    if parts and parts[-1] == "__init__":
+        parts = parts[:-1]
+    if not parts or any(not part or not part.isidentifier() for part in parts):
+        return None
+    return tuple(parts)
+
+
+def _module_matches_target(module_name: str, target_path: str | None, files: dict) -> bool:
+    if not module_name or not target_path:
+        return False
+    parts = tuple(module_name.split("."))
+    if not parts or any(not part or not part.isidentifier() for part in parts):
+        return False
+    matches = []
+    for rel in files:
+        rel_parts = _module_path_parts(rel)
+        if rel_parts and len(parts) <= len(rel_parts) and rel_parts[-len(parts):] == parts:
+            matches.append(rel)
+    target_norm = target_path.replace("\\", "/").lstrip("./")
+    if len(matches) != 1:
+        return False
+    return matches[0].replace("\\", "/").lstrip("./") == target_norm
+
+
+def _target_module_aliases(tree, test_path: str, target_path: str | None, files: dict) -> dict:
+    aliases = {}
+    if tree is None or not target_path:
+        return aliases
+    test_parts = _module_path_parts(test_path) or ()
+    test_dir = list(test_parts[:-1]) if test_parts else []
+    for stmt in tree.body:
+        if isinstance(stmt, ast.Import):
+            for alias in stmt.names:
+                full = alias.name
+                if alias.asname:
+                    if _module_matches_target(full, target_path, files):
+                        aliases[alias.asname] = full
+                else:
+                    bind = full.split(".")[0]
+                    if bind.isidentifier():
+                        aliases[bind] = bind
+        elif isinstance(stmt, ast.ImportFrom):
+            base = []
+            if stmt.level:
+                up = stmt.level - 1
+                if up > len(test_dir):
+                    continue
+                base = test_dir[:len(test_dir) - up] if up else list(test_dir)
+                if stmt.module:
+                    base += stmt.module.split(".")
+            elif stmt.module:
+                base = stmt.module.split(".")
+            if any(not part or not part.isidentifier() for part in base):
+                continue
+            for alias in stmt.names:
+                if alias.name == "*":
+                    continue
+                local = alias.asname or alias.name
+                if not local.isidentifier():
+                    continue
+                candidate = ".".join(base + [alias.name])
+                if _module_matches_target(candidate, target_path, files):
+                    aliases[local] = candidate
+    return aliases
+
+
+def _attribute_call_module(func: ast.Attribute, aliases: dict, env: dict, shadowed: set) -> str | None:
+    parts = []
+    node = func.value
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    if not isinstance(node, ast.Name):
+        return None
+    bind = node.id
+    if bind in env or bind in shadowed or bind not in aliases:
+        return None
+    prefix = aliases[bind]
+    if not parts:
+        return prefix
+    return prefix + "." + ".".join(reversed(parts))
+
+
 def _repo_examples(files: dict, name: str, params: list[str], *,
                    test_command=None, work=None,
                    issues: list[str] | None = None,
-                   wrapped_store: dict | None = None) -> dict:
+                   wrapped_store: dict | None = None,
+                   raises_store: dict | None = None,
+                   substring_store: dict | None = None,
+                   target_path: str | None = None) -> dict:
     store = {}
     test_files, test_dirs = _configured_test_targets(test_command, work)
 
-    def call_args(call_node, env):
-        if not isinstance(call_node, ast.Call) or not isinstance(call_node.func, ast.Name):
-            return None
-        if call_node.func.id != name or call_node.keywords or len(call_node.args) != len(params):
+    def call_args(call_node, env, aliases, shadowed):
+        if not isinstance(call_node, ast.Call) or call_node.keywords or len(call_node.args) != len(params):
             return None
         if any(isinstance(arg, ast.Starred) for arg in call_node.args):
+            return None
+        func = call_node.func
+        if isinstance(func, ast.Name):
+            if func.id != name:
+                return None
+        elif isinstance(func, ast.Attribute):
+            if func.attr != name:
+                return None
+            module = _attribute_call_module(func, aliases, env, shadowed)
+            if module is None or not _module_matches_target(module, target_path, files):
+                return None
+        else:
             return None
         args = [_constant_expr(arg, env) for arg in call_node.args]
         if any(value is _UNSET for value in args):
             return None
         return args
 
-    def record(call_node, expected_node, path, env):
-        args = call_args(call_node, env)
+    def record(call_node, expected_node, path, env, aliases, shadowed):
+        args = call_args(call_node, env, aliases, shadowed)
         if args is None:
             return
         expected = _constant_expr(expected_node, env)
@@ -609,10 +743,10 @@ def _repo_examples(files: dict, name: str, params: list[str], *,
             return node.args[0]
         return None
 
-    def record_wrapped(call_node, expected_node, path, env):
+    def record_wrapped(call_node, expected_node, path, env, aliases, shadowed):
         if wrapped_store is None:
             return
-        args = call_args(call_node, env)
+        args = call_args(call_node, env, aliases, shadowed)
         if args is None:
             return
         expected = _constant_expr(expected_node, env)
@@ -620,58 +754,122 @@ def _repo_examples(files: dict, name: str, params: list[str], *,
             return
         _add_example(wrapped_store, args, expected, f"repository:{path}", params, issues)
 
-    def process_node(node, path, env):
+    def record_raises(call_node, exc_name, path, env, aliases, shadowed):
+        if raises_store is None:
+            return
+        args = call_args(call_node, env, aliases, shadowed)
+        if args is None:
+            return
+        _add_example(raises_store, args, exc_name, f"repository:{path}", params, issues)
+
+    def process_node(node, path, env, aliases, shadowed, call_bindings):
         if isinstance(node, ast.Call) and _call_name(node.func) == "assertEqual" and not node.keywords and len(node.args) == 2:
             if any(isinstance(arg, ast.Starred) for arg in node.args):
                 return
-            record(node.args[0], node.args[1], path, env)
-            record(node.args[1], node.args[0], path, env)
+            record(node.args[0], node.args[1], path, env, aliases, shadowed)
+            record(node.args[1], node.args[0], path, env, aliases, shadowed)
             for call_side, expected_side in ((node.args[0], node.args[1]), (node.args[1], node.args[0])):
                 inner = wrapped_call(call_side)
                 if inner is not None:
-                    record_wrapped(inner, expected_side, path, env)
+                    record_wrapped(inner, expected_side, path, env, aliases, shadowed)
         elif (isinstance(node, ast.Call) and _call_name(node.func) == "assertIsNone"
                 and not node.keywords and len(node.args) == 1):
-            record(node.args[0], ast.Constant(value=None), path, env)
+            record(node.args[0], ast.Constant(value=None), path, env, aliases, shadowed)
+        elif (isinstance(node, ast.Call) and _call_name(node.func) == "assertIn"
+                and not node.keywords and len(node.args) == 2):
+            if substring_store is None or any(isinstance(arg, ast.Starred) for arg in node.args):
+                return
+            substring = _constant_expr(node.args[0], env)
+            if type(substring) is not str or not substring:
+                return
+            observed = node.args[1]
+            args = None
+            if isinstance(observed, ast.Call):
+                args = call_args(observed, env, aliases, shadowed)
+            elif isinstance(observed, ast.Name):
+                args = call_bindings.get(observed.id)
+            if args is not None:
+                _add_substring(substring_store, args, substring, f"repository:{path}:assertIn", params, issues)
         elif isinstance(node, ast.Assert) and isinstance(node.test, ast.Compare):
             if len(node.test.ops) == 1 and isinstance(node.test.ops[0], ast.Eq):
                 left, right = node.test.left, node.test.comparators[0]
-                record(left, right, path, env)
-                record(right, left, path, env)
+                record(left, right, path, env, aliases, shadowed)
+                record(right, left, path, env, aliases, shadowed)
 
-    def scan_block(statements, env, path):
+    def process_with(with_node, path, env, aliases, shadowed):
+        if raises_store is None:
+            return
+        for item in with_node.items:
+            context = item.context_expr
+            if not (isinstance(context, ast.Call) and _call_name(context.func) in ("assertRaises", "assertRaisesRegex")
+                    and context.args and not context.keywords):
+                continue
+            exc_node = context.args[0]
+            if not isinstance(exc_node, ast.Name) or exc_node.id in ("True", "False", "None"):
+                continue
+            for stmt in with_node.body:
+                if not isinstance(stmt, ast.Expr) or not isinstance(stmt.value, ast.Call):
+                    continue
+                inner = stmt.value
+                wrapped = wrapped_call(inner)
+                if wrapped is not None:
+                    inner = wrapped
+                record_raises(inner, exc_node.id, path, env, aliases, shadowed)
+
+    def scan_block(statements, env, path, aliases, shadowed=None):
         local = dict(env)
+        local_shadowed = set(shadowed or ())
+        call_bindings = {}
         for stmt in statements:
             if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
+                target_name = stmt.targets[0].id
+                local_shadowed.add(target_name)
                 value = _constant_expr(stmt.value, local)
                 if value is not _UNSET:
-                    local[stmt.targets[0].id] = value
+                    local[target_name] = value
                 else:
-                    local.pop(stmt.targets[0].id, None)
+                    local.pop(target_name, None)
+                bound_args = call_args(stmt.value, local, aliases, local_shadowed)
+                if bound_args is not None:
+                    call_bindings[target_name] = bound_args
+                else:
+                    call_bindings.pop(target_name, None)
                 for node in ast.walk(stmt):
                     if isinstance(node, (ast.Assert, ast.Call)):
-                        process_node(node, path, local)
+                        process_node(node, path, local, aliases, local_shadowed, call_bindings)
                 continue
             if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.value is not None:
+                target_name = stmt.target.id
+                local_shadowed.add(target_name)
                 value = _constant_expr(stmt.value, local)
                 if value is not _UNSET:
-                    local[stmt.target.id] = value
+                    local[target_name] = value
                 else:
-                    local.pop(stmt.target.id, None)
+                    local.pop(target_name, None)
+                bound_args = call_args(stmt.value, local, aliases, local_shadowed)
+                if bound_args is not None:
+                    call_bindings[target_name] = bound_args
+                else:
+                    call_bindings.pop(target_name, None)
                 continue
             if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                 continue
             if isinstance(stmt, (ast.If, ast.For, ast.While, ast.With, ast.Try)):
                 for node in ast.walk(stmt):
+                    if isinstance(node, ast.With):
+                        process_with(node, path, local, aliases, local_shadowed)
                     if isinstance(node, (ast.Assert, ast.Call)):
-                        process_node(node, path, local)
+                        process_node(node, path, local, aliases, local_shadowed, call_bindings)
                 continue
             for node in ast.walk(stmt):
+                if isinstance(node, ast.With):
+                    process_with(node, path, local, aliases, local_shadowed)
                 if isinstance(node, (ast.Assert, ast.Call)):
-                    process_node(node, path, local)
+                    process_node(node, path, local, aliases, local_shadowed, call_bindings)
 
-    def scan_function(function, path):
-        scan_block(function.body, {}, path)
+    def scan_function(function, path, aliases):
+        params_shadowed = {arg.arg for arg in function.args.args}
+        scan_block(function.body, {}, path, aliases, params_shadowed)
 
     for path, data in files.items():
         if not _is_test_file(path, test_files, test_dirs):
@@ -679,15 +877,16 @@ def _repo_examples(files: dict, name: str, params: list[str], *,
         tree = data["tree"]
         if tree is None:
             continue
+        aliases = _target_module_aliases(tree, path, target_path, files)
         for stmt in tree.body:
             if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                scan_function(stmt, path)
+                scan_function(stmt, path, aliases)
             elif isinstance(stmt, ast.ClassDef):
                 for item in stmt.body:
                     if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                        scan_function(item, path)
+                        scan_function(item, path, aliases)
             else:
-                scan_block([stmt], {}, path)
+                scan_block([stmt], {}, path, aliases)
     return store
 
 
@@ -793,8 +992,24 @@ def _comparison_neighbors(op_type):
     }.get(op_type, ())
 
 
+def _value_components(values):
+    tokens = set()
+    for value in values:
+        if type(value) is str:
+            if "/" in value:
+                tokens.update(part for part in value.split("/") if part)
+            else:
+                tokens.add(value)
+        elif type(value) in (list, tuple):
+            tokens.update(_value_components(value))
+        elif type(value) in (int, bool):
+            tokens.add(value)
+    return tokens
+
+
 def _statement_candidates(target: dict, params: list[str], examples: dict,
-                          wrapped_examples: dict | None):
+                          wrapped_examples: dict | None, raise_examples: dict | None = None,
+                          allow_constants: bool = True):
     function = target["node"]
     nodes = _body_expression_nodes(function)
     seen = set()
@@ -807,7 +1022,49 @@ def _statement_candidates(target: dict, params: list[str], examples: dict,
         seen.add(key)
         return new_node
 
-    # 1. Fix comparison operators, including membership checks.
+    # 1. Extend a literal containment tuple with components seen only in failing examples.
+    if raise_examples:
+        passing_args = [args for args, _expected, _source in examples.values()]
+        passing_args.extend(args for args, _expected, _source in (wrapped_examples or {}).values())
+        passing_tokens = set()
+        for args in passing_args:
+            passing_tokens.update(_value_components(args))
+        failing_tokens = set()
+        for args, _expected, _source in raise_examples.values():
+            failing_tokens.update(_value_components(args))
+        missing_tokens = sorted(
+            failing_tokens - passing_tokens,
+            key=lambda value: (
+                0 if not str(value).isalnum() else 1,
+                type(value).__name__, len(str(value)), str(value),
+            ),
+        )
+        for node in nodes:
+            if (not isinstance(node, ast.Compare) or len(node.ops) != 1 or
+                    type(node.ops[0]) not in (ast.In, ast.NotIn) or
+                    not isinstance(node.comparators[0], (ast.Tuple, ast.List))):
+                continue
+            sequence = node.comparators[0]
+            existing = []
+            for item in sequence.elts:
+                if (not isinstance(item, ast.Constant) or type(item.value) not in (str, int) or
+                        type(item.value) is bool):
+                    break
+                existing.append(item.value)
+            else:
+                existing_types = {type(value) for value in existing}
+                extras = [token for token in missing_tokens
+                          if type(token) in existing_types and token not in existing][:4]
+                for token in extras:
+                    candidate = copy.deepcopy(node)
+                    sequence_copy = candidate.comparators[0]
+                    new_item = ast.Constant(value=token)
+                    ast.copy_location(new_item, sequence.elts[0] if sequence.elts else node)
+                    sequence_copy.elts.append(new_item)
+                    if fresh(node, candidate) is not None:
+                        yield node, candidate, "missing-tuple-case"
+
+    # 2. Fix comparison operators, including membership checks.
     for node in nodes:
         if (isinstance(node, ast.Compare) and len(node.ops) == 1 and
                 type(node.ops[0]) in (ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Eq, ast.NotEq, ast.In, ast.NotIn)):
@@ -819,7 +1076,7 @@ def _statement_candidates(target: dict, params: list[str], examples: dict,
                 if fresh(node, candidate) is not None:
                     yield node, candidate, "comparison"
 
-    # 2. Expand a type guard with input types from real gathered examples.
+    # 3. Expand a type guard with input types from real gathered examples.
     gathered_args = [args for args, _expected, _source in examples.values()]
     if wrapped_examples:
         gathered_args.extend(args for args, _expected, _source in wrapped_examples.values())
@@ -867,7 +1124,9 @@ def _statement_candidates(target: dict, params: list[str], examples: dict,
             if fresh(node, candidate) is not None:
                 yield node, candidate, "type-guard"
 
-    # 3. Move comparison constants by one, then other integer constants.
+    # 4. Move comparison constants by one, then other integer constants.
+    if not allow_constants:
+        return
     constant_nodes = []
     for node in nodes:
         if isinstance(node, ast.Compare):
@@ -923,16 +1182,20 @@ def _function_node_edit(target: dict, replace_node: ast.AST, new_node: ast.AST):
 
 
 def _try_multi_statement_repair(name: str, target: dict, examples: dict,
-                                wrapped_examples: dict | None, budget: int, info: dict):
-    if not examples and not wrapped_examples:
+                                wrapped_examples: dict | None, budget: int, info: dict, *,
+                                task: str = "", raise_examples: dict | None = None,
+                                substring_examples: dict | None = None):
+    normal_cases = [(args, expected) for args, expected, _source in examples.values()]
+    wrapped_cases = [(args, expected) for args, expected, _source in (wrapped_examples or {}).values()]
+    raise_cases = [(args, expected) for args, expected, _source in (raise_examples or {}).values()]
+    substring_cases = [(args, substrings) for args, substrings, _source in (substring_examples or {}).values()]
+    if not normal_cases and not wrapped_cases and not raise_cases and not substring_cases:
         info["reason"] = "no gathered examples are available to verify the function body"
         return None, info
     params = _simple_params(target["node"])
     if params is None:
         info["reason"] = "target function parameters are outside the supported grammar"
         return None, info
-    normal_cases = [(args, expected) for args, expected, _source in examples.values()]
-    wrapped_cases = [(args, expected) for args, expected, _source in (wrapped_examples or {}).values()]
     helpers = _function_helpers(target)
     constants = target.get("constants") or {}
     current_source = _function_source(target)
@@ -949,14 +1212,16 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         return None, info
     if code_gate69.verify_function(
             current_source, name, params, normal_cases, constants=constants,
-            helpers=helpers, stringified_cases=wrapped_cases):
+            helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
+            substring_cases=substring_cases):
         info["reason"] = "current function already satisfies the available examples"
         return None, info
     if budget <= 0:
         info["reason"] = "planner step budget exhausted"
         return None, info
     for replace_node, new_node, kind in _statement_candidates(
-            target, params, examples, wrapped_examples):
+            target, params, examples, wrapped_examples, raise_examples=raise_examples,
+            allow_constants=not bool(_BRANCH_INTENT.search(task))):
         if info["steps"] >= budget:
             info["reason"] = "planner step budget exhausted"
             return None, info
@@ -966,7 +1231,8 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
             continue
         if not code_gate69.verify_function(
                 candidate_source, name, params, normal_cases, constants=constants,
-                helpers=helpers, stringified_cases=wrapped_cases):
+                helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
+                substring_cases=substring_cases):
             continue
         info["edit"] = edit
         info["expression"] = ast.unparse(new_node)
@@ -1910,23 +2176,27 @@ def _boundary_candidates(expr: ast.AST, params: list[str]):
 
 
 def _try_boundary_repair(name: str, target: dict, task: str, examples: dict,
-                         budget: int, *, wrapped_examples: dict | None = None) -> tuple[dict | None, dict]:
+                         budget: int, *, wrapped_examples: dict | None = None,
+                         raise_examples: dict | None = None,
+                         substring_examples: dict | None = None) -> tuple[dict | None, dict]:
     info = {"strategy": "boundary-repair", "steps": 0, "reason": ""}
     if not _BOUNDARY_INTENT.search(task):
         info["reason"] = "task does not ask for a boundary repair"
         return None, info
     params, expr = _simple_return(target)
     if params is None:
-        if not examples and not wrapped_examples:
+        if not examples and not wrapped_examples and not raise_examples and not substring_examples:
             info["reason"] = "no gathered examples are available to verify a boundary repair"
             return None, info
         return _try_multi_statement_repair(
-            name, target, examples, wrapped_examples, budget, info
+            name, target, examples, wrapped_examples, budget, info, task=task,
+            raise_examples=raise_examples, substring_examples=substring_examples,
         )
     if not examples:
-        if wrapped_examples:
+        if wrapped_examples or raise_examples or substring_examples:
             return _try_multi_statement_repair(
-                name, target, examples, wrapped_examples, budget, info
+                name, target, examples, wrapped_examples, budget, info, task=task,
+                raise_examples=raise_examples, substring_examples=substring_examples,
             )
         info["reason"] = "no gathered examples are available to verify a boundary repair"
         return None, info
@@ -1957,18 +2227,22 @@ def _try_boundary_repair(name: str, target: dict, task: str, examples: dict,
 
 
 def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
-                        task: str = "", wrapped_examples: dict | None = None) -> tuple[dict | None, dict]:
+                        task: str = "", wrapped_examples: dict | None = None,
+                        raise_examples: dict | None = None,
+                        substring_examples: dict | None = None) -> tuple[dict | None, dict]:
     info = {"strategy": "example-repair", "steps": 0, "reason": ""}
     params, expr = _simple_return(target)
     if params is None:
         return _try_multi_statement_repair(
-            name, target, examples, wrapped_examples, budget, info
+            name, target, examples, wrapped_examples, budget, info, task=task,
+            raise_examples=raise_examples, substring_examples=substring_examples,
         )
     cases = [(args, expected) for args, expected, _source in examples.values()]
     if not cases:
-        if wrapped_examples:
+        if wrapped_examples or raise_examples or substring_examples:
             return _try_multi_statement_repair(
-                name, target, examples, wrapped_examples, budget, info
+                name, target, examples, wrapped_examples, budget, info, task=task,
+                raise_examples=raise_examples, substring_examples=substring_examples,
             )
         info["reason"] = "no numeric task or repository examples found"
         return None, info
@@ -2350,9 +2624,11 @@ def _try_add_helper(files: dict, functions: dict, task: str, *, test_command=Non
     target_issues = []
     helper_examples = _repo_examples(
         files, helper_name, helper_params, test_command=test_command, work=work, issues=helper_issues,
+        target_path=target["path"],
     )
     target_examples = _repo_examples(
         files, target_name, params, test_command=test_command, work=work, issues=target_issues,
+        target_path=target["path"],
     )
     if helper_issues:
         info["reason"] = "; ".join(helper_issues[:3])
@@ -2698,7 +2974,7 @@ def _parse_argument_intent(task: str, params: list[str]) -> tuple[dict | None, s
 
 
 def _try_argument_handling(name: str, target: dict, task: str, examples: dict,
-                           budget: int) -> tuple[dict | None, dict]:
+                           budget: int, *, substring_examples: dict | None = None) -> tuple[dict | None, dict]:
     info = {"strategy": "argument-handling", "steps": 0, "reason": "", "applicable": False}
     declared = _simple_params(target["node"]) or []
     intent, error = _parse_argument_intent(task, declared)
@@ -2714,7 +2990,9 @@ def _try_argument_handling(name: str, target: dict, task: str, examples: dict,
     if params is None:
         info["reason"] = "target function is not a simple single-return function"
         return None, info
-    if not examples:
+    substring_cases = [(args, substrings)
+                       for args, substrings, _source in (substring_examples or {}).values()]
+    if not examples and not substring_cases:
         info["reason"] = "no gathered examples are available to verify argument handling"
         return None, info
     if budget <= 0:
@@ -2736,9 +3014,31 @@ def _try_argument_handling(name: str, target: dict, task: str, examples: dict,
         info["reason"] = "argument candidate failed bounded validation"
         return None, info
     cases = [(args, expected) for args, expected, _source in examples.values()]
-    if not _verify_with_constants(name, params, candidate_text, cases, target):
-        info["reason"] = "argument candidate did not match all gathered examples"
-        return None, info
+    constants = target.get("constants")
+    if not cases:
+        current_source = _verify_source(name, params, ast.unparse(expr))
+        if code_gate69.verify_function(
+                current_source, name, params, [], constants=constants,
+                substring_cases=substring_cases):
+            info["reason"] = "current expression already satisfies all gathered substring assertions"
+            return None, info
+        verified = code_gate69.verify_function(
+            _verify_source(name, params, candidate_text), name, params, [],
+            constants=constants, substring_cases=substring_cases,
+        )
+        if not verified:
+            info["reason"] = "argument candidate did not satisfy all gathered substring assertions"
+            return None, info
+    else:
+        verified = _verify_with_constants(name, params, candidate_text, cases, target)
+        if verified and substring_cases:
+            verified = code_gate69.verify_function(
+                _verify_source(name, params, candidate_text), name, params, [],
+                constants=constants, substring_cases=substring_cases,
+            )
+        if not verified:
+            info["reason"] = "argument candidate did not match all gathered examples"
+            return None, info
     edit = _replace_expr_edit(target, expr, candidate_text)
     if edit is None:
         info["reason"] = "could not build a unique argument-handling edit"
@@ -2871,8 +3171,164 @@ def _branch_value_from_task(task: str):
     return _UNSET
 
 
+def _module_imports_unicodedata(tree) -> bool:
+    if tree is None:
+        return False
+    for item in tree.body:
+        if isinstance(item, ast.Import):
+            for alias in item.names:
+                if alias.name == "unicodedata" and alias.asname is None:
+                    return True
+    return False
+
+
+def _try_multi_missing_branch(name: str, target: dict, task: str, examples: dict,
+                              budget: int, *, wrapped_examples: dict | None = None,
+                              raise_examples: dict | None = None,
+                              substring_examples: dict | None = None) -> tuple[dict | None, dict]:
+    info = {"strategy": "missing-branch", "steps": 0, "reason": "", "applicable": True}
+    params = _simple_params(target["node"])
+    if params is None:
+        info["reason"] = "target function parameters are outside the supported grammar"
+        return None, info
+    if len(params) != 1:
+        info["reason"] = "multi-statement missing-branch repair requires a single parameter"
+        return None, info
+    if not re.search(r"\bcombining\b", task, re.I):
+        info["reason"] = "task does not name a supported bounded predicate for the missing branch"
+        return None, info
+    if not _module_imports_unicodedata(target["data"].get("tree")):
+        info["reason"] = "target module does not import unicodedata"
+        return None, info
+    normal_cases = [(args, expected) for args, expected, _source in examples.values()]
+    wrapped_cases = [(args, expected) for args, expected, _source in (wrapped_examples or {}).values()]
+    raise_cases = [(args, expected) for args, expected, _source in (raise_examples or {}).values()]
+    substring_cases = [(args, substrings) for args, substrings, _source in (substring_examples or {}).values()]
+    if not normal_cases and not wrapped_cases and not raise_cases and not substring_cases:
+        info["reason"] = "no gathered examples are available to verify the missing branch"
+        return None, info
+    helpers = _function_helpers(target)
+    constants = target.get("constants") or {}
+    current_source = _function_source(target)
+    try:
+        parsed_current = ast.parse(current_source)
+        if (len(parsed_current.body) != 1 or not isinstance(parsed_current.body[0], ast.FunctionDef) or
+                parsed_current.body[0].name != name):
+            raise ValueError("target source shape")
+        code_gate69.validate_function(
+            parsed_current.body[0], name, params, set(constants), helpers=helpers,
+        )
+    except (SyntaxError, ValueError, TypeError, RecursionError):
+        info["reason"] = "target function body is outside the bounded function grammar"
+        return None, info
+    if code_gate69.verify_function(
+            current_source, name, params, normal_cases, constants=constants,
+            helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
+            substring_cases=substring_cases):
+        info["reason"] = "current function already satisfies the available examples"
+        return None, info
+    param = params[0]
+    condition_text = f"unicodedata.combining({param})"
+    try:
+        condition_node = ast.parse(condition_text, mode="eval").body
+        code_gate69.validate_expression(condition_node, set(params))
+    except (SyntaxError, ValueError, RecursionError):
+        info["reason"] = "bounded missing-branch predicate is outside the supported grammar"
+        return None, info
+    branch_values = []
+    matched = False
+    for args, expected in normal_cases:
+        if len(args) != len(params):
+            info["reason"] = "gathered example has the wrong argument count"
+            return None, info
+        try:
+            condition_true = code_gate69.evaluate(
+                condition_node, {param: args[0]}, [code_gate69.MAX_FUEL]
+            )
+        except (ValueError, TypeError, KeyError, ArithmeticError, IndexError):
+            info["reason"] = "bounded missing-branch predicate failed on a gathered example"
+            return None, info
+        if condition_true:
+            matched = True
+            if not any(_example_value_equal(expected, existing) for existing in branch_values):
+                branch_values.append(expected)
+    if not matched:
+        info["reason"] = "no gathered example covers the combining branch"
+        return None, info
+    if len(branch_values) > 1:
+        info["reason"] = "gathered examples disagree on the missing-branch return value"
+        return None, info
+    branch_value = branch_values[0]
+    if type(branch_value) not in (int, bool, str, type(None)):
+        info["reason"] = "missing-branch return value is outside the supported literal values"
+        return None, info
+    try:
+        code_gate69.bounded(branch_value)
+    except ValueError:
+        info["reason"] = "branch return value is outside supported bounds"
+        return None, info
+    task_value = _branch_value_from_task(task)
+    if task_value is not _UNSET and not _example_value_equal(task_value, branch_value):
+        info["reason"] = "task branch return value conflicts with gathered examples"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    info["steps"] = 1
+    header = _function_header(target)
+    if not current_source.startswith(header):
+        info["reason"] = "could not preserve the target function header"
+        return None, info
+    rest = current_source[len(header):]
+    return_text = ast.unparse(ast.Constant(value=branch_value))
+    new_function = (
+        f"{header}\n"
+        f"    if {condition_text}:\n"
+        f"        return {return_text}"
+        f"{rest}"
+    )
+    try:
+        parsed = ast.parse(new_function)
+        if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef) or
+                parsed.body[0].name != name):
+            raise ValueError("candidate shape")
+        if (ast.dump(parsed.body[0].args, include_attributes=False) !=
+                ast.dump(target["node"].args, include_attributes=False)):
+            raise ValueError("candidate signature")
+        old_returns = ast.dump(target["node"].returns, include_attributes=False) if target["node"].returns is not None else None
+        new_returns = ast.dump(parsed.body[0].returns, include_attributes=False) if parsed.body[0].returns is not None else None
+        if old_returns != new_returns:
+            raise ValueError("candidate return annotation")
+        code_gate69.validate_function(parsed.body[0], name, params, set(constants), helpers=helpers)
+    except (SyntaxError, ValueError, TypeError, RecursionError):
+        info["reason"] = "missing-branch candidate is outside the bounded function grammar"
+        return None, info
+    if not code_gate69.verify_function(
+            new_function, name, params, normal_cases, constants=constants,
+            helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
+            substring_cases=substring_cases):
+        info["reason"] = "missing-branch candidate did not match all gathered examples"
+        return None, info
+    edit = _replace_function_edit(target, new_function)
+    if edit is None:
+        info["reason"] = "could not build a unique missing-branch edit"
+        return None, info
+    info["edit"] = edit
+    info["branch_parameter"] = param
+    info["branch_value"] = branch_value
+    info["branch_condition"] = condition_text
+    info["expression"] = condition_text
+    info["reason"] = (
+        f"added missing branch for {condition_text} returning {return_text} "
+        "and verified all gathered examples"
+    )
+    return edit, info
+
+
 def _try_missing_branch(name: str, target: dict, task: str, examples: dict,
-                        budget: int) -> tuple[dict | None, dict]:
+                        budget: int, *, wrapped_examples: dict | None = None,
+                        raise_examples: dict | None = None,
+                        substring_examples: dict | None = None) -> tuple[dict | None, dict]:
     info = {"strategy": "missing-branch", "steps": 0, "reason": "", "applicable": False}
     if not _BRANCH_INTENT.search(task):
         info["reason"] = "task does not ask for a missing branch"
@@ -2883,8 +3339,13 @@ def _try_missing_branch(name: str, target: dict, task: str, examples: dict,
         return None, info
     params, expr = _simple_return(target)
     if params is None:
-        info["reason"] = "target function is not a simple single-return function"
-        return None, info
+        if _simple_params(target["node"]) is None:
+            info["reason"] = "target function is not a supported simple function"
+            return None, info
+        return _try_multi_missing_branch(
+            name, target, task, examples, budget, wrapped_examples=wrapped_examples,
+            raise_examples=raise_examples, substring_examples=substring_examples,
+        )
     condition, error = _parse_branch_condition(task, params, examples)
     if error:
         info["reason"] = error
@@ -3178,9 +3639,12 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
     repo_issues: list[str] = []
     task_examples = _task_examples(task, name, params, task_issues)
     repo_wrapped_examples = {}
+    repo_raises_examples = {}
+    repo_substring_examples = {}
     repo_examples = _repo_examples(
         files, name, params, test_command=test_command, work=work, issues=repo_issues,
-        wrapped_store=repo_wrapped_examples,
+        wrapped_store=repo_wrapped_examples, raises_store=repo_raises_examples,
+        substring_store=repo_substring_examples, target_path=target["path"],
     )
     examples = {}
     issues = list(task_issues) + list(repo_issues)
@@ -3208,6 +3672,16 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
                     issues.append(message)
                 continue
             examples[key] = (args, expected, source)
+    for args, expected, _source in repo_raises_examples.values():
+        for other_args, other_expected, _other_source in list(examples.values()) + [
+                value for value in repo_wrapped_examples.values()]:
+            if args == other_args:
+                message = (
+                    f"conflicting examples for arguments {args!r}: "
+                    f"{other_expected!r} and raises {expected!r}"
+                )
+                if message not in issues:
+                    issues.append(message)
     result["evidence"] = {
         "task_examples": len(task_examples),
         "repository_examples": len(repo_examples),
@@ -3215,6 +3689,12 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
     }
     if repo_wrapped_examples:
         result["evidence"]["stringified_examples"] = len(repo_wrapped_examples)
+    if repo_raises_examples:
+        result["evidence"]["raised_examples"] = len(repo_raises_examples)
+    if repo_substring_examples:
+        result["evidence"]["substring_assertions"] = sum(
+            len(substrings) for _args, substrings, _source in repo_substring_examples.values()
+        )
     if issues:
         result["evidence"]["example_issues"] = issues[:10]
         detail = "; ".join(issues[:3])
@@ -3297,7 +3777,9 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
         if (info["reason"] == "target function has no simple division or modulo divisor to guard" and
                 _BRANCH_INTENT.search(task)):
             branch_edit, branch_info = _try_missing_branch(
-                name, target, task, examples, step_budget
+                name, target, task, examples, step_budget,
+                wrapped_examples=repo_wrapped_examples, raise_examples=repo_raises_examples,
+                substring_examples=repo_substring_examples,
             )
             if branch_edit is not None:
                 result.update({
@@ -3333,7 +3815,11 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
                   "status": "unsupported", "reason": detail[:300]})
         return result
     if _BRANCH_INTENT.search(task):
-        edit, info = _try_missing_branch(name, target, task, examples, step_budget)
+        edit, info = _try_missing_branch(
+            name, target, task, examples, step_budget,
+            wrapped_examples=repo_wrapped_examples, raise_examples=repo_raises_examples,
+            substring_examples=repo_substring_examples,
+        )
         if edit is not None:
             result.update({
                 "status": "planned",
@@ -3358,7 +3844,10 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
             return result
         branch_failure_reason = info["reason"]
         branch_failure_steps = info.get("steps", 0)
-    arg_edit, arg_info = _try_argument_handling(name, target, task, examples, step_budget)
+    arg_edit, arg_info = _try_argument_handling(
+        name, target, task, examples, step_budget,
+        substring_examples=repo_substring_examples,
+    )
     if arg_info.get("applicable"):
         if arg_edit is not None:
             result.update({
@@ -3418,10 +3907,10 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
     strategy = None
     spent = branch_failure_steps
     reasons = [branch_failure_reason] if branch_failure_reason else []
-    if (examples or repo_wrapped_examples) and _BOUNDARY_INTENT.search(task):
+    if (examples or repo_wrapped_examples or repo_raises_examples) and _BOUNDARY_INTENT.search(task):
         boundary_edit, boundary_info = _try_boundary_repair(
             name, target, task, examples, max(0, step_budget - spent),
-            wrapped_examples=repo_wrapped_examples,
+            wrapped_examples=repo_wrapped_examples, raise_examples=repo_raises_examples,
         )
         spent = min(step_budget, spent + boundary_info["steps"])
         reasons.append(boundary_info["reason"])
@@ -3430,10 +3919,10 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
             edit = boundary_edit
             strategy = boundary_info["strategy"]
             result["evidence"]["expression"] = boundary_info.get("expression")
-    if edit is None and (examples or repo_wrapped_examples):
+    if edit is None and (examples or repo_wrapped_examples or repo_raises_examples):
         edit, info = _try_example_repair(
             name, target, examples, max(0, step_budget - spent), task=task,
-            wrapped_examples=repo_wrapped_examples,
+            wrapped_examples=repo_wrapped_examples, raise_examples=repo_raises_examples,
         )
         spent = min(step_budget, spent + info["steps"])
         reasons.append(info["reason"])
@@ -3450,7 +3939,12 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
                     {"args": list(args), "expected": expected, "source": source}
                     for args, expected, source in list(repo_wrapped_examples.values())[:MAX_EXAMPLES]
                 ]
-    if edit is None and not examples and not repo_wrapped_examples:
+            if repo_raises_examples:
+                result["evidence"]["raise_examples"] = [
+                    {"args": list(args), "raises": expected, "source": source}
+                    for args, expected, source in list(repo_raises_examples.values())[:MAX_EXAMPLES]
+                ]
+    if edit is None and not examples and not repo_wrapped_examples and not repo_raises_examples:
         if _BOUNDARY_INTENT.search(task) or _simple_return(target)[0] is None:
             reasons.append("no gathered examples are available to verify the function body")
     if edit is None:

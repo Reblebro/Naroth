@@ -3,6 +3,7 @@ It never executes repository code or generated code.
 """
 import ast
 import operator
+import unicodedata
 from pathlib import PurePosixPath
 
 MAX_INT=(1<<256)-1
@@ -21,9 +22,14 @@ SAFE_GLOBALS={'int':int,'str':str,'bool':bool,'list':list,'tuple':tuple,'type':t
               'PurePosixPath':PurePosixPath,'frozenset':frozenset}
 _SAFE_TYPE_OBJECTS=frozenset((int,str,bool,list,tuple,dict,set,frozenset,PurePosixPath))
 _SAFE_EXCEPTIONS={'ValueError','TypeError','KeyError','IndexError','RuntimeError','ZeroDivisionError'}
+_UNICODE_CALLS={'combining':unicodedata.combining,'category':unicodedata.category,
+                'east_asian_width':unicodedata.east_asian_width}
 
 class GuardRaised(Exception):
     """A bounded raise statement was reached while checking a candidate."""
+    def __init__(self,name=''):
+        super().__init__(name)
+        self.name=name
 
 def bounded(v,depth=0,budget=None):
     if budget is None: budget=[512]
@@ -210,6 +216,11 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
             raise ValueError('unsupported call')
         if type(f) is ast.Attribute:
             attr=f.attr
+            if (isinstance(f.value,ast.Name) and f.value.id=='unicodedata'
+                    and attr in _UNICODE_CALLS and len(args)==1):
+                value=args[0]
+                if type(value) is not str or len(value)!=1: raise ValueError('unicode argument')
+                return bounded(_UNICODE_CALLS[attr](value))
             if attr in ('strip','lower','upper') and not args:
                 value=ev(f.value)
                 if type(value) is str: return getattr(value,attr)()
@@ -331,6 +342,9 @@ def _validate_expression(node,scope,functions,state):
                 return
         if type(f) is ast.Attribute:
             attr=f.attr; args=node.args
+            if (isinstance(f.value,ast.Name) and f.value.id=='unicodedata'
+                    and attr in _UNICODE_CALLS and len(args)==1):
+                check(args[0]);return
             if attr in ('strip','lower','upper') and not args:
                 check(f.value);return
             if attr in ('startswith','endswith') and len(args)==1:
@@ -492,7 +506,14 @@ def evaluate_function(fdef,args,globals_,fuel,functions=None,depth=0,stack=()):
                     returned,value=block(stmt.body)
                     if returned: return (True,value)
             elif isinstance(stmt,ast.Raise):
-                raise GuardRaised()
+                exc=stmt.exc
+                if isinstance(exc,ast.Call) and isinstance(exc.func,ast.Name):
+                    exc_name=exc.func.id
+                elif isinstance(exc,ast.Name):
+                    exc_name=exc.id
+                else:
+                    exc_name=''
+                raise GuardRaised(exc_name)
             elif isinstance(stmt,ast.Pass):
                 pass
             else:
@@ -526,11 +547,12 @@ def verify(source,name,args,cases,constants=None):
         return True
     except (SyntaxError,ValueError,TypeError,KeyError,ArithmeticError,IndexError,RecursionError): return False
 
-def verify_function(source,name,params,cases,constants=None,helpers=None,stringified_cases=()):
+def verify_function(source,name,params,cases,constants=None,helpers=None,stringified_cases=(),raise_cases=(),substring_cases=()):
     if not isinstance(source,str) or len(source)>8192: return False
     try:
-        if type(cases) not in (list,tuple) or type(stringified_cases) not in (list,tuple): return False
-        if not 1<=len(cases)+len(stringified_cases)<=128: return False
+        if (type(cases) not in (list,tuple) or type(stringified_cases) not in (list,tuple) or
+                type(raise_cases) not in (list,tuple) or type(substring_cases) not in (list,tuple)): return False
+        if not 1<=len(cases)+len(stringified_cases)+len(raise_cases)+len(substring_cases)<=128: return False
         globals_=dict(constants or {})
         for value in globals_.values(): bounded(value)
         tree=ast.parse(source)
@@ -557,6 +579,27 @@ def verify_function(source,name,params,cases,constants=None,helpers=None,stringi
             text=str(value)
             bounded(text)
             if text!=expected: return False
+        for values,exception_name in raise_cases:
+            if type(values) not in (list,tuple) or len(values)!=len(params): return False
+            if type(exception_name) is not str or exception_name not in _SAFE_EXCEPTIONS: return False
+            for v in values: bounded(v)
+            try:
+                evaluate_function(f,values,globals_,[MAX_FUEL],helpers,0,(name,))
+            except GuardRaised as raised:
+                if raised.name!=exception_name: return False
+            else:
+                return False
+        for values,substrings in substring_cases:
+            if type(values) not in (list,tuple) or len(values)!=len(params): return False
+            if type(substrings) not in (list,tuple) or not 1<=len(substrings)<=8: return False
+            for v in values: bounded(v)
+            for substring in substrings:
+                if type(substring) is not str or not substring: return False
+                bounded(substring)
+            value=evaluate_function(f,values,globals_,[MAX_FUEL],helpers,0,(name,))
+            if type(value) is not str: return False
+            bounded(value)
+            if any(substring not in value for substring in substrings): return False
         return True
     except (GuardRaised,SyntaxError,ValueError,TypeError,KeyError,ArithmeticError,IndexError,RecursionError): return False
 
