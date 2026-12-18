@@ -1,0 +1,1412 @@
+{
+  "aggregate": {
+    "all_stage_chains_valid": true,
+    "committed_evidence_chain_length": 272,
+    "committed_queue_states": {
+      "blocked": 42,
+      "done": 158
+    },
+    "committed_run_log_outcomes": {
+      "blocked": 111,
+      "done": 159
+    },
+    "committed_run_log_rows": 270,
+    "committed_signatures_checked": 272,
+    "digest_comparison": {
+      "committed_evidence_bundle_file_sha256": "3b46840976a73051743196038ff2fb7d2a2b7881639593a2ab6858c5f2cd3c18",
+      "committed_evidence_head_file_sha256": "1ab11843df21f7399e0aa98d2d170becb7a887716fcb9e72a9f797e011b69599",
+      "committed_queue_sha256": "3080d51b60c5ec20b113ea7ab9d19288f18907081eb392dae4e502795d553d2b",
+      "committed_run_log_sha256": "e446b2535e0b221cb8913da8de0e99b21f9de19fc2b581e94fbbf3707c0227eb",
+      "expected_differences": [
+        "Each stage has a fresh Ed25519 key and fresh key_id.",
+        "Each stage has fresh timestamps, session ids, chain index and record ids.",
+        "The fresh rebuild splits the 200 entries into two stage states instead of one combined state.",
+        "The committed record has 270 run-log rows and a 272-record chain from historical reopens.",
+        "The fresh rebuild has 210 run-log rows (200 entries plus retries) and 207 signed evidence records.",
+        "Blocked entry reason strings use the current repair planner wording instead of earlier recorded wording."
+      ],
+      "stage_matches_committed": {
+        "evidence_bundle_file_sha256": false,
+        "evidence_head_file_sha256": false,
+        "global_digest_equal_to_committed_record": false,
+        "queue_sha256": false,
+        "run_log_sha256": false
+      }
+    },
+    "entries_in_committed_record": 200,
+    "entries_total": 200,
+    "entry_reason_matches": 193,
+    "entry_state_matches": 199,
+    "evidence_chain_length_total": 207,
+    "extra_entry_ids": [],
+    "missing_entry_ids": [],
+    "queue_states": {
+      "blocked": 43,
+      "done": 157
+    },
+    "reason_mismatches": [
+      {
+        "actual": "repair planner refused: cannot derive a real test call: requires tkinter and a Tk display; required module unavailable",
+        "expected": "repair planner refused: cannot derive a real test call: required module unavailable: ModuleNotFoundError: No module named 'tkinter'",
+        "id": "disc-uncovered-public-function-activity-monitor-a46236e98b40"
+      },
+      {
+        "actual": "repair planner refused: cannot derive a real test call: returns wall-clock paired benchmark timings; exact deterministic check is not possible",
+        "expected": "repair planner refused: cannot derive a real test call: candidate call failed: candidate call was not deterministic",
+        "id": "disc-uncovered-public-function-repair-demo21-89e6676a3a93"
+      },
+      {
+        "actual": "repair planner refused: requested discovery target no longer found (already fixed or changed): discovery:uncovered_public_function:self_evolve97.py:trusted_digests",
+        "expected": "repair planner refused: source path is outside repair scope",
+        "id": "disc-uncovered-public-function-self-evolve97-551ed8886202"
+      },
+      {
+        "actual": "repair planner refused: source path is outside repair scope",
+        "expected": "capability check passed",
+        "id": "disc-uncovered-public-function-self-evolve97-63e6f938fd01"
+      },
+      {
+        "actual": "repair planner refused: cannot derive a real test call: returns wall-clock benchmark medians and process RSS; exact deterministic check is not possible",
+        "expected": "repair planner refused: cannot derive a real test call: candidate call failed: sqlite3.OperationalError: disk I/O error",
+        "id": "disc-uncovered-public-function-speed-benchmark11-d77f7b86bb17"
+      },
+      {
+        "actual": "repair planner refused: cannot derive a real test call: binds a local HTTP server socket and serves forever; network socket use is blocked by the local sandbox",
+        "expected": "repair planner refused: cannot derive a real test call: no real sqlite schema could be derived from module schema or local SQL strings: ValueError: no real sqlite schema could be derived from module schema or local SQL strings",
+        "id": "disc-uncovered-public-function-wiki-9300e50f86c8"
+      },
+      {
+        "actual": "repair planner refused: cannot derive a real test call: returns a context manager holding an OS file lock; exact deterministic return value is not comparable",
+        "expected": "repair planner refused: cannot derive a real test call: candidate call failed: candidate call was not deterministic",
+        "id": "disc-uncovered-public-function-workflow-1e4c576f7714"
+      }
+    ],
+    "run_log_outcomes": {
+      "blocked": 53,
+      "done": 157
+    },
+    "run_log_rows": 210,
+    "signatures_checked_total": 207,
+    "state_mismatches": [
+      {
+        "actual": "blocked",
+        "expected": "done",
+        "id": "disc-uncovered-public-function-self-evolve97-63e6f938fd01"
+      }
+    ]
+  },
+  "committed_code_commit": "db2f1cb9b9fdd8fd8c940031002fb6dc091b9868",
+  "errors": [
+    "queue states differ: {'done': 157, 'blocked': 43} != {'blocked': 42, 'done': 158}",
+    "per-entry state mismatches: 1"
+  ],
+  "fixture_fix_source_commit": "cb9ead5db508f83ab3ce301eb7951d65720af7c6",
+  "format": "naroth-drain-rebuild-verification-v1",
+  "initial_rebuild_source_commit": "6dffce532a0b538a64aa807651f2499fdda8e943",
+  "stages": [
+    {
+      "counts": {
+        "current_entries_evidence_missing_from_chain": [],
+        "entries_total": 100,
+        "queue_states": {
+          "blocked": 23,
+          "done": 77
+        },
+        "run_log_duplicate_evidence_refs": {
+          "9a9d8c7e179d4f91a7bb330873b74c76": [
+            60,
+            61
+          ]
+        },
+        "run_log_outcomes": {
+          "blocked": 30,
+          "done": 77
+        },
+        "run_log_rows": 107,
+        "run_log_unresolved_evidence_refs": []
+      },
+      "digests": {
+        "evidence_bundle_file_sha256": "111d119da1dcc2b051e014b892628f5e235aa6130816e2c6f3470a752f960ebb",
+        "evidence_head_file_sha256": "819be21c9248ec260e299a58284642464f4dc72ce8ed90ea4e1c3fbaefae2dd1",
+        "public_key_sha256": "feed484479401fbeed22152ea2f877c3d1f34e1c889510af6caf1b9f3bf7672b",
+        "queue_sha256": "eb673d205f231f64d8a23f71c3c1df2d76711d47f8149d2297636010d54a0950",
+        "run_log_sha256": "8f09811192b87139647d3979bb7723d2fa2eb157333a7923a98cc9d1db8c3a44"
+      },
+      "entries": {
+        "disc-test-failure-test-selfdev-import97-a4ac29147f2e": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:test_failure:test_selfdev_import97.py:test_selfdev_import97.ImportTests.test_actual_packet"
+        },
+        "disc-uncovered-public-function-acorn-8f1b6a6e3916": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:acorn.py:identifier"
+        },
+        "disc-uncovered-public-function-acorn-9a81ae63980b": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:acorn.py:title"
+        },
+        "disc-uncovered-public-function-acorn-c2cf58328b85": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:acorn.py:name_shadowed"
+        },
+        "disc-uncovered-public-function-acorn-f86a3be06ce7": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:acorn.py:bind_signature"
+        },
+        "disc-uncovered-public-function-activity-monitor-a46236e98b40": {
+          "capability_passed": false,
+          "reason": "repair planner refused: cannot derive a real test call: requires tkinter and a Tk display; required module unavailable",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:activity_monitor.py:window"
+        },
+        "disc-uncovered-public-function-arithmetic-lessons-3d6e860f07bc": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:arithmetic_lessons.py:fit_candidate"
+        },
+        "disc-uncovered-public-function-atlas-18cc90d69acf": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:atlas.py:topic_id"
+        },
+        "disc-uncovered-public-function-atlas-8d0f24579acd": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:atlas.py:bound"
+        },
+        "disc-uncovered-public-function-behavior-1ba0c3fc3b93": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:behavior.py:unique_pairs"
+        },
+        "disc-uncovered-public-function-behavior-c7f137fd5af6": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:behavior.py:schema"
+        },
+        "disc-uncovered-public-function-calculation-review-17405bcd9e9b": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:calculation_review.py:statement_bound"
+        },
+        "disc-uncovered-public-function-code-gate69-2a117b997770": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:code_gate69.py:bounded"
+        },
+        "disc-uncovered-public-function-cognition-eval97-32fe34c34f8a": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:cognition_eval97.py:check_expr"
+        },
+        "disc-uncovered-public-function-cognition-proposals97-37ece4155dc": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:cognition_proposals97.py:validate"
+        },
+        "disc-uncovered-public-function-cognition-train97-17c6c6963e37": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:cognition_train97.py:replay_rows"
+        },
+        "disc-uncovered-public-function-cognition-train97-4db88e8f52c6": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:cognition_train97.py:dev_score"
+        },
+        "disc-uncovered-public-function-collaboration-mailbox-716928c96ff": {
+          "capability_passed": false,
+          "reason": "repair planner refused: cannot derive a real test call: function has a real side effect: side effect blocked outside sandbox: local_subprocess audit refused: child process creation blocked (subprocess.Popen)",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:collaboration_mailbox.py:fetch"
+        },
+        "disc-uncovered-public-function-collaboration-mailbox-82fabc0bd55": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:collaboration_mailbox.py:read_file"
+        },
+        "disc-uncovered-public-function-collaboration-room-ff32e42b8f97": {
+          "capability_passed": false,
+          "reason": "repair planner refused: cannot derive a real test call: function has a real side effect: side effect blocked outside sandbox: local_subprocess audit refused: network socket use blocked (socket.__new__)",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:collaboration_room.py:serve"
+        },
+        "disc-uncovered-public-function-compare17-86564ed58c76": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:compare17.py:load_old"
+        },
+        "disc-uncovered-public-function-context80-91611a94dcdf": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:context80.py:evaluate_all"
+        },
+        "disc-uncovered-public-function-context80-eda770dc7ca4": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:context80.py:short"
+        },
+        "disc-uncovered-public-function-context86-a406f4be9d5d": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:context86.py:validate"
+        },
+        "disc-uncovered-public-function-context86-b30bd069a061": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:context86.py:old_context"
+        },
+        "disc-uncovered-public-function-continue78-f0c35ec0d1bc": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:continue78.py:accuracy"
+        },
+        "disc-uncovered-public-function-develop-19b7cba0722a": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:develop.py:validate"
+        },
+        "disc-uncovered-public-function-development-51b38dbb807f": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:development.py:schema"
+        },
+        "disc-uncovered-public-function-dialogue83-0249fe40c4c6": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:dialogue83.py:decorate"
+        },
+        "disc-uncovered-public-function-dialogue84-01e81df9ce85": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:dialogue84.py:word_model"
+        },
+        "disc-uncovered-public-function-dialogue85-1b60ecaebf92": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:dialogue85.py:compact"
+        },
+        "disc-uncovered-public-function-ed25519-98-0fbbba362a86": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:ed25519_98.py:decode_private_marker"
+        },
+        "disc-uncovered-public-function-ed25519-98-85fa04b8c10d": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:ed25519_98.py:point_equal"
+        },
+        "disc-uncovered-public-function-ed25519-98-b388d476229a": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:ed25519_98.py:decode_public"
+        },
+        "disc-uncovered-public-function-ed25519-98-f5b05f60f2c4": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:ed25519_98.py:point_add"
+        },
+        "disc-uncovered-public-function-environment-doctor98-d943820f0c92": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:environment_doctor98.py:format_report"
+        },
+        "disc-uncovered-public-function-flow-demo40-24922aa65bba": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:flow_demo40.py:load_previous"
+        },
+        "disc-uncovered-public-function-grounded-381faba1fd69": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:grounded.py:choose_indexed_reference"
+        },
+        "disc-uncovered-public-function-grounded90-d9442bc6851b": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:grounded90.py:compact"
+        },
+        "disc-uncovered-public-function-language-runtime88-644ea1a2e274": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:language_runtime88.py:bounded"
+        },
+        "disc-uncovered-public-function-language87-1d22a17a6e03": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:language87.py:conditional"
+        },
+        "disc-uncovered-public-function-multiplicity-eval99-d137372cb320": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:multiplicity_eval99.py:validate"
+        },
+        "disc-uncovered-public-function-multiplicity-worker99-e9d0ff2c685": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:multiplicity_worker99.py:pair_batch"
+        },
+        "disc-uncovered-public-function-multiplicity99-23c1680e48fc": {
+          "capability_passed": false,
+          "reason": "repair planner refused: cannot derive a real test call: returns process-specific max RSS; exact cross-process check is not deterministic",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:multiplicity99.py:memory_mib"
+        },
+        "disc-uncovered-public-function-multiplicity99-8b4c28b556ae": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:multiplicity99.py:require"
+        },
+        "disc-uncovered-public-function-multiplicity99-9e5742d2d7e3": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:multiplicity99.py:eligible"
+        },
+        "disc-uncovered-public-function-multiplicity99-d3677c13b118": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:multiplicity99.py:composite"
+        },
+        "disc-uncovered-public-function-native-chat-adapter-0ae381c3438f": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:native_chat_adapter.py:workshop"
+        },
+        "disc-uncovered-public-function-native-conversation68-59b5605bf98": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:native_conversation68.py:code_rows"
+        },
+        "disc-uncovered-public-function-native-conversation68-c6dccaac04d": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:native_conversation68.py:code_check"
+        },
+        "disc-uncovered-public-function-native-f2832b3ab558": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:native.py:corpus"
+        },
+        "disc-uncovered-public-function-native-repair92-4ffb33efa6bc": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:native_repair92.py:check_cases"
+        },
+        "disc-uncovered-public-function-native-repair92-928c3d49f7f4": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:native_repair92.py:measure"
+        },
+        "disc-uncovered-public-function-native-repair93-77fde2afd0df": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:native_repair93.py:measure"
+        },
+        "disc-uncovered-public-function-native-repair95-07f23691a897": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:native_repair95.py:action_features"
+        },
+        "disc-uncovered-public-function-native-repair95-35ca360ade43": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:native_repair95.py:bounded"
+        },
+        "disc-uncovered-public-function-native-repair95-59b0c9dca65c": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:native_repair95.py:measure"
+        },
+        "disc-uncovered-public-function-parallel-train75-404137c8e64a": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:parallel_train75.py:ranking"
+        },
+        "disc-uncovered-public-function-parallel-train75-6e1f9026fa70": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:parallel_train75.py:compact"
+        },
+        "disc-uncovered-public-function-praxis-repair100-43c096181c28": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:praxis_repair100.py:compiler_patch"
+        },
+        "disc-uncovered-public-function-praxis100-04ec2cce3123": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:praxis100.py:require"
+        },
+        "disc-uncovered-public-function-praxis100-5093a85ed7fc": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:praxis100.py:eligible"
+        },
+        "disc-uncovered-public-function-praxis100-c8da5842d2c5": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:praxis100.py:guard_row"
+        },
+        "disc-uncovered-public-function-praxis100-d76b3e702ea7": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:praxis100.py:construct_row"
+        },
+        "disc-uncovered-public-function-project-patch71-46bbceb1d600": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:project_patch71.py:bundle_parts"
+        },
+        "disc-uncovered-public-function-project-patch71-86ef15b2f820": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:project_patch71.py:sign_payload"
+        },
+        "disc-uncovered-public-function-project-patch71-e3f99537ca3d": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:project_patch71.py:verify_payload"
+        },
+        "disc-uncovered-public-function-project-triage70-2453e22788b0": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:project_triage70.py:patch_name"
+        },
+        "disc-uncovered-public-function-project-triage70-5e17e8d8c3da": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:project_triage70.py:name_edit"
+        },
+        "disc-uncovered-public-function-project-triage70-d02adba4dbcd": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:project_triage70.py:close_parameter"
+        },
+        "disc-uncovered-public-function-quality-gate98-91cea209534d": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:quality_gate98.py:select_suite_commands"
+        },
+        "disc-uncovered-public-function-reference-transfer-4d1c2500ab60": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:reference_transfer.py:split_pair"
+        },
+        "disc-uncovered-public-function-release-updater-498432ef6fd8": {
+          "capability_passed": false,
+          "reason": "repair planner refused: cannot derive a real test call: function has a real side effect: side effect blocked outside sandbox: local_subprocess audit refused: child process creation blocked (subprocess.Popen)",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:release_updater.py:gh_json"
+        },
+        "disc-uncovered-public-function-repair-demo21-89e6676a3a93": {
+          "capability_passed": false,
+          "reason": "repair planner refused: cannot derive a real test call: returns wall-clock paired benchmark timings; exact deterministic check is not possible",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:repair_demo21.py:paired_timing"
+        },
+        "disc-uncovered-public-function-repair-review-b697523cf2c4": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:repair_review.py:matches"
+        },
+        "disc-uncovered-public-function-self-develop96-32aec8f0c59c": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:self_develop96.py:apply_promotion"
+        },
+        "disc-uncovered-public-function-self-develop96-5cc2dd7655cb": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:self_develop96.py:resolve_local_runner"
+        },
+        "disc-uncovered-public-function-self-develop96-ae8cee466b24": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:self_develop96.py:isolation_fields"
+        },
+        "disc-uncovered-public-function-self-develop96-d4f61e8d715c": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:self_develop96.py:require_transaction_clean"
+        },
+        "disc-uncovered-public-function-self-dossier-9cdce72b8ccd": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:self_dossier.py:structure"
+        },
+        "disc-uncovered-public-function-self-evolve97-551ed8886202": {
+          "capability_passed": false,
+          "reason": "repair planner refused: requested discovery target no longer found (already fixed or changed): discovery:uncovered_public_function:self_evolve97.py:trusted_digests",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:self_evolve97.py:trusted_digests"
+        },
+        "disc-uncovered-public-function-self-evolve97-70c889337343": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:self_evolve97.py:apply_finding"
+        },
+        "disc-uncovered-public-function-self-plan-50a4aa54516b": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:self_plan.py:live_differences"
+        },
+        "disc-uncovered-public-function-self-review-02d25fe46dcb": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:self_review.py:get_row"
+        },
+        "disc-uncovered-public-function-self-review-26dde9cddce8": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:self_review.py:report_for"
+        },
+        "disc-uncovered-public-function-self-verify-2fff4b461115": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:self_verify.py:bindings"
+        },
+        "disc-uncovered-public-function-self-verify-962925893efd": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:self_verify.py:load_plan"
+        },
+        "disc-uncovered-public-function-speed-benchmark11-cc777449d99e": {
+          "capability_passed": false,
+          "reason": "repair planner refused: cannot derive a real test call: returns wall-clock benchmark medians; exact deterministic check is not possible",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:speed_benchmark11.py:inference"
+        },
+        "disc-uncovered-public-function-synthesis-965612abf60b": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:synthesis.py:typed"
+        },
+        "disc-uncovered-public-function-synthesis-f3304d4d259d": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:synthesis.py:check_inputs"
+        },
+        "disc-uncovered-public-function-synthesis65-e80a2296847d": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:synthesis65.py:checked_input"
+        },
+        "disc-uncovered-public-function-topic-ground-bb8c05484857": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:topic_ground.py:select_topic_reference"
+        },
+        "disc-uncovered-public-function-waypoints-9c7e2c6eee16": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:waypoints.py:delete_chunks"
+        },
+        "disc-uncovered-public-function-waypoints-e474b5b8d660": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:waypoints.py:query_terms"
+        },
+        "disc-uncovered-public-function-wiki-9300e50f86c8": {
+          "capability_passed": false,
+          "reason": "repair planner refused: cannot derive a real test call: binds a local HTTP server socket and serves forever; network socket use is blocked by the local sandbox",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:wiki.py:serve"
+        },
+        "disc-uncovered-public-function-workflow-65f5ab3a81ca": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:workflow.py:list_workflows"
+        },
+        "disc-uncovered-public-function-workflow-f0f73cd2b635": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:workflow.py:goal_links"
+        },
+        "disc-unused-import-exercise-demo33-7b8a583218a8": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:unused_import:exercise_demo33.py:b"
+        },
+        "disc-unused-import-native-repair93-3d8bc3374702": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:unused_import:native_repair93.py:F"
+        },
+        "disc-unused-import-self-review-dade612380de": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:unused_import:self_review.py:hashlib"
+        }
+      },
+      "errors": [],
+      "evidence": {
+        "canonical_bundle_sha256": "2c4bc21ad9a3d67c1ac7e9adc7498720bb75aa863e3f6b98c660873bccdd1004",
+        "chain_index": 105,
+        "chain_length": 106,
+        "chain_status": "valid",
+        "is_head": true,
+        "key_id": "adb74531f2d69c72652a835ba7422f010b039b45b19fe2ff2bbaffd4393a3dde",
+        "record_id": "c6df6d455a074711bc87a21667859421",
+        "signature_status": "valid",
+        "signatures_checked": 106
+      },
+      "service_log_bytes": 0,
+      "service_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stage": 1,
+      "stage_dir": "stage1"
+    },
+    {
+      "counts": {
+        "current_entries_evidence_missing_from_chain": [],
+        "entries_total": 100,
+        "queue_states": {
+          "blocked": 20,
+          "done": 80
+        },
+        "run_log_duplicate_evidence_refs": {
+          "967cb9eedc0645ae8ec1d7c5ce722c5e": [
+            59,
+            60
+          ]
+        },
+        "run_log_outcomes": {
+          "blocked": 23,
+          "done": 80
+        },
+        "run_log_rows": 103,
+        "run_log_unresolved_evidence_refs": [
+          {
+            "entry_id": "disc-uncovered-public-function-praxis100-2e40e69ca673",
+            "outcome": "blocked",
+            "reason": "deadline",
+            "record_id": "e2547cdbd59e4452b711cc1539b0e15b",
+            "row": 61,
+            "signature_status": "unavailable",
+            "target": "discovery:uncovered_public_function:praxis100.py:stable"
+          }
+        ]
+      },
+      "digests": {
+        "evidence_bundle_file_sha256": "63674c542407fa9f99ed68c617971cac0e140d3ebf7ce7d9b195fe48e4591a6b",
+        "evidence_head_file_sha256": "c1ec2d65519d81e0eb148aaeeebfe081ddef05352c06d9d248fdcef8126c9b3f",
+        "public_key_sha256": "5b55011aa2ecd7e6e31fcb6952d06e3e70979bd498d47da77ef42e9f157e6765",
+        "queue_sha256": "70d11f2140571c5175262db24ae82780f71756f99a0181dcabe5c0d93ac8d5c3",
+        "run_log_sha256": "ef54b1b505032a158c3acc804169c5d828cb841a29e80833ce52107dbb16dc0c"
+      },
+      "entries": {
+        "disc-uncovered-public-function-acorn-27ece4e92e0a": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:acorn.py:imported_functions"
+        },
+        "disc-uncovered-public-function-acorn-971f06a679ce": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:acorn.py:declaration"
+        },
+        "disc-uncovered-public-function-acorn-a3a1554bbec7": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:acorn.py:has_wildcard_import"
+        },
+        "disc-uncovered-public-function-acorn-ec9518e26521": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:acorn.py:module_aliases"
+        },
+        "disc-uncovered-public-function-acorn-fc41e46afc2f": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:acorn.py:verified_signature"
+        },
+        "disc-uncovered-public-function-approve-language88-365f653f0f72": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:approve_language88.py:validate_checkpoint"
+        },
+        "disc-uncovered-public-function-arithmetic-lessons-726de72631c8": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:arithmetic_lessons.py:examples_for"
+        },
+        "disc-uncovered-public-function-atlas-3417258b6c1c": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:atlas.py:candidate_rows"
+        },
+        "disc-uncovered-public-function-behavior-123b4fa6b13a": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:behavior.py:interpret"
+        },
+        "disc-uncovered-public-function-behavior-842b0db86492": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:behavior.py:get_in_db"
+        },
+        "disc-uncovered-public-function-calculation-construct-afeb86db206": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:calculation_construct.py:alternatives"
+        },
+        "disc-uncovered-public-function-calculation-review-5386749f489f": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:calculation_review.py:literal_range"
+        },
+        "disc-uncovered-public-function-code-gate69-2a795d3407e9": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:code_gate69.py:validate_expression"
+        },
+        "disc-uncovered-public-function-cognition-eval97-712a2da1fe09": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:cognition_eval97.py:validate"
+        },
+        "disc-uncovered-public-function-cognition-proposals97-f4a2cde4cea": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:cognition_proposals97.py:candidate_text"
+        },
+        "disc-uncovered-public-function-cognition-train97-1fb69aff03dd": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:cognition_train97.py:choice_batch"
+        },
+        "disc-uncovered-public-function-cognition-train97-737d0fd6c3bd": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:cognition_train97.py:replay_loss"
+        },
+        "disc-uncovered-public-function-collaboration-mailbox-82c6519156c": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:collaboration_mailbox.py:unique"
+        },
+        "disc-uncovered-public-function-collaboration-room-ce1b1bdd8c2f": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:collaboration_room.py:activity_rows"
+        },
+        "disc-uncovered-public-function-collaboration-room-ffe00becf8ce": {
+          "capability_passed": false,
+          "reason": "repair planner refused: cannot derive a real test call: function has a real side effect: side effect blocked outside sandbox: local_subprocess audit refused: child process creation blocked (subprocess.Popen)",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:collaboration_room.py:local_health"
+        },
+        "disc-uncovered-public-function-context-runtime89-3ab65ac07f75": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:context_runtime89.py:configured"
+        },
+        "disc-uncovered-public-function-context80-9964d34939a0": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:context80.py:context_score"
+        },
+        "disc-uncovered-public-function-context86-06a94ab8ac3b": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:context86.py:valid_key"
+        },
+        "disc-uncovered-public-function-context86-b142a0acf662": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:context86.py:operation"
+        },
+        "disc-uncovered-public-function-continue78-2d57614d64f3": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:continue78.py:full"
+        },
+        "disc-uncovered-public-function-crash-frames-1ca230a3f4dc": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:crash_frames.py:compare_runs"
+        },
+        "disc-uncovered-public-function-development-1bbcb5f8cb98": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:development.py:item_info"
+        },
+        "disc-uncovered-public-function-dialogue82-abc25c9d5a64": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:dialogue82.py:tensors"
+        },
+        "disc-uncovered-public-function-dialogue83-c98635bdc370": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:dialogue83.py:features"
+        },
+        "disc-uncovered-public-function-dialogue84-a9bf83186357": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:dialogue84.py:rows_for"
+        },
+        "disc-uncovered-public-function-dialogue85-f194aac78423": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:dialogue85.py:conditional_test"
+        },
+        "disc-uncovered-public-function-ed25519-98-2a5cf0bd423a": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:ed25519_98.py:encode_public_pem"
+        },
+        "disc-uncovered-public-function-ed25519-98-8c43c98c040a": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:ed25519_98.py:point_mul"
+        },
+        "disc-uncovered-public-function-ed25519-98-c8b1ce4b1f90": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:ed25519_98.py:recover_x"
+        },
+        "disc-uncovered-public-function-efficiency-benchmark-ef0cd3a77bfe": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:efficiency_benchmark.py:measure"
+        },
+        "disc-uncovered-public-function-exploration-chat-7a664a88cf25": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:exploration_chat.py:bounded_text"
+        },
+        "disc-uncovered-public-function-grounded-069510ab02c4": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:grounded.py:complete_reference"
+        },
+        "disc-uncovered-public-function-grounded-64c8208cefa2": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:grounded.py:populate_reference"
+        },
+        "disc-uncovered-public-function-intelligence-4de081eb7e9a": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:intelligence.py:evaluate_model"
+        },
+        "disc-uncovered-public-function-language-runtime88-b7c3ed517b78": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:language_runtime88.py:configured"
+        },
+        "disc-uncovered-public-function-local-verification66-969a3260293c": {
+          "capability_passed": false,
+          "reason": "repair planner refused: cannot derive a real test call: function has a real side effect: side effect blocked outside sandbox: local_subprocess audit refused: child process creation blocked (subprocess.Popen)",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:local_verification66.py:brain"
+        },
+        "disc-uncovered-public-function-multiplicity-eval99-e535d2e3b118": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:multiplicity_eval99.py:broad"
+        },
+        "disc-uncovered-public-function-multiplicity99-080b4f9e0bb9": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:multiplicity99.py:hash_bytes"
+        },
+        "disc-uncovered-public-function-multiplicity99-820ed4e42924": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:multiplicity99.py:dev_metrics"
+        },
+        "disc-uncovered-public-function-multiplicity99-8fd2a2b6d314": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:multiplicity99.py:split_key"
+        },
+        "disc-uncovered-public-function-multiplicity99-b8131ca8e453": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:multiplicity99.py:free_score"
+        },
+        "disc-uncovered-public-function-multiplicity99-f7c15d3d071f": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:multiplicity99.py:eval_expr"
+        },
+        "disc-uncovered-public-function-native-chat-adapter-133140fe0ae0": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:native_chat_adapter.py:prompt_for"
+        },
+        "disc-uncovered-public-function-native-conversation68-69406078425": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:native_conversation68.py:chat_rows"
+        },
+        "disc-uncovered-public-function-native-d48b06e2167b": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:native.py:db_open"
+        },
+        "disc-uncovered-public-function-native-repair92-23f21e647f07": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:native_repair92.py:features"
+        },
+        "disc-uncovered-public-function-native-repair92-92175e60b75f": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:native_repair92.py:save_proposal"
+        },
+        "disc-uncovered-public-function-native-repair92-f9a4aaa4fab3": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:native_repair92.py:load_approved"
+        },
+        "disc-uncovered-public-function-native-repair93-8bddb5a735e1": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:native_repair93.py:edit"
+        },
+        "disc-uncovered-public-function-native-repair95-2dfd537686ef": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:native_repair95.py:templates"
+        },
+        "disc-uncovered-public-function-native-repair95-48b4177bf9ff": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:native_repair95.py:observe"
+        },
+        "disc-uncovered-public-function-native-repair95-ad57c6e4eb79": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:native_repair95.py:neighbors"
+        },
+        "disc-uncovered-public-function-parallel-train75-473bc7ceb7b1": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:parallel_train75.py:make_set"
+        },
+        "disc-uncovered-public-function-praxis-eval100-4a6772fa9c7f": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:praxis_eval100.py:paired_free"
+        },
+        "disc-uncovered-public-function-praxis-select100-f9da70489fed": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:praxis_select100.py:compact"
+        },
+        "disc-uncovered-public-function-praxis100-2e40e69ca673": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:praxis100.py:stable"
+        },
+        "disc-uncovered-public-function-praxis100-71bdb9b56f0c": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:praxis100.py:guard_eval"
+        },
+        "disc-uncovered-public-function-praxis100-d5f3ddacb52d": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:praxis100.py:code_row"
+        },
+        "disc-uncovered-public-function-project-patch71-212418b82995": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:project_patch71.py:apply_patch"
+        },
+        "disc-uncovered-public-function-project-patch71-820a83ca5392": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:project_patch71.py:context_ok"
+        },
+        "disc-uncovered-public-function-project-patch71-c8d462abfbd8": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:project_patch71.py:scoped_paths"
+        },
+        "disc-uncovered-public-function-project-structure-a459c6f6fb5e": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:project_structure.py:spelling"
+        },
+        "disc-uncovered-public-function-project-triage70-4049df42b971": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:project_triage70.py:safe_value"
+        },
+        "disc-uncovered-public-function-project-triage70-a5dc6ee38e5a": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:project_triage70.py:affected"
+        },
+        "disc-uncovered-public-function-quality-gate98-1e6e651001f2": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:quality_gate98.py:write_report"
+        },
+        "disc-uncovered-public-function-quality-gate98-ba4f9f70f217": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:quality_gate98.py:format_report"
+        },
+        "disc-uncovered-public-function-reference-transfer-bfb742f20b33": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:reference_transfer.py:target_function"
+        },
+        "disc-uncovered-public-function-repair-dab8e8641ce8": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:repair.py:replace_expression"
+        },
+        "disc-uncovered-public-function-repair-review-228023a252e7": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:repair_review.py:domain_axes"
+        },
+        "disc-uncovered-public-function-self-develop96-230b83c2d34f": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:self_develop96.py:build_promotion_bundle"
+        },
+        "disc-uncovered-public-function-self-develop96-34d7d67da0a8": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:self_develop96.py:checks_digest"
+        },
+        "disc-uncovered-public-function-self-develop96-8a7098c3069a": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:self_develop96.py:take_inherited_review_key_path"
+        },
+        "disc-uncovered-public-function-self-develop96-c6a15c0cc320": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:self_develop96.py:guarded_local_run"
+        },
+        "disc-uncovered-public-function-self-develop96-f07d29ae1746": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:self_develop96.py:save_promotion_receipt"
+        },
+        "disc-uncovered-public-function-self-dossier-9d96fd96f8fc": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:self_dossier.py:archived_body"
+        },
+        "disc-uncovered-public-function-self-evolve97-63e6f938fd01": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:self_evolve97.py:observe"
+        },
+        "disc-uncovered-public-function-self-handoff-d06def743187": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:self_handoff.py:definitions"
+        },
+        "disc-uncovered-public-function-self-plan-b5ba9e7c1aaa": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:self_plan.py:capture"
+        },
+        "disc-uncovered-public-function-self-review-1538ac0c4218": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:self_review.py:schema"
+        },
+        "disc-uncovered-public-function-self-review-a6de7e2173d4": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:self_review.py:read_module"
+        },
+        "disc-uncovered-public-function-self-verify-343830a31e2e": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:self_verify.py:nodes"
+        },
+        "disc-uncovered-public-function-speed-benchmark11-1d51347af9b5": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:speed_benchmark11.py:median"
+        },
+        "disc-uncovered-public-function-speed-benchmark11-d77f7b86bb17": {
+          "capability_passed": false,
+          "reason": "repair planner refused: cannot derive a real test call: returns wall-clock benchmark medians and process RSS; exact deterministic check is not possible",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:speed_benchmark11.py:storage"
+        },
+        "disc-uncovered-public-function-synthesis-benchmark-80c798359ce4": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:synthesis_benchmark.py:tasks"
+        },
+        "disc-uncovered-public-function-synthesis65-4e177aa803cc": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:synthesis65.py:checked_output"
+        },
+        "disc-uncovered-public-function-task-memory-a56274f34404": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:task_memory.py:get_task"
+        },
+        "disc-uncovered-public-function-transfer79-e1b82720254e": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:transfer79.py:short"
+        },
+        "disc-uncovered-public-function-waypoints-af7dbcdf71a4": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:waypoints.py:ranked_search"
+        },
+        "disc-uncovered-public-function-wiki-166b5446e4fa": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:wiki.py:esc"
+        },
+        "disc-uncovered-public-function-workflow-1e4c576f7714": {
+          "capability_passed": false,
+          "reason": "repair planner refused: cannot derive a real test call: returns a context manager holding an OS file lock; exact deterministic return value is not comparable",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:workflow.py:lock"
+        },
+        "disc-uncovered-public-function-workflow-dbb69cac2a0a": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:uncovered_public_function:workflow.py:diagnose"
+        },
+        "disc-unused-import-build-report-60c3273eace5": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:unused_import:build_report.py:json"
+        },
+        "disc-unused-import-loop-review32-93d42df5f4cb": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:unused_import:loop_review32.py:Path"
+        },
+        "disc-unused-import-project-triage70-16b6f7e25ab2": {
+          "capability_passed": true,
+          "reason": "capability check passed",
+          "state": "done",
+          "target": "discovery:unused_import:project_triage70.py:re"
+        },
+        "disc-unused-import-seth-code91-6726e4af44a9": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:unused_import:seth_code91.py:collections"
+        }
+      },
+      "errors": [],
+      "evidence": {
+        "canonical_bundle_sha256": "799d60b16c340b38b2ba6828066f11b8cbae49fa3105292b67cde152b1409ffc",
+        "chain_index": 100,
+        "chain_length": 101,
+        "chain_status": "valid",
+        "is_head": true,
+        "key_id": "25a19d6a57ff1709b71564d6b295b3dcbf85fdc97df8e7b19c986147dccad26a",
+        "record_id": "ad1d58f01b71472cb1c7424c1cb3cd32",
+        "signature_status": "valid",
+        "signatures_checked": 101
+      },
+      "service_log_bytes": 0,
+      "service_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stage": 2,
+      "stage_dir": "stage2"
+    }
+  ]
+}

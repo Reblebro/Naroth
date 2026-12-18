@@ -510,3 +510,97 @@ git log --oneline -3
 ```
 
 Do not merge until the owner has reviewed the diff and chosen whether the unverified items above are acceptable.
+
+### Fresh end-to-end drain rebuild proof (2026-12-18)
+
+The 200-entry drain record was rebuilt from scratch in a disposable clone made
+from a git bundle of the branch, with fresh state directories and fresh Ed25519
+keys. No state from `/tmp/naroth-drain-final7/state` was reused. Because the
+queue service has a hard-coded 60-second compute cooldown between cycles, the
+proof was run as two deterministic 100-entry stages (stage slices preserve
+`discovery_seen`, and the union is the committed 200 entry ids exactly).
+
+Commands:
+
+```sh
+git bundle create <BUNDLE> HEAD && git clone <BUNDLE> <CLEAN_CHECKOUT>
+REBUILD_STAGE_INDEX=1 REBUILD_STAGE_COUNT=2 \
+  <CLEAN_CHECKOUT>/drain-record/rebuild_drain.sh <REBUILD_ROOT>/stage1 <TORCH_PYTHON>
+REBUILD_STAGE_INDEX=2 REBUILD_STAGE_COUNT=2 \
+  <CLEAN_CHECKOUT>/drain-record/rebuild_drain.sh <REBUILD_ROOT>/stage2 <TORCH_PYTHON>
+<TORCH_PYTHON> -B drain-record/verify_rebuild.py \
+  --root <REBUILD_ROOT> --stages 2 --write-summary drain-record/rebuild-results.json
+```
+
+Rebuild script fixes (commit `6dffce532a0b538a64aa807651f2499fdda8e943`):
+`rebuild_drain.sh` no longer calls `selfdev_queue100.py init` (which seeded six
+entries and capped discovery at 194 findings, giving a different 200-entry
+queue); it now discovers on an empty queue and gets the exact committed 200
+ids. It requires a Python that imports `torch` (preferring
+`naroth-test-venv/bin/python`) instead of silently failing on system Python. It
+adds deterministic stage slicing via `rebuild_support.py` and
+`REBUILD_STAGE_INDEX`/`REBUILD_STAGE_COUNT`, with unit tests in
+`test_drain_record.py` included in the quality gate.
+
+Stage results (full results, entry lists and sanitized service logs in
+`drain-record/rebuild-results.json` and `rebuild-stage-logs.json`):
+
+- Stage 1: 100 assigned entries; queue done=77 blocked=23; 107 run-log rows
+  (done=77, blocked=30); evidence chain length=106; 106/106 signatures valid.
+- Stage 2: 100 assigned entries; queue done=80 blocked=20; 103 run-log rows
+  (done=80, blocked=23); evidence chain length=101; 101/101 signatures valid.
+- Total: 200 entries covered exactly once; queue done=157 blocked=43; 210
+  run-log rows; 207 signed evidence records, all full chains valid with fresh
+  stage public keys (head chain_index 105 and 100). Every current queue entry
+  has a valid signed evidence reference in its stage chain.
+- Per-entry comparison with the committed manifest: 199/200 states match; 7
+  blocked/current reason strings differ (6 are current repair-planner wording;
+  1 is the state difference below).
+
+Retries recorded during the rebuild: the cloud runner restarted once after 25
+rows per stage; the committed service command was restarted and
+`recover_stale_active` reopened the interrupted active entries. The two affected
+context80 targets hit the 300-second discovery backoff and were reopened with
+`selfdev_queue100.py reopen` after the backoff expired. Four heavier entries
+(`praxis100.py:guard_row`, `praxis100.py:construct_row`,
+`praxis_select100.py:compact`, `praxis100.py:stable`) hit the 70-second session
+deadline under two-service concurrency and then completed when retried one
+service at a time. Two uncovered validate targets (`develop.py:validate`,
+`multiplicity_eval99.py:validate`) exposed by the module-scoped coverage fix
+were given real rebuild-safe fixtures in
+`cb9ead5db508f83ab3ce301eb7951d65720af7c6` with a planner unit test, and both
+completed on retry.
+
+Digest comparison with the committed record:
+
+| Digest | Committed | Stage 1 | Stage 2 |
+| --- | --- | --- | --- |
+| Queue | `3080d51b...553d2b` | `eb673d20...54a0950` | `70d11f21...8d5c3` |
+| Run log | `e446b253...c0227eb` | `8f098111...8c3a44` | `ef54b1b5...6dc0c` |
+| Evidence head file | `1ab11843...b69599` | `819be21c...ae2dd1` | `c1ec2d65...c9b3f` |
+| Evidence bundle file | `3b468409...cd3c18` | `111d119d...f960ebb` | `63674c54...4591a6b` |
+
+None of the stage digests can equal the committed single-state digests: each
+stage has a fresh Ed25519 key/key id, fresh session/record ids and timestamps,
+and a different chain index/prefix; the committed run log has 270 historical
+rows (272-record chain) while the fresh rebuild has 210 rows (207 signed records
+including retries). Within each stage every digest was recomputed and matches
+the stage files and signed canonical bundle hash (`2c4bc21a...` stage 1,
+`799d60b1...` stage 2).
+
+One committed-record difference was found: `disc-uncovered-public-function-self-evolve97-63e6f938fd01`
+(`discovery:uncovered_public_function:self_evolve97.py:observe`) is `done` in
+the committed manifest but `blocked` in the fresh rebuild (`source path is
+outside repair scope`). The committed drain ran before commit `17294cd7` made
+uncovered-function coverage checks module-scoped; the old check matched a
+same-named `observe()` reference in another module. The current check correctly
+requires a module-scoped test reference; `self_evolve97.py` is protected and the
+planner refuses to edit protected source. A regression test in
+`test_selfdev_discovery101.DiscoveryAuditRegressionTests` now covers same-named
+functions in different modules. The committed manifest and signed head were not
+rewritten or forged; the difference is recorded in `drain-record/` and is the
+one remaining state mismatch in the rebuild verification (`VERIFY_REBUILD FAIL`
+exit 1 due only to that documented difference; all chain, partition, digest and
+current-evidence checks pass). Re-running the proof with two services also
+showed deadline sensitivity on heavy candidates; the proof records these
+retries rather than hiding them.

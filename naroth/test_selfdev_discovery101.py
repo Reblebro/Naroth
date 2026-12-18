@@ -231,6 +231,17 @@ class DiscoveryAuditRegressionTests(unittest.TestCase):
         result=finder.check_finding(repo,{"signal":"uncovered_public_function","path":"mod.py","symbol":"target"})
         self.assertTrue(result["passed"],result)
 
+    def test_uncovered_coverage_is_module_scoped_not_bare_symbol_name(self):
+        repo=self.root/"same-name";repo.mkdir()
+        (repo/"alpha.py").write_text("def target():\n    return 1\n",encoding="utf-8")
+        (repo/"beta.py").write_text("def target():\n    return 2\n",encoding="utf-8")
+        (repo/"test_alpha.py").write_text("import unittest\nimport alpha\nclass T(unittest.TestCase):\n    def test_target(self):\n        self.assertEqual(alpha.target(),1)\n",encoding="utf-8")
+        alpha=finder.check_finding(repo,{"signal":"uncovered_public_function","path":"alpha.py","symbol":"target"})
+        self.assertTrue(alpha["passed"],alpha)
+        beta=finder.check_finding(repo,{"signal":"uncovered_public_function","path":"beta.py","symbol":"target"})
+        self.assertFalse(beta["passed"],beta)
+        self.assertIn("reference",beta["output"])
+
     def test_finder_path_traversal_is_rejected_without_reading_outside_file(self):
         repo=self.root/"traverse-repo";repo.mkdir()
         outside=self.root/"outside";outside.mkdir()
