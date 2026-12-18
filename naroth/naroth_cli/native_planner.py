@@ -1324,6 +1324,42 @@ def _conditional_body(target: dict):
     return params, stmt, stmt.test, stmt.body[0].value, stmt.orelse[0].value
 
 
+def _elif_chain_body(target: dict):
+    """Return (params, branches) for an if/elif/.../else return chain."""
+    node = target["node"]
+    params = _simple_params(node)
+    if params is None:
+        return None
+    body = list(node.body)
+    if (body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant)
+            and type(body[0].value.value) is str):
+        body = body[1:]
+    if len(body) != 1 or not isinstance(body[0], ast.If):
+        return None
+    branches = []
+    current = body[0]
+    conditions = 0
+    while True:
+        if (len(current.body) != 1 or not isinstance(current.body[0], ast.Return) or
+                current.body[0].value is None):
+            return None
+        branches.append((current.test, current.body[0].value))
+        conditions += 1
+        if conditions > 4 or not current.orelse:
+            return None
+        if len(current.orelse) == 1 and isinstance(current.orelse[0], ast.If):
+            current = current.orelse[0]
+            continue
+        if (len(current.orelse) == 1 and isinstance(current.orelse[0], ast.Return) and
+                current.orelse[0].value is not None):
+            branches.append((None, current.orelse[0].value))
+            break
+        return None
+    if conditions < 2:
+        return None
+    return params, branches
+
+
 def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, constants: bool = False):
     """Yield one-node expression mutations for a bounded function-body expression."""
     original_key = ast.dump(current, include_attributes=False)
@@ -1494,6 +1530,101 @@ def _conditional_candidates(params: list[str], shape: tuple, examples: dict, *, 
 
 
 
+def _elif_chain_candidates(params: list[str], branches: list, examples: dict, *, constants=None):
+    """Yield one-node mutations for an elif chain with all-branch example proof."""
+    normal_cases = [(args, expected) for args, expected, _source in examples.values()]
+    if len(normal_cases) < 2:
+        return
+    branch_count = len(branches)
+
+    def branch_paths(candidate_branches):
+        paths = set()
+        for args, _expected in normal_cases:
+            if len(args) != len(params):
+                return None
+            env = dict(constants or {})
+            env.update(zip(params, args))
+            path = branch_count - 1
+            for index, (test_node, _expr) in enumerate(candidate_branches[:-1]):
+                try:
+                    if bool(code_gate69.evaluate(test_node, env, [code_gate69.MAX_FUEL])):
+                        path = index
+                        break
+                except (ValueError, TypeError, KeyError, ArithmeticError, IndexError,
+                        RecursionError, AttributeError):
+                    return None
+            paths.add(path)
+        return paths
+
+    def mutation_priority(before, after):
+        def visit(left, right):
+            if type(left) is not type(right):
+                return 5
+            if isinstance(left, ast.BoolOp) and type(left.op) is not type(right.op):
+                return 0
+            if isinstance(left, ast.BinOp) and type(left.op) is not type(right.op):
+                return 1
+            if isinstance(left, ast.Compare):
+                if [type(op) for op in left.ops] != [type(op) for op in right.ops]:
+                    return 2
+            if isinstance(left, ast.UnaryOp) and type(left.op) is not type(right.op):
+                return 3
+            if isinstance(left, ast.Name) and left.id != right.id:
+                return 4
+            if isinstance(left, ast.Constant) and left.value != right.value:
+                return 5
+            for field in left._fields:
+                first = getattr(left, field, None)
+                second = getattr(right, field, None)
+                if isinstance(first, list) and isinstance(second, list):
+                    for left_item, right_item in zip(first, second):
+                        if isinstance(left_item, ast.AST) and isinstance(right_item, ast.AST):
+                            found = visit(left_item, right_item)
+                            if found is not None:
+                                return found
+                elif isinstance(first, ast.AST) and isinstance(second, ast.AST):
+                    found = visit(first, second)
+                    if found is not None:
+                        return found
+            return None
+
+        found = visit(before, after)
+        return 5 if found is None else found
+
+    seen = set()
+    ranked = []
+    order = 0
+    for index, (test_node, return_expr) in enumerate(branches):
+        entries = []
+        if test_node is not None:
+            entries.append((test_node, "elif-chain-condition", (index, None)))
+        entries.append((return_expr, "elif-chain-return", (None, index)))
+        for expr, kind, target in entries:
+            for constants_flag in (False, True):
+                for candidate in _minimal_body_expression_candidates(
+                        expr, params, constants=constants_flag):
+                    key = (expr.lineno, expr.col_offset, expr.end_lineno, expr.end_col_offset,
+                           target, ast.dump(candidate, include_attributes=False))
+                    if key in seen:
+                        continue
+                    candidate_branches = []
+                    for branch_index, (branch_test, branch_return) in enumerate(branches):
+                        if target[0] == branch_index and target[1] is None:
+                            branch_test = candidate
+                        if target[0] is None and target[1] == branch_index:
+                            branch_return = candidate
+                        candidate_branches.append((branch_test, branch_return))
+                    if branch_paths(candidate_branches) != set(range(branch_count)):
+                        continue
+                    seen.add(key)
+                    ranked.append((mutation_priority(expr, candidate), order,
+                                   expr, candidate, kind))
+                    order += 1
+    ranked.sort(key=lambda item: (item[0], item[1]))
+    for _priority, _order, expr, candidate, kind in ranked:
+        yield expr, candidate, kind
+
+
 def _plain_ascii_text(value) -> bool:
     return isinstance(value, str) and value.isascii() and value.isprintable()
 
@@ -1569,6 +1700,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         return None, info
     shape = _straight_line_body(target)
     conditional = _conditional_body(target) if shape is None else None
+    elif_chain = _elif_chain_body(target) if shape is None and conditional is None else None
     if shape is not None:
         case_count = len(normal_cases) + len(wrapped_cases) + len(raise_cases) + len(substring_cases)
         if case_count < 2:
@@ -1583,6 +1715,13 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
             return None, info
         candidate_iter = _conditional_candidates(
             params, conditional, examples, constants=constants)
+        fallback_statement_candidates = False
+    elif elif_chain is not None:
+        if len(normal_cases) < 2:
+            info["reason"] = "need at least two gathered examples to distinguish a bounded elif-chain candidate"
+            return None, info
+        candidate_iter = _elif_chain_candidates(
+            params, elif_chain[1], examples, constants=constants)
         fallback_statement_candidates = False
     else:
         candidate_iter = _statement_candidates(

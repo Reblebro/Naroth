@@ -6,10 +6,10 @@ Run from naroth-cli/:
     cd naroth-cli
     PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py
 
-The gate runs the full CLI test file, self-test, the frozen 55-case audit, the
-36-prompt real-code probe, the 30-prompt generalization probe, the 3-prompt
-bounded binding-body probe, the 3-prompt bounded conditional-body probe, and a
-plain/ANSI output check. Probes run only in disposable copies under a temporary folder,
+The gate runs the full CLI test file, self-test, the frozen 55-case audit, the 36-prompt real-code probe, the 30-prompt generalization probe, the 3-prompt
+bounded binding-body probe, the 3-prompt bounded conditional-body probe, the
+3-prompt bounded elif-chain body probe, and a plain/ANSI output check. Probes run
+only in disposable copies under a temporary folder,
 and the gate checks that the real checkout has the same HEAD, status, and diff
 afterwards. It prints one PASS/FAIL line per check, the exact commit hash, the
 test count, probe fixed/abstain/fail counts, and an overall exit code.
@@ -202,6 +202,30 @@ CONDITIONAL_PROBE_DATA_B64 = (
 )
 
 
+ELIF_CHAIN_PROBE_DATA_B64 = (
+    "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"
+)
+
+
 def _probe_data() -> dict:
     raw = zlib.decompress(base64.b64decode(PROBE_DATA_B64))
     return json.loads(raw.decode("utf-8"))
@@ -214,6 +238,11 @@ def _body_probe_data() -> dict:
 
 def _conditional_probe_data() -> dict:
     raw = zlib.decompress(base64.b64decode(CONDITIONAL_PROBE_DATA_B64))
+    return json.loads(raw.decode("utf-8"))
+
+
+def _elif_chain_probe_data() -> dict:
+    raw = zlib.decompress(base64.b64decode(ELIF_CHAIN_PROBE_DATA_B64))
     return json.loads(raw.decode("utf-8"))
 
 
@@ -586,6 +615,10 @@ def main() -> int:
         record(
             "conditional-body-probe-3",
             lambda: _check_probe("conditional", _conditional_probe_data(), tmp, env),
+        )
+        record(
+            "elif-chain-probe-3",
+            lambda: _check_probe("elif-chain", _elif_chain_probe_data(), tmp, env),
         )
         record("plain-ansi", lambda: _check_plain_ansi(tmp, env))
         record("real-repo-unchanged", lambda: _check_unchanged(before))

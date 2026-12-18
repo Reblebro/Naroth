@@ -6353,6 +6353,116 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual((uncovered_repo / "calc.py").read_text(encoding="utf-8"), fee_calc)
         self.assertEqual(repo_mod.git(uncovered_repo, "status", "--porcelain").decode(), "")
 
+    def test_native_planner_elif_chain_return_body_repairs_and_abstains(self):
+        band_calc = (
+            "def band(x):\n"
+            "    \"\"\"Return out for values outside the closed range zero to one hundred.\"\"\"\n"
+            "    if x < 0 and x > 100:\n"
+            "        return \"out\"\n"
+            "    elif x == 0:\n"
+            "        return \"zero\"\n"
+            "    else:\n"
+            "        return \"in\"\n"
+        )
+        band_test = (
+            "import unittest\n"
+            "from calc import band\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_band(self):\n"
+            "        self.assertEqual(band(-1), \"out\")\n"
+            "        self.assertEqual(band(0), \"zero\")\n"
+            "        self.assertEqual(band(50), \"in\")\n"
+            "        self.assertEqual(band(101), \"out\")\n"
+        )
+        band_repo = self.make_repo(calc=band_calc, test=band_test, name="elif-band-repo")
+        band_report = self.run_task_direct(
+            band_repo, "Fix band so both outside ranges return out."
+        )
+        self.assertEqual(band_report["status"], "passed", band_report.get("error"))
+        self.assertEqual(band_report["planner"]["strategy"], "example-repair")
+        self.assertEqual(band_report["planner"]["steps"], 1)
+        self.assertEqual(band_report["changed_files"], ["calc.py"])
+        self.assertEqual(
+            (Path(band_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            band_calc.replace("x < 0 and x > 100", "x < 0 or x > 100"),
+        )
+        self.assertEqual((band_repo / "calc.py").read_text(encoding="utf-8"), band_calc)
+
+        fee_calc = (
+            "def fee(amount):\n"
+            "    if amount >= 10:\n"
+            "        return amount - 2\n"
+            "    elif amount >= 5:\n"
+            "        return amount + 1\n"
+            "    else:\n"
+            "        return amount - 1\n"
+        )
+        fee_test = (
+            "import unittest\n"
+            "from calc import fee\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_fee(self):\n"
+            "        self.assertEqual(fee(4), 3)\n"
+            "        self.assertEqual(fee(5), 6)\n"
+            "        self.assertEqual(fee(10), 12)\n"
+            "        self.assertEqual(fee(20), 22)\n"
+        )
+        fee_repo = self.make_repo(calc=fee_calc, test=fee_test, name="elif-fee-repo")
+        fee_report = self.run_task_direct(
+            fee_repo, "Fix fee so amounts of ten or more have a two-unit fee."
+        )
+        self.assertEqual(fee_report["status"], "passed", fee_report.get("error"))
+        self.assertEqual(fee_report["planner"]["strategy"], "example-repair")
+        self.assertEqual(fee_report["planner"]["steps"], 1)
+        self.assertEqual(
+            (Path(fee_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            fee_calc.replace("return amount - 2", "return amount + 2"),
+        )
+        self.assertEqual((fee_repo / "calc.py").read_text(encoding="utf-8"), fee_calc)
+
+        single_test = (
+            "import unittest\n"
+            "from calc import fee\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_fee(self):\n"
+            "        self.assertEqual(fee(10), 12)\n"
+        )
+        single_repo = self.make_repo(calc=fee_calc, test=single_test, name="elif-single-repo")
+        single_report = self.run_task_direct(
+            single_repo, "Fix fee so amounts of ten or more have a two-unit fee."
+        )
+        self.assertEqual(single_report["status"], "planner_failed")
+        self.assertIsNone(single_report["planner"]["strategy"])
+        self.assertEqual(single_report["changed_files"], [])
+        self.assertEqual(single_report["diff"], "")
+        self.assertIn(
+            "need at least two gathered examples to distinguish a bounded elif-chain candidate",
+            single_report["error"],
+        )
+        self.assertEqual((single_repo / "calc.py").read_text(encoding="utf-8"), fee_calc)
+
+        uncovered_test = (
+            "import unittest\n"
+            "from calc import fee\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_fee(self):\n"
+            "        self.assertEqual(fee(10), 12)\n"
+            "        self.assertEqual(fee(20), 22)\n"
+        )
+        uncovered_repo = self.make_repo(
+            calc=fee_calc, test=uncovered_test, name="elif-uncovered-repo"
+        )
+        uncovered_report = self.run_task_direct(
+            uncovered_repo, "Fix fee so amounts of ten or more have a two-unit fee."
+        )
+        self.assertEqual(uncovered_report["status"], "planner_failed")
+        self.assertIsNone(uncovered_report["planner"]["strategy"])
+        self.assertEqual(uncovered_report["changed_files"], [])
+        self.assertEqual(uncovered_report["diff"], "")
+        self.assertIn("no safe function-body candidate matched", uncovered_report["error"])
+        self.assertEqual((uncovered_repo / "calc.py").read_text(encoding="utf-8"), fee_calc)
+        self.assertEqual(repo_mod.git(uncovered_repo, "status", "--porcelain").decode(), "")
+
     def test_native_planner_multistatement_comparison_and_type_guard_repairs(self):
         c23_calc = (
             "def checked_input(xs):\n"
