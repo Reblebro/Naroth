@@ -27,6 +27,7 @@ import dialogue84
 import first_session
 import grounded
 import multiplicity99
+import native
 import native_reason81
 import native_repair94
 import project_patch71
@@ -40,6 +41,8 @@ import selfdev_policy97
 import selfdev_supervisor97
 import seth_code91
 import synthesis65
+import topics
+import torch
 from test_arithmetic_lessons23 import SOURCE, REF, SEED, LEARN, FINAL
 from test_backlog_round7 import DOCKER_SCRIPT, make_repo, tool_env, write_tool
 from pair_demo30 import source as calc_source, suite as calc_suite
@@ -127,8 +130,8 @@ class CollaborationTests(unittest.TestCase):
         }
         raw = (json.dumps(data) + '\n').encode()
         document = collaboration_dashboard.page(data, raw).decode()
-        self.assertIn('Changed frame signatures', document)
-        self.assertIn('Changed contiguous frame runs', document)
+        self.assertIn('<b>1</b><span>Changed frame signatures</span>', document)
+        self.assertIn('<b>2</b><span>Changed contiguous frame runs</span>', document)
         self.assertIn('Parsed source files', document)
         self.assertIn('4/5', document)
         self.assertIn('Syntactic call sites', document)
@@ -396,7 +399,7 @@ class SuiteRunnerTests(unittest.TestCase):
 
     def test_main_success_inserts_root_and_prints_summary(self):
         suite = object()
-        result = types.SimpleNamespace(testsRun=3, failures=[], errors=[], skipped=[],
+        result = types.SimpleNamespace(testsRun=5, failures=[], errors=[], skipped=[object(), object()],
                                        wasSuccessful=lambda: True)
         runner = MagicMock()
         runner.run.return_value = result
@@ -412,7 +415,7 @@ class SuiteRunnerTests(unittest.TestCase):
             self.assertEqual(sys.path[0], root_text)
         discover.assert_called_once_with(root_text, pattern='test_*.py', top_level_dir=root_text)
         runner.run.assert_called_once_with(suite)
-        self.assertIn('Summary: total=3 passed=3 failed=0 errors=0 skipped=0', out.getvalue())
+        self.assertIn('Summary: total=5 passed=3 failed=0 errors=0 skipped=2', out.getvalue())
 
 
 class SethCodeSandboxTests(unittest.TestCase):
@@ -594,18 +597,40 @@ raise SystemExit(0)
 
 class SessionEdgeTests(unittest.TestCase):
     def test_first_session_collect_captures_comprehension_error(self):
+        good_brief = {'value_inputs': ['subtotal', 'discount', 'shipping'], 'control_inputs': ['member']}
         with patch.object(first_session.practice, 'TASKS', ()), \
                 patch.object(first_session, 'model_check', return_value={'forward_ok': True}), \
                 patch.object(first_session.flow_brief, 'brief', side_effect=RuntimeError('broken')):
             report = first_session.collect()
         self.assertEqual(report['comprehension'], {'passed': False, 'error': 'RuntimeError'})
+        self.assertEqual(report['checks'], {'models_passed': 3, 'models_total': 3,
+                                            'repairs_passed': 0, 'repairs_total': 0,
+                                            'comprehension_passed': False})
         self.assertEqual(report['status'], 'needs_review')
+        with patch.object(first_session.practice, 'TASKS', ()), \
+                patch.object(first_session, 'model_check', return_value={'forward_ok': True}), \
+                patch.object(first_session.flow_brief, 'brief', return_value=good_brief):
+            passed = first_session.collect()
+        self.assertEqual(passed['status'], 'pass')
+        self.assertEqual(passed['checks'], {'models_passed': 3, 'models_total': 3,
+                                            'repairs_passed': 0, 'repairs_total': 0,
+                                            'comprehension_passed': True})
+        self.assertEqual(passed['comprehension'], {'passed': True, 'brief': good_brief})
+        with patch.object(first_session.practice, 'TASKS', ()), \
+                patch.object(first_session, 'model_check', return_value={'forward_ok': False}), \
+                patch.object(first_session.flow_brief, 'brief', return_value=good_brief):
+            failed = first_session.collect()
+        self.assertEqual(failed['status'], 'needs_review')
+        self.assertEqual(failed['checks'], {'models_passed': 0, 'models_total': 3,
+                                            'repairs_passed': 0, 'repairs_total': 0,
+                                            'comprehension_passed': True})
 
     def test_first_session_script_entrypoint_exits_with_report(self):
         old_argv = sys.argv
         old_cwd = os.getcwd()
         with tempfile.TemporaryDirectory() as tmp:
-            os.chdir(tmp)
+            base = Path(tmp)
+            os.chdir(base)
             sys.argv = ['first_session.py']
             out = io.StringIO()
             try:
@@ -617,9 +642,46 @@ class SessionEdgeTests(unittest.TestCase):
             finally:
                 sys.argv = old_argv
                 os.chdir(old_cwd)
-        report = json.loads(out.getvalue())
-        self.assertEqual(report['format'], 'seth-first-session-v1')
-        self.assertEqual(raised.exception.code, 0 if report['status'] == 'pass' else 1)
+            failed = json.loads(out.getvalue())
+            self.assertEqual(failed['status'], 'needs_review')
+            self.assertEqual(failed['checks'], {'models_passed': 0, 'models_total': 3,
+                                                'repairs_passed': 0, 'repairs_total': 0,
+                                                'comprehension_passed': True})
+            self.assertEqual(raised.exception.code, 1)
+            state = base / 'state'
+            (state / 'development-v49').mkdir(parents=True)
+            (state / 'composition-v49').mkdir()
+            (state / 'development-v49' / 'best.pt').write_bytes(b'general')
+            (state / 'composition-v49' / 'best.pt').write_bytes(b'composition')
+            class DummyModel:
+                def eval(self): return self
+                def parameters(self): return [torch.zeros(1)]
+                def __call__(self, values): return torch.zeros((1, 2, native.VOCAB))
+            old_argv = sys.argv
+            old_cwd = os.getcwd()
+            os.chdir(base)
+            sys.argv = ['first_session.py']
+            out = io.StringIO()
+            good_brief = {'value_inputs': ['subtotal', 'discount', 'shipping'], 'control_inputs': ['member']}
+            try:
+                with patch.object(first_session.practice, 'TASKS', ()), \
+                        patch.object(native, 'HOME', state), \
+                        patch.object(native, 'load', return_value=(DummyModel(), {'step': 7})), \
+                        patch.object(first_session.flow_brief, 'brief', return_value=good_brief), \
+                        contextlib.redirect_stdout(out):
+                    with self.assertRaises(SystemExit) as raised:
+                        runpy.run_path(str(ROOT / 'first_session.py'), run_name='__main__')
+            finally:
+                sys.argv = old_argv
+                os.chdir(old_cwd)
+            passed = json.loads(out.getvalue())
+        self.assertEqual(passed['status'], 'pass')
+        self.assertEqual(passed['checks'], {'models_passed': 3, 'models_total': 3,
+                                            'repairs_passed': 0, 'repairs_total': 0,
+                                            'comprehension_passed': True})
+        self.assertEqual(raised.exception.code, 0)
+        self.assertEqual({name: row['forward_ok'] for name, row in passed['models'].items()},
+                         {'general': True, 'composition': True, 'reading': True})
 
     def test_run_full_suite_script_entrypoint_exits_two_when_packages_missing(self):
         old_argv = sys.argv
@@ -646,6 +708,61 @@ class SessionEdgeTests(unittest.TestCase):
         self.assertTrue(report['comprehension'])
         self.assertTrue(all(row['error'] == 'RuntimeError' for row in report['comprehension']))
         self.assertEqual(report['status'], 'needs_review')
+
+    def test_candidates_external_model_branch_uses_fake_subprocess_worker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            repo = base / 'repo'
+            (repo / 'naroth').mkdir(parents=True)
+            files = {'naroth/native.py': '# layout marker\n'}
+            files.update({'naroth/' + name: (ROOT / name).read_text()
+                          for name in selfdev_policy97.VIEW})
+            root = make_repo(repo, files)
+            probe = selfdev_policy97.BY_ID['meminfo-unit-integrity']
+            folder = base / 'run'
+            folder.mkdir()
+            patch_bytes = b'diff --git a/hardware.py b/hardware.py\n'
+            real_run = subprocess.run
+            seen = []
+            def fake_worker(returncode=0, patch=None, error=None):
+                def run(cmd, **kwargs):
+                    if len(cmd) < 3 or cmd[2] != 'worker':
+                        return real_run(cmd, **kwargs)
+                    seen.append((cmd, kwargs))
+                    if error is not None:
+                        raise error
+                    if patch is not None:
+                        (folder / 'model.patch').write_bytes(patch)
+                    return subprocess.CompletedProcess(cmd, returncode)
+                return run
+            with patch.object(self_evolve97.subprocess, 'run', side_effect=fake_worker(0, patch_bytes)):
+                rows = list(self_evolve97.candidates(
+                    root, probe, VALID_IMAGE, folder, 'ollama', 'qwen3.5:4b', 45, 2))
+            self.assertEqual(rows, [('external-model', patch_bytes)])
+            self.assertEqual(len(seen), 1)
+            cmd, kwargs = seen[0]
+            self.assertEqual(cmd, [sys.executable, str(Path(self_evolve97.__file__).resolve()),
+                                   'worker', '--repo', cmd[4], '--state', str(folder),
+                                   '--target', probe.id, '--image', VALID_IMAGE,
+                                   '--model', 'qwen3.5:4b', '--rounds', '2'])
+            self.assertEqual(kwargs, {'stdin': subprocess.DEVNULL, 'stdout': subprocess.DEVNULL,
+                                      'stderr': subprocess.DEVNULL, 'timeout': 45})
+            (folder / 'model.patch').unlink()
+            with patch.object(self_evolve97.subprocess, 'run', side_effect=fake_worker(0, None)):
+                self.assertEqual(list(self_evolve97.candidates(
+                    root, probe, VALID_IMAGE, folder, 'ollama', 'qwen3.5:4b', 45, 2)), [])
+            with patch.object(self_evolve97.subprocess, 'run', side_effect=fake_worker(1, patch_bytes)):
+                self.assertEqual(list(self_evolve97.candidates(
+                    root, probe, VALID_IMAGE, folder, 'ollama', 'qwen3.5:4b', 45, 2)), [])
+            (folder / 'model.patch').unlink(missing_ok=True)
+            with patch.object(self_evolve97.subprocess, 'run', side_effect=fake_worker(0, b'')):
+                self.assertEqual(list(self_evolve97.candidates(
+                    root, probe, VALID_IMAGE, folder, 'ollama', 'qwen3.5:4b', 45, 2)), [])
+            (folder / 'model.patch').unlink(missing_ok=True)
+            with patch.object(self_evolve97.subprocess, 'run',
+                              side_effect=fake_worker(error=OSError('worker missing'))):
+                self.assertEqual(list(self_evolve97.candidates(
+                    root, probe, VALID_IMAGE, folder, 'ollama', 'qwen3.5:4b', 45, 2)), [])
 
 
 class Context80EdgeTests(unittest.TestCase):
@@ -707,8 +824,36 @@ class LocalVerificationEntryTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, 0)
         self.assertEqual(written['format'], 'seth-verification-v1')
         self.assertEqual(written['brain']['status'], 'pass')
+        self.assertEqual(written['brain']['tests_run'], 30)
         self.assertEqual(written['website_home']['status'], 'pass')
         self.assertEqual(written['website_chat']['status'], 'pass')
+        import local_verification66
+        class FixtureResponse:
+            def __init__(self, status, body):
+                self.status = status
+                self.body = body
+            def read(self, limit):
+                return self.body[:limit]
+        class FixtureConnection:
+            def __init__(self, status, body):
+                self.status = status
+                self.body = body
+            def request(self, *args, **kwargs): pass
+            def getresponse(self): return FixtureResponse(self.status, self.body)
+            def close(self): pass
+        def check_page(status, body, marker=b'<html'):
+            with patch.object(local_verification66.http.client, 'HTTPConnection',
+                              lambda *args, **kwargs: FixtureConnection(status, body)):
+                result = local_verification66.page('/', marker)
+            elapsed = result.pop('elapsed_ms')
+            self.assertIsInstance(elapsed, int)
+            self.assertGreaterEqual(elapsed, 0)
+            return result
+        self.assertEqual(check_page(200, b'<html>'), {'status': 'pass', 'http_status': 200})
+        self.assertEqual(check_page(200, b'no marker'), {'status': 'fail', 'http_status': 200})
+        self.assertEqual(check_page(500, b'<html>'), {'status': 'fail', 'http_status': 500})
+        self.assertEqual(check_page(200, b'<html>' + b'x' * (local_verification66.LIMIT + 1)),
+                         {'status': 'fail', 'http_status': 200})
 
 
 class SelfdevScriptTests(unittest.TestCase):
@@ -717,17 +862,32 @@ class SelfdevScriptTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp) / 'base'
             base.mkdir()
+            (Path(tmp) / 'helper_history97.py').write_text("VALUE = 'sibling-import-ok'\n")
             script = Path(tmp) / 'selfdev_import97.py'
-            script.write_text('print("IMPORTED", __name__)\n')
+            script.write_text('import json, sys, helper_history97\n'
+                              'print(json.dumps({"name": __name__, "argv0": sys.argv[0], '
+                              '"path0": sys.path[0], "path1": sys.path[1], '
+                              '"value": helper_history97.VALUE}))\n')
             out = io.StringIO()
+            seen = []
+            real_run_path = runpy.run_path
+            def spy(path, run_name=None, **kwargs):
+                seen.append((path, run_name, sys.argv[0], sys.path[:2]))
+                return real_run_path(path, run_name=run_name, **kwargs)
             try:
-                with patch.object(sys, 'path', list(sys.path)), \
+                with patch.object(runpy, 'run_path', side_effect=spy), \
+                        patch.object(sys, 'path', list(sys.path)), \
                         contextlib.redirect_stdout(out):
                     sys.argv = ['selfdev_historical97.py', str(base), str(script)]
-                    runpy.run_path(str(ROOT / 'selfdev_historical97.py'), run_name='__main__')
+                    real_run_path(str(ROOT / 'selfdev_historical97.py'), run_name='__main__')
             finally:
                 sys.argv = old_argv
-            self.assertEqual(out.getvalue().strip(), 'IMPORTED __main__')
+            self.assertEqual(seen, [(str(script.resolve()), '__main__', str(script.resolve()),
+                                     [str(base.resolve()), str(script.parent.resolve())])])
+            self.assertEqual(json.loads(out.getvalue().strip()), {
+                'name': '__main__', 'argv0': str(script.resolve()),
+                'path0': str(base.resolve()), 'path1': str(script.parent.resolve()),
+                'value': 'sibling-import-ok'})
             bad = Path(tmp) / 'other.py'
             bad.write_text('print("BAD")\n')
             try:
@@ -739,46 +899,89 @@ class SelfdevScriptTests(unittest.TestCase):
                 sys.argv = old_argv
 
     def test_behavior_worker_reports_valid_and_rejects_invalid_observation(self):
-        cases = ROOT / 'cases.json'
-        self.assertFalse(cases.exists())
-        script = ROOT / 'selfdev_behavior97.py'
-        try:
-            cases.write_text(json.dumps({'requests': [['json', 'dumps', [1]]]}))
-            out = io.StringIO()
-            with patch.object(os, 'dup2'), patch.object(sys, 'path', list(sys.path)), \
-                    contextlib.redirect_stdout(out):
-                runpy.run_path(str(script), run_name='__main__')
-            line = [x for x in out.getvalue().splitlines() if x.startswith('SETH_CHECKS ')][-1]
-            receipt = json.loads(line[12:])
-            self.assertEqual(receipt['observed'], ['1'])
-            self.assertEqual(receipt['suite'], 'regression')
-            self.assertTrue(receipt['passed'])
-            cases.write_text(json.dumps({'requests': [['math', 'isqrt', [9]]]}))
-            with patch.object(os, 'dup2'), patch.object(sys, 'path', list(sys.path)):
-                with self.assertRaisesRegex(ValueError, 'invalid observation'):
-                    runpy.run_path(str(script), run_name='__main__')
-        finally:
-            cases.unlink(missing_ok=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            cases = folder / 'cases.json'
+            script = folder / 'isolated_behavior_worker.py'
+            source = (ROOT / 'selfdev_behavior97.py').read_text()
+            def execute(config):
+                cases.write_text(json.dumps(config))
+                out = io.StringIO()
+                error = None
+                namespace = {'__name__': '__main__', '__file__': str(script), '__package__': None}
+                with patch.object(os, 'dup2') as dup2, \
+                        patch.object(sys, 'path', list(sys.path)), \
+                        contextlib.redirect_stdout(out):
+                    try:
+                        exec(compile(source, str(ROOT / 'selfdev_behavior97.py'), 'exec'), namespace)
+                    except BaseException as exc:
+                        error = exc
+                    path0 = sys.path[0] if sys.path else None
+                    calls = [(c.args, c.kwargs) for c in dup2.call_args_list]
+                return out.getvalue(), error, calls, path0
+            out, error, calls, path0 = execute({'requests': [
+                ['json', 'dumps', [1]], ['json', 'loads', ['{"a":1}']]]})
+            self.assertIsNone(error)
+            line = [x for x in out.splitlines() if x.startswith('SETH_CHECKS ')][-1]
+            self.assertEqual(json.loads(line[12:]), {
+                'suite': 'regression', 'tests': 2, 'passed': True,
+                'observed': ['1', {'a': 1}]})
+            self.assertEqual(calls, [((1, 2), {})])
+            self.assertEqual(path0, '/work')
+            for config, message in [
+                ({'requests': []}, 'request count'),
+                ({'requests': [['json', 'dumps', [i]] for i in range(65)]}, 'request count'),
+                ({'requests': [['json', 'dumps', [[1] * 100]]]}, 'invalid observation'),
+                ({'requests': [['math', 'isqrt', [9]]]}, 'invalid observation'),
+            ]:
+                out, error, calls, path0 = execute(config)
+                self.assertIsInstance(error, ValueError)
+                self.assertEqual(str(error), message)
+                self.assertEqual(out, '')
+                self.assertEqual(calls, [((1, 2), {})])
+                self.assertEqual(path0, '/work')
 
     def test_harness_runs_cases_and_prints_receipt(self):
-        cases = ROOT / 'cases.json'
-        self.assertFalse(cases.exists())
-        script = ROOT / 'selfdev_harness97.py'
-        config = {'regression': False, 'rows': [['json', 'dumps', [1], '1']]}
-        out = io.StringIO()
-        err = io.StringIO()
-        try:
-            cases.write_text(json.dumps(config))
-            with patch.object(os, 'dup2'), patch.object(sys, 'path', list(sys.path)), \
-                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                with self.assertRaises(SystemExit) as raised:
-                    runpy.run_path(str(script), run_name='__main__')
-        finally:
-            cases.unlink(missing_ok=True)
-        lines = [x for x in out.getvalue().splitlines() if x.startswith('SETH_CHECKS ')]
-        receipt = json.loads(lines[-1][12:])
-        self.assertFalse(bool(raised.exception.code))
-        self.assertEqual(receipt, {'suite': 'regression', 'tests': 2, 'passed': True})
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            cases = folder / 'cases.json'
+            script = folder / 'isolated_harness_runner.py'
+            source = (ROOT / 'selfdev_harness97.py').read_text()
+            def execute(config):
+                cases.write_text(json.dumps(config))
+                out = io.StringIO()
+                err = io.StringIO()
+                raised = None
+                namespace = {'__name__': '__main__', '__file__': str(script), '__package__': None}
+                with patch.object(os, 'dup2') as dup2, \
+                        patch.object(sys, 'path', [str(ROOT)] + list(sys.path)), \
+                        contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    try:
+                        exec(compile(source, str(ROOT / 'selfdev_harness97.py'), 'exec'), namespace)
+                    except SystemExit as exc:
+                        raised = exc
+                lines = [x for x in out.getvalue().splitlines() if x.startswith('SETH_CHECKS ')]
+                receipt = json.loads(lines[-1][12:]) if lines else None
+                calls = [(c.args, c.kwargs) for c in dup2.call_args_list]
+                return receipt, raised, err.getvalue(), calls
+            receipt, raised, err, calls = execute({'regression': False, 'rows': [
+                ['json', 'dumps', [1], '1'], ['json', 'dumps', [2], '2']]})
+            self.assertEqual(raised.code, 0)
+            self.assertEqual(receipt, {'suite': 'regression', 'tests': 2, 'passed': True})
+            self.assertEqual(calls, [((1, 2), {})])
+            receipt, raised, err, calls = execute({'regression': False, 'rows': [
+                ['json', 'dumps', [1], '1'], ['json', 'dumps', [2], '999']]})
+            self.assertEqual(raised.code, 1)
+            self.assertEqual(receipt, {'suite': 'regression', 'tests': 2, 'passed': False})
+            self.assertRegex(err, r'test_first .* \.\.\. ok')
+            self.assertRegex(err, r'test_second .* \.\.\. (FAIL|ERROR)')
+            receipt, raised, err, calls = execute({'regression': True, 'rows': [
+                ['json', 'dumps', [1], '999']]})
+            self.assertEqual(raised.code, 0)
+            self.assertEqual(receipt, {'suite': 'regression', 'tests': 2, 'passed': True})
+            self.assertIn('test_logs (__main__.Regression.test_logs)', err)
+            self.assertIn('test_build (__main__.Regression.test_build)', err)
+            self.assertNotIn('Cases', err)
 
     def test_runtime_profile_main_tunes_and_records_real_profile(self):
         result = {'fingerprint': 'fixture', 'selected': {'backend': 'cpu', 'threads': 2},
@@ -792,8 +995,8 @@ class SelfdevScriptTests(unittest.TestCase):
                     patch.object(sys, 'argv', argv), contextlib.redirect_stdout(out):
                 runtime_profile.main()
             payload = json.loads(out.getvalue())
-            self.assertEqual(payload['waypoint']['topic'], 'Runtime Topic')
-            self.assertIsInstance(payload['waypoint']['checkpoint'], int)
+            self.assertEqual(payload, {**result, 'waypoint': {
+                'topic': 'Runtime Topic', 'knowledge': 1, 'checkpoint': 1}})
             self.assertTrue((temp / 'db.sqlite').is_file())
             self.assertEqual(tune.call_count, 1)
 
@@ -803,12 +1006,26 @@ class SelfdevScriptTests(unittest.TestCase):
         report = json.loads(files['self-development-v25.json'])
         self.assertEqual(report['summary']['tasks'], 13)
         self.assertEqual(report['summary']['solved'], 10)
-        self.assertTrue(report['summary']['integrity'])
+        self.assertEqual(report['summary']['old_fit_calls'], 0)
+        self.assertEqual(report['summary']['new_fit_calls'], 0)
+        self.assertEqual(report['summary']['final_checks'], 1520)
+        self.assertIs(report['summary']['integrity'], True)
         self.assertIn('tasks', json.loads(out))
+        with patch.object(topics, 'verify', return_value={'ok': False}) as verify:
+            out, files = LocalScriptEdgeTests('test_demo_entrypoints').run_script(
+                'candidate_demo25.py', str(ROOT / 'lesson_memory.py'))
+        failed = json.loads(files['self-development-v25.json'])
+        self.assertIs(failed['summary']['integrity'], False)
+        self.assertEqual(failed['summary']['tasks'], 13)
+        self.assertEqual(failed['summary']['solved'], 10)
+        verify.assert_called_once()
 
     def test_topic_benchmark_entrypoint_uses_small_real_fixture(self):
         import retrieval_curriculum
         item = retrieval_curriculum.build(1, 62397, 'check_')[0]
+        ignored = retrieval_curriculum.build(1, 62397, 'check_')[0]
+        ref, header, _ = ignored['text'].splitlines()
+        ignored = {**ignored, 'text': ref + '\n' + header + '\n    return __never_matching_expected__'}
         old_argv = sys.argv
         old_cwd = os.getcwd()
         with tempfile.TemporaryDirectory() as tmp:
@@ -816,16 +1033,17 @@ class SelfdevScriptTests(unittest.TestCase):
             sys.argv = ['topic_benchmark.py']
             out = io.StringIO()
             try:
-                with patch.object(retrieval_curriculum, 'build', return_value=[item]), \
+                with patch.object(retrieval_curriculum, 'build', return_value=[item, ignored]), \
                         contextlib.redirect_stdout(out):
                     runpy.run_path(str(ROOT / 'topic_benchmark.py'), run_name='__main__')
             finally:
                 sys.argv = old_argv
                 os.chdir(old_cwd)
             result = json.loads((Path(tmp) / 'topic-benchmark.json').read_text())
-        self.assertEqual(result['total'], 1)
+        self.assertEqual(result['total'], 2)
+        self.assertEqual([row['match'] for row in result['cases']], [True, False])
         self.assertEqual(result['correct'], 1)
-        self.assertEqual(result['references'], 1)
+        self.assertEqual(result['references'], 2)
 
 
 class LocalScriptEdgeTests(unittest.TestCase):
@@ -880,8 +1098,11 @@ class LocalScriptEdgeTests(unittest.TestCase):
             temp = Path(tmp)
             wrapper = temp / 'previous_wrapper.py'
             wrapper.write_text('import function_flow as real\n'
+                               'calls = 0\n'
                                'def analyze(src, entry):\n'
-                               '    if " if " in src or "\\n    if " in src:\n'
+                               '    global calls\n'
+                               '    calls += 1\n'
+                               '    if calls <= 24:\n'
                                '        raise ValueError("unsupported generated fixture")\n'
                                '    return real.analyze(src, entry)\n')
             run_dir = temp / 'run'
@@ -899,8 +1120,15 @@ class LocalScriptEdgeTests(unittest.TestCase):
                 os.chdir(old_cwd)
             report = json.loads((run_dir / 'flow-benchmark-v40.json').read_text())
         self.assertEqual(report['total'], 120)
-        self.assertLess(report['before_supported'], 120)
+        self.assertEqual(report['before_supported'], 96)
+        self.assertEqual(report['before_correct'], 96)
         self.assertEqual(report['after_supported'], 120)
+        self.assertEqual(report['after_correct'], 120)
+        self.assertEqual(report['legacy_total'], 120)
+        self.assertEqual(report['legacy_before'], 120)
+        self.assertEqual(report['legacy_after'], 120)
+        self.assertEqual(report['legacy_graphs_identical'], 120)
+        self.assertEqual(sum(not row['before']['supported'] for row in report['rows']), 24)
 
     def test_benchmark_and_speed_storage_entrypoints(self):
         out, files = self.run_script('benchmark.py', str(ROOT / 'seed' / 'best.pt'))
@@ -909,8 +1137,11 @@ class LocalScriptEdgeTests(unittest.TestCase):
                                      '--output', 'speed.json')
         data = json.loads(files['speed.json'])
         self.assertEqual(data['files'], 600)
-        self.assertTrue(data['integrity']['ok'])
-        self.assertGreater(data['revisions'], 0)
+        self.assertEqual(data['revisions'], 610)
+        self.assertEqual(data['chunks'], 1800)
+        self.assertEqual(data['integrity'], {'ok': True, 'bad_hashes': [],
+                                            'checkpoint_errors': [], 'current_pointer_errors': [],
+                                            'foreign_key_errors': [], 'integrity': 'ok'})
 
     def test_strength_and_refinement15_benchmark_entrypoints(self):
         out, files = self.run_script('strength_benchmark.py', str(ROOT / 'seed' / 'best.pt'),
@@ -946,28 +1177,42 @@ class LocalScriptEdgeTests(unittest.TestCase):
         self.assertEqual(result[0]['grounded'], 1)
 
     def test_verification_demo20_entrypoint_redirects_report(self):
-        original = Path.write_text
-        old_argv = sys.argv
-        old_cwd = os.getcwd()
-        with tempfile.TemporaryDirectory() as tmp:
-            temp = Path(tmp)
-            target = temp / 'self-development-v20.json'
-            def redirected(path, data, *args, **kwargs):
-                actual = target if path == ROOT / 'self-development-v20.json' else path
-                return original(actual, data, *args, **kwargs)
-            os.chdir(temp)
-            sys.argv = ['verification_demo20.py']
-            out = io.StringIO()
-            try:
-                with patch.object(Path, 'write_text', redirected), contextlib.redirect_stdout(out):
-                    runpy.run_path(str(ROOT / 'verification_demo20.py'), run_name='__main__')
-            finally:
-                sys.argv = old_argv
-                os.chdir(old_cwd)
-            report = json.loads(target.read_text())
-        self.assertTrue(report['integrity_ok'])
-        self.assertGreater(report['modules'], 0)
-        self.assertGreater(report['file_review_case_opportunities'], 0)
+        def execute(verify_result=None):
+            original = Path.write_text
+            old_argv = sys.argv
+            old_cwd = os.getcwd()
+            with tempfile.TemporaryDirectory() as tmp:
+                temp = Path(tmp)
+                target = temp / 'self-development-v20.json'
+                def redirected(path, data, *args, **kwargs):
+                    actual = target if Path(path) == ROOT / 'self-development-v20.json' else path
+                    return original(actual, data, *args, **kwargs)
+                os.chdir(temp)
+                sys.argv = ['verification_demo20.py']
+                out = io.StringIO()
+                verify = (patch.object(topics, 'verify', return_value=verify_result)
+                          if verify_result is not None else contextlib.nullcontext())
+                try:
+                    with verify, patch.object(Path, 'write_text', redirected), \
+                            contextlib.redirect_stdout(out):
+                        runpy.run_path(str(ROOT / 'verification_demo20.py'), run_name='__main__')
+                finally:
+                    sys.argv = old_argv
+                    os.chdir(old_cwd)
+                return json.loads(target.read_text())
+        report = execute()
+        self.assertIs(report['integrity_ok'], True)
+        self.assertEqual(report['modules'], 35)
+        self.assertEqual(report['file_review_case_opportunities'], 51841)
+        self.assertEqual(report['prioritized_case_opportunities'], 970)
+        self.assertEqual(report['symbols_with_matches'], 166)
+        self.assertEqual(report['file_review_case_opportunities'],
+                         sum(row['file_review_cases'] for row in report['rows']
+                             if row['reduction'] is not None))
+        report = execute({'ok': False})
+        self.assertIs(report['integrity_ok'], False)
+        self.assertEqual(report['modules'], 35)
+        self.assertEqual(report['file_review_case_opportunities'], 51841)
 
     def test_refinement_benchmark_entrypoint(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -990,6 +1235,23 @@ class LocalScriptEdgeTests(unittest.TestCase):
             result = json.loads(out.getvalue())
             self.assertEqual(result['indexed'], 2)
             self.assertIn('src/game-expedition.cpp', result['search_spaced_identifier'])
+            self.assertIs(result['integrity'], True)
+            old_argv = sys.argv
+            old_cwd = os.getcwd()
+            os.chdir(tmp)
+            sys.argv = ['refinement_benchmark.py', str(archive)]
+            out = io.StringIO()
+            try:
+                with patch.object(topics, 'verify', return_value={'ok': False}), \
+                        contextlib.redirect_stdout(out):
+                    runpy.run_path(str(ROOT / 'refinement_benchmark.py'), run_name='__main__')
+            finally:
+                sys.argv = old_argv
+                os.chdir(old_cwd)
+            failed = json.loads(out.getvalue())
+            self.assertIs(failed['integrity'], False)
+            self.assertEqual(failed['indexed'], 2)
+            self.assertIn('src/game-expedition.cpp', failed['search_spaced_identifier'])
 
 
 if __name__ == '__main__':
