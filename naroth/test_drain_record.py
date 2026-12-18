@@ -109,6 +109,27 @@ class RebuildSupportTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return destination
 
+    def test_rebuild_script_resolves_bare_python3_from_fresh_clone(self):
+        _clone = self._fresh_clone()
+        _bin_dir = self.root / "fake-bin"
+        _bin_dir.mkdir()
+        _fake = _bin_dir / "python3"
+        _fake.write_text("#!/bin/sh\necho \"FAKE_PYTHON_CALLED $0\" >&2\nexit 42\n", encoding="utf-8")
+        os.chmod(_fake, 0o755)
+        _env = dict(os.environ)
+        _env["PATH"] = str(_bin_dir) + os.pathsep + _env.get("PATH", "")
+        _script = str(_clone / "drain-record" / "rebuild_drain.sh")
+        for _args in (["bash", _script, str(self.root / "out-default")],
+                      ["bash", _script, str(self.root / "out-arg"), "python3"]):
+            _res = subprocess.run(
+                _args, cwd=str(_clone), env=_env, capture_output=True, text=True, timeout=30
+            )
+            self.assertEqual(_res.returncode, 2, _res.stdout + _res.stderr)
+            _combined = _res.stdout + _res.stderr
+            self.assertIn("cannot import torch", _combined)
+            self.assertIn(str(_fake), _combined)
+            self.assertNotIn(str(_clone / "python3"), _combined)
+
     def test_committed_queue_matches_fresh_discovery(self):
         clone = self._fresh_clone()
         fresh_state = self.root / "fresh-state"

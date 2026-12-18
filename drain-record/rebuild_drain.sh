@@ -2,27 +2,46 @@
 # Rebuild the 200-entry drain proof from a clean checkout of this branch.
 # Usage: drain-record/rebuild_drain.sh <output-dir> [python]
 # The output directory must not exist. This runs the real local service from a
-# temporary candidate repo pinned to base e41b9a96 plus the strict signing policy
-# commit 0e6c655; it does not push, merge, deploy or touch owner data.
+# fresh candidate checkout at the current source tip (or
+# REBUILD_CANDIDATE_COMMIT) plus a temporary strict signing policy commit; it
+# does not push, merge, deploy or touch owner data.
 set -euo pipefail
 
 OUT="${1:?usage: drain-record/rebuild_drain.sh <output-dir> [python]}"
-if [ -n "${2:-}" ]; then
-  PYTHON="$2"
-elif [ -x "$(cd "$(dirname "$0")/.." && pwd)/naroth-test-venv/bin/python" ]; then
-  PYTHON="$(cd "$(dirname "$0")/.." && pwd)/naroth-test-venv/bin/python"
-elif [ -x "$(cd "$(dirname "$0")/.." && pwd)/../naroth-test-venv/bin/python" ]; then
-  PYTHON="$(cd "$(dirname "$0")/.." && pwd)/../naroth-test-venv/bin/python"
-else
-  PYTHON=python3
-fi
-if [[ "$PYTHON" != /* ]]; then
-  PYTHON="$(cd "$(dirname "$PYTHON")" && pwd)/$(basename "$PYTHON")"
-fi
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+
+if [ -n "${2:-}" ]; then
+  PYTHON_CANDIDATE="$2"
+elif [ -x "$ROOT/naroth-test-venv/bin/python" ]; then
+  PYTHON_CANDIDATE="$ROOT/naroth-test-venv/bin/python"
+elif [ -x "$ROOT/../naroth-test-venv/bin/python" ]; then
+  PYTHON_CANDIDATE="$ROOT/../naroth-test-venv/bin/python"
+else
+  PYTHON_CANDIDATE=python3
+fi
+if [[ "$PYTHON_CANDIDATE" == */* ]]; then
+  if [[ "$PYTHON_CANDIDATE" != /* ]]; then
+    PYTHON_CANDIDATE="$(cd "$(dirname "$PYTHON_CANDIDATE")" && pwd)/$(basename "$PYTHON_CANDIDATE")"
+  fi
+else
+  RESOLVED="$(command -v -- "$PYTHON_CANDIDATE" 2>/dev/null || true)"
+  if [ -z "$RESOLVED" ]; then
+    echo "error: Python interpreter not found: $PYTHON_CANDIDATE" >&2
+    exit 2
+  fi
+  PYTHON_CANDIDATE="$RESOLVED"
+  if [[ "$PYTHON_CANDIDATE" != /* ]]; then
+    PYTHON_CANDIDATE="$(cd "$(dirname "$PYTHON_CANDIDATE")" && pwd)/$(basename "$PYTHON_CANDIDATE")"
+  fi
+fi
+PYTHON="$PYTHON_CANDIDATE"
+if [ ! -x "$PYTHON" ]; then
+  echo "error: Python interpreter is not executable: $PYTHON" >&2
+  exit 2
+fi
+
 REPO_SOURCE="${REPO_SOURCE:-$ROOT}"
-BASE_COMMIT="e41b9a962728d8f4f545d0514a38ae68c9e14ddb"
-POLICY_COMMIT="0e6c655df9dff8fd26f422521bb2812f69620d07"
+CANDIDATE_COMMIT="${REBUILD_CANDIDATE_COMMIT:-$(git -c safe.directory='*' -C "$REPO_SOURCE" rev-parse HEAD)}"
 STAGE_INDEX="${REBUILD_STAGE_INDEX:-}"
 STAGE_COUNT="${REBUILD_STAGE_COUNT:-1}"
 if [ -e "$OUT" ]; then
@@ -44,24 +63,28 @@ case "$STAGE_COUNT" in
   ''|*[!0-9]*) echo "error: REBUILD_STAGE_COUNT must be a positive integer" >&2; exit 2 ;;
 esac
 if [ "$STAGE_INDEX" -lt 1 ] || [ "$STAGE_INDEX" -gt "$STAGE_COUNT" ]; then
-  echo "error: stage index must be between 1 and stage count" >&2
-  exit 2
+  echo "error: stage index must be between 1 and stage count" >&2; exit 2
 fi
 mkdir -p "$OUT"
 
 git -c safe.directory='*' clone --quiet --no-hardlinks "$REPO_SOURCE" "$OUT/repo"
-git -C "$OUT/repo" checkout --quiet "$BASE_COMMIT"
+git -C "$OUT/repo" checkout --quiet "$CANDIDATE_COMMIT"
 printf '%s\n' '{"format":"seth-signing-policy-v1","require_signed":true}' > "$OUT/repo/.naroth-signing-policy.json"
 git -C "$OUT/repo" add -- .naroth-signing-policy.json
-GIT_AUTHOR_NAME='Naroth Worker' GIT_AUTHOR_EMAIL='worker@invalid' \
-GIT_COMMITTER_NAME='Naroth Worker' GIT_COMMITTER_EMAIL='worker@invalid' \
-GIT_AUTHOR_DATE='Fri Dec 18 01:04:23 2026 +0000' \
-GIT_COMMITTER_DATE='Fri Dec 18 01:04:23 2026 +0000' \
-  git -C "$OUT/repo" commit --quiet -m 'Temporary strict signing policy for drain proof'
+if ! git -C "$OUT/repo" diff --cached --quiet; then
+  GIT_AUTHOR_NAME='Naroth Worker' GIT_AUTHOR_EMAIL='worker@invalid' \
+  GIT_COMMITTER_NAME='Naroth Worker' GIT_COMMITTER_EMAIL='worker@invalid' \
+  GIT_AUTHOR_DATE='Fri Dec 18 01:04:23 2026 +0000' \
+  GIT_COMMITTER_DATE='Fri Dec 18 01:04:23 2026 +0000' \
+    git -C "$OUT/repo" commit --quiet -m 'Temporary strict signing policy for drain proof'
+fi
 ACTUAL="$(git -C "$OUT/repo" rev-parse HEAD)"
-if [ "$ACTUAL" != "$POLICY_COMMIT" ]; then
-  echo "candidate policy commit mismatch: $ACTUAL != $POLICY_COMMIT" >&2
-  exit 1
+if [ "$ACTUAL" != "$CANDIDATE_COMMIT" ]; then
+  PARENT="$(git -C "$OUT/repo" rev-parse HEAD^)"
+  if [ "$PARENT" != "$CANDIDATE_COMMIT" ]; then
+    echo "candidate policy commit parent mismatch: $PARENT != $CANDIDATE_COMMIT" >&2
+    exit 1
+  fi
 fi
 if [ -n "$(git -C "$OUT/repo" status --porcelain)" ]; then
   echo "candidate repo is not clean" >&2
@@ -88,7 +111,7 @@ fi
 ENTRY_COUNT="$("$PYTHON" -B "$ROOT/drain-record/rebuild_support.py" count --queue "$OUT/state/work-queue.json")"
 
 if [ "${DRAIN_SETUP_ONLY:-0}" = "1" ]; then
-  echo "REBUILD_SETUP_OK candidate_commit=$POLICY_COMMIT entries=$ENTRY_COUNT stage_index=$STAGE_INDEX stage_count=$STAGE_COUNT state=$OUT/state"
+  echo "REBUILD_SETUP_OK candidate_base_commit=$CANDIDATE_COMMIT candidate_commit=$ACTUAL entries=$ENTRY_COUNT stage_index=$STAGE_INDEX stage_count=$STAGE_COUNT python=$PYTHON state=$OUT/state"
   exit 0
 fi
 cd "$ROOT/naroth"
@@ -104,7 +127,9 @@ echo $! > "$OUT/service.pid"
 cat <<EOF
 REBUILD_STARTED
 candidate_repo=$OUT/repo
-candidate_commit=$POLICY_COMMIT
+candidate_base_commit=$CANDIDATE_COMMIT
+candidate_commit=$ACTUAL
+python=$PYTHON
 state=$OUT/state
 entries=$ENTRY_COUNT
 stage_index=$STAGE_INDEX
