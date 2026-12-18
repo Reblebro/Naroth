@@ -17,8 +17,11 @@ This directory is the tracked, reproducible record for the 200-entry drain on
 - `rebuild_drain.sh <new-output-dir>` rebuilds the drain from a clean checkout of
   this branch: it clones base `e41b9a96`, recreates the strict signing-policy
   commit `0e6c655`, creates a fresh temporary Ed25519 key and starts the same
-  service command. A rebuilt run has a new key and new evidence hashes; it is a
-  reproduction recipe, not a claim that the hashes must be identical.
+  service command. Set `DRAIN_SETUP_ONLY=1` to stop after the clean setup check,
+  and `REPO_SOURCE=<path>` to clone from a path other than this checkout (for
+  example a readable clean clone when this checkout is a Git worktree). A rebuilt
+  run has a new key and new evidence hashes; it is a reproduction recipe, not a
+  claim that the hashes must be identical.
 
 Verify locally from the repository root:
 
