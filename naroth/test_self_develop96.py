@@ -158,6 +158,33 @@ class LocalRunnerTests(unittest.TestCase):
             self.assertEqual((root/"marker.txt").read_text(),"original")
             self.assertFalse((root/"created.txt").exists())
             self.assertFalse((checks/"created.txt").exists())
+    def test_guarded_local_run_captures_large_artifact_with_capped_output_preview(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            payload="0123456789abcdef"*2048+"TAIL-MARKER-AFTER-CAP"
+            probe=("from pathlib import Path\n"
+                   f"payload={payload!r}\n"
+                   "Path('artifact.txt').write_text(payload,encoding='utf-8')\n"
+                   "print(payload)\n")
+            root,checks=self.tree(tmp,probe)
+            target=Path(tmp)/"captured-full-result.txt"
+            result=d.guarded_local_run(root,checks,"regression",timeout=5,
+                                       artifact_name="artifact.txt",artifact_target=target)
+            self.assertEqual(result["status"],"passed",result)
+            self.assertTrue(result.get("guard_complete"))
+            self.assertGreater(len(payload.encode("utf-8")),d.LOCAL_OUTPUT_CHARS)
+            self.assertEqual(len(result["output"]),d.LOCAL_OUTPUT_CHARS)
+            self.assertEqual(result["output"],payload[:d.LOCAL_OUTPUT_CHARS])
+            self.assertNotIn("TAIL-MARKER-AFTER-CAP",result["output"])
+            artifact=result["artifact"]
+            self.assertEqual(artifact["status"],"captured")
+            self.assertEqual(artifact["path"],str(target))
+            self.assertEqual(artifact["size"],len(payload.encode("utf-8")))
+            self.assertEqual(artifact["sha256"],d.digest(payload.encode("utf-8")))
+            self.assertEqual(artifact["preview"],payload[:d.LOCAL_ARTIFACT_PREVIEW])
+            self.assertLessEqual(len(artifact["preview"]),d.LOCAL_ARTIFACT_PREVIEW)
+            self.assertEqual(target.read_text(encoding="utf-8"),payload)
+            self.assertIn("TAIL-MARKER-AFTER-CAP",target.read_text(encoding="utf-8"))
+            self.assertFalse((root/"artifact.txt").exists())
     def test_local_runner_blocks_network_socket_use(self):
         with tempfile.TemporaryDirectory() as tmp:
             root,checks=self.tree(tmp,

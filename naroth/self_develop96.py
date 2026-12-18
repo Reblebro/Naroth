@@ -33,6 +33,9 @@ LOCAL_ISOLATION_NOTICE="isolation is local_subprocess and is weaker than a conta
 LOCAL_MEMORY_BYTES=512*1024*1024
 LOCAL_PIDS_LIMIT=64
 LOCAL_FSIZE_BYTES=1024*1024
+LOCAL_OUTPUT_CHARS=16000
+LOCAL_ARTIFACT_BYTES=1024*1024
+LOCAL_ARTIFACT_PREVIEW=512
 REVIEW_KEY_FD_ENV="NAROTH_REVIEW_KEY_FD"
 REVIEW_KEY_ALGORITHM_ENV="NAROTH_REVIEW_KEY_ALGORITHM"
 
@@ -433,13 +436,21 @@ def _sandbox_receipt(result,suite):
             result["status"]="unavailable"
     return result
 
-def _local_sandbox(root,checks,suite,timeout,require_receipt=True,memory_bytes=None):
+def _local_sandbox(root,checks,suite,timeout,require_receipt=True,memory_bytes=None,artifact_name=None,artifact_target=None):
     root=source_dir(root);checks=checks.resolve(strict=True)
     if not checks.is_dir():raise ValueError("checks directory missing")
     timeout=float(timeout) if timeout and timeout>0 else float(TEST_TIMEOUT)
     if memory_bytes is None:memory_bytes=LOCAL_MEMORY_BYTES
     if isinstance(memory_bytes,bool) or not isinstance(memory_bytes,int) or memory_bytes<LOCAL_MEMORY_BYTES:
         raise ValueError("invalid local memory limit")
+    if artifact_name is not None:
+        if (not isinstance(artifact_name,str) or not artifact_name
+            or artifact_name in (".","..") or "/" in artifact_name or "\\" in artifact_name):
+            raise ValueError("invalid local artifact name")
+        if artifact_target is None:raise ValueError("local artifact target missing")
+        artifact_target=Path(artifact_target)
+    elif artifact_target is not None:
+        raise ValueError("local artifact target without name")
     started=time.monotonic()
     result=dict(suite=suite,status="unavailable",exit_code=None,seconds=0,output="",image=None,receipt=None,
                 isolation=ISOLATION_LOCAL,isolation_notice=LOCAL_ISOLATION_NOTICE,
@@ -488,7 +499,28 @@ def _local_sandbox(root,checks,suite,timeout,require_receipt=True,memory_bytes=N
                             proc.kill();proc.wait()
                     rc=None;status="timeout"
                     result["error"]="local_subprocess timeout after "+str(timeout)+" seconds"
-                f.seek(0);output=f.read(16000).decode("utf-8","replace")
+                f.seek(0);output=f.read(LOCAL_OUTPUT_CHARS).decode("utf-8","replace")
+            if artifact_name is not None:
+                artifact=dict(name=artifact_name,path=str(artifact_target),status="missing",
+                              size=None,sha256=None,preview="")
+                src=work/artifact_name
+                try:
+                    if src.is_symlink() or not src.is_file():
+                        artifact["status"]="invalid"
+                    elif src.stat().st_size>LOCAL_ARTIFACT_BYTES:
+                        artifact["status"]="too_large"
+                    else:
+                        data=src.read_bytes()
+                        if len(data)>LOCAL_ARTIFACT_BYTES:
+                            artifact["status"]="too_large"
+                        else:
+                            artifact_target.write_bytes(data)
+                            artifact.update(status="captured",size=len(data),
+                                            sha256=hashlib.sha256(data).hexdigest(),
+                                            preview=data[:LOCAL_ARTIFACT_PREVIEW].decode("utf-8","replace"))
+                except OSError:
+                    artifact["status"]="error"
+                result["artifact"]=artifact
             if proof_w is not None:
                 try:os.close(proof_w)
                 except OSError:pass
@@ -525,16 +557,20 @@ def local_sandbox(root,checks,suite,timeout=TEST_TIMEOUT,enabled=False):
     if suite not in SUITES:raise ValueError("unknown approved test")
     return _local_sandbox(root,checks,suite,timeout)
 
-def guarded_local_run(root,checks,suite="regression",timeout=TEST_TIMEOUT,memory_bytes=None):
+def guarded_local_run(root,checks,suite="regression",timeout=TEST_TIMEOUT,memory_bytes=None,artifact_name=None,artifact_target=None):
     """Run a trusted probe through the hardened local guard without an approval receipt.
 
     The root is copied to a private temporary work view and the checks directory to a
-    private temporary checks view. The returned dict has raw status, exit_code, output,
-    refusal, guard_complete and limits. Callers must require guard_complete and use the
-    structured result, never candidate stdout alone.
+    private temporary checks view.     The returned dict has raw status, exit_code, output,
+    refusal, guard_complete and limits. When artifact_name and artifact_target are given,
+    output stays capped for previews while a bounded regular file written in the work
+    view is copied to artifact_target and returned with its size, sha256 and a capped
+    preview. Callers must require guard_complete and verify the structured result or
+    artifact digest, never candidate stdout alone.
     """
     if suite not in SUITES:raise ValueError("unknown approved test")
-    return _local_sandbox(root,checks,suite,timeout,require_receipt=False,memory_bytes=memory_bytes)
+    return _local_sandbox(root,checks,suite,timeout,require_receipt=False,memory_bytes=memory_bytes,
+                          artifact_name=artifact_name,artifact_target=artifact_target)
 
 def container_command(root,checks,suite,image,name):
     """Build the hardened container command for one probe.
@@ -587,7 +623,7 @@ def sandbox(root,checks,suite,image,timeout=TEST_TIMEOUT,runner=None,local_runne
                 p=run(cmd,stdin=subprocess.DEVNULL,stdout=f,stderr=subprocess.STDOUT,timeout=timeout,preexec_fn=limits)
                 rc=p.returncode;status="passed" if rc==0 else "failed" if rc==1 else "unavailable"
             except subprocess.TimeoutExpired:rc=None;status="timeout"
-            f.seek(0);output=f.read(16000).decode("utf-8","replace")
+            f.seek(0);output=f.read(LOCAL_OUTPUT_CHARS).decode("utf-8","replace")
     except OSError as e:rc=None;status="unavailable";output=str(e)
     finally:
         try:run(["docker","rm","-f",name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=10)

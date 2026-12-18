@@ -11,8 +11,9 @@ import self_develop96 as d
 import selfdev_finder101 as finder
 
 REPAIR_FORMAT="seth-discovery-repair-v1"
-RUNNER=r"""import ast,contextlib,copy,importlib,io,json,os,shutil,sqlite3,sys,tempfile,types
+RUNNER=r"""import ast,contextlib,copy,hashlib,importlib,io,json,os,shutil,sqlite3,sys,tempfile,types
 from pathlib import Path
+_invocation_root=Path.cwd()
 data=json.load(sys.stdin)
 token=data["token"]
 workspace=Path(tempfile.mkdtemp(prefix="seth-sandbox-"))
@@ -120,10 +121,30 @@ def _fixture(spec):
             target=(fixture_root/spec.get("name","sample.txt")).resolve()
             if not _inside(str(target)):raise ValueError("fixture path outside sandbox")
             target.parent.mkdir(parents=True,exist_ok=True)
+            if spec.get("dir"):
+                target.mkdir(parents=True,exist_ok=True)
+                return target
             target.write_text(spec.get("content","sample alpha\n"),encoding="utf-8")
+            if spec.get("schema_sql") or spec.get("seed_topic"):
+                _pc=sqlite3.connect(str(target))
+                try:
+                    for _script in spec.get("schema_sql") or []:
+                        if isinstance(_script,str) and "CREATE TABLE" in _script.upper():_pc.executescript(_script)
+                    if spec.get("seed_topic"):
+                        _pc.execute("INSERT OR IGNORE INTO topics(name) VALUES(?)",("sample",))
+                    _pc.commit()
+                finally:_pc.close()
             return target
         if kind=="bytes":
             return bytes.fromhex(spec.get("hex",""))
+        if kind=="ast_node":
+            parsed=ast.parse(spec.get("source","x = x + 1\n"))
+            return next(n for n in ast.walk(parsed) if type(n).__name__==spec.get("kind","Name"))
+        if kind=="model":
+            class _FixtureModel:
+                config={"context":int(spec.get("context",1024))}
+                def generate(self,full,tokens):return spec.get("output","1")
+            return _FixtureModel()
         if kind=="sqlite":
             if spec.get("schema_missing"):
                 raise ValueError("no real sqlite schema could be derived from module schema or local SQL strings")
@@ -182,7 +203,17 @@ finally:
     _allow_fixture=True
     try:shutil.rmtree(str(workspace),ignore_errors=True)
     except Exception:pass
-print("SETH_REPAIR_RESULT "+token+" "+json.dumps(dict(ok=True,values=values),sort_keys=True))
+result_text=json.dumps(dict(ok=True,values=values),sort_keys=True)
+artifact_name=data.get("result_artifact")
+if artifact_name:
+    artifact_text=json.dumps(dict(token=token,ok=True,values=values),sort_keys=True)
+    artifact_path=_invocation_root/artifact_name
+    with open(artifact_path,"w",encoding="utf-8") as _artifact_out:
+        _artifact_out.write(artifact_text)
+    result_digest=hashlib.sha256(artifact_text.encode("utf-8")).hexdigest()
+    print("SETH_REPAIR_RESULT "+token+" "+json.dumps(dict(ok=True,size=len(artifact_text.encode("utf-8")),sha256=result_digest,preview=result_text[:256]),sort_keys=True))
+else:
+    print("SETH_REPAIR_RESULT "+token+" "+result_text)
 """
 def _sha(obj):return hashlib.sha256(json.dumps(obj,sort_keys=True,default=str).encode("utf-8")).hexdigest()
 def _read(path):return finder._read(path)
@@ -314,7 +345,7 @@ def _annotation_kind(annotation):
 
 def _ast_fixtures(param_name,function_src,symbol):
     if param_name=="tree":
-        return [dict(__fixture__="ast",source="from fixture import x\n",mode="exec")]
+        return [dict(__fixture__="ast",source="x = x + 1\n",mode="exec")]
     if param_name in ("n","node","expr","expression"):
         values=[]
         if "range(" in (function_src or "") or "range" in (symbol or ""):
@@ -332,6 +363,9 @@ def _path_fixture(function_src,symbol):
     if symbol=="replay_rows":
         content="\n".join('{"text":"sample"}' for _ in range(193))+"\n"
         return dict(__fixture__="path",name="replay.jsonl",content=content)
+    if ("open_db(" in source or "sqlite3.connect" in source or "dbopen(" in source
+        or "waypoints.connect(" in source):
+        return dict(__fixture__="path",name="fixture.sqlite",content="")
     return dict(__fixture__="path",name="sample.txt",content="sample alpha\n")
 
 def _schema_literals(text):
@@ -349,21 +383,42 @@ def _sql_table_refs(text):
     except (SyntaxError,ValueError):tree=None
     strings=[]
     if tree is not None:
+        docstrings=set()
         for node in ast.walk(tree):
-            if isinstance(node,ast.Constant) and isinstance(node.value,str):strings.append(node.value)
+            if isinstance(node,(ast.Module,ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)) and node.body:
+                first=node.body[0]
+                if isinstance(first,ast.Expr) and isinstance(first.value,ast.Constant) and isinstance(first.value.value,str):
+                    docstrings.add(id(first.value))
+        for node in ast.walk(tree):
+            if isinstance(node,ast.Constant) and isinstance(node.value,str) and id(node) not in docstrings:
+                strings.append(node.value)
     else:
         strings.append(text or "")
     for value in strings:
+        if not re.search(r"\b(?:SELECT|WITH|INSERT|UPDATE|DELETE|CREATE|PRAGMA|REPLACE)\b",value):continue
+        ctes={m.group(1).lower() for m in re.finditer(r"(?i)\b([A-Za-z_][A-Za-z0-9_]*)\s+AS\s+(?:MATERIALIZED\s+)?\(",value)}
         for match in re.finditer(r"(?i)\b(?:FROM|JOIN|INTO|UPDATE)\s+([A-Za-z_][A-Za-z0-9_]*)",value):
-            refs.add(match.group(1).lower())
+            table=match.group(1).lower()
+            if table in ctes or table in {"select","values","sqlite_master"}:continue
+            refs.add(table)
     return refs
+
+def _sql_cte_names(text):
+    names=set()
+    try:tree=ast.parse(text)
+    except (SyntaxError,ValueError):return names
+    for node in ast.walk(tree):
+        if isinstance(node,ast.Constant) and isinstance(node.value,str):
+            for m in re.finditer(r"(?i)\b([A-Za-z_][A-Za-z0-9_]*)\s+AS\s+(?:MATERIALIZED\s+)?\(",node.value):
+                names.add(m.group(1).lower())
+    return names
 
 def _local_sqlite_schema(root,source_rel,function_src="",module_text=""):
     if root is None or not source_rel:return []
     src=finder.source_root(root)
     target_text=module_text or _read(src/source_rel) or ""
     needed=_sql_table_refs(target_text)|_sql_table_refs(function_src or "")
-    if not needed:return []
+    if not needed:needed={"blobs","revisions","current","topics"}
     priority={"waypoints.py":0,"topics.py":1,"development.py":2,"behavior.py":3,"workflow.py":4}
     paths=[]
     try:
@@ -390,8 +445,41 @@ def _param_values(param,function_src="",symbol="",root=None,source_rel=None):
 
     annotation=_annotation_kind(param.annotation)
     name=param.arg.lower()
+    source=function_src or ""
+    if name in ("old","new") and "native_frames" in source and "contiguous_frame_runs" in source:
+        return [{"native_frames":{"contiguous_frame_runs":[]}}]
+    if name=="result" and "ENVIRONMENT_DOCTOR" in source:
+        return [{"status":"ok","checks":[],"available_suites":[],"recommended_command":"none"}]
+    if name=="x" and "correct" in source and "groups" in source and "choice" in source and "replay_loss" in source and "composite(x)" not in source:
+        return [{"correct":2,"groups":{"code":0,"dialogue":0},"choice":0,"replay_loss":0,"median_seconds":0}]
+    if name=="b" and "correct" in source and "groups" in source and "choice" in source and "replay_loss" in source and "composite(x)" not in source:
+        return [{"correct":0,"groups":{"code":0,"dialogue":0},"choice":12,"replay_loss":0,"median_seconds":0}]
+    if name in ("x","base") and "composite(x)" in source and "choice" in source and "free" in source:
+        if name=="x":
+            return [{"choice":{"total":240,"correct_both":120},"free":{"total":48,"correct":24,"groups":{"code":12,"dialogue":12}},"replay_loss":0.1}]
+        return [{"choice":{"total":240,"correct_both":100},"free":{"total":48,"correct":20,"groups":{"code":10,"dialogue":10}},"replay_loss":0.1}]
+    if name in ("m","base") and 'm["trace"]' in source and 'base["code"]' in source:
+        if name=="m":
+            return [{"code":1,"syntax":1,"trace":0,"levels":{"3":{"correct":1}},"chat":0,"smoke":0}]
+        return [{"code":0,"syntax":0}]
+    if "node.id.encode" in source or "name_edit(" in source:
+        if name=="data":return [dict(__fixture__="bytes",hex=b"x = x + 1\n".hex())]
+        if name=="node":return [dict(__fixture__="ast_node",source="x = x + 1\n",kind="Name")]
+        if name=="replacement":return ["y"]
+    if name=="model" and "context" in source and "generate" in source:
+        return [dict(__fixture__="model",context=1024,output="1")]
+    if name=="ref" and "ref['reference']" in source:
+        return [{"reference":"def sample(x): return "}]
+    if name in ("root","folder","dir") and ("read_module(root" in source or "capture(root" in source):
+        return [dict(__fixture__="path",name="fixture-dir",content="",dir=True)]
+    if name=="names" and "capture(root,names)" in source:
+        return [[],["sample.py"]]
+    if name=="expected" and "capture(root,names)" in source:
+        return [{}]
     if annotation in ("ast","module","expression","expr","node"):
         return _ast_fixtures(name,function_src,symbol)
+    if name=="expr" and re.search(r"\b(?:ast\.parse|len|strip|split|startswith|endswith)\s*\(\s*expr\b",function_src or ""):
+        return ["len(fields)>=1","x + 1"]
     if annotation in ("path","pathlike","posixpath"):
         return [_path_fixture(function_src,symbol)]
     if annotation=="bytes":
@@ -408,14 +496,23 @@ def _param_values(param,function_src="",symbol="",root=None,source_rel=None):
     if name in ("db","database","conn","connection"):
         module_text=_read(finder.source_root(root)/source_rel) if root is not None and source_rel else ""
         scripts=_local_sqlite_schema(root,source_rel,function_src,module_text)
+        seed_topic=bool("FROM topics" in (function_src or "") or "topics WHERE" in (function_src or "")
+                        or "topics." in (function_src or "") or "name_id" in (function_src or ""))
+        if re.search(r"\b(?:dbopen|open_db|waypoints\.connect)\s*\(\s*"+re.escape(param.arg)+r"\b",function_src or ""):
+            return [dict(__fixture__="path",name="fixture.sqlite",content="",
+                         schema_sql=scripts,seed_topic=seed_topic)]
         has_schema_fn=bool(re.search(r"(?m)^\s*def\s+schema\s*\(",module_text or ""))
-        schema_function=bool(not scripts and has_schema_fn)
-        required_tables=sorted(_sql_table_refs(function_src or "") or _sql_table_refs(module_text or ""))
+        schema_function=bool(symbol=="schema" or (not scripts and has_schema_fn))
+        ctes=_sql_cte_names(module_text or "")
+        required_tables=sorted((_sql_table_refs(function_src or "") or _sql_table_refs(module_text or ""))-ctes)
         return [dict(__fixture__="sqlite",
-                     seed_topic=("FROM topics" in (function_src or "") or "topics WHERE" in (function_src or "")),
+                     seed_topic=seed_topic,
                      schema_sql=scripts,schema_function=schema_function,
                      schema_missing=not(scripts or schema_function),
                      required_tables=required_tables)]
+    if name in ("root","path") and (re.search(r"\b"+name+r"\s*=\s*\?",function_src or "")
+                                    or name+".isascii" in (function_src or "")):
+        return ["sample.txt","sample"]
     if name in ("path","file","filename","folder","dir"):
         return [_path_fixture(function_src,symbol)]
     if name=="info":
@@ -428,7 +525,12 @@ def _param_values(param,function_src="",symbol="",root=None,source_rel=None):
     if name in ("source_sha","sha256","digest","hash"):return ["0"*64,"sample"]
     if name=="module":return ["fixture","sample"]
     if name=="bound":return ["x","sample"]
-    if name in ("name","topic","symbol","function","key","text","message","msg","line","prompt","s"):
+    if name=="prompt":
+        if ("endswith('return ')" in (function_src or "") or "endswith(\"return \")" in (function_src or "")
+            or "signature(prompt)" in (function_src or "") or "choose_indexed_reference" in (function_src or "")):
+            return ["def sample(x):\n    return ","sample"]
+        return ["sample","alpha"]
+    if name in ("name","topic","symbol","function","key","text","message","msg","line","s"):
         return ["sample","alpha"]
     if name in ("raw","payload"):return [dict(__fixture__="bytes",hex=b"sample\n".hex())]
     if name=="source":return ["def sample():\n    return 1\n","sample"]
@@ -438,8 +540,10 @@ def _param_values(param,function_src="",symbol="",root=None,source_rel=None):
     if name in ("env","data","config","mapping"):return [{},{"a":1}]
     if name in ("flag","enabled","ok","verbose","strict","debug"):return [True,False]
     if name in ("i","j","k","x","y","a","b","c","count","limit","depth","size","value","v",
-                "number","index","start","end","lo","hi","length","width","height","revision","rid","tid","ctx"):
+                "number","index","start","end","lo","hi","length","width","height","revision","rid","tid","ctx",
+                "iid","kid","wid","cid","audit_id","item_id","candidate_id","workflow_id","knowledge_id","plan_id"):
         return [1,2,0]
+    if name=="op":return [0,1,2]
     if any(word in name for word in ("path","file","dir","folder","root","spec","socket","url","request")):
         return [_path_fixture(function_src,symbol)]
     if any(word in name for word in ("db","database","conn","model","agent","torch","tree","node")):
@@ -447,7 +551,7 @@ def _param_values(param,function_src="",symbol="",root=None,source_rel=None):
     return ["sample",1,[]]
 
 def _candidate_args(fn,function_src="",symbol="",root=None,source_rel=None):
-    if fn.args.vararg or fn.args.kwarg:return []
+    if fn.args.vararg:return []
     if fn.args.kwonlyargs and any(default is None for default in fn.args.kw_defaults):return []
     params=list(fn.args.posonlyargs)+list(fn.args.args)
     defaults=len(fn.args.defaults)
@@ -488,7 +592,7 @@ def _safe_call(root,source_rel,symbol,args,override_text=None):
             pass
     memory_bytes=2048*1024*1024 if torch_needed else None
     token=secrets.token_hex(16)
-    payload=dict(module=module,symbol=symbol,args=args,token=token,paths=[])
+    payload=dict(module=module,symbol=symbol,args=args,token=token,paths=[],result_artifact=".repair-result.json")
     override_repr=repr(override_text)
     runner_source=RUNNER
     runner_source=runner_source.replace('data=json.load(sys.stdin)',
@@ -527,7 +631,9 @@ if _override is not None:_sys.path.insert(0,str(_base/"override"))
     with _tempfile.TemporaryDirectory(prefix="seth-repair101-") as tmp:
         checks=Path(tmp)/"checks";checks.mkdir()
         (checks/"probe.py").write_text(probe,encoding="utf-8")
-        result=d.guarded_local_run(source,checks,suite="regression",timeout=20,memory_bytes=memory_bytes)
+        full_result=Path(tmp)/"repair-result.json"
+        result=d.guarded_local_run(source,checks,suite="regression",timeout=20,memory_bytes=memory_bytes,
+                                   artifact_name=".repair-result.json",artifact_target=full_result)
         raw=result.get("output") or ""
         status=result.get("status")
         if status=="timeout":
@@ -549,15 +655,23 @@ if _override is not None:_sys.path.insert(0,str(_base/"override"))
             lines=[line.strip() for line in raw.splitlines() if line.strip()]
             detail=lines[-1] if lines else "candidate call failed"
             return None,detail[:240]
-        prefix="SETH_REPAIR_RESULT "+token+" "
-        lines=[line for line in raw.splitlines() if line.startswith(prefix)]
-        if not lines:
-            return None,"candidate call returned no result"
+        artifact=result.get("artifact")
+        if not isinstance(artifact,dict) or artifact.get("status")!="captured":
+            why=(artifact or {}).get("status") or "artifact missing"
+            return None,"candidate call returned no result: result artifact "+str(why)
         try:
-            result_data=json.loads(lines[-1][len(prefix):])
-        except ValueError:
+            artifact_bytes=Path(artifact["path"]).read_bytes()
+        except OSError:
+            return None,"candidate call returned no result: result artifact unreadable"
+        if (len(artifact_bytes)!=artifact.get("size")
+            or hashlib.sha256(artifact_bytes).hexdigest()!=artifact.get("sha256")):
             return None,"candidate call returned malformed result"
-        if not isinstance(result_data,dict) or result_data.get("ok") is not True:
+        try:
+            result_data=json.loads(artifact_bytes.decode("utf-8"))
+        except (ValueError,UnicodeDecodeError):
+            return None,"candidate call returned malformed result"
+        if (not isinstance(result_data,dict) or result_data.get("ok") is not True
+            or result_data.get("token")!=token):
             return None,"candidate call returned no result"
         values=result_data.get("values") or []
         if len(values)!=2 or values[0]!=values[1]:
@@ -626,14 +740,46 @@ def _arg_lines(args):
                     f"        args.append(_m.parse({item['source']!r},mode={mode!r}).body if {mode!r}=='eval' else _m.parse({item['source']!r}))",
                 ])
             elif kind=="path":
+                if item.get("dir"):
+                    lines.extend([
+                        f"        _p=_root/{item.get('name','fixture-dir')!r}",
+                        "        _p.mkdir(parents=True,exist_ok=True)",
+                        "        args.append(_p)",
+                    ])
+                    continue
                 lines.extend([
                     f"        _p=_root/{item.get('name','sample.txt')!r}",
                     "        _p.parent.mkdir(parents=True,exist_ok=True)",
                     f"        _p.write_text({item.get('content','sample alpha\\n')!r},encoding='utf-8')",
-                    "        args.append(_p)",
                 ])
+                if item.get("schema_sql") or item.get("seed_topic"):
+                    lines.extend([
+                        "        _pc=sqlite3.connect(str(_p))",
+                        "        try:",
+                    ])
+                    for script in item.get("schema_sql") or []:
+                        if isinstance(script,str):lines.append("            _pc.executescript("+repr(script)+")")
+                    if item.get("seed_topic"):
+                        lines.append("            _pc.execute(\"INSERT OR IGNORE INTO topics(name) VALUES(?)\",('sample',))")
+                    lines.extend([
+                        "            _pc.commit()",
+                        "        finally:_pc.close()",
+                    ])
+                lines.append("        args.append(_p)")
             elif kind=="bytes":
                 lines.append(f"        args.append(bytes.fromhex({item.get('hex','')!r}))")
+            elif kind=="ast_node":
+                lines.extend([
+                    f"        _anode=ast.parse({item.get('source','x = x + 1\\n')!r})",
+                    f"        args.append(next(n for n in ast.walk(_anode) if type(n).__name__=={item.get('kind','Name')!r}))",
+                ])
+            elif kind=="model":
+                lines.extend([
+                    "        class _FixtureModel:",
+                    f"            config={{'context':{int(item.get('context',1024))}}}",
+                    f"            def generate(self,full,tokens):return {item.get('output','1')!r}",
+                    "        args.append(_FixtureModel())",
+                ])
             elif kind=="sqlite":
                 seed=bool(item.get("seed_topic"))
                 lines.extend([

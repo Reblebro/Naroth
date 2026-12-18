@@ -617,6 +617,40 @@ class RepairUnlockTests(unittest.TestCase):
         repo=self.root/"repo";write_repo(repo,source=source,test=self.CUSTOM_TEST)
         self.plan_and_check(repo,"noisy",("return 5","return 6"))
 
+    def test_large_result_over_guard_capture_limit_returns_full_real_value(self):
+        source=("def big_result():\n"
+                "    return [['token-%04d'%i,i] for i in range(1200)]\n")
+        repo=self.root/"bigrepo";write_repo(repo,source=source,test=self.CUSTOM_TEST)
+        expected=[["token-%04d"%i,i] for i in range(1200)]
+        expected_size=len(json.dumps(expected,sort_keys=True))
+        self.assertGreater(expected_size,d.LOCAL_OUTPUT_CHARS)
+        value,error=repair._safe_call(repo,"mod.py","big_result",[])
+        self.assertIsNone(error)
+        self.assertEqual(value,expected)
+        result=self.plan_and_check(repo,"big_result",
+            ("return [['token-%04d'%i,i] for i in range(1200)]",
+             "return [['wrong-%04d'%i,i] for i in range(1200)]"))
+        self.assertEqual(result["plans"][0]["test"]["expected"],expected)
+        self.assertGreater(len(json.dumps(result["plans"][0]["test"]["expected"],sort_keys=True)),d.LOCAL_OUTPUT_CHARS)
+
+    def test_real_schema_and_argument_fixtures_plan_real_targets(self):
+        root=Path(__file__).resolve().parent
+        cases=[("atlas.py","candidate_rows",[]),
+               ("development.py","schema",None),
+               ("grounded.py","choose_indexed_reference",[None,"no matching reference"]),
+               ("topic_ground.py","select_topic_reference",[None,"no matching reference"]),
+               ("waypoints.py","ranked_search",[]),
+               ("workflow.py","list_workflows",[]),
+               ("project_triage70.py","patch_name",{"__bytes__":"79203d2078202b20310a"})]
+        for path,symbol,expected in cases:
+            finding=dict(signal="uncovered_public_function",path=path,symbol=symbol)
+            result=repair.plan_finding(str(root),finding)
+            self.assertEqual(result["status"],"planned",(path,symbol,result))
+            if expected is not None:
+                self.assertEqual(result["plans"][0]["test"]["expected"],expected,(path,symbol))
+        refs=repair._sql_table_refs('x = "Compare checkpoints from the same topic"\ny = "WITH c AS (SELECT 1) SELECT * FROM c JOIN blobs b"')
+        self.assertEqual(refs,{"blobs"})
+
     def test_planner_normalizes_tensor_like_result_without_torch(self):
         source=("class TensorLike:\n"
                 "    dtype='dtype'\n"
