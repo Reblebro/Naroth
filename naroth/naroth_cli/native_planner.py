@@ -1360,7 +1360,8 @@ def _elif_chain_body(target: dict):
     return params, branches
 
 
-def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, constants: bool = False):
+def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, constants: bool = False,
+                                        include_chained_ops: bool = False):
     """Yield one-node expression mutations for a bounded function-body expression."""
     original_key = ast.dump(current, include_attributes=False)
     seen = set()
@@ -1415,6 +1416,28 @@ def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, c
                 ))
                 if fresh(candidate):
                     yield candidate
+        elif include_chained_ops and isinstance(node, ast.Compare) and len(node.ops) > 1:
+            for op_index, current_op in enumerate(node.ops):
+                current_type = type(current_op)
+                if current_type not in _CMP_OPS:
+                    continue
+                if current_type in (ast.Gt, ast.GtE):
+                    cmp_order = (ast.GtE, ast.Gt, ast.LtE, ast.Lt, ast.Eq, ast.NotEq)
+                elif current_type in (ast.Lt, ast.LtE):
+                    cmp_order = (ast.LtE, ast.Lt, ast.GtE, ast.Gt, ast.Eq, ast.NotEq)
+                else:
+                    cmp_order = (ast.NotEq, ast.Eq, ast.GtE, ast.LtE, ast.Gt, ast.Lt)
+                for op_type in cmp_order:
+                    if current_type is op_type:
+                        continue
+                    new_ops = list(node.ops)
+                    new_ops[op_index] = op_type()
+                    candidate = _replace_at(current, path, ast.Compare(
+                        left=copy.deepcopy(node.left), ops=new_ops,
+                        comparators=copy.deepcopy(node.comparators),
+                    ))
+                    if fresh(candidate):
+                        yield candidate
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id in names:
             for other in names:
                 if other == node.id:
@@ -1489,6 +1512,94 @@ def _straight_line_candidates(target: dict, shape: tuple, examples: dict,
                 names.append(name)
 
 
+def _comparison_metric(node, params: list[str]):
+    if (isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and
+            node.id in params):
+        return "value", params.index(node.id)
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and
+            node.func.id == "len" and len(node.args) == 1 and not node.keywords and
+            isinstance(node.args[0], ast.Name) and isinstance(node.args[0].ctx, ast.Load) and
+            node.args[0].id in params):
+        return "len", params.index(node.args[0].id)
+    return None
+
+
+def _comparison_boundary(left, right, params: list[str], constants):
+    metric = _comparison_metric(left, params)
+    other = right
+    if metric is None:
+        metric = _comparison_metric(right, params)
+        other = left
+    if metric is None:
+        return None
+    value = _constant_expr(other, constants or {})
+    if type(value) is not int:
+        return None
+    return metric[0], metric[1], value
+
+
+def _chained_comparison_boundaries(node, params: list[str], constants):
+    operands = [node.left] + list(node.comparators)
+    boundaries = []
+    for left, right in zip(operands, operands[1:]):
+        boundary = _comparison_boundary(left, right, params, constants)
+        if boundary is None:
+            return None
+        boundaries.append(boundary)
+    return tuple(boundaries)
+
+
+def _boundary_pinned(kind: str, index: int, boundary: int, normal_cases) -> bool:
+    metrics = []
+    for args, _expected in normal_cases:
+        if index >= len(args):
+            continue
+        value = args[index]
+        if kind == "len":
+            if type(value) is not str:
+                continue
+            metrics.append(len(value))
+        elif type(value) is int:
+            metrics.append(value)
+    if boundary in metrics:
+        return True
+    for left in metrics:
+        for right in metrics:
+            if left < right and right - left == 1 and left <= boundary <= right:
+                return True
+    return False
+
+
+def _condition_boundary_proven(original_test, candidate_test, params: list[str], constants,
+                               normal_cases) -> bool:
+    """Require gathered examples to pin any changed comparison boundary."""
+    before = [node for node in ast.walk(original_test) if isinstance(node, ast.Compare)]
+    after = [node for node in ast.walk(candidate_test) if isinstance(node, ast.Compare)]
+    if len(before) != len(after):
+        return False
+    for old, new in zip(before, after):
+        if ast.dump(old, include_attributes=False) == ast.dump(new, include_attributes=False):
+            continue
+        if len(old.ops) != 1 or len(new.ops) != 1:
+            old_bounds = _chained_comparison_boundaries(old, params, constants)
+            new_bounds = _chained_comparison_boundaries(new, params, constants)
+            if old_bounds is None or new_bounds is None or old_bounds != new_bounds:
+                return False
+            for kind, index, boundary in new_bounds:
+                if not _boundary_pinned(kind, index, boundary, normal_cases):
+                    return False
+            continue
+        old_bound = _comparison_boundary(old.left, old.comparators[0], params, constants)
+        new_bound = _comparison_boundary(new.left, new.comparators[0], params, constants)
+        if old_bound is None or new_bound is None or old_bound[:2] != new_bound[:2]:
+            return False
+        if not _boundary_pinned(*old_bound, normal_cases):
+            return False
+        if not _boundary_pinned(*new_bound, normal_cases):
+            return False
+    return True
+
+
 def _conditional_candidates(params: list[str], shape: tuple, examples: dict, *, constants=None):
     """Yield proven one-node mutations for a single if/else return body."""
     _params, _stmt, test_node, then_node, else_node = shape
@@ -1517,10 +1628,14 @@ def _conditional_candidates(params: list[str], shape: tuple, examples: dict, *, 
     )
     for expr, kind in expressions:
         for constants_flag in (False, True):
-            for candidate in _minimal_body_expression_candidates(expr, params, constants=constants_flag):
+            for candidate in _minimal_body_expression_candidates(
+                    expr, params, constants=constants_flag, include_chained_ops=expr is test_node):
                 key = (expr.lineno, expr.col_offset, expr.end_lineno, expr.end_col_offset,
                        ast.dump(candidate, include_attributes=False))
                 if key in seen:
+                    continue
+                if expr is test_node and not _condition_boundary_proven(
+                        test_node, candidate, params, constants or {}, normal_cases):
                     continue
                 candidate_test = candidate if expr is test_node else test_node
                 if not covers_both_branches(candidate_test):
@@ -1602,10 +1717,15 @@ def _elif_chain_candidates(params: list[str], branches: list, examples: dict, *,
         for expr, kind, target in entries:
             for constants_flag in (False, True):
                 for candidate in _minimal_body_expression_candidates(
-                        expr, params, constants=constants_flag):
+                        expr, params, constants=constants_flag,
+                        include_chained_ops=target[0] is not None and target[1] is None):
                     key = (expr.lineno, expr.col_offset, expr.end_lineno, expr.end_col_offset,
                            target, ast.dump(candidate, include_attributes=False))
                     if key in seen:
+                        continue
+                    if (target[0] is not None and target[1] is None and
+                            not _condition_boundary_proven(
+                                expr, candidate, params, constants or {}, normal_cases)):
                         continue
                     candidate_branches = []
                     for branch_index, (branch_test, branch_return) in enumerate(branches):
@@ -1645,19 +1765,20 @@ def _wrap_offset_proven(current: ast.AST, params: list[str], cases, op_type):
         return False
     index = next(iter(string_len_indices))
     delta = 1 if op_type is ast.Add else -1
-    saw_ascii_base = False
-    saw_offset = False
+    matching = 0
+    lengths = set()
     for args, expected in cases:
         if index >= len(args):
             continue
         value = args[index]
-        if not isinstance(value, str) or type(expected) is not int:
+        if type(value) is not str or type(expected) is not int:
             continue
-        if _plain_ascii_text(value) and expected == len(value):
-            saw_ascii_base = True
-        if expected != len(value) and expected == len(value) + delta:
-            saw_offset = True
-    return saw_ascii_base and saw_offset
+        if not _plain_ascii_text(value):
+            continue
+        if expected == len(value) + delta:
+            matching += 1
+            lengths.add(len(value))
+    return matching >= 2 and len(lengths) >= 2
 
 
 def _try_multi_statement_repair(name: str, target: dict, examples: dict,

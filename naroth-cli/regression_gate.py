@@ -226,6 +226,20 @@ ELIF_CHAIN_PROBE_DATA_B64 = (
 )
 
 
+CONDITION_BOUNDARY_PROBE_DATA_B64 = (
+    "eNrtl11v2jAUhv/Kka9AJDRZSy9QmdimVr3aKo2bqaksQ07AWmKnsUOhVf/7bIdkTCsMtrZTJXKR4OPX9vF7nnzwQCZMoSL96wfC"
+    "Y9In50FIPJIzPZmZVsyTBHx/yjWwo7yQY6QTKWKuuRR0LEsRs2LZzZcw3tYbCYF3kPAUIZMxQhgEpycnkfB9H45inB+JMk0j0el0"
+    "/jTPcAh+4AXQCb0eDIdmTIwJcEUFTpnmc2wt2n0TBXPwBBbwHoK6bY8CdVkIGBUlrqKYKnxCccFMPBLWikJmuTZeXPAFbExuLQVQ"
+    "EqRIl9AE5iwtUQErELRZuWtm1ayYop11y3atDJUV8SyXhYZScG0jkUhMUhuTgZV8LadIRGKSMqVg1Kpn6Y7M6ZOpvnXMbt1aaTuo"
+    "RaKlME3qHnvYdtfMgIU+vy1Z2lp33Q/bnnO1veOAwOidx21nslvWAtI4MkWBBUv5PXN7cwkbSx69htN3B04PnL40p+G/c3r8FjnN"
+    "peK/cyqkhtYCziBob2ZxG64V0PvQWifS0NoE/h+tdQovRGvj/Y6wNvpneKieHGA9wPoqsPrP8GjtvT1aBb3jIpZ3v7IawNkALKvh"
+    "U58B4XZOg30grde3iN5jIQ0iIEutuNmsniFUva/GZ53Oi9DZeG0fjEF7J6mlMtxN2ttdGtYZ/CXopwfQD6A/L+g1vXsReeMRXOQ4"
+    "0RhTNlaacUH616s/Y9XXg4V1XZbwBcaVKHTdx+7csyLTZwrrfEv41Kz+ELlkIqOPCIp5RLyIXH0bXX75fPVhdDkQrJB65qL5Us+k"
+    "OHa//Y/VJXOXpjQudlupt2wrIjePtizkZ0Kbal1V7msmv+MO1VNOt6V89n3ZWr00zc1BqWAZUgqDAUSE0szYS6kxoxrcLGjjrX1L"
+    "9wNDwCAd"
+)
+
+
 def _probe_data() -> dict:
     raw = zlib.decompress(base64.b64decode(PROBE_DATA_B64))
     return json.loads(raw.decode("utf-8"))
@@ -243,6 +257,11 @@ def _conditional_probe_data() -> dict:
 
 def _elif_chain_probe_data() -> dict:
     raw = zlib.decompress(base64.b64decode(ELIF_CHAIN_PROBE_DATA_B64))
+    return json.loads(raw.decode("utf-8"))
+
+
+def _condition_boundary_probe_data() -> dict:
+    raw = zlib.decompress(base64.b64decode(CONDITION_BOUNDARY_PROBE_DATA_B64))
     return json.loads(raw.decode("utf-8"))
 
 
@@ -619,6 +638,10 @@ def main() -> int:
         record(
             "elif-chain-probe-3",
             lambda: _check_probe("elif-chain", _elif_chain_probe_data(), tmp, env),
+        )
+        record(
+            "condition-boundary-probe-6",
+            lambda: _check_probe("condition-boundary", _condition_boundary_probe_data(), tmp, env),
         )
         record("plain-ansi", lambda: _check_plain_ansi(tmp, env))
         record("real-repo-unchanged", lambda: _check_unchanged(before))

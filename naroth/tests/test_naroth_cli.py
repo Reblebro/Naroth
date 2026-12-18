@@ -6353,6 +6353,238 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual((uncovered_repo / "calc.py").read_text(encoding="utf-8"), fee_calc)
         self.assertEqual(repo_mod.git(uncovered_repo, "status", "--porcelain").decode(), "")
 
+    def test_native_planner_condition_boundary_requires_pinned_examples(self):
+        negative_calc = (
+            "def is_negative(x):\n"
+            "    if x > 0:\n"
+            "        return True\n"
+            "    else:\n"
+            "        return False\n"
+        )
+        negative_bad_test = (
+            "import unittest\n"
+            "from calc import is_negative\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_negative(self):\n"
+            "        self.assertEqual(is_negative(-1), True)\n"
+            "        self.assertEqual(is_negative(1), False)\n"
+        )
+        rejected = self.make_repo(
+            calc=negative_calc, test=negative_bad_test, name="condition-boundary-unpinned-repo"
+        )
+        report = self.run_task_direct(
+            rejected, "Fix is_negative so only negative values are true."
+        )
+        self.assertEqual(report["status"], "planner_failed")
+        self.assertIsNone(report["planner"]["strategy"])
+        self.assertEqual(report["changed_files"], [])
+        self.assertEqual(report["diff"], "")
+        self.assertIn("no safe function-body candidate matched", report["error"])
+        self.assertEqual((rejected / "calc.py").read_text(encoding="utf-8"), negative_calc)
+        self.assertEqual(repo_mod.git(rejected, "status", "--porcelain").decode(), "")
+
+        negative_good_test = (
+            "import unittest\n"
+            "from calc import is_negative\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_negative(self):\n"
+            "        self.assertEqual(is_negative(-1), True)\n"
+            "        self.assertEqual(is_negative(0), False)\n"
+        )
+        pinned = self.make_repo(
+            calc=negative_calc, test=negative_good_test, name="condition-boundary-pinned-repo"
+        )
+        pinned_report = self.run_task_direct(
+            pinned, "Fix is_negative so only negative values are true."
+        )
+        self.assertEqual(pinned_report["status"], "passed", pinned_report.get("error"))
+        self.assertEqual(pinned_report["planner"]["strategy"], "example-repair")
+        self.assertEqual(pinned_report["changed_files"], ["calc.py"])
+        self.assertEqual(
+            (Path(pinned_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            negative_calc.replace("if x > 0:", "if x < 0:"),
+        )
+        self.assertEqual((pinned / "calc.py").read_text(encoding="utf-8"), negative_calc)
+
+        positive_calc = (
+            "def is_positive(x):\n"
+            "    if not (x < 0):\n"
+            "        return False\n"
+            "    else:\n"
+            "        return True\n"
+        )
+        positive_bad_test = (
+            "import unittest\n"
+            "from calc import is_positive\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_positive(self):\n"
+            "        self.assertEqual(is_positive(1), True)\n"
+            "        self.assertEqual(is_positive(-1), False)\n"
+        )
+        rejected_pos = self.make_repo(
+            calc=positive_calc, test=positive_bad_test, name="negated-boundary-unpinned-repo"
+        )
+        pos_report = self.run_task_direct(
+            rejected_pos, "Fix is_positive so only positive values are true."
+        )
+        self.assertEqual(pos_report["status"], "planner_failed")
+        self.assertIsNone(pos_report["planner"]["strategy"])
+        self.assertEqual(pos_report["changed_files"], [])
+        self.assertEqual(pos_report["diff"], "")
+        self.assertIn("no safe function-body candidate matched", pos_report["error"])
+        self.assertEqual((rejected_pos / "calc.py").read_text(encoding="utf-8"), positive_calc)
+        self.assertEqual(repo_mod.git(rejected_pos, "status", "--porcelain").decode(), "")
+
+        positive_good_test = (
+            "import unittest\n"
+            "from calc import is_positive\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_positive(self):\n"
+            "        self.assertEqual(is_positive(1), True)\n"
+            "        self.assertEqual(is_positive(0), False)\n"
+        )
+        pinned_pos = self.make_repo(
+            calc=positive_calc, test=positive_good_test, name="negated-boundary-pinned-repo"
+        )
+        pinned_pos_report = self.run_task_direct(
+            pinned_pos, "Fix is_positive so only positive values are true."
+        )
+        self.assertEqual(pinned_pos_report["status"], "passed", pinned_pos_report.get("error"))
+        self.assertEqual(pinned_pos_report["planner"]["strategy"], "example-repair")
+        self.assertEqual(pinned_pos_report["changed_files"], ["calc.py"])
+        self.assertEqual(
+            (Path(pinned_pos_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            positive_calc.replace("if not (x < 0):", "if not x > 0:"),
+        )
+        self.assertEqual((pinned_pos / "calc.py").read_text(encoding="utf-8"), positive_calc)
+
+        window_calc = (
+            "def in_window(x):\n"
+            "    if 0 <= x < 10:\n"
+            "        return 1\n"
+            "    else:\n"
+            "        return 0\n"
+        )
+        window_bad_test = (
+            "import unittest\n"
+            "from calc import in_window\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_window(self):\n"
+            "        self.assertEqual(in_window(0), 0)\n"
+            "        self.assertEqual(in_window(5), 1)\n"
+        )
+        rejected_window = self.make_repo(
+            calc=window_calc, test=window_bad_test, name="chained-boundary-unpinned-repo"
+        )
+        window_report = self.run_task_direct(
+            rejected_window, "Fix in_window so zero is outside the window."
+        )
+        self.assertEqual(window_report["status"], "planner_failed")
+        self.assertIsNone(window_report["planner"]["strategy"])
+        self.assertEqual(window_report["changed_files"], [])
+        self.assertEqual(window_report["diff"], "")
+        self.assertIn("no safe function-body candidate matched", window_report["error"])
+        self.assertEqual((rejected_window / "calc.py").read_text(encoding="utf-8"), window_calc)
+        self.assertEqual(repo_mod.git(rejected_window, "status", "--porcelain").decode(), "")
+
+        window_good_test = (
+            "import unittest\n"
+            "from calc import in_window\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_window(self):\n"
+            "        self.assertEqual(in_window(0), 0)\n"
+            "        self.assertEqual(in_window(1), 1)\n"
+            "        self.assertEqual(in_window(5), 1)\n"
+            "        self.assertEqual(in_window(10), 0)\n"
+        )
+        pinned_window = self.make_repo(
+            calc=window_calc, test=window_good_test, name="chained-boundary-pinned-repo"
+        )
+        pinned_window_report = self.run_task_direct(
+            pinned_window, "Fix in_window so zero is outside the window."
+        )
+        self.assertEqual(
+            pinned_window_report["status"], "passed", pinned_window_report.get("error")
+        )
+        self.assertEqual(pinned_window_report["planner"]["strategy"], "example-repair")
+        self.assertEqual(pinned_window_report["changed_files"], ["calc.py"])
+        self.assertEqual(
+            (Path(pinned_window_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            window_calc.replace("if 0 <= x < 10:", "if 0 < x < 10:"),
+        )
+        self.assertEqual((pinned_window / "calc.py").read_text(encoding="utf-8"), window_calc)
+
+        pick_calc = (
+            "def pick(x):\n"
+            "    if x > 0:\n"
+            "        return \"first\"\n"
+            "    elif x < 20:\n"
+            "        return \"second\"\n"
+            "    else:\n"
+            "        return \"third\"\n"
+        )
+        pick_bad_test = (
+            "import unittest\n"
+            "from calc import pick\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_pick(self):\n"
+            "        self.assertEqual(pick(-1), \"first\")\n"
+            "        self.assertEqual(pick(5), \"second\")\n"
+            "        self.assertEqual(pick(30), \"third\")\n"
+        )
+        rejected_pick = self.make_repo(
+            calc=pick_calc, test=pick_bad_test, name="elif-condition-boundary-unpinned-repo"
+        )
+        pick_report = self.run_task_direct(
+            rejected_pick, "Fix pick so negative values are first."
+        )
+        self.assertEqual(pick_report["status"], "planner_failed")
+        self.assertIsNone(pick_report["planner"]["strategy"])
+        self.assertEqual(pick_report["changed_files"], [])
+        self.assertEqual(pick_report["diff"], "")
+        self.assertIn("no safe function-body candidate matched", pick_report["error"])
+        self.assertEqual((rejected_pick / "calc.py").read_text(encoding="utf-8"), pick_calc)
+
+        pick_good_test = (
+            "import unittest\n"
+            "from calc import pick\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_pick(self):\n"
+            "        self.assertEqual(pick(-1), \"first\")\n"
+            "        self.assertEqual(pick(0), \"second\")\n"
+            "        self.assertEqual(pick(5), \"second\")\n"
+            "        self.assertEqual(pick(30), \"third\")\n"
+        )
+        pinned_pick = self.make_repo(
+            calc=pick_calc, test=pick_good_test, name="elif-condition-boundary-pinned-repo"
+        )
+        pinned_pick_report = self.run_task_direct(
+            pinned_pick, "Fix pick so negative values are first."
+        )
+        self.assertEqual(pinned_pick_report["status"], "passed", pinned_pick_report.get("error"))
+        self.assertEqual(pinned_pick_report["planner"]["strategy"], "example-repair")
+        self.assertEqual(
+            (Path(pinned_pick_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            pick_calc.replace("if x > 0:", "if x < 0:"),
+        )
+        self.assertEqual((pinned_pick / "calc.py").read_text(encoding="utf-8"), pick_calc)
+
+        change = ast.parse("0 <= x < 10", mode="eval").body
+        shift = ast.parse("1 <= x < 10", mode="eval").body
+        strict = ast.parse("0 < x < 10", mode="eval").body
+        window_cases = [((0,), 0), ((1,), 1), ((10,), 0)]
+        self.assertFalse(native_planner._condition_boundary_proven(
+            change, shift, ["x"], {}, window_cases
+        ))
+        self.assertTrue(native_planner._condition_boundary_proven(
+            change, strict, ["x"], {}, window_cases
+        ))
+        self.assertFalse(native_planner._condition_boundary_proven(
+            ast.parse("x > 0", mode="eval").body,
+            ast.parse("x <= 0", mode="eval").body,
+            ["x"], {}, [((-1,), True), ((1,), False)],
+        ))
+
     def test_native_planner_elif_chain_return_body_repairs_and_abstains(self):
         band_calc = (
             "def band(x):\n"
@@ -7447,6 +7679,72 @@ class NarothCliTests(unittest.TestCase):
         self.assertTrue(colored_boxes)
         self.assertEqual({theme._display_width(line) for line in colored_boxes}, {80})
         self.assertNotIn("Traceback", colored_plain)
+
+    def test_native_planner_two_example_width_offset_requires_slope_proof(self):
+        width_calc = "def width(text):\n    return len(text)\n"
+        for offset, expected_value_a, expected_value_bb, suffix, task in (
+            (1, 2, 3, " + 1", "Fix width so every string counts one extra cell."),
+            (-1, 0, 1, " - 1", "Fix width so the result is the string length minus one."),
+        ):
+            width_test = (
+                "import unittest\n"
+                "from calc import width\n\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_width(self):\n"
+                f"        self.assertEqual(width(\"a\"), {expected_value_a})\n"
+                f"        self.assertEqual(width(\"bb\"), {expected_value_bb})\n"
+            )
+            repo = self.make_repo(
+                calc=width_calc, test=width_test, name=f"width-offset-{suffix.strip()}-repo"
+            )
+            report = self.run_task_direct(repo, task)
+            self.assertEqual(report["status"], "passed", report.get("error"))
+            self.assertEqual(report["planner"]["strategy"], "example-repair")
+            self.assertEqual(report["changed_files"], ["calc.py"])
+            self.assertEqual(
+                (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+                width_calc.replace("return len(text)", "return len(text)" + suffix),
+            )
+            self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), width_calc)
+            self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+
+        constant_test = (
+            "import unittest\n"
+            "from calc import width\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_width(self):\n"
+            "        self.assertEqual(width(\"a\"), 2)\n"
+            "        self.assertEqual(width(\"bb\"), 2)\n"
+        )
+        constant_repo = self.make_repo(
+            calc=width_calc, test=constant_test, name="width-constant-expected-repo"
+        )
+        constant_report = self.run_task_direct(
+            constant_repo, "Fix width so every string counts one extra cell."
+        )
+        self.assertEqual(constant_report["status"], "planner_failed")
+        self.assertIsNone(constant_report["planner"]["strategy"])
+        self.assertEqual(constant_report["changed_files"], [])
+        self.assertEqual(constant_report["diff"], "")
+        self.assertIn("no safe candidate expression matched", constant_report["error"])
+        self.assertEqual((constant_repo / "calc.py").read_text(encoding="utf-8"), width_calc)
+
+        len_expr = ast.parse("len(text)", mode="eval").body
+        self.assertTrue(native_planner._wrap_offset_proven(
+            len_expr, ["text"], [(('a',), 2), (('bb',), 3)], ast.Add
+        ))
+        self.assertTrue(native_planner._wrap_offset_proven(
+            len_expr, ["text"], [(('a',), 0), (('bb',), 1)], ast.Sub
+        ))
+        self.assertFalse(native_planner._wrap_offset_proven(
+            len_expr, ["text"], [(('a',), 2), (('b',), 2)], ast.Add
+        ))
+        self.assertFalse(native_planner._wrap_offset_proven(
+            len_expr, ["text"], [(('a',), 2), (('bb',), 2)], ast.Add
+        ))
+        self.assertFalse(native_planner._wrap_offset_proven(
+            len_expr, ["text"], [(('界',), 2), (('界a',), 3)], ast.Add
+        ))
 
     def test_hidden_holdout_two_example_width_offset_requires_ascii_proof(self):
         width_test = (
