@@ -8,7 +8,8 @@ Run from naroth-cli/:
 
 The gate runs the full CLI test file, self-test, the frozen 55-case audit, the
 36-prompt real-code probe, the 30-prompt generalization probe, the 3-prompt
-bounded binding-body probe, and a plain/ANSI output check. Probes run only in disposable copies under a temporary folder,
+bounded binding-body probe, the 3-prompt bounded conditional-body probe, and a
+plain/ANSI output check. Probes run only in disposable copies under a temporary folder,
 and the gate checks that the real checkout has the same HEAD, status, and diff
 afterwards. It prints one PASS/FAIL line per check, the exact commit hash, the
 test count, probe fixed/abstain/fail counts, and an overall exit code.
@@ -196,6 +197,11 @@ BODY_PROBE_DATA_B64 = (
 )
 
 
+CONDITIONAL_PROBE_DATA_B64 = (
+    "eNq9Vm1v2kgQ/isjf7Jlm5ck7SVUrtKLruqnNrrjy6mOrAXGYVWz666XhF6U/34zXpsYAuRySEHIZmdm5/15xIOXy5VdGsymWuXy1ht5D6lnsbKpN4LvqYfqLvUiSL3rv8dfvn29/jT+kihhtJ07cfnLzrU6dYf49+a9cO+lktb5qqU/mytGTzC7RYVGFPIfYaVWGZv1yl+pd/OYqlR50Tox1lBaclFqY2HtUk0LUVXw10L/QL+V9sb0uBIVBqNUAX1mmAMrsqq2q7DIWxV/+NwjN2js2CzR50eQKplDlimxwCyDJKGUs2whpMoyaoq7vA7Icj+oE67j5LJAyvZQjWSKqxKnFmdkvsKZN/ruXQ2GJL8anNTPU++mYyQmlaUwZEbSKVVX0c8HT9LF5p4V5ha5S240fffKpoXsGyy1C0o5LUo2+ixX4MSCjBbCTudYfQABfAb8uRRFBdJWUBqkBEEboAQMCe4lGdg5tpqKZjDvsW92Qq5nMs8hjm+lBdHfmwxM9utSFcfxocupCsPwsIfLS4gvLqLfIKTncACXlzQ19+WF6Jbt82FE9ZmoKao+BBB/hInWBc075oEbpGVUoLTtdKXuFy3IpqTnmsW98htNSDvUTz3ak5Cd0X49ORo1wk4UXsNGikWFOyy2Igs1ezl0pwOVyDHjC77R2kZwJ4olNl2YGhSWDlw9JPCZlgHrdlxzp1676Q16c9o9eBoVNGjmiRHcdkN7/B9gzWg4hOo/eJn9Z8vup57oTxwdCWpOBA3yX+fiaAdtDtPahWv1/0uim4P3GK3Z4WQHO1TIU9AzvBjuYIYN7ZsQxGY+T9DelG8Rw7ZygxS2lUwI5+dMCPRsCaEDJ4NFjYaqZwgDsvQdZgLqflbqSq78YB99RK7S4DBRJEnn8Byl4TY9lFvgPpYuDoTcwwlV5IggcVvZwqtM1r0KPkyXxqCyCV84hhg642qZodvkN2CI48jhGF44khJexwanXTZwA6L/fTPJsxHFDjJ4bpMjQqVBLPRSEeA1t1nxWi+0QZiLOySesPc65tEAWe9F/674BOFd4lQpvAdeLAozQxgOBu/Pzhwj9Gd411fLomg5YLcDpoBBNIBwGL2v8R/yilB+vislaGHD3Uu9Px1wmMq44pwKFKqpuudMntDqxPAxocR2oK9Rh3ByGKVru+ExYHpWfgspquMNkMQdPaPtexe8YHRBRsPBS1ZkEcH5S1YnbDU8r7f95vFfYPFE2A=="
+)
+
+
 def _probe_data() -> dict:
     raw = zlib.decompress(base64.b64decode(PROBE_DATA_B64))
     return json.loads(raw.decode("utf-8"))
@@ -203,6 +209,11 @@ def _probe_data() -> dict:
 
 def _body_probe_data() -> dict:
     raw = zlib.decompress(base64.b64decode(BODY_PROBE_DATA_B64))
+    return json.loads(raw.decode("utf-8"))
+
+
+def _conditional_probe_data() -> dict:
+    raw = zlib.decompress(base64.b64decode(CONDITIONAL_PROBE_DATA_B64))
     return json.loads(raw.decode("utf-8"))
 
 
@@ -572,6 +583,10 @@ def main() -> int:
             lambda: _check_probe("generalization", probe_data["gen"], tmp, env),
         )
         record("body-grammar-probe-3", lambda: _check_probe("body", _body_probe_data(), tmp, env))
+        record(
+            "conditional-body-probe-3",
+            lambda: _check_probe("conditional", _conditional_probe_data(), tmp, env),
+        )
         record("plain-ansi", lambda: _check_plain_ansi(tmp, env))
         record("real-repo-unchanged", lambda: _check_unchanged(before))
     ok = all(item_ok for _name, item_ok in results)

@@ -1304,6 +1304,26 @@ def _straight_line_body(target: dict):
     return params, bindings, last
 
 
+def _conditional_body(target: dict):
+    """Return (params, if_stmt, condition, then_expr, else_expr) for a single if/else return."""
+    node = target["node"]
+    params = _simple_params(node)
+    if params is None:
+        return None
+    body = list(node.body)
+    if (body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant)
+            and type(body[0].value.value) is str):
+        body = body[1:]
+    if len(body) != 1 or not isinstance(body[0], ast.If):
+        return None
+    stmt = body[0]
+    if (len(stmt.body) != 1 or len(stmt.orelse) != 1 or
+            not isinstance(stmt.body[0], ast.Return) or stmt.body[0].value is None or
+            not isinstance(stmt.orelse[0], ast.Return) or stmt.orelse[0].value is None):
+        return None
+    return params, stmt, stmt.test, stmt.body[0].value, stmt.orelse[0].value
+
+
 def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, constants: bool = False):
     """Yield one-node expression mutations for a bounded function-body expression."""
     original_key = ast.dump(current, include_attributes=False)
@@ -1418,7 +1438,7 @@ def _straight_line_candidates(target: dict, shape: tuple, examples: dict,
         for candidate in _expression_candidates(
                 expr, names, expected_literals=expected_values,
                 allow_expected_literals=allow_expected,
-                allow_wrap_offsets=allow_wrap_offsets):
+                allow_wrap_offsets=allow_wrap_offsets, wrap_cases=normal_cases):
             if ast.dump(candidate, include_attributes=False) == ast.dump(expr, include_attributes=False):
                 continue
             key = (expr.lineno, expr.col_offset, expr.end_lineno, expr.end_col_offset,
@@ -1431,6 +1451,82 @@ def _straight_line_candidates(target: dict, shape: tuple, examples: dict,
             name = stmt.targets[0].id
             if name not in names:
                 names.append(name)
+
+
+def _conditional_candidates(params: list[str], shape: tuple, examples: dict, *, constants=None):
+    """Yield proven one-node mutations for a single if/else return body."""
+    _params, _stmt, test_node, then_node, else_node = shape
+    normal_cases = [(args, expected) for args, expected, _source in examples.values()]
+    if len(normal_cases) < 2:
+        return
+
+    def covers_both_branches(test_expr):
+        seen = set()
+        for args, _expected in normal_cases:
+            if len(args) != len(params):
+                return False
+            env = dict(constants or {})
+            env.update(zip(params, args))
+            try:
+                seen.add(bool(code_gate69.evaluate(test_expr, env, [code_gate69.MAX_FUEL])))
+            except (ValueError, TypeError, KeyError, ArithmeticError, IndexError, RecursionError):
+                return False
+        return seen == {True, False}
+
+    seen = set()
+    expressions = (
+        (test_node, "conditional-condition"),
+        (then_node, "conditional-return"),
+        (else_node, "conditional-return"),
+    )
+    for expr, kind in expressions:
+        for constants_flag in (False, True):
+            for candidate in _minimal_body_expression_candidates(expr, params, constants=constants_flag):
+                key = (expr.lineno, expr.col_offset, expr.end_lineno, expr.end_col_offset,
+                       ast.dump(candidate, include_attributes=False))
+                if key in seen:
+                    continue
+                candidate_test = candidate if expr is test_node else test_node
+                if not covers_both_branches(candidate_test):
+                    continue
+                seen.add(key)
+                yield expr, candidate, kind
+
+
+
+def _plain_ascii_text(value) -> bool:
+    return isinstance(value, str) and value.isascii() and value.isprintable()
+
+
+def _wrap_offset_proven(current: ast.AST, params: list[str], cases, op_type):
+    """Require real offset evidence for whole-expression wraps over string len()."""
+    string_len_indices = set()
+    for node in ast.walk(current):
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and
+                node.func.id == "len" and len(node.args) == 1 and not node.keywords and
+                isinstance(node.args[0], ast.Name) and node.args[0].id in params):
+            index = params.index(node.args[0].id)
+            if any(index < len(args) and isinstance(args[index], str) for args, _expected in cases):
+                string_len_indices.add(index)
+    if not string_len_indices:
+        return True
+    if len(string_len_indices) != 1:
+        return False
+    index = next(iter(string_len_indices))
+    delta = 1 if op_type is ast.Add else -1
+    saw_ascii_base = False
+    saw_offset = False
+    for args, expected in cases:
+        if index >= len(args):
+            continue
+        value = args[index]
+        if not isinstance(value, str) or type(expected) is not int:
+            continue
+        if _plain_ascii_text(value) and expected == len(value):
+            saw_ascii_base = True
+        if expected != len(value) and expected == len(value) + delta:
+            saw_offset = True
+    return saw_ascii_base and saw_offset
 
 
 def _try_multi_statement_repair(name: str, target: dict, examples: dict,
@@ -1472,6 +1568,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         info["reason"] = "planner step budget exhausted"
         return None, info
     shape = _straight_line_body(target)
+    conditional = _conditional_body(target) if shape is None else None
     if shape is not None:
         case_count = len(normal_cases) + len(wrapped_cases) + len(raise_cases) + len(substring_cases)
         if case_count < 2:
@@ -1479,11 +1576,19 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
             return None, info
         candidate_iter = _straight_line_candidates(
             target, shape, examples, wrapped_examples, task=task)
+        fallback_statement_candidates = True
+    elif conditional is not None:
+        if len(normal_cases) < 2:
+            info["reason"] = "need at least two gathered examples to distinguish a bounded conditional-body candidate"
+            return None, info
+        candidate_iter = _conditional_candidates(
+            params, conditional, examples, constants=constants)
+        fallback_statement_candidates = False
     else:
         candidate_iter = _statement_candidates(
             target, params, examples, wrapped_examples, raise_examples=raise_examples,
             allow_constants=not bool(_BRANCH_INTENT.search(task)))
-    skip_statement_candidates = shape is not None
+        fallback_statement_candidates = False
     for phase in range(2):
         for replace_node, new_node, kind in candidate_iter:
             if info["steps"] >= budget:
@@ -1503,7 +1608,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
             info["change"] = kind
             info["reason"] = "multi-statement candidate passed bounded function verification on gathered examples"
             return edit, info
-        if skip_statement_candidates:
+        if fallback_statement_candidates and phase == 0:
             candidate_iter = _statement_candidates(
                 target, params, examples, wrapped_examples, raise_examples=raise_examples,
                 allow_constants=not bool(_BRANCH_INTENT.search(task)))
@@ -2225,7 +2330,7 @@ def _simplify_arithmetic(node):
 
 def _expression_candidates(current: ast.AST, params: list[str], *,
                            expected_literals=(), allow_expected_literals: bool = False,
-                           allow_wrap_offsets: bool = True):
+                           allow_wrap_offsets: bool = True, wrap_cases=()):
     original_key = ast.dump(current, include_attributes=False)
     seen = set()
     paths = list(_paths(current))
@@ -2314,9 +2419,11 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
                     yield candidate
     # Then try wrapping the whole expression with +1/-1 and simplifying.
     # A single example cannot distinguish a real wrap from a guessed offset,
-    # so require at least two examples with differing outputs.
+    # and string len() offsets need a plain-ASCII base value plus an offset match.
     if allow_wrap_offsets and not isinstance(current, (ast.Constant, ast.Compare, ast.BoolOp)):
         for op_type in (ast.Add, ast.Sub):
+            if not _wrap_offset_proven(current, params, wrap_cases, op_type):
+                continue
             wrapped = ast.BinOp(left=copy.deepcopy(current), op=op_type(), right=ast.Constant(value=1))
             candidate = _simplify_arithmetic(wrapped)
             if fresh(candidate):
@@ -2550,7 +2657,7 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
     for candidate in _expression_candidates(
             expr, params, expected_literals=expected_values,
             allow_expected_literals=allow_expected,
-            allow_wrap_offsets=allow_wrap_offsets):
+            allow_wrap_offsets=allow_wrap_offsets, wrap_cases=cases):
         if info["steps"] >= budget:
             info["reason"] = "planner step budget exhausted"
             return None, info

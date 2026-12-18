@@ -3551,8 +3551,8 @@ class NarothCliTests(unittest.TestCase):
         for raw in ("\x1b", "\x07", "\r"):
             self.assertNotIn(raw, out)
         self.assertNotIn("\x1b[", out)
-        self.assertIn(f"naroth coding CLI v{theme.VERSION}", out)
-        self.assertGreaterEqual(out.count(f"local coding CLI v{theme.VERSION}"), 6)
+        self.assertIn("naroth coding CLI v1.0.0", out)
+        self.assertGreaterEqual(out.count("local coding CLI v1.0.0"), 6)
         flat = self._flat_panel_text(out)
         markers = {name: theme.step_marker(name) for name in levels.LEVEL_NAMES}
         self.assertEqual(len(set(markers.values())), len(levels.LEVEL_NAMES))
@@ -3654,7 +3654,7 @@ class NarothCliTests(unittest.TestCase):
                 self.assertNotIn("\r", out)
                 self.assertNotIn("⠋", out)
                 self.assertIn(f"repo {resolved} │ OMNIVARETH [MAX] > ", out)
-                self.assertIn(f"naroth coding CLI v{theme.VERSION}", out)
+                self.assertIn("naroth coding CLI v1.0.0", out)
                 self.assertIn("running task at level MAX", out)
                 for line in theme.render_step_lines(report, level="MAX", color=False):
                     self.assertIn(line, out)
@@ -6249,6 +6249,110 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("need at least two gathered examples", failed["error"])
         self.assertEqual((ambiguous / "calc.py").read_text(encoding="utf-8"), calc)
 
+    def test_native_planner_conditional_return_body_repairs_and_abstains(self):
+        doc_calc = (
+            "def classify(x):\n"
+            "    \"\"\"Return mid only for values strictly between three and ten.\"\"\"\n"
+            "    if x > 3 or x < 10:\n"
+            "        return \"mid\"\n"
+            "    else:\n"
+            "        return \"edge\"\n"
+        )
+        doc_test = (
+            "import unittest\n"
+            "from calc import classify\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_classify(self):\n"
+            "        self.assertEqual(classify(2), \"edge\")\n"
+            "        self.assertEqual(classify(5), \"mid\")\n"
+            "        self.assertEqual(classify(12), \"edge\")\n"
+        )
+        doc_repo = self.make_repo(calc=doc_calc, test=doc_test, name="conditional-doc-repo")
+        doc_report = self.run_task_direct(
+            doc_repo, "Fix classify so mid is returned only between three and ten."
+        )
+        self.assertEqual(doc_report["status"], "passed", doc_report.get("error"))
+        self.assertEqual(doc_report["planner"]["strategy"], "example-repair")
+        self.assertEqual(
+            (Path(doc_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            doc_calc.replace("x > 3 or x < 10", "x > 3 and x < 10"),
+        )
+        self.assertEqual((doc_repo / "calc.py").read_text(encoding="utf-8"), doc_calc)
+
+        fee_calc = (
+            "def fee(amount):\n"
+            "    if amount >= 10:\n"
+            "        return amount + 2\n"
+            "    else:\n"
+            "        return amount + 1\n"
+        )
+        fee_test = (
+            "import unittest\n"
+            "from calc import fee\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_fee(self):\n"
+            "        self.assertEqual(fee(4), 5)\n"
+            "        self.assertEqual(fee(9), 10)\n"
+            "        self.assertEqual(fee(10), 8)\n"
+            "        self.assertEqual(fee(20), 18)\n"
+        )
+        fee_repo = self.make_repo(calc=fee_calc, test=fee_test, name="conditional-return-repo")
+        fee_report = self.run_task_direct(
+            fee_repo, "Fix fee so amounts of ten or more have a two-unit fee."
+        )
+        self.assertEqual(fee_report["status"], "passed", fee_report.get("error"))
+        self.assertEqual(fee_report["planner"]["strategy"], "example-repair")
+        self.assertEqual(
+            (Path(fee_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            fee_calc.replace("return amount + 2", "return amount - 2"),
+        )
+        self.assertEqual((fee_repo / "calc.py").read_text(encoding="utf-8"), fee_calc)
+
+        single_test = (
+            "import unittest\n"
+            "from calc import fee\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_fee(self):\n"
+            "        self.assertEqual(fee(10), 8)\n"
+        )
+        single_repo = self.make_repo(
+            calc=fee_calc, test=single_test, name="conditional-single-repo"
+        )
+        single_report = self.run_task_direct(
+            single_repo, "Fix fee so amounts of ten or more have a two-unit fee."
+        )
+        self.assertEqual(single_report["status"], "planner_failed")
+        self.assertIsNone(single_report["planner"]["strategy"])
+        self.assertEqual(single_report["changed_files"], [])
+        self.assertEqual(single_report["diff"], "")
+        self.assertIn(
+            "need at least two gathered examples to distinguish a bounded conditional-body candidate",
+            single_report["error"],
+        )
+        self.assertEqual((single_repo / "calc.py").read_text(encoding="utf-8"), fee_calc)
+
+        uncovered_test = (
+            "import unittest\n"
+            "from calc import fee\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_fee(self):\n"
+            "        self.assertEqual(fee(10), 8)\n"
+            "        self.assertEqual(fee(20), 18)\n"
+        )
+        uncovered_repo = self.make_repo(
+            calc=fee_calc, test=uncovered_test, name="conditional-uncovered-repo"
+        )
+        uncovered_report = self.run_task_direct(
+            uncovered_repo, "Fix fee so amounts of ten or more have a two-unit fee."
+        )
+        self.assertEqual(uncovered_report["status"], "planner_failed")
+        self.assertIsNone(uncovered_report["planner"]["strategy"])
+        self.assertEqual(uncovered_report["changed_files"], [])
+        self.assertEqual(uncovered_report["diff"], "")
+        self.assertIn("no safe function-body candidate matched", uncovered_report["error"])
+        self.assertEqual((uncovered_repo / "calc.py").read_text(encoding="utf-8"), fee_calc)
+        self.assertEqual(repo_mod.git(uncovered_repo, "status", "--porcelain").decode(), "")
+
     def test_native_planner_multistatement_comparison_and_type_guard_repairs(self):
         c23_calc = (
             "def checked_input(xs):\n"
@@ -6974,9 +7078,14 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("Traceback", proc.stderr)
         report = json.loads(proc.stdout)
         self.assertEqual(report["status"], "planner_failed")
-        self.assertIn("read-only", report["error"])
+        self.assertEqual(
+            report["error"],
+            "native planner edit could not be validated: target file is read-only: calc.py (read-only permissions); no files were changed",
+        )
         self.assertIn("calc.py", report["error"])
         self.assertIn("no files were changed", report["error"])
+        with mock.patch.object(core.os, "access", return_value=True):
+            self.assertEqual(core._writability_problem(target), "read-only permissions")
         self.assertEqual(report["changed_files"], [])
         self.assertEqual(report["diff"], "")
         self.assertEqual(report["tests"]["baseline"]["status"], "not_run")
@@ -6990,7 +7099,10 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 1, proc.stderr)
         report = json.loads(proc.stdout)
         self.assertEqual(report["status"], "task_rejected")
-        self.assertIn("read-only", report["error"])
+        self.assertEqual(
+            report["error"],
+            "target file is read-only: calc.py (read-only permissions); no files were changed",
+        )
         self.assertEqual(report["changed_files"], [])
         self.assertEqual(report["diff"], "")
         self.assertEqual(target.read_bytes(), before)
@@ -7023,6 +7135,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 1)
         combined = proc.stdout + proc.stderr
         self.assertIn("read-only", combined)
+        self.assertIn("(read-only permissions)", combined)
         self.assertIn("no files were changed", combined)
         self.assertNotIn("Traceback", combined)
         self.assertNotIn("[Errno 13]", combined)
@@ -7187,6 +7300,8 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("Traceback", chat_proc.stdout + chat_proc.stderr)
 
     def test_hardening_wide_non_ascii_and_long_lines_align_panels_and_keep_plain_clean(self):
+        self.assertEqual(theme._display_width("界"), 2)
+        self.assertEqual(theme._display_width("界a"), 3)
         repo = self.make_repo(name="hardening-wide-output")
         wide = "修复" * 90
         goal = wide + " https://example.invalid/" + "a" * 120
@@ -7222,6 +7337,32 @@ class NarothCliTests(unittest.TestCase):
         self.assertTrue(colored_boxes)
         self.assertEqual({theme._display_width(line) for line in colored_boxes}, {80})
         self.assertNotIn("Traceback", colored_plain)
+
+    def test_hidden_holdout_two_example_width_offset_requires_ascii_proof(self):
+        width_test = (
+            "import unittest\n"
+            "from calc import display_width\n\n"
+            "class WidthTests(unittest.TestCase):\n"
+            "    def test_wide(self):\n"
+            "        self.assertEqual(display_width(\"界\"), 2)\n"
+            "        self.assertEqual(display_width(\"界a\"), 3)\n"
+        )
+        repo = self.make_repo(
+            calc="def display_width(text):\n    return len(text)\n",
+            test=width_test,
+            name="h11-two-example-width-repo",
+        )
+        before = (repo / "calc.py").read_text(encoding="utf-8")
+        report = self.run_task_direct(
+            repo, "Fix display_width so wide characters count as two cells.",
+        )
+        self.assertEqual(report["status"], "planner_failed")
+        self.assertIsNone(report["planner"]["strategy"])
+        self.assertEqual(report["changed_files"], [])
+        self.assertEqual(report["diff"], "")
+        self.assertIn("no safe candidate expression matched", report["error"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
 
     def test_generalization_probe_single_example_does_not_guess_width_offset(self):
         width_test = (
