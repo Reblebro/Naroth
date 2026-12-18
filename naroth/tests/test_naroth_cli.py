@@ -6784,7 +6784,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertFalse(native_planner._condition_boundary_proven(
             ast.parse("0 <= x < 10", mode="eval").body,
             ast.parse("0 == x < 10", mode="eval").body,
-            ["x"], {}, [((0,), 0), ((1,), 1), ((10,), 0)],
+            ["x"], {}, [((0,), 0), ((2,), 1), ((10,), 0)],
         ))
         self.assertTrue(native_planner._condition_boundary_proven(
             ast.parse("0 <= x < 10", mode="eval").body,
@@ -6888,6 +6888,170 @@ class NarothCliTests(unittest.TestCase):
             exact_calc.replace("if x > 5:", "if x == 5:"),
         )
         self.assertEqual((exact_repo / "calc.py").read_text(encoding="utf-8"), exact_calc)
+
+    def test_native_planner_chained_condition_equality_neighbor_orientation(self):
+        def proven(old_source, new_source, values):
+            cases = [((value,), 0) for value in values]
+            return native_planner._condition_boundary_proven(
+                ast.parse(old_source, mode="eval").body,
+                ast.parse(new_source, mode="eval").body,
+                ["x"], {}, cases,
+            )
+
+        oriented = [
+            ("x >= 5", "x == 5", [0, 5, 10], [0, 5, 6, 10]),
+            ("5 <= x", "5 == x", [0, 5, 10], [0, 5, 6, 10]),
+            ("x <= 5", "x == 5", [0, 5, 10], [0, 4, 5, 10]),
+            ("5 >= x", "5 == x", [0, 5, 10], [0, 4, 5, 10]),
+        ]
+        for old_source, new_source, bad_values, good_values in oriented:
+            self.assertFalse(
+                proven(old_source, new_source, bad_values),
+                old_source + " -> " + new_source,
+            )
+            self.assertTrue(
+                proven(old_source, new_source, good_values),
+                old_source + " -> " + new_source,
+            )
+
+        chained = [
+            ("0 <= x <= 10", "0 == x <= 10", [-1, 0, 10], [-1, 0, 1, 10]),
+            ("5 <= x <= 10", "5 == x <= 10", [4, 5, 10], [4, 5, 6, 10]),
+            ("10 >= x >= 0", "10 == x >= 0", [11, 10, 0], [11, 10, 9, 0]),
+            ("10 >= x >= 0", "10 >= x == 0", [11, 10, 0], [11, 10, 0, 1]),
+        ]
+        for old_source, new_source, bad_values, good_values in chained:
+            self.assertFalse(
+                proven(old_source, new_source, bad_values),
+                old_source + " -> " + new_source,
+            )
+            self.assertTrue(
+                proven(old_source, new_source, good_values),
+                old_source + " -> " + new_source,
+            )
+
+        band_cases = [
+            ("if 0 <= x <= 10:", "if 0 <= x < 10:", [(-1, 0), (0, 1), (10, 0)]),
+            ("if 5 <= x <= 10:", "if 5 <= x < 10:", [(4, 0), (5, 1), (10, 0)]),
+            ("if 10 >= x >= 0:", "if 10 >= x > 0:", [(11, 0), (10, 1), (0, 0)]),
+        ]
+        for index, (old_line, new_line, points) in enumerate(band_cases):
+            calc = (
+                "def in_band(x):\n"
+                "    " + old_line + "\n"
+                "        return 1\n"
+                "    else:\n"
+                "        return 0\n"
+            )
+            test_lines = [
+                "import unittest",
+                "from calc import in_band",
+                "",
+                "class T(unittest.TestCase):",
+                "    def test_in_band(self):",
+            ]
+            for point, expected in points:
+                test_lines.append(
+                    "        self.assertEqual(in_band(" + str(point) + "), " + str(expected) + ")"
+                )
+            test = "\n".join(test_lines) + "\n"
+            repo = self.make_repo(
+                calc=calc, test=test, name="chained-equality-neighbor-" + str(index) + "-repo"
+            )
+            report = self.run_task_direct(
+                repo, "Fix calc.in_band so values in the band return 1."
+            )
+            self.assertEqual(report["status"], "passed", report.get("error"))
+            self.assertEqual(report["planner"]["strategy"], "example-repair")
+            self.assertEqual(report["changed_files"], ["calc.py"])
+            expected_calc = calc.replace(old_line, new_line)
+            self.assertEqual(
+                (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+                expected_calc,
+            )
+            self.assertNotIn("==", expected_calc)
+            self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+            self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+
+    def test_native_planner_while_condition_equality_neighbor_pinning(self):
+        old = ast.parse("i == 5", mode="eval").body
+        old_snapshots = [{"i": value} for value in (1, 5, 6)]
+        candidate_snapshots = [{"i": value} for value in (1, 2, 3, 4, 5)]
+        self.assertFalse(native_planner._while_loop_comparison_boundary_proven(
+            old, ast.parse("i != 5", mode="eval").body, old_snapshots, {},
+        ))
+        self.assertFalse(native_planner._while_loop_comparison_boundary_proven(
+            old, ast.parse("i != 5", mode="eval").body, old_snapshots, {},
+            candidate_snapshots=candidate_snapshots,
+        ))
+        self.assertFalse(native_planner._while_loop_comparison_boundary_proven(
+            old, ast.parse("i > 5", mode="eval").body, old_snapshots, {},
+            candidate_snapshots=candidate_snapshots,
+        ))
+        self.assertTrue(native_planner._while_loop_comparison_boundary_proven(
+            old, ast.parse("i < 5", mode="eval").body, old_snapshots, {},
+            candidate_snapshots=candidate_snapshots,
+        ))
+        self.assertTrue(native_planner._while_loop_comparison_boundary_proven(
+            old, ast.parse("i != 5", mode="eval").body,
+            [{"i": value} for value in (4, 5, 6)], {},
+        ))
+        self.assertTrue(native_planner._while_loop_comparison_boundary_proven(
+            ast.parse("i <= 5", mode="eval").body,
+            ast.parse("i == 5", mode="eval").body,
+            [{"i": value} for value in (4, 5)], {},
+        ))
+        self.assertFalse(native_planner._while_loop_comparison_boundary_proven(
+            ast.parse("5 >= i", mode="eval").body,
+            ast.parse("5 == i", mode="eval").body,
+            [{"i": value} for value in (5, 6)], {},
+        ))
+        self.assertTrue(native_planner._while_loop_comparison_boundary_proven(
+            ast.parse("5 >= i", mode="eval").body,
+            ast.parse("5 == i", mode="eval").body,
+            [{"i": value} for value in (4, 5)], {},
+        ))
+
+        calc = (
+            "def count_to_five(n):\n"
+            "    i = n\n"
+            "    while i == 5:\n"
+            "        i = i + 1\n"
+            "    return i\n"
+        )
+        expected_calc = calc.replace("while i == 5:", "while i < 5:")
+        for suffix, points in (
+            ("two", [(1, 5), (5, 5)]),
+            ("three", [(1, 5), (5, 5), (6, 6)]),
+        ):
+            test_lines = [
+                "import unittest",
+                "from calc import count_to_five",
+                "",
+                "class T(unittest.TestCase):",
+                "    def test_count_to_five(self):",
+            ]
+            for point, expected in points:
+                test_lines.append(
+                    "        self.assertEqual(count_to_five(" + str(point) + "), " + str(expected) + ")"
+                )
+            test = "\n".join(test_lines) + "\n"
+            repo = self.make_repo(
+                calc=calc, test=test, name="while-equality-neighbor-" + suffix + "-repo"
+            )
+            report = self.run_task_direct(
+                repo, "Fix calc.count_to_five so it returns five for inputs up to five."
+            )
+            self.assertEqual(report["status"], "passed", report.get("error"))
+            self.assertEqual(report["planner"]["strategy"], "example-repair")
+            self.assertEqual(report["changed_files"], ["calc.py"])
+            self.assertEqual(
+                (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+                expected_calc,
+            )
+            self.assertNotIn("!=", expected_calc)
+            self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+            self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
 
     def test_native_planner_elif_chain_return_body_repairs_and_abstains(self):
         band_calc = (

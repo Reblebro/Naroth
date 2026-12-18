@@ -180,6 +180,23 @@ OVERALL: PASS
 exit code: 0
 ```
 
+## Audit follow-up: equality condition neighbor direction
+
+The `03852f3` audit found that `count_to_five` accepted `while i != 5:` from
+`while i == 5:` with examples `1->5, 5->5`, and that adding `6->6` made the
+CLI abstain while still blocking the correct `while i < 5:` because the old
+snapshots lacked neighbor `4`. `_while_loop_snapshots` now has a candidate
+condition simulator (`_while_loop_candidate_snapshots`). Any transition
+involving `!=` requires boundary `b` and both neighbors `b-1` and `b+1` in the
+candidate snapshots. Equality-to-range transitions check the directional
+inside neighbor in candidate snapshots, and the range-equality neighbor
+direction now honors operand order. Full CLI regression tests cover examples
+`1->5, 5->5` and `1->5, 5->5, 6->6`; both produce exact `while i < 5:` with no
+`!=` edit, and a hidden value `6` returns `6`. The existing while proof and
+orientation assertions remain. See
+[laptop-coding-cli-equality-neighbor-probe.md](laptop-coding-cli-equality-neighbor-probe.md)
+and gate probe `equality-neighbor-probe-5`. All 6 new mutants were killed.
+
 Unverified: the four probe sources are bounded projections of the real
 functions, so they do not claim full original-function equivalence outside the
 listed fixture inputs. No external holdout harness was rerun in this job.

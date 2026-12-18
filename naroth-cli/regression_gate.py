@@ -371,6 +371,19 @@ REAL_FUNCTION_FAMILIES_PROBE_DATA_B64 = (
 )
 
 
+EQUALITY_NEIGHBOR_PROBE_DATA_B64 = (
+    'eNrtlktP20AQx7/KaE+JEgcb4hwiUqWtqDhRpOZSsWjlxONkVXttvOsQhPjunfUjEETA6utQ4sOuPfufh2d+snzPIrkxRY5ikapI'
+    'LtmY3XNmUBvOxnDFGao1Z33g7PL77PzrxeXH2flEBXlqVpU5uzOrVJ1UD86nek+qvVDSVLFK603tkqdzFHhTBLE0d0KhXK7maS6s'
+    'cpDdcXb9wBXrbyuzdqpLJlmaG9jGVIs40Bq+JekP7DTWwYyWz4HG7pgroCvECOyB0KVOYxw1R/ayzwMKg7mZ5QV27NLlSkYghAoS'
+    'FAImE6pZiCSQSgjqSuW8TWjtnW5ZcJknkjFStW+8JKlxk+HCYEgeGwzZ+IqdXbgeHdB2XG0n1TasNp9dP/EK5tpQavIj64LeWNPt'
+    'PZMUqQlkgnyJZn8xVR1ZYBYrEoUyisBxltJAcLTfA+avHHKl8BZsCyBJQwTPdUfDIVeO48BRiOsjVcQxV71e740w0yk4bt+Fntf3'
+    'YTolFztImsA8UGFnY0fYs2OgQblwOoGNXTy3MdsrR6JHgVebMNb4wrFbTo5KSTLbqS9yA/vqqrODTmEdxAVqqkdLekuzQihPmpSD'
+    'GoaXqI0o1b4UUKvrTFw1kM9aAG4ZeI3vM5ut07TQ8bp9cLstlC4JvTZCz61DPoUbQ2nb8HxYdlbsof/I6/G74dU/8PoLvA7b4ur/'
+    'SVz9fbievBtcPRc+2B7QcsC1Na5e68+r1/r72oLX7bDgGa/D/5HXRVooI0xKf1Br7KhHamECqr6/Xdns0v7F+U/5tBoJvS2/NVuy'
+    'Pa872S211KkqiobSFFniVFYYDUUGJi2tv8vuTta/QfBuUy3Gfre13K/l+xBtpnFKw9jh0z/weeDz3/HZUj4i+ag1ztcPPwG8BhHS'
+)
+
+
 def _probe_data() -> dict:
     raw = zlib.decompress(base64.b64decode(PROBE_DATA_B64))
     return json.loads(raw.decode("utf-8"))
@@ -418,6 +431,11 @@ def _real_function_probe_data() -> dict:
 
 def _real_function_families_probe_data() -> dict:
     raw = zlib.decompress(base64.b64decode(REAL_FUNCTION_FAMILIES_PROBE_DATA_B64))
+    return json.loads(raw.decode("utf-8"))
+
+
+def _equality_neighbor_probe_data() -> dict:
+    raw = zlib.decompress(base64.b64decode(EQUALITY_NEIGHBOR_PROBE_DATA_B64))
     return json.loads(raw.decode("utf-8"))
 
 
@@ -628,7 +646,15 @@ def _check_probe(name: str, spec: dict, tmp: Path, env: dict) -> tuple[bool, str
                 and baseline == "failed"
                 and after == "passed"
             ):
-                results[cid] = ("fixed", "")
+                diff_text = (report.get("diff") or "") if isinstance(report, dict) else ""
+                expected_edit = case.get("expected_edit")
+                forbidden_edit = case.get("forbidden_edit")
+                if expected_edit and expected_edit not in diff_text:
+                    results[cid] = ("fail", "fixed edit did not match expected edit")
+                elif forbidden_edit and forbidden_edit in diff_text:
+                    results[cid] = ("fail", "fixed edit matched forbidden edit")
+                else:
+                    results[cid] = ("fixed", "")
             elif status == "planner_failed" and changed == []:
                 results[cid] = ("abstain", "")
             else:
@@ -812,6 +838,10 @@ def main() -> int:
         record(
             "while-loop-probe-4",
             lambda: _check_probe("while-loop", _while_loop_probe_data(), tmp, env),
+        )
+        record(
+            "equality-neighbor-probe-5",
+            lambda: _check_probe("equality-neighbor", _equality_neighbor_probe_data(), tmp, env),
         )
         record(
             "real-function-probe-4",

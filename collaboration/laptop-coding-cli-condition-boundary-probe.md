@@ -88,6 +88,24 @@ E02, E04, and E06 are unexpectedly fixed. New code produces
 `3 fixed / 3 abstain / 0 fail`. Exact repaired source is pinned by the
 regression tests.
 
+## Audit follow-up: chained lower-bound operand direction
+
+The `03852f3` audit found that chained lower bounds with the parameter on the
+right (`0 <= x`, `5 <= x`) used the neighbor direction for the left-operand
+operator. Equality edits passed when the inside neighbor `+1` was missing but
+the outside neighbor `-1` was present. `_range_equality_neighbor_pinned` and
+`_range_equality_transition_proven` now take `metric_on_left`, and
+`_condition_boundary_proven` passes the operand side for single and chained
+comparisons. Both operand orders and both bounds are covered, including the
+symmetric `10 >= x >= 0` form. See
+[laptop-coding-cli-equality-neighbor-probe.md](laptop-coding-cli-equality-neighbor-probe.md)
+and gate probe `equality-neighbor-probe-5`. The existing chained direct
+regression case now uses `2` instead of `1` as the unpinned bad-case value
+because `1` is the correct `+1` neighbor for `0 <= x`. The two new regression
+tests cover single and chained proof directions and full disposable CLI edits
+for `0 <= x <= 10 -> 0 <= x < 10`, `5 <= x <= 10 -> 5 <= x < 10`, and
+`10 >= x >= 0 -> 10 >= x > 0`. All 6 new mutants were killed.
+
 ## Mutations
 
 All mutations were applied to `naroth/naroth_cli/native_planner.py`, killed by

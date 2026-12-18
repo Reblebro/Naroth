@@ -1751,8 +1751,8 @@ def _for_loop_candidates(shape: tuple, examples: dict, *, constants=None, helper
         yield expr, candidate, kind
 
 
-def _while_loop_examples_proven(shape: tuple, normal_cases: list, constants: dict, helpers: dict):
-    """Collect per-site environments and require zero and nonzero loop examples."""
+def _while_loop_snapshots(shape: tuple, normal_cases: list, constants: dict, helpers: dict):
+    """Collect per-site environments for a bounded while loop on gathered examples."""
     params, bindings, loop_stmt, _return_stmt = shape
     snapshots = {
         "bindings": [[] for _ in bindings],
@@ -1763,14 +1763,14 @@ def _while_loop_examples_proven(shape: tuple, normal_cases: list, constants: dic
     counts = []
     for args, _expected in normal_cases:
         if type(args) not in (list, tuple) or len(args) != len(params):
-            return None, "while-loop examples do not match the target function parameters"
+            return None, None, "while-loop examples do not match the target function parameters"
         env = dict(constants or {})
         env.update(zip(params, args))
         try:
             for value in env.values():
                 code_gate69.bounded(value)
         except (ValueError, TypeError, KeyError, RecursionError):
-            return None, "while-loop example values are outside supported bounds"
+            return None, None, "while-loop example values are outside supported bounds"
         for index, stmt in enumerate(bindings):
             snapshots["bindings"][index].append(dict(env))
             try:
@@ -1778,7 +1778,7 @@ def _while_loop_examples_proven(shape: tuple, normal_cases: list, constants: dic
                     stmt.value, env, constants or {}, helpers or {})
             except (ValueError, TypeError, KeyError, ArithmeticError, IndexError,
                     RecursionError, AttributeError, code_gate69.GuardRaised):
-                return None, "cannot evaluate a while-loop binding for gathered examples"
+                return None, None, "cannot evaluate a while-loop binding for gathered examples"
         iterations = 0
         while True:
             snapshots["condition"].append(dict(env))
@@ -1787,11 +1787,11 @@ def _while_loop_examples_proven(shape: tuple, normal_cases: list, constants: dic
                     loop_stmt.test, env, constants or {}, helpers or {})
             except (ValueError, TypeError, KeyError, ArithmeticError, IndexError,
                     RecursionError, AttributeError, code_gate69.GuardRaised):
-                return None, "cannot evaluate the while-loop condition for gathered examples"
+                return None, None, "cannot evaluate the while-loop condition for gathered examples"
             if not test_value:
                 break
             if iterations >= code_gate69.MAX_LOOP_ITERATIONS:
-                return None, "while-loop proof exceeds the iteration bound"
+                return None, None, "while-loop proof exceeds the iteration bound"
             iterations += 1
             for index, stmt in enumerate(loop_stmt.body):
                 snapshots["body"][index].append(dict(env))
@@ -1800,12 +1800,30 @@ def _while_loop_examples_proven(shape: tuple, normal_cases: list, constants: dic
                         stmt.value, env, constants or {}, helpers or {})
                 except (ValueError, TypeError, KeyError, ArithmeticError, IndexError,
                         RecursionError, AttributeError, code_gate69.GuardRaised):
-                    return None, "cannot evaluate a while-loop body statement for gathered examples"
+                    return None, None, "cannot evaluate a while-loop body statement for gathered examples"
         counts.append(iterations)
         snapshots["return"].append(dict(env))
+    return snapshots, counts, None
+
+
+def _while_loop_examples_proven(shape: tuple, normal_cases: list, constants: dict, helpers: dict):
+    """Collect per-site environments and require zero and nonzero loop examples."""
+    snapshots, counts, reason = _while_loop_snapshots(shape, normal_cases, constants, helpers)
+    if reason is not None:
+        return None, reason
     if not counts or min(counts) != 0 or max(counts) < 1:
         return None, "while-loop proof requires gathered examples with zero iterations and at least one iteration"
     return snapshots, None
+
+
+def _while_loop_candidate_snapshots(shape: tuple, candidate_test, normal_cases: list,
+                                     constants: dict, helpers: dict):
+    """Collect condition snapshots with one replacement condition candidate."""
+    params, bindings, loop_stmt, return_stmt = shape
+    candidate_loop = copy.copy(loop_stmt)
+    candidate_loop.test = candidate_test
+    return _while_loop_snapshots(
+        (params, bindings, candidate_loop, return_stmt), normal_cases, constants, helpers)
 
 
 def _while_loop_metric_values(kind: str, name: str, snapshots: list) -> list[int]:
@@ -1830,19 +1848,30 @@ def _while_loop_boundary_neighbor_pinned(kind: str, name: str, boundary: int,
     return any(abs(value - boundary) == 1 for value in metrics)
 
 
+def _while_loop_both_neighbors_pinned(kind: str, name: str, boundary: int,
+                                      snapshots: list) -> bool:
+    metrics = _while_loop_metric_values(kind, name, snapshots)
+    return boundary in metrics and boundary - 1 in metrics and boundary + 1 in metrics
+
+
 def _while_loop_range_equality_neighbor_pinned(kind: str, name: str, boundary: int,
-                                               range_op, snapshots: list) -> bool:
+                                               range_op, snapshots: list,
+                                               *, metric_on_left: bool = True) -> bool:
     if isinstance(range_op, (ast.Gt, ast.GtE)):
-        neighbor = boundary + 1
+        neighbor = boundary + 1 if metric_on_left else boundary - 1
     elif isinstance(range_op, (ast.Lt, ast.LtE)):
-        neighbor = boundary - 1
+        neighbor = boundary - 1 if metric_on_left else boundary + 1
     else:
         return False
     return neighbor in _while_loop_metric_values(kind, name, snapshots)
 
 
+def _while_loop_metric_on_left(left, right) -> bool:
+    return _loop_comparison_variable(left) is not None
+
+
 def _while_loop_comparison_boundary_proven(original_expr, candidate_expr, snapshots: list,
-                                           constants) -> bool:
+                                           constants, *, candidate_snapshots: list | None = None) -> bool:
     """Require loop-site snapshots to pin changed boundaries and neighbors."""
     before = [node for node in ast.walk(original_expr) if isinstance(node, ast.Compare)]
     after = [node for node in ast.walk(candidate_expr) if isinstance(node, ast.Compare)]
@@ -1861,14 +1890,25 @@ def _while_loop_comparison_boundary_proven(original_expr, candidate_expr, snapsh
             return False
         if not _while_loop_boundary_neighbor_pinned(*old_bound, snapshots):
             return False
-        old_range = isinstance(old.ops[0], (ast.Lt, ast.LtE, ast.Gt, ast.GtE))
-        new_range = isinstance(new.ops[0], (ast.Lt, ast.LtE, ast.Gt, ast.GtE))
-        old_equality = isinstance(old.ops[0], (ast.Eq, ast.NotEq))
-        new_equality = isinstance(new.ops[0], (ast.Eq, ast.NotEq))
-        if (old_range and new_equality) or (old_equality and new_range):
-            range_op = old.ops[0] if old_range else new.ops[0]
+        old_op, new_op = old.ops[0], new.ops[0]
+        old_range = isinstance(old_op, (ast.Lt, ast.LtE, ast.Gt, ast.GtE))
+        new_range = isinstance(new_op, (ast.Lt, ast.LtE, ast.Gt, ast.GtE))
+        old_equality = isinstance(old_op, (ast.Eq, ast.NotEq))
+        new_equality = isinstance(new_op, (ast.Eq, ast.NotEq))
+        metric_on_left = _while_loop_metric_on_left(old.left, old.comparators[0])
+        neighbor_snapshots = candidate_snapshots if candidate_snapshots is not None else snapshots
+        if isinstance(old_op, ast.NotEq) or isinstance(new_op, ast.NotEq):
+            if not _while_loop_both_neighbors_pinned(*old_bound, neighbor_snapshots):
+                return False
+        elif old_range and new_equality:
             if not _while_loop_range_equality_neighbor_pinned(
-                    old_bound[0], old_bound[1], old_bound[2], range_op, snapshots):
+                    old_bound[0], old_bound[1], old_bound[2], old_op, snapshots,
+                    metric_on_left=metric_on_left):
+                return False
+        elif old_equality and new_range:
+            if not _while_loop_range_equality_neighbor_pinned(
+                    old_bound[0], old_bound[1], old_bound[2], new_op, neighbor_snapshots,
+                    metric_on_left=metric_on_left):
                 return False
     return True
 
@@ -1906,13 +1946,15 @@ def _while_loop_condition_structure_proven(original, candidate) -> bool:
 
 
 def _while_loop_condition_boundary_proven(original_expr, candidate_expr,
-                                          snapshots: list, constants) -> bool:
+                                          snapshots: list, constants,
+                                          *, candidate_snapshots: list | None = None) -> bool:
     if ast.dump(original_expr, include_attributes=False) == ast.dump(candidate_expr, include_attributes=False):
         return False
     if not _while_loop_condition_structure_proven(original_expr, candidate_expr):
         return False
     if not _while_loop_comparison_boundary_proven(
-            original_expr, candidate_expr, snapshots, constants):
+            original_expr, candidate_expr, snapshots, constants,
+            candidate_snapshots=candidate_snapshots):
         return False
     return True
 
@@ -1958,8 +2000,17 @@ def _while_loop_candidates(shape: tuple, examples: dict, *, constants=None, help
                 if key in seen:
                     continue
                 if site_key == "condition":
+                    if not _while_loop_condition_structure_proven(expr, candidate):
+                        continue
+                    candidate_snapshots, _candidate_counts, candidate_reason = (
+                        _while_loop_candidate_snapshots(
+                            shape, candidate, normal_cases, constants or {}, helpers or {})
+                    )
+                    if candidate_reason is not None:
+                        continue
                     if not _while_loop_condition_boundary_proven(
-                            expr, candidate, site_snapshots, constants or {}):
+                            expr, candidate, site_snapshots, constants or {},
+                            candidate_snapshots=candidate_snapshots["condition"]):
                         continue
                 elif not _while_loop_comparison_boundary_proven(
                         expr, candidate, site_snapshots, constants or {}):
@@ -2291,18 +2342,19 @@ def _boundary_pinned(kind: str, index: int, boundary: int, normal_cases) -> bool
 
 
 def _range_equality_neighbor_pinned(kind: str, index: int, boundary: int,
-                                    range_op, normal_cases) -> bool:
+                                    range_op, normal_cases,
+                                    *, metric_on_left: bool = True) -> bool:
     if isinstance(range_op, (ast.Gt, ast.GtE)):
-        neighbor = boundary + 1
+        neighbor = boundary + 1 if metric_on_left else boundary - 1
     elif isinstance(range_op, (ast.Lt, ast.LtE)):
-        neighbor = boundary - 1
+        neighbor = boundary - 1 if metric_on_left else boundary + 1
     else:
         return False
     return neighbor in _boundary_metrics(kind, index, normal_cases)
 
 
 def _range_equality_transition_proven(old_op, new_op, old_bound, new_bound,
-                                      normal_cases) -> bool:
+                                      normal_cases, *, metric_on_left: bool = True) -> bool:
     range_ops = (ast.Lt, ast.LtE, ast.Gt, ast.GtE)
     equality_ops = (ast.Eq, ast.NotEq)
     old_range = isinstance(old_op, range_ops)
@@ -2315,7 +2367,8 @@ def _range_equality_transition_proven(old_op, new_op, old_bound, new_bound,
         return False
     range_op = old_op if old_range else new_op
     return _range_equality_neighbor_pinned(
-        old_bound[0], old_bound[1], old_bound[2], range_op, normal_cases)
+        old_bound[0], old_bound[1], old_bound[2], range_op, normal_cases,
+        metric_on_left=metric_on_left)
 
 
 def _condition_boundary_proven(original_test, candidate_test, params: list[str], constants,
@@ -2333,9 +2386,13 @@ def _condition_boundary_proven(original_test, candidate_test, params: list[str],
             new_bounds = _chained_comparison_boundaries(new, params, constants)
             if old_bounds is None or new_bounds is None or old_bounds != new_bounds:
                 return False
-            for old_op, new_op, bound in zip(old.ops, new.ops, new_bounds):
+            operands = [old.left] + list(old.comparators)
+            for old_op, new_op, bound, left, right in zip(
+                    old.ops, new.ops, new_bounds, operands, operands[1:]):
+                metric_on_left = _comparison_metric(left, params) is not None
                 if not _range_equality_transition_proven(
-                        old_op, new_op, bound, bound, normal_cases):
+                        old_op, new_op, bound, bound, normal_cases,
+                        metric_on_left=metric_on_left):
                     return False
             for kind, index, boundary in new_bounds:
                 if not _boundary_pinned(kind, index, boundary, normal_cases):
@@ -2345,8 +2402,10 @@ def _condition_boundary_proven(original_test, candidate_test, params: list[str],
         new_bound = _comparison_boundary(new.left, new.comparators[0], params, constants)
         if old_bound is None or new_bound is None or old_bound[:2] != new_bound[:2]:
             return False
+        metric_on_left = _comparison_metric(old.left, params) is not None
         if not _range_equality_transition_proven(
-                old.ops[0], new.ops[0], old_bound, new_bound, normal_cases):
+                old.ops[0], new.ops[0], old_bound, new_bound, normal_cases,
+                metric_on_left=metric_on_left):
             return False
         if not _boundary_pinned(*old_bound, normal_cases):
             return False
