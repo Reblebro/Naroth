@@ -1082,6 +1082,12 @@ def _function_helpers(target: dict) -> dict:
     return helpers
 
 
+def _module_exception_names(target: dict) -> tuple[str, ...]:
+    tree = target["data"].get("tree")
+    names = _module_defined_names(tree)
+    return tuple(sorted(name for name in names if name.endswith(("Error", "Exception"))))
+
+
 _TYPE_NAME_MAP = {int: "int", str: "str", bool: "bool", list: "list", tuple: "tuple"}
 _SAFE_TYPE_NAMES = frozenset(_TYPE_NAME_MAP.values())
 
@@ -1148,6 +1154,14 @@ def _statement_candidates(target: dict, params: list[str], examples: dict,
             return None
         seen.add(key)
         return new_node
+
+    # 0. Unwrap a negated while-loop condition.
+    for node in ast.walk(function):
+        if (isinstance(node, ast.While) and isinstance(node.test, ast.UnaryOp) and
+                isinstance(node.test.op, ast.Not)):
+            candidate = copy.deepcopy(node.test.operand)
+            if fresh(node.test, candidate) is not None:
+                yield node.test, candidate, "while-condition"
 
     # 1. Extend a literal containment tuple with components seen only in failing examples.
     if raise_examples:
@@ -1250,6 +1264,18 @@ def _statement_candidates(target: dict, params: list[str], examples: dict,
             )]
             if fresh(node, candidate) is not None:
                 yield node, candidate, "type-guard"
+
+    # 3b. Try other bounded augmented-assignment operators.
+    if allow_constants:
+        for node in ast.walk(function):
+            if isinstance(node, ast.AugAssign) and type(node.op) in (ast.Add, ast.Sub, ast.Mult, ast.FloorDiv, ast.Mod):
+                for op_type in (ast.Add, ast.Sub, ast.Mult, ast.FloorDiv, ast.Mod):
+                    if type(node.op) is op_type:
+                        continue
+                    candidate = copy.deepcopy(node)
+                    candidate.op = op_type()
+                    if fresh(node, candidate) is not None:
+                        yield node, candidate, "augmented-assignment"
 
     # 4. Move comparison constants by one, then other integer constants.
     if not allow_constants:
@@ -1519,6 +1545,35 @@ def _single_if_guard_body(target: dict):
             isinstance(inner.exc, ast.Call)):
         return params, guard_stmt, guard_stmt.test, "raise", None, return_stmt
     return None
+
+
+def _guard_chain_body(target: dict):
+    """Return (params, guards, return_stmt) for sequential raise guards plus a final return."""
+    node = target["node"]
+    params = _simple_params(node)
+    if params is None:
+        return None
+    body = list(node.body)
+    if (body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant)
+            and type(body[0].value.value) is str):
+        body = body[1:]
+    if len(body) < 3:
+        return None
+    guards, return_stmt = body[:-1], body[-1]
+    if not isinstance(return_stmt, ast.Return) or return_stmt.value is None:
+        return None
+    parsed = []
+    for stmt in guards:
+        if (not isinstance(stmt, ast.If) or stmt.orelse or len(stmt.body) != 1 or
+                not isinstance(stmt.body[0], ast.Raise)):
+            return None
+        inner = stmt.body[0]
+        if inner.cause is not None or not isinstance(inner.exc, ast.Call):
+            return None
+        parsed.append((stmt, stmt.test, "raise"))
+    if len(parsed) < 2:
+        return None
+    return params, parsed, return_stmt
 
 
 def _evaluate_loop_expression(expr, env: dict, constants: dict, helpers: dict):
@@ -2126,6 +2181,77 @@ def _single_if_guard_candidates(shape: tuple, examples: dict, *, raise_examples:
                     yield return_stmt.value, candidate, "single-if-guard-final-return"
 
 
+def _guard_chain_condition_outcomes(condition, params: list[str], cases, constants, helpers):
+    outcomes = set()
+    for args, _expected in cases:
+        if type(args) not in (list, tuple) or len(args) != len(params):
+            return None
+        env = dict(constants or {})
+        env.update(zip(params, args))
+        try:
+            for value in env.values():
+                code_gate69.bounded(value)
+            value = code_gate69.evaluate(
+                condition, env, [code_gate69.MAX_FUEL], helpers or None, 0, (), constants or {},
+            )
+        except (ValueError, TypeError, KeyError, ArithmeticError, IndexError,
+                RecursionError, AttributeError, code_gate69.GuardRaised):
+            continue
+        outcomes.add(bool(value))
+    return outcomes
+
+
+def _guard_chain_examples_proven(shape: tuple, normal_cases: list, raise_cases: list):
+    _params, guards, _return_stmt = shape
+    if len(guards) > 3:
+        return "guard chain exceeds the bounded sequential-guard limit"
+    if len(normal_cases) < 2:
+        return "need at least two gathered examples to distinguish a bounded guard-chain candidate"
+    if not raise_cases:
+        return "need at least one gathered raise example to pin a bounded guard-chain condition"
+    return None
+
+
+def _guard_chain_candidates(shape: tuple, examples: dict, *, raise_examples: dict | None = None,
+                            constants=None, helpers=None):
+    """Yield proven one-node mutations for a sequential raise guard chain."""
+    params, guards, return_stmt = shape
+    normal_cases = [(args, expected) for args, expected, _source in examples.values()]
+    raise_cases = [(args, expected) for args, expected, _source in (raise_examples or {}).values()]
+    all_cases = normal_cases + raise_cases
+    if len(normal_cases) < 2 or not raise_cases:
+        return
+    seen = set()
+
+    def fresh(expr, candidate, kind):
+        key = (kind, expr.lineno, expr.col_offset, expr.end_lineno, expr.end_col_offset,
+               ast.dump(candidate, include_attributes=False))
+        if key in seen:
+            return False
+        seen.add(key)
+        return True
+
+    def condition_pinned(expr, candidate):
+        if not _condition_boundary_proven(expr, candidate, params, constants or {}, all_cases):
+            return False
+        outcomes = _guard_chain_condition_outcomes(
+            candidate, params, all_cases, constants or {}, helpers or {})
+        return outcomes == {True, False}
+
+    for _stmt, test_node, _kind in guards:
+        for constants_flag in (False, True):
+            for candidate in _minimal_body_expression_candidates(
+                    test_node, params, constants=constants_flag, include_chained_ops=True):
+                if condition_pinned(test_node, candidate) and fresh(
+                        test_node, candidate, "guard-chain-condition"):
+                    yield test_node, candidate, "guard-chain-condition"
+    for constants_flag in (False, True):
+        for candidate in _minimal_body_expression_candidates(
+                return_stmt.value, params, constants=constants_flag):
+            if fresh(return_stmt.value, candidate, "guard-chain-return"):
+                yield return_stmt.value, candidate, "guard-chain-return"
+
+
 def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, constants: bool = False,
                                         include_chained_ops: bool = False):
     """Yield one-node expression mutations for a bounded function-body expression."""
@@ -2612,6 +2738,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         return None, info
     helpers = _function_helpers(target)
     constants = target.get("constants") or {}
+    extra_exceptions = _module_exception_names(target)
     current_source = _function_source(target)
     try:
         parsed_current = ast.parse(current_source)
@@ -2620,6 +2747,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
             raise ValueError("target source shape")
         code_gate69.validate_function(
             parsed_current.body[0], name, params, set(constants), helpers=helpers,
+            extra_exceptions=extra_exceptions,
         )
     except (SyntaxError, ValueError, TypeError, RecursionError):
         info["reason"] = "target function body is outside the bounded function grammar"
@@ -2627,7 +2755,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
     if code_gate69.verify_function(
             current_source, name, params, normal_cases, constants=constants,
             helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
-            substring_cases=substring_cases):
+            substring_cases=substring_cases, extra_exceptions=extra_exceptions):
         info["reason"] = "current function already satisfies the available examples"
         return None, info
     if budget <= 0:
@@ -2642,10 +2770,16 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         if shape is None and conditional is None and elif_chain is None and for_loop is None
         else None
     )
+    guard_chain = (
+        _guard_chain_body(target)
+        if (shape is None and conditional is None and elif_chain is None and
+            for_loop is None and while_loop is None)
+        else None
+    )
     guard_shape = (
         _single_if_guard_body(target)
         if (shape is None and conditional is None and elif_chain is None and
-            for_loop is None and while_loop is None)
+            for_loop is None and while_loop is None and guard_chain is None)
         else None
     )
     guard_proof_reason = None
@@ -2695,6 +2829,15 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         candidate_iter = _while_loop_candidates(
             while_loop, examples, constants=constants, helpers=helpers, snapshots=snapshots)
         fallback_statement_candidates = False
+    elif guard_chain is not None:
+        proof_reason = _guard_chain_examples_proven(guard_chain, normal_cases, raise_cases)
+        if proof_reason is not None:
+            info["reason"] = proof_reason
+            return None, info
+        candidate_iter = _guard_chain_candidates(
+            guard_chain, examples, raise_examples=raise_examples,
+            constants=constants, helpers=helpers)
+        fallback_statement_candidates = False
     elif guard_shape is not None:
         proof_reason = _single_if_guard_examples_proven(
             guard_shape, normal_cases, raise_cases)
@@ -2726,7 +2869,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
             if not code_gate69.verify_function(
                     candidate_source, name, params, normal_cases, constants=constants,
                     helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
-                    substring_cases=substring_cases):
+                    substring_cases=substring_cases, extra_exceptions=extra_exceptions):
                 continue
             info["edit"] = edit
             info["expression"] = ast.unparse(new_node)
@@ -4184,6 +4327,58 @@ def _try_add_helper(files: dict, functions: dict, task: str, *, test_command=Non
         for helper_param, call_arg in zip(helper_params, call_args)
     }
     target_key = ast.dump(expr, include_attributes=False)
+    if len(helper_params) == 1 and len(call_args) == 1:
+        reverse_mapping = {call_args[0]: ast.Name(id=helper_params[0], ctx=ast.Load())}
+        extracted = _substitute_names(expr, reverse_mapping)
+        try:
+            code_gate69.validate_expression(extracted, set(helper_params))
+        except ValueError:
+            extracted = None
+        if extracted is not None and info["steps"] < budget:
+            info["steps"] += 1
+            extracted_text = ast.unparse(extracted)
+            helper_source = _verify_source(helper_name, helper_params, extracted_text)
+            if (code_gate69.verify(helper_source, helper_name, helper_params, helper_cases) and
+                    ast.dump(_substitute_names(extracted, mapping), include_attributes=False) == target_key):
+                ok = True
+                for args, expected in target_cases:
+                    target_env = dict(zip(params, args))
+                    helper_env = {helper_params[0]: target_env[call_args[0]]}
+                    try:
+                        actual = code_gate69.evaluate(extracted, helper_env, [code_gate69.MAX_FUEL])
+                    except (ValueError, TypeError, KeyError, ArithmeticError, IndexError):
+                        ok = False
+                        break
+                    if not code_gate69.exact(actual, expected):
+                        ok = False
+                        break
+                if ok:
+                    call_text = f"{helper_name}({', '.join(call_args)})"
+                    expr_edit = _replace_expr_edit(target, expr, call_text)
+                    if expr_edit is None:
+                        info["reason"] = "could not build a unique target call edit"
+                        return None, info
+                    text = target["data"]["text"]
+                    updated = text.replace(expr_edit["old"], expr_edit["new"], 1)
+                    helper_code = f"def {helper_name}({', '.join(helper_params)}):\n    return {extracted_text}\n"
+                    updated = updated.rstrip("\n") + "\n\n\n" + helper_code
+                    if updated == text:
+                        info["reason"] = "helper extraction made no change"
+                        return None, info
+                    try:
+                        ast.parse(updated, filename=target["path"])
+                    except (SyntaxError, ValueError, RecursionError):
+                        info["reason"] = "helper extraction produced invalid Python"
+                        return None, info
+                    edit = {"path": target["path"], "old": text, "new": updated}
+                    info["edit"] = edit
+                    info["helper"] = helper_name
+                    info["helper_expression"] = extracted_text
+                    info["call_expression"] = call_text
+                    info["helper_examples"] = len(helper_examples)
+                    info["target"] = {"function": target_name, "path": target["path"], "line": target["node"].lineno}
+                    info["reason"] = f"added helper {helper_name} and replaced the equivalent target expression with {call_text}"
+                    return edit, info
     for candidate in _helper_candidates(helper_params):
         if info["steps"] >= budget:
             info["reason"] = "planner step budget exhausted"

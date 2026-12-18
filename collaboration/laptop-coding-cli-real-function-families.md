@@ -1294,3 +1294,145 @@ PASS real-repo-unchanged: HEAD 436142e25ff84d4a31cdd7f87431134bf8498f1a, status 
 OVERALL: PASS
 exit code: 0
 ```
+
+## Batch 14 — closing the five batch-13 planner gaps
+
+Batch 13 exposed five real planner limits (one exact abstain per family). This
+batch fixes those bounded planner paths on the same branch and adds fresh
+real-function probes for all five. The wrong-edit checks are unchanged:
+fixed cases require `changed_files == [target]`, baseline failed, after passed,
+an exact literal `expected_edit` in the diff, and no literal `forbidden_edit`.
+
+### Production changes and bounds
+
+- `naroth/code_gate69.py`: the bounded expression evaluator now accepts
+  `html.escape(str, quote=<bool>)` (boolean keyword only; any other keyword,
+  non-bool value, extra argument, or shadowed `html` name is refused), plus
+  bounded `dict`, `Counter`, and `deque` constructors, tuple comprehension and
+  loop bindings, single-clause dict comprehensions, subscript assignment and
+  augmented assignment, `.items()`, `.values()`, `.append()`, `.popleft()`, and
+  append-only expression statements. Values are deep-copied on function entry.
+  Module-local exception names can be supplied through `extra_exceptions` to
+  validation and verification; all other grammar refusals remain in place.
+- `naroth/naroth_cli/native_planner.py`: `add-helper` now extracts a verifiable
+  helper body when the target expression is a one-parameter call argument
+  mapping (and still refuses expressions outside the bounded grammar).
+  `_statement_candidates` adds bounded augmented-assignment operator
+  neighbours and unwraps a negated while condition. Sequential raise guards
+  plus a final return are routed through a new `_guard_chain_*` path limited to
+  three guards, with boundary-pinned condition candidates, per-case condition
+  outcomes, and module-local exception names passed through validation and
+  verification.
+
+### Real-function probe results
+
+All five functions are unmodified Naroth module functions. `wiki`,
+`report_bridge`, and `naroth_cli.core` are modules not used by earlier probes;
+`naroth_cli.theme` and `self_plan` had appeared in earlier probes for other
+functions, but `_render_ansi_range` and `impact` were fresh and unmodified.
+Each case ran in a disposable copy with fixture tests written to a fresh
+`probe_real_function_families_batch14_test.py`:
+
+| ID | Family | Target | Fixture defect / prompt | Planner result | Exact expected edit |
+| --- | --- | --- | --- | --- | --- |
+| H01 | `add-helper` | `naroth/wiki.py:esc` | Empty patch; prompt: add helper `escape_text(text)` and use it in `esc(s)` | `add-helper`, 1 step; helper body `html.escape(str(text), quote=True)` | `+def esc(s):return escape_text(s)` |
+| L01 | list-sum / loop accumulation | `naroth/report_bridge.py:summary` | `+=` changed to `-=`; prompt: group counts should be added to each kind | `example-repair`, 1 step; expression `counts[g['kind']] += g['count']` | `+        counts[g['kind']] += g['count']` |
+| G01 | single-if guard chain | `naroth/naroth_cli/core.py:_validate_task_text` | `or` changed to `and`; prompt: reject NUL characters | `example-repair`, 1 step; exact two-guard repair | `+    if len(task) > 4000 or '\x00' in task:` |
+| F01 | for-loop body | `naroth/naroth_cli/theme.py:_render_ansi_range` | `>` changed to `<`; prompt: include prefixes only after the first visible character | `example-repair`, 5 steps; evidence expression `index > start` | `+        if index > start:` |
+| W01 | while-loop body | `naroth/self_plan.py:impact` | `while queue:` changed to `while not queue:`; prompt: traverse the reverse graph while the queue is nonempty | `example-repair`, 1 step; evidence expression `queue` | `+    while queue:` |
+
+Forbidden literal neighbours pinned by the probe: H01
+`+    return html.escape(str(text), quote=False)`; L01
+`+        counts[g['kind']] *= g['count']`; G01
+`+    if len(task) >= 4000 or '\x00' in task:`; F01
+`+        if index >= start:`; W01 `+    while len(queue):`.
+
+Result for `real-function-families-batch14-probe-5`: **fixed=5, abstain=0,
+fail=0**. Every case had baseline failed, after passed, changed only its target
+file, and produced its exact expected edit without the forbidden neighbour.
+
+### Focused tests and boundaries
+
+`naroth/tests/test_naroth_cli.py` adds five focused tests and one manifest
+test:
+
+- `test_native_planner_batch14_helper_html_escape_and_grammar_bounds`: pins
+  exact helper body and one-step extraction, `quote=True` and `quote=False`
+  outputs, refusal of non-bool `quote=1` and extra keywords, and refusal of an
+  outside-grammar target expression (`chr(60)`) with no edit.
+- `test_native_planner_batch14_list_accumulation_and_grammar_bounds`: pins
+  repeated-kind accumulation (2 + 3 = 5), empty groups, exact augmented
+  assignment edit, and grammar refusal of `**=` and nested dict-comprehension
+  generators.
+- `test_native_planner_batch14_guard_chain_and_exception_bounds`: pins the
+  two-guard exact edit, accepted 4000/3999 lengths, rejected 4001/NUL/empty/
+  non-str inputs, three-guard neighbour accepted versus four-guard limit
+  refused, and module exception validation only with `extra_exceptions`.
+- `test_native_planner_batch14_for_loop_range_and_grammar_bounds`: pins the
+  range loop repair with middle, tail, empty, shorter-active-list, and ANSI
+  reset examples, plus refusal of nested tuple loop targets.
+- `test_native_planner_batch14_while_queue_and_grammar_bounds`: pins reverse
+  graph traversal, empty-reverse and unknown-target neighbours, exact while
+  repair, and refusal of `deque.pop()` and `Counter.most_common()`.
+- `test_real_function_families_batch14_probe_manifest`: loads the compressed
+gate probe and asserts ids, families, five distinct targets, exact expected
+and forbidden edits, prompts, fixture fields, patch literals, and boundary
+values.
+
+### Mutation checks
+
+Each mutant was applied alone to the production file or gate loader, checked
+with its focused test, and restored (file hashes verified unchanged):
+
+| Mutant | Killed by |
+| --- | --- |
+| Probe loader returns `{}` | `test_real_function_families_batch14_probe_manifest` |
+| Probe loader drops the last case | Same manifest test |
+| Probe loader removes `expected_edit` from every case | Same manifest test |
+| Force `html.escape` quote keyword to `True` | Helper focused test |
+| Drop boolean check for `quote=` in both validator and evaluator | Helper focused test |
+| Ignore `extra_exceptions` in `_allowed_exceptions` | Guard focused test |
+| Return `1` for missing `_BoundedCounter` keys | List focused test |
+| Make `_BoundedDeque.popleft` pop from the right | While focused test |
+| Allow `ast.Pow` in bounded binary operators | List focused test |
+| Disable the one-parameter helper extraction fallback | Helper focused test |
+| Disable guard-chain routing | Guard focused test |
+| Drop module exception names in the planner | Guard focused test |
+| Disable augmented-assignment candidate generation | List focused test |
+| Disable negated while-condition unwrapping | While focused test |
+| Raise the guard-chain limit from 3 to 4 | Guard focused test |
+| Remove `ast.Gt` from the `ast.Lt` comparison neighbours | For-loop focused test |
+
+Result: **16 / 16 mutants killed** by focused tests. (A single-site mutant
+that removed only the evaluator's boolean keyword check was equivalent because
+the expression validator enforces the same bound; removing both checks was
+killed.)
+
+Five of those planner mutants were also run against the full batch 14 probe:
+helper extraction, augmented assignment, module exception names, comparison
+neighbours, and negated while unwrapping. Each produced
+`fixed=4 abstain=1 fail=0` with its expected case abstaining, so **5 / 5 probe
+mutants were killed**.
+
+### Full CLI suite and gate
+
+Two consecutive full CLI suite runs from `naroth/`:
+
+```text
+Ran 218 tests in 123.322s
+OK
+```
+
+```text
+Ran 218 tests in 124.361s
+OK
+```
+
+The full gate was run from `naroth-cli/` with
+`PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py` on the final Batch 14
+commit, after the final edit; the final report records its exact output,
+commit hash, and `real-repo-unchanged` result. No external holdout harness or
+torch-dependent behavior tests were run; torch/numpy are not installed. The
+probe cases exercise only the five bounded shapes; planner grammar refusals
+for other shapes remain covered by the pre-existing suite and the new focused
+negative assertions.

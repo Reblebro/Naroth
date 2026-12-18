@@ -2,6 +2,8 @@
 It never executes repository code or generated code.
 """
 import ast
+import copy
+import html
 import operator
 import unicodedata
 from pathlib import PurePosixPath
@@ -32,6 +34,28 @@ class GuardRaised(Exception):
         super().__init__(name)
         self.name=name
 
+class _BoundedCounter(dict):
+    """A bounded counter mapping with a zero missing default."""
+    def __missing__(self,key):
+        return 0
+
+class _BoundedDeque:
+    """A bounded FIFO used only inside the evaluator."""
+    def __init__(self,values):
+        self.values=list(values[:MAX_SEQ])
+    def __bool__(self):
+        return bool(self.values)
+    def append(self,value):
+        if len(self.values)>=MAX_SEQ: raise ValueError('deque bound')
+        self.values.append(value)
+    def popleft(self):
+        if not self.values: raise IndexError('empty deque')
+        return self.values.pop(0)
+    def __iter__(self):
+        return iter(self.values)
+    def __len__(self):
+        return len(self.values)
+
 def bounded(v,depth=0,budget=None):
     if budget is None: budget=[512]
     budget[0]-=1
@@ -47,10 +71,14 @@ def bounded(v,depth=0,budget=None):
     if type(v) in (set,frozenset) and len(v)<=MAX_SEQ:
         for item in v: bounded(item,depth+1,budget)
         return v
-    if type(v) is dict and len(v)<=MAX_SEQ:
+    if type(v) in (dict,_BoundedCounter) and len(v)<=MAX_SEQ:
         for key,value in v.items():
             bounded(key,depth+1,budget)
             bounded(value,depth+1,budget)
+        return v
+    if type(v) is _BoundedDeque:
+        if len(v.values)>MAX_SEQ: raise ValueError('value complexity')
+        for item in v.values: bounded(item,depth+1,budget)
         return v
     if type(v) is type and v in _SAFE_TYPE_OBJECTS: return v
     if type(v) is PurePosixPath and len(str(v))<=MAX_TEXT: return v
@@ -60,8 +88,8 @@ def exact(a,b):
     if type(a) is not type(b): return False
     if type(a) in (list,tuple):
         return len(a)==len(b) and all(exact(x,y) for x,y in zip(a,b))
-    if type(a) is dict:
-        if len(a)!=len(b): return False
+    if type(a) in (dict,_BoundedCounter):
+        if type(b) not in (dict,_BoundedCounter) or len(a)!=len(b): return False
         for key,value in a.items():
             if not any(exact(key,other) and exact(value,b[other]) for other in b): return False
         return True
@@ -106,7 +134,39 @@ def _construct_value(name,args):
     if name=='PurePosixPath':
         if len(args)!=1 or type(args[0]) is not str: raise ValueError('pure path argument')
         return bounded(PurePosixPath(args[0]))
+    if name=='dict':
+        if not args: return {}
+        if len(args)!=1 or type(args[0]) not in (list,tuple) or len(args[0])>MAX_SEQ:
+            raise ValueError('dict constructor argument')
+        result={}
+        for item in args[0]:
+            if type(item) not in (list,tuple) or len(item)!=2: raise ValueError('dict item')
+            key,value=item
+            bounded(key); bounded(value)
+            if type(key) not in (str,int,bool) and key is not None: raise ValueError('unsupported dict key')
+            result[key]=value
+        return bounded(result)
+    if name=='Counter':
+        if args: raise ValueError('Counter arity')
+        return bounded(_BoundedCounter())
     raise ValueError('unsupported constructor')
+
+def _bind_target(target,item,env):
+    if type(target) is ast.Name:
+        env[target.id]=bounded(item)
+        return
+    if type(target) in (ast.Tuple,ast.List):
+        if type(item) not in (list,tuple) or len(item)!=len(target.elts): raise ValueError('unpack mismatch')
+        for left,right in zip(target.elts,item):
+            if type(left) is not ast.Name: raise ValueError('unsupported unpack target')
+            env[left.id]=bounded(right)
+        return
+    raise ValueError('unsupported target')
+
+def _html_escape_call(node):
+    return (type(node) is ast.Call and type(node.func) is ast.Attribute and
+            type(node.func.value) is ast.Name and node.func.value.id=='html' and
+            node.func.attr=='escape')
 
 def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
     fuel[0]-=1
@@ -199,10 +259,27 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
         value=ev(node.value)
         if type(value) is PurePosixPath: return bounded(value.parts)
         raise ValueError('unsupported attribute')
+    if t is ast.Call and _html_escape_call(node):
+        if len(node.args)!=1 or 'html' in env: raise ValueError('unsupported html call')
+        if len(node.keywords)>1: raise ValueError('unsupported html arguments')
+        quote=True
+        if node.keywords:
+            keyword=node.keywords[0]
+            if keyword.arg!='quote' or type(keyword.value) is not ast.Constant or type(keyword.value.value) is not bool:
+                raise ValueError('unsupported html argument')
+            quote=keyword.value.value
+        text=ev(node.args[0])
+        if type(text) is not str: raise ValueError('html text argument')
+        return bounded(html.escape(text,quote=quote))
     if t is ast.Call and not node.keywords:
         f=node.func; args=[ev(arg) for arg in node.args]
         if type(f) is ast.Name:
             name=f.id
+            if name=='deque' and len(args)==1:
+                if type(args[0]) not in (list,tuple) or len(args[0])>MAX_SEQ: raise ValueError('deque argument')
+                return bounded(_BoundedDeque([bounded(x) for x in args[0]]))
+            if name=='Counter':
+                return _construct_value(name,args)
             if functions and name in functions and name not in env:
                 if depth>=MAX_CALL_DEPTH or name in stack: raise ValueError('call depth')
                 helper=functions[name]
@@ -216,7 +293,7 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
             if name=='isinstance' and len(args)==2:
                 if not _safe_type_spec(args[1]): raise ValueError('isinstance type argument')
                 return isinstance(args[0],args[1])
-            if name in ('frozenset','list','tuple','str','int','bool','PurePosixPath'):
+            if name in ('frozenset','list','tuple','str','int','bool','PurePosixPath','dict'):
                 return _construct_value(name,args)
             if name=='range': return bounded(_range_value(args))
             if name=='ord' and len(args)==1 and type(args[0]) is str and len(args[0])==1:
@@ -250,21 +327,49 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
             if attr=='is_absolute' and not args:
                 value=ev(f.value)
                 if type(value) is PurePosixPath: return value.is_absolute()
+            if attr in ('items','values') and not args:
+                value=ev(f.value)
+                if type(value) in (dict,_BoundedCounter):
+                    return bounded(tuple(value.items() if attr=='items' else value.values()))
+            if attr=='append' and len(args)==1:
+                value=ev(f.value)
+                if type(value) is list:
+                    value.append(bounded(args[0]))
+                    if len(value)>MAX_SEQ: raise ValueError('list bound')
+                    return None
+                if type(value) is _BoundedDeque:
+                    value.append(bounded(args[0]))
+                    return None
+            if attr=='popleft' and not args:
+                value=ev(f.value)
+                if type(value) is _BoundedDeque: return bounded(value.popleft())
             raise ValueError('unsupported method')
         raise ValueError('unsupported call')
-    if t in (ast.ListComp,ast.GeneratorExp) and len(node.generators)==1:
+    if t in (ast.ListComp,ast.GeneratorExp,ast.DictComp) and len(node.generators)==1:
         g=node.generators[0]
-        if g.is_async or type(g.target) is not ast.Name or len(g.ifs)>2: raise ValueError('unsupported comprehension')
+        if g.is_async or len(g.ifs)>2: raise ValueError('unsupported comprehension')
+        if type(g.target) not in (ast.Name,ast.Tuple,ast.List): raise ValueError('unsupported comprehension target')
         values=ev(g.iter)
-        if type(values) is str:
+        if type(values) in (str,list,tuple):
             if len(values)>MAX_SEQ: raise ValueError('iteration bound')
-        elif type(values) not in (list,tuple) or len(values)>MAX_SEQ:
+        elif type(values) in (dict,_BoundedCounter):
+            values=tuple(values.keys())
+            if len(values)>MAX_SEQ: raise ValueError('iteration bound')
+        else:
             raise ValueError('iteration bound')
-        out=[]
+        out=[] if t is not ast.DictComp else {}
         for item in values:
-            scope=dict(env,**{g.target.id:item})
+            scope=dict(env)
+            _bind_target(g.target,copy.deepcopy(item),scope)
             if all(evaluate(x,scope,fuel,functions,depth,stack,globals_) for x in g.ifs):
-                out.append(evaluate(node.elt,scope,fuel,functions,depth,stack,globals_))
+                if t is ast.DictComp:
+                    key=bounded(evaluate(node.key,scope,fuel,functions,depth,stack,globals_))
+                    value=bounded(evaluate(node.value,scope,fuel,functions,depth,stack,globals_))
+                    if type(key) not in (str,int,bool) and key is not None: raise ValueError('unsupported dict key')
+                    if len(out)>=MAX_SEQ: raise ValueError('literal bound')
+                    out[key]=value
+                else:
+                    out.append(evaluate(node.elt,scope,fuel,functions,depth,stack,globals_))
         return bounded(out)
     if t is ast.JoinedStr:
         if len(node.values)>MAX_SEQ: raise ValueError('text bound')
@@ -324,12 +429,24 @@ def _validate_expression(node,scope,functions,state):
         return
     if t is ast.Attribute and isinstance(node.ctx,ast.Load) and node.attr=='parts':
         check(node.value);return
+    if t is ast.Call and _html_escape_call(node):
+        if 'html' in scope or len(node.args)!=1 or len(node.keywords)>1: raise ValueError('unsupported expression structure')
+        if node.keywords and (node.keywords[0].arg!='quote' or type(node.keywords[0].value) is not ast.Constant or type(node.keywords[0].value.value) is not bool):
+            raise ValueError('unsupported expression structure')
+        check(node.args[0]);return
     if t is ast.Call and not node.keywords:
         f=node.func
         if type(f) is ast.Name:
             name=f.id; args=node.args
             if name in FUN and len(args)==1:
                 check(args[0]);return
+            if name=='deque' and len(args)==1:
+                check(args[0]);return
+            if name=='Counter' and not args:
+                return
+            if name=='dict' and len(args) in (0,1):
+                for n in args:check(n)
+                return
             if name=='type' and len(args)==1:
                 check(args[0]);return
             if name=='isinstance' and len(args)==2:
@@ -367,14 +484,31 @@ def _validate_expression(node,scope,functions,state):
                 return
             if attr=='is_absolute' and not args:
                 check(f.value);return
+            if attr in ('items','values') and not args:
+                check(f.value);return
+            if attr=='append' and len(args)==1:
+                check(f.value);check(args[0]);return
+            if attr=='popleft' and not args:
+                check(f.value);return
         raise ValueError('unsupported expression structure')
-    if t in (ast.ListComp,ast.GeneratorExp) and len(node.generators)==1:
+    if t in (ast.ListComp,ast.GeneratorExp,ast.DictComp) and len(node.generators)==1:
         g=node.generators[0]
-        if g.is_async or type(g.target) is not ast.Name or len(g.ifs)>2:raise ValueError('unsupported comprehension')
+        if g.is_async or len(g.ifs)>2:raise ValueError('unsupported comprehension')
+        if type(g.target) is ast.Name:
+            names={g.target.id}
+        elif type(g.target) in (ast.Tuple,ast.List) and g.target.elts and all(type(x) is ast.Name for x in g.target.elts):
+            names={x.id for x in g.target.elts}
+        else:
+            raise ValueError('unsupported comprehension')
         check(g.iter)
-        child=scope|{g.target.id}
+        child=scope|names
         for n in g.ifs:_validate_expression(n,child,functions,state)
-        _validate_expression(node.elt,child,functions,state);return
+        if t is ast.DictComp:
+            _validate_expression(node.key,child,functions,state)
+            _validate_expression(node.value,child,functions,state)
+        else:
+            _validate_expression(node.elt,child,functions,state)
+        return
     if t is ast.JoinedStr:
         if len(node.values)>MAX_SEQ: raise ValueError('text bound')
         for item in node.values:
@@ -435,11 +569,27 @@ def _validate_function(node,name,params,globals_scope,functions,state):
                 if stmt.value is not None:
                     _validate_expression(stmt.value,current,functions,state)
             elif isinstance(stmt,ast.Assign):
-                if len(stmt.targets)!=1 or not isinstance(stmt.targets[0],ast.Name):
+                if len(stmt.targets)!=1:
                     raise ValueError('unsupported assignment')
+                target=stmt.targets[0]
                 _validate_expression(stmt.value,current,functions,state)
-                name_=stmt.targets[0].id
-                current.add(name_);assigned.add(name_)
+                if isinstance(target,ast.Name):
+                    current.add(target.id);assigned.add(target.id)
+                elif isinstance(target,ast.Subscript) and isinstance(target.value,ast.Name):
+                    _validate_expression(target.value,current,functions,state)
+                    _validate_expression(target.slice,current,functions,state)
+                else:
+                    raise ValueError('unsupported assignment')
+            elif isinstance(stmt,ast.AugAssign):
+                if type(stmt.op) not in BIN: raise ValueError('unsupported augmented assignment')
+                if isinstance(stmt.target,ast.Name):
+                    if stmt.target.id not in current: raise ValueError('unknown augmented target')
+                elif isinstance(stmt.target,ast.Subscript) and isinstance(stmt.target.value,ast.Name):
+                    _validate_expression(stmt.target.value,current,functions,state)
+                    _validate_expression(stmt.target.slice,current,functions,state)
+                else:
+                    raise ValueError('unsupported augmented assignment')
+                _validate_expression(stmt.value,current,functions,state)
             elif isinstance(stmt,ast.If):
                 _validate_expression(stmt.test,current,functions,state)
                 then_scope=set(current);then_assigned=set()
@@ -449,10 +599,15 @@ def _validate_function(node,name,params,globals_scope,functions,state):
                 current.update(then_scope);current.update(else_scope)
                 assigned.update(then_assigned);assigned.update(else_assigned)
             elif isinstance(stmt,ast.For):
-                if stmt.orelse or not isinstance(stmt.target,ast.Name):
+                if stmt.orelse: raise ValueError('unsupported loop')
+                if isinstance(stmt.target,ast.Name):
+                    target_names={stmt.target.id}
+                elif type(stmt.target) in (ast.Tuple,ast.List) and stmt.target.elts and all(type(x) is ast.Name for x in stmt.target.elts):
+                    target_names={x.id for x in stmt.target.elts}
+                else:
                     raise ValueError('unsupported loop')
                 _validate_expression(stmt.iter,current,functions,state)
-                child=set(current)|{stmt.target.id}
+                child=set(current)|target_names
                 loop_assigned=set()
                 block(stmt.body,child,loop_assigned)
                 current.update(child);assigned.update(loop_assigned)
@@ -464,11 +619,17 @@ def _validate_function(node,name,params,globals_scope,functions,state):
                 loop_assigned=set()
                 block(stmt.body,child,loop_assigned)
                 current.update(child);assigned.update(loop_assigned)
+            elif isinstance(stmt,ast.Expr):
+                if (not isinstance(stmt.value,ast.Call) or type(stmt.value.func) is not ast.Attribute or
+                        stmt.value.func.attr!='append' or len(stmt.value.args)!=1 or stmt.value.keywords):
+                    raise ValueError('unsupported expression statement')
+                _validate_expression(stmt.value,current,functions,state)
             elif isinstance(stmt,ast.Raise):
                 if stmt.cause is not None or not isinstance(stmt.exc,ast.Call):
                     raise ValueError('unsupported raise')
                 exc=stmt.exc
-                if (not isinstance(exc.func,ast.Name) or exc.func.id not in _SAFE_EXCEPTIONS
+                allowed=state.get('exceptions',_SAFE_EXCEPTIONS)
+                if (not isinstance(exc.func,ast.Name) or (exc.func.id not in _SAFE_EXCEPTIONS and exc.func.id not in allowed)
                         or exc.keywords):
                     raise ValueError('unsupported raise')
                 for arg in exc.args:_validate_expression(arg,current,functions,state)
@@ -490,22 +651,59 @@ def constant_value(node,env=None):
     validate_expression(node,set(env))
     return bounded(evaluate(node,env,[MAX_FUEL]))
 
-def validate_function(node,name=None,params=None,globals_scope=None,globals_=None,helpers=None):
+def _allowed_exceptions(extra=()):
+    return set(_SAFE_EXCEPTIONS)|{name for name in (extra or ()) if isinstance(name,str) and name.isidentifier()}
+
+def validate_function(node,name=None,params=None,globals_scope=None,globals_=None,helpers=None,extra_exceptions=()):
     if globals_ is not None and globals_scope is None: globals_scope=set(globals_.keys())
     if globals_scope is None: globals_scope=set()
     if helpers is None: helpers={}
     if params is None: params=[arg.arg for arg in node.args.args]
     actual_name=name if name is not None else node.name
-    state={'nodes':0,'validated':set(),'stack':(actual_name,),'globals_scope':set(globals_scope)}
+    state={'nodes':0,'validated':set(),'stack':(actual_name,),'globals_scope':set(globals_scope),
+           'exceptions':_allowed_exceptions(extra_exceptions)}
     if not _validate_function(node,actual_name,params,set(globals_scope),helpers,state):
         raise ValueError('unsupported function structure')
     return True
 
 def evaluate_function(fdef,args,globals_,fuel,functions=None,depth=0,stack=()):
     if depth>MAX_CALL_DEPTH: raise ValueError('call depth')
-    env=dict(globals_ or {})
-    env.update(zip([arg.arg for arg in fdef.args.args],args))
+    env=copy.deepcopy(dict(globals_ or {}))
+    env.update(zip([arg.arg for arg in fdef.args.args],copy.deepcopy(list(args))))
     functions=functions or {}
+
+    def assign_target(target,value):
+        value=bounded(value)
+        if isinstance(target,ast.Name):
+            env[target.id]=value
+            return
+        if isinstance(target,ast.Subscript) and isinstance(target.value,ast.Name):
+            container=env.get(target.value.id)
+            if type(container) not in (dict,_BoundedCounter,list): raise ValueError('unsupported assignment target')
+            index=evaluate(target.slice,env,fuel,functions,depth,stack,globals_)
+            if type(container) in (dict,_BoundedCounter):
+                if type(index) not in (str,int,bool) and index is not None: raise ValueError('invalid dict key')
+                container[index]=value
+            else:
+                if type(index) not in (int,bool): raise ValueError('invalid list index')
+                container[index]=value
+            return
+        raise ValueError('unsupported assignment')
+
+    def apply_binop(op,left,right):
+        if type(left) is str and type(right) is str and type(op) is ast.Add:
+            return bounded(left+right)
+        if type(op) is ast.Add and type(left) in (list,tuple) and type(right) is type(left):
+            return bounded(left+right)
+        if type(op) is ast.Mult:
+            seq,count=(left,right) if type(left) in (list,tuple,str) and type(right) in (int,bool) else ((right,left) if type(right) in (list,tuple,str) and type(left) in (int,bool) else (None,None))
+            if seq is not None:
+                if count<=0 or not seq: return bounded(seq[:0])
+                cap=MAX_TEXT if type(seq) is str else MAX_SEQ
+                if count>cap//len(seq): raise ValueError('sequence repetition bound')
+                return bounded(seq*count)
+        if type(left) not in (int,bool) or type(right) not in (int,bool): raise ValueError('non-integer')
+        return bounded(BIN[type(op)](left,right))
 
     def block(stmts):
         nonlocal fuel
@@ -514,19 +712,46 @@ def evaluate_function(fdef,args,globals_,fuel,functions=None,depth=0,stack=()):
             if fuel[0]<0: raise ValueError('budget')
             if isinstance(stmt,ast.Return):
                 return (True,evaluate(stmt.value,env,fuel,functions,depth,stack,globals_) if stmt.value is not None else None)
-            if isinstance(stmt,ast.Assign):
-                env[stmt.targets[0].id]=bounded(evaluate(stmt.value,env,fuel,functions,depth,stack,globals_))
+            if isinstance(stmt,ast.Expr):
+                evaluate(stmt.value,env,fuel,functions,depth,stack,globals_)
+            elif isinstance(stmt,ast.Assign):
+                target=stmt.targets[0]
+                value=evaluate(stmt.value,env,fuel,functions,depth,stack,globals_)
+                assign_target(target,value)
+            elif isinstance(stmt,ast.AugAssign):
+                if isinstance(stmt.target,ast.Name):
+                    if stmt.target.id not in env: raise ValueError('unknown augmented target')
+                    old=bounded(env[stmt.target.id])
+                elif isinstance(stmt.target,ast.Subscript) and isinstance(stmt.target.value,ast.Name):
+                    container=env.get(stmt.target.value.id)
+                    if type(container) not in (dict,_BoundedCounter,list): raise ValueError('unsupported augmented target')
+                    index=evaluate(stmt.target.slice,env,fuel,functions,depth,stack,globals_)
+                    if type(container) in (dict,_BoundedCounter):
+                        if type(index) not in (str,int,bool) and index is not None: raise ValueError('invalid dict key')
+                    elif type(index) not in (int,bool): raise ValueError('invalid list index')
+                    old=bounded(container[index])
+                else:
+                    raise ValueError('unsupported augmented assignment')
+                value=bounded(evaluate(stmt.value,env,fuel,functions,depth,stack,globals_))
+                updated=apply_binop(stmt.op,old,value)
+                assign_target(stmt.target,updated)
             elif isinstance(stmt,ast.If):
                 test=evaluate(stmt.test,env,fuel,functions,depth,stack,globals_)
                 returned,value=block(stmt.body if test else stmt.orelse)
                 if returned: return (True,value)
             elif isinstance(stmt,ast.For):
                 values=evaluate(stmt.iter,env,fuel,functions,depth,stack,globals_)
-                if type(values) not in (list,tuple) or len(values)>MAX_SEQ: raise ValueError('iteration bound')
+                if type(values) in (str,list,tuple):
+                    if len(values)>MAX_SEQ: raise ValueError('iteration bound')
+                elif type(values) in (dict,_BoundedCounter):
+                    values=tuple(values.keys())
+                    if len(values)>MAX_SEQ: raise ValueError('iteration bound')
+                else:
+                    raise ValueError('iteration bound')
                 for item in values:
                     fuel[0]-=1
                     if fuel[0]<0: raise ValueError('budget')
-                    env[stmt.target.id]=bounded(item)
+                    _bind_target(stmt.target,copy.deepcopy(item),env)
                     returned,value=block(stmt.body)
                     if returned: return (True,value)
             elif isinstance(stmt,ast.While):
@@ -583,7 +808,7 @@ def verify(source,name,args,cases,constants=None):
         return True
     except (SyntaxError,ValueError,TypeError,KeyError,ArithmeticError,IndexError,RecursionError): return False
 
-def verify_function(source,name,params,cases,constants=None,helpers=None,stringified_cases=(),raise_cases=(),substring_cases=()):
+def verify_function(source,name,params,cases,constants=None,helpers=None,stringified_cases=(),raise_cases=(),substring_cases=(),extra_exceptions=()):
     if not isinstance(source,str) or len(source)>8192: return False
     try:
         if (type(cases) not in (list,tuple) or type(stringified_cases) not in (list,tuple) or
@@ -598,7 +823,8 @@ def verify_function(source,name,params,cases,constants=None,helpers=None,stringi
         if type(f) is not ast.FunctionDef or f.name!=name: return False
         helpers=dict(helpers or {})
         if name in helpers: helpers.pop(name,None)
-        validate_function(f,name,params,set(globals_),helpers=helpers)
+        allowed_exceptions=_allowed_exceptions(extra_exceptions)
+        validate_function(f,name,params,set(globals_),helpers=helpers,extra_exceptions=extra_exceptions)
         for values,expected in cases:
             if type(values) not in (list,tuple) or len(values)!=len(params): return False
             for v in values: bounded(v)
@@ -617,7 +843,7 @@ def verify_function(source,name,params,cases,constants=None,helpers=None,stringi
             if text!=expected: return False
         for values,exception_name in raise_cases:
             if type(values) not in (list,tuple) or len(values)!=len(params): return False
-            if type(exception_name) is not str or exception_name not in _SAFE_EXCEPTIONS: return False
+            if type(exception_name) is not str or exception_name not in allowed_exceptions: return False
             for v in values: bounded(v)
             try:
                 evaluate_function(f,values,globals_,[MAX_FUEL],helpers,0,(name,))

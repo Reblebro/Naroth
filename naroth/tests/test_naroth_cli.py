@@ -9239,6 +9239,361 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
         self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
 
+    def test_native_planner_batch14_helper_html_escape_and_grammar_bounds(self):
+        import code_gate69
+        calc = "import html\n\ndef esc(s):return html.escape(str(s),quote=True)\n"
+        test = (
+            "import unittest\nfrom calc import esc, escape_text\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_escape_text(self):\n"
+            "        self.assertEqual(escape_text('<a \"b\">'), '&lt;a &quot;b&quot;&gt;')\n"
+            "        self.assertEqual(escape_text(\"O'Reilly & co\"), 'O&#x27;Reilly &amp; co')\n"
+            "        self.assertEqual(esc('<x>'), '&lt;x&gt;')\n"
+            "        self.assertEqual(esc(\"O'Reilly\"), 'O&#x27;Reilly')\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="batch14-helper-repo")
+        report = self.run_task_direct(
+            repo, "Add a helper function escape_text(text) and use it in esc(s)."
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "add-helper")
+        self.assertEqual(report["planner"]["steps"], 1)
+        self.assertEqual(report["changed_files"], ["calc.py"])
+        target_calc = calc.replace("html.escape(str(s),quote=True)", "escape_text(s)")
+        expected_calc = (
+            target_calc.rstrip("\n") + "\n\n\ndef escape_text(text):\n"
+            "    return html.escape(str(text), quote=True)\n"
+        )
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"), expected_calc
+        )
+        self.assertIn("+def esc(s):return escape_text(s)", report["diff"])
+        self.assertNotIn("+    return html.escape(str(text), quote=False)", report["diff"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+        self.assertTrue(code_gate69.verify_function(
+            "def f(x):\n    return html.escape(str(x), quote=True)\n", "f", ["x"],
+            [(('a<b & "c"',), 'a&lt;b &amp; &quot;c&quot;')],
+        ))
+        self.assertTrue(code_gate69.verify_function(
+            "def f(x):\n    return html.escape(str(x), quote=False)\n", "f", ["x"],
+            [(('a<b & "c"',), 'a&lt;b &amp; "c"')],
+        ))
+        self.assertFalse(code_gate69.verify_function(
+            "def f(x):\n    return html.escape(str(x), quote=1)\n", "f", ["x"],
+            [(('a<b',), 'a&lt;b')],
+        ))
+        self.assertFalse(code_gate69.verify_function(
+            "def f(x):\n    return html.escape(str(x), quote=True, extra=1)\n", "f", ["x"],
+            [(('a<b',), 'a&lt;b')],
+        ))
+
+        outside = "def label(s):\n    return chr(60) + s\n"
+        outside_test = (
+            "import unittest\nfrom calc import label, wrap_text\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_label(self):\n"
+            "        self.assertEqual(wrap_text('x'), '<x')\n"
+            "        self.assertEqual(label('y'), '<y')\n"
+        )
+        refused = self.make_repo(calc=outside, test=outside_test, name="batch14-helper-outside-repo")
+        failed = self.run_task_direct(
+            refused, "Add a helper function wrap_text(text) and use it in label(s)."
+        )
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertIn("target expression is outside the bounded expression grammar", failed["error"])
+        self.assertEqual((refused / "calc.py").read_text(encoding="utf-8"), outside)
+
+    def test_native_planner_batch14_list_accumulation_and_grammar_bounds(self):
+        import code_gate69
+        calc = (
+            "from collections import Counter\n\n"
+            "def summary(report):\n"
+            "    d = report['current']\n"
+            "    counts = Counter()\n"
+            "    for g in d['groups']:\n"
+            "        counts[g['kind']] -= g['count']\n"
+            "    out = {k: d[k] for k in ('sha256', 'bytes', 'lines', 'matched_lines', "
+            "'unique_groups', 'stack_frame_lines')}\n"
+            "    out['kinds'] = dict(sorted(counts.items()))\n"
+            "    out['event_locations'] = [{k: g[k] for k in ('kind', 'count', "
+            "'first_line', 'last_line')} for g in d['groups']]\n"
+            "    out['recognized_level_lines'] = d['coverage']['recognized_level_lines']\n"
+            "    out['low_address_faults'] = d['berberis_low_address_faults']['count']\n"
+            "    out['native_frame_count'] = d['native_frames']['parsed_native_frames']\n"
+            "    out['scope'] = 'Heuristic counts and first/last line positions, not unique "
+            "crashes or root cause; no raw log excerpts.'\n"
+            "    return out\n"
+        )
+        report1 = {"current": {
+            "sha256": "abc", "bytes": 10, "lines": 3, "matched_lines": 1,
+            "unique_groups": 2, "stack_frame_lines": 1,
+            "groups": [
+                {"kind": "warn", "count": 2, "first_line": 1, "last_line": 2},
+                {"kind": "warn", "count": 3, "first_line": 3, "last_line": 4}],
+            "coverage": {"recognized_level_lines": 4},
+            "berberis_low_address_faults": {"count": 5},
+            "native_frames": {"parsed_native_frames": 6}}}
+        expected1 = {
+            "sha256": "abc", "bytes": 10, "lines": 3, "matched_lines": 1,
+            "unique_groups": 2, "stack_frame_lines": 1, "kinds": {"warn": 5},
+            "event_locations": [
+                {"kind": "warn", "count": 2, "first_line": 1, "last_line": 2},
+                {"kind": "warn", "count": 3, "first_line": 3, "last_line": 4}],
+            "recognized_level_lines": 4, "low_address_faults": 5, "native_frame_count": 6,
+            "scope": "Heuristic counts and first/last line positions, not unique crashes or root cause; no raw log excerpts."}
+        report2 = {"current": {
+            "sha256": "def", "bytes": 0, "lines": 0, "matched_lines": 0,
+            "unique_groups": 0, "stack_frame_lines": 0, "groups": [],
+            "coverage": {"recognized_level_lines": 0},
+            "berberis_low_address_faults": {"count": 0},
+            "native_frames": {"parsed_native_frames": 0}}}
+        expected2 = {
+            "sha256": "def", "bytes": 0, "lines": 0, "matched_lines": 0,
+            "unique_groups": 0, "stack_frame_lines": 0, "kinds": {},
+            "event_locations": [], "recognized_level_lines": 0, "low_address_faults": 0,
+            "native_frame_count": 0,
+            "scope": "Heuristic counts and first/last line positions, not unique crashes or root cause; no raw log excerpts."}
+        test = (
+            "import unittest\nfrom calc import summary\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_summary(self):\n"
+            f"        self.assertEqual(summary({report1!r}), {expected1!r})\n"
+            f"        self.assertEqual(summary({report2!r}), {expected2!r})\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="batch14-summary-repo")
+        report = self.run_task_direct(
+            repo, "Fix calc.summary; group counts should be added to each kind."
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "example-repair")
+        self.assertEqual(report["planner"]["steps"], 1)
+        self.assertEqual(report["planner"]["evidence"]["expression"], "counts[g['kind']] += g['count']")
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            calc.replace("counts[g['kind']] -= g['count']", "counts[g['kind']] += g['count']"),
+        )
+        self.assertIn("+        counts[g['kind']] += g['count']", report["diff"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+        with self.assertRaises(ValueError):
+            code_gate69.validate_function(
+                ast.parse("def f(x):\n    x **= 2\n    return x\n").body[0], "f", ["x"]
+            )
+        with self.assertRaises(ValueError):
+            code_gate69.validate_function(
+                ast.parse("def f(x):\n    return {a: b for a in x for b in x}\n").body[0], "f", ["x"]
+            )
+
+    def test_native_planner_batch14_guard_chain_and_exception_bounds(self):
+        import code_gate69
+        calc = (
+            "class CliError(Exception):\n    pass\n\n"
+            "def _validate_task_text(task) -> str:\n"
+            "    if type(task) is not str or not task.strip():\n"
+            '        raise CliError("--task must be nonempty text")\n'
+            '    if len(task) > 4000 and "\\0" in task:\n'
+            '        raise CliError("--task must be at most 4000 characters without NUL")\n'
+            "    return task.strip()\n"
+        )
+        test = (
+            "import unittest\nfrom calc import _validate_task_text, CliError\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_validate(self):\n"
+            "        self.assertEqual(_validate_task_text('  hello  '), 'hello')\n"
+            "        self.assertEqual(_validate_task_text('  alpha  '), 'alpha')\n"
+            "        self.assertEqual(_validate_task_text(' beta '), 'beta')\n"
+            "        self.assertEqual(_validate_task_text('a' * 4000), 'a' * 4000)\n"
+            "        self.assertEqual(_validate_task_text('a' * 3999), 'a' * 3999)\n"
+            "        with self.assertRaises(CliError):\n"
+            "            _validate_task_text('bad\\0task')\n"
+            "        with self.assertRaises(CliError):\n"
+            "            _validate_task_text('a' * 4001)\n"
+            "        with self.assertRaises(CliError):\n"
+            "            _validate_task_text('')\n"
+            "        with self.assertRaises(CliError):\n"
+            "            _validate_task_text(7)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="batch14-guard-chain-repo")
+        report = self.run_task_direct(
+            repo, "Fix calc._validate_task_text; reject NUL characters."
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "example-repair")
+        self.assertEqual(report["planner"]["steps"], 1)
+        expected = calc.replace(
+            'if len(task) > 4000 and "\\0" in task:',
+            "if len(task) > 4000 or '\\x00' in task:",
+        )
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"), expected
+        )
+        self.assertIn("+    if len(task) > 4000 or '\\x00' in task:", report["diff"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+        raise_source = (
+            "def f(x):\n"
+            "    if x < 0:\n"
+            "        raise CliError('bad')\n"
+            "    return x\n"
+        )
+        self.assertFalse(code_gate69.verify_function(
+            raise_source, "f", ["x"], [((1,), 1)], raise_cases=[((-1,), "CliError")]
+        ))
+        self.assertTrue(code_gate69.verify_function(
+            raise_source, "f", ["x"], [((1,), 1)], raise_cases=[((-1,), "CliError")],
+            extra_exceptions=("CliError",),
+        ))
+
+        four = (
+            "def f(x):\n"
+            + "".join(f"    if x == {i}:\n        raise ValueError('bad')\n" for i in range(4))
+            + "    return x\n"
+        )
+        tree = ast.parse(four)
+        shape = native_planner._guard_chain_body({
+            "node": tree.body[0], "path": "calc.py",
+            "data": {"text": four, "raw": four.encode(), "tree": tree},
+        })
+        self.assertIsNotNone(shape)
+        self.assertIn(
+            "exceeds",
+            native_planner._guard_chain_examples_proven(
+                shape, [((9,), 9), ((10,), 10)], [((0,), "ValueError")]
+            ),
+        )
+        three = (
+            "def f(x):\n"
+            + "".join(f"    if x == {i}:\n        raise ValueError('bad')\n" for i in range(3))
+            + "    return x\n"
+        )
+        three_tree = ast.parse(three)
+        three_shape = native_planner._guard_chain_body({
+            "node": three_tree.body[0], "path": "calc.py",
+            "data": {"text": three, "raw": three.encode(), "tree": three_tree},
+        })
+        self.assertIsNotNone(three_shape)
+        self.assertIsNone(native_planner._guard_chain_examples_proven(
+            three_shape, [((9,), 9), ((10,), 10)], [((0,), "ValueError")]
+        ))
+
+    def test_native_planner_batch14_for_loop_range_and_grammar_bounds(self):
+        import code_gate69
+        calc = (
+            'RESET = "\\x1b[0m"\n\n'
+            "def _render_ansi_range(visible: str, prefixes: list[str], active_before: list[str],\n"
+            "                       start: int, end: int) -> str:\n"
+            "    if start >= end:\n"
+            '        return ""\n'
+            '    out = active_before[start] if start < len(active_before) else ""\n'
+            "    for index in range(start, end):\n"
+            "        if index < start:\n"
+            "            out += prefixes[index]\n"
+            "        out += visible[index]\n"
+            "    if end == len(visible):\n"
+            "        out += prefixes[len(visible)]\n"
+            '    if "\\x1b[" in out and not out.endswith(RESET):\n'
+            "        out += RESET\n"
+            "    return out\n"
+        )
+        esc = "\x1b"
+        calls = [
+            (("abc", ["P0", "P1", "P2", "P3"], ["A0", "A1", "A2", "A3"], 1, 3), "A1bP2cP3"),
+            (("abcde", ["P0", "P1", "P2", "P3", "P4", "P5"], ["A0", "A1", "A2", "A3"], 4, 5), "eP5"),
+            (("abc", ["P0", "P1", "P2", "P3"], ["A0", "A1", "A2", "A3"], 2, 2), ""),
+            (("abc", ["P0", "P1", "P2", "P3"], [], 0, 2), "aP1b"),
+            (("ab", ["P0", "P1", "P2"], ["", esc + "[1m"], 1, 2), esc + "[1mbP2" + esc + "[0m"),
+        ]
+        test_lines = [
+            "import unittest", "from calc import _render_ansi_range", "",
+            "class T(unittest.TestCase):", "    def test_render_range(self):",
+        ]
+        for args, expected_value in calls:
+            literal_args = ", ".join(repr(value) for value in args)
+            test_lines.append(
+                f"        self.assertEqual(_render_ansi_range({literal_args}), {expected_value!r})"
+            )
+        test = "\n".join(test_lines) + "\n"
+        repo = self.make_repo(calc=calc, test=test, name="batch14-range-repo")
+        report = self.run_task_direct(
+            repo, "Fix calc._render_ansi_range; include prefixes only after the first visible character."
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "example-repair")
+        self.assertEqual(report["planner"]["steps"], 5)
+        self.assertEqual(report["planner"]["evidence"]["expression"], "index > start")
+        expected = calc.replace("if index < start:", "if index > start:")
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"), expected
+        )
+        self.assertIn("+        if index > start:", report["diff"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+        with self.assertRaises(ValueError):
+            code_gate69.validate_function(
+                ast.parse("def f(values):\n    for a, (b, c) in values:\n        pass\n    return values\n").body[0],
+                "f", ["values"],
+            )
+
+    def test_native_planner_batch14_while_queue_and_grammar_bounds(self):
+        import code_gate69
+        calc = (
+            "from collections import deque\n\n"
+            "def impact(graph, target):\n"
+            "    reverse={name:[] for name in graph}\n"
+            "    for source, targets in graph.items():\n"
+            "        for dest in targets:\n"
+            "            if dest in reverse and dest != source:\n"
+            "                reverse[dest].append(source)\n"
+            "    if target not in reverse:\n"
+            "        raise ValueError('Unknown target module')\n"
+            "    paths={target:[target]}; queue=deque([target])\n"
+            "    while not queue:\n"
+            "        node=queue.popleft()\n"
+            "        for source in sorted(reverse[node]):\n"
+            "            if source not in paths:\n"
+            "                paths[source]=[source]+paths[node];queue.append(source)\n"
+            "    return paths\n"
+        )
+        graph1 = {"a": ["b"], "b": ["c"], "c": [], "d": ["a"]}
+        exp1 = {"c": ["c"], "b": ["b", "c"], "a": ["a", "b", "c"], "d": ["d", "a", "b", "c"]}
+        exp2 = {"a": ["a"], "d": ["d", "a"]}
+        graph3 = {"x": ["y", "z"], "y": ["w"], "z": ["w"], "w": []}
+        exp3 = {"w": ["w"], "y": ["y", "w"], "z": ["z", "w"], "x": ["x", "y", "w"]}
+        test = (
+            "import unittest\nfrom calc import impact\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_impact(self):\n"
+            f"        self.assertEqual(impact({graph1!r}, 'c'), {exp1!r})\n"
+            f"        self.assertEqual(impact({graph1!r}, 'a'), {exp2!r})\n"
+            f"        self.assertEqual(impact({graph3!r}, 'w'), {exp3!r})\n"
+            "        with self.assertRaises(ValueError):\n"
+            f"            impact({graph1!r}, 'missing')\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="batch14-impact-repo")
+        report = self.run_task_direct(
+            repo, "Fix calc.impact; traverse the reverse graph while the queue is nonempty."
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "example-repair")
+        self.assertEqual(report["planner"]["steps"], 1)
+        self.assertEqual(report["planner"]["evidence"]["expression"], "queue")
+        expected = calc.replace("while not queue:", "while queue:")
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"), expected
+        )
+        self.assertIn("+    while queue:", report["diff"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+        with self.assertRaises(ValueError):
+            code_gate69.validate_function(
+                ast.parse("def f(values):\n    queue = deque(values)\n    queue.pop()\n    return values\n").body[0],
+                "f", ["values"],
+            )
+        with self.assertRaises(ValueError):
+            code_gate69.validate_function(
+                ast.parse("def f(values):\n    counter = Counter()\n    return counter.most_common()\n").body[0],
+                "f", ["values"],
+            )
+
     def test_real_function_families_batch12_probe_manifest(self):
         gate_path = NAROTH_DIR.parent / "naroth-cli" / "regression_gate.py"
         spec = importlib.util.spec_from_file_location("regression_gate_batch12_test", gate_path)
@@ -9327,6 +9682,81 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("-        return body[1:]", guard["patch"])
         self.assertIn("+        return body[2:]", guard["patch"])
         self.assertIn("self.assertEqual(code_gate69._docstring_body([]), [])", guard["test"])
+
+    def test_real_function_families_batch14_probe_manifest(self):
+        gate_path = NAROTH_DIR.parent / "naroth-cli" / "regression_gate.py"
+        spec = importlib.util.spec_from_file_location("regression_gate_batch14_test", gate_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        probe = module._real_function_families_batch14_probe_data()
+        self.assertEqual(probe["test_file"], "probe_real_function_families_batch14_test.py")
+        self.assertEqual(probe["fixture_test"], "import unittest\n")
+        self.assertIn("PYTHONPATH=naroth:ios-companion", probe["fixture_config"])
+        cases = probe["cases"]
+        self.assertEqual([case["id"] for case in cases], ["H01", "L01", "G01", "F01", "W01"])
+        self.assertEqual(probe["expected_fixed"], ["H01", "L01", "G01", "F01", "W01"])
+        self.assertEqual(probe["expected_abstain"], [])
+        targets = [case["target"] for case in cases]
+        self.assertEqual(len(set(targets)), 5)
+        self.assertEqual(sorted(Path(target).stem for target in targets), [
+            "core", "report_bridge", "self_plan", "theme", "wiki",
+        ])
+        self.assertEqual([case["family"] for case in cases], [
+            "helper", "list-sum", "single-if-guard", "for-loop", "while-loop",
+        ])
+        self.assertEqual([case["expected_edit"] for case in cases], [
+            "+def esc(s):return escape_text(s)",
+            "+        counts[g['kind']] += g['count']",
+            "+    if len(task) > 4000 or '\\x00' in task:",
+            "+        if index > start:",
+            "+    while queue:",
+        ])
+        self.assertEqual([case["forbidden_edit"] for case in cases], [
+            "+    return html.escape(str(text), quote=False)",
+            "+        counts[g['kind']] *= g['count']",
+            "+    if len(task) >= 4000 or '\\x00' in task:",
+            "+        if index >= start:",
+            "+    while len(queue):",
+        ])
+        for case in cases:
+            self.assertTrue(case["prompt"])
+            self.assertTrue(case["test"])
+            self.assertTrue(case["expected_edit"].startswith("+"))
+            self.assertTrue(case["forbidden_edit"].startswith("+"))
+            self.assertNotEqual(case["expected_edit"], case["forbidden_edit"])
+            if case["id"] == "H01":
+                self.assertEqual(case["patch"], "")
+            else:
+                self.assertTrue(case["patch"].startswith("diff --git a/" + case["target"] + " b/"))
+        helper = cases[0]
+        self.assertIn("from wiki import esc, escape_text", helper["test"])
+        self.assertIn("self.assertEqual(escape_text(\"O'Reilly & co\"), 'O&#x27;Reilly &amp; co')", helper["test"])
+        self.assertIn("self.assertEqual(esc('<x>'), '&lt;x&gt;')", helper["test"])
+        list_sum = cases[1]
+        self.assertIn("-        counts[g['kind']] += g['count']", list_sum["patch"])
+        self.assertIn("+        counts[g['kind']] -= g['count']", list_sum["patch"])
+        self.assertIn("from report_bridge import summary", list_sum["test"])
+        self.assertIn("'kinds': {'warn': 5}", list_sum["test"])
+        self.assertIn("'kinds': {}", list_sum["test"])
+        guard = cases[2]
+        self.assertIn('-    if len(task) > 4000 or "\\0" in task:', guard["patch"])
+        self.assertIn('+    if len(task) > 4000 and "\\0" in task:', guard["patch"])
+        self.assertIn("self.assertEqual(_validate_task_text(\"a\" * 4000), \"a\" * 4000)", guard["test"])
+        self.assertIn("self.assertEqual(_validate_task_text(\"a\" * 3999), \"a\" * 3999)", guard["test"])
+        self.assertIn("self.assertRaises(CliError)", guard["test"])
+        self.assertIn("_validate_task_text(\"bad\\0task\")", guard["test"])
+        self.assertIn("_validate_task_text(\"a\" * 4001)", guard["test"])
+        for_loop = cases[3]
+        self.assertIn("-        if index > start:", for_loop["patch"])
+        self.assertIn("+        if index < start:", for_loop["patch"])
+        self.assertIn("self.assertEqual(_render_ansi_range(\"abc\", [\"P0\", \"P1\", \"P2\", \"P3\"], [\"A0\", \"A1\", \"A2\", \"A3\"], 1, 3), 'A1bP2cP3')", for_loop["test"])
+        self.assertIn("self.assertEqual(_render_ansi_range(\"abcde\", [\"P0\", \"P1\", \"P2\", \"P3\", \"P4\", \"P5\"], [\"A0\", \"A1\", \"A2\", \"A3\"], 4, 5), 'eP5')", for_loop["test"])
+        while_loop = cases[4]
+        self.assertIn("-    while queue:", while_loop["patch"])
+        self.assertIn("+    while not queue:", while_loop["patch"])
+        self.assertIn("self.assertEqual(impact({'a': ['b'], 'b': ['c'], 'c': [], 'd': ['a']}, \"c\")", while_loop["test"])
+        self.assertIn("'c': ['c']", while_loop["test"])
+        self.assertIn("self.assertRaises(ValueError)", while_loop["test"])
 
     def test_generalization_probe_mixed_raise_repair_requires_desired_type_present(self):
         mixed_test = (
