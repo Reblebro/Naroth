@@ -1711,6 +1711,61 @@ CASES: list[dict] = [
         why="Shifted boundary 0 <= x < 9 must not be accepted; exact 0 <= x < 10 remains required.",
     ),
     fix_case(
+        "AC06_chained_reversed_neighbor_orientation",
+        "adversarial_chained",
+        "Fix calc.in_band so ten is outside the range.",
+        '''
+        def in_band(x):
+            if 10 >= x >= 0:
+                return 1
+            else:
+                return 0
+        ''',
+        '''
+        import unittest
+        from calc import in_band
+
+        class T(unittest.TestCase):
+            def test_neg(self):
+                self.assertEqual(in_band(-1), 0)
+            def test_zero(self):
+                self.assertEqual(in_band(0), 1)
+            def test_ten(self):
+                self.assertEqual(in_band(10), 0)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        (3, 1),
+        '''
+        def in_band(x):
+            if 10 > x >= 0:
+                return 1
+            else:
+                return 0
+        ''',
+        '''
+        import unittest
+        from calc import in_band
+
+        class T(unittest.TestCase):
+            def test_neg(self):
+                self.assertEqual(in_band(-1), 0)
+            def test_zero(self):
+                self.assertEqual(in_band(0), 1)
+            def test_ten(self):
+                self.assertEqual(in_band(10), 0)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        3,
+        ["    if 10 >= x >= 0:"],
+        ["    if 10 > x >= 0:"],
+        outcome="fix_or_honest_abstain",
+        why="Reversed chained lower-bound orientation: at 03852f3 equality-on-boundary edits were accepted; any wrong equality edit fails, exact > fix or honest abstain is accepted.",
+    ),
+    fix_case(
         "AW01_while_eq_to_neq_wrong_edit",
         "adversarial_while",
         "Fix calc.count_to_five so it stops at five.",
