@@ -668,18 +668,23 @@ production function; no production code was changed.
 After strengthening, the full 58-probe sweep was rerun from a fresh disposable
 copy: **58/58 killed**. Equivalent-code exclusions: **0**.
 
-### Running list of modules swept (rounds 12-15)
+### Running list of modules swept (rounds 12-16)
 
-Every module swept in the systematic rounds 12-15, with its round number and
+Every module swept in the systematic rounds 12-16, with its round numbers and
 mutant count. Earlier rounds 8-11 were targeted audit probes and are recorded
 in the earlier sections above.
 
 | Module | Rounds | Mutants |
 |---|---|---|
+| `adaptive.py` | 16 | 7 |
+| `approve_language88.py` | 16 | 7 |
+| `binding87.py` | 16 | 7 |
 | `build_report.py` | 15 | 7 |
 | `candidate_demo25.py` | 12 | 1 |
 | `code_gate69.py` | 14 | 7 |
 | `cognition_proposals97.py` | 13 | 7 |
+| `compare17.py` | 16 | 7 |
+| `exploration_chat.py` | 16 | 7 |
 | `first_session.py` | 12 | 1 |
 | `hardware.py` | 15 | 7 |
 | `local_verification66.py` | 12 | 1 |
@@ -689,6 +694,7 @@ in the earlier sections above.
 | `project_review.py` | 14 | 8 |
 | `project_triage70.py` | 15 | 7 |
 | `refinement_benchmark.py` | 12 | 1 |
+| `release_updater.py` | 16 | 7 |
 | `repair.py` | 14 | 6 |
 | `repair_review.py` | 15 | 8 |
 | `report_bridge.py` | 15 | 7 |
@@ -706,14 +712,16 @@ in the earlier sections above.
 | `selfdev_harness97.py` | 12 | 2 |
 | `selfdev_import97.py` | 13 | 7 |
 | `selfdev_review97.py` | 13 | 6 |
+| `selfdev_supervisor97.py` | 16 | 7 |
 | `selfdev_transfer97.py` | 13 | 7 |
 | `speed_benchmark11.py` | 12 | 1 |
+| `synthesis65.py` | 16 | 7 |
 | `topic_benchmark.py` | 12 | 1 |
 | `transfer79.py` | 12 | 2 |
 | `verification_demo20.py` | 12 | 2 |
 
-Running totals across rounds 12-15: **35 distinct modules, 189 mutants**
-(round 12: 18, round 13: 55, round 14: 58, round 15: 58).
+Running totals across rounds 12-16: **43 distinct modules, 245 mutants**
+(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56).
 
 ### Round 15 final full-suite run
 
@@ -728,5 +736,112 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. \
 Result: `Ran 1460 tests in 1587.750s`, `OK`, `Summary: total=1460 passed=1460 failed=0 errors=0 skipped=0 time=1588.49s`.
 The suite gained one test method from the literal Pengu JNI assertion added to
 `test_project_logs44.py` (1459 -> 1460 tests).
+
+Coverage: `TOTAL 13446 0 100%` (13446/13446 statements, 0 missing lines).
+
+## Round 16 systematic mutation sweep (56 probes across 8 modules)
+
+### Scope and runner
+
+Selected 8 production modules with dedicated focused real tests that were not
+in the round-12 through round-15 module lists.
+
+| Module | Mutants | Focused real test file(s) |
+|---|---|---|
+| `compare17.py` | 7 | `test_compare17.py` |
+| `binding87.py` | 7 | `test_binding87.py + test_binding87_cli.py` |
+| `approve_language88.py` | 7 | `test_approve_language88.py` |
+| `adaptive.py` | 7 | `test_adaptive.py` |
+| `synthesis65.py` | 7 | `test_synthesis65.py` |
+| `exploration_chat.py` | 7 | `test_exploration_chat.py` |
+| `release_updater.py` | 7 | `test_release_updater.py` |
+| `selfdev_supervisor97.py` | 7 | `test_selfdev_supervisor97.py` |
+
+Runner method: copy `naroth/` to the disposable directory `/tmp/naroth-mut16`.
+For each probe, restore the original production file in the copy, replace one
+exact text span in one module, run only the focused real test file(s) above
+from the copy with `python3 -B -m unittest -q <test file(s)>`, then restore the
+copy file. Each probe had a 90-second timeout. The focused baseline test files
+passed on the copy before the sweep. The workspace production tree was never
+mutated.
+
+### Final results (all 56 probes)
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R16-A88-01 | `approve_language88.py:17` | `    if not isinstance(merges,list) or len(merges)>192 or ck["dim"]!=96:` -> `    if not isinstance(merges,list) or len(merges)>192 or ck["dim"]!=95:` | KILLED (rc=1, 1.87s) |
+| R16-A88-02 | `approve_language88.py:17` | `    if not isinstance(merges,list) or len(merges)>192 or ck["dim"]!=96:` -> `    if not isinstance(merges,list) or len(merges)>=0 or ck["dim"]!=96:` | KILLED (rc=1, 1.86s) |
+| R16-A88-03 | `approve_language88.py:20` | `        if len(pair)!=2 or any(type(v)!=int or not 3<=v<259+i for v in pair):` -> `        if len(pair)!=2 or any(type(v)!=int or not 1<=v<259+i for v in pair):` | KILLED (rc=1, 12.62s) |
+| R16-A88-04 | `approve_language88.py:25` | `    if any(not torch.isfinite(p).all() for p in m.parameters()):` -> `    if False:` | KILLED (rc=1, 11.96s) |
+| R16-A88-05 | `approve_language88.py:27` | `    m.eval()` -> `    m.train()` | KILLED (rc=1, 12.39s) |
+| R16-A88-06 | `approve_language88.py:45` | `    if not gate(report):raise SystemExit("Language gate failed; no deployable package produced.")` -> `    if gate(report):raise SystemExit("Language gate failed; no deployable package produced.")` | KILLED (rc=1, 12.22s) |
+| R16-A88-07 | `approve_language88.py:35` | `    if a.out.exists():p.error("output directory already exists")` -> `    if not a.out.exists():p.error("output directory already exists")` | KILLED (rc=1, 1.69s) |
+| R16-AD-01 | `adaptive.py:11` | `    if len(lines)!=3 or lines[2].strip()!='return':return 'general'` -> `    if len(lines)!=3 or lines[2].strip()!='return':return 'composition'` | KILLED (rc=1, 1.98s) |
+| R16-AD-02 | `adaptive.py:43` | `        if type(tokens)!=int or not 1<=tokens<=80:raise ValueError('tokens must be 1–80')` -> `        if type(tokens)!=int or not 1<=tokens<=3:raise ValueError('tokens must be 1–80')` | KILLED (rc=1, 1.88s) |
+| R16-AD-03 | `adaptive.py:45` | `        if len(prompt.encode('utf-8'))+1+tokens>m.config['context']:return {'status':'context_limit','route':k,'completion':None,'verified':False}` -> `        if len(prompt.encode('utf-8'))+1+tokens>0:return {'status':'context_limit','route':k,'completion':None,'verified':False}` | KILLED (rc=1, 1.75s) |
+| R16-AD-04 | `adaptive.py:49` | `        return {'status':'experimental_suggestion','route':k,'step':c['step'],'model_sha256':digest,'completion':completion,'syntax_valid':valid,'verified':False}` -> `        return {'status':'experimental','route':k,'step':c['step'],'model_sha256':digest,'completion':completion,'syntax_valid':valid,'verified':False}` | KILLED (rc=1, 1.85s) |
+| R16-AD-05 | `adaptive.py:49` | `        return {'status':'experimental_suggestion','route':k,'step':c['step'],'model_sha256':digest,'completion':completion,'syntax_valid':valid,'verified':False}` -> `        return {'status':'experimental_suggestion','route':k,'step':0,'model_sha256':digest,'completion':completion,'syntax_valid':valid,'verified':False}` | KILLED (rc=1, 1.88s) |
+| R16-AD-06 | `adaptive.py:49` | `        return {'status':'experimental_suggestion','route':k,'step':c['step'],'model_sha256':digest,'completion':completion,'syntax_valid':valid,'verified':False}` -> `        return {'status':'experimental_suggestion','route':k,'step':c['step'],'model_sha256':digest,'completion':completion,'syntax_valid':valid,'verified':True}` | KILLED (rc=1, 1.78s) |
+| R16-AD-07 | `adaptive.py:70` | `        out[group]=dict(total=len(rows),baseline=sum(x['baseline_match'] for x in rows),adaptive=sum(x['adaptive_match'] for x in rows),specialist_routes=routes.count('composition'),cases=rows)` -> `        out[group]=dict(total=len(rows),baseline=sum(x['baseline_match'] for x in rows),adaptive=sum(x['adaptive_match'] for x in rows),specialist_routes=routes.count('general'),cases=rows)` | KILLED (rc=1, 1.95s) |
+| R16-B87-01 | `binding87.py:23` | `        different=(keys!=query[:,None,:]).sum(-1).float()` -> `        different=(keys==query[:,None,:]).sum(-1).float()` | KILLED (rc=1, 4.38s) |
+| R16-B87-02 | `binding87.py:65` | `    return dict(correct=correct,total=n)` -> `    return dict(correct=correct,total=0)` | KILLED (rc=1, 4.69s) |
+| R16-B87-03 | `binding87.py:64` | `        r,q=hard_case(rng);correct+=predict(m,r,[q])[0]==reference(r,q)` -> `        r,q=hard_case(rng);correct+=predict(m,r,[q])[0]!=reference(r,q)` | KILLED (rc=1, 4.66s) |
+| R16-B87-04 | `binding87.py:69` | `    if not 50<=a.steps<=2000 or a.out.exists():p.error("invalid run")` -> `    if not 51<=a.steps<=2000 or a.out.exists():p.error("invalid run")` | KILLED (rc=1, 2.01s) |
+| R16-B87-05 | `binding87.py:73` | `    if c!=n or n!=1400:raise ValueError("digit verification failed")` -> `    if c!=n or n!=1399:raise ValueError("digit verification failed")` | KILLED (rc=1, 1.96s) |
+| R16-B87-06 | `binding87.py:85` | `    if not gate:raise SystemExit("research gate failed")` -> `    if gate:raise SystemExit("research gate failed")` | KILLED (rc=1, 4.6s) |
+| R16-B87-07 | `binding87.py:80` | `report=dict(results=results,old_context=old,stress=extra,research_gate=gate,parameters=sum(p.numel() for p in m.parameters()),` -> `report=dict(results=results,old_context=old,stress=extra,research_gate=gate,parameters=0,` | KILLED (rc=1, 4.15s) |
+| R16-C17-01 | `compare17.py:9` | `    mod=importlib.util.module_from_spec(spec);sys.modules[spec.name]=mod;spec.loader.exec_module(mod);return mod` -> `    mod=importlib.util.module_from_spec(spec);sys.modules[spec.name]=mod;spec.loader.exec_module(mod);return None` | KILLED (rc=1, 0.41s) |
+| R16-C17-02 | `compare17.py:8` | `    spec=importlib.util.spec_from_file_location('synthesis_baseline',path)` -> `    spec=importlib.util.spec_from_file_location('synthesis_baseline',path.with_suffix('.pyc'))` | KILLED (rc=1, 0.4s) |
+| R16-C17-03 | `compare17.py:32` | `    sets=[('prior40',list(synthesis_benchmark.tasks())),('extended16',list(extended_tasks()))]` -> `    sets=[('prior41',list(synthesis_benchmark.tasks())),('extended16',list(extended_tasks()))]` | KILLED (rc=1, 0.44s) |
+| R16-C17-04 | `compare17.py:35` | `            row={'suite':suite,'function':fit['function']}` -> `            row={'suite':suite,'function':'wrong'}` | KILLED (rc=1, 0.42s) |
+| R16-C17-05 | `compare17.py:42` | `summary[suite]={k:{'solved':sum(r[k]['status']=='validation_pass' for r in items),'total':len(items),` -> `summary[suite]={k:{'solved':sum(r[k]['status']=='validation_pass' for r in items),'total':len(items)+1,` | KILLED (rc=1, 0.42s) |
+| R16-C17-06 | `compare17.py:43` | `(ROOT/'comparison-v17.json').write_text(json.dumps(report,indent=2))` -> `(ROOT/'comparison-v16.json').write_text(json.dumps(report,indent=2))` | KILLED (rc=1, 0.43s) |
+| R16-C17-07 | `compare17.py:43` | `print(json.dumps(summary,indent=2))` -> `print('done')` | KILLED (rc=1, 0.43s) |
+| R16-EX-01 | `exploration_chat.py:45` | `    if len(value.encode('utf-8')) > limit:` -> `    if len(value.encode('utf-8')) > limit*2:` | KILLED (rc=1, 0.39s) |
+| R16-EX-02 | `exploration_chat.py:62` | `        if total > MAX_CONTEXT:` -> `        if total > MAX_CONTEXT*2:` | KILLED (rc=1, 0.44s) |
+| R16-EX-03 | `exploration_chat.py:58` | `        if type(entry) is not dict or set(entry) != {'role', 'content'} or entry['role'] not in ('user', 'assistant'):` -> `        if type(entry) is not dict or set(entry) != {'role', 'content'} or entry['role'] not in ('user', 'assistant', 'system'):` | KILLED (rc=1, 0.47s) |
+| R16-EX-04 | `exploration_chat.py:135` | `                'truncated': data.get('done_reason') == 'length',` -> `                'truncated': data.get('done_reason') != 'length',` | KILLED (rc=1, 0.41s) |
+| R16-EX-05 | `exploration_chat.py:134` | `                'answer': answer, 'verified': False, 'history_used': len(rows)-1,` -> `                'answer': answer, 'verified': False, 'history_used': len(rows),` | KILLED (rc=1, 0.42s) |
+| R16-EX-06 | `exploration_chat.py:91` | `        ready = model in names` -> `        ready = model not in names` | KILLED (rc=1, 0.46s) |
+| R16-EX-07 | `exploration_chat.py:134` | `                'answer': answer, 'verified': False, 'history_used': len(rows)-1,` -> `                'answer': answer, 'verified': True, 'history_used': len(rows)-1,` | KILLED (rc=1, 0.43s) |
+| R16-RU-01 | `release_updater.py:26` | `    return int(v[3:])` -> `    return int(v[3:])*2` | KILLED (rc=1, 0.46s) |
+| R16-RU-02 | `release_updater.py:30` | `    if type(data) is not dict or set(data) != {'format', 'version', 'commit'} or data['format'] != 'seth-update-v1':` -> `    if type(data) is not dict or set(data) != {'format', 'version', 'commit'} or data['format'] != 'seth-update-v2':` | KILLED (rc=1, 0.48s) |
+| R16-RU-03 | `release_updater.py:33` | `    if type(data['commit']) is not str or not OID.fullmatch(data['commit']):` -> `    if type(data['commit']) is not str or not re.fullmatch(r'[0-9a-f]{39}', data['commit'], re.ASCII):` | KILLED (rc=1, 0.39s) |
+| R16-RU-04 | `release_updater.py:39` | `    if type(release) is not dict or release.get('draft') is not False or release.get('prerelease') is not False:` -> `    if type(release) is not dict or release.get('prerelease') is not False:` | KILLED (rc=1, 0.47s) |
+| R16-RU-05 | `release_updater.py:52` | `    if len(matches) != 1:` -> `    if len(matches) != 0:` | KILLED (rc=1, 0.41s) |
+| R16-RU-06 | `release_updater.py:93` | `    if target.is_file() and expected and target.stat().st_size == size and digest(target) == expected:` -> `    if target.is_file() and expected and target.stat().st_size == size and digest(target) != expected:` | KILLED (rc=1, 0.38s) |
+| R16-RU-07 | `release_updater.py:105` | `        if size is not None and tmp.stat().st_size != size:` -> `        if size is not None and tmp.stat().st_size == size:` | KILLED (rc=1, 0.36s) |
+| R16-S65-01 | `synthesis65.py:11` | `MAP = {'square': ('x * x', lambda x: x*x), 'double': ('x * 2', lambda x: x*2),` -> `MAP = {'square': ('x * x', lambda x: x*2), 'double': ('x * 2', lambda x: x*2),` | KILLED (rc=1, 0.23s) |
+| R16-S65-02 | `synthesis65.py:14` | `FILTER = {'even': ('x % 2 == 0', lambda x: x%2==0), 'odd': ('x % 2 != 0', lambda x: x%2!=0),` -> `FILTER = {'even': ('x % 2 == 0', lambda x: x%2!=0), 'odd': ('x % 2 != 0', lambda x: x%2!=0),` | KILLED (rc=1, 0.24s) |
+| R16-S65-03 | `synthesis65.py:41` | `    if type(xs) not in (list, tuple) or len(xs)>16 or any(type(x) is not int or abs(x)>100 for x in xs):` -> `    if type(xs) not in (list, tuple) or len(xs)>17 or any(type(x) is not int or abs(x)>100 for x in xs):` | KILLED (rc=1, 0.24s) |
+| R16-S65-04 | `synthesis65.py:41` | `    if type(xs) not in (list, tuple) or len(xs)>16 or any(type(x) is not int or abs(x)>100 for x in xs):` -> `    if type(xs) not in (list, tuple) or len(xs)>16 or any(type(x) is not int or abs(x)>101 for x in xs):` | KILLED (rc=1, 0.24s) |
+| R16-S65-05 | `synthesis65.py:62` | `s in {'x','sum','len','abs','sorted','dict','list'}` -> `s in {'x','len','abs','sorted','dict','list'}` | KILLED (rc=1, 0.23s) |
+| R16-S65-06 | `synthesis65.py:105` | `            return {'status':'candidate', 'program':list(program), 'code':source(program), 'states':expanded, 'verified':False}` -> `            return {'status':'found', 'program':list(program), 'code':source(program), 'states':expanded, 'verified':False}` | KILLED (rc=1, 0.24s) |
+| R16-S65-07 | `synthesis65.py:84` | `        if op in REDUCE and index != len(program)-1: raise ValueError('terminal operation')` -> `        if False and op in REDUCE and index != len(program)-1: raise ValueError('terminal operation')` | KILLED (rc=1, 0.24s) |
+| R16-SV-01 | `selfdev_supervisor97.py:19` | `        if not stat.S_ISREG(s.st_mode) or s.st_uid!=os.getuid() or s.st_mode&0o077 or s.st_size>8192:raise ValueError("private owner configuration required")` -> `        if not stat.S_ISREG(s.st_mode) or s.st_uid!=os.getuid() or s.st_size>8192:raise ValueError("private owner configuration required")` | KILLED (rc=1, 8.69s) |
+| R16-SV-02 | `selfdev_supervisor97.py:21` | `a["format"]!=FORMAT or type(a["enabled"]) is not bool:raise ValueError("configuration schema")` -> `a["format"]==FORMAT or type(a["enabled"]) is not bool:raise ValueError("configuration schema")` | KILLED (rc=1, 8.73s) |
+| R16-SV-03 | `selfdev_supervisor97.py:45` | `    if now-old["last_start"]<60:return None,"cooldown"` -> `    if now-old["last_start"]<5:return None,"cooldown"` | KILLED (rc=1, 8.76s) |
+| R16-SV-04 | `selfdev_supervisor97.py:46` | `    if old["reserved_seconds"]+a["session_seconds"]>a["daily_seconds"]:return None,"daily_budget"` -> `    if old["reserved_seconds"]+0>a["daily_seconds"]:return None,"daily_budget"` | KILLED (rc=1, 8.75s) |
+| R16-SV-05 | `selfdev_supervisor97.py:48` | `    old["reserved_seconds"]+=a["session_seconds"];old["last_start"]=int(now)` -> `    old["reserved_seconds"]-=a["session_seconds"];old["last_start"]=int(now)` | KILLED (rc=1, 8.73s) |
+| R16-SV-06 | `selfdev_supervisor97.py:44` | `    if old["date"]!=today:old={"date":today,"reserved_seconds":0,"last_start":0}` -> `    if False:old={"date":today,"reserved_seconds":0,"last_start":0}` | KILLED (rc=1, 8.76s) |
+| R16-SV-07 | `selfdev_supervisor97.py:90` | `    phase="paused" if reason=="authorization_or_pause" else "completed" if rc==0 and reason=="child_exit" else "awaiting_review" if rc==2 and reason=="child_exit" and verified else "blocked"` -> `    phase="paused" if reason=="authorization_or_pause" else "completed" if rc!=0 and reason=="child_exit" else "awaiting_review" if rc==2 and reason=="child_exit" and verified else "blocked"` | KILLED (rc=1, 8.8s) |
+
+Final sweep totals: **56 killed, 0 survived, 0 equivalent, 0 timeout**.
+
+The first sweep killed all 56 probes. No survivors remained, so no test
+strengthening or production change was needed. No equivalent-code exclusions
+were recorded.
+
+### Round 16 final full-suite run
+
+Command from `naroth/`:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after16 \
+PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. \
+--omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1460 tests in 1494.976s`, `OK`, `Summary: total=1460 passed=1460 failed=0 errors=0 skipped=0 time=1495.62s`.
 
 Coverage: `TOTAL 13446 0 100%` (13446/13446 statements, 0 missing lines).
