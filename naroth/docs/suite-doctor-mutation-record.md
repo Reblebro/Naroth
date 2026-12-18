@@ -243,3 +243,63 @@ in 1803.923s`, `OK`). Coverage: **13445/13446 statements = 99.9926%**, with **1
 remaining missing line: `transfer79.py:109`** (the real-ranks selection-save branch
 is not entered by the 100-step tiny-warm test; the forced-rank survivors are still
 killed as recorded above). All 297 previously missing statements are covered.
+
+## Round 12 mutation record (18 probes: 16 audit survivors + 2 transfer branch probes)
+
+These rows cover the 16 independent survivors in the audit of `5300a2e`,
+plus two new transfer79 probes for the real-rank positive-improvement test.
+Reproduce each row by replacing the exact `old` text with the exact `new` text
+in `naroth/<file>` once, running `python3 -B -m unittest -q <test>` from
+`naroth`, and restoring the file. All 18 returned non-zero (mutant killed).
+
+| ID | File:line | Exact mutation (old -> new) | Killing test | Result |
+|---|---|---|---|---|
+| R12-01 | `first_session.py:89` | `    ok = checks['models_passed']==checks['models_total'] and checks['repairs_passed']==checks['repairs_total'] and checks['comprehension_passed']` -> `    ok = checks['models_passed']==checks['models_total'] and checks['comprehension_passed']` | `test_backlog_round8.SessionEdgeTests.test_first_session_collect_captures_comprehension_error` | KILLED (rc=1, 1.79s) |
+| R12-02 | `selfdev_behavior97.py:14` | `type(value) is str and len(value)<=128` -> `type(value) is str and len(value)<=1` | `test_backlog_round8.SelfdevScriptTests.test_behavior_worker_reports_valid_and_rejects_invalid_observation` | KILLED (rc=1, 1.96s) |
+| R12-03 | `selfdev_behavior97.py:14` | `type(value) is dict and len(value)<=8` -> `type(value) is dict and len(value)<=1` | `test_backlog_round8.SelfdevScriptTests.test_behavior_worker_reports_valid_and_rejects_invalid_observation` | KILLED (rc=1, 2.07s) |
+| R12-04 | `selfdev_behavior97.py:14` | `value is None or ` -> `` | `test_backlog_round8.SelfdevScriptTests.test_behavior_worker_reports_valid_and_rejects_invalid_observation` | KILLED (rc=1, 2.24s) |
+| R12-05 | `selfdev_harness97.py:22` | `        self.assertTrue(result.wasSuccessful())` -> `        pass` | `test_backlog_round8.SelfdevScriptTests.test_harness_runs_cases_and_prints_receipt` | KILLED (rc=1, 1.8s) |
+| R12-06 | `selfdev_harness97.py:25` | `self.run_group("test_build_report49",("test_snapshot_and_publish",))` -> `self.run_group("test_build_report49")` | `test_backlog_round8.SelfdevScriptTests.test_harness_runs_cases_and_prints_receipt` | KILLED (rc=1, 2.14s) |
+| R12-07 | `run_full_suite.py:46` | `    return 0 if result.wasSuccessful() else 1` -> `    return 0` | `test_backlog_round8.SuiteRunnerTests.test_main_success_inserts_root_and_prints_summary` | KILLED (rc=1, 1.74s) |
+| R12-08 | `run_full_suite.py:38` | `    failed = len(result.failures)` -> `    failed = 0` | `test_backlog_round8.SuiteRunnerTests.test_main_success_inserts_root_and_prints_summary` | KILLED (rc=1, 1.86s) |
+| R12-09 | `local_verification66.py:23` | `len(body) <= LIMIT` -> `len(body) < LIMIT` | `test_backlog_round8.LocalVerificationEntryTests.test_script_entrypoint_writes_verification_report` | KILLED (rc=1, 1.99s) |
+| R12-10 | `verification_demo20.py:25` | `'reduction_percent':100*(1-focused/coarse)` -> `'reduction_percent':0` | `test_backlog_round8.LocalScriptEdgeTests.test_verification_demo20_entrypoint_redirects_report` | KILLED (rc=1, 14.58s) |
+| R12-11 | `verification_demo20.py:25` | `'total_unique_top_level_symbols':all_symbols` -> `'total_unique_top_level_symbols':0` | `test_backlog_round8.LocalScriptEdgeTests.test_verification_demo20_entrypoint_redirects_report` | KILLED (rc=1, 15.15s) |
+| R12-12 | `speed_benchmark11.py:36` | `functions_per_file=80` -> `functions_per_file=1` | `test_backlog_round8.LocalScriptEdgeTests.test_benchmark_and_speed_storage_entrypoints` | KILLED (rc=1, 5.65s) |
+| R12-13 | `refinement_benchmark.py:27` | `'historical_checkpoint_count':len(workflow.show(db,wid)['events'])` -> `'historical_checkpoint_count':0` | `test_backlog_round8.LocalScriptEdgeTests.test_refinement_benchmark_entrypoint` | KILLED (rc=1, 1.92s) |
+| R12-14 | `topic_benchmark.py:19` | `references=sum(r['status']=='experimental_suggestion' for r in rows)` -> `references=len(rows)` | `test_backlog_round8.SelfdevScriptTests.test_topic_benchmark_entrypoint_uses_small_real_fixture` | KILLED (rc=1, 2.15s) |
+| R12-15 | `candidate_demo25.py:36` | `throughput_change_percent=100*(old_t/new_t-1)` -> `throughput_change_percent=0` | `test_backlog_round8.SelfdevScriptTests.test_candidate_demo25_entrypoint_compares_old_and_new_memory` | KILLED (rc=1, 8.02s) |
+| R12-16 | `self_evolve97.py:274` | `            work=Path(tmp)/"work";d.make_clone(base,work)` -> `            work=Path(tmp)/"work"` | `test_backlog_round8.SessionEdgeTests.test_candidates_external_model_branch_uses_fake_subprocess_worker` | KILLED (rc=1, 3.92s) |
+| R12-17 | `transfer79.py:109` | `best_key=k;selected=step;best={k:v.detach().clone() for k,v in m.state_dict().items()};save()` -> `best_key=k;selected=step;best={k:v.detach().clone() for k,v in m.state_dict().items()}` | `test_native_checkpoint_round9.NativeCheckpointTests.test_transfer79_selected_checkpoint_save_reload_with_tiny_warm_model` | KILLED (rc=1, 79.61s) |
+| R12-18 | `transfer79.py:108` | `            if k>best_key:` -> `            if True:` | `test_native_checkpoint_round9.NativeCheckpointTests.test_transfer79_selected_checkpoint_save_reload_with_tiny_warm_model` | KILLED (rc=1, 86.62s) |
+
+### Round 12 result
+
+- Worker 7 audit survivors: **16/16 killed**.
+- New transfer branch probes: **2/2 killed**.
+- Total: **18/18 killed, 0 survived, 0 timeouts**.
+
+### `transfer79.py:109` closure
+
+The transfer test now uses the real `seed/composition-latest.pt` checkpoint,
+`--mode retain --steps 600`. Its three real rank calls are
+`(True, True, 0, 0, 0, 0)`, `(True, True, 0, 2, 0, 0)` and
+`(True, True, 0, 2, 0, 0)` at baseline, step 500 and step 600. Step 500 is a
+real improvement and selects/saves the candidate; step 600 does not improve.
+Focused coverage for this test is **102/102 statements = 100%** in
+`transfer79.py` (line 109 covered).
+
+### Round 12 final full-suite run
+
+Command (from `naroth`):
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after12 PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. --omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1458 tests in 1779.394s`, `OK`, and
+`Summary: total=1458 passed=1458 failed=0 errors=0 skipped=0 time=1780.51s`.
+
+Coverage: **13446/13446 statements = 100.0000%, 0 missing lines** (every
+module at 100%; `transfer79.py` 102/102). The previous single missing line
+`transfer79.py:109` is now covered by the real-rank positive-improvement test.

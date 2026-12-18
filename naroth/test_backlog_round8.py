@@ -416,6 +416,18 @@ class SuiteRunnerTests(unittest.TestCase):
         discover.assert_called_once_with(root_text, pattern='test_*.py', top_level_dir=root_text)
         runner.run.assert_called_once_with(suite)
         self.assertIn('Summary: total=5 passed=3 failed=0 errors=0 skipped=2', out.getvalue())
+        fail_result = types.SimpleNamespace(testsRun=5, failures=[object()], errors=[],
+                                            skipped=[object(), object()],
+                                            wasSuccessful=lambda: False)
+        runner.run.return_value = fail_result
+        out2 = io.StringIO()
+        with patch.object(run_full_suite.sys, 'path', []) as _, \
+                patch.object(run_full_suite.unittest.defaultTestLoader, 'discover',
+                             return_value=suite), \
+                patch.object(run_full_suite.unittest, 'TextTestRunner', return_value=runner), \
+                contextlib.redirect_stdout(out2):
+            self.assertEqual(run_full_suite.main(), 1)
+        self.assertIn('Summary: total=5 passed=2 failed=1 errors=0 skipped=2', out2.getvalue())
 
 
 class SethCodeSandboxTests(unittest.TestCase):
@@ -624,6 +636,26 @@ class SessionEdgeTests(unittest.TestCase):
         self.assertEqual(failed['checks'], {'models_passed': 0, 'models_total': 3,
                                             'repairs_passed': 0, 'repairs_total': 0,
                                             'comprehension_passed': True})
+        repair_task = types.SimpleNamespace(name='fixture_repair_failure')
+        with patch.object(first_session.practice, 'TASKS', (repair_task,)), \
+                patch.object(first_session.practice, 'run', return_value={
+                    'report': {'status': 'no_match', 'proposal': {'diff': None}},
+                    'oracle_counts': {'total': 2, 'before': 1, 'after': 1}}), \
+                patch.object(first_session, 'model_check', return_value={'forward_ok': True}), \
+                patch.object(first_session.flow_brief, 'brief', return_value=good_brief):
+            repair_failed = first_session.collect()
+        self.assertEqual(repair_failed['status'], 'needs_review')
+        self.assertEqual(repair_failed['checks'], {'models_passed': 3, 'models_total': 3,
+                                                   'repairs_passed': 0, 'repairs_total': 1,
+                                                   'comprehension_passed': True})
+        self.assertEqual(len(repair_failed['repairs']), 1)
+        repair_row = repair_failed['repairs'][0]
+        self.assertEqual(repair_row['name'], 'fixture_repair_failure')
+        self.assertIs(repair_row['passed'], False)
+        self.assertEqual(repair_row['counts'], {'total': 2, 'before': 1, 'after': 1})
+        self.assertIsNone(repair_row['diff'])
+        self.assertEqual(repair_row['status'], 'no_match')
+        self.assertIsInstance(repair_row['seconds'], float)
 
     def test_first_session_script_entrypoint_exits_with_report(self):
         old_argv = sys.argv
@@ -724,11 +756,18 @@ class SessionEdgeTests(unittest.TestCase):
             patch_bytes = b'diff --git a/hardware.py b/hardware.py\n'
             real_run = subprocess.run
             seen = []
+            clone_checks = []
             def fake_worker(returncode=0, patch=None, error=None):
                 def run(cmd, **kwargs):
                     if len(cmd) < 3 or cmd[2] != 'worker':
                         return real_run(cmd, **kwargs)
                     seen.append((cmd, kwargs))
+                    work_path = Path(cmd[4])
+                    git_ok = (real_run(['git', '-C', str(work_path), 'rev-parse', 'HEAD'],
+                                       capture_output=True, text=True).returncode == 0
+                              if work_path.is_dir() else False)
+                    clone_checks.append((work_path.is_dir(), (work_path / '.git').is_dir(),
+                                         git_ok, work_path.resolve() != repo.resolve()))
                     if error is not None:
                         raise error
                     if patch is not None:
@@ -739,6 +778,8 @@ class SessionEdgeTests(unittest.TestCase):
                 rows = list(self_evolve97.candidates(
                     root, probe, VALID_IMAGE, folder, 'ollama', 'qwen3.5:4b', 45, 2))
             self.assertEqual(rows, [('external-model', patch_bytes)])
+            self.assertTrue(clone_checks)
+            self.assertEqual(clone_checks[0], (True, True, True, True))
             self.assertEqual(len(seen), 1)
             cmd, kwargs = seen[0]
             self.assertEqual(cmd, [sys.executable, str(Path(self_evolve97.__file__).resolve()),
@@ -852,6 +893,9 @@ class LocalVerificationEntryTests(unittest.TestCase):
         self.assertEqual(check_page(200, b'<html>'), {'status': 'pass', 'http_status': 200})
         self.assertEqual(check_page(200, b'no marker'), {'status': 'fail', 'http_status': 200})
         self.assertEqual(check_page(500, b'<html>'), {'status': 'fail', 'http_status': 500})
+        exact_limit = b'<html>' + b'x' * (local_verification66.LIMIT - len(b'<html>'))
+        self.assertEqual(len(exact_limit), local_verification66.LIMIT)
+        self.assertEqual(check_page(200, exact_limit), {'status': 'pass', 'http_status': 200})
         self.assertEqual(check_page(200, b'<html>' + b'x' * (local_verification66.LIMIT + 1)),
                          {'status': 'fail', 'http_status': 200})
 
@@ -919,19 +963,28 @@ class SelfdevScriptTests(unittest.TestCase):
                     path0 = sys.path[0] if sys.path else None
                     calls = [(c.args, c.kwargs) for c in dup2.call_args_list]
                 return out.getvalue(), error, calls, path0
+            long_string = 'y' * 128
+            eight_keys = {f'k{i}': i for i in range(8)}
             out, error, calls, path0 = execute({'requests': [
-                ['json', 'dumps', [1]], ['json', 'loads', ['{"a":1}']]]})
+                ['json', 'dumps', [1]], ['json', 'loads', ['{"a":1}']],
+                ['json', 'loads', [json.dumps(long_string)]],
+                ['json', 'loads', [json.dumps(eight_keys)]],
+                ['json', 'loads', ['null']]]})
             self.assertIsNone(error)
             line = [x for x in out.splitlines() if x.startswith('SETH_CHECKS ')][-1]
             self.assertEqual(json.loads(line[12:]), {
                 'suite': 'regression', 'tests': 2, 'passed': True,
-                'observed': ['1', {'a': 1}]})
+                'observed': ['1', {'a': 1}, long_string, eight_keys, None]})
             self.assertEqual(calls, [((1, 2), {})])
             self.assertEqual(path0, '/work')
+            long_string_129 = 'z' * 129
+            nine_keys = {f'k{i}': i for i in range(9)}
             for config, message in [
                 ({'requests': []}, 'request count'),
                 ({'requests': [['json', 'dumps', [i]] for i in range(65)]}, 'request count'),
                 ({'requests': [['json', 'dumps', [[1] * 100]]]}, 'invalid observation'),
+                ({'requests': [['json', 'loads', [json.dumps(long_string_129)]]]}, 'invalid observation'),
+                ({'requests': [['json', 'loads', [json.dumps(nine_keys)]]]}, 'invalid observation'),
                 ({'requests': [['math', 'isqrt', [9]]]}, 'invalid observation'),
             ]:
                 out, error, calls, path0 = execute(config)
@@ -981,7 +1034,30 @@ class SelfdevScriptTests(unittest.TestCase):
             self.assertEqual(receipt, {'suite': 'regression', 'tests': 2, 'passed': True})
             self.assertIn('test_logs (__main__.Regression.test_logs)', err)
             self.assertIn('test_build (__main__.Regression.test_build)', err)
+            self.assertNotIn('test_snapshot_and_publish', err)
             self.assertNotIn('Cases', err)
+            import test_build_report49
+            excluded_calls = []
+            with patch.object(test_build_report49.BuildReportTests,
+                              'test_snapshot_and_publish',
+                              lambda self: (excluded_calls.append(1),
+                                            self.fail('excluded fixture must not run'))):
+                receipt, raised, err, calls = execute({'regression': True, 'rows': [
+                    ['json', 'dumps', [1], '999']]})
+            self.assertEqual(excluded_calls, [])
+            self.assertEqual(raised.code, 0)
+            self.assertEqual(receipt, {'suite': 'regression', 'tests': 2, 'passed': True})
+            import test_hardware_refactor
+            with patch.object(test_hardware_refactor.HardwareRefactorTests,
+                              'test_memory_budget',
+                              lambda self: self.fail('fixture regression failure')):
+                receipt, raised, err, calls = execute({'regression': True, 'rows': [
+                    ['json', 'dumps', [1], '999']]})
+            self.assertEqual(raised.code, 1)
+            self.assertEqual(receipt, {'suite': 'regression', 'tests': 2, 'passed': False})
+            self.assertIn('fixture regression failure', err)
+            self.assertIn('test_memory_budget (test_hardware_refactor.HardwareRefactorTests.test_memory_budget)',
+                          err)
 
     def test_runtime_profile_main_tunes_and_records_real_profile(self):
         result = {'fingerprint': 'fixture', 'selected': {'backend': 'cpu', 'threads': 2},
@@ -1010,6 +1086,10 @@ class SelfdevScriptTests(unittest.TestCase):
         self.assertEqual(report['summary']['new_fit_calls'], 0)
         self.assertEqual(report['summary']['final_checks'], 1520)
         self.assertIs(report['summary']['integrity'], True)
+        self.assertNotEqual(report['summary']['throughput_change_percent'], 0)
+        self.assertAlmostEqual(report['summary']['throughput_change_percent'],
+                               100 * (report['summary']['old_seconds'] /
+                                      report['summary']['new_seconds'] - 1), places=9)
         self.assertIn('tasks', json.loads(out))
         with patch.object(topics, 'verify', return_value={'ok': False}) as verify:
             out, files = LocalScriptEdgeTests('test_demo_entrypoints').run_script(
@@ -1026,6 +1106,10 @@ class SelfdevScriptTests(unittest.TestCase):
         ignored = retrieval_curriculum.build(1, 62397, 'check_')[0]
         ref, header, _ = ignored['text'].splitlines()
         ignored = {**ignored, 'text': ref + '\n' + header + '\n    return __never_matching_expected__'}
+        limited = retrieval_curriculum.build(1, 62397, 'check_')[0]
+        limited_ref, limited_header, _ = limited['text'].splitlines()
+        limited = {**limited, 'text': limited_ref + '\n' + limited_header +
+                   '  # ' + 'x' * 220 + '\n    return __never_matching_expected__'}
         old_argv = sys.argv
         old_cwd = os.getcwd()
         with tempfile.TemporaryDirectory() as tmp:
@@ -1033,17 +1117,20 @@ class SelfdevScriptTests(unittest.TestCase):
             sys.argv = ['topic_benchmark.py']
             out = io.StringIO()
             try:
-                with patch.object(retrieval_curriculum, 'build', return_value=[item, ignored]), \
+                with patch.object(retrieval_curriculum, 'build', return_value=[item, ignored, limited]), \
                         contextlib.redirect_stdout(out):
                     runpy.run_path(str(ROOT / 'topic_benchmark.py'), run_name='__main__')
             finally:
                 sys.argv = old_argv
                 os.chdir(old_cwd)
             result = json.loads((Path(tmp) / 'topic-benchmark.json').read_text())
-        self.assertEqual(result['total'], 2)
-        self.assertEqual([row['match'] for row in result['cases']], [True, False])
+        self.assertEqual(result['total'], 3)
+        self.assertEqual([row['match'] for row in result['cases']], [True, False, False])
+        self.assertEqual([row['status'] for row in result['cases']],
+                         ['experimental_suggestion', 'experimental_suggestion', 'context_limit'])
         self.assertEqual(result['correct'], 1)
         self.assertEqual(result['references'], 2)
+        self.assertNotEqual(result['references'], result['total'])
 
 
 class LocalScriptEdgeTests(unittest.TestCase):
@@ -1137,6 +1224,7 @@ class LocalScriptEdgeTests(unittest.TestCase):
                                      '--output', 'speed.json')
         data = json.loads(files['speed.json'])
         self.assertEqual(data['files'], 600)
+        self.assertEqual(data['functions_per_file'], 80)
         self.assertEqual(data['revisions'], 610)
         self.assertEqual(data['chunks'], 1800)
         self.assertEqual(data['integrity'], {'ok': True, 'bad_hashes': [],
@@ -1203,8 +1291,10 @@ class LocalScriptEdgeTests(unittest.TestCase):
         report = execute()
         self.assertIs(report['integrity_ok'], True)
         self.assertEqual(report['modules'], 35)
+        self.assertEqual(report['total_unique_top_level_symbols'], 267)
         self.assertEqual(report['file_review_case_opportunities'], 51841)
         self.assertEqual(report['prioritized_case_opportunities'], 970)
+        self.assertEqual(report['reduction_percent'], 98.12889411855481)
         self.assertEqual(report['symbols_with_matches'], 166)
         self.assertEqual(report['file_review_case_opportunities'],
                          sum(row['file_review_cases'] for row in report['rows']
@@ -1234,6 +1324,7 @@ class LocalScriptEdgeTests(unittest.TestCase):
                 os.chdir(old_cwd)
             result = json.loads(out.getvalue())
             self.assertEqual(result['indexed'], 2)
+            self.assertEqual(result['historical_checkpoint_count'], 3)
             self.assertIn('src/game-expedition.cpp', result['search_spaced_identifier'])
             self.assertIs(result['integrity'], True)
             old_argv = sys.argv

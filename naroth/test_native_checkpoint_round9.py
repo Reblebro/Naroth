@@ -979,17 +979,18 @@ class NativeCheckpointTests(unittest.TestCase):
     def test_transfer79_selected_checkpoint_save_reload_with_tiny_warm_model(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            tiny = train_tiny(base)
-            model, ck = native.load(tiny)
+            source = ROOT / 'seed' / 'composition-latest.pt'
+            model, ck = native.load(source)
             work = base / 'work'
             (work / 'seed').mkdir(parents=True)
-            shutil.copyfile(tiny, work / 'seed/best.pt')
+            shutil.copyfile(source, work / 'seed/best.pt')
             for name in ('corpus.jsonl', 'copy-corpus.jsonl'):
                 shutil.copyfile(ROOT / name, work / name)
             warm = base / 'warm.pt'
             native.save(dict(config=model.config, model=model.state_dict(),
                              step=ck['step'],
-                             lineage={'base_sha256': hashlib.sha256(tiny.read_bytes()).hexdigest(),
+                             lineage={'base_sha256': hashlib.sha256(
+                                 (work / 'seed/best.pt').read_bytes()).hexdigest(),
                                       'base_step': ck['step']}), warm)
             real_rank = transfer79.rank
             rank_calls = []
@@ -1016,7 +1017,7 @@ class NativeCheckpointTests(unittest.TestCase):
             os.chdir(work)
             try:
                 sys.argv = ['transfer79.py', '--warm', str(warm),
-                            '--mode', 'retain', '--steps', '100']
+                            '--mode', 'retain', '--steps', '600']
                 with patch.object(transfer79, 'rank', record_rank):
                     with contextlib.redirect_stdout(io.StringIO()):
                         transfer79.main()
@@ -1025,18 +1026,20 @@ class NativeCheckpointTests(unittest.TestCase):
                 sys.argv = old_argv
                 if inserted and str(ROOT) in sys.path:
                     sys.path.remove(str(ROOT))
-            self.assertGreaterEqual(len(rank_calls), 2)
+            self.assertEqual(len(rank_calls), 3)
             for result, base_result, value in rank_calls:
                 self.assertEqual(value, expected_rank(result, base_result))
             self.assertEqual(rank_calls[0][0], rank_calls[0][1])
-            self.assertIs(rank_calls[0][2][0], True)
-            self.assertIs(rank_calls[0][2][1], True)
+            self.assertEqual(rank_calls[0][2], (True, True, 0, 0, 0, 0))
+            self.assertEqual(rank_calls[1][2], (True, True, 0, 2, 0, 0))
+            self.assertEqual(rank_calls[2][2], (True, True, 0, 2, 0, 0))
             best_key = rank_calls[0][2]
             expected_selected = 0
-            for result, base_result, value in rank_calls[1:]:
+            for step, (result, base_result, value) in zip((500, 600), rank_calls[1:]):
                 if value > best_key:
                     best_key = value
-                    expected_selected = 100
+                    expected_selected = step
+            self.assertEqual(expected_selected, 500)
             report = json.loads((work / 'runs79/retain/report.json').read_text())
             self.assertEqual(report['selected_step'], expected_selected)
             self.assertEqual(report['mode'], 'retain')
@@ -1047,14 +1050,10 @@ class NativeCheckpointTests(unittest.TestCase):
                              hashlib.sha256(warm.read_bytes()).hexdigest())
             self.assertEqual(candidate_ck['strategy'], 'retain')
             self.assertEqual(candidate_ck['lineage'], {
-                'base_sha256': hashlib.sha256(tiny.read_bytes()).hexdigest(),
-                'base_step': 1})
-            if expected_selected == 0:
-                self.assertTrue(all(torch.equal(a, b) for a, b in zip(candidate.parameters(),
-                                                                      model.parameters())))
-            else:
-                self.assertFalse(torch.equal(next(candidate.parameters()),
-                                            next(model.parameters())))
+                'base_sha256': hashlib.sha256((work / 'seed/best.pt').read_bytes()).hexdigest(),
+                'base_step': ck['step']})
+            self.assertFalse(torch.equal(next(candidate.parameters()),
+                                         next(model.parameters())))
             self.assertIsInstance(report['test']['new']['correct'], int)
 
 
