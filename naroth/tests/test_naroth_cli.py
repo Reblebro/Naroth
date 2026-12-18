@@ -7920,6 +7920,56 @@ class NarothCliTests(unittest.TestCase):
             ["limit"], {}, [((1,), 1), ((200,), 200)],
         ))
 
+    def test_native_planner_returnless_single_if_guard_repairs(self):
+        calc = (
+            "def require(value, msg):\n"
+            "    if not value:raise ValueError(msg)\n"
+        )
+        defective = calc.replace("if not value:", "if value:")
+        test = (
+            "import unittest\n"
+            "from calc import require\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_require(self):\n"
+            "        self.assertIsNone(require(True, 'ok'))\n"
+            "        self.assertIsNone(require(1, 'one'))\n"
+            "        with self.assertRaises(ValueError):\n"
+            "            require(False, 'bad')\n"
+        )
+        repo = self.make_repo(calc=defective, test=test, name="returnless-guard-repo")
+        report = self.run_task_direct(repo, "Fix calc.require; it should reject false values.")
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "example-repair")
+        self.assertEqual(report["changed_files"], ["calc.py"])
+        self.assertEqual((Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"), calc)
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), defective)
+
+        target = {
+            "node": ast.parse(calc).body[0],
+            "path": "calc.py",
+            "data": {"text": calc, "raw": calc.encode(), "tree": ast.parse(calc)},
+        }
+        shape = native_planner._single_if_guard_body(target)
+        self.assertIsNotNone(shape)
+        self.assertEqual(shape[3], "raise")
+        self.assertIsNone(shape[5])
+        examples = {
+            "a": ((True, "ok"), None, "test"),
+            "b": ((1, "one"), None, "test"),
+        }
+        raises = {"r": ((False, "bad"), "ValueError", "test")}
+        candidates = list(native_planner._single_if_guard_candidates(
+            shape, examples, raise_examples=raises, constants={}, helpers={}
+        ))
+        self.assertTrue(any(kind == "single-if-guard-condition" for _expr, _candidate, kind in candidates))
+        self.assertFalse(any(kind == "single-if-guard-final-return" for _expr, _candidate, kind in candidates))
+        no_return_calc = "def first(x):\n    if x:\n        return 1\n"
+        self.assertIsNone(native_planner._single_if_guard_body({
+            "node": ast.parse(no_return_calc).body[0],
+            "path": "calc.py",
+            "data": {"text": no_return_calc, "raw": no_return_calc.encode(), "tree": ast.parse(no_return_calc)},
+        }))
+
     def test_native_planner_multistatement_comparison_and_type_guard_repairs(self):
         c23_calc = (
             "def checked_input(xs):\n"

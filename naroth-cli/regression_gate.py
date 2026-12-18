@@ -10,7 +10,7 @@ The gate runs the full CLI test file, self-test, the frozen 55-case audit, the 3
 bounded binding-body probe, the 3-prompt bounded conditional-body probe, the
 3-prompt bounded elif-chain body probe, the 4-prompt bounded for-loop body probe,
 the 4-prompt bounded single-if-guard body probe, the 4-prompt bounded while-loop body probe, the 4-prompt real
-unmodified-function probe, and a plain/ANSI output check. Probes run
+unmodified-function probe, the 11-prompt real unmodified-function family probe, and a plain/ANSI output check. Probes run
 only in disposable copies under a temporary folder,
 and the gate checks that the real checkout has the same HEAD, status, and diff
 afterwards. It prints one PASS/FAIL line per check, the exact commit hash, the
@@ -322,6 +322,55 @@ REAL_FUNCTION_PROBE_DATA_B64 = (
 )
 
 
+REAL_FUNCTION_FAMILIES_PROBE_DATA_B64 = (
+    "eNqtWv9z2rgS/1c0vB8wF6CB3KUNN9y0l9Jr5+XaTNPXvjfAeIQtgxtju5KdwOXlf3+7K8v4G4HMPSYTY2m12l3tZ7Ur8dDy/E2S"
+    "SmE7Uej5y9ao9TBrJUIls9ZoOmuJ8G7W6s5a1//58v7Tx+s3X96PQy6jZEWt8TZZReEZfe/9rh9reqShn2gu2PZDU8toIWwpeGB7"
+    "aegkfhTaHl/7gS+UjcT9eDtrzR9b3VwobAWR/HUcyYTlTEMgwS+25wcC+o/hDEMcroQCtR5avguj3p0OkA+XS4GTaL1eKJGswBiu"
+    "uBjoUcRoCwRShHwtemYG6IJ51zGO/UxdLBBL7mztWApQwL7jQSqsDksiFkZyzQP/L5H1QSt3ZKQUS1aCAZvvwkn6yJEnzgoYur7n"
+    "sV5v6SeMv2iUjC2a22dhr9fbN2gWnpyc7B/5+jXrvTrrvmQn9P/161nIih/JfSXYV9RrImUkLVrUBGQXLgPRwSs62RApYAFDFsMr"
+    "SOQKj5WsojojkAWbm2xGvcTG95gaj2ct8MaMI34vzyFFgHNbqi9VIv0YpHoBgnT6XNlxpNDaJAVqN3j5C6qnHyX9JL8fg7ktJQKv"
+    "L6MoAY8NVA89TGkv/munHX6IMJHcuRXuGCxpAYe+K9CcIEGaeL1XNE6lYKolT4RQDo8FMOkbMWezU3qNA5jYvHZ6D6jjYzYV2oiE"
+    "IMm62k5kETRSz0iTtZfMqF9A5pMKVZPNc+JcwShNxtN5ocGLJK0y80OmAJDCtYpG+C+9OCseLoWbr6D5JHI7MiuF/zo5ipsAnjUU"
+    "HHQWOgEHwFyTnBpwX4BWWWZUH18vAeNmbjQdhQmNXNcobBBM0hcFJQVgEiGTyY+UB1YRIDUMz1ohMBfuC9eX6HBdVmwpOctzGeOC"
+    "Zxyzr4283vFACWvFFU8SWeSJAxsWGb0LzP7YzSPgsCECZuHIDqKlqoTARZSGLpdb5kDg49JX5TD4zt9QQIs8r7fY9qJQFAjRa0qs"
+    "xcYRMj4Y9iri7KJXpaMS+Gq9pchX66XgcDqk4EAPCg76D/0oE9YK0/VCyC741SbJAZgFood24IeiPWKGqI1U8I6P6ejmzZ/XVxP7"
+    "8v2bzzdz7JTghxAXXKAIRGgRS/YbK9I9ZuD9v84wrk5R0BM2URetQhjtsp+6LFqAq92J8UdYTtT4CdR64AilNWYZSWY9g+GJfv09"
+    "86ZjYZxxsTO1cJc3DlmDMqrKxgADPmuxn9jg9PT0CTia1X2ZLWx3Z+mXZSNXrEoIfOwcwfqVZs1OQKYFYTuf4tWTU3yR6XEzXCDq"
+    "1QrsXWZ/sWPfpu72PiWKkeGsITJwJ5JhJSSsfaX8cNnTK12NBnqEw8Mo9B0e/Mq+UyRQkBElmXMI91AEMNPu4GtaKpjfNZfAvmtG"
+    "lFN+c9Y91wjPHJSj+5oXCKirwF/sGvxQxeDSMFvWgFrsuqWA79r3ATQw0nRcY0qUkyVR7DvqmG2PBDZguTTG+0Cdx4Ilt7kNnuLT"
+    "/qJsvWvbFJQBoqjG4U2wsobWQ3sBTgN7TJvDc/gIvtZ+IKCNhl1y7tHgsd15BsdpewM+eTZHTlB0bCBvOpu3Kw75c4ND6oftBP4L"
+    "Xb9UnBOswdMg6dHu17RTZQSMCGDfYsL1E3uRujANblgZ1yCCqJhwdWvHAQ8xo//zzb/tydsPX24OOW+TiDvXbOqtOHUzScnBm0lo"
+    "Szsf0JZGjzzfzUM+JeZl5Sjwj8h1KfwXDDICi2BQzXXvsN5vzPWdJE/mn8tqUGRBslF+DwUVdxkPXVwY34U4BS+wi0Ci7IBxkRHD"
+    "GfpaEfzcOCux5k37kwarAaFYx5RShXt2ryYEU8/OyH1tZEOTm6Nb0d8g+Apav0DjNbS91Q53LIoz/7QLprN5EET3UNfeR9SsDiO4"
+    "IOHZsADMex+SeWMREAL1gc30rS8h2kWwq0KZCiXqOq4k81QEjMk4FvR22AtYNloPsnWrTt2/l36C9fwmsZCm76brWFkQNpYRDyBi"
+    "AIM0xoUG7MN3Ugybp0CiK0sk4XREgARR4OqmjX4Pxb1+h/5H2PyKoxb1UXFl1A8YNcdIJkLIoGE/G+clXKeiDQaAcZOnVwhrq4AZ"
+    "GBJPc/Uw4A0rYe6Xp8NcIO5EUE3LMQOIMR/qJdu4FueyIeg69PVX8PnbMLoPdQ/D2kgxyAzSwM1K/MvApwL/GcEtF6wxLOW9+4Nb"
+    "gWRfcCuQYHD7+RXGNvpPoQ1Rk2tpoVojBqU2hZgrbLuBXbwaZyivxq1AbGBLzEyC232f/SszExmoCxHLCVL0DXYvI/gP1byf4MZK"
+    "qWiXedwP+prt7vSCzoUo2QnZ1eTr5Mq+uZ5c3hRL97LJLazcUIZ1qhK2gE0pxI0JnZRyR3Tb/vfIDy3N7uObPyc3nWKRr/n9U2z/"
+    "Hr/iEUtB8ilqNDcbyKFiYG/QNOrW6fQiG7p8PU0w/UMktJYT4/PHhlJay8w3DkbMnRvNWjdrTil1HzVHc5mGI8dD9C2O1q8V4TJE"
+    "6jE2raBCa9iC1rAqLwXuwqSfaYBljFo9fClKo3Lhi1HnvPEkNPBccWfHEey624uXlaAD1OlahElvBfs0lBrLatypjYeK8FcGgS8D"
+    "GW7vCV8yw0jBNwEedyekOlwUNEhXPNisddbORRsoKoejDRQYdoZ0SjAsHhL8g024s8pKZQoHWERkOYs+HpVCYaJJSt9HYJyYS8xr"
+    "cPlhi5SJj8NUP4tjWIIvInfbNQy6ZDQ6+OuC1congBlM9XlsXn3T8SOhxvdwA5wSiy6xBRbznHenfMpwiA2M1UyIX4kNyb5I/cCt"
+    "SH/rhy7I7HGImIycWovPyvPSUFuKmKrYyrzEERmVpzwchapLaYILaJcfK1LXVbT8JF0hj40pwMBOEaoatwvhRXhrwZeHIwwuMOgL"
+    "KmUZT6aRfpvoB3CiWr6+IqxkGjbNh+w40uB5mXenc1AkPM2lLAwPfHD0N83uaEEy+pwPDp1rdtXjx5dPhB0IBL64r4UdPGwIRA+2"
+    "1mXKpbsv6OSjpfiRQj6LgSfPcQQqAPt1APskVX7q2GhTEKoeKQqde6JNiaIx2pQoMNpcYLC5MLEmPxevODQEm7h4iEc6W6Rbd62W"
+    "eaDAjCTKyt1R7ToHKbNQAIRPEpmpIt/V03TMBY0PK6QSHjpmfkrBMO5J0ffSIFijnS3A/5T3vNPexfzh59NHcBTNxhwOobs8C9zG"
+    "crtTGTKCAfhn/foHOs2x8OYO5hgKDxyFuZraj+sPCmW2jPHx3I5qjtu9sKuMoGN7VDunL9xgoMsqm3x2jyh7koLd0lXTAjMvnf9R"
+    "7OBuJTN4v+eONPBs2KYB8xV03q+gkuwFURQzaxXhbQjjC/AGP+w0IdUwCSNXqCJE73lwyzAT2DLsw+wZc3QMbsdAdSdcGWG79gaA"
+    "Fjtr2Cx20sEK1R6DUu1BWtC+1ylXGd9QGw5pzwaPu0gLWq0oTWCgckRIZYUf4lUx3SAhPz/UKQGLJAv4euFyVS4vwK7OLdaivkos"
+    "kzfp+TsZ3mk9NOEoQ7ZuQoiZ5twhyNRj3d6Po9gqlrQQEQrQRtIuezt5dwNVhMUBRZcIs7fC6+Jhav+KBO7UrgGhCkj8MBUNuOaF"
+    "E9CGm8B8DQyiP6K5v6E2x+IZvUrZaKAaeGhNxiQ6JGMKr3BjmGQ2CzF3p011/8Y5xbKbTNLp2zYm+rZNt6XGd2u+rldpTvvlNc7T"
+    "mldw13QzB87jpIG++dDhrgI/mPM48DVwAsJEYB6uL1WKaHSggdxFExzcLRvl3OGpsbsCyD00JVzuoaGjgXM6GjgvwrOioKWSdbL7"
+    "pUESYWY6ZuaaCJdP0dohWbFe15QnYzYoFN26sUeNRciQZyja1dC3Pni1e3HDbc03Vk1E8jzIu+odkGhC1C5uLEwE9QnfRXL0XKzV"
+    "7Wogd2PEoKu7o68i0H2UvfOfY9C3wdNhgB+2D4+D4WGntjJzDitga7rsAvsK0MbWx5Ly6TQU9tKl2ByEXZUnhmyQtiE59UM6+WYZ"
+    "xUHI1aXd4aTeVwFbE0EJaU0EVArT7cJwUL8vz+S27oqpJ/nmXZ7iQWLIKEgm7Ovk882HTx8L+SENPHly4J5B+3+u1K5YtV055oIN"
+    "2Lqbno3mx5WVFauYxDNjbjDzVb8+K/EkKW2z9oeLSWPtWevutD8YUqk2GHaOHTE8HZ7TGPxSTT0zmxlpssOpv5997iRoSjubbvsw"
+    "dxCb5NV59STKdXsrEcSwBE8B8I3rQhKWEWqdnBWXlrPS5QkU8ohDCPm681ZsrdtOEXiHb25zEfPVR1aXMM17mvdYB9BS2pAwAr0N"
+    "0oGowoHkBSXmUMvLJ70Caw9rZ66CsnRPu6ccaRyFVoBBC8cemJ8Pzbv5iYLt+RsBKzbNfk2pf1Gkfz2gr2z1jYY+YcSCvzg4WyUc"
+    "rgsNnfboeIw+MH/8H0oyWLw="
+)
+
+
 def _probe_data() -> dict:
     raw = zlib.decompress(base64.b64decode(PROBE_DATA_B64))
     return json.loads(raw.decode("utf-8"))
@@ -364,6 +413,11 @@ def _while_loop_probe_data() -> dict:
 
 def _real_function_probe_data() -> dict:
     raw = zlib.decompress(base64.b64decode(REAL_FUNCTION_PROBE_DATA_B64))
+    return json.loads(raw.decode("utf-8"))
+
+
+def _real_function_families_probe_data() -> dict:
+    raw = zlib.decompress(base64.b64decode(REAL_FUNCTION_FAMILIES_PROBE_DATA_B64))
     return json.loads(raw.decode("utf-8"))
 
 
@@ -527,11 +581,13 @@ def _check_probe(name: str, spec: dict, tmp: Path, env: dict) -> tuple[bool, str
         try:
             _git(["reset", "--hard", base], cwd=repo, env=env)
             shutil.rmtree(repo / ".git" / "naroth-runs", ignore_errors=True)
-            applied = _git(["apply", "-"], cwd=repo, env=env, input_text=case["patch"], check=False)
-            if applied.returncode != 0:
-                results[cid] = ("fail", "patch apply failed: " + _one_line(applied.stderr, 200))
-                continue
-            (repo / case["test_file"]).write_text(case["test"], encoding="utf-8")
+            patch_text = case.get("patch") or ""
+            if patch_text:
+                applied = _git(["apply", "-"], cwd=repo, env=env, input_text=patch_text, check=False)
+                if applied.returncode != 0:
+                    results[cid] = ("fail", "patch apply failed: " + _one_line(applied.stderr, 200))
+                    continue
+            (repo / case.get("test_file", spec["test_file"])).write_text(case["test"], encoding="utf-8")
             _git(["add", "-A"], cwd=repo, env=env)
             _git(
                 [
@@ -760,6 +816,10 @@ def main() -> int:
         record(
             "real-function-probe-4",
             lambda: _check_probe("real-function", _real_function_probe_data(), tmp, env),
+        )
+        record(
+            "real-function-families-probe-11",
+            lambda: _check_probe("real-function-families", _real_function_families_probe_data(), tmp, env),
         )
         record("plain-ansi", lambda: _check_plain_ansi(tmp, env))
         record("real-repo-unchanged", lambda: _check_unchanged(before))

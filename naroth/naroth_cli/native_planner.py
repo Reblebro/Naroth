@@ -1499,15 +1499,21 @@ def _single_if_guard_body(target: dict):
     if (body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant)
             and type(body[0].value.value) is str):
         body = body[1:]
-    if len(body) != 2:
+    if len(body) == 1:
+        guard_stmt, return_stmt = body[0], None
+    elif len(body) == 2:
+        guard_stmt, return_stmt = body
+    else:
         return None
-    guard_stmt, return_stmt = body
     if (not isinstance(guard_stmt, ast.If) or guard_stmt.orelse or
             len(guard_stmt.body) != 1 or
-            not isinstance(return_stmt, ast.Return) or return_stmt.value is None):
+            (return_stmt is not None and
+             (not isinstance(return_stmt, ast.Return) or return_stmt.value is None))):
         return None
     inner = guard_stmt.body[0]
     if isinstance(inner, ast.Return) and inner.value is not None:
+        if return_stmt is None:
+            return None
         return params, guard_stmt, guard_stmt.test, "return", inner.value, return_stmt
     if (isinstance(inner, ast.Raise) and inner.cause is None and
             isinstance(inner.exc, ast.Call)):
@@ -2061,7 +2067,7 @@ def _single_if_guard_candidates(shape: tuple, examples: dict, *, raise_examples:
                         return_stmt.value, params, constants=constants_flag):
                     if fresh(return_stmt.value, candidate, "single-if-guard-final-return"):
                         yield return_stmt.value, candidate, "single-if-guard-final-return"
-    elif outcomes == {False}:
+    elif outcomes == {False} and return_stmt is not None:
         for constants_flag in (False, True):
             for candidate in _minimal_body_expression_candidates(
                     return_stmt.value, params, constants=constants_flag):
