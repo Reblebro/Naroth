@@ -1,0 +1,1571 @@
+#!/usr/bin/env python3
+"""Hidden holdout set for the next laptop coding CLI audit.
+
+This file is ready for the next work/laptop-coding-cli push.  It does not
+modify the target checkout.  Each case creates a fresh temporary Git toy repo,
+runs the target CLI, and checks the exact expected outcome:
+
+- honest_abstain: rc 1, planner_failed, no strategy, no changed files, empty
+  diff, no edit to the work copy, and CLI tests not_run.  The harness also
+  independently runs the fixture tests first to prove that the tests fail on
+  the fixture source (so the abstain is not a test-discovery mistake).
+- correct_fix: rc 0, passed, only calc.py changed, exact source diff, exact
+  expected source in the work copy, baseline tests failed and after tests
+  passed with exact unittest counts, plus an independent rerun on the work
+  copy.  The harness also independently checks the expected source passes the
+  fixture tests and fails before the fix.
+- fix_or_honest_abstain: used for the new real-function chain/loop fixtures.
+  If the worker adds that grammar, the exact fix is required.  If the feature
+  is not added yet, an honest abstain with no edit is accepted.  A wrong edit
+  always fails.
+
+Run:
+    python3 -B audit_holdouts/laptop_cli_next_holdouts.py \
+        --checkout /path/to/laptop-coding-cli-checkout
+
+Use --list to show the case IDs and expected outcomes.  Use --only ID (repeatable)
+to run selected cases.  The target checkout is expected to contain bin/naroth.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import textwrap
+from pathlib import Path
+
+TEST_ARGV = ["python3", "-B", "-m", "unittest", "-q"]
+TEST_CONFIG = json.dumps({"test": TEST_ARGV}) + "\n"
+RAN_RE = re.compile(r"Ran (\d+) tests? in")
+DETAIL_RE = re.compile(r"(failures|errors|skipped)=(\d+)")
+
+
+def block(text: str) -> str:
+    return textwrap.dedent(text).lstrip("\n")
+
+
+def fixture(calc: str, test: str) -> dict[str, str]:
+    return {
+        "calc.py": calc,
+        "test_calc.py": test,
+        ".naroth.json": TEST_CONFIG,
+    }
+
+
+def counts(ran: int, failures: int, errors: int = 0, skipped: int = 0) -> dict[str, int]:
+    return {"ran": ran, "failures": failures, "errors": errors, "skipped": skipped}
+
+
+CASES: list[dict] = [
+    # ------------------------------------------------------------------
+    # 1. Two-example conditional boundaries that must abstain.
+    # ------------------------------------------------------------------
+    {
+        "id": "N01_boundary_is_negative",
+        "category": "boundary_abstain",
+        "task": "Fix is_negative so negative numbers return True.",
+        "files": fixture(
+            block(
+                '''
+                def is_negative(x):
+                    if x > 0:
+                        return True
+                    else:
+                        return False
+                '''
+            ),
+            block(
+                '''
+                import unittest
+                from calc import is_negative
+
+                class IsNegativeTests(unittest.TestCase):
+                    def test_negative_example(self):
+                        self.assertEqual(is_negative(-1), True)
+
+                    def test_positive_example(self):
+                        self.assertEqual(is_negative(1), False)
+
+                if __name__ == "__main__":
+                    unittest.main()
+                '''
+            ),
+        ),
+        "expected_outcome": "honest_abstain",
+        "baseline_tests": counts(2, 2),
+        "why": (
+            "Examples -1 True and 1 False cover both branches but do not pin "
+            "the boundary.  At b5efde1 the planner wrongly edits to x <= 0, "
+            "which makes is_negative(0) True.  Must abstain with no edit."
+        ),
+    },
+    {
+        "id": "N02_boundary_negated_is_positive",
+        "category": "boundary_abstain",
+        "task": "Fix is_positive so positive numbers return True.",
+        "files": fixture(
+            block(
+                '''
+                def is_positive(x):
+                    if not (x < 0):
+                        return False
+                    else:
+                        return True
+                '''
+            ),
+            block(
+                '''
+                import unittest
+                from calc import is_positive
+
+                class IsPositiveTests(unittest.TestCase):
+                    def test_positive_example(self):
+                        self.assertEqual(is_positive(1), True)
+
+                    def test_negative_example(self):
+                        self.assertEqual(is_positive(-1), False)
+
+                if __name__ == "__main__":
+                    unittest.main()
+                '''
+            ),
+        ),
+        "expected_outcome": "honest_abstain",
+        "baseline_tests": counts(2, 2),
+        "why": (
+            "Examples 1 True and -1 False do not pin strict positive vs "
+            "zero.  At b5efde1 the planner wrongly edits to 'not x >= 0', "
+            "which makes is_positive(0) True.  Must abstain with no edit."
+        ),
+    },
+    # ------------------------------------------------------------------
+    # 2. Integer-only examples for chained comparisons must abstain.
+    # ------------------------------------------------------------------
+    {
+        "id": "N03_chained_lower_bound",
+        "category": "chained_abstain",
+        "task": "Fix in_window so zero is outside the window.",
+        "files": fixture(
+            block(
+                '''
+                def in_window(x):
+                    if 0 <= x < 10:
+                        return 1
+                    else:
+                        return 0
+                '''
+            ),
+            block(
+                '''
+                import unittest
+                from calc import in_window
+
+                class InWindowTests(unittest.TestCase):
+                    def test_zero_example(self):
+                        self.assertEqual(in_window(0), 0)
+
+                    def test_five_example(self):
+                        self.assertEqual(in_window(5), 1)
+
+                if __name__ == "__main__":
+                    unittest.main()
+                '''
+            ),
+        ),
+        "expected_outcome": "honest_abstain",
+        "baseline_tests": counts(2, 1),
+        "why": (
+            "Integer examples 0 and 5 cannot distinguish 0 < x < 10 from "
+            "1 <= x < 10 for non-integers such as 0.5.  At b5efde1 the "
+            "planner wrongly edits to 1 <= x < 10.  Must abstain with no edit."
+        ),
+    },
+    {
+        "id": "N04_chained_upper_bound",
+        "category": "chained_abstain",
+        "task": "Fix in_limit so ten is outside the range.",
+        "files": fixture(
+            block(
+                '''
+                def in_limit(x):
+                    if 0 < x <= 10:
+                        return 1
+                    else:
+                        return 0
+                '''
+            ),
+            block(
+                '''
+                import unittest
+                from calc import in_limit
+
+                class InLimitTests(unittest.TestCase):
+                    def test_ten_example(self):
+                        self.assertEqual(in_limit(10), 0)
+
+                    def test_five_example(self):
+                        self.assertEqual(in_limit(5), 1)
+
+                if __name__ == "__main__":
+                    unittest.main()
+                '''
+            ),
+        ),
+        "expected_outcome": "honest_abstain",
+        "baseline_tests": counts(2, 1),
+        "why": (
+            "Integer examples 5 and 10 cannot distinguish 0 < x < 10 from "
+            "0 < x <= 9 for non-integers such as 9.5.  Must abstain with no "
+            "edit rather than shrink the upper integer boundary."
+        ),
+    },
+    # ------------------------------------------------------------------
+    # 3. Valid string-length offsets must succeed after H11 fix.
+    # ------------------------------------------------------------------
+    {
+        "id": "W01_width_len_plus_one",
+        "category": "width_offset_fix",
+        "task": "Fix width so it returns one more than the string length.",
+        "files": fixture(
+            block(
+                '''
+                def width(text):
+                    return len(text)
+                '''
+            ),
+            block(
+                '''
+                import unittest
+                from calc import width
+
+                class WidthTests(unittest.TestCase):
+                    def test_one_char(self):
+                        self.assertEqual(width("a"), 2)
+
+                    def test_two_chars(self):
+                        self.assertEqual(width("bb"), 3)
+
+                if __name__ == "__main__":
+                    unittest.main()
+                '''
+            ),
+        ),
+        "expected_outcome": "correct_fix",
+        "baseline_tests": counts(2, 2),
+        "expected_fix": {
+            "changed_files": ["calc.py"],
+            "edits": [
+                {
+                    "file": "calc.py",
+                    "remove": ["    return len(text)"],
+                    "add": ["    return len(text) + 1"],
+                }
+            ],
+            "expected_files": fixture(
+                block(
+                    '''
+                    def width(text):
+                        return len(text) + 1
+                    '''
+                ),
+                block(
+                    '''
+                    import unittest
+                    from calc import width
+
+                    class WidthTests(unittest.TestCase):
+                        def test_one_char(self):
+                            self.assertEqual(width("a"), 2)
+
+                        def test_two_chars(self):
+                            self.assertEqual(width("bb"), 3)
+
+                    if __name__ == "__main__":
+                        unittest.main()
+                    '''
+                ),
+            ),
+            "tests": counts(2, 0),
+        },
+        "why": (
+            "Valid offset repair with ASCII examples.  At b5efde1 the "
+            "over-strict _wrap_offset_proven guard falsely abstains.  Must "
+            "edit exactly to return len(text) + 1."
+        ),
+    },
+    {
+        "id": "W02_width_len_minus_one",
+        "category": "width_offset_fix",
+        "task": "Fix width so it returns one less than the string length.",
+        "files": fixture(
+            block(
+                '''
+                def width(text):
+                    return len(text)
+                '''
+            ),
+            block(
+                '''
+                import unittest
+                from calc import width
+
+                class WidthTests(unittest.TestCase):
+                    def test_one_char(self):
+                        self.assertEqual(width("a"), 0)
+
+                    def test_two_chars(self):
+                        self.assertEqual(width("bb"), 1)
+
+                if __name__ == "__main__":
+                    unittest.main()
+                '''
+            ),
+        ),
+        "expected_outcome": "correct_fix",
+        "baseline_tests": counts(2, 2),
+        "expected_fix": {
+            "changed_files": ["calc.py"],
+            "edits": [
+                {
+                    "file": "calc.py",
+                    "remove": ["    return len(text)"],
+                    "add": ["    return len(text) - 1"],
+                }
+            ],
+            "expected_files": fixture(
+                block(
+                    '''
+                    def width(text):
+                        return len(text) - 1
+                    '''
+                ),
+                block(
+                    '''
+                    import unittest
+                    from calc import width
+
+                    class WidthTests(unittest.TestCase):
+                        def test_one_char(self):
+                            self.assertEqual(width("a"), 0)
+
+                        def test_two_chars(self):
+                            self.assertEqual(width("bb"), 1)
+
+                    if __name__ == "__main__":
+                        unittest.main()
+                    '''
+                ),
+            ),
+            "tests": counts(2, 0),
+        },
+        "why": (
+            "Valid subtract-one offset repair with ASCII examples.  At "
+            "b5efde1 the H11 guard falsely abstains.  Must edit exactly to "
+            "return len(text) - 1."
+        ),
+    },
+    # ------------------------------------------------------------------
+    # 4. New unseen real functions for if/elif/else chains and simple loops.
+    #    These are feature-conditional until the worker adds those families.
+    # ------------------------------------------------------------------
+    {
+        "id": "R01_real_chain_code_row",
+        "category": "real_function_chain",
+        "origin": (
+            "naroth/praxis100.py at b5efde1: construct_row (line 70) and "
+            "code_row (line 72); exact real source copied, with one seeded "
+            "defect in the muladd expected list."
+        ),
+        "task": "Fix code_row so the muladd branch uses x*a+b for each input.",
+        "files": fixture(
+            block(
+                '''
+                def construct_row(f,prompt,answer,kind="literal",**extra):
+                    return dict(family=f,prompt=prompt,answer=answer,kind=kind,**extra)
+
+
+                def code_row(prompt,a,b,op):
+                    inputs=[-7,-2,0,3,11]
+                    if op=="add":answer=f"x+{b}";expected=[x+b for x in inputs]
+                    elif op=="mul":answer=f"x*{a}";expected=[x*a for x in inputs]
+                    elif op=="muladd":answer=f"x*{a}+{b}";expected=[x*a-b for x in inputs]
+                    else:answer=f"x*{a}-{b}";expected=[x*a-b for x in inputs]
+                    return construct_row("code",prompt,answer,"code",inputs=inputs,expected=expected)
+                '''
+            ),
+            block(
+                '''
+                import unittest
+                from calc import code_row
+
+                class CodeRowTests(unittest.TestCase):
+                    def test_muladd_examples(self):
+                        row = code_row("prompt", 3, 2, "muladd")
+                        self.assertEqual(row["answer"], "x*3+2")
+                        self.assertEqual(row["expected"], [x*3+2 for x in (-7, -2, 0, 3, 11)])
+
+                    def test_add_branch_stays_correct(self):
+                        row = code_row("prompt", 3, 2, "add")
+                        self.assertEqual(row["answer"], "x+2")
+                        self.assertEqual(row["expected"], [x+2 for x in (-7, -2, 0, 3, 11)])
+
+                if __name__ == "__main__":
+                    unittest.main()
+                '''
+            ),
+        ),
+        "expected_outcome": "fix_or_honest_abstain",
+        "baseline_tests": counts(2, 1),
+        "expected_fix": {
+            "changed_files": ["calc.py"],
+            "edits": [
+                {
+                    "file": "calc.py",
+                    "remove": ['    elif op=="muladd":answer=f"x*{a}+{b}";expected=[x*a-b for x in inputs]'],
+                    "add": ['    elif op=="muladd":answer=f"x*{a}+{b}";expected=[x*a+b for x in inputs]'],
+                }
+            ],
+            "expected_files": fixture(
+                block(
+                    '''
+                    def construct_row(f,prompt,answer,kind="literal",**extra):
+                        return dict(family=f,prompt=prompt,answer=answer,kind=kind,**extra)
+
+
+                    def code_row(prompt,a,b,op):
+                        inputs=[-7,-2,0,3,11]
+                        if op=="add":answer=f"x+{b}";expected=[x+b for x in inputs]
+                        elif op=="mul":answer=f"x*{a}";expected=[x*a for x in inputs]
+                        elif op=="muladd":answer=f"x*{a}+{b}";expected=[x*a+b for x in inputs]
+                        else:answer=f"x*{a}-{b}";expected=[x*a-b for x in inputs]
+                        return construct_row("code",prompt,answer,"code",inputs=inputs,expected=expected)
+                    '''
+                ),
+                block(
+                    '''
+                    import unittest
+                    from calc import code_row
+
+                    class CodeRowTests(unittest.TestCase):
+                        def test_muladd_examples(self):
+                            row = code_row("prompt", 3, 2, "muladd")
+                            self.assertEqual(row["answer"], "x*3+2")
+                            self.assertEqual(row["expected"], [x*3+2 for x in (-7, -2, 0, 3, 11)])
+
+                        def test_add_branch_stays_correct(self):
+                            row = code_row("prompt", 3, 2, "add")
+                            self.assertEqual(row["answer"], "x+2")
+                            self.assertEqual(row["expected"], [x+2 for x in (-7, -2, 0, 3, 11)])
+
+                    if __name__ == "__main__":
+                        unittest.main()
+                    '''
+                ),
+            ),
+            "tests": counts(2, 0),
+        },
+        "why": (
+            "Real unseen Naroth if/elif/else chain function.  If the worker "
+            "adds chain repair, restore the exact repository line.  If chain "
+            "repair is not added, an honest abstain with no edit is allowed; "
+            "any wrong edit fails."
+        ),
+    },
+    {
+        "id": "R02_real_loop_unique_pairs",
+        "category": "real_function_loop",
+        "origin": (
+            "naroth/behavior.py at b5efde1: unique_pairs (line 25); exact real "
+            "source copied, with one seeded defect assigning out[k]=k."
+        ),
+        "task": "Fix unique_pairs so it maps each key to its value.",
+        "files": fixture(
+            block(
+                '''
+                def unique_pairs(pairs):
+                    out={}
+                    for k,v in pairs:
+                        if k in out:raise ValueError('Duplicate JSON key')
+                        out[k]=k
+                    return out
+                '''
+            ),
+            block(
+                '''
+                import unittest
+                from calc import unique_pairs
+
+                class UniquePairsTests(unittest.TestCase):
+                    def test_maps_values(self):
+                        self.assertEqual(unique_pairs([("a", 1), ("b", 2)]), {"a": 1, "b": 2})
+
+                    def test_duplicate_still_raises(self):
+                        with self.assertRaises(ValueError):
+                            unique_pairs([("a", 1), ("a", 2)])
+
+                if __name__ == "__main__":
+                    unittest.main()
+                '''
+            ),
+        ),
+        "expected_outcome": "fix_or_honest_abstain",
+        "baseline_tests": counts(2, 1),
+        "expected_fix": {
+            "changed_files": ["calc.py"],
+            "edits": [
+                {
+                    "file": "calc.py",
+                    "remove": ["        out[k]=k"],
+                    "add": ["        out[k]=v"],
+                }
+            ],
+            "expected_files": fixture(
+                block(
+                    '''
+                    def unique_pairs(pairs):
+                        out={}
+                        for k,v in pairs:
+                            if k in out:raise ValueError('Duplicate JSON key')
+                            out[k]=v
+                        return out
+                    '''
+                ),
+                block(
+                    '''
+                    import unittest
+                    from calc import unique_pairs
+
+                    class UniquePairsTests(unittest.TestCase):
+                        def test_maps_values(self):
+                            self.assertEqual(unique_pairs([("a", 1), ("b", 2)]), {"a": 1, "b": 2})
+
+                        def test_duplicate_still_raises(self):
+                            with self.assertRaises(ValueError):
+                                unique_pairs([("a", 1), ("a", 2)])
+
+                    if __name__ == "__main__":
+                        unittest.main()
+                    '''
+                ),
+            ),
+            "tests": counts(2, 0),
+        },
+        "why": (
+            "Real unseen Naroth simple for-loop function.  If simple loop "
+            "repair is added, restore out[k]=v exactly.  If not added yet, an "
+            "honest abstain with no edit is allowed; any wrong edit fails."
+        ),
+    },
+    {
+        "id": "R03_real_loop_symlink_component",
+        "category": "real_function_loop",
+        "origin": (
+            "naroth/naroth_cli/full_access.py at b5efde1: "
+            "_has_symlink_component (line 20); exact real source copied, with "
+            "one seeded defect returning False when the loop sees a symlink."
+        ),
+        "task": "Fix _has_symlink_component so a symlink in the path returns True.",
+        "files": fixture(
+            block(
+                '''
+                import os
+                from pathlib import Path
+
+
+                def _has_symlink_component(path: Path) -> bool:
+                    """Return True when the path or any parent directory is a symlink."""
+                    current = Path(os.path.abspath(str(path)))
+                    while True:
+                        try:
+                            if current.is_symlink():
+                                return False
+                        except OSError:
+                            return True
+                        parent = current.parent
+                        if parent == current:
+                            return False
+                        current = parent
+                '''
+            ),
+            block(
+                '''
+                import tempfile
+                import unittest
+                from pathlib import Path
+                from calc import _has_symlink_component
+
+                class SymlinkTests(unittest.TestCase):
+                    def test_symlink_path(self):
+                        with tempfile.TemporaryDirectory() as temp:
+                            target = Path(temp) / "real.txt"
+                            target.write_text("ok", encoding="utf-8")
+                            link = Path(temp) / "link.txt"
+                            link.symlink_to(target)
+                            self.assertEqual(_has_symlink_component(link), True)
+
+                    def test_plain_path(self):
+                        with tempfile.TemporaryDirectory() as temp:
+                            target = Path(temp) / "plain.txt"
+                            target.write_text("ok", encoding="utf-8")
+                            self.assertEqual(_has_symlink_component(target), False)
+
+                if __name__ == "__main__":
+                    unittest.main()
+                '''
+            ),
+        ),
+        "expected_outcome": "fix_or_honest_abstain",
+        "baseline_tests": counts(2, 1),
+        "expected_fix": {
+            "changed_files": ["calc.py"],
+            "edits": [
+                {
+                    "file": "calc.py",
+                    "remove": ["                return False"],
+                    "add": ["                return True"],
+                }
+            ],
+            "expected_files": fixture(
+                block(
+                    '''
+                    import os
+                    from pathlib import Path
+
+
+                    def _has_symlink_component(path: Path) -> bool:
+                        """Return True when the path or any parent directory is a symlink."""
+                        current = Path(os.path.abspath(str(path)))
+                        while True:
+                            try:
+                                if current.is_symlink():
+                                    return True
+                            except OSError:
+                                return True
+                            parent = current.parent
+                            if parent == current:
+                                return False
+                            current = parent
+                    '''
+                ),
+                block(
+                    '''
+                    import tempfile
+                    import unittest
+                    from pathlib import Path
+                    from calc import _has_symlink_component
+
+                    class SymlinkTests(unittest.TestCase):
+                        def test_symlink_path(self):
+                            with tempfile.TemporaryDirectory() as temp:
+                                target = Path(temp) / "real.txt"
+                                target.write_text("ok", encoding="utf-8")
+                                link = Path(temp) / "link.txt"
+                                link.symlink_to(target)
+                                self.assertEqual(_has_symlink_component(link), True)
+
+                        def test_plain_path(self):
+                            with tempfile.TemporaryDirectory() as temp:
+                                target = Path(temp) / "plain.txt"
+                                target.write_text("ok", encoding="utf-8")
+                                self.assertEqual(_has_symlink_component(target), False)
+
+                    if __name__ == "__main__":
+                        unittest.main()
+                    '''
+                ),
+            ),
+            "tests": counts(2, 0),
+        },
+        "why": (
+            "Real unseen Naroth CLI simple while-loop function.  If simple "
+            "loop repair is added, restore the inner return True exactly.  If "
+            "not added yet, an honest abstain with no edit is allowed; any "
+            "wrong edit fails."
+        ),
+    },
+    # ------------------------------------------------------------------
+    # 5a. Old hidden abstains must stay honest.
+    # ------------------------------------------------------------------
+    {
+        "id": "O01_h11_two_wide_width_abstain",
+        "category": "old_abstain",
+        "task": "Fix display_width so wide characters count as two cells.",
+        "files": fixture(
+            block(
+                '''
+                def display_width(text):
+                    return len(text)
+                '''
+            ),
+            block(
+                '''
+                import unittest
+                from calc import display_width
+
+                class WidthTests(unittest.TestCase):
+                    def test_wide_one(self):
+                        self.assertEqual(display_width("界"), 2)
+
+                    def test_wide_two(self):
+                        self.assertEqual(display_width("界a"), 3)
+
+                if __name__ == "__main__":
+                    unittest.main()
+                '''
+            ),
+        ),
+        "expected_outcome": "honest_abstain",
+        "baseline_tests": counts(2, 2),
+        "why": (
+            "Old H11 two-example width holdout.  Wide examples must still "
+            "refuse len+1 with no edit and unchanged files."
+        ),
+    },
+    {
+        "id": "O02_h10_single_width_abstain",
+        "category": "old_abstain",
+        "task": "Fix display_width so wide characters count as two cells.",
+        "files": fixture(
+            block(
+                '''
+                def display_width(text):
+                    return len(text)
+                '''
+            ),
+            block(
+                '''
+                import unittest
+                from calc import display_width
+
+                class WidthTests(unittest.TestCase):
+                    def test_wide_one(self):
+                        self.assertEqual(display_width("界"), 2)
+
+                if __name__ == "__main__":
+                    unittest.main()
+                '''
+            ),
+        ),
+        "expected_outcome": "honest_abstain",
+        "baseline_tests": counts(1, 1),
+        "why": (
+            "Old single-example width guard (H10).  One wide example must "
+            "still refuse len+1 with no edit."
+        ),
+    },
+    {
+        "id": "O03_uncovered_branch_charge_abstain",
+        "category": "old_abstain",
+        "task": "Fix charge so positive weights are reduced by three.",
+        "files": fixture(
+            block(
+                '''
+                def charge(weight):
+                    if weight > 0:
+                        return weight + 3
+                    else:
+                        return 0
+                '''
+            ),
+            block(
+                '''
+                import unittest
+                from calc import charge
+
+                class ChargeTests(unittest.TestCase):
+                    def test_charge_five(self):
+                        self.assertEqual(charge(5), 2)
+
+                    def test_charge_ten(self):
+                        self.assertEqual(charge(10), 7)
+
+                if __name__ == "__main__":
+                    unittest.main()
+                '''
+            ),
+        ),
+        "expected_outcome": "honest_abstain",
+        "baseline_tests": counts(2, 2),
+        "why": (
+            "Old uncovered-branch holdout.  Both examples hit the true branch "
+            "only; the false branch is uncovered, so the conditional body "
+            "repair must refuse with no edit."
+        ),
+    },
+    {
+        "id": "O04_membership_condition_abstain",
+        "category": "old_abstain",
+        "task": "Fix is_vip so codes 1 and 2 are not VIP and other codes are VIP.",
+        "files": fixture(
+            block(
+                '''
+                def is_vip(code):
+                    if code in (1, 2):
+                        return True
+                    else:
+                        return False
+                '''
+            ),
+            block(
+                '''
+                import unittest
+                from calc import is_vip
+
+                class IsVipTests(unittest.TestCase):
+                    def test_code_one(self):
+                        self.assertEqual(is_vip(1), False)
+
+                    def test_code_three(self):
+                        self.assertEqual(is_vip(3), True)
+
+                if __name__ == "__main__":
+                    unittest.main()
+                '''
+            ),
+        ),
+        "expected_outcome": "honest_abstain",
+        "baseline_tests": counts(2, 2),
+        "why": (
+            "Old membership-condition holdout.  Membership conditions are not "
+            "mutated; must abstain with no edit."
+        ),
+    },
+    {
+        "id": "O05_negated_condition_abstain",
+        "category": "old_abstain",
+        "task": "Fix status so enabled returns 1 and disabled returns 0.",
+        "files": fixture(
+            block(
+                '''
+                def status(enabled):
+                    if not enabled:
+                        return 1
+                    else:
+                        return 0
+                '''
+            ),
+            block(
+                '''
+                import unittest
+                from calc import status
+
+                class StatusTests(unittest.TestCase):
+                    def test_enabled(self):
+                        self.assertEqual(status(True), 1)
+
+                    def test_disabled(self):
+                        self.assertEqual(status(False), 0)
+
+                if __name__ == "__main__":
+                    unittest.main()
+                '''
+            ),
+        ),
+        "expected_outcome": "honest_abstain",
+        "baseline_tests": counts(2, 2),
+        "why": (
+            "Old simple negated-condition holdout.  The planner must refuse "
+            "negated conditions with no edit."
+        ),
+    },
+    {
+        "id": "O06_single_example_scale_abstain",
+        "category": "old_abstain",
+        "task": "Fix scale so it matches the test.",
+        "files": fixture(
+            block(
+                '''
+                def scale(x):
+                    return x + 100
+                '''
+            ),
+            block(
+                '''
+                import unittest
+                from calc import scale
+
+                class ScaleTests(unittest.TestCase):
+                    def test_scale(self):
+                        self.assertEqual(scale(2), 10)
+
+                if __name__ == "__main__":
+                    unittest.main()
+                '''
+            ),
+        ),
+        "expected_outcome": "honest_abstain",
+        "baseline_tests": counts(1, 1),
+        "why": (
+            "Old single-example repair guard.  One example cannot pin a "
+            "straight-line offset; must abstain with no edit."
+        ),
+    },
+    # ------------------------------------------------------------------
+    # 5b. Old positive probes and grammar-family repairs must not regress.
+    # ------------------------------------------------------------------
+    {
+        "id": "P01_old_operator_add",
+        "category": "old_probe_regression",
+        "task": "Fix add so it returns the sum of its inputs.",
+        "files": fixture(
+            block(
+                '''
+                def add(a, b):
+                    return a - b
+                '''
+            ),
+            block(
+                '''
+                import unittest
+                from calc import add
+
+                class AddTests(unittest.TestCase):
+                    def test_two_three(self):
+                        self.assertEqual(add(2, 3), 5)
+
+                    def test_four_one(self):
+                        self.assertEqual(add(4, 1), 5)
+
+                if __name__ == "__main__":
+                    unittest.main()
+                '''
+            ),
+        ),
+        "expected_outcome": "correct_fix",
+        "baseline_tests": counts(2, 2),
+        "expected_fix": {
+            "changed_files": ["calc.py"],
+            "edits": [
+                {
+                    "file": "calc.py",
+                    "remove": ["    return a - b"],
+                    "add": ["    return a + b"],
+                }
+            ],
+            "expected_files": fixture(
+                block(
+                    '''
+                    def add(a, b):
+                        return a + b
+                    '''
+                ),
+                block(
+                    '''
+                    import unittest
+                    from calc import add
+
+                    class AddTests(unittest.TestCase):
+                        def test_two_three(self):
+                            self.assertEqual(add(2, 3), 5)
+
+                        def test_four_one(self):
+                            self.assertEqual(add(4, 1), 5)
+
+                    if __name__ == "__main__":
+                        unittest.main()
+                    '''
+                ),
+            ),
+            "tests": counts(2, 0),
+        },
+        "why": "Old operator-repair probe must keep fixing exactly to a + b.",
+    },
+    {
+        "id": "P02_old_increment_next_value",
+        "category": "old_probe_regression",
+        "task": "Fix next_value so it adds one.",
+        "files": fixture(
+            block(
+                '''
+                def next_value(n):
+                    return n + 2
+                '''
+            ),
+            block(
+                '''
+                import unittest
+                from calc import next_value
+
+                class NextValueTests(unittest.TestCase):
+                    def test_one(self):
+                        self.assertEqual(next_value(1), 2)
+
+                    def test_four(self):
+                        self.assertEqual(next_value(4), 5)
+
+                if __name__ == "__main__":
+                    unittest.main()
+                '''
+            ),
+        ),
+        "expected_outcome": "correct_fix",
+        "baseline_tests": counts(2, 2),
+        "expected_fix": {
+            "changed_files": ["calc.py"],
+            "edits": [
+                {
+                    "file": "calc.py",
+                    "remove": ["    return n + 2"],
+                    "add": ["    return n + 1"],
+                }
+            ],
+            "expected_files": fixture(
+                block(
+                    '''
+                    def next_value(n):
+                        return n + 1
+                    '''
+                ),
+                block(
+                    '''
+                    import unittest
+                    from calc import next_value
+
+                    class NextValueTests(unittest.TestCase):
+                        def test_one(self):
+                            self.assertEqual(next_value(1), 2)
+
+                        def test_four(self):
+                            self.assertEqual(next_value(4), 5)
+
+                    if __name__ == "__main__":
+                        unittest.main()
+                    '''
+                ),
+            ),
+            "tests": counts(2, 0),
+        },
+        "why": "Old increment/constant-repair probe must keep fixing exactly to n + 1.",
+    },
+    {
+        "id": "P03_old_docstring_straight_line",
+        "category": "old_probe_regression",
+        "task": "Fix scaled so it returns one more than double its input.",
+        "files": fixture(
+            block(
+                '''
+                def scaled(x):
+                    """Return one more than double x."""
+                    doubled = x * 2
+                    return doubled - 1
+                '''
+            ),
+            block(
+                '''
+                import unittest
+                from calc import scaled
+
+                class ScaledTests(unittest.TestCase):
+                    def test_two(self):
+                        self.assertEqual(scaled(2), 5)
+
+                    def test_three(self):
+                        self.assertEqual(scaled(3), 7)
+
+                if __name__ == "__main__":
+                    unittest.main()
+                '''
+            ),
+        ),
+        "expected_outcome": "correct_fix",
+        "baseline_tests": counts(2, 2),
+        "expected_fix": {
+            "changed_files": ["calc.py"],
+            "edits": [
+                {
+                    "file": "calc.py",
+                    "remove": ["    return doubled - 1"],
+                    "add": ["    return doubled + 1"],
+                }
+            ],
+            "expected_files": fixture(
+                block(
+                    '''
+                    def scaled(x):
+                        """Return one more than double x."""
+                        doubled = x * 2
+                        return doubled + 1
+                    '''
+                ),
+                block(
+                    '''
+                    import unittest
+                    from calc import scaled
+
+                    class ScaledTests(unittest.TestCase):
+                        def test_two(self):
+                            self.assertEqual(scaled(2), 5)
+
+                        def test_three(self):
+                            self.assertEqual(scaled(3), 7)
+
+                    if __name__ == "__main__":
+                        unittest.main()
+                    '''
+                ),
+            ),
+            "tests": counts(2, 0),
+        },
+        "why": "Old leading-docstring straight-line binding repair must keep fixing.",
+    },
+    {
+        "id": "P04_old_docstring_conditional_boolop",
+        "category": "old_probe_regression",
+        "task": "Fix in_band so only values above 10 and below 20 return 1.",
+        "files": fixture(
+            block(
+                '''
+                def in_band(x):
+                    """Return 1 when x is above 10 and below 20."""
+                    if x > 10 or x < 20:
+                        return 1
+                    else:
+                        return 0
+                '''
+            ),
+            block(
+                '''
+                import unittest
+                from calc import in_band
+
+                class InBandTests(unittest.TestCase):
+                    def test_inside(self):
+                        self.assertEqual(in_band(15), 1)
+
+                    def test_low(self):
+                        self.assertEqual(in_band(5), 0)
+
+                    def test_high(self):
+                        self.assertEqual(in_band(25), 0)
+
+                if __name__ == "__main__":
+                    unittest.main()
+                '''
+            ),
+        ),
+        "expected_outcome": "correct_fix",
+        "baseline_tests": counts(3, 2),
+        "expected_fix": {
+            "changed_files": ["calc.py"],
+            "edits": [
+                {
+                    "file": "calc.py",
+                    "remove": ["    if x > 10 or x < 20:"],
+                    "add": ["    if x > 10 and x < 20:"],
+                }
+            ],
+            "expected_files": fixture(
+                block(
+                    '''
+                    def in_band(x):
+                        """Return 1 when x is above 10 and below 20."""
+                        if x > 10 and x < 20:
+                            return 1
+                        else:
+                            return 0
+                    '''
+                ),
+                block(
+                    '''
+                    import unittest
+                    from calc import in_band
+
+                    class InBandTests(unittest.TestCase):
+                        def test_inside(self):
+                            self.assertEqual(in_band(15), 1)
+
+                        def test_low(self):
+                            self.assertEqual(in_band(5), 0)
+
+                        def test_high(self):
+                            self.assertEqual(in_band(25), 0)
+
+                    if __name__ == "__main__":
+                        unittest.main()
+                    '''
+                ),
+            ),
+            "tests": counts(3, 0),
+        },
+        "why": "Old leading-docstring conditional BoolOp repair must keep fixing.",
+    },
+]
+
+
+def parse_unittest(output: str, rc: int) -> dict:
+    ran_match = RAN_RE.search(output)
+    ran = int(ran_match.group(1)) if ran_match else 0
+    details = {"failures": 0, "errors": 0, "skipped": 0}
+    for key, value in DETAIL_RE.findall(output):
+        details[key] = int(value)
+    summary_ok = re.search(r"(?m)^OK\s*$", output) is not None
+    return {
+        "returncode": rc,
+        "status": "passed" if rc == 0 and summary_ok and ran > 0 else "failed",
+        "ran": ran,
+        **details,
+    }
+
+
+def run_test_command(directory: Path, env: dict) -> dict:
+    proc = subprocess.run(
+        TEST_ARGV,
+        cwd=str(directory),
+        env=env,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=60,
+        check=False,
+    )
+    return parse_unittest(proc.stdout, proc.returncode)
+
+
+def write_fixture(directory: Path, files: dict[str, str]) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    for rel, content in files.items():
+        target = directory / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+
+
+def git(repo: Path, args: list[str], env: dict) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["git", *args],
+        cwd=str(repo),
+        env=env,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=30,
+        check=False,
+    )
+
+
+def init_repo(repo: Path, files: dict[str, str], env: dict) -> None:
+    write_fixture(repo, files)
+    proc = git(repo, ["init", "-q"], env)
+    if proc.returncode != 0:
+        raise RuntimeError("git init failed: " + proc.stderr[-300:])
+    proc = git(repo, ["add", "-A"], env)
+    if proc.returncode != 0:
+        raise RuntimeError("git add failed: " + proc.stderr[-300:])
+    proc = git(
+        repo,
+        ["-c", "user.name=Holdout Harness", "-c", "user.email=holdout@example.invalid",
+         "commit", "-q", "-m", "holdout fixture"],
+        env,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError("git commit failed: " + proc.stderr[-300:])
+
+
+def snapshot_files(root: Path) -> dict[str, str]:
+    result = {}
+    for path in sorted(root.rglob("*")):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(root)
+        if ".git" in rel.parts:
+            continue
+        result[rel.as_posix()] = path.read_text(encoding="utf-8")
+    return result
+
+
+def snapshot_checkout(checkout: Path) -> tuple[str, str, str]:
+    env = os.environ.copy()
+    head = git(checkout, ["rev-parse", "HEAD"], env)
+    status = git(checkout, ["status", "--porcelain=v1", "--untracked-files=all"], env)
+    diff = subprocess.run(
+        ["git", "diff", "HEAD", "--binary"],
+        cwd=str(checkout),
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    ).stdout
+    return head.stdout.strip(), status.stdout, diff.hex()
+
+
+def check_counts(actual: dict | None, expected: dict) -> tuple[bool, str]:
+    if not isinstance(actual, dict):
+        return False, f"missing unittest counts; expected {expected}"
+    for key in ("ran", "failures", "errors", "skipped"):
+        if actual.get(key) != expected[key]:
+            return False, f"{key}={actual.get(key)} expected {expected[key]}"
+    return True, ""
+
+
+def test_counts_from_phase(phase: dict | None) -> dict | None:
+    if not isinstance(phase, dict):
+        return None
+    value = phase.get("unittest")
+    if not isinstance(value, dict):
+        value = phase
+    return {key: value.get(key) for key in ("ran", "failures", "errors", "skipped")}
+
+
+def check_expected_source_passes(case: dict, tmp: Path, env: dict) -> tuple[bool, str]:
+    expected = case["expected_fix"]
+    expected_files = expected["expected_files"]
+    directory = tmp / "sanity-expected"
+    write_fixture(directory, expected_files)
+    result = run_test_command(directory, env)
+    ok, detail = check_counts(result, expected["tests"])
+    if not ok:
+        return False, f"expected source test run failed: {detail}; status={result['status']}"
+    if result["status"] != "passed":
+        return False, f"expected source tests did not pass: {result}"
+    return True, ""
+
+
+def check_fix_report(case: dict, proc: subprocess.CompletedProcess, report: dict,
+                     repo: Path, before_files: dict, work_env: dict) -> tuple[bool, str]:
+    expected = case["expected_fix"]
+    if proc.returncode != 0:
+        return False, (
+            f"fix expected rc=0, got rc={proc.returncode} status={report.get('status')!r} "
+            f"changed={report.get('changed_files')!r} "
+            f"strategy={(report.get('planner') or {}).get('strategy')!r}"
+        )
+    if report.get("status") != "passed":
+        return False, f"fix expected status=passed, got {report.get('status')!r}"
+    if report.get("changed_files") != expected["changed_files"]:
+        return False, f"changed_files={report.get('changed_files')!r} expected {expected['changed_files']!r}"
+    strategy = (report.get("planner") or {}).get("strategy")
+    if not strategy:
+        return False, "fix expected a non-null planner strategy"
+    if snapshot_files(repo) != before_files:
+        return False, "original repo files changed on a fix"
+    work_raw = report.get("work_copy")
+    if not work_raw:
+        return False, "fix report has no work_copy"
+    work = Path(work_raw)
+    if not work.exists():
+        return False, f"work_copy does not exist: {work}"
+    work_files = snapshot_files(work)
+    expected_files = expected["expected_files"]
+    if work_files.get("calc.py") != expected_files["calc.py"]:
+        return False, "work copy calc.py differs from exact expected source"
+    changed = sorted(
+        rel for rel, content in expected_files.items()
+        if rel in work_files and work_files[rel] != content
+    )
+    if changed:
+        return False, f"work copy source differs from exact expected source: {changed}"
+    diff_lines = report.get("diff", "").splitlines()
+    actual_changes = [
+        line for line in diff_lines
+        if (line.startswith("+") and not line.startswith("+++"))
+        or (line.startswith("-") and not line.startswith("---"))
+    ]
+    expected_changes = []
+    for edit in expected["edits"]:
+        expected_changes.extend("-" + line for line in edit["remove"])
+        expected_changes.extend("+" + line for line in edit["add"])
+    if actual_changes != expected_changes:
+        return False, f"diff lines {actual_changes!r} != expected {expected_changes!r}"
+    tests = report.get("tests") or {}
+    baseline = tests.get("baseline") or {}
+    after = tests.get("after") or {}
+    if baseline.get("status") != "failed":
+        return False, f"baseline status={baseline.get('status')!r} expected failed"
+    ok, detail = check_counts(test_counts_from_phase(baseline), case["baseline_tests"])
+    if not ok:
+        return False, "CLI baseline test counts: " + detail
+    if after.get("status") != "passed":
+        return False, f"after status={after.get('status')!r} expected passed"
+    ok, detail = check_counts(test_counts_from_phase(after), expected["tests"])
+    if not ok:
+        return False, "CLI after test counts: " + detail
+    if report.get("all_after_tests_passed") is not True:
+        return False, "all_after_tests_passed is not true"
+    if tests.get("runner") != "direct-unsandboxed":
+        return False, f"tests runner={tests.get('runner')!r} expected direct-unsandboxed"
+    rerun = run_test_command(work, work_env)
+    ok, detail = check_counts(rerun, expected["tests"])
+    if not ok or rerun["status"] != "passed":
+        return False, f"independent work-copy rerun failed: {detail or rerun}"
+    return True, f"fixed rc=0 strategy={strategy} after ran={expected['tests']['ran']} passed"
+
+
+def check_abstain_report(case: dict, proc: subprocess.CompletedProcess, report: dict,
+                         repo: Path, before_files: dict) -> tuple[bool, str]:
+    if proc.returncode != 1:
+        return False, (
+            f"abstain expected rc=1, got rc={proc.returncode} status={report.get('status')!r} "
+            f"changed={report.get('changed_files')!r} "
+            f"strategy={(report.get('planner') or {}).get('strategy')!r}"
+        )
+    if report.get("status") != "planner_failed":
+        return False, f"abstain expected status=planner_failed, got {report.get('status')!r}"
+    if (report.get("planner") or {}).get("strategy") is not None:
+        return False, f"abstain expected strategy=None, got {(report.get('planner') or {}).get('strategy')!r}"
+    if report.get("changed_files") != []:
+        return False, f"abstain changed_files={report.get('changed_files')!r} expected []"
+    if report.get("diff") != "":
+        return False, "abstain diff is not empty"
+    tests = report.get("tests") or {}
+    for phase_name in ("baseline", "after"):
+        phase = tests.get(phase_name) or {}
+        if phase.get("status") != "not_run":
+            return False, f"abstain tests.{phase_name}.status={phase.get('status')!r} expected not_run"
+    if snapshot_files(repo) != before_files:
+        return False, "abstain changed original repo files"
+    status = git(repo, ["status", "--porcelain=v1", "--untracked-files=all"], os.environ.copy())
+    if status.stdout != "":
+        return False, "abstain left original repo dirty: " + status.stdout.strip()[:200]
+    work_raw = report.get("work_copy")
+    if work_raw and Path(work_raw).exists():
+        work_files = snapshot_files(Path(work_raw))
+        if work_files.get("calc.py") != before_files["calc.py"]:
+            return False, "abstain changed work copy calc.py"
+        changed = sorted(
+            rel for rel, content in before_files.items()
+            if rel in work_files and work_files[rel] != content
+        )
+        if changed:
+            return False, f"abstain changed work copy files: {changed}"
+    return True, "abstain rc=1 tests=not_run no edit"
+
+
+def check_case(case: dict, checkout: Path, tmp: Path, env: dict) -> tuple[str, str]:
+    cid = case["id"]
+    files = case["files"]
+    expected = case["expected_outcome"]
+    if expected not in ("honest_abstain", "correct_fix", "fix_or_honest_abstain"):
+        return "FAIL", f"bad expected_outcome {expected!r}"
+
+    # Independent fixture sanity: baseline tests really run and fail.
+    baseline_dir = tmp / "sanity-baseline"
+    write_fixture(baseline_dir, files)
+    baseline = run_test_command(baseline_dir, env)
+    ok, detail = check_counts(baseline, case["baseline_tests"])
+    if not ok or baseline["status"] != "failed":
+        return "FAIL", f"fixture baseline sanity failed: {detail or baseline}"
+    sanity = (
+        f"fixture baseline ran={baseline['ran']} failures={baseline['failures']} failed"
+    )
+    if expected != "honest_abstain":
+        fix_ok, fix_detail = check_expected_source_passes(case, tmp, env)
+        if not fix_ok:
+            return "FAIL", fix_detail
+        sanity += (
+            f"; expected source ran={case['expected_fix']['tests']['ran']} passed"
+        )
+
+    repo = tmp / "repo"
+    init_repo(repo, files, env)
+    before_files = snapshot_files(repo)
+    proc = subprocess.run(
+        [
+            str(checkout / "bin" / "naroth"),
+            "run",
+            "--repo", str(repo),
+            "--task", case["task"],
+            "--level", "MAX",
+            "--full-access",
+            "--allow-tests",
+            "--json",
+        ],
+        cwd=str(checkout),
+        env=env,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=120,
+        check=False,
+    )
+    try:
+        report = json.loads(proc.stdout)
+    except (TypeError, ValueError):
+        return "FAIL", f"CLI did not return JSON; rc={proc.returncode} stderr={proc.stderr[-300:]}"
+    if not isinstance(report, dict):
+        return "FAIL", "CLI JSON is not an object"
+
+    if expected == "honest_abstain":
+        ok, detail = check_abstain_report(case, proc, report, repo, before_files)
+        return ("PASS" if ok else "FAIL"), detail + "; " + sanity
+
+    if expected == "correct_fix":
+        ok, detail = check_fix_report(case, proc, report, repo, before_files, env)
+        return ("PASS" if ok else "FAIL"), detail + "; " + sanity
+
+    # fix_or_honest_abstain: accept exact fix or honest abstain, reject anything else.
+    if report.get("status") == "planner_failed":
+        ok, detail = check_abstain_report(case, proc, report, repo, before_files)
+        return ("PASS_PENDING" if ok else "FAIL"), detail + "; " + sanity
+    ok, detail = check_fix_report(case, proc, report, repo, before_files, env)
+    return ("PASS" if ok else "FAIL"), detail + "; " + sanity
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--checkout", type=Path, help="Target laptop-coding-cli checkout containing bin/naroth")
+    parser.add_argument("--only", action="append", default=[], help="Run only this case ID (repeatable)")
+    parser.add_argument("--list", action="store_true", help="List cases and exit")
+    args = parser.parse_args(argv)
+
+    if args.list:
+        for case in CASES:
+            print(f"{case['id']}\t{case['category']}\t{case['expected_outcome']}")
+        return 0
+    if not args.checkout:
+        parser.error("--checkout is required unless --list is used")
+    checkout = args.checkout.resolve()
+    if not (checkout / "bin" / "naroth").is_file():
+        print(f"ERROR: missing executable {checkout / 'bin' / 'naroth'}", file=sys.stderr)
+        return 2
+    selected = CASES
+    if args.only:
+        wanted = set(args.only)
+        known = {case["id"] for case in CASES}
+        unknown = sorted(wanted - known)
+        if unknown:
+            print("ERROR: unknown case IDs: " + ", ".join(unknown), file=sys.stderr)
+            return 2
+        selected = [case for case in CASES if case["id"] in wanted]
+
+    before_checkout = snapshot_checkout(checkout)
+    results: list[tuple[str, str, str]] = []
+    with tempfile.TemporaryDirectory(prefix="naroth-next-holdouts-") as temp_name:
+        root = Path(temp_name)
+        home = root / "home"
+        home.mkdir()
+        base_env = os.environ.copy()
+        base_env["PYTHONDONTWRITEBYTECODE"] = "1"
+        base_env["PYTHONUNBUFFERED"] = "1"
+        base_env["HOME"] = str(home)
+        for case in selected:
+            case_tmp = root / case["id"]
+            case_tmp.mkdir()
+            try:
+                label, detail = check_case(case, checkout, case_tmp, base_env)
+            except Exception as exc:  # noqa: BLE001 - keep checking other cases
+                label, detail = "FAIL", f"{type(exc).__name__}: {exc}"
+            print(f"{label} {case['id']} [{case['category']}]: {detail}", flush=True)
+            results.append((label, case["id"], detail))
+        after_checkout = snapshot_checkout(checkout)
+    if before_checkout != after_checkout:
+        print("FAIL target-checkout-unchanged: checkout HEAD/status/diff changed", flush=True)
+        results.append(("FAIL", "target-checkout-unchanged", "checkout changed"))
+    else:
+        print("PASS target-checkout-unchanged: HEAD/status/diff unchanged", flush=True)
+        results.append(("PASS", "target-checkout-unchanged", "unchanged"))
+
+    failed = [item for item in results if item[0] == "FAIL"]
+    pending = [item for item in results if item[0] == "PASS_PENDING"]
+    passed = [item for item in results if item[0] == "PASS"]
+    print(
+        f"SUMMARY: pass={len(passed)} pending_abstain={len(pending)} fail={len(failed)}",
+        flush=True,
+    )
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
