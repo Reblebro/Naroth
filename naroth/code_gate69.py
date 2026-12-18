@@ -22,10 +22,23 @@ def bounded(v,depth=0,budget=None):
     if type(v) in (list,tuple) and len(v)<=MAX_SEQ:
         for item in v: bounded(item,depth+1,budget)
         return v
+    if type(v) is dict and len(v)<=MAX_SEQ:
+        for key,value in v.items():
+            bounded(key,depth+1,budget)
+            bounded(value,depth+1,budget)
+        return v
     raise ValueError('value outside supported bounds')
 
 def exact(a,b):
-    return type(a) is type(b) and (all(exact(x,y) for x,y in zip(a,b)) and len(a)==len(b) if type(a) in (list,tuple) else a==b)
+    if type(a) is not type(b): return False
+    if type(a) in (list,tuple):
+        return len(a)==len(b) and all(exact(x,y) for x,y in zip(a,b))
+    if type(a) is dict:
+        if len(a)!=len(b): return False
+        for key,value in a.items():
+            if not any(exact(key,other) and exact(value,b[other]) for other in b): return False
+        return True
+    return a==b
 
 def evaluate(node,env,fuel):
     fuel[0]-=1
@@ -38,6 +51,8 @@ def evaluate(node,env,fuel):
     if t is ast.Constant: return bounded(node.value)
     if t is ast.BinOp and type(node.op) in BIN:
         a,b=ev(node.left),ev(node.right)
+        if type(node.op) is ast.Add and type(a) is str and type(b) is str:
+            return bounded(a+b)
         if type(a) not in (int,bool) or type(b) not in (int,bool): raise ValueError('non-integer')
         return bounded(BIN[type(node.op)](a,b))
     if t is ast.UnaryOp and type(node.op) in UNARY:
@@ -61,21 +76,38 @@ def evaluate(node,env,fuel):
         return True
     if t in (ast.List,ast.Tuple):
         return bounded((list if t is ast.List else tuple)(ev(n) for n in node.elts))
+    if t is ast.Dict:
+        if len(node.keys)>MAX_SEQ: raise ValueError('literal bound')
+        result={}
+        for key,value in zip(node.keys,node.values):
+            if key is None: raise ValueError('unsupported dict unpack')
+            k=ev(key); v=ev(value)
+            if type(k) not in (str,int,bool) and k is not None: raise ValueError('unsupported dict key')
+            result[k]=v
+        return bounded(result)
     if t is ast.Subscript:
         value=ev(node.value)
-        if type(value) not in (list,tuple,str): raise ValueError('unsupported indexing')
+        if type(value) not in (list,tuple,str,dict): raise ValueError('unsupported indexing')
         if type(node.slice) is ast.Slice:
+            if type(value) is dict: raise ValueError('unsupported dict slice')
             ix=[ev(x) if x is not None else None for x in (node.slice.lower,node.slice.upper,node.slice.step)]
             if any(x is not None and type(x) not in (int,bool) for x in ix): raise ValueError('invalid slice')
             return bounded(value[slice(*ix)])
         ix=ev(node.slice)
+        if type(value) is dict:
+            if type(ix) not in (str,int,bool) and ix is not None: raise ValueError('invalid dict key')
+            if ix not in value: raise ValueError('missing dict key')
+            return bounded(value[ix])
         if type(ix) not in (int,bool): raise ValueError('invalid index')
         return bounded(value[ix])
     if t is ast.Call and not node.keywords and len(node.args)==1 and type(node.func) is ast.Name and node.func.id in FUN and node.func.id not in env:
         return bounded(FUN[node.func.id](ev(node.args[0])))
-    if t is ast.Call and not node.args and not node.keywords and type(node.func) is ast.Attribute and node.func.attr=='strip':
+    if t is ast.Call and not node.args and not node.keywords and type(node.func) is ast.Attribute and node.func.attr in ('strip','lower','upper'):
         value=ev(node.func.value)
-        if type(value) is str: return value.strip()
+        if type(value) is str: return getattr(value,node.func.attr)()
+    if t is ast.Call and len(node.args)==1 and not node.keywords and type(node.func) is ast.Attribute and node.func.attr in ('startswith','endswith'):
+        value=ev(node.func.value); part=ev(node.args[0])
+        if type(value) is str and type(part) is str: return bool(getattr(value,node.func.attr)(part))
     if t is ast.ListComp and len(node.generators)==1:
         g=node.generators[0]
         if g.is_async or type(g.target) is not ast.Name or len(g.ifs)>2: raise ValueError('unsupported comprehension')
@@ -118,6 +150,12 @@ def validate_expression(node,scope):
         if len(node.elts)>MAX_SEQ:raise ValueError('literal bound')
         for n in node.elts:check(n)
         return
+    if t is ast.Dict:
+        if len(node.keys)>MAX_SEQ:raise ValueError('literal bound')
+        for key,value in zip(node.keys,node.values):
+            if key is None:raise ValueError('unsupported dict unpack')
+            check(key);check(value)
+        return
     if t is ast.Subscript:
         check(node.value)
         if type(node.slice) is ast.Slice:
@@ -128,8 +166,10 @@ def validate_expression(node,scope):
     if t is ast.Call and not node.keywords:
         if type(node.func) is ast.Name and node.func.id in FUN and node.func.id not in scope and len(node.args)==1:
             check(node.args[0]);return
-        if type(node.func) is ast.Attribute and node.func.attr=='strip' and not node.args:
+        if type(node.func) is ast.Attribute and node.func.attr in ('strip','lower','upper') and not node.args:
             check(node.func.value);return
+        if type(node.func) is ast.Attribute and node.func.attr in ('startswith','endswith') and len(node.args)==1:
+            check(node.func.value);check(node.args[0]);return
     if t is ast.ListComp and len(node.generators)==1:
         g=node.generators[0]
         if g.is_async or type(g.target) is not ast.Name or len(g.ifs)>2:raise ValueError('unsupported comprehension')
@@ -139,10 +179,12 @@ def validate_expression(node,scope):
         validate_expression(node.elt,child);return
     raise ValueError('unsupported expression structure')
 
-def verify(source,name,args,cases):
+def verify(source,name,args,cases,constants=None):
     if not isinstance(source,str) or len(source)>4096: return False
     try:
         if type(cases) not in (list,tuple) or not 1<=len(cases)<=128: return False
+        globals_=dict(constants or {})
+        for value in globals_.values(): bounded(value)
         tree=ast.parse(source)
         if sum(1 for _ in ast.walk(tree))>MAX_NODES or len(tree.body)!=1: return False
         compile(tree,'<proposal>','exec',dont_inherit=True)
@@ -151,12 +193,13 @@ def verify(source,name,args,cases):
         a=f.args
         if a.posonlyargs or a.kwonlyargs or a.vararg or a.kwarg or a.defaults or a.kw_defaults or any(x.annotation for x in a.args): return False
         if [x.arg for x in a.args]!=list(args) or len(f.body)!=1 or type(f.body[0]) is not ast.Return: return False
-        validate_expression(f.body[0].value,set(args))
+        validate_expression(f.body[0].value,set(args)|set(globals_))
         for values,expected in cases:
             if type(values) not in (list,tuple) or len(values)!=len(args): return False
             for v in values: bounded(v)
             bounded(expected)
-            value=evaluate(f.body[0].value,dict(zip(args,values)),[MAX_FUEL])
+            env=dict(globals_); env.update(zip(args,values))
+            value=evaluate(f.body[0].value,env,[MAX_FUEL])
             if not exact(value,expected): return False
         return True
     except (SyntaxError,ValueError,TypeError,KeyError,ArithmeticError,IndexError,RecursionError): return False

@@ -26,7 +26,7 @@ import synthesis65
 from . import repo
 
 MODULES = ("project_structure", "code_gate69", "synthesis65")
-MAX_SCAN_FILES = 80
+MAX_SCAN_FILES = 400
 MAX_EXAMPLES = 24
 _UNSET = object()
 
@@ -112,13 +112,36 @@ _BRANCH_VALUE = re.compile(
     re.I,
 )
 
-_BRANCH_INTENT = re.compile(
-    r"\b(?:when|whenever|if|for)\s+(?:the\s+)?[A-Za-z_]\w*\s+"
-    r"(?:is|are|==?|equals?)\s+(?:zero|none|negative|positive|-?\d+)\b|"
-    r"\b(?:handle|support|accept|allow|work\s+with)\s+(?:zero|none|negative|positive)\b|"
-    r"\b(?:zero|none|negative|positive)\s+(?:inputs?|values?|arguments?|numbers?)\b",
+_BRANCH_EMPTY = re.compile(
+    r"\bempty\s+(?:the\s+)?(?P<param>[A-Za-z_]\w*)\b",
     re.I,
 )
+
+_BRANCH_PARAM_EQUALS = re.compile(
+    r"\b(?:when|whenever|if|where)\s+(?:the\s+)?(?P<left>[A-Za-z_]\w*)\s+"
+    r"(?:equals?|==?|is)\s+(?:the\s+)?(?P<right>[A-Za-z_]\w*)\b",
+    re.I,
+)
+
+_BRANCH_INTENT = re.compile(
+    r"\b(?:when|whenever|if|for)\s+(?:the\s+)?[A-Za-z_]\w*\s+"
+    r"(?:is|are|==?|equals?)\s+(?:zero|none|negative|positive|-?\d+|[A-Za-z_]\w*)\b|"
+    r"\b(?:handle|support|accept|allow|work\s+with)\s+(?:zero|none|negative|positive)\b|"
+    r"\b(?:zero|none|negative|positive)\s+(?:inputs?|values?|arguments?|numbers?)\b|"
+    r"\bempty\s+(?:the\s+)?[A-Za-z_]\w*\b|"
+    r"\bmissing\b[^.;?!\n]{0,80}\bcase\b",
+    re.I,
+)
+
+_BOUNDARY_INTENT = re.compile(
+    r"\b(?:off[\s-]?by[\s-]?one|boundary|boundaries|slash)\b",
+    re.I,
+)
+
+_DEFAULT_INTENT = re.compile(r"\bdefaults?\b|\bdefault\s+value\b", re.I)
+
+_EXCEPTION_INTENT = re.compile(r"\b(?:raise[dsn]?|raising|exception)\b", re.I)
+_DEFAULT_VALUE_TOKEN = r"'(?:[^'\\\n]|\\.)*'|\"(?:[^\"\\\n]|\\.)*\"|-?\d+|True|False|None|[A-Za-z_]\w*"
 
 _CMP_OPS = (ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE)
 _ARITH_OPS = (ast.Add, ast.Sub, ast.Mult, ast.FloorDiv, ast.Mod)
@@ -268,8 +291,38 @@ def _symbolic_normalized(task: str) -> str:
     )
 
 
-def _find_target(functions: dict, task: str) -> tuple[str | None, str]:
+def _module_aliases(path: str) -> list[str]:
+    parts = Path(path).with_suffix("").parts
+    aliases = []
+    for candidate in (parts[-1] if parts else path, ".".join(parts[-2:]), ".".join(parts)):
+        if candidate and candidate not in aliases:
+            aliases.append(candidate)
+    return aliases
+
+
+def _qualified_entries(functions: dict, task: str) -> list[tuple[str, dict]]:
+    matches = []
+    for name, entries in functions.items():
+        target = re.escape(name)
+        for entry in entries:
+            aliases = "|".join(re.escape(alias) for alias in _module_aliases(entry["path"]))
+            if not aliases:
+                continue
+            pattern = rf"(?<![A-Za-z0-9_.])(?:{aliases})\.{target}(?![A-Za-z0-9_])"
+            if re.search(pattern, task, re.I):
+                matches.append((name, entry))
+    return matches
+
+
+def _find_target(functions: dict, task: str) -> tuple[str | None, str, dict | None]:
     """Match an explicit code reference to a repository function, not a bare English word."""
+    qualified = _qualified_entries(functions, task)
+    if len(qualified) == 1:
+        name, entry = qualified[0]
+        return name, "", entry
+    if len(qualified) > 1:
+        labels = sorted({f"{item[1]['path']}:{item[1]['node'].lineno}:{item[0]}" for item in qualified})
+        return None, "task matches more than one module-qualified repository function: " + ", ".join(labels), None
     explicit = []
     verbs = (
         "fix|repair|correct|make|change|update|edit|rewrite|refactor|modify|patch|"
@@ -310,16 +363,17 @@ def _find_target(functions: dict, task: str) -> tuple[str | None, str]:
                 if params is not None and len(params) == 1 and params[0] in symbolic_args:
                     matches.append(candidate)
             if len(matches) == 1:
-                return matches[0], ""
+                entry = functions[matches[0]][0]
+                return matches[0], "", entry
             if len(matches) > 1:
-                return None, "task matches more than one repository function: " + ", ".join(sorted(matches))
-        return None, "could not match an explicit function reference in the task to a top-level Python function in the repository"
+                return None, "task matches more than one repository function: " + ", ".join(sorted(matches)), None
+        return None, "could not match an explicit function reference in the task to a top-level Python function in the repository", None
     if len(explicit) != 1:
-        return None, "task matches more than one repository function: " + ", ".join(sorted(explicit))
+        return None, "task matches more than one repository function: " + ", ".join(sorted(explicit)), None
     name = explicit[0]
     if len(functions[name]) != 1:
-        return None, f"function {name} is defined more than once; ambiguous target"
-    return name, ""
+        return None, f"function {name} is defined more than once; ambiguous target; use a module-qualified name like module.{name}", None
+    return name, "", functions[name][0]
 
 
 def _literal(node):
@@ -334,9 +388,59 @@ def _simple_params(node: ast.FunctionDef) -> list[str] | None:
     if node.decorator_list or not isinstance(node, ast.FunctionDef) or isinstance(node, ast.AsyncFunctionDef):
         return None
     args = node.args
-    if args.posonlyargs or args.kwonlyargs or args.vararg or args.kwarg or args.defaults or args.kw_defaults:
+    if args.posonlyargs or args.kwonlyargs or args.vararg or args.kwarg:
         return None
     return [arg.arg for arg in args.args]
+
+
+def _has_defaults(node: ast.FunctionDef) -> bool:
+    args = node.args
+    return bool(args.defaults or any(default is not None for default in args.kw_defaults))
+
+
+def _module_constants(tree) -> dict:
+    constants = {}
+    if tree is None:
+        return constants
+    for item in tree.body:
+        if isinstance(item, ast.Assign) and len(item.targets) == 1 and isinstance(item.targets[0], ast.Name):
+            value = _literal(item.value)
+            if value is not _UNSET:
+                constants[item.targets[0].id] = value
+        elif (isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name) and
+              item.value is not None):
+            value = _literal(item.value)
+            if value is not _UNSET:
+                constants[item.target.id] = value
+    return constants
+
+
+def _scope(target: dict, params: list[str]) -> set[str]:
+    return set(params) | set((target.get("constants") or {}).keys())
+
+
+def _env(target: dict, params: list[str], args) -> dict:
+    env = dict(target.get("constants") or {})
+    env.update(zip(params, args))
+    return env
+
+
+def _verify_with_constants(name: str, params: list[str], expression: str, cases, target: dict) -> bool:
+    return code_gate69.verify(
+        _verify_source(name, params, expression), name, params, cases,
+        constants=target.get("constants"),
+    )
+
+
+def _function_header(target: dict) -> str:
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    node = target["node"]
+    lines = raw.splitlines(keepends=True)
+    start, _end = _byte_offsets(text, node)
+    body_line = node.body[0].lineno if node.body else node.lineno
+    header_end = sum(len(line) for line in lines[: max(0, body_line - 1)])
+    return raw[start:header_end].decode("utf-8").rstrip("\n")
 
 
 def _add_example(store: dict, args, expected, source: str, params: list[str],
@@ -545,6 +649,454 @@ def _replace_function_edit(target: dict, new_function: str) -> dict | None:
     if not old_func or old_func == new_function or text.count(old_func) != 1:
         return None
     return {"path": target["path"], "old": old_func, "new": new_function}
+
+
+def _parameter_defaults(node: ast.FunctionDef) -> list[dict]:
+    args = node.args
+    entries = []
+    positional = list(args.posonlyargs) + list(args.args)
+    offset = len(positional) - len(args.defaults)
+    for index, default in enumerate(args.defaults):
+        entries.append({"param": positional[offset + index].arg, "node": default, "kwonly": False})
+    for arg, default in zip(args.kwonlyargs, args.kw_defaults):
+        if default is not None:
+            entries.append({"param": arg.arg, "node": default, "kwonly": True})
+    return entries
+
+
+def _module_defined_names(tree) -> set[str]:
+    names = set()
+    if tree is None:
+        return names
+    for item in tree.body:
+        if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(item.name)
+        elif isinstance(item, ast.Assign):
+            for target in item.targets:
+                if isinstance(target, ast.Name):
+                    names.add(target.id)
+        elif isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name):
+            names.add(item.target.id)
+        elif isinstance(item, ast.Import):
+            for alias in item.names:
+                names.add(alias.asname or alias.name.split(".")[0])
+        elif isinstance(item, ast.ImportFrom):
+            for alias in item.names:
+                names.add(alias.asname or alias.name)
+    return names
+
+
+def _parse_default_value(token: str, tree):
+    token = token.strip()
+    literal = _parse_literal_token(token)
+    if literal is not _UNSET:
+        try:
+            return ast.Constant(value=code_gate69.bounded(literal)), ""
+        except ValueError:
+            return None, "default value is outside supported bounds"
+    if re.fullmatch(r"[A-Za-z_]\w*", token) and not keyword.iskeyword(token):
+        if token in _module_defined_names(tree):
+            return ast.Name(id=token, ctx=ast.Load()), ""
+        return None, f"default value name {token} is not defined at module scope"
+    return None, "default value is not a supported literal or module-level name"
+
+
+def _parse_default_request(task: str, entries: list[dict], tree):
+    param_names = [entry["param"] for entry in entries]
+    mentioned = [
+        param for param in param_names
+        if re.search(rf"(?<![A-Za-z0-9_]){re.escape(param)}(?![A-Za-z0-9_])", task)
+    ]
+    if len(mentioned) > 1:
+        return None, None, "task mentions more than one default parameter: " + ", ".join(mentioned)
+    if len(mentioned) == 1:
+        entry = next(item for item in entries if item["param"] == mentioned[0])
+    elif len(entries) == 1:
+        entry = entries[0]
+    else:
+        return None, None, "could not determine which default parameter the task names"
+    param = entry["param"]
+    token = rf"(?P<value>{_DEFAULT_VALUE_TOKEN})"
+    patterns = (
+        rf"\bdefault(?:\s+value)?\s+(?:of|for)\s+{re.escape(param)}\b[^;?!\n]*?"
+        rf"\b(?:to|as|should\s+be|must\s+be|=)\s+{token}",
+        rf"\b{re.escape(param)}\b[^;?!\n]*?\bdefaults?\b[^;?!\n]*?"
+        rf"\b(?:to|as|should\s+be|must\s+be|=)\s+{token}",
+        rf"\bdefault(?:\s+value)?\b[^;?!\n]*?"
+        rf"\b(?:to|as|should\s+be|must\s+be|=)\s+{token}",
+    )
+    found = {}
+    errors = []
+    for pattern in patterns:
+        for match in re.finditer(pattern, task, re.I):
+            raw = match.group("value")
+            if raw.casefold() in ("the", "a", "an", "it", "this"):
+                continue
+            parsed, error = _parse_default_value(raw, tree)
+            if parsed is None:
+                if error and error not in errors:
+                    errors.append(error)
+                continue
+            found.setdefault(ast.unparse(parsed), parsed)
+    if len(found) > 1:
+        return None, None, "task states more than one default value: " + ", ".join(sorted(found))
+    if not found:
+        if errors:
+            return None, None, errors[0]
+        return None, None, "task does not state a supported default value"
+    return entry, next(iter(found.values())), ""
+
+
+def _default_runtime_value(node, constants: dict):
+    if isinstance(node, ast.Constant):
+        try:
+            return code_gate69.bounded(node.value)
+        except ValueError:
+            return _UNSET
+    if isinstance(node, ast.Name) and node.id in constants:
+        return constants[node.id]
+    return _UNSET
+
+
+def _repo_default_omitted_calls(files: dict, name: str, params: list[str],
+                                 positional_defaults: int, *, test_command=None, work=None):
+    records = []
+    issues = []
+    test_files, test_dirs = _configured_test_targets(test_command, work)
+    min_args = len(params) - positional_defaults
+
+    def record(call_node, expected_node, path):
+        if not isinstance(call_node, ast.Call) or not isinstance(call_node.func, ast.Name):
+            return
+        if call_node.func.id != name or call_node.keywords:
+            return
+        if not min_args <= len(call_node.args) < len(params):
+            return
+        if any(isinstance(arg, ast.Starred) for arg in call_node.args):
+            return
+        args = tuple(_literal(arg) for arg in call_node.args)
+        expected = _literal(expected_node)
+        if any(value is _UNSET for value in args) or expected is _UNSET:
+            return
+        for old_args, old_expected, source in records:
+            if old_args == args and not _example_value_equal(old_expected, expected):
+                issues.append(
+                    f"conflicting default-call examples in {path}: {old_expected!r} and {expected!r}"
+                )
+                return
+        records.append((args, expected, f"repository:{path}"))
+
+    for path, data in files.items():
+        if not _is_test_file(path, test_files, test_dirs) or data["tree"] is None:
+            continue
+        for node in ast.walk(data["tree"]):
+            if (isinstance(node, ast.Call) and _call_name(node.func) == "assertEqual" and
+                    not node.keywords and len(node.args) == 2):
+                if any(isinstance(arg, ast.Starred) for arg in node.args):
+                    continue
+                record(node.args[0], node.args[1], path)
+    return records, issues
+
+
+def _try_default_value(name: str, target: dict, task: str, files: dict, *,
+                       test_command=None, work=None, budget: int = 8) -> tuple[dict | None, dict]:
+    info = {"strategy": "default-value", "steps": 0, "reason": "", "applicable": False}
+    entries = _parameter_defaults(target["node"])
+    if not entries or not _DEFAULT_INTENT.search(task):
+        info["reason"] = "task does not name a default parameter repair"
+        return None, info
+    info["applicable"] = True
+    entry, desired, error = _parse_default_request(task, entries, target["data"]["tree"])
+    if error:
+        info["reason"] = error
+        return None, info
+    if ast.dump(entry["node"], include_attributes=False) == ast.dump(desired, include_attributes=False):
+        info["reason"] = "default parameter already has the requested value"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    positional_defaults = sum(1 for item in entries if not item["kwonly"])
+    omitted, issues = _repo_default_omitted_calls(
+        files, name, [arg.arg for arg in target["node"].args.args], positional_defaults,
+        test_command=test_command, work=work,
+    )
+    if issues:
+        info["reason"] = "; ".join(issues[:3])
+        return None, info
+    if omitted:
+        params_expr, expr = _simple_return(target)
+        if params_expr is None:
+            info["reason"] = "default value has repository test calls that are outside the bounded evaluator"
+            return None, info
+        try:
+            code_gate69.validate_expression(expr, _scope(target, params_expr))
+        except ValueError:
+            info["reason"] = "default value has repository test calls that are outside the bounded expression grammar"
+            return None, info
+        constants = target.get("constants") or {}
+        desired_runtime = _default_runtime_value(desired, constants)
+        if desired_runtime is _UNSET:
+            info["reason"] = "requested default value cannot be resolved for repository test calls"
+            return None, info
+        cases = []
+        for raw_args, expected, _source in omitted:
+            values = list(raw_args)
+            for missing_param in params_expr[len(values):]:
+                if missing_param == entry["param"]:
+                    value = desired_runtime
+                else:
+                    other = next((item for item in entries if item["param"] == missing_param and not item["kwonly"]), None)
+                    if other is None:
+                        info["reason"] = "repository test call omits a default the planner cannot resolve"
+                        return None, info
+                    value = _default_runtime_value(other["node"], constants)
+                    if value is _UNSET:
+                        info["reason"] = "repository test call omits a default the planner cannot resolve"
+                        return None, info
+                values.append(value)
+            cases.append((tuple(values), expected))
+        source = _verify_source(name, params_expr, ast.unparse(expr))
+        if not code_gate69.verify(source, name, params_expr, cases, constants=constants):
+            info["reason"] = "requested default value conflicts with repository test calls"
+            return None, info
+    info["steps"] = 1
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    func_start, func_end = _byte_offsets(text, target["node"])
+    default_start, default_end = _byte_offsets(text, entry["node"])
+    raw_func = raw[func_start:func_end]
+    rel_start = default_start - func_start
+    rel_end = default_end - func_start
+    if not (0 <= rel_start < rel_end <= len(raw_func)):
+        info["steps"] = 0
+        info["reason"] = "could not locate the default value inside the target function"
+        return None, info
+    new_raw = raw_func[:rel_start] + ast.unparse(desired).encode("utf-8") + raw_func[rel_end:]
+    try:
+        new_func = new_raw.decode("utf-8")
+        parsed = ast.parse(new_func)
+    except (UnicodeError, SyntaxError, ValueError, RecursionError):
+        info["steps"] = 0
+        info["reason"] = "default value edit produced invalid Python"
+        return None, info
+    if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef) or
+            parsed.body[0].name != name or
+            ast.dump(ast.Module(body=parsed.body[0].body, type_ignores=[]), include_attributes=False) !=
+            ast.dump(ast.Module(body=target["node"].body, type_ignores=[]), include_attributes=False)):
+        info["steps"] = 0
+        info["reason"] = "default value edit changed more than the named default"
+        return None, info
+    edit = _replace_function_edit(target, new_func)
+    if edit is None:
+        info["steps"] = 0
+        info["reason"] = "could not build a unique default-value edit"
+        return None, info
+    info["edit"] = edit
+    info["parameter"] = entry["param"]
+    info["default_value"] = ast.unparse(desired)
+    info["reason"] = f"changed only the default value of {entry['param']} to {ast.unparse(desired)}"
+    return edit, info
+
+
+def _desired_exception_from_task(task: str):
+    found = []
+    for match in re.finditer(
+        r"\b(?i:should|must|needs?\s+to|has\s+to|to)\s+raise\s+([A-Z][A-Za-z0-9_]*)", task
+    ):
+        found.append(match.group(1))
+    for match in re.finditer(
+        r"\braises\s+([A-Z][A-Za-z0-9_]*)\s+instead\s+of\s+([A-Z][A-Za-z0-9_]*)", task
+    ):
+        found.append(match.group(2))
+    if not found:
+        for match in re.finditer(r"\braise\s+([A-Z][A-Za-z0-9_]*)", task):
+            found.append(match.group(1))
+    unique = []
+    for item in found:
+        if item not in unique:
+            unique.append(item)
+    if len(unique) > 1:
+        return None, "task states more than one exception type: " + ", ".join(unique)
+    return (unique[0] if unique else None), ""
+
+
+def _exception_node_name(node) -> str | None:
+    if isinstance(node, ast.Call):
+        node = node.func
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    return None
+
+
+def _call_is_target(call_node, name: str, target: dict | None = None) -> bool:
+    if not isinstance(call_node, ast.Call):
+        return False
+    func = call_node.func
+    if isinstance(func, ast.Name):
+        return func.id == name
+    if isinstance(func, ast.Attribute) and func.attr == name and isinstance(func.value, ast.Name):
+        if target is None:
+            return True
+        return func.value.id == Path(target["path"]).stem
+    return False
+
+
+def _repo_raised_exceptions(files: dict, name: str, target: dict, *,
+                            test_command=None, work=None) -> tuple[set[str], list[str]]:
+    expected = set()
+    issues = []
+    test_files, test_dirs = _configured_test_targets(test_command, work)
+
+    def add_raise(exception_name, body_nodes, path):
+        if not exception_name:
+            return
+        for item in body_nodes:
+            if any(_call_is_target(child, name, target) for child in ast.walk(item) if isinstance(child, ast.Call)):
+                expected.add(exception_name)
+                return
+
+    for path, data in files.items():
+        if not _is_test_file(path, test_files, test_dirs) or data["tree"] is None:
+            continue
+        for node in ast.walk(data["tree"]):
+            if isinstance(node, ast.With):
+                for item in node.items:
+                    context = item.context_expr
+                    if (isinstance(context, ast.Call) and _call_name(context.func) in ("assertRaises", "assertRaisesRegex") and
+                            context.args and not any(isinstance(arg, ast.Starred) for arg in context.args)):
+                        exc = _exception_node_name(context.args[0])
+                        add_raise(exc, node.body, path)
+            if (isinstance(node, ast.Call) and _call_name(node.func) in ("assertRaises", "assertRaisesRegex") and
+                    len(node.args) >= 2 and not node.keywords):
+                exc = _exception_node_name(node.args[0])
+                if _call_is_target(node.args[1], name, target):
+                    if exc:
+                        expected.add(exc)
+                elif isinstance(node.args[1], ast.Call):
+                    if _call_is_target(node.args[1], name, target) and exc:
+                        expected.add(exc)
+    if len(expected) > 1:
+        issues.append("repository tests expect more than one exception type for " + name + ": " + ", ".join(sorted(expected)))
+    return expected, issues
+
+
+def _target_raise_nodes(node: ast.AST):
+    raises = []
+    types = []
+    for item in ast.walk(node):
+        if isinstance(item, ast.Raise) and item.exc is not None:
+            exc = item.exc.func if isinstance(item.exc, ast.Call) else item.exc
+            if isinstance(exc, ast.Name):
+                raises.append((item, exc))
+                if exc.id not in types:
+                    types.append(exc.id)
+            else:
+                return None, None, "target function has a raise expression that is not a simple exception name"
+    return raises, types, ""
+
+
+def _try_exception_type(name: str, target: dict, task: str, files: dict, *,
+                        test_command=None, work=None, budget: int = 8) -> tuple[dict | None, dict]:
+    info = {"strategy": "exception-type", "steps": 0, "reason": "", "applicable": False}
+    if not _EXCEPTION_INTENT.search(task):
+        info["reason"] = "task does not ask for a wrong exception type repair"
+        return None, info
+    info["applicable"] = True
+    task_desired, error = _desired_exception_from_task(task)
+    if error:
+        info["reason"] = error
+        return None, info
+    raises, current_types, error = _target_raise_nodes(target["node"])
+    if error:
+        info["reason"] = error
+        return None, info
+    if not raises:
+        info["reason"] = "target function has no simple raise statement to edit"
+        return None, info
+    if len(current_types) != 1:
+        info["reason"] = "target function raises more than one exception type: " + ", ".join(current_types)
+        return None, info
+    current = current_types[0]
+    test_expected, issues = _repo_raised_exceptions(
+        files, name, target, test_command=test_command, work=work,
+    )
+    if issues:
+        info["reason"] = "; ".join(issues[:3])
+        return None, info
+    test_type = next(iter(test_expected)) if len(test_expected) == 1 else None
+    if task_desired and test_type and task_desired != test_type:
+        info["reason"] = f"task exception type {task_desired} conflicts with repository test exception type {test_type}"
+        return None, info
+    desired = task_desired or test_type
+    if not desired:
+        info["reason"] = "no exception type evidence found in the task or repository tests"
+        return None, info
+    if not desired.isidentifier() or keyword.iskeyword(desired):
+        info["reason"] = f"exception type {desired} is not a valid Python name"
+        return None, info
+    if desired == current:
+        info["reason"] = f"target function already raises {desired}"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    func_start, func_end = _byte_offsets(text, target["node"])
+    raw_func = raw[func_start:func_end]
+    spans = []
+    for _raise, exc_name in raises:
+        start, end = _byte_offsets(text, exc_name)
+        rel_start = start - func_start
+        rel_end = end - func_start
+        if not (0 <= rel_start < rel_end <= len(raw_func)):
+            info["reason"] = "could not locate the raise exception name inside the target function"
+            return None, info
+        if raw_func[rel_start:rel_end] != current.encode("utf-8"):
+            info["reason"] = "raise exception name span did not match the current exception type"
+            return None, info
+        spans.append((rel_start, rel_end))
+    spans = sorted(set(spans))
+    previous_end = -1
+    for start, end in spans:
+        if start < previous_end:
+            info["reason"] = "overlapping raise exception spans"
+            return None, info
+        previous_end = end
+    out = bytearray()
+    cursor = 0
+    for start, end in spans:
+        out.extend(raw_func[cursor:start])
+        out.extend(desired.encode("utf-8"))
+        cursor = end
+    out.extend(raw_func[cursor:])
+    try:
+        new_func = out.decode("utf-8")
+        parsed = ast.parse(new_func)
+    except (UnicodeError, SyntaxError, ValueError, RecursionError):
+        info["reason"] = "exception type edit produced invalid Python"
+        return None, info
+    if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef) or
+            parsed.body[0].name != name):
+        info["reason"] = "exception type edit changed the named function shape"
+        return None, info
+    new_raises, new_types, new_error = _target_raise_nodes(parsed.body[0])
+    if new_error or not new_raises or set(new_types) != {desired}:
+        info["reason"] = "exception type edit did not cleanly replace the raise type"
+        return None, info
+    edit = _replace_function_edit(target, new_func)
+    if edit is None:
+        info["reason"] = "could not build a unique exception-type edit"
+        return None, info
+    info["steps"] = 1
+    info["edit"] = edit
+    info["previous_exception_type"] = current
+    info["exception_type"] = desired
+    info["reason"] = f"changed only the target function raise type from {current} to {desired}"
+    return edit, info
 
 
 def _rename_ambiguous(files: dict, old: str) -> bool:
@@ -971,6 +1523,104 @@ def _verify_source(name: str, params: list[str], expression: str) -> str:
     return f"def {name}({', '.join(params)}):\n    return {expression}\n"
 
 
+def _boundary_candidates(expr: ast.AST, params: list[str]):
+    original_key = ast.dump(expr, include_attributes=False)
+    seen = set()
+
+    def fresh(candidate):
+        key = ast.dump(candidate, include_attributes=False)
+        if key == original_key or key in seen:
+            return None
+        seen.add(key)
+        return candidate
+
+    # First try adding a directory slash to a startswith/endswith parameter.
+    for path, node in _paths(expr):
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and
+                node.func.attr in ("startswith", "endswith") and len(node.args) == 1 and
+                not node.keywords and isinstance(node.args[0], ast.Name) and node.args[0].id in params):
+            argument = node.args[0]
+            replacement_call = copy.deepcopy(node)
+            replacement_call.args = [ast.BinOp(
+                left=ast.Name(id=argument.id, ctx=ast.Load()), op=ast.Add(),
+                right=ast.Constant(value="/"),
+            )]
+            candidate = fresh(_replace_at(expr, path, replacement_call))
+            if candidate is not None:
+                yield candidate
+
+    # Then try integer off-by-one constant fixes.
+    for path, node in _paths(expr):
+        if isinstance(node, ast.Constant) and type(node.value) is int:
+            for delta in (1, -1):
+                value = node.value + delta
+                if abs(value) > code_gate69.MAX_INT:
+                    continue
+                candidate = fresh(_replace_at(expr, path, ast.Constant(value=value)))
+                if candidate is not None:
+                    yield candidate
+
+    # Then try comparison operator neighbors.
+    for path, node in _paths(expr):
+        if isinstance(node, ast.Compare) and len(node.ops) == 1 and type(node.ops[0]) in _CMP_OPS:
+            current_op = type(node.ops[0])
+            if current_op in (ast.Gt, ast.GtE):
+                order = (ast.GtE, ast.Gt, ast.LtE, ast.Lt, ast.Eq, ast.NotEq)
+            elif current_op in (ast.Lt, ast.LtE):
+                order = (ast.LtE, ast.Lt, ast.GtE, ast.Gt, ast.Eq, ast.NotEq)
+            else:
+                order = (ast.NotEq, ast.Eq, ast.GtE, ast.LtE, ast.Gt, ast.Lt)
+            for op_type in order:
+                if op_type is current_op:
+                    continue
+                replacement = ast.Compare(
+                    left=copy.deepcopy(node.left), ops=[op_type()],
+                    comparators=[copy.deepcopy(node.comparators[0])],
+                )
+                candidate = fresh(_replace_at(expr, path, replacement))
+                if candidate is not None:
+                    yield candidate
+
+
+def _try_boundary_repair(name: str, target: dict, task: str, examples: dict,
+                         budget: int) -> tuple[dict | None, dict]:
+    info = {"strategy": "boundary-repair", "steps": 0, "reason": ""}
+    if not _BOUNDARY_INTENT.search(task):
+        info["reason"] = "task does not ask for a boundary repair"
+        return None, info
+    params, expr = _simple_return(target)
+    if params is None:
+        info["reason"] = "target function is not a simple single-return function"
+        return None, info
+    if not examples:
+        info["reason"] = "no gathered examples are available to verify a boundary repair"
+        return None, info
+    cases = [(args, expected) for args, expected, _source in examples.values()]
+    for candidate in _boundary_candidates(expr, params):
+        if info["steps"] >= budget:
+            info["reason"] = "planner step budget exhausted"
+            return None, info
+        info["steps"] += 1
+        try:
+            code_gate69.validate_expression(candidate, _scope(target, params))
+        except ValueError:
+            continue
+        candidate_text = ast.unparse(candidate)
+        if not _verify_with_constants(name, params, candidate_text, cases, target):
+            continue
+        edit = _replace_expr_edit(target, expr, candidate_text)
+        if edit is None:
+            info["reason"] = "could not build a unique boundary edit"
+            return None, info
+        info["edit"] = edit
+        info["expression"] = candidate_text
+        info["reason"] = "boundary candidate passed bounded code_gate69 verification on available examples"
+        return edit, info
+    if not info["reason"]:
+        info["reason"] = "no safe boundary candidate matched the available examples within the step budget"
+    return None, info
+
+
 def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
                         task: str = "") -> tuple[dict | None, dict]:
     info = {"strategy": "example-repair", "steps": 0, "reason": ""}
@@ -983,7 +1633,7 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
         info["reason"] = "no numeric task or repository examples found"
         return None, info
     current_source = _verify_source(name, params, ast.unparse(expr))
-    if code_gate69.verify(current_source, name, params, cases):
+    if code_gate69.verify(current_source, name, params, cases, constants=target.get("constants")):
         info["reason"] = "current function already satisfies the available examples"
         return None, info
     if budget <= 0:
@@ -1006,7 +1656,7 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
         info["steps"] += 1
         candidate_text = ast.unparse(candidate)
         candidate_source = _verify_source(name, params, candidate_text)
-        if code_gate69.verify(candidate_source, name, params, cases):
+        if code_gate69.verify(candidate_source, name, params, cases, constants=target.get("constants")):
             edit = _replace_expr_edit(target, expr, candidate_text)
             if edit is None:
                 info["reason"] = "could not build a unique minimal edit"
@@ -1049,6 +1699,9 @@ def _try_symbolic65(name: str, target: dict, task: str, examples: dict, budget: 
     params, _expr = _simple_return(target)
     if params is None or len(params) != 1:
         info["reason"] = "synthesis65 list grammar needs one-parameter simple function"
+        return None, info
+    if _has_defaults(target["node"]):
+        info["reason"] = "synthesis65 replacement would drop target default arguments"
         return None, info
     if budget <= 0:
         info["reason"] = "planner step budget exhausted"
@@ -1191,15 +1844,16 @@ def _try_keyword_operator(name: str, target: dict, task: str, examples: dict, bu
     op_node = {"+": ast.Add, "-": ast.Sub, "*": ast.Mult, "//": ast.FloorDiv, "%": ast.Mod}[op_text]()
     candidate = ast.BinOp(left=left, op=op_node, right=right)
     try:
-        code_gate69.validate_expression(candidate, set(params))
-        code_gate69.evaluate(candidate, {params[0]: 2, params[1]: 3}, [code_gate69.MAX_FUEL])
+        code_gate69.validate_expression(candidate, _scope(target, params))
+        code_gate69.evaluate(
+            candidate, _env(target, params, (2, 3)), [code_gate69.MAX_FUEL],
+        )
     except (ValueError, TypeError, KeyError, ArithmeticError):
         info["reason"] = "operator candidate failed bounded validation"
         return None, info
     candidate_text = ast.unparse(candidate)
     cases = [(args, expected) for args, expected, _source in examples.values()]
-    source = _verify_source(name, params, candidate_text)
-    if not code_gate69.verify(source, name, params, cases):
+    if not _verify_with_constants(name, params, candidate_text, cases, target):
         info["reason"] = "fallback expression did not match all gathered examples"
         return None, info
     edit = _replace_expr_edit(target, expr, candidate_text)
@@ -1596,7 +2250,7 @@ def _try_explicit_return(name: str, target: dict, task: str, examples: dict,
         return None, info
     try:
         node = ast.parse(expression, mode="eval").body
-        code_gate69.validate_expression(node, set(params))
+        code_gate69.validate_expression(node, _scope(target, params))
     except (SyntaxError, ValueError, RecursionError):
         info["reason"] = "explicit return expression is outside the bounded expression grammar"
         return None, info
@@ -1609,8 +2263,7 @@ def _try_explicit_return(name: str, target: dict, task: str, examples: dict,
         return None, info
     info["steps"] = 1
     cases = [(args, expected) for args, expected, _source in examples.values()]
-    source = _verify_source(name, params, expression)
-    if not code_gate69.verify(source, name, params, cases):
+    if not _verify_with_constants(name, params, expression, cases, target):
         info["reason"] = "explicit return expression did not match gathered examples"
         return None, info
     if ast.dump(node, include_attributes=False) == ast.dump(expr, include_attributes=False):
@@ -1640,20 +2293,43 @@ def _rename_expression_names(node, mapping: dict[str, str]):
 
 def _parse_argument_intent(task: str, params: list[str]) -> tuple[dict | None, str]:
     named_swap = re.search(
-        r"\b(?:swap|exchange|flip)\s+(?:the\s+)?(?P<x>[A-Za-z_]\w*)\s+"
-        r"(?:and|with)\s+(?P<y>[A-Za-z_]\w*)\b", task, re.I,
+        r"\b(?:swap|swap|swaps|exchange|exchanges|flip|flips|reverse|reverses|reverse[ds]?|reversing)\s+"
+        r"(?:the\s+)?(?P<x>[A-Za-z_]\w*)\s+(?:and|with)\s+(?P<y>[A-Za-z_]\w*)\b", task, re.I,
     )
     if named_swap:
         x, y = named_swap.group("x"), named_swap.group("y")
         if x in params and y in params and x != y:
             return {"kind": "swap", "mapping": {x: y, y: x}}, ""
+    named_after = re.search(
+        r"\b(?P<x>[A-Za-z_]\w*)\s+and\s+(?P<y>[A-Za-z_]\w*)\s+"
+        r"(?:arguments?|parameters?|args?)\s+(?:are\s+|look\s+|seem\s+)?"
+        r"(?:reversed|backwards|swapped|flipped)\b", task, re.I,
+    )
+    if named_after:
+        x, y = named_after.group("x"), named_after.group("y")
+        if x in params and y in params and x != y:
+            return {"kind": "swap", "mapping": {x: y, y: x}}, ""
+    reverse_order = re.search(
+        r"\b(?P<x>[A-Za-z_]\w*)\s+and\s+(?P<y>[A-Za-z_]\w*)\s+in\s+reverse\s+order\b",
+        task, re.I,
+    )
+    if reverse_order:
+        x, y = reverse_order.group("x"), reverse_order.group("y")
+        if x in params and y in params and x != y:
+            return {"kind": "swap", "mapping": {x: y, y: x}}, ""
     swap_phrase = re.search(
-        r"\b(?:swap|swapped|swapping|reverse|reversed|reversing|flip|flipped|flipping|exchange)\b"
-        r"[^\n.;?!]{0,80}\b(?:arguments?|parameters?|args?)\b", task, re.I,
+        r"\b(?:swap|swapped|swapping|reverse|reversed|reversing|flip|flipped|flipping|exchange|"
+        r"backwards?)\b[^\n.;?!]{0,80}\b(?:arguments?|parameters?|args?)\b|"
+        r"\b(?:arguments?|parameters?|args?)\s+(?:are\s+|seem\s+|look\s+)?"
+        r"(?:reversed|backwards|swapped|flipped)\b",
+        task, re.I,
     )
     if swap_phrase:
         if len(params) == 2:
             return {"kind": "swap", "mapping": {params[0]: params[1], params[1]: params[0]}}, ""
+        mentioned = [param for param in params if re.search(rf"(?<![A-Za-z0-9_]){re.escape(param)}(?![A-Za-z0-9_])", task)]
+        if len(mentioned) == 2:
+            return {"kind": "swap", "mapping": {mentioned[0]: mentioned[1], mentioned[1]: mentioned[0]}}, ""
         return None, "argument swap needs a two-parameter function or two named parameters"
     ordinals = {"first": 0, "1st": 0, "second": 1, "2nd": 1, "third": 2, "3rd": 2, "fourth": 3, "4th": 3}
     indices = []
@@ -1715,17 +2391,12 @@ def _try_argument_handling(name: str, target: dict, task: str, examples: dict,
         info["reason"] = "argument change made no expression change"
         return None, info
     try:
-        code_gate69.validate_expression(candidate_node, set(params))
-        code_gate69.evaluate(
-            candidate_node, {param: index + 1 for index, param in enumerate(params)},
-            [code_gate69.MAX_FUEL],
-        )
+        code_gate69.validate_expression(candidate_node, _scope(target, params))
     except (ValueError, TypeError, KeyError, ArithmeticError):
         info["reason"] = "argument candidate failed bounded validation"
         return None, info
     cases = [(args, expected) for args, expected, _source in examples.values()]
-    source = _verify_source(name, params, candidate_text)
-    if not code_gate69.verify(source, name, params, cases):
+    if not _verify_with_constants(name, params, candidate_text, cases, target):
         info["reason"] = "argument candidate did not match all gathered examples"
         return None, info
     edit = _replace_expr_edit(target, expr, candidate_text)
@@ -1764,6 +2435,12 @@ def _branch_condition_matches(condition: dict, args) -> bool:
     if op == "eq":
         threshold = condition["value"]
         return type(value) is type(threshold) and value == threshold
+    if op == "eq_param":
+        other_index = condition.get("other_index")
+        if other_index is None or other_index >= len(args):
+            return False
+        other = args[other_index]
+        return type(value) is type(other) and value == other
     if type(value) not in (int, bool):
         return False
     if op == "lt":
@@ -1790,6 +2467,28 @@ def _parse_branch_condition(task: str, params: list[str], examples: dict) -> tup
     if clauses:
         param, (op, value) = clauses[0]
         return {"param": param, "index": params.index(param), "op": op, "value": value}, ""
+    empty_matches = []
+    for match in _BRANCH_EMPTY.finditer(task):
+        param = match.group("param")
+        if param in params:
+            empty_matches.append((param, ""))
+    if len(empty_matches) > 1:
+        return None, "task names more than one empty-input branch condition"
+    if empty_matches:
+        param, value = empty_matches[0]
+        return {"param": param, "index": params.index(param), "op": "eq", "value": value}, ""
+    param_conditions = []
+    for match in _BRANCH_PARAM_EQUALS.finditer(task):
+        left, right = match.group("left"), match.group("right")
+        if left in params and right in params and left != right:
+            param_conditions.append({
+                "param": left, "index": params.index(left), "op": "eq_param",
+                "value": right, "other": right, "other_index": params.index(right),
+            })
+    if len(param_conditions) > 1:
+        return None, "task names more than one parameter-equality branch condition"
+    if param_conditions:
+        return param_conditions[0], ""
     generic = None
     for pattern in (_BRANCH_HANDLE, _BRANCH_VALUE):
         match = pattern.search(task)
@@ -1851,7 +2550,7 @@ def _try_missing_branch(name: str, target: dict, task: str, examples: dict,
         info["reason"] = error
         return None, info
     try:
-        code_gate69.validate_expression(expr, set(params))
+        code_gate69.validate_expression(expr, _scope(target, params))
     except ValueError:
         info["reason"] = "target expression is outside the bounded expression grammar"
         return None, info
@@ -1891,7 +2590,7 @@ def _try_missing_branch(name: str, target: dict, task: str, examples: dict,
         else:
             try:
                 actual = code_gate69.evaluate(
-                    expr, dict(zip(params, args)), [code_gate69.MAX_FUEL]
+                    expr, _env(target, params, args), [code_gate69.MAX_FUEL]
                 )
             except (ValueError, TypeError, KeyError, ArithmeticError, IndexError):
                 info["reason"] = "target expression failed bounded evaluation on a gathered example"
@@ -1908,12 +2607,15 @@ def _try_missing_branch(name: str, target: dict, task: str, examples: dict,
         condition_text = f"{param} < 0"
     elif op == "gt":
         condition_text = f"{param} > 0"
+    elif op == "eq_param":
+        condition_text = f"{param} == {condition['other']}"
     else:
         condition_text = f"{param} == {ast.unparse(ast.Constant(value=value))}"
     guard_text = ast.unparse(ast.Constant(value=guard_value))
     expr_text = ast.unparse(expr)
+    header = _function_header(target)
     new_function = (
-        f"def {name}({', '.join(params)}):\n"
+        f"{header}\n"
         f"    if {condition_text}:\n"
         f"        return {guard_text}\n"
         f"    return {expr_text}\n"
@@ -2029,17 +2731,85 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
             emit({"round": 1, "tool": "native_planner", "path": None,
                   "status": "unsupported", "reason": detail[:300]})
         return result
-    name, reason = _find_target(functions, task)
-    if name is None:
+    name, reason, target = _find_target(functions, task)
+    if name is None or target is None:
         result["summary"] = "Naroth native planner cannot plan this task yet: " + reason + ". Use --task-file PLAN.json for an explicit edit plan."
         if emit:
             emit({"round": 1, "tool": "native_planner", "path": None, "status": "unsupported",
                   "reason": reason[:300]})
         return result
-    target = functions[name][0]
-    params = _simple_params(target["node"])
+    target["constants"] = _module_constants(target["data"]["tree"])
     result["target"] = {"function": name, "path": target["path"], "line": target["node"].lineno}
     result["attempts"] = 1
+    default_edit, default_info = _try_default_value(
+        name, target, task, files, test_command=test_command, work=work, budget=step_budget,
+    )
+    if default_info.get("applicable"):
+        if default_edit is not None:
+            result.update({
+                "status": "planned",
+                "summary": (
+                    f"Naroth native planner matched function {name} in {target['path']} "
+                    "with default-value."
+                ),
+                "plan": {"goal": task, "edits": [default_edit]},
+                "strategy": "default-value",
+                "steps": default_info["steps"],
+                "attempts": 1,
+            })
+            result["evidence"].update({
+                "parameter": default_info["parameter"],
+                "default_value": default_info["default_value"],
+                "steps_scanned": len(files),
+            })
+            if emit:
+                emit({"round": 1, "tool": "native_planner", "path": default_edit["path"],
+                      "status": "planned", "reason": "default-value"})
+            return result
+        detail = default_info["reason"]
+        result["summary"] = (
+            "Naroth native planner cannot plan this task yet: " + detail +
+            ". Use --task-file PLAN.json for an explicit edit plan."
+        )
+        if emit:
+            emit({"round": 1, "tool": "native_planner", "path": target["path"],
+                  "status": "unsupported", "reason": detail[:300]})
+        return result
+    exception_edit, exception_info = _try_exception_type(
+        name, target, task, files, test_command=test_command, work=work, budget=step_budget,
+    )
+    if exception_info.get("applicable"):
+        if exception_edit is not None:
+            result.update({
+                "status": "planned",
+                "summary": (
+                    f"Naroth native planner matched function {name} in {target['path']} "
+                    "with exception-type."
+                ),
+                "plan": {"goal": task, "edits": [exception_edit]},
+                "strategy": "exception-type",
+                "steps": exception_info["steps"],
+                "attempts": 1,
+            })
+            result["evidence"].update({
+                "previous_exception_type": exception_info["previous_exception_type"],
+                "exception_type": exception_info["exception_type"],
+                "steps_scanned": len(files),
+            })
+            if emit:
+                emit({"round": 1, "tool": "native_planner", "path": exception_edit["path"],
+                      "status": "planned", "reason": "exception-type"})
+            return result
+        detail = exception_info["reason"]
+        result["summary"] = (
+            "Naroth native planner cannot plan this task yet: " + detail +
+            ". Use --task-file PLAN.json for an explicit edit plan."
+        )
+        if emit:
+            emit({"round": 1, "tool": "native_planner", "path": target["path"],
+                  "status": "unsupported", "reason": detail[:300]})
+        return result
+    params = _simple_params(target["node"])
     if params is None:
         result["summary"] = (
             "Naroth native planner cannot plan this task yet: target function " + name +
@@ -2294,7 +3064,18 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
     strategy = None
     spent = 0
     reasons = []
-    if examples:
+    if examples and _BOUNDARY_INTENT.search(task):
+        boundary_edit, boundary_info = _try_boundary_repair(
+            name, target, task, examples, max(0, step_budget - spent),
+        )
+        spent = min(step_budget, spent + boundary_info["steps"])
+        reasons.append(boundary_info["reason"])
+        result["steps"] = spent
+        if boundary_edit is not None:
+            edit = boundary_edit
+            strategy = boundary_info["strategy"]
+            result["evidence"]["expression"] = boundary_info.get("expression")
+    if edit is None and examples:
         edit, info = _try_example_repair(name, target, examples, max(0, step_budget - spent), task=task)
         spent = min(step_budget, spent + info["steps"])
         reasons.append(info["reason"])

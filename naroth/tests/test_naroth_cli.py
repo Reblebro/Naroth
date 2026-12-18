@@ -4699,6 +4699,365 @@ class NarothCliTests(unittest.TestCase):
                     "def add(a, b):\n    return a - b\n",
                 )
 
+    def test_native_planner_repairs_default_value_and_abstains_on_conflict(self):
+        calc = (
+            "MAX = 10\n\n"
+            "def clip(text, n=2):\n"
+            "    return text if len(text) <= n else text[: n // 2] + \"...\" + text[-n // 2 :]\n\n"
+            "def untouched(n=2):\n"
+            "    return n + 1\n"
+        )
+        test = (
+            "import unittest\n"
+            "from calc import clip\n\n"
+            "class ClipTests(unittest.TestCase):\n"
+            "    def test_clip(self):\n"
+            "        self.assertEqual(clip(\"abcdef\"), \"abcdef\")\n"
+            "        self.assertEqual(clip(\"abcdef\", 3), \"a...ef\")\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="default-value-repo")
+        report = self.run_task_direct(repo, "Fix the default value of n in calc.clip to MAX.")
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "default-value")
+        self.assertEqual(report["planner"]["steps"], 1)
+        self.assertLessEqual(report["planner"]["steps"], report["planner"]["step_budget"])
+        self.assertEqual(report["planner"]["evidence"]["parameter"], "n")
+        self.assertEqual(report["planner"]["evidence"]["default_value"], "MAX")
+        self.assertEqual(report["changed_files"], ["calc.py"])
+        expected = calc.replace("def clip(text, n=2):", "def clip(text, n=MAX):")
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            expected,
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+        conflict_test = (
+            "import unittest\n"
+            "from calc import clip\n\n"
+            "class ClipTests(unittest.TestCase):\n"
+            "    def test_clip(self):\n"
+            "        self.assertEqual(clip(\"abcdef\"), \"wrong\")\n"
+        )
+        conflict = self.make_repo(calc=calc, test=conflict_test, name="default-value-conflict-repo")
+        failed = self.run_task_direct(conflict, "Fix the default value of n in calc.clip to MAX.")
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertIn("conflicts with repository test calls", failed["error"])
+        self.assertEqual((conflict / "calc.py").read_text(encoding="utf-8"), calc)
+
+        smoke_test = (
+            "import unittest\n\n"
+            "class Smoke(unittest.TestCase):\n"
+            "    def test_ok(self):\n"
+            "        self.assertTrue(True)\n"
+        )
+        missing = self.make_repo(calc=calc, test=smoke_test, name="default-value-missing-repo")
+        failed = self.run_task_direct(missing, "Fix the default value of n in calc.clip.")
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertIn("task does not state a supported default value", failed["error"])
+        self.assertEqual((missing / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_repairs_exception_type_and_abstains_on_conflict(self):
+        calc = (
+            "class CalcError(Exception):\n"
+            "    pass\n\n"
+            "def parse(value):\n"
+            "    if not isinstance(value, str):\n"
+            "        raise TypeError(\"bad input\")\n"
+            "    return value\n\n"
+            "def untouched(value):\n"
+            "    raise TypeError(\"untouched\")\n"
+        )
+        test = (
+            "import unittest\n"
+            "from calc import CalcError, parse\n\n"
+            "class ParseTests(unittest.TestCase):\n"
+            "    def test_bad(self):\n"
+            "        with self.assertRaises(CalcError):\n"
+            "            parse(1)\n"
+            "        self.assertEqual(parse(\"ok\"), \"ok\")\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="exception-type-repo")
+        report = self.run_task_direct(
+            repo, "Fix the exception type in calc.parse; invalid input should raise CalcError."
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "exception-type")
+        self.assertEqual(report["planner"]["steps"], 1)
+        self.assertEqual(report["planner"]["evidence"]["exception_type"], "CalcError")
+        self.assertEqual(report["changed_files"], ["calc.py"])
+        expected = calc.replace('raise TypeError("bad input")', 'raise CalcError("bad input")')
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            expected,
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+        conflict_test = (
+            "import unittest\n"
+            "from calc import parse\n\n"
+            "class ParseTests(unittest.TestCase):\n"
+            "    def test_bad(self):\n"
+            "        with self.assertRaises(ValueError):\n"
+            "            parse(1)\n"
+        )
+        conflict = self.make_repo(calc=calc, test=conflict_test, name="exception-type-conflict-repo")
+        failed = self.run_task_direct(
+            conflict, "Fix the exception type in calc.parse; invalid input should raise CalcError."
+        )
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertIn("conflicts with repository test exception type", failed["error"])
+        self.assertEqual((conflict / "calc.py").read_text(encoding="utf-8"), calc)
+
+        smoke_test = (
+            "import unittest\n\n"
+            "class Smoke(unittest.TestCase):\n"
+            "    def test_ok(self):\n"
+            "        self.assertTrue(True)\n"
+        )
+        missing = self.make_repo(calc=calc, test=smoke_test, name="exception-type-missing-repo")
+        failed = self.run_task_direct(missing, "Fix the exception type in calc.parse.")
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertIn("no exception type evidence found", failed["error"])
+        self.assertEqual((missing / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_repairs_boundary_strings_dicts_constants_and_abstains(self):
+        excerpt_calc = (
+            "LIMIT = 4\n\n"
+            "def excerpt(number, text):\n"
+            "    return {'line': number, 'text': text[:LIMIT], 'truncated': len(text) >= LIMIT}\n"
+        )
+        excerpt_test = (
+            "import unittest\n"
+            "from calc import excerpt\n\n"
+            "class ExcerptTests(unittest.TestCase):\n"
+            "    def test_excerpt(self):\n"
+            "        self.assertEqual(excerpt(1, \"abc\"), {'line': 1, 'text': 'abc', 'truncated': False})\n"
+            "        self.assertEqual(excerpt(2, \"abcd\"), {'line': 2, 'text': 'abcd', 'truncated': False})\n"
+            "        self.assertEqual(excerpt(3, \"abcde\"), {'line': 3, 'text': 'abcd', 'truncated': True})\n"
+        )
+        repo = self.make_repo(calc=excerpt_calc, test=excerpt_test, name="boundary-excerpt-repo")
+        report = self.run_task_direct(repo, "Fix the off-by-one comparison in calc.excerpt.")
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "boundary-repair")
+        self.assertLessEqual(report["planner"]["steps"], report["planner"]["step_budget"])
+        self.assertEqual(report["changed_files"], ["calc.py"])
+        expected = excerpt_calc.replace("len(text) >= LIMIT", "len(text) > LIMIT")
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            expected,
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), excerpt_calc)
+
+        path_calc = (
+            "def path_matches(path, prefix):\n"
+            "    return not prefix or path == prefix or path.startswith(prefix)\n"
+        )
+        path_test = (
+            "import unittest\n"
+            "from calc import path_matches\n\n"
+            "class PathTests(unittest.TestCase):\n"
+            "    def test_path(self):\n"
+            "        self.assertEqual(path_matches(\"src/a.py\", \"src\"), True)\n"
+            "        self.assertEqual(path_matches(\"src2/a.py\", \"src\"), False)\n"
+            "        self.assertEqual(path_matches(\"src/a.py\", \"\"), True)\n"
+        )
+        path_repo = self.make_repo(calc=path_calc, test=path_test, name="boundary-slash-repo")
+        report = self.run_task_direct(path_repo, "Fix the missing path boundary slash in calc.path_matches.")
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "boundary-repair")
+        self.assertEqual(report["changed_files"], ["calc.py"])
+        work_path = (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8")
+        self.assertIn("prefix + '/'", work_path)
+        self.assertEqual((path_repo / "calc.py").read_text(encoding="utf-8"), path_calc)
+
+        conflict_test = (
+            "import unittest\n"
+            "from calc import excerpt\n\n"
+            "class ExcerptTests(unittest.TestCase):\n"
+            "    def test_excerpt(self):\n"
+            "        self.assertEqual(excerpt(1, \"abc\"), {'line': 1, 'text': 'abc', 'truncated': False})\n"
+            "        self.assertEqual(excerpt(2, \"abcd\"), {'line': 2, 'text': 'abcd', 'truncated': True})\n"
+            "        self.assertEqual(excerpt(3, \"abcde\"), {'line': 3, 'text': 'abcd', 'truncated': True})\n"
+        )
+        conflict = self.make_repo(calc=excerpt_calc, test=conflict_test, name="boundary-conflict-repo")
+        failed = self.run_task_direct(conflict, "Fix the off-by-one comparison in calc.excerpt.")
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertEqual((conflict / "calc.py").read_text(encoding="utf-8"), excerpt_calc)
+
+        smoke_test = (
+            "import unittest\n\n"
+            "class Smoke(unittest.TestCase):\n"
+            "    def test_ok(self):\n"
+            "        self.assertTrue(True)\n"
+        )
+        missing = self.make_repo(calc=excerpt_calc, test=smoke_test, name="boundary-missing-repo")
+        failed = self.run_task_direct(missing, "Fix the off-by-one comparison in calc.excerpt.")
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertEqual((missing / "calc.py").read_text(encoding="utf-8"), excerpt_calc)
+
+    def test_native_planner_named_swaps_and_empty_or_equal_missing_branches(self):
+        log_calc = (
+            "def log(body, expected, level=\"\", tag=\"\"):\n"
+            "    return (\"log\", [tag, body, level], expected)\n"
+        )
+        log_test = (
+            "import unittest\n"
+            "from calc import log\n\n"
+            "class LogTests(unittest.TestCase):\n"
+            "    def test_log(self):\n"
+            "        self.assertEqual(log(\"body\", \"expected\", \"info\", \"tag\"), (\"log\", [\"info\", \"body\", \"tag\"], \"expected\"))\n"
+        )
+        repo = self.make_repo(calc=log_calc, test=log_test, name="named-argument-swap-repo")
+        report = self.run_task_direct(
+            repo, "Fix calc.log; reverse level and tag."
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "argument-handling")
+        self.assertEqual(report["changed_files"], ["calc.py"])
+        work_log = (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8")
+        self.assertIn('def log(body, expected, level="", tag=""):', work_log)
+        self.assertIn("[level, body, tag]", work_log)
+        self.assertNotIn("[tag, body, level]", work_log)
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), log_calc)
+
+        clip_calc = (
+            "def clip(text, n=10):\n"
+            "    return text if len(text) <= n and text else text[: n // 2] + \"...\" + text[-n // 2 :]\n"
+        )
+        clip_test = (
+            "import unittest\n"
+            "from calc import clip\n\n"
+            "class ClipTests(unittest.TestCase):\n"
+            "    def test_clip(self):\n"
+            "        self.assertEqual(clip(\"\", 4), \"\")\n"
+            "        self.assertEqual(clip(\"abcd\", 4), \"abcd\")\n"
+            "        self.assertEqual(clip(\"abcdef\", 4), \"ab...ef\")\n"
+        )
+        clip_repo = self.make_repo(calc=clip_calc, test=clip_test, name="missing-empty-repo")
+        report = self.run_task_direct(
+            clip_repo, "Fix calc.clip; it is missing the empty text case."
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "missing-branch")
+        self.assertEqual(report["planner"]["evidence"]["branch_condition"], "text == ''")
+        work_clip = (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8")
+        self.assertIn("def clip(text, n=10):", work_clip)
+        self.assertIn("if text == '':", work_clip)
+        self.assertEqual((clip_repo / "calc.py").read_text(encoding="utf-8"), clip_calc)
+
+        path_calc = (
+            "def path_matches(path, prefix):\n"
+            "    return not prefix or path.startswith(prefix + \"/\")\n"
+        )
+        path_test = (
+            "import unittest\n"
+            "from calc import path_matches\n\n"
+            "class PathTests(unittest.TestCase):\n"
+            "    def test_path(self):\n"
+            "        self.assertEqual(path_matches(\"src\", \"src\"), True)\n"
+            "        self.assertEqual(path_matches(\"src/a\", \"src\"), True)\n"
+            "        self.assertEqual(path_matches(\"src2\", \"src\"), False)\n"
+        )
+        path_repo = self.make_repo(calc=path_calc, test=path_test, name="missing-equal-repo")
+        report = self.run_task_direct(
+            path_repo, "Fix calc.path_matches; it is missing the case when the path equals the prefix."
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "missing-branch")
+        self.assertEqual(report["planner"]["evidence"]["branch_condition"], "path == prefix")
+        work_path = (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8")
+        self.assertIn("if path == prefix:", work_path)
+        self.assertEqual((path_repo / "calc.py").read_text(encoding="utf-8"), path_calc)
+
+    def test_native_planner_module_qualified_targets_and_full_repo_scan(self):
+        files = {f"extra_{i:02d}.py": "value = 1\n" for i in range(85)}
+        files["one.py"] = "def scale(x):\n    return x * 2\n"
+        files["two.py"] = "def scale(x):\n    return x * 3\n"
+        test = (
+            "import unittest\n"
+            "from two import scale\n\n"
+            "class ScaleTests(unittest.TestCase):\n"
+            "    def test_scale(self):\n"
+            "        self.assertEqual(scale(2), 8)\n"
+        )
+        repo = self.make_repo(calc="", test=test, files=files, name="qualified-scan-repo")
+        report = self.run_task_direct(repo, "Fix two.scale; it should return x * 4.")
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "explicit-return")
+        self.assertEqual(report["changed_files"], ["two.py"])
+        self.assertEqual(
+            (Path(report["work_copy"]) / "two.py").read_text(encoding="utf-8"),
+            "def scale(x):\n    return x * 4\n",
+        )
+        self.assertEqual(
+            (Path(report["work_copy"]) / "one.py").read_text(encoding="utf-8"),
+            "def scale(x):\n    return x * 2\n",
+        )
+        self.assertEqual((repo / "two.py").read_text(encoding="utf-8"), files["two.py"])
+
+    def test_native_real_code_paths_pass_unique_and_stale_checks(self):
+        cases = (
+            (
+                "default-value",
+                "def f(a, n=1):\n    return a + n\n",
+                "import unittest\nfrom calc import f\n\nclass T(unittest.TestCase):\n    def test_f(self):\n        self.assertEqual(f(1), 3)\n",
+                "Fix the default value of n in calc.f to 2.",
+            ),
+            (
+                "exception-type",
+                "def f(a):\n    if a < 0:\n        raise ValueError('bad')\n    return a\n",
+                "import unittest\nfrom calc import f\n\nclass T(unittest.TestCase):\n    def test_f(self):\n        with self.assertRaises(TypeError):\n            f(-1)\n",
+                "Fix the exception type in calc.f; invalid input should raise TypeError.",
+            ),
+            (
+                "boundary-repair",
+                "def f(text):\n    return len(text) >= 2\n",
+                "import unittest\nfrom calc import f\n\nclass T(unittest.TestCase):\n    def test_f(self):\n        self.assertEqual(f('a'), False)\n        self.assertEqual(f('ab'), False)\n        self.assertEqual(f('abc'), True)\n",
+                "Fix the off-by-one comparison in calc.f.",
+            ),
+            (
+                "argument-handling",
+                "def f(a, b):\n    return a - b\n",
+                "import unittest\nfrom calc import f\n\nclass T(unittest.TestCase):\n    def test_f(self):\n        self.assertEqual(f(1, 4), 3)\n        self.assertEqual(f(5, 2), -3)\n",
+                "Swap the arguments in calc.f.",
+            ),
+            (
+                "missing-branch",
+                "def f(a, b):\n    return a + b\n",
+                "import unittest\nfrom calc import f\n\nclass T(unittest.TestCase):\n    def test_f(self):\n        self.assertEqual(f(0, 2), 0)\n        self.assertEqual(f(1, 2), 3)\n",
+                "Fix calc.f; it is missing the case when a is zero.",
+            ),
+        )
+        for index, (strategy, calc, test, task) in enumerate(cases):
+            with self.subTest(strategy=strategy):
+                repo = self.make_repo(calc=calc, test=test, name=f"stale-{index}-repo")
+                planned = native_planner.plan(repo, task)
+                self.assertEqual(planned["status"], "planned", planned.get("summary"))
+                self.assertEqual(planned["strategy"], strategy)
+                edits = planned["plan"]["edits"]
+                self.assertTrue(edits)
+                self.assertEqual([edit["path"] for edit in edits], ["calc.py"])
+                for edit in edits:
+                    self.assertEqual(calc.count(edit["old"]), 1)
+                staged, changed, outside, outside_changed = core._validate_plan_edits(
+                    repo, planned["plan"]
+                )
+                self.assertEqual(changed, ["calc.py"])
+                self.assertEqual(outside, {})
+                self.assertEqual(outside_changed, [])
+                stale = calc + "# changed after validation\n"
+                (repo / "calc.py").write_text(stale, encoding="utf-8")
+                with self.assertRaises(core.CliError) as raised:
+                    core._write_plan_edits(repo, staged, changed)
+                self.assertIn("working copy changed during task", str(raised.exception))
+                self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), stale)
+
     def test_native_planner_new_plans_are_checked_before_stale_apply(self):
         calc = "def combine(a, b):\n    return a - b\n"
         test = (
