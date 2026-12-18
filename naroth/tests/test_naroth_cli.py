@@ -33,6 +33,10 @@ MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
 
 
+def _reset_sigint_in_child() -> None:
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+
+
 class NarothCliTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -905,6 +909,7 @@ class NarothCliTests(unittest.TestCase):
         pid, master_fd = pty.fork()
         if pid == 0:
             try:
+                _reset_sigint_in_child()
                 os.chdir(repo)
                 os.execvpe(
                     sys.executable,
@@ -6585,6 +6590,141 @@ class NarothCliTests(unittest.TestCase):
             ["x"], {}, [((-1,), True), ((1,), False)],
         ))
 
+    def test_native_planner_range_to_equality_requires_neighbor_examples(self):
+        boundary_cases = [
+            ("x >= 5", "x == 5", [((0,), 0), ((5,), 1), ((10,), 1)],
+             [((0,), 0), ((5,), 1), ((6,), 1), ((10,), 1)]),
+            ("x > 5", "x == 5", [((0,), 0), ((5,), 1), ((10,), 1)],
+             [((0,), 0), ((5,), 1), ((6,), 1), ((10,), 1)]),
+            ("x <= 5", "x == 5", [((0,), 1), ((5,), 1), ((10,), 0)],
+             [((0,), 1), ((4,), 1), ((5,), 1), ((10,), 0)]),
+            ("x < 5", "x == 5", [((0,), 1), ((5,), 0), ((10,), 0)],
+             [((0,), 1), ((4,), 1), ((5,), 0), ((10,), 0)]),
+        ]
+        for old_source, new_source, bad_cases, good_cases in boundary_cases:
+            old = ast.parse(old_source, mode="eval").body
+            new = ast.parse(new_source, mode="eval").body
+            self.assertFalse(
+                native_planner._condition_boundary_proven(old, new, ["x"], {}, bad_cases),
+                old_source + " -> " + new_source,
+            )
+            self.assertTrue(
+                native_planner._condition_boundary_proven(old, new, ["x"], {}, good_cases),
+                old_source + " -> " + new_source,
+            )
+        self.assertFalse(native_planner._condition_boundary_proven(
+            ast.parse("x >= 5", mode="eval").body,
+            ast.parse("x == 6", mode="eval").body,
+            ["x"], {}, [((0,), 0), ((5,), 1), ((6,), 1), ((10,), 1)],
+        ))
+        self.assertFalse(native_planner._condition_boundary_proven(
+            ast.parse("0 <= x < 10", mode="eval").body,
+            ast.parse("0 == x < 10", mode="eval").body,
+            ["x"], {}, [((0,), 0), ((1,), 1), ((10,), 0)],
+        ))
+        self.assertTrue(native_planner._condition_boundary_proven(
+            ast.parse("0 <= x < 10", mode="eval").body,
+            ast.parse("0 == x < 10", mode="eval").body,
+            ["x"], {}, [((-1,), 0), ((0,), 1), ((1,), 1), ((10,), 0)],
+        ))
+
+        band_calc = (
+            "def band(x):\n"
+            "    if x >= 5:\n"
+            "        return \"medium\"\n"
+            "    elif x >= 10:\n"
+            "        return \"large\"\n"
+            "    else:\n"
+            "        return \"small\"\n"
+        )
+        band_test = (
+            "import unittest\n"
+            "from calc import band\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_band(self):\n"
+            "        self.assertEqual(band(0), \"small\")\n"
+            "        self.assertEqual(band(5), \"medium\")\n"
+            "        self.assertEqual(band(10), \"large\")\n"
+        )
+        band_repo = self.make_repo(calc=band_calc, test=band_test, name="range-equality-band-repo")
+        band_report = self.run_task_direct(
+            band_repo, "Fix calc.band so five is medium and ten is large."
+        )
+        self.assertEqual(band_report["status"], "planner_failed")
+        self.assertIsNone(band_report["planner"]["strategy"])
+        self.assertEqual(band_report["changed_files"], [])
+        self.assertEqual(band_report["diff"], "")
+        self.assertIn("no safe function-body candidate matched", band_report["error"])
+        self.assertEqual((band_repo / "calc.py").read_text(encoding="utf-8"), band_calc)
+        self.assertEqual(repo_mod.git(band_repo, "status", "--porcelain").decode(), "")
+
+        greater_calc = band_calc.replace("if x >= 5:", "if x > 5:")
+        greater_repo = self.make_repo(
+            calc=greater_calc, test=band_test, name="range-equality-greater-repo"
+        )
+        greater_report = self.run_task_direct(
+            greater_repo, "Fix calc.band so five is medium and ten is large."
+        )
+        self.assertEqual(greater_report["status"], "planner_failed")
+        self.assertIsNone(greater_report["planner"]["strategy"])
+        self.assertEqual(greater_report["changed_files"], [])
+        self.assertEqual(greater_report["diff"], "")
+        self.assertIn("no safe function-body candidate matched", greater_report["error"])
+        self.assertEqual((greater_repo / "calc.py").read_text(encoding="utf-8"), greater_calc)
+        self.assertEqual(repo_mod.git(greater_repo, "status", "--porcelain").decode(), "")
+
+        neighbor_test = (
+            "import unittest\n"
+            "from calc import band\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_band(self):\n"
+            "        self.assertEqual(band(0), \"small\")\n"
+            "        self.assertEqual(band(5), \"medium\")\n"
+            "        self.assertEqual(band(6), \"medium\")\n"
+            "        self.assertEqual(band(10), \"large\")\n"
+        )
+        neighbor_repo = self.make_repo(
+            calc=band_calc, test=neighbor_test, name="range-equality-neighbor-repo"
+        )
+        neighbor_report = self.run_task_direct(
+            neighbor_repo, "Fix calc.band so five is medium and ten is large."
+        )
+        self.assertEqual(neighbor_report["status"], "planner_failed")
+        self.assertIsNone(neighbor_report["planner"]["strategy"])
+        self.assertEqual(neighbor_report["changed_files"], [])
+        self.assertEqual(neighbor_report["diff"], "")
+        self.assertIn("no safe function-body candidate matched", neighbor_report["error"])
+        self.assertEqual((neighbor_repo / "calc.py").read_text(encoding="utf-8"), band_calc)
+        self.assertEqual(repo_mod.git(neighbor_repo, "status", "--porcelain").decode(), "")
+
+        exact_calc = (
+            "def exact_five(x):\n"
+            "    if x > 5:\n"
+            "        return True\n"
+            "    else:\n"
+            "        return False\n"
+        )
+        exact_test = (
+            "import unittest\n"
+            "from calc import exact_five\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_exact_five(self):\n"
+            "        self.assertEqual(exact_five(0), False)\n"
+            "        self.assertEqual(exact_five(5), True)\n"
+            "        self.assertEqual(exact_five(6), False)\n"
+        )
+        exact_repo = self.make_repo(calc=exact_calc, test=exact_test, name="range-equality-pinned-repo")
+        exact_report = self.run_task_direct(
+            exact_repo, "Fix calc.exact_five so only the value five is accepted."
+        )
+        self.assertEqual(exact_report["status"], "passed", exact_report.get("error"))
+        self.assertEqual(exact_report["planner"]["strategy"], "example-repair")
+        self.assertEqual(
+            (Path(exact_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            exact_calc.replace("if x > 5:", "if x == 5:"),
+        )
+        self.assertEqual((exact_repo / "calc.py").read_text(encoding="utf-8"), exact_calc)
+
     def test_native_planner_elif_chain_return_body_repairs_and_abstains(self):
         band_calc = (
             "def band(x):\n"
@@ -8129,6 +8269,7 @@ class NarothCliTests(unittest.TestCase):
             [sys.executable, "-B", "-m", "naroth_cli", "run", "--repo", str(repo),
              "--task", "Fix add() so 2 + 3 = 5.", "--allow-tests", "--plain", "--json"],
             cwd=str(NAROTH_DIR), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            preexec_fn=_reset_sigint_in_child,
         )
         child_pid = None
         try:
@@ -8188,6 +8329,7 @@ class NarothCliTests(unittest.TestCase):
             [sys.executable, "-B", "-m", "naroth_cli", "run", "--repo", str(repo2),
              "--task", "Fix add() so 2 + 3 = 5.", "--allow-tests", "--plain", "--json"],
             cwd=str(NAROTH_DIR), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            preexec_fn=_reset_sigint_in_child,
         )
         child2 = None
         try:

@@ -1945,7 +1945,7 @@ def _chained_comparison_boundaries(node, params: list[str], constants):
     return tuple(boundaries)
 
 
-def _boundary_pinned(kind: str, index: int, boundary: int, normal_cases) -> bool:
+def _boundary_metrics(kind: str, index: int, normal_cases) -> list[int]:
     metrics = []
     for args, _expected in normal_cases:
         if index >= len(args):
@@ -1957,6 +1957,11 @@ def _boundary_pinned(kind: str, index: int, boundary: int, normal_cases) -> bool
             metrics.append(len(value))
         elif type(value) is int:
             metrics.append(value)
+    return metrics
+
+
+def _boundary_pinned(kind: str, index: int, boundary: int, normal_cases) -> bool:
+    metrics = _boundary_metrics(kind, index, normal_cases)
     if boundary in metrics:
         return True
     for left in metrics:
@@ -1964,6 +1969,34 @@ def _boundary_pinned(kind: str, index: int, boundary: int, normal_cases) -> bool
             if left < right and right - left == 1 and left <= boundary <= right:
                 return True
     return False
+
+
+def _range_equality_neighbor_pinned(kind: str, index: int, boundary: int,
+                                    range_op, normal_cases) -> bool:
+    if isinstance(range_op, (ast.Gt, ast.GtE)):
+        neighbor = boundary + 1
+    elif isinstance(range_op, (ast.Lt, ast.LtE)):
+        neighbor = boundary - 1
+    else:
+        return False
+    return neighbor in _boundary_metrics(kind, index, normal_cases)
+
+
+def _range_equality_transition_proven(old_op, new_op, old_bound, new_bound,
+                                      normal_cases) -> bool:
+    range_ops = (ast.Lt, ast.LtE, ast.Gt, ast.GtE)
+    equality_ops = (ast.Eq, ast.NotEq)
+    old_range = isinstance(old_op, range_ops)
+    new_range = isinstance(new_op, range_ops)
+    old_equality = isinstance(old_op, equality_ops)
+    new_equality = isinstance(new_op, equality_ops)
+    if not ((old_range and new_equality) or (old_equality and new_range)):
+        return True
+    if old_bound[:2] != new_bound[:2] or old_bound[2] != new_bound[2]:
+        return False
+    range_op = old_op if old_range else new_op
+    return _range_equality_neighbor_pinned(
+        old_bound[0], old_bound[1], old_bound[2], range_op, normal_cases)
 
 
 def _condition_boundary_proven(original_test, candidate_test, params: list[str], constants,
@@ -1981,6 +2014,10 @@ def _condition_boundary_proven(original_test, candidate_test, params: list[str],
             new_bounds = _chained_comparison_boundaries(new, params, constants)
             if old_bounds is None or new_bounds is None or old_bounds != new_bounds:
                 return False
+            for old_op, new_op, bound in zip(old.ops, new.ops, new_bounds):
+                if not _range_equality_transition_proven(
+                        old_op, new_op, bound, bound, normal_cases):
+                    return False
             for kind, index, boundary in new_bounds:
                 if not _boundary_pinned(kind, index, boundary, normal_cases):
                     return False
@@ -1988,6 +2025,9 @@ def _condition_boundary_proven(original_test, candidate_test, params: list[str],
         old_bound = _comparison_boundary(old.left, old.comparators[0], params, constants)
         new_bound = _comparison_boundary(new.left, new.comparators[0], params, constants)
         if old_bound is None or new_bound is None or old_bound[:2] != new_bound[:2]:
+            return False
+        if not _range_equality_transition_proven(
+                old.ops[0], new.ops[0], old_bound, new_bound, normal_cases):
             return False
         if not _boundary_pinned(*old_bound, normal_cases):
             return False

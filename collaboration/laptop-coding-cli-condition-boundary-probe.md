@@ -31,6 +31,19 @@ Base commit: `74db5b0` (`work/laptop-coding-cli`)
    `width("a") == 0`, `width("bb") == 1` accepts `return len(text) - 1`.
    Constant expected values, duplicate-only string lengths, and the H11 CJK
    examples `"界"` and `"界a"` are refused.
+5. **Range-to-equality boundary.** `_condition_boundary_proven` now refuses
+   changing a range comparison (`<`, `<=`, `>`, `>=`) to an equality comparison
+   (`==`, `!=`), or the reverse, unless the metric and boundary are unchanged
+   and an adjacent neighbor value is pinned by the gathered examples. For
+   `>`/`>=` at boundary `b`, the neighbor is `b + 1`; for `<`/`<=` at boundary
+   `b`, the neighbor is `b - 1`. Chained comparisons apply the same rule per
+   operator. This refuses `if x >= 5:` to `if x == 5:` for an elif-chain band
+   with examples `0, 5, 10` (no `6`), and refuses `if x > 5:` to `if x == 5:`
+   without the neighbor. With neighbor `6` present, the boundary proof allows
+   the comparison change, and full verification still rejects it when the
+   expected value at `6` does not match equality. A genuine equality repair
+   such as `if x > 5:` to `if x == 5:` is accepted when examples `0, 5, 6`
+   pin the equality result.
 
 ## Regression tests
 
@@ -44,6 +57,15 @@ Base commit: `74db5b0` (`work/laptop-coding-cli`)
   repaired sources for `+1` and `-1`; exact refusal for constant expected
   values; direct offset-proof assertions for distinct lengths, duplicate
   lengths, constant expected values, and CJK strings.
+- `test_native_planner_range_to_equality_requires_neighbor_examples`:
+  direct boundary-proof assertions for `>=`, `>`, `<=`, and `<` to `==`
+  without and with the adjacent neighbor; refusal of a shifted equality
+  boundary `x >= 5` to `x == 6`; refusal and neighbor-pinned acceptance for
+  the chained `0 <= x < 10` to `0 == x < 10` case; full-planner refusal with
+  no edit for the `band` elif chain on examples `0, 5, 10` and for the
+  `if x > 5:` variant; full-planner refusal with neighbor `6` present when
+  verification rejects the equality result; and acceptance of
+  `exact_five` (`if x > 5:` to `if x == 5:`) when neighbor `6` pins it.
 - Existing `test_hidden_holdout_two_example_width_offset_requires_ascii_proof`
   remains unchanged and still refuses the two-example CJK width case.
 
@@ -81,14 +103,53 @@ the listed focused test, and restored:
 | Remove ASCII filter from offset proof | `test_hidden_holdout_two_example_width_offset_requires_ascii_proof` |
 | Relax offset proof from two distinct lengths to one | `test_native_planner_two_example_width_offset_requires_slope_proof` |
 | Accept base-length or offset expected values | `test_native_planner_two_example_width_offset_requires_slope_proof` |
+| Disable range-to-equality transition proof | `test_native_planner_range_to_equality_requires_neighbor_examples` |
+| Require neighbor to equal the boundary instead of adjacent value | Same test |
+| Skip neighbor requirement for `>` equality transitions | Same test |
+| Use the wrong neighbor direction for `<=`/`<` equality transitions | Same test |
+| Skip chained comparison neighbor check | Same test |
+| Skip single comparison neighbor check | Same test |
+
+Result: `14 / 14` total boundary mutants killed (8 earlier + 6 new).
+
+## Ctrl+C full-suite test stabilization
+
+The two Ctrl+C tests failed when the test runner inherited an ignored SIGINT
+(for example when launched as a background shell job). The PTY child and the
+`subprocess.Popen` CLI children inherited the ignored signal across exec, so
+Ctrl+C bytes or `send_signal(SIGINT)` did not interrupt the CLI. The PTY child
+in `test_chat_ctrl_c_kills_test_process_group_and_keeps_chat_open` now resets
+`SIGINT` to `SIG_DFL` before exec, and both CLI `Popen` children in
+`test_hardening_ctrl_c_restores_repo_and_killed_child_reports_leftovers` use a
+`preexec_fn` that resets `SIGINT` to `SIG_DFL`. No assertions were weakened or
+skipped.
+
+Two consecutive full `tests.test_naroth_cli` runs both passed: `204 tests`
+OK in 113.867s and `204 tests` OK in 113.465s.
 
 ## Gate
 
 Wired as `condition-boundary-probe-6` in `naroth-cli/regression_gate.py`.
-Final gate: full CLI tests `201 tests` PASS; audit-55 `pass=0 fixed=55
-error=0`; real-probe-36 `fixed=36 abstain=0 fail=0`;
-generalization-probe-30 `fixed=13 abstain=17 fail=0`; body-grammar-probe-3
-`fixed=3 abstain=0 fail=0`; conditional-body-probe-3 `fixed=3 abstain=0
-fail=0`; elif-chain-probe-3 `fixed=3 abstain=0 fail=0`;
-condition-boundary-probe-6 `fixed=3 abstain=3 fail=0`; plain-ansi PASS;
-real-repo-unchanged PASS; `OVERALL: PASS`.
+Final gate (run from `naroth-cli/` at base commit
+`31bc6219a0e7dc586e1b372b38faad624e20e226`):
+
+```
+NAROTH CLI REGRESSION GATE
+commit: 31bc6219a0e7dc586e1b372b38faad624e20e226
+PASS full-cli-tests: 204 tests
+PASS self-test: NAROTH SELF-TEST PASSED
+PASS audit-55: pass=0 fixed=55 error=0
+PASS real-probe-36: fixed=36 abstain=0 fail=0
+PASS generalization-probe-30: fixed=13 abstain=17 fail=0
+PASS body-grammar-probe-3: fixed=3 abstain=0 fail=0
+PASS conditional-body-probe-3: fixed=3 abstain=0 fail=0
+PASS elif-chain-probe-3: fixed=3 abstain=0 fail=0
+PASS condition-boundary-probe-6: fixed=3 abstain=3 fail=0
+PASS for-loop-probe-4: fixed=3 abstain=1 fail=0
+PASS single-if-guard-probe-4: fixed=3 abstain=1 fail=0
+PASS plain-ansi: plain_rc=0 plain_clean=True color_rc=0 color_ansi=True help_clean=True chat_clean=True
+PASS real-repo-unchanged: HEAD 31bc6219a0e7dc586e1b372b38faad624e20e226, status and diff unchanged
+OVERALL: PASS
+exit code: 0
+```
+
