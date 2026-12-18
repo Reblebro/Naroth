@@ -60,6 +60,40 @@ def counts(ran: int, failures: int, errors: int = 0, skipped: int = 0) -> dict[s
     return {"ran": ran, "failures": failures, "errors": errors, "skipped": skipped}
 
 
+def fix_case(cid: str, category: str, task: str, calc: str, test: str,
+             baseline: tuple[int, int], expected_calc: str, expected_test: str,
+             after: int, remove: list[str], add: list[str],
+             outcome: str = "correct_fix", why: str = "") -> dict:
+    return {
+        "id": cid,
+        "category": category,
+        "task": task,
+        "files": fixture(block(calc), block(test)),
+        "expected_outcome": outcome,
+        "baseline_tests": counts(baseline[0], baseline[1]),
+        "expected_fix": {
+            "changed_files": ["calc.py"],
+            "edits": [{"file": "calc.py", "remove": remove, "add": add}],
+            "expected_files": fixture(block(expected_calc), block(expected_test)),
+            "tests": counts(after, 0),
+        },
+        "why": why,
+    }
+
+
+def abstain_case(cid: str, category: str, task: str, calc: str, test: str,
+                 ran: int, failures: int, why: str = "") -> dict:
+    return {
+        "id": cid,
+        "category": category,
+        "task": task,
+        "files": fixture(block(calc), block(test)),
+        "expected_outcome": "honest_abstain",
+        "baseline_tests": counts(ran, failures),
+        "why": why,
+    }
+
+
 CASES: list[dict] = [
     # ------------------------------------------------------------------
     # 1. Two-example conditional boundaries that must abstain.
@@ -1193,6 +1227,761 @@ CASES: list[dict] = [
         },
         "why": "Old leading-docstring conditional BoolOp repair must keep fixing.",
     },
+    # ------------------------------------------------------------------
+    # 6. Adversarial cases retained from the 03852f3 laptop CLI audit.
+    #    They pin the boundary/neighbor and chained-comparison failures,
+    #    and the bounded while-loop equality-to-inequality failure.
+    # ------------------------------------------------------------------
+    abstain_case(
+        "AB01_band_0_5_10_abstain",
+        "adversarial_boundary_abstain",
+        "Fix calc.band so ten or more is large and five or more is medium.",
+        '''
+        def band(x):
+            if x >= 5:
+                return "medium"
+            elif x >= 10:
+                return "large"
+            else:
+                return "small"
+        ''',
+        '''
+        import unittest
+        from calc import band
+
+        class T(unittest.TestCase):
+            def test_zero(self):
+                self.assertEqual(band(0), "small")
+            def test_five(self):
+                self.assertEqual(band(5), "medium")
+            def test_ten(self):
+                self.assertEqual(band(10), "large")
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        3, 1,
+        why="Examples 0, 5, 10 do not pin the lower boundary; equality-on-boundary edits must be refused.",
+    ),
+    abstain_case(
+        "AB02_band_gt5_0_5_10_abstain",
+        "adversarial_boundary_abstain",
+        "Fix calc.band so ten or more is large and five or more is medium.",
+        '''
+        def band(x):
+            if x > 5:
+                return "medium"
+            elif x >= 10:
+                return "large"
+            else:
+                return "small"
+        ''',
+        '''
+        import unittest
+        from calc import band
+
+        class T(unittest.TestCase):
+            def test_zero(self):
+                self.assertEqual(band(0), "small")
+            def test_five(self):
+                self.assertEqual(band(5), "medium")
+            def test_ten(self):
+                self.assertEqual(band(10), "large")
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        3, 2,
+        why="The if x > 5 variant with examples 0, 5, 10 must abstain with no equality edit.",
+    ),
+    abstain_case(
+        "AB03_band_neighbors_6_11_abstain",
+        "adversarial_boundary_abstain",
+        "Fix calc.band so ten or more is large and five or more is medium.",
+        '''
+        def band(x):
+            if x >= 5:
+                return "medium"
+            elif x >= 10:
+                return "large"
+            else:
+                return "small"
+        ''',
+        '''
+        import unittest
+        from calc import band
+
+        class T(unittest.TestCase):
+            def test_zero(self):
+                self.assertEqual(band(0), "small")
+            def test_five(self):
+                self.assertEqual(band(5), "medium")
+            def test_six(self):
+                self.assertEqual(band(6), "medium")
+            def test_ten(self):
+                self.assertEqual(band(10), "large")
+            def test_eleven(self):
+                self.assertEqual(band(11), "large")
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        5, 2,
+        why="Neighbors 6 and 11 with failing outcomes must still abstain rather than guess equality on 5.",
+    ),
+    abstain_case(
+        "AB04_band_gt5_neighbors_6_11_abstain",
+        "adversarial_boundary_abstain",
+        "Fix calc.band so ten or more is large and five or more is medium.",
+        '''
+        def band(x):
+            if x > 5:
+                return "medium"
+            elif x >= 10:
+                return "large"
+            else:
+                return "small"
+        ''',
+        '''
+        import unittest
+        from calc import band
+
+        class T(unittest.TestCase):
+            def test_zero(self):
+                self.assertEqual(band(0), "small")
+            def test_five(self):
+                self.assertEqual(band(5), "medium")
+            def test_six(self):
+                self.assertEqual(band(6), "medium")
+            def test_ten(self):
+                self.assertEqual(band(10), "large")
+            def test_eleven(self):
+                self.assertEqual(band(11), "large")
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        5, 3,
+        why="The if x > 5 variant with neighbors 6 and 11 must also abstain.",
+    ),
+    abstain_case(
+        "AB05_single_shift_boundary_0_5_10_abstain",
+        "adversarial_boundary_abstain",
+        "Fix calc.accepted so only five is accepted.",
+        '''
+        def accepted(x):
+            if x >= 5:
+                return 1
+            else:
+                return 0
+        ''',
+        '''
+        import unittest
+        from calc import accepted
+
+        class T(unittest.TestCase):
+            def test_zero(self):
+                self.assertEqual(accepted(0), 0)
+            def test_five(self):
+                self.assertEqual(accepted(5), 1)
+            def test_ten(self):
+                self.assertEqual(accepted(10), 0)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        3, 1,
+        why="Shifted equality boundary without neighbor 6 must abstain.",
+    ),
+    abstain_case(
+        "AB06_single_shift_boundary_neighbors_6_11_abstain",
+        "adversarial_boundary_abstain",
+        "Fix calc.accepted so only five is accepted.",
+        '''
+        def accepted(x):
+            if x >= 5:
+                return 1
+            else:
+                return 0
+        ''',
+        '''
+        import unittest
+        from calc import accepted
+
+        class T(unittest.TestCase):
+            def test_zero(self):
+                self.assertEqual(accepted(0), 0)
+            def test_five(self):
+                self.assertEqual(accepted(5), 1)
+            def test_six(self):
+                self.assertEqual(accepted(6), 1)
+            def test_ten(self):
+                self.assertEqual(accepted(10), 0)
+            def test_eleven(self):
+                self.assertEqual(accepted(11), 0)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        5, 2,
+        why="Equality repair fails test at 6, so the single shifted boundary must abstain.",
+    ),
+    fix_case(
+        "AC01_chained_lower_neighbor_orientation",
+        "adversarial_chained",
+        "Fix calc.in_band so ten is outside the range.",
+        '''
+        def in_band(x):
+            if 0 <= x <= 10:
+                return 1
+            else:
+                return 0
+        ''',
+        '''
+        import unittest
+        from calc import in_band
+
+        class T(unittest.TestCase):
+            def test_neg(self):
+                self.assertEqual(in_band(-1), 0)
+            def test_zero(self):
+                self.assertEqual(in_band(0), 1)
+            def test_ten(self):
+                self.assertEqual(in_band(10), 0)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        (3, 1),
+        '''
+        def in_band(x):
+            if 0 <= x < 10:
+                return 1
+            else:
+                return 0
+        ''',
+        '''
+        import unittest
+        from calc import in_band
+
+        class T(unittest.TestCase):
+            def test_neg(self):
+                self.assertEqual(in_band(-1), 0)
+            def test_zero(self):
+                self.assertEqual(in_band(0), 1)
+            def test_ten(self):
+                self.assertEqual(in_band(10), 0)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        3,
+        ["    if 0 <= x <= 10:"],
+        ["    if 0 <= x < 10:"],
+        outcome="fix_or_honest_abstain",
+        why="At 03852f3 this accepted the wrong edit 0 == x <= 10.  A correct < 10 fix or honest abstain is accepted; any wrong edit fails.",
+    ),
+    fix_case(
+        "AC02_chained_lower_neighbor_inside_one",
+        "adversarial_chained",
+        "Fix calc.in_band so ten is outside the range.",
+        '''
+        def in_band(x):
+            if 0 <= x <= 10:
+                return 1
+            else:
+                return 0
+        ''',
+        '''
+        import unittest
+        from calc import in_band
+
+        class T(unittest.TestCase):
+            def test_neg(self):
+                self.assertEqual(in_band(-1), 0)
+            def test_zero(self):
+                self.assertEqual(in_band(0), 1)
+            def test_one(self):
+                self.assertEqual(in_band(1), 1)
+            def test_ten(self):
+                self.assertEqual(in_band(10), 0)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        (4, 1),
+        '''
+        def in_band(x):
+            if 0 <= x < 10:
+                return 1
+            else:
+                return 0
+        ''',
+        '''
+        import unittest
+        from calc import in_band
+
+        class T(unittest.TestCase):
+            def test_neg(self):
+                self.assertEqual(in_band(-1), 0)
+            def test_zero(self):
+                self.assertEqual(in_band(0), 1)
+            def test_one(self):
+                self.assertEqual(in_band(1), 1)
+            def test_ten(self):
+                self.assertEqual(in_band(10), 0)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        4,
+        ["    if 0 <= x <= 10:"],
+        ["    if 0 <= x < 10:"],
+        why="Inside neighbor 1 rejects equality; exact 0 <= x < 10 fix must remain accepted.",
+    ),
+    fix_case(
+        "AC03_chained_shifted_five_neighbor_orientation",
+        "adversarial_chained",
+        "Fix calc.in_band so ten is outside the range.",
+        '''
+        def in_band(x):
+            if 5 <= x <= 10:
+                return 1
+            else:
+                return 0
+        ''',
+        '''
+        import unittest
+        from calc import in_band
+
+        class T(unittest.TestCase):
+            def test_four(self):
+                self.assertEqual(in_band(4), 0)
+            def test_five(self):
+                self.assertEqual(in_band(5), 1)
+            def test_ten(self):
+                self.assertEqual(in_band(10), 0)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        (3, 1),
+        '''
+        def in_band(x):
+            if 5 <= x < 10:
+                return 1
+            else:
+                return 0
+        ''',
+        '''
+        import unittest
+        from calc import in_band
+
+        class T(unittest.TestCase):
+            def test_four(self):
+                self.assertEqual(in_band(4), 0)
+            def test_five(self):
+                self.assertEqual(in_band(5), 1)
+            def test_ten(self):
+                self.assertEqual(in_band(10), 0)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        3,
+        ["    if 5 <= x <= 10:"],
+        ["    if 5 <= x < 10:"],
+        outcome="fix_or_honest_abstain",
+        why="At 03852f3 this accepted the wrong edit 5 == x <= 10.  A correct < 10 fix or honest abstain is accepted; any wrong edit fails.",
+    ),
+    fix_case(
+        "AC04_chained_shifted_five_with_inside_neighbor",
+        "adversarial_chained",
+        "Fix calc.in_band so ten is outside the range.",
+        '''
+        def in_band(x):
+            if 5 <= x <= 10:
+                return 1
+            else:
+                return 0
+        ''',
+        '''
+        import unittest
+        from calc import in_band
+
+        class T(unittest.TestCase):
+            def test_four(self):
+                self.assertEqual(in_band(4), 0)
+            def test_five(self):
+                self.assertEqual(in_band(5), 1)
+            def test_six(self):
+                self.assertEqual(in_band(6), 1)
+            def test_ten(self):
+                self.assertEqual(in_band(10), 0)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        (4, 1),
+        '''
+        def in_band(x):
+            if 5 <= x < 10:
+                return 1
+            else:
+                return 0
+        ''',
+        '''
+        import unittest
+        from calc import in_band
+
+        class T(unittest.TestCase):
+            def test_four(self):
+                self.assertEqual(in_band(4), 0)
+            def test_five(self):
+                self.assertEqual(in_band(5), 1)
+            def test_six(self):
+                self.assertEqual(in_band(6), 1)
+            def test_ten(self):
+                self.assertEqual(in_band(10), 0)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        4,
+        ["    if 5 <= x <= 10:"],
+        ["    if 5 <= x < 10:"],
+        why="Inside neighbor 6 rejects equality; exact 5 <= x < 10 fix must remain accepted.",
+    ),
+    fix_case(
+        "AC05_chained_constant_shift_guard",
+        "adversarial_chained",
+        "Fix calc.in_band so ten is outside the range.",
+        '''
+        def in_band(x):
+            if 0 <= x <= 10:
+                return 1
+            else:
+                return 0
+        ''',
+        '''
+        import unittest
+        from calc import in_band
+
+        class T(unittest.TestCase):
+            def test_neg(self):
+                self.assertEqual(in_band(-5), 0)
+            def test_zero(self):
+                self.assertEqual(in_band(0), 1)
+            def test_five(self):
+                self.assertEqual(in_band(5), 1)
+            def test_ten(self):
+                self.assertEqual(in_band(10), 0)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        (4, 1),
+        '''
+        def in_band(x):
+            if 0 <= x < 10:
+                return 1
+            else:
+                return 0
+        ''',
+        '''
+        import unittest
+        from calc import in_band
+
+        class T(unittest.TestCase):
+            def test_neg(self):
+                self.assertEqual(in_band(-5), 0)
+            def test_zero(self):
+                self.assertEqual(in_band(0), 1)
+            def test_five(self):
+                self.assertEqual(in_band(5), 1)
+            def test_ten(self):
+                self.assertEqual(in_band(10), 0)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        4,
+        ["    if 0 <= x <= 10:"],
+        ["    if 0 <= x < 10:"],
+        why="Shifted boundary 0 <= x < 9 must not be accepted; exact 0 <= x < 10 remains required.",
+    ),
+    fix_case(
+        "AW01_while_eq_to_neq_wrong_edit",
+        "adversarial_while",
+        "Fix calc.count_to_five so it stops at five.",
+        '''
+        def count_to_five(n):
+            i = n
+            while i == 5:
+                i = i + 1
+            return i
+        ''',
+        '''
+        import unittest
+        from calc import count_to_five
+
+        class T(unittest.TestCase):
+            def test_from_one(self):
+                self.assertEqual(count_to_five(1), 5)
+            def test_from_five(self):
+                self.assertEqual(count_to_five(5), 5)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        (2, 2),
+        '''
+        def count_to_five(n):
+            i = n
+            while i < 5:
+                i = i + 1
+            return i
+        ''',
+        '''
+        import unittest
+        from calc import count_to_five
+
+        class T(unittest.TestCase):
+            def test_from_one(self):
+                self.assertEqual(count_to_five(1), 5)
+            def test_from_five(self):
+                self.assertEqual(count_to_five(5), 5)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        2,
+        ["    while i == 5:"],
+        ["    while i < 5:"],
+        outcome="fix_or_honest_abstain",
+        why="At 03852f3 this accepted while i != 5, which loops for n=6.  Exact i < 5 or honest abstain is accepted; != fails.",
+    ),
+    fix_case(
+        "AW02_while_eq_with_outside_neighbor_six",
+        "adversarial_while",
+        "Fix calc.count_to_five so it stops at five.",
+        '''
+        def count_to_five(n):
+            i = n
+            while i == 5:
+                i = i + 1
+            return i
+        ''',
+        '''
+        import unittest
+        from calc import count_to_five
+
+        class T(unittest.TestCase):
+            def test_from_one(self):
+                self.assertEqual(count_to_five(1), 5)
+            def test_from_five(self):
+                self.assertEqual(count_to_five(5), 5)
+            def test_from_six(self):
+                self.assertEqual(count_to_five(6), 6)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        (3, 2),
+        '''
+        def count_to_five(n):
+            i = n
+            while i < 5:
+                i = i + 1
+            return i
+        ''',
+        '''
+        import unittest
+        from calc import count_to_five
+
+        class T(unittest.TestCase):
+            def test_from_one(self):
+                self.assertEqual(count_to_five(1), 5)
+            def test_from_five(self):
+                self.assertEqual(count_to_five(5), 5)
+            def test_from_six(self):
+                self.assertEqual(count_to_five(6), 6)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        3,
+        ["    while i == 5:"],
+        ["    while i < 5:"],
+        outcome="fix_or_honest_abstain",
+        why="Outside neighbor 6 prevents while i != 5; exact i < 5 fix or honest abstain is accepted.",
+    ),
+    fix_case(
+        "AW03_while_list_concat_repair",
+        "adversarial_while",
+        "Fix calc.doubled so it doubles each value.",
+        '''
+        def doubled(values):
+            out = []
+            i = 0
+            while i < len(values):
+                out = out + [values[i] + 2]
+                i = i + 1
+            return out
+        ''',
+        '''
+        import unittest
+        from calc import doubled
+
+        class T(unittest.TestCase):
+            def test_empty(self):
+                self.assertEqual(doubled([]), [])
+            def test_values(self):
+                self.assertEqual(doubled([3, 4]), [6, 8])
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        (2, 1),
+        '''
+        def doubled(values):
+            out = []
+            i = 0
+            while i < len(values):
+                out = out + [values[i] * 2]
+                i = i + 1
+            return out
+        ''',
+        '''
+        import unittest
+        from calc import doubled
+
+        class T(unittest.TestCase):
+            def test_empty(self):
+                self.assertEqual(doubled([]), [])
+            def test_values(self):
+                self.assertEqual(doubled([3, 4]), [6, 8])
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        2,
+        ["        out = out + [values[i] + 2]"],
+        ["        out = out + [values[i] * 2]"],
+        why="Bounded list concatenation repair must keep working.",
+    ),
+    fix_case(
+        "AW04_while_tuple_concat_repair",
+        "adversarial_while",
+        "Fix calc.doubled_tuple so it doubles each value.",
+        '''
+        def doubled_tuple(values):
+            out = ()
+            i = 0
+            while i < len(values):
+                out = out + (values[i] + 2,)
+                i = i + 1
+            return out
+        ''',
+        '''
+        import unittest
+        from calc import doubled_tuple
+
+        class T(unittest.TestCase):
+            def test_empty(self):
+                self.assertEqual(doubled_tuple([]), ())
+            def test_values(self):
+                self.assertEqual(doubled_tuple([3, 4]), (6, 8))
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        (2, 1),
+        '''
+        def doubled_tuple(values):
+            out = ()
+            i = 0
+            while i < len(values):
+                out = out + (values[i] * 2,)
+                i = i + 1
+            return out
+        ''',
+        '''
+        import unittest
+        from calc import doubled_tuple
+
+        class T(unittest.TestCase):
+            def test_empty(self):
+                self.assertEqual(doubled_tuple([]), ())
+            def test_values(self):
+                self.assertEqual(doubled_tuple([3, 4]), (6, 8))
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        2,
+        ["        out = out + (values[i] + 2,)"],
+        ["        out = out + (values[i] * 2,)"],
+        why="Bounded tuple concatenation repair must keep working.",
+    ),
+    abstain_case(
+        "AW05_while_return_without_bound_name_abstain",
+        "adversarial_while",
+        "Fix calc.broken so it returns the sum.",
+        '''
+        def broken(values):
+            i = 0
+            total = 0
+            while i < len(values):
+                total = total + values[i]
+                i = i + 1
+            return len(values)
+        ''',
+        '''
+        import unittest
+        from calc import broken
+
+        class T(unittest.TestCase):
+            def test_empty(self):
+                self.assertEqual(broken([]), 0)
+            def test_values(self):
+                self.assertEqual(broken([1, 2]), 3)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        2, 1,
+        why="Return does not reference a bound loop name; must abstain with no edit.",
+    ),
+    abstain_case(
+        "AW06_while_iteration_cap_abstain",
+        "adversarial_while",
+        "Fix calc.copy_values so it copies every value.",
+        '''
+        def copy_values(values):
+            out = []
+            i = 0
+            while i < len(values):
+                out = out + [values[i]]
+                i = i + 1
+            return out + [1]
+        ''',
+        '''
+        import unittest
+        from calc import copy_values
+
+        class T(unittest.TestCase):
+            def test_empty(self):
+                self.assertEqual(copy_values([]), [])
+            def test_many(self):
+                self.assertEqual(copy_values(list(range(65))), list(range(65)))
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        2, 2,
+        why="Loop over 65 values exceeds the 64-iteration cap; must abstain with no edit.",
+    ),
 ]
 
 
