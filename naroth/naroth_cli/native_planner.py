@@ -384,6 +384,13 @@ def _literal(node):
         return _UNSET
 
 
+def _constant_expr(node, env=None):
+    try:
+        return code_gate69.constant_value(node, env or {})
+    except (ValueError, TypeError, KeyError, ArithmeticError, IndexError, SyntaxError, RecursionError):
+        return _UNSET
+
+
 def _simple_params(node: ast.FunctionDef) -> list[str] | None:
     if node.decorator_list or not isinstance(node, ast.FunctionDef) or isinstance(node, ast.AsyncFunctionDef):
         return None
@@ -404,12 +411,12 @@ def _module_constants(tree) -> dict:
         return constants
     for item in tree.body:
         if isinstance(item, ast.Assign) and len(item.targets) == 1 and isinstance(item.targets[0], ast.Name):
-            value = _literal(item.value)
+            value = _constant_expr(item.value, constants)
             if value is not _UNSET:
                 constants[item.targets[0].id] = value
         elif (isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name) and
               item.value is not None):
-            value = _literal(item.value)
+            value = _constant_expr(item.value, constants)
             if value is not _UNSET:
                 constants[item.target.id] = value
     return constants
@@ -570,22 +577,101 @@ def _is_test_file(path: str, test_files: set[str], test_dirs: set[str]) -> bool:
 
 def _repo_examples(files: dict, name: str, params: list[str], *,
                    test_command=None, work=None,
-                   issues: list[str] | None = None) -> dict:
+                   issues: list[str] | None = None,
+                   wrapped_store: dict | None = None) -> dict:
     store = {}
     test_files, test_dirs = _configured_test_targets(test_command, work)
 
-    def record(call_node, expected_node, path):
+    def call_args(call_node, env):
         if not isinstance(call_node, ast.Call) or not isinstance(call_node.func, ast.Name):
-            return
+            return None
         if call_node.func.id != name or call_node.keywords or len(call_node.args) != len(params):
-            return
+            return None
         if any(isinstance(arg, ast.Starred) for arg in call_node.args):
+            return None
+        args = [_constant_expr(arg, env) for arg in call_node.args]
+        if any(value is _UNSET for value in args):
+            return None
+        return args
+
+    def record(call_node, expected_node, path, env):
+        args = call_args(call_node, env)
+        if args is None:
             return
-        args = [_literal(arg) for arg in call_node.args]
-        expected = _literal(expected_node)
-        if any(value is _UNSET for value in args) or expected is _UNSET:
+        expected = _constant_expr(expected_node, env)
+        if expected is _UNSET:
             return
         _add_example(store, args, expected, f"repository:{path}", params, issues)
+
+    def wrapped_call(node):
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and
+                node.func.id == "str" and not node.keywords and len(node.args) == 1):
+            return node.args[0]
+        return None
+
+    def record_wrapped(call_node, expected_node, path, env):
+        if wrapped_store is None:
+            return
+        args = call_args(call_node, env)
+        if args is None:
+            return
+        expected = _constant_expr(expected_node, env)
+        if type(expected) is not str:
+            return
+        _add_example(wrapped_store, args, expected, f"repository:{path}", params, issues)
+
+    def process_node(node, path, env):
+        if isinstance(node, ast.Call) and _call_name(node.func) == "assertEqual" and not node.keywords and len(node.args) == 2:
+            if any(isinstance(arg, ast.Starred) for arg in node.args):
+                return
+            record(node.args[0], node.args[1], path, env)
+            record(node.args[1], node.args[0], path, env)
+            for call_side, expected_side in ((node.args[0], node.args[1]), (node.args[1], node.args[0])):
+                inner = wrapped_call(call_side)
+                if inner is not None:
+                    record_wrapped(inner, expected_side, path, env)
+        elif (isinstance(node, ast.Call) and _call_name(node.func) == "assertIsNone"
+                and not node.keywords and len(node.args) == 1):
+            record(node.args[0], ast.Constant(value=None), path, env)
+        elif isinstance(node, ast.Assert) and isinstance(node.test, ast.Compare):
+            if len(node.test.ops) == 1 and isinstance(node.test.ops[0], ast.Eq):
+                left, right = node.test.left, node.test.comparators[0]
+                record(left, right, path, env)
+                record(right, left, path, env)
+
+    def scan_block(statements, env, path):
+        local = dict(env)
+        for stmt in statements:
+            if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
+                value = _constant_expr(stmt.value, local)
+                if value is not _UNSET:
+                    local[stmt.targets[0].id] = value
+                else:
+                    local.pop(stmt.targets[0].id, None)
+                for node in ast.walk(stmt):
+                    if isinstance(node, (ast.Assert, ast.Call)):
+                        process_node(node, path, local)
+                continue
+            if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.value is not None:
+                value = _constant_expr(stmt.value, local)
+                if value is not _UNSET:
+                    local[stmt.target.id] = value
+                else:
+                    local.pop(stmt.target.id, None)
+                continue
+            if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                continue
+            if isinstance(stmt, (ast.If, ast.For, ast.While, ast.With, ast.Try)):
+                for node in ast.walk(stmt):
+                    if isinstance(node, (ast.Assert, ast.Call)):
+                        process_node(node, path, local)
+                continue
+            for node in ast.walk(stmt):
+                if isinstance(node, (ast.Assert, ast.Call)):
+                    process_node(node, path, local)
+
+    def scan_function(function, path):
+        scan_block(function.body, {}, path)
 
     for path, data in files.items():
         if not _is_test_file(path, test_files, test_dirs):
@@ -593,20 +679,15 @@ def _repo_examples(files: dict, name: str, params: list[str], *,
         tree = data["tree"]
         if tree is None:
             continue
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Call) and _call_name(node.func) == "assertEqual" and not node.keywords and len(node.args) == 2:
-                if any(isinstance(arg, ast.Starred) for arg in node.args):
-                    continue
-                record(node.args[0], node.args[1], path)
-                record(node.args[1], node.args[0], path)
-            if (isinstance(node, ast.Call) and _call_name(node.func) == "assertIsNone"
-                    and not node.keywords and len(node.args) == 1):
-                record(node.args[0], ast.Constant(value=None), path)
-            if isinstance(node, ast.Assert) and isinstance(node.test, ast.Compare):
-                if len(node.test.ops) == 1 and isinstance(node.test.ops[0], ast.Eq):
-                    left, right = node.test.left, node.test.comparators[0]
-                    record(left, right, path)
-                    record(right, left, path)
+        for stmt in tree.body:
+            if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                scan_function(stmt, path)
+            elif isinstance(stmt, ast.ClassDef):
+                for item in stmt.body:
+                    if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        scan_function(item, path)
+            else:
+                scan_block([stmt], {}, path)
     return store
 
 
@@ -649,6 +730,252 @@ def _replace_function_edit(target: dict, new_function: str) -> dict | None:
     if not old_func or old_func == new_function or text.count(old_func) != 1:
         return None
     return {"path": target["path"], "old": old_func, "new": new_function}
+
+
+def _function_source(target: dict) -> str:
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    start, end = _byte_offsets(text, target["node"])
+    return raw[start:end].decode("utf-8")
+
+
+def _function_helpers(target: dict) -> dict:
+    tree = target["data"].get("tree")
+    if tree is None:
+        return {}
+    counts = {}
+    for item in tree.body:
+        if isinstance(item, ast.FunctionDef):
+            counts[item.name] = counts.get(item.name, 0) + 1
+    helpers = {}
+    target_node = target["node"]
+    for item in tree.body:
+        if (isinstance(item, ast.FunctionDef) and item is not target_node and
+                item.name != target_node.name and counts.get(item.name) == 1):
+            helpers[item.name] = item
+    return helpers
+
+
+_TYPE_NAME_MAP = {int: "int", str: "str", bool: "bool", list: "list", tuple: "tuple"}
+_SAFE_TYPE_NAMES = frozenset(_TYPE_NAME_MAP.values())
+
+
+def _type_name_of(value):
+    return _TYPE_NAME_MAP.get(type(value))
+
+
+def _body_expression_nodes(function: ast.FunctionDef) -> list:
+    nodes = []
+    seen = set()
+    for stmt in function.body:
+        for item in ast.walk(stmt):
+            if isinstance(item, ast.expr) and id(item) not in seen:
+                seen.add(id(item))
+                nodes.append(item)
+    nodes.sort(key=lambda item: (
+        getattr(item, "lineno", 0), getattr(item, "col_offset", 0),
+        getattr(item, "end_lineno", 0), getattr(item, "end_col_offset", 0),
+        type(item).__name__,
+    ))
+    return nodes
+
+
+def _comparison_neighbors(op_type):
+    return {
+        ast.Lt: (ast.Gt, ast.LtE),
+        ast.LtE: (ast.GtE, ast.Lt),
+        ast.Gt: (ast.Lt, ast.GtE),
+        ast.GtE: (ast.LtE, ast.Gt),
+        ast.Eq: (ast.NotEq,),
+        ast.NotEq: (ast.Eq,),
+        ast.In: (ast.NotIn,),
+        ast.NotIn: (ast.In,),
+    }.get(op_type, ())
+
+
+def _statement_candidates(target: dict, params: list[str], examples: dict,
+                          wrapped_examples: dict | None):
+    function = target["node"]
+    nodes = _body_expression_nodes(function)
+    seen = set()
+
+    def fresh(replace_node, new_node):
+        key = (replace_node.lineno, replace_node.col_offset, replace_node.end_lineno,
+               replace_node.end_col_offset, ast.dump(new_node, include_attributes=False))
+        if key in seen:
+            return None
+        seen.add(key)
+        return new_node
+
+    # 1. Fix comparison operators, including membership checks.
+    for node in nodes:
+        if (isinstance(node, ast.Compare) and len(node.ops) == 1 and
+                type(node.ops[0]) in (ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Eq, ast.NotEq, ast.In, ast.NotIn)):
+            for op_type in _comparison_neighbors(type(node.ops[0])):
+                if op_type is type(node.ops[0]):
+                    continue
+                candidate = copy.deepcopy(node)
+                candidate.ops = [op_type()]
+                if fresh(node, candidate) is not None:
+                    yield node, candidate, "comparison"
+
+    # 2. Expand a type guard with input types from real gathered examples.
+    gathered_args = [args for args, _expected, _source in examples.values()]
+    if wrapped_examples:
+        gathered_args.extend(args for args, _expected, _source in wrapped_examples.values())
+    for node in nodes:
+        if (not isinstance(node, ast.Compare) or len(node.ops) != 1 or
+                not isinstance(node.left, ast.Call) or
+                not isinstance(node.left.func, ast.Name) or node.left.func.id != "type" or
+                len(node.left.args) != 1 or node.left.keywords or
+                not isinstance(node.left.args[0], ast.Name) or
+                node.left.args[0].id not in params):
+            continue
+        param_index = params.index(node.left.args[0].id)
+        extras = []
+        for args in gathered_args:
+            if param_index < len(args):
+                type_name = _type_name_of(args[param_index])
+                if type_name and type_name not in extras:
+                    extras.append(type_name)
+        op = node.ops[0]
+        right = node.comparators[0]
+        if (type(op) in (ast.IsNot, ast.NotEq) and isinstance(right, ast.Name) and
+                right.id in _SAFE_TYPE_NAMES):
+            allowed = [right.id] + [name for name in extras if name != right.id]
+            if len(allowed) <= 1:
+                continue
+            candidate = copy.deepcopy(node)
+            candidate.ops = [ast.NotIn()]
+            candidate.comparators = [ast.Tuple(
+                elts=[ast.Name(id=name, ctx=ast.Load()) for name in allowed],
+                ctx=ast.Load(),
+            )]
+            if fresh(node, candidate) is not None:
+                yield node, candidate, "type-guard"
+        elif (type(op) is ast.NotIn and isinstance(right, ast.Tuple) and
+              all(isinstance(item, ast.Name) and item.id in _SAFE_TYPE_NAMES for item in right.elts)):
+            allowed = [item.id for item in right.elts]
+            missing = [name for name in extras if name not in allowed]
+            if not missing:
+                continue
+            candidate = copy.deepcopy(node)
+            candidate.comparators = [ast.Tuple(
+                elts=[ast.Name(id=name, ctx=ast.Load()) for name in allowed + missing],
+                ctx=ast.Load(),
+            )]
+            if fresh(node, candidate) is not None:
+                yield node, candidate, "type-guard"
+
+    # 3. Move comparison constants by one, then other integer constants.
+    constant_nodes = []
+    for node in nodes:
+        if isinstance(node, ast.Compare):
+            for part in (node.left, *node.comparators):
+                if isinstance(part, ast.Constant) and type(part.value) is int and part not in constant_nodes:
+                    constant_nodes.append(part)
+    for node in nodes:
+        if isinstance(node, ast.Constant) and type(node.value) is int and node not in constant_nodes:
+            constant_nodes.append(node)
+    for node in constant_nodes:
+        for delta in (1, -1):
+            value = node.value + delta
+            if abs(value) > code_gate69.MAX_INT:
+                continue
+            candidate = ast.Constant(value=value)
+            ast.copy_location(candidate, node)
+            if fresh(node, candidate) is not None:
+                yield node, candidate, "constant"
+
+
+def _function_node_edit(target: dict, replace_node: ast.AST, new_node: ast.AST):
+    text = target["data"]["text"]
+    raw = target["data"]["raw"]
+    start, end = _byte_offsets(text, replace_node)
+    func_start, func_end = _byte_offsets(text, target["node"])
+    if not (func_start <= start < end <= func_end):
+        return None, None
+    new_text = ast.unparse(new_node)
+    rel_start = start - func_start
+    rel_end = end - func_start
+    raw_func = raw[func_start:func_end]
+    if raw_func[rel_start:rel_end] == new_text.encode("utf-8"):
+        return None, None
+    new_raw = raw_func[:rel_start] + new_text.encode("utf-8") + raw_func[rel_end:]
+    try:
+        new_function = new_raw.decode("utf-8")
+        parsed = ast.parse(new_function)
+    except (UnicodeError, SyntaxError, ValueError, RecursionError):
+        return None, None
+    if (len(parsed.body) != 1 or not isinstance(parsed.body[0], ast.FunctionDef) or
+            parsed.body[0].name != target["node"].name):
+        return None, None
+    old_args = ast.dump(target["node"].args, include_attributes=False)
+    new_args = ast.dump(parsed.body[0].args, include_attributes=False)
+    old_returns = ast.dump(target["node"].returns, include_attributes=False) if target["node"].returns is not None else None
+    new_returns = ast.dump(parsed.body[0].returns, include_attributes=False) if parsed.body[0].returns is not None else None
+    if old_args != new_args or old_returns != new_returns:
+        return None, None
+    edit = _replace_function_edit(target, new_function)
+    if edit is None:
+        return None, None
+    return edit, new_function
+
+
+def _try_multi_statement_repair(name: str, target: dict, examples: dict,
+                                wrapped_examples: dict | None, budget: int, info: dict):
+    if not examples and not wrapped_examples:
+        info["reason"] = "no gathered examples are available to verify the function body"
+        return None, info
+    params = _simple_params(target["node"])
+    if params is None:
+        info["reason"] = "target function parameters are outside the supported grammar"
+        return None, info
+    normal_cases = [(args, expected) for args, expected, _source in examples.values()]
+    wrapped_cases = [(args, expected) for args, expected, _source in (wrapped_examples or {}).values()]
+    helpers = _function_helpers(target)
+    constants = target.get("constants") or {}
+    current_source = _function_source(target)
+    try:
+        parsed_current = ast.parse(current_source)
+        if (len(parsed_current.body) != 1 or not isinstance(parsed_current.body[0], ast.FunctionDef) or
+                parsed_current.body[0].name != name):
+            raise ValueError("target source shape")
+        code_gate69.validate_function(
+            parsed_current.body[0], name, params, set(constants), helpers=helpers,
+        )
+    except (SyntaxError, ValueError, TypeError, RecursionError):
+        info["reason"] = "target function body is outside the bounded function grammar"
+        return None, info
+    if code_gate69.verify_function(
+            current_source, name, params, normal_cases, constants=constants,
+            helpers=helpers, stringified_cases=wrapped_cases):
+        info["reason"] = "current function already satisfies the available examples"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    for replace_node, new_node, kind in _statement_candidates(
+            target, params, examples, wrapped_examples):
+        if info["steps"] >= budget:
+            info["reason"] = "planner step budget exhausted"
+            return None, info
+        info["steps"] += 1
+        edit, candidate_source = _function_node_edit(target, replace_node, new_node)
+        if edit is None:
+            continue
+        if not code_gate69.verify_function(
+                candidate_source, name, params, normal_cases, constants=constants,
+                helpers=helpers, stringified_cases=wrapped_cases):
+            continue
+        info["edit"] = edit
+        info["expression"] = ast.unparse(new_node)
+        info["change"] = kind
+        info["reason"] = "multi-statement candidate passed bounded function verification on gathered examples"
+        return edit, info
+    if not info["reason"]:
+        info["reason"] = "no safe function-body candidate matched the gathered examples within the step budget"
+    return None, info
 
 
 def _parameter_defaults(node: ast.FunctionDef) -> list[dict]:
@@ -1583,16 +1910,24 @@ def _boundary_candidates(expr: ast.AST, params: list[str]):
 
 
 def _try_boundary_repair(name: str, target: dict, task: str, examples: dict,
-                         budget: int) -> tuple[dict | None, dict]:
+                         budget: int, *, wrapped_examples: dict | None = None) -> tuple[dict | None, dict]:
     info = {"strategy": "boundary-repair", "steps": 0, "reason": ""}
     if not _BOUNDARY_INTENT.search(task):
         info["reason"] = "task does not ask for a boundary repair"
         return None, info
     params, expr = _simple_return(target)
     if params is None:
-        info["reason"] = "target function is not a simple single-return function"
-        return None, info
+        if not examples and not wrapped_examples:
+            info["reason"] = "no gathered examples are available to verify a boundary repair"
+            return None, info
+        return _try_multi_statement_repair(
+            name, target, examples, wrapped_examples, budget, info
+        )
     if not examples:
+        if wrapped_examples:
+            return _try_multi_statement_repair(
+                name, target, examples, wrapped_examples, budget, info
+            )
         info["reason"] = "no gathered examples are available to verify a boundary repair"
         return None, info
     cases = [(args, expected) for args, expected, _source in examples.values()]
@@ -1622,14 +1957,19 @@ def _try_boundary_repair(name: str, target: dict, task: str, examples: dict,
 
 
 def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
-                        task: str = "") -> tuple[dict | None, dict]:
+                        task: str = "", wrapped_examples: dict | None = None) -> tuple[dict | None, dict]:
     info = {"strategy": "example-repair", "steps": 0, "reason": ""}
     params, expr = _simple_return(target)
     if params is None:
-        info["reason"] = "target function is not a simple single-return function"
-        return None, info
+        return _try_multi_statement_repair(
+            name, target, examples, wrapped_examples, budget, info
+        )
     cases = [(args, expected) for args, expected, _source in examples.values()]
     if not cases:
+        if wrapped_examples:
+            return _try_multi_statement_repair(
+                name, target, examples, wrapped_examples, budget, info
+            )
         info["reason"] = "no numeric task or repository examples found"
         return None, info
     current_source = _verify_source(name, params, ast.unparse(expr))
@@ -2837,8 +3177,10 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
     task_issues: list[str] = []
     repo_issues: list[str] = []
     task_examples = _task_examples(task, name, params, task_issues)
+    repo_wrapped_examples = {}
     repo_examples = _repo_examples(
         files, name, params, test_command=test_command, work=work, issues=repo_issues,
+        wrapped_store=repo_wrapped_examples,
     )
     examples = {}
     issues = list(task_issues) + list(repo_issues)
@@ -2871,6 +3213,8 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
         "repository_examples": len(repo_examples),
         "steps_scanned": len(files),
     }
+    if repo_wrapped_examples:
+        result["evidence"]["stringified_examples"] = len(repo_wrapped_examples)
     if issues:
         result["evidence"]["example_issues"] = issues[:10]
         detail = "; ".join(issues[:3])
@@ -3074,9 +3418,10 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
     strategy = None
     spent = branch_failure_steps
     reasons = [branch_failure_reason] if branch_failure_reason else []
-    if examples and _BOUNDARY_INTENT.search(task):
+    if (examples or repo_wrapped_examples) and _BOUNDARY_INTENT.search(task):
         boundary_edit, boundary_info = _try_boundary_repair(
             name, target, task, examples, max(0, step_budget - spent),
+            wrapped_examples=repo_wrapped_examples,
         )
         spent = min(step_budget, spent + boundary_info["steps"])
         reasons.append(boundary_info["reason"])
@@ -3085,8 +3430,11 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
             edit = boundary_edit
             strategy = boundary_info["strategy"]
             result["evidence"]["expression"] = boundary_info.get("expression")
-    if edit is None and examples:
-        edit, info = _try_example_repair(name, target, examples, max(0, step_budget - spent), task=task)
+    if edit is None and (examples or repo_wrapped_examples):
+        edit, info = _try_example_repair(
+            name, target, examples, max(0, step_budget - spent), task=task,
+            wrapped_examples=repo_wrapped_examples,
+        )
         spent = min(step_budget, spent + info["steps"])
         reasons.append(info["reason"])
         result["steps"] = spent
@@ -3097,6 +3445,14 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
                 {"args": list(args), "expected": expected, "source": source}
                 for args, expected, source in list(examples.values())[:MAX_EXAMPLES]
             ]
+            if repo_wrapped_examples:
+                result["evidence"]["wrapped_examples"] = [
+                    {"args": list(args), "expected": expected, "source": source}
+                    for args, expected, source in list(repo_wrapped_examples.values())[:MAX_EXAMPLES]
+                ]
+    if edit is None and not examples and not repo_wrapped_examples:
+        if _BOUNDARY_INTENT.search(task) or _simple_return(target)[0] is None:
+            reasons.append("no gathered examples are available to verify the function body")
     if edit is None:
         remaining = max(0, step_budget - spent)
         if remaining > 0:

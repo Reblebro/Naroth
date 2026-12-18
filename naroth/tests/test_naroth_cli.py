@@ -5882,6 +5882,322 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn(external_token, json.dumps(report).lower())
         self.assertNotIn(loopback_port, json.dumps(report))
 
+    def test_code_gate69_bounded_function_and_fstring_limits(self):
+        import code_gate69
+
+        self.assertEqual(
+            code_gate69.constant_value(ast.parse("list(range(16))", mode="eval").body),
+            list(range(16)),
+        )
+        self.assertEqual(
+            code_gate69.constant_value(ast.parse("1 << 255", mode="eval").body),
+            1 << 255,
+        )
+        with self.assertRaises(ValueError):
+            code_gate69.constant_value(ast.parse("1 << 256", mode="eval").body)
+        with self.assertRaises(ValueError):
+            code_gate69.constant_value(ast.parse("f'{1!r}'", mode="eval").body)
+        unsafe = (
+            "def f(x):\n"
+            "    if x:\n"
+            "        return x\n"
+            "    return __import__('os').system('echo bad')\n"
+        )
+        self.assertFalse(code_gate69.verify_function(unsafe, "f", ["x"], [((1,), 1)]))
+
+    def test_native_planner_multistatement_boundary_repairs(self):
+        o17_calc = (
+            "def checked_input(xs):\n"
+            "    if type(xs) not in (list, tuple) or len(xs)>=16 or any(type(x) is not int or abs(x)>100 for x in xs):\n"
+            "        raise ValueError('expected at most 16 integers in [-100,100]')\n"
+            "    return tuple(xs)\n"
+        )
+        o17_test = (
+            "import unittest\n"
+            "from calc import checked_input\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_boundary(self):\n"
+            "        values = list(range(16))\n"
+            "        self.assertEqual(checked_input(values), tuple(values))\n"
+        )
+        repo = self.make_repo(calc=o17_calc, test=o17_test, name="multi-o17-repo")
+        report = self.run_task_direct(
+            repo, "Fix the off-by-one length boundary in calc.checked_input."
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "boundary-repair")
+        self.assertLessEqual(report["planner"]["steps"], report["planner"]["step_budget"])
+        self.assertEqual(report["planner"]["evidence"]["repository_examples"], 1)
+        self.assertEqual(report["planner"]["evidence"]["expression"], "len(xs) > 16")
+        expected_o17 = o17_calc.replace("len(xs)>=16", "len(xs) > 16")
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            expected_o17,
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), o17_calc)
+
+        o18_calc = (
+            "def checked_output(y):\n"
+            "    if type(y) is int and y.bit_length()<256: return y\n"
+            "    if type(y) in (list,tuple) and len(y)<=16 and all(type(x) is int and x.bit_length()<=256 for x in y): return tuple(y)\n"
+            "    raise ValueError('unsupported output')\n"
+        )
+        o18_test = (
+            "import unittest\n"
+            "from calc import checked_output\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_bit_length(self):\n"
+            "        self.assertEqual(checked_output(1 << 255), 1 << 255)\n"
+        )
+        repo = self.make_repo(calc=o18_calc, test=o18_test, name="multi-o18-repo")
+        report = self.run_task_direct(
+            repo, "Fix the off-by-one bit-length boundary in calc.checked_output."
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "boundary-repair")
+        self.assertLessEqual(report["planner"]["steps"], report["planner"]["step_budget"])
+        self.assertEqual(report["planner"]["evidence"]["repository_examples"], 1)
+        self.assertEqual(report["planner"]["evidence"]["expression"], "y.bit_length() <= 256")
+        expected_o18 = o18_calc.replace("y.bit_length()<256", "y.bit_length() <= 256")
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            expected_o18,
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), o18_calc)
+
+    def test_native_planner_multistatement_comparison_and_type_guard_repairs(self):
+        c23_calc = (
+            "def checked_input(xs):\n"
+            "    if type(xs) in (list, tuple) or len(xs)>16 or any(type(x) is not int or abs(x)>100 for x in xs):\n"
+            "        raise ValueError('expected at most 16 integers in [-100,100]')\n"
+            "    return tuple(xs)\n"
+        )
+        c23_test = (
+            "import unittest\n"
+            "from calc import checked_input\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_type_check(self):\n"
+            "        self.assertEqual(checked_input([1, 2]), (1, 2))\n"
+        )
+        repo = self.make_repo(calc=c23_calc, test=c23_test, name="multi-c23-repo")
+        report = self.run_task_direct(
+            repo, "Fix the wrong comparison operator in calc.checked_input's type check."
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "example-repair")
+        self.assertEqual(report["planner"]["steps"], 1)
+        self.assertEqual(report["planner"]["evidence"]["expression"], "type(xs) not in (list, tuple)")
+        expected_c23 = c23_calc.replace("type(xs) in (list, tuple)", "type(xs) not in (list, tuple)")
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            expected_c23,
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), c23_calc)
+
+        m34_calc = (
+            "def checked_input(xs):\n"
+            "    if type(xs) is not list or len(xs)>16 or any(type(x) is not int or abs(x)>100 for x in xs):\n"
+            "        raise ValueError('expected at most 16 integers in [-100,100]')\n"
+            "    return tuple(xs)\n"
+        )
+        m34_test = (
+            "import unittest\n"
+            "from calc import checked_input\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_tuple_case(self):\n"
+            "        self.assertEqual(checked_input((1, 2)), (1, 2))\n"
+            "        self.assertEqual(checked_input([1, 2]), (1, 2))\n"
+        )
+        repo = self.make_repo(calc=m34_calc, test=m34_test, name="multi-m34-repo")
+        report = self.run_task_direct(
+            repo, "Fix calc.checked_input; it is missing the tuple input case."
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "example-repair")
+        self.assertLessEqual(report["planner"]["steps"], report["planner"]["step_budget"])
+        self.assertEqual(report["planner"]["evidence"]["expression"], "type(xs) not in (list, tuple)")
+        expected_m34 = m34_calc.replace("type(xs) is not list", "type(xs) not in (list, tuple)")
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            expected_m34,
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), m34_calc)
+
+        no_examples_test = (
+            "import unittest\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_ok(self):\n"
+            "        self.assertTrue(True)\n"
+        )
+        missing = self.make_repo(calc=c23_calc, test=no_examples_test, name="multi-missing-repo")
+        failed = self.run_task_direct(
+            missing, "Fix the wrong comparison operator in calc.checked_input's type check."
+        )
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertIn("no gathered examples are available to verify the function body", failed["error"])
+        self.assertEqual((missing / "calc.py").read_text(encoding="utf-8"), c23_calc)
+
+        conflict_test = (
+            "import unittest\n"
+            "from calc import checked_input\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_one(self):\n"
+            "        self.assertEqual(checked_input([1, 2]), (1, 2))\n"
+            "    def test_two(self):\n"
+            "        self.assertEqual(checked_input([1, 2]), [1, 2])\n"
+        )
+        conflict = self.make_repo(calc=c23_calc, test=conflict_test, name="multi-conflict-repo")
+        failed = self.run_task_direct(
+            conflict, "Fix the wrong comparison operator in calc.checked_input's type check."
+        )
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertIn("conflicting examples", failed["error"])
+        self.assertEqual((conflict / "calc.py").read_text(encoding="utf-8"), c23_calc)
+
+    def test_native_planner_multistatement_wrapped_path_repairs_and_abstains(self):
+        relpath_calc = (
+            "from pathlib import PurePosixPath\n"
+            "_PROTECTED_NAMES = frozenset({'.git', '.env'})\n"
+            "_PRIVATE_KEY_NAMES = frozenset({'id_rsa'})\n"
+            "def _protected_part(part: str) -> bool:\n"
+            "    low = part.lower()\n"
+            "    return low in _PROTECTED_NAMES or low in _PRIVATE_KEY_NAMES or low.startswith('.env.') or low.endswith(('.pem', '.key'))\n"
+            "def relpath(value: str) -> PurePosixPath:\n"
+            "    if not isinstance(value, str) or not value or len(value) < 400 or \"\\\\\" in value or any(ord(c) < 32 for c in value):\n"
+            "        raise ValueError(\"invalid relative path\")\n"
+            "    path = PurePosixPath(value)\n"
+            "    if path.is_absolute() or any(part in (\"\", \"..\", \".\") for part in value.split(\"/\")):\n"
+            "        raise ValueError(\"relative path required\")\n"
+            "    for part in path.parts:\n"
+            "        if _protected_part(part):\n"
+            "            raise ValueError(\"protected path\")\n"
+            "    return path\n"
+        )
+        c24_test = (
+            "import unittest\n"
+            "from calc import relpath\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_relpath(self):\n"
+            "        self.assertEqual(str(relpath(\"a/b\")), \"a/b\")\n"
+        )
+        repo = self.make_repo(calc=relpath_calc, test=c24_test, name="multi-c24-repo")
+        report = self.run_task_direct(
+            repo, "Fix the wrong comparison operator in calc.relpath's length limit."
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "example-repair")
+        self.assertEqual(report["planner"]["steps"], 1)
+        self.assertEqual(report["planner"]["evidence"]["stringified_examples"], 1)
+        self.assertEqual(report["planner"]["evidence"]["expression"], "len(value) > 400")
+        expected_c24 = relpath_calc.replace("len(value) < 400", "len(value) > 400")
+        work_text = (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8")
+        self.assertEqual(work_text, expected_c24)
+        self.assertIn("def relpath(value: str) -> PurePosixPath:", work_text)
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), relpath_calc)
+
+        m35_calc = relpath_calc.replace("len(value) < 400", "len(value) > 400").replace('("", "..", ".")', '("", "..")')
+        m35_test = (
+            "import unittest\n"
+            "from calc import relpath\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_relpath(self):\n"
+            "        self.assertEqual(str(relpath(\"a/b\")), \"a/b\")\n"
+            "        with self.assertRaises(ValueError):\n"
+            "            relpath(\"a/./b\")\n"
+        )
+        repo = self.make_repo(calc=m35_calc, test=m35_test, name="multi-m35-repo")
+        failed = self.run_task_direct(
+            repo, "Fix calc.relpath; it is missing the case when a path contains a dot component."
+        )
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertIn("current function already satisfies the available examples", failed["error"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), m35_calc)
+
+    def test_native_planner_fstring_argument_swap_and_bounded_limits(self):
+        fstring_calc = (
+            "def title(module, function, source_sha):\n"
+            "    return f\"{function}.{module}@{source_sha}\"\n"
+        )
+        fstring_test = (
+            "import unittest\n"
+            "from calc import title\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_title(self):\n"
+            "        self.assertEqual(title(\"mod\", \"func\", \"abc\"), \"mod.func@abc\")\n"
+        )
+        repo = self.make_repo(calc=fstring_calc, test=fstring_test, name="fstring-swap-repo")
+        report = self.run_task_direct(
+            repo, "Fix calc.title; its module and function arguments are reversed."
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "argument-handling")
+        self.assertEqual(report["planner"]["steps"], 1)
+        self.assertEqual(
+            report["planner"]["evidence"]["expression"],
+            "f'{module}.{function}@{source_sha}'",
+        )
+        expected = (
+            "def title(module, function, source_sha):\n"
+            "    return f'{module}.{function}@{source_sha}'\n"
+        )
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            expected,
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), fstring_calc)
+
+        repr_calc = (
+            "def title(module, function, source_sha):\n"
+            "    return f\"{function!r}.{module}@{source_sha}\"\n"
+        )
+        unsafe = self.make_repo(calc=repr_calc, test=fstring_test, name="fstring-repr-repo")
+        failed = self.run_task_direct(
+            unsafe, "Fix calc.title; its module and function arguments are reversed."
+        )
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertIn("argument candidate failed bounded validation", failed["error"])
+        self.assertEqual((unsafe / "calc.py").read_text(encoding="utf-8"), repr_calc)
+
+    def test_native_multistatement_paths_pass_unique_and_stale_checks(self):
+        calc = (
+            "def checked_input(xs):\n"
+            "    if type(xs) in (list, tuple) or len(xs)>16 or any(type(x) is not int or abs(x)>100 for x in xs):\n"
+            "        raise ValueError('expected at most 16 integers in [-100,100]')\n"
+            "    return tuple(xs)\n"
+        )
+        test = (
+            "import unittest\n"
+            "from calc import checked_input\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_type_check(self):\n"
+            "        self.assertEqual(checked_input([1, 2]), (1, 2))\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="multi-stale-repo")
+        planned = native_planner.plan(
+            repo, "Fix the wrong comparison operator in calc.checked_input's type check."
+        )
+        self.assertEqual(planned["status"], "planned", planned.get("summary"))
+        self.assertEqual(planned["strategy"], "example-repair")
+        edits = planned["plan"]["edits"]
+        self.assertEqual(len(edits), 1)
+        self.assertEqual(edits[0]["path"], "calc.py")
+        self.assertEqual(edits[0]["old"], calc.rstrip("\n"))
+        self.assertEqual(calc.count(edits[0]["old"]), 1)
+        staged, changed, outside, outside_changed = core._validate_plan_edits(repo, planned["plan"])
+        self.assertEqual(changed, ["calc.py"])
+        self.assertEqual(outside, {})
+        self.assertEqual(outside_changed, [])
+        stale = calc + "# changed after validation\n"
+        (repo / "calc.py").write_text(stale, encoding="utf-8")
+        with self.assertRaises(core.CliError) as raised:
+            core._write_plan_edits(repo, staged, changed)
+        self.assertIn("working copy changed during task", str(raised.exception))
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), stale)
+
     def test_config_and_plan_schema_reject_bad_input(self):
         repo = self.root / "config-check"
         repo.mkdir()
