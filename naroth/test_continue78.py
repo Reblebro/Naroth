@@ -7,6 +7,7 @@ class Continuation(unittest.TestCase):
   rows=language_rows(384)
   self.assertGreater(len(rows),100)
   self.assertFalse(blocked&{key(native.decode(r[1:s+1])) for r,s in rows})
+  self.assertIn("Welcome Seth",{native.decode(r[1:s+1]) for r,s in rows})
  def test_rank_modes(self):
   base={'code':8,'syntax':8,'smoke':4,'trace':12,'chat':7}
   m={'code':8,'syntax':8,'smoke':4,'trace':10,'new_chat':6,'chat':7}

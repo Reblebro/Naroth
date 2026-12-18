@@ -668,9 +668,9 @@ production function; no production code was changed.
 After strengthening, the full 58-probe sweep was rerun from a fresh disposable
 copy: **58/58 killed**. Equivalent-code exclusions: **0**.
 
-### Running list of modules swept (rounds 12-18)
+### Running list of modules swept (rounds 12-19)
 
-Every module swept in the systematic rounds 12-18, with its round numbers and
+Every module swept in the systematic rounds 12-19, with its round numbers and
 mutant count. Earlier rounds 8-11 were targeted audit probes and are recorded
 in the earlier sections above.
 
@@ -679,10 +679,12 @@ in the earlier sections above.
 | `adaptive.py` | 16 | 7 |
 | `approve_language88.py` | 16 | 7 |
 | `arithmetic_lessons.py` | 18 | 7 |
+| `behavior.py` | 19 | 7 |
 | `binding87.py` | 16 | 7 |
 | `boundary_search72.py` | 18 | 7 |
 | `build_report.py` | 15 | 7 |
 | `calculation_construct.py` | 17 | 7 |
+| `calculation_review.py` | 19 | 7 |
 | `candidate_demo25.py` | 12 | 1 |
 | `code_gate69.py` | 14 | 7 |
 | `code_reading.py` | 18 | 7 |
@@ -691,16 +693,21 @@ in the earlier sections above.
 | `compare17.py` | 16 | 7 |
 | `context80.py` | 18 | 7 |
 | `context_runtime89.py` | 17 | 7 |
+| `continue78.py` | 19 | 7 |
 | `development.py` | 17 | 7 |
 | `dialogue82.py` | 18 | 7 |
 | `dialogue83.py` | 18 | 7 |
+| `dialogue84.py` | 19 | 7 |
 | `exploration_chat.py` | 16 | 7 |
 | `first_session.py` | 12 | 1 |
+| `grounded.py` | 19 | 7 |
 | `grounded90.py` | 17 | 7 |
 | `hardware.py` | 15 | 7 |
+| `language87.py` | 19 | 7 |
 | `language_runtime88.py` | 17 | 7 |
 | `lesson_memory.py` | 17 | 7 |
 | `local_verification66.py` | 12 | 1 |
+| `native_growth73.py` | 19 | 7 |
 | `parallel_train75.py` | 17 | 7 |
 | `praxis_repair100.py` | 13 | 8 |
 | `project_logs.py` | 15 | 8 |
@@ -735,9 +742,10 @@ in the earlier sections above.
 | `topic_benchmark.py` | 12 | 1 |
 | `transfer79.py` | 12 | 2 |
 | `verification_demo20.py` | 12 | 2 |
+| `workflow.py` | 19 | 7 |
 
-Running totals across rounds 12-18: **59 distinct modules, 357 mutants**
-(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56).
+Running totals across rounds 12-19: **67 distinct modules, 413 mutants**
+(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56).
 
 ### Round 15 final full-suite run
 
@@ -1087,5 +1095,141 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. \
 Result: `Ran 1461 tests in 1604.264s`, `OK`, `Summary: total=1461 passed=1461 failed=0 errors=0 skipped=0 time=1604.95s`.
 The suite gained one test method from the literal passing-baseline test added to
 `test_second_session.py` (1460 -> 1461 tests).
+
+Coverage: `TOTAL 13446 0 100%` (13446/13446 statements, 0 missing lines).
+
+## Round 19 systematic mutation sweep (56 probes across 8 modules)
+
+### Scope and runner
+
+Selected 8 production modules with focused real tests that were not in the
+round-12 through round-18 module lists.
+
+| Module | Mutants | Focused real test file(s) |
+|---|---|---|
+| `behavior.py` | 7 | `test_behavior.py` |
+| `continue78.py` | 7 | `test_continue78.py` |
+| `grounded.py` | 7 | `test_grounded.py` |
+| `dialogue84.py` | 7 | `test_dialogue84.py` |
+| `language87.py` | 7 | `test_language87.py` |
+| `workflow.py` | 7 | `test_workflow.py` |
+| `native_growth73.py` | 7 | `test_native_growth73.py` |
+| `calculation_review.py` | 7 | `test_calculation_review28.py` |
+
+Runner method: copy `naroth/` to the disposable directory `/tmp/naroth-mut19`.
+For each probe, restore the original production file in the copy, replace one
+exact text span in one module, run only the focused real test file(s) above
+from the copy with `python3 -B -m unittest -q <test file(s)>`, then restore the
+copy file. Each probe had a 90-second timeout. The focused baseline test files
+passed on the copy before the sweep. The workspace production tree was never
+mutated.
+
+### Final results (all 56 probes)
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R19-BH-01 | `behavior.py:21` | `    if type(v) is bool:return v` -> `    if type(v) is bool:return int(v)` | KILLED (rc=1, 2.85s) |
+| R19-BH-02 | `behavior.py:22` | `    if type(v) is int and -MAX_INT-1<=v<=MAX_INT:return v` -> `    if type(v) is int and -MAX_INT<=v<=MAX_INT:return v` | KILLED (rc=1, 2.98s) |
+| R19-BH-03 | `behavior.py:40` | `    if type(cases) is not list or not 1<=len(cases)<=MAX_CASES:raise ValueError('Specify 1–128 test cases')` -> `    if type(cases) is not list or not 1<=len(cases)<=MAX_CASES+1:raise ValueError('Specify 1–128 test cases')` | KILLED (rc=1, 2.90s) |
+| R19-BH-04 | `behavior.py:46` | `            if type(seen[key]) is not type(expected) or seen[key]!=expected:raise ValueError('Conflicting expectations for identical arguments')` -> `            if seen[key]!=expected:raise ValueError('Conflicting expectations for identical arguments')` | KILLED (rc=1, 2.93s) |
+| R19-BH-05 | `behavior.py:55` | `    if sum(1 for _ in ast.walk(tree))>MAX_NODES:raise Unsupported('AST exceeds node limit')` -> `    if sum(1 for _ in ast.walk(tree))>MAX_NODES*2:raise Unsupported('AST exceeds node limit')` | KILLED (rc=1, 3.60s) |
+| R19-BH-06 | `behavior.py:91` | `            if (type(n.op) is ast.And and not result) or (type(n.op) is ast.Or and result):break` -> `            if (type(n.op) is ast.And and result) or (type(n.op) is ast.Or and result):break` | KILLED (rc=1, 3.20s) |
+| R19-BH-07 | `behavior.py:109` | `            actual=interpret(expr,dict(zip(params,c['args'])));ok=type(actual) is type(c['expected']) and actual==c['expected'];r={'actual':actual,'status':'pass' if ok else 'fail'}` -> `            actual=interpret(expr,dict(zip(params,c['args'])));ok=actual==c['expected'];r={'actual':actual,'status':'pass' if ok else 'fail'}` | KILLED (rc=1, 2.98s) |
+| R19-C78-01 | `continue78.py:34` | `    if key(p) not in blocked:rows.append(row(p," "+answer,ctx))` -> `    if key(p) in blocked:rows.append(row(p," "+answer,ctx))` | KILLED (rc=1, 2.63s) |
+| R19-C78-02 | `continue78.py:40` | ` retained=m["code"]>=base["code"] and m["syntax"]>=base["syntax"] and m["smoke"]>=base["smoke"]` -> ` retained=m["code"]>base["code"] and m["syntax"]>=base["syntax"] and m["smoke"]>=base["smoke"]` | KILLED (rc=1, 2.61s) |
+| R19-C78-03 | `continue78.py:42` | ` return (retained,m["trace"],m["new_chat"],m["chat"])` -> ` return (retained,m["trace"],m["chat"],m["new_chat"])` | KILLED (rc=1, 2.69s) |
+| R19-C78-04 | `continue78.py:41` | ` if mode=="language":return (retained,m["trace"]>=max(0,base["trace"]-5),m["new_chat"],m["trace"],m["chat"])` -> ` if mode=="language":return (retained,m["trace"]>=max(0,base["trace"]-5),m["new_chat"],m["chat"],m["trace"])` | KILLED (rc=1, 2.52s) |
+| R19-C78-05 | `continue78.py:38` | ` a=evaluate(m,cases);a["new_chat"]=accuracy(m,extra);return a` -> ` a=evaluate(m,cases);a["new_chat_accuracy"]=accuracy(m,extra);return a` | KILLED (rc=1, 2.59s) |
+| R19-C78-06 | `continue78.py:38` | ` a=evaluate(m,cases);a["new_chat"]=accuracy(m,extra);return a` -> ` a=evaluate(m,cases);a["new_chat"]=accuracy(m,extra)+2;return a` | KILLED (rc=1, 2.63s) |
+| R19-C78-07 | `continue78.py:40` | ` retained=m["code"]>=base["code"] and m["syntax"]>=base["syntax"] and m["smoke"]>=base["smoke"]` -> ` retained=m["code"]>=base["code"] and m["syntax"]>base["syntax"] and m["smoke"]>=base["smoke"]` | KILLED (rc=1, 2.60s) |
+| R19-GR-01 | `grounded.py:46` | `        ref=f'def {f.name}({", ".join(a.arg for a in args.args)}): return {expression}'` -> `        ref=f'def {f.name}({",".join(a.arg for a in args.args)}): return {expression}'` | KILLED (rc=1, 1.93s) |
+| R19-GR-02 | `grounded.py:30` | `        if len(rows)!=1:return None,'no matching reference' if not rows else 'ambiguous reference; specify a unique source path'` -> `        if len(rows)<1:return None,'no matching reference' if not rows else 'ambiguous reference; specify a unique source path'` | KILLED (rc=1, 2.03s) |
+| R19-GR-03 | `grounded.py:102` | `    if size+tokens>model.config['context']:` -> `    if size+tokens>model.config['context']*2:` | KILLED (rc=1, 1.95s) |
+| R19-GR-04 | `grounded.py:106` | `    except SyntaxError:valid=False` -> `    except ValueError:valid=False` | KILLED (rc=1, 2.07s) |
+| R19-GR-05 | `grounded.py:93` | `    if refresh:waypoints.index(db,root)` -> `    if not refresh:waypoints.index(db,root)` | KILLED (rc=1, 1.97s) |
+| R19-GR-06 | `grounded.py:8` | `    indexed=waypoints.index(db,root) if refresh else None` -> `    indexed=waypoints.index(db,root) if not refresh else None` | KILLED (rc=1, 0.60s) |
+| R19-GR-07 | `grounded.py:22` | `    if path is not None:where+=' AND c.path=?';args.append(path)` -> `    if path is not None:where+=' AND c.path!=?';args.append(path)` | KILLED (rc=1, 1.99s) |
+| R19-D84-01 | `dialogue84.py:191` | `    return (r["predicted"]!=UNKNOWN and r["word"]==r["predicted"]` -> `    return (r["predicted"]==UNKNOWN and r["word"]==r["predicted"]` | KILLED (rc=1, 1.86s) |
+| R19-D84-02 | `dialogue84.py:211` | `            candidates.append((s["correct_answers"],-sum(c),c))` -> `            candidates.append((-s["correct_answers"],-sum(c),c))` | KILLED (rc=1, 1.83s) |
+| R19-D84-03 | `dialogue84.py:201` | `                correct_answers=correct,wrong_answers=len(selected)-correct,` -> `                correct_answers=correct,wrong_answers=len(selected),` | KILLED (rc=1, 1.77s) |
+| R19-D84-04 | `dialogue84.py:216` | `    return all(results[k]["correct_answers"]>=n and results[k]["wrong_answers"]==0` -> `    return all(results[k]["correct_answers"]>=n and results[k]["wrong_answers"]>=0` | KILLED (rc=1, 1.72s) |
+| R19-D84-05 | `dialogue84.py:131` | `    blind=[(p,i) for i,p in enumerate(FINAL_WORDING)]+[(p,UNKNOWN) for p in FINAL_NEG]` -> `    blind=[(p,i) for i,p in enumerate(FINAL_WORDING,1)]+[(p,UNKNOWN) for p in FINAL_NEG]` | KILLED (rc=1, 1.71s) |
+| R19-D84-06 | `dialogue84.py:175` | `                x[i,ids]=weights/weights.norm()` -> `                x[i,ids]=weights/weights.sum()` | KILLED (rc=1, 1.72s) |
+| R19-D84-07 | `dialogue84.py:159` | `        if len(w)>=4:` -> `        if len(w)>=999:` | KILLED (rc=1, 1.71s) |
+| R19-L87-01 | `language87.py:44` | `        ids=[b+BASE for b in s.encode("utf-8")]` -> `        ids=[b+BASE for b in s.encode("ascii")]` | KILLED (rc=1, 2.29s) |
+| R19-L87-02 | `language87.py:29` | `            else:out.append(ids[i]);i+=1` -> `            else:out.append(ids[i]);i+=2` | KILLED (rc=1, 2.24s) |
+| R19-L87-03 | `language87.py:80` | `    m.eval();out=[]` -> `    m.eval();out=[""]` | KILLED (rc=1, 2.22s) |
+| R19-L87-04 | `language87.py:70` | `        return self.enc(self.embed(x),src_key_padding_mask=mask),mask` -> `        return self.embed(x),mask` | KILLED (rc=1, 2.36s) |
+| R19-L87-05 | `language87.py:102` | `        details.append(dict(prompt=p,expected=answer(i),answer=got,exact=exact))` -> `        details.append(dict(prompt=p,expected=answer(0),answer=got,exact=exact))` | KILLED (rc=1, 2.26s) |
+| R19-L87-06 | `language87.py:114` | `    m.eval();rows=[(p,i) for p,i in rows if i!=UNKNOWN];d=[]` -> `    m.eval();rows=[(p,i) for p,i in rows];d=[]` | KILLED (rc=1, 2.34s) |
+| R19-L87-07 | `language87.py:103` | `    return dict(total=len(rows),supported=sum(i!=UNKNOWN for _,i in rows),unknown=sum(i==UNKNOWN for _,i in rows),` -> `    return dict(total=len(rows)+1,supported=sum(i!=UNKNOWN for _,i in rows),unknown=sum(i==UNKNOWN for _,i in rows),` | KILLED (rc=1, 2.15s) |
+| R19-WF-01 | `workflow.py:45` | `            db.execute('INSERT OR IGNORE INTO workflows(topic,root,goal) VALUES(?,?,?)',(tid,str(root),goal))` -> `            db.execute('INSERT INTO workflows(topic,root,goal) VALUES(?,?,?)',(tid,str(root),goal))` | KILLED (rc=1, 1.22s) |
+| R19-WF-02 | `workflow.py:99` | `            if prev and manifest==old:` -> `            if prev and manifest!=old:` | KILLED (rc=1, 1.23s) |
+| R19-WF-03 | `workflow.py:62` | `    if start and middle and end:findings.append(dict(kind='possible_merge_conflict',line=start[0],message='All three conflict-marker types present; inspect manually.'))` -> `    if start or middle or end:findings.append(dict(kind='possible_merge_conflict',line=start[0],message='All three conflict-marker types present; inspect manually.'))` | KILLED (rc=1, 1.21s) |
+| R19-WF-04 | `workflow.py:69` | `        if p.name in {'build.sh','Cargo.toml','CMakeLists.txt','Makefile','pyproject.toml','package.json','build.gradle','README.md','Build-Windows.ps1'}:entry.append(name)` -> `        if p.name in {'build.sh','Cargo.toml','CMakeLists.txt','Makefile','pyproject.toml','package.json','build.gradle','README.md'}:entry.append(name)` | KILLED (rc=1, 1.28s) |
+| R19-WF-05 | `workflow.py:102` | `removed=sorted((missing\|set(old['unavailable']))-set(manifest['unavailable'])-files.keys())` -> `removed=sorted((missing\|set(old['unavailable']))-files.keys())` | KILLED (rc=1, 1.21s) |
+| R19-WF-06 | `workflow.py:85` | `if len(t)>1 and t not in STOP_WORDS))[:16]` -> `if len(t)>1 and t not in STOP_WORDS))[:0]` | KILLED (rc=1, 1.22s) |
+| R19-WF-07 | `workflow.py:135` | `        if not cycles or n<cycles:time.sleep(interval)` -> `        time.sleep(interval)` | KILLED (rc=1, 6.37s) |
+| R19-NG-01 | `native_growth73.py:14` | `    cfg["layers"]+=extra_layers` -> `    cfg["layers"]=extra_layers` | KILLED (rc=1, 2.03s) |
+| R19-NG-02 | `native_growth73.py:15` | `    cfg["context"]=min(512,cfg["context"]*context_factor)` -> `    cfg["context"]=min(512,cfg["context"]*1)` | KILLED (rc=1, 2.06s) |
+| R19-NG-03 | `native_growth73.py:24` | `                target[key][:val.shape[0]].copy_(val)` -> `                target[key][:val.shape[0]].zero_()` | KILLED (rc=1, 1.94s) |
+| R19-NG-04 | `native_growth73.py:32` | `        for block in new.blocks[len(old.blocks):]:` -> `        for block in new.blocks[:len(old.blocks)]:` | KILLED (rc=1, 1.91s) |
+| R19-NG-05 | `native_growth73.py:39` | `    return sum(p.numel() for p in model.parameters())` -> `    return 0` | KILLED (rc=1, 1.93s) |
+| R19-NG-06 | `native_growth73.py:90` | `    return {"correct":sum(x["pass"] for x in outputs),"total":len(outputs),"examples":outputs}` -> `    return {"correct":sum(x["pass"] for x in outputs)+1,"total":len(outputs),"examples":outputs}` | KILLED (rc=1, 1.94s) |
+| R19-NG-07 | `native_growth73.py:79` | `    y=[[-100]*start+r[start+1:]+[-100]*(length-len(r)+1) for r,start in rows]` -> `    y=[[0]*start+r[start+1:]+[-100]*(length-len(r)+1) for r,start in rows]` | KILLED (rc=1, 1.84s) |
+| R19-CR-01 | `calculation_review.py:135` | `                env[s.targets[0].id] = b.interpret(s.value, env)` -> `                env[s.targets[0].id] = 0` | KILLED (rc=1, 0.27s) |
+| R19-CR-02 | `calculation_review.py:137` | `                returned, value = walk(s.body if b.interpret(s.test, env) else s.orelse)` -> `                returned, value = walk(s.orelse if b.interpret(s.test, env) else s.body)` | KILLED (rc=1, 0.26s) |
+| R19-CR-03 | `calculation_review.py:103` | `                defined = right if lret else left if rret else left & right` -> `                defined = right if lret else left if rret else left \| right` | KILLED (rc=1, 0.27s) |
+| R19-CR-04 | `calculation_review.py:179` | `        counts['candidate_pass'] += new` -> `        counts['candidate_pass'] += old` | KILLED (rc=1, 0.29s) |
+| R19-CR-05 | `calculation_review.py:175` | `        counts['reference_errors'] += int('error' in expected)` -> `        counts['reference_errors'] += int('error' in before)` | KILLED (rc=1, 0.29s) |
+| R19-CR-06 | `calculation_review.py:173` | `        old, new = rr.matches(before, expected), rr.matches(after, expected)` -> `        old, new = rr.matches(before, expected), rr.matches(before, expected)` | KILLED (rc=1, 0.26s) |
+| R19-CR-07 | `calculation_review.py:184` | `    status = ('reference_invalid' if counts['reference_errors'] else` -> `    status = ('reference_invalid' if counts['candidate_errors'] else` | KILLED (rc=1, 0.27s) |
+
+Final sweep totals: **56 killed, 0 survived, 0 equivalent, 0 timeout**.
+
+### Initial survivors and strengthening
+
+The first sweep killed 53 and left 3 survivors. Two were real survivors and were
+killed by adding hardcoded literal assertions to real tests that call the
+production functions; no production code was changed.
+
+| Survivor ID | Module:line | Mutation | Test strengthening that killed it |
+|---|---|---|---|
+| R19-BH-02 | `behavior.py:22` | `    if type(v) is int and -MAX_INT-1<=v<=MAX_INT:return v` -> `    if type(v) is int and -MAX_INT<=v<=MAX_INT:return v` | Add hardcoded literal `validate_spec` bounds assertions in `test_behavior.py` `test_invalid_spec`: accepted cases `-9223372036854775808` and `9223372036854775807`, and `ValueError` at `-9223372036854775809` and `9223372036854775808`. |
+| R19-C78-01 | `continue78.py:34` | `    if key(p) not in blocked:rows.append(row(p," "+answer,ctx))` -> `    if key(p) in blocked:rows.append(row(p," "+answer,ctx))` | Add hardcoded literal prompt assertion `assertIn("Welcome Seth", {native.decode(r[1:s+1]) for r,s in rows})` in `test_continue78.py` `test_holdout`. |
+
+The third initial survivor was a candidate probe on `calculation_review.py:153`
+(`        return {'value': b.scalar(value)}` -> `        return {'value': value}`)
+and was equivalent code, not a real survivor. Proof: `evaluate` enters every
+expression through `b.interpret`, whose `Constant`, `Name`, binary, unary, and
+other branches all return `b.scalar(...)`; parameters are scalarized at entry
+with `map(b.scalar, args)`, and assignments store the scalar result of
+`b.interpret`. Thus `value` at the final return is already a supported 64-bit
+int or bool, and `b.scalar(value)` is the identity function on it. Values
+outside the supported range already raise inside `interpret` (caught by the
+surrounding `except`), so the mutation changes no observable result. That probe
+was excluded and replaced in the final 56-probe set by `R19-CR-06`
+(`        old, new = rr.matches(before, expected), rr.matches(after, expected)`
+-> `        old, new = rr.matches(before, expected), rr.matches(before, expected)`),
+which is non-equivalent and was killed by `test_calculation_review28.py`.
+
+After strengthening, the full 56-probe sweep was rerun from a fresh disposable
+copy: **56/56 killed**. Equivalent-code exclusions in the final 56: **0**.
+
+### Round 19 final full-suite run
+
+Command from `naroth/`:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after19b \
+PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. \
+--omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1461 tests in 1505.360s`, `OK`, `Summary: total=1461 passed=1461 failed=0 errors=0 skipped=0 time=1506.04s`.
+The literal bounds assertions for R19-BH-02 were added inside the existing
+`test_invalid_spec` method, so the test count stayed 1461 and the archived
+`verification_demo20` test-case counts used by `test_backlog_round8` stayed
+unchanged.
 
 Coverage: `TOTAL 13446 0 100%` (13446/13446 statements, 0 missing lines).

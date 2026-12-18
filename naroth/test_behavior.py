@@ -24,6 +24,10 @@ class InterpreterTests(unittest.TestCase):
     def test_invalid_spec(self):
         for s in [{},{'function':'f','cases':[]},{'function':'f','cases':[{'args':[1.5],'expected':1}]},{'function':'f','cases':[{'args':[2**64],'expected':1}]},{'function':'f','cases':[{'args':[1],'expected':1}]*129}]:
             with self.assertRaises(ValueError):b.validate_spec(s)
+        bounds=b.validate_spec({'function':'f','cases':[{'args':[-9223372036854775808],'expected':-9223372036854775808},{'args':[9223372036854775807],'expected':9223372036854775807}]})
+        self.assertEqual(bounds['cases'],[{'args':[-9223372036854775808],'expected':-9223372036854775808},{'args':[9223372036854775807],'expected':9223372036854775807}])
+        with self.assertRaises(ValueError):b.validate_spec({'function':'f','cases':[{'args':[-9223372036854775809],'expected':1}]})
+        with self.assertRaises(ValueError):b.validate_spec({'function':'f','cases':[{'args':[9223372036854775808],'expected':1}]})
     def test_duplicate_keys(self):
         with tempfile.TemporaryDirectory() as x:
             p=Path(x)/'spec.json';p.write_text('{"function":"f","function":"g","cases":[]}');self.assertRaises(ValueError,b.load_spec,p)
