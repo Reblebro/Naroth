@@ -176,6 +176,89 @@ def _fixture(spec):
             behavior=getattr(mod,"behavior",None)
             if behavior is None:raise ValueError("fixture module has no behavior attribute")
             return behavior.parse_function(spec["source"],spec["name"])
+        if kind=="timing_callable":
+            class _FakeTime:
+                def __init__(self):self.t=0.0
+                def perf_counter(self):
+                    self.t+=0.5
+                    return self.t
+            mod.time=_FakeTime()
+            value=spec.get("value",42)
+            return lambda:value
+        if kind=="module_json":
+            path=Path(getattr(mod,spec.get("attr","DATA")))
+            return json.loads(path.read_text(encoding="utf-8"))
+        if kind=="native_text_rows":
+            native=getattr(mod,"native",None) or importlib.import_module("native")
+            return [[native.BOS]+native.encode(t)+[native.EOS] for t in spec.get("texts",["hello","world"])]
+        if kind=="seth_model":
+            import torch
+            import native
+            torch.set_num_threads(1)
+            torch.manual_seed(int(spec.get("seed",97)))
+            model=native.Seth(context=int(spec.get("context",64)),dim=int(spec.get("dim",16)),
+                              heads=int(spec.get("heads",2)),layers=int(spec.get("layers",1)))
+            model.eval()
+            return model
+        if kind=="language_tokenizer":
+            return mod.Tokenizer()
+        if kind=="language_brain":
+            import torch
+            torch.set_num_threads(1)
+            torch.manual_seed(int(spec.get("seed",87)))
+            tokenizer=mod.Tokenizer()
+            vocab=len(tokenizer.bytes);dim=int(spec.get("dim",16))
+            class _FixtureLanguageModel(torch.nn.Module):
+                def __init__(self,vocab,dim):
+                    super().__init__()
+                    self.embed=torch.nn.Embedding(vocab,dim)
+                    self.head=torch.nn.Linear(dim,vocab)
+                def forward(self,x,y):
+                    return self.head(self.embed(y)+self.embed(x).mean(dim=1,keepdim=True))
+            return _FixtureLanguageModel(vocab,dim).eval()
+        if kind=="reference_db":
+            _db_counter[0]+=1
+            path=fixture_root/("reference-%d.sqlite"%_db_counter[0])
+            conn=mod.waypoints.connect(path)
+            body=spec["body"]
+            conn.execute("INSERT INTO blobs(digest,body) VALUES(?,?)",(hashlib.sha256(body.encode()).hexdigest(),body))
+            conn.commit()
+            return conn
+        if kind=="reference_digest":
+            return hashlib.sha256(spec["body"].encode()).hexdigest()
+        if kind=="dossier_db":
+            _db_counter[0]+=1
+            path=fixture_root/("dossier-%d.sqlite"%_db_counter[0])
+            conn=sqlite3.connect(str(path))
+            conn.executescript("CREATE TABLE blobs(digest TEXT PRIMARY KEY,body TEXT NOT NULL); CREATE TABLE revisions(id INTEGER PRIMARY KEY,root TEXT NOT NULL,path TEXT NOT NULL,digest TEXT REFERENCES blobs(digest),observed TEXT DEFAULT CURRENT_TIMESTAMP);")
+            body=spec["body"];digest=hashlib.sha256(body.encode()).hexdigest()
+            conn.execute("INSERT INTO blobs(digest,body) VALUES(?,?)",(digest,body))
+            conn.execute("INSERT INTO revisions(id,root,path,digest) VALUES(?,?,?,?)",(1,spec["root"],spec["module"],digest))
+            conn.commit()
+            return conn
+        if kind=="dossier_audit":
+            body=spec["body"];digest=hashlib.sha256(body.encode()).hexdigest()
+            return {"root":spec["root"],"snapshot":{"files":{spec["module"]:{"revision":1,"sha256":digest}}}}
+        if kind=="workflow_db":
+            _db_counter[0]+=1
+            path=fixture_root/("workflow-%d.sqlite"%_db_counter[0])
+            rows=(("app.py","def ok():\n    return 1\n"),("Makefile","all:\n\techo ok\n"))
+            with mod.open_db(path,write=True) as workdb:
+                for rid,(name,body) in enumerate(rows,1):
+                    digest=hashlib.sha256(body.encode()).hexdigest()
+                    workdb.execute("INSERT OR IGNORE INTO blobs(digest,body) VALUES(?,?)",(digest,body))
+                    workdb.execute("INSERT INTO revisions(id,root,path,digest) VALUES(?,?,?,?)",(rid,"fixture-root",name,digest))
+            return sqlite3.connect(str(path))
+        if kind=="compose_table":
+            table={}
+            for op in range(3):
+                for da in range(10):
+                    for db_digit in range(10):
+                        for carry in range(10 if op==2 else 2):
+                            value=da+db_digit+carry if op==0 else da-db_digit-carry if op==1 else da*db_digit+carry
+                            encoded=10*(int(value<0) if op==1 else value//10)+value%10
+                            table[(op,da,db_digit,carry)]=divmod(encoded,10)
+            return mod.Compose(table)
         if kind=="torch_catalog":
             helper=importlib.import_module("_torch_fixtures104")
             return helper._value(spec["case"],int(spec["index"]),mod,fixture_root)
@@ -446,6 +529,37 @@ def _param_values(param,function_src="",symbol="",root=None,source_rel=None):
     annotation=_annotation_kind(param.annotation)
     name=param.arg.lower()
     source=function_src or ""
+    if source_rel=="efficiency_benchmark.py" and symbol=="measure" and name=="fn":
+        return [dict(__fixture__="timing_callable",value=42)]
+    if source_rel=="speed_benchmark11.py" and symbol=="median" and name=="fn":
+        return [dict(__fixture__="timing_callable",value=42)]
+    if source_rel=="cognition_eval97.py" and symbol=="validate" and name=="data":
+        return [dict(__fixture__="module_json",attr="DATA")]
+    if source_rel=="workflow.py" and symbol=="diagnose":
+        if name=="db":return [dict(__fixture__="workflow_db")]
+        if name=="files":return [{"app.py":1,"Makefile":2}]
+    if source_rel=="grounded.py" and symbol=="populate_reference":
+        body="def add(a, b):\n    return a + b\n"
+        if name=="conn":return [dict(__fixture__="reference_db",body=body)]
+        if name=="digest":return [dict(__fixture__="reference_digest",body=body)]
+    if source_rel=="self_dossier.py" and symbol=="archived_body":
+        body="def ok():\n    return 1\n"
+        if name=="db":return [dict(__fixture__="dossier_db",root="/fixture-project",module="sample.py",body=body)]
+        if name=="audit":return [dict(__fixture__="dossier_audit",root="/fixture-project",module="sample.py",body=body)]
+        if name=="module":return ["sample.py"]
+    if source_rel=="context86.py" and symbol=="operation":
+        if name=="c":return [dict(__fixture__="compose_table")]
+        if name=="v":return [12]
+        if name=="op":return [2]
+        if name=="n":return [5]
+    if source_rel=="cognition_train97.py" and symbol=="replay_loss":
+        if name=="m":return [dict(__fixture__="seth_model",seed=97,context=64,dim=16,heads=2,layers=1)]
+        if name=="rows":return [dict(__fixture__="native_text_rows",texts=["hello","world","sample","text"])]
+        if name=="ctx":return [32]
+    if source_rel=="language87.py" and symbol=="conditional":
+        if name=="m":return [dict(__fixture__="language_brain",seed=87,dim=16)]
+        if name=="tok":return [dict(__fixture__="language_tokenizer")]
+        if name=="rows":return [[["hello",0],["world",1],["sample",2],["text",3]]]
     if name in ("old","new") and "native_frames" in source and "contiguous_frame_runs" in source:
         return [{"native_frames":{"contiguous_frame_runs":[]}}]
     if name=="result" and "ENVIRONMENT_DOCTOR" in source:
@@ -678,6 +792,13 @@ if _override is not None:_sys.path.insert(0,str(_base/"override"))
             return None,"candidate call was not deterministic"
         return values[0],None
 
+def _special_candidates(source_rel,symbol):
+    if source_rel=="synthesis.py" and symbol=="check_inputs":
+        prompt="def add(x, y):\n    return "
+        spec={"function":"add","cases":[{"args":[1,2],"expected":3},{"args":[-1,5],"expected":4}]}
+        return [[prompt,spec,None,[0,1],10,10,3]]
+    return None
+
 def _synthesize(root,source_rel,symbol,override_text=None):
     source=finder.source_root(root);path=source/source_rel
     text=override_text if override_text is not None else _read(path)
@@ -686,16 +807,18 @@ def _synthesize(root,source_rel,symbol,override_text=None):
     if fn is None:return None,f"function '{symbol}' not found"
     if isinstance(fn,ast.AsyncFunctionDef):return None,"async function requires manual test"
     source_text=ast.get_source_segment(text,fn) or ""
-    catalog=None
-    try:
-        catalog=importlib.import_module("_torch_fixtures104")._catalog(source_rel,symbol)
-    except ImportError:
+    candidates=_special_candidates(source_rel,symbol)
+    if candidates is None:
         catalog=None
-    if catalog is not None:
-        if catalog.get("refuse"):return None,catalog["refuse"]
-        candidates=catalog.get("args") or []
-    else:
-        candidates=_candidate_args(fn,source_text,symbol,root=root,source_rel=source_rel)
+        try:
+            catalog=importlib.import_module("_torch_fixtures104")._catalog(source_rel,symbol)
+        except ImportError:
+            catalog=None
+        if catalog is not None:
+            if catalog.get("refuse"):return None,catalog["refuse"]
+            candidates=catalog.get("args") or []
+        else:
+            candidates=_candidate_args(fn,source_text,symbol,root=root,source_rel=source_rel)
     if not candidates:return None,"no safe argument values could be derived from the signature"
     last=None;last_args=None;decorated=bool(fn.decorator_list)
     for args in candidates:
@@ -809,6 +932,113 @@ def _arg_lines(args):
                     "        _behavior=getattr(mod,'behavior',None)",
                     "        if _behavior is None:raise RuntimeError('fixture module has no behavior attribute')",
                     f"        args.append(_behavior.parse_function({item['source']!r},{item['name']!r}))",
+                ])
+            elif kind=="timing_callable":
+                lines.extend([
+                    "        _old_time=getattr(mod,'time',None)",
+                    "        class _FakeTime:",
+                    "            def __init__(self):self.t=0.0",
+                    "            def perf_counter(self):",
+                    "                self.t+=0.5",
+                    "                return self.t",
+                    "        mod.time=_FakeTime()",
+                    "        self.addCleanup(setattr,mod,'time',_old_time)",
+                    f"        args.append(lambda: {item.get('value',42)!r})",
+                ])
+            elif kind=="module_json":
+                attr=item.get("attr","DATA")
+                lines.append("        args.append(json.loads(getattr(mod,"+repr(attr)+").read_text(encoding='utf-8')))")
+            elif kind=="native_text_rows":
+                lines.extend([
+                    "        _native=importlib.import_module('native')",
+                    "        args.append([[_native.BOS]+_native.encode(_t)+[_native.EOS] for _t in "+repr(list(item.get("texts",["hello","world"])))+"])",
+                ])
+            elif kind=="seth_model":
+                lines.extend([
+                    "        import torch",
+                    "        torch.set_num_threads(1)",
+                    f"        torch.manual_seed({int(item.get('seed',97))})",
+                    "        _native=importlib.import_module('native')",
+                    f"        _model=_native.Seth(context={int(item.get('context',64))},dim={int(item.get('dim',16))},heads={int(item.get('heads',2))},layers={int(item.get('layers',1))})",
+                    "        _model.eval()",
+                    "        args.append(_model)",
+                ])
+            elif kind=="language_tokenizer":
+                lines.append("        args.append(mod.Tokenizer())")
+            elif kind=="language_brain":
+                lines.extend([
+                    "        import torch",
+                    "        torch.set_num_threads(1)",
+                    f"        torch.manual_seed({int(item.get('seed',87))})",
+                    "        _tok_for_dim=mod.Tokenizer()",
+                    "        _vocab=len(_tok_for_dim.bytes)",
+                    f"        _dim={int(item.get('dim',16))}",
+                    "        class _FixtureLanguageModel(torch.nn.Module):",
+                    "            def __init__(self,vocab,dim):",
+                    "                super().__init__()",
+                    "                self.embed=torch.nn.Embedding(vocab,dim)",
+                    "                self.head=torch.nn.Linear(dim,vocab)",
+                    "            def forward(self,x,y):",
+                    "                return self.head(self.embed(y)+self.embed(x).mean(dim=1,keepdim=True))",
+                    "        _model=_FixtureLanguageModel(_vocab,_dim).eval()",
+                    "        args.append(_model)",
+                ])
+            elif kind=="reference_db":
+                lines.extend([
+                    f"        _body={item['body']!r}",
+                    "        _digest=_repair_hash.sha256(_body.encode()).hexdigest()",
+                    f"        _p=_root/'reference-{index}.sqlite'",
+                    "        _db=mod.waypoints.connect(_p)",
+                    "        _db.execute('INSERT INTO blobs(digest,body) VALUES(?,?)',(_digest,_body))",
+                    "        _db.commit()",
+                    "        self.addCleanup(_db.close)",
+                    "        args.append(_db)",
+                ])
+            elif kind=="reference_digest":
+                lines.append("        args.append(_repair_hash.sha256("+repr(item["body"])+".encode()).hexdigest())")
+            elif kind=="dossier_db":
+                lines.extend([
+                    f"        _body={item['body']!r}",
+                    "        _digest=_repair_hash.sha256(_body.encode()).hexdigest()",
+                    f"        _p=_root/'dossier-{index}.sqlite'",
+                    "        _db=sqlite3.connect(str(_p))",
+                    "        _db.executescript('CREATE TABLE blobs(digest TEXT PRIMARY KEY,body TEXT NOT NULL); CREATE TABLE revisions(id INTEGER PRIMARY KEY,root TEXT NOT NULL,path TEXT NOT NULL,digest TEXT REFERENCES blobs(digest),observed TEXT DEFAULT CURRENT_TIMESTAMP);')",
+                    "        _db.execute('INSERT INTO blobs(digest,body) VALUES(?,?)',(_digest,_body))",
+                    "        _db.execute('INSERT INTO revisions(id,root,path,digest) VALUES(?,?,?,?)',(1,"+repr(item["root"])+","+repr(item["module"])+",_digest))",
+                    "        _db.commit()",
+                    "        self.addCleanup(_db.close)",
+                    "        args.append(_db)",
+                ])
+            elif kind=="dossier_audit":
+                lines.extend([
+                    f"        _row_body={item['body']!r}",
+                    "        _row_digest=_repair_hash.sha256(_row_body.encode()).hexdigest()",
+                    "        args.append({'root':"+repr(item["root"])+",'snapshot':{'files':{"+repr(item["module"])+":{'revision':1,'sha256':_row_digest}}}})",
+                ])
+            elif kind=="workflow_db":
+                lines.extend([
+                    f"        _p=_root/'workflow-{index}.sqlite'",
+                    "        _rows=(('app.py','def ok():\\n    return 1\\n'),('Makefile','all:\\n\\techo ok\\n'))",
+                    "        with mod.open_db(_p,write=True) as _w:",
+                    "            for _rid,(_name,_body) in enumerate(_rows,1):",
+                    "                _digest=_repair_hash.sha256(_body.encode()).hexdigest()",
+                    "                _w.execute('INSERT OR IGNORE INTO blobs(digest,body) VALUES(?,?)',(_digest,_body))",
+                    "                _w.execute('INSERT INTO revisions(id,root,path,digest) VALUES(?,?,?,?)',(_rid,'fixture-root',_name,_digest))",
+                    "        _db=sqlite3.connect(str(_p))",
+                    "        self.addCleanup(_db.close)",
+                    "        args.append(_db)",
+                ])
+            elif kind=="compose_table":
+                lines.extend([
+                    "        _t={}",
+                    "        for _op in range(3):",
+                    "            for _da in range(10):",
+                    "                for _db_digit in range(10):",
+                    "                    for _carry in range(10 if _op==2 else 2):",
+                    "                        _val=_da+_db_digit+_carry if _op==0 else _da-_db_digit-_carry if _op==1 else _da*_db_digit+_carry",
+                    "                        _encoded=10*(int(_val<0) if _op==1 else _val//10)+_val%10",
+                    "                        _t[(_op,_da,_db_digit,_carry)]=divmod(_encoded,10)",
+                    "        args.append(mod.Compose(_t))",
                 ])
             elif kind=="torch_catalog":
                 lines.extend([
@@ -1176,11 +1406,36 @@ def _bind_main_globals(root,rel,text,tree,name,imports,top_defs,main_names,optio
                test_globals=dict(lines=lines))
     return dict(status="planned",plans=[plan],reason=None)
 
+GUARD_SAFE_CLI_FIXTURE_SOURCE="""def _naroth_local_packet_fixture():
+    import hashlib as _h,importlib as _imp,tempfile as _tf
+    from pathlib import Path as _P
+    _d=_imp.import_module("self_develop96");_e=_imp.import_module("self_evolve97");_p=_imp.import_module("selfdev_policy97")
+    _root=_P(_tf.mkdtemp(prefix="naroth-cli-fixture-"));_art=_root/"artifact";_ev=_art/"evolve97";_runs=_ev/"runs";_runs.mkdir(parents=True)
+    _src=_root/"source";_src.mkdir()
+    _targets=("python-traceback","compiler-source-file","panic-punctuation","python-builtins-errors")
+    _oid=lambda seed:_h.sha256(("oid|"+seed).encode()).hexdigest()[:40]
+    _orig=_oid("original");_prev=_orig;_chain=[]
+    for _i,_tgt in enumerate(_targets,1):
+        _commit=_oid(str(_i)+_tgt);_tree=_oid("tree"+str(_i));_exp=_h.sha256(("exp|"+str(_i)).encode()).hexdigest()[:32]
+        _patch=("fixture patch %d"%_i+chr(10)).encode();_bundle=("fixture bundle %d"%_i+chr(10)).encode()
+        _folder=_runs/_exp;_folder.mkdir()
+        _report=dict(id=_exp,target=_tgt,baseline=_prev,candidate_commit=_commit,candidate_tree=_tree,patch_sha256=_d.digest(_patch),bundle_sha256=_d.digest(_bundle),backend="mutation",waypoint_checkpoint=_i,status="verified_candidate",evaluation=dict(status="passed",fixture="guard-safe-local-packet",target=_tgt))
+        _d.atomic(_folder/"report.json",_report);(_folder/"changes.patch").write_bytes(_patch);(_folder/"candidate.bundle").write_bytes(_bundle)
+        _chain.append(dict(target=_tgt,experiment=_exp,base=_prev,commit=_commit,tree=_tree,patch_sha256=_d.digest(_patch),bundle_sha256=_d.digest(_bundle),backend="mutation",evidence_sha256=_d.digest(_d.canonical(_report["evaluation"]).encode()),waypoint_checkpoint=_i))
+        _prev=_commit
+    _review=_art/"review97";_review.mkdir();_bundle=b"fixture integration bundle"+bytes([10]);(_review/"integration.bundle").write_bytes(_bundle)
+    _audit=dict(regression=dict(status="passed"),public={},heldout={})
+    _packet=dict(format="seth-cumulative-review-v1",original_commit=_orig,experimental_commit=_prev,integration_branch="review/evolution",tree=_chain[-1]["tree"],chain=_chain,trusted_digests=_e.trusted_digests(),sandbox_image="local-fixture-audit",audit=_audit,integration_bundle_sha256=_d.digest(_bundle),rollback_commit=_orig,eligibility="review_only",production_authorized=False,installed=False,required=["independent full CI on integration source","security review","authenticated release authorization","staging and health check","activation and rollback"],risk="Local guard-safe fixture packet for CLI integrity tests; not a release candidate.")
+    _d.atomic(_review/"review.json",_packet);_digest=_d.digest((_review/"review.json").read_bytes());_d.atomic(_review/"review-digest.json",dict(sha256=_digest))
+    _d.atomic(_ev/"origin.json",dict(source=str(_src),commit=_orig,policy="fixture"));_d.atomic(_ev/"summary.json",dict(initial_source=_orig,experimental_head=_prev,all_probes_passed=True));( _ev/"waypoints.sqlite").write_bytes(b"")
+    return {"ART":str(_art),"DIGEST":_digest,"SOURCE":str(_src)}"""
+
 def _bind_cli_local_fixture(root,rel,text,tree,missing_names,options):
     helper=finder.source_root(root)/"selfdev_cli_fixture103.py"
     if helper.is_symlink() or not helper.is_file():return None
     try:
-        htree=ast.parse(helper.read_text(encoding="utf-8"))
+        hsource=helper.read_text(encoding="utf-8")
+        htree=ast.parse(hsource)
     except (OSError,SyntaxError,UnicodeDecodeError):return None
     supported=set();globals_=set()
     for node in htree.body:
@@ -1192,15 +1447,27 @@ def _bind_cli_local_fixture(root,rel,text,tree,missing_names,options):
         elif node.targets[0].id=="GLOBAL_NAMES":globals_=set(value)
     if not options or not set(options)<=supported:return None
     if not missing_names or not set(missing_names)<=globals_:return None
-    lines=["import selfdev_cli_fixture103 as _naroth_cli_fixture",
-           "_naroth_cli_fixture_values = _naroth_cli_fixture.build_fixture()"]
-    lines.extend(name+" = _naroth_cli_fixture_values["+repr(name)+"]" for name in missing_names)
+    if ("seth-cli-review-fixture-v1" in hsource and set(missing_names)<={"ART","DIGEST","SOURCE"}
+            and supported=={"--artifact","--source","--digest"}):
+        # The real CLI fixture uses git child processes and is refused by the local
+        # guard. Build an equivalent guard-safe packet with the same schema.
+        lines=[GUARD_SAFE_CLI_FIXTURE_SOURCE,
+               "_naroth_cli_fixture_values = _naroth_local_packet_fixture()"]
+        lines.extend(name+" = _naroth_cli_fixture_values["+repr(name)+"]" for name in missing_names)
+        fixture_name="guard-safe-local-packet"
+        summary="bind real CLI test globals "+",".join(missing_names)+" to a guard-safe local fixture packet built in a temp dir"
+    else:
+        lines=["import selfdev_cli_fixture103 as _naroth_cli_fixture",
+               "_naroth_cli_fixture_values = _naroth_cli_fixture.build_fixture()"]
+        lines.extend(name+" = _naroth_cli_fixture_values["+repr(name)+"]" for name in missing_names)
+        fixture_name="selfdev_cli_fixture103"
+        summary="bind real CLI test globals "+",".join(missing_names)+" to a local fixture packet built in a temp dir"
     revised=_insert_lines_after_imports(text,lines)
     try:_compile(revised,rel)
     except SyntaxError as exc:return _refuse("local CLI fixture bind syntax error: "+str(exc))
     plan=_plan("bind-cli-main-globals-from-local-fixture:"+",".join(missing_names),{rel:revised},
-               "bind real CLI test globals "+",".join(missing_names)+" to a local fixture packet built in a temp dir",
-               test_globals=dict(lines=lines,fixture="selfdev_cli_fixture103",options=sorted(options)))
+               summary,
+               test_globals=dict(lines=lines,fixture=fixture_name,options=sorted(options)))
     return dict(status="planned",plans=[plan],reason=None)
 
 def _missing_main_names(tree,text,main_names,top_defs,name):

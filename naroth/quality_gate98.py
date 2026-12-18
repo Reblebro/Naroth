@@ -71,6 +71,7 @@ def _existing_suites(state):
     for name,row in old["suites"].items():
         if name in SUITE_NAMES and type(row) is dict and row.get("status") in ("passed","failed","skipped"):
             entry=dict(row)
+            if "tests_skipped" not in entry:entry["tests_skipped"]=0
             if type(entry.get("last_run_at")) is not int:entry["last_run_at"]=fallback
             if type(entry.get("last_run_iso")) is not str:entry["last_run_iso"]=_iso(entry["last_run_at"])
             if type(entry.get("stale")) is not bool:entry["stale"]=False
@@ -79,7 +80,7 @@ def _existing_suites(state):
 
 def _suite_entry(row):
     entry={key:row[key] for key in ("name","status","exit_code","seconds","tests_run",
-                                    "tests_passed","tests_failed","command","modules","argv","output_tail",
+                                    "tests_passed","tests_failed","tests_skipped","command","modules","argv","output_tail",
                                     "last_run_at","last_run_iso")}
     entry["stale"]=False
     return entry
@@ -101,7 +102,7 @@ def parse_unittest_counts(output,exit_code):
     else:
         passed=max(0,(total if total is not None else 1)-skipped) if total is not None else 1
     return dict(tests_run=total if total is not None else 0,
-                tests_passed=passed,tests_failed=failed)
+                tests_passed=passed,tests_failed=failed,tests_skipped=skipped)
 
 def write_report(state,report):
     state=Path(state)
@@ -133,7 +134,7 @@ def run_gate(state,fast=False,runner=None,only=None):
         skipped=bool(fast and suite["name"]=="end_to_end")
         row=dict(name=suite["name"],modules=list(suite["modules"]),argv=list(suite["argv"]),
                  command=suite["command"],status="skipped" if skipped else "passed",
-                 exit_code=None,seconds=0.0,tests_run=0,tests_passed=0,tests_failed=0,output_tail="",
+                 exit_code=None,seconds=0.0,tests_run=0,tests_passed=0,tests_failed=0,tests_skipped=0,output_tail="",
                  last_run_at=None,last_run_iso=None)
         if skipped:
             row["last_run_at"]=int(time.time());row["last_run_iso"]=_iso(row["last_run_at"])
@@ -150,7 +151,11 @@ def run_gate(state,fast=False,runner=None,only=None):
         row["exit_code"]=exit_code
         row["status"]="passed" if exit_code==0 else "failed"
         row.update(parse_unittest_counts(output,exit_code))
-        if exit_code==0 and row["tests_run"]<=0:
+        if row["tests_skipped"]>0:
+            row["status"]="failed"
+            if row["exit_code"]==0:row["exit_code"]=1
+            row["output_tail"]=("skipped tests are not allowed\n"+output)[-2000:]
+        elif exit_code==0 and row["tests_run"]<=0:
             row["status"]="failed";row["exit_code"]=1;row["tests_failed"]=max(1,row["tests_failed"])
             row["output_tail"]=("no tests ran\n"+output)[-2000:]
         elif exit_code!=0:
@@ -185,6 +190,7 @@ def run_gate(state,fast=False,runner=None,only=None):
                 passed=sum(c["tests_passed"] for c in commands),
                 failed=sum(c["tests_failed"] for c in commands),
                 tests_run=sum(c["tests_run"] for c in commands),
+                tests_skipped=sum(c["tests_skipped"] for c in commands),
                 commands_passed=sum(c["status"]=="passed" for c in commands),
                 commands_failed=sum(c["status"]=="failed" for c in commands),
                 commands_skipped=sum(c["status"]=="skipped" for c in commands))
@@ -199,8 +205,9 @@ def format_report(report):
     elif report.get("state")=="pass":label="PASS"
     else:label="PARTIAL"
     lines=[f"QUALITY_GATE {label} state={report.get('state')} passed={report['passed']} failed={report['failed']} "
+           f"skipped_tests={report.get('tests_skipped',0)} "
            f"commands_passed={report['commands_passed']} commands_failed={report['commands_failed']} "
-           f"skipped={report['commands_skipped']} total_seconds={report['total_seconds']} "
+           f"skipped_commands={report['commands_skipped']} total_seconds={report['total_seconds']} "
            f"exit_code={report['exit_code']}"]
     for row in report["commands"]:
         suffix="" if row["status"]=="passed" or row["status"]=="skipped" else f" exit_code={row['exit_code']}"

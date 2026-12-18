@@ -3,8 +3,8 @@ from pathlib import Path
 import quality_gate98 as qg
 
 class FakeRunner:
-    def __init__(self,fail=()):
-        self.fail=set(fail);self.calls=[]
+    def __init__(self,fail=(),skipped=()):
+        self.fail=set(fail);self.skipped=set(skipped);self.calls=[]
     def __call__(self,argv,**kwargs):
         self.calls.append(list(argv))
         text=" ".join(argv)
@@ -12,6 +12,9 @@ class FakeRunner:
             return subprocess.CompletedProcess(argv,1,
                 stdout="Ran 10 tests in 0.1s\n\nFAILED (failures=2, errors=1)\n",stderr="")
         tests=3 if "test_selfdev_local_e2e97" in argv else 5
+        if any(name in text for name in self.skipped):
+            return subprocess.CompletedProcess(argv,0,
+                stdout=f"Ran {tests} tests in 0.1s\n\nOK (skipped=1)\n",stderr="")
         return subprocess.CompletedProcess(argv,0,
             stdout=f"Ran {tests} tests in 0.1s\n\nOK\n",stderr="")
 
@@ -39,7 +42,7 @@ class QualityGateTests(unittest.TestCase):
             self.assertTrue(all(row["status"]=="passed" for row in report["suites"].values()))
             for key in ("started_at","finished_at","written_at","written_at_iso","fast",
                         "end_to_end_skipped","end_to_end_skip_reason","total_seconds","exit_code",
-                        "commands","passed","failed","tests_run","commands_passed","commands_failed",
+                        "commands","passed","failed","tests_run","tests_skipped","commands_passed","commands_failed",
                         "commands_skipped","report_path"):
                 self.assertIn(key,report)
             self.assertFalse(report["fast"])
@@ -51,6 +54,9 @@ class QualityGateTests(unittest.TestCase):
             self.assertEqual(report["commands_passed"],4)
             self.assertEqual(report["commands_failed"],0)
             self.assertEqual(report["commands_skipped"],0)
+            self.assertEqual(report["tests_skipped"],0)
+            self.assertIn("skipped_tests=0",out)
+            self.assertIn("skipped_commands=0",out)
             self.assertEqual(report["report_path"],str(report_path.resolve()))
             self.assertIsInstance(report["written_at"],int)
             self.assertTrue(report["written_at_iso"].endswith("Z"))
@@ -125,6 +131,38 @@ class QualityGateTests(unittest.TestCase):
             self.assertIn("exit_code=1",out)
             self.assertIn("COMMAND targeted [FAILED] "+qg.suite_commands()[1]["command"]+" exit_code=1",out)
             self.assertIn("EXIT_CODE 1",out)
+
+    def test_skipped_unittest_test_fails_gate_and_is_reported_separately(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state=Path(tmp)/"state"
+            runner=FakeRunner(skipped=("test_synthesis65",))
+            rc,out=self.run_gate(state,runner=runner)
+            self.assertEqual(rc,1)
+            report=json.loads((state/"quality-report.json").read_text())
+            self.assertEqual(report["state"],"fail")
+            self.assertEqual(report["exit_code"],1)
+            self.assertEqual(report["tests_skipped"],1)
+            self.assertEqual(report["commands_skipped"],0)
+            self.assertEqual(report["commands_failed"],1)
+            self.assertEqual(report["failed"],0)
+            failed=[row for row in report["commands"] if row["status"]=="failed"][0]
+            self.assertEqual(failed["name"],"wider")
+            self.assertEqual(failed["tests_skipped"],1)
+            self.assertEqual(failed["tests_run"],5)
+            self.assertEqual(failed["tests_passed"],4)
+            self.assertEqual(failed["tests_failed"],0)
+            self.assertEqual(failed["exit_code"],1)
+            self.assertIn("skipped tests are not allowed",failed["output_tail"])
+            self.assertEqual(report["suites"]["wider"]["tests_skipped"],1)
+            self.assertIn("QUALITY_GATE FAIL",out)
+            self.assertIn("skipped_tests=1",out)
+            self.assertIn("skipped_commands=0",out)
+            self.assertIn("COMMAND wider [FAILED]",out)
+            self.assertIn("EXIT_CODE 1",out)
+            rc_fast,out_fast=self.run_gate(state,fast=True,runner=FakeRunner())
+            self.assertEqual(rc_fast,0,out_fast)
+            self.assertIn("skipped_tests=0",out_fast)
+            self.assertIn("skipped_commands=1",out_fast)
 
     def test_single_suite_run_writes_partial_report(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -257,6 +295,7 @@ class QualityGateAuditTests(unittest.TestCase):
         self.assertEqual(counts["tests_run"],10)
         self.assertEqual(counts["tests_failed"],3)
         self.assertEqual(counts["tests_passed"],5)
+        self.assertEqual(counts["tests_skipped"],2)
 
     def test_zero_tests_is_a_failed_gate(self):
         import types

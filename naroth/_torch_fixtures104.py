@@ -15,8 +15,13 @@ import tempfile
 from pathlib import Path
 
 _REFUSE = {
+    "activity_monitor.py:window": "requires tkinter and a Tk display; required module unavailable",
     "multiplicity99.py:memory_mib": "returns process-specific max RSS; exact cross-process check is not deterministic",
+    "repair_demo21.py:paired_timing": "returns wall-clock paired benchmark timings; exact deterministic check is not possible",
     "speed_benchmark11.py:inference": "returns wall-clock benchmark medians; exact deterministic check is not possible",
+    "speed_benchmark11.py:storage": "returns wall-clock benchmark medians and process RSS; exact deterministic check is not possible",
+    "wiki.py:serve": "binds a local HTTP server socket and serves forever; network socket use is blocked by the local sandbox",
+    "workflow.py:lock": "returns a context manager holding an OS file lock; exact deterministic return value is not comparable",
 }
 
 _ARITY = {

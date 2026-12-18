@@ -605,12 +605,71 @@ def _probe_findings(root,observation=None,local_runner=False):
         rows.append(finding)
     return rows
 
-def _referencing_test_modules(root,symbol):
+def _ast_names(node):
+    names=set()
+    for child in ast.walk(node):
+        if isinstance(child,ast.Name):names.add(child.id)
+        elif isinstance(child,ast.Attribute):names.add(child.attr)
+    return names
+
+def _file_references_module_symbol(text,tree,relpath,symbol):
+    stem=Path(relpath).stem
+    dotted=relpath[:-3].replace("/",".") if relpath.endswith(".py") else relpath.replace("/",".")
+    top=set()
+    for node in tree.body:
+        if isinstance(node,ast.Import):
+            for alias in node.names:
+                top.add(alias.name);top.add(alias.name.split(".")[0])
+                if alias.asname:top.add(alias.asname)
+        elif isinstance(node,ast.ImportFrom):
+            if node.module:
+                top.add(node.module);top.add(node.module.split(".")[0])
+            for alias in node.names:
+                top.add(alias.name);top.add(alias.asname or alias.name)
+    if (stem in top or dotted in top) and symbol in _executable_names(text):
+        return True
+    for node in ast.walk(tree):
+        if not isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)):continue
+        has_module=False
+        for child in ast.walk(node):
+            if isinstance(child,ast.Constant) and isinstance(child.value,str):
+                value=child.value
+                if value==stem or value==dotted or value.endswith("."+stem) or value.endswith("/"+stem):
+                    has_module=True;break
+            elif isinstance(child,ast.Import):
+                for alias in child.names:
+                    name=alias.name
+                    if name==stem or name==dotted or name.startswith(dotted+".") or name.startswith(stem+"."):
+                        has_module=True;break
+            elif isinstance(child,ast.ImportFrom) and child.module:
+                name=child.module
+                if name==stem or name==dotted or name.startswith(dotted+".") or name.startswith(stem+"."):
+                    has_module=True
+            if has_module:break
+        if has_module and symbol in _ast_names(node):
+            return True
+    return False
+
+def _module_test_reference(root,relpath,symbol):
+    for path in test_files(root):
+        text=_read(path)
+        if text is None or symbol not in _executable_names(text):continue
+        try:tree=ast.parse(text)
+        except (SyntaxError,ValueError,TypeError):continue
+        if _file_references_module_symbol(text,tree,relpath,symbol):
+            return True
+    return False
+
+def _referencing_test_modules(root,symbol,relpath=None):
     source=source_root(root);mods=[]
     paths=sorted(test_files(root),key=lambda p:(0 if p.name=="test_discovery_repairs101.py" else 1,p.as_posix()))
     for path in paths:
         text=_read(path)
         if text is None or symbol not in _executable_names(text):continue
+        if relpath:
+            try:tree=ast.parse(text)
+            except (SyntaxError,ValueError,TypeError):continue
+            if not _file_references_module_symbol(text,tree,relpath,symbol):continue
         mod=path.relative_to(source).as_posix()
         if mod.endswith(".py"):mod=mod[:-3]
         mod=mod.replace("/",".")
@@ -618,11 +677,11 @@ def _referencing_test_modules(root,symbol):
         if len(mods)>=4:break
     return mods
 
-def _coverage_check(root,symbol):
+def _coverage_check(root,symbol,relpath=None):
     source=source_root(root)
     if symbol not in _test_identifiers(root):
         return dict(passed=False,status="failed",output=f"no test reference for '{symbol}'")
-    modules=_referencing_test_modules(root,symbol)
+    modules=_referencing_test_modules(root,symbol,relpath)
     if not modules:
         return dict(passed=False,status="failed",output=f"no test module references '{symbol}'")
     rc,out=_run_unittest(source,modules,timeout=60)
@@ -656,7 +715,7 @@ def check_finding(root,finding,local_runner=False):
                 return dict(passed=False,status="failed",output=f"{relpath}: marker line still present: {needle[:200]}")
             symbol=finding.get("symbol")
             if symbol:
-                cov=_coverage_check(root,symbol)
+                cov=_coverage_check(root,symbol,relpath)
                 if not cov.get("passed"):
                     return dict(passed=False,status="failed",output=f"{relpath}: marker line cleared but real test missing or failing: {cov.get('output','')}"[:400])
                 return dict(passed=True,status="passed",output=f"{relpath}: marker cleared; {cov.get('output','')}")
@@ -670,7 +729,7 @@ def check_finding(root,finding,local_runner=False):
                     if _is_unconditional_raise(node):
                         return dict(passed=False,status="failed",
                                     output=f"{relpath}:{node.lineno}: function '{symbol}' still raises on its common path")
-                    cov=_coverage_check(root,symbol)
+                    cov=_coverage_check(root,symbol,relpath)
                     if not cov.get("passed"):
                         return dict(passed=False,status="failed",
                                     output=f"{relpath}: function '{symbol}' no longer raises unconditionally but real test missing or failing: {cov.get('output','')}"[:400])
@@ -678,7 +737,7 @@ def check_finding(root,finding,local_runner=False):
             return dict(passed=False,status="failed",output=f"{relpath}: function '{symbol}' not found")
         if signal=="uncovered_public_function":
             symbol=finding.get("symbol","")
-            cov=_coverage_check(root,symbol)
+            cov=_coverage_check(root,symbol,relpath)
             if cov.get("passed"):
                 return dict(passed=True,status="passed",output=f"{relpath}: {cov.get('output','')}")
             return dict(passed=False,status="failed",output=f"{relpath}: {cov.get('output','')}"[:400])

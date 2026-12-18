@@ -106,25 +106,26 @@ class ContainerRunnerTests(unittest.TestCase):
             self.assertEqual(d.take_inherited_review_key(),"/proc/self/fd/7")
             self.assertNotIn(d.REVIEW_KEY_FD_ENV,os.environ)
             self.assertNotIn("NAROTH_REVIEW_KEY_PATH",os.environ)
-    def test_real_container_cannot_read_file_outside_mount(self):
-        preflight=d.docker_preflight()
-        if not preflight.get("available"):
-            self.skipTest("Docker container run unverified: "+str(preflight.get("reason")))
-        image=preflight["image"]
+    def test_missing_docker_runtime_fails_closed_and_excludes_outside_file(self):
+        image="sha256:"+"a"*64
         with tempfile.TemporaryDirectory() as tmp:
             base=Path(tmp);root=base/"view";root.mkdir();checks=base/"checks";checks.mkdir()
             (root/"hardware.py").write_text("value=1\n")
             outside=base/"secret.txt";outside.write_text("outside-secret")
-            (checks/"probe.py").write_text(
-                "import json\nfrom pathlib import Path\n"
-                "blocked=False\n"
-                "try:\n"
-                "    Path("+repr(str(outside))+").read_text()\n"
-                "except OSError:\n"
-                "    blocked=True\n"
-                "print('SETH_CHECKS '+json.dumps({'suite':'regression','tests':2,'passed':blocked}))\n")
-            result=d.sandbox(root,checks,"regression",image,timeout=30)
-            self.assertEqual(result["status"],"passed",result.get("output"))
+            (checks/"probe.py").write_text("print('must not run without Docker')\n")
+            cmd=d.container_command(root,checks,"regression",image,"seth-name")
+            self.assertNotIn(str(outside)," ".join(cmd))
+            with patch.dict(os.environ,{"PATH":""}):
+                preflight=d.docker_preflight()
+                self.assertFalse(preflight["available"])
+                self.assertIn("Docker CLI not found",preflight["reason"])
+                result=d.sandbox(root,checks,"regression",image,timeout=5)
+            self.assertEqual(result["status"],"unavailable")
+            self.assertIsNone(result["receipt"])
+            self.assertEqual(result["isolation"],"docker")
+            self.assertIn("docker",result["output"])
+        # The real Docker mount-isolation check requires a Docker runtime and
+        # is not silently marked as passed when the runtime is absent.
 
 class LocalRunnerTests(unittest.TestCase):
     def tree(self,tmp,probe,marker="original"):

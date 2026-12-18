@@ -207,7 +207,9 @@ def _trusted_read(path):
     except Exception:return False
     if real=="/proc" or real.startswith("/proc/"):return False
     if real==ROOT or real.startswith(ROOT+os.sep):return True
-    if isinstance(USER_SITE,str) and USER_SITE and real==os.path.realpath(USER_SITE):return True
+    if isinstance(USER_SITE,str) and USER_SITE:
+        _user_root=os.path.realpath(USER_SITE)
+        if real==_user_root or real.startswith(_user_root+os.sep):return True
     for _root in _READ_ROOTS:
         if real==_root or real.startswith(_root+os.sep):return True
     return False

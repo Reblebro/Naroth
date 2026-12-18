@@ -440,6 +440,37 @@ def cycle(base,state,image,engine,model,seconds,rounds,backoff,deadline,key_path
                     for f in dfindings]
                 if discovery_target:
                     matches=[f for f in dfindings if f.get("target")==discovery_target]
+                    if not matches and discovery_target.startswith("discovery:uncovered_public_function:"):
+                        # Discovery collates references by bare symbol name. When another
+                        # module has a same-named tested function, an explicitly requested
+                        # target can disappear from dfindings even though this module has
+                        # no module-scoped test reference yet.
+                        parts=discovery_target.split(":",3)
+                        if len(parts)==4:
+                            rel,symbol=parts[2],parts[3]
+                            try:
+                                source_file=finder.source_root(base)/rel
+                                text=finder._read(source_file)
+                                tree=ast.parse(text) if text is not None else None
+                            except (OSError,SyntaxError,ValueError):
+                                text=None;tree=None
+                            node=None
+                            if tree is not None:
+                                for item in tree.body:
+                                    if isinstance(item,(ast.FunctionDef,ast.AsyncFunctionDef)) and item.name==symbol:
+                                        node=item;break
+                            if node is not None and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*",symbol):
+                                covered=finder._module_test_reference(base,rel,symbol)
+                                if not covered:
+                                    msg=f"public function '{symbol}' has no module-scoped reference in any test file"
+                                    f=finder._finding("uncovered_public_function",rel,node.lineno,msg,symbol,
+                                                      extra=dict(symbol=symbol),root=base)
+                                    f["capability_before"]=dict(passed=False,status="failed",
+                                                                output=f"{rel}: module-scoped test reference for '{symbol}' missing")
+                                    matches=[f];report["deficiency_discoveries"].append(
+                                        {k:f.get(k) for k in ("id","signal","path","line","message","evidence",
+                                                              "impact","risk","fingerprint","target","source_sha256",
+                                                              "capability_before")})
                     if not matches:
                         requested_error="requested discovery target no longer found (already fixed or changed): "+discovery_target
                     else:

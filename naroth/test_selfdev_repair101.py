@@ -397,6 +397,21 @@ class RepairPlannerTests(unittest.TestCase):
         (repo/"selfdev_cli_fixture103.py").write_text(helper.replace("'value':7","'value':8"))
         self.assertFalse(finder.check_finding(repo,finding)["passed"])
 
+    def test_real_cli_fixture_plan_uses_guard_safe_packet_builder(self):
+        root=Path(__file__).resolve().parent
+        finding=dict(signal="test_failure",path="test_selfdev_import97.py",
+                     test_id="test_selfdev_import97.ImportTests.test_actual_packet",
+                     test="test_actual_packet")
+        result=repair.plan_finding(root,finding)
+        self.assertEqual(result["status"],"planned",result)
+        plan=result["plans"][0]
+        self.assertEqual(plan["test_globals"]["fixture"],"guard-safe-local-packet")
+        code=plan["changes"]["test_selfdev_import97.py"]
+        self.assertIn("def _naroth_local_packet_fixture():",code)
+        self.assertIn("_naroth_cli_fixture_values = _naroth_local_packet_fixture()",code)
+        self.assertNotIn("selfdev_cli_fixture103.build_fixture",code)
+        self.assertNotIn("SkipTest",code)
+
     def test_real_local_cli_fixture_runs_test_selfdev_import97_without_skip(self):
         import shutil,subprocess,sys
         import selfdev_cli_fixture103 as cli_fixture
@@ -650,6 +665,37 @@ class RepairUnlockTests(unittest.TestCase):
                 self.assertEqual(result["plans"][0]["test"]["expected"],expected,(path,symbol))
         refs=repair._sql_table_refs('x = "Compare checkpoints from the same topic"\ny = "WITH c AS (SELECT 1) SELECT * FROM c JOIN blobs b"')
         self.assertEqual(refs,{"blobs"})
+
+    def test_new_real_fixtures_plan_remaining_entries_and_keep_deterministic_refusals(self):
+        root=Path(__file__).resolve().parent
+        cases=[("efficiency_benchmark.py","measure"),
+               ("speed_benchmark11.py","median"),
+               ("cognition_eval97.py","validate"),
+               ("workflow.py","diagnose"),
+               ("grounded.py","populate_reference"),
+               ("self_dossier.py","archived_body"),
+               ("synthesis.py","check_inputs"),
+               ("cognition_train97.py","replay_loss"),
+               ("context86.py","operation"),
+               ("language87.py","conditional")]
+        for path,symbol in cases:
+            finding=dict(signal="uncovered_public_function",path=path,symbol=symbol)
+            result=repair.plan_finding(str(root),finding)
+            self.assertEqual(result["status"],"planned",(path,symbol,result.get("reason")))
+            test=result["plans"][0].get("test") or {}
+            self.assertIn("expected",test,(path,symbol))
+        refused=[("activity_monitor.py","window","tkinter"),
+                 ("speed_benchmark11.py","storage","wall-clock"),
+                 ("speed_benchmark11.py","inference","wall-clock"),
+                 ("repair_demo21.py","paired_timing","wall-clock"),
+                 ("multiplicity99.py","memory_mib","process-specific"),
+                 ("wiki.py","serve","socket"),
+                 ("workflow.py","lock","context manager")]
+        for path,symbol,needle in refused:
+            finding=dict(signal="uncovered_public_function",path=path,symbol=symbol)
+            result=repair.plan_finding(str(root),finding)
+            self.assertEqual(result["status"],"refused",(path,symbol,result))
+            self.assertIn(needle,(result.get("reason") or "").lower(),(path,symbol))
 
     def test_planner_normalizes_tensor_like_result_without_torch(self):
         source=("class TensorLike:\n"
