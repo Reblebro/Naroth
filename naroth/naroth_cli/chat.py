@@ -33,6 +33,8 @@ SCAN_SKIP_DIRS = frozenset({
 })
 MAX_SCAN_DIRS = 300
 MAX_SCAN_REPOS = 50
+MAX_DEF_FILES = 160
+MAX_DEF_BYTES = 256 * 1024
 _WORD = re.compile(r"[a-z0-9]+")
 _CHUNK = re.compile(r"[a-z0-9][a-z0-9_-]*")
 _TASK_STOPWORDS = frozenset({
@@ -655,6 +657,43 @@ class ChatSession:
             plain=self.plain,
         )
 
+    def _repo_defines_named_target(self, text: str) -> bool:
+        """Return True when a prose-like repair prompt names a repo function."""
+        name = voice.candidate_target_name(text)
+        if name is None or self.repo is None:
+            return False
+        return self._repo_defines_function(name)
+
+    def _repo_defines_function(self, name: str) -> bool:
+        """Return True when a tracked-source .py file defines top-level name."""
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+            return False
+        pattern = re.compile(r"^def\s+" + re.escape(name) + r"\s*\(", re.M)
+        root = Path(self.repo)
+        files = 0
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = sorted(
+                item for item in dirnames if item not in SCAN_SKIP_DIRS
+            )
+            for filename in sorted(filenames):
+                if not filename.endswith(".py"):
+                    continue
+                path = Path(dirpath) / filename
+                if path.is_symlink():
+                    continue
+                files += 1
+                if files > MAX_DEF_FILES:
+                    return False
+                try:
+                    if path.stat().st_size > MAX_DEF_BYTES:
+                        continue
+                    data = path.read_bytes()
+                except OSError:
+                    continue
+                if pattern.search(data.decode("utf-8", "replace")):
+                    return True
+        return False
+
     def run(self) -> int:
         try:
             self._startup()
@@ -678,7 +717,8 @@ class ChatSession:
                 if text.startswith("/"):
                     if self._command(text):
                         return 0
-                elif voice.is_task_request(text):
+                elif (voice.is_task_request(text)
+                      or self._repo_defines_named_target(text)):
                     self._handle_task(text)
                 else:
                     reply = voice.reply(text, self.level)

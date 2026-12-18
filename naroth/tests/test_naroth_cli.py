@@ -2764,6 +2764,309 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("planner_failed", out)
         self.assertFalse((repo / ".git" / "naroth-runs").exists())
 
+    def _assert_chat_runs_prompts(self, prompts, name):
+        repo = self.make_repo(name=name)
+        inputs = iter(tuple(prompts) + ("/exit",))
+        seen = []
+
+        def fake_input(_prompt):
+            return next(inputs)
+
+        def fake_run_task(repo_arg, **kwargs):
+            seen.append(kwargs["task"])
+            return self._sample_report()
+
+        stream = io.StringIO()
+        session = chat.ChatSession(repo=repo, level="Smart", plain=True,
+                                   stream=stream, input_fn=fake_input,
+                                   run_task_fn=fake_run_task)
+        self.assertEqual(session.run(), 0)
+        self.assertEqual(seen, list(prompts))
+        self.assertNotIn("NAROTH // Smart", stream.getvalue())
+
+    def _assert_chat_voices_prompts(self, prompts, name, repo=None):
+        if repo is None:
+            repo = self.make_repo(name=name)
+        inputs = iter(tuple(prompts) + ("/exit",))
+
+        def fake_input(_prompt):
+            return next(inputs)
+
+        def fail_run(*_args, **_kwargs):
+            raise AssertionError("non-task input must not run a coding task")
+
+        stream = io.StringIO()
+        session = chat.ChatSession(repo=repo, level="Smart", plain=True,
+                                   stream=stream, input_fn=fake_input,
+                                   run_task_fn=fail_run)
+        self.assertEqual(session.run(), 0)
+        out = stream.getvalue()
+        flat = self._flat_panel_text(out)
+        for prompt in prompts:
+            self.assertIn(voice.reply(prompt, "Smart"), flat)
+        self.assertNotIn("running task", out)
+        self.assertNotIn("planner_failed", out)
+        self.assertFalse((repo / ".git" / "naroth-runs").exists())
+
+    def test_voice_and_chat_article_return_and_plain_return_nouns_run(self):
+        prompts = (
+            "Make the wobble return the result.",
+            "Make the wobble() return the result.",
+            "Make wobble return the user.",
+            "Make wobble return the item.",
+            "Make wobble return the balance.",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertTrue(voice.is_task_request(prompt))
+        self._assert_chat_runs_prompts(prompts, "article-return-plain-noun-repo")
+
+    def test_voice_and_chat_without_result_words_keep_coding_tasks(self):
+        prompts = (
+            "Make add work without crashing.",
+            "Make add work without failing.",
+            "Make add work without breaking.",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertTrue(voice.is_task_request(prompt))
+        self._assert_chat_runs_prompts(prompts, "without-result-words-repo")
+
+    def test_voice_and_chat_function_building_with_modifiers_route_to_runner(self):
+        prompts = (
+            "Write a new function that adds two numbers.",
+            "Create a Python function that adds two numbers.",
+            "Make a small function that adds two numbers.",
+            "Write a helper function that adds two numbers.",
+            "Build a function that adds two numbers.",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertTrue(voice.is_task_request(prompt))
+        self._assert_chat_runs_prompts(prompts, "function-building-modifiers-repo")
+
+    def test_voice_and_chat_using_code_terms_route_and_prose_tail_not_task(self):
+        tasks = (
+            "Write a script using Python.",
+            "Make a program using Python.",
+            "Write a program using Python to add two numbers.",
+            "Write a script using a database.",
+        )
+        prose = (
+            "Write a script for the school play using a template to render the scene.",
+        )
+        for prompt in tasks:
+            with self.subTest(prompt=prompt):
+                self.assertTrue(voice.is_task_request(prompt))
+        for prompt in prose:
+            with self.subTest(prompt=prompt):
+                self.assertFalse(voice.is_task_request(prompt))
+        self._assert_chat_runs_prompts(tasks, "using-code-terms-repo")
+        self._assert_chat_voices_prompts(prose, "using-prose-tail-repo")
+
+    def test_voice_and_chat_no_comma_negation_prose_not_tasks(self):
+        prompts = (
+            "Fix my bike not the code.",
+            "Update my resume not the database.",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertFalse(voice.is_task_request(prompt))
+                self.assertTrue(voice.reply(prompt, "Smart"))
+        self._assert_chat_voices_prompts(prompts, "no-comma-negation-repo")
+
+    def test_voice_and_chat_prose_word_function_name_uses_repo_definition(self):
+        prompts = (
+            "Make window return the result.",
+            "Fix the window().",
+            "Fix the window.",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertFalse(voice.is_task_request(prompt))
+        self._assert_chat_voices_prompts(prompts, "prose-word-no-function-repo")
+        repo = self.make_repo(
+            name="prose-word-function-repo",
+            calc="def window(a, b):\n    return a - b\n",
+            test=(
+                "import unittest\n"
+                "from calc import window\n\n"
+                "class WindowTests(unittest.TestCase):\n"
+                "    def test_window(self):\n"
+                "        self.assertEqual(window(2, 3), 5)\n"
+            ),
+        )
+        inputs = iter(prompts + ("/exit",))
+        seen = []
+
+        def fake_input(_prompt):
+            return next(inputs)
+
+        def fake_run_task(repo_arg, **kwargs):
+            seen.append(kwargs["task"])
+            return self._sample_report()
+
+        stream = io.StringIO()
+        session = chat.ChatSession(repo=repo, level="Smart", plain=True,
+                                   stream=stream, input_fn=fake_input,
+                                   run_task_fn=fake_run_task)
+        self.assertEqual(session.run(), 0)
+        self.assertEqual(seen, list(prompts))
+        self.assertNotIn("NAROTH // Smart", stream.getvalue())
+
+    def test_voice_and_chat_descriptive_function_subject_routes_task(self):
+        prompts = (
+            "The add function should return a + b.",
+            "The add function returns a - b instead of a + b.",
+            "add should add two numbers.",
+            "add is wrong, fix it.",
+        )
+        for prompt in prompts[:2]:
+            with self.subTest(prompt=prompt):
+                self.assertTrue(voice.is_task_request(prompt))
+        self._assert_chat_runs_prompts(prompts, "descriptive-function-subject-repo")
+
+    def test_voice_and_chat_script_language_phrases_route_and_prose_leaves_voice(self):
+        tasks = (
+            "Write a script in Python.",
+            "Write a Python script.",
+            "Create a Python script.",
+            "Write a script with Python.",
+            "Make a program in Python.",
+            "Write a script in Python to add two numbers.",
+            "Write a Python script that adds two numbers.",
+            "Write a program in JavaScript.",
+            "Write a script with a database.",
+            "Write a script that uses Python.",
+            "Write a script using C++.",
+            "Write a script with C#.",
+            "Write a program in C++.",
+        )
+        prose = (
+            "Write a script for the school play in Python.",
+            "Write a script that uses a template to render the scene.",
+        )
+        for prompt in tasks:
+            with self.subTest(prompt=prompt):
+                self.assertTrue(voice.is_task_request(prompt))
+        for prompt in prose:
+            with self.subTest(prompt=prompt):
+                self.assertFalse(voice.is_task_request(prompt))
+        self._assert_chat_runs_prompts(tasks, "script-language-phrases-repo")
+        self._assert_chat_voices_prompts(prose, "script-language-prose-repo")
+
+    def test_voice_and_chat_more_imperative_verbs_and_code_terms_route_task(self):
+        prompts = (
+            "Rewrite add to return a + b.",
+            "Debug add.",
+            "Test add.",
+            "Check add.",
+            "Print add.",
+            "Show add.",
+            "Import math.",
+            "Add docstrings to add.",
+            "Extract a helper for total.",
+            "Guard against division by zero.",
+            "Fix the NameError in root.",
+        )
+        for prompt in (
+            "Rewrite add to return a + b.",
+            "Debug add.",
+            "Import math.",
+            "Add docstrings to add.",
+            "Extract a helper for total.",
+            "Guard against division by zero.",
+            "Fix the NameError in root.",
+        ):
+            with self.subTest(prompt=prompt):
+                self.assertTrue(voice.is_task_request(prompt))
+        self._assert_chat_runs_prompts(prompts, "more-imperative-verbs-repo")
+
+    def test_voice_and_chat_prose_false_positives_stay_voice(self):
+        prompts = (
+            "Change the oil.",
+            "The user should return the item.",
+            "Can you explain add()?",
+            "Write a script for the school play in Python.",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertFalse(voice.is_task_request(prompt))
+                self.assertTrue(voice.reply(prompt, "Smart"))
+        self._assert_chat_voices_prompts(prompts, "prose-false-positive-repo")
+
+    def test_voice_and_chat_subject_outcome_and_work_prefixes_route_task(self):
+        prompts = (
+            "Make add work.",
+            "Make add work when b is zero.",
+            "Make add handle None.",
+            "Make add sum two numbers.",
+            "Make add calculate the sum.",
+            "Make add work with 2 and 3.",
+            "Make add pass.",
+            "Make add produce the right answer.",
+            "Make add faster.",
+            "I need you to fix add.",
+            "Go fix add.",
+            "Fix add's return.",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertTrue(voice.is_task_request(prompt))
+                self.assertEqual(voice.candidate_target_name(prompt), "add")
+        self._assert_chat_runs_prompts(prompts, "subject-outcome-repo")
+        self._assert_chat_voices_prompts((
+            "Make dinner work.",
+            "Make the car work.",
+            "Make it work.",
+            "Make the update work.",
+            "Make window work.",
+        ), "subject-outcome-prose-repo")
+
+    def test_voice_and_chat_bug_reports_defects_operator_and_test_pass_route_task(self):
+        prompts = (
+            "can u fix add",
+            "could u fix add?",
+            "i want add to work",
+            "i need add fixed",
+            "there's a bug in add",
+            "there is a bug in add",
+            "add is buggy",
+            "add is wrong",
+            "add gives the wrong answer",
+            "add is not adding",
+            "add doesn't add",
+            "add does not add",
+            "get add to return a + b",
+            "make add use + instead of -",
+            "add should use + not -",
+            "use + in add",
+            "switch add to use +",
+            "replace - with + in add",
+            "swap - for + in add",
+            "make the add test pass",
+            "get the add test passing",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertTrue(voice.is_task_request(prompt))
+                if prompt != "get the add test passing":
+                    self.assertEqual(voice.candidate_target_name(prompt), "add")
+        self._assert_chat_runs_prompts(prompts, "bug-defect-operator-repo")
+        self._assert_chat_voices_prompts((
+            "What does add do?",
+            "How does add work?",
+            "Explain add",
+            "The door is broken.",
+            "Make dinner work.",
+            "I want dinner to work.",
+            "I need a break.",
+            "There's a bug in my soup.",
+            "add is nice.",
+            "The update is wrong.",
+            "Fix my dinner + dessert.",
+        ), "bug-defect-operator-prose-repo")
+
     def test_chat_auto_scan_ignores_symlinks_outside_home(self):
         outside = self.make_repo(name="outside-repo")
         os.symlink(outside, self.home / "linked-repo")

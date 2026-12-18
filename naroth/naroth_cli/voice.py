@@ -57,9 +57,10 @@ _QUESTION = re.compile(
 )
 _TASK_VERBS = (
     r"fix|repair|correct|change|update|modify|edit|alter|adjust|replace|rename|"
-    r"refactor|implement|add|remove|delete|create|write|make|set|ensure|prevent|"
+    r"rewrite|refactor|implement|add|remove|delete|create|write|make|build|set|ensure|prevent|"
     r"avoid|allow|enable|disable|handle|support|move|copy|clean|simplify|improve|"
-    r"patch|return|use|keep|stop|start|run|execute|apply"
+    r"patch|return|use|keep|stop|start|run|execute|apply|have|let|debug|test|"
+    r"check|print|show|import|extract|guard|switch|swap"
 )
 _FILE_TOKEN = (
     r"[A-Za-z0-9_./\\-]+\.(?:py|pyw|js|jsx|ts|tsx|json|ya?ml|toml|ini|cfg|conf|"
@@ -82,7 +83,9 @@ _CONTEXT_START = r"(?=(?:" + _TASK_VERBS + r"|can|could|would|will)\b)"
 _TASK_PREFIX = re.compile(
     r"^(?:"
     r"(?:hey|hi|hello|yo|naroth|please|pls|now|ok|okay|bruh|bro|dude)[,:\s]+"
-    r"|(?:can|could|would|will)\s+you(?:\s+please)?(?:\s+help\s+me(?:\s+to)?)?\s+"
+    r"|(?:i\s+(?:need|want|would\s+like)\s+you\s+to|i\s+need\s+to|i\s+want\s+to)\s+"
+    r"|(?:go(?:\s+and)?|just|quickly|kindly)\s+"
+    r"|(?:can|could|would|will)\s+(?:you|u)(?:\s+please)?(?:\s+help\s+me(?:\s+to)?)?\s+"
     r"|(?:please\s+)?help\s+me(?:\s+to)?\s+"
     r"|(?:in|for|on|inside|within)\s+"
     r"(?:(?:the\s+)?(?:file|repo|repository|module|script|program)\s+)?"
@@ -99,7 +102,7 @@ _CONTEXT_DESCRIPTION = re.compile(
     re.I,
 )
 _CLAUSE_PREFIX = re.compile(
-    r"^(?!(?:" + _TASK_VERBS + r")\b)[^,;:?!\-–—]{1,120}\s*[,;:–—-]\s*",
+    r"^(?!(?:" + _TASK_VERBS + r")\b)[^,;:?!–—]{1,120}\s*[,;:–—]\s*",
     re.I,
 )
 _FUNCTION_CALL = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)(\s*)\(([^()\n]{0,120})\)")
@@ -109,12 +112,17 @@ _QUOTED_ARG = re.compile(r"""(?:"[^"\n]*"|'[^'\n]*')""")
 _ARTICLE_CALL_PREFIX = re.compile(
     r"(?:\b(?:a|an|the|some|my|our|your|his|her|their|its)\s+)$", re.I
 )
+_CREATIVE_STOP = (
+    r"(?:for|to|that|which|of|in|on|with|using|and|or|from|by|about|at|into|"
+    r"so|the|a|an)\b"
+)
 _CREATIVE_PROSE = re.compile(
     r"^(?:(?:hey|hi|hello|yo|naroth|please|pls|now|ok|okay|bruh|bro|dude)[:,\s]+)*"
-    r"(?:write|make|create|draw|paint|compose|tell)\s+"
+    r"(?:write|make|create|build|draw|paint|compose|tell)\s+"
     r"(?:(?:me|us)\s+)?"
     r"(?:(?:a|an|the|some|my|our|your|his|her|their)\s+)?"
-    r"(?P<object>[A-Za-z][A-Za-z'-]*)",
+    r"(?:(?!" + _CREATIVE_STOP + r")[A-Za-z][A-Za-z'-]*\s+){0,4}"
+    r"(?!" + _CREATIVE_STOP + r")(?P<object>[A-Za-z][A-Za-z'-]*)",
     re.I,
 )
 _PLACEHOLDER_FUNCTION_NAMES = frozenset({
@@ -125,8 +133,25 @@ _PLACEHOLDER_FUNCTION_NAMES = frozenset({
 _AMBIGUOUS_CREATIVE_WORK_TERMS = frozenset({
     "script", "scripts", "program", "programs",
 })
-_USING_PHRASE = re.compile(
-    r"\busing\b[^.;?!]*?(?=\s+(?:to|for|and|so|that|which|where|when|in|on|from)\b|[.;?!]|$)",
+_USING_PHRASE = re.compile(r"\b(?:using|uses?)\b[^.;?!]*", re.I)
+_CODE_LANGUAGE = (
+    r"(?:python3?|javascript|typescript|node(?:\.js)?|js|ts|java|c\+\+|c#|go|"
+    r"rust|ruby|php|perl|bash|shell|sql|database|databases|sqlite|"
+    r"postgres(?:ql)?|mysql|redis|html|css|react|django|flask|fastapi|"
+    r"numpy|pandas|pytest|unittest|git|docker|api|json|yaml|xml|regex|"
+    r"kotlin|swift|scala|elixir|haskell|lua)"
+)
+_USING_CODE = re.compile(
+    r"\busing\s+(?:a\s+|an\s+|the\s+)?" + _CODE_LANGUAGE + r"(?![A-Za-z0-9_])",
+    re.I,
+)
+_HEAD_CODE_LANGUAGE = re.compile(
+    r"\b" + _CODE_LANGUAGE + r"(?![A-Za-z0-9_])", re.I
+)
+_AFTER_WORK_CODE = re.compile(
+    r"^\s*(?:(?:in|with|using)\s+(?:a\s+|an\s+|the\s+)?" + _CODE_LANGUAGE +
+    r"|that\s+uses?\s+(?:a\s+|an\s+|the\s+)?" + _CODE_LANGUAGE +
+    r")(?![A-Za-z0-9_])",
     re.I,
 )
 _PROSE_ARG_WORDS = frozenset({
@@ -162,6 +187,17 @@ _NON_CODE_PLAIN_WORDS = frozenset({
     "meal", "bread", "cake", "cookie", "letter", "card", "ticket",
     "bag", "box", "bottle", "cup", "plate", "spoon", "fork", "knife",
     "dog", "cat", "bird", "fish", "child", "children",
+    "user", "users", "item", "items", "balance", "customer", "client",
+    "guest", "patient", "driver", "worker", "manager", "boss", "player",
+    "reader", "viewer", "buyer", "seller", "sender", "owner", "member",
+    "person", "man", "woman", "boy", "girl", "kid", "baby", "animal",
+    "pet", "oil", "tire", "tyre", "brake", "brakes", "engine", "battery",
+    "bulb", "fuse", "pipe", "drain", "sink", "faucet", "toilet", "fridge",
+    "oven", "stove", "heater", "boiler", "gutter", "mailbox", "fence",
+    "gate", "lawn", "driveway", "garage", "paint", "wallpaper", "carpet",
+    "curtain", "shelf", "cabinet", "drawer", "channel", "subject", "topic",
+    "plan", "date", "time", "address", "route", "schedule", "order",
+    "booking", "reservation", "appointment",
 })
 _CODE_SYNTAX = re.compile(
     r"""(?x)
@@ -185,10 +221,10 @@ _CODE_TERMS = re.compile(
     refactor|debug|regex|parser|compiler|lint|docstring|script|scripts|program|
     programs|package|packages|framework|component|components|
     backend|frontend|algorithm|loop|array|dict|dictionary|syntax|snippet|
-    readme|docs|documentation|logic|handler|handlers|validation|schema|migration|
+    readme|docs|documentation|logic|handler|handlers|helper|helpers|validation|schema|migration|
     migrations|socket|protocol|thread|callback|hook|plugin|template|render|stdout|
     stderr|localhost|http|https|url|uri|uuid|ast|xml|csv|directory|directories|
-    folder|folders|filename|pathname
+    folder|folders|filename|pathname|docstrings?|type\s+hints?|nameerror|typeerror|valueerror|keyerror|indexerror|attributeerror|importerror|zerodivisionerror|syntaxerror|division\s+by\s+zero|divide\s+by\s+zero|dividing\s+by\s+zero|zero\s+(?:divisor|division|denominator)|divisor|denominator
     )\b"""
 )
 _RETURN_CONTEXT = re.compile(
@@ -201,12 +237,6 @@ _RETURN_CONTEXT = re.compile(
       | -?\d+(?:\.\d+)?\b
     )
     """
-)
-_RETURN_VALUE_HINT = re.compile(
-    r"(?ix)\b(?:result|value|sum|total|answer|output|product|difference|"
-    r"average|remainder|quotient|count|amount|score|length|index|number|"
-    r"string|boolean|list|array|dict|dictionary|object|sequence|true|false|"
-    r"none|null)\b"
 )
 _CODE_CONTEXT = re.compile(
     r"\b(?:tests?|testing|tested|fails?|failing|failed|broken|breaks?|"
@@ -226,10 +256,21 @@ _TEST_TASK = re.compile(
     """
 )
 _TOPIC_ABOUT = re.compile(r"\b(?:about|regarding)\b[^.;?!]*", re.I)
-_TOPIC_WITH = re.compile(r"\bwith\b[^.;?!]*", re.I)
+_TOPIC_WITH = re.compile(
+    r"\bwith\b(?!\s+(?:(?:a|an|the)\s+)?" + _CODE_LANGUAGE +
+    r"(?![A-Za-z0-9_]))"
+    r"(?!\s+[+*/%-](?:\s|$))[^.;?!]*",
+    re.I,
+)
 _NEGATED_TOPIC = re.compile(
     r",\s*(?:not|instead\s+of|rather\s+than)\b[^.;?!]*"
-    r"|\b(?:instead\s+of|rather\s+than)\b[^.;?!]*",
+    r"|\b(?:instead\s+of|rather\s+than)\b[^.;?!]*"
+    r"|\s+not\s+(?:the|a|an|my|our|your|their|his|her|its|some)\b[^.;?!]*",
+    re.I,
+)
+_WITHOUT_RESULT = re.compile(
+    r"\b(?:work(?:s|ing)?|run(?:s|ning)?|pass(?:es|ing)?)\s+without\s+"
+    r"(?:crash(?:ing|es)?|fail(?:ing|s|ed)?|break(?:ing|s)?|error(?:s)?)\b",
     re.I,
 )
 _PASS_TESTS_TASK = re.compile(
@@ -238,7 +279,97 @@ _PASS_TESTS_TASK = re.compile(
     r"(?!(?:the|a|an|some|my|our|your|his|her|their|its)\b)"
     r"[A-Za-z_][A-Za-z0-9_]*\s+"
     r"(?:pass(?:es|ing)?|work(?:s|ing)?)\s+"
-    r"(?:with\s+)?(?:the\s+|all\s+)?tests?\b",
+    r"(?:with\s+)?(?:(?:the|all)\s+){0,2}tests?\b",
+    re.I,
+)
+_SUBJECT_FUNCTION = re.compile(
+    r"^(?:(?:the|this|that)\s+)?(?:function\s+|method\s+)?"
+    r"(?P<name>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\s+"
+    r"(?:function\s+|method\s+)?"
+    r"(?:should|must|needs?\s+to|has\s+to|returns?|gives?|outputs?|"
+    r"is\s+(?:wrong|broken|incorrect|buggy|faulty|not\s+working|not\s+right|"
+    r"not\s+correct|not\s+adding|not\s+returning|failing|off)|"
+    r"isn'?t\s+(?:working|right|correct|adding|returning)|"
+    r"(?:does\s+not|doesn'?t)\s+(?:work|add|sum|return|handle|run)|"
+    r"(?:gives?|returns?|outputs?)\s+(?:the\s+)?(?:wrong|bad|incorrect))\b",
+    re.I,
+)
+_GENERIC_TARGET_NAMES = frozenset({
+    "function", "functions", "method", "methods", "thing", "things", "stuff",
+    "something", "anything", "everything", "nothing",
+})
+_SUBJECT_DEFECT = re.compile(
+    r"^(?:(?:hey|hi|hello|yo|naroth|please|plz|pls|now|ok|okay|bruh|bro|dude)"
+    r"[:,\s]+)*"
+    r"(?:(?:the|this|that|my|our|your)\s+)?(?:function\s+|method\s+)?"
+    r"(?P<name>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\s+"
+    r"(?:function\s+|method\s+)?"
+    r"(?:"
+    r"is\s+(?:wrong|broken|incorrect|buggy|faulty|not\s+working|not\s+right|"
+    r"not\s+correct|not\s+adding|not\s+summing|not\s+returning|failing|off)"
+    r"|isn'?t\s+(?:working|right|correct|adding|returning)"
+    r"|(?:does\s+not|doesn'?t)\s+(?:work|add|sum|return|handle|run)"
+    r"|(?:gives?|returns?|outputs?)\s+(?:the\s+)?(?:wrong|bad|incorrect)"
+    r"|(?:should|must|needs?\s+to)\s+use\b"
+    r"|fails?\b"
+    r")",
+    re.I,
+)
+_WANT_SUBJECT_TASK = re.compile(
+    r"^(?:please\s+|pls\s+|plz\s+)?"
+    r"i\s+(?:really\s+)?(?:want|need|would\s+like|'d\s+like)\s+"
+    r"(?:you\s+to\s+)?(?:(?:the|my|our|your|this|that)\s+)?"
+    r"(?:(?:function|method)\s+)?"
+    r"(?P<name>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\s+"
+    r"(?:to\s+)?"
+    r"(?:work|working|fixed|fix|corrected|correct|right|pass|passing|"
+    r"succeed|return|returns|add|adding|sum|calculate|compute|produce|output|"
+    r"give|handle|use)\b",
+    re.I,
+)
+_BUG_REPORT_TASK = re.compile(
+    r"^(?:(?:hey|hi|hello|yo|naroth|please|plz|pls|now|ok|okay|bruh|bro|dude)"
+    r"[:,\s]+)*"
+    r"(?:there'?s|there\s+is|there\s+are|i\s+(?:found|see|have|hit|got|noticed))\s+"
+    r"(?:a\s+|an\s+|the\s+|some\s+)?"
+    r"(?:(?:small|big|weird|new|real|little|nasty|strange)\s+)?"
+    r"(?:bug|bugs|problem|problems|issue|issues|error|errors|defect|crash)"
+    r"\s+(?:in|with|on|inside)\s+"
+    r"(?:(?:the|my|our|your|this|that)\s+)?"
+    r"(?P<name>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\b",
+    re.I,
+)
+_OPERATOR_SIGNAL = re.compile(
+    r"(?:\b(?:use|uses|using|with|to|for|from|of|instead\s+of)\s+[+*/%](?=\s|$)"
+    r"|\boperator\b|\b(?:plus|minus)\s+(?:sign|symbol|operator)\b)",
+    re.I,
+)
+_MAKE_TEST_PASS = re.compile(
+    r"^(?:(?:hey|hi|hello|yo|naroth|please|plz|pls|now|ok|okay|bruh|bro|dude)"
+    r"[:,\s]+)*"
+    r"(?:make|get|ensure|have|let|help|see|watch)\s+"
+    r"(?:(?:the|my|our|your|this|that|a|an)\s+)?"
+    r"(?:[A-Za-z_][A-Za-z0-9_.]*\s+){0,3}tests?\s+"
+    r"(?:pass(?:es|ing)?|work(?:s|ing)?|succeed(?:s)?|go\s+green)\b",
+    re.I,
+)
+_SUBJECT_OUTCOME_TASK = re.compile(
+    r"^(?:(?:hey|hi|hello|yo|naroth|please|pls|now|ok|okay|bruh|bro|dude)"
+    r"[:,\s]+)*"
+    r"(?:(?:can|could|would|will)\s+(?:you|u)\s+(?:please\s+)?)?"
+    r"(?:make|have|let|get|help|keep|ensure)\s+"
+    r"(?:(?:the|my|our|your|his|her|their|its|this|that)\s+)?"
+    r"(?!(?:the|a|an|my|our|your|his|her|their|its|this|that)\b)"
+    r"(?P<name>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\s+"
+    r"(?:"
+    r"(?:work|works|working|pass|passes|passing|succeed|succeeds)\b"
+    r"|(?:correct|right|valid|functional|proper|properly|correctly|faster|good)\b"
+    r"|as\s+expected\b"
+    r"|(?:handle|handles|sum|sums|add|adds|calculate|calculates|compute|computes"
+    r"|produce|produces|output|outputs|give|gives|return|use|uses)\b"
+    r"|to\s+(?:work|pass|succeed|return|add|sum|calculate|compute|produce|"
+    r"output|give|use|handle)\b"
+    r")",
     re.I,
 )
 _RETURN_SUBJECT = re.compile(
@@ -254,8 +385,14 @@ _BARE_REPAIR_TASK = re.compile(
     r"[:,\s]+)*"
     r"(?:" + _REPAIR_VERBS + r")\s+"
     r"(?:(?P<article>the|a|an|my|our|your|his|her|their|its|some)\s+)?"
-    r"(?P<target>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\b"
+    r"(?P<target>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)"
+    r"(?:'s)?\b"
     r"(?:\s*\(\s*\))?(?:\s+.*|[.!?]?)$",
+    re.I,
+)
+_OPERATOR_TARGET = re.compile(
+    r"\b(?:in|inside|on|for)\s+"
+    r"(?P<name>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\s*\(?\s*\)?\s*[.!?]?$",
     re.I,
 )
 _BARE_PROSE_TARGETS = frozenset({
@@ -492,16 +629,16 @@ def _has_return_signal(text: str) -> bool:
         return False
     subject = match.group("subject")
     if match.group("article"):
-        return (
-            _is_code_shaped(subject)
-            or _is_placeholder_name(subject)
-            or bool(_CODE_TERMS.search(subject))
-        )
+        if _is_code_shaped(subject) or _is_placeholder_name(subject):
+            return True
+        if subject.casefold() in _TASK_VERB_NAMES or _is_prose_word(subject):
+            return False
+        return True
     if _looks_like_code_name(subject):
         return True
     if _is_prose_word(subject):
         return False
-    return bool(_RETURN_VALUE_HINT.search(text))
+    return True
 
 
 def _has_coding_signal(text: str) -> bool:
@@ -511,18 +648,30 @@ def _has_coding_signal(text: str) -> bool:
     code_focus = _NEGATED_TOPIC.sub(" ", focus)
     if _has_return_signal(focus):
         return True
+    if _WITHOUT_RESULT.search(code_focus):
+        return True
     if _TEST_TASK.search(text) or _PASS_TESTS_TASK.search(text):
+        return True
+    if _MAKE_TEST_PASS.search(text):
+        return True
+    if _OPERATOR_SIGNAL.search(code_focus):
         return True
     if _has_code_call(code_focus) or _CODE_SYNTAX.search(code_focus):
         return True
     if _CODE_TERMS.search(code_focus):
         creative = _CREATIVE_PROSE.match(code_focus)
         if creative:
-            obj = creative.group("object")
-            if not _looks_like_code_name(obj):
+            head = creative.group("object").split()[-1]
+            if not _looks_like_code_name(head):
                 return False
-            if obj.casefold() in _AMBIGUOUS_CREATIVE_WORK_TERMS:
+            if head.casefold() in _AMBIGUOUS_CREATIVE_WORK_TERMS:
+                if _USING_CODE.search(code_focus):
+                    return True
+                if _HEAD_CODE_LANGUAGE.search(creative.group(0)):
+                    return True
                 rest = code_focus[creative.end():]
+                if _AFTER_WORK_CODE.match(rest):
+                    return True
                 rest = _USING_PHRASE.sub(" ", rest)
                 if not _CODE_TERMS.search(rest):
                     return False
@@ -543,7 +692,36 @@ def is_task_request(text: str) -> bool:
     if category is not None and category != "question":
         return False
     task_text = _strip_task_prefixes(value)
-    if not task_text or not _TASK_REQUEST.match(task_text):
+    if not task_text:
+        return False
+    descriptive = _SUBJECT_FUNCTION.match(task_text)
+    if descriptive is not None:
+        name = descriptive.group("name")
+        if _has_coding_signal(task_text):
+            return True
+        if not _is_prose_word(name) and name.casefold() not in _GENERIC_TARGET_NAMES:
+            return True
+    defect = _SUBJECT_DEFECT.match(task_text)
+    if defect is not None:
+        name = defect.group("name")
+        if not _is_prose_word(name) and name.casefold() not in _GENERIC_TARGET_NAMES:
+            return True
+    want = _WANT_SUBJECT_TASK.match(task_text)
+    if want is not None:
+        name = want.group("name")
+        if not _is_prose_word(name) and name.casefold() not in _GENERIC_TARGET_NAMES:
+            return True
+    bug = _BUG_REPORT_TASK.match(task_text)
+    if bug is not None:
+        name = bug.group("name")
+        if _looks_like_code_name(name) and not _is_prose_word(name):
+            return True
+    outcome = _SUBJECT_OUTCOME_TASK.match(task_text)
+    if outcome is not None:
+        name = outcome.group("name")
+        if not _is_prose_word(name) and name.casefold() not in _GENERIC_TARGET_NAMES:
+            return True
+    if not _TASK_REQUEST.match(task_text) and _MAKE_TEST_PASS.match(task_text) is None:
         return False
     if _has_coding_signal(task_text):
         return True
@@ -554,8 +732,49 @@ def is_task_request(text: str) -> bool:
         target = match.group("target")
         if _is_code_shaped(target) or _is_placeholder_name(target):
             return True
-        return target.casefold() not in _TASK_VERB_NAMES and not _is_prose_word(target)
+        if target.casefold() in _TASK_VERB_NAMES or _is_prose_word(target):
+            return False
+        return match.group("article").casefold() in {"the", "a", "an"}
     return match.group("target").casefold() not in _BARE_PROSE_TARGETS
+
+
+def candidate_target_name(text: str) -> str | None:
+    """Return the single identifier a short repair or return prompt targets."""
+    if not isinstance(text, str) or not text.strip():
+        return None
+    task_text = _strip_task_prefixes(text.strip())
+    if not task_text:
+        return None
+    descriptive = _SUBJECT_FUNCTION.match(task_text)
+    if descriptive is not None:
+        return descriptive.group("name").rsplit(".", 1)[-1]
+    defect = _SUBJECT_DEFECT.match(task_text)
+    if defect is not None:
+        return defect.group("name").rsplit(".", 1)[-1]
+    want = _WANT_SUBJECT_TASK.match(task_text)
+    if want is not None:
+        return want.group("name").rsplit(".", 1)[-1]
+    bug = _BUG_REPORT_TASK.match(task_text)
+    if bug is not None:
+        return bug.group("name").rsplit(".", 1)[-1]
+    outcome = _SUBJECT_OUTCOME_TASK.match(task_text)
+    if outcome is not None:
+        return outcome.group("name").rsplit(".", 1)[-1]
+    if not _TASK_REQUEST.match(task_text):
+        return None
+    match = _BARE_REPAIR_TASK.match(task_text)
+    if match is not None:
+        return match.group("target").rsplit(".", 1)[-1]
+    match = _RETURN_SUBJECT.match(task_text)
+    if match is not None:
+        return match.group("subject").rsplit(".", 1)[-1]
+    match = _FUNCTION_CALL.search(task_text)
+    if match is not None:
+        return match.group(1)
+    match = _OPERATOR_TARGET.search(task_text)
+    if match is not None:
+        return match.group("name").rsplit(".", 1)[-1]
+    return None
 
 
 def reply(text: str, level: str) -> str | None:
