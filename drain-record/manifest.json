@@ -162,11 +162,6 @@
       "target": "discovery:uncovered_public_function:self_develop96.py:isolation_fields"
     },
     {
-      "id": "disc-uncovered-public-function-self-develop96-c6a15c0cc320",
-      "reason": "repair planner refused: source path is outside repair scope",
-      "target": "discovery:uncovered_public_function:self_develop96.py:guarded_local_run"
-    },
-    {
       "id": "disc-uncovered-public-function-self-develop96-d4f61e8d715c",
       "reason": "repair planner refused: source path is outside repair scope",
       "target": "discovery:uncovered_public_function:self_develop96.py:require_transaction_clean"
@@ -182,9 +177,19 @@
       "target": "discovery:uncovered_public_function:self_evolve97.py:trusted_digests"
     },
     {
+      "id": "disc-uncovered-public-function-self-evolve97-63e6f938fd01",
+      "reason": "repair planner refused: source path is outside repair scope",
+      "target": "discovery:uncovered_public_function:self_evolve97.py:observe"
+    },
+    {
       "id": "disc-uncovered-public-function-self-evolve97-70c889337343",
       "reason": "repair planner refused: source path is outside repair scope",
       "target": "discovery:uncovered_public_function:self_evolve97.py:apply_finding"
+    },
+    {
+      "id": "disc-uncovered-public-function-self-evolve97-f5b0749e635b",
+      "reason": "repair planner refused: source path is outside repair scope",
+      "target": "discovery:uncovered_public_function:self_evolve97.py:publish_status"
     },
     {
       "id": "disc-uncovered-public-function-speed-benchmark11-cc777449d99e",
@@ -216,26 +221,136 @@
   "candidate_policy_content": "{\"format\":\"seth-signing-policy-v1\",\"require_signed\":true}",
   "candidate_policy_file": ".naroth-signing-policy.json",
   "candidate_repo_commit": "0e6c655df9dff8fd26f422521bb2812f69620d07",
+  "corrections": {
+    "added_entries": [
+      {
+        "evidence_chain_index": 272,
+        "evidence_record_id": "7dbf9402a5344e0aa1623e091d6d7ac2",
+        "id": "disc-uncovered-public-function-self-evolve97-f5b0749e635b",
+        "reason": "repair planner refused: source path is outside repair scope",
+        "reason_added": "Missing from old queue due old bare-name coverage matching a same-named test reference.",
+        "state": "blocked",
+        "target": "discovery:uncovered_public_function:self_evolve97.py:publish_status"
+      }
+    ],
+    "applied_at": 1797596591,
+    "cause": "Module-scoped uncovered-function coverage check in commit 17294cd7e788708a95d1b139fffae4ed5c862512 changed fresh discovery: self_evolve97.py:publish_status is now uncovered, self_develop96.py:guarded_local_run is covered by test_self_develop96, and protected self_evolve97.py:observe is blocked instead of done.",
+    "changed_entries": [
+      {
+        "id": "disc-uncovered-public-function-self-evolve97-63e6f938fd01",
+        "new_evidence_record_id": "c6d5f8c28d724a91899927d536440dec",
+        "new_reason": "repair planner refused: source path is outside repair scope",
+        "new_state": "blocked",
+        "old_evidence_record_id": "e598a0b22df744c581e3ec2711f549b5",
+        "old_reason": "capability check passed",
+        "old_state": "done",
+        "reason": "Protected self_evolve97.py target; old bare-name coverage falsely passed capability; reopened with current code and got a real signed planner refusal.",
+        "target": "discovery:uncovered_public_function:self_evolve97.py:observe"
+      }
+    ],
+    "corrected_files": {
+      "queue": "state/work-queue.json",
+      "run_log": "state/work-queue-runs.jsonl"
+    },
+    "correction_head": {
+      "bundle_sha256": "e4bffd0b61acea6e24e6b5eee0eb904742eea064544c8c12cd42ad1721140bbd",
+      "chain_index": 273,
+      "format": "seth-development-evidence-head-v1",
+      "record_id": "c6d5f8c28d724a91899927d536440dec",
+      "session_id": "c6d5f8c28d724a91899927d536440dec",
+      "updated_at": 1797596591
+    },
+    "correction_head_file": "correction-head.json",
+    "correction_records": [
+      {
+        "bundle_file": "evidence/7dbf9402a5344e0aa1623e091d6d7ac2.json",
+        "bundle_sha256": "511eab4537390842a8082084df4ac1838d15d816fdcc1f355fd1491e7007e62a",
+        "chain_index": 272,
+        "entry_id": "disc-uncovered-public-function-self-evolve97-f5b0749e635b",
+        "previous_bundle_sha256": "f382c50b3a8dfd438efc08c6f68669cc0d07fb9e81486a8c81b1920c52cb08a1",
+        "previous_record_id": "e773b175fc6940cd9438e8fb380ab191",
+        "reason": "repair planner refused: source path is outside repair scope",
+        "record_id": "7dbf9402a5344e0aa1623e091d6d7ac2",
+        "status": "planner_refused",
+        "target": "discovery:uncovered_public_function:self_evolve97.py:publish_status"
+      },
+      {
+        "bundle_file": "evidence/c6d5f8c28d724a91899927d536440dec.json",
+        "bundle_sha256": "e4bffd0b61acea6e24e6b5eee0eb904742eea064544c8c12cd42ad1721140bbd",
+        "chain_index": 273,
+        "entry_id": "disc-uncovered-public-function-self-evolve97-63e6f938fd01",
+        "previous_bundle_sha256": "511eab4537390842a8082084df4ac1838d15d816fdcc1f355fd1491e7007e62a",
+        "previous_record_id": "7dbf9402a5344e0aa1623e091d6d7ac2",
+        "reason": "repair planner refused: source path is outside repair scope",
+        "record_id": "c6d5f8c28d724a91899927d536440dec",
+        "status": "planner_refused",
+        "target": "discovery:uncovered_public_function:self_evolve97.py:observe"
+      }
+    ],
+    "discovery_source": "Fresh discovery of the current branch HEAD checkout using selfdev_queue100.py discover --local-runner --limit 200 --tests --test-module test_selfdev_import97",
+    "format": "seth-drain-correction-v1",
+    "full_chain_length": 274,
+    "full_chain_signatures_checked": 274,
+    "full_chain_verification": "valid",
+    "historical_counts": {
+      "entries_total": 200,
+      "newly_closed_vs_pre_reopen": 11,
+      "queue_states": {
+        "blocked": 42,
+        "done": 158
+      },
+      "run_log_outcomes": {
+        "blocked": 111,
+        "done": 159
+      },
+      "run_log_rows": 270
+    },
+    "historical_digests": {
+      "evidence_bundle_file_sha256": "3b46840976a73051743196038ff2fb7d2a2b7881639593a2ab6858c5f2cd3c18",
+      "evidence_head_file_sha256": "1ab11843df21f7399e0aa98d2d170becb7a887716fcb9e72a9f797e011b69599",
+      "queue_sha256": "3080d51b60c5ec20b113ea7ab9d19288f18907081eb392dae4e502795d553d2b",
+      "review_public_key_sha256": "d38b428dbf78c3df410462a3bbd2636e0f59d4a9c5588f56aa4cd3dc2b7d64f5",
+      "run_log_sha256": "e446b2535e0b221cb8913da8de0e99b21f9de19fc2b581e94fbbf3707c0227eb"
+    },
+    "historical_evidence_chain_length": 272,
+    "historical_evidence_head_chain_index": 271,
+    "historical_evidence_head_record_id": "e773b175fc6940cd9438e8fb380ab191",
+    "old_history_preserved": "All 272 historical signed evidence record files and the historical head/head bundle/public key bytes are unchanged. Two new real signed planner-refusal records (chain_index 272 and 273) extend the same chain. All 270 historical run-log rows are preserved as the prefix of the committed run log; the corrected queue replaces the extra guarded_local_run entry with publish_status and corrects observe to blocked.",
+    "private_key_committed": false,
+    "removed_entries": [
+      {
+        "id": "disc-uncovered-public-function-self-develop96-c6a15c0cc320",
+        "old_evidence_chain_index": 225,
+        "old_evidence_record_id": "5dc9a40da2c34744a20ded1db893838a",
+        "old_reason": "repair planner refused: source path is outside repair scope",
+        "old_state": "blocked",
+        "reason": "Module-scoped coverage finds guarded_local_run covered (test_self_develop96 references it), so it is not in fresh discovery.",
+        "target": "discovery:uncovered_public_function:self_develop96.py:guarded_local_run"
+      }
+    ]
+  },
   "counts": {
     "entries_total": 200,
     "newly_closed_vs_pre_reopen": 11,
     "queue_states": {
-      "blocked": 42,
-      "done": 158
+      "blocked": 43,
+      "done": 157
     },
     "run_log_outcomes": {
-      "blocked": 111,
+      "blocked": 113,
       "done": 159
     },
-    "run_log_rows": 270
+    "run_log_rows": 272
   },
   "cwd": "naroth/",
   "digests": {
+    "correction_head_bundle_file_sha256": "7650eebda1fea3336dd4edddf1b55270a42647f068d85ef6b5a0612d2a478c48",
+    "correction_head_file_sha256": "e0b1adc6f03928041afceafc45140e1d110f18c762b5f3652b99095e568fb49c",
     "evidence_bundle_file_sha256": "3b46840976a73051743196038ff2fb7d2a2b7881639593a2ab6858c5f2cd3c18",
     "evidence_head_file_sha256": "1ab11843df21f7399e0aa98d2d170becb7a887716fcb9e72a9f797e011b69599",
-    "queue_sha256": "3080d51b60c5ec20b113ea7ab9d19288f18907081eb392dae4e502795d553d2b",
+    "queue_sha256": "7de4dd7c29674144fae2fb17275c3d7aa6868a4cb92546c1fc9e00b01df346b7",
     "review_public_key_sha256": "d38b428dbf78c3df410462a3bbd2636e0f59d4a9c5588f56aa4cd3dc2b7d64f5",
-    "run_log_sha256": "e446b2535e0b221cb8913da8de0e99b21f9de19fc2b581e94fbbf3707c0227eb"
+    "run_log_sha256": "e91a817fe503f02e7e17ebe269085bee152af3fca638faf16c8a7f3549588d86"
   },
   "drain_command": "../naroth-test-venv/bin/python -B selfdev_queue100.py service --state <STATE> --config <CONFIG> --review-key <REVIEW_KEY> --local-runner --discover --discover-limit 200 --discover-tests --discover-test-module test_selfdev_import97 --max-runs 40 --daily-limit 1000 --cooldown-seconds 0 --refusal-wait 0",
   "entries": {
@@ -1992,17 +2107,6 @@
       "state": "blocked",
       "target": "discovery:uncovered_public_function:self_develop96.py:isolation_fields"
     },
-    "disc-uncovered-public-function-self-develop96-c6a15c0cc320": {
-      "capability_passed": false,
-      "evidence_chain_index": 225,
-      "evidence_record_id": "5dc9a40da2c34744a20ded1db893838a",
-      "last_capability_passed": false,
-      "last_outcome": "blocked",
-      "last_outcome_reason": "repair planner refused: source path is outside repair scope",
-      "reason": "repair planner refused: source path is outside repair scope",
-      "state": "blocked",
-      "target": "discovery:uncovered_public_function:self_develop96.py:guarded_local_run"
-    },
     "disc-uncovered-public-function-self-develop96-d4f61e8d715c": {
       "capability_passed": false,
       "evidence_chain_index": 226,
@@ -2060,14 +2164,19 @@
       "target": "discovery:uncovered_public_function:self_evolve97.py:trusted_digests"
     },
     "disc-uncovered-public-function-self-evolve97-63e6f938fd01": {
-      "capability_passed": true,
-      "evidence_chain_index": 229,
-      "evidence_record_id": "e598a0b22df744c581e3ec2711f549b5",
-      "last_capability_passed": true,
-      "last_outcome": "done",
-      "last_outcome_reason": "capability check passed",
-      "reason": "capability check passed",
-      "state": "done",
+      "capability_passed": false,
+      "correction": "module-scoped coverage correction: protected self_evolve97.py target; old bare-name check marked done; reopened for real signed refusal evidence",
+      "evidence_chain_index": 273,
+      "evidence_record_id": "c6d5f8c28d724a91899927d536440dec",
+      "last_capability_passed": false,
+      "last_outcome": "blocked",
+      "last_outcome_reason": "repair planner refused: source path is outside repair scope",
+      "old_reason": "capability check passed",
+      "old_state": "done",
+      "reason": "repair planner refused: source path is outside repair scope",
+      "replaced_evidence_chain_index": 229,
+      "replaced_evidence_record_id": "e598a0b22df744c581e3ec2711f549b5",
+      "state": "blocked",
       "target": "discovery:uncovered_public_function:self_evolve97.py:observe"
     },
     "disc-uncovered-public-function-self-evolve97-70c889337343": {
@@ -2080,6 +2189,18 @@
       "reason": "repair planner refused: source path is outside repair scope",
       "state": "blocked",
       "target": "discovery:uncovered_public_function:self_evolve97.py:apply_finding"
+    },
+    "disc-uncovered-public-function-self-evolve97-f5b0749e635b": {
+      "capability_passed": false,
+      "correction": "module-scoped coverage correction: added to replace covered self_develop96.py:guarded_local_run; real signed refusal evidence",
+      "evidence_chain_index": 272,
+      "evidence_record_id": "7dbf9402a5344e0aa1623e091d6d7ac2",
+      "last_capability_passed": false,
+      "last_outcome": "blocked",
+      "last_outcome_reason": "repair planner refused: source path is outside repair scope",
+      "reason": "repair planner refused: source path is outside repair scope",
+      "state": "blocked",
+      "target": "discovery:uncovered_public_function:self_evolve97.py:publish_status"
     },
     "disc-uncovered-public-function-self-handoff-d06def743187": {
       "capability_passed": true,
@@ -2532,7 +2653,7 @@
     "discovery:uncovered_public_function:synthesis.py:check_inputs",
     "discovery:uncovered_public_function:workflow.py:diagnose"
   ],
-  "notes": "Private state, supervisor config and review key lived outside the repository and are not committed. The published head evidence bundle is the small signed record for chain_index 271; full-chain verification is available with --state <drain-state-dir>. No raw run log or private key is committed.",
+  "notes": "Raw corrected work queue and run log are committed under drain-record/state/. All 274 signed evidence records (272 historical unchanged plus 2 signed correction records) are committed under drain-record/evidence/ with historical head.json unchanged; correction-head.json is the full 274-record head. No private key is committed. The historical 272-record chain and every queue entry signed evidence can be verified from a fresh clone.",
   "recorded_at": "2026-12-18",
   "supervisor_config_public": {
     "cycles": 1,

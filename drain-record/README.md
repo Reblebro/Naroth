@@ -2,19 +2,33 @@
 
 This directory is the tracked, reproducible record for the 200-entry drain on
 `freebuff/acorn-wildcard-shadowing` after Worker 7's three findings were fixed.
-The committed record is from commit `db2f1cb9b9fdd8fd8c940031002fb6dc091b9868`.
+The historical 272-record drain record was produced at commit
+`db2f1cb9b9fdd8fd8c940031002fb6dc091b9868`. It was corrected on 2026-12-18 after
+Worker 7 found that fresh discovery no longer matched the old queue; see
+"Post-drain correction" below.
 
 - `manifest.json` records the exact drain service command, candidate repo commit,
-  per-entry states and outcomes, and SHA-256 digests of the queue, run log,
-  evidence head, evidence head bundle and public key. It contains no private key,
-  raw run log or `/tmp`/`/workspace` absolute path.
-- `evidence/head.json` and `evidence/<record_id>.json` are the small signed head
-  evidence record from the drain. `review-public-key.txt` is the Ed25519 public
-  key used only to verify signatures; the private key is not committed.
-- `verify_drain.py` verifies the committed evidence head signature and all
-  recorded digests. Add `--state <drain-state-dir>` to also confirm that a live
-  drain state directory matches the committed manifest (queue and run-log
-  hashes, per-entry statuses, outcomes and evidence head).
+  per-entry states and outcomes, SHA-256 digests of the corrected queue, run log,
+  historical evidence head and bundle, correction head and public key, and the
+  correction details. It contains no private key.
+- `evidence/head.json` is the unchanged historical head at chain index 271 and
+  `evidence/<record_id>.json` contains all 274 signed evidence records committed
+  from the drain state: the 272 historical records unchanged, plus 2 new signed
+  planner-refusal correction records at chain indices 272 and 273.
+  `correction-head.json` is the head of the full 274-record chain.
+  `review-public-key.txt` is the Ed25519 public key used only to verify
+  signatures; no private key is committed.
+- `state/work-queue.json` and `state/work-queue-runs.jsonl` are the corrected raw
+  queue and run log. The run log keeps all 270 historical rows as its prefix and
+  appends the two real correction rows. The queue matches fresh discovery of the
+  current branch HEAD exactly (including `self_evolve97.py:publish_status` and
+  excluding `self_develop96.py:guarded_local_run`).
+- `verify_drain.py` verifies the full historical 272-record chain and the full
+  274-record corrected chain from the committed evidence files, every manifest
+  entry's signed evidence record and chain index, every committed queue entry,
+  and the run-log row and outcome counts and digests. It needs no old temporary
+  state or private key. Add `--state <drain-state-dir>` to also confirm that a
+  live corrected drain state directory matches the committed manifest.
 - `rebuild_drain.sh <new-output-dir> [python]` rebuilds the drain from a clean
   checkout: it clones base `e41b9a96`, recreates the strict signing-policy commit
   `0e6c655`, creates a fresh temporary Ed25519 key, discovers the 200 entries on
@@ -43,6 +57,54 @@ Verify the committed record locally from the repository root:
 python3 -B drain-record/verify_drain.py
 python3 -B drain-record/verify_drain.py --state <path-to-drain-state>
 ```
+
+## Post-drain correction (2026-12-18)
+
+Worker 7 found that the old committed queue did not match real fresh discovery on
+the current branch: it was missing
+`discovery:uncovered_public_function:self_evolve97.py:publish_status` and had an
+extra `discovery:uncovered_public_function:self_develop96.py:guarded_local_run`.
+It also had protected `self_evolve97.py:observe` marked `done` from the old
+bare-name coverage check, before commit
+`17294cd7e788708a95d1b139fffae4ed5c862512` made uncovered-function coverage
+module-scoped. The current finder finds `publish_status` uncovered, considers
+`guarded_local_run` covered by `test_self_develop96`, and refuses protected
+`observe` and `publish_status` with
+`repair planner refused: source path is outside repair scope`.
+
+No old signed history was forged or rewritten:
+
+- The historical `evidence/head.json` and head bundle remain byte-for-byte the
+  same; all 272 historical evidence record files are byte-for-byte unchanged.
+- Two new real signed planner-refusal records were created by running the real
+  queue/supervisor cycle on a copy of the historical drain state with the
+  historical review key (the key is not committed):
+  `7dbf9402a5344e0aa1623e091d6d7ac2` at chain index 272 for `publish_status`
+  and `c6d5f8c28d724a91899927d536440dec` at chain index 273 for `observe`.
+  They extend the same chain to 274 records, all valid, and both entries are
+  `blocked` with the real planner refusal reason and signed evidence.
+- `guarded_local_run` was removed from the corrected queue because current
+  module-scoped discovery finds it covered;
+  `publish_status` is the new clearly labeled correction entry (with its old
+  replacement metadata in the manifest). Old run-log rows stay as history and
+  two new correction rows were appended.
+- The corrected queue has 200 entries: 157 `done`, 43 `blocked` (31 protected
+  entries blocked for outside-repair-scope and 12 other real refusals). All 200
+  entries have signed evidence records in the committed chain.
+- All 274 evidence files, the historical head, the correction head, the
+  corrected raw queue and run log, and the public key are committed so Worker 7
+  can verify the 272-record historical chain, the 274-record full chain and
+  every entry's signed evidence from a fresh clone alone. No private key is
+  committed.
+
+`naroth/test_drain_record.py` now includes tests that (1) run fresh discovery in
+an actual fresh clone and fail if the committed queue targets or ids differ,
+(2) run `verify_drain.py` from a fresh clone and check the 272 historical and
+274 full chain signature counts and all 200 entry evidence records, and
+(3) check that every protected target in the committed queue is blocked with the
+real refusal reason and agrees with the manifest. The earlier fresh rebuild
+proof below used base `e41b9a96` as its candidate repo, so its queue has the old
+pre-module-scoped targets; it is kept as the historical rebuild proof.
 
 ## Fresh end-to-end rebuild proof (2026-12-18)
 
@@ -135,5 +197,7 @@ reference in another module and marked this protected-file target done. The
 current check correctly requires a module-scoped test reference; `self_evolve97.py`
 is a protected source prefix and the repair planner refuses to edit it, so a
 fresh current rebuild blocks it. The rebuild does not fake or bypass this
-protected-path refusal. The committed manifest and signed head are left
-unchanged; this difference is recorded here and in `rebuild-stage-logs.json`.
+protected-path refusal. The historical signed head and records were left
+unchanged; the queue and state correction that followed is recorded in
+"Post-drain correction" above and in `manifest.json` and
+`rebuild-stage-logs.json`.
