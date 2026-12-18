@@ -454,7 +454,8 @@ What the native planner cannot do yet:
 - Run a local CLI on Linux with no `apt`, `pip`, PyTorch, API key, cloud service, external model service, or third-party package. It uses only Naroth code and the Python standard library.
 - Open an interactive Omnivareth chat from `naroth`, `Naroth`, or `naroth chat`, with `/level` switching, `/repo`, `/help`, `/exit`, and `/` menu, using the real CLI task flow and keeping optional flags off by default.
 - Give each level a distinct deterministic local voice for greetings and small talk, and change the voice when `/level` changes.
-- Show rounded panels for the banner, task result, diff, and test summary, a compact status bar with level, repo, and state, tidy colored diffs with added and removed markers, a short prompt hint, and a TTY progress spinner. Plain mode, `NO_COLOR`, non-TTY, and JSON output stay clean with no animation.
+- Show a rounded banner with the Naroth version, a prompt line with the target repo, level, and `OMNIVARETH` name, rounded panels for run steps, task result, diff, and test summary, a compact status bar with level, repo, and state, tidy colored diffs with jade additions and crimson removals, a short help panel, and a TTY progress spinner. Simple, Smart, Super, Ultra, and MAX keep distinct effects and step markers; MAX stays bold, animated, and all caps in voice. Plain mode, `NO_COLOR`, `TERM=dumb`, non-TTY, and JSON output stay clean with no raw escape codes or animation.
+- Show readable `scan`, `plan`, `edit`, `test`, and `result` step lines in reports and in chat after a task, derived from the real report data. Interactive chat keeps the startup banner once instead of repeating it above every task report.
 - Run `naroth self-test` to prove the loop on a temporary toy repository.
 - Make a real isolated working copy and branch inside a target Git repository by default.
 - Apply a validated explicit edit plan, or use the narrow native deterministic planner for supported free-text tasks with no network calls. The planner enforces its step budget and verifies example-backed, explicit-return, default-value, exception-type, boundary-repair, argument-handling, missing-branch, symbolic, fallback, import, rename, helper, and guard plans against gathered evidence and examples before applying them.
@@ -470,6 +471,10 @@ What the native planner cannot do yet:
 ## Interface notes for Worker 9
 
 The CLI interface stays stable for the self-development work on Worker 9's branch. No existing command, flag, report field, or planner strategy name was removed. The new planner strategy names are additive: `missing-import`, `rename-function`, `add-helper`, `add-guard`, `explicit-return`, `argument-handling`, `missing-branch`, `default-value`, `exception-type`, and `boundary-repair`. Existing `example-repair`, `symbolic65-list`, and `keyword-operator` remain. `--full-access` still requires an explicit flag, runs configured tests directly without `--allow-tests`, and never requests sudo unless `--root` is also given. The native planner still edits only tracked Python files in the working copy and still abstains with `planner_failed` and no edit when evidence is missing or conflicting. The tracked 21-prompt probe list is in `collaboration/laptop-coding-cli-probe-21.md`, and the fresh 36-prompt real-code probe list is in `collaboration/laptop-coding-cli-real-probe.md`.
+
+## Terminal UI polish verification
+
+On December 18, 2026, the terminal UI pass was reviewed at Simple, Smart, Super, Ultra, and MAX. Real CLI output tests in `naroth/tests/test_naroth_cli.py` now cover the banner and version, prompt with level and repo, all five voices and greetings, the run-step lines and status bar, aligned boxes, short help, and plain/`NO_COLOR`/`TERM=dumb` fallback with no ANSI leaks. Seven focused rendering mutations (banner version, prompt repo, step result label, plain color gate, step sanitization, level markers, and MAX-only animation) were all killed. The full CLI test suite, `./bin/naroth self-test`, and the 55-case audit passed.
 
 ## Disposable checkout verification
 

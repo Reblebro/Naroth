@@ -3524,6 +3524,172 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("\\x1b", out)
         self.assertIn("naroth: goodbye.", out)
 
+    def test_terminal_ui_polish_rendered_banner_prompt_voice_and_version_all_levels(self):
+        repo = self.make_repo(name="ui-polish-voice-repo")
+        resolved = repo.resolve()
+        script = "\n".join([
+            "Hello :3",
+            "/level Simple",
+            "Hello :3",
+            "/level Smart",
+            "Hello :3",
+            "/level Super",
+            "Hello :3",
+            "/level Ultra",
+            "Hello :3",
+            "/level MAX",
+            "Hello :3",
+            "/exit",
+        ]) + "\n"
+
+        proc = self.run_cli("--repo", repo, "--level", "Smart", "--plain",
+                            cwd=self.root, input_text=script)
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        out = proc.stdout
+        for raw in ("\x1b", "\x07", "\r"):
+            self.assertNotIn(raw, out)
+        self.assertNotIn("\x1b[", out)
+        self.assertIn(f"naroth coding CLI v{theme.VERSION}", out)
+        self.assertGreaterEqual(out.count(f"local coding CLI v{theme.VERSION}"), 6)
+        flat = self._flat_panel_text(out)
+        markers = {name: theme.step_marker(name) for name in levels.LEVEL_NAMES}
+        self.assertEqual(len(set(markers.values())), len(levels.LEVEL_NAMES))
+        self.assertIn("#" * 64, out)
+        self.assertIn("=" * 64, out)
+        for name in levels.LEVEL_NAMES:
+            greeting = voice.reply("Hello :3", name)
+            self.assertTrue(greeting)
+            self.assertNotIn("\n", greeting)
+            self.assertIn(greeting, flat)
+            self.assertIn(f"NAROTH // {name}", out)
+            self.assertIn(f"OMNIVARETH // LEVEL {name}", out)
+            self.assertIn(f"level: {name}", out)
+            self.assertIn(f"repo {resolved} │ OMNIVARETH [{name}] > ", out)
+            if name == "MAX":
+                self.assertEqual(greeting, greeting.upper())
+                self.assertNotIn("max", greeting)
+
+    def test_terminal_ui_polish_run_steps_status_bar_and_aligned_boxes(self):
+        repo = self.make_repo(name="ui-polish-steps-repo")
+        resolved = repo.resolve()
+        plan = self.write_plan(name="ui-polish-plan.json")
+        proc = self.run_cli("run", "--repo", repo, "--task-file", plan,
+                            "--allow-tests", "--level", "Simple", "--plain")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        out = proc.stdout
+        self.assertNotIn("\x1b[", out)
+        for char in ("╭", "╮", "╰", "╯", "│"):
+            self.assertIn(char, out)
+        self.assertIn("RUN STEPS", out)
+        report = self.latest_report(repo)
+        rows = theme.step_rows(report)
+        self.assertEqual([label for label, _value in rows],
+                         ["scan", "plan", "edit", "test", "result"])
+        values = dict(rows)
+        self.assertIn("verified repository " + str(resolved), values["scan"])
+        self.assertIn("explicit-edit-plan", values["plan"])
+        self.assertIn("1 file: calc.py", values["edit"])
+        self.assertEqual(values["test"].split(" (", 1)[0], "baseline failed -> after passed")
+        self.assertEqual(values["result"], "PASSED")
+        for line in theme.render_step_lines(report, level="Simple", color=False):
+            self.assertIn(line, out)
+        self.assertIn("LEVEL Simple", out)
+        self.assertIn("REPO " + str(resolved), out)
+        self.assertIn("STATE passed", out)
+        self.assertIn("result: PASSED", out)
+        self.assertIn("TASK RESULT", out)
+        self.assertIn("TEST SUMMARY", out)
+
+        chat_repo = self.make_repo(name="ui-polish-chat-steps-repo")
+        chat_resolved = chat_repo.resolve()
+        chat_proc = self.run_cli("--repo", chat_repo, "--allow-tests", "--plain", cwd=chat_repo,
+                                 input_text="Fix add() so 2 + 3 = 5.\n/exit\n")
+        self.assertEqual(chat_proc.returncode, 0, chat_proc.stderr)
+        chat_out = chat_proc.stdout
+        self.assertNotIn("\x1b[", chat_out)
+        self.assertNotIn("RUN STEPS", chat_out)
+        self.assertIn(f"repo {chat_resolved} │ OMNIVARETH [Smart] > ", chat_out)
+        self.assertIn("scan    ", chat_out)
+        chat_report = self.latest_report(chat_repo)
+        for line in theme.render_step_lines(chat_report, level="Smart", color=False):
+            self.assertIn(line, chat_out)
+
+    def test_terminal_ui_polish_plain_and_dumb_terminal_fallback_no_ansi(self):
+        repo = self.make_repo(name="ui-polish-plain-repo")
+        resolved = repo.resolve()
+
+        class FakeTTY(io.StringIO):
+            def isatty(self):
+                return True
+
+        report = dict(self._sample_report(), level="MAX")
+
+        def run_session(*, plain=False, env=None, level="MAX"):
+            inputs = iter(["Fix add() so 2 + 3 = 5.", "/exit"])
+            stream = FakeTTY()
+
+            def fake_input(prompt):
+                stream.write(prompt)
+                return next(inputs)
+
+            def fake_run_task(_repo, **_kwargs):
+                return report
+
+            session = chat.ChatSession(repo=repo, level=level, plain=plain,
+                                       stream=stream, input_fn=fake_input,
+                                       run_task_fn=fake_run_task)
+            with mock.patch.dict(os.environ, env or {}, clear=False):
+                self.assertEqual(session.run(), 0)
+            return stream.getvalue(), session
+
+        plain_out, _session = run_session(plain=True)
+        dumb_out, _session = run_session(env={"TERM": "dumb"})
+        no_color_out, _session = run_session(env={"NO_COLOR": "1"})
+        for label, out in (("plain", plain_out), ("dumb", dumb_out), ("no_color", no_color_out)):
+            with self.subTest(mode=label):
+                self.assertNotIn("\x1b[", out)
+                self.assertNotIn("\x1b", out)
+                self.assertNotIn("\r", out)
+                self.assertNotIn("⠋", out)
+                self.assertIn(f"repo {resolved} │ OMNIVARETH [MAX] > ", out)
+                self.assertIn(f"naroth coding CLI v{theme.VERSION}", out)
+                self.assertIn("running task at level MAX", out)
+                for line in theme.render_step_lines(report, level="MAX", color=False):
+                    self.assertIn(line, out)
+
+        colored_prompt = theme.render_prompt("MAX", "/repo", color=True)
+        plain_prompt = theme.render_prompt("MAX", "/repo", color=False)
+        self.assertIn("\x1b[", colored_prompt)
+        self.assertEqual(theme.strip_ansi(colored_prompt), plain_prompt)
+        self.assertIn("repo /repo │ OMNIVARETH [MAX] > ", plain_prompt)
+
+    def test_terminal_ui_polish_steps_and_prompt_sanitize_plain_output(self):
+        bad = "\x1b[31mRED\x1b[0m\r\x07"
+        report = dict(
+            self._sample_report(), level="MAX", repo="/repo" + bad,
+            changed_files=["calc.py" + bad], error="failed " + bad,
+            planner={"kind": "explicit-edit-plan" + bad, "strategy": "repair" + bad,
+                     "edit_count": 1, "status": "validated" + bad,
+                     "evidence": {"steps_scanned": 2}},
+            tests={"runner": "direct" + bad, "sandbox": "none",
+                   "baseline": {"status": "failed" + bad},
+                   "after": {"status": "passed" + bad},
+                   "reason": "reason " + bad, "warning": "warning " + bad},
+        )
+        plain = theme.render_human(report, level="MAX", color=False, width=60)
+        colored = theme.render_human(report, level="MAX", color=True, width=60)
+        for raw in ("\x1b", "\r", "\x07"):
+            self.assertNotIn(raw, plain)
+        self.assertIn("\\x1b", plain)
+        self.assertEqual(theme.strip_ansi(colored), plain)
+        self.assertIn("RUN STEPS", plain)
+        prompt = theme.render_prompt("MAX", "/repo" + bad, color=False)
+        for raw in ("\x1b", "\r", "\x07"):
+            self.assertNotIn(raw, prompt)
+        self.assertIn("repo /repo\\x1b[31mRED", prompt)
+
     def test_plain_python_script_passes_and_unittest_script_summary_parses(self):
         self.assertFalse(runner._is_unittest_command(["python3", "check.py"]))
         self.assertTrue(runner._is_unittest_command(["python3", "-m", "unittest", "-q"]))

@@ -1,10 +1,11 @@
 """Omnivareth terminal theme using only terminal escape codes and stdlib.
 
-Palette: deep purple, crimson, and gold accents. The static layout is identical
-with and without color; color wraps lines with ANSI truecolor SGR codes only.
-Plain fallback is used when color is off or the terminal cannot color/animate.
-Only level MAX animates, and only on a color TTY; otherwise the full static
-banner is printed. JSON mode never calls this module.
+Palette: deep purple, crimson, gold, and jade success accents. The static
+layout is identical with and without color; color wraps lines with ANSI
+truecolor SGR codes only. Plain fallback is used when color is off or the
+terminal cannot color/animate. Only level MAX animates, and only on a color
+TTY; otherwise the full static banner is printed. JSON mode never calls this
+module.
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ import threading
 import time
 import unicodedata
 
+from . import __version__
 from .levels import DEFAULT_LEVEL, get_level
 
 THEME_NAME = "omnivareth"
@@ -23,6 +25,8 @@ DEEP_PURPLE = (58, 16, 92)
 CRIMSON = (190, 24, 62)
 GOLD = (236, 188, 72)
 BRIGHT_GOLD = (255, 222, 128)
+JADE = (104, 214, 156)
+VERSION = __version__
 RESET = "\x1b[0m"
 _SGR = re.compile(r"\x1b\[[0-9;]*m")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
@@ -429,23 +433,32 @@ def block_wordmark() -> list[str]:
     return rows
 
 
+def _version_tag(text: str = "local coding CLI") -> str:
+    return f"{text} v{VERSION}"
+
+
 def _banner_content_lines(level: str, color: bool, frame=None) -> list[str]:
     spec = get_level(level)
     lines: list[str] = []
+    version_line = _version_tag()
     if spec.effects == "quiet" and level == "Simple":
         lines.append(_paint("OMNIVARETH", GOLD, color, bold=True))
+        lines.append(_paint(version_line, BRIGHT_GOLD, color))
         return lines
     if spec.effects == "quiet":
         for index, row in enumerate(_ECLIPSE_COMPACT):
             rgb = GOLD if index == 1 else CRIMSON
             lines.append(_paint(row, rgb, color, bold=(index == 1)))
         lines.append(_paint("OMNIVARETH", GOLD, color, bold=True))
+        lines.append(_paint(version_line, BRIGHT_GOLD, color))
         return lines
     rows = _ECLIPSE_FRAMES[frame if frame is not None else len(_ECLIPSE_FRAMES) - 1]
     for index, row in enumerate(rows):
         rgb = GOLD if index in (0, 1) else CRIMSON
         lines.append(_paint(row, rgb, color, bold=(index in (0, 1, 4))))
     lines.append(_paint("OMNIVARETH // local coding eclipse", GOLD, color, bold=True,
+                        background=DEEP_PURPLE if color else None))
+    lines.append(_paint(version_line, BRIGHT_GOLD, color,
                         background=DEEP_PURPLE if color else None))
     if level in ("Ultra", "MAX"):
         for row in block_wordmark():
@@ -519,7 +532,7 @@ def _diff_line(line: str, level: str, color: bool) -> str:
         return line
     if spec.effects in ("quiet",):
         if line.startswith("+") and not line.startswith("+++"):
-            return _paint(line, GOLD, color, bold=False)
+            return _paint(line, JADE, color, bold=False)
         if line.startswith("-") and not line.startswith("---"):
             return _paint(line, CRIMSON, color, bold=False)
         if line.startswith("diff --git") or line.startswith("---") or line.startswith("+++") or line.startswith("@@"):
@@ -527,14 +540,14 @@ def _diff_line(line: str, level: str, color: bool) -> str:
         return line
     if spec.effects == "accent":
         if line.startswith("+") and not line.startswith("+++"):
-            return _paint(line, GOLD, color, bold=True)
+            return _paint(line, JADE, color, bold=True)
         if line.startswith("-") and not line.startswith("---"):
             return _paint(line, CRIMSON, color, bold=True)
         if line.startswith("diff --git") or line.startswith("---") or line.startswith("+++") or line.startswith("@@"):
             return _paint(line, GOLD, color, bold=True)
         return line
     if line.startswith("+") and not line.startswith("+++"):
-        return _paint(line, GOLD, color, bold=True)
+        return _paint(line, JADE, color, bold=True)
     if line.startswith("-") and not line.startswith("---"):
         return _paint(line, CRIMSON, color, bold=True)
     if line.startswith("diff --git") or line.startswith("---") or line.startswith("+++") or line.startswith("@@"):
@@ -542,7 +555,155 @@ def _diff_line(line: str, level: str, color: bool) -> str:
     return line
 
 
-def render_human(report: dict, *, level=None, color=False, width: int | None = None) -> str:
+def _clean_step_value(value) -> str:
+    text = " ".join(str(value).replace("\r", " ").replace("\n", " ").split())
+    return sanitize_text(text)
+
+
+def _clip_visible(text: str, limit: int = 96) -> str:
+    if limit <= 3 or _display_width(text) <= limit:
+        return text
+    kept: list[str] = []
+    cells = 0
+    for char in text:
+        char_cells = _char_width(char)
+        if cells + char_cells > limit - 3:
+            break
+        kept.append(char)
+        cells += char_cells
+    return "".join(kept).rstrip() + "..."
+
+
+def step_rows(report: dict) -> list[tuple[str, str]]:
+    """Return real scan, plan, edit, test, and result rows derived from a report."""
+    data = report if isinstance(report, dict) else {}
+    repo = _clip_visible(_clean_step_value(data.get("repo") or "(none)"))
+    status = _clean_step_value(data.get("status") or "unknown")
+    planner = data.get("planner") if isinstance(data.get("planner"), dict) else {}
+    tests = data.get("tests") if isinstance(data.get("tests"), dict) else {}
+    baseline = tests.get("baseline") if isinstance(tests.get("baseline"), dict) else {}
+    after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
+    evidence = planner.get("evidence") if isinstance(planner.get("evidence"), dict) else {}
+
+    scanned = evidence.get("steps_scanned")
+    if isinstance(scanned, int) and not isinstance(scanned, bool) and scanned >= 0:
+        noun = "file" if scanned == 1 else "files"
+        scan = f"scanned {scanned} source {noun} in {repo}"
+    else:
+        scan = f"verified repository {repo}"
+
+    kind = _clean_step_value(planner.get("kind") or "planner")
+    plan_bits = [kind]
+    strategy = planner.get("strategy")
+    if strategy:
+        plan_bits.append("strategy=" + _clean_step_value(strategy))
+    edit_count = planner.get("edit_count")
+    if isinstance(edit_count, int) and not isinstance(edit_count, bool):
+        plan_bits.append(f"{edit_count} edit" + ("" if edit_count == 1 else "s"))
+    planner_status = planner.get("status")
+    if planner_status and _clean_step_value(planner_status) not in ("validated", "applied", "not_started"):
+        plan_bits.append("status=" + _clean_step_value(planner_status))
+    plan = _clip_visible(", ".join(plan_bits))
+
+    changed_raw = data.get("changed_files")
+    changed = []
+    if isinstance(changed_raw, (list, tuple)):
+        changed = [_clean_step_value(item) for item in changed_raw if str(item).strip()]
+    diff = data.get("diff") or ""
+    added = 0
+    removed = 0
+    if isinstance(diff, str):
+        for line in diff.splitlines():
+            if line.startswith("+") and not line.startswith("+++"):
+                added += 1
+            elif line.startswith("-") and not line.startswith("---"):
+                removed += 1
+    if changed:
+        shown = ", ".join(changed[:3])
+        if len(changed) > 3:
+            shown += f" +{len(changed) - 3} more"
+        noun = "file" if len(changed) == 1 else "files"
+        edit = _clip_visible(f"{len(changed)} {noun}: {shown} (+{added}/-{removed})")
+    elif added or removed:
+        edit = f"no files changed (+{added}/-{removed})"
+    else:
+        edit = "no files changed"
+
+    runner = _clean_step_value(tests.get("runner") or "not_selected")
+    baseline_status = _clean_step_value(baseline.get("status") or "not_run")
+    after_status = _clean_step_value(after.get("status") or "not_run")
+    if runner == "not_selected" and baseline_status == "not_run" and after_status == "not_run":
+        test = "not run (tests disabled or not selected)"
+    else:
+        test = _clip_visible(
+            f"baseline {baseline_status} -> after {after_status} ({runner})"
+        )
+
+    result = status.upper()
+    error = data.get("error")
+    if error:
+        result = _clip_visible(result + " - " + _clean_step_value(error), 88)
+    return [
+        ("scan", scan),
+        ("plan", plan),
+        ("edit", edit),
+        ("test", test),
+        ("result", result),
+    ]
+
+
+def step_marker(level: str = DEFAULT_LEVEL) -> str:
+    """Return a level-specific step marker, keeping Ultra quieter than MAX."""
+    spec = get_level(level)
+    return {
+        "Simple": "·",
+        "Smart": "›",
+        "Super": "▸",
+        "Ultra": "◆",
+        "MAX": "▣",
+    }[spec.name]
+
+
+def render_step_line(label: str, value, *, color: bool = False,
+                     level: str | None = None, success: bool | None = None) -> str:
+    """Render one aligned, sanitized step line with optional truecolor accent."""
+    spec = get_level(level or DEFAULT_LEVEL)
+    clean_label = sanitize_text(label)
+    clean_value = _clean_step_value(value)
+    line = f"{step_marker(spec.name)} {clean_label:<6}  {clean_value}"
+    if not color:
+        return line
+    if clean_label == "result" and success is not None:
+        rgb = JADE if success else CRIMSON
+    else:
+        rgb = BRIGHT_GOLD if spec.effects == "quiet" else GOLD
+    return _paint(line, rgb, color, bold=(spec.effects in ("strong", "full")),
+                  background=DEEP_PURPLE if spec.effects == "full" and clean_label == "result" else None)
+
+
+def render_step_lines(report: dict, *, level: str | None = None,
+                      color: bool = False) -> list[str]:
+    """Render scan, plan, edit, test, and result lines for a report."""
+    data = report if isinstance(report, dict) else {}
+    passed = _clean_step_value(data.get("status") or "").lower() == "passed"
+    return [
+        render_step_line(label, value, color=color, level=level, success=passed)
+        for label, value in step_rows(data)
+    ]
+
+
+def render_prompt(level: str = DEFAULT_LEVEL, repo=None, *, color: bool = False) -> str:
+    """Render a prompt line that shows the target repo, level, and Omnivareth name."""
+    spec = get_level(level)
+    repo_text = sanitize_text(repo if repo not in (None, "") else "(none)")
+    prompt = f"repo {repo_text} {BOX_V} OMNIVARETH [{spec.name}] > "
+    if color:
+        return _paint(prompt, GOLD, True, bold=True)
+    return prompt
+
+
+def render_human(report: dict, *, level=None, color=False, width: int | None = None,
+                 include_steps: bool = True, include_banner: bool = True) -> str:
     """Render the readable Omnivareth report in rounded panels. Colored output strips to plain."""
     chosen = level or report.get("level") or DEFAULT_LEVEL
     spec = get_level(chosen)
@@ -563,11 +724,16 @@ def render_human(report: dict, *, level=None, color=False, width: int | None = N
     apply_info = report.get("apply") or {}
     artifacts = report.get("artifacts") or {}
 
-    lines = _banner_lines(chosen, color, width=panel_width)
-    lines.append("")
+    lines = _banner_lines(chosen, color, width=panel_width) if include_banner else []
+    if lines:
+        lines.append("")
     lines.append(render_status_bar(spec.name, report.get("repo"), report.get("status"),
                                    color=color, width=panel_width))
     lines.append("")
+    if include_steps:
+        lines.extend(render_panel("RUN STEPS", render_step_lines(report, level=chosen, color=color),
+                                  color=color, level=chosen, width=panel_width))
+        lines.append("")
 
     result_rows: list[str] = []
     if spec.effects in ("strong", "full"):
@@ -606,7 +772,7 @@ def render_human(report: dict, *, level=None, color=False, width: int | None = N
         result_rows.append(row("apply", apply_info.get("status") + (": " + str(apply_info["reason"]) if apply_info.get("reason") else "")))
     result_text = sanitize_text(str(report.get("status", "error")).upper())
     if color:
-        result_rgb = GOLD if report.get("status") == "passed" else CRIMSON
+        result_rgb = JADE if report.get("status") == "passed" else CRIMSON
         result_line = _paint("result: " + result_text, result_rgb, color, bold=True)
         if spec.effects in ("strong", "full"):
             result_line = _paint("result: " + result_text, result_rgb, color, bold=True, background=DEEP_PURPLE)
@@ -653,13 +819,14 @@ def render_human(report: dict, *, level=None, color=False, width: int | None = N
 
 
 def emit_human(report: dict, stream=None, *, force_color=False, plain=False,
-               sleep=time.sleep, width: int | None = None) -> None:
+               sleep=time.sleep, width: int | None = None,
+               include_steps: bool = True, include_banner: bool = True) -> None:
     """Write the human report. Animate only MAX on a color TTY; else static."""
     stream = sys.stdout if stream is None else stream
     color = color_enabled(stream, force_color=force_color, plain=plain)
     level = report.get("level") or DEFAULT_LEVEL
     panel_width = _terminal_width() if width is None else max(5, int(width))
-    animate = animation_enabled(stream, level=level, color=color, plain=plain)
+    animate = include_banner and animation_enabled(stream, level=level, color=color, plain=plain)
     if animate:
         frames = animation_frames(level, color=True, width=panel_width)
         if frames:
@@ -671,5 +838,6 @@ def emit_human(report: dict, stream=None, *, force_color=False, plain=False,
                 sleep(0.07)
                 stream.write(f"\x1b[{height}A\r")
             stream.write("\x1b[?25h")
-    stream.write(render_human(report, level=level, color=color, width=panel_width))
+    stream.write(render_human(report, level=level, color=color, width=panel_width,
+                              include_steps=include_steps, include_banner=include_banner))
     stream.flush()

@@ -456,7 +456,7 @@ class ChatSession:
         )
 
     def _prompt(self) -> str:
-        return f"{PROMPT_NAME} [{self.level}] > "
+        return theme.render_prompt(self.level, self.repo, color=self._color())
 
     def _read(self, prompt: str) -> str:
         if self.input_fn is not None:
@@ -483,6 +483,7 @@ class ChatSession:
             state_help = "Use /repo <path> to choose a Git repository. /help lists commands; Ctrl+D or /exit leaves."
         self._out_panel("OMNIVARETH CHAT", [
             f"Omnivareth chat | level: {self.level} | repo: {repo_text}",
+            f"naroth coding CLI v{theme.VERSION} | local only | stdlib only",
             f"state: {state} | {state_help}",
             "hint: type a task, /help for commands, /level to switch voice.",
         ])
@@ -523,10 +524,9 @@ class ChatSession:
             "Commands:",
             "  /repo [PATH]   show or change the target Git repository",
             "  /level [NAME]  show or change the level: " + ", ".join(levels.LEVEL_NAMES),
-            "  /help          show this help",
-            "  /              show this command menu",
+            "  /help, /       show this help and command menu",
             "  /exit          leave the chat (Ctrl+D also leaves)",
-            "Enter a task line to run the native Naroth CLI task flow.",
+            "Enter a task line to run the local Naroth task flow.",
             "Full access, root, apply-patch, and allow-tests are off unless set at startup.",
         ])
 
@@ -633,8 +633,9 @@ class ChatSession:
             apply_patch=self.apply_patch,
             emit=self.emit,
         )
+        spinner_on = theme.spinner_enabled(self.stream, color=color, plain=self.plain)
         try:
-            if theme.spinner_enabled(self.stream, color=color, plain=self.plain):
+            if spinner_on:
                 with theme.Spinner(self.stream, label, color=True):
                     report = self.run_task_fn(self.repo, **kwargs)
             else:
@@ -650,11 +651,16 @@ class ChatSession:
         if not isinstance(report, dict):
             self._out("naroth: error: task returned no report")
             return
+        for line in theme.render_step_lines(report, level=self.level, color=color):
+            self._out(line)
+        self._out("")
         theme.emit_human(
             report,
             self.stream,
             force_color=self.color,
             plain=self.plain,
+            include_steps=False,
+            include_banner=False,
         )
 
     def _repo_defines_named_target(self, text: str) -> bool:
