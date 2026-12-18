@@ -395,6 +395,12 @@ def _validate_helper(name,functions,globals_scope,state):
     state['stack']=state['stack'][:-1]
     state['validated'].add(name)
 
+def _docstring_body(body):
+    if (body and isinstance(body[0],ast.Expr) and isinstance(body[0].value,ast.Constant)
+            and type(body[0].value.value) is str and len(body[0].value.value)<=MAX_TEXT):
+        return body[1:]
+    return body
+
 def _validate_function(node,name,params,globals_scope,functions,state):
     if not isinstance(node,ast.FunctionDef) or node.name!=name:
         return False
@@ -453,7 +459,7 @@ def _validate_function(node,name,params,globals_scope,functions,state):
             else:
                 raise ValueError('unsupported statement')
     try:
-        block(node.body,set(scope),set())
+        block(_docstring_body(node.body),set(scope),set())
         return True
     except ValueError:
         return False
@@ -515,6 +521,9 @@ def evaluate_function(fdef,args,globals_,fuel,functions=None,depth=0,stack=()):
                     exc_name=''
                 raise GuardRaised(exc_name)
             elif isinstance(stmt,ast.Pass):
+                pass
+            elif (isinstance(stmt,ast.Expr) and isinstance(stmt.value,ast.Constant)
+                    and type(stmt.value.value) is str):
                 pass
             else:
                 raise ValueError('unsupported statement')

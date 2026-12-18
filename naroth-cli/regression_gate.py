@@ -7,8 +7,8 @@ Run from naroth-cli/:
     PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py
 
 The gate runs the full CLI test file, self-test, the frozen 55-case audit, the
-36-prompt real-code probe, the 30-prompt generalization probe, and a plain/ANSI
-output check. Probes run only in disposable copies under a temporary folder,
+36-prompt real-code probe, the 30-prompt generalization probe, the 3-prompt
+bounded binding-body probe, and a plain/ANSI output check. Probes run only in disposable copies under a temporary folder,
 and the gate checks that the real checkout has the same HEAD, status, and diff
 afterwards. It prints one PASS/FAIL line per check, the exact commit hash, the
 test count, probe fixed/abstain/fail counts, and an overall exit code.
@@ -191,8 +191,18 @@ PROBE_DATA_B64 = (
 )
 
 
+BODY_PROBE_DATA_B64 = (
+    "eJy9Vn9v2zYQ/SoH/SXPsiz5Z5MgQ5PMQYttbdAYBYrIICiLsolIlEJRibPA371HSnLixnHnbZiQUNTx8ci7e4/0kxXzlSolI/NMxHxhHVtPgaVYoQLr+CawmLgPLCewrr5NP3z+dHU2/XAqqMzU0ljzR7XMRN/0O+fVKzWvUnBVedG2uwots5CRBRNM0oT/RRXPBNEgN38MrNk6EIGwnM2G9Ahuh6d5JhVsHIp5QosCrtPsltmN1Z1ic0EL1joOBOATsRj0ACkMrmBJ3AzpR3+76IZJNZUls3XTCgSPgRBBU0YInJ5CYBGSUi4IwWRUkzcLarvdMhs268Q8YbjbfTEilK1yNlcsQviKRZhh69zz0X7u9Uzbt2YvQDQsFC6DMLTOMboCu08Wx4n1PEXlguksVUXpVi8yT3hXLVnKqlVxU2muUZd8BZWdxIsTmGdpyAXTJsglwz0BFRGak0xiiu5KJuYMHrhaAo0irmNxtTuq5kv0FvE4hk5nwRXQ7tsbgHDPIOZcRGwFw2gw8uLYdUf+uzCMQvA9bzQYBKLT6ez1Hoh2u/2TJd6/h85R3xlD27T4SSYXf3y8up6Qyy9nf06u4RRusL74p3mDubHlInQglHyxVKeXNHkmVpMozY4gWPnhjY+MB2ROhQaGYD1m4d41XjJks2imtSFu5vXfnfROnnChG2+2rjp+0+nN1qn20H7t4ZfDPMCLuEITl47kMNbWSoyRRvCcYKiVafKMddyt0+nf0Kim9j6JTu5Kmtgb4tq270DPgX7Lgao2DmylxMf/PkbfOtSbOQacl5Xd6dRaOxsV9varULI82yFCYyZoUpXScyrVCWy+QZ9BhRFjLvk9VQxu2WNtLZZZmUQQ4hIo1VKoAzRZb2enXuqxRpEjv3c07I9cdzycD73hzxW5mf+WIDcArcfxQOvRtPhp6LmdDls3x1Ao2YLOrxhuljTsSLIH1J8ed7HLpN0UulaK/Vx3g+UCyNWXz9PJxXTyG/mkFV+LUz941j2DPn49m07I75NvDazdwHQx9uBg252LJ7dUhT477cBy8Rp1t/jYwJiIKpBG5Uxfnkg/F6td93K/1/TiVdPLb9FZ4+3gS2i/nHWV/gc171JAnSmMrZbi4fN5RGRB/40HyWiEJ4NaKeOlOmC2Nd9/qfkq2XiPRlwsdkh9e7y5cosMuKr5WoB64HjRUsiTsoDwTT3/uBSq7EdTIAR7AM0DSLOIbURbadqrHtc9isdsGI8rMXcjdt8VZZI00n3tVCvWczxo+84A9YpAXe46GJviVamLbbRirj7roo6TQpSVYYJHmvkZEbrVcI1VmaIJSpnirdbbvu2qoQ6E/5Ddrwhs6L4VWcP4Ooz/nuNNfurbZbyPjQ124ICP2CNDudn6O+x81UY="
+)
+
+
 def _probe_data() -> dict:
     raw = zlib.decompress(base64.b64decode(PROBE_DATA_B64))
+    return json.loads(raw.decode("utf-8"))
+
+
+def _body_probe_data() -> dict:
+    raw = zlib.decompress(base64.b64decode(BODY_PROBE_DATA_B64))
     return json.loads(raw.decode("utf-8"))
 
 
@@ -561,6 +571,7 @@ def main() -> int:
             "generalization-probe-30",
             lambda: _check_probe("generalization", probe_data["gen"], tmp, env),
         )
+        record("body-grammar-probe-3", lambda: _check_probe("body", _body_probe_data(), tmp, env))
         record("plain-ansi", lambda: _check_plain_ansi(tmp, env))
         record("real-repo-unchanged", lambda: _check_unchanged(before))
     ok = all(item_ok for _name, item_ok in results)

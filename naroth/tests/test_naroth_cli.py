@@ -6159,6 +6159,96 @@ class NarothCliTests(unittest.TestCase):
         )
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), o18_calc)
 
+    def test_native_planner_straight_line_binding_body_repairs(self):
+        import code_gate69
+
+        doc_source = (
+            "def scaled(x):\n"
+            "    \"\"\"Return twice x plus one.\"\"\"\n"
+            "    doubled = x * 2\n"
+            "    return doubled + 1\n"
+        )
+        self.assertTrue(code_gate69.verify_function(
+            doc_source, "scaled", ["x"], [((2,), 5), ((3,), 7)],
+        ))
+        self.assertFalse(code_gate69.verify_function(
+            doc_source, "scaled", ["x"], [((2,), 5), ((3,), 8)],
+        ))
+        with self.assertRaises(ValueError):
+            code_gate69.validate_function(
+                ast.parse("def bad(x):\n    x * 2\n    return x\n").body[0],
+                "bad", ["x"],
+            )
+
+        calc = (
+            "def scaled(x):\n"
+            "    \"\"\"Return twice x plus one.\"\"\"\n"
+            "    doubled = x * 2\n"
+            "    return doubled - 1\n"
+        )
+        test = (
+            "import unittest\n"
+            "from calc import scaled\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_scaled(self):\n"
+            "        self.assertEqual(scaled(2), 5)\n"
+            "        self.assertEqual(scaled(3), 7)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="binding-body-repo")
+        report = self.run_task_direct(
+            repo, "Fix calc.scaled so it returns twice x plus one."
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "example-repair")
+        self.assertEqual(report["changed_files"], ["calc.py"])
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            calc.replace("doubled - 1", "doubled + 1"),
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+        boolean_calc = (
+            "def allowed(flag, name):\n"
+            "    lowered = name.lower()\n"
+            "    return flag or lowered.startswith('ok')\n"
+        )
+        boolean_test = (
+            "import unittest\n"
+            "from calc import allowed\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_allowed(self):\n"
+            "        self.assertEqual(allowed(True, 'bad'), False)\n"
+            "        self.assertEqual(allowed(True, 'okay'), True)\n"
+        )
+        boolean_repo = self.make_repo(
+            calc=boolean_calc, test=boolean_test, name="binding-boolean-repo"
+        )
+        boolean_report = self.run_task_direct(
+            boolean_repo, "Fix allowed; flag and an ok name should be required."
+        )
+        self.assertEqual(boolean_report["status"], "passed", boolean_report.get("error"))
+        self.assertEqual(
+            (Path(boolean_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            boolean_calc.replace("flag or", "flag and"),
+        )
+        self.assertEqual((boolean_repo / "calc.py").read_text(encoding="utf-8"), boolean_calc)
+
+        ambiguous_test = (
+            "import unittest\n"
+            "from calc import scaled\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_scaled(self):\n"
+            "        self.assertEqual(scaled(2), 5)\n"
+        )
+        ambiguous = self.make_repo(calc=calc, test=ambiguous_test, name="binding-ambiguous-repo")
+        failed = self.run_task_direct(
+            ambiguous, "Fix calc.scaled so it returns twice x plus one."
+        )
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertIn("need at least two gathered examples", failed["error"])
+        self.assertEqual((ambiguous / "calc.py").read_text(encoding="utf-8"), calc)
+
     def test_native_planner_multistatement_comparison_and_type_guard_repairs(self):
         c23_calc = (
             "def checked_input(xs):\n"

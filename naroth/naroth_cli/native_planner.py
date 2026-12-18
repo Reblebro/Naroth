@@ -1282,6 +1282,157 @@ def _function_node_edit(target: dict, replace_node: ast.AST, new_node: ast.AST):
     return edit, new_function
 
 
+def _straight_line_body(target: dict):
+    """Return (params, bindings, return_stmt) for a bounded binding-return body."""
+    node = target["node"]
+    params = _simple_params(node)
+    if params is None:
+        return None
+    body = list(node.body)
+    if (body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant)
+            and type(body[0].value.value) is str):
+        body = body[1:]
+    if not 2 <= len(body) <= 3:
+        return None
+    bindings, last = body[:-1], body[-1]
+    if not isinstance(last, ast.Return) or last.value is None:
+        return None
+    for stmt in bindings:
+        if not (isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and
+                isinstance(stmt.targets[0], ast.Name) and isinstance(stmt.value, ast.expr)):
+            return None
+    return params, bindings, last
+
+
+def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, constants: bool = False):
+    """Yield one-node expression mutations for a bounded function-body expression."""
+    original_key = ast.dump(current, include_attributes=False)
+    seen = set()
+
+    def fresh(candidate):
+        key = ast.dump(candidate, include_attributes=False)
+        if key == original_key or key in seen:
+            return False
+        seen.add(key)
+        return True
+
+    for path, node in _paths(current):
+        if isinstance(node, ast.BinOp) and type(node.op) in _ARITH_OPS:
+            for op_type in _ARITH_OPS:
+                if type(node.op) is op_type:
+                    continue
+                candidate = _replace_at(current, path, ast.BinOp(
+                    left=copy.deepcopy(node.left), op=op_type(), right=copy.deepcopy(node.right)
+                ))
+                if fresh(candidate):
+                    yield candidate
+        if isinstance(node, ast.UnaryOp) and type(node.op) in (ast.USub, ast.UAdd):
+            for op_type in (ast.USub, ast.UAdd):
+                if type(node.op) is op_type:
+                    continue
+                candidate = _replace_at(current, path, ast.UnaryOp(
+                    op=op_type(), operand=copy.deepcopy(node.operand)
+                ))
+                if fresh(candidate):
+                    yield candidate
+        if isinstance(node, ast.BoolOp) and type(node.op) in (ast.And, ast.Or):
+            op_type = ast.Or if type(node.op) is ast.And else ast.And
+            candidate = _replace_at(current, path, ast.BoolOp(
+                op=op_type(), values=[copy.deepcopy(value) for value in node.values]
+            ))
+            if fresh(candidate):
+                yield candidate
+        if isinstance(node, ast.Compare) and len(node.ops) == 1 and type(node.ops[0]) in _CMP_OPS:
+            current_op = type(node.ops[0])
+            if current_op in (ast.Gt, ast.GtE):
+                cmp_order = (ast.GtE, ast.Gt, ast.LtE, ast.Lt, ast.Eq, ast.NotEq)
+            elif current_op in (ast.Lt, ast.LtE):
+                cmp_order = (ast.LtE, ast.Lt, ast.GtE, ast.Gt, ast.Eq, ast.NotEq)
+            else:
+                cmp_order = (ast.NotEq, ast.Eq, ast.GtE, ast.LtE, ast.Gt, ast.Lt)
+            for op_type in cmp_order:
+                if current_op is op_type:
+                    continue
+                candidate = _replace_at(current, path, ast.Compare(
+                    left=copy.deepcopy(node.left), ops=[op_type()],
+                    comparators=[copy.deepcopy(node.comparators[0])],
+                ))
+                if fresh(candidate):
+                    yield candidate
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id in names:
+            for other in names:
+                if other == node.id:
+                    continue
+                candidate = _replace_at(current, path, ast.Name(id=other, ctx=ast.Load()))
+                if fresh(candidate):
+                    yield candidate
+    if not constants:
+        return
+    for path, node in _paths(current):
+        if isinstance(node, ast.Constant) and type(node.value) is int:
+            for delta in (1, -1):
+                value = node.value + delta
+                if abs(value) > code_gate69.MAX_INT:
+                    continue
+                candidate = _replace_at(current, path, ast.Constant(value=value))
+                if fresh(candidate):
+                    yield candidate
+
+
+def _straight_line_candidates(target: dict, shape: tuple, examples: dict,
+                              wrapped_examples: dict | None, task: str = ""):
+    params, bindings, return_stmt = shape
+    normal_cases = [(args, expected) for args, expected, _source in examples.values()]
+    expected_values = []
+    for _args, expected, _source in examples.values():
+        if not any(_example_value_equal(expected, existing) for existing in expected_values):
+            expected_values.append(expected)
+    explicit = _explicit_return_literal(task) if task else _UNSET
+    if explicit is not _UNSET and not any(_example_value_equal(explicit, existing) for existing in expected_values):
+        expected_values.insert(0, explicit)
+    allow_expected = (not params) or explicit is not _UNSET
+    distinct_expected = []
+    for _args, expected, _source in examples.values():
+        if not any(_example_value_equal(expected, existing) for existing in distinct_expected):
+            distinct_expected.append(expected)
+    allow_wrap_offsets = len(normal_cases) >= 2 and len(distinct_expected) >= 2
+    expressions = [stmt.value for stmt in bindings] + [return_stmt.value]
+    seen = set()
+    for constants_flag in (False, True):
+        names = list(params)
+        for stmt, expr in zip(list(bindings) + [return_stmt], expressions):
+            for candidate in _minimal_body_expression_candidates(
+                    expr, names, constants=constants_flag):
+                key = (expr.lineno, expr.col_offset, expr.end_lineno, expr.end_col_offset,
+                       ast.dump(candidate, include_attributes=False))
+                if key in seen:
+                    continue
+                seen.add(key)
+                yield expr, candidate, "binding-expression"
+            if stmt is not return_stmt and isinstance(stmt.targets[0], ast.Name):
+                name = stmt.targets[0].id
+                if name not in names:
+                    names.append(name)
+    names = list(params)
+    for stmt, expr in zip(list(bindings) + [return_stmt], expressions):
+        for candidate in _expression_candidates(
+                expr, names, expected_literals=expected_values,
+                allow_expected_literals=allow_expected,
+                allow_wrap_offsets=allow_wrap_offsets):
+            if ast.dump(candidate, include_attributes=False) == ast.dump(expr, include_attributes=False):
+                continue
+            key = (expr.lineno, expr.col_offset, expr.end_lineno, expr.end_col_offset,
+                   ast.dump(candidate, include_attributes=False))
+            if key in seen:
+                continue
+            seen.add(key)
+            yield expr, candidate, "binding-expression"
+        if stmt is not return_stmt and isinstance(stmt.targets[0], ast.Name):
+            name = stmt.targets[0].id
+            if name not in names:
+                names.append(name)
+
+
 def _try_multi_statement_repair(name: str, target: dict, examples: dict,
                                 wrapped_examples: dict | None, budget: int, info: dict, *,
                                 task: str = "", raise_examples: dict | None = None,
@@ -1320,26 +1471,44 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
     if budget <= 0:
         info["reason"] = "planner step budget exhausted"
         return None, info
-    for replace_node, new_node, kind in _statement_candidates(
-            target, params, examples, wrapped_examples, raise_examples=raise_examples,
-            allow_constants=not bool(_BRANCH_INTENT.search(task))):
-        if info["steps"] >= budget:
-            info["reason"] = "planner step budget exhausted"
+    shape = _straight_line_body(target)
+    if shape is not None:
+        case_count = len(normal_cases) + len(wrapped_cases) + len(raise_cases) + len(substring_cases)
+        if case_count < 2:
+            info["reason"] = "need at least two gathered examples to distinguish a bounded binding-body candidate"
             return None, info
-        info["steps"] += 1
-        edit, candidate_source = _function_node_edit(target, replace_node, new_node)
-        if edit is None:
-            continue
-        if not code_gate69.verify_function(
-                candidate_source, name, params, normal_cases, constants=constants,
-                helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
-                substring_cases=substring_cases):
-            continue
-        info["edit"] = edit
-        info["expression"] = ast.unparse(new_node)
-        info["change"] = kind
-        info["reason"] = "multi-statement candidate passed bounded function verification on gathered examples"
-        return edit, info
+        candidate_iter = _straight_line_candidates(
+            target, shape, examples, wrapped_examples, task=task)
+    else:
+        candidate_iter = _statement_candidates(
+            target, params, examples, wrapped_examples, raise_examples=raise_examples,
+            allow_constants=not bool(_BRANCH_INTENT.search(task)))
+    skip_statement_candidates = shape is not None
+    for phase in range(2):
+        for replace_node, new_node, kind in candidate_iter:
+            if info["steps"] >= budget:
+                info["reason"] = "planner step budget exhausted"
+                return None, info
+            info["steps"] += 1
+            edit, candidate_source = _function_node_edit(target, replace_node, new_node)
+            if edit is None:
+                continue
+            if not code_gate69.verify_function(
+                    candidate_source, name, params, normal_cases, constants=constants,
+                    helpers=helpers, stringified_cases=wrapped_cases, raise_cases=raise_cases,
+                    substring_cases=substring_cases):
+                continue
+            info["edit"] = edit
+            info["expression"] = ast.unparse(new_node)
+            info["change"] = kind
+            info["reason"] = "multi-statement candidate passed bounded function verification on gathered examples"
+            return edit, info
+        if skip_statement_candidates:
+            candidate_iter = _statement_candidates(
+                target, params, examples, wrapped_examples, raise_examples=raise_examples,
+                allow_constants=not bool(_BRANCH_INTENT.search(task)))
+        else:
+            break
     if not info["reason"]:
         info["reason"] = "no safe function-body candidate matched the gathered examples within the step budget"
     return None, info
