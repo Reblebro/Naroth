@@ -668,9 +668,9 @@ production function; no production code was changed.
 After strengthening, the full 58-probe sweep was rerun from a fresh disposable
 copy: **58/58 killed**. Equivalent-code exclusions: **0**.
 
-### Running list of modules swept (rounds 12-17)
+### Running list of modules swept (rounds 12-18)
 
-Every module swept in the systematic rounds 12-17, with its round numbers and
+Every module swept in the systematic rounds 12-18, with its round numbers and
 mutant count. Earlier rounds 8-11 were targeted audit probes and are recorded
 in the earlier sections above.
 
@@ -678,16 +678,22 @@ in the earlier sections above.
 |---|---|---|
 | `adaptive.py` | 16 | 7 |
 | `approve_language88.py` | 16 | 7 |
+| `arithmetic_lessons.py` | 18 | 7 |
 | `binding87.py` | 16 | 7 |
+| `boundary_search72.py` | 18 | 7 |
 | `build_report.py` | 15 | 7 |
 | `calculation_construct.py` | 17 | 7 |
 | `candidate_demo25.py` | 12 | 1 |
 | `code_gate69.py` | 14 | 7 |
+| `code_reading.py` | 18 | 7 |
 | `cognition_proposals97.py` | 13 | 7 |
 | `collaboration_mailbox.py` | 17 | 7 |
 | `compare17.py` | 16 | 7 |
+| `context80.py` | 18 | 7 |
 | `context_runtime89.py` | 17 | 7 |
 | `development.py` | 17 | 7 |
+| `dialogue82.py` | 18 | 7 |
+| `dialogue83.py` | 18 | 7 |
 | `exploration_chat.py` | 16 | 7 |
 | `first_session.py` | 12 | 1 |
 | `grounded90.py` | 17 | 7 |
@@ -701,12 +707,14 @@ in the earlier sections above.
 | `project_patch71.py` | 14 | 8 |
 | `project_review.py` | 14 | 8 |
 | `project_triage70.py` | 15 | 7 |
+| `reference_transfer.py` | 18 | 7 |
 | `refinement_benchmark.py` | 12 | 1 |
 | `release_updater.py` | 16 | 7 |
 | `repair.py` | 14 | 6 |
 | `repair_review.py` | 15 | 8 |
 | `report_bridge.py` | 15 | 7 |
 | `run_full_suite.py` | 12 | 2 |
+| `second_session.py` | 18 | 7 |
 | `self_develop96.py` | 13 | 6 |
 | `self_dossier.py` | 15 | 7 |
 | `self_evolve97.py` | 12, 13 | 7 |
@@ -728,8 +736,8 @@ in the earlier sections above.
 | `transfer79.py` | 12 | 2 |
 | `verification_demo20.py` | 12 | 2 |
 
-Running totals across rounds 12-17: **51 distinct modules, 301 mutants**
-(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56).
+Running totals across rounds 12-18: **59 distinct modules, 357 mutants**
+(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56).
 
 ### Round 15 final full-suite run
 
@@ -958,5 +966,126 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. \
 ```
 
 Result: `Ran 1460 tests in 1575.214s`, `OK`, `Summary: total=1460 passed=1460 failed=0 errors=0 skipped=0 time=1575.87s`.
+
+Coverage: `TOTAL 13446 0 100%` (13446/13446 statements, 0 missing lines).
+
+## Round 18 systematic mutation sweep (56 probes across 8 modules)
+
+### Scope and runner
+
+Selected 8 production modules with focused real tests that were not in the
+round-12 through round-17 module lists.
+
+| Module | Mutants | Focused real test file(s) |
+|---|---|---|
+| `boundary_search72.py` | 7 | `test_boundary72.py` |
+| `arithmetic_lessons.py` | 7 | `test_arithmetic_lessons23.py` |
+| `reference_transfer.py` | 7 | `test_reference_transfer15.py` |
+| `code_reading.py` | 7 | `test_code_reading_cli.py` |
+| `dialogue82.py` | 7 | `test_dialogue82.py` |
+| `dialogue83.py` | 7 | `test_dialogue83.py` |
+| `second_session.py` | 7 | `test_second_session.py` |
+| `context80.py` | 7 | `test_context80.py` |
+
+Runner method: copy `naroth/` to the disposable directory `/tmp/naroth-mut18`.
+For each probe, restore the original production file in the copy, replace one
+exact text span in one module, run only the focused real test file(s) above
+from the copy with `python3 -B -m unittest -q <test file(s)>`, then restore the
+copy file. The copy included a `.git` pointer file and the runner passed only
+that copy path as a safe directory to its test subprocess, so the real
+`test_boundary72.py` baseline fixture could run `git show` read-only. Each probe
+had a 90-second timeout. The focused baseline test files passed on the copy
+before the sweep. The workspace production tree was never mutated.
+
+### Final results (all 56 probes)
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R18-AL-01 | `arithmetic_lessons.py:49` | `    if type(rounds) is not int or not 1 <= rounds <= MAX_ROUNDS:` -> `    if type(rounds) is not int or not 1 <= rounds <= MAX_ROUNDS+1:` | KILLED (rc=1, 0.41s) |
+| R18-AL-02 | `arithmetic_lessons.py:63` | `    if final_keys.intersection(key(x) for x in learn) or final_keys.intersection(key(c['args']) for c in seed['cases']):` -> `    if False:` | KILLED (rc=1, 0.52s) |
+| R18-AL-03 | `arithmetic_lessons.py:67` | `    if any(type(c['expected']) is not type(r['expected']) or c['expected'] != r['expected'] for c,r in zip(cases, expected_seed)):` -> `    if any(type(c['expected']) is not type(r['expected']) and c['expected'] != r['expected'] for c,r in zip(cases, expected_seed)):` | KILLED (rc=1, 1.75s) |
+| R18-AL-04 | `arithmetic_lessons.py:92` | `        if not bad:\n            status = 'learning_matched'; break` -> `        if bad:\n            status = 'learning_matched'; break` | KILLED (rc=1, 0.31s) |
+| R18-AL-05 | `arithmetic_lessons.py:109` | `    final_report = rr.review(source,candidate,reference,function,final_axes) if candidate is not None else None` -> `    final_report = rr.review(source,candidate,reference,function,final_axes) if False else None` | KILLED (rc=1, 0.4s) |
+| R18-AL-06 | `arithmetic_lessons.py:126` | `    report=teach(rr.load(a.source),rr.load(a.reference),behavior.load_spec(a.seed),**domains,rounds=a.rounds)` -> `    report=teach(rr.load(a.source),rr.load(a.reference),behavior.load_spec(a.seed),**domains,rounds=1)` | KILLED (rc=1, 0.4s) |
+| R18-AL-07 | `arithmetic_lessons.py:32` | `        return source, 'reuse', 0` -> `        return source, 'local_mutation', 0` | KILLED (rc=1, 0.45s) |
+| R18-B72-01 | `boundary_search72.py:45` | `            if observed is not want:` -> `            if observed is want:` | KILLED (rc=1, 0.85s) |
+| R18-B72-02 | `boundary_search72.py:49` | `            results[name]={'outcome':'exploration_ceiling','checks':count,'scale':scale}` -> `            results[name]={'outcome':'boundary','checks':count,'scale':scale}` | KILLED (rc=1, 1.76s) |
+| R18-B72-03 | `boundary_search72.py:17` | `    yield 'comprehension_length',` -> `    yield 'comprehension_len',` | KILLED (rc=1, 1.23s) |
+| R18-B72-04 | `boundary_search72.py:67` | `    Path('boundary-report.json').write_text(json.dumps(result,indent=2)+'\\n')` -> `    Path('boundary-report2.json').write_text(json.dumps(result,indent=2)+'\\n')` | KILLED (rc=1, 1.85s) |
+| R18-B72-05 | `boundary_search72.py:66` | `    print('FRONTIER',json.dumps(result),flush=True)` -> `    print('DONE',json.dumps(result),flush=True)` | KILLED (rc=1, 1.72s) |
+| R18-B72-06 | `boundary_search72.py:62` | `    improved=[k for k in old if new[k]['checks']>old[k]['checks'] or (new[k]['outcome']=='exploration_ceiling' and old[k]['outcome']=='boundary')]` -> `    improved=[]` | KILLED (rc=1, 1.82s) |
+| R18-B72-07 | `boundary_search72.py:28` | `    yield 'wrong_arity',((n,'a',('a',),tuple([1]*n),1,n==1) for n in range(1,33))` -> `    yield 'wrong_arity',((n,'a',('a',),tuple([1]*n),1,n==2) for n in range(1,33))` | KILLED (rc=1, 1.7s) |
+| R18-C80-01 | `context80.py:35` | `        answer=str(a+b)` -> `        answer=str(a-b)` | KILLED (rc=1, 3.34s) |
+| R18-C80-02 | `context80.py:31` | `        answer=str(c)` -> `        answer=str(a)` | KILLED (rc=1, 2.98s) |
+| R18-C80-03 | `context80.py:25` | `        question=f"What is {k}?"\n        answer=str(a)\n    elif kind=="update":` -> `        question=f"What is {k}?"\n        answer=str(b)\n    elif kind=="update":` | KILLED (rc=1, 3.11s) |
+| R18-C80-04 | `context80.py:20` | `        question=f"What is {k}?"\n        answer=str(a)\n    elif kind=="distractor":` -> `        question=f"What is {k}?"\n        answer=str(b)\n    elif kind=="distractor":` | KILLED (rc=1, 2.65s) |
+| R18-C80-05 | `context80.py:41` | `    for k in KINDS:\n        found=0` -> `    for k in KINDS[:3]:\n        found=0` | KILLED (rc=1, 2.2s) |
+| R18-C80-06 | `context80.py:52` | `    transfer=suite(8004,24,lo=100,hi=199)` -> `    transfer=suite(8004,24,lo=100,hi=99)` | KILLED (rc=1, 3.59s) |
+| R18-C80-07 | `context80.py:79` | `    return {"old":compact(r["old"]),"context":{k:r["context"][k] for k in ("groups","correct","total")},"fresh_chat":r["fresh_chat"]}` -> `    return {"old":compact(r["old"]),"context":{k:r["context"][k] for k in ("groups","correct","total","examples")},"fresh_chat":r["fresh_chat"]}` | KILLED (rc=1, 3.39s) |
+| R18-CR-01 | `code_reading.py:44` | `    return dict(correct=sum(r['correct'] for r in by.values()),total=len(rows),families=by,details=details)` -> `    return dict(correct=sum(r['correct'] for r in by.values()),total=0,families=by,details=details)` | KILLED (rc=1, 4.66s) |
+| R18-CR-02 | `code_reading.py:58` | `result=dict(scope='Targeted synthetic four-choice reading; shared templates, disjoint identifier pools and seeds; not overall intelligence',train_examples=len(rows),dev_examples=len(dev),training_updates=steps,` -> `result=dict(scope='Targeted synthetic four-choice reading; shared templates, disjoint identifier pools and seeds; not overall intelligence',train_examples=len(rows),dev_examples=len(dev),training_updates=0,` | KILLED (rc=1, 4.56s) |
+| R18-CR-03 | `code_reading.py:58` | `training_updates=steps,selected_step=selected['step'],before=before,after=after,history=history,` -> `training_updates=steps,selected_step=0,before=before,after=after,history=history,` | KILLED (rc=1, 4.31s) |
+| R18-CR-04 | `code_reading.py:58` | `parameters=sum(p.numel() for p in model.parameters()),base_sha256=selected['base_sha256'],` -> `parameters=sum(p.numel() for p in model.parameters()),base_sha256='0'*64,` | KILLED (rc=1, 4.45s) |
+| R18-CR-05 | `code_reading.py:58` | `checkpoint_sha256=hashlib.sha256(output.read_bytes()).hexdigest())` -> `checkpoint_sha256='0'*64)` | KILLED (rc=1, 4.22s) |
+| R18-CR-06 | `code_reading.py:50` | `    before=evaluate(model,test); print('before',before['correct'],flush=True);` -> `    before=evaluate(model,dev); print('before',before['correct'],flush=True);` | KILLED (rc=1, 3.95s) |
+| R18-CR-07 | `code_reading.py:74` | `        print(json.dumps(dict(prediction=LABELS[max(range(4),key=scores.__getitem__)],scores=dict(zip(LABELS,scores)),verified=False)))` -> `        print(json.dumps(dict(prediction=LABELS[max(range(4),key=scores.__getitem__)],scores=dict(zip(LABELS,scores)),verified=True)))` | KILLED (rc=1, 4.5s) |
+| R18-D82-01 | `dialogue82.py:18` | `def normalized(s):return re.sub(r"\\s+"," ",key(s))` -> `def normalized(s):return re.sub(r"\\s+"," ",key(s).upper())` | KILLED (rc=1, 2.19s) |
+| R18-D82-02 | `dialogue82.py:21` | `    if not s or not s.isascii() or len(s)>LENGTH:raise ValueError("unsupported dialogue input")` -> `    if not s or False or len(s)>LENGTH:raise ValueError("unsupported dialogue input")` | KILLED (rc=1, 2.18s) |
+| R18-D82-03 | `dialogue82.py:22` | `    return [ord(c) for c in s]+[0]*(LENGTH-len(s))` -> `    return [ord(c) for c in s]+[1]*(LENGTH-len(s))` | KILLED (rc=1, 1.91s) |
+| R18-D82-04 | `dialogue82.py:58` | `    return r["predicted"]!=UNKNOWN and r["confidence"]>=threshold and r["margin"]>=margin` -> `    return r["predicted"]!=UNKNOWN and r["confidence"]>threshold and r["margin"]>=margin` | KILLED (rc=1, 2.1s) |
+| R18-D82-05 | `dialogue82.py:66` | `"unknown_rejected":sum(not accepted(r,threshold,margin) for r in unknown),` -> `"unknown_rejected":sum(accepted(r,threshold,margin) for r in unknown),` | KILLED (rc=1, 2.11s) |
+| R18-D82-06 | `dialogue82.py:75` | `            if m["wrong_answers"]==0:candidates.append((m["correct_answers"],-t,-margin,t,margin))` -> `            if m["wrong_answers"]>=0:candidates.append((m["correct_answers"],-t,-margin,t,margin))` | KILLED (rc=1, 2.14s) |
+| R18-D82-07 | `dialogue82.py:45` | `        self.out=nn.Sequential(nn.Linear(192,128),nn.GELU(),nn.Dropout(.1),nn.Linear(128,UNKNOWN+1))` -> `        self.out=nn.Sequential(nn.Linear(192,128),nn.GELU(),nn.Dropout(.1),nn.Linear(128,UNKNOWN))` | KILLED (rc=1, 2.25s) |
+| R18-D83-01 | `dialogue83.py:82` | `    fresh=list(FRESH_SUPPORTED)+[(p,UNKNOWN) for p in HARD_TEST]` -> `    fresh=list(FRESH_SUPPORTED)+[(p,UNKNOWN) for p in HARD_TEST[:15]]` | KILLED (rc=1, 1.95s) |
+| R18-D83-02 | `dialogue83.py:93` | `        out.append(dict(r,lexical=i,similarity=s,lexical_margin=m))` -> `        out.append(dict(r,lexical=i,similarity=s))` | KILLED (rc=1, 1.97s) |
+| R18-D83-03 | `dialogue83.py:97` | `            and r["predicted"]==r["lexical"] and r["similarity"]>=cfg[2] and r["lexical_margin"]>=cfg[3])` -> `            and r["predicted"]!=r["lexical"] and r["similarity"]>=cfg[2] and r["lexical_margin"]>=cfg[3])` | KILLED (rc=1, 2.04s) |
+| R18-D83-04 | `dialogue83.py:105` | `"unknown_rejected":sum(not decision(r,cfg) for r in unknown),` -> `"unknown_rejected":sum(decision(r,cfg) for r in unknown),` | KILLED (rc=1, 2.05s) |
+| R18-D83-05 | `dialogue83.py:83` | `    groups=[tr+extra,dev,t,h,fresh]` -> `    groups=[tr+extra,dev,t,h,fresh,fresh]` | KILLED (rc=1, 2.02s) |
+| R18-D83-06 | `dialogue83.py:94` | `    return out\n` -> `    return []\n` | KILLED (rc=1, 2.0s) |
+| R18-D83-07 | `dialogue83.py:103` | `"correct_answers":correct,"wrong_answers":len(selected)-correct,` -> `"correct_answers":0,"wrong_answers":len(selected)-correct,` | KILLED (rc=1, 2.16s) |
+| R18-RT-01 | `reference_transfer.py:30` | `        if src.name!=target.name or len(old)!=len(dst):raise Unsupported('Reference function name or arity differs')` -> `        if src.name==target.name or len(old)==len(dst):raise Unsupported('Reference function name or arity differs')` | KILLED (rc=1, 0.74s) |
+| R18-RT-02 | `reference_transfer.py:31` | `        mapping=dict(zip(old,dst));expr=src.body[0].value` -> `        mapping=dict(zip(dst,old));expr=src.body[0].value` | KILLED (rc=1, 0.78s) |
+| R18-RT-03 | `reference_transfer.py:44` | `                    if name not in BUILTINS or name in mapping or name in dst or name==src.name:raise Unsupported('Unresolved or shadowed function: '+name)` -> `                    if name not in BUILTINS or name in mapping or name==src.name:raise Unsupported('Unresolved or shadowed function: '+name)` | KILLED (rc=1, 1.08s) |
+| R18-RT-04 | `reference_transfer.py:46` | `                elif type(n.func) is ast.Attribute and n.func.attr in METHODS:func=ast.Attribute(value=visit(n.func.value),attr=n.func.attr,ctx=ast.Load())` -> `                elif type(n.func) is ast.Attribute and n.func.attr not in METHODS:func=ast.Attribute(value=visit(n.func.value),attr=n.func.attr,ctx=ast.Load())` | KILLED (rc=1, 0.81s) |
+| R18-RT-05 | `reference_transfer.py:81` | `    if len(completion.encode())>tokens:return dict(common,status='output_limit',completion=None,required_bytes=len(completion.encode()))` -> `    if len(completion.encode())>tokens:return dict(common,status='unsupported_reference',completion=None,required_bytes=len(completion.encode()))` | KILLED (rc=1, 1.2s) |
+| R18-RT-06 | `reference_transfer.py:22` | `    if not isinstance(prompt,str) or not prompt.endswith('return '):raise Unsupported('Expected unfinished return followed by a space')` -> `    if not isinstance(prompt,str) or not prompt.endswith('return'):raise Unsupported('Expected unfinished return followed by a space')` | KILLED (rc=1, 1.12s) |
+| R18-RT-07 | `reference_transfer.py:80` | `    if completion is None:return dict(common,status='unsupported_reference',completion=None,reason=reason)` -> `    if completion is None:return dict(common,status='no_candidate',completion=None,reason=reason)` | KILLED (rc=1, 1.02s) |
+| R18-SS-01 | `second_session.py:82` | `    return dict(format='seth-second-session-v1',release='0.49',status='pass' if ok else 'needs_review',` -> `    return dict(format='seth-second-session-v2',release='0.49',status='pass' if ok else 'needs_review',` | KILLED (rc=1, 2.76s) |
+| R18-SS-02 | `second_session.py:82` | `    return dict(format='seth-second-session-v1',release='0.49',status='pass' if ok else 'needs_review',` -> `    return dict(format='seth-second-session-v1',release='0.48',status='pass' if ok else 'needs_review',` | KILLED (rc=1, 2.88s) |
+| R18-SS-03 | `second_session.py:81` | `    ok=baseline['status']=='pass' and checks['repairs_passed']==checks['repairs_total'] and checks['flow_passed']==checks['flow_total']` -> `    ok=baseline['status']=='fail' and checks['repairs_passed']==checks['repairs_total'] and checks['flow_passed']==checks['flow_total']` | KILLED (rc=1, 2.54s) |
+| R18-SS-04 | `second_session.py:88` | `    report=collect(); print(json.dumps(report,indent=2,allow_nan=False));return 0 if report['status']=='pass' else 1` -> `    report=collect(); print(json.dumps(report,indent=2,allow_nan=False));return 1 if report['status']=='pass' else 0` | KILLED (rc=1, 2.69s) |
+| R18-SS-05 | `second_session.py:61` | `    for task in TASKS:` -> `    for task in TASKS[:5]:` | KILLED (rc=1, 2.35s) |
+| R18-SS-06 | `second_session.py:73` | `    for entry, source, values, controls in FLOW:` -> `    for entry, source, values, controls in FLOW[:1]:` | KILLED (rc=1, 2.62s) |
+| R18-SS-07 | `second_session.py:80` | `                flow_passed=sum(x['passed'] for x in flows),flow_total=len(flows))` -> `                flow_passed=sum(x['passed'] for x in flows)+1,flow_total=len(flows))` | KILLED (rc=1, 2.7s) |
+
+Final sweep totals: **56 killed, 0 survived, 0 equivalent, 0 timeout**.
+
+### Initial survivors and strengthening
+
+The first sweep killed 54 and left 2 real survivors. Each survivor was
+killed by adding hardcoded literal assertions to the real tests that call the
+production function; no production code was changed.
+
+| Survivor ID | Module:line | Mutation | Test strengthening that killed it |
+|---|---|---|---|
+| R18-D82-04 | `dialogue82.py:58` | `    return r["predicted"]!=UNKNOWN and r["confidence"]>=threshold and r["margin"]>=margin` -> `    return r["predicted"]!=UNKNOWN and r["confidence"]>threshold and r["margin"]>=margin` | Add hardcoded literal `accepted(rows[0], .9, .8)` true and `.9001` / `.8001` false assertions in `test_calibration_abstains`. |
+| R18-SS-03 | `second_session.py:81` | `    ok=baseline['status']=='pass' and checks['repairs_passed']==checks['repairs_total'] and checks['flow_passed']==checks['flow_total']` -> `    ok=baseline['status']=='fail' and checks['repairs_passed']==checks['repairs_total'] and checks['flow_passed']==checks['flow_total']` | Add real `collect()` test with patched passing baseline and empty TASKS/FLOW; assert literal status `"pass"`, baseline status `"pass"`, and exact all-zero checks. |
+
+After strengthening, the full 56-probe sweep was rerun from a fresh disposable
+copy: **56/56 killed**. Equivalent-code exclusions: **0**.
+
+### Round 18 final full-suite run
+
+Command from `naroth/`:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after18 \
+PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. \
+--omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1461 tests in 1604.264s`, `OK`, `Summary: total=1461 passed=1461 failed=0 errors=0 skipped=0 time=1604.95s`.
+The suite gained one test method from the literal passing-baseline test added to
+`test_second_session.py` (1460 -> 1461 tests).
 
 Coverage: `TOTAL 13446 0 100%` (13446/13446 statements, 0 missing lines).

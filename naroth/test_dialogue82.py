@@ -1,5 +1,5 @@
 import unittest
-from dialogue82 import splits,normalized,metrics,calibrate,UNKNOWN
+from dialogue82 import splits,normalized,metrics,calibrate,accepted,UNKNOWN
 class DialogueTests(unittest.TestCase):
     def test_disjoint(self):
         splits4=splits()
@@ -13,6 +13,9 @@ class DialogueTests(unittest.TestCase):
         self.assertEqual(r["correct_answers"],1)
         self.assertEqual(r["wrong_answers"],0)
         self.assertEqual(r["unknown_rejected"],1)
+        self.assertTrue(accepted(rows[0],.9,.8))
+        self.assertFalse(accepted(rows[0],.9001,.8))
+        self.assertFalse(accepted(rows[0],.9,.8001))
     def test_encode_forward_and_predict_with_small_model(self):
         import torch
         from dialogue82 import encode,Dialogue,predict,LENGTH

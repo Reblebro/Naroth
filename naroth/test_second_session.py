@@ -47,6 +47,17 @@ class SecondSessionTests(unittest.TestCase):
         self.assertEqual(report['status'], 'pass' if passed else 'needs_review')
         self.assertEqual(code, 0 if passed else 1)
 
+    def test_status_pass_requires_passing_baseline(self):
+        with patch.object(second_session, 'TASKS', ()), \
+                patch.object(second_session, 'FLOW', ()), \
+                patch.object(second_session.fs, 'collect', return_value={'status': 'pass'}):
+            report = second_session.collect()
+        self.assertEqual(report['baseline']['status'], 'pass')
+        self.assertEqual(report['status'], 'pass')
+        self.assertEqual(report['checks'], {'repairs_passed': 0, 'repairs_total': 0,
+                                             'final_checks_passed': 0, 'final_checks_total': 0,
+                                             'flow_passed': 0, 'flow_total': 0})
+
 
 if __name__ == '__main__':
     unittest.main()
