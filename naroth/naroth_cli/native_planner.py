@@ -797,18 +797,34 @@ def _attribute_call_module(func: ast.Attribute, aliases: dict, env: dict, shadow
     return prefix + "." + ".".join(reversed(parts))
 
 
+def _positional_default_values(target: dict) -> dict:
+    node = target.get("node")
+    if not isinstance(node, ast.FunctionDef) or node.args.posonlyargs or node.args.kwonlyargs or node.args.vararg or node.args.kwarg:
+        return {}
+    names = [arg.arg for arg in node.args.args]
+    start = len(names) - len(node.args.defaults)
+    defaults = {}
+    constants = target.get("constants") or {}
+    for index, default in enumerate(node.args.defaults):
+        value = _default_runtime_value(default, constants)
+        if value is not _UNSET:
+            defaults[names[start + index]] = value
+    return defaults
+
+
 def _repo_examples(files: dict, name: str, params: list[str], *,
                    test_command=None, work=None,
                    issues: list[str] | None = None,
                    wrapped_store: dict | None = None,
                    raises_store: dict | None = None,
                    substring_store: dict | None = None,
-                   target_path: str | None = None) -> dict:
+                   target_path: str | None = None,
+                   defaults: dict | None = None) -> dict:
     store = {}
     test_files, test_dirs = _configured_test_targets(test_command, work)
 
     def call_args(call_node, env, aliases, shadowed):
-        if not isinstance(call_node, ast.Call) or call_node.keywords or len(call_node.args) != len(params):
+        if not isinstance(call_node, ast.Call) or call_node.keywords or len(call_node.args) > len(params):
             return None
         if any(isinstance(arg, ast.Starred) for arg in call_node.args):
             return None
@@ -827,6 +843,10 @@ def _repo_examples(files: dict, name: str, params: list[str], *,
         args = [_constant_expr(arg, env) for arg in call_node.args]
         if any(value is _UNSET for value in args):
             return None
+        for missing in params[len(args):]:
+            if not defaults or missing not in defaults:
+                return None
+            args.append(defaults[missing])
         return args
 
     def record(call_node, expected_node, path, env, aliases, shadowed):
@@ -873,6 +893,12 @@ def _repo_examples(files: dict, name: str, params: list[str], *,
                 inner = wrapped_call(call_side)
                 if inner is not None:
                     record_wrapped(inner, expected_side, path, env, aliases, shadowed)
+        elif (isinstance(node, ast.Call) and _call_name(node.func) in ("assertTrue", "assertFalse")
+                and not node.keywords and len(node.args) == 1):
+            if any(isinstance(arg, ast.Starred) for arg in node.args):
+                return
+            record(node.args[0], ast.Constant(value=_call_name(node.func) == "assertTrue"),
+                   path, env, aliases, shadowed)
         elif (isinstance(node, ast.Call) and _call_name(node.func) == "assertIsNone"
                 and not node.keywords and len(node.args) == 1):
             record(node.args[0], ast.Constant(value=None), path, env, aliases, shadowed)
@@ -5103,6 +5129,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         files, name, params, test_command=test_command, work=work, issues=repo_issues,
         wrapped_store=repo_wrapped_examples, raises_store=repo_raises_examples,
         substring_store=repo_substring_examples, target_path=target["path"],
+        defaults=_positional_default_values(target),
     )
     examples = {}
     issues = list(task_issues) + list(repo_issues)

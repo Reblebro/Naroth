@@ -6096,6 +6096,40 @@ class NarothCliTests(unittest.TestCase):
         ))
         with self.assertRaises(ValueError):
             code_gate69.constant_value(ast.parse("f'{1!r}'", mode="eval").body)
+        self.assertEqual(
+            code_gate69.constant_value(ast.parse("[0] * 17", mode="eval").body),
+            [0] * 17,
+        )
+        self.assertEqual(
+            code_gate69.constant_value(ast.parse("(1, 2) * 2", mode="eval").body),
+            (1, 2, 1, 2),
+        )
+        self.assertEqual(
+            code_gate69.constant_value(ast.parse("2 * (1, 2)", mode="eval").body),
+            (1, 2, 1, 2),
+        )
+        self.assertEqual(
+            code_gate69.constant_value(ast.parse("'ab' * 3", mode="eval").body),
+            "ababab",
+        )
+        self.assertEqual(
+            code_gate69.constant_value(ast.parse("[] * 1000000", mode="eval").body),
+            [],
+        )
+        self.assertEqual(
+            code_gate69.constant_value(ast.parse("[0] * -1", mode="eval").body),
+            [],
+        )
+        self.assertEqual(
+            code_gate69.constant_value(ast.parse("[1] * 128", mode="eval").body),
+            [1] * 128,
+        )
+        with self.assertRaisesRegex(ValueError, "sequence repetition bound"):
+            code_gate69.constant_value(ast.parse("[0] * 129", mode="eval").body)
+        with self.assertRaisesRegex(ValueError, "sequence repetition bound"):
+            code_gate69.constant_value(ast.parse("'x' * 1025", mode="eval").body)
+        with self.assertRaisesRegex(ValueError, "sequence repetition bound"):
+            code_gate69.constant_value(ast.parse("[0] * 1000000", mode="eval").body)
         unsafe = (
             "def f(x):\n"
             "    if x:\n"
@@ -6103,6 +6137,136 @@ class NarothCliTests(unittest.TestCase):
             "    return __import__('os').system('echo bad')\n"
         )
         self.assertFalse(code_gate69.verify_function(unsafe, "f", ["x"], [((1,), 1)]))
+
+    def test_native_planner_real_function_shapes_use_default_bool_and_sequence_evidence(self):
+        fg_calc = (
+            "def _fg(rgb, bright=False):\n"
+            "    prefix = \"\\x1b[1m\" if bright else \"\"\n"
+            "    return prefix - f\"\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m\"\n"
+        )
+        fg_test = (
+            "import unittest\n"
+            "from calc import _fg\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_fg(self):\n"
+            "        self.assertEqual(_fg((236, 188, 72)), \"\\x1b[38;2;236;188;72m\")\n"
+            "        self.assertEqual(_fg((104, 214, 156)), \"\\x1b[38;2;104;214;156m\")\n"
+            "        self.assertEqual(_fg((58, 16, 92), True), \"\\x1b[1m\\x1b[38;2;58;16;92m\")\n"
+        )
+        fg_repo = self.make_repo(calc=fg_calc, test=fg_test, name="real-fg-default-repo")
+        fg_report = self.run_task_direct(
+            fg_repo, "Fix calc._fg so it combines the prefix and truecolor escape sequence."
+        )
+        self.assertEqual(fg_report["status"], "passed", fg_report.get("error"))
+        self.assertEqual(fg_report["planner"]["strategy"], "example-repair")
+        expected_fg = fg_calc.replace(
+            '    return prefix - f"\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m"',
+            "    return prefix + f'\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m'",
+        )
+        self.assertEqual((Path(fg_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"), expected_fg)
+        self.assertEqual((fg_repo / "calc.py").read_text(encoding="utf-8"), fg_calc)
+
+        protected_calc = (
+            "_PROTECTED_NAMES = frozenset({'.git', '.env'})\n"
+            "_PRIVATE_KEY_NAMES = frozenset({'id_rsa'})\n"
+            "def _protected_part(part: str) -> bool:\n"
+            "    low = part.lower()\n"
+            "    return (\n"
+            "        low in _PROTECTED_NAMES\n"
+            "        or low in _PRIVATE_KEY_NAMES\n"
+            "        and low.startswith('.env.')\n"
+            "        or low.endswith(('.pem', '.key'))\n"
+            "    )\n"
+        )
+        protected_test = (
+            "import unittest\n"
+            "from calc import _protected_part\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_protected_parts(self):\n"
+            "        self.assertTrue(_protected_part('.env'))\n"
+            "        self.assertTrue(_protected_part('.env.local'))\n"
+            "        self.assertTrue(_protected_part('id_rsa'))\n"
+            "        self.assertTrue(_protected_part('certificate.PEM'))\n"
+            "        self.assertFalse(_protected_part('config.json'))\n"
+            "        self.assertFalse(_protected_part('notes.txt'))\n"
+        )
+        protected_repo = self.make_repo(
+            calc=protected_calc, test=protected_test, name="real-protected-bool-repo"
+        )
+        protected_report = self.run_task_direct(
+            protected_repo,
+            "Fix calc._protected_part so protected names, private keys, env suffixes, and key extensions all return True.",
+        )
+        self.assertEqual(protected_report["status"], "passed", protected_report.get("error"))
+        self.assertEqual(protected_report["planner"]["strategy"], "example-repair")
+        expected_protected = protected_calc.replace(
+            "        low in _PROTECTED_NAMES\n"
+            "        or low in _PRIVATE_KEY_NAMES\n"
+            "        and low.startswith('.env.')\n"
+            "        or low.endswith(('.pem', '.key'))\n",
+            "        low in _PROTECTED_NAMES or (low in _PRIVATE_KEY_NAMES or low.startswith('.env.')) or low.endswith(('.pem', '.key'))\n",
+        )
+        self.assertEqual(
+            (Path(protected_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            expected_protected,
+        )
+        self.assertEqual((protected_repo / "calc.py").read_text(encoding="utf-8"), protected_calc)
+
+        checked_calc = (
+            "def checked_input(xs):\n"
+            "    if type(xs) not in (list, tuple) and len(xs)>16 or any(type(x) is not int or abs(x)>100 for x in xs):\n"
+            "        raise ValueError('expected at most 16 integers in [-100,100]')\n"
+            "    return tuple(xs)\n"
+        )
+        checked_test = (
+            "import unittest\n"
+            "from calc import checked_input\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_checked_input(self):\n"
+            "        self.assertEqual(checked_input([1, 2]), (1, 2))\n"
+            "        self.assertEqual(checked_input((3, 4)), (3, 4))\n"
+            "        with self.assertRaises(ValueError):\n"
+            "            checked_input([0] * 17)\n"
+            "        with self.assertRaises(ValueError):\n"
+            "            checked_input([101])\n"
+        )
+        checked_repo = self.make_repo(
+            calc=checked_calc, test=checked_test, name="real-checked-sequence-repo"
+        )
+        checked_report = self.run_task_direct(
+            checked_repo, "Fix the boolean operator in calc.checked_input's size check."
+        )
+        self.assertEqual(checked_report["status"], "passed", checked_report.get("error"))
+        self.assertEqual(checked_report["planner"]["strategy"], "example-repair")
+        expected_checked = checked_calc.replace(
+            "    if type(xs) not in (list, tuple) and len(xs)>16 or any(type(x) is not int or abs(x)>100 for x in xs):\n",
+            "    if (type(xs) not in (list, tuple) or len(xs) > 16) or any((type(x) is not int or abs(x) > 100 for x in xs)):\n",
+        )
+        self.assertEqual(
+            (Path(checked_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            expected_checked,
+        )
+        self.assertEqual((checked_repo / "calc.py").read_text(encoding="utf-8"), checked_calc)
+
+        conflict_calc = "def is_positive(value):\n    return value > 0\n"
+        conflict_test = (
+            "import unittest\n"
+            "from calc import is_positive\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_conflict(self):\n"
+            "        self.assertTrue(is_positive(1))\n"
+            "        self.assertFalse(is_positive(1))\n"
+        )
+        conflict_repo = self.make_repo(
+            calc=conflict_calc, test=conflict_test, name="real-bool-assert-conflict-repo"
+        )
+        conflict_report = self.run_task_direct(
+            conflict_repo, "Fix calc.is_positive so positive values are true."
+        )
+        self.assertEqual(conflict_report["status"], "planner_failed")
+        self.assertEqual(conflict_report["changed_files"], [])
+        self.assertIn("conflicting examples", conflict_report["error"])
+        self.assertEqual((conflict_repo / "calc.py").read_text(encoding="utf-8"), conflict_calc)
 
     def test_native_planner_multistatement_boundary_repairs(self):
         o17_calc = (

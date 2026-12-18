@@ -124,6 +124,13 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
             return bounded(a+b)
         if type(node.op) is ast.Add and type(a) in (list,tuple) and type(b) is type(a):
             return bounded(a+b)
+        if type(node.op) is ast.Mult:
+            seq,count=(a,b) if type(a) in (list,tuple,str) and type(b) in (int,bool) else ((b,a) if type(b) in (list,tuple,str) and type(a) in (int,bool) else (None,None))
+            if seq is not None:
+                if count<=0 or not seq: return bounded(seq[:0])
+                cap=MAX_TEXT if type(seq) is str else MAX_SEQ
+                if count>cap//len(seq): raise ValueError('sequence repetition bound')
+                return bounded(seq*count)
         if type(a) not in (int,bool) or type(b) not in (int,bool): raise ValueError('non-integer')
         if type(node.op) in (ast.LShift,ast.RShift):
             if type(node.op) is ast.RShift and b<0: raise ValueError('negative shift')

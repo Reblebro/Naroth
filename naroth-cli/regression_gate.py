@@ -9,8 +9,8 @@ Run from naroth-cli/:
 The gate runs the full CLI test file, self-test, the frozen 55-case audit, the 36-prompt real-code probe, the 30-prompt generalization probe, the 3-prompt
 bounded binding-body probe, the 3-prompt bounded conditional-body probe, the
 3-prompt bounded elif-chain body probe, the 4-prompt bounded for-loop body probe,
-the 4-prompt bounded single-if-guard body probe, the 4-prompt bounded while-loop body probe,
-and a plain/ANSI output check. Probes run
+the 4-prompt bounded single-if-guard body probe, the 4-prompt bounded while-loop body probe, the 4-prompt real
+unmodified-function probe, and a plain/ANSI output check. Probes run
 only in disposable copies under a temporary folder,
 and the gate checks that the real checkout has the same HEAD, status, and diff
 afterwards. It prints one PASS/FAIL line per check, the exact commit hash, the
@@ -300,6 +300,28 @@ WHILE_LOOP_PROBE_DATA_B64 = (
 )
 
 
+REAL_FUNCTION_PROBE_DATA_B64 = (
+    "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"
+)
+
+
 def _probe_data() -> dict:
     raw = zlib.decompress(base64.b64decode(PROBE_DATA_B64))
     return json.loads(raw.decode("utf-8"))
@@ -337,6 +359,11 @@ def _single_if_guard_probe_data() -> dict:
 
 def _while_loop_probe_data() -> dict:
     raw = zlib.decompress(base64.b64decode(WHILE_LOOP_PROBE_DATA_B64))
+    return json.loads(raw.decode("utf-8"))
+
+
+def _real_function_probe_data() -> dict:
+    raw = zlib.decompress(base64.b64decode(REAL_FUNCTION_PROBE_DATA_B64))
     return json.loads(raw.decode("utf-8"))
 
 
@@ -729,6 +756,10 @@ def main() -> int:
         record(
             "while-loop-probe-4",
             lambda: _check_probe("while-loop", _while_loop_probe_data(), tmp, env),
+        )
+        record(
+            "real-function-probe-4",
+            lambda: _check_probe("real-function", _real_function_probe_data(), tmp, env),
         )
         record("plain-ansi", lambda: _check_plain_ansi(tmp, env))
         record("real-repo-unchanged", lambda: _check_unchanged(before))
