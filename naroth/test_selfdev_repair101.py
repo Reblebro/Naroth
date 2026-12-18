@@ -670,6 +670,8 @@ class RepairUnlockTests(unittest.TestCase):
         root=Path(__file__).resolve().parent
         cases=[("efficiency_benchmark.py","measure"),
                ("speed_benchmark11.py","median"),
+               ("develop.py","validate"),
+               ("multiplicity_eval99.py","validate"),
                ("cognition_eval97.py","validate"),
                ("workflow.py","diagnose"),
                ("grounded.py","populate_reference"),

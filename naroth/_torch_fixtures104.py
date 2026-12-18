@@ -83,6 +83,12 @@ def _catalog(source_rel, symbol):
     key = Path(source_rel).as_posix() + ":" + symbol
     if key in _REFUSE:
         return {"refuse": _REFUSE[key]}
+    if key == "develop.py:validate":
+        return {"args": [[{"__fixture__": "seth_model", "seed": 7, "context": 32,
+                           "dim": 8, "heads": 1, "layers": 1},
+                          [[1, 2, 3, 4], [5, 6, 7, 8]]]]}
+    if key == "multiplicity_eval99.py:validate":
+        return {"args": [[{"__fixture__": "module_json", "attr": "RESERVE"}]]}
     if key not in _ARITY:
         return None
     count = _ARITY[key]
