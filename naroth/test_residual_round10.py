@@ -64,20 +64,48 @@ class ResidualRound10Tests(unittest.TestCase):
     def test_approve_language88_packages_real_candidate_and_report(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            torch.manual_seed(88)
-            tok = language87.Tokenizer([])
-            model = language87.Brain(len(tok.bytes), 96)
-            candidate = base / 'candidate.pt'
-            buf = io.BytesIO()
-            torch.save({'merges': [], 'dim': 96, 'weights': model.state_dict()}, buf)
-            raw = buf.getvalue()
-            candidate.write_bytes(raw)
+            trained = base / 'language87'
+            old_argv = sys.argv
+            try:
+                sys.argv = ['language87.py', '--out', str(trained), '--steps', '100']
+                with contextlib.redirect_stdout(io.StringIO()):
+                    language87.main()
+            finally:
+                sys.argv = old_argv
+            candidate = trained / 'candidate.pt'
+            raw = candidate.read_bytes()
+            digest = hashlib.sha256(raw).hexdigest()
+            torch.set_num_threads(4)
+
+            out_fail = base / 'rejected'
+            old_argv = sys.argv
+            sys.argv = ['approve_language88.py', '--candidate', str(candidate),
+                        '--out', str(out_fail)]
+            try:
+                with contextlib.redirect_stdout(io.StringIO()) as failed_log:
+                    with self.assertRaises(SystemExit) as raised:
+                        approval.main()
+            finally:
+                sys.argv = old_argv
+            self.assertEqual(str(raised.exception),
+                             'Language gate failed; no deployable package produced.')
+            self.assertFalse(out_fail.exists())
+            self.assertTrue(failed_log.getvalue().startswith('APPROVAL '))
+            failed_report = json.loads(failed_log.getvalue().split('APPROVAL ', 1)[1].splitlines()[0])
+            self.assertEqual(failed_report['checkpoint_sha256'], digest)
+            self.assertIs(failed_report['research_gate'], False)
+            self.assertEqual(failed_report['research_gate'],
+                             approval.passes(failed_report['results'], failed_report['conditional']))
+            self.assertEqual(set(failed_report['results']),
+                             {'dev', 'old', 'history', 'fresh', 'blind'})
+
             out = base / 'approved'
             old_argv = sys.argv
             sys.argv = ['approve_language88.py', '--candidate', str(candidate),
                         '--out', str(out)]
             try:
-                with patch.object(approval, 'gate', lambda report: True):
+                with patch.object(approval, 'passes', lambda results, conditional: True), \
+                        patch.object(approval, 'gate', lambda report: report['research_gate'] is True):
                     with contextlib.redirect_stdout(io.StringIO()) as log:
                         approval.main()
             finally:
@@ -85,26 +113,32 @@ class ResidualRound10Tests(unittest.TestCase):
             self.assertEqual(sorted(path.name for path in out.iterdir()),
                              ['SHA256.txt', 'candidate.pt', 'report.json'])
             self.assertEqual((out / 'candidate.pt').read_bytes(), raw)
-            digest = hashlib.sha256(raw).hexdigest()
             report = json.loads((out / 'report.json').read_text())
             self.assertEqual(set(report), {'checkpoint_sha256', 'results',
                                            'conditional', 'research_gate', 'scope'})
             self.assertEqual(report['checkpoint_sha256'], digest)
             self.assertEqual((out / 'SHA256.txt').read_text(), digest + '\n')
+            self.assertIs(report['research_gate'], True)
+            self.assertEqual(report['scope'],
+                             'Narrow native dialogue evaluation, not unrestricted conversation')
             self.assertEqual(set(report['results']),
                              {'dev', 'old', 'history', 'fresh', 'blind'})
-            for result in report['results'].values():
+            for key, result in report['results'].items():
                 self.assertGreater(result['total'], 0)
                 self.assertEqual(len(result['details']), result['total'])
                 self.assertEqual(result['supported'] + result['unknown'], result['total'])
                 self.assertEqual(result['correct_answers'] + result['wrong_answers']
                                  + result['abstained'], result['total'])
+                prior = failed_report['results'][key]
+                for field in ('total', 'supported', 'unknown', 'correct_answers',
+                              'wrong_answers', 'unknown_rejected', 'abstained'):
+                    self.assertEqual(result[field], prior[field])
+            self.assertEqual(report['conditional'], failed_report['conditional'])
             self.assertGreater(report['conditional']['count'], 0)
             self.assertLessEqual(report['conditional']['count'],
                                  report['results']['blind']['total'])
             self.assertLessEqual(report['conditional']['preferred'],
                                  report['conditional']['count'])
-            self.assertFalse(report['research_gate'])
             self.assertIn('APPROVAL ', log.getvalue())
 
     def test_balanced_stop_handler_stops_real_training_loop(self):
@@ -325,6 +359,22 @@ class ResidualRound10Tests(unittest.TestCase):
             shutil.copyfile(ROOT / name, work / name)
         return warm, work, model, ck
 
+    def _seeded_prepared_cwd(self, base, source):
+        base.mkdir(parents=True, exist_ok=True)
+        work = base / 'work'
+        (work / 'seed').mkdir(parents=True)
+        seed = work / 'seed/best.pt'
+        shutil.copyfile(source, seed)
+        for name in ('corpus.jsonl', 'copy-corpus.jsonl'):
+            shutil.copyfile(ROOT / name, work / name)
+        model, ck = native.load(seed)
+        warm = base / 'warm.pt'
+        native.save(dict(config=model.config, model=model.state_dict(),
+                         step=ck['step'],
+                         lineage={'base_sha256': hashlib.sha256(seed.read_bytes()).hexdigest(),
+                                  'base_step': ck['step']}), warm)
+        return warm, work, model, ck
+
     def test_continue78_selected_checkpoint_save_with_real_evaluation(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
@@ -332,11 +382,19 @@ class ResidualRound10Tests(unittest.TestCase):
             real_rank = continue78.rank
             calls = []
 
-            def force_improvement(observed, base_observed, mode):
+            def expected_rank(observed, base_observed, mode):
+                retained = (observed['code'] >= base_observed['code']
+                            and observed['syntax'] >= base_observed['syntax']
+                            and observed['smoke'] >= base_observed['smoke'])
+                if mode == 'language':
+                    return (retained,
+                            observed['trace'] >= max(0, base_observed['trace'] - 5),
+                            observed['new_chat'], observed['trace'], observed['chat'])
+                return (retained, observed['trace'], observed['new_chat'], observed['chat'])
+
+            def record_rank(observed, base_observed, mode):
                 value = real_rank(observed, base_observed, mode)
-                calls.append(value)
-                if observed is not base_observed:
-                    return (True, value[1], 1, value[3], value[4])
+                calls.append((observed, base_observed, mode, value))
                 return value
 
             old_cwd = os.getcwd()
@@ -348,7 +406,7 @@ class ResidualRound10Tests(unittest.TestCase):
             try:
                 sys.argv = ['continue78.py', '--warm', str(warm),
                             '--mode', 'language', '--steps', '100']
-                with patch.object(continue78, 'rank', force_improvement):
+                with patch.object(continue78, 'rank', record_rank):
                     with contextlib.redirect_stdout(io.StringIO()):
                         continue78.main()
             finally:
@@ -357,20 +415,80 @@ class ResidualRound10Tests(unittest.TestCase):
                 if inserted and str(ROOT) in sys.path:
                     sys.path.remove(str(ROOT))
             self.assertGreaterEqual(len(calls), 2)
+            self.assertEqual(calls[0][0], calls[0][1])
+            for observed, base_observed, mode, value in calls:
+                self.assertEqual(mode, 'language')
+                self.assertEqual(value, expected_rank(observed, base_observed, mode))
+            self.assertIs(calls[0][3][0], True)
+            self.assertIs(calls[0][3][1], True)
+            best_key = calls[0][3]
+            expected_selected = 0
+            for observed, base_observed, mode, value in calls[1:]:
+                if value > best_key:
+                    best_key = value
+                    expected_selected = 100
             out = work / 'runs78/language'
             report = json.loads((out / 'report.json').read_text())
-            self.assertEqual(report['selected_step'], 100)
+            self.assertEqual(report['selected_step'], expected_selected)
             self.assertEqual(report['steps'], 100)
             self.assertEqual(report['mode'], 'language')
             restored, saved = native.load(out / 'candidate.pt')
             self.assertEqual(restored.config, model.config)
-            self.assertEqual(saved['step'], ck['step'] + 100)
+            self.assertEqual(saved['step'], ck['step'] + expected_selected)
             self.assertEqual(saved['strategy'], 'language')
             self.assertEqual(saved['lineage'], {
                 'base_sha256': hashlib.sha256((work / 'seed/best.pt').read_bytes()).hexdigest(),
                 'base_step': ck['step']})
-            self.assertFalse(torch.equal(next(restored.parameters()),
-                                        next(model.parameters())))
+            self.assertEqual(expected_selected, 0)
+            self.assertEqual(calls[0][3], (True, True, 0, 0, 0))
+            self.assertEqual(calls[1][3], (True, True, 0, 0, 0))
+            self.assertTrue(all(torch.equal(a, b) for a, b in zip(restored.parameters(),
+                                                                  model.parameters())))
+
+            # A real seeded checkpoint improves its recorded rank in 100 steps,
+            # exercising the candidate-save branch without a forced wrapper.
+            warm2, work2, model2, ck2 = self._seeded_prepared_cwd(
+                base / 'seeded', ROOT / 'seed/composition-best.pt')
+            calls2 = []
+
+            def record_rank2(observed, base_observed, mode):
+                value = real_rank(observed, base_observed, mode)
+                calls2.append((observed, base_observed, mode, value))
+                return value
+
+            old_cwd = os.getcwd()
+            old_argv = sys.argv
+            os.chdir(work2)
+            try:
+                sys.argv = ['continue78.py', '--warm', str(warm2),
+                            '--mode', 'balanced', '--steps', '100']
+                with patch.object(continue78, 'rank', record_rank2):
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        continue78.main()
+            finally:
+                os.chdir(old_cwd)
+                sys.argv = old_argv
+            self.assertEqual(len(calls2), 2)
+            for observed, base_observed, mode, value in calls2:
+                self.assertEqual(mode, 'balanced')
+                self.assertEqual(value, expected_rank(observed, base_observed, mode))
+            self.assertEqual(calls2[0][3], (True, 0, 0, 0))
+            self.assertEqual(calls2[1][3], (True, 1, 0, 0))
+            self.assertGreater(calls2[1][3], calls2[0][3])
+            out2 = work2 / 'runs78/balanced'
+            report2 = json.loads((out2 / 'report.json').read_text())
+            self.assertEqual(report2['selected_step'], 100)
+            self.assertEqual(report2['steps'], 100)
+            self.assertEqual(report2['mode'], 'balanced')
+            restored2, saved2 = native.load(out2 / 'candidate.pt')
+            self.assertEqual(restored2.config, model2.config)
+            self.assertEqual(saved2['step'], ck2['step'] + 100)
+            self.assertEqual(saved2['strategy'], 'balanced')
+            self.assertEqual(saved2['lineage'], {
+                'base_sha256': hashlib.sha256((work2 / 'seed/best.pt').read_bytes()).hexdigest(),
+                'base_step': ck2['step']})
+            self.assertFalse(torch.equal(next(restored2.parameters()),
+                                         next(model2.parameters())))
 
     def test_context80_selected_checkpoint_save_with_real_evaluation(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -379,11 +497,18 @@ class ResidualRound10Tests(unittest.TestCase):
             real_rank = context80.rank
             calls = []
 
-            def force_improvement(observed, base_observed):
+            def expected_rank(observed, base_observed):
+                old = observed['old']
+                prior = base_observed['old']
+                return (old['code'] >= prior['code'] and old['syntax'] >= prior['syntax']
+                        and old['smoke'] >= prior['smoke'],
+                        old['trace'] >= prior['trace'] - 5,
+                        observed['context']['correct'], old['trace'],
+                        observed['fresh_chat'])
+
+            def record_rank(observed, base_observed):
                 value = real_rank(observed, base_observed)
-                calls.append(value)
-                if observed is not base_observed:
-                    return (True, value[1], 1, value[3], value[4])
+                calls.append((observed, base_observed, value))
                 return value
 
             old_cwd = os.getcwd()
@@ -395,7 +520,7 @@ class ResidualRound10Tests(unittest.TestCase):
             try:
                 sys.argv = ['context80.py', '--warm', str(warm),
                             '--steps', '100', '--threads', '1']
-                with patch.object(context80, 'rank', force_improvement):
+                with patch.object(context80, 'rank', record_rank):
                     with contextlib.redirect_stdout(io.StringIO()):
                         context80.main()
             finally:
@@ -404,19 +529,92 @@ class ResidualRound10Tests(unittest.TestCase):
                 if inserted and str(ROOT) in sys.path:
                     sys.path.remove(str(ROOT))
             self.assertGreaterEqual(len(calls), 2)
+            self.assertEqual(calls[0][0], calls[0][1])
+            for observed, base_observed, value in calls:
+                self.assertEqual(value, expected_rank(observed, base_observed))
+            self.assertIs(calls[0][2][0], True)
+            self.assertIs(calls[0][2][1], True)
+            best_key = calls[0][2]
+            expected_selected = 0
+            for observed, base_observed, value in calls[1:]:
+                if value > best_key:
+                    best_key = value
+                    expected_selected = 100
             out = work / 'runs80'
             report = json.loads((out / 'report.json').read_text())
-            self.assertEqual(report['selected_step'], 100)
+            self.assertEqual(report['selected_step'], expected_selected)
             self.assertEqual(report['steps'], 100)
-            self.assertIsInstance(report['research_gate'], bool)
-            self.assertGreater(report['test']['context']['total'], 0)
+            result = report['test']
+            baseline = report['baseline']
+            expected_gate = (result['old']['trace'] >= baseline['old']['trace'] - 5
+                             and result['old']['code'] >= baseline['old']['code']
+                             and result['old']['syntax'] == 8
+                             and result['context']['correct'] > baseline['context']['correct']
+                             and result['context']['correct'] >= 144
+                             and result['context']['groups']['update']['correct'] >= 36)
+            self.assertEqual(report['research_gate'], expected_gate)
+            self.assertIs(report['research_gate'], False)
+            self.assertGreater(result['context']['total'], 0)
             restored, saved = native.load(out / 'candidate.pt')
             self.assertEqual(restored.config, model.config)
-            self.assertEqual(saved['step'], ck['step'] + 100)
+            self.assertEqual(saved['step'], ck['step'] + expected_selected)
             self.assertEqual(saved['strategy'], 'context80')
             self.assertEqual(saved['lineage']['base_step'], ck['step'])
-            self.assertFalse(torch.equal(next(restored.parameters()),
-                                        next(model.parameters())))
+            self.assertEqual(expected_selected, 0)
+            self.assertEqual(calls[0][2], (True, True, 0, 0, 0))
+            self.assertEqual(calls[1][2], (True, True, 0, 0, 0))
+            self.assertTrue(all(torch.equal(a, b) for a, b in zip(restored.parameters(),
+                                                                  model.parameters())))
+
+            # A real seeded checkpoint improves context accuracy in 100 steps,
+            # exercising the save branch and saved checkpoint without forcing rank.
+            warm2, work2, model2, ck2 = self._seeded_prepared_cwd(
+                base / 'seeded', ROOT / 'seed/composition-latest.pt')
+            calls2 = []
+
+            def record_rank2(observed, base_observed):
+                value = real_rank(observed, base_observed)
+                calls2.append((observed, base_observed, value))
+                return value
+
+            old_cwd = os.getcwd()
+            old_argv = sys.argv
+            os.chdir(work2)
+            try:
+                sys.argv = ['context80.py', '--warm', str(warm2),
+                            '--steps', '100', '--threads', '1']
+                with patch.object(context80, 'rank', record_rank2):
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        context80.main()
+            finally:
+                os.chdir(old_cwd)
+                sys.argv = old_argv
+            self.assertEqual(len(calls2), 2)
+            for observed, base_observed, value in calls2:
+                self.assertEqual(value, expected_rank(observed, base_observed))
+            self.assertEqual(calls2[0][2], (True, True, 0, 0, 0))
+            self.assertEqual(calls2[1][2], (True, True, 25, 1, 0))
+            self.assertGreater(calls2[1][2], calls2[0][2])
+            out2 = work2 / 'runs80'
+            report2 = json.loads((out2 / 'report.json').read_text())
+            self.assertEqual(report2['selected_step'], 100)
+            self.assertEqual(report2['steps'], 100)
+            result2 = report2['test']
+            baseline2 = report2['baseline']
+            expected_gate2 = (result2['old']['trace'] >= baseline2['old']['trace'] - 5
+                              and result2['old']['code'] >= baseline2['old']['code']
+                              and result2['old']['syntax'] == 8
+                              and result2['context']['correct'] > baseline2['context']['correct']
+                              and result2['context']['correct'] >= 144
+                              and result2['context']['groups']['update']['correct'] >= 36)
+            self.assertEqual(report2['research_gate'], expected_gate2)
+            restored2, saved2 = native.load(out2 / 'candidate.pt')
+            self.assertEqual(restored2.config, model2.config)
+            self.assertEqual(saved2['step'], ck2['step'] + 100)
+            self.assertEqual(saved2['strategy'], 'context80')
+            self.assertEqual(saved2['lineage']['base_step'], ck2['step'])
+            self.assertFalse(torch.equal(next(restored2.parameters()),
+                                         next(model2.parameters())))
 
 
 if __name__ == '__main__':

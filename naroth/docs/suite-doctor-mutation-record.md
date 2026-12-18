@@ -132,3 +132,114 @@ and local fixtures. The honest split is therefore **9 reachable statements fixed
 covered in this change, 297 reachable-but-uncovered statements requiring additional
 fixtures/stubs, and 0 statements proven blocked**. The 297 are not claimed as a blocked
 list.
+
+## Round 11 mutation record (45 probes: 23 audited survivors + 22 earlier audit probes)
+This section supersedes the earlier round-9 and round-10 mutation tables above.
+It records every probe rerun after the round-11 test fixes: the 16 surviving
+probes from `0b5816a`, the 13 earlier probes from the same audit, the 7
+surviving probes from `a17b8de`, and the 9 earlier probes from that audit.
+Reproduce one row by replacing the exact `old` text with the exact `new` text
+in `naroth/<file>` exactly once (newlines shown as `\n`), running
+`python3 -B -m unittest -q <test>` from `naroth`, and restoring the file.
+All 45 probes returned non-zero (mutant killed).
+
+### Round 9 audited survivors (16)
+| ID | File:line | Exact mutation (old -> new) | Killing test | Result |
+|---|---|---|---|---|
+| R9-S01 | `focus.py:47` | `        if c['corpus_sha256']!=digest or c['batch']!=a.batch or c.get('objective')!='completion-v1':raise ValueError('Resume requires same dataset, objective and batch')` -> `        if False:raise ValueError('Resume requires same dataset, objective and batch')` | `test_native_checkpoint_round9.NativeCheckpointTests.test_focus_resume_from_tiny_training_and_signal_stop` | KILLED (rc=1, 2.94s) |
+| R9-S02 | `parallel_train75.py:103` | `        m=grow(old);check_identity(old,m)` -> `        m=grow(old)` | `test_native_checkpoint_round9.NativeCheckpointTests.test_parallel_train75_no_warm_grows_tiny_checkpoint` | KILLED (rc=1, 15.11s) |
+| R9-S03 | `intelligence.py:59` | `        if c.get('objective')!='composition-v1' or c.get('corpus_sha256')!=d or c.get('batch')!=a.batch:raise ValueError('Incompatible training checkpoint')` -> `        if False:raise ValueError('Incompatible training checkpoint')` | `test_native_checkpoint_round9.NativeCheckpointTests.test_intelligence_resume_signal_and_benchmark_with_tiny_checkpoint` | KILLED (rc=1, 13.64s) |
+| R9-S04 | `language_runtime88.py:60` | `    if report.get("checkpoint_sha256")!=expected:raise ValueError("report/checkpoint identity mismatch")` -> `    if False:raise ValueError("report/checkpoint identity mismatch")` | `test_native_checkpoint_round9.NativeCheckpointTests.test_language_runtime_loads_trained_checkpoint_and_replies_neurally` | KILLED (rc=1, 49.85s) |
+| R9-S05 | `language_runtime88.py:62` | `    if hashlib.sha256(raw).hexdigest()!=expected:raise ValueError("checkpoint identity mismatch")` -> `    if False:raise ValueError("checkpoint identity mismatch")` | `test_native_checkpoint_round9.NativeCheckpointTests.test_language_runtime_loads_trained_checkpoint_and_replies_neurally` | KILLED (rc=1, 52.45s) |
+| R9-S06 | `language_runtime88.py:68` | `    if not isinstance(merges,list) or len(merges)>192 or c["dim"]!=96:raise ValueError("unexpected model shape")` -> `    if False:raise ValueError("unexpected model shape")` | `test_native_checkpoint_round9.NativeCheckpointTests.test_language_runtime_loads_trained_checkpoint_and_replies_neurally` | KILLED (rc=1, 49.95s) |
+| R9-S07 | `native_conversation68.py:183` | `    restored,_=native.load(a.out)` -> `    restored=m` | `test_native_checkpoint_round9.NativeCheckpointTests.test_conversation_gate_saves_reloads_tiny_checkpoint_and_checks_replay` | KILLED (rc=1, 7.5s) |
+| R9-S08 | `multiplicity_eval99.py:84` | `    else:m.require(d["arms"][d["winner"]]["candidate_sha256"]==d["winner_sha256"],"selected artifact hash")` -> `    else:pass` | `test_native_checkpoint_round9.NativeCheckpointTests.test_multiplicity_eval_selected_nonparent_winner_with_tiny_checkpoint` | KILLED (rc=1, 32.12s) |
+| R9-S09 | `multiplicity_eval99.py:94` | `    preferred=d["winner"] if comp["gain_established"] and f1["correct"]>=f0["correct"] and all(f1["groups"][g]>=f0["groups"][g] for g in ("code","dialogue")) else "parent"` -> `    preferred="parent"` | `test_native_checkpoint_round9.NativeCheckpointTests.test_multiplicity_eval_selected_nonparent_winner_with_tiny_checkpoint` | KILLED (rc=1, 28.36s) |
+| R9-S10 | `multiplicity_select99.py:49` | `    m.require(choose(partial,base)==("parent","incomplete_matrix"),"incomplete matrix gate")` -> `    pass` | `test_native_checkpoint_round9.NativeCheckpointTests.test_multiplicity_select_records_missing_worker_exception` | KILLED (rc=1, 8.86s) |
+| R9-S11 | `praxis_select100.py:45` | `    p.require(choose(partial,base)==("parent","incomplete_matrix"),"missing worker")` -> `    pass` | `test_native_checkpoint_round9.NativeCheckpointTests.test_praxis_select_records_missing_worker_exception` | KILLED (rc=1, 11.41s) |
+| R9-S12 | `multiplicity_worker99.py:54` | `            take=m.eligible(metric,base) and m.composite(metric)>best` -> `            take=m.composite(metric)>best` | `test_native_checkpoint_round9.NativeCheckpointTests.test_multiplicity_worker_compose_and_selected_checkpoint_with_tiny_parent` | KILLED (rc=1, 7.19s) |
+| R9-S13 | `praxis_worker100.py:25` | `        p.require(c["manifest_sha256"]==mh and c["parent_sha256"]==cfg["parent_sha256"] and c["updates"] in (300,600,900),"resume provenance")` -> `        pass` | `test_native_checkpoint_round9.NativeCheckpointTests.test_praxis_worker_selected_checkpoint_and_resume_with_tiny_parent` | KILLED (rc=1, 95.88s) |
+| R9-S14 | `praxis_worker100.py:34` | `           parent_sha256=cfg["parent_sha256"],manifest_sha256=mh,validation_loss=metric["replay_loss"]),q.out/"candidate.pt")` -> `           parent_sha256=cfg["parent_sha256"],manifest_sha256=mh,validation_loss=0.0),q.out/"candidate.pt")` | `test_native_checkpoint_round9.NativeCheckpointTests.test_praxis_worker_selected_checkpoint_and_resume_with_tiny_parent` | KILLED (rc=1, 78.13s) |
+| R9-S15 | `praxis_worker100.py:46` | `            score=p.development(net,dv,cd,rv);take=p.eligible(score,base) and (selected==0 or p.rank(score,m.count(net),q.arm)<p.rank(best,m.count(net),q.arm))` -> `            score=p.development(net,dv,cd,rv);take=(selected==0 or p.rank(score,m.count(net),q.arm)<p.rank(best,m.count(net),q.arm))` | `test_native_checkpoint_round9.NativeCheckpointTests.test_praxis_worker_selected_checkpoint_and_resume_with_tiny_parent` | KILLED (rc=1, 78.73s) |
+| R9-S16 | `transfer79.py:108` | `            if k>best_key:` -> `            if True:` | `test_native_checkpoint_round9.NativeCheckpointTests.test_transfer79_selected_checkpoint_save_reload_with_tiny_warm_model` | KILLED (rc=1, 34.74s) |
+
+### Round 9 earlier audit probes (13)
+| ID | File:line | Exact mutation (old -> new) | Killing test | Result |
+|---|---|---|---|---|
+| R9-K01 | `focus.py:65` | `        nonlocal stopped;stopped=True` -> `        nonlocal stopped;stopped=False` | `test_native_checkpoint_round9.NativeCheckpointTests.test_focus_resume_from_tiny_training_and_signal_stop` | KILLED (rc=1, 2.92s) |
+| R9-K02 | `parallel_train75.py:103` | `        m=grow(old);check_identity(old,m)` -> `        m=old;check_identity(old,m)` | `test_native_checkpoint_round9.NativeCheckpointTests.test_parallel_train75_no_warm_grows_tiny_checkpoint` | KILLED (rc=1, 10.69s) |
+| R9-K03 | `intelligence.py:75` | `        nonlocal stopped;stopped=True` -> `        nonlocal stopped;stopped=False` | `test_native_checkpoint_round9.NativeCheckpointTests.test_intelligence_resume_signal_and_benchmark_with_tiny_checkpoint` | KILLED (rc=1, 21.59s) |
+| R9-K04a | `dialogue85.py:177` | `    if generate_batch(restored,[p for p,_ in dev[:4]])!=generate_batch(m,[p for p,_ in dev[:4]]):\n        raise ValueError("checkpoint replay mismatch")` -> `    if False:\n        raise ValueError("checkpoint replay mismatch")` | `test_native_checkpoint_round9.NativeCheckpointTests.test_dialogue85_replay_mismatch_after_real_candidate_save` | KILLED (rc=1, 11.81s) |
+| R9-K04b | `dialogue85.py:177` | `    if generate_batch(restored,[p for p,_ in dev[:4]])!=generate_batch(m,[p for p,_ in dev[:4]]):\n        raise ValueError("checkpoint replay mismatch")` -> `    if True:\n        raise ValueError("checkpoint replay mismatch")` | `test_native_checkpoint_round9.NativeCheckpointTests.test_dialogue85_replay_mismatch_after_real_candidate_save` | KILLED (rc=1, 11.66s) |
+| R9-K05 | `language_runtime88.py:59` | `    if not gate(report):raise ValueError("candidate failed language gate")` -> `    if False:raise ValueError("candidate failed language gate")` | `test_native_checkpoint_round9.NativeCheckpointTests.test_language_runtime_loads_trained_checkpoint_and_replies_neurally` | KILLED (rc=1, 51.84s) |
+| R9-K06 | `native_conversation68.py:156` | `        if not torch.isfinite(loss):\n            raise ValueError('non-finite training loss')` -> `        if False:\n            raise ValueError('non-finite training loss')` | `test_native_checkpoint_round9.NativeCheckpointTests.test_conversation_nonfinite_loss_guard_with_tiny_checkpoint` | KILLED (rc=1, 4.63s) |
+| R9-K07 | `native_conversation68.py:184` | `    if score(restored,SMOKE)!=candidate['smoke']:` -> `    if True:` | `test_native_checkpoint_round9.NativeCheckpointTests.test_conversation_gate_saves_reloads_tiny_checkpoint_and_checks_replay` | KILLED (rc=1, 7.26s) |
+| R9-K08 | `multiplicity_select99.py:40` | `            rows[arm]=dict(status="unavailable",reason=str(ex)[:300])` -> `            raise` | `test_native_checkpoint_round9.NativeCheckpointTests.test_multiplicity_select_records_missing_worker_exception` | KILLED (rc=1, 5.8s) |
+| R9-K09 | `praxis_select100.py:39` | `        except (OSError,ValueError,KeyError,TypeError,RuntimeError,AssertionError) as e:rows[arm]=dict(status="unavailable",reason=str(e)[:300])` -> `        except (OSError,ValueError,KeyError,TypeError,RuntimeError,AssertionError) as e:raise` | `test_native_checkpoint_round9.NativeCheckpointTests.test_praxis_select_records_missing_worker_exception` | KILLED (rc=1, 7.55s) |
+| R9-K10 | `multiplicity_worker99.py:48` | `        if a.arm=="compose":` -> `        if False:` | `test_native_checkpoint_round9.NativeCheckpointTests.test_multiplicity_worker_compose_and_selected_checkpoint_with_tiny_parent` | KILLED (rc=1, 6.89s) |
+| R9-K11 | `multiplicity_worker99.py:41` | `        native.save(dict(config=net.config,model=net.state_dict(),step=ck["step"]+step,validation_loss=metric["replay_loss"],` -> `        native.save(dict(config=net.config,model=net.state_dict(),step=ck["step"]+step,validation_loss=0.0,` | `test_native_checkpoint_round9.NativeCheckpointTests.test_multiplicity_worker_compose_and_selected_checkpoint_with_tiny_parent` | KILLED (rc=1, 13.11s) |
+| R9-K12 | `praxis_worker100.py:28` | `        rng.setstate(c["rng"]);torch.set_rng_state(c["torch_rng"]);begin=c["updates"];history=c["history"];selected=c["selected_step"];best=c["selected_metric"]` -> `        rng.setstate(c["rng"]);torch.set_rng_state(c["torch_rng"]);begin=c["updates"];history=c["history"];selected=0;best=c["selected_metric"]` | `test_native_checkpoint_round9.NativeCheckpointTests.test_praxis_worker_selected_checkpoint_and_resume_with_tiny_parent` | KILLED (rc=1, 81.39s) |
+
+### Round 10 audited survivors (7)
+| ID | File:line | Exact mutation (old -> new) | Killing test | Result |
+|---|---|---|---|---|
+| R10-S01 | `approve_language88.py:45` | `    if not gate(report):raise SystemExit("Language gate failed; no deployable package produced.")` -> `    if False:raise SystemExit("Language gate failed; no deployable package produced.")` | `test_residual_round10.ResidualRound10Tests.test_approve_language88_packages_real_candidate_and_report` | KILLED (rc=1, 27.77s) |
+| R10-S02 | `approve_language88.py:43` | `                research_gate=passes(results,c),scope="Narrow native dialogue evaluation, not unrestricted conversation")` -> `                research_gate=False,scope="Narrow native dialogue evaluation, not unrestricted conversation")` | `test_residual_round10.ResidualRound10Tests.test_approve_language88_packages_real_candidate_and_report` | KILLED (rc=1, 28.29s) |
+| R10-S03 | `continue78.py:69` | `   if k>best_key:` -> `   if True:` | `test_residual_round10.ResidualRound10Tests.test_continue78_selected_checkpoint_save_with_real_evaluation` | KILLED (rc=1, 22.47s) |
+| R10-S04 | `continue78.py:40` | ` retained=m["code"]>=base["code"] and m["syntax"]>=base["syntax"] and m["smoke"]>=base["smoke"]` -> ` retained=False` | `test_residual_round10.ResidualRound10Tests.test_continue78_selected_checkpoint_save_with_real_evaluation` | KILLED (rc=1, 22.55s) |
+| R10-S05 | `context80.py:116` | `            if k>best_key:` -> `            if True:` | `test_residual_round10.ResidualRound10Tests.test_context80_selected_checkpoint_save_with_real_evaluation` | KILLED (rc=1, 17.18s) |
+| R10-S06 | `context80.py:125` | `            "baseline_transfer":baseline_transfer,"transfer":extension,"research_gate":gate,"seconds":time.monotonic()-started,` -> `            "baseline_transfer":baseline_transfer,"transfer":extension,"research_gate":True,"seconds":time.monotonic()-started,` | `test_residual_round10.ResidualRound10Tests.test_context80_selected_checkpoint_save_with_real_evaluation` | KILLED (rc=1, 16.89s) |
+| R10-S07 | `context80.py:83` | `    return (o["code"]>=b["code"] and o["syntax"]>=b["syntax"] and o["smoke"]>=b["smoke"],\n            o["trace"]>=b["trace"]-5,r["context"]["correct"],o["trace"],r["fresh_chat"])` -> `    return (False,\n            o["trace"]>=b["trace"]-5,r["context"]["correct"],o["trace"],r["fresh_chat"])` | `test_residual_round10.ResidualRound10Tests.test_context80_selected_checkpoint_save_with_real_evaluation` | KILLED (rc=1, 17.29s) |
+
+### Round 10 earlier audit probes (9)
+| ID | File:line | Exact mutation (old -> new) | Killing test | Result |
+|---|---|---|---|---|
+| R10-K01 | `approve_language88.py:47` | `    (a.out/"candidate.pt").write_bytes(raw)` -> `    (a.out/"candidate.pt").write_bytes(b"")` | `test_residual_round10.ResidualRound10Tests.test_approve_language88_packages_real_candidate_and_report` | KILLED (rc=1, 47.04s) |
+| R10-K02 | `approve_language88.py:49` | `    (a.out/"SHA256.txt").write_text(report["checkpoint_sha256"]+"\\n")` -> `    (a.out/"SHA256.txt").write_text("0"*64+"\\n")` | `test_residual_round10.ResidualRound10Tests.test_approve_language88_packages_real_candidate_and_report` | KILLED (rc=1, 43.95s) |
+| R10-K03 | `balanced.py:60` | `        nonlocal stopped;stopped=True` -> `        nonlocal stopped;stopped=False` | `test_residual_round10.ResidualRound10Tests.test_balanced_stop_handler_stops_real_training_loop` | KILLED (rc=1, 5.03s) |
+| R10-K04 | `balanced.py:74` | `    train(a)` -> `    pass` | `test_residual_round10.ResidualRound10Tests.test_balanced_main_success_runs_real_training` | KILLED (rc=1, 4.38s) |
+| R10-K05 | `activity_monitor.py:159` | `                label.config(text='No observations recorded yet. Start the local collector.')` -> `                label.config(text='Changed empty history text.')` | `test_residual_round10.ResidualRound10Tests.test_activity_window_empty_history_message` | KILLED (rc=1, 3.57s) |
+| R10-K06 | `activity_monitor.py:182` | `    main()` -> `    pass` | `test_residual_round10.ResidualRound10Tests.test_activity_main_guard_collects_real_history` | KILLED (rc=1, 3.7s) |
+| R10-K07 | `develop.py:56` | `        nonlocal stopped; stopped=True` -> `        nonlocal stopped; stopped=False` | `test_residual_round10.ResidualRound10Tests.test_develop_stop_handler_stops_real_training_loop` | KILLED (rc=1, 5.16s) |
+| R10-K08 | `continue78.py:70` | `    best_key=k;best_step=step;best={k:v.detach().clone() for k,v in m.state_dict().items()};save_candidate()` -> `    best_key=k;best_step=step;best={k:v.detach().clone() for k,v in m.state_dict().items()}` | `test_residual_round10.ResidualRound10Tests.test_continue78_selected_checkpoint_save_with_real_evaluation` | KILLED (rc=1, 52.1s) |
+| R10-K09 | `context80.py:117` | `                best_key=k;best_step=step;best={k:v.detach().clone() for k,v in m.state_dict().items()};save()` -> `                best_key=k;best_step=step;best={k:v.detach().clone() for k,v in m.state_dict().items()}` | `test_residual_round10.ResidualRound10Tests.test_context80_selected_checkpoint_save_with_real_evaluation` | KILLED (rc=1, 49.48s) |
+
+### Round 11 result
+
+- Survivor probes: **23/23 killed** (16 round 9 + 7 round 10).
+- Earlier audit probes: **22/22 killed** (13 round 9 + 9 round 10).
+- Total: **45/45 killed, 0 survived, 0 timeouts**.
+
+## Round 11 missing-line closure
+
+`naroth/test_workflow_round11.py` adds local Git, temporary evidence packet,
+stubbed-sandbox/probe, and stub-model tests for all 297 statements that were
+missing at `5300a2ed067e4dbd62fecc47c4e5cd5b241215a8`:
+
+| Module | Previous missing statements | Covering test class/method |
+|---|---:|---|
+| `self_evolve97.py` (`cycle`) | 56 | `EvolutionCycleTests.test_cycle_verified_candidate_rejected_and_pending_error_paths` |
+| `selfdev_review97.py` (`build`) | 58 | `ReviewBuildTests.test_build_reconstitutes_real_local_chain_and_skips_unrelated_folders` |
+| `self_develop96.py` (`cycle`) | 51 | `DevelopCycleTests.test_cycle_success_timeout_empty_and_error` |
+| `praxis_repair100.py` (`assess`/`main`) | 35 | `RepairAndProposalTests.test_praxis_repair_main_and_invalid_candidate` |
+| `selfdev_transfer97.py` (`transfer`) | 34 | `TransferAndImportTests.test_transfer_replays_verified_chain_and_exports_fresh_files` |
+| `cognition_proposals97.py` (`assess`/`main`) | 28 | `RepairAndProposalTests.test_cognition_proposals_main_assess_and_invalid` |
+| `selfdev_import97.py` (`integrate`) | 21 | `TransferAndImportTests.test_import_integrate_recreates_branch_and_writes_receipt` |
+| `selfdev_full_regression97.py` | 14 | `TransferAndImportTests.test_full_regression_probe_script_profiles` |
+
+Focused coverage of `test_workflow_round11.py` executes all 297 previously missing
+statements (verified against the `after6.json` missing-line set).
+
+Final full-suite run command (from `naroth`):
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after8 \
+PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. --omit="test_*.py,test/*" \
+run_full_suite.py
+```
+
+Result: **1458 tests, 1458 passed, 0 failed, 0 errors, 0 skipped** (`Ran 1458 tests
+in 1803.923s`, `OK`). Coverage: **13445/13446 statements = 99.9926%**, with **1
+remaining missing line: `transfer79.py:109`** (the real-ranks selection-save branch
+is not entered by the 100-step tiny-warm test; the forced-rank survivors are still
+killed as recorded above). All 297 previously missing statements are covered.
