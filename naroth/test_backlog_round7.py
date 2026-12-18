@@ -548,10 +548,57 @@ class DockerFixtureTests(unittest.TestCase):
             self.assertEqual(failed['failed_cases'], 1)
             self.assertEqual(json.loads(failed['output'])['failures'],
                              [{'index': 0, 'actual': wrong_value, 'expected': first_row[-1]}])
+            later_wrong = dict(mapping)
+            later_row = probe.public[1]
+            later_wrong_value = None if later_row[-1] is not None else 'wrong'
+            later_wrong[json.dumps(list(later_row[:3]))] = later_wrong_value
+            with patch.dict(os.environ, self.env(FAKE_OBSERVED=json.dumps(later_wrong)), clear=False):
+                later_failed = self_evolve97.run_probe(repo, VALID_IMAGE, probe)
+            self.assertEqual(later_failed['status'], 'failed')
+            self.assertEqual(later_failed['checked_cases'], len(probe.public))
+            self.assertEqual(later_failed['failed_cases'], 1)
+            self.assertEqual(json.loads(later_failed['output'])['failures'],
+                             [{'index': 1, 'actual': later_wrong_value, 'expected': later_row[-1]}])
         with patch.dict(os.environ, self.env(FAKE_DOCKER_RUN_MODE='badreceipt'), clear=False):
             retried = self_evolve97.run_probe(repo, VALID_IMAGE)
         self.assertEqual(retried['status'], 'unavailable')
         self.assertTrue(retried['infrastructure_retry'])
+
+    def test_verify_observations_rejects_type_only_mismatch(self):
+        class ExpectedDict(dict):
+            pass
+
+        row = selfdev_policy97.BY_ID['meminfo-unit-integrity'].public[0]
+        observed = row[-1]
+        expected = ExpectedDict(observed)
+        self.assertEqual(observed, expected)
+        self.assertIsNot(type(observed), type(expected))
+        receipt = {'suite': 'regression', 'tests': 2, 'passed': True, 'observed': [observed]}
+        transport = {'status': 'passed', 'receipt': receipt,
+                     'output': 'SETH_CHECKS ' + json.dumps(receipt)}
+        result = self_evolve97.verify_observations(transport, [row[:-1] + (expected,)])
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['checked_cases'], 1)
+        self.assertEqual(result['failed_cases'], 1)
+        self.assertEqual(json.loads(result['output'])['failures'],
+                         [{'index': 0, 'actual': observed, 'expected': observed}])
+
+    def test_full_tests_rejects_extra_key_non_integer_and_development_shortfall(self):
+        candidate = make_repo(self.root / 'count-candidate', {'README.txt': 'fixture\n'})
+        fixtures = {
+            'extra-key': {'brain': 120, 'development': 30, 'diagnostics': 31,
+                          'operations': 11, 'extra': 1},
+            'non-integer': {'brain': 120, 'development': 30.0, 'diagnostics': 31,
+                            'operations': 11},
+            'development-shortfall': {'brain': 120, 'development': 29, 'diagnostics': 31,
+                                      'operations': 11},
+        }
+        for name, bad_counts in fixtures.items():
+            with self.subTest(case=name), \
+                    patch.dict(os.environ, self.env(FAKE_DOCKER_COUNTS=json.dumps(bad_counts)),
+                               clear=False):
+                with self.assertRaisesRegex(ValueError, 'incomplete tests'):
+                    selfdev_import97.full_tests(candidate, VALID_IMAGE, profile='current')
 
     def test_import_full_tests_cli_mains_and_supervisor_run(self):
         """Test full_tests guards, CLI argument wiring, and supervisor completion."""
