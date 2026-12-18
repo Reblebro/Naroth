@@ -14,7 +14,14 @@ class DomainTests(unittest.TestCase):
         x=self.check(c='a+b if a>=0 else a-b');self.assertEqual(x['status'],'domain_mismatch');self.assertEqual(x['counts']['regressions'],32);self.assertEqual(len(x['counterexamples']),16);self.assertTrue(x['counterexamples_truncated'])
     def test_reference_error(self):
         x=self.check(c='a//b');self.assertEqual(x['status'],'reference_invalid');self.assertEqual(x['counts']['reference_errors'],9)
-    def test_candidate_error(self):self.assertEqual(self.check(b='a//b')['counts']['candidate_errors'],9)
+        errors=[f['reference']['error'] for f in x['counterexamples'] if 'error' in f['reference']]
+        self.assertTrue(errors)
+        self.assertEqual(set(errors),{'ZeroDivisionError'})
+    def test_candidate_error(self):
+        x=self.check(b='a//b');self.assertEqual(x['counts']['candidate_errors'],9)
+        errors=[f['candidate']['error'] for f in x['counterexamples'] if 'error' in f['candidate']]
+        self.assertTrue(errors)
+        self.assertEqual(set(errors),{'ZeroDivisionError'})
     def test_exact_types(self):self.assertEqual(self.check(b='a==b',c='1')['counts']['candidate_pass'],0)
     def test_unchanged(self):self.assertEqual(self.check(a='a+b')['status'],'no_observed_improvement')
     def test_bool_distinct(self):self.assertEqual(self.check(axes=[[False,0,True,1],[0]])['counts']['total'],4)
@@ -33,7 +40,9 @@ class DomainTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 rr.load(path)
     def test_reproducible(self):
-        x=self.check();self.assertEqual(x,self.check());self.assertEqual(x['sha256']['candidate'],rr.sha(body('a+b')));self.assertIn('+    return a+b',x['diff']);self.assertTrue(x['review_required']);self.assertEqual(x['live_edits'],0)
+        x=self.check();self.assertEqual(x,self.check());self.assertEqual(x['engine'],'finite-arithmetic-review-v1')
+        self.assertEqual(x['scope'], 'Finite specified domain only, using the bounded integer/boolean interpreter. Reference correctness is assumed, not proved. No live edits, execution, deployment or approval.')
+        self.assertEqual(x['sha256']['candidate'],rr.sha(body('a+b')));self.assertIn('+    return a+b',x['diff']);self.assertTrue(x['review_required']);self.assertEqual(x['live_edits'],0)
 
 class ArchiveTests(unittest.TestCase):
     def setUp(self):

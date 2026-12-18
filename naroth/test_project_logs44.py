@@ -107,6 +107,11 @@ class ProjectLogsTests(unittest.TestCase):
     def test_abort_message_is_panic_or_abort(self):
         p=self.write('abort.log','11-28 18:00:01.000 1 2 F libc: abort message: heap corruption\n')
         r=pl.read_log(p);self.assertEqual([g['kind'] for g in r['groups']],['panic_or_abort'])
+    def test_pengu_jni_dalvik_prefix_and_other_tag(self):
+        level, tag, body = pl.split_line('[pengu-jni] uncaught Dalvik exception in Lfoo;.a()V')
+        self.assertEqual((level, tag, body), ('', 'pengu-jni', 'uncaught Dalvik exception in Lfoo;.a()V'))
+        self.assertEqual(pl.classify(level, body, tag), 'exception')
+        self.assertIsNone(pl.classify('', 'ordinary text uncaught Dalvik exception in Lfoo;.a()V', ''))
 
     def test_cli_report_and_input_error(self):
         log=self.write('app.log','E/Unity(42): NullReferenceException: Object reference not set\n')
@@ -115,7 +120,7 @@ class ProjectLogsTests(unittest.TestCase):
             rc=pl.main()
         self.assertEqual(rc,0)
         result=json.loads(out.getvalue())
-        self.assertEqual(result['format'],pl.FORMAT)
+        self.assertEqual(result['format'],'seth-project-logs-v1')
         self.assertGreaterEqual(result['current']['matched_lines'],1)
         out=io.StringIO()
         with patch.object(sys,'argv',['project_logs.py',str(self.root/'missing.log')]),redirect_stdout(out):

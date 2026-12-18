@@ -559,3 +559,174 @@ Result: `Ran 1459 tests in 1432.310s`, `OK`, and
 Coverage: **13446/13446 statements = 100.0000%, 0 missing lines**
 (`missing_lines: 0`, no files with missing lines). No production code was
 changed during round 14. No bug was exposed by the new tests.
+
+## Round 15 systematic mutation sweep (58 probes across 8 modules)
+
+### Scope and runner
+
+Selected 8 production modules with real behavior that were not in the round-12,
+round-13 or round-14 module lists.
+
+| Module | Mutants | Focused real test file(s) |
+|---|---|---|
+| `project_triage70.py` | 7 | `test_project_triage70.py` |
+| `self_review.py` | 7 | `test_self_review.py` |
+| `self_dossier.py` | 7 | `test_self_dossier18.py` |
+| `repair_review.py` | 8 | `test_repair_review.py + test_repair_review22.py` |
+| `report_bridge.py` | 7 | `test_bridge48.py` |
+| `project_logs.py` | 8 | `test_project_logs44.py` |
+| `build_report.py` | 7 | `test_build_report49.py` |
+| `hardware.py` | 7 | `test_hardware_refactor.py` |
+
+Runner method: copy `naroth/` to the disposable directory `/tmp/naroth-mut15`.
+For each probe, restore the original production file in the copy, replace one
+exact text span in one module, run only the focused real test file(s) above
+from the copy with `python3 -B -m unittest -q <test file(s)>`, then restore the
+copy file. Each probe had a 90-second timeout. The focused baseline test files
+passed on the copy before the sweep. The workspace production tree was never
+mutated.
+
+### Final results (all 58 probes)
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R15-BR01 | `build_report.py:58` | `    if 'no such file or directory' in s or 'file not found' in s or 'cannot open include file' in s:` -> `    if 'no such file or directory' in s or 'file not found' in s:` | KILLED (rc=1, 0.29s) |
+| R15-BR02 | `build_report.py:60` | `    if 'not declared' in s or 'undeclared identifier' in s or 'use of undeclared' in s:` -> `    if 'undeclared identifier' in s or 'use of undeclared' in s:` | KILLED (rc=1, 0.28s) |
+| R15-BR03 | `build_report.py:76` | `        if len(line) > MAX_LINE:` -> `        if len(line) > MAX_LINE * 2:` | KILLED (rc=1, 0.3s) |
+| R15-BR04 | `build_report.py:95` | `        if len(events) < MAX_LOCATIONS:` -> `        if len(events) <= MAX_LOCATIONS:` | KILLED (rc=1, 0.28s) |
+| R15-BR05 | `build_report.py:111` | `    if exit_code is not None and not 0 <= exit_code <= 255: raise ValueError('exit code must be 0-255')` -> `    if exit_code is not None and not 0 <= exit_code <= 256: raise ValueError('exit code must be 0-255')` | KILLED (rc=1, 0.3s) |
+| R15-BR06 | `build_report.py:112` | `    return {'format': 'seth-build-report-v1', 'release': '0.49', 'project': project,` -> `    return {'format': 'seth-build-report-v0', 'release': '0.49', 'project': project,` | KILLED (rc=1, 0.32s) |
+| R15-BR07 | `build_report.py:64` | `    if 'cannot convert' in s or 'invalid conversion' in s or 'incompatible' in s:` -> `    if 'invalid conversion' in s or 'incompatible' in s:` | KILLED (rc=1, 0.31s) |
+| R15-HW01 | `hardware.py:20` | `        if len(fields)>=2 and fields[0] in ('MemTotal:','MemAvailable:'):` -> `        if len(fields)>=4 and fields[0] in ('MemTotal:','MemAvailable:'):` | KILLED (rc=1, 0.29s) |
+| R15-HW02 | `hardware.py:25` | `            if n>=0:values[fields[0][:-1]]=n*1024` -> `            if n>=0:values[fields[0][:-1]]=n` | KILLED (rc=1, 0.24s) |
+| R15-HW03 | `hardware.py:33` | `    if limit is not None and used is not None:` -> `    if limit is not None or used is not None:` | KILLED (rc=1, 0.32s) |
+| R15-HW04 | `hardware.py:34` | `        available=min(available if available is not None else limit,max(0,limit-used))` -> `        available=min(available if available is not None else limit,limit-used)` | KILLED (rc=1, 0.27s) |
+| R15-HW05 | `hardware.py:35` | `    return limit,available` -> `    return available,limit` | KILLED (rc=1, 0.27s) |
+| R15-HW06 | `hardware.py:42` | `        if kind=='Battery':batteries.append({'name':p.name,'status':read(p/'status'),'percent':read(p/'capacity')})` -> `        if kind!='Battery':batteries.append({'name':p.name,'status':read(p/'status'),'percent':read(p/'capacity')})` | KILLED (rc=1, 0.26s) |
+| R15-HW07 | `hardware.py:43` | `        elif kind in ('Mains','USB','USB_C'):ac.append({'name':p.name,'online':read(p/'online')})` -> `        elif kind in ('USB','USB_C'):ac.append({'name':p.name,'online':read(p/'online')})` | KILLED (rc=1, 0.27s) |
+| R15-PL01 | `project_logs.py:68` | `    if FRAME.match(body):\n        return None` -> `    if FRAME.match(body):\n        return "fatal"` | KILLED (rc=1, 0.4s) |
+| R15-PL02 | `project_logs.py:72` | `    if tag == 'pengu-jni' and body.startswith('uncaught Dalvik exception in '):` -> `    if tag == 'pengu-jni' and body.endswith('uncaught Dalvik exception in '):` | KILLED (rc=1, 0.4s) |
+| R15-PL03 | `project_logs.py:97` | `    normalized = re.sub(r'\\b(pid\|tid)\\s*[:=]?\\s*\\d+\\b', r'\\1 <id>', body, flags=re.I)` -> `    normalized = body` | KILLED (rc=1, 0.42s) |
+| R15-PL04 | `project_logs.py:105` | `    return {'line': number, 'text': text[:SAMPLE_CHARS], 'truncated': len(text) > SAMPLE_CHARS}` -> `    return {'line': number, 'text': text[:SAMPLE_CHARS + 1], 'truncated': len(text) > SAMPLE_CHARS}` | KILLED (rc=1, 0.4s) |
+| R15-PL05 | `project_logs.py:112` | `    previous = deque(maxlen=CONTEXT_BEFORE)` -> `    previous = deque(maxlen=CONTEXT_BEFORE - 1)` | KILLED (rc=1, 0.37s) |
+| R15-PL06 | `project_logs.py:156` | `                if len(frame_samples) < MAX_FRAME_SAMPLES:` -> `                if len(frame_samples) <= MAX_FRAME_SAMPLES:` | KILLED (rc=1, 0.41s) |
+| R15-PL07 | `project_logs.py:206` | `                         before=x, after=y, delta=y-x,` -> `                         before=x, after=y, delta=x-y,` | KILLED (rc=1, 0.41s) |
+| R15-PL08 | `project_logs.py:11` | `FORMAT = 'seth-project-logs-v1'` -> `FORMAT = 'seth-project-logs-v0'` | KILLED (rc=1, 0.43s) |
+| R15-RB01 | `report_bridge.py:30` | `    env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}` -> `    env = {k: v for k, v in os.environ.items() if k.startswith('GIT_')}` | KILLED (rc=1, 0.43s) |
+| R15-RB02 | `report_bridge.py:101` | `            if old.read(MAX_REPORT + 1) == raw:` -> `            if old.read(MAX_REPORT + 1) != raw:` | KILLED (rc=1, 0.49s) |
+| R15-RB03 | `report_bridge.py:113` | `        if tmp is not None:\n            tmp.unlink(missing_ok=True)` -> `        if False:\n            tmp.unlink(missing_ok=True)` | KILLED (rc=1, 0.45s) |
+| R15-RB04 | `report_bridge.py:94` | `        fd = os.open(target, os.O_RDONLY \| os.O_NOFOLLOW \| os.O_NONBLOCK)` -> `        fd = os.open(target, os.O_RDONLY \| os.O_NONBLOCK)` | KILLED (rc=1, 0.42s) |
+| R15-RB05 | `report_bridge.py:62` | `    if not PROJECT.fullmatch(project):` -> `    if False:` | KILLED (rc=1, 0.43s) |
+| R15-RB06 | `report_bridge.py:126` | `    if a.watch is not None and (a.destination is None or not 30 <= a.watch <= 3600):` -> `    if a.watch is not None and (a.destination is None or not 30 < a.watch <= 3600):` | KILLED (rc=1, 0.43s) |
+| R15-RB07 | `report_bridge.py:133` | `        if target.resolve() == a.log.expanduser().resolve():` -> `        if target.resolve() != a.log.expanduser().resolve():` | KILLED (rc=1, 0.41s) |
+| R15-RR01 | `repair_review.py:15` | `VERSION = 'finite-arithmetic-review-v1'` -> `VERSION = 'finite-arithmetic-review-v0'` | KILLED (rc=1, 0.62s) |
+| R15-RR02 | `repair_review.py:17` | `MAX_AXIS = 128` -> `MAX_AXIS = 63` | KILLED (rc=1, 0.56s) |
+| R15-RR03 | `repair_review.py:32` | `        if len({(type(v),v) for v in vals}) != len(vals):` -> `        if len({(type(v),v) for v in vals}) == len(vals):` | KILLED (rc=1, 0.56s) |
+| R15-RR04 | `repair_review.py:46` | `    return 'value' in result and 'value' in expected and type(result['value']) is type(expected['value']) and result['value']==expected['value']` -> `    return 'value' in result and 'value' in expected and result['value']==expected['value']` | KILLED (rc=1, 0.56s) |
+| R15-RR05 | `repair_review.py:43` | `        return {'error':type(e).__name__}` -> `        return {'error':'Error'}` | KILLED (rc=1, 0.6s) |
+| R15-RR06 | `repair_review.py:64` | `        counts['improvements']+=int(a and not b)` -> `        counts['improvements']+=int(a)` | KILLED (rc=1, 0.58s) |
+| R15-RR07 | `repair_review.py:68` | `    status=('reference_invalid' if counts['reference_errors'] else` -> `    status=('reference_invalid' if not counts['reference_errors'] else` | KILLED (rc=1, 0.63s) |
+| R15-RR08 | `repair_review.py:83` | `        if c['origin'].get('kind')!='arithmetic_repair':` -> `        if False:` | KILLED (rc=1, 0.59s) |
+| R15-SD01 | `self_dossier.py:37` | `    if hashlib.sha256(row[3].encode()).hexdigest() != entry['sha256']:` -> `    if False:` | KILLED (rc=1, 1.35s) |
+| R15-SD02 | `self_dossier.py:54` | `                digest = hashlib.sha256(ast.dump(node, include_attributes=False).encode()).hexdigest()` -> `                digest = hashlib.sha256(ast.dump(node, include_attributes=True).encode()).hexdigest()` | KILLED (rc=1, 1.43s) |
+| R15-SD03 | `self_dossier.py:86` | `                edges.extend({'source':name,'target':t,'target_in_snapshot':t in files} for t in detail['imports'] if t!=name)` -> `                edges.extend({'source':name,'target':t,'target_in_snapshot':t in files} for t in detail['imports'] if t==name)` | KILLED (rc=1, 1.36s) |
+| R15-SD04 | `self_dossier.py:114` | `            if x[name]['sha256']==y[name]['sha256']:` -> `            if x[name]['sha256']!=y[name]['sha256']:` | KILLED (rc=1, 1.79s) |
+| R15-SD05 | `self_dossier.py:125` | `                if len(left)>1 or len(right)>1: state='ambiguous_name'` -> `                if len(right)>1: state='ambiguous_name'` | KILLED (rc=1, 1.44s) |
+| R15-SD06 | `self_dossier.py:126` | `                elif not left:state='added'` -> `                elif not left:state='removed'` | KILLED (rc=1, 1.41s) |
+| R15-SD07 | `self_dossier.py:134` | `                'only_before':sorted(x.keys()-y.keys()),'only_after':sorted(y.keys()-x.keys()),'modules':results,'scope':SCOPE}` -> `                'only_before':sorted(y.keys()-x.keys()),'only_after':sorted(x.keys()-y.keys()),'modules':results,'scope':SCOPE}` | KILLED (rc=1, 1.29s) |
+| R15-SR01 | `self_review.py:54` | `        fd = os.open(root / name, os.O_RDONLY \| os.O_NOFOLLOW \| os.O_NONBLOCK)` -> `        fd = os.open(root / name, os.O_RDONLY \| os.O_NONBLOCK)` | KILLED (rc=1, 1.03s) |
+| R15-SR02 | `self_review.py:88` | `                              'branch_nodes': sum(isinstance(n, BRANCHES) for n in nodes)})` -> `                              'branch_nodes': sum(isinstance(n, BRANCHES) for n in nodes) + 1})` | KILLED (rc=1, 1.04s) |
+| R15-SR03 | `self_review.py:148` | `        if prev and prev[1] == snapshot_digest:` -> `        if prev and prev[1] != snapshot_digest:` | KILLED (rc=1, 0.88s) |
+| R15-SR04 | `self_review.py:138` | `            hits += int(hit); misses += int(not hit)` -> `            hits += int(not hit); misses += int(hit)` | KILLED (rc=1, 0.88s) |
+| R15-SR05 | `self_review.py:141` | `                if f['lines'] >= 35 or f['branch_nodes'] >= 8:` -> `                if f['lines'] >= 35 and f['branch_nodes'] >= 8:` | KILLED (rc=1, 0.87s) |
+| R15-SR06 | `self_review.py:194` | `    if decision not in {'investigate','defer','closed'} or not note or len(note)>4000:` -> `    if decision not in {'investigate','defer','closed','deploy'} or not note or len(note)>4000:` | KILLED (rc=1, 0.86s) |
+| R15-SR07 | `self_review.py:170` | `        if a['engine'] != b['engine']:` -> `        if a['engine'] == b['engine']:` | KILLED (rc=1, 0.93s) |
+| R15-TR01 | `project_triage70.py:45` | `        return any(b[:i]+b[i+1:]==a for i in range(len(b)))` -> `        return False` | KILLED (rc=1, 0.47s) |
+| R15-TR02 | `project_triage70.py:46` | `    matches=[p for p in params if len(p)>=3 and near(name,p)]` -> `    matches=[p for p in params if len(p)>=100 and near(name,p)]` | KILLED (rc=1, 0.48s) |
+| R15-TR03 | `project_triage70.py:63` | `    if type(v) in (bool,int): return abs(v)<=100` -> `    if type(v) in (bool,int): return abs(v)<=1` | KILLED (rc=1, 0.42s) |
+| R15-TR04 | `project_triage70.py:96` | `    return sorted(seen-{target})` -> `    return sorted(seen)` | KILLED (rc=1, 0.41s) |
+| R15-TR05 | `project_triage70.py:165` | `                    state='validated_proposal' if fit and held and not original_fit else 'validation_failed'` -> `                    state='validated_proposal' if fit and held and not original_fit else 'validated_proposal'` | KILLED (rc=1, 0.42s) |
+| R15-TR06 | `project_triage70.py:167` | `    return {'format':'seth-project-triage-v1',` -> `    return {'format':'seth-project-triage-v0',` | KILLED (rc=1, 0.42s) |
+| R15-TR07 | `project_triage70.py:82` | `            if key in seen: raise ValueError('duplicate input')` -> `            if False: raise ValueError('duplicate input')` | KILLED (rc=1, 0.4s) |
+
+Final sweep totals: **58 killed, 0 survived, 0 equivalent, 0 timeout**.
+
+### Initial survivors and strengthening
+
+The first sweep killed 53 and left 5 real survivors. Each survivor was
+killed by adding hardcoded literal assertions to the real tests that call the
+production function; no production code was changed.
+
+| Survivor ID | Module:line | Mutation | Test strengthening that killed it |
+|---|---|---|---|
+| R15-BR06 | `build_report.py:112` | `    return {'format': 'seth-build-report-v1', 'release': '0.49', 'project': project,` -> `    return {'format': 'seth-build-report-v0', 'release': '0.49', 'project': project,` | Assert literal `format == "seth-build-report-v1"`, `release == "0.49"`, project and recognized line count in the snapshot test. |
+| R15-PL02 | `project_logs.py:72` | `    if tag == 'pengu-jni' and body.startswith('uncaught Dalvik exception in '):` -> `    if tag == 'pengu-jni' and body.endswith('uncaught Dalvik exception in '):` | Add literal Pengu JNI prefix test asserting tag/body classification and other-tag `None`. |
+| R15-PL08 | `project_logs.py:11` | `FORMAT = 'seth-project-logs-v1'` -> `FORMAT = 'seth-project-logs-v0'` | Assert literal `format == "seth-project-logs-v1"` in the CLI report test. |
+| R15-RR01 | `repair_review.py:15` | `VERSION = 'finite-arithmetic-review-v1'` -> `VERSION = 'finite-arithmetic-review-v0'` | Assert exact literal engine `finite-arithmetic-review-v1` and exact scope string in `test_reproducible`. |
+| R15-RR05 | `repair_review.py:43` | `        return {'error':type(e).__name__}` -> `        return {'error':'Error'}` | Assert counterexample error names are exactly `{"ZeroDivisionError"}` in both reference-error and candidate-error tests. |
+
+After strengthening, the full 58-probe sweep was rerun from a fresh disposable
+copy: **58/58 killed**. Equivalent-code exclusions: **0**.
+
+### Running list of modules swept (rounds 12-15)
+
+Every module swept in the systematic rounds 12-15, with its round number and
+mutant count. Earlier rounds 8-11 were targeted audit probes and are recorded
+in the earlier sections above.
+
+| Module | Rounds | Mutants |
+|---|---|---|
+| `build_report.py` | 15 | 7 |
+| `candidate_demo25.py` | 12 | 1 |
+| `code_gate69.py` | 14 | 7 |
+| `cognition_proposals97.py` | 13 | 7 |
+| `first_session.py` | 12 | 1 |
+| `hardware.py` | 15 | 7 |
+| `local_verification66.py` | 12 | 1 |
+| `praxis_repair100.py` | 13 | 8 |
+| `project_logs.py` | 15 | 8 |
+| `project_patch71.py` | 14 | 8 |
+| `project_review.py` | 14 | 8 |
+| `project_triage70.py` | 15 | 7 |
+| `refinement_benchmark.py` | 12 | 1 |
+| `repair.py` | 14 | 6 |
+| `repair_review.py` | 15 | 8 |
+| `report_bridge.py` | 15 | 7 |
+| `run_full_suite.py` | 12 | 2 |
+| `self_develop96.py` | 13 | 6 |
+| `self_dossier.py` | 15 | 7 |
+| `self_evolve97.py` | 12, 13 | 7 |
+| `self_feedback.py` | 14 | 8 |
+| `self_handoff.py` | 14 | 7 |
+| `self_plan.py` | 14 | 7 |
+| `self_review.py` | 15 | 7 |
+| `self_verify.py` | 14 | 7 |
+| `selfdev_behavior97.py` | 12 | 3 |
+| `selfdev_full_regression97.py` | 13 | 8 |
+| `selfdev_harness97.py` | 12 | 2 |
+| `selfdev_import97.py` | 13 | 7 |
+| `selfdev_review97.py` | 13 | 6 |
+| `selfdev_transfer97.py` | 13 | 7 |
+| `speed_benchmark11.py` | 12 | 1 |
+| `topic_benchmark.py` | 12 | 1 |
+| `transfer79.py` | 12 | 2 |
+| `verification_demo20.py` | 12 | 2 |
+
+Running totals across rounds 12-15: **35 distinct modules, 189 mutants**
+(round 12: 18, round 13: 55, round 14: 58, round 15: 58).
+
+### Round 15 final full-suite run
+
+Command from `naroth/`:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after15 \
+PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. \
+--omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1460 tests in 1587.750s`, `OK`, `Summary: total=1460 passed=1460 failed=0 errors=0 skipped=0 time=1588.49s`.
+The suite gained one test method from the literal Pengu JNI assertion added to
+`test_project_logs44.py` (1459 -> 1460 tests).
+
+Coverage: `TOTAL 13446 0 100%` (13446/13446 statements, 0 missing lines).
