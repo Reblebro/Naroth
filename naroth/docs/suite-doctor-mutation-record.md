@@ -668,9 +668,9 @@ production function; no production code was changed.
 After strengthening, the full 58-probe sweep was rerun from a fresh disposable
 copy: **58/58 killed**. Equivalent-code exclusions: **0**.
 
-### Running list of modules swept (rounds 12-16)
+### Running list of modules swept (rounds 12-17)
 
-Every module swept in the systematic rounds 12-16, with its round numbers and
+Every module swept in the systematic rounds 12-17, with its round numbers and
 mutant count. Earlier rounds 8-11 were targeted audit probes and are recorded
 in the earlier sections above.
 
@@ -680,14 +680,22 @@ in the earlier sections above.
 | `approve_language88.py` | 16 | 7 |
 | `binding87.py` | 16 | 7 |
 | `build_report.py` | 15 | 7 |
+| `calculation_construct.py` | 17 | 7 |
 | `candidate_demo25.py` | 12 | 1 |
 | `code_gate69.py` | 14 | 7 |
 | `cognition_proposals97.py` | 13 | 7 |
+| `collaboration_mailbox.py` | 17 | 7 |
 | `compare17.py` | 16 | 7 |
+| `context_runtime89.py` | 17 | 7 |
+| `development.py` | 17 | 7 |
 | `exploration_chat.py` | 16 | 7 |
 | `first_session.py` | 12 | 1 |
+| `grounded90.py` | 17 | 7 |
 | `hardware.py` | 15 | 7 |
+| `language_runtime88.py` | 17 | 7 |
+| `lesson_memory.py` | 17 | 7 |
 | `local_verification66.py` | 12 | 1 |
+| `parallel_train75.py` | 17 | 7 |
 | `praxis_repair100.py` | 13 | 8 |
 | `project_logs.py` | 15 | 8 |
 | `project_patch71.py` | 14 | 8 |
@@ -720,8 +728,8 @@ in the earlier sections above.
 | `transfer79.py` | 12 | 2 |
 | `verification_demo20.py` | 12 | 2 |
 
-Running totals across rounds 12-16: **43 distinct modules, 245 mutants**
-(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56).
+Running totals across rounds 12-17: **51 distinct modules, 301 mutants**
+(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56).
 
 ### Round 15 final full-suite run
 
@@ -843,5 +851,112 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. \
 ```
 
 Result: `Ran 1460 tests in 1494.976s`, `OK`, `Summary: total=1460 passed=1460 failed=0 errors=0 skipped=0 time=1495.62s`.
+
+Coverage: `TOTAL 13446 0 100%` (13446/13446 statements, 0 missing lines).
+
+## Round 17 systematic mutation sweep (56 probes across 8 modules)
+
+### Scope and runner
+
+Selected 8 production modules with focused real tests that were not in the
+round-12 through round-16 module lists.
+
+| Module | Mutants | Focused real test file(s) |
+|---|---|---|
+| `context_runtime89.py` | 7 | `test_context_runtime89.py` |
+| `collaboration_mailbox.py` | 7 | `test_collaboration_mailbox.py` |
+| `lesson_memory.py` | 7 | `test_lesson_memory24.py` |
+| `parallel_train75.py` | 7 | `test_parallel_train75.py` |
+| `calculation_construct.py` | 7 | `test_calculation_construct29.py` |
+| `grounded90.py` | 7 | `test_grounded90.py` |
+| `language_runtime88.py` | 7 | `test_language_runtime88.py` |
+| `development.py` | 7 | `test_development.py` |
+
+Runner method: copy `naroth/` to the disposable directory `/tmp/naroth-mut17`.
+For each probe, restore the original production file in the copy, replace one
+exact text span in one module, run only the focused real test file(s) above
+from the copy with `python3 -B -m unittest -q <test file(s)>`, then restore the
+copy file. Each probe had a 90-second timeout. The focused baseline test files
+passed on the copy before the sweep. The workspace production tree was never
+mutated.
+
+### Final results (all 56 probes)
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R17-C89-01 | `context_runtime89.py:12` | `    return bool(os.getenv("SETH_NATIVE_CONTEXT_DIR"))` -> `    return not bool(os.getenv("SETH_NATIVE_CONTEXT_DIR"))` | KILLED (rc=1, 1.76s) |
+| R17-C89-02 | `context_runtime89.py:17` | `        if set(groups)!={"normal","transfer","long","branch"}:return False` -> `        if set(groups)!={"normal","transfer","long","branch"}:return True` | KILLED (rc=1, 0.38s) |
+| R17-C89-03 | `context_runtime89.py:32` | `    if not rawdir or not re.fullmatch(r"[a-f0-9]{64}",digest):raise ValueError("context checkpoint not configured")` -> `    if not rawdir or not re.fullmatch(r"[a-f0-9]{63}",digest):raise ValueError("context checkpoint not configured")` | KILLED (rc=1, 0.39s) |
+| R17-C89-04 | `context_runtime89.py:34` | `    if not p.is_absolute():raise ValueError("absolute context directory required")` -> `    if p.is_absolute():raise ValueError("absolute context directory required")` | KILLED (rc=1, 0.4s) |
+| R17-C89-05 | `context_runtime89.py:52` | `    if not isinstance(message,str) or not message.startswith("User: Remember "):return None` -> `    if not isinstance(message,str) or not message.startswith("User: Remember "):return {}` | KILLED (rc=1, 0.41s) |
+| R17-C89-06 | `context_runtime89.py:55` | `    if not configured():return result("unavailable","The native context specialist is not configured.")` -> `    if not configured():return result("busy","The native context specialist is not configured.")` | KILLED (rc=1, 0.42s) |
+| R17-C89-07 | `context_runtime89.py:35` | `    report=json.loads(bounded(p/"report.json",2*1024*1024))` -> `    report=json.loads(bounded(p/"pointer.pt",2*1024*1024))` | KILLED (rc=1, 0.44s) |
+| R17-CC-01 | `calculation_construct.py:94` | `    if type(limit) is not int or not 0 <= limit <= MAX_ATTEMPTS:` -> `    if type(limit) is not int or not 1 <= limit <= MAX_ATTEMPTS:` | KILLED (rc=1, 0.53s) |
+| R17-CC-02 | `calculation_construct.py:122` | `        return dict(out, status='baseline_fits_search')` -> `        return dict(out, status='no_candidate')` | KILLED (rc=1, 0.51s) |
+| R17-CC-03 | `calculation_construct.py:105` | `    if fit['function'] != held['function']:` -> `    if fit['function'] == held['function']:` | KILLED (rc=1, 0.48s) |
+| R17-CC-04 | `calculation_construct.py:111` | `    if keys(fit) & keys(held):\n        raise ValueError('Fit and held-out inputs must be disjoint')` -> `    if False:\n        raise ValueError('Fit and held-out inputs must be disjoint')` | KILLED (rc=1, 0.49s) |
+| R17-CC-05 | `calculation_construct.py:108` | `    if any(len(c['args']) != len(params) for s in (fit, held) for c in s['cases']):` -> `    if any(len(c['args']) == len(params) for s in (fit, held) for c in s['cases']):` | KILLED (rc=1, 0.49s) |
+| R17-CC-06 | `calculation_construct.py:130` | `        return dict(out, status='validated_proposal' if final['passed']==final['total'] else 'validation_failed',` -> `        return dict(out, status='validated_proposal' if final['passed']!=final['total'] else 'validation_failed',` | KILLED (rc=1, 0.48s) |
+| R17-CC-07 | `calculation_construct.py:132` | `                    edit_line=edits[0].lineno, edit_lines=sorted(e.lineno for e in edits), edit_count=len(edits),` -> `                    edit_line=0, edit_lines=sorted(e.lineno for e in edits), edit_count=len(edits),` | KILLED (rc=1, 0.45s) |
+| R17-DV-01 | `development.py:94` | `    if len(body.encode('utf-8'))>MAX_BYTES or '\\x00' in body:raise ValueError('Candidate must be UTF-8 text <= 256 KiB without NUL')` -> `    if len(body.encode('utf-8'))>MAX_BYTES*2 or '\\x00' in body:raise ValueError('Candidate must be UTF-8 text <= 256 KiB without NUL')` | KILLED (rc=1, 2.75s) |
+| R17-DV-02 | `development.py:100` | `        if re.search(r'(?m)^<<<<<<< ',body) and re.search(r'(?m)^=======$',body) and re.search(r'(?m)^>>>>>>> ',body):raise ValueError('Possible unresolved merge markers')` -> `        if re.search(r'(?m)^<<<<<<< ',body) and re.search(r'(?m)^=======$',body) and re.search(r'(?m)^>>>>>>> ',body):pass` | KILLED (rc=1, 2.82s) |
+| R17-DV-03 | `development.py:66` | `    result['evidence_status']='current_index' if r[13]==r[3] else ('unavailable_or_removed' if r[13] is None else 'stale_index')` -> `    result['evidence_status']='current_index' if r[13]!=r[3] else ('unavailable_or_removed' if r[13] is None else 'stale_index')` | KILLED (rc=1, 2.66s) |
+| R17-DV-04 | `development.py:130` | `        verdict='unchanged' if old==body else ('static_failed' if failed else ('partial_static_only' if unsupported else 'static_pass'))` -> `        verdict='unchanged' if old!=body else ('static_failed' if failed else ('partial_static_only' if unsupported else 'static_pass'))` | KILLED (rc=1, 2.82s) |
+| R17-DV-05 | `development.py:111` | `        if item['evidence_status']!='current_index':raise ValueError('Evidence is stale; observe again and choose a current item')` -> `        if item['evidence_status']=='current_index':raise ValueError('Evidence is stale; observe again and choose a current item')` | KILLED (rc=1, 2.8s) |
+| R17-DV-06 | `development.py:162` | `    if decision not in DECISIONS or not note or len(note.encode('utf-8'))>16000:raise ValueError('Valid review decision and nonempty note (<=16 KB) required')` -> `    if decision not in DECISIONS or False or len(note.encode('utf-8'))>16000:raise ValueError('Valid review decision and nonempty note (<=16 KB) required')` | KILLED (rc=1, 3.33s) |
+| R17-DV-07 | `development.py:170` | `            if decision=='ready_for_external_test' and c['verdict'] not in ('static_pass','partial_static_only'):raise ValueError('Candidate has not passed available static checks')` -> `            if decision=='ready_for_external_test' and c['verdict'] in ('static_pass','partial_static_only'):raise ValueError('Candidate has not passed available static checks')` | KILLED (rc=1, 2.95s) |
+| R17-G90-01 | `grounded90.py:131` | `        g=groups[k];g["total"]+=1` -> `        g=groups[k];g["total"]+=2` | KILLED (rc=1, 2.72s) |
+| R17-G90-02 | `grounded90.py:136` | `    return dict(groups=groups,correct=sum(g["correct"] for g in groups.values()),total=len(rows),details=details)` -> `    return dict(groups=groups,correct=sum(g["correct"] for g in groups.values()),total=0,details=details)` | KILLED (rc=1, 2.7s) |
+| R17-G90-03 | `grounded90.py:112` | `    for start in range(0,len(prompts),16):` -> `    for start in range(0,len(prompts),1):` | KILLED (rc=1, 2.62s) |
+| R17-G90-04 | `grounded90.py:141` | `    supported=sum(g[k]["correct"] for k in KINDS if k!="missing")` -> `    supported=sum(g[k]["correct"] for k in KINDS if k=="missing")` | KILLED (rc=1, 2.61s) |
+| R17-G90-05 | `grounded90.py:142` | `    return (supported,g["missing"]["correct"],-sum(x["wrong"] for x in g.values()))` -> `    return (g["missing"]["correct"],supported,-sum(x["wrong"] for x in g.values()))` | KILLED (rc=1, 2.63s) |
+| R17-G90-06 | `grounded90.py:98` | `        gate=self.mix(d).sigmoid()` -> `        gate=0` | KILLED (rc=1, 2.48s) |
+| R17-G90-07 | `grounded90.py:94` | `        score=(self.copy_q(d)@self.copy_k(h).transpose(1,2))/(self.dim**.5)` -> `        score=(self.copy_k(h)@self.copy_k(h).transpose(1,2))/(self.dim**.5)` | KILLED (rc=1, 2.22s) |
+| R17-LM-01 | `lesson_memory.py:41` | `    if suite['function'] != fn:\n        raise ValueError('Lesson function mismatch')` -> `    if suite['function'] == fn:\n        raise ValueError('Lesson function mismatch')` | KILLED (rc=1, 0.88s) |
+| R17-LM-02 | `lesson_memory.py:80` | `        if type(candidate) is not str or behavior.evaluate(candidate,suite)['status']!='pass':` -> `        if type(candidate) is not str or behavior.evaluate(candidate,suite)['status']=='pass':` | KILLED (rc=1, 0.89s) |
+| R17-LM-03 | `lesson_memory.py:111` | `    if not archived and report['status']=='learning_matched':` -> `    if archived and report['status']=='learning_matched':` | KILLED (rc=1, 0.98s) |
+| R17-LM-04 | `lesson_memory.py:145` | `    if behavior.evaluate(candidate,actual['seed'])['status']!='pass':raise ValueError('Candidate fails seed checks')` -> `    if behavior.evaluate(candidate,actual['seed'])['status']=='pass':raise ValueError('Candidate fails seed checks')` | KILLED (rc=1, 1.16s) |
+| R17-LM-05 | `lesson_memory.py:134` | `    if rr.sha(canonical(payload))!=proposal['fingerprint']:\n        raise ValueError('Proposal fingerprint mismatch')` -> `    if rr.sha(canonical(payload))==proposal['fingerprint']:\n        raise ValueError('Proposal fingerprint mismatch')` | KILLED (rc=1, 1.16s) |
+| R17-LM-06 | `lesson_memory.py:115` | `    if report['status']=='learning_matched' and review and review['status']=='domain_matched':` -> `    if report['status']=='learning_matched' and review and review['status']=='no_observed_improvement':` | KILLED (rc=1, 1.16s) |
+| R17-LM-07 | `lesson_memory.py:122` | `        proposal['fingerprint']=rr.sha(canonical(proposal))` -> `        proposal['fingerprint']='0'*64` | KILLED (rc=1, 1.02s) |
+| R17-LR-01 | `language_runtime88.py:18` | `    return re.sub(r"\\s+"," ",s.lower().strip().rstrip("?! ."))` -> `    return re.sub(r"\\s+"," ",s.upper().strip().rstrip("?! ."))` | KILLED (rc=1, 0.38s) |
+| R17-LR-02 | `language_runtime88.py:24` | `        if d["version"]!=88 or len(d["answers"])!=30:raise ValueError("invalid knowledge catalog")` -> `        if d["version"]!=87 or len(d["answers"])!=30:raise ValueError("invalid knowledge catalog")` | KILLED (rc=1, 0.37s) |
+| R17-LR-03 | `language_runtime88.py:32` | `    return d["answers"][i]` -> `    return d["answers"][0]` | KILLED (rc=1, 0.37s) |
+| R17-LR-04 | `language_runtime88.py:44` | `    return (report.get("research_gate") is True` -> `    return (report.get("research_gate") is not None` | KILLED (rc=1, 0.4s) |
+| R17-LR-05 | `language_runtime88.py:39` | `    if len(raw)>limit:raise ValueError("file exceeds size limit")` -> `    if len(raw)>=limit:raise ValueError("file exceeds size limit")` | KILLED (rc=1, 0.44s) |
+| R17-LR-06 | `language_runtime88.py:95` | `        return dict(status="answer",answer=a,method="authored-knowledge88",neural=False,` -> `        return dict(status="answer",answer=a,method="native-language87",neural=False,` | KILLED (rc=1, 0.41s) |
+| R17-LR-07 | `language_runtime88.py:97` | `    return None\n` -> `    return dict(status="answer",answer="unknown")\n` | KILLED (rc=1, 0.42s) |
+| R17-MB-01 | `collaboration_mailbox.py:17` | `ENDPOINT = 'repos/Reblebro/Naroth/contents/collaboration/inbox-v51.json?ref=main'` -> `ENDPOINT = 'repos/Reblebro/Naroth/contents/collaboration/inbox-v52.json?ref=main'` | KILLED (rc=1, 0.42s) |
+| R17-MB-02 | `collaboration_mailbox.py:26` | `        if k in result:\n            raise ValueError('duplicate JSON key')` -> `        if False:\n            raise ValueError('duplicate JSON key')` | KILLED (rc=1, 0.42s) |
+| R17-MB-03 | `collaboration_mailbox.py:93` | `    if type(inbox) is not dict or set(inbox) != {'format', 'requests'} or inbox['format'] != 'seth-inbox-v1':` -> `    if type(inbox) is not dict or set(inbox) != {'format', 'requests'} or inbox['format'] != 'seth-inbox-v2':` | KILLED (rc=1, 0.41s) |
+| R17-MB-04 | `collaboration_mailbox.py:96` | `    if type(requests) is not list or not 1 <= len(requests) <= 16:` -> `    if type(requests) is not list or not 0 <= len(requests) <= 16:` | KILLED (rc=1, 0.39s) |
+| R17-MB-05 | `collaboration_mailbox.py:100` | `        if type(request) is not dict or type(request.get('id')) is not str or not ID.fullmatch(request['id']):` -> `        if type(request) is not dict or type(request.get('id')) is not str or False:` | KILLED (rc=1, 0.42s) |
+| R17-MB-06 | `collaboration_mailbox.py:102` | `        if request['id'] in seen:\n            raise ValueError('duplicate request ID')` -> `        if False:\n            raise ValueError('duplicate request ID')` | KILLED (rc=1, 0.48s) |
+| R17-MB-07 | `collaboration_mailbox.py:172` | `            'window_start_utc': t // 300 * 300,` -> `            'window_start_utc': t // 300 * 300 + 10,` | KILLED (rc=1, 0.41s) |
+| R17-PT-01 | `parallel_train75.py:17` | `        if operation=="Add":state+=operand` -> `        if operation=="Add":state-=operand` | KILLED (rc=1, 2.79s) |
+| R17-PT-02 | `parallel_train75.py:18` | `        elif operation=="Subtract":state-=operand` -> `        elif operation=="Subtract":state+=operand` | KILLED (rc=1, 2.95s) |
+| R17-PT-03 | `parallel_train75.py:19` | `        else:state*=operand` -> `        else:state+=operand` | KILLED (rc=1, 2.78s) |
+| R17-PT-04 | `parallel_train75.py:21` | `    return prompt+" Trace:"," "+", ".join(map(str,values))+"."` -> `    return prompt+" Trace:"," "+",".join(map(str,values))+"."` | KILLED (rc=1, 2.55s) |
+| R17-PT-05 | `parallel_train75.py:25` | `    for level in (1,2,3):\n        added=0` -> `    for level in (1,2):\n        added=0` | KILLED (rc=1, 2.84s) |
+| R17-PT-06 | `parallel_train75.py:35` | `    dev=make_set(7502,24,old)` -> `    dev=make_set(7502,23,old)` | KILLED (rc=1, 2.76s) |
+| R17-PT-07 | `parallel_train75.py:73` | `    return (m["code"]>=base["code"] and m["syntax"]>=base["syntax"],` -> `    return (m["code"]>base["code"] and m["syntax"]>=base["syntax"],` | KILLED (rc=1, 2.87s) |
+
+Final sweep totals: **56 killed, 0 survived, 0 equivalent, 0 timeout**.
+
+The first sweep killed all 56 probes. No survivors remained, so no test
+strengthening or production change was needed. No equivalent-code exclusions
+were recorded.
+
+### Round 17 final full-suite run
+
+Command from `naroth/`:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after17 \
+PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. \
+--omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1460 tests in 1575.214s`, `OK`, `Summary: total=1460 passed=1460 failed=0 errors=0 skipped=0 time=1575.87s`.
 
 Coverage: `TOTAL 13446 0 100%` (13446/13446 statements, 0 missing lines).
