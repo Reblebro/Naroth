@@ -6695,6 +6695,277 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual((uncovered_repo / "calc.py").read_text(encoding="utf-8"), fee_calc)
         self.assertEqual(repo_mod.git(uncovered_repo, "status", "--porcelain").decode(), "")
 
+    def test_native_planner_for_loop_return_body_repairs_and_abstains(self):
+        sum_calc = (
+            "def total(values):\n"
+            "    \"\"\"Return the sum of the values.\"\"\"\n"
+            "    total = 0\n"
+            "    for value in values:\n"
+            "        total = total - value\n"
+            "    return total\n"
+        )
+        sum_test = (
+            "import unittest\n"
+            "from calc import total\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_total(self):\n"
+            "        self.assertEqual(total([]), 0)\n"
+            "        self.assertEqual(total([1, 2, 3]), 6)\n"
+            "        self.assertEqual(total([-1, 4]), 3)\n"
+        )
+        sum_repo = self.make_repo(calc=sum_calc, test=sum_test, name="for-loop-sum-repo")
+        sum_report = self.run_task_direct(
+            sum_repo, "Fix calc.total so it adds each value."
+        )
+        self.assertEqual(sum_report["status"], "passed", sum_report.get("error"))
+        self.assertEqual(sum_report["planner"]["strategy"], "example-repair")
+        self.assertEqual(sum_report["changed_files"], ["calc.py"])
+        self.assertEqual(
+            (Path(sum_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            sum_calc.replace("total - value", "total + value"),
+        )
+        self.assertEqual((sum_repo / "calc.py").read_text(encoding="utf-8"), sum_calc)
+
+        weighted_calc = (
+            "def weighted(values):\n"
+            "    total = 0\n"
+            "    for value in values:\n"
+            "        total = total - value\n"
+            "        total = total * 2\n"
+            "    return total\n"
+        )
+        weighted_test = (
+            "import unittest\n"
+            "from calc import weighted\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_weighted(self):\n"
+            "        self.assertEqual(weighted([]), 0)\n"
+            "        self.assertEqual(weighted([1, 2]), 8)\n"
+        )
+        weighted_repo = self.make_repo(
+            calc=weighted_calc, test=weighted_test, name="for-loop-two-stmt-repo"
+        )
+        weighted_report = self.run_task_direct(
+            weighted_repo, "Fix calc.weighted so each value is added before doubling."
+        )
+        self.assertEqual(weighted_report["status"], "passed", weighted_report.get("error"))
+        self.assertEqual(weighted_report["planner"]["strategy"], "example-repair")
+        self.assertEqual(
+            (Path(weighted_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            weighted_calc.replace("total - value", "total + value"),
+        )
+        self.assertEqual((weighted_repo / "calc.py").read_text(encoding="utf-8"), weighted_calc)
+
+        single_test = (
+            "import unittest\n"
+            "from calc import total\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_total(self):\n"
+            "        self.assertEqual(total([1, 2]), 3)\n"
+        )
+        single_repo = self.make_repo(calc=sum_calc, test=single_test, name="for-loop-single-repo")
+        single_report = self.run_task_direct(
+            single_repo, "Fix calc.total so it adds each value."
+        )
+        self.assertEqual(single_report["status"], "planner_failed")
+        self.assertIsNone(single_report["planner"]["strategy"])
+        self.assertEqual(single_report["changed_files"], [])
+        self.assertEqual(single_report["diff"], "")
+        self.assertIn(
+            "need at least two gathered examples to distinguish a bounded for-loop body candidate",
+            single_report["error"],
+        )
+        self.assertEqual((single_repo / "calc.py").read_text(encoding="utf-8"), sum_calc)
+
+        zero_calc = (
+            "def count_items(values):\n"
+            "    count = -1\n"
+            "    for value in values:\n"
+            "        count = count + 1\n"
+            "    return count\n"
+        )
+        zero_test = (
+            "import unittest\n"
+            "from calc import count_items\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_zero(self):\n"
+            "        self.assertEqual(count_items([]), 0)\n"
+            "        self.assertEqual(count_items(()), 0)\n"
+        )
+        zero_repo = self.make_repo(calc=zero_calc, test=zero_test, name="for-loop-all-zero-repo")
+        zero_report = self.run_task_direct(
+            zero_repo, "Fix calc.count_items so empty inputs return zero."
+        )
+        self.assertEqual(zero_report["status"], "planner_failed")
+        self.assertIsNone(zero_report["planner"]["strategy"])
+        self.assertEqual(zero_report["changed_files"], [])
+        self.assertEqual(zero_report["diff"], "")
+        self.assertIn("zero iterations and at least one iteration", zero_report["error"])
+        self.assertEqual((zero_repo / "calc.py").read_text(encoding="utf-8"), zero_calc)
+
+        nonzero_test = (
+            "import unittest\n"
+            "from calc import total\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_total(self):\n"
+            "        self.assertEqual(total([1, 2]), 3)\n"
+            "        self.assertEqual(total([4, 5]), 9)\n"
+        )
+        nonzero_repo = self.make_repo(
+            calc=sum_calc, test=nonzero_test, name="for-loop-all-nonzero-repo"
+        )
+        nonzero_report = self.run_task_direct(
+            nonzero_repo, "Fix calc.total so it adds each value."
+        )
+        self.assertEqual(nonzero_report["status"], "planner_failed")
+        self.assertIsNone(nonzero_report["planner"]["strategy"])
+        self.assertEqual(nonzero_report["changed_files"], [])
+        self.assertEqual(nonzero_report["diff"], "")
+        self.assertIn("zero iterations and at least one iteration", nonzero_report["error"])
+        self.assertEqual((nonzero_repo / "calc.py").read_text(encoding="utf-8"), sum_calc)
+
+        slice_calc = (
+            "def total(values):\n"
+            "    total = 0\n"
+            "    for value in values[1:]:\n"
+            "        total = total + value\n"
+            "    return total\n"
+        )
+        slice_test = (
+            "import unittest\n"
+            "from calc import total\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_total(self):\n"
+            "        self.assertEqual(total([]), 0)\n"
+            "        self.assertEqual(total([1, 2]), 3)\n"
+        )
+        slice_repo = self.make_repo(calc=slice_calc, test=slice_test, name="for-loop-iterable-repo")
+        slice_report = self.run_task_direct(
+            slice_repo, "Fix calc.total so it iterates all values."
+        )
+        self.assertEqual(slice_report["status"], "planner_failed")
+        self.assertIsNone(slice_report["planner"]["strategy"])
+        self.assertEqual(slice_report["changed_files"], [])
+        self.assertEqual(slice_report["diff"], "")
+        self.assertTrue(
+            "no safe function-body candidate matched" in slice_report["error"]
+            or "planner step budget exhausted" in slice_report["error"],
+            slice_report["error"],
+        )
+        self.assertEqual((slice_repo / "calc.py").read_text(encoding="utf-8"), slice_calc)
+
+        positive_calc = (
+            "def has_positive(values):\n"
+            "    found = False\n"
+            "    for value in values:\n"
+            "        found = found or value < 0\n"
+            "    return found\n"
+        )
+        positive_test = (
+            "import unittest\n"
+            "from calc import has_positive\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_positive(self):\n"
+            "        self.assertEqual(has_positive([]), False)\n"
+            "        self.assertEqual(has_positive([-2, 0]), False)\n"
+            "        self.assertEqual(has_positive([-2, 0, 1]), True)\n"
+        )
+        positive_repo = self.make_repo(
+            calc=positive_calc, test=positive_test, name="for-loop-boundary-pinned-repo"
+        )
+        positive_report = self.run_task_direct(
+            positive_repo, "Fix calc.has_positive so positive values return True."
+        )
+        self.assertEqual(positive_report["status"], "passed", positive_report.get("error"))
+        self.assertEqual(positive_report["planner"]["strategy"], "example-repair")
+        self.assertEqual(
+            (Path(positive_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            positive_calc.replace("value < 0", "value > 0"),
+        )
+        self.assertEqual((positive_repo / "calc.py").read_text(encoding="utf-8"), positive_calc)
+
+        unpinned_test = (
+            "import unittest\n"
+            "from calc import has_positive\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_positive(self):\n"
+            "        self.assertEqual(has_positive([]), False)\n"
+            "        self.assertEqual(has_positive([2, 5]), True)\n"
+            "        self.assertEqual(has_positive([-2, -5]), False)\n"
+        )
+        unpinned_repo = self.make_repo(
+            calc=positive_calc, test=unpinned_test, name="for-loop-boundary-unpinned-repo"
+        )
+        unpinned_report = self.run_task_direct(
+            unpinned_repo, "Fix calc.has_positive so positive values return True."
+        )
+        self.assertEqual(unpinned_report["status"], "planner_failed")
+        self.assertIsNone(unpinned_report["planner"]["strategy"])
+        self.assertEqual(unpinned_report["changed_files"], [])
+        self.assertEqual(unpinned_report["diff"], "")
+        self.assertIn("no safe function-body candidate matched", unpinned_report["error"])
+        self.assertEqual((unpinned_repo / "calc.py").read_text(encoding="utf-8"), positive_calc)
+
+        def loop_shape(source):
+            return native_planner._for_loop_body({"node": ast.parse(source).body[0]})
+
+        valid_loop = (
+            "def total(values):\n"
+            "    total = 0\n"
+            "    for value in values:\n"
+            "        total = total + value\n"
+            "    return total\n"
+        )
+        self.assertIsNotNone(loop_shape(valid_loop))
+        self.assertIsNotNone(loop_shape(
+            "def total(values):\n"
+            "    \"\"\"Sum the values.\"\"\"\n"
+            "    total = 0\n"
+            "    for value in values:\n"
+            "        total = total + value\n"
+            "    return total\n"
+        ))
+        self.assertIsNone(loop_shape(valid_loop.replace(
+            "for value in values:", "for value in values[:total]:"
+        )))
+        self.assertIsNone(loop_shape(valid_loop.replace("return total", "return total + value")))
+        self.assertIsNone(loop_shape(valid_loop.replace(
+            "        total = total + value\n",
+            "        total = total + value\n        total = total + 1\n        total = total + 2\n",
+        )))
+        parsed_slice = ast.parse(slice_calc).body[0]
+        binding_stmt, loop_stmt, return_stmt = parsed_slice.body
+        loop_candidates = list(native_planner._for_loop_candidates(
+            (["values"], "total", binding_stmt, loop_stmt, return_stmt),
+            {"one": ([], 0, "test"), "two": ([1, 2], 3, "test")},
+            constants={},
+            helpers={},
+            snapshots={
+                "binding": [{"values": []}],
+                "body": [[{"values": [], "total": 0, "value": 2}]],
+                "return": [{"values": [], "total": 0}],
+            },
+        ))
+        self.assertTrue(loop_candidates)
+        self.assertTrue(all(expr is not loop_stmt.iter for expr, _candidate, _kind in loop_candidates))
+        self.assertTrue(all(kind != "for-loop-iterable" for _expr, _candidate, kind in loop_candidates))
+
+        chain = ast.parse("0 <= value < 10", mode="eval").body
+        shifted = ast.parse("1 <= value < 10", mode="eval").body
+        strict = ast.parse("0 < value < 10", mode="eval").body
+        snapshots = [{"value": 0}, {"value": 1}, {"value": 5}, {"value": 10}]
+        self.assertFalse(native_planner._loop_comparison_boundary_proven(
+            chain, shifted, snapshots, {}
+        ))
+        self.assertTrue(native_planner._loop_comparison_boundary_proven(
+            chain, strict, snapshots, {}
+        ))
+        self.assertFalse(native_planner._loop_comparison_boundary_proven(
+            ast.parse("value < 0", mode="eval").body,
+            ast.parse("value > 0", mode="eval").body,
+            [{"value": 2}, {"value": 5}], {},
+        ))
+
     def test_native_planner_multistatement_comparison_and_type_guard_repairs(self):
         c23_calc = (
             "def checked_input(xs):\n"

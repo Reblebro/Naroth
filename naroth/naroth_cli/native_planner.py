@@ -1360,6 +1360,282 @@ def _elif_chain_body(target: dict):
     return params, branches
 
 
+def _for_loop_body(target: dict):
+    """Return (params, accumulator, binding, loop, return) for a bounded simple for loop."""
+    node = target["node"]
+    params = _simple_params(node)
+    if params is None:
+        return None
+    body = list(node.body)
+    if (body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant)
+            and type(body[0].value.value) is str):
+        body = body[1:]
+    if len(body) != 3:
+        return None
+    binding, loop_stmt, return_stmt = body
+    if not (isinstance(binding, ast.Assign) and len(binding.targets) == 1 and
+            isinstance(binding.targets[0], ast.Name) and isinstance(binding.value, ast.expr)):
+        return None
+    accumulator = binding.targets[0].id
+    if accumulator in params:
+        return None
+    if not (isinstance(loop_stmt, ast.For) and not loop_stmt.orelse and
+            isinstance(loop_stmt.target, ast.Name)):
+        return None
+    item_name = loop_stmt.target.id
+    if item_name in params or item_name == accumulator:
+        return None
+    if not 1 <= len(loop_stmt.body) <= 2:
+        return None
+    for stmt in loop_stmt.body:
+        if not (isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and
+                isinstance(stmt.targets[0], ast.Name) and
+                stmt.targets[0].id == accumulator and isinstance(stmt.value, ast.expr)):
+            return None
+    if not isinstance(return_stmt, ast.Return) or return_stmt.value is None:
+        return None
+    if any(isinstance(item, ast.Name) and isinstance(item.ctx, ast.Load) and
+           item.id == accumulator for item in ast.walk(loop_stmt.iter)):
+        return None
+    returned_names = {
+        item.id for item in ast.walk(return_stmt.value)
+        if isinstance(item, ast.Name) and isinstance(item.ctx, ast.Load)
+    }
+    if accumulator not in returned_names or item_name in returned_names:
+        return None
+    return params, accumulator, binding, loop_stmt, return_stmt
+
+
+def _evaluate_loop_expression(expr, env: dict, constants: dict, helpers: dict):
+    return code_gate69.bounded(code_gate69.evaluate(
+        expr, env, [code_gate69.MAX_FUEL], helpers or None, 0, (), constants or {},
+    ))
+
+
+def _for_loop_examples_proven(shape: tuple, normal_cases: list, constants: dict, helpers: dict):
+    """Collect per-site environments and require zero and nonzero loop examples."""
+    params, accumulator, binding, loop_stmt, return_stmt = shape
+    item_name = loop_stmt.target.id
+    snapshots = {
+        "binding": [],
+        "body": [[] for _ in loop_stmt.body],
+        "return": [],
+    }
+    counts = []
+    for args, _expected in normal_cases:
+        if type(args) not in (list, tuple) or len(args) != len(params):
+            return None, "for-loop examples do not match the target function parameters"
+        env = dict(constants or {})
+        env.update(zip(params, args))
+        try:
+            for value in env.values():
+                code_gate69.bounded(value)
+        except (ValueError, TypeError, KeyError, RecursionError):
+            return None, "for-loop example values are outside supported bounds"
+        snapshots["binding"].append(dict(env))
+        try:
+            env[accumulator] = _evaluate_loop_expression(binding.value, env, constants or {}, helpers or {})
+        except (ValueError, TypeError, KeyError, ArithmeticError, IndexError,
+                RecursionError, AttributeError, code_gate69.GuardRaised):
+            return None, "cannot evaluate the loop accumulator binding for gathered examples"
+        try:
+            values = _evaluate_loop_expression(loop_stmt.iter, env, constants or {}, helpers or {})
+        except (ValueError, TypeError, KeyError, ArithmeticError, IndexError,
+                RecursionError, AttributeError, code_gate69.GuardRaised):
+            return None, "cannot evaluate the loop iterable for gathered examples"
+        if type(values) not in (list, tuple) or len(values) > code_gate69.MAX_SEQ:
+            return None, "loop iterable is outside the bounded list or tuple example proof"
+        counts.append(len(values))
+        completed = True
+        for item in values:
+            env[item_name] = item
+            for index, stmt in enumerate(loop_stmt.body):
+                snapshots["body"][index].append(dict(env))
+                try:
+                    env[accumulator] = _evaluate_loop_expression(
+                        stmt.value, env, constants or {}, helpers or {})
+                except (ValueError, TypeError, KeyError, ArithmeticError, IndexError,
+                        RecursionError, AttributeError, code_gate69.GuardRaised):
+                    completed = False
+                    break
+            if not completed:
+                break
+        if completed:
+            snapshots["return"].append(dict(env))
+    if not counts or min(counts) != 0 or max(counts) < 1:
+        return None, "for-loop proof requires gathered examples with zero iterations and at least one iteration"
+    return snapshots, None
+
+
+def _loop_comparison_variable(node):
+    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+        return "value", node.id
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and
+            node.func.id == "len" and len(node.args) == 1 and not node.keywords and
+            isinstance(node.args[0], ast.Name) and isinstance(node.args[0].ctx, ast.Load)):
+        return "len", node.args[0].id
+    return None
+
+
+def _loop_comparison_boundary(left, right, constants):
+    metric = _loop_comparison_variable(left)
+    other = right
+    if metric is None:
+        metric = _loop_comparison_variable(right)
+        other = left
+    if metric is None:
+        return None
+    value = _constant_expr(other, constants or {})
+    if type(value) is not int:
+        return None
+    return metric[0], metric[1], value
+
+
+def _loop_chained_boundaries(node, constants):
+    operands = [node.left] + list(node.comparators)
+    boundaries = []
+    for left, right in zip(operands, operands[1:]):
+        boundary = _loop_comparison_boundary(left, right, constants)
+        if boundary is None:
+            return None
+        boundaries.append(boundary)
+    return tuple(boundaries)
+
+
+def _loop_boundary_pinned(kind: str, name: str, boundary: int, snapshots: list) -> bool:
+    metrics = []
+    for env in snapshots:
+        if name not in env:
+            continue
+        value = env[name]
+        if kind == "len":
+            if type(value) not in (str, list, tuple):
+                continue
+            metrics.append(len(value))
+        elif type(value) is int:
+            metrics.append(value)
+    if boundary in metrics:
+        return True
+    for left in metrics:
+        for right in metrics:
+            if left < right and right - left == 1 and left <= boundary <= right:
+                return True
+    return False
+
+
+def _loop_comparison_boundary_proven(original_expr, candidate_expr, snapshots: list,
+                                     constants) -> bool:
+    before = [node for node in ast.walk(original_expr) if isinstance(node, ast.Compare)]
+    after = [node for node in ast.walk(candidate_expr) if isinstance(node, ast.Compare)]
+    if len(before) != len(after):
+        return False
+    for old, new in zip(before, after):
+        if ast.dump(old, include_attributes=False) == ast.dump(new, include_attributes=False):
+            continue
+        if len(old.ops) != 1 or len(new.ops) != 1:
+            old_bounds = _loop_chained_boundaries(old, constants)
+            new_bounds = _loop_chained_boundaries(new, constants)
+            if old_bounds is None or new_bounds is None or old_bounds != new_bounds:
+                return False
+            for kind, name, boundary in new_bounds:
+                if not _loop_boundary_pinned(kind, name, boundary, snapshots):
+                    return False
+            continue
+        old_bound = _loop_comparison_boundary(old.left, old.comparators[0], constants)
+        new_bound = _loop_comparison_boundary(new.left, new.comparators[0], constants)
+        if old_bound is None or new_bound is None or old_bound[:2] != new_bound[:2]:
+            return False
+        if not _loop_boundary_pinned(*old_bound, snapshots):
+            return False
+        if not _loop_boundary_pinned(*new_bound, snapshots):
+            return False
+    return True
+
+
+def _for_loop_mutation_priority(before, after):
+    def visit(left, right):
+        if type(left) is not type(right):
+            return 5
+        if isinstance(left, ast.BoolOp) and type(left.op) is not type(right.op):
+            return 0
+        if isinstance(left, ast.BinOp) and type(left.op) is not type(right.op):
+            return 1
+        if isinstance(left, ast.Compare) and [type(op) for op in left.ops] != [type(op) for op in right.ops]:
+            return 2
+        if isinstance(left, ast.UnaryOp) and type(left.op) is not type(right.op):
+            return 3
+        if isinstance(left, ast.Name) and left.id != right.id:
+            return 4
+        if isinstance(left, ast.Constant) and left.value != right.value:
+            return 5
+        for field in left._fields:
+            first = getattr(left, field, None)
+            second = getattr(right, field, None)
+            if isinstance(first, list) and isinstance(second, list):
+                for left_item, right_item in zip(first, second):
+                    if isinstance(left_item, ast.AST) and isinstance(right_item, ast.AST):
+                        found = visit(left_item, right_item)
+                        if found is not None:
+                            return found
+            elif isinstance(first, ast.AST) and isinstance(second, ast.AST):
+                found = visit(first, second)
+                if found is not None:
+                    return found
+        return None
+
+    found = visit(before, after)
+    return 5 if found is None else found
+
+
+def _for_loop_candidates(shape: tuple, examples: dict, *, constants=None, helpers=None,
+                         snapshots: dict):
+    """Yield one-node mutations for proven simple for-loop expressions only."""
+    params, accumulator, binding, loop_stmt, return_stmt = shape
+    normal_cases = [(args, expected) for args, expected, _source in examples.values()]
+    if len(normal_cases) < 2:
+        return
+    item_name = loop_stmt.target.id
+    sites = [(binding.value, "for-loop-binding", "binding", list(params))]
+    for index, stmt in enumerate(loop_stmt.body):
+        sites.append((stmt.value, "for-loop-body", ("body", index), list(params) + [accumulator, item_name]))
+    sites.append((return_stmt.value, "for-loop-return", "return", list(params) + [accumulator]))
+    ranked = []
+    seen = set()
+    order = 0
+    for expr, kind, site_key, names in sites:
+        names = list(dict.fromkeys(names))
+        if site_key == "binding":
+            site_snapshots = snapshots["binding"]
+        elif site_key == "return":
+            site_snapshots = snapshots["return"]
+        else:
+            site_snapshots = snapshots["body"][site_key[1]]
+        if not site_snapshots:
+            continue
+        for constants_flag in (False, True):
+            for candidate in _minimal_body_expression_candidates(
+                    expr, names, constants=constants_flag, include_chained_ops=True):
+                key = (site_key, expr.lineno, expr.col_offset, expr.end_lineno, expr.end_col_offset,
+                       ast.dump(candidate, include_attributes=False))
+                if key in seen:
+                    continue
+                if not _loop_comparison_boundary_proven(
+                        expr, candidate, site_snapshots, constants or {}):
+                    continue
+                if site_key == "return":
+                    if not any(isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and
+                               node.id == accumulator for node in ast.walk(candidate)):
+                        continue
+                seen.add(key)
+                ranked.append((
+                    _for_loop_mutation_priority(expr, candidate), order, expr, candidate, kind,
+                ))
+                order += 1
+    ranked.sort(key=lambda item: (item[0], item[1]))
+    for _priority, _order, expr, candidate, kind in ranked:
+        yield expr, candidate, kind
+
+
 def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, constants: bool = False,
                                         include_chained_ops: bool = False):
     """Yield one-node expression mutations for a bounded function-body expression."""
@@ -1822,6 +2098,7 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
     shape = _straight_line_body(target)
     conditional = _conditional_body(target) if shape is None else None
     elif_chain = _elif_chain_body(target) if shape is None and conditional is None else None
+    for_loop = _for_loop_body(target) if shape is None and conditional is None and elif_chain is None else None
     if shape is not None:
         case_count = len(normal_cases) + len(wrapped_cases) + len(raise_cases) + len(substring_cases)
         if case_count < 2:
@@ -1843,6 +2120,18 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
             return None, info
         candidate_iter = _elif_chain_candidates(
             params, elif_chain[1], examples, constants=constants)
+        fallback_statement_candidates = False
+    elif for_loop is not None:
+        if len(normal_cases) < 2:
+            info["reason"] = "need at least two gathered examples to distinguish a bounded for-loop body candidate"
+            return None, info
+        snapshots, proof_reason = _for_loop_examples_proven(
+            for_loop, normal_cases, constants, helpers)
+        if proof_reason is not None:
+            info["reason"] = proof_reason
+            return None, info
+        candidate_iter = _for_loop_candidates(
+            for_loop, examples, constants=constants, helpers=helpers, snapshots=snapshots)
         fallback_statement_candidates = False
     else:
         candidate_iter = _statement_candidates(
