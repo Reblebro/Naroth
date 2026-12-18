@@ -7,13 +7,44 @@
 set -euo pipefail
 
 OUT="${1:?usage: drain-record/rebuild_drain.sh <output-dir> [python]}"
-PYTHON="${2:-python3}"
+if [ -n "${2:-}" ]; then
+  PYTHON="$2"
+elif [ -x "$(cd "$(dirname "$0")/.." && pwd)/naroth-test-venv/bin/python" ]; then
+  PYTHON="$(cd "$(dirname "$0")/.." && pwd)/naroth-test-venv/bin/python"
+elif [ -x "$(cd "$(dirname "$0")/.." && pwd)/../naroth-test-venv/bin/python" ]; then
+  PYTHON="$(cd "$(dirname "$0")/.." && pwd)/../naroth-test-venv/bin/python"
+else
+  PYTHON=python3
+fi
+if [[ "$PYTHON" != /* ]]; then
+  PYTHON="$(cd "$(dirname "$PYTHON")" && pwd)/$(basename "$PYTHON")"
+fi
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO_SOURCE="${REPO_SOURCE:-$ROOT}"
 BASE_COMMIT="e41b9a962728d8f4f545d0514a38ae68c9e14ddb"
 POLICY_COMMIT="0e6c655df9dff8fd26f422521bb2812f69620d07"
+STAGE_INDEX="${REBUILD_STAGE_INDEX:-}"
+STAGE_COUNT="${REBUILD_STAGE_COUNT:-1}"
 if [ -e "$OUT" ]; then
   echo "output directory already exists: $OUT" >&2
+  exit 2
+fi
+if ! "$PYTHON" -c 'import torch' >/dev/null 2>&1; then
+  echo "error: $PYTHON cannot import torch; pass a Python with torch as arg 2 or set up naroth-test-venv" >&2
+  exit 2
+fi
+if [ -n "$STAGE_INDEX" ]; then
+  case "$STAGE_INDEX" in
+    ''|*[!0-9]*) echo "error: REBUILD_STAGE_INDEX must be a positive integer" >&2; exit 2 ;;
+  esac
+else
+  STAGE_INDEX=1
+fi
+case "$STAGE_COUNT" in
+  ''|*[!0-9]*) echo "error: REBUILD_STAGE_COUNT must be a positive integer" >&2; exit 2 ;;
+esac
+if [ "$STAGE_INDEX" -lt 1 ] || [ "$STAGE_INDEX" -gt "$STAGE_COUNT" ]; then
+  echo "error: stage index must be between 1 and stage count" >&2
   exit 2
 fi
 mkdir -p "$OUT"
@@ -44,10 +75,20 @@ EOF
 chmod 600 "$OUT/supervisor.json"
 "$PYTHON" -B "$ROOT/naroth/ed25519_98.py" keygen --private-key "$OUT/review.key"
 chmod 600 "$OUT/review.key"
-"$PYTHON" -B "$ROOT/naroth/selfdev_queue100.py" init --state "$OUT/state"
+# The committed drain queue was created by discovery on an empty queue (200 entries).
+# Do not seed the six fixed entries here: they would cap discovery at 194 findings.
+"$PYTHON" -B "$ROOT/naroth/selfdev_queue100.py" discover \
+  --state "$OUT/state" --config "$OUT/supervisor.json" --local-runner \
+  --limit 200 --tests --test-module test_selfdev_import97 > "$OUT/discover.log" 2>&1
+if [ -n "${REBUILD_STAGE_COUNT:-}" ]; then
+  "$PYTHON" -B "$ROOT/drain-record/rebuild_support.py" slice \
+    --queue "$OUT/state/work-queue.json" --index "$STAGE_INDEX" --count "$STAGE_COUNT" \
+    > "$OUT/stage-slice.json"
+fi
+ENTRY_COUNT="$("$PYTHON" -B "$ROOT/drain-record/rebuild_support.py" count --queue "$OUT/state/work-queue.json")"
 
 if [ "${DRAIN_SETUP_ONLY:-0}" = "1" ]; then
-  echo "REBUILD_SETUP_OK candidate_commit=$POLICY_COMMIT state=$OUT/state"
+  echo "REBUILD_SETUP_OK candidate_commit=$POLICY_COMMIT entries=$ENTRY_COUNT stage_index=$STAGE_INDEX stage_count=$STAGE_COUNT state=$OUT/state"
   exit 0
 fi
 cd "$ROOT/naroth"
@@ -65,9 +106,9 @@ REBUILD_STARTED
 candidate_repo=$OUT/repo
 candidate_commit=$POLICY_COMMIT
 state=$OUT/state
+entries=$ENTRY_COUNT
+stage_index=$STAGE_INDEX
+stage_count=$STAGE_COUNT
 service_pid=$(cat "$OUT/service.pid")
 service_log=$OUT/service.log
-Verify with: python3 -B "$ROOT/drain-record/verify_drain.py" --state "$OUT/state"
-Note: this fresh run has a new Ed25519 key and therefore different evidence hashes;
-verify_drain.py for a fresh rebuild checks its own committed record, not the fresh state.
 EOF
