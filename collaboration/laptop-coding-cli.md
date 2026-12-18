@@ -511,6 +511,15 @@ A separate 20-task practice run used disposable toy repositories with the exact 
 
 ## Checks
 
+Run the tracked regression gate from `naroth-cli/` before every push:
+
+```bash
+cd /path/to/Naroth/naroth-cli
+PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py
+```
+
+The gate runs the full CLI tests, `./bin/naroth self-test`, the frozen 55-case audit, the 36-prompt real-code probe, the 30-prompt generalization probe, and a plain/ANSI output check. It prints one PASS/FAIL line per check, the exact commit hash, the test count, and the probe fixed/abstain/fail counts. It exits 0 only when every check passes. Both probes run only in disposable copies, and the gate confirms the real checkout has the same HEAD, status, and diff afterwards.
+
 Run the CLI tests and the self-test from the Naroth checkout:
 
 ```bash
