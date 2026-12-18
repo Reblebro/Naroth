@@ -352,6 +352,8 @@ def _list_tracked(work: Path) -> set[str]:
 
 def _config_matches(work: Path, config: dict) -> bool:
     path = Path(work) / CONFIG_NAME
+    if config.get("implicit"):
+        return not path.exists() and not path.is_symlink()
     try:
         if path.is_symlink() or not path.is_file():
             return False
@@ -520,7 +522,8 @@ def _run_phase_tests(work: Path, run_dir: Path, selection: dict, argv: list[str]
 def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
              test_timeout=None, rounds=None,
              level: str = levels.DEFAULT_LEVEL, full_access: bool = False,
-             root: bool = False, apply_patch: bool = False, emit=None) -> dict:
+             root: bool = False, apply_patch: bool = False,
+             allow_implicit_config: bool = False, emit=None) -> dict:
     """Run one coding task in a working copy of the target repository.
 
     Default mode writes only inside the target repo's .git/naroth-runs folder.
@@ -540,7 +543,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         raise CliError("level must be one of: " + ", ".join(levels.LEVEL_NAMES))
     budgets = levels.resolve_budgets(spec.name, test_timeout=test_timeout, rounds=rounds)
     target = resolve_repo(repo)
-    config = load_config(target)
+    config = load_config(target, allow_implicit=allow_implicit_config)
     plan = load_task_plan(task_file, edit_budget=spec.edit_budget) if task_file is not None else None
     if plan is not None:
         goal = plan["goal"]
@@ -694,15 +697,16 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         report["original_dirty"] = prepared["original_dirty"]
         report["dirty_overlay"] = prepared["overlay"]
 
-        config_in_work = _work_path(work, CONFIG_NAME)
-        if config_in_work.is_dir():
-            raise CliError("working copy .naroth.json is a directory")
-        if config_in_work.is_symlink() or not config_in_work.is_file() or config_in_work.read_bytes() != config["raw"]:
-            if config_in_work.is_symlink():
-                raise CliError("working copy .naroth.json is a symlink")
-            _atomic_write_bytes(config_in_work, config["raw"], stat.S_IMODE((target / CONFIG_NAME).stat().st_mode))
-        if not _config_matches(work, config):
-            raise CliError("working copy .naroth.json does not match the target repository")
+        if not config.get("implicit"):
+            config_in_work = _work_path(work, CONFIG_NAME)
+            if config_in_work.is_dir():
+                raise CliError("working copy .naroth.json is a directory")
+            if config_in_work.is_symlink() or not config_in_work.is_file() or config_in_work.read_bytes() != config["raw"]:
+                if config_in_work.is_symlink():
+                    raise CliError("working copy .naroth.json is a symlink")
+                _atomic_write_bytes(config_in_work, config["raw"], stat.S_IMODE((target / CONFIG_NAME).stat().st_mode))
+            if not _config_matches(work, config):
+                raise CliError("working copy .naroth.json does not match the target repository")
 
         before_tree = _tree_snapshot(work, run_dir, "before")
         patches["before"] = _diff(work, head, before_tree)

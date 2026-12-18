@@ -438,7 +438,7 @@ class ChatSession:
         if self.repo is None:
             return "needs-repo", None
         try:
-            load_config(self.repo)
+            load_config(self.repo, allow_implicit=self.repo_source == "auto")
         except (CliError, ValueError, RuntimeError, OSError, TypeError) as exc:
             return "needs-config", str(exc)
         return "ready", None
@@ -631,6 +631,7 @@ class ChatSession:
             full_access=self.full_access,
             root=self.root,
             apply_patch=self.apply_patch,
+            allow_implicit_config=(self.repo_source == "auto"),
             emit=self.emit,
         )
         spinner_on = theme.spinner_enabled(self.stream, color=color, plain=self.plain)

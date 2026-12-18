@@ -1710,10 +1710,6 @@ def _try_exception_type(name: str, target: dict, task: str, files: dict, *,
     if not raises:
         info["reason"] = "target function has no simple raise statement to edit"
         return None, info
-    if len(current_types) != 1:
-        info["reason"] = "target function raises more than one exception type: " + ", ".join(current_types)
-        return None, info
-    current = current_types[0]
     test_expected, issues = _repo_raised_exceptions(
         files, name, target, test_command=test_command, work=work,
     )
@@ -1731,8 +1727,12 @@ def _try_exception_type(name: str, target: dict, task: str, files: dict, *,
     if not desired.isidentifier() or keyword.iskeyword(desired):
         info["reason"] = f"exception type {desired} is not a valid Python name"
         return None, info
-    if desired == current:
+    mismatched = [exc_name.id for _raise_node, exc_name in raises if exc_name.id != desired]
+    if not mismatched:
         info["reason"] = f"target function already raises {desired}"
+        return None, info
+    if len(current_types) > 1 and desired not in current_types:
+        info["reason"] = "target function raises more than one exception type: " + ", ".join(current_types)
         return None, info
     if budget <= 0:
         info["reason"] = "planner step budget exhausted"
@@ -1743,13 +1743,15 @@ def _try_exception_type(name: str, target: dict, task: str, files: dict, *,
     raw_func = raw[func_start:func_end]
     spans = []
     for _raise, exc_name in raises:
+        if exc_name.id == desired:
+            continue
         start, end = _byte_offsets(text, exc_name)
         rel_start = start - func_start
         rel_end = end - func_start
         if not (0 <= rel_start < rel_end <= len(raw_func)):
             info["reason"] = "could not locate the raise exception name inside the target function"
             return None, info
-        if raw_func[rel_start:rel_end] != current.encode("utf-8"):
+        if raw_func[rel_start:rel_end] != exc_name.id.encode("utf-8"):
             info["reason"] = "raise exception name span did not match the current exception type"
             return None, info
         spans.append((rel_start, rel_end))
@@ -1787,9 +1789,15 @@ def _try_exception_type(name: str, target: dict, task: str, files: dict, *,
         return None, info
     info["steps"] = 1
     info["edit"] = edit
-    info["previous_exception_type"] = current
+    info["previous_exception_type"] = current_types[0] if len(current_types) == 1 else ", ".join(current_types)
     info["exception_type"] = desired
-    info["reason"] = f"changed only the target function raise type from {current} to {desired}"
+    if len(current_types) == 1:
+        info["reason"] = f"changed only the target function raise type from {current_types[0]} to {desired}"
+    else:
+        info["reason"] = (
+            "changed only the mismatched raise types " + ", ".join(sorted(set(mismatched))) +
+            f" in the target function to {desired}"
+        )
     return edit, info
 
 
@@ -2047,7 +2055,8 @@ def _simplify_arithmetic(node):
 
 
 def _expression_candidates(current: ast.AST, params: list[str], *,
-                           expected_literals=(), allow_expected_literals: bool = False):
+                           expected_literals=(), allow_expected_literals: bool = False,
+                           allow_wrap_offsets: bool = True):
     original_key = ast.dump(current, include_attributes=False)
     seen = set()
     paths = list(_paths(current))
@@ -2135,7 +2144,9 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
                 if fresh(candidate):
                     yield candidate
     # Then try wrapping the whole expression with +1/-1 and simplifying.
-    if not isinstance(current, (ast.Constant, ast.Compare, ast.BoolOp)):
+    # A single example cannot distinguish a real wrap from a guessed offset,
+    # so require at least two examples with differing outputs.
+    if allow_wrap_offsets and not isinstance(current, (ast.Constant, ast.Compare, ast.BoolOp)):
         for op_type in (ast.Add, ast.Sub):
             wrapped = ast.BinOp(left=copy.deepcopy(current), op=op_type(), right=ast.Constant(value=1))
             candidate = _simplify_arithmetic(wrapped)
@@ -2362,9 +2373,15 @@ def _try_example_repair(name: str, target: dict, examples: dict, budget: int, *,
     if explicit is not _UNSET and not any(_example_value_equal(explicit, existing) for existing in expected_values):
         expected_values.insert(0, explicit)
     allow_expected = (not params) or explicit is not _UNSET
+    distinct_expected = []
+    for _args, expected, _source in examples.values():
+        if not any(_example_value_equal(expected, existing) for existing in distinct_expected):
+            distinct_expected.append(expected)
+    allow_wrap_offsets = len(cases) >= 2 and len(distinct_expected) >= 2
     for candidate in _expression_candidates(
             expr, params, expected_literals=expected_values,
-            allow_expected_literals=allow_expected):
+            allow_expected_literals=allow_expected,
+            allow_wrap_offsets=allow_wrap_offsets):
         if info["steps"] >= budget:
             info["reason"] = "planner step budget exhausted"
             return None, info

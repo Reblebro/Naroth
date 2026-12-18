@@ -20,6 +20,7 @@ DEFAULT_CONFIG_TEST = [
 ]
 CONFIG_TEST_JSON = json.dumps(DEFAULT_CONFIG_TEST, separators=(",", ":"))
 DEFAULT_CONFIG_JSON = '{"test":' + CONFIG_TEST_JSON + "}"
+DEFAULT_AUTO_TEST = ["python3", "-B", "-m", "unittest", "discover", "-q"]
 SETUP_COMMAND = (
     "if [ ! -e .naroth.json ] && [ ! -L .naroth.json ]; then "
     f"printf '%s\\n' '{DEFAULT_CONFIG_JSON}' > .naroth.json; fi"
@@ -81,11 +82,34 @@ def _parse_json(text: str, label: str):
         raise CliError(f"{label} is not valid JSON: {exc}") from exc
 
 
-def load_config(repo: Path) -> dict:
+def implicit_config(repo: Path) -> dict:
+    """Return a validated built-in test config for an auto-scanned repo.
+
+    This never creates or overwrites .naroth.json. Naroth's own checkout uses
+    its exact built-in test list; other repos use Python unittest discovery.
+    """
+    repo_path = Path(repo)
+    naroth_test = repo_path / "naroth" / "tests" / "test_naroth_cli.py"
+    if naroth_test.is_file() and not naroth_test.is_symlink():
+        argv = list(DEFAULT_CONFIG_TEST)
+    else:
+        argv = list(DEFAULT_AUTO_TEST)
+    raw = (json.dumps({"test": argv}, separators=(",", ":")) + "\n").encode("utf-8")
+    return {
+        "test": argv,
+        "docker_image": DEFAULT_DOCKER_IMAGE,
+        "raw": raw,
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "implicit": True,
+    }
+
+
+def load_config(repo: Path, *, allow_implicit: bool = False) -> dict:
     """Read the target repository's .naroth.json test configuration.
 
     The test command is an argv list. It is never passed through a shell by
-    this CLI.
+    this CLI. With allow_implicit, an auto-scanned repo with no config file
+    gets a validated built-in default without writing .naroth.json.
     """
     path = Path(repo) / CONFIG_NAME
     if path.is_symlink() or (path.exists() and not path.is_file()):
@@ -97,6 +121,8 @@ def load_config(repo: Path) -> dict:
             detail = "non-regular file"
         raise CliError(_wrong_type_config_message(path, detail))
     if not path.exists():
+        if allow_implicit:
+            return implicit_config(repo)
         raise CliError(_missing_config_message(path))
     try:
         raw, text = _read_regular(path, MAX_CONFIG_BYTES, CONFIG_NAME)

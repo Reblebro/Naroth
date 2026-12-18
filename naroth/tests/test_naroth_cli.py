@@ -7133,6 +7133,132 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual({theme._display_width(line) for line in colored_boxes}, {80})
         self.assertNotIn("Traceback", colored_plain)
 
+    def test_generalization_probe_single_example_does_not_guess_width_offset(self):
+        width_test = (
+            "import unittest\n"
+            "from calc import display_width\n\n"
+            "class WidthTests(unittest.TestCase):\n"
+            "    def test_wide(self):\n"
+            "        self.assertEqual(display_width(\"界\"), 2)\n"
+        )
+        repo = self.make_repo(
+            calc="def display_width(text):\n    return len(text)\n",
+            test=width_test,
+            name="single-example-width-repo",
+        )
+        before = (repo / "calc.py").read_text(encoding="utf-8")
+        report = self.run_task_direct(
+            repo, "Fix display_width so wide characters count as two cells.",
+        )
+        self.assertEqual(report["status"], "planner_failed")
+        self.assertIsNone(report["planner"]["strategy"])
+        self.assertEqual(report["changed_files"], [])
+        self.assertEqual(report["diff"], "")
+        self.assertIn("no safe candidate expression matched", report["error"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+
+    def test_generalization_probe_mixed_raise_repair_requires_desired_type_present(self):
+        mixed_test = (
+            "import unittest\n"
+            "from calc import declaration\n\n"
+            "class DeclarationTests(unittest.TestCase):\n"
+            "    def test_missing(self):\n"
+            "        with self.assertRaises(ValueError):\n"
+            "            declaration(\"missing\")\n"
+        )
+        repo = self.make_repo(
+            calc=(
+                "def declaration(value):\n"
+                "    if value == \"missing\":\n"
+                "        raise TypeError(\"missing declaration\")\n"
+                "    if value == \"unsupported\":\n"
+                "        raise ValueError(\"unsupported declaration\")\n"
+                "    return value\n"
+            ),
+            test=mixed_test,
+            name="mixed-raise-repair-repo",
+        )
+        before = (repo / "calc.py").read_text(encoding="utf-8")
+        report = self.run_task_direct(
+            repo, "Fix declaration; missing declarations should raise ValueError.",
+        )
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["planner"]["strategy"], "exception-type")
+        self.assertEqual(report["changed_files"], ["calc.py"])
+        self.assertIn("-        raise TypeError(\"missing declaration\")", report["diff"])
+        self.assertIn("+        raise ValueError(\"missing declaration\")", report["diff"])
+        self.assertNotIn("-        raise ValueError(\"unsupported declaration\")", report["diff"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
+
+        refused = self.make_repo(
+            calc=(
+                "def pick_value(value):\n"
+                "    if value == \"missing\":\n"
+                "        raise TypeError(\"missing value\")\n"
+                "    if value == \"bad\":\n"
+                "        raise KeyError(\"bad value\")\n"
+                "    return value\n"
+            ),
+            test=(
+                "import unittest\n"
+                "from calc import pick_value\n\n"
+                "class PickTests(unittest.TestCase):\n"
+                "    def test_missing(self):\n"
+                "        with self.assertRaises(ValueError):\n"
+                "            pick_value(\"missing\")\n"
+            ),
+            name="mixed-raise-refuse-repo",
+        )
+        refused_before = (refused / "calc.py").read_text(encoding="utf-8")
+        refused_report = self.run_task_direct(
+            refused, "Fix pick_value; missing values should raise ValueError.",
+        )
+        self.assertEqual(refused_report["status"], "planner_failed")
+        self.assertEqual(refused_report["changed_files"], [])
+        self.assertIn("raises more than one exception type: TypeError, KeyError", refused_report["error"])
+        self.assertEqual((refused / "calc.py").read_text(encoding="utf-8"), refused_before)
+
+    def test_auto_scanned_repo_without_config_uses_default_and_runs_task(self):
+        repo = self.make_repo(name="no-config-auto-repo", base=self.home / "code")
+        (repo / ".naroth.json").unlink()
+        repo_mod.git(repo, "add", "-A")
+        repo_mod.git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                     "commit", "-m", "remove config")
+        resolved = repo.resolve()
+        cwd = self.root / "outside-no-config"
+        cwd.mkdir()
+        proc = self.run_cli("--allow-tests", "--plain", cwd=cwd,
+                            input_text="Fix add() so 2 + 3 = 5.\n/exit\n")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        flat = self._flat_panel_text(proc.stdout)
+        self.assertIn(f"Omnivareth chat | level: Smart | repo: {resolved}", flat)
+        self.assertIn("state: ready", proc.stdout)
+        self.assertIn("STATE ready", flat)
+        self.assertIn("running task at level Smart in " + str(resolved), proc.stdout)
+        self.assertIn("result: PASSED", proc.stdout)
+        self.assertIn("STATE passed", flat)
+        self.assertFalse((repo / ".naroth.json").exists())
+        report = self.latest_report(repo)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["tests"]["configured_command"], config.DEFAULT_AUTO_TEST)
+
+    def test_implicit_config_uses_naroth_test_list_only_for_naroth_layout(self):
+        plain = self.root / "plain-implicit"
+        plain.mkdir()
+        implicit = config.implicit_config(plain)
+        self.assertEqual(implicit["test"], config.DEFAULT_AUTO_TEST)
+        self.assertTrue(implicit["implicit"])
+        self.assertFalse((plain / ".naroth.json").exists())
+        naroth_like = self.root / "naroth-implicit"
+        (naroth_like / "naroth" / "tests").mkdir(parents=True)
+        (naroth_like / "naroth" / "tests" / "test_naroth_cli.py").write_text(
+            "", encoding="utf-8",
+        )
+        naroth_implicit = config.implicit_config(naroth_like)
+        self.assertEqual(naroth_implicit["test"], config.DEFAULT_CONFIG_TEST)
+        self.assertFalse((naroth_like / ".naroth.json").exists())
+
     def test_config_and_plan_schema_reject_bad_input(self):
         repo = self.root / "config-check"
         repo.mkdir()
