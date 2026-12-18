@@ -112,6 +112,23 @@ After the bounded fixes in this job:
 | G29 | No safe candidate matched the examples; no supported list wording; no simple two-argument fallback. |
 | G30 | No supported list wording; no simple two-argument fallback. |
 
+## Re-analysis at base commit `893701ff1f2d8fb1e20eea7b6637df271f5f973d`
+
+- G13-G17, G19-G24, G29: one or zero gathered examples; the target expressions use
+  library helpers (`json`, `hashlib`, regex, `datetime`), coordinated multi-node
+  reversals, or unsupported multi-branch bodies. One example cannot pin a safe
+  edit, so they stay abstain.
+- G18 (`has_protected_path`) and G30 (`oid`): two gathered examples, but G18
+  needs a helper-call replacement (`_protected_part(part)`) inside a generator
+  and G30 needs regex-pattern narrowing; neither is pinned by the bounded
+  expression gate, so both stay abstain.
+- G25-G27: no direct equality call examples are gathered (loop-variable mapping,
+  `assertIn` only, or indexed call result), so there is nothing to verify.
+- The next family chosen was the bounded simple while-loop return shape
+  (`collaboration/laptop-coding-cli-while-loop-probe.md`); it adds structural
+  zero/nonzero coverage and boundary-neighbor proofs without changing this
+  probe's `13 fixed / 17 abstain / 0 fail` result.
+
 ## Laptop paths
 
 - `./bin/naroth --help` exits 0.

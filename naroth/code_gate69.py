@@ -12,6 +12,7 @@ MAX_TEXT=1024
 MAX_NODES=256
 MAX_FUEL=2048
 MAX_STATEMENTS=64
+MAX_LOOP_ITERATIONS=64
 MAX_CALL_DEPTH=4
 BIN={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,ast.Mod:operator.mod,ast.FloorDiv:operator.floordiv}
 CMP={ast.Eq:operator.eq,ast.NotEq:operator.ne,ast.Gt:operator.gt,ast.Lt:operator.lt,ast.GtE:operator.ge,ast.LtE:operator.le}
@@ -120,6 +121,8 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
     if t is ast.BinOp and (type(node.op) in BIN or type(node.op) in (ast.LShift,ast.RShift)):
         a,b=ev(node.left),ev(node.right)
         if type(a) is str and type(b) is str and type(node.op) is ast.Add:
+            return bounded(a+b)
+        if type(node.op) is ast.Add and type(a) in (list,tuple) and type(b) is type(a):
             return bounded(a+b)
         if type(a) not in (int,bool) or type(b) not in (int,bool): raise ValueError('non-integer')
         if type(node.op) in (ast.LShift,ast.RShift):
@@ -446,6 +449,14 @@ def _validate_function(node,name,params,globals_scope,functions,state):
                 loop_assigned=set()
                 block(stmt.body,child,loop_assigned)
                 current.update(child);assigned.update(loop_assigned)
+            elif isinstance(stmt,ast.While):
+                if stmt.orelse:
+                    raise ValueError('unsupported loop')
+                _validate_expression(stmt.test,current,functions,state)
+                child=set(current)
+                loop_assigned=set()
+                block(stmt.body,child,loop_assigned)
+                current.update(child);assigned.update(loop_assigned)
             elif isinstance(stmt,ast.Raise):
                 if stmt.cause is not None or not isinstance(stmt.exc,ast.Call):
                     raise ValueError('unsupported raise')
@@ -509,6 +520,15 @@ def evaluate_function(fdef,args,globals_,fuel,functions=None,depth=0,stack=()):
                     fuel[0]-=1
                     if fuel[0]<0: raise ValueError('budget')
                     env[stmt.target.id]=bounded(item)
+                    returned,value=block(stmt.body)
+                    if returned: return (True,value)
+            elif isinstance(stmt,ast.While):
+                iterations=0
+                while evaluate(stmt.test,env,fuel,functions,depth,stack,globals_):
+                    iterations+=1
+                    if iterations>MAX_LOOP_ITERATIONS: raise ValueError('iteration bound')
+                    fuel[0]-=1
+                    if fuel[0]<0: raise ValueError('budget')
                     returned,value=block(stmt.body)
                     if returned: return (True,value)
             elif isinstance(stmt,ast.Raise):

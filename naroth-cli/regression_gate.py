@@ -9,7 +9,8 @@ Run from naroth-cli/:
 The gate runs the full CLI test file, self-test, the frozen 55-case audit, the 36-prompt real-code probe, the 30-prompt generalization probe, the 3-prompt
 bounded binding-body probe, the 3-prompt bounded conditional-body probe, the
 3-prompt bounded elif-chain body probe, the 4-prompt bounded for-loop body probe,
-the 4-prompt bounded single-if-guard body probe, and a plain/ANSI output check. Probes run
+the 4-prompt bounded single-if-guard body probe, the 4-prompt bounded while-loop body probe,
+and a plain/ANSI output check. Probes run
 only in disposable copies under a temporary folder,
 and the gate checks that the real checkout has the same HEAD, status, and diff
 afterwards. It prints one PASS/FAIL line per check, the exact commit hash, the
@@ -267,6 +268,38 @@ SINGLE_IF_GUARD_PROBE_DATA_B64 = (
 )
 
 
+WHILE_LOOP_PROBE_DATA_B64 = (
+    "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"
+    "EjuL"
+)
+
+
 def _probe_data() -> dict:
     raw = zlib.decompress(base64.b64decode(PROBE_DATA_B64))
     return json.loads(raw.decode("utf-8"))
@@ -299,6 +332,11 @@ def _for_loop_probe_data() -> dict:
 
 def _single_if_guard_probe_data() -> dict:
     raw = zlib.decompress(base64.b64decode(SINGLE_IF_GUARD_PROBE_DATA_B64))
+    return json.loads(raw.decode("utf-8"))
+
+
+def _while_loop_probe_data() -> dict:
+    raw = zlib.decompress(base64.b64decode(WHILE_LOOP_PROBE_DATA_B64))
     return json.loads(raw.decode("utf-8"))
 
 
@@ -687,6 +725,10 @@ def main() -> int:
         record(
             "single-if-guard-probe-4",
             lambda: _check_probe("single-if-guard", _single_if_guard_probe_data(), tmp, env),
+        )
+        record(
+            "while-loop-probe-4",
+            lambda: _check_probe("while-loop", _while_loop_probe_data(), tmp, env),
         )
         record("plain-ansi", lambda: _check_plain_ansi(tmp, env))
         record("real-repo-unchanged", lambda: _check_unchanged(before))

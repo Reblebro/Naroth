@@ -1406,6 +1406,63 @@ def _for_loop_body(target: dict):
     return params, accumulator, binding, loop_stmt, return_stmt
 
 
+def _while_loop_body(target: dict):
+    """Return (params, bindings, loop, return) for a bounded simple while loop."""
+    node = target["node"]
+    params = _simple_params(node)
+    if params is None:
+        return None
+    body = list(node.body)
+    if (body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant)
+            and type(body[0].value.value) is str):
+        body = body[1:]
+    if not 3 <= len(body) <= 4:
+        return None
+    bindings, loop_stmt, return_stmt = body[:-2], body[-2], body[-1]
+    if not 1 <= len(bindings) <= 2:
+        return None
+    if not (isinstance(loop_stmt, ast.While) and not loop_stmt.orelse and
+            1 <= len(loop_stmt.body) <= 2):
+        return None
+    if not isinstance(return_stmt, ast.Return) or return_stmt.value is None:
+        return None
+    bound_names = []
+    for stmt in bindings:
+        if not (isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and
+                isinstance(stmt.targets[0], ast.Name) and isinstance(stmt.value, ast.expr)):
+            return None
+        name = stmt.targets[0].id
+        if name in params or name in bound_names:
+            return None
+        bound_names.append(name)
+    test_names = {
+        item.id for item in ast.walk(loop_stmt.test)
+        if isinstance(item, ast.Name) and isinstance(item.ctx, ast.Load)
+    }
+    if not any(name in test_names for name in bound_names):
+        return None
+    if not any(isinstance(item, ast.Compare) for item in ast.walk(loop_stmt.test)):
+        return None
+    updated = set()
+    for stmt in loop_stmt.body:
+        if not (isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and
+                isinstance(stmt.targets[0], ast.Name) and isinstance(stmt.value, ast.expr)):
+            return None
+        name = stmt.targets[0].id
+        if name not in bound_names or name in params:
+            return None
+        updated.add(name)
+    if not (updated & test_names):
+        return None
+    returned_names = {
+        item.id for item in ast.walk(return_stmt.value)
+        if isinstance(item, ast.Name) and isinstance(item.ctx, ast.Load)
+    }
+    if not any(name in returned_names for name in bound_names):
+        return None
+    return params, bindings, loop_stmt, return_stmt
+
+
 def _single_if_guard_body(target: dict):
     """Return (params, if_stmt, test, kind, guard_expr, return_stmt) for a single guard if."""
     node = target["node"]
@@ -1651,6 +1708,236 @@ def _for_loop_candidates(shape: tuple, examples: dict, *, constants=None, helper
                 if site_key == "return":
                     if not any(isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and
                                node.id == accumulator for node in ast.walk(candidate)):
+                        continue
+                seen.add(key)
+                ranked.append((
+                    _for_loop_mutation_priority(expr, candidate), order, expr, candidate, kind,
+                ))
+                order += 1
+    ranked.sort(key=lambda item: (item[0], item[1]))
+    for _priority, _order, expr, candidate, kind in ranked:
+        yield expr, candidate, kind
+
+
+def _while_loop_examples_proven(shape: tuple, normal_cases: list, constants: dict, helpers: dict):
+    """Collect per-site environments and require zero and nonzero loop examples."""
+    params, bindings, loop_stmt, _return_stmt = shape
+    snapshots = {
+        "bindings": [[] for _ in bindings],
+        "condition": [],
+        "body": [[] for _ in loop_stmt.body],
+        "return": [],
+    }
+    counts = []
+    for args, _expected in normal_cases:
+        if type(args) not in (list, tuple) or len(args) != len(params):
+            return None, "while-loop examples do not match the target function parameters"
+        env = dict(constants or {})
+        env.update(zip(params, args))
+        try:
+            for value in env.values():
+                code_gate69.bounded(value)
+        except (ValueError, TypeError, KeyError, RecursionError):
+            return None, "while-loop example values are outside supported bounds"
+        for index, stmt in enumerate(bindings):
+            snapshots["bindings"][index].append(dict(env))
+            try:
+                env[stmt.targets[0].id] = _evaluate_loop_expression(
+                    stmt.value, env, constants or {}, helpers or {})
+            except (ValueError, TypeError, KeyError, ArithmeticError, IndexError,
+                    RecursionError, AttributeError, code_gate69.GuardRaised):
+                return None, "cannot evaluate a while-loop binding for gathered examples"
+        iterations = 0
+        while True:
+            snapshots["condition"].append(dict(env))
+            try:
+                test_value = _evaluate_loop_expression(
+                    loop_stmt.test, env, constants or {}, helpers or {})
+            except (ValueError, TypeError, KeyError, ArithmeticError, IndexError,
+                    RecursionError, AttributeError, code_gate69.GuardRaised):
+                return None, "cannot evaluate the while-loop condition for gathered examples"
+            if not test_value:
+                break
+            if iterations >= code_gate69.MAX_LOOP_ITERATIONS:
+                return None, "while-loop proof exceeds the iteration bound"
+            iterations += 1
+            for index, stmt in enumerate(loop_stmt.body):
+                snapshots["body"][index].append(dict(env))
+                try:
+                    env[stmt.targets[0].id] = _evaluate_loop_expression(
+                        stmt.value, env, constants or {}, helpers or {})
+                except (ValueError, TypeError, KeyError, ArithmeticError, IndexError,
+                        RecursionError, AttributeError, code_gate69.GuardRaised):
+                    return None, "cannot evaluate a while-loop body statement for gathered examples"
+        counts.append(iterations)
+        snapshots["return"].append(dict(env))
+    if not counts or min(counts) != 0 or max(counts) < 1:
+        return None, "while-loop proof requires gathered examples with zero iterations and at least one iteration"
+    return snapshots, None
+
+
+def _while_loop_metric_values(kind: str, name: str, snapshots: list) -> list[int]:
+    metrics = []
+    for env in snapshots:
+        if name not in env:
+            continue
+        value = env[name]
+        if kind == "len":
+            if type(value) in (str, list, tuple):
+                metrics.append(len(value))
+        elif type(value) is int:
+            metrics.append(value)
+    return metrics
+
+
+def _while_loop_boundary_neighbor_pinned(kind: str, name: str, boundary: int,
+                                         snapshots: list) -> bool:
+    metrics = _while_loop_metric_values(kind, name, snapshots)
+    if boundary not in metrics:
+        return False
+    return any(abs(value - boundary) == 1 for value in metrics)
+
+
+def _while_loop_range_equality_neighbor_pinned(kind: str, name: str, boundary: int,
+                                               range_op, snapshots: list) -> bool:
+    if isinstance(range_op, (ast.Gt, ast.GtE)):
+        neighbor = boundary + 1
+    elif isinstance(range_op, (ast.Lt, ast.LtE)):
+        neighbor = boundary - 1
+    else:
+        return False
+    return neighbor in _while_loop_metric_values(kind, name, snapshots)
+
+
+def _while_loop_comparison_boundary_proven(original_expr, candidate_expr, snapshots: list,
+                                           constants) -> bool:
+    """Require loop-site snapshots to pin changed boundaries and neighbors."""
+    before = [node for node in ast.walk(original_expr) if isinstance(node, ast.Compare)]
+    after = [node for node in ast.walk(candidate_expr) if isinstance(node, ast.Compare)]
+    if len(before) != len(after):
+        return False
+    for old, new in zip(before, after):
+        if ast.dump(old, include_attributes=False) == ast.dump(new, include_attributes=False):
+            continue
+        if len(old.ops) != 1 or len(new.ops) != 1:
+            return False
+        old_bound = _loop_comparison_boundary(old.left, old.comparators[0], constants)
+        new_bound = _loop_comparison_boundary(new.left, new.comparators[0], constants)
+        if old_bound is None or new_bound is None:
+            return False
+        if old_bound[:2] != new_bound[:2] or old_bound[2] != new_bound[2]:
+            return False
+        if not _while_loop_boundary_neighbor_pinned(*old_bound, snapshots):
+            return False
+        old_range = isinstance(old.ops[0], (ast.Lt, ast.LtE, ast.Gt, ast.GtE))
+        new_range = isinstance(new.ops[0], (ast.Lt, ast.LtE, ast.Gt, ast.GtE))
+        old_equality = isinstance(old.ops[0], (ast.Eq, ast.NotEq))
+        new_equality = isinstance(new.ops[0], (ast.Eq, ast.NotEq))
+        if (old_range and new_equality) or (old_equality and new_range):
+            range_op = old.ops[0] if old_range else new.ops[0]
+            if not _while_loop_range_equality_neighbor_pinned(
+                    old_bound[0], old_bound[1], old_bound[2], range_op, snapshots):
+                return False
+    return True
+
+
+def _while_loop_condition_structure_proven(original, candidate) -> bool:
+    """Allow only comparison-operator changes in a while-loop condition."""
+    if type(original) is not type(candidate):
+        return False
+    if isinstance(original, ast.Compare):
+        if ast.dump(original.left, include_attributes=False) != ast.dump(candidate.left, include_attributes=False):
+            return False
+        if len(original.comparators) != len(candidate.comparators):
+            return False
+        if any(ast.dump(left, include_attributes=False) != ast.dump(right, include_attributes=False)
+               for left, right in zip(original.comparators, candidate.comparators)):
+            return False
+        if len(original.ops) != len(candidate.ops):
+            return False
+        for left, right in zip(original.ops, candidate.ops):
+            if type(left) is type(right):
+                continue
+            if type(left) not in _CMP_OPS or type(right) not in _CMP_OPS:
+                return False
+        return True
+    if isinstance(original, ast.BoolOp):
+        if type(original.op) is not type(candidate.op) or len(original.values) != len(candidate.values):
+            return False
+        return all(_while_loop_condition_structure_proven(left, right)
+                   for left, right in zip(original.values, candidate.values))
+    if isinstance(original, ast.UnaryOp):
+        if type(original.op) is not type(candidate.op):
+            return False
+        return _while_loop_condition_structure_proven(original.operand, candidate.operand)
+    return ast.dump(original, include_attributes=False) == ast.dump(candidate, include_attributes=False)
+
+
+def _while_loop_condition_boundary_proven(original_expr, candidate_expr,
+                                          snapshots: list, constants) -> bool:
+    if ast.dump(original_expr, include_attributes=False) == ast.dump(candidate_expr, include_attributes=False):
+        return False
+    if not _while_loop_condition_structure_proven(original_expr, candidate_expr):
+        return False
+    if not _while_loop_comparison_boundary_proven(
+            original_expr, candidate_expr, snapshots, constants):
+        return False
+    return True
+
+
+def _while_loop_candidates(shape: tuple, examples: dict, *, constants=None, helpers=None,
+                           snapshots=None):
+    """Yield one-node mutations for proven simple while-loop expressions only."""
+    params, bindings, loop_stmt, return_stmt = shape
+    normal_cases = [(args, expected) for args, expected, _source in examples.values()]
+    if len(normal_cases) < 2 or snapshots is None:
+        return
+    bound_names = [stmt.targets[0].id for stmt in bindings]
+    sites = []
+    prior_names = list(params)
+    for index, stmt in enumerate(bindings):
+        sites.append((stmt.value, "while-loop-binding", ("bindings", index),
+                      list(dict.fromkeys(prior_names))))
+        prior_names.append(stmt.targets[0].id)
+    all_names = list(dict.fromkeys(list(params) + bound_names))
+    sites.append((loop_stmt.test, "while-loop-condition", "condition", all_names))
+    for index, stmt in enumerate(loop_stmt.body):
+        sites.append((stmt.value, "while-loop-body", ("body", index), all_names))
+    sites.append((return_stmt.value, "while-loop-return", "return", all_names))
+    ranked = []
+    seen = set()
+    order = 0
+    for expr, kind, site_key, names in sites:
+        if site_key == "condition":
+            site_snapshots = snapshots["condition"]
+        elif site_key == "return":
+            site_snapshots = snapshots["return"]
+        elif isinstance(site_key, tuple) and site_key[0] == "bindings":
+            site_snapshots = snapshots["bindings"][site_key[1]]
+        else:
+            site_snapshots = snapshots["body"][site_key[1]]
+        if not site_snapshots:
+            continue
+        for constants_flag in (False, True):
+            for candidate in _minimal_body_expression_candidates(
+                    expr, names, constants=constants_flag, include_chained_ops=True):
+                key = (site_key, expr.lineno, expr.col_offset, expr.end_lineno, expr.end_col_offset,
+                       ast.dump(candidate, include_attributes=False))
+                if key in seen:
+                    continue
+                if site_key == "condition":
+                    if not _while_loop_condition_boundary_proven(
+                            expr, candidate, site_snapshots, constants or {}):
+                        continue
+                elif not _while_loop_comparison_boundary_proven(
+                        expr, candidate, site_snapshots, constants or {}):
+                    continue
+                if site_key == "return":
+                    names_in_candidate = {
+                        item.id for item in ast.walk(candidate)
+                        if isinstance(item, ast.Name) and isinstance(item.ctx, ast.Load)
+                    }
+                    if not any(name in names_in_candidate for name in bound_names):
                         continue
                 seen.add(key)
                 ranked.append((
@@ -2259,9 +2546,15 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
     conditional = _conditional_body(target) if shape is None else None
     elif_chain = _elif_chain_body(target) if shape is None and conditional is None else None
     for_loop = _for_loop_body(target) if shape is None and conditional is None and elif_chain is None else None
+    while_loop = (
+        _while_loop_body(target)
+        if shape is None and conditional is None and elif_chain is None and for_loop is None
+        else None
+    )
     guard_shape = (
         _single_if_guard_body(target)
-        if shape is None and conditional is None and elif_chain is None and for_loop is None
+        if (shape is None and conditional is None and elif_chain is None and
+            for_loop is None and while_loop is None)
         else None
     )
     guard_proof_reason = None
@@ -2298,6 +2591,18 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
             return None, info
         candidate_iter = _for_loop_candidates(
             for_loop, examples, constants=constants, helpers=helpers, snapshots=snapshots)
+        fallback_statement_candidates = False
+    elif while_loop is not None:
+        if len(normal_cases) < 2:
+            info["reason"] = "need at least two gathered examples to distinguish a bounded while-loop body candidate"
+            return None, info
+        snapshots, proof_reason = _while_loop_examples_proven(
+            while_loop, normal_cases, constants, helpers)
+        if proof_reason is not None:
+            info["reason"] = proof_reason
+            return None, info
+        candidate_iter = _while_loop_candidates(
+            while_loop, examples, constants=constants, helpers=helpers, snapshots=snapshots)
         fallback_statement_candidates = False
     elif guard_shape is not None:
         proof_reason = _single_if_guard_examples_proven(

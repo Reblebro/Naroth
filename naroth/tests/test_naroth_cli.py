@@ -7106,6 +7106,304 @@ class NarothCliTests(unittest.TestCase):
             [{"value": 2}, {"value": 5}], {},
         ))
 
+    def test_code_gate69_bounded_while_loop_limits(self):
+        import code_gate69
+
+        while_source = (
+            "def total(values):\n"
+            "    out = []\n"
+            "    i = 0\n"
+            "    while i < len(values):\n"
+            "        out = out + [values[i]]\n"
+            "        i = i + 1\n"
+            "    return out\n"
+        )
+        cases = [(([],), []), ((["a", "b"],), ["a", "b"])]
+        self.assertTrue(code_gate69.verify_function(while_source, "total", ["values"], cases))
+        self.assertFalse(code_gate69.verify_function(
+            while_source.replace("i = i + 1", "i = i - 1"),
+            "total", ["values"], cases,
+        ))
+        self.assertFalse(code_gate69.verify_function(
+            while_source.replace("    return out", "    else:\n        pass\n    return out"),
+            "total", ["values"], cases,
+        ))
+        self.assertFalse(code_gate69.verify_function(
+            while_source.replace("out = out + [values[i]]", "out = out + 1"),
+            "total", ["values"], cases,
+        ))
+        self.assertTrue(code_gate69.verify_function(
+            while_source, "total", ["values"], [((list(range(64)),), list(range(64)))],
+        ))
+        self.assertFalse(code_gate69.verify_function(
+            while_source, "total", ["values"], [((list(range(65)),), list(range(65)))],
+        ))
+
+    def test_native_planner_while_loop_return_body_repairs_and_abstains(self):
+        from pathlib import PurePosixPath
+
+        sum_calc = (
+            "def total(values):\n"
+            "    \"\"\"Return the sum of the values.\"\"\"\n"
+            "    i = 0\n"
+            "    total = 0\n"
+            "    while i < len(values):\n"
+            "        total = total - values[i]\n"
+            "        i = i + 1\n"
+            "    return total\n"
+        )
+        sum_test = (
+            "import unittest\n"
+            "from calc import total\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_total(self):\n"
+            "        self.assertEqual(total([]), 0)\n"
+            "        self.assertEqual(total([1, 2, 3]), 6)\n"
+            "        self.assertEqual(total([-1, 4]), 3)\n"
+        )
+        sum_repo = self.make_repo(calc=sum_calc, test=sum_test, name="while-loop-sum-repo")
+        sum_report = self.run_task_direct(
+            sum_repo, "Fix calc.total so it adds each value."
+        )
+        self.assertEqual(sum_report["status"], "passed", sum_report.get("error"))
+        self.assertEqual(sum_report["planner"]["strategy"], "example-repair")
+        self.assertEqual(sum_report["changed_files"], ["calc.py"])
+        self.assertEqual(
+            (Path(sum_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            sum_calc.replace("total - values[i]", "total + values[i]"),
+        )
+        self.assertEqual((sum_repo / "calc.py").read_text(encoding="utf-8"), sum_calc)
+
+        single_test = (
+            "import unittest\n"
+            "from calc import total\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_total(self):\n"
+            "        self.assertEqual(total([1, 2, 3]), 6)\n"
+        )
+        single_repo = self.make_repo(calc=sum_calc, test=single_test, name="while-loop-single-repo")
+        single_report = self.run_task_direct(
+            single_repo, "Fix calc.total so it adds each value."
+        )
+        self.assertEqual(single_report["status"], "planner_failed")
+        self.assertIsNone(single_report["planner"]["strategy"])
+        self.assertEqual(single_report["changed_files"], [])
+        self.assertEqual(single_report["diff"], "")
+        self.assertIn(
+            "need at least two gathered examples to distinguish a bounded while-loop body candidate",
+            single_report["error"],
+        )
+        self.assertEqual((single_repo / "calc.py").read_text(encoding="utf-8"), sum_calc)
+
+        zero_calc = (
+            "def count_items(values):\n"
+            "    i = 0\n"
+            "    count = -1\n"
+            "    while i < len(values):\n"
+            "        count = count + 1\n"
+            "        i = i + 1\n"
+            "    return count\n"
+        )
+        zero_test = (
+            "import unittest\n"
+            "from calc import count_items\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_zero(self):\n"
+            "        self.assertEqual(count_items([]), 0)\n"
+            "        self.assertEqual(count_items(()), 0)\n"
+        )
+        zero_repo = self.make_repo(calc=zero_calc, test=zero_test, name="while-loop-all-zero-repo")
+        zero_report = self.run_task_direct(
+            zero_repo, "Fix calc.count_items so empty inputs are zero."
+        )
+        self.assertEqual(zero_report["status"], "planner_failed")
+        self.assertIsNone(zero_report["planner"]["strategy"])
+        self.assertEqual(zero_report["changed_files"], [])
+        self.assertEqual(zero_report["diff"], "")
+        self.assertIn(
+            "while-loop proof requires gathered examples with zero iterations and at least one iteration",
+            zero_report["error"],
+        )
+        self.assertEqual((zero_repo / "calc.py").read_text(encoding="utf-8"), zero_calc)
+
+        nonzero_test = (
+            "import unittest\n"
+            "from calc import total\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_total(self):\n"
+            "        self.assertEqual(total([1, 2]), 3)\n"
+            "        self.assertEqual(total([4, 5]), 9)\n"
+        )
+        nonzero_repo = self.make_repo(
+            calc=sum_calc, test=nonzero_test, name="while-loop-all-nonzero-repo"
+        )
+        nonzero_report = self.run_task_direct(
+            nonzero_repo, "Fix calc.total so it adds each value."
+        )
+        self.assertEqual(nonzero_report["status"], "planner_failed")
+        self.assertIsNone(nonzero_report["planner"]["strategy"])
+        self.assertEqual(nonzero_report["changed_files"], [])
+        self.assertEqual(nonzero_report["diff"], "")
+        self.assertIn(
+            "while-loop proof requires gathered examples with zero iterations and at least one iteration",
+            nonzero_report["error"],
+        )
+        self.assertEqual((nonzero_repo / "calc.py").read_text(encoding="utf-8"), sum_calc)
+
+        condition_calc = (
+            "def copy_values(values):\n"
+            "    out = []\n"
+            "    i = 0\n"
+            "    while i < len(values) - 1:\n"
+            "        out = out + [values[i]]\n"
+            "        i = i + 1\n"
+            "    return out\n"
+        )
+        condition_test = (
+            "import unittest\n"
+            "from calc import copy_values\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_copy_values(self):\n"
+            "        self.assertEqual(copy_values([]), [])\n"
+            "        self.assertEqual(copy_values([1, 2, 3]), [1, 2, 3])\n"
+            "        self.assertEqual(copy_values([4, 5]), [4, 5])\n"
+        )
+        condition_repo = self.make_repo(
+            calc=condition_calc, test=condition_test, name="while-loop-condition-repo"
+        )
+        condition_report = self.run_task_direct(
+            condition_repo, "Fix calc.copy_values so it copies every value."
+        )
+        self.assertEqual(condition_report["status"], "planner_failed")
+        self.assertIsNone(condition_report["planner"]["strategy"])
+        self.assertEqual(condition_report["changed_files"], [])
+        self.assertEqual(condition_report["diff"], "")
+        self.assertTrue(
+            "planner step budget exhausted" in condition_report["error"]
+            or "no safe function-body candidate matched" in condition_report["error"],
+            condition_report["error"],
+        )
+        self.assertEqual((condition_repo / "calc.py").read_text(encoding="utf-8"), condition_calc)
+
+        def while_shape(source):
+            return native_planner._while_loop_body({"node": ast.parse(source).body[0]})
+
+        valid_while = (
+            "def total(values):\n"
+            "    total = 0\n"
+            "    i = 0\n"
+            "    while i < len(values):\n"
+            "        total = total + values[i]\n"
+            "        i = i + 1\n"
+            "    return total\n"
+        )
+        self.assertIsNotNone(while_shape(valid_while))
+        self.assertIsNotNone(while_shape(
+            "def total(values):\n"
+            "    \"\"\"Sum the values.\"\"\"\n"
+            "    total = 0\n"
+            "    i = 0\n"
+            "    while i < len(values):\n"
+            "        total = total + values[i]\n"
+            "        i = i + 1\n"
+            "    return total\n"
+        ))
+        self.assertIsNone(while_shape(valid_while.replace(
+            "while i < len(values):", "while i < len(values):\n        pass\n    if total < 0:"
+        )))
+        self.assertIsNone(while_shape(valid_while.replace(
+            "        total = total + values[i]\n",
+            "        total = total + values[i]\n        total = total + 1\n",
+        )))
+        self.assertIsNone(while_shape(valid_while.replace("return total", "return len(values)")))
+        self.assertIsNone(while_shape(valid_while.replace(
+            "while i < len(values):", "while i:"
+        )))
+        self.assertIsNone(while_shape(valid_while.replace(
+            "    return total\n", "    else:\n        pass\n    return total\n"
+        )))
+        self.assertIsNone(while_shape(valid_while.replace(
+            "total = 0\n    i = 0", "total = 0\n    i = 0\n    extra = 1"
+        )))
+
+        parsed_copy = ast.parse(condition_calc).body[0]
+        bindings, loop_stmt, return_stmt = parsed_copy.body[:-2], parsed_copy.body[-2], parsed_copy.body[-1]
+        shape = (["values"], bindings, loop_stmt, return_stmt)
+        normal_cases = [(([],), []), (([1, 2, 3],), [1, 2, 3])]
+        snapshots, proof_reason = native_planner._while_loop_examples_proven(
+            shape, normal_cases, {}, {})
+        self.assertIsNone(proof_reason)
+        self.assertEqual(list(snapshots), ["bindings", "condition", "body", "return"])
+        self.assertTrue(snapshots["condition"])
+        self.assertEqual(len(snapshots["body"]), 2)
+        self.assertTrue(all(snapshots["body"][index] for index in range(2)))
+        self.assertEqual(len(snapshots["return"]), 2)
+        loop_candidates = list(native_planner._while_loop_candidates(
+            shape, {"zero": ([], [], "test"), "full": ([1, 2, 3], [1, 2, 3], "test")},
+            constants={}, helpers={}, snapshots=snapshots,
+        ))
+        self.assertTrue(loop_candidates)
+        self.assertTrue(all(expr is not loop_stmt.test for expr, _candidate, _kind in loop_candidates))
+        return_candidates = [
+            candidate for _expr, candidate, kind in loop_candidates
+            if kind == "while-loop-return"
+        ]
+        self.assertTrue(return_candidates)
+        for candidate in return_candidates:
+            names = {
+                item.id for item in ast.walk(candidate)
+                if isinstance(item, ast.Name) and isinstance(item.ctx, ast.Load)
+            }
+            self.assertTrue(names & {"out", "i"})
+        empty_body_snapshots = dict(snapshots)
+        empty_body_snapshots["body"] = [[], []]
+        empty_body_candidates = list(native_planner._while_loop_candidates(
+            shape, {"zero": ([], [], "test"), "full": ([1, 2, 3], [1, 2, 3], "test")},
+            constants={}, helpers={}, snapshots=empty_body_snapshots,
+        ))
+        self.assertFalse(any(
+            kind == "while-loop-body" for _expr, _candidate, kind in empty_body_candidates
+        ))
+        long_shape = while_shape(valid_while)
+        _, long_reason = native_planner._while_loop_examples_proven(
+            long_shape, [(([],), 0), ((list(range(65)),), 0)], {}, {})
+        self.assertIn("while-loop proof exceeds the iteration bound", long_reason)
+
+        pinned = ast.parse("value < 0", mode="eval").body
+        repaired = ast.parse("value > 0", mode="eval").body
+        pinned_snapshots = [{"value": value} for value in (-2, 0, 1)]
+        unpinned_snapshots = [{"value": -2}, {"value": 0}, {"value": -5}]
+        self.assertTrue(native_planner._while_loop_comparison_boundary_proven(
+            pinned, repaired, pinned_snapshots, {}
+        ))
+        self.assertFalse(native_planner._while_loop_comparison_boundary_proven(
+            pinned, repaired, unpinned_snapshots, {}
+        ))
+        self.assertFalse(native_planner._while_loop_comparison_boundary_proven(
+            ast.parse("value >= 5", mode="eval").body,
+            ast.parse("value == 5", mode="eval").body,
+            [{"value": value} for value in (4, 5, 10)], {},
+        ))
+        self.assertTrue(native_planner._while_loop_comparison_boundary_proven(
+            ast.parse("value >= 5", mode="eval").body,
+            ast.parse("value == 5", mode="eval").body,
+            [{"value": value} for value in (4, 5, 6, 10)], {},
+        ))
+        self.assertFalse(native_planner._while_loop_condition_structure_proven(
+            ast.parse("i < 3 and flag", mode="eval").body,
+            ast.parse("i < 3 or flag", mode="eval").body,
+        ))
+        self.assertFalse(native_planner._while_loop_condition_boundary_proven(
+            ast.parse("i < 3", mode="eval").body,
+            ast.parse("i <= 3", mode="eval").body,
+            [{"i": 0}, {"i": 2}], {},
+        ))
+        self.assertTrue(native_planner._while_loop_condition_boundary_proven(
+            ast.parse("value < 0", mode="eval").body,
+            ast.parse("value > 0", mode="eval").body,
+            [{"value": value} for value in (-2, 0, 1)], {},
+        ))
+
     def test_native_planner_single_if_guard_body_repairs_and_abstains(self):
         guard_calc = (
             "def strip_tail(value):\n"
