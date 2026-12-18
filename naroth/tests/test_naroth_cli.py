@@ -6966,6 +6966,358 @@ class NarothCliTests(unittest.TestCase):
             [{"value": 2}, {"value": 5}], {},
         ))
 
+    def test_native_planner_single_if_guard_body_repairs_and_abstains(self):
+        guard_calc = (
+            "def strip_tail(value):\n"
+            "    \"\"\"Remove one trailing separator.\"\"\"\n"
+            "    if not value.endswith('/'):\n"
+            "        return value[:-1]\n"
+            "    return value\n"
+        )
+        guard_test = (
+            "import unittest\n"
+            "from calc import strip_tail\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_strip_tail(self):\n"
+            "        self.assertEqual(strip_tail(\"dir/\"), \"dir\")\n"
+            "        self.assertEqual(strip_tail(\"nested/dir/\"), \"nested/dir\")\n"
+            "        self.assertEqual(strip_tail(\"file\"), \"file\")\n"
+        )
+        guard_repo = self.make_repo(calc=guard_calc, test=guard_test, name="single-if-guard-return-repo")
+        guard_report = self.run_task_direct(
+            guard_repo, "Fix calc.strip_tail; trailing separators should be removed."
+        )
+        self.assertEqual(guard_report["status"], "passed", guard_report.get("error"))
+        self.assertEqual(guard_report["planner"]["strategy"], "example-repair")
+        self.assertEqual(guard_report["changed_files"], ["calc.py"])
+        self.assertEqual(
+            (Path(guard_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            guard_calc.replace("if not value.endswith('/')", "if value.endswith('/')"),
+        )
+        self.assertEqual((guard_repo / "calc.py").read_text(encoding="utf-8"), guard_calc)
+
+        ret_calc = (
+            "def trim_tail(value):\n"
+            "    if value.endswith('/'):\n"
+            "        return value[:-2]\n"
+            "    return value\n"
+        )
+        ret_test = (
+            "import unittest\n"
+            "from calc import trim_tail\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_trim_tail(self):\n"
+            "        self.assertEqual(trim_tail(\"dir/\"), \"dir\")\n"
+            "        self.assertEqual(trim_tail(\"nested/dir/\"), \"nested/dir\")\n"
+            "        self.assertEqual(trim_tail(\"file\"), \"file\")\n"
+        )
+        ret_repo = self.make_repo(calc=ret_calc, test=ret_test, name="single-if-guard-return-expr-repo")
+        ret_report = self.run_task_direct(
+            ret_repo, "Fix calc.trim_tail; trailing separators should be removed."
+        )
+        self.assertEqual(ret_report["status"], "passed", ret_report.get("error"))
+        self.assertEqual(ret_report["planner"]["strategy"], "example-repair")
+        self.assertEqual(
+            (Path(ret_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            ret_calc.replace("return value[:-2]", "return value[:-1]"),
+        )
+        self.assertEqual((ret_repo / "calc.py").read_text(encoding="utf-8"), ret_calc)
+
+        raise_calc = (
+            "def bound(limit):\n"
+            "    if type(limit) is not int or not 1 <= limit < 200:\n"
+            "        raise ValueError(\"out of range\")\n"
+            "    return limit\n"
+        )
+        raise_test = (
+            "import unittest\n"
+            "from calc import bound\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_bound(self):\n"
+            "        self.assertEqual(bound(1), 1)\n"
+            "        self.assertEqual(bound(200), 200)\n"
+            "        with self.assertRaises(ValueError):\n"
+            "            bound(0)\n"
+            "        with self.assertRaises(ValueError):\n"
+            "            bound(201)\n"
+        )
+        raise_repo = self.make_repo(calc=raise_calc, test=raise_test, name="single-if-guard-raise-repo")
+        raise_report = self.run_task_direct(
+            raise_repo, "Fix calc.bound so values from 1 through 200 are accepted."
+        )
+        self.assertEqual(raise_report["status"], "passed", raise_report.get("error"))
+        self.assertEqual(raise_report["planner"]["strategy"], "example-repair")
+        self.assertEqual(
+            (Path(raise_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            raise_calc.replace("1 <= limit < 200", "1 <= limit <= 200"),
+        )
+        self.assertEqual((raise_repo / "calc.py").read_text(encoding="utf-8"), raise_calc)
+
+        raise_return_calc = (
+            "def bounded(limit):\n"
+            "    if not 1 <= limit <= 200:\n"
+            "        raise ValueError('out of range')\n"
+            "    return limit - 2\n"
+        )
+        raise_return_test = (
+            "import unittest\n"
+            "from calc import bounded\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_bounded(self):\n"
+            "        self.assertEqual(bounded(10), 12)\n"
+            "        self.assertEqual(bounded(20), 22)\n"
+            "        with self.assertRaises(ValueError):\n"
+            "            bounded(0)\n"
+            "        with self.assertRaises(ValueError):\n"
+            "            bounded(201)\n"
+        )
+        raise_return_repo = self.make_repo(
+            calc=raise_return_calc, test=raise_return_test, name="single-if-guard-raise-return-repo"
+        )
+        raise_return_report = self.run_task_direct(
+            raise_return_repo, "Fix calc.bounded so values from 1 through 200 are accepted."
+        )
+        self.assertEqual(raise_return_report["status"], "passed", raise_return_report.get("error"))
+        self.assertEqual(raise_return_report["planner"]["strategy"], "example-repair")
+        self.assertEqual(
+            (Path(raise_return_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            raise_return_calc.replace("return limit - 2", "return limit + 2"),
+        )
+        self.assertEqual((raise_return_repo / "calc.py").read_text(encoding="utf-8"), raise_return_calc)
+
+        single_test = (
+            "import unittest\n"
+            "from calc import strip_tail\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_strip_tail(self):\n"
+            "        self.assertEqual(strip_tail(\"dir/\"), \"dir\")\n"
+        )
+        single_repo = self.make_repo(calc=guard_calc, test=single_test, name="single-if-guard-single-repo")
+        single_report = self.run_task_direct(
+            single_repo, "Fix calc.strip_tail; trailing separators should be removed."
+        )
+        self.assertEqual(single_report["status"], "planner_failed")
+        self.assertIsNone(single_report["planner"]["strategy"])
+        self.assertEqual(single_report["changed_files"], [])
+        self.assertEqual(single_report["diff"], "")
+        self.assertIn(
+            "need at least two gathered examples to distinguish a bounded single-guard candidate",
+            single_report["error"],
+        )
+        self.assertEqual((single_repo / "calc.py").read_text(encoding="utf-8"), guard_calc)
+
+        no_raise_calc = (
+            "def bound(limit):\n"
+            "    if type(limit) is not int or not 1 <= limit < 150:\n"
+            "        raise ValueError(\"out of range\")\n"
+            "    return limit\n"
+        )
+        no_raise_test = (
+            "import unittest\n"
+            "from calc import bound\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_bound(self):\n"
+            "        self.assertEqual(bound(1), 1)\n"
+            "        self.assertEqual(bound(200), 200)\n"
+        )
+        no_raise_repo = self.make_repo(
+            calc=no_raise_calc, test=no_raise_test, name="single-if-guard-no-raise-repo"
+        )
+        no_raise_report = self.run_task_direct(
+            no_raise_repo, "Fix calc.bound so values from 1 through 200 are accepted."
+        )
+        self.assertEqual(no_raise_report["status"], "planner_failed")
+        self.assertIsNone(no_raise_report["planner"]["strategy"])
+        self.assertEqual(no_raise_report["changed_files"], [])
+        self.assertEqual(no_raise_report["diff"], "")
+        self.assertIn(
+            "need at least one gathered raise example to pin a bounded single-guard raise condition",
+            no_raise_report["error"],
+        )
+        self.assertEqual((no_raise_repo / "calc.py").read_text(encoding="utf-8"), no_raise_calc)
+
+        uncovered_test = (
+            "import unittest\n"
+            "from calc import strip_tail\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_strip_tail(self):\n"
+            "        self.assertEqual(strip_tail(\"dir/\"), \"dir\")\n"
+            "        self.assertEqual(strip_tail(\"other/\"), \"other\")\n"
+        )
+        uncovered_repo = self.make_repo(
+            calc=guard_calc, test=uncovered_test, name="single-if-guard-uncovered-repo"
+        )
+        uncovered_report = self.run_task_direct(
+            uncovered_repo, "Fix calc.strip_tail; trailing separators should be removed."
+        )
+        self.assertEqual(uncovered_report["status"], "planner_failed")
+        self.assertIsNone(uncovered_report["planner"]["strategy"])
+        self.assertEqual(uncovered_report["changed_files"], [])
+        self.assertEqual(uncovered_report["diff"], "")
+        self.assertIn("no safe function-body candidate matched", uncovered_report["error"])
+        self.assertEqual((uncovered_repo / "calc.py").read_text(encoding="utf-8"), guard_calc)
+        self.assertEqual(repo_mod.git(uncovered_repo, "status", "--porcelain").decode(), "")
+
+        grade_calc = (
+            "def grade(x):\n"
+            "    if x > 5:\n"
+            "        return 'high'\n"
+            "    return 'low'\n"
+        )
+        grade_test = (
+            "import unittest\n"
+            "from calc import grade\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_grade(self):\n"
+            "        self.assertEqual(grade(5), 'high')\n"
+            "        self.assertEqual(grade(10), 'high')\n"
+        )
+        grade_repo = self.make_repo(calc=grade_calc, test=grade_test, name="single-if-guard-grade-repo")
+        grade_report = self.run_task_direct(
+            grade_repo, "Fix calc.grade; values of five or more should be high."
+        )
+        self.assertEqual(grade_report["status"], "planner_failed")
+        self.assertIsNone(grade_report["planner"]["strategy"])
+        self.assertEqual(grade_report["changed_files"], [])
+        self.assertEqual(grade_report["diff"], "")
+        self.assertIn("no safe function-body candidate matched", grade_report["error"])
+        self.assertEqual((grade_repo / "calc.py").read_text(encoding="utf-8"), grade_calc)
+        self.assertEqual(repo_mod.git(grade_repo, "status", "--porcelain").decode(), "")
+
+        plain_calc = (
+            "def classify(x):\n"
+            "    if x < 5:\n"
+            "        return 'low'\n"
+            "    return 'high'\n"
+        )
+        plain_target = {
+            "node": ast.parse(plain_calc).body[0],
+            "path": "calc.py",
+            "data": {"text": plain_calc, "raw": plain_calc.encode(), "tree": ast.parse(plain_calc)},
+        }
+        plain_shape = native_planner._single_if_guard_body(plain_target)
+        self.assertIsNotNone(plain_shape)
+        plain_examples = {
+            "a": ((3,), "low", "test"),
+            "b": ((5,), "high", "test"),
+            "c": ((10,), "high", "test"),
+        }
+        plain_condition_candidates = [
+            candidate for _expr, candidate, kind in native_planner._single_if_guard_candidates(
+                plain_shape, plain_examples, constants={}, helpers={}
+            ) if kind == "single-if-guard-condition"
+        ]
+        self.assertFalse(any(ast.unparse(candidate) == "x < 6" for candidate in plain_condition_candidates))
+        self.assertTrue(any(
+            isinstance(candidate, ast.UnaryOp) and isinstance(candidate.op, ast.Not) and
+            ast.unparse(candidate.operand) == "x < 5"
+            for candidate in plain_condition_candidates
+        ))
+        bad_raise_calc = (
+            "def bounded(limit):\n"
+            "    if not 1 <= limit < 200:\n"
+            "        raise ValueError('out of range')\n"
+            "    return limit + 2\n"
+        )
+        bad_raise_target = {
+            "node": ast.parse(bad_raise_calc).body[0],
+            "path": "calc.py",
+            "data": {"text": bad_raise_calc, "raw": bad_raise_calc.encode(), "tree": ast.parse(bad_raise_calc)},
+        }
+        bad_raise_shape = native_planner._single_if_guard_body(bad_raise_target)
+        bad_raise_examples = {
+            "a": ((10,), 12, "test"),
+            "b": ((200,), 202, "test"),
+        }
+        bad_raise_raises = {
+            "r1": ((0,), None, "test"),
+            "r2": ((201,), None, "test"),
+        }
+        self.assertFalse(any(
+            kind == "single-if-guard-final-return"
+            for _expr, _candidate, kind in native_planner._single_if_guard_candidates(
+                bad_raise_shape, bad_raise_examples, raise_examples=bad_raise_raises,
+                constants={}, helpers={}
+            )
+        ))
+        good_raise_calc = (
+            "def bounded(limit):\n"
+            "    if not 1 <= limit <= 200:\n"
+            "        raise ValueError('out of range')\n"
+            "    return limit - 2\n"
+        )
+        good_raise_target = {
+            "node": ast.parse(good_raise_calc).body[0],
+            "path": "calc.py",
+            "data": {"text": good_raise_calc, "raw": good_raise_calc.encode(), "tree": ast.parse(good_raise_calc)},
+        }
+        good_raise_shape = native_planner._single_if_guard_body(good_raise_target)
+        self.assertTrue(any(
+            kind == "single-if-guard-final-return" and ast.unparse(candidate) == "limit + 2"
+            for _expr, candidate, kind in native_planner._single_if_guard_candidates(
+                good_raise_shape,
+                {"a": ((10,), 12, "test"), "b": ((20,), 22, "test")},
+                raise_examples=bad_raise_raises, constants={}, helpers={}
+            )
+        ))
+
+        parsed_guard = ast.parse(guard_calc).body[0]
+        guard_target = {
+            "node": parsed_guard,
+            "path": "calc.py",
+            "data": {"text": guard_calc, "raw": guard_calc.encode(), "tree": ast.parse(guard_calc)},
+        }
+        guard_shape = native_planner._single_if_guard_body(guard_target)
+        self.assertIsNotNone(guard_shape)
+        self.assertEqual(guard_shape[3], "return")
+        else_source = (
+            "def classify(x):\n"
+            "    if x < 5:\n"
+            "        return 'low'\n"
+            "    else:\n"
+            "        return 'high'\n"
+            "    return 'high'\n"
+        )
+        self.assertIsNone(native_planner._single_if_guard_body({
+            "node": ast.parse(else_source).body[0],
+            "path": "calc.py",
+            "data": {"text": else_source, "raw": else_source.encode(), "tree": ast.parse(else_source)},
+        }))
+        self.assertIsNone(native_planner._single_if_guard_body({
+            **guard_target,
+            "node": ast.parse(guard_calc.replace('    return value\n', '    return value + \"x\"\n    return value\n')).body[0],
+        }))
+        examples = {
+            "a": (("dir/",), "dir", "test"),
+            "b": (("nested/dir/",), "nested/dir", "test"),
+            "c": (("file",), "file", "test"),
+        }
+        guard_candidates = list(native_planner._single_if_guard_candidates(
+            guard_shape, examples, constants={}, helpers={}
+        ))
+        self.assertTrue(any(
+            kind == "single-if-guard-condition" and
+            ast.unparse(candidate) == "value.endswith('/')"
+            for _expr, candidate, kind in guard_candidates
+        ))
+        uncovered_examples = {
+            "a": (("dir/",), "dir", "test"),
+            "b": (("other/",), "other", "test"),
+        }
+        self.assertEqual(list(native_planner._single_if_guard_candidates(
+            guard_shape, uncovered_examples, constants={}, helpers={}
+        )), [])
+        self.assertFalse(native_planner._condition_boundary_proven(
+            ast.parse("limit < 200", mode="eval").body,
+            ast.parse("limit <= 200", mode="eval").body,
+            ["limit"], {}, [((1,), 1), ((100,), 100)],
+        ))
+        self.assertTrue(native_planner._condition_boundary_proven(
+            ast.parse("limit < 200", mode="eval").body,
+            ast.parse("limit <= 200", mode="eval").body,
+            ["limit"], {}, [((1,), 1), ((200,), 200)],
+        ))
+
     def test_native_planner_multistatement_comparison_and_type_guard_repairs(self):
         c23_calc = (
             "def checked_input(xs):\n"

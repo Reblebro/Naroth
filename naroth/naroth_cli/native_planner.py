@@ -1406,6 +1406,32 @@ def _for_loop_body(target: dict):
     return params, accumulator, binding, loop_stmt, return_stmt
 
 
+def _single_if_guard_body(target: dict):
+    """Return (params, if_stmt, test, kind, guard_expr, return_stmt) for a single guard if."""
+    node = target["node"]
+    params = _simple_params(node)
+    if params is None:
+        return None
+    body = list(node.body)
+    if (body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant)
+            and type(body[0].value.value) is str):
+        body = body[1:]
+    if len(body) != 2:
+        return None
+    guard_stmt, return_stmt = body
+    if (not isinstance(guard_stmt, ast.If) or guard_stmt.orelse or
+            len(guard_stmt.body) != 1 or
+            not isinstance(return_stmt, ast.Return) or return_stmt.value is None):
+        return None
+    inner = guard_stmt.body[0]
+    if isinstance(inner, ast.Return) and inner.value is not None:
+        return params, guard_stmt, guard_stmt.test, "return", inner.value, return_stmt
+    if (isinstance(inner, ast.Raise) and inner.cause is None and
+            isinstance(inner.exc, ast.Call)):
+        return params, guard_stmt, guard_stmt.test, "raise", None, return_stmt
+    return None
+
+
 def _evaluate_loop_expression(expr, env: dict, constants: dict, helpers: dict):
     return code_gate69.bounded(code_gate69.evaluate(
         expr, env, [code_gate69.MAX_FUEL], helpers or None, 0, (), constants or {},
@@ -1634,6 +1660,100 @@ def _for_loop_candidates(shape: tuple, examples: dict, *, constants=None, helper
     ranked.sort(key=lambda item: (item[0], item[1]))
     for _priority, _order, expr, candidate, kind in ranked:
         yield expr, candidate, kind
+
+
+def _single_if_guard_condition_outcomes(condition, params: list[str], cases, constants, helpers):
+    outcomes = set()
+    for args, _expected in cases:
+        if type(args) not in (list, tuple) or len(args) != len(params):
+            return None
+        env = dict(constants or {})
+        env.update(zip(params, args))
+        try:
+            for value in env.values():
+                code_gate69.bounded(value)
+            value = code_gate69.evaluate(
+                condition, env, [code_gate69.MAX_FUEL], helpers or None, 0, (), constants or {},
+            )
+        except (ValueError, TypeError, KeyError, ArithmeticError, IndexError,
+                RecursionError, AttributeError, code_gate69.GuardRaised):
+            return None
+        outcomes.add(bool(value))
+    return outcomes
+
+
+def _single_if_guard_examples_proven(shape: tuple, normal_cases: list, raise_cases: list):
+    _params, _stmt, _condition, guard_kind, _guard_expr, _return_stmt = shape
+    if len(normal_cases) < 2:
+        return "need at least two gathered examples to distinguish a bounded single-guard candidate"
+    if guard_kind == "raise" and not raise_cases:
+        return "need at least one gathered raise example to pin a bounded single-guard raise condition"
+    return None
+
+
+def _single_if_guard_candidates(shape: tuple, examples: dict, *, raise_examples: dict | None = None,
+                                constants=None, helpers=None):
+    """Yield one-node mutations for a proven single if-without-else guard body."""
+    params, _stmt, test_node, guard_kind, guard_expr, return_stmt = shape
+    normal_cases = [(args, expected) for args, expected, _source in examples.values()]
+    raise_cases = [(args, expected) for args, expected, _source in (raise_examples or {}).values()]
+    all_cases = normal_cases + (raise_cases if guard_kind == "raise" else [])
+    if len(normal_cases) < 2 or (guard_kind == "raise" and not raise_cases):
+        return
+
+    seen = set()
+
+    def fresh(expr, candidate, kind):
+        key = (kind, expr.lineno, expr.col_offset, expr.end_lineno, expr.end_col_offset,
+               ast.dump(candidate, include_attributes=False))
+        if key in seen:
+            return False
+        seen.add(key)
+        return True
+
+    def condition_pinned(candidate):
+        if not _condition_boundary_proven(
+                test_node, candidate, params, constants or {}, all_cases):
+            return False
+        outcomes = _single_if_guard_condition_outcomes(
+            candidate, params, all_cases, constants or {}, helpers or {})
+        return outcomes == {True, False}
+
+    if (isinstance(test_node, ast.UnaryOp) and isinstance(test_node.op, ast.Not)):
+        candidate = _replace_at(test_node, (), copy.deepcopy(test_node.operand))
+        if condition_pinned(candidate) and fresh(test_node, candidate, "single-if-guard-condition"):
+            yield test_node, candidate, "single-if-guard-condition"
+    for constants_flag in (False, True):
+        for candidate in _minimal_body_expression_candidates(
+                test_node, params, constants=constants_flag, include_chained_ops=True):
+            if condition_pinned(candidate) and fresh(
+                    test_node, candidate, "single-if-guard-condition"):
+                yield test_node, candidate, "single-if-guard-condition"
+    if not (isinstance(test_node, ast.UnaryOp) and isinstance(test_node.op, ast.Not)):
+        candidate = ast.UnaryOp(op=ast.Not(), operand=copy.deepcopy(test_node))
+        if condition_pinned(candidate) and fresh(test_node, candidate, "single-if-guard-condition"):
+            yield test_node, candidate, "single-if-guard-condition"
+
+    outcomes = _single_if_guard_condition_outcomes(
+        test_node, params, normal_cases, constants or {}, helpers or {})
+    if guard_kind == "return":
+        if outcomes == {True, False}:
+            for constants_flag in (False, True):
+                for candidate in _minimal_body_expression_candidates(
+                        guard_expr, params, constants=constants_flag):
+                    if fresh(guard_expr, candidate, "single-if-guard-return"):
+                        yield guard_expr, candidate, "single-if-guard-return"
+            for constants_flag in (False, True):
+                for candidate in _minimal_body_expression_candidates(
+                        return_stmt.value, params, constants=constants_flag):
+                    if fresh(return_stmt.value, candidate, "single-if-guard-final-return"):
+                        yield return_stmt.value, candidate, "single-if-guard-final-return"
+    elif outcomes == {False}:
+        for constants_flag in (False, True):
+            for candidate in _minimal_body_expression_candidates(
+                    return_stmt.value, params, constants=constants_flag):
+                if fresh(return_stmt.value, candidate, "single-if-guard-final-return"):
+                    yield return_stmt.value, candidate, "single-if-guard-final-return"
 
 
 def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, constants: bool = False,
@@ -2099,6 +2219,12 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
     conditional = _conditional_body(target) if shape is None else None
     elif_chain = _elif_chain_body(target) if shape is None and conditional is None else None
     for_loop = _for_loop_body(target) if shape is None and conditional is None and elif_chain is None else None
+    guard_shape = (
+        _single_if_guard_body(target)
+        if shape is None and conditional is None and elif_chain is None and for_loop is None
+        else None
+    )
+    guard_proof_reason = None
     if shape is not None:
         case_count = len(normal_cases) + len(wrapped_cases) + len(raise_cases) + len(substring_cases)
         if case_count < 2:
@@ -2133,6 +2259,20 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         candidate_iter = _for_loop_candidates(
             for_loop, examples, constants=constants, helpers=helpers, snapshots=snapshots)
         fallback_statement_candidates = False
+    elif guard_shape is not None:
+        proof_reason = _single_if_guard_examples_proven(
+            guard_shape, normal_cases, raise_cases)
+        if proof_reason is not None:
+            guard_proof_reason = proof_reason
+            candidate_iter = _statement_candidates(
+                target, params, examples, wrapped_examples, raise_examples=raise_examples,
+                allow_constants=not bool(_BRANCH_INTENT.search(task)))
+            fallback_statement_candidates = False
+        else:
+            candidate_iter = _single_if_guard_candidates(
+                guard_shape, examples, raise_examples=raise_examples,
+                constants=constants, helpers=helpers)
+            fallback_statement_candidates = False
     else:
         candidate_iter = _statement_candidates(
             target, params, examples, wrapped_examples, raise_examples=raise_examples,
@@ -2164,7 +2304,9 @@ def _try_multi_statement_repair(name: str, target: dict, examples: dict,
         else:
             break
     if not info["reason"]:
-        info["reason"] = "no safe function-body candidate matched the gathered examples within the step budget"
+        info["reason"] = guard_proof_reason or (
+            "no safe function-body candidate matched the gathered examples within the step budget"
+        )
     return None, info
 
 
