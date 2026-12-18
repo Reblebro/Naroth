@@ -17,6 +17,7 @@ import copy
 import keyword
 from pathlib import Path
 import re
+import stat
 import sys
 
 import code_gate69
@@ -247,28 +248,84 @@ def _helper_target_name(task: str, helper_name: str, functions: dict):
     return None, "could not match an existing function where the helper should be used"
 
 
-def _scan(work) -> tuple[dict, dict]:
-    """Read tracked Python files and build a top-level function index."""
+def _read_planner_source(file_path: Path, norm: str) -> tuple[dict | None, str | None]:
+    """Read one tracked file defensively; return (data, skip_reason)."""
+    try:
+        info = file_path.lstat()
+        if not stat.S_ISREG(info.st_mode):
+            return None, "not a regular file"
+        if info.st_size == 0:
+            return None, "empty"
+        if info.st_size > repo.MAX_FILE:
+            return None, f"oversized (> {repo.MAX_FILE} bytes)"
+        with file_path.open("rb") as stream:
+            raw_bytes = stream.read(repo.MAX_FILE + 1)
+    except OSError as exc:
+        return None, "unreadable: " + (exc.strerror or type(exc).__name__)
+    if len(raw_bytes) > repo.MAX_FILE:
+        return None, f"oversized (> {repo.MAX_FILE} bytes)"
+    if not raw_bytes:
+        return None, "empty"
+    if b"\0" in raw_bytes:
+        try:
+            raw_bytes.decode("utf-8")
+        except UnicodeDecodeError:
+            return None, "binary and not UTF-8 (contains NUL byte and invalid UTF-8)"
+        return None, "binary (contains NUL byte)"
+    try:
+        text = raw_bytes.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        return None, "not UTF-8: " + str(exc)
+    if not text.strip():
+        return None, "empty"
+    try:
+        tree = ast.parse(text, filename=norm)
+        inventory = project_structure.inventory(raw_bytes, norm)
+    except (SyntaxError, ValueError, RecursionError, MemoryError) as exc:
+        return None, "syntax error: " + str(exc)[:200]
+    if inventory.get("status") != "ok":
+        if inventory.get("status") == "syntax_error":
+            return None, "syntax error: " + str(inventory.get("message") or "invalid syntax")
+        return None, "unsupported syntax: " + str(inventory.get("message") or inventory.get("status"))
+    return {"raw": raw_bytes, "text": text, "tree": tree, "inventory": inventory}, None
+
+
+def _scan(work) -> tuple[dict, dict, dict]:
+    """Read tracked Python files and build a top-level function index with skip metadata."""
     raw = repo.git(work, "ls-files", "-z", "--", "*.py")
     paths = sorted(part for part in raw.decode("utf-8", "replace").split("\0") if part)
     files = {}
-    for name in paths:
+    skipped = []
+    cap_skipped = []
+    for index, name in enumerate(paths):
         if len(files) >= MAX_SCAN_FILES:
+            cap_skipped = paths[index:]
             break
         try:
             norm = repo.relpath(name).as_posix()
             file_path = repo.safe_path(work, norm)
-            if file_path.is_symlink():
-                continue
-            raw_bytes, text = repo.read_text(file_path)
-        except (OSError, ValueError, UnicodeError):
+        except (OSError, ValueError) as exc:
+            message = str(exc)
+            if "symlink" in message:
+                reason = "symlink refused"
+            elif "outside" in message:
+                reason = "outside repository"
+            elif "protected" in message:
+                reason = "protected path"
+            elif "regular" in message:
+                reason = "not a regular file"
+            else:
+                reason = message or "unsafe path"
+            skipped.append({"path": name, "reason": reason})
             continue
-        inventory = project_structure.inventory(raw_bytes, norm)
-        try:
-            tree = ast.parse(text, filename=norm)
-        except (SyntaxError, ValueError, RecursionError):
-            tree = None
-        files[norm] = {"raw": raw_bytes, "text": text, "tree": tree, "inventory": inventory}
+        if file_path.is_symlink():
+            skipped.append({"path": name, "reason": "symlink refused"})
+            continue
+        data, reason = _read_planner_source(file_path, norm)
+        if reason is not None:
+            skipped.append({"path": name, "reason": reason})
+            continue
+        files[norm] = data
     functions = {}
     for path, data in files.items():
         if data["tree"] is None or data["inventory"].get("status") != "ok":
@@ -281,7 +338,51 @@ def _scan(work) -> tuple[dict, dict]:
         for node in data["tree"].body:
             if isinstance(node, ast.FunctionDef) and (node.name, node.lineno) in real:
                 functions.setdefault(node.name, []).append({"path": path, "node": node, "data": data})
-    return files, functions
+    scan_info = {
+        "limit": MAX_SCAN_FILES,
+        "tracked_python_files": len(paths),
+        "limit_hit": bool(cap_skipped),
+        "cap_skipped_count": len(cap_skipped),
+        "cap_skipped_files": cap_skipped[:50],
+        "skipped_count": len(skipped),
+        "skipped_files": skipped[:50],
+    }
+    if len(cap_skipped) > 50:
+        scan_info["cap_skipped_truncated"] = len(cap_skipped) - 50
+    if len(skipped) > 50:
+        scan_info["skipped_truncated"] = len(skipped) - 50
+    return files, functions, scan_info
+
+
+def _scan_summary_note(evidence: dict) -> str:
+    """Return a concise human note for skipped files and scan-cap hits."""
+    if not isinstance(evidence, dict):
+        return ""
+    notes = []
+    if evidence.get("scan_limit_hit"):
+        cap_count = evidence.get("cap_skipped_count") or 0
+        cap_files = [str(item) for item in (evidence.get("cap_skipped_files") or [])]
+        shown = ", ".join(cap_files[:12])
+        rest = int(cap_count) - min(len(cap_files), 12)
+        if rest > 0:
+            shown += (", " if shown else "") + f"+{rest} more"
+        notes.append(
+            f"scan cap {evidence.get('scan_limit', MAX_SCAN_FILES)} hit after "
+            f"{evidence.get('steps_scanned', 0)} files; skipped {cap_count} file(s): {shown}"
+        )
+    skipped_count = evidence.get("skipped_count") or 0
+    skipped_files = evidence.get("skipped_files") or []
+    if skipped_count:
+        bits = []
+        for item in skipped_files[:12]:
+            if isinstance(item, dict):
+                bits.append(f"{item.get('path')} ({item.get('reason')})")
+        shown = ", ".join(bits)
+        rest = int(skipped_count) - min(len(skipped_files), 12)
+        if rest > 0:
+            shown += (", " if shown else "") + f"+{rest} more"
+        notes.append(f"skipped {skipped_count} invalid or unsafe file(s): {shown}")
+    return "; ".join(notes)
 
 
 def _symbolic_normalized(task: str) -> str:
@@ -3460,6 +3561,20 @@ def _try_missing_branch(name: str, target: dict, task: str, examples: dict,
 def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
          test_command=None) -> dict:
     """Build a deterministic edit plan from the real repository contents."""
+    result = _plan_impl(
+        work, task, step_budget=step_budget, retry_budget=retry_budget, emit=emit,
+        test_command=test_command,
+    )
+    evidence = result.get("evidence") if isinstance(result, dict) else None
+    note = _scan_summary_note(evidence)
+    summary = result.get("summary") if isinstance(result, dict) else None
+    if note and isinstance(summary, str) and summary:
+        result["summary"] = summary.rstrip() + " Scan: " + note + "."
+    return result
+
+
+def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
+               test_command=None) -> dict:
     step_budget = step_budget if type(step_budget) is int and step_budget > 0 else 1
     retry_budget = retry_budget if type(retry_budget) is int and retry_budget > 0 else 0
     result = {
@@ -3475,8 +3590,22 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
         "modules": list(MODULES),
         "note": NATIVE_NOTE,
     }
-    files, functions = _scan(work)
-    result["evidence"] = {"steps_scanned": len(files)}
+    files, functions, scan_info = _scan(work)
+    scan_evidence = {
+        "steps_scanned": len(files),
+        "scan_limit": scan_info["limit"],
+        "tracked_python_files": scan_info["tracked_python_files"],
+        "scan_limit_hit": scan_info["limit_hit"],
+        "cap_skipped_count": scan_info["cap_skipped_count"],
+        "cap_skipped_files": scan_info["cap_skipped_files"],
+        "skipped_count": scan_info["skipped_count"],
+        "skipped_files": scan_info["skipped_files"],
+    }
+    if "cap_skipped_truncated" in scan_info:
+        scan_evidence["cap_skipped_truncated"] = scan_info["cap_skipped_truncated"]
+    if "skipped_truncated" in scan_info:
+        scan_evidence["skipped_truncated"] = scan_info["skipped_truncated"]
+    result["evidence"] = dict(scan_evidence)
     rename_edits, rename_info = _try_rename(files, functions, task)
     if rename_edits is not None:
         result.update({
@@ -3685,7 +3814,7 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
     result["evidence"] = {
         "task_examples": len(task_examples),
         "repository_examples": len(repo_examples),
-        "steps_scanned": len(files),
+        **scan_evidence,
     }
     if repo_wrapped_examples:
         result["evidence"]["stringified_examples"] = len(repo_wrapped_examples)

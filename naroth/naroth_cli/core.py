@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import secrets
 import shutil
@@ -112,6 +112,92 @@ def _copy_source_file(src: Path, dst: Path) -> None:
     if info.st_size > MAX_OVERLAY_BYTES:
         raise CliError(f"dirty file is larger than {MAX_OVERLAY_BYTES} bytes: {src.name}")
     _atomic_write_bytes(dst, src.read_bytes(), stat.S_IMODE(info.st_mode))
+
+
+def _writability_problem(path: Path) -> str | None:
+    """Return why a path cannot be written, or None when it is writable."""
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        return str(exc)
+    if stat.S_ISLNK(info.st_mode):
+        return "symlink"
+    if (info.st_mode & 0o222) == 0:
+        return "read-only permissions"
+    if not os.access(path, os.W_OK):
+        return "not writable by current user"
+    return None
+
+
+def _ensure_repo_writable(repo: Path) -> None:
+    """Reject a read-only target repository before creating any run artifacts."""
+    candidates = [("repository root", repo), (".git directory", repo / ".git")]
+    runs = repo / ".git" / "naroth-runs"
+    if runs.exists() and not runs.is_symlink():
+        candidates.append(("run storage", runs))
+    for label, path in candidates:
+        problem = _writability_problem(path)
+        if problem:
+            raise CliError(
+                f"repository is read-only: {label} {path} is not writable ({problem}); no files were changed"
+            )
+
+
+def _ensure_repo_edit_writable(repo_root: Path, name: str) -> None:
+    """Reject edits to read-only target files or directories before any write."""
+    problem = _writability_problem(repo_root)
+    if problem:
+        raise CliError(f"repository is read-only: {repo_root} ({problem}); no files were changed")
+    parts = PurePosixPath(name).parts
+    current = repo_root
+    for index, part in enumerate(parts):
+        current = current / part
+        is_final = index == len(parts) - 1
+        if current.is_symlink():
+            raise CliError(f"target path is a symlink: {name}; no files were changed")
+        if not current.exists():
+            continue
+        problem = _writability_problem(current)
+        if problem:
+            label = name if is_final else current.relative_to(repo_root).as_posix()
+            kind = "target file" if is_final else "target directory"
+            raise CliError(f"{kind} is read-only: {label} ({problem}); no files were changed")
+
+
+def _ensure_outside_edit_writable(path: Path, label: str) -> None:
+    if path.is_symlink():
+        raise CliError(f"target path is a symlink: {label}; no files were changed")
+    problem = _writability_problem(path) if path.exists() else None
+    if problem:
+        raise CliError(f"target file is read-only: {label} ({problem}); no files were changed")
+    parent = path.parent
+    if parent.exists():
+        problem = _writability_problem(parent)
+        if problem:
+            raise CliError(f"target directory is read-only: {parent} ({problem}); no files were changed")
+
+
+def _remove_interrupted_run(run_dir: Path, runs_dir: Path, runs_existed: bool) -> list[str]:
+    """Remove an interrupted run directory and newly created empty storage."""
+    problems = []
+    try:
+        if run_dir.is_symlink() or (run_dir.exists() and not run_dir.is_dir()):
+            problems.append(f"unexpected run path remains at {run_dir}")
+        elif run_dir.exists():
+            shutil.rmtree(run_dir)
+    except OSError as exc:
+        problems.append(f"could not remove run directory {run_dir}: {exc}")
+    if not runs_existed:
+        try:
+            if runs_dir.is_dir() and not runs_dir.is_symlink() and not any(runs_dir.iterdir()):
+                runs_dir.rmdir()
+            elif runs_dir.exists() or runs_dir.is_symlink():
+                problems.append(f"run storage remains at {runs_dir}")
+        except OSError as exc:
+            problems.append(f"could not remove run storage {runs_dir}: {exc}")
+    return problems
 
 
 def _new_run_dir(repo: Path, run_id: str) -> Path:
@@ -327,6 +413,11 @@ def _validate_plan_edits(work: Path, plan: dict, *, full_access: bool = False,
         if norm == CONFIG_NAME:
             raise CliError(f"edit {number}: {CONFIG_NAME} is the test configuration and cannot be edited")
         if norm not in tracked:
+            probe = Path(work)
+            for part in PurePosixPath(norm).parts:
+                probe = probe / part
+                if probe.is_symlink():
+                    raise CliError(f"edit {number}: symlink access refused: {norm}")
             raise CliError(f"edit {number}: only tracked files can be edited: {norm}")
         path = _work_path(work, norm)
         if norm not in staged:
@@ -350,6 +441,11 @@ def _validate_plan_edits(work: Path, plan: dict, *, full_access: bool = False,
     outside_changed = sorted(key for key, state in outside_staged.items() if state["text"] != state["original"])
     if not changed and not outside_changed:
         raise CliError("no_patch: plan produced no file change")
+    if original_repo is not None:
+        for name in changed:
+            _ensure_repo_edit_writable(Path(original_repo), name)
+    for key in outside_changed:
+        _ensure_outside_edit_writable(Path(key), key)
     for name, state in staged.items():
         raw = state["text"].encode("utf-8")
         if len(raw) > repo_mod.MAX_FILE or b"\0" in raw:
@@ -450,9 +546,17 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         goal = plan["goal"]
     else:
         goal = _validate_task_text(task)
+    _ensure_repo_writable(target)
 
     run_id = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + secrets.token_hex(4)
-    run_dir = _new_run_dir(target, run_id)
+    runs_dir = target / ".git" / "naroth-runs"
+    runs_existed = runs_dir.exists()
+    try:
+        run_dir = _new_run_dir(target, run_id)
+    except OSError as exc:
+        raise CliError(
+            f"repository is read-only or run storage is not writable: {target} ({exc}); no files were changed"
+        ) from exc
     report = {
         "format": FORMAT,
         "status": "running",
@@ -543,6 +647,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
     outside_changes: list[dict] = []
     after_ready = False
     full_access_warned = False
+    apply_started = False
 
     def finish(status: str, *, error=None, exit_code=None, write_patches=True) -> dict:
         if write_patches:
@@ -759,7 +864,17 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         if after["status"] == "passed":
             status, error = "passed", None
         elif after["status"] == "failed":
-            status, error = "tests_failed", "configured tests ended with status failed"
+            status = "tests_failed"
+            reason = after.get("reason")
+            error = "configured tests ended with status failed"
+            if reason:
+                error += ": " + str(reason)
+            if full_access:
+                error += f"; left: full-access tests may have changed {target}; run directory {run_dir}"
+            else:
+                error += (
+                    f"; left: original checkout unchanged; work copy {work}; run directory {run_dir}"
+                )
         elif after["status"] == "timeout":
             status, error = "test_timeout", "configured tests timed out"
         elif after["status"] == "tests_skipped":
@@ -777,6 +892,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 patch_path = run_dir / "changes.patch"
                 _write_run_file(patch_path, patches["changes"])
                 try:
+                    apply_started = True
                     repo_mod.git(target, "apply", "--check", str(patch_path))
                     repo_mod.git(target, "apply", str(patch_path))
                 except (ValueError, OSError) as exc:
@@ -787,6 +903,36 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                     reason="changes.patch applied to the original checkout; no commit or push was made",
                 )
         return finish(status, error=error)
+    except KeyboardInterrupt:
+        target_maybe_changed = (
+            bool(full_access) or bool(outside_changes) or apply_started
+            or report["apply"]["status"] in ("applied", "failed")
+        )
+        if target_maybe_changed:
+            leftovers = []
+            if full_access:
+                leftovers.append(f"full-access tests may have changed {target}; review it for changes")
+            if apply_started or report["apply"]["status"] in ("applied", "failed"):
+                leftovers.append(f"target repository {target} may have changed during --apply-patch")
+            for item in outside_changes:
+                leftovers.append(f"outside edit {item.get('path')}")
+            leftovers.append(f"run directory {run_dir}")
+            detail = "Left: " + "; ".join(leftovers)
+            try:
+                finish("interrupted", error=detail, exit_code=130)
+            except (CliError, OSError, ValueError):
+                pass
+            raise KeyboardInterrupt(detail)
+        problems = _remove_interrupted_run(run_dir, runs_dir, runs_existed)
+        if problems:
+            leftovers = [f"run directory {run_dir}"] + problems
+            detail = "Left: " + "; ".join(leftovers)
+            try:
+                finish("interrupted", error=detail, exit_code=130)
+            except (CliError, OSError, ValueError):
+                pass
+            raise KeyboardInterrupt(detail)
+        raise
     except (CliError, ValueError, OSError, subprocess.SubprocessError, UnicodeError, KeyError, TypeError) as exc:
         if not after_ready:
             patches["changes"] = b""

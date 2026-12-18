@@ -589,6 +589,26 @@ def step_rows(report: dict) -> list[tuple[str, str]]:
     if isinstance(scanned, int) and not isinstance(scanned, bool) and scanned >= 0:
         noun = "file" if scanned == 1 else "files"
         scan = f"scanned {scanned} source {noun} in {repo}"
+        if evidence.get("scan_limit_hit"):
+            cap_count = evidence.get("cap_skipped_count") or 0
+            cap_files = [str(item) for item in (evidence.get("cap_skipped_files") or [])]
+            shown = ", ".join(cap_files[:6])
+            if cap_count > min(len(cap_files), 6):
+                shown += (", " if shown else "") + f"+{cap_count - min(len(cap_files), 6)} more"
+            scan += (
+                f" (scan cap {evidence.get('scan_limit', 400)} hit; skipped {cap_count} file(s)"
+                + (": " + shown if shown else "") + ")"
+            )
+        skipped_count = evidence.get("skipped_count") or 0
+        if skipped_count:
+            bits = []
+            for item in (evidence.get("skipped_files") or [])[:6]:
+                if isinstance(item, dict):
+                    bits.append(f"{item.get('path')} ({item.get('reason')})")
+            shown = ", ".join(bits)
+            if skipped_count > min(len(evidence.get("skipped_files") or []), 6):
+                shown += (", " if shown else "") + f"+{skipped_count - min(len(evidence.get('skipped_files') or []), 6)} more"
+            scan += f" (skipped {skipped_count} invalid/unsafe: {shown})"
     else:
         scan = f"verified repository {repo}"
 

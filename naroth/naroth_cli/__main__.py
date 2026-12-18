@@ -184,8 +184,9 @@ def main(argv=None) -> int:
         except (CliError, ValueError, RuntimeError, OSError, TypeError) as exc:
             _print_error(exc)
             return 1
-        except KeyboardInterrupt:
-            print("naroth: interrupted", file=sys.stderr)
+        except KeyboardInterrupt as exc:
+            detail = str(exc).strip()
+            print("naroth: interrupted" + (": " + detail if detail else ""), file=sys.stderr)
             return 130
     if not args.full_access:
         if args.root:
@@ -219,8 +220,9 @@ def main(argv=None) -> int:
     except (CliError, ValueError, RuntimeError, OSError, TypeError) as exc:
         _print_error(exc)
         return 1
-    except KeyboardInterrupt:
-        print("naroth: interrupted", file=sys.stderr)
+    except KeyboardInterrupt as exc:
+        detail = str(exc).strip()
+        print("naroth: interrupted" + (": " + detail if detail else ""), file=sys.stderr)
         return 130
     if args.json:
         print(json.dumps(report, indent=2, ensure_ascii=False))

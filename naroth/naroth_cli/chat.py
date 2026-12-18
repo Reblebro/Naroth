@@ -641,9 +641,13 @@ class ChatSession:
             else:
                 self._out("naroth: " + theme.sanitize_text(label))
                 report = self.run_task_fn(self.repo, **kwargs)
-        except KeyboardInterrupt:
+        except KeyboardInterrupt as exc:
             self._out("")
-            self._out("naroth: task interrupted; chat is still open.")
+            detail = str(exc).strip()
+            message = "naroth: task interrupted; chat is still open."
+            if detail:
+                message += " " + detail
+            self._out(message)
             return
         except (CliError, ValueError, RuntimeError, OSError, TypeError) as exc:
             self._show_error(str(exc))

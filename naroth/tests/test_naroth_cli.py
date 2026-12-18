@@ -6693,6 +6693,446 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("no gathered examples are available to verify argument handling", failed["error"])
         self.assertEqual((indirect / "calc.py").read_text(encoding="utf-8"), message_code)
 
+    def test_hardening_many_files_scan_cap_is_reported_and_refuses_honestly(self):
+        repo = self.make_repo(
+            files={f"a_{index:03d}.py": "value = 1\n" for index in range(405)},
+            name="hardening-many-after-cap",
+        )
+        before = (repo / "calc.py").read_bytes()
+        proc = self.run_cli(
+            "run", "--repo", repo, "--task", "Fix add() so 2 + 3 = 5.",
+            "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "planner_failed")
+        self.assertEqual(report["changed_files"], [])
+        evidence = report["planner"]["evidence"]
+        self.assertEqual(evidence["steps_scanned"], 400)
+        self.assertEqual(evidence["scan_limit"], 400)
+        self.assertTrue(evidence["scan_limit_hit"])
+        self.assertEqual(evidence["cap_skipped_count"], 7)
+        self.assertEqual(evidence["cap_skipped_files"], [
+            "a_400.py", "a_401.py", "a_402.py", "a_403.py", "a_404.py", "calc.py", "test_calc.py",
+        ])
+        self.assertIn("could not match", report["error"])
+        self.assertIn("scan cap 400 hit", report["error"])
+        self.assertIn("skipped 7", report["error"])
+        self.assertIn("calc.py", report["error"])
+        self.assertEqual((repo / "calc.py").read_bytes(), before)
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain"), b"")
+
+        plain = self.run_cli(
+            "run", "--repo", repo, "--task", "Fix add() so 2 + 3 = 5.",
+            "--allow-tests", "--plain",
+        )
+        self.assertEqual(plain.returncode, 1)
+        self.assertIn("scan cap 400 hit", plain.stdout)
+        self.assertIn("skipped 7", plain.stdout)
+        self.assertIn("calc.py", plain.stdout)
+        self.assertNotIn("Traceback", plain.stdout + plain.stderr)
+
+        inside = self.make_repo(
+            files={f"z_{index:03d}.py": "value = 1\n" for index in range(405)},
+            name="hardening-many-inside-cap",
+        )
+        proc = self.run_cli(
+            "run", "--repo", inside, "--task", "Fix add() so 2 + 3 = 5.",
+            "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["changed_files"], ["calc.py"])
+        evidence = report["planner"]["evidence"]
+        self.assertTrue(evidence["scan_limit_hit"])
+        self.assertEqual(evidence["steps_scanned"], 400)
+        self.assertEqual(evidence["cap_skipped_count"], 7)
+        self.assertEqual(evidence["cap_skipped_files"], [
+            "z_398.py", "z_399.py", "z_400.py", "z_401.py", "z_402.py", "z_403.py", "z_404.py",
+        ])
+        self.assertIn("scan cap 400 hit", report["planner"]["summary"])
+        self.assertIn("skipped 7", report["planner"]["summary"])
+        self.assertEqual((inside / "calc.py").read_bytes(), before)
+
+    def test_hardening_bad_python_files_are_skipped_without_crash_or_traceback(self):
+        repo = self.make_repo(name="hardening-bad-files")
+        bad_bytes = {
+            "binary.py": b"def x(:\x00\n",
+            "not_utf8.py": b"def x():\n    return '\xff\xfe'\n",
+            "empty.py": b"",
+            "syntax.py": b"def broken(:\n    pass\n",
+        }
+        for name, content in bad_bytes.items():
+            (repo / name).write_bytes(content)
+        repo_mod.git(repo, "add", "-A")
+        repo_mod.git(
+            repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+            "commit", "-m", "add bad python files",
+        )
+        proc = self.run_cli(
+            "run", "--repo", repo, "--task", "Fix add() so 2 + 3 = 5.",
+            "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["changed_files"], ["calc.py"])
+        evidence = report["planner"]["evidence"]
+        self.assertEqual(evidence["steps_scanned"], 2)
+        self.assertEqual(evidence["skipped_count"], 4)
+        reasons = {item["path"]: item["reason"] for item in evidence["skipped_files"]}
+        self.assertEqual(set(reasons), set(bad_bytes))
+        self.assertIn("binary", reasons["binary.py"])
+        self.assertIn("UTF-8", reasons["not_utf8.py"])
+        self.assertIn("empty", reasons["empty.py"])
+        self.assertIn("syntax", reasons["syntax.py"])
+        self.assertIn("skipped 4", report["planner"]["summary"])
+        for name, content in bad_bytes.items():
+            self.assertEqual((repo / name).read_bytes(), content)
+
+        plain = self.run_cli(
+            "run", "--repo", repo, "--task", "Fix add() so 2 + 3 = 5.",
+            "--allow-tests", "--plain",
+        )
+        self.assertEqual(plain.returncode, 0, plain.stderr)
+        self.assertNotIn("Traceback", plain.stdout + plain.stderr)
+        self.assertNotIn("\x1b", plain.stdout)
+        for name in bad_bytes:
+            self.assertIn(name, plain.stdout)
+
+    def test_hardening_symlinks_inside_and_outside_repo_are_never_followed_or_edited(self):
+        outside = self.root / "hardening-outside-symlink"
+        outside.mkdir()
+        secret = outside / "secret.py"
+        secret.write_text("VALUE = 'outside'\n\ndef leak(a, b):\n    return a - b\n", encoding="utf-8")
+        before_secret = secret.read_bytes()
+        repo = self.make_repo(name="hardening-symlinks")
+        os.symlink(str(secret), str(repo / "link_out.py"))
+        os.symlink(str(outside), str(repo / "link_dir"))
+        os.symlink("calc.py", str(repo / "link_in.py"))
+        repo_mod.git(repo, "add", "-A")
+        repo_mod.git(
+            repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+            "commit", "-m", "add inside and outside symlinks",
+        )
+
+        outside_plan = self.write_plan(
+            [{"path": "link_out.py", "old": "return a - b", "new": "return a * b"}],
+            name="hardening-link-out-plan.json",
+        )
+        proc = self.run_cli(
+            "run", "--repo", repo, "--task-file", outside_plan, "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "task_rejected")
+        self.assertIn("symlink access refused", report["error"])
+        self.assertEqual(report["changed_files"], [])
+        self.assertEqual(secret.read_bytes(), before_secret)
+
+        dir_plan = self.write_plan(
+            [{"path": "link_dir/secret.py", "old": "return a - b", "new": "return a * b"}],
+            name="hardening-link-dir-plan.json",
+        )
+        proc = self.run_cli(
+            "run", "--repo", repo, "--task-file", dir_plan, "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "task_rejected")
+        self.assertIn("symlink access refused", report["error"])
+        self.assertEqual(report["changed_files"], [])
+        self.assertEqual(secret.read_bytes(), before_secret)
+
+        proc = self.run_cli(
+            "run", "--repo", repo, "--task", "Fix add() so 2 + 3 = 5.",
+            "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["changed_files"], ["calc.py"])
+        evidence = report["planner"]["evidence"]
+        skipped = {item["path"]: item["reason"] for item in evidence["skipped_files"]}
+        for name in ("link_out.py", "link_in.py"):
+            self.assertIn(name, skipped)
+            self.assertIn("symlink", skipped[name])
+        self.assertEqual(evidence["skipped_count"], 2)
+        self.assertEqual(secret.read_bytes(), before_secret)
+        self.assertTrue((repo / "link_out.py").is_symlink())
+        self.assertTrue((repo / "link_in.py").is_symlink())
+        self.assertTrue((repo / "link_dir").is_symlink())
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain"), b"")
+
+    def test_hardening_read_only_file_and_repo_fail_clearly_without_partial_edit(self):
+        repo = self.make_repo(name="hardening-readonly-file")
+        target = repo / "calc.py"
+        before = target.read_bytes()
+        target.chmod(0o444)
+        self.addCleanup(lambda: target.chmod(0o644) if target.exists() else None)
+
+        proc = self.run_cli(
+            "run", "--repo", repo, "--task", "Fix add() so 2 + 3 = 5.",
+            "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "planner_failed")
+        self.assertIn("read-only", report["error"])
+        self.assertIn("calc.py", report["error"])
+        self.assertIn("no files were changed", report["error"])
+        self.assertEqual(report["changed_files"], [])
+        self.assertEqual(report["diff"], "")
+        self.assertEqual(report["tests"]["baseline"]["status"], "not_run")
+        self.assertEqual(target.read_bytes(), before)
+        self.assertEqual((Path(report["work_copy"]) / "calc.py").read_bytes(), before)
+
+        plan = self.write_plan(name="hardening-readonly-plan.json")
+        proc = self.run_cli(
+            "run", "--repo", repo, "--task-file", plan, "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "task_rejected")
+        self.assertIn("read-only", report["error"])
+        self.assertEqual(report["changed_files"], [])
+        self.assertEqual(report["diff"], "")
+        self.assertEqual(target.read_bytes(), before)
+        self.assertEqual((Path(report["work_copy"]) / "calc.py").read_bytes(), before)
+
+        locked = self.make_repo(name="hardening-readonly-repo")
+        before_locked = (locked / "calc.py").read_bytes()
+        for path in sorted([locked, *locked.rglob("*")], key=lambda item: len(item.parts), reverse=True):
+            if path.is_symlink():
+                continue
+            try:
+                path.chmod(path.stat().st_mode & ~0o222)
+            except OSError:
+                pass
+
+        def restore_locked():
+            for path in [locked, *locked.rglob("*")]:
+                if path.is_symlink():
+                    continue
+                try:
+                    path.chmod(path.stat().st_mode | 0o700)
+                except OSError:
+                    pass
+
+        self.addCleanup(restore_locked)
+        proc = self.run_cli(
+            "run", "--repo", locked, "--task", "Fix add() so 2 + 3 = 5.",
+            "--allow-tests", "--json",
+        )
+        self.assertEqual(proc.returncode, 1)
+        combined = proc.stdout + proc.stderr
+        self.assertIn("read-only", combined)
+        self.assertIn("no files were changed", combined)
+        self.assertNotIn("Traceback", combined)
+        self.assertNotIn("[Errno 13]", combined)
+        self.assertFalse((locked / ".git" / "naroth-runs").exists())
+        self.assertEqual((locked / "calc.py").read_bytes(), before_locked)
+
+    def test_hardening_ctrl_c_restores_repo_and_killed_test_child_reports_leftovers(self):
+        env = os.environ.copy()
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env["PYTHONPATH"] = str(NAROTH_DIR) + (
+            os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
+        )
+        config_value = {"test": ["python3", "-B", "test_calc.py"], "docker_image": MISSING_IMAGE}
+
+        ctrl_pid_file = self.root / "hardening-ctrl-c-child.pid"
+        ctrl_script = (
+            "import subprocess, sys, time\n"
+            "from pathlib import Path\n"
+            "child = subprocess.Popen([sys.executable, '-B', '-c', 'import time; time.sleep(60)'])\n"
+            f"Path({str(ctrl_pid_file)!r}).write_text(str(child.pid), encoding='utf-8')\n"
+            "time.sleep(60)\n"
+        )
+        repo = self.make_repo(test=ctrl_script, config_value=config_value, name="hardening-ctrl-c")
+        before = (repo / "calc.py").read_bytes()
+        proc = subprocess.Popen(
+            [sys.executable, "-B", "-m", "naroth_cli", "run", "--repo", str(repo),
+             "--task", "Fix add() so 2 + 3 = 5.", "--allow-tests", "--plain", "--json"],
+            cwd=str(NAROTH_DIR), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        child_pid = None
+        try:
+            deadline = time.monotonic() + 20
+            while not ctrl_pid_file.exists() and time.monotonic() < deadline:
+                if proc.poll() is not None:
+                    break
+                time.sleep(0.05)
+            self.assertTrue(ctrl_pid_file.exists(), "Ctrl+C test child did not start")
+            child_pid = int(ctrl_pid_file.read_text(encoding="utf-8").strip())
+            os.kill(child_pid, 0)
+            proc.send_signal(signal.SIGINT)
+            out, err = proc.communicate(timeout=20)
+            self.assertEqual(proc.returncode, 130, (out, err))
+            self.assertIn("naroth: interrupted", err)
+            self.assertNotIn("Traceback", err)
+            gone_deadline = time.monotonic() + 10
+            gone = False
+            while time.monotonic() < gone_deadline:
+                try:
+                    os.kill(child_pid, 0)
+                except ProcessLookupError:
+                    gone = True
+                    break
+                except OSError:
+                    gone = True
+                    break
+                time.sleep(0.05)
+            self.assertTrue(gone, f"test child {child_pid} survived Ctrl+C")
+            self.assertEqual((repo / "calc.py").read_bytes(), before)
+            self.assertEqual(repo_mod.git(repo, "status", "--porcelain"), b"")
+            self.assertFalse((repo / ".git" / "naroth-runs").exists())
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.communicate()
+            if child_pid is not None:
+                try:
+                    os.kill(child_pid, signal.SIGKILL)
+                except OSError:
+                    pass
+
+        kill_pid_file = self.root / "hardening-killed-child.pid"
+        kill_script = (
+            "import os, sys, time\n"
+            "from pathlib import Path\n"
+            "sys.path.insert(0, '.')\n"
+            "from calc import add\n"
+            "if add(2, 3) != 5:\n"
+            "    raise SystemExit(2)\n"
+            f"Path({str(kill_pid_file)!r}).write_text(str(os.getpid()), encoding='utf-8')\n"
+            "time.sleep(60)\n"
+        )
+        repo2 = self.make_repo(test=kill_script, config_value=config_value, name="hardening-killed-child")
+        before2 = (repo2 / "calc.py").read_bytes()
+        proc2 = subprocess.Popen(
+            [sys.executable, "-B", "-m", "naroth_cli", "run", "--repo", str(repo2),
+             "--task", "Fix add() so 2 + 3 = 5.", "--allow-tests", "--plain", "--json"],
+            cwd=str(NAROTH_DIR), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        child2 = None
+        try:
+            deadline = time.monotonic() + 20
+            while not kill_pid_file.exists() and time.monotonic() < deadline:
+                if proc2.poll() is not None:
+                    break
+                time.sleep(0.05)
+            self.assertTrue(kill_pid_file.exists(), "after-test child did not start")
+            child2 = int(kill_pid_file.read_text(encoding="utf-8").strip())
+            os.kill(child2, signal.SIGKILL)
+            out, err = proc2.communicate(timeout=20)
+        finally:
+            if proc2.poll() is None:
+                proc2.kill()
+                proc2.communicate()
+            if child2 is not None:
+                try:
+                    os.kill(child2, signal.SIGKILL)
+                except OSError:
+                    pass
+        self.assertEqual(proc2.returncode, 1, (out, err))
+        self.assertNotIn("Traceback", err)
+        report = json.loads(out)
+        self.assertEqual(report["status"], "tests_failed")
+        self.assertEqual(report["tests"]["after"]["status"], "failed")
+        self.assertEqual(report["tests"]["after"]["exit_code"], -signal.SIGKILL)
+        self.assertIn("SIGKILL", report["tests"]["after"]["reason"])
+        self.assertIn("killed by SIGKILL", report["error"])
+        self.assertIn("left:", report["error"])
+        self.assertIn("original checkout unchanged", report["error"])
+        self.assertIn(str(Path(report["work_copy"])), report["error"])
+        self.assertIn(str(Path(report["run_dir"])), report["error"])
+        self.assertEqual(report["changed_files"], ["calc.py"])
+        self.assertEqual((repo2 / "calc.py").read_bytes(), before2)
+        self.assertEqual(repo_mod.git(repo2, "status", "--porcelain"), b"")
+        self.assertTrue(Path(report["run_dir"], "report.json").is_file())
+        self.assertIn("return a + b", (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"))
+        status, reason, _counts = runner._classify_exit(["python3", "-m", "unittest"], -signal.SIGKILL, "")
+        self.assertEqual(status, "failed")
+        self.assertIn("killed by SIGKILL", reason)
+
+    def test_hardening_chat_without_repo_in_empty_folder_answers_in_level_voice(self):
+        empty = self.root / "hardening-empty-folder"
+        empty.mkdir()
+        greetings = {
+            "Simple": "Hello. Naroth is ready. Type /help or give me a task.",
+            "Smart": "Hi there! Naroth here. Tell me what you'd like to fix, or type /help to see the commands.",
+            "Super": "Hey, Naroth here. Give me the task and I'll take a look, or hit /help for the command list.",
+            "Ultra": "Hello. Naroth is ready. State the task, or use /help for the available commands.",
+            "MAX": "MAX IS ONLINE. GIVE ME THE TASK AND WE'LL GO FULL SEND.",
+        }
+        for level, greeting in greetings.items():
+            proc = self.run_cli(
+                "--plain", "--level", level, cwd=empty, input_text="hello\n/exit\n",
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertNotIn("Traceback", proc.stdout + proc.stderr)
+            self.assertIn(f"NAROTH // {level}", proc.stdout)
+            flat = self._flat_panel_text(proc.stdout)
+            self.assertIn(" ".join(greeting.split()), flat)
+            self.assertIn("naroth: goodbye.", proc.stdout)
+
+        proc = self.run_cli(
+            "run", "--repo", empty, "--task", "Fix add() so 2 + 3 = 5.", "--json",
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("not a Git repository", proc.stderr)
+        self.assertNotIn("Traceback", proc.stdout + proc.stderr)
+        chat_proc = self.run_cli(
+            "--plain", "--level", "MAX", "--repo", empty, input_text="hello\n/exit\n",
+        )
+        self.assertEqual(chat_proc.returncode, 1)
+        self.assertIn("not a Git repository", chat_proc.stderr)
+        self.assertNotIn("Traceback", chat_proc.stdout + chat_proc.stderr)
+
+    def test_hardening_wide_non_ascii_and_long_lines_align_panels_and_keep_plain_clean(self):
+        repo = self.make_repo(name="hardening-wide-output")
+        wide = "修复" * 90
+        goal = wide + " https://example.invalid/" + "a" * 120
+        new_line = "    return a + b  # " + wide + " " + "b" * 120 + "\n"
+        plan = self.write_plan(
+            [{"path": "calc.py", "old": "    return a - b\n", "new": new_line}],
+            goal=goal, name="hardening-wide-plan.json",
+        )
+        with mock.patch.dict(os.environ, {"COLUMNS": "80", "LINES": "24"}):
+            proc = self.run_cli(
+                "run", "--repo", repo, "--task-file", plan, "--allow-tests", "--plain",
+            )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("\x1b", proc.stdout)
+        self.assertNotIn("Traceback", proc.stdout + proc.stderr)
+        box_lines = [
+            line for line in proc.stdout.splitlines()
+            if line.startswith(("╭", "│", "╰"))
+        ]
+        self.assertTrue(box_lines)
+        self.assertEqual({theme._display_width(line) for line in box_lines}, {80})
+        self.assertLessEqual(max(theme._display_width(line) for line in proc.stdout.splitlines()), 80)
+        self.assertIn("修复", proc.stdout)
+
+        report = self.latest_report(repo)
+        colored = theme.render_human(report, level="MAX", color=True, width=80)
+        self.assertIn("\x1b[", colored)
+        colored_plain = theme.strip_ansi(colored)
+        colored_boxes = [
+            line for line in colored_plain.splitlines()
+            if line.startswith(("╭", "│", "╰"))
+        ]
+        self.assertTrue(colored_boxes)
+        self.assertEqual({theme._display_width(line) for line in colored_boxes}, {80})
+        self.assertNotIn("Traceback", colored_plain)
+
     def test_config_and_plan_schema_reject_bad_input(self):
         repo = self.root / "config-check"
         repo.mkdir()

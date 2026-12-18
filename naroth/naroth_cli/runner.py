@@ -376,9 +376,27 @@ def _parse_unittest_output(output: str):
             "counts": counts}
 
 
+def _signal_name(rc: int) -> str | None:
+    if not isinstance(rc, int) or isinstance(rc, bool) or rc >= 0:
+        return None
+    try:
+        return signal.Signals(-rc).name
+    except (ValueError, TypeError):
+        return f"signal {-rc}"
+
+
 def _classify_exit(argv: list[str], rc: int, output: str):
     parsed = _parse_unittest_output(output)
     expected = _is_unittest_command(argv)
+    killed_by = _signal_name(rc)
+    if killed_by:
+        if expected:
+            return (
+                "failed",
+                f"unittest command killed by {killed_by} (exit code {rc}) without a complete unittest summary",
+                None,
+            )
+        return "failed", f"test process killed by {killed_by} (exit code {rc})", None
     if (parsed is not None and not expected
             and parsed["status"] == "incomplete_tests" and parsed.get("counts") is None):
         # A bare OK/FAILED word without a Ran line is not a real unittest run.
