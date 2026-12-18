@@ -96,7 +96,14 @@ class EvolutionCycleTests(unittest.TestCase):
             self.assertFalse((state / 'active.json').exists())
             self.assertFalse((state / 'pending-promotion.json').exists())
             observation_file = json.loads((state / 'observation.json').read_text())
+            self.assertEqual(observation_file['format'], 'seth-development-observation-v2')
+            self.assertEqual(observation_file['policy'], 'selfdev-v2-review-only')
             self.assertEqual(observation_file['phase'], 'awaiting_review')
+            self.assertEqual(observation_file['status'], 'verified_candidate')
+            self.assertEqual(observation_file['target'], 'meminfo-unit-integrity')
+            self.assertEqual(observation_file['backend'], 'mutation')
+            self.assertIs(observation_file['active'], False)
+            self.assertIs(observation_file['production_activated'], False)
             self.assertEqual(e.history(state / 'waypoints.sqlite')[0]['id'], report['id'])
 
             # A rejected candidate leaves the baseline untouched and records the rejection.
@@ -200,9 +207,14 @@ class ReviewBuildTests(unittest.TestCase):
                 with contextlib.redirect_stdout(io.StringIO()) as output:
                     packet = review.build(source, state, dest, IMAGE)
             self.assertIn('REVIEW97', output.getvalue())
+            self.assertEqual(packet['format'], 'seth-cumulative-review-v1')
             self.assertEqual(packet['original_commit'], source_head)
             self.assertEqual(packet['experimental_commit'], tip)
             self.assertEqual(packet['tree'], tree)
+            self.assertEqual(packet['integration_branch'], 'review/evolution')
+            self.assertEqual(packet['eligibility'], 'review_only')
+            self.assertEqual(packet['rollback_commit'], source_head)
+            self.assertEqual(dest.stat().st_mode & 0o777, 0o700)
             self.assertEqual(packet['chain'][0]['target'], TARGET.id)
             self.assertEqual(packet['chain'][0]['commit'], tip)
             self.assertEqual(packet['chain'][0]['base'], source_head)
@@ -471,6 +483,11 @@ class TransferAndImportTests(unittest.TestCase):
             self.assertEqual(receipt['historical_tip'], old_tip)
             self.assertEqual(receipt['historical_packet_sha256'], 'c' * 64)
             self.assertEqual(receipt['chain'][0]['target'], TARGET.id)
+            self.assertEqual(receipt['chain'][0]['old_experiment'], 'b' * 32)
+            self.assertEqual(receipt['chain'][0]['base'], fresh_head)
+            self.assertNotEqual(receipt['chain'][0]['commit'], fresh_head)
+            self.assertEqual(len(receipt['chain'][0]['commit']), 40)
+            self.assertEqual(dest.stat().st_mode & 0o777, 0o700)
             self.assertEqual(receipt['changed_file_sha256']['hardware.py'],
                              d.digest(b'VALUE = 2\n'))
             self.assertEqual(receipt['eligibility'], 'review_only')
@@ -542,6 +559,8 @@ class TransferAndImportTests(unittest.TestCase):
             self.assertEqual(receipt['tree'], tree)
             self.assertEqual(receipt['branch'], import_module.REF)
             self.assertEqual(receipt['packet_sha256'], expected)
+            self.assertEqual(dest.stat().st_mode & 0o777, 0o700)
+            self.assertEqual(d.oid(dest / 'evidence/experimental-repo'), tip)
             self.assertEqual(receipt['targets'], [])
             self.assertIs(receipt['audit_passed'], True)
             self.assertEqual(receipt['regression']['receipt']['counts'], {'brain': 2})
@@ -563,13 +582,14 @@ class TransferAndImportTests(unittest.TestCase):
         try:
             for profile, operations in (('current', True), ('historical', False)):
                 profile_file.write_text(profile)
-                with patch.object(os, 'dup2'), \
+                with patch.object(os, 'dup2') as dup2, \
                         patch.object(unittest.defaultTestLoader, 'loadTestsFromNames',
                                      return_value=unittest.TestSuite()), \
                         contextlib.redirect_stdout(io.StringIO()) as output:
                     with self.assertRaises(SystemExit) as raised:
                         runpy.run_path(str(script), run_name='__main__')
                 self.assertIs(raised.exception.code, False)
+                self.assertEqual(dup2.call_args_list, [((1, 2), {})])
                 sys.path[:] = original_path
                 text = output.getvalue()
                 self.assertIn('SETH_CHECKS', text)
@@ -582,6 +602,30 @@ class TransferAndImportTests(unittest.TestCase):
                                  {'brain', 'development', 'diagnostics'} |
                                  ({'operations'} if operations else set()))
                 self.assertTrue(all(v == 0 for v in payload['counts'].values()))
+
+            profile_file.write_text('current')
+            failing_case = unittest.TestCase()
+            def fixture_failure():
+                failing_case.fail('fixture regression failure')
+            def failing_suite(modules):
+                return unittest.TestSuite([unittest.FunctionTestCase(fixture_failure)])
+            with patch.object(os, 'dup2'), \
+                    patch.object(unittest.defaultTestLoader, 'loadTestsFromNames',
+                                 side_effect=failing_suite), \
+                    contextlib.redirect_stdout(io.StringIO()) as output, \
+                    contextlib.redirect_stderr(io.StringIO()) as errors:
+                with self.assertRaises(SystemExit) as raised:
+                    runpy.run_path(str(script), run_name='__main__')
+            self.assertIs(raised.exception.code, True)
+            self.assertIn('fixture regression failure', errors.getvalue())
+            line = [x for x in output.getvalue().splitlines()
+                    if x.startswith('SETH_CHECKS ')][0]
+            payload = json.loads(line.split(' ', 1)[1])
+            self.assertEqual(payload['suite'], 'regression')
+            self.assertEqual(payload['tests'], 2)
+            self.assertIs(payload['passed'], False)
+            self.assertEqual(payload['counts'],
+                             {'brain': 1, 'development': 1, 'diagnostics': 1, 'operations': 1})
         finally:
             sys.path[:] = original_path
             if saved_profile is None:

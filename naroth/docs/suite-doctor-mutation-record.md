@@ -303,3 +303,131 @@ Result: `Ran 1458 tests in 1779.394s`, `OK`, and
 Coverage: **13446/13446 statements = 100.0000%, 0 missing lines** (every
 module at 100%; `transfer79.py` 102/102). The previous single missing line
 `transfer79.py:109` is now covered by the real-rank positive-improvement test.
+
+## Round 13 systematic mutation sweep (55 probes across 8 modules)
+
+### Scope and runner
+
+Selected the 8 production modules directly exercised by the round-11 tests
+in `naroth/test_workflow_round11.py` (all 8 workflow modules):
+
+| Module | Mutants | Focused real test method |
+|---|---|---|
+| `self_develop96.py` | 6 | `test_workflow_round11.DevelopCycleTests.test_cycle_success_timeout_empty_and_error` |
+| `self_evolve97.py` | 6 | `test_workflow_round11.EvolutionCycleTests.test_cycle_verified_candidate_rejected_and_pending_error_paths` |
+| `selfdev_review97.py` | 6 | `test_workflow_round11.ReviewBuildTests.test_build_reconstitutes_real_local_chain_and_skips_unrelated_folders` |
+| `selfdev_transfer97.py` | 7 | `test_workflow_round11.TransferAndImportTests.test_transfer_replays_verified_chain_and_exports_fresh_files` |
+| `selfdev_import97.py` | 7 | `test_workflow_round11.TransferAndImportTests.test_import_integrate_recreates_branch_and_writes_receipt` |
+| `cognition_proposals97.py` | 7 | `test_workflow_round11.RepairAndProposalTests.test_cognition_proposals_main_assess_and_invalid` |
+| `praxis_repair100.py` | 8 | `test_workflow_round11.RepairAndProposalTests.test_praxis_repair_main_and_invalid_candidate` |
+| `selfdev_full_regression97.py` | 8 | `test_workflow_round11.TransferAndImportTests.test_full_regression_probe_script_profiles` |
+
+Runner method: copy `naroth/` to the disposable directory `/tmp/naroth-mut13`.
+For each probe, restore the original production file in the copy, replace one
+exact text span in one module, run only the focused real test method above
+from the copy with `python3 -B -m unittest -q ...`, then restore the copy
+file. Each probe had a 90-second timeout. The workspace production tree was
+never mutated. The baseline focused test passed on the copy before the sweep.
+
+### Final results (all 55 probes)
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R13-C01 | `cognition_proposals97.py:20` | `    if not expr or len(expr)>160:raise ValueError("expression bound")` -> `    if not expr or len(expr)>1:raise ValueError("expression bound")` | KILLED (rc=1, 1.96s) |
+| R13-C02 | `cognition_proposals97.py:23` | `    if sum(1 for _ in ast.walk(root))>48:raise ValueError("AST bound")` -> `    if sum(1 for _ in ast.walk(root))>1:raise ValueError("AST bound")` | KILLED (rc=1, 2.07s) |
+| R13-C03 | `cognition_proposals97.py:26` | `        if isinstance(node,ast.Name) and node.id not in ("fields","len"):raise ValueError("unapproved name")` -> `        if isinstance(node,ast.Name) and node.id not in ("fields",):raise ValueError("unapproved name")` | KILLED (rc=1, 1.87s) |
+| R13-C04 | `cognition_proposals97.py:28` | `        if isinstance(node,ast.Constant) and (type(node.value) not in (int,str,bool) or len(str(node.value))>32):raise ValueError("constant bound")` -> `        if isinstance(node,ast.Constant) and (type(node.value) in (int,str,bool) or len(str(node.value))>32):raise ValueError("constant bound")` | KILLED (rc=1, 1.92s) |
+| R13-C05 | `cognition_proposals97.py:46` | `    matches=[n for fn in tree.body if isinstance(fn,ast.FunctionDef) and fn.name==TARGET.symbol for n in ast.walk(fn) if isinstance(n,ast.Compare) and ast.unparse(n)=="len(fields) >= 2"]` -> `    matches=[n for fn in tree.body if isinstance(fn,ast.FunctionDef) and fn.name==TARGET.symbol for n in ast.walk(fn) if isinstance(n,ast.Compare) and ast.unparse(n)=="len(fields) >= 3"]` | KILLED (rc=1, 2.09s) |
+| R13-C06 | `cognition_proposals97.py:76` | `    counts={kind:dict(attempted=sum(r["backend"]==kind for r in results),verified=sum(r["backend"]==kind and r["status"]=="verified_candidate" for r in results)) for kind in ("native-parent","native-refined","mutation")}` -> `    counts={kind:dict(attempted=sum(r["backend"]==kind for r in results),verified=sum(r["backend"]==kind and r["status"]=="verified_candidate" for r in results)-1) for kind in ("native-parent","native-refined","mutation")}` | KILLED (rc=1, 2.46s) |
+| R13-C07 | `cognition_proposals97.py:60` | `    except (ValueError,SyntaxError,KeyError,TypeError,OSError) as ex:row.update(status="invalid_candidate",reason=str(ex)[:300])` -> `    except (ValueError,SyntaxError,KeyError,TypeError,OSError) as ex:row.update(status="invalid_candidate",reason="")` | KILLED (rc=1, 2.08s) |
+| R13-D01 | `self_develop96.py:122` | `    if any(x["status"]!="passed" for x in after.values()):return "rejected"` -> `    if False:return "rejected"` | KILLED (rc=1, 2.35s) |
+| R13-D02 | `self_develop96.py:237` | `                        if report["status"]=="verified_candidate":` -> `                        if False:` | KILLED (rc=1, 2.54s) |
+| R13-D03 | `self_develop96.py:251` | `                            report["experimental_baseline_advanced"]=True` -> `                            report["experimental_baseline_advanced"]=False` | KILLED (rc=1, 2.32s) |
+| R13-D04 | `self_develop96.py:226` | `                except subprocess.TimeoutExpired:report["agent_exit"]="timeout"` -> `                except subprocess.TimeoutExpired:report["agent_exit"]=0` | KILLED (rc=1, 2.26s) |
+| R13-D05 | `self_develop96.py:231` | `                    if not patch:report["status"]="agent_no_patch"` -> `                    if not patch:report["status"]="error"` | KILLED (rc=1, 2.49s) |
+| R13-D06 | `self_develop96.py:253` | `        report.update(status="error",error=code.clip(str(e),1200))` -> `        report.update(status="error",error="")` | KILLED (rc=1, 2.68s) |
+| R13-E01 | `self_evolve97.py:348` | `                    if accepted:` -> `                    if False:` | KILLED (rc=1, 2.12s) |
+| R13-E02 | `self_evolve97.py:336` | `                            if public["status"]=="passed":` -> `                            if public["status"]!="passed":` | KILLED (rc=1, 2.15s) |
+| R13-E03 | `self_evolve97.py:297` | `    report.update(status="verified_candidate",experimental_baseline_advanced=True)` -> `    report.update(status="verified_candidate",experimental_baseline_advanced=False)` | KILLED (rc=1, 2.3s) |
+| R13-E04 | `self_evolve97.py:374` | `        waypoint_checkpoint=report.get("waypoint_checkpoint"),observed_at=int(time.time()),active=False,` -> `        waypoint_checkpoint=report.get("waypoint_checkpoint"),observed_at=int(time.time()),active=True,` | KILLED (rc=1, 2.43s) |
+| R13-E05 | `self_evolve97.py:375` | `        production_activated=False)` -> `        production_activated=True)` | KILLED (rc=1, 2.23s) |
+| R13-E06 | `self_evolve97.py:359` | `        if (state/"pending-promotion.json").exists():raise` -> `        if False:raise` | KILLED (rc=1, 2.16s) |
+| R13-F01 | `selfdev_full_regression97.py:10` | `if profile=='current':groups['operations']=('test_hardware_refactor','test_selfdev_supervisor97')` -> `if profile=='never':groups['operations']=('test_hardware_refactor','test_selfdev_supervisor97')` | KILLED (rc=1, 1.83s) |
+| R13-F02 | `selfdev_full_regression97.py:11` | `elif profile!='historical':raise ValueError('unknown regression profile')` -> `elif profile=='historical':raise ValueError('unknown regression profile')` | KILLED (rc=1, 1.98s) |
+| R13-F03 | `selfdev_full_regression97.py:15` | `    counts[name]=result.testsRun;ok=ok and result.wasSuccessful() and not result.skipped` -> `    counts[name]=1;ok=ok and result.wasSuccessful() and not result.skipped` | KILLED (rc=1, 1.67s) |
+| R13-F04 | `selfdev_full_regression97.py:15` | `    counts[name]=result.testsRun;ok=ok and result.wasSuccessful() and not result.skipped` -> `    counts[name]=result.testsRun;ok=ok and not result.skipped` | KILLED (rc=1, 1.93s) |
+| R13-F05 | `selfdev_full_regression97.py:16` | `print("SETH_CHECKS "+json.dumps(dict(suite="regression",tests=2,passed=ok,counts=counts)),flush=True)` -> `print("SETH_CHECKS "+json.dumps(dict(suite="wrong",tests=2,passed=ok,counts=counts)),flush=True)` | KILLED (rc=1, 2.2s) |
+| R13-F06 | `selfdev_full_regression97.py:17` | `raise SystemExit(not ok)` -> `raise SystemExit(False)` | KILLED (rc=1, 1.92s) |
+| R13-F07 | `selfdev_full_regression97.py:3` | `os.dup2(1,2)` -> `pass` | KILLED (rc=1, 1.83s) |
+| R13-F08 | `selfdev_full_regression97.py:16` | `print("SETH_CHECKS "+json.dumps(dict(suite="regression",tests=2,passed=ok,counts=counts)),flush=True)` -> `print("SETH_CHECKS "+json.dumps(dict(suite="regression",tests=1,passed=ok,counts=counts)),flush=True)` | KILLED (rc=1, 1.98s) |
+| R13-I01 | `selfdev_import97.py:100` | `    dest.mkdir(mode=0o700);state=dest/"evidence";shutil.copytree(old,state,symlinks=True)` -> `    dest.mkdir(mode=0o755);state=dest/"evidence";shutil.copytree(old,state,symlinks=True)` | KILLED (rc=1, 1.72s) |
+| R13-I02 | `selfdev_import97.py:105` | `    REQ(d.git(repo,"rev-parse","FETCH_HEAD")==a["experimental_commit"],"bundle tip mismatch")` -> `    REQ(d.git(repo,"rev-parse","FETCH_HEAD")!=a["experimental_commit"],"bundle tip mismatch")` | KILLED (rc=1, 1.76s) |
+| R13-I03 | `selfdev_import97.py:103` | `    b=dest/"original.bundle";b.write_bytes(bundle)` -> `    b=dest/"original.bundle";b.write_bytes(b"")` | KILLED (rc=1, 2.12s) |
+| R13-I04 | `selfdev_import97.py:106` | `    d.git(repo,"checkout","--detach",a["experimental_commit"]);chain(repo,a)` -> `    d.git(repo,"checkout","--detach",a["original_commit"]);chain(repo,a)` | KILLED (rc=1, 1.95s) |
+| R13-I05 | `selfdev_import97.py:100` | `state=dest/"evidence";shutil.copytree(old,state,symlinks=True)` -> `state=dest/"evidence";shutil.copytree(old,state/"nested",symlinks=True)` | KILLED (rc=1, 1.93s) |
+| R13-I06 | `selfdev_import97.py:114` | `    out=dict(format="seth-reviewed-integration-v1",original_commit=a["original_commit"],integration_commit=a["experimental_commit"],tree=a["tree"],branch=REF,packet_sha256=expected,targets=[x["target"] for x in a["chain"]],audit_passed=True,regression=results,rollback_commit=a["rollback_commit"],production_authorized=False,installed=False,eligibility="review_only")` -> `    out=dict(format="seth-reviewed-integration-v1",original_commit=a["original_commit"],integration_commit=a["experimental_commit"],tree=a["tree"],branch=REF,packet_sha256=expected,targets=[x["target"] for x in a["chain"]],audit_passed=False,regression=results,rollback_commit=a["rollback_commit"],production_authorized=False,installed=False,eligibility="review_only")` | KILLED (rc=1, 1.98s) |
+| R13-I07 | `selfdev_import97.py:114` | `    out=dict(format="seth-reviewed-integration-v1",original_commit=a["original_commit"],integration_commit=a["experimental_commit"],tree=a["tree"],branch=REF,packet_sha256=expected,targets=[x["target"] for x in a["chain"]],audit_passed=True,regression=results,rollback_commit=a["rollback_commit"],production_authorized=False,installed=False,eligibility="review_only")` -> `    out=dict(format="seth-reviewed-integration-v1",original_commit=a["original_commit"],integration_commit=a["experimental_commit"],tree=a["tree"],branch=REF,packet_sha256=expected,targets=[x["target"] for x in a["chain"]],audit_passed=True,regression=results,rollback_commit=a["rollback_commit"],production_authorized=True,installed=False,eligibility="review_only")` | KILLED (rc=1, 1.9s) |
+| R13-P01 | `praxis_repair100.py:34` | `        if kind=="mutation":revised=expr` -> `        if False:revised=expr` | KILLED (rc=1, 2.55s) |
+| R13-P02 | `praxis_repair100.py:35` | `        elif target==COMPILER:revised=compiler_patch(source,expr);row["syntax_valid"]=True` -> `        elif target==COMPILER:revised=compiler_patch(source,expr)` | KILLED (rc=1, 2.38s) |
+| R13-P03 | `praxis_repair100.py:36` | `        else:revised=prior.candidate_text(source,expr);row["syntax_valid"]=True` -> `        else:revised=prior.candidate_text(source,expr)` | KILLED (rc=1, 2.39s) |
+| R13-P04 | `praxis_repair100.py:67` | `              verified=sum(x["target"]==target.id and x["backend"]==kind and x["status"]=="verified_candidate" for x in results))` -> `              verified=sum(x["target"]==target.id and x["backend"]==kind and x["status"]=="invalid_candidate" for x in results))` | KILLED (rc=1, 2.6s) |
+| R13-P05 | `praxis_repair100.py:57` | `            for i,prompt in enumerate(prompts):` -> `            for i,prompt in enumerate(prompts[:1]):` | KILLED (rc=1, 2.11s) |
+| R13-P06 | `praxis_repair100.py:69` | `    d.atomic(q.out,dict(format="naroth-praxis-repair-v1",source=head,results=results,counts=counts,production_authorized=False))` -> `    d.atomic(q.out,dict(format="naroth-praxis-repair-v0",source=head,results=results,counts=counts,production_authorized=False))` | KILLED (rc=1, 2.4s) |
+| R13-P07 | `praxis_repair100.py:26` | `    p.require(type(tree.body) in (ast.Compare,ast.BoolOp),"predicate root")` -> `    p.require(type(tree.body) in (ast.BoolOp,),"predicate root")` | KILLED (rc=1, 2.32s) |
+| R13-P08 | `praxis_repair100.py:23` | `        if type(node) is ast.Name:p.require(node.id=="s","predicate name")` -> `        if type(node) is ast.Name:p.require(node.id=="x","predicate name")` | KILLED (rc=1, 2.31s) |
+| R13-R01 | `selfdev_review97.py:39` | `            if row.get("status")!="verified_candidate":continue` -> `            if row.get("status")=="verified_candidate":continue` | KILLED (rc=1, 2.26s) |
+| R13-R02 | `selfdev_review97.py:48` | `        dest.mkdir(mode=0o700);repo=dest/"integration";d.make_clone(source,repo)` -> `        dest.mkdir(mode=0o755);repo=dest/"integration";d.make_clone(source,repo)` | KILLED (rc=1, 2.35s) |
+| R13-R03 | `selfdev_review97.py:80` | `            integration_branch="review/evolution",tree=d.git(repo,"rev-parse","HEAD^{tree}"),chain=chain,` -> `            integration_branch="review/wrong",tree=d.git(repo,"rev-parse","HEAD^{tree}"),chain=chain,` | KILLED (rc=1, 2.25s) |
+| R13-R04 | `selfdev_review97.py:82` | `            rollback_commit=base,eligibility="review_only",production_authorized=False,installed=False,` -> `            rollback_commit=base,eligibility="auto",production_authorized=False,installed=False,` | KILLED (rc=1, 2.15s) |
+| R13-R05 | `selfdev_review97.py:67` | `            d.git(repo,"checkout","--detach",new);copy.unlink()` -> `            d.git(repo,"checkout","--detach",cursor);copy.unlink()` | KILLED (rc=1, 2.12s) |
+| R13-R06 | `selfdev_review97.py:81` | `            trusted_digests=trusted,sandbox_image=image,audit=audit,integration_bundle_sha256=d.digest(final.read_bytes()),` -> `            trusted_digests=trusted,sandbox_image=image,audit={},integration_bundle_sha256=d.digest(final.read_bytes()),` | KILLED (rc=1, 2.34s) |
+| R13-T01 | `selfdev_transfer97.py:27` | `    REQ(not dest.exists() and all(not dest.is_relative_to(x) and not x.is_relative_to(dest) for x in (old,fresh,artifact)),"destination scope")` -> `    REQ(dest.exists() and all(not dest.is_relative_to(x) and not x.is_relative_to(dest) for x in (old,fresh,artifact)),"destination scope")` | KILLED (rc=1, 2.15s) |
+| R13-T02 | `selfdev_transfer97.py:39` | `        REQ(before["public"][t.id]["status"]=="failed","already repaired or changed behavior: "+t.id)` -> `        REQ(before["public"][t.id]["status"]!="failed","already repaired or changed behavior: "+t.id)` | KILLED (rc=1, 1.97s) |
+| R13-T03 | `selfdev_transfer97.py:43` | `        REQ(actual==expected,"replayed file differs from original verified bytes")` -> `        REQ(actual!=expected,"replayed file differs from original verified bytes")` | KILLED (rc=1, 1.97s) |
+| R13-T04 | `selfdev_transfer97.py:47` | `        tip=d.oid(work);rows.append(dict(target=t.id,old_experiment=x["experiment"],base=start,commit=tip,patch_sha256=x["patch_sha256"],before=before,after=after))` -> `        tip=d.oid(work);rows.append(dict(target=t.id,old_experiment="0"*32,base=start,commit=tip,patch_sha256=x["patch_sha256"],before=before,after=after))` | KILLED (rc=1, 1.93s) |
+| R13-T05 | `selfdev_transfer97.py:47` | `        tip=d.oid(work);rows.append(dict(target=t.id,old_experiment=x["experiment"],base=start,commit=tip,patch_sha256=x["patch_sha256"],before=before,after=after))` -> `        tip=d.oid(work);rows.append(dict(target=t.id,old_experiment=x["experiment"],base=tip,commit=tip,patch_sha256=x["patch_sha256"],before=before,after=after))` | KILLED (rc=1, 2.01s) |
+| R13-T06 | `selfdev_transfer97.py:60` | `    for name in changes:(export/name).write_bytes((work/name).read_bytes())` -> `    for name in changes:(export/name).write_bytes(b"stale\\n")` | KILLED (rc=1, 2.32s) |
+| R13-T07 | `selfdev_transfer97.py:29` | `    dest.mkdir(mode=0o700)` -> `    dest.mkdir(mode=0o755)` | KILLED (rc=1, 2.03s) |
+
+Final sweep totals: **55 killed, 0 survived, 0 equivalent, 0 timeout**.
+
+### Initial survivors and strengthening
+
+The first sweep killed 42 and left 13 real survivors. Each survivor was
+killed by adding hardcoded literal expectations to the real tests in
+`naroth/test_workflow_round11.py`; no values were read back from the
+function under test, and no production code was changed.
+
+| Survivor ID | Module:line | Mutation | Test strengthening that killed it |
+|---|---|---|---|
+| R13-E04 | `self_evolve97.py:374` | `        waypoint_checkpoint=report.get("waypoint_checkpoint"),observed_at=int(time.time()),active=False,` -> `        waypoint_checkpoint=report.get("waypoint_checkpoint"),observed_at=int(time.time()),active=True,` | Assert `observation_file["active"] is False` plus literal format/policy/status/target/backend. |
+| R13-E05 | `self_evolve97.py:375` | `        production_activated=False)` -> `        production_activated=True)` | Assert `observation_file["production_activated"] is False`. |
+| R13-F04 | `selfdev_full_regression97.py:15` | `    counts[name]=result.testsRun;ok=ok and result.wasSuccessful() and not result.skipped` -> `    counts[name]=result.testsRun;ok=ok and not result.skipped` | Add a failing regression fixture and assert receipt `passed is False`. |
+| R13-F06 | `selfdev_full_regression97.py:17` | `raise SystemExit(not ok)` -> `raise SystemExit(False)` | Add a failing regression fixture and assert `SystemExit.code is True`. |
+| R13-F07 | `selfdev_full_regression97.py:3` | `os.dup2(1,2)` -> `pass` | Capture `os.dup2` mock and assert call list `((1, 2), {})`. |
+| R13-I01 | `selfdev_import97.py:100` | `    dest.mkdir(mode=0o700);state=dest/"evidence";shutil.copytree(old,state,symlinks=True)` -> `    dest.mkdir(mode=0o755);state=dest/"evidence";shutil.copytree(old,state,symlinks=True)` | Assert import destination directory mode is `0o700`. |
+| R13-I04 | `selfdev_import97.py:106` | `    d.git(repo,"checkout","--detach",a["experimental_commit"]);chain(repo,a)` -> `    d.git(repo,"checkout","--detach",a["original_commit"]);chain(repo,a)` | Assert imported evidence clone HEAD equals the expected candidate `tip`. |
+| R13-R02 | `selfdev_review97.py:48` | `        dest.mkdir(mode=0o700);repo=dest/"integration";d.make_clone(source,repo)` -> `        dest.mkdir(mode=0o755);repo=dest/"integration";d.make_clone(source,repo)` | Assert review destination directory mode is `0o700`. |
+| R13-R03 | `selfdev_review97.py:80` | `            integration_branch="review/evolution",tree=d.git(repo,"rev-parse","HEAD^{tree}"),chain=chain,` -> `            integration_branch="review/wrong",tree=d.git(repo,"rev-parse","HEAD^{tree}"),chain=chain,` | Assert `packet["integration_branch"] == "review/evolution"`. |
+| R13-R04 | `selfdev_review97.py:82` | `            rollback_commit=base,eligibility="review_only",production_authorized=False,installed=False,` -> `            rollback_commit=base,eligibility="auto",production_authorized=False,installed=False,` | Assert `packet["eligibility"] == "review_only"` and rollback commit equals source head. |
+| R13-T04 | `selfdev_transfer97.py:47` | `        tip=d.oid(work);rows.append(dict(target=t.id,old_experiment=x["experiment"],base=start,commit=tip,patch_sha256=x["patch_sha256"],before=before,after=after))` -> `        tip=d.oid(work);rows.append(dict(target=t.id,old_experiment="0"*32,base=start,commit=tip,patch_sha256=x["patch_sha256"],before=before,after=after))` | Assert chain `old_experiment == "b" * 32`. |
+| R13-T05 | `selfdev_transfer97.py:47` | `        tip=d.oid(work);rows.append(dict(target=t.id,old_experiment=x["experiment"],base=start,commit=tip,patch_sha256=x["patch_sha256"],before=before,after=after))` -> `        tip=d.oid(work);rows.append(dict(target=t.id,old_experiment=x["experiment"],base=tip,commit=tip,patch_sha256=x["patch_sha256"],before=before,after=after))` | Assert chain `base == fresh_head` and candidate `commit != fresh_head` with length 40. |
+| R13-T07 | `selfdev_transfer97.py:29` | `    dest.mkdir(mode=0o700)` -> `    dest.mkdir(mode=0o755)` | Assert transfer destination directory mode is `0o700`. |
+
+After strengthening, the full 55-probe sweep was rerun from a fresh
+disposable copy: **55/55 killed**. Equivalent-code exclusions: **0**.
+
+### Round 13 final full-suite run
+
+Command (from `naroth`):
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after13 PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. --omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1458 tests in 1571.939s`, `OK`, and
+`Summary: total=1458 passed=1458 failed=0 errors=0 skipped=0 time=1572.60s`.
+
+Coverage: **13446/13446 statements = 100.0000%, 0 missing lines**
+(`missing_lines: 0`, no files with missing lines). No production code was
+changed during round 13. No bug was exposed by the new tests.
