@@ -431,3 +431,131 @@ Result: `Ran 1458 tests in 1571.939s`, `OK`, and
 Coverage: **13446/13446 statements = 100.0000%, 0 missing lines**
 (`missing_lines: 0`, no files with missing lines). No production code was
 changed during round 13. No bug was exposed by the new tests.
+
+## Round 14 systematic mutation sweep (58 probes across 8 modules)
+
+### Scope and runner
+
+Selected 8 production modules with real behavior that were not in the round-12
+or round-13 module lists: planning, repair, verification mapping, feedback
+receipts, handoff export, patch guard, bounded AST gate and diagnostic review.
+
+| Module | Mutants | Focused real test file |
+|---|---|---|
+| `self_plan.py` | 7 | `test_self_plan19.py` |
+| `repair.py` | 6 | `test_repair.py` |
+| `self_verify.py` | 7 | `test_self_verify20.py` |
+| `self_feedback.py` | 8 | `test_self_feedback27.py` |
+| `self_handoff.py` | 7 | `test_self_handoff26.py` |
+| `project_patch71.py` | 8 | `test_project_patch71.py` |
+| `code_gate69.py` | 7 | `test_code_gate69.py` |
+| `project_review.py` | 8 | `test_project_review.py` |
+
+Runner method: copy `naroth/` to the disposable directory `/tmp/naroth-mut14`.
+For each probe, restore the original production file in the copy, replace one
+exact text span in one module, run only that module's focused real test file
+from the copy with `python3 -B -m unittest -q <test file>`, then restore the
+copy file. Each probe had a 90-second timeout. The focused baseline test files
+passed on the copy before the sweep. The workspace production tree was never
+mutated.
+
+### Final results (all 58 probes)
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R14-CG01 | `code_gate69.py:18` | `    if budget[0]<0 or depth>4: raise ValueError('value complexity')` -> `    if budget[0]<0 or depth>40: raise ValueError('value complexity')` | KILLED (rc=1, 0.18s) |
+| R14-CG02 | `code_gate69.py:27` | `    return type(a) is type(b) and (all(exact(x,y) for x,y in zip(a,b)) and len(a)==len(b) if type(a) in (list,tuple) else a==b)` -> `    return type(a) is not type(b) and (all(exact(x,y) for x,y in zip(a,b)) and len(a)==len(b) if type(a) in (list,tuple) else a==b)` | KILLED (rc=1, 0.18s) |
+| R14-CG03 | `code_gate69.py:49` | `            if (type(node.op) is ast.And and not value) or (type(node.op) is ast.Or and value): return value` -> `            if (type(node.op) is ast.And and value) or (type(node.op) is ast.Or and value): return value` | KILLED (rc=1, 0.18s) |
+| R14-CG04 | `code_gate69.py:99` | `        if node.id not in scope or type(node.ctx) is not ast.Load:raise ValueError('unknown name')` -> `        if node.id not in scope and type(node.ctx) is not ast.Load:raise ValueError('unknown name')` | KILLED (rc=1, 0.18s) |
+| R14-CG05 | `code_gate69.py:134` | `        if g.is_async or type(g.target) is not ast.Name or len(g.ifs)>2:raise ValueError('unsupported comprehension')` -> `        if g.is_async or type(g.target) is ast.Name or len(g.ifs)>2:raise ValueError('unsupported comprehension')` | KILLED (rc=1, 0.22s) |
+| R14-CG06 | `code_gate69.py:146` | `        if sum(1 for _ in ast.walk(tree))>MAX_NODES or len(tree.body)!=1: return False` -> `        if sum(1 for _ in ast.walk(tree))>MAX_NODES or len(tree.body)<1: return False` | KILLED (rc=1, 0.21s) |
+| R14-CG07 | `code_gate69.py:159` | `            if not exact(value,expected): return False` -> `            if exact(value,expected): return False` | KILLED (rc=1, 0.22s) |
+| R14-FB01 | `self_feedback.py:25` | `    if type(plan) is not int or plan < 1 or type(symbol) is not str or not symbol or len(symbol)>256:` -> `    if type(plan) is not str or plan < 1 or type(symbol) is not str or not symbol or len(symbol)>256:` | KILLED (rc=1, 0.69s) |
+| R14-FB02 | `self_feedback.py:37` | `    if type(h) is not dict or type(h.get('target')) is not dict:` -> `    if type(h) is not dict and type(h.get('target')) is not dict:` | KILLED (rc=1, 0.76s) |
+| R14-FB03 | `self_feedback.py:41` | `    if canonical(expected) != canonical(issued):` -> `    if canonical(expected) == canonical(issued):` | KILLED (rc=1, 0.79s) |
+| R14-FB04 | `self_feedback.py:45` | `    if reply['kind'] != 'maintenance-review-notes-v1' or reply['ticket'] != expected['fingerprint']:` -> `    if reply['kind'] != 'maintenance-review-notes-v1' or reply['ticket'] == expected['fingerprint']:` | KILLED (rc=1, 0.76s) |
+| R14-FB05 | `self_feedback.py:48` | `    if type(notes) is not list or not 1 <= len(notes) <= 32:` -> `    if type(notes) is not list or not 1 <= len(notes) <= 1:` | KILLED (rc=1, 0.78s) |
+| R14-FB06 | `self_feedback.py:58` | `        if not anchor or n['excerpt_sha256'] != anchor['excerpt_sha256']:` -> `        if not anchor or n['excerpt_sha256'] == anchor['excerpt_sha256']:` | KILLED (rc=1, 0.75s) |
+| R14-FB07 | `self_feedback.py:61` | `        if type(lo) is not int or type(hi) is not int or not anchor['first_line'] <= lo <= hi <= anchor['last_line']:` -> `        if type(lo) is not int or type(hi) is not int or not anchor['first_line'] <= lo <= hi <= anchor['last_line'] + 100:` | KILLED (rc=1, 0.82s) |
+| R14-FB08 | `self_feedback.py:63` | `        if n['category'] not in ('observation','question','recommendation') or not n['text'].strip() or len(n['text'].encode())>2048:` -> `        if n['category'] not in ('observation','question','recommendation') or not n['text'].strip() or len(n['text'].encode())>4096:` | KILLED (rc=1, 0.79s) |
+| R14-H01 | `self_handoff.py:49` | `    if type(max_tests) is not int or not 0 <= max_tests <= 16:` -> `    if type(max_tests) is not int or not 0 <= max_tests <= 15:` | KILLED (rc=1, 0.64s) |
+| R14-H02 | `self_handoff.py:36` | `    if len(nodes) != 1:` -> `    if len(nodes) == 1:` | KILLED (rc=1, 0.63s) |
+| R14-H03 | `self_handoff.py:39` | `    first = min([node.lineno]+[d.lineno for d in node.decorator_list])` -> `    first = max([node.lineno]+[d.lineno for d in node.decorator_list])` | KILLED (rc=1, 0.62s) |
+| R14-H04 | `self_handoff.py:42` | `    if len(source.encode()) > MAX_EXCERPT:` -> `    if len(source.encode()) > MAX_EXCERPT * 2:` | KILLED (rc=1, 0.66s) |
+| R14-H05 | `self_handoff.py:60` | `        if len(included)>=max_tests:` -> `        if len(included)>max_tests:` | KILLED (rc=1, 0.66s) |
+| R14-H06 | `self_handoff.py:71` | `        included.append(dict(file=name,test=test,matches=case['matches']))` -> `        included.append(dict(file=name,test='wrong',matches=[]))` | KILLED (rc=1, 0.64s) |
+| R14-H07 | `self_handoff.py:72` | `    return dict(schema='seth-maintenance-handoff-v1',plan=kid,target=main,` -> `    return dict(schema='seth-maintenance-handoff-v0',plan=kid,target=main,` | KILLED (rc=1, 0.63s) |
+| R14-PP01 | `project_patch71.py:33` | `        if type(start) is not int or type(end) is not int or not 0<=start<end<=boundary:` -> `        if type(start) is not int or type(end) is not int or not 0<=start<end<=len(data):` | KILLED (rc=1, 0.39s) |
+| R14-PP02 | `project_patch71.py:37` | `        if data[start:end]!=e['old'].encode('utf-8'):` -> `        if data[start:end]==e['old'].encode('utf-8'):` | KILLED (rc=1, 0.36s) |
+| R14-PP03 | `project_patch71.py:56` | `        if p.name in selected: raise ValueError('duplicate basename')` -> `        if False: raise ValueError('duplicate basename')` | KILLED (rc=1, 0.39s) |
+| R14-PP04 | `project_patch71.py:54` | `            if walk.is_symlink(): raise ValueError('symlink in project scope')` -> `            if False: raise ValueError('symlink in project scope')` | KILLED (rc=1, 0.38s) |
+| R14-PP05 | `project_patch71.py:73` | `        if s.is_assigned() or s.is_imported() or s.is_namespace(): return False` -> `        if s.is_assigned() and s.is_imported() and s.is_namespace(): return False` | KILLED (rc=1, 0.38s) |
+| R14-PP06 | `project_patch71.py:74` | `    if any(type(n) is ast.ImportFrom and any(a.name=='*' for a in n.names) for n in ast.walk(ast.parse(data))): return False` -> `    if any(type(n) is ast.ImportFrom and any(a.name!='*' for a in n.names) for n in ast.walk(ast.parse(data))): return False` | KILLED (rc=1, 0.4s) |
+| R14-PP07 | `project_patch71.py:87` | `        if p['status']!='validated_proposal':` -> `        if p['status']=='validated_proposal':` | KILLED (rc=1, 0.38s) |
+| R14-PP08 | `project_patch71.py:128` | `        return all(sha(inventory.read_source(path))==revisions[rel] for rel,path in chosen.values())` -> `        return any(sha(inventory.read_source(path))==revisions[rel] for rel,path in chosen.values())` | KILLED (rc=1, 0.38s) |
+| R14-PR01 | `project_review.py:16` | `    if status != 'ok':` -> `    if status == 'ok':` | KILLED (rc=1, 0.62s) |
+| R14-PR02 | `project_review.py:19` | `    if project == 'anubis':` -> `    if project != 'anubis':` | KILLED (rc=1, 0.55s) |
+| R14-PR03 | `project_review.py:23` | `        if fault or count('signal'):` -> `        if fault and count('signal'):` | KILLED (rc=1, 0.6s) |
+| R14-PR04 | `project_review.py:25` | `evidence + (' No native stack frames were parsed.' if frames == 0 else '')` -> `evidence + (' No native stack frames were parsed.' if frames != 0 else '')` | KILLED (rc=1, 0.55s) |
+| R14-PR05 | `project_review.py:26` | `        if missing or methods or exceptions:` -> `        if missing and methods and exceptions:` | KILLED (rc=1, 0.54s) |
+| R14-PR06 | `project_review.py:37` | `        if code not in (None, 0) or errors:` -> `        if code not in (None, 0) and errors:` | KILLED (rc=1, 0.57s) |
+| R14-PR07 | `project_review.py:34` | `        different = isinstance(head, str) and isinstance(scale_head, str) and head != scale_head` -> `        different = isinstance(head, str) and isinstance(scale_head, str) and head == scale_head` | KILLED (rc=1, 0.54s) |
+| R14-PR08 | `project_review.py:39` | `        if code == 0:` -> `        if False:` | KILLED (rc=1, 0.57s) |
+| R14-RP01 | `repair.py:17` | `VERSION = 'arithmetic-repair-v1'` -> `VERSION = 'arithmetic-repair-v0'` | KILLED (rc=1, 0.39s) |
+| R14-RP02 | `repair.py:89` | `    if before['status'] == 'pass':` -> `    if before['status'] != 'pass':` | KILLED (rc=1, 0.38s) |
+| R14-RP03 | `repair.py:99` | `            result['method'] = 'local_mutation'` -> `            result['method'] = 'other_mutation'` | KILLED (rc=1, 0.37s) |
+| R14-RP04 | `repair.py:118` | `    return dict(result, status='validated_proposal' if held['status']=='pass' else 'validation_failed',` -> `    return dict(result, status='validated_proposal' if held['status']!='pass' else 'validation_failed',` | KILLED (rc=1, 0.38s) |
+| R14-RP05 | `repair.py:113` | `    if fit['status'] != 'pass':` -> `    if fit['status'] == 'pass':` | KILLED (rc=1, 0.45s) |
+| R14-RP06 | `repair.py:112` | `    held = behavior.evaluate(candidate, validation)` -> `    held = behavior.evaluate(candidate, examples)` | KILLED (rc=1, 0.42s) |
+| R14-SP01 | `self_plan.py:41` | `    return sorted(refs & set(known))` -> `    return sorted(refs)` | KILLED (rc=1, 1.08s) |
+| R14-SP02 | `self_plan.py:39` | `        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:` -> `        elif isinstance(node, ast.ImportFrom) and node.level == 1 and node.module:` | KILLED (rc=1, 1.03s) |
+| R14-SP03 | `self_plan.py:58` | `                paths[source]=[source]+paths[node];queue.append(source)` -> `                paths[source]=[source];queue.append(source)` | KILLED (rc=1, 1.06s) |
+| R14-SP04 | `self_plan.py:78` | `    return {'changed':sorted(n for n in actual.keys() & expected.keys() if actual[n]!=expected[n]),` -> `    return {'changed':sorted(n for n in actual.keys() & expected.keys() if actual[n]==expected[n]),` | KILLED (rc=1, 0.89s) |
+| R14-SP05 | `self_plan.py:107` | `        selected=[{'test':n,'path':paths[n],'relation':'direct' if len(paths[n])==2 else 'transitive'}` -> `        selected=[{'test':n,'path':paths[n],'relation':'direct' if len(paths[n])==3 else 'transitive'}` | KILLED (rc=1, 1.06s) |
+| R14-SP06 | `self_plan.py:126` | `            return dict(report,knowledge=prior[0],status='reused')` -> `            return dict(report,knowledge=prior[0],status='recorded')` | KILLED (rc=1, 1.0s) |
+| R14-SP07 | `self_plan.py:25` | `SCOPE = ('Static import-based test selection is a review aid, not coverage measurement or proof of correctness. '` -> `SCOPE = ('Static import-based test selection is a review aid, is coverage measurement or proof of correctness. '` | KILLED (rc=1, 1.01s) |
+| R14-SV01 | `self_verify.py:34` | `                if alias.name == module:\n                    modules.add(alias.asname or alias.name)` -> `                if alias.name != module:\n                    modules.add(alias.asname or alias.name)` | KILLED (rc=1, 0.66s) |
+| R14-SV02 | `self_verify.py:39` | `                    names[alias.asname or alias.name].add(alias.name)` -> `                    names[alias.name].add(alias.name)` | KILLED (rc=1, 0.65s) |
+| R14-SV03 | `self_verify.py:53` | `                definitions[node.name + '.' + method.name].append((method, node.name))` -> `                definitions[method.name].append((method, node.name))` | KILLED (rc=1, 0.68s) |
+| R14-SV04 | `self_verify.py:70` | `                    refs[key][symbol].add(call.lineno)` -> `                    refs[key][symbol].add(call.lineno + 1)` | KILLED (rc=1, 0.69s) |
+| R14-SV05 | `self_verify.py:71` | `            if f.id in definitions and len(definitions[f.id]) == 1:` -> `            if f.id in definitions:` | KILLED (rc=1, 0.63s) |
+| R14-SV06 | `self_verify.py:90` | `'relation':'direct' if len(path)==1 else 'local_helper'}` -> `'relation':'direct' if len(path)!=1 else 'local_helper'}` | KILLED (rc=1, 0.65s) |
+| R14-SV07 | `self_verify.py:148` | `'unmatched_review_cases':[c for c in cases if c['in_file_review_set'] and not c['matches']],` -> `'unmatched_review_cases':[c for c in cases if not c['in_file_review_set'] and not c['matches']],` | KILLED (rc=1, 0.65s) |
+
+Final sweep totals: **58 killed, 0 survived, 0 equivalent, 0 timeout**.
+
+### Initial survivors and strengthening
+
+The first sweep killed 50 and left 8 real survivors. Each survivor was
+killed by adding hardcoded literal expectations to the focused real tests;
+no value was read back from the function under test, and no production code
+was changed.
+
+| Survivor ID | Module:line | Mutation | Test strengthening that killed it |
+|---|---|---|---|
+| R14-FB05 | `self_feedback.py:48` | `    if type(notes) is not list or not 1 <= len(notes) <= 32:` -> `    if type(notes) is not list or not 1 <= len(notes) <= 1:` | Submit a valid two-note reply and assert exact two `(category, text)` pairs and files. |
+| R14-H01 | `self_handoff.py:49` | `    if type(max_tests) is not int or not 0 <= max_tests <= 16:` -> `    if type(max_tests) is not int or not 0 <= max_tests <= 15:` | Assert `max_tests=16` includes both matched tests and omits none. |
+| R14-H06 | `self_handoff.py:71` | `        included.append(dict(file=name,test=test,matches=case['matches']))` -> `        included.append(dict(file=name,test='wrong',matches=[]))` | Assert exact `included_tests` list with literal fields, helper paths, call lines and relation. |
+| R14-PR05 | `project_review.py:26` | `        if missing or methods or exceptions:` -> `        if missing and methods and exceptions:` | Add `test_compatibility_only` with literal priorities, finding, evidence and question. |
+| R14-PR08 | `project_review.py:39` | `        if code == 0:` -> `        if False:` | Assert exact literal successful-exit finding in `test_revision_mismatch`. |
+| R14-RP01 | `repair.py:17` | `VERSION = 'arithmetic-repair-v1'` -> `VERSION = 'arithmetic-repair-v0'` | Assert literal `engine == "arithmetic-repair-v1"` plus exact scope, `live_edits == 0` and `review_required is True`. |
+| R14-SP07 | `self_plan.py:25` | `SCOPE = ('Static import-based test selection is a review aid, not coverage measurement or proof of correctness. '` -> `SCOPE = ('Static import-based test selection is a review aid, is coverage measurement or proof of correctness. '` | Assert the exact literal `scope` string in `test_transitive_paths`. |
+| R14-SV04 | `self_verify.py:70` | `                    refs[key][symbol].add(call.lineno)` -> `                    refs[key][symbol].add(call.lineno + 1)` | Assert exact `Tests.test_other` match dict with literal `call_lines == [11]`. |
+
+After strengthening, the full 58-probe sweep was rerun from a fresh disposable
+copy: **58/58 killed**. Equivalent-code exclusions: **0**.
+
+### Round 14 final full-suite run
+
+Command (from `naroth`):
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after14 PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. --omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1459 tests in 1432.310s`, `OK`, and
+`Summary: total=1459 passed=1459 failed=0 errors=0 skipped=0 time=1433.03s`.
+
+Coverage: **13446/13446 statements = 100.0000%, 0 missing lines**
+(`missing_lines: 0`, no files with missing lines). No production code was
+changed during round 14. No bug was exposed by the new tests.

@@ -24,6 +24,14 @@ class FeedbackTests(unittest.TestCase):
     def test_valid_readonly(self):
         before=self.db.read_bytes();r=f.check(self.db,self.ticket,self.reply)
         self.assertEqual(r['status'],'anchors_matched');self.assertFalse(r['claims_verified']);self.assertEqual(r['tests_executed'],0);self.assertEqual(before,self.db.read_bytes())
+        two = copy.deepcopy(self.reply)
+        two['notes'].append(dict(two['notes'][0], category='recommendation', text='Add a regression case.'))
+        r2 = f.check(self.db, self.ticket, two)
+        self.assertEqual(r2['status'], 'anchors_matched')
+        self.assertEqual([(n['category'], n['text']) for n in r2['notes']],
+                         [('question', 'What is the valid input domain?'),
+                          ('recommendation', 'Add a regression case.')])
+        self.assertEqual([n['file'] for n in r2['notes']], ['hardware.py', 'hardware.py'])
     def test_archive_idempotent(self):
         a=f.archive(self.db,self.ticket,self.reply);b=f.archive(self.db,self.ticket,self.reply)
         self.assertTrue(a['created']);self.assertFalse(b['created']);self.assertEqual(a['knowledge'],b['knowledge'])

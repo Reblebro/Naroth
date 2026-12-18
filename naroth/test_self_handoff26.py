@@ -25,12 +25,23 @@ class HandoffTests(unittest.TestCase):
         r=h.export(self.db,self.k,'budget');self.assertEqual(r['target']['source'],'@decorator\ndef budget(x):\n    return x+1\n');self.assertEqual(r['target']['excerpt_sha256'],sp.digest(r['target']['source']))
     def test_helpers_and_dedup(self):
         r=h.export(self.db,self.k,'budget');self.assertEqual(r['matched_test_count'],2);self.assertEqual({x['symbol'] for x in r['test_excerpts']},{'Tests.helper','Tests.test_a','Tests.test_b'});self.assertEqual(len(r['test_excerpts']),3)
+        self.assertEqual(r['included_tests'], [
+            {'file': 'test_runtime.py', 'test': 'Tests.test_a', 'matches': [
+                {'symbol': 'budget', 'helper_path': ['Tests.test_a', 'Tests.helper'],
+                 'call_lines': [4], 'relation': 'local_helper'}]},
+            {'file': 'test_runtime.py', 'test': 'Tests.test_b', 'matches': [
+                {'symbol': 'budget', 'helper_path': ['Tests.test_b', 'Tests.helper'],
+                 'call_lines': [4], 'relation': 'local_helper'}]},
+        ])
     def test_no_absolute_root_metadata(self):
         self.assertNotIn(str(self.root),str(h.export(self.db,self.k,'budget')))
     def test_readonly_and_historical(self):
         before=self.db.read_bytes();a=h.export(self.db,self.k,'budget');(self.root/'hardware.py').write_text('');self.assertEqual(a,h.export(self.db,self.k,'budget'));self.assertEqual(before,self.db.read_bytes());self.assertEqual(a['tests_executed'],0)
     def test_limit(self):
         r=h.export(self.db,self.k,'budget',max_tests=1);self.assertEqual(len(r['included_tests']),1);self.assertEqual(len(r['omitted_tests']),1)
+        r16 = h.export(self.db, self.k, 'budget', max_tests=16)
+        self.assertEqual(len(r16['included_tests']), 2)
+        self.assertEqual(r16['omitted_tests'], [])
     def test_zero(self):
         r=h.export(self.db,self.k,'budget',max_tests=0);self.assertEqual(r['test_excerpts'],[]);self.assertEqual(len(r['omitted_tests']),2)
     def test_unknown(self):

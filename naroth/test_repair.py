@@ -30,8 +30,12 @@ class RepairMainTests(unittest.TestCase):
                 repair.main()
             result = json.loads(stdout.getvalue())
             self.assertEqual(result['status'], 'validated_proposal')
+            self.assertEqual(result['engine'], 'arithmetic-repair-v1')
             self.assertEqual(result['method'], 'local_mutation')
             self.assertEqual(result['after_validation']['passed'], 2)
+            self.assertEqual(result['scope'], 'Finite pure integer/boolean expression repair for ordinary calculation functions. Explicit expected results, no Python execution or live edits. Human review and independent regression required.')
+            self.assertEqual(result['live_edits'], 0)
+            self.assertIs(result['review_required'], True)
             self.assertIn('x + y', result['candidate'])
 
 

@@ -33,6 +33,7 @@ class MaintenancePlanTests(unittest.TestCase):
         self.assertEqual(rows['test_hardware_refactor.py']['relation'],'direct')
         self.assertEqual(rows['test_synthesis17.py']['path'],['test_synthesis17.py','compare17.py','native.py','hardware.py'])
         self.assertEqual(len(rows),3)
+        self.assertEqual(p['scope'], 'Static import-based test selection is a review aid, not coverage measurement or proof of correctness. Dynamic imports, subprocesses, data files and external dependencies are not fully represented. Full regression review is required; no tests executed or source modified by this tool.')
     def test_cycle_shortest_paths(self):
         graph={'a':['b'],'b':['a','c'],'c':['a'],'d':['b','a'],'e':[]}
         self.assertEqual(sp.impact(graph,'a'),{'a':['a'],'b':['b','a'],'c':['c','a'],'d':['d','a']})

@@ -40,6 +40,8 @@ class Tests:
         self.assertEqual(rows['Tests.test_direct']['matches'][0]['call_lines'],[7]);self.assertEqual(r['file_review_cases'],4)
     def test_all_symbols(self):
         r=sv.report(self.db,self.plan());self.assertEqual(r['symbols'],{'budget':2,'other':1});self.assertEqual(len(r['matched_cases']),3)
+        rows={x['test']:x for x in r['matched_cases']}
+        self.assertEqual(rows['Tests.test_other']['matches'], [{'symbol':'other','helper_path':['Tests.test_other'],'call_lines':[11],'relation':'direct'}])
     def test_unmatched_preserved(self):
         r=sv.report(self.db,self.plan(),'budget');self.assertEqual({c['test'] for c in r['unmatched_review_cases']},{'Tests.test_other','Tests.test_unrelated'});self.assertTrue(r['full_regression_required']);self.assertEqual(r['tests_executed'],0)
     def test_bad_symbol(self):

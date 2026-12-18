@@ -25,11 +25,19 @@ class ReviewTests(unittest.TestCase):
         self.assertIn('No native stack frames', r['evidence'])
     def test_no_fault(self):
         self.assertEqual(assess('anubis', 'ok', {})['priority'], 'unverified')
+    def test_compatibility_only(self):
+        r = assess('anubis', 'ok', {'kinds': {'missing_dependency': 2, 'unimplemented': 0, 'exception': 0}})
+        self.assertEqual(r['engine'], 'project-review-v1')
+        self.assertEqual(r['priority'], 'investigate')
+        self.assertEqual(r['finding'], 'The compatibility layer reports unresolved dependencies or APIs. Their runtime impact is not yet established.')
+        self.assertEqual(r['evidence'], '0 low-address faults; 2 missing dependencies; 0 unimplemented methods; 0 exceptions.')
+        self.assertEqual(r['evidence_needed'], 'Method or class identifiers and a matching source revision.')
     def test_missing(self):
         self.assertEqual(assess('scale-build', 'missing')['priority'], 'blocked')
     def test_revision_mismatch(self):
         r = assess('scale-build', 'ok', {'reported_exit_code': 0, 'head': 'a'*40}, 'b'*40)
         self.assertIn('differ', r['evidence'])
+        self.assertEqual(r['finding'], 'A successful exit was reported, but gameplay and compiled source identity are not established.')
         self.assertEqual(r['priority'], 'unverified')
     def test_build_failure(self):
         self.assertEqual(assess('scale-build', 'ok', {'reported_exit_code': 1})['priority'], 'investigate')
