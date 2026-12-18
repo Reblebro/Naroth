@@ -16,6 +16,7 @@ def bounded(v,depth=0,budget=None):
     if budget is None: budget=[512]
     budget[0]-=1
     if budget[0]<0 or depth>4: raise ValueError('value complexity')
+    if v is None: return None
     if type(v) in (bool,int) and abs(v)<=MAX_INT: return v
     if type(v) is str and len(v)<=MAX_TEXT: return v
     if type(v) in (list,tuple) and len(v)<=MAX_SEQ:

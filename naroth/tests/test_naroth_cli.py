@@ -19,7 +19,7 @@ from types import SimpleNamespace
 import unittest
 from unittest import mock
 
-from naroth_cli import chat, config, core, full_access, levels, repo as repo_mod, runner, theme, voice
+from naroth_cli import chat, config, core, full_access, levels, native_planner, repo as repo_mod, runner, theme, voice
 
 NAROTH_DIR = Path(__file__).resolve().parents[1]
 TOY_TEST = (
@@ -133,6 +133,11 @@ class NarothCliTests(unittest.TestCase):
     @staticmethod
     def unavailable(*_args, **_kwargs):
         raise runner.RunnerUnavailable("docker missing in test")
+
+    def run_task_direct(self, repo, task, *, level="Smart"):
+        with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
+                contextlib.redirect_stderr(io.StringIO()):
+            return core.run_task(repo, task=task, level=level, allow_tests=True)
 
     def test_real_cli_smoke_makes_edit_runs_test_records_diff_and_keeps_original(self):
         repo = self.make_repo()
@@ -4349,6 +4354,376 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(report["changed_files"], [])
         self.assertIn("conflicts with repository examples", report["error"])
         self.assertEqual((conflict / "calc.py").read_text(encoding="utf-8"), before)
+
+    def test_native_planner_fixes_tracked_21_prompt_probe_list(self):
+        prompts = (
+            "can u fix add",
+            "could u fix add?",
+            "i want add to work",
+            "i need add fixed",
+            "there's a bug in add",
+            "there is a bug in add",
+            "add is buggy",
+            "add is wrong",
+            "add gives the wrong answer",
+            "add is not adding",
+            "add doesn't add",
+            "add does not add",
+            "get add to return a + b",
+            "make add use + instead of -",
+            "add should use + not -",
+            "use + in add",
+            "switch add to use +",
+            "replace - with + in add",
+            "swap - for + in add",
+            "make the add test pass",
+            "get the add test passing",
+        )
+        test = (
+            "import unittest\n"
+            "from calc import add\n\n"
+            "class CalcTests(unittest.TestCase):\n"
+            "    def test_add(self):\n"
+            "        self.assertEqual(add(2, 3), 5)\n"
+            "        self.assertEqual(add(4, 1), 5)\n"
+        )
+        repo = self.make_repo(test=test, name="probe21-regression-repo")
+        original = "def add(a, b):\n    return a - b\n"
+        expected_work = "def add(a, b):\n    return a + b\n"
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertTrue(voice.is_task_request(prompt))
+                report = self.run_task_direct(repo, prompt)
+                self.assertEqual(report["status"], "passed", report.get("error"))
+                self.assertEqual(report["changed_files"], ["calc.py"])
+                self.assertEqual(
+                    report["planner"]["strategy"],
+                    "explicit-return" if prompt == "get add to return a + b" else "example-repair",
+                )
+                self.assertLessEqual(report["planner"]["steps"], report["planner"]["step_budget"])
+                self.assertIn("+    return a + b", report["diff"])
+                self.assertEqual(
+                    (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+                    expected_work,
+                )
+                self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), original)
+                self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+
+    def test_native_planner_repairs_explicit_return_and_abstains_on_conflict(self):
+        calc = (
+            "def combine(a, b):\n"
+            "    return a - b\n\n"
+            "def untouched(x):\n"
+            "    return x * 2\n"
+        )
+        test = (
+            "import unittest\n"
+            "from calc import combine\n\n"
+            "class CombineTests(unittest.TestCase):\n"
+            "    def test_combine(self):\n"
+            "        self.assertEqual(combine(1, 2), 4)\n"
+            "        self.assertEqual(combine(3, 4), 8)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="explicit-return-repo")
+        report = self.run_task_direct(repo, "Make combine return a + b + 1.")
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "explicit-return")
+        self.assertEqual(report["planner"]["evidence"]["expression"], "a + b + 1")
+        self.assertEqual(report["changed_files"], ["calc.py"])
+        expected_work = (
+            "def combine(a, b):\n"
+            "    return a + b + 1\n\n"
+            "def untouched(x):\n"
+            "    return x * 2\n"
+        )
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            expected_work,
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+        artifacts = report["artifacts"]
+        self.assertTrue(Path(artifacts["before_patch"]).is_file())
+        self.assertEqual(Path(artifacts["before_patch"]).read_text(encoding="utf-8"), "")
+        self.assertEqual(Path(artifacts["changes_patch"]).read_text(encoding="utf-8"), report["diff"])
+        self.assertEqual(Path(artifacts["after_patch"]).read_text(encoding="utf-8"), report["diff"])
+        self.assertEqual(json.loads(Path(artifacts["report"]).read_text(encoding="utf-8")), report)
+        self.assertNotIn("+def untouched", report["diff"])
+
+        conflict = self.make_repo(
+            calc=calc,
+            test=(
+                "import unittest\n"
+                "from calc import combine\n\n"
+                "class CombineTests(unittest.TestCase):\n"
+                "    def test_combine(self):\n"
+                "        self.assertEqual(combine(1, 2), -1)\n"
+                "        self.assertEqual(combine(3, 4), -1)\n"
+            ),
+            name="explicit-return-conflict-repo",
+        )
+        failed = self.run_task_direct(conflict, "Make combine return a + b + 1.")
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertIn("explicit return expression did not match gathered examples", failed["error"])
+        self.assertEqual((conflict / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_explicit_operator_symbols_and_conflict_abstain(self):
+        calc = (
+            "def add(a, b):\n"
+            "    return 0\n\n"
+            "def untouched(x):\n"
+            "    return x * 2\n"
+        )
+        test = (
+            "import unittest\n"
+            "from calc import add\n\n"
+            "class ZeroTests(unittest.TestCase):\n"
+            "    def test_zero(self):\n"
+            "        self.assertEqual(add(0, 0), 0)\n"
+        )
+        prompts = (
+            "make add use + instead of -",
+            "add should use + not -",
+            "use + in add",
+            "switch add to use +",
+            "replace - with + in add",
+            "swap - for + in add",
+        )
+        expected_work = (
+            "def add(a, b):\n"
+            "    return a + b\n\n"
+            "def untouched(x):\n"
+            "    return x * 2\n"
+        )
+        for index, prompt in enumerate(prompts):
+            with self.subTest(prompt=prompt):
+                repo = self.make_repo(calc=calc, test=test, name=f"operator-symbol-{index}-repo")
+                report = self.run_task_direct(repo, prompt)
+                self.assertEqual(report["status"], "passed", report.get("error"))
+                self.assertEqual(report["planner"]["strategy"], "keyword-operator")
+                self.assertEqual(report["planner"]["evidence"]["expression"], "a + b")
+                self.assertEqual(
+                    (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+                    expected_work,
+                )
+                self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+        conflict_calc = "def add(a, b):\n    return a\n"
+        conflict = self.make_repo(
+            calc=conflict_calc,
+            test=(
+                "import unittest\n"
+                "from calc import add\n\n"
+                "class TwoTests(unittest.TestCase):\n"
+                "    def test_two(self):\n"
+                "        self.assertEqual(add(2, 3), 2)\n"
+            ),
+            name="operator-symbol-conflict-repo",
+        )
+        failed = self.run_task_direct(conflict, "use + in add")
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertIn("fallback expression did not match all gathered examples", failed["error"])
+        self.assertEqual((conflict / "calc.py").read_text(encoding="utf-8"), conflict_calc)
+
+    def test_native_planner_repairs_argument_handling_and_abstains_without_examples(self):
+        pick_calc = (
+            "def pick(a, b):\n"
+            "    return a + b\n\n"
+            "def untouched(x):\n"
+            "    return x * 2\n"
+        )
+        pick_test = (
+            "import unittest\n"
+            "from calc import pick\n\n"
+            "class PickTests(unittest.TestCase):\n"
+            "    def test_pick(self):\n"
+            "        self.assertEqual(pick(1, 2), 2)\n"
+            "        self.assertEqual(pick(5, 9), 9)\n"
+        )
+        repo = self.make_repo(calc=pick_calc, test=pick_test, name="argument-ordinal-repo")
+        report = self.run_task_direct(repo, "Make pick handle the second argument.")
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "argument-handling")
+        self.assertEqual(report["planner"]["evidence"]["expression"], "b")
+        expected_pick = (
+            "def pick(a, b):\n"
+            "    return b\n\n"
+            "def untouched(x):\n"
+            "    return x * 2\n"
+        )
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            expected_pick,
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), pick_calc)
+
+        swap_calc = "def diff(a, b):\n    return a - b\n"
+        swap_test = (
+            "import unittest\n"
+            "from calc import diff\n\n"
+            "class DiffTests(unittest.TestCase):\n"
+            "    def test_diff(self):\n"
+            "        self.assertEqual(diff(1, 4), 3)\n"
+            "        self.assertEqual(diff(5, 2), -3)\n"
+        )
+        swap_repo = self.make_repo(calc=swap_calc, test=swap_test, name="argument-swap-repo")
+        swapped = self.run_task_direct(swap_repo, "Swap the arguments in diff.")
+        self.assertEqual(swapped["status"], "passed", swapped.get("error"))
+        self.assertEqual(swapped["planner"]["strategy"], "argument-handling")
+        self.assertEqual(swapped["planner"]["evidence"]["expression"], "b - a")
+        self.assertEqual(
+            (Path(swapped["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            "def diff(a, b):\n    return b - a\n",
+        )
+        self.assertEqual((swap_repo / "calc.py").read_text(encoding="utf-8"), swap_calc)
+
+        no_examples_test = (
+            "import unittest\n\n"
+            "class Smoke(unittest.TestCase):\n"
+            "    def test_ok(self):\n"
+            "        self.assertTrue(True)\n"
+        )
+        abstain_repo = self.make_repo(
+            calc=pick_calc, test=no_examples_test, name="argument-no-examples-repo"
+        )
+        failed = self.run_task_direct(abstain_repo, "Make pick handle the second argument.")
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertIn("no gathered examples are available to verify argument handling", failed["error"])
+        self.assertEqual((abstain_repo / "calc.py").read_text(encoding="utf-8"), pick_calc)
+
+    def test_native_planner_adds_missing_branch_for_zero_and_none(self):
+        bonus_calc = (
+            "def bonus(points, streak):\n"
+            "    return points + 5\n\n"
+            "def untouched(x):\n"
+            "    return x * 2\n"
+        )
+        bonus_test = (
+            "import unittest\n"
+            "from calc import bonus\n\n"
+            "class BonusTests(unittest.TestCase):\n"
+            "    def test_bonus(self):\n"
+            "        self.assertEqual(bonus(10, 0), 10)\n"
+            "        self.assertEqual(bonus(10, 2), 15)\n"
+            "        self.assertEqual(bonus(4, 1), 9)\n"
+        )
+        repo = self.make_repo(calc=bonus_calc, test=bonus_test, name="missing-branch-zero-repo")
+        report = self.run_task_direct(repo, "Make bonus work when streak is zero.")
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "missing-branch")
+        self.assertEqual(report["planner"]["evidence"]["branch_parameter"], "streak")
+        self.assertEqual(report["planner"]["evidence"]["branch_value"], 10)
+        self.assertEqual(report["planner"]["evidence"]["branch_condition"], "streak == 0")
+        expected_bonus = (
+            "def bonus(points, streak):\n"
+            "    if streak == 0:\n"
+            "        return 10\n"
+            "    return points + 5\n\n"
+            "def untouched(x):\n"
+            "    return x * 2\n"
+        )
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            expected_bonus,
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), bonus_calc)
+
+        none_calc = "def maybe(value):\n    return value + 1\n"
+        none_test = (
+            "import unittest\n"
+            "from calc import maybe\n\n"
+            "class MaybeTests(unittest.TestCase):\n"
+            "    def test_maybe(self):\n"
+            "        self.assertIsNone(maybe(None))\n"
+            "        self.assertEqual(maybe(2), 3)\n"
+        )
+        none_repo = self.make_repo(calc=none_calc, test=none_test, name="missing-branch-none-repo")
+        none_report = self.run_task_direct(none_repo, "Make maybe handle None.")
+        self.assertEqual(none_report["status"], "passed", none_report.get("error"))
+        self.assertEqual(none_report["planner"]["strategy"], "missing-branch")
+        self.assertEqual(none_report["planner"]["evidence"]["branch_parameter"], "value")
+        self.assertIsNone(none_report["planner"]["evidence"]["branch_value"])
+        self.assertEqual(none_report["planner"]["evidence"]["branch_condition"], "value is None")
+        expected_none = (
+            "def maybe(value):\n"
+            "    if value is None:\n"
+            "        return None\n"
+            "    return value + 1\n"
+        )
+        self.assertEqual(
+            (Path(none_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            expected_none,
+        )
+        self.assertEqual((none_repo / "calc.py").read_text(encoding="utf-8"), none_calc)
+
+        no_zero_test = (
+            "import unittest\n"
+            "from calc import bonus\n\n"
+            "class BonusTests(unittest.TestCase):\n"
+            "    def test_bonus(self):\n"
+            "        self.assertEqual(bonus(10, 2), 15)\n"
+        )
+        abstain_repo = self.make_repo(
+            calc=bonus_calc, test=no_zero_test, name="missing-branch-no-evidence-repo"
+        )
+        failed = self.run_task_direct(abstain_repo, "Make bonus work when streak is zero.")
+        self.assertEqual(failed["status"], "planner_failed")
+        self.assertEqual(failed["changed_files"], [])
+        self.assertIn("no gathered example covers the missing branch", failed["error"])
+        self.assertEqual((abstain_repo / "calc.py").read_text(encoding="utf-8"), bonus_calc)
+
+    def test_native_planner_test_facing_prompts_use_repo_examples(self):
+        test = (
+            "import unittest\n"
+            "from calc import add\n\n"
+            "class CalcTests(unittest.TestCase):\n"
+            "    def test_add(self):\n"
+            "        self.assertEqual(add(2, 3), 5)\n"
+            "        self.assertEqual(add(4, 1), 5)\n"
+        )
+        for prompt in ("make the add test pass", "get the add test passing"):
+            with self.subTest(prompt=prompt):
+                repo = self.make_repo(test=test, name="test-facing-" + str(len(prompt)) + "-repo")
+                report = self.run_task_direct(repo, prompt)
+                self.assertEqual(report["status"], "passed", report.get("error"))
+                self.assertEqual(report["planner"]["strategy"], "example-repair")
+                self.assertEqual(report["changed_files"], ["calc.py"])
+                self.assertIn("+    return a + b", report["diff"])
+                self.assertEqual(
+                    (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+                    "def add(a, b):\n    return a + b\n",
+                )
+                self.assertEqual(
+                    (repo / "calc.py").read_text(encoding="utf-8"),
+                    "def add(a, b):\n    return a - b\n",
+                )
+
+    def test_native_planner_new_plans_are_checked_before_stale_apply(self):
+        calc = "def combine(a, b):\n    return a - b\n"
+        test = (
+            "import unittest\n"
+            "from calc import combine\n\n"
+            "class CombineTests(unittest.TestCase):\n"
+            "    def test_combine(self):\n"
+            "        self.assertEqual(combine(1, 2), 4)\n"
+            "        self.assertEqual(combine(3, 4), 8)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="stale-apply-repo")
+        planned = native_planner.plan(repo, "Make combine return a + b + 1.")
+        self.assertEqual(planned["status"], "planned")
+        self.assertEqual(planned["strategy"], "explicit-return")
+        self.assertEqual(planned["plan"]["edits"], [
+            {"path": "calc.py", "old": "a - b", "new": "a + b + 1"}
+        ])
+        staged, changed, _outside, _outside_changed = core._validate_plan_edits(repo, planned["plan"])
+        self.assertEqual(changed, ["calc.py"])
+        stale_text = calc + "# changed after validation\n"
+        (repo / "calc.py").write_text(stale_text, encoding="utf-8")
+        with self.assertRaises(core.CliError) as raised:
+            core._write_plan_edits(repo, staged, changed)
+        self.assertIn("working copy changed during task", str(raised.exception))
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), stale_text)
 
     def test_native_planner_keeps_honest_abstain_for_docstring_test_and_unsupported(self):
         for label, task in (

@@ -32,19 +32,19 @@ _UNSET = object()
 
 NATIVE_NOTE = (
     "Deterministic Naroth planner. It uses project_structure, code_gate69, and synthesis65. "
-    "It has no external service, network call, or model dependency. It handles simple "
-    "single-return function repairs from task/repository examples, synthesis65 list wording, "
-    "one deterministic fallback pass for clear two-argument operator wording, missing stdlib "
-    "imports, safe function renames, small helper extraction, and zero-divisor guards. Use "
+    "It has no external service, network call, or model dependency. It handles explicit "
+    "named-function repairs for return values, operators, argument handling, missing branches, "
+    "and test-facing example repairs, plus synthesis65 list wording, missing stdlib imports, "
+    "safe function renames, small helper extraction, and zero-divisor guards. Use "
     "--task-file PLAN.json for anything else."
 )
 
 _SUMMARY_UNSUPPORTED = (
     "Naroth native planner cannot plan this task yet. It supports narrow cases: a single-return "
-    "Python function matched to task examples, repository assertions, synthesis65 list wording, "
-    "a clear two-argument operator request, a missing stdlib import, a safe function rename, "
-    "a small helper extraction, or a zero-divisor guard. Use --task-file PLAN.json for an "
-    "explicit edit plan."
+    "Python function matched to task examples, repository assertions, explicit return "
+    "expressions, operator requests, argument handling, missing branches, synthesis65 list "
+    "wording, a missing stdlib import, a safe function rename, a small helper extraction, or a "
+    "zero-divisor guard. Use --task-file PLAN.json for an explicit edit plan."
 )
 
 _PROSE_TASK = re.compile(
@@ -84,7 +84,39 @@ _GUARD_INTENT = re.compile(
 )
 
 _RETURN_LITERAL = re.compile(
-    r"\breturn(?:s|ing)?\s+(-?\d+|\"[^\"\n]*\"|'[^'\n]*'|True|False)(?![0-9A-Za-z_])",
+    r"\breturn(?:s|ing)?\s+(-?\d+|\"[^\"\n]*\"|'[^'\n]*'|True|False|None)(?![0-9A-Za-z_])",
+    re.I,
+)
+
+_RETURN_EXPRESSION_INTENT = re.compile(
+    r"(?:\b(?:should|must|needs?\s+to|has\s+to|to)\s+return(?:s|ing)?|"
+    r"\b(?:make|get|fix|repair|change|update|set|have|let|rewrite|refactor)\b"
+    r"[^.;?!\n]{0,80}?\breturn(?:s|ing)?)\s+(?P<expr>[^.;?!\n]+)",
+    re.I,
+)
+
+_BRANCH_CLAUSE = re.compile(
+    r"\b(?:when|whenever|if|for)\s+(?:the\s+)?(?P<param>[A-Za-z_]\w*)\s+"
+    r"(?:is|are|==?|equals?)\s+(?P<value>zero|none|negative|positive|-?\d+)\b",
+    re.I,
+)
+
+_BRANCH_HANDLE = re.compile(
+    r"\b(?:handle|support|accept|allow|work\s+with)\s+"
+    r"(?P<value>zero|none|negative|positive)\b",
+    re.I,
+)
+
+_BRANCH_VALUE = re.compile(
+    r"\b(?P<value>zero|none|negative|positive)\s+(?:inputs?|values?|arguments?|numbers?)\b",
+    re.I,
+)
+
+_BRANCH_INTENT = re.compile(
+    r"\b(?:when|whenever|if|for)\s+(?:the\s+)?[A-Za-z_]\w*\s+"
+    r"(?:is|are|==?|equals?)\s+(?:zero|none|negative|positive|-?\d+)\b|"
+    r"\b(?:handle|support|accept|allow|work\s+with)\s+(?:zero|none|negative|positive)\b|"
+    r"\b(?:zero|none|negative|positive)\s+(?:inputs?|values?|arguments?|numbers?)\b",
     re.I,
 )
 
@@ -110,8 +142,12 @@ def _parse_literal_token(token: str):
             value = ast.literal_eval(token)
         except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError):
             return _UNSET
-    elif token in ("True", "False"):
-        value = token == "True"
+    elif token.casefold() == "true":
+        value = True
+    elif token.casefold() == "false":
+        value = False
+    elif token.casefold() == "none":
+        value = None
     else:
         return _UNSET
     try:
@@ -235,14 +271,30 @@ def _symbolic_normalized(task: str) -> str:
 def _find_target(functions: dict, task: str) -> tuple[str | None, str]:
     """Match an explicit code reference to a repository function, not a bare English word."""
     explicit = []
+    verbs = (
+        "fix|repair|correct|make|change|update|edit|rewrite|refactor|modify|patch|"
+        "debug|test|check|print|show|extract|guard|switch|swap|use|replace|alter|adjust"
+    )
     for name in functions:
-        pattern = (
-            rf"(?<![A-Za-z0-9_]){re.escape(name)}\s*\(|`{re.escape(name)}`|"
-            rf"\b(?:def|function|func|method)\s+{re.escape(name)}\b|"
-            rf"\b(?:fix|repair|correct|make|change|update|edit)\s+(?:the\s+)?{re.escape(name)}\b|"
-            rf"\b{re.escape(name)}\s+function\b"
+        target = re.escape(name)
+        patterns = (
+            rf"(?<![A-Za-z0-9_]){target}\s*\(|`{target}`",
+            rf"\b(?:def|function|func|method)\s+{target}\b",
+            rf"\b(?:{verbs})\s+(?:the\s+)?{target}\b",
+            rf"\b{target}\s+function\b",
+            rf"\b(?:want|need|get|have|let|keep|ensure|help)\s+(?:the\s+)?{target}\b",
+            rf"\b(?:bug|bugs|problem|problems|issue|issues|error|errors|defect|defects|"
+            rf"crash|crashes)\s+(?:in|with|on|inside)\s+(?:the\s+|my\s+|our\s+)?{target}\b",
+            rf"\b{target}\s+(?:is|isn't|is\s+not|does|doesn't|does\s+not|do|don't|"
+            rf"do\s+not|gives?|returns?|outputs?|fails?|should|must|needs?\s+to|"
+            rf"has\s+to)\b",
+            rf"\b(?:use|uses|using|switch|switching|swap|swapping|replace|replacing|"
+            rf"change|changing|set|setting)\b[^\n.;?!]{{0,80}}\b"
+            rf"(?:in|for|on|inside|to\s+use)\s+(?:the\s+)?{target}\b",
+            rf"\b{target}(?:'s)?\s+(?:tests?|checks?)\b",
+            rf"\b(?:tests?|checks?)\s+(?:for|of|on|around)\s+(?:the\s+)?{target}\b",
         )
-        if re.search(pattern, task, re.I):
+        if any(re.search(pattern, task, re.I) for pattern in patterns):
             explicit.append(name)
     if not explicit:
         # Strict symbolic grammar is safe to use as a fallback when the task
@@ -324,7 +376,7 @@ def _task_examples(task: str, name: str, params: list[str],
     call = re.compile(
         rf"\b{re.escape(name)}\s*\(([^()\n]{{0,120}})\)\s*"
         r"(?:==?|->|(?:to\s+)?returns?|should\s+return|should\s+be|gives?)\s*"
-        r"(-?\d+|\"[^\"\n]*\"|'[^'\n]*'|True|False)(?![0-9A-Za-z_])",
+        r"(-?\d+|\"[^\"\n]*\"|'[^'\n]*'|True|False|None)(?![0-9A-Za-z_])",
         re.I,
     )
     for match in call.finditer(task):
@@ -443,6 +495,9 @@ def _repo_examples(files: dict, name: str, params: list[str], *,
                     continue
                 record(node.args[0], node.args[1], path)
                 record(node.args[1], node.args[0], path)
+            if (isinstance(node, ast.Call) and _call_name(node.func) == "assertIsNone"
+                    and not node.keywords and len(node.args) == 1):
+                record(node.args[0], ast.Constant(value=None), path)
             if isinstance(node, ast.Assert) and isinstance(node.test, ast.Compare):
                 if len(node.test.ops) == 1 and isinstance(node.test.ops[0], ast.Eq):
                     left, right = node.test.left, node.test.comparators[0]
@@ -672,7 +727,7 @@ def _guard_value_from_task(task: str):
         if value is not _UNSET:
             return value
     match = re.search(
-        r"\b(?:gives?|should\s+be|is)\s+(-?\d+|\"[^\"\n]*\"|'[^'\n]*'|True|False)(?![0-9A-Za-z_])",
+        r"\b(?:gives?|should\s+be|is)\s+(-?\d+|\"[^\"\n]*\"|'[^'\n]*'|True|False|None)(?![0-9A-Za-z_])",
         task, re.I,
     )
     if match:
@@ -1049,6 +1104,47 @@ def _try_symbolic65(name: str, target: dict, task: str, examples: dict, budget: 
     return None, info
 
 
+_OPERATOR_SYMBOLS = {"+": "+", "-": "-", "*": "*", "%": "%", "//": "//"}
+_OPERATOR_WORDS = {
+    "plus": "+", "sum": "+", "sums": "+", "total": "+", "add": "+", "adds": "+",
+    "adding": "+", "minus": "-", "subtract": "-", "subtracts": "-", "subtracting": "-",
+    "difference": "-", "times": "*", "multiply": "*", "multiplies": "*",
+    "multiplying": "*", "product": "*", "divide": "//", "divides": "//",
+    "dividing": "//", "quotient": "//", "modulo": "%", "remainder": "%",
+}
+
+
+def _operator_from_token(token: str) -> str | None:
+    value = token.strip().casefold()
+    if value in _OPERATOR_SYMBOLS:
+        return _OPERATOR_SYMBOLS[value]
+    return _OPERATOR_WORDS.get(value)
+
+
+def _explicit_operator_tokens(task: str) -> list[str]:
+    found = []
+    replacement = re.compile(
+        r"\b(?:replace|swap|switch|change|convert)\b[^.;?!\n]{0,80}?"
+        r"\b(?:with|for|to|into)\s+(?P<new>//|[+\-*%]|[A-Za-z]+)(?![A-Za-z0-9_])",
+        re.I,
+    )
+    for match in replacement.finditer(task):
+        operator = _operator_from_token(match.group("new"))
+        if operator is not None and operator not in found:
+            found.append(operator)
+    if found:
+        return found
+    use = re.compile(
+        r"\b(?:use|uses|using|with)\s+(?:the\s+)?(?P<op>//|[+\-*%])(?![A-Za-z0-9_])",
+        re.I,
+    )
+    for match in use.finditer(task):
+        operator = _OPERATOR_SYMBOLS[match.group("op")]
+        if operator not in found:
+            found.append(operator)
+    return found
+
+
 def _try_keyword_operator(name: str, target: dict, task: str, examples: dict, budget: int) -> tuple[dict | None, dict]:
     info = {"strategy": "keyword-operator", "steps": 0, "reason": ""}
     params, expr = _simple_return(target)
@@ -1066,17 +1162,24 @@ def _try_keyword_operator(name: str, target: dict, task: str, examples: dict, bu
         ("//", r"\b(?:divide|divides|quotient)\b"),
         ("%", r"\b(?:remainder|modulo)\b"),
     )
-    matched = [op for op, pattern in unambiguous if re.search(pattern, cleaned, re.I)]
-    if not matched and re.search(r"\b(?:add|adds|adding)\b", cleaned, re.I):
-        context = re.search(
-            r"\b(?:return|returns|returning|result|results|value|values|argument|arguments|"
-            r"parameter|parameters|number|numbers|input|inputs|operand|operands|instead|currently|should|must)\b",
-            cleaned, re.I,
-        )
-        if context and not _is_prose_or_comment_task(task):
-            matched = ["+"]
+    explicit = _explicit_operator_tokens(task)
+    if explicit:
+        matched = explicit
+    else:
+        matched = [op for op, pattern in unambiguous if re.search(pattern, cleaned, re.I)]
+        if not matched and re.search(r"\b(?:add|adds|adding)\b", cleaned, re.I):
+            context = re.search(
+                r"\b(?:return|returns|returning|result|results|value|values|argument|arguments|"
+                r"parameter|parameters|number|numbers|input|inputs|operand|operands|instead|currently|should|must)\b",
+                cleaned, re.I,
+            )
+            if context and not _is_prose_or_comment_task(task):
+                matched = ["+"]
     if len(matched) != 1:
-        info["reason"] = "no clear operator intent found" if not matched else "ambiguous operator words found"
+        if explicit:
+            info["reason"] = "ambiguous operator symbols found"
+        else:
+            info["reason"] = "no clear operator intent found" if not matched else "ambiguous operator words found"
         return None, info
     op_text = matched[0]
     if budget <= 0:
@@ -1439,6 +1542,403 @@ def _try_add_guard(name: str, target: dict, task: str, examples: dict,
     return edit, info
 
 
+def _parse_explicit_return_expression(task: str) -> tuple[str | None, str]:
+    found = []
+    for match in _RETURN_EXPRESSION_INTENT.finditer(task):
+        raw = match.group("expr").strip()
+        candidates = [raw]
+        for boundary in (
+            r"\s+instead\s+of\b", r"\s+rather\s+than\b", r"\s+not\b",
+            r"\s+to\s+the\b", r"\s+for\s+(?:the\s+)?(?:test|tests|caller|user)\b",
+            r"\s+because\b", r"\s+when\b", r"\s+if\b",
+        ):
+            pieces = re.split(boundary, raw, maxsplit=1, flags=re.I)
+            if pieces:
+                trimmed = pieces[0].strip(" ,")
+                if trimmed and trimmed not in candidates:
+                    candidates.append(trimmed)
+        for candidate in candidates:
+            candidate = candidate.strip(" ,")
+            if not candidate:
+                continue
+            try:
+                parsed = ast.parse(candidate, mode="eval")
+            except (SyntaxError, ValueError, RecursionError):
+                continue
+            node = parsed.body
+            if _literal(node) is not _UNSET:
+                break
+            text = ast.unparse(node)
+            if text not in found:
+                found.append(text)
+            break
+    if len(found) == 1:
+        return found[0], ""
+    if len(found) > 1:
+        return None, "task states more than one explicit return expression"
+    return None, ""
+
+
+def _try_explicit_return(name: str, target: dict, task: str, examples: dict,
+                         budget: int) -> tuple[dict | None, dict]:
+    info = {"strategy": "explicit-return", "steps": 0, "reason": "", "applicable": False}
+    expression, parse_reason = _parse_explicit_return_expression(task)
+    if parse_reason:
+        info["applicable"] = True
+        info["reason"] = parse_reason
+        return None, info
+    if expression is None:
+        info["reason"] = "task does not state a bounded explicit return expression"
+        return None, info
+    params, expr = _simple_return(target)
+    if params is None:
+        info["reason"] = "target function is not a simple single-return function"
+        return None, info
+    try:
+        node = ast.parse(expression, mode="eval").body
+        code_gate69.validate_expression(node, set(params))
+    except (SyntaxError, ValueError, RecursionError):
+        info["reason"] = "explicit return expression is outside the bounded expression grammar"
+        return None, info
+    info["applicable"] = True
+    if not examples:
+        info["reason"] = "no gathered examples are available to verify the explicit return expression"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    info["steps"] = 1
+    cases = [(args, expected) for args, expected, _source in examples.values()]
+    source = _verify_source(name, params, expression)
+    if not code_gate69.verify(source, name, params, cases):
+        info["reason"] = "explicit return expression did not match gathered examples"
+        return None, info
+    if ast.dump(node, include_attributes=False) == ast.dump(expr, include_attributes=False):
+        info["reason"] = "current function already has the explicit return expression"
+        return None, info
+    edit = _replace_expr_edit(target, expr, expression)
+    if edit is None:
+        info["reason"] = "could not build a unique explicit return edit"
+        return None, info
+    info["edit"] = edit
+    info["expression"] = expression
+    info["reason"] = "explicit return expression matched all gathered examples"
+    return edit, info
+
+
+def _rename_expression_names(node, mapping: dict[str, str]):
+    class Rewriter(ast.NodeTransformer):
+        def visit_Name(self, child):
+            if isinstance(child.ctx, ast.Load) and child.id in mapping:
+                return ast.copy_location(ast.Name(id=mapping[child.id], ctx=ast.Load()), child)
+            return child
+
+    result = Rewriter().visit(copy.deepcopy(node))
+    ast.fix_missing_locations(result)
+    return result
+
+
+def _parse_argument_intent(task: str, params: list[str]) -> tuple[dict | None, str]:
+    named_swap = re.search(
+        r"\b(?:swap|exchange|flip)\s+(?:the\s+)?(?P<x>[A-Za-z_]\w*)\s+"
+        r"(?:and|with)\s+(?P<y>[A-Za-z_]\w*)\b", task, re.I,
+    )
+    if named_swap:
+        x, y = named_swap.group("x"), named_swap.group("y")
+        if x in params and y in params and x != y:
+            return {"kind": "swap", "mapping": {x: y, y: x}}, ""
+    swap_phrase = re.search(
+        r"\b(?:swap|swapped|swapping|reverse|reversed|reversing|flip|flipped|flipping|exchange)\b"
+        r"[^\n.;?!]{0,80}\b(?:arguments?|parameters?|args?)\b", task, re.I,
+    )
+    if swap_phrase:
+        if len(params) == 2:
+            return {"kind": "swap", "mapping": {params[0]: params[1], params[1]: params[0]}}, ""
+        return None, "argument swap needs a two-parameter function or two named parameters"
+    ordinals = {"first": 0, "1st": 0, "second": 1, "2nd": 1, "third": 2, "3rd": 2, "fourth": 3, "4th": 3}
+    indices = []
+    patterns = (
+        r"\b(?:use|return|take|pick|select|keep|handle|accept|should\s+use|must\s+use|to\s+use)\s+"
+        r"(?:the\s+)?(?P<ord>first|second|third|fourth|1st|2nd|3rd|4th)\s+(?:argument|parameter|arg)\b",
+        r"\b(?:the\s+)?(?P<ord>first|second|third|fourth|1st|2nd|3rd|4th)\s+(?:argument|parameter|arg)\b",
+        r"\b(?:argument|parameter|arg)\s*(?:#|number\s*)?(?P<num>[1-4])\b",
+    )
+    for pattern in patterns:
+        for match in re.finditer(pattern, task, re.I):
+            if match.groupdict().get("ord"):
+                index = ordinals[match.group("ord").casefold()]
+            else:
+                index = int(match.group("num")) - 1
+            if index not in indices:
+                indices.append(index)
+    if len(indices) == 1:
+        index = indices[0]
+        if 0 <= index < len(params):
+            return {"kind": "ordinal", "index": index, "param": params[index]}, ""
+        return None, "requested argument position is not present in the function"
+    if len(indices) > 1:
+        return None, "task mentions more than one argument position"
+    return None, ""
+
+
+def _try_argument_handling(name: str, target: dict, task: str, examples: dict,
+                           budget: int) -> tuple[dict | None, dict]:
+    info = {"strategy": "argument-handling", "steps": 0, "reason": "", "applicable": False}
+    declared = _simple_params(target["node"]) or []
+    intent, error = _parse_argument_intent(task, declared)
+    if error:
+        info["applicable"] = True
+        info["reason"] = error
+        return None, info
+    if intent is None:
+        info["reason"] = "task does not state an explicit argument-handling change"
+        return None, info
+    info["applicable"] = True
+    params, expr = _simple_return(target)
+    if params is None:
+        info["reason"] = "target function is not a simple single-return function"
+        return None, info
+    if not examples:
+        info["reason"] = "no gathered examples are available to verify argument handling"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    info["steps"] = 1
+    if intent["kind"] == "ordinal":
+        candidate_node = ast.Name(id=intent["param"], ctx=ast.Load())
+        candidate_text = intent["param"]
+    else:
+        candidate_node = _rename_expression_names(expr, intent["mapping"])
+        candidate_text = ast.unparse(candidate_node)
+    if candidate_text == ast.unparse(expr):
+        info["reason"] = "argument change made no expression change"
+        return None, info
+    try:
+        code_gate69.validate_expression(candidate_node, set(params))
+        code_gate69.evaluate(
+            candidate_node, {param: index + 1 for index, param in enumerate(params)},
+            [code_gate69.MAX_FUEL],
+        )
+    except (ValueError, TypeError, KeyError, ArithmeticError):
+        info["reason"] = "argument candidate failed bounded validation"
+        return None, info
+    cases = [(args, expected) for args, expected, _source in examples.values()]
+    source = _verify_source(name, params, candidate_text)
+    if not code_gate69.verify(source, name, params, cases):
+        info["reason"] = "argument candidate did not match all gathered examples"
+        return None, info
+    edit = _replace_expr_edit(target, expr, candidate_text)
+    if edit is None:
+        info["reason"] = "could not build a unique argument-handling edit"
+        return None, info
+    info["edit"] = edit
+    info["expression"] = candidate_text
+    info["reason"] = "explicit argument handling matched all gathered examples"
+    return edit, info
+
+
+def _branch_kind(token: str):
+    value = token.strip().casefold()
+    if value in ("zero", "0"):
+        return "eq", 0
+    if value == "negative":
+        return "lt", 0
+    if value == "positive":
+        return "gt", 0
+    if value == "none":
+        return "none", None
+    if re.fullmatch(r"-?\d+", value):
+        return "eq", int(value)
+    return None
+
+
+def _branch_condition_matches(condition: dict, args) -> bool:
+    index = condition["index"]
+    if index >= len(args):
+        return False
+    value = args[index]
+    op = condition["op"]
+    if op == "none":
+        return value is None
+    if op == "eq":
+        threshold = condition["value"]
+        return type(value) is type(threshold) and value == threshold
+    if type(value) not in (int, bool):
+        return False
+    if op == "lt":
+        return value < 0
+    if op == "gt":
+        return value > 0
+    return False
+
+
+def _parse_branch_condition(task: str, params: list[str], examples: dict) -> tuple[dict | None, str]:
+    clauses = []
+    for match in _BRANCH_CLAUSE.finditer(task):
+        raw_param = match.group("param")
+        if raw_param not in params:
+            return None, "branch condition names an unknown parameter: " + raw_param
+        kind = _branch_kind(match.group("value"))
+        if kind is None:
+            return None, "branch condition value is not supported"
+        key = (raw_param, kind)
+        if key not in clauses:
+            clauses.append(key)
+    if len(clauses) > 1:
+        return None, "task names more than one missing-branch condition"
+    if clauses:
+        param, (op, value) = clauses[0]
+        return {"param": param, "index": params.index(param), "op": op, "value": value}, ""
+    generic = None
+    for pattern in (_BRANCH_HANDLE, _BRANCH_VALUE):
+        match = pattern.search(task)
+        if match:
+            generic = _branch_kind(match.group("value"))
+            if generic is not None:
+                break
+    if generic is None:
+        return None, "task does not state a missing-branch condition"
+    op, value = generic
+    candidates = []
+    for index, param in enumerate(params):
+        probe = {"param": param, "index": index, "op": op, "value": value}
+        if any(_branch_condition_matches(probe, args) for args, _expected, _source in examples.values()):
+            candidates.append(index)
+    if len(candidates) == 1:
+        index = candidates[0]
+        return {"param": params[index], "index": index, "op": op, "value": value}, ""
+    if len(params) == 1:
+        return {"param": params[0], "index": 0, "op": op, "value": value}, ""
+    if len(candidates) > 1:
+        return None, "missing-branch condition matches more than one parameter"
+    return None, "could not determine which parameter needs the missing branch"
+
+
+def _branch_value_from_task(task: str):
+    match = _RETURN_LITERAL.search(task)
+    if match:
+        value = _parse_literal_token(match.group(1))
+        if value is not _UNSET:
+            return value
+    match = re.search(
+        r"\b(?:gives?|produces?|should\s+be)\s+(-?\d+|\"[^\"\n]*\"|'[^'\n]*'|True|False|None)(?![0-9A-Za-z_])",
+        task, re.I,
+    )
+    if match:
+        value = _parse_literal_token(match.group(1))
+        if value is not _UNSET:
+            return value
+    return _UNSET
+
+
+def _try_missing_branch(name: str, target: dict, task: str, examples: dict,
+                        budget: int) -> tuple[dict | None, dict]:
+    info = {"strategy": "missing-branch", "steps": 0, "reason": "", "applicable": False}
+    if not _BRANCH_INTENT.search(task):
+        info["reason"] = "task does not ask for a missing branch"
+        return None, info
+    info["applicable"] = True
+    if not examples:
+        info["reason"] = "no gathered examples are available to verify the missing branch"
+        return None, info
+    params, expr = _simple_return(target)
+    if params is None:
+        info["reason"] = "target function is not a simple single-return function"
+        return None, info
+    condition, error = _parse_branch_condition(task, params, examples)
+    if error:
+        info["reason"] = error
+        return None, info
+    try:
+        code_gate69.validate_expression(expr, set(params))
+    except ValueError:
+        info["reason"] = "target expression is outside the bounded expression grammar"
+        return None, info
+    matches = []
+    for args, expected, _source in examples.values():
+        if len(args) != len(params):
+            info["reason"] = "gathered example has the wrong argument count"
+            return None, info
+        if _branch_condition_matches(condition, args):
+            if not any(_example_value_equal(expected, existing) for existing in matches):
+                matches.append(expected)
+    if len(matches) > 1:
+        info["reason"] = "gathered examples disagree on the missing-branch return value"
+        return None, info
+    example_value = matches[0] if matches else _UNSET
+    task_value = _branch_value_from_task(task)
+    if (task_value is not _UNSET and example_value is not _UNSET and
+            not _example_value_equal(task_value, example_value)):
+        info["reason"] = "task branch return value conflicts with gathered examples"
+        return None, info
+    if task_value is _UNSET and example_value is _UNSET:
+        info["reason"] = "no gathered example covers the missing branch and the task gives no branch return value"
+        return None, info
+    guard_value = task_value if task_value is not _UNSET else example_value
+    try:
+        code_gate69.bounded(guard_value)
+    except ValueError:
+        info["reason"] = "branch return value is outside supported bounds"
+        return None, info
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None, info
+    info["steps"] = 1
+    for args, expected, source in examples.values():
+        if _branch_condition_matches(condition, args):
+            actual = guard_value
+        else:
+            try:
+                actual = code_gate69.evaluate(
+                    expr, dict(zip(params, args)), [code_gate69.MAX_FUEL]
+                )
+            except (ValueError, TypeError, KeyError, ArithmeticError, IndexError):
+                info["reason"] = "target expression failed bounded evaluation on a gathered example"
+                return None, info
+        if not code_gate69.exact(actual, expected):
+            info["reason"] = "missing-branch candidate did not match gathered example " + source
+            return None, info
+    param = condition["param"]
+    op = condition["op"]
+    value = condition["value"]
+    if op == "none":
+        condition_text = f"{param} is None"
+    elif op == "lt":
+        condition_text = f"{param} < 0"
+    elif op == "gt":
+        condition_text = f"{param} > 0"
+    else:
+        condition_text = f"{param} == {ast.unparse(ast.Constant(value=value))}"
+    guard_text = ast.unparse(ast.Constant(value=guard_value))
+    expr_text = ast.unparse(expr)
+    new_function = (
+        f"def {name}({', '.join(params)}):\n"
+        f"    if {condition_text}:\n"
+        f"        return {guard_text}\n"
+        f"    return {expr_text}\n"
+    )
+    try:
+        ast.parse(new_function)
+    except (SyntaxError, ValueError, RecursionError):
+        info["reason"] = "missing-branch edit produced invalid Python"
+        return None, info
+    edit = _replace_function_edit(target, new_function)
+    if edit is None:
+        info["reason"] = "could not build a unique missing-branch edit"
+        return None, info
+    info["edit"] = edit
+    info["branch_parameter"] = param
+    info["branch_value"] = guard_value
+    info["branch_condition"] = condition_text
+    info["expression"] = expr_text
+    info["reason"] = (
+        f"added missing branch for {condition_text} returning {guard_text} "
+        "and verified all gathered examples"
+    )
+    return edit, info
+
+
 def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
          test_command=None) -> dict:
     """Build a deterministic edit plan from the real repository contents."""
@@ -1663,7 +2163,125 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
                 emit({"round": 1, "tool": "native_planner", "path": edit["path"],
                       "status": "planned", "reason": "add-guard"})
             return result
+        if (info["reason"] == "target function has no simple division or modulo divisor to guard" and
+                _BRANCH_INTENT.search(task)):
+            branch_edit, branch_info = _try_missing_branch(
+                name, target, task, examples, step_budget
+            )
+            if branch_edit is not None:
+                result.update({
+                    "status": "planned",
+                    "summary": (
+                        f"Naroth native planner matched function {name} in {target['path']} "
+                        "with missing-branch."
+                    ),
+                    "plan": {"goal": task, "edits": [branch_edit]},
+                    "strategy": "missing-branch",
+                    "steps": branch_info["steps"],
+                    "attempts": 1,
+                })
+                result["evidence"].update({
+                    "branch_parameter": branch_info["branch_parameter"],
+                    "branch_value": branch_info["branch_value"],
+                    "branch_condition": branch_info["branch_condition"],
+                    "expression": branch_info["expression"],
+                })
+                if emit:
+                    emit({"round": 1, "tool": "native_planner", "path": branch_edit["path"],
+                          "status": "planned", "reason": "missing-branch"})
+                return result
+            detail = branch_info["reason"] if branch_info.get("applicable") else info["reason"]
+        else:
+            detail = info["reason"]
+        result["summary"] = (
+            "Naroth native planner cannot plan this task yet: " + detail +
+            ". Use --task-file PLAN.json for an explicit edit plan."
+        )
+        if emit:
+            emit({"round": 1, "tool": "native_planner", "path": target["path"],
+                  "status": "unsupported", "reason": detail[:300]})
+        return result
+    if _BRANCH_INTENT.search(task):
+        edit, info = _try_missing_branch(name, target, task, examples, step_budget)
+        if edit is not None:
+            result.update({
+                "status": "planned",
+                "summary": (
+                    f"Naroth native planner matched function {name} in {target['path']} "
+                    "with missing-branch."
+                ),
+                "plan": {"goal": task, "edits": [edit]},
+                "strategy": "missing-branch",
+                "steps": info["steps"],
+                "attempts": 1,
+            })
+            result["evidence"].update({
+                "branch_parameter": info["branch_parameter"],
+                "branch_value": info["branch_value"],
+                "branch_condition": info["branch_condition"],
+                "expression": info["expression"],
+            })
+            if emit:
+                emit({"round": 1, "tool": "native_planner", "path": edit["path"],
+                      "status": "planned", "reason": "missing-branch"})
+            return result
         detail = info["reason"]
+        result["summary"] = (
+            "Naroth native planner cannot plan this task yet: " + detail +
+            ". Use --task-file PLAN.json for an explicit edit plan."
+        )
+        if emit:
+            emit({"round": 1, "tool": "native_planner", "path": target["path"],
+                  "status": "unsupported", "reason": detail[:300]})
+        return result
+    arg_edit, arg_info = _try_argument_handling(name, target, task, examples, step_budget)
+    if arg_info.get("applicable"):
+        if arg_edit is not None:
+            result.update({
+                "status": "planned",
+                "summary": (
+                    f"Naroth native planner matched function {name} in {target['path']} "
+                    "with argument-handling."
+                ),
+                "plan": {"goal": task, "edits": [arg_edit]},
+                "strategy": "argument-handling",
+                "steps": arg_info["steps"],
+                "attempts": 1,
+            })
+            result["evidence"]["expression"] = arg_info.get("expression")
+            if emit:
+                emit({"round": 1, "tool": "native_planner", "path": arg_edit["path"],
+                      "status": "planned", "reason": "argument-handling"})
+            return result
+        detail = arg_info["reason"]
+        result["summary"] = (
+            "Naroth native planner cannot plan this task yet: " + detail +
+            ". Use --task-file PLAN.json for an explicit edit plan."
+        )
+        if emit:
+            emit({"round": 1, "tool": "native_planner", "path": target["path"],
+                  "status": "unsupported", "reason": detail[:300]})
+        return result
+    return_edit, return_info = _try_explicit_return(name, target, task, examples, step_budget)
+    if return_info.get("applicable"):
+        if return_edit is not None:
+            result.update({
+                "status": "planned",
+                "summary": (
+                    f"Naroth native planner matched function {name} in {target['path']} "
+                    "with explicit-return."
+                ),
+                "plan": {"goal": task, "edits": [return_edit]},
+                "strategy": "explicit-return",
+                "steps": return_info["steps"],
+                "attempts": 1,
+            })
+            result["evidence"]["expression"] = return_info.get("expression")
+            if emit:
+                emit({"round": 1, "tool": "native_planner", "path": return_edit["path"],
+                      "status": "planned", "reason": "explicit-return"})
+            return result
+        detail = return_info["reason"]
         result["summary"] = (
             "Naroth native planner cannot plan this task yet: " + detail +
             ". Use --task-file PLAN.json for an explicit edit plan."
