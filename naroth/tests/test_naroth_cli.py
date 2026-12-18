@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import importlib.util
 import io
 import json
 import os
@@ -9237,6 +9238,37 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("no safe candidate expression matched", report["error"])
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
         self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+
+    def test_real_function_families_batch12_probe_manifest(self):
+        gate_path = NAROTH_DIR.parent / "naroth-cli" / "regression_gate.py"
+        spec = importlib.util.spec_from_file_location("regression_gate_batch12_test", gate_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        probe = module._real_function_families_batch12_probe_data()
+        self.assertEqual(probe["test_file"], "probe_real_function_families_batch12_test.py")
+        self.assertIn("PYTHONPATH=naroth", probe["fixture_config"])
+        cases = probe["cases"]
+        self.assertEqual([case["id"] for case in cases], [f"F{index:02d}" for index in range(1, 9)])
+        self.assertEqual(probe["expected_fixed"], [case["id"] for case in cases])
+        self.assertEqual(probe["expected_abstain"], [])
+        targets = [case["target"] for case in cases]
+        self.assertEqual(len(set(targets)), 8)
+        self.assertEqual(sorted(Path(target).stem for target in targets), sorted([
+            "crash_frames", "self_plan", "self_review", "collaboration_mailbox",
+            "self_feedback", "repair_review", "exploration_chat", "reference_transfer",
+        ]))
+        self.assertEqual([case["family"] for case in cases], [
+            "rename-function", "missing-import", "missing-import",
+            "exception-type", "exception-type", "boundary", "default-value",
+            "rename-function",
+        ])
+        for case in cases:
+            self.assertTrue(case["prompt"])
+            self.assertTrue(case["patch"])
+            self.assertTrue(case["test"])
+            self.assertTrue(case["expected_edit"].startswith("+"))
+            self.assertTrue(case["forbidden_edit"].startswith("+"))
+            self.assertNotEqual(case["expected_edit"], case["forbidden_edit"])
 
     def test_generalization_probe_mixed_raise_repair_requires_desired_type_present(self):
         mixed_test = (

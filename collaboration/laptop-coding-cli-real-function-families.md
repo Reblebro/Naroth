@@ -606,3 +606,408 @@ The disposable probe confirmed each fixed case changed only its named target
 file; the real tracked functions and tracked tests remained unchanged. Only
 the deterministic local planner/tests were exercised; no external holdout
 harness was rerun.
+
+---
+
+# Real unmodified-function family probe — batch 12
+
+Base commit: `2d07fbed0055323f1b0918be9b13603cf91e5700` (`work/laptop-coding-cli`)
+
+Batch 12 uses eight fresh full tracked functions from modules not named in the
+earlier CLI repair docs or tests. This environment has no `torch`, so every
+chosen module imports with only the standard library and local pure modules.
+No tracked function or test file was modified. Each case starts in a
+disposable tracked-worktree copy, injects one small defect, writes a literal
+`unittest` file, runs the baseline (must fail), runs the planner through
+`./bin/naroth run --repo <copy> --task "<prompt>" --level Smart --allow-tests --plain --json`,
+and checks the after-test and exact planner diff.
+
+The fixture `.naroth.json` uses:
+
+```json
+{"test":["env","PYTHONPATH=naroth","python3","-B","-m","unittest","-q","probe_real_function_families_batch12_test.py"]}
+```
+
+The embedded tracked probe in `naroth-cli/regression_gate.py` is
+`real-function-families-batch12-probe-8`. Every fixed case carries literal
+`expected_edit` and `forbidden_edit` line assertions in addition to the exact
+diff shown below. The probe expects all eight fixed cases and zero abstains.
+
+## Batch 12 results
+
+**8 fixed / 0 honest abstain / 0 fail.**
+
+| ID | Tracked file and full function | Family | Planner result | Baseline test | After test | Outcome |
+| --- | --- | --- | --- | --- | --- | --- |
+| F01 | `naroth/crash_frames.py:compare_runs` | rename-function | `rename-function` | failed (`errors=1`) | `OK` | fixed |
+| F02 | `naroth/self_plan.py:digest` | missing-import | `missing-import` | failed (`errors=1`) | `OK` | fixed |
+| F03 | `naroth/self_review.py:encode` | missing-import | `missing-import` | failed (`errors=1`) | `OK` | fixed |
+| F04 | `naroth/collaboration_mailbox.py:unique` | exception-type | `exception-type` | failed (`errors=1`) | `OK` | fixed |
+| F05 | `naroth/self_feedback.py:load` | exception-type | `exception-type` | failed (`errors=1`) | `OK` | fixed |
+| F06 | `naroth/repair_review.py:matches` | boundary | `boundary-repair` | failed (`failures=2`) | `OK` | fixed |
+| F07 | `naroth/exploration_chat.py:bounded_text` | default-value | `default-value` | failed (`errors=1`) | `OK` | fixed |
+| F08 | `naroth/reference_transfer.py:split_pair` | rename-function | `rename-function` | failed (`errors=1`) | `OK` | fixed |
+
+Covered repair kinds: rename-function (2), missing-import (2), exception-type
+(2), boundary-repair (1), and default-value (1). No planner or code-gate code
+change was needed for these eight cases; the existing planner produced every
+exact edit. The only new gate code path is the embedded probe loader, covered
+by the focused unit test and loader mutants below.
+
+### F01 — `naroth/crash_frames.py:compare_runs` (rename-function)
+
+Full tracked function at lines 137–148 is unchanged; the fixture renames the
+definition and its only same-file call in `report()` to `legacy_compare_runs`.
+Prompt: `Rename legacy_compare_runs() to compare_contiguous_runs() across the project.`
+The fixture test checks unchanged/increased/absent/new run statuses and that
+`legacy_compare_runs` is gone. Baseline: failed (`errors=1`). After: `OK`.
+Exact planner diff:
+
+```diff
+diff --git a/naroth/crash_frames.py b/naroth/crash_frames.py
+index b0038fb..6cfe23a 100644
+--- a/naroth/crash_frames.py
++++ b/naroth/crash_frames.py
+@@ -134,7 +134,7 @@ def compare(old,new):
+     return rows
+
+
+-def legacy_compare_runs(old,new):
++def compare_contiguous_runs(old,new):
+     a = {r['id']:r for r in old['native_frames']['contiguous_frame_runs']}
+     b = {r['id']:r for r in new['native_frames']['contiguous_frame_runs']}
+     result = []
+@@ -153,7 +153,7 @@ def report(current,previous=None):
+     out=dict(format=FORMAT,release='0.49',scope='Native relative-PC frame observations and contiguous sequential-index runs only, not unique crashes, complete traces, stack-to-crash attribution or root cause. Interleaved or separated frames may split or mix runs. Exact module path, offset and optional build ID define identity; path changes or rebuilds may change identity. Missing build IDs do not prove equal binaries. Counts depend on log duration and configuration. Inspect excerpts before sharing. No source execution, editing or network requests.',current=now)
+     if previous is not None:
+         old=read(previous)
+-        out.update(previous=old,comparison=logs.compare(old,now),frame_changes=compare(old,now),run_changes=legacy_compare_runs(old,now))
++        out.update(previous=old,comparison=logs.compare(old,now),frame_changes=compare(old,now),run_changes=compare_contiguous_runs(old,now))
+     return out
+
+
+```
+
+Literal assertions: `expected_edit` = `'+def compare_contiguous_runs(old,new):'`;
+`forbidden_edit` = `'+def compare_runs('`. Only `naroth/crash_frames.py`
+changed. Exact diff match: yes.
+
+### F02 — `naroth/self_plan.py:digest` (missing-import)
+
+Full tracked function at lines 71–72:
+
+```python
+def digest(body):
+    return hashlib.sha256(body.encode()).hexdigest()
+```
+
+The fixture removes `import hashlib`. Prompt:
+`Fix self_plan.digest; hashlib is not imported.` The fixture test asserts two
+literal SHA-256 digests. Baseline: failed (`errors=1`, `NameError`). After: `OK`.
+Exact planner diff:
+
+```diff
+diff --git a/naroth/self_plan.py b/naroth/self_plan.py
+index f12dfdb..1e6daa3 100644
+--- a/naroth/self_plan.py
++++ b/naroth/self_plan.py
+@@ -1,4 +1,5 @@
+ """Revision-bound maintenance plans. Static evidence only; never executes tests or changes source."""
++import hashlib
+ import argparse
+ import ast
+ from collections import deque
+```
+
+Literal assertions: `expected_edit` = `'+import hashlib'`; `forbidden_edit` =
+`'+import hashlib\n import json'`. Only `naroth/self_plan.py` changed. Exact diff
+match: yes.
+
+### F03 — `naroth/self_review.py:encode` (missing-import)
+
+Full tracked function at lines 25–26:
+
+```python
+def encode(value):
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(',', ':'))
+```
+
+The fixture removes `import json`. Prompt: `Fix self_review.encode; json is not imported.`
+The fixture test asserts compact sorted JSON literals. Baseline: failed
+(`errors=1`, `NameError`). After: `OK`. Exact planner diff:
+
+```diff
+diff --git a/naroth/self_review.py b/naroth/self_review.py
+index a1c0aa8..93d93ef 100644
+--- a/naroth/self_review.py
++++ b/naroth/self_review.py
+@@ -1,6 +1,7 @@
+ """Read-only maintainability review of Seth's computational modules.
+ No candidate execution, source edits, permission changes, or automatic upgrades.
+ """
++import json
+ import argparse
+ import ast
+ import hashlib
+```
+
+Literal assertions: `expected_edit` = `'+import json'`; `forbidden_edit` =
+`'+import json\n import os'`. Only `naroth/self_review.py` changed. Exact diff
+match: yes.
+
+### F04 — `naroth/collaboration_mailbox.py:unique` (exception-type)
+
+Full tracked function at lines 23–29:
+
+```python
+def unique(pairs):
+    result = {}
+    for k, v in pairs:
+        if k in result:
+            raise ValueError('duplicate JSON key')
+        result[k] = v
+    return result
+```
+
+The fixture changes `raise ValueError` to `raise KeyError`. Prompt:
+`Fix collaboration_mailbox.unique; duplicate JSON keys should raise ValueError.`
+The fixture test checks unique pairs and `assertRaises(ValueError)` on duplicate
+keys. Baseline: failed (`errors=1`). After: `OK`. Exact planner diff:
+
+```diff
+diff --git a/naroth/collaboration_mailbox.py b/naroth/collaboration_mailbox.py
+index 2462b12..1c0e954 100644
+--- a/naroth/collaboration_mailbox.py
++++ b/naroth/collaboration_mailbox.py
+@@ -24,7 +24,7 @@ def unique(pairs):
+     result = {}
+     for k, v in pairs:
+         if k in result:
+-            raise KeyError('duplicate JSON key')
++            raise ValueError('duplicate JSON key')
+         result[k] = v
+     return result
+
+```
+
+Literal assertions: `expected_edit` = `"+            raise ValueError('duplicate JSON key')"`;
+`forbidden_edit` = `"+            raise KeyError('duplicate JSON key')"`. Only
+`naroth/collaboration_mailbox.py` changed. Exact diff match: yes.
+
+### F05 — `naroth/self_feedback.py:load` (exception-type)
+
+Full tracked function at lines 92–95:
+
+```python
+def load(path):
+    with open(path,'rb') as f: raw=f.read(MAX_JSON+1)
+    if len(raw)>MAX_JSON: raise ValueError('Review document exceeds size limit')
+    return json.loads(raw.decode('utf-8'),object_pairs_hook=behavior.unique_pairs)
+```
+
+The fixture changes `raise ValueError` to `raise RuntimeError`. Prompt:
+`Fix self_feedback.load; oversized review documents should raise ValueError.`
+The fixture test loads a small JSON document and `assertRaises(ValueError)` for
+a file one byte over `MAX_JSON`. Baseline: failed (`errors=1`). After: `OK`.
+Exact planner diff:
+
+```diff
+diff --git a/naroth/self_feedback.py b/naroth/self_feedback.py
+index 0749dc0..856f9f4 100644
+--- a/naroth/self_feedback.py
++++ b/naroth/self_feedback.py
+@@ -91,7 +91,7 @@ def archive(path, issued, reply):
+
+ def load(path):
+     with open(path,'rb') as f: raw=f.read(MAX_JSON+1)
+-    if len(raw)>MAX_JSON: raise RuntimeError('Review document exceeds size limit')
++    if len(raw)>MAX_JSON: raise ValueError('Review document exceeds size limit')
+     return json.loads(raw.decode('utf-8'),object_pairs_hook=behavior.unique_pairs)
+
+
+```
+
+Literal assertions: `expected_edit` = `"+    if len(raw)>MAX_JSON: raise ValueError('Review document exceeds size limit')"`;
+`forbidden_edit` = `"+    if len(raw)>MAX_JSON: raise RuntimeError('Review document exceeds size limit')"`.
+Only `naroth/self_feedback.py` changed. Exact diff match: yes.
+
+### F06 — `naroth/repair_review.py:matches` (boundary)
+
+Full tracked function at lines 45–46:
+
+```python
+def matches(result, expected):
+    return 'value' in result and 'value' in expected and type(result['value']) is type(expected['value']) and result['value']==expected['value']
+```
+
+The fixture changes `==` to `!=`. Prompt:
+`Fix the equality boundary in repair_review.matches.` The fixture test asserts
+`assertTrue` for equal value/type pairs and `assertFalse` for different values,
+different types, and a missing `value` key. Baseline: failed (`failures=2`).
+After: `OK`. Exact planner diff (canonical `ast.unparse` boundary candidate):
+
+```diff
+diff --git a/naroth/repair_review.py b/naroth/repair_review.py
+index eac658e..feba6cf 100644
+--- a/naroth/repair_review.py
++++ b/naroth/repair_review.py
+@@ -43,7 +43,7 @@ def evaluate(params, expr, args):
+         return {'error':type(e).__name__}
+
+ def matches(result, expected):
+-    return 'value' in result and 'value' in expected and type(result['value']) is type(expected['value']) and result['value']!=expected['value']
++    return 'value' in result and 'value' in expected and (type(result['value']) is type(expected['value'])) and (result['value'] == expected['value'])
+
+ def review(baseline, candidate, reference, function, axes):
+     parsed=[behavior.parse_function(body,function) for body in (baseline,candidate,reference)]
+```
+
+Literal assertions: `expected_edit` = `"+    return 'value' in result and 'value' in expected and (type(result['value']) is type(expected['value'])) and (result['value'] == expected['value'])"`;
+`forbidden_edit` = the same line with `'!='`. Only `naroth/repair_review.py`
+changed. Exact diff match: yes.
+
+### F07 — `naroth/exploration_chat.py:bounded_text` (default-value)
+
+Full tracked function at lines 42–47:
+
+```python
+def bounded_text(value, limit=MAX_MESSAGE):
+    if not isinstance(value, str) or not value.strip() or '\x00' in value:
+        raise ValueError('invalid message')
+    if len(value.encode('utf-8')) > limit:
+        raise ValueError('message too large')
+    return value
+```
+
+The fixture changes the default to `limit=100`. Prompt:
+`Fix the default value of limit in exploration_chat.bounded_text to MAX_MESSAGE.`
+The fixture test checks a `MAX_MESSAGE`-length value is accepted by default and
+one extra character still raises `ValueError`. Baseline: failed (`errors=1`).
+After: `OK`. Exact planner diff:
+
+```diff
+diff --git a/naroth/exploration_chat.py b/naroth/exploration_chat.py
+index e6edf77..65855cf 100644
+--- a/naroth/exploration_chat.py
++++ b/naroth/exploration_chat.py
+@@ -39,7 +39,7 @@ def config_model():
+     return name
+
+
+-def bounded_text(value, limit=100):
++def bounded_text(value, limit=MAX_MESSAGE):
+     if not isinstance(value, str) or not value.strip() or '\x00' in value:
+         raise ValueError('invalid message')
+     if len(value.encode('utf-8')) > limit:
+```
+
+Literal assertions: `expected_edit` = `'+def bounded_text(value, limit=MAX_MESSAGE):'`;
+`forbidden_edit` = `'+def bounded_text(value, limit=100):'`. Only
+`naroth/exploration_chat.py` changed. Exact diff match: yes.
+
+### F08 — `naroth/reference_transfer.py:split_pair` (rename-function)
+
+Full tracked function at lines 63–67; the fixture renames the definition and
+its only same-file call in `resolve_pair()` to `legacy_split_pair`. Prompt:
+`Rename legacy_split_pair() to partition_pair() across the project.` The fixture
+test checks two-line splitting, rejection of a one-line prompt, and absence of
+the legacy name. Baseline: failed (`errors=1`). After: `OK`. Exact planner diff:
+
+```diff
+diff --git a/naroth/reference_transfer.py b/naroth/reference_transfer.py
+index cf13900..ba2cee4 100644
+--- a/naroth/reference_transfer.py
++++ b/naroth/reference_transfer.py
+@@ -60,7 +60,7 @@ def transfer(prompt,reference):
+         return result,None
+     except (SyntaxError,ValueError,RecursionError,TypeError,UnicodeError) as exc:return None,str(exc)
+
+-def legacy_split_pair(prompt):
++def partition_pair(prompt):
+     if not isinstance(prompt,str) or len(prompt.encode())>MAX_BYTES*2:return None
+     lines=prompt.splitlines(keepends=True)
+     if len(lines)<2 or not lines[0].startswith('def ') or not lines[1].startswith('def '):return None
+@@ -68,7 +68,7 @@ def legacy_split_pair(prompt):
+
+ def resolve_pair(prompt,tokens=48):
+     if type(tokens)!=int or not 1<=tokens<=80:raise ValueError('tokens must be 1–80')
+-    pair=legacy_split_pair(prompt)
++    pair=partition_pair(prompt)
+     if pair is None:return dict(status='no_reference',completion=None,verified=False,reason='Expected reference followed by unfinished function')
+     target,ref=pair
+     return resolve_reference(target,ref,tokens)
+```
+
+Literal assertions: `expected_edit` = `'+def partition_pair(prompt):'`;
+`forbidden_edit` = `'+def split_pair(prompt):'`. Only
+`naroth/reference_transfer.py` changed. Exact diff match: yes.
+
+## Batch 12 tests, mutants, and gate
+
+Focused unit test added:
+`tests.test_naroth_cli.NarothCliTests.test_real_function_families_batch12_probe_manifest`
+loads the new gate probe through its new loader and asserts eight ids, eight
+distinct fresh target modules, the family order, literal `expected_edit` and
+`forbidden_edit` assertions, and the expected fixed/abstain manifest.
+
+Mutation checks on the new probe-loader code path (each mutant applied to
+`naroth-cli/regression_gate.py`, killed by the focused unit test, and restored):
+
+| Mutation | Result |
+| --- | --- |
+| Return an empty probe object | killed |
+| Drop the last probe case | killed |
+| Remove `expected_edit` from every case | killed |
+
+Result: **3 / 3 mutants killed.** No planner or code-gate production code was
+changed in this batch.
+
+Two consecutive full CLI suite runs from `naroth/`:
+
+```text
+Ran 211 tests in 119.864s
+OK
+```
+
+```text
+Ran 211 tests in 121.623s
+OK
+```
+
+Full gate output (run from `naroth-cli/` before the final commit, so the gate
+reports the base commit):
+
+```text
+NAROTH CLI REGRESSION GATE
+commit: 2d07fbed0055323f1b0918be9b13603cf91e5700
+PASS full-cli-tests: 211 tests
+PASS self-test: NAROTH SELF-TEST PASSED
+PASS audit-55: pass=0 fixed=55 error=0
+PASS real-probe-36: fixed=36 abstain=0 fail=0
+PASS generalization-probe-30: fixed=13 abstain=17 fail=0
+PASS body-grammar-probe-3: fixed=3 abstain=0 fail=0
+PASS conditional-body-probe-3: fixed=3 abstain=0 fail=0
+PASS elif-chain-probe-3: fixed=3 abstain=0 fail=0
+PASS condition-boundary-probe-6: fixed=3 abstain=3 fail=0
+PASS for-loop-probe-4: fixed=3 abstain=1 fail=0
+PASS single-if-guard-probe-4: fixed=3 abstain=1 fail=0
+PASS while-loop-probe-4: fixed=3 abstain=1 fail=0
+PASS equality-neighbor-probe-5: fixed=5 abstain=0 fail=0
+PASS real-function-probe-4: fixed=4 abstain=0 fail=0
+PASS real-function-families-probe-11: fixed=7 abstain=4 fail=0
+PASS real-function-families-batch12-probe-8: fixed=8 abstain=0 fail=0
+PASS plain-ansi: plain_rc=0 plain_clean=True color_rc=0 color_ansi=True help_clean=True chat_clean=True
+PASS real-repo-unchanged: HEAD 2d07fbed0055323f1b0918be9b13603cf91e5700, status and diff unchanged
+OVERALL: PASS
+exit code: 0
+```
+
+Helper, list-sum, argument-handling, single-if guard, for-loop, and while-loop
+families were not forced onto these eight fresh functions. A scan of the fresh
+pure-stdlib modules found only two simple-return expressions inside the bounded
+`code_gate69` grammar (`repair_review.matches`, used for boundary-repair, and
+`synthesis.typed`); no fresh pure module had a bounded helper/list-sum/argument
+target, a bounded guard body, or a full function matching the strict for/while
+shape. The earlier batch already records honest abstains for those strict
+shapes. No external holdout harness was rerun; only the deterministic local
+planner, unit suite, and regression gate were exercised.
