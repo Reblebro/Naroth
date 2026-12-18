@@ -2880,6 +2880,28 @@ class NarothCliTests(unittest.TestCase):
                 self.assertTrue(voice.reply(prompt, "Smart"))
         self._assert_chat_voices_prompts(prompts, "no-comma-negation-repo")
 
+    def test_voice_and_chat_audit_prose_routing_stays_voice(self):
+        prompts = (
+            "Import the groceries.",
+            "Debug the recipe.",
+            "The weather is wrong.",
+            "I want the wifi to work.",
+            "Make the wifi work.",
+            "Make my bike work without crashing.",
+            "Fix my bike not code.",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                self.assertFalse(voice.is_task_request(prompt))
+                self.assertTrue(voice.reply(prompt, "Smart"))
+        self._assert_chat_voices_prompts(prompts, "audit-prose-routing-repo")
+
+    def test_voice_and_chat_audit_program_prompt_routes_task(self):
+        prompt = "Write a program that adds two numbers."
+        self.assertTrue(voice.is_task_request(prompt))
+        self.assertTrue(voice.reply(prompt, "Smart"))
+        self._assert_chat_runs_prompts((prompt,), "audit-program-task-repo")
+
     def test_voice_and_chat_prose_word_function_name_uses_repo_definition(self):
         prompts = (
             "Make window return the result.",
@@ -4672,6 +4694,91 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(failed["changed_files"], [])
         self.assertIn("no gathered example covers the missing branch", failed["error"])
         self.assertEqual((abstain_repo / "calc.py").read_text(encoding="utf-8"), bonus_calc)
+
+    def test_native_planner_missing_branch_abstains_when_examples_already_pass(self):
+        calc = "def bonus(points, streak):\n    return points + 5\n"
+        test = (
+            "import unittest\n"
+            "from calc import bonus\n\n"
+            "class BonusTests(unittest.TestCase):\n"
+            "    def test_bonus(self):\n"
+            "        self.assertEqual(bonus(10, 0), 15)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="missing-branch-already-passing-repo")
+        report = self.run_task_direct(repo, "Make bonus work when streak is zero.")
+        self.assertEqual(report["status"], "planner_failed")
+        self.assertEqual(report["changed_files"], [])
+        self.assertIsNone(report["planner"]["strategy"])
+        self.assertIn("current expression already satisfies all gathered examples", report["error"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+
+    def test_native_planner_branch_intent_falls_back_to_verified_example_repair(self):
+        calc = "def add(a, b):\n    return a - b\n"
+        repo = self.make_repo(calc=calc, name="branch-intent-fallback-repo")
+        report = self.run_task_direct(repo, "Fix add when a is zero.")
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "example-repair")
+        self.assertEqual(report["changed_files"], ["calc.py"])
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            "def add(a, b):\n    return a + b\n",
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_missing_branch_preserves_annotated_signature(self):
+        calc = "def bonus(points: int, streak: int) -> int:\n    return points + 5\n"
+        test = (
+            "import unittest\n"
+            "from calc import bonus\n\n"
+            "class BonusTests(unittest.TestCase):\n"
+            "    def test_bonus(self):\n"
+            "        self.assertEqual(bonus(10, 0), 10)\n"
+            "        self.assertEqual(bonus(10, 2), 15)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="missing-branch-annotated-repo")
+        report = self.run_task_direct(repo, "Make bonus work when streak is zero.")
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "missing-branch")
+        self.assertEqual(report["planner"]["evidence"]["branch_condition"], "streak == 0")
+        expected = (
+            "def bonus(points: int, streak: int) -> int:\n"
+            "    if streak == 0:\n"
+            "        return 10\n"
+            "    return points + 5\n"
+        )
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            expected,
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_direct_target_ignores_check_results_phrase(self):
+        calc = "def check(x):\n    return x\n"
+        test = (
+            "import unittest\n"
+            "from calc import check\n\n"
+            "class CheckTests(unittest.TestCase):\n"
+            "    def test_check(self):\n"
+            "        self.assertEqual(check(2), 4)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="direct-target-results-repo")
+        report = self.run_task_direct(repo, "Show the check results.")
+        self.assertEqual(report["status"], "planner_failed")
+        self.assertEqual(report["changed_files"], [])
+        self.assertIsNone(report["planner"]["strategy"])
+        self.assertIn("could not match an explicit function reference", report["error"])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+        positive = self.make_repo(calc=calc, test=test, name="direct-target-results-positive-repo")
+        fixed = self.run_task_direct(positive, "Fix check.")
+        self.assertEqual(fixed["status"], "passed", fixed.get("error"))
+        self.assertEqual(fixed["planner"]["strategy"], "example-repair")
+        self.assertEqual(
+            (Path(fixed["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
+            "def check(x):\n    return x + x\n",
+        )
+        self.assertEqual((positive / "calc.py").read_text(encoding="utf-8"), calc)
 
     def test_native_planner_test_facing_prompts_use_repo_examples(self):
         test = (

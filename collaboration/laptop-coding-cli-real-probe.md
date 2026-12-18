@@ -72,6 +72,8 @@ The before probe ran at unmodified commit `6db4b6feb8c2eb1690d3178567a21c8878c36
 | Before (`6db4b6f`, old planner) | 0 | 36 | 0 | 36 |
 | After (this change) | 27 | 9 | 0 | 36 |
 
+The same 36 prompts and disposable case commits were rerun after the Worker 7 audit fixes in this change: 27 fixed, 9 honest abstain, 0 fail. No prompt changed result.
+
 ## Repair kinds covered
 
 - **Wrong default value (`default-value`):** repairs the named parameter default in the named function only, supporting literal and bounded module-constant defaults, while validating omitted-argument repository test calls and abstaining on conflicting or missing default evidence.

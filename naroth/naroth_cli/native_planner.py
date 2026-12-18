@@ -333,7 +333,7 @@ def _find_target(functions: dict, task: str) -> tuple[str | None, str, dict | No
         patterns = (
             rf"(?<![A-Za-z0-9_]){target}\s*\(|`{target}`",
             rf"\b(?:def|function|func|method)\s+{target}\b",
-            rf"\b(?:{verbs})\s+(?:the\s+)?{target}\b",
+            rf"\b(?:{verbs})\s+(?:the\s+)?{target}(?=\s*(?:$|[.,;:?!)\]()]|'s\b|\b(?:when|whenever|if|so|to|that|because|with|for|on|by|from|in|into|as|and|or|but|should|must|needs?|has\s+to|is|isn't|is\s+not|does|doesn't|does\s+not|do|don't|do\s+not|returns?|gives?|outputs?|fails?|pass(?:es)?|works?|working|uses?|handle(?:s)?|sums?|adds?|calculate(?:s)?|compute(?:s)?|produce(?:s)?|give(?:s)?|tests?|checks?|function|method|faster|fixed|correct|correctly|properly|again)\b))",
             rf"\b{target}\s+function\b",
             rf"\b(?:want|need|get|have|let|keep|ensure|help)\s+(?:the\s+)?{target}\b",
             rf"\b(?:bug|bugs|problem|problems|issue|issues|error|errors|defect|defects|"
@@ -2574,6 +2574,21 @@ def _try_missing_branch(name: str, target: dict, task: str, examples: dict,
     if task_value is _UNSET and example_value is _UNSET:
         info["reason"] = "no gathered example covers the missing branch and the task gives no branch return value"
         return None, info
+    for args, expected, _source in examples.values():
+        if len(args) != len(params):
+            info["reason"] = "gathered example has the wrong argument count"
+            return None, info
+        try:
+            actual = code_gate69.evaluate(
+                expr, _env(target, params, args), [code_gate69.MAX_FUEL]
+            )
+        except (ValueError, TypeError, KeyError, ArithmeticError, IndexError):
+            break
+        if not code_gate69.exact(actual, expected):
+            break
+    else:
+        info["reason"] = "current expression already satisfies all gathered examples; missing branch is not needed"
+        return None, info
     guard_value = task_value if task_value is not _UNSET else example_value
     try:
         code_gate69.bounded(guard_value)
@@ -2910,6 +2925,8 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
             emit({"round": 1, "tool": "native_planner", "path": target["path"],
                   "status": "unsupported", "reason": detail[:300]})
         return result
+    branch_failure_reason = ""
+    branch_failure_steps = 0
     if _GUARD_INTENT.search(task):
         edit, info = _try_add_guard(name, target, task, examples, step_budget)
         if edit is not None:
@@ -2995,15 +3012,8 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
                 emit({"round": 1, "tool": "native_planner", "path": edit["path"],
                       "status": "planned", "reason": "missing-branch"})
             return result
-        detail = info["reason"]
-        result["summary"] = (
-            "Naroth native planner cannot plan this task yet: " + detail +
-            ". Use --task-file PLAN.json for an explicit edit plan."
-        )
-        if emit:
-            emit({"round": 1, "tool": "native_planner", "path": target["path"],
-                  "status": "unsupported", "reason": detail[:300]})
-        return result
+        branch_failure_reason = info["reason"]
+        branch_failure_steps = info.get("steps", 0)
     arg_edit, arg_info = _try_argument_handling(name, target, task, examples, step_budget)
     if arg_info.get("applicable"):
         if arg_edit is not None:
@@ -3062,8 +3072,8 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
         return result
     edit = None
     strategy = None
-    spent = 0
-    reasons = []
+    spent = branch_failure_steps
+    reasons = [branch_failure_reason] if branch_failure_reason else []
     if examples and _BOUNDARY_INTENT.search(task):
         boundary_edit, boundary_info = _try_boundary_repair(
             name, target, task, examples, max(0, step_budget - spent),

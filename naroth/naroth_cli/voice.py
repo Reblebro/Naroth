@@ -195,6 +195,7 @@ _NON_CODE_PLAIN_WORDS = frozenset({
     "bulb", "fuse", "pipe", "drain", "sink", "faucet", "toilet", "fridge",
     "oven", "stove", "heater", "boiler", "gutter", "mailbox", "fence",
     "gate", "lawn", "driveway", "garage", "paint", "wallpaper", "carpet",
+    "weather", "wifi", "groceries",
     "curtain", "shelf", "cabinet", "drawer", "channel", "subject", "topic",
     "plan", "date", "time", "address", "route", "schedule", "order",
     "booking", "reservation", "appointment",
@@ -266,6 +267,12 @@ _NEGATED_TOPIC = re.compile(
     r",\s*(?:not|instead\s+of|rather\s+than)\b[^.;?!]*"
     r"|\b(?:instead\s+of|rather\s+than)\b[^.;?!]*"
     r"|\s+not\s+(?:the|a|an|my|our|your|their|his|her|its|some)\b[^.;?!]*",
+    re.I,
+)
+_NEGATED_BARE_TOPIC = re.compile(
+    r"\s+not\s+(?!(?:" + _TASK_VERBS +
+    r"|fail(?:s|ing)?|crash(?:es|ing)?|break(?:s|ing)?|error(?:s)?)\b)"
+    r"[A-Za-z_]\w*\b[^.;?!]*",
     re.I,
 )
 _WITHOUT_RESULT = re.compile(
@@ -646,10 +653,13 @@ def _has_coding_signal(text: str) -> bool:
     focus = _TOPIC_ABOUT.sub(" ", text)
     focus = _TOPIC_WITH.sub(" ", focus)
     code_focus = _NEGATED_TOPIC.sub(" ", focus)
+    code_focus = _NEGATED_BARE_TOPIC.sub(" ", code_focus)
     if _has_return_signal(focus):
         return True
     if _WITHOUT_RESULT.search(code_focus):
-        return True
+        outcome = _SUBJECT_OUTCOME_TASK.match(code_focus)
+        if outcome is None or not _is_prose_word(outcome.group("name")):
+            return True
     if _TEST_TASK.search(text) or _PASS_TESTS_TASK.search(text):
         return True
     if _MAKE_TEST_PASS.search(text):
@@ -659,6 +669,19 @@ def _has_coding_signal(text: str) -> bool:
     if _has_code_call(code_focus) or _CODE_SYNTAX.search(code_focus):
         return True
     if _CODE_TERMS.search(code_focus):
+        verb_match = re.match(
+            r"\s*(?:(?:hey|hi|hello|yo|naroth|please|pls|now|ok|okay|bruh|bro|dude)[,:\s]+)*([A-Za-z_]\w*)\b",
+            code_focus, re.I,
+        )
+        if verb_match:
+            leading = verb_match.group(1).casefold()
+            terms = list(_CODE_TERMS.finditer(code_focus))
+            if (leading in _TASK_VERB_NAMES and _CODE_TERMS.fullmatch(leading)
+                    and len(terms) == 1 and terms[0].group(0).casefold() == leading):
+                rest_words = re.findall(r"[A-Za-z_][A-Za-z0-9_]*", code_focus[verb_match.end():])
+                skip_words = {"the", "a", "an", "my", "our", "your", "his", "her", "their", "its", "some", "to", "and", "or", "for", "of", "in", "on", "with"}
+                if any(_is_prose_word(word) for word in rest_words if word.casefold() not in skip_words):
+                    return False
         creative = _CREATIVE_PROSE.match(code_focus)
         if creative:
             head = creative.group("object").split()[-1]
@@ -673,6 +696,13 @@ def _has_coding_signal(text: str) -> bool:
                 if _AFTER_WORK_CODE.match(rest):
                     return True
                 rest = _USING_PHRASE.sub(" ", rest)
+                if re.search(
+                    r"\bthat\s+(?:adds?|subtracts?|multiplies?|divides?|sums?|counts?|"
+                    r"calculates?|computes?|averages?|sorts?|filters?|searches?|finds?|"
+                    r"converts?|parses?|validates?|formats?|prints?|returns?|reads?|writes?)\b",
+                    rest, re.I,
+                ):
+                    return True
                 if not _CODE_TERMS.search(rest):
                     return False
         return True
