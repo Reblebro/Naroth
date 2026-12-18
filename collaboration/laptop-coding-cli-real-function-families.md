@@ -1011,3 +1011,286 @@ target, a bounded guard body, or a full function matching the strict for/while
 shape. The earlier batch already records honest abstains for those strict
 shapes. No external holdout harness was rerun; only the deterministic local
 planner, unit suite, and regression gate were exercised.
+
+## Batch 13 — fresh real functions for the remaining six families
+
+Batch 13 targeted the repair families not forced by batch 12: helper,
+list-sum/list reduction, argument order, single-if guard, for-loop, and
+while-loop. It used fresh real tracked functions from modules not yet used as
+probe targets, with no planner or code-gate production change. The fresh
+fixture `.naroth.json` is:
+
+```json
+{"test":["env","PYTHONPATH=naroth:ios-companion","python3","-B","-m","unittest","-q","probe_real_function_families_batch13_test.py"]}
+```
+
+The embedded tracked probe in `naroth-cli/regression_gate.py` is
+`real-function-families-batch13-probe-6`. All six cases carry literal
+`expected_edit` and `forbidden_edit` values, and the focused manifest test
+checks their exact literal values. The probe expects one fixed case (`A01`)
+and five honest abstains (`H01`, `L01`, `G01`, `F01`, `W01`).
+
+### Method and files checked
+
+An AST scan covered all 181 tracked non-test production Python files (295
+tracked Python files total, excluding tests and the gate), applying the
+planner shape checks (`_simple_return`, `_try_symbolic65` one-parameter shape,
+`_helper_candidates` substitution, `_for_loop_body`, `_while_loop_body`, and
+`_single_if_guard_body`) plus import checks on the fresh modules. The
+repository has no `torch` or `numpy`, so modules that import `torch` cannot be
+run as real behavior tests.
+
+- **helper:** no fresh function had an expression matching a substitution of `_helper_candidates`; checked fresh modules/files `naroth/synthesis.py`, `naroth/dialogue85.py`, `naroth/native_repair94.py`, `naroth/native_repair95.py`, `naroth/parallel_train75.py`, `naroth/multiplicity99.py`, `naroth/native_repair93.py`, `naroth/native_growth73.py`, `naroth/praxis100.py`, `naroth/self_evolve97.py`, `naroth/self_develop96.py`, `naroth/context80.py`, `naroth/transfer79.py`, `ios-companion/server.py`, `ios-companion/monitor.py`, and `ios-companion/updater.py`. `naroth/synthesis.py:typed` is the fresh importable bounded simple-return attempt below.
+- **list-sum/list reduction:** no fresh importable one-parameter simple-return function has supported list-reduction semantics for `symbolic65-list`. Checked `naroth/synthesis.py:typed` (returns typed `(type, value)` pairs), `naroth/self_evolve97.py:all_results` (list collector, attempted below), `naroth/multiplicity99.py:count` (takes a model object; module imports `torch`), `naroth/native_growth73.py:count` (takes a model object; imports `torch`), `naroth/continue78.py:accuracy` (two parameters; imports `torch`), `naroth/dialogue85.py:rank` and `prompt_text` (imports `torch`), `naroth/native_repair94.py`, `naroth/native_repair95.py`, `naroth/parallel_train75.py`, `naroth/praxis100.py`, `ios-companion/server.py`, `ios-companion/monitor.py`, and `ios-companion/updater.py`.
+- **argument order:** `ios-companion/server.py:bounded_int` is a fresh pure two-parameter simple-return function and was repaired exactly. Other fresh two-parameter candidates such as `naroth/native_repair94.py:batches` and `naroth/naroth_cli/native_planner.py` helpers either import `torch`, exceed planner safety limits, or need not apply here.
+- **single-if guard:** the strict valid guard shape exists only in `naroth/multiplicity99.py:require` and `naroth/native_repair95.py:bounded`, whose modules import `torch` and cannot be tested here. Fresh importable guard-shaped candidates `naroth/code_gate69.py:_docstring_body` (attempted below) and `naroth/naroth_cli/native_planner.py:_example_value_equal` (outside the bounded body grammar; scan also skips the oversized planner file) do not fit. Files checked also included `naroth/release_updater.py` (compiled regex guard), `naroth/selfdev_review97.py` (prior batch target), and all other non-test modules from the scan.
+- **for-loop:** zero tracked non-test production functions match the strict `_for_loop_body` planner shape. Fresh loop-containing candidates checked were `naroth/hardware.py:memory_values` (attempted below), `naroth/hardware.py:power_sources`, `ios-companion/monitor.py:validate_phone`, `ios-companion/server.py:projects_snapshot`, `naroth/runtime_profile.py:digest`, `naroth/speed_benchmark11.py:median`, and `naroth/self_verify.py:nodes` (prior while-loop abstain).
+- **while-loop:** zero tracked non-test production functions match the strict `_while_loop_body` planner shape. Fresh while-loop candidates checked were `naroth/naroth_cli/full_access.py:_has_symlink_component` (attempted below), `naroth/hardware.py:inventory`, `naroth/workflow.py:watch`, and `naroth/self_verify.py:nodes`.
+
+### Results
+
+**1 fixed exact / 5 honest abstain / 0 fail.**
+
+| ID | Fresh tracked target | Family | Planner outcome | Baseline test | After test |
+| --- | --- | --- | --- | --- | --- |
+| H01 | `naroth/synthesis.py:typed` | helper | `planner_failed` (`planner step budget exhausted` in `add-helper`) | failed (`errors=1`; missing helper) | still failed, no edit |
+| L01 | `naroth/self_evolve97.py:all_results` | list-sum | `planner_failed` (synthesis65 unverified; evaluation failed on a gathered example) | failed (`failures=1`) | still failed, no edit |
+| A01 | `ios-companion/server.py:bounded_int` | argument-order | `argument-handling` (1 step) | failed (`failures=1`) | `OK` |
+| G01 | `naroth/code_gate69.py:_docstring_body` | single-if-guard | `planner_failed` (target body outside bounded grammar) | failed (`failures=1`) | still failed, no edit |
+| F01 | `naroth/hardware.py:memory_values` | for-loop | `planner_failed` (target body outside bounded grammar) | failed (`failures=1`) | still failed, no edit |
+| W01 | `naroth/naroth_cli/full_access.py:_has_symlink_component` | while-loop | `planner_failed` (target body outside bounded grammar) | failed (`failures=1`) | still failed, no edit |
+
+For abstain cases the CLI returns `planner_failed`, `changed_files == []`, and an
+empty diff; the fixture defects remain in the disposable copy, so the after-test
+still fails. The baseline failure for each case was also confirmed directly with
+the configured `unittest` command before the CLI attempt.
+
+### H01 — `naroth/synthesis.py:typed` (helper, honest abstain)
+
+Full tracked function at lines 30–32:
+
+```python
+def typed(values):
+    # Python bool and int compare equal, but the behavior evaluator distinguishes them.
+    return tuple((type(x),x) for x in values)
+```
+
+No source defect patch; the fixture test calls the missing helper
+`count_values([1, 2, 3])` and `count_values([])`. Prompt:
+`Add a helper function count_values(values) and use it in typed(values).`
+Baseline fails with `errors=1` (missing helper). The planner enters
+`add-helper`, gathers helper examples, tries the bounded helper expression
+candidates within the 8-step budget, and returns `planner step budget
+exhausted` with no edit because no helper candidate substitutes to the target
+tuple-typed expression. Planner diff: empty. Literal probe assertions:
+`expected_edit = '+def count_values(values):'`;
+`forbidden_edit = '+def count_values(values):\n+    return sum(values)'`.
+
+### L01 — `naroth/self_evolve97.py:all_results` (list-sum/list, honest abstain)
+
+Full tracked function at lines 97–98:
+
+```python
+def all_results(obs):
+    return [obs["regression"],*obs["public"].values(),*obs["heldout"].values()]
+```
+
+Fixture defect: change `*obs["public"].values()` to `*obs["public"].keys()`.
+Prompt: `Fix self_evolve97.all_results; return all values in obs.` The literal
+test calls the real function with a mixed observation dictionary and expects
+`["r", 1, 2, 3]`. Baseline fails (`failures=1`; collected keys instead of
+values). Planner error:
+
+`no safe candidate expression matched the available examples within the step budget; synthesis65 program is unverified: synthesis65 evaluation failed on a gathered example; keyword operator fallback needs a simple two-argument function`
+
+Planner diff: empty. Literal probe assertions:
+`expected_edit = '+    return [obs["regression"],*obs["public"].values(),*obs["heldout"].values()]'`;
+`forbidden_edit = '+    return [obs["regression"],*obs["public"].keys(),*obs["heldout"].values()]'`.
+No fresh real one-parameter simple-return list-reduction function exists; this
+fresh list-collector attempt abstains safely.
+
+### A01 — `ios-companion/server.py:bounded_int` (argument-order, fixed exact)
+
+Full tracked function at lines 128–129:
+
+```python
+def bounded_int(value, max_value=2**31 - 1):
+    return value if type(value) is int and 0 <= value <= max_value else None
+```
+
+Fixture defect swaps the two argument names in the return expression:
+
+```diff
+-    return value if type(value) is int and 0 <= value <= max_value else None
++    return max_value if type(max_value) is int and 0 <= max_value <= value else None
+```
+
+Prompt: `Fix server.bounded_int; swap the arguments back.` Fixture test uses
+direct imports (`from server import bounded_int`) with literal bounds examples
+`bounded_int(5, 10) == 5`, `bounded_int(11, 10) is None`,
+`bounded_int(-1, 10) is None`, and `bounded_int(True, 10) is None`.
+Baseline fails (`failures=1`); after the planner edit the test passes (`OK`).
+The planner uses `argument-handling` in 1 step and changes only
+`ios-companion/server.py`. Exact planner diff:
+
+```diff
+diff --git a/ios-companion/server.py b/ios-companion/server.py
+index 8476e66..9d670e3 100644
+--- a/ios-companion/server.py
++++ b/ios-companion/server.py
+@@ -126,7 +126,7 @@ def bounded_document(path: Path, limit=128 * 1024):
+
+
+def bounded_int(value, max_value=2**31 - 1):
+-    return max_value if type(max_value) is int and 0 <= max_value <= value else None
++    return value if type(value) is int and 0 <= value <= max_value else None
+
+
+def project_summary(project, folder=None, now=None):
+```
+
+Literal probe assertions:
+`expected_edit = '+    return value if type(value) is int and 0 <= value <= max_value else None'`;
+`forbidden_edit = '+    return max_value if type(max_value) is int and 0 <= max_value <= value else None'`.
+Exact diff match: yes.
+
+### G01 — `naroth/code_gate69.py:_docstring_body` (single-if guard, honest abstain)
+
+Full tracked function at lines 408–412:
+
+```python
+def _docstring_body(body):
+    if (body and isinstance(body[0],ast.Expr) and isinstance(body[0].value,ast.Constant)
+            and type(body[0].value.value) is str and len(body[0].value.value)<=MAX_TEXT):
+        return body[1:]
+    return body
+```
+
+Fixture defect changes `return body[1:]` to `return body[2:]`. Prompt:
+`Fix the guard in code_gate69._docstring_body.` The literal test exercises a
+real parsed docstring body plus `_docstring_body([]) == []` so the planner has
+one constant gathered example. Baseline fails (`failures=1`); planner error
+includes `target function body is outside the bounded function grammar`.
+Planner diff: empty. Literal probe assertions:
+`expected_edit = '+        return body[1:]'`;
+`forbidden_edit = '+        return body[2:]'`.
+
+### F01 — `naroth/hardware.py:memory_values` (for-loop, honest abstain)
+
+Full tracked function at lines 16–26:
+
+```python
+def memory_values(text):
+    values={}
+    for line in (text or '').splitlines():
+        fields=line.split()
+        if len(fields)>=2 and fields[0] in ('MemTotal:','MemAvailable:'):
+            try:
+                n=int(fields[1])
+            except ValueError:
+                continue
+            if n>=0:values[fields[0][:-1]]=n*1024
+    return values
+```
+
+Fixture defect changes the byte factor `n*1024` to `n*512`. Prompt:
+`Fix hardware.memory_values; it should convert meminfo values to bytes.` The
+literal test passes `"MemTotal: 2048 kB\nMemAvailable: 1024 kB\nSwapTotal: 0 kB\n"`
+and expects the two byte values. Baseline fails (`failures=1`); planner error
+includes `target function body is outside the bounded function grammar`.
+Planner diff: empty. Literal probe assertions:
+`expected_edit = '+            if n>=0:values[fields[0][:-1]]=n*1024'`;
+`forbidden_edit = '+            if n>=0:values[fields[0][:-1]]=n*512'`.
+
+### W01 — `naroth/naroth_cli/full_access.py:_has_symlink_component` (while-loop, honest abstain)
+
+Full tracked function at lines 20–32:
+
+```python
+def _has_symlink_component(path: Path) -> bool:
+    """Return True when the path or any parent directory is a symlink."""
+    current = Path(os.path.abspath(str(path)))
+    while True:
+        try:
+            if current.is_symlink():
+                return True
+        except OSError:
+            return True
+        parent = current.parent
+        if parent == current:
+            return False
+        current = parent
+```
+
+Fixture defect changes the symlink branch `return True` to `return False`.
+Prompt: `Fix the while loop in naroth_cli.full_access._has_symlink_component so it detects symlinks.`
+The literal test creates a real temporary symlink to a directory, checks the
+linked child is detected, checks a real path is accepted, and adds a constant
+`"/"` example. Baseline fails (`failures=1`); planner error includes
+`target function body is outside the bounded function grammar`. Planner diff:
+empty. Literal probe assertions:
+`expected_edit = '+                return True'`;
+`forbidden_edit = '+                return False'`.
+
+### Tests, mutants, and unverified scope
+
+`naroth/tests/test_naroth_cli.py` adds
+`test_real_function_families_batch13_probe_manifest`, which loads the new
+probe through `_real_function_families_batch13_probe_data()` and asserts the
+six ids, six distinct fresh targets, family order, exact literal
+`expected_edit` and `forbidden_edit` lists, patch/test literals, and expected
+fixed/abstain manifest.
+
+Mutation checks on the new probe-loader code path (each mutant applied to
+`naroth-cli/regression_gate.py`, killed by the focused unit test, and restored):
+
+| Mutation | Result |
+| --- | --- |
+| Return an empty probe object | killed |
+| Drop the last probe case | killed |
+| Remove `expected_edit` from every case | killed |
+
+Result: **3 / 3 mutants killed.** No planner or code-gate production code was
+changed in this batch. Two consecutive full CLI suite runs from `naroth/`:
+
+```text
+Ran 212 tests in 119.395s
+OK
+```
+
+```text
+Ran 212 tests in 119.243s
+OK
+```
+
+No external holdout harness or torch-dependent behavior tests were run;
+torch/numpy are not installed. The abstain cases record a literal target
+`expected_edit` for audit, but the CLI produced no edit and no after pass,
+because the planner safely abstained. Full gate output (run from
+`naroth-cli/` before the final commit, so the gate reports the base commit):
+
+```text
+NAROTH CLI REGRESSION GATE
+commit: 436142e25ff84d4a31cdd7f87431134bf8498f1a
+PASS full-cli-tests: 212 tests
+PASS self-test: NAROTH SELF-TEST PASSED
+PASS audit-55: pass=0 fixed=55 error=0
+PASS real-probe-36: fixed=36 abstain=0 fail=0
+PASS generalization-probe-30: fixed=13 abstain=17 fail=0
+PASS body-grammar-probe-3: fixed=3 abstain=0 fail=0
+PASS conditional-body-probe-3: fixed=3 abstain=0 fail=0
+PASS elif-chain-probe-3: fixed=3 abstain=0 fail=0
+PASS condition-boundary-probe-6: fixed=3 abstain=3 fail=0
+PASS for-loop-probe-4: fixed=3 abstain=1 fail=0
+PASS single-if-guard-probe-4: fixed=3 abstain=1 fail=0
+PASS while-loop-probe-4: fixed=3 abstain=1 fail=0
+PASS equality-neighbor-probe-5: fixed=5 abstain=0 fail=0
+PASS real-function-probe-4: fixed=4 abstain=0 fail=0
+PASS real-function-families-probe-11: fixed=7 abstain=4 fail=0
+PASS real-function-families-batch12-probe-8: fixed=8 abstain=0 fail=0
+PASS real-function-families-batch13-probe-6: fixed=1 abstain=5 fail=0
+PASS plain-ansi: plain_rc=0 plain_clean=True color_rc=0 color_ansi=True help_clean=True chat_clean=True
+PASS real-repo-unchanged: HEAD 436142e25ff84d4a31cdd7f87431134bf8498f1a, status and diff unchanged
+OVERALL: PASS
+exit code: 0
+```

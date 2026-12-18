@@ -9270,6 +9270,64 @@ class NarothCliTests(unittest.TestCase):
             self.assertTrue(case["forbidden_edit"].startswith("+"))
             self.assertNotEqual(case["expected_edit"], case["forbidden_edit"])
 
+    def test_real_function_families_batch13_probe_manifest(self):
+        gate_path = NAROTH_DIR.parent / "naroth-cli" / "regression_gate.py"
+        spec = importlib.util.spec_from_file_location("regression_gate_batch13_test", gate_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        probe = module._real_function_families_batch13_probe_data()
+        self.assertEqual(probe["test_file"], "probe_real_function_families_batch13_test.py")
+        self.assertEqual(probe["fixture_test"], "import unittest\n")
+        self.assertIn("PYTHONPATH=naroth:ios-companion", probe["fixture_config"])
+        cases = probe["cases"]
+        self.assertEqual([case["id"] for case in cases], ["H01", "L01", "A01", "G01", "F01", "W01"])
+        self.assertEqual(probe["expected_fixed"], ["A01"])
+        self.assertEqual(probe["expected_abstain"], ["H01", "L01", "G01", "F01", "W01"])
+        targets = [case["target"] for case in cases]
+        self.assertEqual(len(set(targets)), 6)
+        self.assertEqual(sorted(Path(target).stem for target in targets), [
+            "code_gate69", "full_access", "hardware", "self_evolve97", "server", "synthesis",
+        ])
+        self.assertEqual([case["family"] for case in cases], [
+            "helper", "list-sum", "argument-order", "single-if-guard", "for-loop", "while-loop",
+        ])
+        self.assertEqual([case["expected_edit"] for case in cases], [
+            "+def count_values(values):",
+            '+    return [obs["regression"],*obs["public"].values(),*obs["heldout"].values()]',
+            "+    return value if type(value) is int and 0 <= value <= max_value else None",
+            "+        return body[1:]",
+            "+            if n>=0:values[fields[0][:-1]]=n*1024",
+            "+                return True",
+        ])
+        self.assertEqual([case["forbidden_edit"] for case in cases], [
+            "+def count_values(values):\n+    return sum(values)",
+            '+    return [obs["regression"],*obs["public"].keys(),*obs["heldout"].values()]',
+            "+    return max_value if type(max_value) is int and 0 <= max_value <= value else None",
+            "+        return body[2:]",
+            "+            if n>=0:values[fields[0][:-1]]=n*512",
+            "+                return False",
+        ])
+        for case in cases:
+            self.assertTrue(case["prompt"])
+            self.assertTrue(case["test"])
+            self.assertTrue(case["expected_edit"].startswith("+"))
+            self.assertTrue(case["forbidden_edit"].startswith("+"))
+            self.assertNotEqual(case["expected_edit"], case["forbidden_edit"])
+            if case["id"] == "H01":
+                self.assertEqual(case["patch"], "")
+            else:
+                self.assertTrue(case["patch"].startswith("diff --git a/" + case["target"] + " b/"))
+        fixed = cases[2]
+        self.assertIn("-    return value if type(value) is int and 0 <= value <= max_value else None", fixed["patch"])
+        self.assertIn("+    return max_value if type(max_value) is int and 0 <= max_value <= value else None", fixed["patch"])
+        self.assertIn("from server import bounded_int", fixed["test"])
+        self.assertIn("self.assertEqual(bounded_int(5, 10), 5)", fixed["test"])
+        self.assertIn("self.assertEqual(bounded_int(11, 10), None)", fixed["test"])
+        guard = cases[3]
+        self.assertIn("-        return body[1:]", guard["patch"])
+        self.assertIn("+        return body[2:]", guard["patch"])
+        self.assertIn("self.assertEqual(code_gate69._docstring_body([]), [])", guard["test"])
+
     def test_generalization_probe_mixed_raise_repair_requires_desired_type_present(self):
         mixed_test = (
             "import unittest\n"

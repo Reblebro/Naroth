@@ -438,6 +438,36 @@ REAL_FUNCTION_FAMILIES_BATCH12_PROBE_DATA_B64 = (
 )
 
 
+REAL_FUNCTION_FAMILIES_BATCH13_PROBE_DATA_B64 = (
+    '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'
+    'QE0CDWAe5AJJ5v8XzO/L5g5nBiqE5dXTH3rsgWk='
+)
+
+
 def _probe_data() -> dict:
     raw = zlib.decompress(base64.b64decode(PROBE_DATA_B64))
     return json.loads(raw.decode("utf-8"))
@@ -495,6 +525,11 @@ def _equality_neighbor_probe_data() -> dict:
 
 def _real_function_families_batch12_probe_data() -> dict:
     raw = zlib.decompress(base64.b64decode(REAL_FUNCTION_FAMILIES_BATCH12_PROBE_DATA_B64))
+    return json.loads(raw.decode("utf-8"))
+
+
+def _real_function_families_batch13_probe_data() -> dict:
+    raw = zlib.decompress(base64.b64decode(REAL_FUNCTION_FAMILIES_BATCH13_PROBE_DATA_B64))
     return json.loads(raw.decode("utf-8"))
 
 
@@ -913,6 +948,10 @@ def main() -> int:
         record(
             "real-function-families-batch12-probe-8",
             lambda: _check_probe("real-function-families-batch12", _real_function_families_batch12_probe_data(), tmp, env),
+        )
+        record(
+            "real-function-families-batch13-probe-6",
+            lambda: _check_probe("real-function-families-batch13", _real_function_families_batch13_probe_data(), tmp, env),
         )
         record("plain-ansi", lambda: _check_plain_ansi(tmp, env))
         record("real-repo-unchanged", lambda: _check_unchanged(before))
