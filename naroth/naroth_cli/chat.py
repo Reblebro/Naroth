@@ -7,6 +7,7 @@ state file, and makes no network or external model calls.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -36,6 +37,10 @@ MAX_SCAN_PARENTS = 4
 MAX_SCAN_ENTRIES = 300
 MAX_SCAN_DIRS = 300
 MAX_SCAN_REPOS = 50
+SLASH_COMPLETIONS = ("/exit", "/help", "/level", "/quit", "/repo", "/status")
+READLINE_DELIMS = " \t\n"
+READLINE_TAB_COMPLETE = "tab: complete"
+READLINE_TAB_DEFAULT = "tab: self-insert"
 MAX_DEF_FILES = 160
 MAX_DEF_BYTES = 256 * 1024
 _WORD = re.compile(r"[a-z0-9]+")
@@ -47,6 +52,24 @@ _TASK_STOPWORDS = frozenset({
     "update", "add", "remove", "repair", "rename", "refactor", "implement",
     "correct", "replace", "create", "write", "edit", "patch", "return", "set",
 })
+
+
+def slash_command_matches(text: str, line: str | None = None) -> list[str]:
+    """Return sorted slash-command matches for the first input token only."""
+    if not isinstance(text, str):
+        return []
+    if line is None:
+        line = text
+    elif not isinstance(line, str):
+        line = str(line)
+    if not line:
+        line = text
+    stripped = line.lstrip()
+    if not stripped.startswith("/") or not text.startswith("/"):
+        return []
+    if " " in stripped or "\t" in stripped:
+        return []
+    return [command for command in SLASH_COMPLETIONS if command.startswith(text)]
 
 
 def _is_bare_git_dir(path: Path) -> bool:
@@ -439,6 +462,7 @@ class ChatSession:
         presenter=None,
         cwd=None,
         home=None,
+        readline_module=None,
     ):
         self.home = _safe_home(home)
         self.home_boundary = _home_boundary(home)
@@ -484,8 +508,11 @@ class ChatSession:
         self.width = width
         self.repo = None
         self.repo_source = None
+        self.repo_choice = None
         self.repo_candidates: list[Path] = []
         self.scanned_locations: list[str] = []
+        self.last_task = None
+        self.readline_module = readline_module
         if save_level:
             self._remember(level=self.level)
         if repo is not None:
@@ -496,6 +523,7 @@ class ChatSession:
             except (ValueError, RuntimeError, OSError, TypeError) as exc:
                 raise CliError("repository path is not accessible: " + str(exc)) from exc
             self.repo_source = "explicit"
+            self.repo_choice = "explicit"
             self._remember(last_repo=str(self.repo))
         else:
             current = (_cwd_repo(self.cwd, self.home_boundary)
@@ -503,6 +531,7 @@ class ChatSession:
             if current is not None:
                 self.repo = current
                 self.repo_source = "cwd"
+                self.repo_choice = "scan"
                 self._remember(last_repo=str(self.repo))
             else:
                 repos, scanned = (scan_repos(self.home, cwd=self.cwd)
@@ -510,8 +539,11 @@ class ChatSession:
                 self.repo_candidates = repos
                 self.scanned_locations = scanned
                 if repos:
-                    self.repo = self._pick_startup_repo(repos, saved.get("last_repo"))
+                    saved_last = saved.get("last_repo")
+                    self.repo = self._pick_startup_repo(repos, saved_last)
                     self.repo_source = "auto"
+                    self.repo_choice = ("remembered" if self._saved_repo_matches(self.repo, saved_last)
+                                        else "scan")
                     self._remember(last_repo=str(self.repo))
         self.state = "unknown"
         if presenter is not None:
@@ -540,17 +572,51 @@ class ChatSession:
         save_user_state(state, self.home)
 
     @staticmethod
+    def _saved_repo_matches(repo, saved_last) -> bool:
+        if repo is None or not saved_last:
+            return False
+        try:
+            saved = Path(saved_last).resolve(strict=True)
+            return Path(repo).resolve() == saved
+        except (OSError, RuntimeError, ValueError, TypeError):
+            return False
+
+    @staticmethod
     def _pick_startup_repo(repos, saved_last=None):
         if saved_last:
-            try:
-                saved = Path(saved_last).resolve(strict=True)
-            except (OSError, RuntimeError, ValueError):
-                saved = None
-            if saved is not None:
-                for repo in repos:
-                    if Path(repo).resolve() == saved:
-                        return repo
+            for repo in repos:
+                if ChatSession._saved_repo_matches(repo, saved_last):
+                    return repo
         return repos[0]
+
+    def _repo_choice_text(self) -> str:
+        if self.repo is None:
+            return "none"
+        if self.repo_source == "explicit":
+            return "explicit"
+        if self.repo_choice in ("remembered", "scan", "explicit"):
+            return self.repo_choice
+        return "scan"
+
+    @staticmethod
+    def _summarize_task(report: dict) -> dict:
+        status = str(report.get("status") or "unknown")
+        goal = " ".join(str(report.get("goal") or "").split())
+        if len(goal) > 120:
+            goal = goal[:117] + "..."
+        changed_raw = report.get("changed_files")
+        changed = []
+        if isinstance(changed_raw, (list, tuple)):
+            changed = [str(item) for item in changed_raw if str(item).strip()]
+        tests = report.get("tests") if isinstance(report.get("tests"), dict) else {}
+        after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
+        after_status = str(after.get("status") or "not_run")
+        return {
+            "status": status,
+            "goal": goal,
+            "changed": changed,
+            "tests": after_status,
+        }
 
     def _out(self, text: str = "") -> None:
         self.presenter.write(str(text) + "\n")
@@ -607,6 +673,159 @@ class ChatSession:
             raise EOFError
         return line.rstrip("\n")
 
+    def _readline_enabled(self, *, stdin=None) -> bool:
+        """Return True only on an interactive TTY outside plain fallbacks."""
+        if self.plain:
+            return False
+        if self.input_fn is not None and self.readline_module is None:
+            return False
+        env = os.environ if self.env is None else self.env
+        if "NO_COLOR" in env or env.get("TERM") == "dumb":
+            return False
+        try:
+            if not self.stream.isatty():
+                return False
+        except (AttributeError, OSError, ValueError):
+            return False
+        stream_in = sys.stdin if stdin is None else stdin
+        try:
+            if not stream_in.isatty():
+                return False
+        except (AttributeError, OSError, ValueError):
+            return False
+        return True
+
+    @staticmethod
+    def _make_completer(module):
+        def complete(text, state):
+            if state < 0:
+                return None
+            try:
+                line = module.get_line_buffer()
+            except (AttributeError, OSError, ValueError, TypeError):
+                line = text
+            matches = slash_command_matches(text, line)
+            if state < len(matches):
+                return matches[state]
+            return None
+
+        return complete
+
+    def _activate_readline(self):
+        """Set up readline completion and clean history; return restore state."""
+        if self.readline_module is False:
+            return None
+        module = self.readline_module
+        if module is None:
+            try:
+                import readline as module
+            except (ImportError, OSError):
+                return None
+        if module is None:
+            return None
+        previous_completer = None
+        previous_delims = None
+        history_snapshot = None
+        try:
+            getter = getattr(module, "get_completer", None)
+            if callable(getter):
+                previous_completer = getter()
+        except (AttributeError, OSError, ValueError, RuntimeError):
+            previous_completer = None
+        try:
+            getter = getattr(module, "get_completer_delims", None)
+            if callable(getter):
+                previous_delims = getter()
+        except (AttributeError, OSError, ValueError, RuntimeError):
+            previous_delims = None
+        get_len = getattr(module, "get_current_history_length", None)
+        get_item = getattr(module, "get_history_item", None)
+        if callable(get_len) and callable(get_item):
+            try:
+                count = int(get_len())
+                items = []
+                for index in range(1, count + 1):
+                    item = get_item(index)
+                    if isinstance(item, str):
+                        items.append(item)
+                history_snapshot = items
+            except (TypeError, ValueError, OSError, RuntimeError):
+                history_snapshot = None
+        state = {
+            "module": module,
+            "completer": previous_completer,
+            "delims": previous_delims,
+            "history": history_snapshot,
+        }
+        try:
+            setter = getattr(module, "set_completer", None)
+            if not callable(setter):
+                return None
+            setter(self._make_completer(module))
+            set_delims = getattr(module, "set_completer_delims", None)
+            if callable(set_delims):
+                set_delims(READLINE_DELIMS)
+            parse = getattr(module, "parse_and_bind", None)
+            if callable(parse):
+                parse(READLINE_TAB_COMPLETE)
+            clear = getattr(module, "clear_history", None)
+            if history_snapshot is not None and callable(clear):
+                clear()
+        except (AttributeError, OSError, ValueError, RuntimeError):
+            self._deactivate_readline(state)
+            return None
+        return state
+
+    def _deactivate_readline(self, state) -> None:
+        """Restore the readline completer, delimiters, bindings, and history."""
+        if not isinstance(state, dict):
+            return
+        module = state.get("module")
+        if module is None:
+            return
+        parse = getattr(module, "parse_and_bind", None)
+        if callable(parse):
+            try:
+                parse(READLINE_TAB_DEFAULT)
+            except (AttributeError, OSError, ValueError, RuntimeError):
+                pass
+        setter = getattr(module, "set_completer", None)
+        if callable(setter):
+            try:
+                setter(state.get("completer"))
+            except (AttributeError, OSError, ValueError, RuntimeError):
+                pass
+        set_delims = getattr(module, "set_completer_delims", None)
+        if callable(set_delims) and state.get("delims") is not None:
+            try:
+                set_delims(state.get("delims"))
+            except (AttributeError, OSError, ValueError, RuntimeError):
+                pass
+        history = state.get("history")
+        if history is not None:
+            clear = getattr(module, "clear_history", None)
+            add = getattr(module, "add_history", None)
+            if callable(clear) and callable(add):
+                try:
+                    clear()
+                    for item in history:
+                        add(item)
+                except (AttributeError, OSError, ValueError, RuntimeError):
+                    pass
+
+    @contextlib.contextmanager
+    def _readline_context(self):
+        state = None
+        if self._readline_enabled():
+            try:
+                state = self._activate_readline()
+            except (ImportError, OSError, AttributeError, ValueError, RuntimeError):
+                state = None
+        try:
+            yield
+        finally:
+            self._deactivate_readline(state)
+
     def _startup(self) -> None:
         self._show_banner(animate=True)
         repo_text = str(self.repo) if self.repo is not None else "(none; use /repo <path>)"
@@ -648,6 +867,7 @@ class ChatSession:
             return
         self.repo = target
         self.repo_source = "explicit"
+        self.repo_choice = "explicit"
         self._remember(last_repo=str(target))
         self._out("repo: " + theme.sanitize_text(str(target)))
         state, error = self._config_state()
@@ -657,15 +877,19 @@ class ChatSession:
             self._show_error(error)
 
     def _show_help(self) -> None:
-        self._out_panel("COMMANDS", [
-            "Commands:",
-            "  /repo [PATH]   show or change the target Git repository",
-            "  /level [NAME]  show or change the level: " + ", ".join(levels.LEVEL_NAMES),
-            "  /help, /       show this help and command menu",
-            "  /exit          leave the chat (Ctrl+D also leaves)",
-            "Enter a task line to run the local Naroth task flow.",
-            "Full access, root, apply-patch, and allow-tests are off unless set at startup.",
-        ])
+        title, lines = voice.help_panel(self.level)
+        self._out_panel(title, lines)
+
+    def _show_session_status(self) -> None:
+        title, lines = voice.status_panel(
+            self.level,
+            level_name=self.level,
+            repo_text=str(self.repo) if self.repo is not None else "(none)",
+            chosen_text=self._repo_choice_text(),
+            state_text=self.state,
+            last_task=self.last_task,
+        )
+        self._out_panel(title, lines)
 
     def _set_level(self, value: str) -> None:
         if not value:
@@ -698,6 +922,9 @@ class ChatSession:
         if name == "/help" or name == "/":
             self._show_help()
             return False
+        if name == "/status":
+            self._show_session_status()
+            return False
         if name == "/repo":
             if value:
                 self._set_repo(value)
@@ -719,6 +946,7 @@ class ChatSession:
         if picked is None or self.repo is None or Path(picked) == Path(self.repo):
             return
         self.repo = picked
+        self.repo_choice = "scan"
         self._remember(last_repo=str(picked))
         self._out("repo: " + theme.sanitize_text(str(picked)))
         state, _error = self._config_state()
@@ -788,6 +1016,7 @@ class ChatSession:
         if not isinstance(report, dict):
             self._out("naroth: error: task returned no report")
             return
+        self.last_task = self._summarize_task(report)
         for line in theme.render_step_lines(report, level=self.level, color=color):
             self._out(line)
         self._out("")
@@ -837,6 +1066,10 @@ class ChatSession:
         return False
 
     def run(self) -> int:
+        with self._readline_context():
+            return self._run_session_loop()
+
+    def _run_session_loop(self) -> int:
         try:
             self._startup()
             while True:

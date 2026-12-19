@@ -11534,6 +11534,379 @@ class NarothCliTests(unittest.TestCase):
                 self.assertNotIn("naroth: error:", out)
                 self.assertEqual(list(self.root.rglob("naroth-runs")), [])
 
+    def test_chat_help_command_voice_layout_all_levels_and_plain_fallback(self):
+        repo = self.make_repo(name="help-layout-repo")
+        titles = set()
+        intros = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                proc = self.run_cli(
+                    "--repo", repo, "--level", level, "--plain", cwd=self.root,
+                    input_text="/help\n/\nwibble wobble\n/exit\n",
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+                out = proc.stdout
+                self.assertNotIn("\x1b", out)
+                title, lines = voice.help_panel(level)
+                titles.add(title)
+                intros.add(lines[1])
+                flat = self._flat_panel_text(out)
+                self.assertIn(title, flat)
+                self.assertGreaterEqual(flat.count(" ".join(title.split())), 2)
+                for line in lines:
+                    self.assertIn(" ".join(line.split()), flat)
+                for command in ("/help", "/status", "/repo [PATH]", "/level [NAME]",
+                                "/exit", "/quit", "Simple, Smart, Super, Ultra, MAX"):
+                    self.assertIn(command, flat)
+                self.assertIn(voice.reply("wibble wobble", level), flat)
+        self.assertEqual(len(titles), 5)
+        self.assertEqual(len(intros), 5)
+
+    def test_chat_status_command_repo_choices_and_level_layouts(self):
+        repo = self.make_repo(name="status-layout-repo")
+        resolved = repo.resolve()
+        titles = set()
+        intros = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                proc = self.run_cli(
+                    "--repo", repo, "--level", level, "--plain", cwd=self.root,
+                    input_text="/status\n/exit\n",
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+                out = proc.stdout
+                self.assertNotIn("\x1b", out)
+                title, lines = voice.status_panel(
+                    level, level_name=level, repo_text=str(resolved),
+                    chosen_text="explicit", state_text="ready",
+                )
+                titles.add(title)
+                intros.add(lines[0])
+                flat = self._flat_panel_text(out)
+                self.assertIn(title, flat)
+                for line in lines:
+                    self.assertIn(" ".join(line.split()), flat)
+                self.assertIn(f"level: {level}", flat)
+                self.assertIn("chosen: explicit", flat)
+                self.assertIn(str(resolved), out)
+                self.assertNotIn("last task:", flat)
+                self.assertNotIn("last goal:", flat)
+        self.assertEqual(len(titles), 5)
+        self.assertEqual(len(intros), 5)
+
+        empty_cwd = self.root / "status-empty-cwd"
+        empty_cwd.mkdir()
+        none_proc = self.run_cli("--plain", cwd=empty_cwd, input_text="/status\n/exit\n")
+        self.assertEqual(none_proc.returncode, 0, none_proc.stderr)
+        none_flat = self._flat_panel_text(none_proc.stdout)
+        self.assertIn("repo: (none)", none_flat)
+        self.assertIn("chosen: none", none_flat)
+        self.assertIn("state: needs-repo", none_flat)
+        self.assertNotIn("last task:", none_flat)
+
+        scan_cwd = self.root / "status-scan-cwd"
+        scan_cwd.mkdir()
+        sibling = self.make_repo(name="status-sibling-repo", base=scan_cwd)
+        scan_proc = self.run_cli("--plain", cwd=scan_cwd, input_text="/status\n/exit\n")
+        self.assertEqual(scan_proc.returncode, 0, scan_proc.stderr)
+        scan_flat = self._flat_panel_text(scan_proc.stdout)
+        self.assertIn("chosen: scan", scan_flat)
+        self.assertIn(str(sibling.resolve()), scan_proc.stdout)
+
+        remembered = self.make_repo(name="status-remembered-repo", base=self.home)
+        save = self.run_cli("--repo", remembered, "--level", "Smart", "--plain",
+                            cwd=self.root, input_text="/exit\n")
+        self.assertEqual(save.returncode, 0, save.stderr)
+        remember_proc = self.run_cli("--plain", cwd=scan_cwd, input_text="/status\n/exit\n")
+        self.assertEqual(remember_proc.returncode, 0, remember_proc.stderr)
+        remember_flat = self._flat_panel_text(remember_proc.stdout)
+        self.assertIn("chosen: remembered", remember_flat)
+        self.assertIn("level: Smart", remember_flat)
+        self.assertIn(str(remembered.resolve()), remember_proc.stdout)
+
+        override = self.run_cli(
+            "--plain", cwd=repo,
+            input_text=f"/repo {sibling}\n/status\n/exit\n",
+        )
+        self.assertEqual(override.returncode, 0, override.stderr)
+        override_flat = self._flat_panel_text(override.stdout)
+        self.assertIn("chosen: explicit", override_flat)
+        self.assertIn(str(sibling.resolve()), override.stdout)
+
+    def test_chat_status_command_last_task_summary_real_and_failed(self):
+        repo = self.make_repo(name="status-task-repo")
+        proc = self.run_cli(
+            "--allow-tests", "--plain", cwd=repo,
+            input_text="/status\nFix add() so 2 + 3 = 5.\n/status\n/exit\n",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        out = proc.stdout
+        self.assertNotIn("\x1b", out)
+        self.assertEqual(out.count("last task:"), 1)
+        flat = self._flat_panel_text(out)
+        self.assertIn("last task: status=passed | tests=passed | changed=calc.py", flat)
+        self.assertIn("last goal: Fix add() so 2 + 3 = 5.", flat)
+        self.assertIn("chosen: scan", flat)
+        self.assertIn("result: PASSED", out)
+
+        report = dict(
+            self._sample_report(), level="MAX", status="failed",
+            goal="Break add on purpose", changed_files=["calc.py", "extra.py"],
+            tests={"runner": "direct-unsandboxed", "sandbox": "none",
+                   "baseline": {"status": "passed"}, "after": {"status": "failed"}},
+        )
+        inputs = iter(["Fix add() so 2 + 3 = 5.", "/status", "/exit"])
+        stream = io.StringIO()
+        session = chat.ChatSession(
+            repo=repo, level="MAX", plain=True, stream=stream,
+            input_fn=lambda _prompt: next(inputs),
+            run_task_fn=lambda _repo, **_kwargs: report,
+        )
+        self.assertEqual(session.run(), 0)
+        failed_flat = self._flat_panel_text(stream.getvalue())
+        self.assertIn("MAX STATUS", failed_flat)
+        self.assertIn("chosen: explicit", failed_flat)
+        self.assertIn("last task: status=failed | tests=failed | changed=calc.py, extra.py",
+                      failed_flat)
+        self.assertIn("last goal: Break add on purpose", failed_flat)
+        self.assertNotIn("\x1b", stream.getvalue())
+
+    def test_chat_readline_history_completion_registration_and_no_leak(self):
+        class FakeTTY(io.StringIO):
+            def isatty(self):
+                return True
+
+        class FakeReadline:
+            def __init__(self):
+                self.bindings = []
+                self.completer = "OLD"
+                self.delims = "OLD-DELIMS"
+                self.history = ["old command"]
+                self.line = ""
+                self.cleared = 0
+
+            def parse_and_bind(self, spec):
+                self.bindings.append(spec)
+
+            def set_completer(self, fn):
+                self.completer = fn
+
+            def get_completer(self):
+                return self.completer
+
+            def set_completer_delims(self, delims):
+                self.delims = delims
+
+            def get_completer_delims(self):
+                return self.delims
+
+            def clear_history(self):
+                self.history = []
+                self.cleared += 1
+
+            def get_current_history_length(self):
+                return len(self.history)
+
+            def get_history_item(self, index):
+                return self.history[index - 1]
+
+            def add_history(self, item):
+                self.history.append(item)
+
+            def get_line_buffer(self):
+                return self.line
+
+        repo = self.make_repo(name="readline-history-repo")
+        fake = FakeReadline()
+        session = chat.ChatSession(
+            repo=repo, level="Smart", stream=FakeTTY(), env={},
+            input_fn=lambda _prompt: next(iter([])), readline_module=fake,
+        )
+
+        def complete_all(text):
+            results = []
+            for state in range(12):
+                item = fake.completer(text, state)
+                if item is None:
+                    break
+                results.append(item)
+            return results
+
+        with mock.patch.object(chat.sys, "stdin", FakeTTY()):
+            with session._readline_context():
+                self.assertEqual(fake.bindings, ["tab: complete"])
+                self.assertEqual(fake.delims, " \t\n")
+                self.assertTrue(callable(fake.completer))
+                self.assertEqual(fake.history, [])
+                self.assertEqual(fake.cleared, 1)
+                fake.line = "/he"
+                self.assertEqual(complete_all("/he"), ["/help"])
+                fake.line = "/st"
+                self.assertEqual(complete_all("/st"), ["/status"])
+                fake.line = "/re"
+                self.assertEqual(complete_all("/re"), ["/repo"])
+                fake.line = "/le"
+                self.assertEqual(complete_all("/le"), ["/level"])
+                fake.line = "/e"
+                self.assertEqual(complete_all("/e"), ["/exit"])
+                fake.line = "/q"
+                self.assertEqual(complete_all("/q"), ["/quit"])
+                fake.line = "/"
+                self.assertEqual(complete_all("/"), list(chat.SLASH_COMPLETIONS))
+                fake.line = "/zz"
+                self.assertEqual(complete_all("/zz"), [])
+                fake.line = "he"
+                self.assertEqual(complete_all("he"), [])
+                fake.line = "/repo "
+                self.assertEqual(complete_all("/repo"), [])
+                fake.history.append("/help")
+                self.assertEqual(fake.get_history_item(1), "/help")
+            self.assertEqual(fake.bindings, ["tab: complete", "tab: self-insert"])
+            self.assertEqual(fake.completer, "OLD")
+            self.assertEqual(fake.delims, "OLD-DELIMS")
+            self.assertEqual(fake.history, ["old command"])
+            self.assertEqual(fake.cleared, 2)
+
+            second = chat.ChatSession(
+                repo=repo, level="Smart", stream=FakeTTY(), env={},
+                input_fn=lambda _prompt: "/exit", readline_module=fake,
+            )
+            with second._readline_context():
+                self.assertEqual(fake.history, [])
+                self.assertNotIn("/help", fake.history)
+                fake.history.append("/status")
+            self.assertEqual(fake.history, ["old command"])
+
+            run_fake = FakeReadline()
+            run_inputs = iter(["/exit"])
+            runner = chat.ChatSession(
+                repo=repo, level="Smart", stream=FakeTTY(), env={},
+                input_fn=lambda _prompt: next(run_inputs), readline_module=run_fake,
+            )
+            self.assertEqual(runner.run(), 0)
+            self.assertEqual(run_fake.bindings, ["tab: complete", "tab: self-insert"])
+            self.assertEqual(run_fake.completer, "OLD")
+            self.assertEqual(run_fake.delims, "OLD-DELIMS")
+            self.assertEqual(run_fake.history, ["old command"])
+
+    def test_chat_readline_tty_gate_plain_paths_and_missing_module(self):
+        class FakeTTY(io.StringIO):
+            def isatty(self):
+                return True
+
+        class TraceReadline:
+            def __init__(self):
+                self.calls = []
+
+            def parse_and_bind(self, spec):
+                self.calls.append(("bind", spec))
+
+            def set_completer(self, fn):
+                self.calls.append(("completer", fn))
+
+            def get_completer(self):
+                return None
+
+            def set_completer_delims(self, delims):
+                self.calls.append(("delims", delims))
+
+            def get_completer_delims(self):
+                return "old-delims"
+
+            def clear_history(self):
+                self.calls.append(("clear",))
+
+            def get_current_history_length(self):
+                return 0
+
+            def get_history_item(self, index):
+                return None
+
+            def add_history(self, item):
+                self.calls.append(("add", item))
+
+        repo = self.make_repo(name="readline-gate-repo")
+
+        def make_session(stream, *, plain=False, env=None, module=None, inputs=("/exit",)):
+            iterator = iter(inputs)
+            return chat.ChatSession(
+                repo=repo, level="Smart", plain=plain, stream=stream, env=env,
+                input_fn=lambda _prompt: next(iterator), readline_module=module,
+            )
+
+        trace = TraceReadline()
+        enabled = make_session(FakeTTY(), env={}, module=trace)
+        self.assertTrue(enabled._readline_enabled(stdin=FakeTTY()))
+        self.assertFalse(enabled._readline_enabled(stdin=io.StringIO()))
+        self.assertFalse(make_session(io.StringIO(), env={}, module=trace)
+                         ._readline_enabled(stdin=FakeTTY()))
+        self.assertFalse(make_session(FakeTTY(), plain=True, env={}, module=trace)
+                         ._readline_enabled(stdin=FakeTTY()))
+        self.assertFalse(make_session(FakeTTY(), env={"NO_COLOR": ""}, module=trace)
+                         ._readline_enabled(stdin=FakeTTY()))
+        self.assertFalse(make_session(FakeTTY(), env={"TERM": "dumb"}, module=trace)
+                         ._readline_enabled(stdin=FakeTTY()))
+        auto_plain = chat.ChatSession(
+            repo=repo, level="Smart", stream=FakeTTY(), env={},
+            input_fn=lambda _prompt: "/exit",
+        )
+        self.assertFalse(auto_plain._readline_enabled(stdin=FakeTTY()))
+
+        modes = (
+            ("plain", True, {}, FakeTTY()),
+            ("no_color", False, {"NO_COLOR": "1"}, FakeTTY()),
+            ("term_dumb", False, {"TERM": "dumb"}, FakeTTY()),
+            ("non_tty", False, {}, io.StringIO()),
+        )
+        for label, plain, env, stream in modes:
+            with self.subTest(mode=label):
+                mode_trace = TraceReadline()
+                session = make_session(
+                    stream, plain=plain, env=env, module=mode_trace,
+                    inputs=("/help", "/status", "/exit"),
+                )
+                with mock.patch.object(chat.sys, "stdin", FakeTTY()):
+                    self.assertFalse(session._readline_enabled())
+                    self.assertEqual(session.run(), 0)
+                out = stream.getvalue()
+                self.assertEqual(mode_trace.calls, [])
+                self.assertNotIn("\x1b", out)
+                flat = self._flat_panel_text(out)
+                self.assertIn("COMMANDS", flat)
+                self.assertIn("SESSION STATUS", flat)
+                self.assertIn("chosen: explicit", flat)
+
+        missing_plain_stream = FakeTTY()
+        missing_plain_inputs = iter(["/exit"])
+        missing_plain = chat.ChatSession(
+            repo=repo, level="Smart", plain=True, stream=missing_plain_stream, env={},
+            input_fn=lambda _prompt: next(missing_plain_inputs), readline_module=False,
+        )
+        with mock.patch.object(chat.sys, "stdin", FakeTTY()):
+            self.assertEqual(missing_plain.run(), 0)
+        self.assertNotIn("\x1b", missing_plain_stream.getvalue())
+        self.assertIn("naroth: goodbye.", missing_plain_stream.getvalue())
+
+        auto_missing = chat.ChatSession(
+            repo=repo, level="Smart", stream=FakeTTY(), env={},
+            input_fn=lambda _prompt: "/exit", readline_module=None,
+        )
+        with mock.patch("builtins.__import__", side_effect=ImportError("readline missing")):
+            self.assertIsNone(auto_missing._activate_readline())
+
+        missing_tty_stream = FakeTTY()
+        missing_tty_inputs = iter(["/exit"])
+        missing_tty = chat.ChatSession(
+            repo=repo, level="Smart", stream=missing_tty_stream, env={},
+            input_fn=lambda _prompt: next(missing_tty_inputs), readline_module=False,
+        )
+        with mock.patch.object(chat.sys, "stdin", FakeTTY()):
+            self.assertTrue(missing_tty._readline_enabled())
+            self.assertEqual(missing_tty.run(), 0)
+        self.assertIn("naroth: goodbye.", missing_tty_stream.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

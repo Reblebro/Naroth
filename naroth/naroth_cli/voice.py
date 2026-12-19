@@ -846,3 +846,146 @@ def no_repo_reply(scanned, level: str) -> str:
         "MAX": "MAX SCANNED {locations} FOR GIT REPOS AND FOUND NONE. WHICH REPO PATH SHOULD MAX USE? TRY /REPO <PATH>.",
     }
     return templates[spec.name].format(locations=locations)
+
+
+def help_panel(level: str) -> tuple[str, list[str]]:
+    """Return the title and command lines for /help in the level voice."""
+    spec = levels.get_level(level)
+    level_list = ", ".join(levels.LEVEL_NAMES)
+    if spec.name == "Simple":
+        return "HELP // Simple", [
+            "Commands:",
+            "Simple help. Enter a task in one line for the local Naroth task flow.",
+            "  /help, /       show this help and command menu",
+            "  /status        show level, repo choice, and last task result",
+            "  /repo [PATH]   show or change the target Git repository",
+            "  /level [NAME]  show or change the level: " + level_list,
+            "  /exit, /quit   leave the chat (Ctrl+D also leaves)",
+            "Full access, root, apply-patch, and allow-tests stay off unless set at startup.",
+        ]
+    if spec.name == "Smart":
+        return "COMMANDS", [
+            "Commands:",
+            "Hi there! Here is the command menu. Type a task line whenever you are ready.",
+            "  /help, /       show this help and command menu",
+            "  /status        check the level, repo choice, and last task result",
+            "  /repo [PATH]   view or switch the target Git repository",
+            "  /level [NAME]  change the voice: " + level_list,
+            "  /exit, /quit   leave the chat (Ctrl+D also leaves)",
+            "Tasks run locally in an isolated copy. Full access, root, apply-patch, and allow-tests stay off unless set at startup.",
+        ]
+    if spec.name == "Super":
+        return "COMMAND DECK // Super", [
+            "Commands:",
+            "Super here. Pick a command or hand me the fix.",
+            "SESSION",
+            "  /help, /       show this command deck",
+            "  /status        level, repo choice, and last task result",
+            "REPO & VOICE",
+            "  /repo [PATH]   show or change the target Git repository",
+            "  /level [NAME]  switch level: " + level_list,
+            "EXIT",
+            "  /exit, /quit   leave the chat (Ctrl+D also leaves)",
+            "Enter a task line to run the flow. Full access, root, apply-patch, and allow-tests stay off unless set at startup.",
+        ]
+    if spec.name == "Ultra":
+        return "CONTROL SURFACE // Ultra", [
+            "Commands:",
+            "Ultra command reference. State a concrete task or choose a command.",
+            "  /help, /       show this command reference",
+            "  /status        report level, repository choice, and last task summary",
+            "  /repo [PATH]   view or override the target Git repository",
+            "  /level [NAME]  select voice: " + level_list,
+            "  /exit, /quit   close the session (Ctrl+D also closes)",
+            "Tasks use an isolated working copy and configured tests. Full access, root, apply-patch, and allow-tests stay off unless set at startup.",
+        ]
+    return "MAX COMMANDS", [
+        "COMMANDS:",
+        "MAX IS READY TO HELP. PICK A COMMAND OR GIVE MAX THE CODE TASK.",
+        "  /help, /       SHOW THIS MAX COMMAND BOARD",
+        "  /status        SHOW LEVEL, REPO CHOICE, AND LAST TASK RESULT",
+        "  /repo [PATH]   SHOW OR CHANGE THE TARGET GIT REPOSITORY",
+        "  /level [NAME]  CHANGE THE VOICE: " + level_list,
+        "  /exit, /quit   LEAVE THE CHAT (CTRL+D ALSO LEAVES)",
+        "MAX IS LOCAL ONLY. FULL ACCESS, ROOT, APPLY-PATCH, AND ALLOW-TESTS STAY OFF UNLESS SET AT STARTUP.",
+    ]
+
+
+def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: str,
+                 state_text: str | None = None, last_task: dict | None = None) -> tuple[str, list[str]]:
+    """Return the title and session status lines in the level voice and layout."""
+    spec = levels.get_level(level)
+    state_value = str(state_text or "unknown")
+    task_rows: list[str] = []
+    if isinstance(last_task, dict):
+        status = str(last_task.get("status") or "unknown")
+        tests_status = str(last_task.get("tests") or "not_run")
+        changed_raw = last_task.get("changed") or []
+        if isinstance(changed_raw, (list, tuple)):
+            changed = [str(item) for item in changed_raw if str(item).strip()]
+        else:
+            changed = []
+        if changed:
+            shown = ", ".join(changed[:3])
+            if len(changed) > 3:
+                shown += f" +{len(changed) - 3} more"
+        else:
+            shown = "none"
+        goal = str(last_task.get("goal") or "").strip() or "(none)"
+        task_rows = [
+            f"last task: status={status} | tests={tests_status} | changed={shown}",
+            f"last goal: {goal}",
+        ]
+    if spec.name == "Simple":
+        lines = [
+            "Session status:",
+            f"  level: {level_name}",
+            f"  repo: {repo_text}",
+            f"  chosen: {chosen_text}",
+            f"  state: {state_value}",
+        ]
+        lines.extend("  " + row for row in task_rows)
+        return "STATUS // Simple", lines
+    if spec.name == "Smart":
+        lines = [
+            "Here is your current session.",
+            f"  level: {level_name}",
+            f"  repo: {repo_text}",
+            f"  chosen: {chosen_text}",
+            f"  state: {state_value}",
+        ]
+        lines.extend("  " + row for row in task_rows)
+        return "SESSION STATUS", lines
+    if spec.name == "Super":
+        lines = [
+            "Super status snapshot.",
+            "SESSION",
+            f"  level: {level_name}",
+            f"  state: {state_value}",
+            "REPOSITORY",
+            f"  repo: {repo_text}",
+            f"  chosen: {chosen_text}",
+        ]
+        if task_rows:
+            lines.append("LAST TASK")
+            lines.extend("  " + row for row in task_rows)
+        return "STATUS SNAPSHOT // Super", lines
+    if spec.name == "Ultra":
+        lines = [
+            "Ultra session report.",
+            f"  level: {level_name}",
+            f"  repo: {repo_text}",
+            f"  chosen: {chosen_text}",
+            f"  state: {state_value}",
+        ]
+        lines.extend("  " + row for row in task_rows)
+        return "SESSION REPORT // Ultra", lines
+    lines = [
+        "MAX STATUS REPORT. FULL SEND.",
+        f"  level: {level_name}",
+        f"  repo: {repo_text}",
+        f"  chosen: {chosen_text}",
+        f"  state: {state_value}",
+    ]
+    lines.extend("  " + row for row in task_rows)
+    return "MAX STATUS", lines
