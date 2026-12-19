@@ -859,6 +859,7 @@ def help_panel(level: str) -> tuple[str, list[str]]:
             "  /help, /       show this help and command menu",
             "  /status        show level, repo choice, and last task result",
             "  /repo [PATH]   show or change the target Git repository",
+            "  /repos         list scanned repos; pick one with /repo NUMBER",
             "  /level [NAME]  show or change the level: " + level_list,
             "  /exit, /quit   leave the chat (Ctrl+D also leaves)",
             "Full access, root, apply-patch, and allow-tests stay off unless set at startup.",
@@ -870,6 +871,7 @@ def help_panel(level: str) -> tuple[str, list[str]]:
             "  /help, /       show this help and command menu",
             "  /status        check the level, repo choice, and last task result",
             "  /repo [PATH]   view or switch the target Git repository",
+            "  /repos         list the repositories the auto-scan found",
             "  /level [NAME]  change the voice: " + level_list,
             "  /exit, /quit   leave the chat (Ctrl+D also leaves)",
             "Tasks run locally in an isolated copy. Full access, root, apply-patch, and allow-tests stay off unless set at startup.",
@@ -883,6 +885,7 @@ def help_panel(level: str) -> tuple[str, list[str]]:
             "  /status        level, repo choice, and last task result",
             "REPO & VOICE",
             "  /repo [PATH]   show or change the target Git repository",
+            "  /repos         list scanned repos; pick one with /repo NUMBER",
             "  /level [NAME]  switch level: " + level_list,
             "EXIT",
             "  /exit, /quit   leave the chat (Ctrl+D also leaves)",
@@ -895,6 +898,7 @@ def help_panel(level: str) -> tuple[str, list[str]]:
             "  /help, /       show this command reference",
             "  /status        report level, repository choice, and last task summary",
             "  /repo [PATH]   view or override the target Git repository",
+            "  /repos         list the repositories the auto-scan found",
             "  /level [NAME]  select voice: " + level_list,
             "  /exit, /quit   close the session (Ctrl+D also closes)",
             "Tasks use an isolated working copy and configured tests. Full access, root, apply-patch, and allow-tests stay off unless set at startup.",
@@ -905,6 +909,7 @@ def help_panel(level: str) -> tuple[str, list[str]]:
         "  /help, /       SHOW THIS MAX COMMAND BOARD",
         "  /status        SHOW LEVEL, REPO CHOICE, AND LAST TASK RESULT",
         "  /repo [PATH]   SHOW OR CHANGE THE TARGET GIT REPOSITORY",
+        "  /repos         LIST SCANNED REPOS; PICK ONE WITH /REPO NUMBER",
         "  /level [NAME]  CHANGE THE VOICE: " + level_list,
         "  /exit, /quit   LEAVE THE CHAT (CTRL+D ALSO LEAVES)",
         "MAX IS LOCAL ONLY. FULL ACCESS, ROOT, APPLY-PATCH, AND ALLOW-TESTS STAY OFF UNLESS SET AT STARTUP.",
@@ -989,3 +994,134 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
     ]
     lines.extend("  " + row for row in task_rows)
     return "MAX STATUS", lines
+
+
+def _repo_display_name(path_text: str) -> str:
+    """Return the short display name for a repository path."""
+    name = os.path.basename(path_text.rstrip("/\\"))
+    return name or path_text
+
+
+def _repo_is_current(entry, current) -> bool:
+    """Return True when a listed repository path matches the current target."""
+    if current is None:
+        return False
+    try:
+        left = os.path.normcase(os.path.normpath(str(entry)))
+        right = os.path.normcase(os.path.normpath(str(current)))
+    except (TypeError, ValueError):
+        return False
+    return left == right
+
+
+def repos_panel(level: str, repos, current=None) -> tuple[str, list[str]]:
+    """Return the title and numbered repository lines for /repos in level voice."""
+    spec = levels.get_level(level)
+    entries = [str(item) for item in (repos or []) if str(item)]
+    current_text = None if current is None else str(current)
+    is_max = spec.name == "MAX"
+
+    def row(index: int, path_text: str) -> str:
+        name = _repo_display_name(path_text)
+        mark = ""
+        if _repo_is_current(path_text, current_text):
+            mark = "  (CURRENT)" if is_max else "  (current)"
+        return f"  {index}. {name}  {path_text}{mark}"
+
+    if spec.name == "Simple":
+        lines = ["Repos from the auto-scan:"]
+        if entries:
+            lines.extend(row(index, path_text) for index, path_text in enumerate(entries, 1))
+        else:
+            lines.append("  No Git repos found by the scan.")
+        lines.append("Pick one with /repo NUMBER, or use /repo PATH.")
+        return "REPOS // Simple", lines
+    if spec.name == "Smart":
+        lines = ["Here are the repos the auto-scan found."]
+        if entries:
+            lines.extend(row(index, path_text) for index, path_text in enumerate(entries, 1))
+        else:
+            lines.append("  No Git repos turned up in the scan.")
+        lines.append("Pick one with /repo NUMBER from this list, or use /repo PATH for another path.")
+        return "SCANNED REPOS", lines
+    if spec.name == "Super":
+        lines = ["Super here. These are the repos the auto-scan turned up:"]
+        if entries:
+            lines.extend(row(index, path_text) for index, path_text in enumerate(entries, 1))
+        else:
+            lines.append("  The scan found no Git repos.")
+        lines.append("Choose one with /repo NUMBER, or point me at a path with /repo PATH.")
+        return "REPO SCAN // Super", lines
+    if spec.name == "Ultra":
+        lines = ["Auto-scan repositories, nearest first:"]
+        if entries:
+            lines.extend(row(index, path_text) for index, path_text in enumerate(entries, 1))
+        else:
+            lines.append("  The scan found no Git repositories.")
+        lines.append("Select a listed repo with /repo NUMBER, or set a path with /repo PATH.")
+        return "SCAN RESULTS // Ultra", lines
+    lines = ["MAX FOUND THESE REPOS IN THE AUTO-SCAN:"]
+    if entries:
+        lines.extend(row(index, path_text) for index, path_text in enumerate(entries, 1))
+    else:
+        lines.append("  MAX FOUND NO GIT REPOS IN THE SCAN.")
+    lines.append("PICK ONE WITH /REPO NUMBER, OR USE /REPO PATH.")
+    return "MAX REPO SCAN", lines
+
+
+def repo_selected_reply(number: int, repo, level: str) -> str:
+    """Return an in-voice notice for a repository selected by list number."""
+    spec = levels.get_level(level)
+    path = str(repo)
+    templates = {
+        "Simple": "Selected repo {number}: {path}.",
+        "Smart": "Got it! Repo {number} is now your target: {path}.",
+        "Super": "Repo {number} is locked in: {path}. Nice pick.",
+        "Ultra": "Selected repository {number}: {path}.",
+        "MAX": "MAX SELECTED REPO {number}: {path}. FULL SEND.",
+    }
+    return templates[spec.name].format(number=number, path=path)
+
+
+def repo_number_error(level: str, reason: str, value: str, *, count: int = 0,
+                      path: str | None = None) -> str:
+    """Return an in-voice error for a /repo NUMBER that cannot be selected."""
+    spec = levels.get_level(level)
+    number = str(value)
+    total = count if isinstance(count, int) and count > 0 else 0
+    missing_path = str(path) if path else "(unknown path)"
+    if reason == "no-list":
+        templates = {
+            "Simple": "No /repos list yet. Run /repos first, then use /repo NUMBER.",
+            "Smart": "I do not have a /repos list yet. Run /repos first, then pick a number with /repo NUMBER.",
+            "Super": "Hold on. Run /repos first so I have a list, then use /repo NUMBER.",
+            "Ultra": "No /repos list is available yet. Run /repos, then select a number with /repo NUMBER.",
+            "MAX": "MAX HAS NO /REPOS LIST YET. RUN /REPOS FIRST, THEN USE /REPO NUMBER.",
+        }
+        return templates[spec.name]
+    if reason == "stale":
+        templates = {
+            "Simple": "Repo number {number} is stale: {path} is no longer a usable Git repo. Run /repos for a fresh list.",
+            "Smart": "Repo number {number} is stale: {path} is no longer a usable Git repo. Run /repos to refresh the list.",
+            "Super": "Repo number {number} went stale: {path} is not a usable Git repo anymore. Run /repos for a fresh list.",
+            "Ultra": "Repo number {number} is stale: {path} is no longer a usable Git repository. Run /repos to refresh the list.",
+            "MAX": "REPO NUMBER {number} IS STALE: {path} IS NO LONGER A USABLE GIT REPO. RUN /REPOS FOR A FRESH LIST.",
+        }
+        return templates[spec.name].format(number=number, path=missing_path)
+    if total > 0:
+        templates = {
+            "Simple": "Unknown repo number {number}. The last /repos list has numbers 1 to {total}. Run /repos again or use /repo PATH.",
+            "Smart": "Hmm, I do not know repo number {number}. The last /repos list has numbers 1 to {total}. Run /repos again, or use /repo PATH.",
+            "Super": "That repo number {number} is unknown. The last /repos list runs from 1 to {total}. Run /repos again or use /repo PATH.",
+            "Ultra": "Unknown repo number {number}. Valid numbers in the last /repos list are 1 to {total}. Run /repos again or use /repo PATH.",
+            "MAX": "UNKNOWN REPO NUMBER {number}. THE LAST /REPOS LIST HAS NUMBERS 1 TO {total}. RUN /REPOS AGAIN OR USE /REPO PATH.",
+        }
+    else:
+        templates = {
+            "Simple": "Unknown repo number {number}. The last /repos list is empty. Run /repos or use /repo PATH.",
+            "Smart": "Hmm, I do not know repo number {number}. The last /repos list is empty. Run /repos or use /repo PATH.",
+            "Super": "That repo number {number} is unknown because the last /repos list is empty. Run /repos or use /repo PATH.",
+            "Ultra": "Unknown repo number {number}. The last /repos list contains no repositories. Run /repos or use /repo PATH.",
+            "MAX": "UNKNOWN REPO NUMBER {number}. THE LAST /REPOS LIST IS EMPTY. RUN /REPOS OR USE /REPO PATH.",
+        }
+    return templates[spec.name].format(number=number, total=total)

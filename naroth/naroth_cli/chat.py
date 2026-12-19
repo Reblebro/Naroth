@@ -37,7 +37,7 @@ MAX_SCAN_PARENTS = 4
 MAX_SCAN_ENTRIES = 300
 MAX_SCAN_DIRS = 300
 MAX_SCAN_REPOS = 50
-SLASH_COMPLETIONS = ("/exit", "/help", "/level", "/quit", "/repo", "/status")
+SLASH_COMPLETIONS = ("/exit", "/help", "/level", "/quit", "/repo", "/repos", "/status")
 READLINE_DELIMS = " \t\n"
 READLINE_TAB_COMPLETE = "tab: complete"
 READLINE_TAB_DEFAULT = "tab: self-insert"
@@ -516,6 +516,8 @@ class ChatSession:
         self.repo_source = None
         self.repo_choice = None
         self.repo_candidates: list[Path] = []
+        self.repo_list: list[Path] | None = None
+        self.repo_list_pick = False
         self.scanned_locations: list[str] = []
         self.last_task = None
         self.readline_module = readline_module
@@ -859,6 +861,64 @@ class ChatSession:
         repo_text = str(self.repo) if self.repo is not None else "(none)"
         self._out("repo: " + theme.sanitize_text(repo_text))
 
+    def _show_repos(self) -> None:
+        if self.home is not None:
+            repos, scanned = scan_repos(self.home, cwd=self.cwd)
+            self.repo_candidates = repos
+            self.scanned_locations = scanned
+        else:
+            repos = []
+        self.repo_list = list(repos)
+        title, lines = voice.repos_panel(self.level, self.repo_list, current=self.repo)
+        self._out_panel(title, lines)
+
+    @staticmethod
+    def _repo_number_token(value: str) -> str | None:
+        raw = value.strip()
+        if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ("'", '"'):
+            raw = raw[1:-1].strip()
+        if re.fullmatch(r"[+-]?\d+", raw):
+            return raw
+        return None
+
+    def _select_repo_number(self, token: str) -> None:
+        if self.repo_list is None:
+            self._say(voice.repo_number_error(self.level, "no-list", token))
+            return
+        try:
+            number = int(token)
+        except (TypeError, ValueError):
+            number = 0
+        entries = self.repo_list
+        if number < 1 or number > len(entries):
+            self._say(voice.repo_number_error(
+                self.level, "unknown", token, count=len(entries)))
+            return
+        entry = Path(entries[number - 1])
+        try:
+            resolved = entry.resolve(strict=True)
+            if resolved != entry:
+                raise ValueError("path changed")
+            target = core.resolve_repo(resolved)
+            if not _normal_git_marker(target):
+                raise ValueError("not a normal Git repository")
+        except (CliError, ValueError, RuntimeError, OSError, TypeError):
+            self._say(voice.repo_number_error(
+                self.level, "stale", token, count=len(entries), path=str(entry)))
+            return
+        self.repo = target
+        self.repo_source = "auto"
+        self.repo_choice = "scan"
+        self.repo_list_pick = True
+        self._remember(last_repo=str(target))
+        self._out("repo: " + theme.sanitize_text(str(target)))
+        state, error = self._config_state()
+        self.state = state
+        self._show_status(state)
+        self._say(voice.repo_selected_reply(number, target, self.level))
+        if error is not None:
+            self._show_error(error)
+
     def _set_repo(self, value: str) -> None:
         raw = value.strip()
         if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ("'", '"'):
@@ -874,6 +934,7 @@ class ChatSession:
         self.repo = target
         self.repo_source = "explicit"
         self.repo_choice = "explicit"
+        self.repo_list_pick = False
         self._remember(last_repo=str(target))
         self._out("repo: " + theme.sanitize_text(str(target)))
         state, error = self._config_state()
@@ -933,9 +994,16 @@ class ChatSession:
             return False
         if name == "/repo":
             if value:
-                self._set_repo(value)
+                token = self._repo_number_token(value)
+                if token is not None:
+                    self._select_repo_number(token)
+                else:
+                    self._set_repo(value)
             else:
                 self._show_repo()
+            return False
+        if name == "/repos":
+            self._show_repos()
             return False
         if name == "/level":
             self._set_level(value)
@@ -944,7 +1012,7 @@ class ChatSession:
         return False
 
     def _select_repo_for_task(self, goal: str) -> None:
-        if self.repo_source != "auto" or len(self.repo_candidates) < 2:
+        if self.repo_source != "auto" or self.repo_list_pick or len(self.repo_candidates) < 2:
             return
         saved_last = (load_user_state(self.home).get("last_repo")
                       if self.home is not None else None)

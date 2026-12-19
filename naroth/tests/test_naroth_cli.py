@@ -11746,7 +11746,11 @@ class NarothCliTests(unittest.TestCase):
                 fake.line = "/st"
                 self.assertEqual(complete_all("/st"), ["/status"])
                 fake.line = "/re"
-                self.assertEqual(complete_all("/re"), ["/repo"])
+                self.assertEqual(complete_all("/re"), ["/repo", "/repos"])
+                fake.line = "/rep"
+                self.assertEqual(complete_all("/rep"), ["/repo", "/repos"])
+                fake.line = "/repos"
+                self.assertEqual(complete_all("/repos"), ["/repos"])
                 fake.line = "/le"
                 self.assertEqual(complete_all("/le"), ["/level"])
                 fake.line = "/e"
@@ -11953,6 +11957,208 @@ class NarothCliTests(unittest.TestCase):
             str((deep_home / "code").resolve()),
         ])
         self.assertNotIn(str(deep.resolve()), deep_scanned)
+
+    def test_chat_repos_lists_scanned_repos_with_current_marker_all_levels(self):
+        cwd = self.root / "repos-list-cwd"
+        cwd.mkdir()
+        alpha = self.make_repo(name="alpha-list-repo", base=self.home)
+        beta = self.make_repo(name="beta-list-repo", base=self.home)
+        resolved_alpha = alpha.resolve()
+        resolved_beta = beta.resolve()
+        titles = set()
+        intros = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                proc = self.run_cli(
+                    "--level", level, "--plain", cwd=cwd,
+                    input_text="/repos\n/exit\n",
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+                out = proc.stdout
+                self.assertNotIn("\x1b", out)
+                title, lines = voice.repos_panel(
+                    level, [resolved_alpha, resolved_beta], current=resolved_alpha,
+                )
+                titles.add(title)
+                intros.add(lines[0])
+                flat = self._flat_panel_text(out)
+                self.assertIn(" ".join(title.split()), flat)
+                for line in lines:
+                    self.assertIn(" ".join(line.split()), flat)
+                self.assertIn(f"1. {alpha.name}", flat)
+                self.assertIn(f"2. {beta.name}", flat)
+                self.assertIn(str(resolved_alpha), out)
+                self.assertIn(str(resolved_beta), out)
+                marker = "(CURRENT)" if level == "MAX" else "(current)"
+                self.assertIn(f"1. {alpha.name} {resolved_alpha} {marker}", flat)
+                self.assertIn(f"2. {beta.name} {resolved_beta}", flat)
+                self.assertNotIn(f"2. {beta.name} {resolved_beta} {marker}", flat)
+                if level == "MAX":
+                    self.assertEqual(title, title.upper())
+                    self.assertIn("MAX REPO SCAN", out)
+                    self.assertIn("(CURRENT)", flat)
+                else:
+                    self.assertIn("(current)", flat)
+        self.assertEqual(len(titles), 5)
+        self.assertEqual(len(intros), 5)
+
+    def test_chat_repo_number_selects_from_recent_repos_list(self):
+        cwd = self.root / "repo-number-cwd"
+        cwd.mkdir()
+        alpha = self.make_repo(name="alpha-number-repo", base=self.home)
+        beta = self.make_repo(name="beta-number-repo", base=self.home)
+        resolved_alpha = alpha.resolve()
+        resolved_beta = beta.resolve()
+        state_path = self.home / ".naroth" / "state.json"
+        proc = self.run_cli(
+            "--plain", cwd=cwd,
+            input_text="/repos\n/repo 2\n/status\n/repos\n/repo 1\n/repo\n/exit\n",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        out = proc.stdout
+        self.assertNotIn("\x1b", out)
+        flat = self._flat_panel_text(out)
+        self.assertIn(voice.repo_selected_reply(2, resolved_beta, "Smart"), flat)
+        self.assertIn(voice.repo_selected_reply(1, resolved_alpha, "Smart"), flat)
+        self.assertIn(f"repo: {resolved_beta}", out)
+        self.assertIn(f"repo: {resolved_alpha}", out)
+        self.assertIn(f"REPO {resolved_beta}", out)
+        self.assertIn(f"REPO {resolved_alpha}", out)
+        self.assertIn("STATE ready", out)
+        self.assertIn(f"2. {beta.name} {resolved_beta} (current)", flat)
+        self.assertIn(f"1. {alpha.name} {resolved_alpha} (current)", flat)
+        self.assertIn("chosen: scan", flat)
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        self.assertEqual(state["last_repo"], str(resolved_alpha))
+
+    def test_chat_repo_number_errors_stale_unknown_and_no_list_in_level_voice(self):
+        no_list_msgs = set()
+        unknown_msgs = set()
+        stale_msgs = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                home = self.root / f"errors-home-{level}"
+                home.mkdir()
+                cwd = self.root / f"errors-cwd-{level}"
+                cwd.mkdir()
+                alpha = self.make_repo(name="alpha-err-repo", base=home)
+                beta = self.make_repo(name="beta-err-repo", base=home)
+                resolved_alpha = alpha.resolve()
+                resolved_beta = beta.resolve()
+                inputs = iter([
+                    "/repo 1",
+                    "/repos",
+                    "/repo 99",
+                    "/repo 0",
+                    "/repo -1",
+                    "/repo 2",
+                    "/status",
+                    "/exit",
+                ])
+
+                def fake_input(_prompt, iterator=inputs, target=beta):
+                    line = next(iterator)
+                    if line == "/repo 2":
+                        shutil.rmtree(target)
+                    return line
+
+                stream = io.StringIO()
+                with mock.patch.object(chat, "scan_repos", wraps=chat.scan_repos) as scan:
+                    session = chat.ChatSession(
+                        home=home, cwd=cwd, level=level, plain=True,
+                        stream=stream, input_fn=fake_input,
+                    )
+                    self.assertEqual(session.run(), 0)
+                    self.assertEqual(scan.call_count, 2)
+                out = stream.getvalue()
+                self.assertNotIn("\x1b", out)
+                flat = self._flat_panel_text(out)
+                no_list = voice.repo_number_error(level, "no-list", "1")
+                unknown_99 = voice.repo_number_error(level, "unknown", "99", count=2)
+                unknown_0 = voice.repo_number_error(level, "unknown", "0", count=2)
+                unknown_neg = voice.repo_number_error(level, "unknown", "-1", count=2)
+                stale = voice.repo_number_error(
+                    level, "stale", "2", count=2, path=str(resolved_beta),
+                )
+                no_list_msgs.add(no_list)
+                unknown_msgs.add(unknown_99)
+                stale_msgs.add(stale)
+                for message in (no_list, unknown_99, unknown_0, unknown_neg, stale):
+                    self.assertIn(message, flat)
+                self.assertIn("1 to 2", flat.lower())
+                self.assertEqual(session.repo, resolved_alpha)
+                self.assertEqual(session.state, "ready")
+                self.assertIn(f"repo: {resolved_alpha}", flat)
+                self.assertIn("chosen: scan", flat)
+                self.assertNotIn(f"REPO {resolved_beta}", out)
+                if level == "MAX":
+                    self.assertIn("UNKNOWN REPO NUMBER 99", out)
+                    self.assertIn("IS STALE", out)
+                    self.assertIn("NO /REPOS LIST YET", out)
+        self.assertEqual(len(no_list_msgs), 5)
+        self.assertEqual(len(unknown_msgs), 5)
+        self.assertEqual(len(stale_msgs), 5)
+
+        empty_home = self.root / "errors-empty-home"
+        empty_home.mkdir()
+        empty_cwd = self.root / "errors-empty-cwd"
+        empty_cwd.mkdir()
+        empty_inputs = iter(["/repos", "/repo 1", "/exit"])
+        empty_stream = io.StringIO()
+        empty_session = chat.ChatSession(
+            home=empty_home, cwd=empty_cwd, level="Smart", plain=True,
+            stream=empty_stream, input_fn=lambda _prompt: next(empty_inputs),
+        )
+        self.assertEqual(empty_session.run(), 0)
+        empty_flat = self._flat_panel_text(empty_stream.getvalue())
+        self.assertIn(voice.repos_panel("Smart", [], current=None)[0], empty_flat)
+        self.assertIn(voice.repo_number_error("Smart", "unknown", "1", count=0),
+                      empty_flat)
+        self.assertIsNone(empty_session.repo)
+        self.assertEqual(empty_session.state, "needs-repo")
+
+    def test_chat_repo_path_selection_unchanged_with_repos_command(self):
+        cwd = self.root / "repo-path-cwd"
+        cwd.mkdir()
+        self.make_repo(name="first-path-repo", base=self.home)
+        spaced = self.make_repo(name="spaced path repo", base=self.home)
+        resolved_spaced = spaced.resolve()
+        state_path = self.home / ".naroth" / "state.json"
+        proc = self.run_cli(
+            "--plain", cwd=cwd,
+            input_text=f"/repos\n/repo \"{spaced}\"\n/status\n/repo /does/not/exist\n/repo\n/exit\n",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        out = proc.stdout
+        self.assertNotIn("\x1b", out)
+        flat = self._flat_panel_text(out)
+        self.assertIn(f"repo: {resolved_spaced}", out)
+        self.assertIn(f"REPO {resolved_spaced}", out)
+        self.assertIn("chosen: explicit", flat)
+        self.assertIn("naroth: invalid repo:", out)
+        self.assertEqual(out.count(f"repo: {resolved_spaced}"), 3)
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        self.assertEqual(state["last_repo"], str(resolved_spaced))
+
+    def test_chat_repos_in_help_and_slash_completion(self):
+        self.assertIn("/repos", chat.SLASH_COMPLETIONS)
+        self.assertEqual(chat.slash_command_matches("/re"), ["/repo", "/repos"])
+        self.assertEqual(chat.slash_command_matches("/rep"), ["/repo", "/repos"])
+        self.assertEqual(chat.slash_command_matches("/repos"), ["/repos"])
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                _title, lines = voice.help_panel(level)
+                self.assertTrue(any("/repos" in line for line in lines))
+        repo = self.make_repo(name="repos-help-repo")
+        proc = self.run_cli(
+            "--repo", repo, "--plain", cwd=self.root,
+            input_text="/help\n/exit\n",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("/repos", proc.stdout)
 
 
 if __name__ == "__main__":
