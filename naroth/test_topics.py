@@ -43,7 +43,7 @@ class Topics(unittest.TestCase):
     def test_search_notes(self):
         k=t.note(self.db,'!Scale','failure','Renderer','JNI initialization fails');r=t.search(self.db,'!Scale','JNI');self.assertEqual(r[0]['id'],k);self.assertEqual(r[0]['type'],'knowledge')
     def test_wiki_escape(self):
-        k=t.note(self.db,'!Scale','note','<script>','<img src=x onerror=alert(1)>');p=wiki.render(self.db,'knowledge',{'id':[str(k)]},'/secret');self.assertIn('&lt;script&gt;',p);self.assertNotIn('<img src=x',p)
+        k=t.note(self.db,'!Scale','note','<script>','<img src=x onerror=alert(1)>');p=wiki.render(self.db,'knowledge',{'id':[str(k)]},'/secret');self.assertIn('&lt;script&gt;',p);self.assertNotIn('<script>',p);self.assertNotIn('<img src=x',p)
     def test_local_http(self):
         srv,url=wiki.server(self.db,0);th=threading.Thread(target=srv.serve_forever,daemon=True);th.start()
         try:

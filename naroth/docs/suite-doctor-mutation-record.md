@@ -668,17 +668,19 @@ production function; no production code was changed.
 After strengthening, the full 58-probe sweep was rerun from a fresh disposable
 copy: **58/58 killed**. Equivalent-code exclusions: **0**.
 
-### Running list of modules swept (rounds 12-23)
+### Running list of modules swept (rounds 12-24)
 
-Every module swept in the systematic rounds 12-23, with its round numbers and
+Every module swept in the systematic rounds 12-24, with its round numbers and
 mutant count. Earlier rounds 8-11 were targeted audit probes and are recorded
 in the earlier sections above.
 
 | Module | Rounds | Mutants |
 |---|---|---|
+| `acorn.py` | 24 | 7 |
 | `adaptive.py` | 16 | 7 |
 | `approve_language88.py` | 16 | 7 |
 | `arithmetic_lessons.py` | 18 | 7 |
+| `batch_decode.py` | 24 | 7 |
 | `behavior.py` | 19 | 7 |
 | `binding87.py` | 16 | 7 |
 | `boundary_search72.py` | 18 | 7 |
@@ -701,6 +703,8 @@ in the earlier sections above.
 | `context_runtime89.py` | 17 | 7 |
 | `continue78.py` | 19 | 7 |
 | `crash_frames.py` | 23 | 7 |
+| `curriculum.py` | 24 | 7 |
+| `develop.py` | 24 | 7 |
 | `development.py` | 17 | 7 |
 | `dialogue82.py` | 18 | 7 |
 | `dialogue83.py` | 18 | 7 |
@@ -713,6 +717,7 @@ in the earlier sections above.
 | `grounded.py` | 19 | 7 |
 | `grounded90.py` | 17 | 7 |
 | `hardware.py` | 15 | 7 |
+| `identifiers.py` | 24 | 7 |
 | `install.sh` | 22 | 7 |
 | `ios-companion/app.js` | 21 | 7 |
 | `ios-companion/install_service.sh` | 22 | 7 |
@@ -741,6 +746,7 @@ in the earlier sections above.
 | `project_patch71.py` | 14 | 8 |
 | `project_review.py` | 14 | 8 |
 | `project_triage70.py` | 15 | 7 |
+| `reading_trace.py` | 24 | 7 |
 | `reference_transfer.py` | 18 | 7 |
 | `refinement_benchmark.py` | 12 | 1 |
 | `release_updater.py` | 16 | 7 |
@@ -775,10 +781,12 @@ in the earlier sections above.
 | `topics.py` | 21 | 7 |
 | `transfer79.py` | 12 | 2 |
 | `verification_demo20.py` | 12 | 2 |
+| `waypoints.py` | 24 | 7 |
+| `wiki.py` | 24 | 7 |
 | `workflow.py` | 19 | 7 |
 
-Running totals across rounds 12-23: **100 distinct modules, 644 mutants**
-(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56).
+Running totals across rounds 12-24: **108 distinct modules, 700 mutants**
+(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56, round 24: 56).
 
 ### Round 15 final full-suite run
 
@@ -1804,4 +1812,138 @@ Separate tests outside `naroth/`:
 
 Remaining Naroth production Python files outside the systematic running list:
 **80**. All 9 shell scripts remain swept.
+
+## Round 24 systematic mutation sweep (56 probes across 8 Naroth modules)
+
+### Scope and runner
+
+Continued systematic coverage of the remaining Naroth Python modules outside
+the running list, choosing behavior-carrying modules with focused tests:
+
+- `naroth/acorn.py`
+- `naroth/batch_decode.py`
+- `naroth/identifiers.py`
+- `naroth/reading_trace.py`
+- `naroth/curriculum.py`
+- `naroth/develop.py`
+- `naroth/wiki.py`
+- `naroth/waypoints.py`
+
+No production code changed. Two existing tests were strengthened after the
+first pass found two real survivors. No `SkipTest` was added.
+
+Runner method: copied `naroth/` to the disposable directory `/tmp/naroth-mut24`.
+For each probe, restored the original production file, replaced one exact text
+span in one module, ran the focused existing test module/class from
+`/tmp/naroth-mut24` with
+`PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest -q <test>`, then restored the
+copy file. Each probe had a 90-second timeout. All focused baseline tests
+passed on the disposable copy before the sweep. The workspace production tree
+was never mutated.
+
+### Final results (all 56 probes)
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R24-ACORN-01 | `naroth/acorn.py:43` | `return dict(line=node.lineno, parameters=names, minimum=len(names)-len(args.defaults), maximum=len(names))` -> `return dict(line=node.lineno, parameters=names, minimum=len(names), maximum=len(names))` | KILLED (rc=1, 2.64s) |
+| R24-ACORN-02 | `naroth/acorn.py:36` | `if len(matches) != 1:` -> `if len(matches) == 1:` | KILLED (rc=1, 0.42s) |
+| R24-ACORN-03 | `naroth/acorn.py:67` | `key = "acorn:owner-supplied:" + module` -> `key = "acorn:owner-supplied:" + function` | KILLED (rc=1, 1.25s) |
+| R24-ACORN-04 | `naroth/acorn.py:78` | `db.execute("INSERT OR IGNORE INTO knowledge_evidence VALUES(?,?)", (kid,rid))` -> `db.execute("INSERT OR IGNORE INTO knowledge_evidence VALUES(?,?)", (rid,kid))` | KILLED (rc=1, 2.38s) |
+| R24-ACORN-05 | `naroth/acorn.py:116` | `match = actual["minimum"] <= count <= actual["maximum"]` -> `match = actual["minimum"] <= count < actual["maximum"]` | KILLED (rc=1, 2.70s) |
+| R24-ACORN-06 | `naroth/acorn.py:132` | `required=len(positional)-len(a.defaults)` -> `required=len(positional)` | KILLED (rc=1, 2.71s) |
+| R24-ACORN-07 | `naroth/acorn.py:203` | `bound=shape.bind(*([None]*len(node.args)),**dict.fromkeys(keywords))` -> `bound=shape.bind(*([None]*(len(node.args)-1)),**dict.fromkeys(keywords))` | KILLED (rc=1, 2.54s) |
+| R24-BATCH-01 | `naroth/batch_decode.py:14` | `not 1<=batch_size<=32` -> `not 2<=batch_size<=32` | KILLED (rc=1, 3.20s) |
+| R24-BATCH-02 | `naroth/batch_decode.py:16` | `if len(requests)>2048:raise ValueError('At most 2048 requests')` -> `if len(requests)>0:raise ValueError('At most 2048 requests')` | KILLED (rc=1, 3.29s) |
+| R24-BATCH-03 | `naroth/batch_decode.py:18` | `if not isinstance(p,str) or type(n) is not int or not 0<=n<=512 or len(p.encode('utf-8'))>65536:` -> `if not isinstance(p,str) or type(n) is int or not 0<=n<=512 or len(p.encode('utf-8'))>65536:` | KILLED (rc=1, 3.14s) |
+| R24-BATCH-04 | `naroth/batch_decode.py:22` | `output=[[] for _ in requests]` -> `output=[]` | KILLED (rc=1, 3.51s) |
+| R24-BATCH-05 | `naroth/batch_decode.py:45` | `p.add_argument('--batch-size',type=int,default=16)` -> `p.add_argument('--batch',type=int,default=16)` | KILLED (rc=1, 3.40s) |
+| R24-BATCH-06 | `naroth/batch_decode.py:47` | `requests=[(r['prompt'],r.get('tokens',48)) for r in rows]` -> `requests=[(r['wrong'],r.get('tokens',48)) for r in rows]` | KILLED (rc=1, 3.24s) |
+| R24-BATCH-07 | `naroth/batch_decode.py:49` | `dict(prompt=p,completion=r)` -> `dict(task=p,completion=r)` | KILLED (rc=1, 3.41s) |
+| R24-IDENT-01 | `naroth/identifiers.py:5` | `ROOT=Path(__file__).resolve().parent` -> `ROOT=Path.cwd()` | KILLED (rc=1, 3.53s) |
+| R24-IDENT-02 | `naroth/identifiers.py:11` | `rng.choice(string.ascii_lowercase)` -> `rng.choice(string.ascii_uppercase)` | KILLED (rc=1, 3.69s) |
+| R24-IDENT-03 | `naroth/identifiers.py:33` | `('copy-corpus.jsonl',train)` -> `('corpus-copy.jsonl',train)` | KILLED (rc=1, 3.55s) |
+| R24-IDENT-04 | `naroth/identifiers.py:29` | `(valid if i%100==0 else rows).append({'text':s})` -> `(valid if i%100==0 else rows).append({'wrong':s})` | KILLED (rc=1, 3.30s) |
+| R24-IDENT-05 | `naroth/identifiers.py:32` | `train={x['text']:x for x in rows}` -> `train={}` | KILLED (rc=1, 3.49s) |
+| R24-IDENT-06 | `naroth/identifiers.py:33` | `''.join(json.dumps(x)+'\n' for x in data.values())` -> `''.join(json.dumps(x) for x in data.values())` | KILLED (rc=1, 3.93s) |
+| R24-IDENT-07 | `naroth/identifiers.py:33` | `('copy-validation.jsonl',val)` -> `('validation-copy.jsonl',val)` | KILLED (rc=1, 3.83s) |
+| R24-RTRACE-01 | `naroth/reading_trace.py:9` | `ast.Mult:'multiply'` -> `ast.Mult:'times'` | KILLED (rc=1, 3.10s) |
+| R24-RTRACE-02 | `naroth/reading_trace.py:24` | `return env[node.id]` -> `return dict(kind='input',name=node.id,line=node.lineno)` | KILLED (rc=1, 3.04s) |
+| R24-RTRACE-03 | `naroth/reading_trace.py:27` | `semantics='unknown'` -> `semantics='known'` | KILLED (rc=1, 3.23s) |
+| R24-RTRACE-04 | `naroth/reading_trace.py:16` | `len(tree.body)!=1` -> `len(tree.body)>2` | KILLED (rc=1, 3.29s) |
+| R24-RTRACE-05 | `naroth/reading_trace.py:18` | `or a.defaults` -> `or False` | KILLED (rc=1, 3.01s) |
+| R24-RTRACE-06 | `naroth/reading_trace.py:37` | `if key in seen:continue` -> `if key not in seen:continue` | KILLED (rc=1, 3.11s) |
+| R24-RTRACE-07 | `naroth/reading_trace.py:45` | `lines[-1]!='Answer:'` -> `lines[-1]=='Answer:'` | KILLED (rc=1, 3.07s) |
+| R24-CURR-01 | `naroth/curriculum.py:7` | `(ROOT/'legacy.jsonl')` -> `(ROOT/'missing.jsonl')` | KILLED (rc=1, 0.38s) |
+| R24-CURR-02 | `naroth/curriculum.py:9` | `dest.append({'text':s})` -> `dest.append({'wrong':s})` | KILLED (rc=1, 0.38s) |
+| R24-CURR-03 | `naroth/curriculum.py:35` | `if x['text'].strip() not in keys` -> `if x['text'].strip() in keys` | KILLED (rc=1, 0.40s) |
+| R24-CURR-04 | `naroth/curriculum.py:34` | `unique=lambda xs:list({x['text'].strip():x for x in xs}.values())` -> `unique=lambda xs:[]` | KILLED (rc=1, 0.38s) |
+| R24-CURR-05 | `naroth/curriculum.py:37` | `('corpus.jsonl',train)` -> `('training.jsonl',train)` | KILLED (rc=1, 0.38s) |
+| R24-CURR-06 | `naroth/curriculum.py:37` | `('validation.jsonl',val)` -> `('checks.jsonl',val)` | KILLED (rc=1, 0.38s) |
+| R24-CURR-07 | `naroth/curriculum.py:38` | `''.join(json.dumps(r)+'\n' for r in rows)` -> `''.join(json.dumps(r) for r in rows)` | KILLED (rc=1, 0.41s) |
+| R24-DEV-01 | `naroth/develop.py:9` | `json.loads(x)['text']` -> `json.loads(x)['wrong']` | KILLED (rc=1, 3.21s) |
+| R24-DEV-02 | `naroth/develop.py:27` | `cfg['context']=context` -> `cfg['context']=192` | KILLED (rc=1, 6.16s) |
+| R24-DEV-03 | `naroth/develop.py:47` | `if a.archive_every and step%a.archive_every==0:` -> `if False:` | KILLED (rc=1, 6.04s) |
+| R24-DEV-04 | `naroth/develop.py:58` | `range(start+1,start+a.steps+1)` -> `range(start+1,start+a.steps)` | KILLED (rc=1, 6.23s) |
+| R24-DEV-05 | `naroth/develop.py:45` | `if improve:n.save(obj,best)` -> `if False:n.save(obj,best)` | KILLED (rc=1, 6.14s) |
+| R24-DEV-06 | `naroth/develop.py:50` | `json.dumps({'step':step,'validation_loss':metric,'best_loss':best_loss})` -> `json.dumps({'step':step-1,'validation_loss':metric,'best_loss':best_loss})` | KILLED (rc=1, 6.11s) |
+| R24-DEV-07 | `naroth/develop.py:52` | `parameters; context {m.config["context"]};` -> `parameters; context 0;` | KILLED (rc=1, 6.18s) |
+| R24-WIKI-01 | `naroth/wiki.py:7` | `def esc(s):return html.escape(str(s),quote=True)` -> `def esc(s):return str(s)` | KILLED (rc=1, 2.09s) |
+| R24-WIKI-02 | `naroth/wiki.py:18` | `items([link(r['name'],'topic',name=r['name']) for r in topics.list_topics(db)])` -> `items([])` | KILLED (rc=1, 2.26s) |
+| R24-WIKI-03 | `naroth/wiki.py:85` | `base='/'+secrets.token_urlsafe(24)` -> `base=''` | KILLED (rc=1, 2.11s) |
+| R24-WIKI-04 | `naroth/wiki.py:91` | `self.send_error(404);return` -> `self.send_error(403);return` | KILLED (rc=1, 2.34s) |
+| R24-WIKI-05 | `naroth/wiki.py:95` | `"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"` -> `"default-src *; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"` | KILLED (rc=1, 2.24s) |
+| R24-WIKI-06 | `naroth/wiki.py:99` | `print('Local read-only wiki: '+url,flush=True)` -> `print('Local wiki: '+url,flush=True)` | KILLED (rc=1, 4.77s) |
+| R24-WIKI-07 | `naroth/wiki.py:75` | `body='<h1>'+esc(title)+'</h1><small>'+esc(k['kind'])+' · '+esc(k['sha256'])+'</small>'+pre(k['body'])` -> `body='<h1>'+title+'</h1><small>'+esc(k['kind'])+' · '+esc(k['sha256'])+'</small>'+pre(k['body'])` | KILLED (rc=1, 2.20s) |
+| R24-WP-01 | `naroth/waypoints.py:51` | `p.suffix.lower() not in EXT` -> `p.suffix.lower() in EXT` | KILLED (rc=1, 0.95s) |
+| R24-WP-02 | `naroth/waypoints.py:58` | `if old.get(name)==digest:continue` -> `if old.get(name)!=digest:continue` | KILLED (rc=1, 1.02s) |
+| R24-WP-03 | `naroth/waypoints.py:59` | `body=raw.decode('utf-8')` -> `body=raw.decode('utf-8')[:0]` | KILLED (rc=1, 2.40s) |
+| R24-WP-04 | `naroth/waypoints.py:64` | `range(0,len(lines),30)` -> `range(len(lines),0,30)` | KILLED (rc=1, 1.81s) |
+| R24-WP-05 | `naroth/waypoints.py:66` | `removed=set(old)-seen` -> `removed=set(old)&seen` | KILLED (rc=1, 2.22s) |
+| R24-WP-06 | `naroth/waypoints.py:74` | `flags=re.UNICODE)))[:16]` -> `flags=re.UNICODE)))[:0]` | KILLED (rc=1, 2.40s) |
+| R24-WP-07 | `naroth/waypoints.py:110` | `return dict(root=r[0],path=r[1],sha256=r[2],body=r[3])` -> `return dict(root=r[0],path=r[1],sha256=r[2],body=r[2])` | KILLED (rc=1, 2.16s) |
+
+Final sweep totals: **56 killed, 0 survived, 0 equivalent, 0 timeout**.
+
+### Initial survivors and strengthening
+
+The first pass found two real survivors and also hit one malformed mutation span
+for `R24-WP-06`, which was corrected before the final sweep. Both real survivors
+were killed by strengthening existing real tests with literal assertions:
+
+| Survivor ID | Module:line | Mutation | Test strengthening that killed it |
+|---|---|---|---|
+| R24-BATCH-01 | `naroth/batch_decode.py:12` | `not 1<=batch_size<=32` -> `not 2<=batch_size<=32` | Extended `naroth/test_batch_decode_main.py` `BatchDecodeMainTests.test_main_real_requests_json_and_seed_model` to run both `--batch-size 1` and `--batch-size 2`, keeping literal row count, prompt list, and completion-type assertions. |
+| R24-WIKI-07 | `naroth/wiki.py` (knowledge page heading) | `body='<h1>'+esc(title)+'</h1><small>'+esc(k['kind'])+' · '+esc(k['sha256'])+'</small>'+pre(k['body'])` -> raw `title` in the heading | Added literal `self.assertNotIn('<script>',p)` to `naroth/test_topics.py` `Topics.test_wiki_escape`. |
+
+After strengthening, the full 56-probe sweep was rerun from a fresh disposable
+copy: **56/56 killed**. Equivalent-code exclusions: **0**.
+
+### Round 24 final full-suite, coverage, and outside-suite verification
+
+Ran from `naroth/` after the two test strengthenings:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after24 PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. --omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1461 tests in 1629.229s`, `OK`,
+`Summary: total=1461 passed=1461 failed=0 errors=0 skipped=0 time=1630.02s`.
+
+Coverage report:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after24 python3 -m coverage report --omit="test_*.py,test/*"
+```
+
+Result: `TOTAL 13446 0 100%`.
+
+Separate outside suites:
+
+- From `ios-companion/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py' -q` -> `Ran 111 tests in 9.624s`, `OK (skipped=4)`. The four pre-existing conditional skips remain in `test_offline_update.py` (x2), `test_updater.py` (x1), and `test_self_development.py` (x1), all gated on `/mnt/data` availability.
+- From `mobile_acceptance/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s . -p 'test_*.py' -q` -> `Ran 8 tests in 0.877s`, `OK`.
+
+Changed files: only `naroth/docs/suite-doctor-mutation-record.md`,
+`naroth/test_batch_decode_main.py`, and `naroth/test_topics.py`. No production
+code changed and no `SkipTest` added. Remaining unswept Naroth production
+Python files: **72** (down from 80).
 
