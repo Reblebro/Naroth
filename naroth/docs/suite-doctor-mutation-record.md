@@ -2564,9 +2564,7 @@ exactly once.
 | R29-MD19-06 | `maintenance_demo19.py:34` | `'integrity_ok':topics.verify(db)['ok']` -> `'integrity_ok':False` | KILLED (rc=1, 1.38s) |
 | R29-MD19-07 | `maintenance_demo19.py:34` | `'repeat_plan_reused':reused['knowledge']==p['knowledge'] and reused['status']=='reused'` -> `'repeat_plan_reused':False` | KILLED (rc=1, 1.53s) |
 | R29-EX33-01 | `exercise_demo33.py:21` | `for name,bad,_,expr,params in TASKS:` -> `for name,bad,_,expr,params in TASKS[:7]:` | KILLED (rc=1, 0.42s) |
-| R29-EX33-02 | `exercise_demo33.py:19` | `def main():
-    rows=[]` -> `def main():
-    rows=[{'task':'x','report':{'status':'domain_matched'}}]` | KILLED (rc=1, 0.55s) |
+| R29-EX33-02 | `exercise_demo33.py:19` | `def main():\n    rows=[]` -> `def main():\n    rows=[{'task':'x','report':{'status':'domain_matched'}}]` | KILLED (rc=1, 0.55s) |
 | R29-EX33-03 | `exercise_demo33.py:23` | `rows.append({'task':name,'report':r})` -> `rows.append({'task':'same','report':r})` | KILLED (rc=1, 0.54s) |
 | R29-EX33-04 | `exercise_demo33.py:23` | `rows.append({'task':name,'report':r})` -> `rows.append({'task':name,'report':dict(r,status='failed')})` | KILLED (rc=1, 0.56s) |
 | R29-EX33-05 | `exercise_demo33.py:23` | `rows.append({'task':name,'report':r})` -> `rows.append({'task':name,'report':r});rows.append({'task':name,'report':r})` | KILLED (rc=1, 0.49s) |
