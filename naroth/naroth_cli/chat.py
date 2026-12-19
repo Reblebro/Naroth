@@ -64,7 +64,7 @@ INIT_SKIP_DIRS = set(SCAN_SKIP_DIRS) | {
     "vendor", "dist", "build", "out", ".next", ".tox", ".mypy_cache",
     ".pytest_cache", ".ruff_cache", ".idea", ".vscode",
 }
-SLASH_COMPLETIONS = ("/approve", "/compact", "/diff", "/exit", "/help", "/init", "/level", "/new", "/quit", "/repo", "/repos", "/status", "/undo")
+SLASH_COMPLETIONS = ("/approve", "/compact", "/diff", "/exit", "/help", "/init", "/level", "/new", "/quit", "/redo", "/repo", "/repos", "/status", "/undo")
 READLINE_DELIMS = " \t\n"
 READLINE_TAB_COMPLETE = "tab: complete"
 READLINE_TAB_DEFAULT = "tab: self-insert"
@@ -1119,6 +1119,14 @@ class ChatSession:
     def undo_available(self) -> int:
         return self.undo_steps
 
+    @property
+    def redo_steps(self) -> int:
+        return undo_journal.available_redo(self.repo, self.home)
+
+    @property
+    def redo_available(self) -> int:
+        return self.redo_steps
+
     def _color(self) -> bool:
         return self.presenter.color_enabled()
 
@@ -1795,7 +1803,7 @@ class ChatSession:
                 self.instruction_name or PROJECT_INSTRUCTION_NAME,
                 self.instruction_lines,
             ) if self.instruction_loaded else None),
-            undo=voice.undo_status_line(self.undo_steps),
+            undo=voice.undo_status_line(self.undo_steps, self.redo_steps),
         )
         self._out_panel(title, lines)
 
@@ -2038,6 +2046,9 @@ class ChatSession:
     def _undo(self) -> None:
         undo_command.handle_undo(self)
 
+    def _redo(self) -> None:
+        undo_command.handle_redo(self)
+
     def _command(self, line: str) -> bool:
         name, _, value = line.partition(" ")
         name = name.lower()
@@ -2062,6 +2073,9 @@ class ChatSession:
             return False
         if name == "/undo":
             self._undo()
+            return False
+        if name == "/redo":
+            self._redo()
             return False
         if name == "/diff":
             self._show_last_diff()

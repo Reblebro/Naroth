@@ -867,6 +867,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /new           start a fresh conversation with no old turns",
             "  /init          write NAROTH.md with project instructions",
             "  /undo          take back the last edit Naroth made",
+            "  /redo          put back the last undone edit Naroth made",
             "  /diff          show the last task diff (read-only)",
             "  /approve on or /approve off  turn the edit approval gate on or off",
             "  /repo [PATH]   show or change the target Git repository",
@@ -886,6 +887,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /new           start a fresh conversation and clear old turns",
             "  /init          scan this repo and write NAROTH.md instructions",
             "  /undo          take back the last edit Naroth made, safely",
+            "  /redo          bring back the last edit Naroth undid",
             "  /diff          show the last task diff in read-only form",
             "  /approve on or /approve off  switch the edit approval gate on or off",
             "  /repo [PATH]   view or switch the target Git repository",
@@ -906,6 +908,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /new           start fresh; clear old turns, keep the repo",
             "  /init          scan the repo and write NAROTH.md",
             "  /undo          undo the last edit Naroth made",
+            "  /redo          redo the last undone edit Naroth made",
             "  /diff          show the last task diff (read-only)",
             "  /approve on or /approve off  set the edit approval gate",
             "REPO & VOICE",
@@ -927,6 +930,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /new           start a fresh conversation and clear the context",
             "  /init          scan the repo and write a short NAROTH.md",
             "  /undo          restore the last edit Naroth made",
+            "  /redo          restore the last undone edit and step forward",
             "  /diff          show the last task diff, read-only and capped",
             "  /approve on or /approve off  configure the edit approval gate",
             "  /repo [PATH]   view or override the target Git repository",
@@ -945,6 +949,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
         "  /new           START A FRESH CONVERSATION AND CLEAR OLD TURNS",
         "  /init          SCAN THIS REPO AND WRITE NAROTH.md",
         "  /undo          TAKE BACK THE LAST EDIT NAROTH MADE",
+        "  /redo          PUT BACK THE LAST UNDONE EDIT NAROTH MADE",
         "  /diff          SHOW THE LAST TASK DIFF IN READ-ONLY FORM",
         "  /approve on or /approve off  TURN THE EDIT APPROVAL GATE ON OR OFF",
         "  /repo [PATH]   SHOW OR CHANGE THE TARGET GIT REPOSITORY",
@@ -1669,11 +1674,11 @@ def _undo_clean(value, limit: int = 180) -> str:
     return " ".join(text.split())[:limit] or "unknown path"
 
 
-def undo_status_line(count: int) -> str:
-    """Return the /status row that shows available undo steps."""
-    value = max(0, int(count))
-    unit = "step" if value == 1 else "steps"
-    return f"undo: {value} {unit} available"
+def undo_status_line(count: int, redo_count: int = 0) -> str:
+    """Return the /status row that shows available undo and redo steps."""
+    undo_value = max(0, int(count))
+    redo_value = max(0, int(redo_count))
+    return f"undo: {undo_value}  redo: {redo_value}"
 
 
 def undo_no_repo_reply(level: str) -> str:
@@ -1855,3 +1860,115 @@ def undo_skip_write_error_reply(level: str, path: str) -> str:
         "MAX": "MAX COULD NOT RESTORE {path}: WRITE FAILED. UNTOUCHED.",
     }
     return replies[spec.name].format(path=clean)
+
+
+def redo_no_repo_reply(level: str) -> str:
+    """Return the /redo reply when no repository is selected."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "No repo yet. Use /repo <path> before /redo.",
+        "Smart": "No repository yet; choose one with /repo <path> before /redo.",
+        "Super": "No repo selected. Pick one with /repo <path>, then run /redo.",
+        "Ultra": "No repository selected. Use /repo <path> before /redo.",
+        "MAX": "NO REPO YET. USE /REPO <PATH> BEFORE /REDO.",
+    }
+    return replies[spec.name]
+
+
+def redo_empty_reply(level: str) -> str:
+    """Return the /redo reply when there are no undone turns."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "Nothing to redo: there are no undone turns.",
+        "Smart": "Nothing to redo; no turns have been undone yet.",
+        "Super": "Nothing to redo: the redo stack is empty.",
+        "Ultra": "Nothing to redo: no undone turns are available.",
+        "MAX": "NOTHING TO REDO. NO UNDONE TURNS.",
+    }
+    return replies[spec.name]
+
+
+def redo_changed_reply(level: str, path: str) -> str:
+    """Return the /redo refusal when a file changed since the undo."""
+    spec = levels.get_level(level)
+    clean = _undo_clean(path)
+    replies = {
+        "Simple": "Refusing redo: {path} changed since the undo, so nothing changed.",
+        "Smart": "I can't redo that: {path} changed since the undo. No files changed.",
+        "Super": "Redo refused: {path} changed since the undo; nothing was touched.",
+        "Ultra": "Redo blocked because {path} changed since the undo; no changes made.",
+        "MAX": "REDO REFUSED: {path} CHANGED SINCE THE UNDO. NOTHING CHANGED.",
+    }
+    return replies[spec.name].format(path=clean)
+
+
+def redo_outside_repo_reply(level: str, path: str) -> str:
+    """Return the /redo refusal when a path is outside the current repo."""
+    spec = levels.get_level(level)
+    clean = _undo_clean(path)
+    replies = {
+        "Simple": "Refusing redo: {path} is outside this repo, so nothing changed.",
+        "Smart": "I can't redo that: {path} is outside this repo. No files changed.",
+        "Super": "Redo refused: {path} is outside the repo; nothing was touched.",
+        "Ultra": "Redo blocked because {path} is outside this repository; no changes made.",
+        "MAX": "REDO REFUSED: {path} IS OUTSIDE THIS REPO. NOTHING CHANGED.",
+    }
+    return replies[spec.name].format(path=clean)
+
+
+def redo_protected_reply(level: str, path: str) -> str:
+    """Return the /redo refusal when a path is protected."""
+    spec = levels.get_level(level)
+    clean = _undo_clean(path)
+    replies = {
+        "Simple": "Refusing redo: {path} is a protected path, so nothing changed.",
+        "Smart": "I won't redo {path}: it is a protected path. No files changed.",
+        "Super": "Redo refused: {path} is protected. Nothing was touched.",
+        "Ultra": "Redo blocked because {path} is a protected path; no changes made.",
+        "MAX": "REDO REFUSED: {path} IS PROTECTED. NOTHING CHANGED.",
+    }
+    return replies[spec.name].format(path=clean)
+
+
+def redo_error_reply(level: str, detail: str) -> str:
+    """Return the /redo error reply in the level voice."""
+    spec = levels.get_level(level)
+    clean = _undo_clean(detail)
+    replies = {
+        "Simple": "Could not redo: {detail}.",
+        "Smart": "I could not redo the last undone edit: {detail}.",
+        "Super": "Redo failed: {detail}.",
+        "Ultra": "Unable to redo the last undone edit: {detail}.",
+        "MAX": "MAX COULD NOT REDO: {detail}.",
+    }
+    return replies[spec.name].format(detail=clean)
+
+
+def redo_header_reply(level: str, count: int) -> str:
+    """Return the /redo header when files were put back."""
+    spec = levels.get_level(level)
+    value = max(0, int(count))
+    unit = "file" if value == 1 else "files"
+    replies = {
+        "Simple": "Redid the last undone turn ({count} {unit} restored):",
+        "Smart": "Redo complete for the last undone turn ({count} {unit} restored):",
+        "Super": "Last undone turn redone ({count} {unit} restored):",
+        "Ultra": "Redo summary for the last undone turn ({count} {unit} restored):",
+        "MAX": "MAX REDID THE LAST UNDONE TURN ({count} {unit} RESTORED):",
+    }
+    return replies[spec.name].format(count=value, unit=unit)
+
+
+def redo_restored_line(level: str, path: str, line_count: int) -> str:
+    """Return the per-file /redo restore line with the line count."""
+    spec = levels.get_level(level)
+    clean = _undo_clean(path)
+    count = max(0, int(line_count))
+    replies = {
+        "Simple": "redid {path}: {count} lines put back",
+        "Smart": "Redid {path}: {count} lines put back.",
+        "Super": "{path} redone: {count} lines put back.",
+        "Ultra": "Redid {path} with {count} lines put back.",
+        "MAX": "MAX REDID {path}: {count} lines put back.",
+    }
+    return replies[spec.name].format(path=clean, count=count)

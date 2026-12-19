@@ -66,3 +66,39 @@ def handle_undo(session) -> None:
         session._out(line)
     if restored:
         session._load_project_instruction()
+
+
+def handle_redo(session) -> None:
+    """Handle /redo for a chat session with level-voice output."""
+    level = session.level
+    if session.repo is None:
+        session._out(voice.redo_no_repo_reply(level))
+        return
+    result = undo_journal.redo_latest(session.repo, session.home)
+    outcome = result.get("outcome")
+    if outcome == "empty":
+        session._out(voice.redo_empty_reply(level))
+        return
+    if outcome == "outside":
+        session._out(voice.redo_outside_repo_reply(level, result.get("path", "")))
+        return
+    if outcome == "protected":
+        session._out(voice.redo_protected_reply(level, result.get("path", "")))
+        return
+    if outcome == "changed":
+        session._out(voice.redo_changed_reply(level, result.get("path", "")))
+        return
+    if outcome != "done":
+        session._out(voice.redo_error_reply(level, result.get("detail", "redo failed")))
+        return
+    events = result.get("events") if isinstance(result.get("events"), list) else []
+    restored = sum(1 for item in events if isinstance(item, dict) and item.get("restored"))
+    if restored:
+        session._out(voice.redo_header_reply(level, restored))
+    for item in events:
+        if not isinstance(item, dict) or not item.get("restored"):
+            continue
+        path = str(item.get("path") or "")
+        session._out(voice.redo_restored_line(level, path, int(item.get("lines", 0))))
+    if restored:
+        session._load_project_instruction()

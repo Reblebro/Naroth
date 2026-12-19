@@ -1,8 +1,10 @@
-"""Small per-turn undo journal stored under the CLI's own state folder.
+"""Small per-turn undo/redo journal stored under the CLI's own state folder.
 
 The journal keeps the old bytes and the new file hash for files Naroth wrote.
 Undo restores only files whose current bytes still match the recorded new
-hash. It never deletes files and never touches .git.
+hash, then keeps the undone turn with its new bytes for redo. Redo restores
+only files whose current bytes still match the hash after undo. It never
+deletes files and never touches .git.
 """
 from __future__ import annotations
 
@@ -23,7 +25,9 @@ UNDO_VERSION = 1
 MAX_UNDO_TURNS = 10
 MAX_TURN_ENTRIES = 64
 MAX_ENTRY_OLD_BYTES = 256 * 1024
+MAX_ENTRY_NEW_BYTES = 256 * 1024
 MAX_TOTAL_OLD_BYTES = 2 * 1024 * 1024
+MAX_TOTAL_REDO_BYTES = 2 * 1024 * 1024
 MAX_JOURNAL_BYTES = 4 * 1024 * 1024
 MAX_PATH_TEXT = 4096
 _ACTIVE_HOME = contextvars.ContextVar("naroth_undo_home", default=None)
@@ -85,7 +89,7 @@ def undo_journal_path(home=None) -> Path:
 
 
 def _empty_journal(dropped: int = 0, invalid: bool = False) -> dict:
-    return {"turns": [], "dropped": int(dropped), "invalid": bool(invalid)}
+    return {"turns": [], "redo": [], "dropped": int(dropped), "invalid": bool(invalid)}
 
 
 def _clean_entry(item) -> dict | None:
@@ -122,7 +126,7 @@ def _clean_entry(item) -> dict | None:
     mode = item.get("mode", 0o644)
     if type(mode) is not int:
         mode = 0o644
-    return {
+    cleaned = {
         "path": path,
         "existed": existed,
         "old_bytes_b64": base64.b64encode(old).decode("ascii") if existed else "",
@@ -131,9 +135,31 @@ def _clean_entry(item) -> dict | None:
         "new_exists": new_exists,
         "mode": mode & 0o777,
     }
+    if "new_bytes_b64" in item:
+        new_b64 = item.get("new_bytes_b64")
+        if not isinstance(new_b64, str):
+            return None
+        try:
+            new_raw = base64.b64decode(new_b64.encode("ascii"), validate=True) if new_b64 else b""
+        except (ValueError, UnicodeError):
+            return None
+        if len(new_raw) > MAX_ENTRY_NEW_BYTES:
+            return None
+        if new_exists and new_sha and _sha(new_raw) != new_sha:
+            return None
+        if not new_exists and new_raw:
+            return None
+        cleaned["new_bytes_b64"] = base64.b64encode(new_raw).decode("ascii")
+    if "restored_sha256" in item:
+        restored_sha = item.get("restored_sha256")
+        if (not isinstance(restored_sha, str) or len(restored_sha) not in (0, 64)
+                or any(c not in "0123456789abcdef" for c in restored_sha)):
+            return None
+        cleaned["restored_sha256"] = restored_sha
+    return cleaned
 
 
-def _clean_turn(item) -> dict | None:
+def _clean_turn(item, *, redo: bool = False) -> dict | None:
     if type(item) is not dict:
         return None
     turn_id = item.get("id")
@@ -152,6 +178,12 @@ def _clean_turn(item) -> dict | None:
         entry = _clean_entry(raw)
         if entry is None:
             return None
+        if redo:
+            if (not entry.get("existed", False) or not entry.get("new_exists", True)
+                    or "new_bytes_b64" not in entry
+                    or not entry.get("restored_sha256")
+                    or entry.get("restored_sha256") != entry.get("old_sha256")):
+                return None
         if entry["path"] in seen:
             continue
         seen.add(entry["path"])
@@ -197,21 +229,34 @@ def _read_journal(home=None) -> dict:
     turns_raw = data.get("turns")
     if not isinstance(turns_raw, list):
         return _empty_journal(invalid=True)
+    redo_raw = data.get("redo", [])
+    invalid = not isinstance(redo_raw, list)
+    if not isinstance(redo_raw, list):
+        redo_raw = []
     dropped = data.get("dropped", 0)
     if type(dropped) is not int or dropped < 0:
         dropped = 0
     turns = []
-    invalid = False
     for item in turns_raw:
         turn = _clean_turn(item)
         if turn is None:
             invalid = True
             continue
         turns.append(turn)
+    redo = []
+    for item in redo_raw:
+        turn = _clean_turn(item, redo=True)
+        if turn is None:
+            invalid = True
+            continue
+        redo.append(turn)
     if len(turns) > MAX_UNDO_TURNS:
         dropped += len(turns) - MAX_UNDO_TURNS
         turns = turns[-MAX_UNDO_TURNS:]
-    return {"turns": turns, "dropped": dropped, "invalid": invalid}
+    if len(redo) > MAX_UNDO_TURNS:
+        dropped += len(redo) - MAX_UNDO_TURNS
+        redo = redo[-MAX_UNDO_TURNS:]
+    return {"turns": turns, "redo": redo, "dropped": dropped, "invalid": invalid}
 
 
 def _turn_old_bytes(turn: dict) -> int:
@@ -226,8 +271,27 @@ def _turn_old_bytes(turn: dict) -> int:
     return total
 
 
-def _encode_journal(dropped: int, turns: list[dict]) -> bytes | None:
-    payload = {"version": UNDO_VERSION, "dropped": max(0, int(dropped)), "turns": turns}
+def _turn_redo_bytes(turn: dict) -> int:
+    total = 0
+    for entry in turn.get("entries") or []:
+        for key in ("old_bytes_b64", "new_bytes_b64"):
+            value = entry.get(key) or ""
+            if not value:
+                continue
+            try:
+                total += len(base64.b64decode(value.encode("ascii"), validate=True))
+            except (ValueError, UnicodeError):
+                return MAX_TOTAL_REDO_BYTES + 1
+    return total
+
+
+def _encode_journal(dropped: int, turns: list[dict], redo: list[dict] | None = None) -> bytes | None:
+    payload = {
+        "version": UNDO_VERSION,
+        "dropped": max(0, int(dropped)),
+        "turns": turns,
+        "redo": list(redo or []),
+    }
     try:
         encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True,
                              separators=(",", ":")) + "\n"
@@ -236,15 +300,20 @@ def _encode_journal(dropped: int, turns: list[dict]) -> bytes | None:
         return None
 
 
-def _write_journal(dropped: int, turns: list[dict], home=None) -> bool:
+def _write_journal(dropped: int, turns: list[dict], home=None,
+                   redo: list[dict] | None = None) -> bool:
     turns = list(turns)
-    raw = _encode_journal(dropped, turns)
+    redo = list(redo or [])
+    raw = _encode_journal(dropped, turns, redo)
     if raw is None:
         return False
-    while len(raw) > MAX_JOURNAL_BYTES and turns:
-        turns.pop(0)
+    while len(raw) > MAX_JOURNAL_BYTES and (turns or redo):
+        if turns:
+            turns.pop(0)
+        else:
+            redo.pop(0)
         dropped += 1
-        raw = _encode_journal(dropped, turns)
+        raw = _encode_journal(dropped, turns, redo)
         if raw is None:
             return False
     if len(raw) > MAX_JOURNAL_BYTES:
@@ -386,6 +455,7 @@ def record_turn(repo, entries, home=None) -> str | None:
         return None
     journal = _read_journal(home)
     turns = list(journal["turns"])
+    redo = list(journal["redo"])
     dropped = journal["dropped"]
     existing_old = sum(_turn_old_bytes(turn) for turn in turns)
     while turns and (len(turns) >= MAX_UNDO_TURNS
@@ -400,7 +470,10 @@ def record_turn(repo, entries, home=None) -> str | None:
         "entries": clean_entries,
     }
     turns.append(turn)
-    if not _write_journal(dropped, turns, home):
+    while redo and len(turns) + len(redo) > MAX_UNDO_TURNS:
+        redo.pop(0)
+        dropped += 1
+    if not _write_journal(dropped, turns, home, redo):
         return None
     return turn["id"]
 
@@ -483,7 +556,7 @@ def extend_turn(turn_id: str, entries, home=None) -> bool:
     target["entries"] = existing
     if sum(_turn_old_bytes(turn) for turn in turns) > MAX_TOTAL_OLD_BYTES:
         return False
-    return _write_journal(journal["dropped"], turns, home)
+    return _write_journal(journal["dropped"], turns, home, journal["redo"])
 
 
 def remove_turn(turn_id: str, home=None) -> bool:
@@ -495,7 +568,7 @@ def remove_turn(turn_id: str, home=None) -> bool:
     kept = [turn for turn in turns if turn.get("id") != turn_id]
     if len(kept) == len(turns):
         return False
-    return _write_journal(journal["dropped"], kept, home)
+    return _write_journal(journal["dropped"], kept, home, journal["redo"])
 
 
 def capture_patch_entries(repo, work, paths) -> list[dict]:
@@ -729,6 +802,33 @@ def available_steps(repo, home=None) -> int:
     return count
 
 
+def available_redo(repo, home=None) -> int:
+    """Return how many recent undone turns can be redone for this repo."""
+    if repo is None:
+        return 0
+    try:
+        repo_root = Path(repo).resolve(strict=True)
+    except (OSError, RuntimeError, ValueError, TypeError):
+        return 0
+    journal = _read_journal(home)
+    count = 0
+    for turn in reversed(journal["redo"]):
+        try:
+            turn_repo = Path(turn.get("repo") or "").resolve(strict=True)
+        except (OSError, RuntimeError, ValueError, TypeError):
+            break
+        if turn_repo != repo_root:
+            break
+        entries = turn.get("entries") or []
+        if not entries:
+            break
+        if any(_classify_entry(repo_root, entry.get("path"))[0] != "ok"
+               for entry in entries):
+            break
+        count += 1
+    return count
+
+
 def undo_latest(repo, home=None) -> dict:
     """Undo the most recent journal turn for the current repository."""
     if repo is None:
@@ -771,6 +871,7 @@ def undo_latest(repo, home=None) -> dict:
     if first_protected is not None:
         return {"outcome": "protected", "path": first_protected}
     events = []
+    redo_by_path = {}
     for entry, path in reversed(resolved_entries):
         rel = path.relative_to(repo_root).as_posix()
         if not entry.get("existed", False):
@@ -800,11 +901,135 @@ def undo_latest(repo, home=None) -> dict:
         except (OSError, RuntimeError, ValueError, TypeError, UnicodeError):
             events.append({"path": rel, "restored": False, "reason": "write_error"})
             continue
+        redo_entry = dict(entry)
+        redo_entry["new_bytes_b64"] = base64.b64encode(disk).decode("ascii")
+        redo_entry["restored_sha256"] = entry.get("old_sha256") or _sha(old)
+        redo_by_path[entry["path"]] = redo_entry
         events.append({"path": rel, "restored": True, "lines": len(old.splitlines())})
-    remove_turn(turn_id, home)
+    turns = list(turns)
+    if turns and turns[-1].get("id") == turn_id:
+        turns.pop()
+    else:
+        turns = [item for item in turns if item.get("id") != turn_id]
+    redo = list(journal["redo"])
+    dropped = journal["dropped"]
+    if redo_by_path:
+        redo_entries = [redo_by_path[entry["path"]] for entry, _path in resolved_entries
+                        if entry["path"] in redo_by_path]
+        redo.append({
+            "id": turn_id,
+            "repo": turn.get("repo", ""),
+            "created": turn.get("created", 0),
+            "entries": redo_entries,
+        })
+        while redo and (len(redo) > MAX_UNDO_TURNS
+                        or sum(_turn_redo_bytes(item) for item in redo) > MAX_TOTAL_REDO_BYTES):
+            redo.pop(0)
+            dropped += 1
+    _write_journal(dropped, turns, home, redo)
     return {
         "outcome": "done",
         "events": events,
         "restored_count": sum(1 for item in events if item.get("restored")),
         "skipped_count": sum(1 for item in events if not item.get("restored")),
     }
+
+
+def redo_latest(repo, home=None) -> dict:
+    """Redo the most recently undone journal turn for the current repository."""
+    if repo is None:
+        return {"outcome": "error", "detail": "no repository selected"}
+    try:
+        repo_root = Path(repo).resolve(strict=True)
+    except (OSError, RuntimeError, ValueError, TypeError):
+        return {"outcome": "error", "detail": "repository path is not accessible"}
+    if not repo_root.is_dir():
+        return {"outcome": "error", "detail": "repository path is not a directory"}
+    journal = _read_journal(home)
+    redo = journal["redo"]
+    if not redo:
+        return {"outcome": "empty"}
+    turn = redo[-1]
+    turn_id = turn.get("id", "")
+    entries = turn.get("entries") or []
+    if not turn_id or not entries:
+        return {"outcome": "empty"}
+    try:
+        turn_repo = Path(turn.get("repo") or "").resolve(strict=True)
+    except (OSError, RuntimeError, ValueError, TypeError):
+        return {"outcome": "outside", "path": _display_outside(turn)}
+    if turn_repo != repo_root:
+        return {"outcome": "outside", "path": _display_outside(turn)}
+    first_outside = None
+    first_protected = None
+    resolved_entries = []
+    for entry in entries:
+        kind, candidate = _classify_entry(repo_root, entry.get("path"))
+        if kind == "outside" and first_outside is None:
+            first_outside = candidate
+        elif kind == "protected" and first_protected is None:
+            first_protected = candidate
+        resolved_entries.append((entry, candidate))
+    if first_outside is not None:
+        return {"outcome": "outside", "path": first_outside}
+    if first_protected is not None:
+        return {"outcome": "protected", "path": first_protected}
+    planned = []
+    for entry, path in reversed(resolved_entries):
+        rel = path.relative_to(repo_root).as_posix()
+        if (not entry.get("existed", False) or not entry.get("new_exists", True)
+                or "new_bytes_b64" not in entry
+                or not entry.get("restored_sha256", "")):
+            return {"outcome": "error", "detail": "undo journal has no redo bytes for " + rel}
+        try:
+            info = path.lstat()
+            if not stat.S_ISREG(info.st_mode):
+                return {"outcome": "changed", "path": rel}
+            disk = path.read_bytes()
+        except (OSError, RuntimeError, ValueError):
+            return {"outcome": "changed", "path": rel}
+        if _sha(disk) != entry.get("restored_sha256"):
+            return {"outcome": "changed", "path": rel}
+        try:
+            new_b64 = entry.get("new_bytes_b64", "")
+            new_bytes = base64.b64decode(new_b64.encode("ascii"), validate=True) if new_b64 else b""
+            if len(new_bytes) > MAX_ENTRY_NEW_BYTES:
+                raise ValueError("new bytes too large")
+            if entry.get("new_sha256") and _sha(new_bytes) != entry.get("new_sha256"):
+                raise ValueError("journal new bytes mismatch")
+            mode = int(entry.get("mode", 0o644))
+        except (ValueError, TypeError, UnicodeError) as exc:
+            return {"outcome": "error", "detail": "undo journal cannot redo " + rel + ": " + str(exc)}
+        planned.append((path, rel, new_bytes, mode))
+    events = []
+    for path, rel, new_bytes, mode in planned:
+        try:
+            _atomic_restore(path, new_bytes, mode)
+        except (OSError, RuntimeError, ValueError, TypeError):
+            return {"outcome": "error", "detail": "could not redo " + rel}
+        events.append({"path": rel, "restored": True, "lines": len(new_bytes.splitlines())})
+    active_entries = []
+    for entry in entries:
+        active_entries.append({
+            key: entry[key]
+            for key in ("path", "existed", "old_bytes_b64", "old_sha256",
+                        "new_sha256", "new_exists", "mode")
+        })
+    turns = list(journal["turns"])
+    turns.append({
+        "id": turn_id,
+        "repo": turn.get("repo", ""),
+        "created": turn.get("created", 0),
+        "entries": active_entries,
+    })
+    dropped = journal["dropped"]
+    existing_old = sum(_turn_old_bytes(item) for item in turns)
+    while turns and (len(turns) > MAX_UNDO_TURNS
+                     or existing_old > MAX_TOTAL_OLD_BYTES):
+        removed = turns.pop(0)
+        existing_old -= max(0, _turn_old_bytes(removed))
+        dropped += 1
+    redo = list(redo)
+    redo.pop()
+    _write_journal(dropped, turns, home, redo)
+    return {"outcome": "done", "events": events, "restored_count": len(events), "skipped_count": 0}
