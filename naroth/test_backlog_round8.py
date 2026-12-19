@@ -846,7 +846,7 @@ class LocalVerificationEntryTests(unittest.TestCase):
         fake = subprocess.CompletedProcess([], 0, b'30\n', b'')
         real_run = subprocess.run
         def fake_run(cmd, *args, **kwargs):
-            if isinstance(cmd, list) and any('unittest' in str(part) for part in cmd):
+            if isinstance(cmd, list) and '-I' in cmd:
                 return fake
             return real_run(cmd, *args, **kwargs)
         old_argv = sys.argv

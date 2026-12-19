@@ -24,6 +24,25 @@ CLEAN_COVERAGE_REPORT = '''Name                                       Stmts   Mi
 -------------------------------------------------------
 TOTAL 13697 0 100%
 '''
+IOS_SKIP_LINES = (
+    "test_previous_v05_updater_can_validate_patch (test_offline_update.OfflineShellTests.test_previous_v05_updater_can_validate_patch) ... skipped 'v0.5 source not mounted'",
+    "test_v04_updater_accepts_v052_manifest (test_offline_update.OfflineShellTests.test_v04_updater_accepts_v052_manifest) ... skipped 'v0.4 source not mounted'",
+    "test_comparison_reuses_verified_baseline (test_self_development.SourceInspectionTests.test_comparison_reuses_verified_baseline) ... skipped 'old source not attached'",
+    "test_previous_published_updater_can_validate_new_release (test_updater.PreviousUpdaterCompatibilityTests.test_previous_published_updater_can_validate_new_release) ... skipped 'prior release source not available in isolated package'",
+)
+CLEAN_IOS_REPORT = ('\n'.join(IOS_SKIP_LINES) +
+                    '\n\n----------------------------------------------------------------------\n'
+                    'Ran 111 tests in 10.000s\n\nOK (skipped=4)\n')
+CLEAN_MOBILE_REPORT = '''----------------------------------------------------------------------
+Ran 8 tests in 0.800s
+
+OK
+'''
+IOS_SKIP_EXTRA_REPORT = CLEAN_IOS_REPORT.replace(
+    '----------------------------------------------------------------------\n',
+    "test_unexpected_skip (test_offline_update.OfflineShellTests.test_unexpected_skip) ... skipped 'extra conditional skip'\n"
+    '----------------------------------------------------------------------\n', 1).replace('OK (skipped=4)', 'OK (skipped=5)')
+MOBILE_FAILURE_REPORT = CLEAN_MOBILE_REPORT.replace('\nOK\n', '\nFAILED (failures=1)\n', 1)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -111,10 +130,15 @@ class LocalVerificationTests(unittest.TestCase):
                     shutil.copy2(src, dest)
         return root, copy_record
 
-    def run_gate_copy(self, root, dest):
+    def run_gate_copy(self, root, dest, env_overrides=None):
         out = io.StringIO()
         env = {k: value for k, value in os.environ.items()
-               if k not in ('NAROTH_SUITE_REPORT', 'NAROTH_COVERAGE_REPORT')}
+               if k not in ('NAROTH_SUITE_REPORT', 'NAROTH_COVERAGE_REPORT',
+                            'NAROTH_IOS_REPORT', 'NAROTH_MOBILE_REPORT')}
+        env['NAROTH_IOS_REPORT'] = str(root / 'docs' / 'ios-suite-result.txt')
+        env['NAROTH_MOBILE_REPORT'] = str(root / 'docs' / 'mobile-suite-result.txt')
+        if env_overrides:
+            env.update(env_overrides)
         with patch.dict(os.environ, env, clear=True), patch.object(v, 'ROOT', root), \
                 patch.object(v, 'DEST', dest), \
                 patch.object(v, 'brain', return_value={'status':'pass'}), \
@@ -123,9 +147,13 @@ class LocalVerificationTests(unittest.TestCase):
             rc = v.main()
         return rc, json.loads(out.getvalue()), out.getvalue()
 
-    def write_reports(self, root, suite=CLEAN_SUITE_REPORT, coverage=CLEAN_COVERAGE_REPORT):
-        (root / 'docs' / 'suite-result.txt').write_text(suite)
-        (root / 'docs' / 'coverage-summary.txt').write_text(coverage)
+    def write_reports(self, root, suite=CLEAN_SUITE_REPORT, coverage=CLEAN_COVERAGE_REPORT,
+                      ios=CLEAN_IOS_REPORT, mobile=CLEAN_MOBILE_REPORT):
+        reports = {'suite-result.txt':suite, 'coverage-summary.txt':coverage,
+                   'ios-suite-result.txt':ios, 'mobile-suite-result.txt':mobile}
+        for name, text in reports.items():
+            if text is not None:
+                (root / 'docs' / name).write_text(text)
 
     def test_gate_passes_with_clean_suite_and_coverage_reports(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -231,6 +259,250 @@ class LocalVerificationTests(unittest.TestCase):
                 self.assertEqual(data['suite_result']['status'], 'pass')
                 self.assertEqual(data['mutation_record']['status'], 'pass')
                 self.assertIn('"coverage": {', raw)
+
+    def test_outside_suites_clean_reports_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            self.write_reports(root)
+            dest = base / 'clean.json'
+            rc, data, raw = self.run_gate_copy(root, dest)
+            self.assertEqual(rc, 0)
+            outside = data['outside_suites']
+            self.assertEqual(outside['status'], 'pass')
+            self.assertEqual((outside['tests'], outside['failures'], outside['errors'],
+                              outside['skips']), (119, 0, 0, 4))
+            ios, mobile = outside['ios'], outside['mobile']
+            self.assertEqual((ios['status'], ios['tests'], ios['failures'],
+                              ios['errors'], ios['skips'], ios['source']),
+                             ('pass', 111, 0, 0, 4, 'report'))
+            self.assertEqual(ios['skipped_names'], list(v.EXCLUDED_IOS_SKIPS))
+            self.assertEqual((mobile['status'], mobile['tests'], mobile['failures'],
+                              mobile['errors'], mobile['skips'], mobile['source']),
+                             ('pass', 8, 0, 0, 0, 'report'))
+            self.assertEqual(mobile['skipped_names'], [])
+            self.assertIn('iOS 111 tests, 0 failures, 0 errors, 4 skips', outside['summary'])
+            self.assertIn('mobile 8 tests, 0 failures, 0 errors, 0 skips', outside['summary'])
+            self.assertIn('iOS at least 111 tests with only the 4 named skips', outside['threshold'])
+            overall = data['overall']
+            self.assertEqual(overall['status'], 'pass')
+            self.assertIn('all steps present and passed', overall['summary'])
+            self.assertIn('outside_suites', overall['steps_present'])
+            self.assertIn('outside_suites.ios', overall['steps_present'])
+            self.assertIn('outside_suites.mobile', overall['steps_present'])
+            self.assertEqual(overall['steps_absent'], [])
+            saved = json.loads(dest.read_text())
+            self.assertEqual(saved['outside_suites'], outside)
+            self.assertEqual(saved['overall'], overall)
+            self.assertIn('"outside_suites": {', raw)
+            self.assertIn('"overall": {', raw)
+
+    def test_outside_suites_fail_on_extra_ios_skip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            self.write_reports(root, ios=IOS_SKIP_EXTRA_REPORT)
+            dest = base / 'extra-skip.json'
+            rc, data, raw = self.run_gate_copy(root, dest)
+            self.assertEqual(rc, 1)
+            outside = data['outside_suites']
+            self.assertEqual(outside['status'], 'fail')
+            ios = outside['ios']
+            self.assertEqual((ios['status'], ios['tests'], ios['skips']), ('fail', 111, 5))
+            problems = '\n'.join(ios['problems'])
+            self.assertIn('iOS skip count is 5; expected 4 named skips', problems)
+            self.assertIn('iOS has skip name(s) not on allowed list: '
+                          'ios-companion/tests/test_offline_update.py::OfflineShellTests.test_unexpected_skip',
+                          problems)
+            self.assertIn('iOS skip count is 5', ios['summary'])
+            self.assertEqual(outside['mobile']['status'], 'pass')
+            overall = data['overall']
+            self.assertEqual(overall['status'], 'fail')
+            self.assertIn('outside_suites', overall['steps_failed'])
+            self.assertIn('outside_suites', overall['summary'])
+            saved = json.loads(dest.read_text())
+            self.assertEqual(saved['outside_suites'], outside)
+            self.assertEqual(saved['overall'], overall)
+            self.assertIn('"outside_suites": {', raw)
+
+    def test_outside_suites_fail_on_mobile_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            self.write_reports(root, mobile=MOBILE_FAILURE_REPORT)
+            dest = base / 'mobile-fail.json'
+            rc, data, raw = self.run_gate_copy(root, dest)
+            self.assertEqual(rc, 1)
+            outside = data['outside_suites']
+            self.assertEqual(outside['status'], 'fail')
+            mobile = outside['mobile']
+            self.assertEqual((mobile['status'], mobile['tests'], mobile['failures'],
+                              mobile['errors'], mobile['skips']), ('fail', 8, 1, 0, 0))
+            problems = '\n'.join(mobile['problems'])
+            self.assertIn('mobile suite status is not OK: FAILED (failures=1)', problems)
+            self.assertIn('mobile suite has 1 failure(s); expected 0', problems)
+            self.assertIn('1 failure(s); expected 0', mobile['summary'])
+            self.assertEqual(outside['ios']['status'], 'pass')
+            overall = data['overall']
+            self.assertEqual(overall['status'], 'fail')
+            self.assertIn('outside_suites', overall['steps_failed'])
+            self.assertEqual(json.loads(dest.read_text())['outside_suites'], outside)
+            self.assertIn('"outside_suites": {', raw)
+
+    def test_outside_suites_missing_is_absent_not_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            self.write_reports(root, mobile=None)
+            dest = base / 'missing-mobile.json'
+            rc, data, raw = self.run_gate_copy(root, dest)
+            self.assertEqual(rc, 0)
+            outside = data['outside_suites']
+            self.assertEqual(outside['status'], 'absent')
+            self.assertEqual(outside['ios']['status'], 'pass')
+            mobile = outside['mobile']
+            self.assertEqual(mobile['status'], 'absent')
+            self.assertIsNone(mobile['tests'])
+            self.assertIsNone(mobile['failures'])
+            self.assertIsNone(mobile['errors'])
+            self.assertIsNone(mobile['skips'])
+            self.assertIn('mobile suite report not found:', mobile['detail'])
+            self.assertIn('mobile suite absent:', mobile['summary'])
+            self.assertNotIn('pass', mobile['summary'])
+            self.assertIn('not pass', outside['summary'])
+            self.assertIn('mobile (', outside['summary'])
+            self.assertEqual(outside['absent_suites'], ['mobile'])
+            overall = data['overall']
+            self.assertEqual(overall['status'], 'absent')
+            self.assertIn('outside_suites', overall['steps_absent'])
+            self.assertIn('outside_suites.mobile', overall['steps_absent'])
+            self.assertIn('outside_suites.mobile', overall['summary'])
+            self.assertIn('not pass', overall['summary'])
+            self.assertIn('outside_suites.ios', overall['steps_present'])
+            self.assertNotIn('outside_suites', overall['steps_present'])
+            self.assertEqual(data['suite_result']['status'], 'pass')
+            self.assertEqual(data['coverage']['status'], 'pass')
+            self.assertEqual(data['mutation_record']['status'], 'pass')
+            saved = json.loads(dest.read_text())
+            self.assertEqual(saved['outside_suites'], outside)
+            self.assertEqual(saved['overall'], overall)
+            self.assertIn('"status": "absent"', raw)
+
+    def test_outside_suites_failure_variants(self):
+        ios_error = CLEAN_IOS_REPORT.replace('OK (skipped=4)', 'FAILED (errors=1, skipped=4)')
+        mobile_error = CLEAN_MOBILE_REPORT.replace('\nOK\n', '\nFAILED (errors=1)\n', 1)
+        variants = [
+            ('iOS skip count differs with allowed names',
+             CLEAN_IOS_REPORT.replace('\n'.join(IOS_SKIP_LINES),
+                                      '\n'.join(IOS_SKIP_LINES[:3]), 1)
+             .replace('OK (skipped=4)', 'OK (skipped=3)'), CLEAN_MOBILE_REPORT,
+             'ios', 'iOS skip count is 3; expected 4 named skips'),
+            ('iOS unlisted skip name with matching count',
+             CLEAN_IOS_REPORT.replace(
+                 IOS_SKIP_LINES[0],
+                 "test_other (test_offline_update.OfflineShellTests.test_other) ... skipped 'other'"),
+             CLEAN_MOBILE_REPORT, 'ios',
+             'iOS has skip name(s) not on allowed list: '
+             'ios-companion/tests/test_offline_update.py::OfflineShellTests.test_other'),
+            ('iOS skip names count mismatch',
+             CLEAN_IOS_REPORT.replace('\n'.join(IOS_SKIP_LINES),
+                                      '\n'.join(IOS_SKIP_LINES[:3]), 1),
+             CLEAN_MOBILE_REPORT, 'ios',
+             'iOS reports 4 skip(s) but lists 3 skipped test name(s)'),
+            ('iOS error', ios_error, CLEAN_MOBILE_REPORT,
+             'ios', 'iOS suite has 1 error(s); expected 0'),
+            ('iOS fewer tests',
+             CLEAN_IOS_REPORT.replace('Ran 111 tests', 'Ran 110 tests'), CLEAN_MOBILE_REPORT,
+             'ios', 'iOS suite ran 110 tests; expected at least 111'),
+            ('mobile error', CLEAN_IOS_REPORT, mobile_error,
+             'mobile', 'mobile suite has 1 error(s); expected 0'),
+            ('mobile fewer tests',
+             CLEAN_IOS_REPORT, CLEAN_MOBILE_REPORT.replace('Ran 8 tests', 'Ran 7 tests'),
+             'mobile', 'mobile suite ran 7 tests; expected at least 8'),
+            ('malformed iOS report', 'not a unittest result\n', CLEAN_MOBILE_REPORT,
+             'ios', 'iOS report is missing its final Ran/OK result line'),
+        ]
+        for label, ios_text, mobile_text, suite_name, expected in variants:
+            with self.subTest(label=label), tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                root, _ = self.copy_gate_tree(base)
+                self.write_reports(root, ios=ios_text, mobile=mobile_text)
+                rc, data, raw = self.run_gate_copy(root, base / 'verification.json')
+                self.assertEqual(rc, 1)
+                outside = data['outside_suites']
+                self.assertEqual(outside['status'], 'fail')
+                suite = outside[suite_name]
+                self.assertEqual(suite['status'], 'fail')
+                self.assertIn(expected, '\n'.join(suite['problems']))
+                self.assertIn(expected, suite['summary'])
+                other = 'mobile' if suite_name == 'ios' else 'ios'
+                self.assertEqual(outside[other]['status'], 'pass')
+                self.assertEqual(data['overall']['status'], 'fail')
+                self.assertIn('"outside_suites": {', raw)
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            self.write_reports(root, ios=ios_error, mobile=None)
+            rc, data, raw = self.run_gate_copy(root, base / 'fail-and-absent.json')
+            self.assertEqual(rc, 1)
+            outside = data['outside_suites']
+            self.assertEqual(outside['status'], 'fail')
+            self.assertEqual(outside['ios']['status'], 'fail')
+            self.assertEqual(outside['mobile']['status'], 'absent')
+            self.assertEqual(outside['absent_suites'], ['mobile'])
+            self.assertIn('absent suite(s): mobile', outside['summary'])
+            overall = data['overall']
+            self.assertEqual(overall['status'], 'fail')
+            self.assertIn('outside_suites', overall['steps_failed'])
+            self.assertIn('absent checks:', overall['summary'])
+            self.assertIn('outside_suites.mobile', overall['summary'])
+            self.assertIn('"outside_suites": {', raw)
+
+    def test_outside_suites_absent_and_report_fallback_paths(self):
+        clean_env = {k: value for k, value in os.environ.items()
+                     if k not in ('NAROTH_IOS_REPORT', 'NAROTH_MOBILE_REPORT')}
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root = base / 'naroth'
+            root.mkdir()
+            with patch.dict(os.environ, clean_env, clear=True), patch.object(v, 'ROOT', root):
+                missing = v.outside_suites()
+            self.assertEqual(missing['status'], 'absent')
+            for name in ('ios', 'mobile'):
+                suite = missing[name]
+                self.assertEqual(suite['status'], 'absent')
+                self.assertIn('not runnable', suite['detail'])
+                self.assertIn('no report present', suite['detail'])
+                self.assertIsNone(suite['tests'])
+                self.assertIn('absent', suite['summary'])
+                self.assertNotIn('pass', suite['summary'])
+            self.assertIn('not pass', missing['summary'])
+            self.assertEqual(missing['absent_suites'], ['ios', 'mobile'])
+            (root / 'docs').mkdir()
+            (root / 'docs' / 'ios-suite-result.txt').write_text(CLEAN_IOS_REPORT)
+            (root / 'docs' / 'mobile-suite-result.txt').write_text(CLEAN_MOBILE_REPORT)
+            with patch.dict(os.environ, clean_env, clear=True), patch.object(v, 'ROOT', root):
+                fallback = v.outside_suites()
+            self.assertEqual(fallback['status'], 'pass')
+            self.assertEqual(fallback['ios']['source'], 'report')
+            self.assertEqual(fallback['mobile']['source'], 'report')
+            ios_tests = base / 'ios-companion' / 'tests'
+            ios_tests.mkdir(parents=True)
+            (ios_tests / 'test_fake.py').write_text('')
+            with patch.dict(os.environ, clean_env, clear=True), patch.object(v, 'ROOT', root), \
+                    patch.object(v.subprocess, 'run', side_effect=OSError('boom')):
+                errored = v.outside_suites()
+            self.assertEqual(errored['status'], 'pass')
+            self.assertEqual(errored['ios']['source'], 'report')
+            (root / 'docs' / 'ios-suite-result.txt').unlink()
+            with patch.dict(os.environ, clean_env, clear=True), patch.object(v, 'ROOT', root), \
+                    patch.object(v.subprocess, 'run', side_effect=OSError('boom')):
+                unavailable = v.outside_suites()
+            self.assertEqual(unavailable['status'], 'absent')
+            self.assertEqual(unavailable['mobile']['status'], 'pass')
+            self.assertEqual(unavailable['ios']['status'], 'absent')
+            self.assertIn('could not run', unavailable['ios']['detail'])
+            self.assertIn('boom', unavailable['ios']['detail'])
 
     def test_gate_fails_on_broken_record_copy_then_passes_when_restored(self):
         with tempfile.TemporaryDirectory() as tmp:

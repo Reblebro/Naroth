@@ -22,6 +22,9 @@ EXCLUDED_IOS_SKIPS = (
 )
 IOS_SKIP_NOTE = ('Pre-existing conditional iOS skips are outside the Naroth suite and are excluded by name; '
                  'they do not count toward the Naroth zero-skip requirement.')
+IOS_MIN_TESTS = 111
+MOBILE_MIN_TESTS = 8
+OUTSIDE_SUITE_TIMEOUT = 120
 
 
 def page(path, marker):
@@ -174,12 +177,200 @@ def coverage_gate():
                       '(threshold 100%, 0 missed allowed)'}
 
 
+def _parse_unittest_report(text, label, path_prefix, min_tests, allowed_skips=None):
+    ran = None
+    status_line = None
+    skipped_names = []
+    for line in text.splitlines():
+        match = re.match(r'^Ran (\d+) tests? in ', line)
+        if match:
+            ran = int(match.group(1))
+        match = re.match(r'^test_\S+ \(([^)]+)\) \.\.\. skipped(?:\s|$)', line)
+        if match:
+            parts = match.group(1).split('.')
+            name = f'{path_prefix}/{parts[0]}.py::{".".join(parts[1:])}'
+            skipped_names.append(name if len(parts) > 1 else match.group(1))
+        if re.match(r'^(OK|FAILED)\b', line):
+            status_line = line.strip()
+    match = re.match(r'^(OK|FAILED)(?:\s*\(([^)]*)\))?$', status_line or '')
+    status = match.group(1) if match else None
+    counts = {'failures':0, 'errors':0, 'skips':0}
+    if match and match.group(2):
+        for key, value in re.findall(r'(failures|errors|skipped)=(\d+)', match.group(2)):
+            counts[key if key != 'skipped' else 'skips'] = int(value)
+    base = {'tests':ran or 0, 'failures':counts['failures'], 'errors':counts['errors'],
+            'skips':counts['skips'], 'skipped_names':skipped_names, 'min_tests':min_tests}
+    if ran is None or status is None:
+        message = f'{label} report is missing its final Ran/OK result line'
+        return {**base, 'status':'fail', 'problems':[message], 'summary':message}
+    problems = []
+    if status != 'OK':
+        problems.append(f'{label} suite status is not OK: {status_line}')
+    if counts['failures']:
+        problems.append(f'{label} suite has {counts["failures"]} failure(s); expected 0')
+    if counts['errors']:
+        problems.append(f'{label} suite has {counts["errors"]} error(s); expected 0')
+    if ran < min_tests:
+        problems.append(f'{label} suite ran {ran} tests; expected at least {min_tests}')
+    if allowed_skips is not None:
+        if counts['skips'] != len(allowed_skips):
+            problems.append(f'{label} skip count is {counts["skips"]}; expected {len(allowed_skips)} named skips')
+        unexpected = sorted(set(skipped_names) - set(allowed_skips))
+        if unexpected:
+            problems.append(f'{label} has skip name(s) not on allowed list: ' + ', '.join(unexpected))
+        missing = sorted(set(allowed_skips) - set(skipped_names))
+        if missing:
+            problems.append(f'{label} is missing allowed skip name(s): ' + ', '.join(missing))
+        if len(skipped_names) != counts['skips']:
+            problems.append(f'{label} reports {counts["skips"]} skip(s) but lists '
+                            f'{len(skipped_names)} skipped test name(s)')
+    result = {**base, **counts}
+    if problems:
+        return {**result, 'status':'fail', 'problems':problems,
+                'summary':f'{label} suite check failed: ' + '; '.join(problems)}
+    return {**result, 'status':'pass',
+            'summary':f'{label} suite: {ran} tests, 0 failures, 0 errors, {counts["skips"]} skips'}
+
+
+def _run_or_read_suite(label, suite_dir, runnable, command, env_var, default_report,
+                       path_prefix, min_tests, allowed_skips=None):
+    configured = os.environ.get(env_var)
+    report_path = Path(configured) if configured else ROOT / 'docs' / default_report
+    base = {'label':label, 'path':str(report_path), 'min_tests':min_tests}
+
+    def absent(reason):
+        return {**base, 'tests':None, 'failures':None, 'errors':None, 'skips':None,
+                'status':'absent', 'detail':reason, 'summary':f'{label} suite absent: {reason}'}
+
+    if configured:
+        if not report_path.is_file():
+            return absent(f'{label} suite report not found: {report_path}; suite not run')
+        source = 'report'
+        text = report_path.read_text(encoding='utf-8', errors='replace')
+    elif runnable:
+        try:
+            proc = subprocess.run(command, cwd=suite_dir, capture_output=True, text=True,
+                                  timeout=OUTSIDE_SUITE_TIMEOUT, check=False,
+                                  env={**os.environ, 'PYTHONDONTWRITEBYTECODE':'1'})
+        except (OSError, subprocess.SubprocessError) as exc:
+            if not report_path.is_file():
+                return absent(f'{label} suite could not run: {exc}; no report present at {report_path}')
+            source = 'report'
+            text = report_path.read_text(encoding='utf-8', errors='replace')
+        else:
+            source = 'run'
+            text = (proc.stdout or '') + (proc.stderr or '')
+    elif report_path.is_file():
+        source = 'report'
+        text = report_path.read_text(encoding='utf-8', errors='replace')
+    else:
+        return absent(f'{label} suite not runnable: {suite_dir}; no report present at {report_path}')
+    result = _parse_unittest_report(text, label, path_prefix, min_tests, allowed_skips)
+    result['source'] = source
+    if source == 'run':
+        result['path'] = str(suite_dir)
+    return result
+
+
+def outside_suites():
+    ios_dir = ROOT.parent / 'ios-companion'
+    mobile_dir = ROOT.parent / 'mobile_acceptance'
+    ios_runnable = ((ios_dir / 'tests').is_dir()
+                    and any((ios_dir / 'tests').glob('test_*.py')))
+    mobile_runnable = mobile_dir.is_dir() and any(mobile_dir.glob('test_*.py'))
+    ios = _run_or_read_suite(
+        'iOS', ios_dir, ios_runnable,
+        [sys.executable, '-B', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_*.py', '-v'],
+        'NAROTH_IOS_REPORT', 'ios-suite-result.txt', 'ios-companion/tests',
+        IOS_MIN_TESTS, EXCLUDED_IOS_SKIPS)
+    mobile = _run_or_read_suite(
+        'mobile', mobile_dir, mobile_runnable,
+        [sys.executable, '-B', '-m', 'unittest', 'discover', '-s', '.', '-p', 'test_*.py', '-v'],
+        'NAROTH_MOBILE_REPORT', 'mobile-suite-result.txt', 'mobile_acceptance',
+        MOBILE_MIN_TESTS)
+    suites = {'ios':ios, 'mobile':mobile}
+    problems = list(ios.get('problems', [])) + list(mobile.get('problems', []))
+    absent = [name for name in ('ios', 'mobile') if suites[name]['status'] == 'absent']
+    failed = [name for name in ('ios', 'mobile') if suites[name]['status'] == 'fail']
+    present_values = [suite for suite in (ios, mobile) if suite['status'] != 'absent']
+    totals = {field:sum(suite[field] for suite in present_values)
+              for field in ('tests', 'failures', 'errors', 'skips')}
+    threshold = ('iOS at least 111 tests with only the 4 named skips; '
+                 'mobile at least 8 tests; 0 failures and 0 errors')
+    if failed:
+        status = 'fail'
+        summary = 'Outside suites check failed: ' + '; '.join(problems)
+        if absent:
+            summary += '; absent suite(s): ' + ', '.join(absent)
+    elif absent:
+        status = 'absent'
+        summary = 'Outside suites incomplete (absent, not pass): absent suite(s): '
+        summary += '; '.join(f'{name} ({suites[name]["detail"]})' for name in absent)
+    else:
+        status = 'pass'
+        summary = (f'Outside suites: iOS {ios["tests"]} tests, {ios["failures"]} failures, '
+                   f'{ios["errors"]} errors, {ios["skips"]} skips; mobile {mobile["tests"]} tests, '
+                   f'{mobile["failures"]} failures, {mobile["errors"]} errors, {mobile["skips"]} skips')
+    result = {'status':status, 'summary':summary, 'threshold':threshold,
+              'ios':ios, 'mobile':mobile, **totals}
+    if absent:
+        result['absent_suites'] = absent
+    if problems:
+        result['problems'] = problems
+    return result
+
+
+def overall_summary(data):
+    steps = ('brain', 'website_home', 'website_chat', 'mutation_record',
+             'suite_result', 'coverage', 'outside_suites')
+    failed = [name for name in steps if data[name]['status'] == 'fail']
+    present = []
+    absent = []
+    absent_details = []
+    for name in steps:
+        step = data[name]
+        if name == 'outside_suites':
+            if step['status'] == 'absent':
+                absent.append('outside_suites')
+            else:
+                present.append('outside_suites')
+            for key in ('ios', 'mobile'):
+                suite = step[key]
+                if suite['status'] == 'absent':
+                    absent.append(f'outside_suites.{key}')
+                    absent_details.append(f'outside_suites.{key} ({suite.get("detail", "absent")})')
+                else:
+                    present.append(f'outside_suites.{key}')
+        elif step['status'] == 'absent':
+            absent.append(name)
+            absent_details.append(f'{name} ({step.get("detail", "absent")})')
+        else:
+            present.append(name)
+    if failed:
+        status = 'fail'
+        summary = 'Overall gate fail: failed steps: ' + ', '.join(failed)
+        if absent_details:
+            summary += '; absent checks: ' + '; '.join(absent_details)
+    elif absent:
+        status = 'absent'
+        summary = ('Overall gate absent (not pass): absent checks: ' + '; '.join(absent_details) +
+                   '; present checks passed: ' + ', '.join(present))
+    else:
+        status = 'pass'
+        summary = 'Overall gate pass: all steps present and passed: ' + ', '.join(present)
+    return {'status':status, 'summary':summary, 'steps_present':present,
+            'steps_absent':absent, 'steps_failed':failed}
+
+
 def report():
-    return {'format':'seth-verification-v1', 'checked_utc':int(time.time()),
+    data = {'format':'seth-verification-v1', 'checked_utc':int(time.time()),
             'brain':brain(), 'website_home':page('/', b'<html'),
             'website_chat':page('/chat', b'id="chat-form"'), 'mutation_record':mutation_record(),
             'suite_result':suite_result(), 'coverage':coverage_gate(),
-            'scope':'Fixed local regression bundle, mutation record, suite result, coverage and HTTP availability only. No live inference or deployment test.'}
+            'outside_suites':outside_suites(),
+            'scope':'Fixed local regression bundle, mutation record, suite result, coverage, outside suites and HTTP availability only. No live inference or deployment test.'}
+    data['overall'] = overall_summary(data)
+    return data
 
 
 def main():
@@ -195,7 +386,8 @@ def main():
         Path(name).unlink(missing_ok=True)
     print(json.dumps(data, indent=2))
     ok = all(data[k]['status']=='pass' for k in ('brain','website_home','website_chat'))
-    ok = ok and all(data[k]['status'] != 'fail' for k in ('mutation_record','suite_result','coverage'))
+    ok = ok and all(data[k]['status'] != 'fail' for k in
+                    ('mutation_record','suite_result','coverage','outside_suites'))
     return 0 if ok else 1
 
 
