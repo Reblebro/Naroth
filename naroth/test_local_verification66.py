@@ -1,5 +1,6 @@
 import io
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -12,6 +13,17 @@ from unittest.mock import patch
 import local_verification66 as v
 
 REAL_ROOT = Path(__file__).resolve().parent
+CLEAN_SUITE_REPORT = '''----------------------------------------------------------------------
+Ran 1476 tests in 10.000s
+
+OK
+
+Summary: total=1476 passed=1476 failed=0 errors=0 skipped=0 time=10.00s
+'''
+CLEAN_COVERAGE_REPORT = '''Name                                       Stmts   Miss  Cover
+-------------------------------------------------------
+TOTAL 13697 0 100%
+'''
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -101,12 +113,124 @@ class LocalVerificationTests(unittest.TestCase):
 
     def run_gate_copy(self, root, dest):
         out = io.StringIO()
-        with patch.object(v, 'ROOT', root), patch.object(v, 'DEST', dest), \
+        env = {k: value for k, value in os.environ.items()
+               if k not in ('NAROTH_SUITE_REPORT', 'NAROTH_COVERAGE_REPORT')}
+        with patch.dict(os.environ, env, clear=True), patch.object(v, 'ROOT', root), \
+                patch.object(v, 'DEST', dest), \
                 patch.object(v, 'brain', return_value={'status':'pass'}), \
                 patch.object(v, 'page', side_effect=lambda *args: {'status':'pass'}), \
                 redirect_stdout(out):
             rc = v.main()
         return rc, json.loads(out.getvalue()), out.getvalue()
+
+    def write_reports(self, root, suite=CLEAN_SUITE_REPORT, coverage=CLEAN_COVERAGE_REPORT):
+        (root / 'docs' / 'suite-result.txt').write_text(suite)
+        (root / 'docs' / 'coverage-summary.txt').write_text(coverage)
+
+    def test_gate_passes_with_clean_suite_and_coverage_reports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            self.write_reports(root)
+            dest = base / 'clean.json'
+            rc, data, raw = self.run_gate_copy(root, dest)
+            self.assertEqual(rc, 0)
+            suite = data['suite_result']
+            self.assertEqual(suite['status'], 'pass')
+            self.assertEqual((suite['tests'], suite['passed'], suite['failed'],
+                              suite['errors'], suite['skipped']), (1476, 1476, 0, 0, 0))
+            self.assertIn('Naroth suite: 1476 tests, 1476 passed, 0 failed, 0 errors, 0 skipped',
+                          suite['summary'])
+            self.assertIn('excluded by name', suite['excluded_ios_note'])
+            self.assertIn('ios-companion/tests/test_offline_update.py::OfflineShellTests.test_previous_v05_updater_can_validate_patch',
+                          suite['excluded_ios_skips'])
+            self.assertIn('ios-companion/tests/test_updater.py::PreviousUpdaterCompatibilityTests.test_previous_published_updater_can_validate_new_release',
+                          suite['excluded_ios_skips'])
+            coverage = data['coverage']
+            self.assertEqual(coverage['status'], 'pass')
+            self.assertEqual((coverage['statements'], coverage['missed'], coverage['cover_percent']),
+                             (13697, 0, 100.0))
+            self.assertEqual(coverage['threshold'], '100% coverage and 0 missed statements allowed')
+            self.assertIn('threshold 100%, 0 missed allowed', coverage['summary'])
+            saved = json.loads(dest.read_text())
+            self.assertEqual(saved['suite_result'], suite)
+            self.assertEqual(saved['coverage'], coverage)
+            self.assertIn('"suite_result": {', raw)
+            self.assertIn('"coverage": {', raw)
+            self.assertIn('excluded_ios_skips', raw)
+
+    def test_gate_fails_on_skipped_suite_report(self):
+        variants = [
+            ('one skipped test',
+             CLEAN_SUITE_REPORT.replace('\nOK\n', '\nOK (skipped=1)\n', 1)
+             .replace('passed=1476', 'passed=1475').replace('skipped=0', 'skipped=1'),
+             '1 skipped test(s); expected 0'),
+            ('one errored test',
+             CLEAN_SUITE_REPORT.replace('\nOK\n', '\nFAILED (errors=1)\n', 1)
+             .replace('passed=1476', 'passed=1475').replace('errors=0', 'errors=1'),
+             '1 error(s); expected 0'),
+            ('one failed test',
+             CLEAN_SUITE_REPORT.replace('\nOK\n', '\nFAILED (failures=1)\n', 1)
+             .replace('passed=1476', 'passed=1475').replace('failed=0', 'failed=1'),
+             '1 failed test(s); expected 0'),
+            ('missing test from summary count',
+             CLEAN_SUITE_REPORT.replace('passed=1476', 'passed=1475'),
+             '1 test(s) missing from summary counts'),
+            ('Ran line count mismatch',
+             CLEAN_SUITE_REPORT.replace('Ran 1476 tests', 'Ran 1477 tests'),
+             'Ran line reports 1477 tests but summary total is 1476'),
+            ('missing final result line', 'no final result line\n',
+             'suite report is missing its final result line'),
+        ]
+        for label, suite_text, expected in variants:
+            with self.subTest(label=label), tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                root, _ = self.copy_gate_tree(base)
+                self.write_reports(root, suite=suite_text)
+                rc, data, raw = self.run_gate_copy(root, base / 'verification.json')
+                self.assertEqual(rc, 1)
+                suite = data['suite_result']
+                self.assertEqual(suite['status'], 'fail')
+                self.assertIn(expected, suite['summary'])
+                self.assertIn(expected, '\n'.join(suite['problems']))
+                self.assertEqual(data['coverage']['status'], 'pass')
+                self.assertEqual(data['mutation_record']['status'], 'pass')
+                self.assertIn('"suite_result": {', raw)
+
+    def test_gate_fails_on_missed_coverage_report(self):
+        variants = [
+            ('one missed statement',
+             CLEAN_COVERAGE_REPORT.replace('TOTAL 13697 0 100%', 'TOTAL 13697 1 99%'),
+             'coverage has 1 missed statement(s); threshold allows 0', 1, 99.0),
+            ('below threshold with zero missed',
+             CLEAN_COVERAGE_REPORT.replace('TOTAL 13697 0 100%', 'TOTAL 13697 0 99%'),
+             'coverage is 99%; threshold is 100%', 0, 99.0),
+            ('missing TOTAL line', 'Name Stmts Miss Cover\n',
+             'coverage report has no TOTAL summary line', None, None),
+            ('unparsable TOTAL line', 'TOTAL many\n',
+             'cannot parse coverage TOTAL line', None, None),
+        ]
+        for label, coverage_text, expected, missed, percent in variants:
+            with self.subTest(label=label), tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                root, _ = self.copy_gate_tree(base)
+                self.write_reports(root, coverage=coverage_text)
+                rc, data, raw = self.run_gate_copy(root, base / 'verification.json')
+                self.assertEqual(rc, 1)
+                coverage = data['coverage']
+                self.assertEqual(coverage['status'], 'fail')
+                self.assertIn(expected, '\n'.join(coverage['problems']))
+                self.assertEqual(coverage['threshold'], '100% coverage and 0 missed statements allowed')
+                if missed is not None:
+                    self.assertEqual((coverage['missed'], coverage['cover_percent']), (missed, percent))
+                    self.assertIn(f'{missed} missed', coverage['summary'])
+                    self.assertIn(f'{percent:g}%', coverage['summary'])
+                    self.assertIn('Coverage check failed', coverage['summary'])
+                else:
+                    self.assertIn(expected, coverage['summary'])
+                self.assertEqual(data['suite_result']['status'], 'pass')
+                self.assertEqual(data['mutation_record']['status'], 'pass')
+                self.assertIn('"coverage": {', raw)
 
     def test_gate_fails_on_broken_record_copy_then_passes_when_restored(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -170,6 +294,14 @@ class LocalVerificationTests(unittest.TestCase):
             self.assertEqual(error['status'], 'fail')
             self.assertIn('could not run', error['summary'])
             self.assertIn('boom', error['summary'])
+            missing_reports = {
+                'NAROTH_SUITE_REPORT': str(base / 'missing-suite.txt'),
+                'NAROTH_COVERAGE_REPORT': str(base / 'missing-coverage.txt')}
+            with patch.object(v, 'ROOT', root), patch.dict(os.environ, missing_reports, clear=False):
+                self.assertEqual(v.suite_result()['status'], 'fail')
+                self.assertIn('suite report not found', v.suite_result()['summary'])
+                self.assertEqual(v.coverage_gate()['status'], 'fail')
+                self.assertIn('coverage report not found', v.coverage_gate()['summary'])
 
     def test_report_and_main_write_real_verification(self):
         self.start_server()
