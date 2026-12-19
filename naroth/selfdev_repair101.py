@@ -259,6 +259,31 @@ def _fixture(spec):
                             encoded=10*(int(value<0) if op==1 else value//10)+value%10
                             table[(op,da,db_digit,carry)]=divmod(encoded,10)
             return mod.Compose(table)
+        if kind=="subprocess_runner":
+            case=spec.get("case")
+            if case=="mailbox_fetch":
+                raw=json.dumps({"encoding":"base64","type":"file",
+                                "content":"c2V0aCBtYWlsYm94IHNhbXBsZQo="}).encode()
+                return lambda *a,**k: types.SimpleNamespace(returncode=0,stdout=raw,stderr=b"")
+            if case=="gh_json":
+                raw=json.dumps({"id":42,"tag_name":"v1.0.0","assets":[]}).encode()
+                return lambda *a,**k: types.SimpleNamespace(returncode=0,stdout=raw,stderr=b"")
+            if case=="brain_tests":
+                return lambda *a,**k: types.SimpleNamespace(returncode=0,stdout=b"30\n",stderr=b"")
+            if case=="local_health":
+                def run_local(argv,*a,**k):
+                    if argv and argv[0]=="dropbox":
+                        return types.SimpleNamespace(returncode=0,stdout="Up to date\n",stderr="")
+                    return types.SimpleNamespace(returncode=0,
+                        stdout="ActiveState=active\nResult=success\nExecMainExitTimestamp=2026-01-01\n",stderr="")
+                return run_local
+            raise ValueError("unknown subprocess runner fixture case")
+        if kind=="monotonic_clock":
+            state=[100.0]
+            def tick():
+                state[0]+=0.25
+                return state[0]
+            return tick
         if kind=="torch_catalog":
             helper=importlib.import_module("_torch_fixtures104")
             return helper._value(spec["case"],int(spec["index"]),mod,fixture_root)
@@ -1039,6 +1064,35 @@ def _arg_lines(args):
                     "                        _encoded=10*(int(_val<0) if _op==1 else _val//10)+_val%10",
                     "                        _t[(_op,_da,_db_digit,_carry)]=divmod(_encoded,10)",
                     "        args.append(mod.Compose(_t))",
+                ])
+            elif kind=="subprocess_runner":
+                case=item.get("case")
+                if case=="mailbox_fetch":
+                    raw=json.dumps({"encoding":"base64","type":"file",
+                                    "content":"c2V0aCBtYWlsYm94IHNhbXBsZQo="}).encode()
+                    lines.append("        args.append(lambda *a,**k: types.SimpleNamespace(returncode=0,stdout="+repr(raw)+",stderr=b''))")
+                elif case=="gh_json":
+                    raw=json.dumps({"id":42,"tag_name":"v1.0.0","assets":[]}).encode()
+                    lines.append("        args.append(lambda *a,**k: types.SimpleNamespace(returncode=0,stdout="+repr(raw)+",stderr=b''))")
+                elif case=="brain_tests":
+                    lines.append("        args.append(lambda *a,**k: types.SimpleNamespace(returncode=0,stdout=b'30\\n',stderr=b''))")
+                elif case=="local_health":
+                    lines.extend([
+                        "        def _fake_runner(_argv,*_a,**_k):",
+                        "            if _argv and _argv[0]=='dropbox':",
+                        "                return types.SimpleNamespace(returncode=0,stdout='Up to date\\n',stderr='')",
+                        "            return types.SimpleNamespace(returncode=0,stdout='ActiveState=active\\nResult=success\\nExecMainExitTimestamp=2026-01-01\\n',stderr='')",
+                        "        args.append(_fake_runner)",
+                    ])
+                else:
+                    raise ValueError("unknown subprocess runner fixture case: "+str(case))
+            elif kind=="monotonic_clock":
+                lines.extend([
+                    "        _clock_state=[100.0]",
+                    "        def _fake_clock():",
+                    "            _clock_state[0]+=0.25",
+                    "            return _clock_state[0]",
+                    "        args.append(_fake_clock)",
                 ])
             elif kind=="torch_catalog":
                 lines.extend([

@@ -59,9 +59,10 @@ def asset(release, minimum):
     return dict(a, tag=tag)
 
 
-def gh_json(endpoint):
-    r = subprocess.run(['gh', 'api', '--hostname', 'github.com', '--method', 'GET', endpoint],
-                       capture_output=True, timeout=30, check=True, cwd=Path.home())
+def gh_json(endpoint, runner=None):
+    run = subprocess.run if runner is None else runner
+    r = run(['gh', 'api', '--hostname', 'github.com', '--method', 'GET', endpoint],
+            capture_output=True, timeout=30, check=True, cwd=Path.home())
     if len(r.stdout) > 1024 * 1024:
         raise ValueError('metadata too large')
     return json.loads(r.stdout)

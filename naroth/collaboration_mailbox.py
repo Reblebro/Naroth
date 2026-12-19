@@ -46,9 +46,10 @@ def read_file(path):
     return raw
 
 
-def fetch():
-    result = subprocess.run(['gh', 'api', '--hostname', 'github.com', '--method', 'GET', ENDPOINT],
-                            cwd=Path.home(), capture_output=True, timeout=20, check=True)
+def fetch(runner=None):
+    run = subprocess.run if runner is None else runner
+    result = run(['gh', 'api', '--hostname', 'github.com', '--method', 'GET', ENDPOINT],
+                 cwd=Path.home(), capture_output=True, timeout=20, check=True)
     if len(result.stdout) > 2 * LIMIT:
         raise ValueError('GitHub response too large')
     envelope = json.loads(result.stdout, object_pairs_hook=unique)

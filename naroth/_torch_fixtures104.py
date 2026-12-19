@@ -89,6 +89,16 @@ def _catalog(source_rel, symbol):
                           [[1, 2, 3, 4], [5, 6, 7, 8]]]]}
     if key == "multiplicity_eval99.py:validate":
         return {"args": [[{"__fixture__": "module_json", "attr": "RESERVE"}]]}
+    if key == "collaboration_mailbox.py:fetch":
+        return {"args": [[{"__fixture__": "subprocess_runner", "case": "mailbox_fetch"}]]}
+    if key == "release_updater.py:gh_json":
+        return {"args": [["repos/demo/releases/latest",
+                          {"__fixture__": "subprocess_runner", "case": "gh_json"}]]}
+    if key == "local_verification66.py:brain":
+        return {"args": [[{"__fixture__": "subprocess_runner", "case": "brain_tests"},
+                          {"__fixture__": "monotonic_clock"}]]}
+    if key == "collaboration_room.py:local_health":
+        return {"args": [[{"__fixture__": "subprocess_runner", "case": "local_health"}]]}
     if key not in _ARITY:
         return None
     count = _ARITY[key]

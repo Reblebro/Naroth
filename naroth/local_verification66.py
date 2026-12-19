@@ -29,18 +29,20 @@ def page(path, marker):
         conn.close()
 
 
-def brain():
-    start = time.monotonic()
+def brain(runner=None, clock=None):
+    run = subprocess.run if runner is None else runner
+    now = time.monotonic if clock is None else clock
+    start = now()
     try:
-        p = subprocess.run([sys.executable, '-I', '-c',
-                            'import sys,unittest; sys.path.insert(0,sys.argv[1]); '
-                            's=unittest.defaultTestLoader.loadTestsFromNames(["test_synthesis65","test_chat65","test_exploration_chat"]); '
-                            'r=unittest.TextTestRunner().run(s); print(r.testsRun); sys.exit(not r.wasSuccessful())', str(ROOT)],
-                           cwd=ROOT, capture_output=True, timeout=20, check=False)
+        p = run([sys.executable, '-I', '-c',
+                 'import sys,unittest; sys.path.insert(0,sys.argv[1]); '
+                 's=unittest.defaultTestLoader.loadTestsFromNames(["test_synthesis65","test_chat65","test_exploration_chat"]); '
+                 'r=unittest.TextTestRunner().run(s); print(r.testsRun); sys.exit(not r.wasSuccessful())', str(ROOT)],
+                cwd=ROOT, capture_output=True, timeout=20, check=False)
         count = int(p.stdout.strip())
         return {'status':'pass' if p.returncode == 0 and count == 30 else 'fail',
                 'tests_run':count, 'baseline':'v0.65-v0.62 approved local test bundle',
-                'elapsed_ms':round((time.monotonic()-start)*1000)}
+                'elapsed_ms':round((now()-start)*1000)}
     except (OSError, ValueError, subprocess.SubprocessError):
         return {'status':'unavailable'}
 

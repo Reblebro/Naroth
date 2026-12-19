@@ -90,13 +90,14 @@ def history(path):
             'SELECT observed,messages FROM room ORDER BY id DESC LIMIT 50')]
 
 
-def local_health():
+def local_health(runner=None):
     """Local service state, never credentials or proof of cloud synchronization."""
+    run = subprocess.run if runner is None else runner
     def query(unit):
         try:
-            r = subprocess.run(['systemctl', '--user', 'show', unit,
-                                '-p', 'ActiveState', '-p', 'Result', '-p', 'ExecMainExitTimestamp'],
-                               capture_output=True, text=True, timeout=2, check=True)
+            r = run(['systemctl', '--user', 'show', unit,
+                     '-p', 'ActiveState', '-p', 'Result', '-p', 'ExecMainExitTimestamp'],
+                    capture_output=True, text=True, timeout=2, check=True)
             return dict(line.split('=', 1) for line in r.stdout.splitlines() if '=' in line)
         except (OSError, ValueError, subprocess.SubprocessError):
             return {}
@@ -109,7 +110,7 @@ def local_health():
     result = poll.get('Result', '')
     status['Last GitHub mailbox attempt'] = (result + ' · ' + ended) if ended and result else 'not confirmed'
     try:
-        r = subprocess.run(['dropbox', 'status'], capture_output=True, text=True, timeout=3, check=False)
+        r = run(['dropbox', 'status'], capture_output=True, text=True, timeout=3, check=False)
         value = r.stdout.lower()
         if 'up to date' in value:
             state = 'Up to date (local client)'

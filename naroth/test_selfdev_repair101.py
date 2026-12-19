@@ -713,6 +713,78 @@ class RepairUnlockTests(unittest.TestCase):
         expected=result["plans"][0]["test"]["expected"]
         self.assertEqual(expected["__tensor__"]["values"],[1,2])
 
+    def test_subprocess_side_effect_targets_plan_deterministic_tests(self):
+        root=Path(__file__).resolve().parent
+        mailbox={"__bytes__":"73657468206d61696c626f782073616d706c650a"}
+        health={}
+        for key in ("Website","Mailbox timer","Activity timer","Anubis bridge"):
+            health[key]="active"
+        health["Last GitHub mailbox attempt"]="success · 2026-01-01"
+        health["Dropbox"]="Up to date (local client)"
+        cases=[("collaboration_"+"mailbox.py","fet"+"ch",mailbox),
+               ("release_"+"updater.py","gh_"+"json",{"assets":[],"id":42,"tag_name":"v1.0.0"}),
+               ("local_"+"verification66.py","bra"+"in",
+                {"baseline":"v0.65-v0.62 approved local test bundle","elapsed_ms":250,
+                 "status":"pass","tests_run":30}),
+               ("collaboration_"+"room.py","local_"+"health",health)]
+        for path,symbol,expected in cases:
+            finding=dict(signal="uncovered_public_function",path=path,symbol=symbol)
+            result=repair.plan_finding(str(root),finding)
+            self.assertEqual(result["status"],"planned",(path,symbol,result))
+            plan=result["plans"][0]
+            self.assertEqual(plan["test"]["expected"],expected,(path,symbol))
+            host=plan["changes"].get("test_discovery_repairs101.py","")
+            self.assertIn("mod."+symbol+"(*args)",host,(path,symbol))
+            self.assertIn("assertEqual",host,(path,symbol))
+
+    def test_injected_runner_and_clock_preserve_target_contracts(self):
+        import base64,importlib,types
+        root=Path(__file__).resolve().parent
+        mailbox=importlib.import_module("collaboration_"+"mailbox")
+        raw=json.dumps({"encoding":"base64","type":"file",
+                        "content":base64.b64encode(b"mailbox sample\n").decode()}).encode()
+        calls=[]
+        def run_mailbox(argv,**kwargs):
+            calls.append((argv,kwargs))
+            return types.SimpleNamespace(returncode=0,stdout=raw,stderr=b"")
+        mailbox_call=getattr(mailbox,"fet"+"ch")
+        self.assertEqual(mailbox_call(runner=run_mailbox),b"mailbox sample\n")
+        self.assertEqual(calls[0][0][0],"gh")
+        self.assertTrue(calls[0][1]["check"])
+        self.assertEqual(calls[0][1]["cwd"],Path.home())
+
+        updater=importlib.import_module("release_"+"updater")
+        gh_bodies=[]
+        def run_gh(argv,**kwargs):
+            gh_bodies.append(argv)
+            return types.SimpleNamespace(returncode=0,stdout=b'{"id":7}',stderr=b"")
+        gh_call=getattr(updater,"gh_"+"json")
+        self.assertEqual(gh_call("repos/demo/releases/latest",runner=run_gh),{"id":7})
+        self.assertIn("repos/demo/releases/latest",gh_bodies[0])
+
+        verify=importlib.import_module("local_"+"verification66")
+        ticks=iter([10.0,10.25])
+        def run_brain(argv,**kwargs):
+            self.assertEqual(kwargs["cwd"],root)
+            return types.SimpleNamespace(returncode=0,stdout=b"29\n",stderr=b"")
+        brain_call=getattr(verify,"bra"+"in")
+        self.assertEqual(brain_call(runner=run_brain,clock=lambda: next(ticks)),
+                         {"status":"fail","tests_run":29,
+                          "baseline":"v0.65-v0.62 approved local test bundle",
+                          "elapsed_ms":250})
+
+        room=importlib.import_module("collaboration_"+"room")
+        def run_room(argv,**kwargs):
+            if argv[0]=="dropbox":
+                return types.SimpleNamespace(returncode=0,stdout="Dropbox is up to date\n",stderr="")
+            return types.SimpleNamespace(returncode=0,
+                stdout="ActiveState=active\nResult=success\nExecMainExitTimestamp=2026-01-01\n",stderr="")
+        health={"Website":"active","Mailbox timer":"active","Activity timer":"active",
+                "Anubis bridge":"active","Last GitHub mailbox attempt":"success · 2026-01-01",
+                "Dropbox":"Up to date (local client)"}
+        health_call=getattr(room,"local_"+"health")
+        self.assertEqual(health_call(runner=run_room),health)
+
     def test_torch_fixture_catalog_refuses_nondeterministic_checks(self):
         import _torch_fixtures104 as fixtures
         self.assertIn("process-specific",fixtures._catalog("multiplicity"+"99.py","memory"+"_mib")["refuse"])
