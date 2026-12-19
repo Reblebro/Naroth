@@ -668,18 +668,20 @@ production function; no production code was changed.
 After strengthening, the full 58-probe sweep was rerun from a fresh disposable
 copy: **58/58 killed**. Equivalent-code exclusions: **0**.
 
-### Running list of modules swept (rounds 12-24)
+### Running list of modules swept (rounds 12-25)
 
-Every module swept in the systematic rounds 12-24, with its round numbers and
+Every module swept in the systematic rounds 12-25, with its round numbers and
 mutant count. Earlier rounds 8-11 were targeted audit probes and are recorded
 in the earlier sections above.
 
 | Module | Rounds | Mutants |
 |---|---|---|
 | `acorn.py` | 24 | 7 |
+| `activity_monitor.py` | 25 | 7 |
 | `adaptive.py` | 16 | 7 |
 | `approve_language88.py` | 16 | 7 |
 | `arithmetic_lessons.py` | 18 | 7 |
+| `balanced.py` | 25 | 7 |
 | `batch_decode.py` | 24 | 7 |
 | `behavior.py` | 19 | 7 |
 | `binding87.py` | 16 | 7 |
@@ -711,6 +713,7 @@ in the earlier sections above.
 | `dialogue84.py` | 19 | 7 |
 | `dialogue85.py` | 20 | 7 |
 | `exploration_chat.py` | 16 | 7 |
+| `fast_decode.py` | 25 | 7 |
 | `first_session.py` | 12 | 1 |
 | `flow_brief.py` | 23 | 7 |
 | `function_flow.py` | 23 | 7 |
@@ -740,11 +743,14 @@ in the earlier sections above.
 | `native_repair93.py` | 21 | 7 |
 | `native_repair94.py` | 20 | 7 |
 | `neural76.py` | 20 | 7 |
+| `neural77.py` | 25 | 7 |
+| `overnight_candidate.py` | 25 | 7 |
 | `parallel_train75.py` | 17 | 7 |
 | `praxis_repair100.py` | 13 | 8 |
 | `project_logs.py` | 15 | 8 |
 | `project_patch71.py` | 14 | 8 |
 | `project_review.py` | 14 | 8 |
+| `project_structure.py` | 25 | 7 |
 | `project_triage70.py` | 15 | 7 |
 | `reading_trace.py` | 24 | 7 |
 | `reference_transfer.py` | 18 | 7 |
@@ -754,6 +760,7 @@ in the earlier sections above.
 | `repair_review.py` | 15 | 8 |
 | `report_bridge.py` | 15 | 7 |
 | `run_full_suite.py` | 12 | 2 |
+| `runtime_regression.py` | 25 | 7 |
 | `second_session.py` | 18 | 7 |
 | `self_develop96.py` | 13 | 6 |
 | `self_dossier.py` | 15 | 7 |
@@ -767,6 +774,7 @@ in the earlier sections above.
 | `selfdev_full_regression97.py` | 13 | 8 |
 | `selfdev_harness97.py` | 12 | 2 |
 | `selfdev_import97.py` | 13 | 7 |
+| `selfdev_policy97.py` | 25 | 7 |
 | `selfdev_review97.py` | 13 | 6 |
 | `selfdev_supervisor97.py` | 16 | 7 |
 | `selfdev_transfer97.py` | 13 | 7 |
@@ -785,8 +793,8 @@ in the earlier sections above.
 | `wiki.py` | 24 | 7 |
 | `workflow.py` | 19 | 7 |
 
-Running totals across rounds 12-24: **108 distinct modules, 700 mutants**
-(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56, round 24: 56).
+Running totals across rounds 12-25: **116 distinct modules, 756 mutants**
+(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56, round 24: 56, round 25: 56).
 
 ### Round 15 final full-suite run
 
@@ -1946,4 +1954,125 @@ Changed files: only `naroth/docs/suite-doctor-mutation-record.md`,
 `naroth/test_batch_decode_main.py`, and `naroth/test_topics.py`. No production
 code changed and no `SkipTest` added. Remaining unswept Naroth production
 Python files: **72** (down from 80).
+
+## Round 25 systematic mutation sweep (56 probes across 8 Naroth modules)
+
+### Scope and runner
+
+Continued systematic coverage of the remaining Naroth Python modules outside
+the running list, choosing behavior-carrying modules with fast focused tests:
+
+- `naroth/fast_decode.py`
+- `naroth/runtime_regression.py`
+- `naroth/balanced.py`
+- `naroth/project_structure.py`
+- `naroth/overnight_candidate.py`
+- `naroth/activity_monitor.py`
+- `naroth/selfdev_policy97.py`
+- `naroth/neural77.py`
+
+No production code changed. No test changed in this round and no `SkipTest`
+was added.
+
+Runner method: copied `naroth/` to the disposable directory `/tmp/naroth-mut25`.
+For each probe, restored the original production file, replaced one exact text
+span in one module, ran the focused existing test modules/classes from the
+disposable copy with `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest -q
+<targets>`, then restored the copy file. Each probe had a 90-second timeout.
+All focused baseline tests passed on the disposable copy before the sweep. The
+workspace production tree was never mutated. The first command ran out of the
+five-minute command window after 54 probes (all killed); the last two probes
+were run from a fresh disposable copy and merged into the same result log.
+
+### Final results (all 56 probes)
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R25-FAST-01 | `fast_decode.py:12` | `torch.arange(self.length,self.length+len(ids),device=device)` -> `torch.arange(0,len(ids),device=device)` | KILLED (rc=1, 4.12s) |
+| R25-FAST-02 | `fast_decode.py:20` | `k=torch.cat((oldk,k),dim=2);v=torch.cat((oldv,v),dim=2)` -> `k=oldk;v=oldv` | KILLED (rc=1, 4.09s) |
+| R25-FAST-03 | `fast_decode.py:23` | `att=F.scaled_dot_product_attention(q,k,v,is_causal=not self.length)` -> `att=F.scaled_dot_product_attention(q,k,v,is_causal=False)` | KILLED (rc=1, 4.33s) |
+| R25-FAST-04 | `fast_decode.py:25` | `self.cache=new;self.length+=len(ids)` -> `self.cache=new;self.length+=0` | KILLED (rc=1, 4.37s) |
+| R25-FAST-05 | `fast_decode.py:26` | `return m.head(m.norm(x))[0,-1]` -> `return m.head(m.norm(x))[0,0]` | KILLED (rc=1, 3.87s) |
+| R25-FAST-06 | `fast_decode.py:39` | `if temp<=0:a=int(z.argmax())` -> `if temp<=0:a=int(z.argmin())` | KILLED (rc=1, 4.41s) |
+| R25-FAST-07 | `fast_decode.py:28` | `self.cache=[];self.length=0` -> `self.cache=[]` | KILLED (rc=1, 3.86s) |
+| R25-RREG-01 | `runtime_regression.py:8` | `cases=[('plain',p,e,80) for p,e in benchmark.CASES]` -> `cases=[('plainx',p,e,80) for p,e in benchmark.CASES]` | KILLED (rc=1, 3.46s) |
+| R25-RREG-02 | `runtime_regression.py:10` | `cases.append(('retrieved',ref+` -> `cases.append(('retrievedx',ref+` | KILLED (rc=1, 3.37s) |
+| R25-RREG-03 | `runtime_regression.py:10` | `last.removeprefix('    return ')` -> `last` | KILLED (rc=1, 3.35s) |
+| R25-RREG-04 | `runtime_regression.py:12` | `entry=dict(group=group,prompt=p,expected=e)` -> `entry=dict(group=group,prompt='',expected=e)` | KILLED (rc=1, 3.27s) |
+| R25-RREG-05 | `runtime_regression.py:15` | `entry['identical']=entry['baseline']['raw']==entry['cached']['raw']` -> `entry['identical']=False` | KILLED (rc=1, 3.32s) |
+| R25-RREG-06 | `runtime_regression.py:17` | `report=dict(step=c['step'],threads=2,summary=summary` -> `report=dict(step=c['step'],threads=1,summary=summary` | KILLED (rc=1, 3.24s) |
+| R25-RREG-07 | `runtime_regression.py:19` | `if not all(r['identical'] for r in rows):raise SystemExit('Output discrepancy')` -> `if all(r['identical'] for r in rows):raise SystemExit('Output discrepancy')` | KILLED (rc=1, 3.46s) |
+| R25-BAL-01 | `balanced.py:21` | `mask=y!=-100` -> `mask=y==-100` | KILLED (rc=1, 8.89s) |
+| R25-BAL-02 | `balanced.py:16` | `out.append((ids[:-1],[-100]*prefix+y[prefix:]))` -> `out.append((ids[:-1],[-100]*prefix+[-100]*(len(y)-prefix)))` | KILLED (rc=1, 8.66s) |
+| R25-BAL-03 | `balanced.py:15` | `y=ids[1:]` -> `y=ids[:]` | KILLED (rc=1, 7.39s) |
+| R25-BAL-04 | `balanced.py:41` | `c.get('batch')!=a.batch` -> `c.get('batch')==a.batch` | KILLED (rc=1, 9.44s) |
+| R25-BAL-05 | `balanced.py:68` | `save(c['step']+i)` -> `save(i)` | KILLED (rc=1, 10.20s) |
+| R25-BAL-06 | `balanced.py:22` | `return F.cross_entropy(m.head(h[mask]),y[mask])` -> `return F.cross_entropy(m.head(h[mask]),y[mask],reduction='sum')` | KILLED (rc=1, 10.81s) |
+| R25-BAL-07 | `balanced.py:42` | `rng.setstate(c['rng'])` -> `rng.getstate()` | KILLED (rc=1, 10.40s) |
+| R25-PSTR-01 | `project_structure.py:22` | `if path.suffix!='.py':` -> `if path.suffix=='.py':` | KILLED (rc=1, 3.91s) |
+| R25-PSTR-02 | `project_structure.py:50` | `return '.'.join(self.owners) or '<module>'` -> `return '.'.join(self.owners) or 'module'` | KILLED (rc=1, 3.81s) |
+| R25-PSTR-03 | `project_structure.py:68` | `relative_level=node.level` -> `relative_level=0` | KILLED (rc=1, 4.79s) |
+| R25-PSTR-04 | `project_structure.py:102` | `if imp['relative_level']==0 and imp['module'] in modules:` -> `if imp['relative_level']==0 or imp['module'] in modules:` | KILLED (rc=1, 3.99s) |
+| R25-PSTR-05 | `project_structure.py:12` | `MAX_NODES=16000` -> `MAX_NODES=32000` | KILLED (rc=1, 4.40s) |
+| R25-PSTR-06 | `project_structure.py:13` | `MAX_ITEMS=3000` -> `MAX_ITEMS=4000` | KILLED (rc=1, 3.60s) |
+| R25-PSTR-07 | `project_structure.py:96` | `if len(names)!=len(set(names)):` -> `if len(names)==len(set(names)):` | KILLED (rc=1, 3.57s) |
+| R25-OVNT-01 | `overnight_candidate.py:19` | `'format': 'seth-candidate-v1'` -> `'format': 'seth-candidate-v2'` | KILLED (rc=1, 8.31s) |
+| R25-OVNT-02 | `overnight_candidate.py:21` | `'completed_steps': 0` -> `'completed_steps': 1` | KILLED (rc=1, 7.76s) |
+| R25-OVNT-03 | `overnight_candidate.py:37` | `report['before'] = score()` -> `report['before'] = {'correct': 0, 'total': cases + 1}` | KILLED (rc=1, 7.89s) |
+| R25-OVNT-04 | `overnight_candidate.py:43` | `for i in range(1, steps + 1):` -> `for i in range(1, steps):` | KILLED (rc=1, 8.40s) |
+| R25-OVNT-05 | `overnight_candidate.py:52` | `if i % 100 == 0 or i == steps:` -> `if i % 100 == 0:` | KILLED (rc=1, 7.98s) |
+| R25-OVNT-06 | `overnight_candidate.py:63` | `report['status'] = 'complete_review_required'` -> `report['status'] = 'complete'` | KILLED (rc=1, 8.58s) |
+| R25-OVNT-07 | `overnight_candidate.py:67` | `report['failure_type'] = type(exc).__name__` -> `report['failure_type'] = 'Exception'` | KILLED (rc=1, 8.57s) |
+| R25-ACTV-01 | `activity_monitor.py:18` | `FILES = ('mailbox-receipt.json', 'anubis.json', 'scale.json', 'scale-build.json')` -> `FILES = ('mailbox-receipt.json', 'scale.json', 'scale-build.json')` | KILLED (rc=1, 0.52s) |
+| R25-ACTV-02 | `activity_monitor.py:44` | `'seth-report-bridge-v1'` -> `'wrong-report-v1'` | KILLED (rc=1, 0.50s) |
+| R25-ACTV-03 | `activity_monitor.py:45` | `if obj.get('format') != expected or obj.get('project') != name[:-5]:` -> `if obj.get('format') != expected or obj.get('project') == name[:-5]:` | KILLED (rc=1, 0.53s) |
+| R25-ACTV-04 | `activity_monitor.py:52` | `entry['diagnostics'] = v` -> `entry['diagnostics'] = 0` | KILLED (rc=1, 0.54s) |
+| R25-ACTV-05 | `activity_monitor.py:74` | `bucket = now // INTERVAL * INTERVAL` -> `bucket = (now - 1) // INTERVAL * INTERVAL` | KILLED (rc=1, 0.54s) |
+| R25-ACTV-06 | `activity_monitor.py:86` | `changes[name] = changes.get(name, 0) + 1` -> `changes[name] = changes.get(name, 0) + 2` | KILLED (rc=1, 0.52s) |
+| R25-ACTV-07 | `activity_monitor.py:81` | `if row and now < row[2]:` -> `if row and now > row[2]:` | KILLED (rc=1, 0.49s) |
+| R25-SP97-01 | `selfdev_policy97.py:30` | `Probe("python-traceback","project_logs.py","EXCEPTION",` -> `Probe("python-traceback","project_logs_wrong.py","EXCEPTION",` | KILLED (rc=1, 0.76s) |
+| R25-SP97-02 | `selfdev_policy97.py:84` | `EDITABLE=frozenset(p.path for p in PROBES)` -> `EDITABLE=frozenset(p.path for p in PROBES) \| {"self_evolve97.py"}` | KILLED (rc=1, 0.85s) |
+| R25-SP97-03 | `selfdev_policy97.py:85` | `VIEW=("project_logs.py","build_report.py","report_bridge.py","crash_frames.py","hardware.py")` -> `VIEW=("build_report.py","report_bridge.py","crash_frames.py","hardware.py")` | KILLED (rc=1, 0.77s) |
+| R25-SP97-04 | `selfdev_policy97.py:81` | `BY_ID={p.id:p for p in PROBES}` -> `BY_ID={p.path:p for p in PROBES}` | KILLED (rc=1, 0.68s) |
+| R25-SP97-05 | `selfdev_policy97.py:86` | `REGRESSION_MODULES=("test_project_logs44.py","test_build_report49.py","test_hardware_refactor.py")` -> `REGRESSION_MODULES=("test_project_logs44x.py","test_build_report49.py","test_hardware_refactor.py")` | KILLED (rc=1, 0.63s) |
+| R25-SP97-06 | `selfdev_policy97.py:77` | `Probe("meminfo-unit-integrity","hardware.py","memory_values",` -> `Probe("meminfo-unit-integrity","hardware_wrong.py","memory_values",` | KILLED (rc=1, 0.89s) |
+| R25-SP97-07 | `selfdev_policy97.py:30` | `Probe("python-traceback","project_logs.py","EXCEPTION",` -> `Probe("traceback","project_logs.py","EXCEPTION",` | KILLED (rc=1, 0.71s) |
+| R25-NEU77-01 | `neural77.py:20` | `re.sub(r'[-+]?\d+','0',s.lower().strip())` -> `re.sub(r'[-+]?\d+','0',s.strip())` | KILLED (rc=1, 8.12s) |
+| R25-NEU77-02 | `neural77.py:20` | `re.sub(r'[-+]?\d+','0',s.lower().strip())` -> `re.sub(r'\d+','0',s.lower().strip())` | KILLED (rc=1, 8.85s) |
+| R25-NEU77-03 | `neural77.py:28` | `nn.ModuleList([nn.Conv1d(24,48,k) for k in (3,5,7)])` -> `nn.ModuleList([nn.Conv1d(24,48,k) for k in (3,5,6)])` | KILLED (rc=1, 8.96s) |
+| R25-NEU77-04 | `neural77.py:29` | `nn.Linear(64,5)` -> `nn.Linear(64,4)` | KILLED (rc=1, 7.62s) |
+| R25-NEU77-05 | `neural77.py:32` | `F.gelu(c(z)).amax(dim=2)` -> `F.gelu(c(z)).amax(dim=1)` | KILLED (rc=1, 7.47s) |
+| R25-NEU77-06 | `neural77.py:42` | `'correct':int((pred==y).sum())` -> `'correct':int((pred!=y).sum())` | KILLED (rc=1, 6.93s) |
+| R25-NEU77-07 | `neural77.py:53` | `'train':train,'dev':dev,'test':test` -> `'train':dev,'dev':dev,'test':test` | KILLED (rc=1, 7.37s) |
+
+Final sweep totals: **56 killed, 0 survived, 0 equivalent, 0 timeout**.
+Initial-pass survivors: **0**. Equivalent-code exclusions: **0**.
+
+### Round 25 final full-suite, coverage, and outside-suite verification
+
+Ran from `naroth/` after the round 25 sweep:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after25 PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. --omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1461 tests in 1712.594s`, `OK`,
+`Summary: total=1461 passed=1461 failed=0 errors=0 skipped=0 time=1713.34s`.
+
+Coverage report:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after25 python3 -m coverage report --omit="test_*.py,test/*"
+```
+
+Result: `TOTAL 13446 0 100%`.
+
+Separate outside suites:
+
+- From `ios-companion/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py' -q` -> `Ran 111 tests in 9.883s`, `OK (skipped=4)`. The four pre-existing conditional skips remain in `test_offline_update.py` (x2), `test_updater.py` (x1), and `test_self_development.py` (x1), all gated on `/mnt/data` availability.
+- From `mobile_acceptance/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s . -p 'test_*.py' -q` -> `Ran 8 tests in 0.772s`, `OK`.
+
+Changed files: only `naroth/docs/suite-doctor-mutation-record.md`. No production
+code changed, no test changed in this round, and no `SkipTest` added. Remaining
+unswept Naroth production Python files: **64** (down from 72).
 
