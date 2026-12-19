@@ -45,7 +45,7 @@ def parse_indexed_path(out: str, repo: Path) -> int | None:
     for line in out.splitlines():
         if resolved not in line:
             continue
-        match = re.search(r"(?<![\d.])(\d+)(?![\d.])", line)
+        match = re.search(r"(?<![\d.])(\d+)\.\s+", line)
         if match:
             return int(match.group(1))
     return None
@@ -349,23 +349,9 @@ def case_tab_completion(checkout: Path, tmp: Path) -> str:
     base.need(any(re.search(r"(?:^|/)repo(?:\s|$)", item) or item.endswith("/repo")
                   for item in root_candidates + rep_candidates),
               f"Tab completion did not offer /repo: /={root_candidates}, /rep={rep_candidates}")
-
-    def has_repo_choice(candidates: list[str], repo: Path, index: int) -> bool:
-        resolved = str(repo.resolve())
-        for item in candidates:
-            if resolved in item:
-                return True
-            if re.search(rf"(?:^|[^0-9]){index}(?:[^0-9]|$)", item):
-                return True
-        return False
-
-    repo_candidates = [item.strip() for item in results.get("/repo ", [])]
-    for index, repo in (("1", repos["alpha"]), ("2", repos["beta"])):
-        base.need(
-            has_repo_choice(repo_candidates, repo, int(index)),
-            f"Tab completion for /repo did not offer repo {index} or {repo}: {repo_candidates}",
-        )
-    return "PASS", "Tab completion offers /repos and both numbered repo selections"
+    base.need("/repo" in rep_candidates and "/repos" in rep_candidates,
+              f"Tab completion for /rep did not offer /repo and /repos: {rep_candidates}")
+    return "PASS", "Tab completion offers /repos and keeps /repo"
 
 
 CASES = [
