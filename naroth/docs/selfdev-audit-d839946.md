@@ -65,6 +65,6 @@ The ninth-pass section of `collaboration/selfdev-champ.md` states this is a focu
 ## Fetched tips
 
 - `work/selfdev-champ`: `d839946a3f90e65584ac86f695085db2d3e1c8be`, audited here; no newer Worker 9 kind was pushed at fetch time.
-- `work/laptop-coding-cli`: `6a84bf715f80efae0570ce163754d9fadb2e02d6`, audited separately; unchanged.
+- `work/laptop-coding-cli`: `fd2a2e5716d08b7b32faa8d3ddd19147ec7c9f76` is a newer tip after `6a84bf7` (batch 20 auto-scan). Audited separately at `6a84bf715f80efae0570ce163754d9fadb2e02d6`; batch 20 was not audited in this job.
 - `freebuff/acorn-wildcard-shadowing`: `d30f6cecdd00ef7ff8e723aa2e3bcf9767b40561`, audited separately; unchanged.
 - `work/suite-doctor`: `1456f7a65ba1f6c9b840c15b37120b6c559b579f` is a newer tip after `fa2d683` (round 26 mutation record). Not audited in this job.
