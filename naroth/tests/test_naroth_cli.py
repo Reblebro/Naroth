@@ -12379,6 +12379,17 @@ class NarothCliTests(unittest.TestCase):
         rc = session.run()
         return rc, writer.text(), provided_stream, session
 
+    def _apply_plan_for_diff(self, repo, edits, *, name):
+        plan = self.write_plan(edits=edits, name=name)
+        with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
+                contextlib.redirect_stderr(io.StringIO()):
+            report = core.run_task(
+                repo, task_file=str(plan), allow_tests=True, apply_patch=True,
+            )
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["apply"]["status"], "applied")
+        return report
+
     def test_chat_usage_line_and_diff_after_real_task_with_change(self):
         repo = self.make_repo(name="b24-real-change-repo")
         resolved = repo.resolve()
@@ -12541,6 +12552,7 @@ class NarothCliTests(unittest.TestCase):
             big_lines.append(f"+line-{index:03d}")
         report = dict(
             self._sample_report(), level="Smart", repo=str(resolved),
+            base_commit=self.head(repo),
             status="passed", changed_files=["big.py"], diff="\n".join(big_lines) + "\n",
             artifacts={},
             planner={"kind": "native-naroth-planner", "steps": 1, "attempts": 1},
@@ -12608,6 +12620,7 @@ class NarothCliTests(unittest.TestCase):
         resolved = repo.resolve()
         report = dict(
             self._sample_report(), level="MAX", repo=str(resolved),
+            base_commit=self.head(repo),
             status="passed", changed_files=["calc.py"], artifacts={},
             planner={"kind": "native-naroth-planner", "strategy": "example-repair",
                      "attempts": 2, "steps": 3},
@@ -14819,6 +14832,520 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("undo: 1 redo: 9", self._flat_panel_text(out))
         self.assertEqual((bounded / "hist2.txt").read_bytes(), b"new-2\n")
         self.assertEqual((bounded / "hist11.txt").read_bytes(), b"old\n")
+
+    def test_chat_diff_one_file_applied_unified_status_and_git_unchanged(self):
+        repo = self.make_repo(name="b31-diff-one-repo")
+        before_bytes = (repo / "calc.py").read_bytes()
+        before_head = self.head(repo)
+        self._apply_plan_for_diff(
+            repo,
+            [{"path": "calc.py", "old": "    return a - b\n",
+              "new": "    return a + b\n"}],
+            name="b31-diff-one-plan.json",
+        )
+        edited = (repo / "calc.py").read_bytes()
+        self.assertNotEqual(edited, before_bytes)
+        after_status = repo_mod.git(repo, "status", "--porcelain").decode()
+
+        def git_snapshot():
+            root = repo / ".git"
+            snapshot = {}
+            for path in sorted(root.rglob("*")):
+                rel = path.relative_to(root).as_posix()
+                if path.is_symlink():
+                    snapshot[rel] = ("link", os.readlink(path))
+                elif path.is_dir():
+                    snapshot[rel] = ("dir",)
+                else:
+                    info = path.stat()
+                    snapshot[rel] = ("file", path.read_bytes(), info.st_mode & 0o777)
+            return snapshot
+
+        before_git = git_snapshot()
+        with mock.patch.dict(os.environ, {"PAGER": "false", "GIT_PAGER": "false"}):
+            rc, out, stream, session = self._collect_chat(
+                repo, "Smart", ["/status", "/diff", "/diff calc.py", "/exit"],
+                plain=True,
+            )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        flat = self._flat_panel_text(out)
+        self.assertIn("diff: 1 file(s)", flat)
+        self.assertEqual(session.diff_files, 1)
+        self.assertIn(voice.diff_header("Smart"), out)
+        for expected in (
+            "diff --git a/calc.py b/calc.py", "--- a/calc.py", "+++ b/calc.py",
+            "@@ -1,2 +1,2 @@", "-    return a - b", "+    return a + b",
+        ):
+            self.assertIn(expected, out)
+        self.assertEqual(out.count("diff --git a/calc.py b/calc.py"), 2)
+        self.assertEqual(git_snapshot(), before_git)
+        self.assertEqual(self.head(repo), before_head)
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), after_status)
+        self.assertEqual((repo / "calc.py").read_bytes(), edited)
+        with mock.patch.dict(os.environ, {"PAGER": "false", "GIT_PAGER": "false"}):
+            proc = self.run_cli(
+                "--repo", repo, "--plain", cwd=self.root,
+                input_text="/diff\n/exit\n", timeout=30,
+            )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("+    return a + b", proc.stdout)
+        self.assertNotIn("\x1b", proc.stdout)
+        self.assertEqual(git_snapshot(), before_git)
+
+    def test_chat_diff_two_files_and_single_path_filter(self):
+        repo = self.make_repo(
+            name="b31-diff-two-repo",
+            files={"extra.py": "def helper():\n    return 1\n"},
+        )
+        self._apply_plan_for_diff(
+            repo,
+            [
+                {"path": "calc.py", "old": "    return a - b\n",
+                 "new": "    return a + b\n"},
+                {"path": "extra.py", "old": "    return 1\n",
+                 "new": "    return 2\n"},
+            ],
+            name="b31-diff-two-plan.json",
+        )
+        rc, out, stream, session = self._collect_chat(
+            repo, "Ultra", ["/status", "/diff", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertIn("diff: 2 file(s)", self._flat_panel_text(out))
+        self.assertEqual(session.diff_files, 2)
+        for expected in (
+            "diff --git a/calc.py b/calc.py", "diff --git a/extra.py b/extra.py",
+            "-    return a - b", "+    return a + b",
+            "-    return 1", "+    return 2",
+        ):
+            self.assertIn(expected, out)
+        rc_calc, out_calc, stream_calc, _session = self._collect_chat(
+            repo, "Ultra", ["/diff calc.py", "/exit"], plain=True,
+        )
+        self.assertEqual(rc_calc, 0)
+        self.assertEqual(stream_calc.getvalue(), "")
+        self.assertIn("diff --git a/calc.py b/calc.py", out_calc)
+        self.assertIn("+    return a + b", out_calc)
+        self.assertNotIn("extra.py", out_calc)
+        self.assertNotIn("return 2", out_calc)
+        rc_extra, out_extra, stream_extra, _session = self._collect_chat(
+            repo, "Smart", ["/diff extra.py", "/exit"], plain=True,
+        )
+        self.assertEqual(rc_extra, 0)
+        self.assertEqual(stream_extra.getvalue(), "")
+        self.assertIn("diff --git a/extra.py b/extra.py", out_extra)
+        self.assertIn("+    return 2", out_extra)
+        self.assertNotIn("calc.py", out_extra)
+        self.assertNotIn("return a + b", out_extra)
+
+    def test_chat_diff_stat_only_shows_counts_and_totals(self):
+        repo = self.make_repo(
+            name="b31-diff-stat-repo",
+            files={"extra.py": "def helper():\n    return 1\n"},
+        )
+        self._apply_plan_for_diff(
+            repo,
+            [
+                {"path": "calc.py", "old": "    return a - b\n",
+                 "new": "    return a + b\n"},
+                {"path": "extra.py", "old": "    return 1\n",
+                 "new": "    return 2\n"},
+            ],
+            name="b31-diff-stat-plan.json",
+        )
+        rc, out, stream, _session = self._collect_chat(
+            repo, "Super", ["/diff --stat", "/diff --stat calc.py", "/exit"],
+            plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        for forbidden in ("diff --git", "@@ ", "\n--- ", "\n+++ ",
+                          "-    return", "+    return"):
+            self.assertNotIn(forbidden, out)
+        flat = self._flat_panel_text(out)
+        self.assertIn("calc.py | 2 +-", flat)
+        self.assertIn("extra.py | 2 +-", flat)
+        self.assertIn("2 files changed, 2 insertions(+), 2 deletions(-)", flat)
+        self.assertIn("1 file changed, 1 insertion(+), 1 deletion(-)", flat)
+
+    def test_chat_diff_after_undo_and_after_redo_same_diff_and_stat(self):
+        repo = self.make_repo(
+            name="b31-diff-undo-redo-repo",
+            files={"extra.py": "def helper():\n    return 1\n"},
+        )
+        self._apply_plan_for_diff(
+            repo,
+            [
+                {"path": "calc.py", "old": "    return a - b\n",
+                 "new": "    return a + b\n"},
+                {"path": "extra.py", "old": "    return 1\n",
+                 "new": "    return 2\n"},
+            ],
+            name="b31-diff-undo-redo-plan.json",
+        )
+        header = voice.diff_header("Smart")
+
+        def diff_lines(out):
+            self.assertIn(header, out)
+            tail = out[out.index(header) + len(header):]
+            lines = []
+            for line in tail.splitlines():
+                if (" | " in line or "changed" in line or line.startswith("› ")
+                        or line.startswith("naroth:") or line.startswith("Undo")
+                        or line.startswith("Redo")):
+                    break
+                if line.startswith(("diff --git ", "index ", "--- ", "+++ ",
+                                    "@@ ", "+", "-", " ")):
+                    lines.append(line)
+            return lines
+
+        def stat_lines(out):
+            lines = []
+            for line in out.splitlines():
+                text = line.strip()
+                if "> " in text:
+                    text = text.rsplit("> ", 1)[1].strip()
+                if ("files changed" in text or "file changed" in text
+                        or (" | " in text and ("calc.py" in text or "extra.py" in text))):
+                    lines.append(" ".join(text.split()))
+            return lines
+
+        rc, before_out, stream, _session = self._collect_chat(
+            repo, "Smart", ["/diff", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        before_lines = diff_lines(before_out)
+        self.assertGreater(len(before_lines), 6)
+        rc, stat_before_out, _stream, _session = self._collect_chat(
+            repo, "Smart", ["/diff --stat", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        stat_before = stat_lines(stat_before_out)
+        self.assertEqual(len(stat_before), 3)
+
+        rc, undo_out, stream, session = self._collect_chat(
+            repo, "Smart", ["/undo", "/diff", "/diff --stat", "/status", "/exit"],
+            plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", undo_out)
+        self.assertIn(voice.undo_restored_line("Smart", "calc.py", 2), undo_out)
+        self.assertEqual(diff_lines(undo_out), before_lines)
+        self.assertEqual(stat_lines(undo_out), stat_before)
+        self.assertEqual(session.undo_steps, 0)
+        self.assertEqual(session.redo_steps, 1)
+        self.assertIn("diff: 2 file(s)", self._flat_panel_text(undo_out))
+
+        rc, redo_out, stream, session = self._collect_chat(
+            repo, "Smart", ["/redo", "/diff", "/diff --stat", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", redo_out)
+        self.assertIn(voice.redo_restored_line("Smart", "calc.py", 2), redo_out)
+        self.assertEqual(diff_lines(redo_out), before_lines)
+        self.assertEqual(stat_lines(redo_out), stat_before)
+        self.assertEqual(session.undo_steps, 1)
+        self.assertEqual(session.redo_steps, 0)
+        self.assertEqual((repo / "calc.py").read_bytes(),
+                         b"def add(a, b):\n    return a + b\n")
+        self.assertEqual((repo / "extra.py").read_bytes(),
+                         b"def helper():\n    return 2\n")
+
+    def test_chat_diff_binary_file_reports_binary_without_raw_bytes(self):
+        repo = self.make_repo(name="b31-diff-binary-work-repo")
+        blob = repo / "blob.bin"
+        blob.write_bytes(b"\x00\x01\x02\x03")
+        repo_mod.git(repo, "add", "blob.bin")
+        repo_mod.git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                     "commit", "-m", "binary fixture")
+        self._apply_plan_for_diff(
+            repo,
+            [{"path": "calc.py", "old": "    return a - b\n",
+              "new": "    return a + b\n"}],
+            name="b31-diff-binary-work-plan.json",
+        )
+        blob.write_bytes(b"\x00\x01\x02\x04\x05")
+        rc, out, stream, _session = self._collect_chat(
+            repo, "Smart", ["/diff blob.bin", "/diff --stat", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertNotIn("\x00", out)
+        self.assertIn("diff --git a/blob.bin b/blob.bin", out)
+        self.assertIn("Binary files a/blob.bin and b/blob.bin differ", out)
+        flat = self._flat_panel_text(out)
+        self.assertIn("blob.bin | Bin 4 -> 5 bytes", flat)
+        self.assertIn("2 files changed", flat)
+
+        report_repo = self.make_repo(name="b31-diff-binary-report-repo")
+        binary_diff = (
+            "diff --git a/blob.bin b/blob.bin\n"
+            "--- a/blob.bin\n"
+            "+++ b/blob.bin\n"
+            "Binary files a/blob.bin and b/blob.bin differ\n"
+        )
+        report = dict(
+            self._sample_report(), repo=str(report_repo.resolve()),
+            base_commit=self.head(report_repo), status="passed",
+            changed_files=["blob.bin"], diff=binary_diff, artifacts={},
+            planner={"kind": "explicit-edit-plan", "steps": 1, "attempts": 1},
+        )
+
+        def fake_run(_repo, **_kwargs):
+            return report
+
+        rc, out2, stream2, _session = self._collect_chat(
+            report_repo, "Smart",
+            ["Fix add() so 2 + 3 = 5.", "/diff", "/diff --stat", "/exit"],
+            plain=True, run_task_fn=fake_run,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream2.getvalue(), "")
+        self.assertNotIn("\x00", out2)
+        self.assertIn("Binary files a/blob.bin and b/blob.bin differ", out2)
+        flat2 = self._flat_panel_text(out2)
+        self.assertIn("blob.bin | Bin", flat2)
+        self.assertIn("1 file changed, 0 insertions(+), 0 deletions(-)", flat2)
+
+    def test_chat_diff_refuses_no_change_nongit_and_no_base(self):
+        repo = self.make_repo(name="b31-diff-empty-repo")
+        before_bytes = (repo / "calc.py").read_bytes()
+        replies = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(case="no-task", level=level):
+                rc, out, stream, session = self._collect_chat(
+                    repo, level, ["/diff", "/status", "/exit"], plain=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                reply = voice.diff_no_task_reply(level)
+                replies.add(reply)
+                self.assertIn(reply, out)
+                self.assertIn("no change", reply.lower())
+                self.assertNotIn("diff --git", out)
+                self.assertNotIn("@@", out)
+                self.assertIn("diff: 0 file(s)", self._flat_panel_text(out))
+                self.assertEqual(session.diff_files, 0)
+        self.assertEqual(len(replies), 5)
+        self.assertEqual((repo / "calc.py").read_bytes(), before_bytes)
+
+        empty_report = dict(
+            self._sample_report(), repo=str(repo.resolve()),
+            base_commit=self.head(repo), status="passed",
+            changed_files=[], diff="", artifacts={},
+            planner={"kind": "explicit-edit-plan", "steps": 0, "attempts": 0},
+        )
+
+        def fake_empty(_repo, **_kwargs):
+            return empty_report
+
+        rc, out, stream, session = self._collect_chat(
+            repo, "Simple", ["Fix add() so 2 + 3 = 5.", "/diff", "/status", "/exit"],
+            plain=True, run_task_fn=fake_empty,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertIn(voice.diff_no_change_reply("Simple"), out)
+        self.assertNotIn("diff --git", out)
+        self.assertIn("diff: 0 file(s)", self._flat_panel_text(out))
+        self.assertEqual(session.diff_files, 0)
+
+        no_base_report = dict(
+            self._sample_report(), repo=str(repo.resolve()),
+            base_commit=None, status="passed", artifacts={},
+            planner={"kind": "explicit-edit-plan", "steps": 1, "attempts": 1},
+        )
+
+        def fake_no_base(_repo, **_kwargs):
+            return no_base_report
+
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart", ["Fix add() so 2 + 3 = 5.", "/diff", "/status", "/exit"],
+            plain=True, run_task_fn=fake_no_base,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertIn(voice.diff_no_base_reply("Smart"), out)
+        self.assertIn("no base commit", out.lower())
+        self.assertNotIn(voice.diff_header("Smart"), out)
+        self.assertIn("diff: 0 file(s)", self._flat_panel_text(out))
+
+        nongit = self.root / "b31-diff-nongit-folder"
+        nongit.mkdir()
+        (nongit / "calc.py").write_text("x = 1\n", encoding="utf-8")
+
+        class FakeSession:
+            def __init__(self, repo_text, level, home):
+                self.repo = repo_text
+                self.level = level
+                self.home = home
+                self.last_report = None
+                self.parts = []
+
+            def _say(self, text):
+                self.parts.append(str(text) + "\n")
+
+            def _out(self, text=""):
+                self.parts.append(str(text) + "\n")
+
+        nongit_replies = set()
+        no_repo_replies = set()
+        for level in levels.LEVEL_NAMES:
+            session = FakeSession(str(nongit), level, self.home)
+            chat.diff_command.handle_diff(session, "")
+            text = "".join(session.parts)
+            reply = voice.diff_not_git_reply(level)
+            nongit_replies.add(reply)
+            self.assertIn(reply, text)
+            self.assertIn("not a git repo", reply.lower())
+            self.assertNotIn("diff --git", text)
+            session = FakeSession(None, level, self.home)
+            chat.diff_command.handle_diff(session, "")
+            text = "".join(session.parts)
+            reply = voice.diff_no_repo_reply(level)
+            no_repo_replies.add(reply)
+            self.assertIn(reply, text)
+            self.assertIn("/repo", reply.lower())
+            self.assertNotIn("diff --git", text)
+        self.assertEqual(len(nongit_replies), 5)
+        self.assertEqual(len(no_repo_replies), 5)
+
+        no_head = self.root / "b31-diff-no-head-repo"
+        no_head.mkdir()
+        repo_mod.git(no_head, "init")
+        session = FakeSession(str(no_head), "Ultra", self.home)
+        chat.diff_command.handle_diff(session, "")
+        self.assertIn(voice.diff_no_base_reply("Ultra"), "".join(session.parts))
+
+    def test_chat_diff_refuses_outside_and_protected_paths(self):
+        repo = self.make_repo(
+            name="b31-diff-guard-repo",
+            files={".env": "SECRET=1\n", "extra.py": "def helper():\n    return 1\n"},
+        )
+        self._apply_plan_for_diff(
+            repo,
+            [{"path": "calc.py", "old": "    return a - b\n",
+              "new": "    return a + b\n"}],
+            name="b31-diff-guard-plan.json",
+        )
+        edited_calc = (repo / "calc.py").read_bytes()
+        env_bytes = (repo / ".env").read_bytes()
+        outside = self.root / "out.txt"
+        outside.write_text("outside\n", encoding="utf-8")
+
+        def git_snapshot():
+            root = repo / ".git"
+            snapshot = {}
+            for path in sorted(root.rglob("*")):
+                rel = path.relative_to(root).as_posix()
+                if path.is_symlink():
+                    snapshot[rel] = ("link", os.readlink(path))
+                elif path.is_dir():
+                    snapshot[rel] = ("dir",)
+                else:
+                    info = path.stat()
+                    snapshot[rel] = ("file", path.read_bytes(), info.st_mode & 0o777)
+            return snapshot
+
+        before_git = git_snapshot()
+        outside_replies = set()
+        rel_outside = "../out.txt"
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(case="outside", level=level):
+                rc, out, stream, _session = self._collect_chat(
+                    repo, level, ["/diff " + rel_outside, "/exit"], plain=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                reply = voice.diff_outside_repo_reply(level, rel_outside)
+                outside_replies.add(reply)
+                self.assertIn(reply, out)
+                lower = out.lower()
+                self.assertIn("outside", lower)
+                self.assertIn("repo", lower)
+                self.assertNotIn("diff --git", out)
+                self.assertNotIn("@@", out)
+        self.assertEqual(len(outside_replies), 5)
+
+        rc, out, stream, _session = self._collect_chat(
+            repo, "Smart", ["/diff " + str(outside.resolve()), "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn("outside", out.lower())
+        self.assertNotIn("diff --git", out)
+        self.assertNotIn("@@", out)
+
+        protected_replies = set()
+        for level in levels.LEVEL_NAMES:
+            for path in (".git/config", ".git", ".env"):
+                with self.subTest(case="protected", level=level, path=path):
+                    rc, out, stream, _session = self._collect_chat(
+                        repo, level, ["/diff " + path, "/exit"], plain=True,
+                    )
+                    self.assertEqual(rc, 0)
+                    self.assertEqual(stream.getvalue(), "")
+                    self.assertNotIn("\x1b", out)
+                    reply = voice.diff_protected_reply(level, path)
+                    self.assertIn(reply, out)
+                    self.assertIn("protected", out.lower())
+                    self.assertNotIn("diff --git", out)
+                    self.assertNotIn("@@", out)
+            protected_replies.add(voice.diff_protected_reply(level, ".git/config"))
+        self.assertEqual(len(protected_replies), 5)
+
+        rc, out, stream, _session = self._collect_chat(
+            repo, "Smart", ["/diff test_calc.py", "/diff --bogus", "/exit"],
+            plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertIn(voice.diff_path_no_change_reply("Smart", "test_calc.py"), out)
+        self.assertIn(voice.diff_usage_reply("Smart"), out)
+        self.assertNotIn("diff --git", out)
+        self.assertNotIn("@@", out)
+        self.assertEqual((repo / "calc.py").read_bytes(), edited_calc)
+        self.assertEqual((repo / ".env").read_bytes(), env_bytes)
+        self.assertEqual(git_snapshot(), before_git)
+
+    def test_chat_diff_help_all_five_levels_and_completion(self):
+        repo = self.make_repo(name="b31-diff-help-repo")
+        self.assertIn("/diff", chat.SLASH_COMPLETIONS)
+        self.assertEqual(chat.slash_command_matches("/d"), ["/diff"])
+        self.assertEqual(chat.slash_command_matches("/di"), ["/diff"])
+        help_lines = set()
+        help_count = 0
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                _title, lines = voice.help_panel(level)
+                diff_lines = [line for line in lines if "/diff" in line]
+                self.assertEqual(len(diff_lines), 1)
+                line = diff_lines[0]
+                help_lines.add(line)
+                self.assertIn("--stat", line)
+                self.assertIn("PATH", line)
+                rc, out, stream, _session = self._collect_chat(
+                    repo, level, ["/help", "/status", "/exit"], plain=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                flat = self._flat_panel_text(out)
+                self.assertIn(" ".join(line.split()), flat)
+                self.assertIn("diff: 0 file(s)", flat)
+                help_count += 1
+        self.assertEqual(len(help_lines), 5)
+        self.assertEqual(help_count, 5)
 
 
 if __name__ == "__main__":

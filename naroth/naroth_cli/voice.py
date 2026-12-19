@@ -868,7 +868,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /init          write NAROTH.md with project instructions",
             "  /undo          take back the last edit Naroth made",
             "  /redo          put back the last undone edit Naroth made",
-            "  /diff          show the last task diff (read-only)",
+            "  /diff [PATH]  show what changed, one file, or --stat counts (read-only)",
             "  /approve on or /approve off  turn the edit approval gate on or off",
             "  /repo [PATH]   show or change the target Git repository",
             "  /repos         list scanned repos; pick one with /repo NUMBER",
@@ -888,7 +888,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /init          scan this repo and write NAROTH.md instructions",
             "  /undo          take back the last edit Naroth made, safely",
             "  /redo          bring back the last edit Naroth undid",
-            "  /diff          show the last task diff in read-only form",
+            "  /diff [PATH]  review the applied change, one file, or --stat counts",
             "  /approve on or /approve off  switch the edit approval gate on or off",
             "  /repo [PATH]   view or switch the target Git repository",
             "  /repos         list the repositories the auto-scan found",
@@ -909,7 +909,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /init          scan the repo and write NAROTH.md",
             "  /undo          undo the last edit Naroth made",
             "  /redo          redo the last undone edit Naroth made",
-            "  /diff          show the last task diff (read-only)",
+            "  /diff [PATH]  inspect the repo diff; add a path or --stat",
             "  /approve on or /approve off  set the edit approval gate",
             "REPO & VOICE",
             "  /repo [PATH]   show or change the target Git repository",
@@ -931,7 +931,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /init          scan the repo and write a short NAROTH.md",
             "  /undo          restore the last edit Naroth made",
             "  /redo          restore the last undone edit and step forward",
-            "  /diff          show the last task diff, read-only and capped",
+            "  /diff [PATH]  show the current unified diff, per file, or --stat",
             "  /approve on or /approve off  configure the edit approval gate",
             "  /repo [PATH]   view or override the target Git repository",
             "  /repos         list the repositories the auto-scan found",
@@ -950,7 +950,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
         "  /init          SCAN THIS REPO AND WRITE NAROTH.md",
         "  /undo          TAKE BACK THE LAST EDIT NAROTH MADE",
         "  /redo          PUT BACK THE LAST UNDONE EDIT NAROTH MADE",
-        "  /diff          SHOW THE LAST TASK DIFF IN READ-ONLY FORM",
+        "  /diff [PATH]  SHOW THE APPLIED DIFF, ONE FILE, OR ONLY THE --stat COUNTS",
         "  /approve on or /approve off  TURN THE EDIT APPROVAL GATE ON OR OFF",
         "  /repo [PATH]   SHOW OR CHANGE THE TARGET GIT REPOSITORY",
         "  /repos         LIST SCANNED REPOS; PICK ONE WITH /REPO NUMBER",
@@ -964,7 +964,8 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
                  state_text: str | None = None, last_task: dict | None = None,
                  approve: bool = False, kept: int = 0, folded: int = 0,
                  instruction: str | None = None,
-                 undo: str | None = None) -> tuple[str, list[str]]:
+                 undo: str | None = None,
+                 diff: str | None = None) -> tuple[str, list[str]]:
     """Return the title and session status lines in the level voice and layout."""
     spec = levels.get_level(level)
     state_value = str(state_text or "unknown")
@@ -982,6 +983,12 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
         if not text.lower().startswith("undo:"):
             text = "undo: " + text
         undo_row = "  " + text
+    diff_row = None
+    if diff is not None and str(diff).strip():
+        text = str(diff).strip()
+        if not text.lower().startswith("diff:"):
+            text = "diff: " + text
+        diff_row = "  " + text
     task_rows: list[str] = []
     if isinstance(last_task, dict):
         status = str(last_task.get("status") or "unknown")
@@ -1016,6 +1023,8 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             lines.append(instruction_row)
         if undo_row is not None:
             lines.append(undo_row)
+        if diff_row is not None:
+            lines.append(diff_row)
         lines.extend("  " + row for row in task_rows)
         return "STATUS // Simple", lines
     if spec.name == "Smart":
@@ -1032,6 +1041,8 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             lines.append(instruction_row)
         if undo_row is not None:
             lines.append(undo_row)
+        if diff_row is not None:
+            lines.append(diff_row)
         lines.extend("  " + row for row in task_rows)
         return "SESSION STATUS", lines
     if spec.name == "Super":
@@ -1047,6 +1058,8 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             lines.append(instruction_row)
         if undo_row is not None:
             lines.append(undo_row)
+        if diff_row is not None:
+            lines.append(diff_row)
         lines.extend([
             "REPOSITORY",
             f"  repo: {repo_text}",
@@ -1070,6 +1083,8 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             lines.append(instruction_row)
         if undo_row is not None:
             lines.append(undo_row)
+        if diff_row is not None:
+            lines.append(diff_row)
         lines.extend("  " + row for row in task_rows)
         return "SESSION REPORT // Ultra", lines
     lines = [
@@ -1085,6 +1100,8 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
         lines.append(instruction_row)
     if undo_row is not None:
         lines.append(undo_row)
+    if diff_row is not None:
+        lines.append(diff_row)
     lines.extend("  " + row for row in task_rows)
     return "MAX STATUS", lines
 
@@ -1348,11 +1365,11 @@ def diff_no_task_reply(level: str) -> str:
     """Return the /diff reply before any task has run."""
     spec = levels.get_level(level)
     replies = {
-        "Simple": "No task has run yet. Run a task, then /diff shows changes.",
-        "Smart": "No task has run yet. Run a task first, then use /diff.",
-        "Super": "No task has run yet. Nothing to diff; run a task, then hit /diff.",
-        "Ultra": "No task has run yet. Run a task, then use /diff.",
-        "MAX": "MAX HAS NO TASK RUN YET. RUN A TASK, THEN USE /DIFF.",
+        "Simple": "No task yet; no change pending. Run a task, then /diff.",
+        "Smart": "No task yet, and no change pending. Run a task first, then use /diff.",
+        "Super": "No task yet. No change pending, so nothing to diff; run a task, then /diff.",
+        "Ultra": "No task yet; no change pending. Run a task, then use /diff.",
+        "MAX": "MAX HAS NO TASK RUN YET. NO CHANGE. RUN A TASK, THEN USE /DIFF.",
     }
     return replies[spec.name]
 
@@ -1361,11 +1378,11 @@ def diff_no_change_reply(level: str) -> str:
     """Return the /diff reply when the last task changed nothing."""
     spec = levels.get_level(level)
     replies = {
-        "Simple": "The last task changed nothing. No diff to show.",
-        "Smart": "The last task changed nothing, so there is no diff to show.",
-        "Super": "Last task changed nothing. No diff to show.",
+        "Simple": "The last task changed nothing. No change. No diff to show.",
+        "Smart": "The last task changed nothing, so there is no change. No diff to show.",
+        "Super": "Last task changed nothing. No change. No diff to show.",
         "Ultra": "The last task changed nothing and produced no changes. No diff to show.",
-        "MAX": "THE LAST TASK CHANGED NOTHING. NO DIFF TO SHOW.",
+        "MAX": "THE LAST TASK CHANGED NOTHING. NO CHANGE. NO DIFF TO SHOW.",
     }
     return replies[spec.name]
 
@@ -1972,3 +1989,117 @@ def redo_restored_line(level: str, path: str, line_count: int) -> str:
         "MAX": "MAX REDID {path}: {count} lines put back.",
     }
     return replies[spec.name].format(path=clean, count=count)
+
+
+def diff_status_line(count: int) -> str:
+    """Return the short /status diff row with the changed file count."""
+    value = max(0, int(count))
+    return f"diff: {value} file(s)"
+
+
+def diff_no_repo_reply(level: str) -> str:
+    """Return the /diff refusal when no repository is selected."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "No repo selected and not a git repo. Use /repo <path>; no diff shown.",
+        "Smart": "No repository selected; not a git repo. Use /repo <path>; no diff shown.",
+        "Super": "No repo yet; not a git repo. Pick /repo <path> first; no diff shown.",
+        "Ultra": "No repo selected; not a git repo. Use /repo <path>; no diff shown.",
+        "MAX": "NO REPO YET; NOT A GIT REPO. USE /REPO <PATH>; NO DIFF SHOWN.",
+    }
+    return replies[spec.name]
+
+
+def diff_not_git_reply(level: str) -> str:
+    """Return the /diff refusal when the target is not a git repository."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "This is not a git repo, so /diff cannot compare changes. No diff shown.",
+        "Smart": "This folder is not a git repo; /diff needs Git history. No diff shown.",
+        "Super": "Not a git repo. /diff has nothing to compare. No diff shown.",
+        "Ultra": "Refused: this is not a git repository, so /diff cannot compare changes. No diff shown.",
+        "MAX": "NOT A GIT REPO. /DIFF CANNOT COMPARE CHANGES. NO DIFF SHOWN.",
+    }
+    return replies[spec.name]
+
+
+def diff_no_base_reply(level: str) -> str:
+    """Return the /diff refusal when Naroth has no base commit to compare with."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "Naroth has no base commit to compare with. No diff shown.",
+        "Smart": "Naroth has no base commit to compare with, so there is no diff to show.",
+        "Super": "No base commit to compare with. /diff stays quiet.",
+        "Ultra": "Refused: Naroth has no base commit to compare with. No diff shown.",
+        "MAX": "NO BASE COMMIT TO COMPARE WITH. NO DIFF SHOWN.",
+    }
+    return replies[spec.name]
+
+
+def diff_outside_repo_reply(level: str, path: str) -> str:
+    """Return the /diff refusal when a path is outside the current repo."""
+    spec = levels.get_level(level)
+    clean = _undo_clean(path)
+    replies = {
+        "Simple": "Refusing /diff: {path} is outside this repo. No diff shown.",
+        "Smart": "I can't diff {path}: it is outside this repo. No diff shown.",
+        "Super": "/diff refused: {path} is outside the repo. No diff shown.",
+        "Ultra": "Refused: {path} is outside this repository, so no diff is shown.",
+        "MAX": "DIFF REFUSED: {path} IS OUTSIDE THIS REPO. NO DIFF SHOWN.",
+    }
+    return replies[spec.name].format(path=clean)
+
+
+def diff_protected_reply(level: str, path: str) -> str:
+    """Return the /diff refusal when a path is protected."""
+    spec = levels.get_level(level)
+    clean = _undo_clean(path)
+    replies = {
+        "Simple": "Refusing /diff: {path} is a protected path. No diff shown.",
+        "Smart": "I won't diff {path}: it is a protected path. No diff shown.",
+        "Super": "/diff refused: {path} is protected. No diff shown.",
+        "Ultra": "Refused: {path} is a protected path, so no diff is shown.",
+        "MAX": "DIFF REFUSED: {path} IS PROTECTED. NO DIFF SHOWN.",
+    }
+    return replies[spec.name].format(path=clean)
+
+
+def diff_path_no_change_reply(level: str, path: str) -> str:
+    """Return the /diff reply when the named file has no change to show."""
+    spec = levels.get_level(level)
+    clean = _undo_clean(path)
+    replies = {
+        "Simple": "No change in {path}. No diff to show.",
+        "Smart": "There is no change in {path}, so no diff is shown.",
+        "Super": "No change for {path}. No diff to show.",
+        "Ultra": "No change is pending or applied for {path}; no diff shown.",
+        "MAX": "NO CHANGE FOR {path}. NO DIFF TO SHOW.",
+    }
+    return replies[spec.name].format(path=clean)
+
+
+def diff_usage_reply(level: str) -> str:
+    """Return the /diff usage line for an unsupported argument."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "Use /diff, /diff <path>, or /diff --stat.",
+        "Smart": "Use /diff, /diff <path> to check one file, or /diff --stat for counts.",
+        "Super": "/diff takes an optional path or --stat. Try /diff --stat.",
+        "Ultra": "Usage: /diff [PATH] or /diff --stat. No diff shown.",
+        "MAX": "USE /DIFF [PATH] OR /DIFF --STAT. NO DIFF SHOWN.",
+    }
+    return replies[spec.name]
+
+
+def diff_error_reply(level: str, detail: str) -> str:
+    """Return a clear /diff error line in the level voice."""
+    spec = levels.get_level(level)
+    clean = _undo_clean(detail)
+    replies = {
+        "Simple": "Could not read the diff: {detail}. No diff shown.",
+        "Smart": "I could not read the diff: {detail}. No diff shown.",
+        "Super": "/diff failed: {detail}. No diff shown.",
+        "Ultra": "Unable to read the diff: {detail}. No diff shown.",
+        "MAX": "MAX COULD NOT READ THE DIFF: {detail}. NO DIFF SHOWN.",
+    }
+    return replies[spec.name].format(detail=clean)

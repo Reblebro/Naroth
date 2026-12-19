@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 
-from . import core, levels, repo as repo_mod, theme, undo_command, undo_journal, voice
+from . import core, diff_command, levels, repo as repo_mod, theme, undo_command, undo_journal, voice
 from .config import CliError, load_config
 from .init_generator import generate_project_instruction
 from .presenter import SessionPresenter
@@ -1127,6 +1127,10 @@ class ChatSession:
     def redo_available(self) -> int:
         return self.redo_steps
 
+    @property
+    def diff_files(self) -> int:
+        return diff_command.changed_count(self)
+
     def _color(self) -> bool:
         return self.presenter.color_enabled()
 
@@ -1568,19 +1572,9 @@ class ChatSession:
         if cut:
             self._out(voice.diff_cut_reply(self.level))
 
-    def _show_last_diff(self) -> None:
-        """Show the last task run diff read-only with bounded output."""
-        report = self.last_report
-        if not isinstance(report, dict):
-            report = self._recorded_report()
-        if not isinstance(report, dict):
-            self._say(voice.diff_no_task_reply(self.level))
-            return
-        diff_text = self._last_diff_text(report)
-        if not diff_text.strip():
-            self._say(voice.diff_no_change_reply(self.level))
-            return
-        self._write_diff_block(diff_text, voice.diff_header(self.level))
+    def _show_last_diff(self, value: str = "") -> None:
+        """Show the current repo diff read-only with bounded output."""
+        diff_command.handle_diff(self, value)
 
     @staticmethod
     def _report_has_changes(report: dict) -> bool:
@@ -1804,6 +1798,7 @@ class ChatSession:
                 self.instruction_lines,
             ) if self.instruction_loaded else None),
             undo=voice.undo_status_line(self.undo_steps, self.redo_steps),
+            diff=voice.diff_status_line(diff_command.changed_count(self)),
         )
         self._out_panel(title, lines)
 
@@ -2078,7 +2073,7 @@ class ChatSession:
             self._redo()
             return False
         if name == "/diff":
-            self._show_last_diff()
+            self._show_last_diff(value)
             return False
         if name == "/approve":
             self._set_approve(value)
