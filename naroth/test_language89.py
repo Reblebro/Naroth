@@ -9,6 +9,8 @@ class Language89Tests(unittest.TestCase):
         a=[dict(expected=0,pred=UNKNOWN,confidence=.9,margin=.8,exact=False,refusal=True)]
         b=[dict(expected=0,pred=0,confidence=.9,margin=.8,exact=True,refusal=False)]
         self.assertGreater(selection(b)[0],selection(a)[0])
+        self.assertEqual(selection(b)[0][0],1)
+        self.assertEqual(selection(a)[0][0],0)
     def test_unknown_threshold(self):
         r=[dict(expected=UNKNOWN,pred=UNKNOWN,confidence=.99,margin=.98,exact=False,refusal=False)]
         self.assertEqual(metrics(r,(.5,.1))["unknown_rejected"],1)

@@ -668,9 +668,9 @@ production function; no production code was changed.
 After strengthening, the full 58-probe sweep was rerun from a fresh disposable
 copy: **58/58 killed**. Equivalent-code exclusions: **0**.
 
-### Running list of modules swept (rounds 12-20)
+### Running list of modules swept (rounds 12-21)
 
-Every module swept in the systematic rounds 12-20, with its round numbers and
+Every module swept in the systematic rounds 12-21, with its round numbers and
 mutant count. Earlier rounds 8-11 were targeted audit probes and are recorded
 in the earlier sections above.
 
@@ -694,6 +694,7 @@ in the earlier sections above.
 | `compare17.py` | 16 | 7 |
 | `composition63.py` | 20 | 7 |
 | `context80.py` | 18 | 7 |
+| `context86.py` | 21 | 7 |
 | `context_runtime89.py` | 17 | 7 |
 | `continue78.py` | 19 | 7 |
 | `development.py` | 17 | 7 |
@@ -706,14 +707,20 @@ in the earlier sections above.
 | `grounded.py` | 19 | 7 |
 | `grounded90.py` | 17 | 7 |
 | `hardware.py` | 15 | 7 |
+| `ios-companion/app.js` | 21 | 7 |
 | `ios-companion/monitor.py` | 20 | 7 |
 | `ios-companion/server.py` | 20 | 7 |
+| `ios-companion/sw.js` | 21 | 7 |
+| `ios-companion/updater.py` | 21 | 7 |
 | `language87.py` | 19 | 7 |
+| `language89.py` | 21 | 7 |
 | `language_runtime88.py` | 17 | 7 |
 | `lesson_memory.py` | 17 | 7 |
 | `local_verification66.py` | 12 | 1 |
+| `native_chat_adapter.py` | 21 | 7 |
 | `native_growth73.py` | 19 | 7 |
 | `native_reason81.py` | 20 | 7 |
+| `native_repair93.py` | 21 | 7 |
 | `native_repair94.py` | 20 | 7 |
 | `neural76.py` | 20 | 7 |
 | `parallel_train75.py` | 17 | 7 |
@@ -748,12 +755,13 @@ in the earlier sections above.
 | `speed_benchmark11.py` | 12 | 1 |
 | `synthesis65.py` | 16 | 7 |
 | `topic_benchmark.py` | 12 | 1 |
+| `topics.py` | 21 | 7 |
 | `transfer79.py` | 12 | 2 |
 | `verification_demo20.py` | 12 | 2 |
 | `workflow.py` | 19 | 7 |
 
-Running totals across rounds 12-20: **75 distinct modules, 469 mutants**
-(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56).
+Running totals across rounds 12-21: **83 distinct modules, 525 mutants**
+(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56).
 
 ### Round 15 final full-suite run
 
@@ -1363,3 +1371,140 @@ The Naroth test count stayed 1461 because the strengthened test files are in
 tests after strengthening.
 
 Coverage: `TOTAL 13446 0 100%` (13446/13446 statements, 0 missing lines).
+
+## Round 21 systematic mutation sweep (56 probes across 8 modules)
+
+### Scope and runner
+
+Selected 8 unswept production modules with focused real tests: 3 outside
+`naroth/` in `ios-companion/` (`updater.py`, `app.js`, `sw.js`) and 5 in
+`naroth/` (`context86.py`, `language89.py`, `native_repair93.py`,
+`native_chat_adapter.py`, `topics.py`). None of these modules was in the
+round-12 through round-20 running list. `ios-companion/updater.py` was the
+last unswept Python production module outside `naroth/`; the two JavaScript
+modules are also outside `naroth/` and have real frontend-contract and
+service-worker smoke tests.
+
+| Module | Mutants | Focused real test file(s) |
+|---|---|---|
+| `ios-companion/updater.py` | 7 | `tests/test_deployment.py`, `tests.test_updater.UpdaterTests` (run from `ios-companion/`) |
+| `ios-companion/app.js` | 7 | `tests/test_frontend_contract.py`, `tests.test_offline_update.OfflineShellTests.test_app_shell_updates_as_a_single_release`, `tests.test_offline_update.OfflineShellTests.test_app_detects_version_mismatch_and_preserves_chat` |
+| `ios-companion/sw.js` | 7 | `tests.test_offline_update.OfflineShellTests.test_app_shell_updates_as_a_single_release`, `node tests/smoke_sw.js` |
+| `naroth/context86.py` | 7 | `test_context86.py` |
+| `naroth/language89.py` | 7 | `test_language89.py` |
+| `naroth/native_repair93.py` | 7 | `test_native_repair93.py` |
+| `naroth/native_chat_adapter.py` | 7 | `test_native_chat_adapter.py` |
+| `naroth/topics.py` | 7 | `test_topics.py` |
+
+Runner method: copy `naroth/` and `ios-companion/` to the disposable directory
+`/tmp/naroth-mut21`. For each probe, restore the original production file in the
+copy, replace one exact text span in one module, update the disposable copy's
+`ios-companion/update-manifest.json` digest for `updater.py` when that file is
+mutated (so integrity checks verify the altered behavior instead of trivially
+failing on the source hash), run only the focused real test file(s)/commands
+above from the matching copy directory with `PYTHONDONTWRITEBYTECODE=1`, then
+restore the copy production file and manifest. Each probe had a 90-second
+timeout. All eight focused baselines passed on the copy before the sweep. The
+focused `ios-companion` commands avoid the existing conditional compatibility
+tests that call `skipTest` when historical `/mnt/data` sources are not mounted.
+The workspace production tree was never mutated.
+
+### Final results (all 56 probes)
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R21-UPD-01 | `ios-companion/updater.py:120` | `        if type(files) is not dict or set(files)!=set(ALLOWED) or not all(type(v) is str and DIGEST.fullmatch(v) for v in files.values()):` -> `        if type(files) is not dict or not set(ALLOWED).issubset(files) or not all(type(v) is str and DIGEST.fullmatch(v) for v in files.values()):` | KILLED (rc=1, 0.93s) |
+| R21-UPD-02 | `ios-companion/updater.py:94` | `    if not SHA.fullmatch(commit) or filename not in (*ALLOWED,MANIFEST):` -> `    if not SHA.fullmatch(commit) and filename not in (*ALLOWED,MANIFEST):` | KILLED (rc=1, 0.93s) |
+| R21-UPD-03 | `ios-companion/updater.py:132` | `        if hashlib.sha256(path.read_bytes()).hexdigest()!=expected:` -> `        if hashlib.sha256(path.read_bytes()).hexdigest()==expected:` | KILLED (rc=1, 0.45s) |
+| R21-UPD-04 | `ios-companion/updater.py:334` | `        if manifest['sequence'] <= seq:` -> `        if manifest['sequence'] < seq:` | KILLED (rc=1, 0.98s) |
+| R21-UPD-05 | `ios-companion/updater.py:339` | `            return 'available'` -> `            return 'staged'` | KILLED (rc=1, 1.01s) |
+| R21-UPD-06 | `ios-companion/updater.py:371` | `        if previous and previous.is_dir():\n            switch(current,previous)` -> `        if previous and previous.is_dir():\n            switch(current,release)` | KILLED (rc=1, 0.92s) |
+| R21-UPD-07 | `ios-companion/updater.py:366` | `            if restart_service() and probe(manifest['version'],port=port):` -> `            if restart_service() or probe(manifest['version'],port=port):` | KILLED (rc=1, 0.91s) |
+| R21-APP-01 | `ios-companion/app.js:4` | `const APP_VERSION = '0.7.2'` -> `const APP_VERSION = '0.7.3'` | KILLED (rc=1, 0.44s) |
+| R21-APP-02 | `ios-companion/app.js:6` | `const HISTORY_KEY = 'seth-ios-conversations-v2'` -> `const HISTORY_KEY = 'seth-ios-conversations-v3'` | KILLED (rc=1, 0.49s) |
+| R21-APP-03 | `ios-companion/app.js:653` | `const revoke=revokeHostConsent(priorToken);` -> `const revoke=revokeHostConsent(token);` | KILLED (rc=1, 0.22s) |
+| R21-APP-04 | `ios-companion/app.js:654` | `safeRemove(DEV_PENDING_KEY);token='';ready=false;` -> `safeRemove(DEV_PENDING_KEY);token='';ready=true;` | KILLED (rc=1, 0.21s) |
+| R21-APP-05 | `ios-companion/app.js:739` | `window.addEventListener('storage',event=>{` -> `window.addEventListener('focus',event=>{` | KILLED (rc=1, 0.22s) |
+| R21-APP-06 | `ios-companion/app.js:663` | `Host revocation was NOT confirmed` -> `Host revocation confirmed` | KILLED (rc=1, 0.22s) |
+| R21-APP-07 | `ios-companion/app.js:423` | `function schedulePoll()` -> `function schedulePollSoon()` | KILLED (rc=1, 0.43s) |
+| R21-SW-01 | `ios-companion/sw.js:3` | `const VERSION = '0.7.2';` -> `const VERSION = '0.7.3';` | KILLED (rc=1, 0.27s) |
+| R21-SW-02 | `ios-companion/sw.js:4` | `const CACHE = 'seth-ios-shell-v0.7.2';` -> `const CACHE = 'seth-ios-shell-v0.7.3';` | KILLED (rc=1, 0.21s) |
+| R21-SW-03 | `ios-companion/sw.js:13` | `manifest.version !== VERSION` -> `manifest.version === VERSION` | KILLED (rc=1, 0.28s) |
+| R21-SW-04 | `ios-companion/sw.js:18` | `responses.some(r => !r.ok)` -> `responses.some(r => r.ok)` | KILLED (rc=1, 0.27s) |
+| R21-SW-05 | `ios-companion/sw.js:24` | `return manifest.files[file] === hex;` -> `return manifest.files[file] !== hex;` | KILLED (rc=1, 0.21s) |
+| R21-SW-06 | `ios-companion/sw.js:46` | `if (cached) return cached;` -> `if (!cached) return cached;` | KILLED (rc=1, 0.27s) |
+| R21-SW-07 | `ios-companion/sw.js:56` | `status:503, headers:` -> `status:200, headers:` | KILLED (rc=1, 0.28s) |
+| R21-CTX-01 | `naroth/context86.py:32` | `    return next((i for i in range(len(records)-1,-1,-1) if records[i][0]==q),MAX_RECORDS)` -> `    return next((i for i in range(len(records)) if records[i][0]==q),MAX_RECORDS)` | KILLED (rc=1, 9.26s) |
+| R21-CTX-02 | `naroth/context86.py:67` | `        scores=scores.masked_fill(~mask,-torch.inf)` -> `        scores=scores.masked_fill(mask,-torch.inf)` | KILLED (rc=1, 7.63s) |
+| R21-CTX-03 | `naroth/context86.py:61` | `        equal=((keys==q)&live).sum(-1).float()` -> `        equal=((keys!=q)&live).sum(-1).float()` | KILLED (rc=1, 10.35s) |
+| R21-CTX-04 | `naroth/context86.py:160` | `            op,n=(0,vals[addend]) if v>vals[threshold] else (1,vals[subtrahend])` -> `            op,n=(0,vals[addend]) if v<vals[threshold] else (1,vals[subtrahend])` | KILLED (rc=1, 9.04s) |
+| R21-CTX-05 | `naroth/context86.py:135` | `    got=c.add(v,n) if op==0 else c.add(v,-n) if op==1 else c.mul(v,n)` -> `    got=c.add(v,n) if op==0 else c.add(v,n) if op==1 else c.mul(v,n)` | KILLED (rc=1, 9.48s) |
+| R21-CTX-06 | `naroth/context86.py:184` | `    if y:return records,y[1],[(0,y[2])]` -> `    if y:return records,y[1],[(1,y[2])]` | KILLED (rc=1, 10.11s) |
+| R21-CTX-07 | `naroth/context86.py:176` | `        if x and facts[i+1]=="Seth: Noted.":records.append((x[1],int(x[2])))` -> `        if x and facts[i+1]=="Seth: Noted.":records.append((x[1],-int(x[2])))` | KILLED (rc=1, 9.49s) |
+| R21-L89-01 | `naroth/language89.py:25` | `        token=z.softmax(-1)@self.latent.weight` -> `        token=z@self.latent.weight` | KILLED (rc=1, 4.79s) |
+| R21-L89-02 | `naroth/language89.py:26` | `        return torch.cat([h,token[:,None]],1),torch.cat([mask,torch.zeros(len(mask),1,dtype=torch.bool,device=mask.device)],1)` -> `        return torch.cat([h,token[:,None]],1),torch.cat([mask,torch.ones(len(mask),1,dtype=torch.bool,device=mask.device)],1)` | KILLED (rc=1, 4.31s) |
+| R21-L89-03 | `naroth/language89.py:27` | `    def encode(self,x):\n        return self.condition(*self.raw(x))` -> `    def encode(self,x):\n        return self.raw(x)` | KILLED (rc=1, 4.72s) |
+| R21-L89-04 | `naroth/language89.py:69` | `    return (filtered["correct"],raw["correct"],raw["intent_correct"],-raw["wrong"]),c` -> `    return (filtered["wrong"],raw["correct"],raw["intent_correct"],-raw["wrong"]),c` | KILLED (rc=1, 4.75s) |
+| R21-L89-05 | `naroth/language89.py:52` | `            abstained+=1;unknown+=int(r["expected"]==UNKNOWN)` -> `            abstained+=1;unknown+=0` | KILLED (rc=1, 5.12s) |
+| R21-L89-06 | `naroth/language89.py:53` | `        elif r["exact"] and r["expected"]!=UNKNOWN:correct+=1` -> `        elif False:correct+=1` | KILLED (rc=1, 5.28s) |
+| R21-L89-07 | `naroth/language89.py:54` | `        else:wrong+=1` -> `        else:wrong+=0` | KILLED (rc=1, 5.27s) |
+| R21-NR93-01 | `naroth/native_repair93.py:72` | `    k=4 if shape>=3 else 3` -> `    k=3` | KILLED (rc=1, 3.07s) |
+| R21-NR93-02 | `naroth/native_repair93.py:76` | `    for i in rng.sample(range(k),depth):` -> `    for i in rng.sample(range(k),min(depth,2)):` | KILLED (rc=1, 3.19s) |
+| R21-NR93-03 | `naroth/native_repair93.py:90` | `    for _ in range(n):` -> `    for _ in range(n-1):` | KILLED (rc=1, 3.36s) |
+| R21-NR93-04 | `naroth/native_repair93.py:96` | `    for broken,target,search,_,_ in rows:` -> `    for broken,target,search,_,_ in rows[:3]:` | KILLED (rc=1, 3.28s) |
+| R21-NR93-05 | `naroth/native_repair93.py:105` | `            labels.append([float(i in positive) for i in range(32)])` -> `            labels.append([0.0 for i in range(32)])` | KILLED (rc=1, 3.40s) |
+| R21-NR93-06 | `naroth/native_repair93.py:114` | `    if {x for x,_ in search}&{x for x,_ in validation}:raise ValueError("overlapping cases")` -> `    if not {x for x,_ in search}&{x for x,_ in validation}:raise ValueError("overlapping cases")` | KILLED (rc=1, 3.30s) |
+| R21-NR93-07 | `naroth/native_repair93.py:119` | `        return dict(status="already_correct",evaluated=1)` -> `        return dict(status="verified_proposal",evaluated=1)` | KILLED (rc=1, 3.19s) |
+| R21-NCA-01 | `naroth/native_chat_adapter.py:30` | `    required = ('launch.sh', 'run59.py', 'manifest-v59.json', 'expression59.pt', 'body59.pt', 'v54.pt', 'v55.pt')` -> `    required = ('launch.sh', 'run59.py', 'manifest-v59.json', 'expression59.pt', 'body59.pt', 'v54.pt')` | KILLED (rc=1, 0.45s) |
+| R21-NCA-02 | `naroth/native_chat_adapter.py:38` | `    return {'model': MODEL, 'available': True, 'busy': LOCK.locked(),` -> `    return {'model': 'wrong-model', 'available': True, 'busy': LOCK.locked(),` | KILLED (rc=1, 0.46s) |
+| R21-NCA-03 | `naroth/native_chat_adapter.py:38` | `'busy': LOCK.locked(),` -> `'busy': True,` | KILLED (rc=1, 0.44s) |
+| R21-NCA-04 | `naroth/native_chat_adapter.py:47` | `    return dict(model=MODEL, status=state, answer=answer, verified=False, **fields)` -> `    return dict(model=MODEL, status=state, answer=answer, verified=True, **fields)` | KILLED (rc=1, 0.43s) |
+| R21-NCA-05 | `naroth/native_chat_adapter.py:88` | `    if symbolic is not None:` -> `    if symbolic is None:` | KILLED (rc=1, 0.44s) |
+| R21-NCA-06 | `naroth/native_chat_adapter.py:146` | `            data = result('invalid', 'Expected a bounded JSON message.')` -> `            data = result('error', 'Expected a bounded JSON message.')` | KILLED (rc=1, 0.43s) |
+| R21-NCA-07 | `naroth/native_chat_adapter.py:144` | `            data = reply(req.get('message')) if type(req) is dict else result('invalid', 'Expected a JSON object.')` -> `            data = reply(req.get('message')) if type(req) is list else result('invalid', 'Expected a JSON object.')` | KILLED (rc=1, 0.43s) |
+| R21-TOP-01 | `naroth/topics.py:59` | `    with dbopen(path,True) as db:db.execute('INSERT OR IGNORE INTO topic_edges VALUES(?,?)',(name_id(db,parent),name_id(db,child)))` -> `    with dbopen(path,True) as db:pass` | KILLED (rc=1, 2.13s) |
+| R21-TOP-02 | `naroth/topics.py:68` | `        if not db.execute('SELECT 1 FROM revisions WHERE id=? AND digest IS NOT NULL',(rid,)).fetchone():raise ValueError('Unknown or deleted revision')` -> `        if False:raise ValueError('Unknown or deleted revision')` | KILLED (rc=1, 2.31s) |
+| R21-TOP-03 | `naroth/topics.py:84` | `        if not evidence<=allowed:raise ValueError('Evidence must already be linked to this topic')` -> `        if False:raise ValueError('Evidence must already be linked to this topic')` | KILLED (rc=1, 2.22s) |
+| R21-TOP-04 | `naroth/topics.py:116` | `    if prev and prev[1]==digest:return prev[0]` -> `    if False:return prev[0]` | KILLED (rc=1, 2.25s) |
+| R21-TOP-05 | `naroth/topics.py:123` | `        return dict(id=row[0],topic=row[1],parent=row[2],created=row[3],**json.loads(row[4]))` -> `        return dict(id=row[0],topic=row[1],parent=row[0],created=row[3],**json.loads(row[4]))` | KILLED (rc=1, 2.24s) |
+| R21-TOP-06 | `naroth/topics.py:184` | `        bad=[d for d,b in db.execute('SELECT digest,body FROM blobs') if hashlib.sha256(b.encode()).hexdigest()!=d]` -> `        bad=[]` | KILLED (rc=1, 2.23s) |
+| R21-TOP-07 | `naroth/topics.py:195` | `            if parent is not None and (parent>=cid or parents.get(parent)!=tid):errors.append([cid,'invalid parent',parent])` -> `            if False:errors.append([cid,'invalid parent',parent])` | KILLED (rc=1, 1.73s) |
+
+Final sweep totals: **56 killed, 0 survived, 0 equivalent, 0 timeout**.
+
+### Initial survivors and strengthening
+
+The first sweep killed 54 and left 2 real survivors. Both mutations escaped
+because the existing selection test compared whole `selection()` tuples
+lexicographically: the raw-correct tie-break in the second tuple element still
+made the candidate tuple greater. Both were killed by adding hardcoded literal
+assertions to the real focused test; no production code was changed.
+
+| Survivor ID | Module:line | Mutation | Test strengthening that killed it |
+|---|---|---|---|
+| R21-L89-04 | `naroth/language89.py:69` | `    return (filtered["correct"],raw["correct"],raw["intent_correct"],-raw["wrong"]),c` -> `    return (filtered["wrong"],raw["correct"],raw["intent_correct"],-raw["wrong"]),c` | Add literal `self.assertEqual(selection(b)[0][0],1)` and `self.assertEqual(selection(a)[0][0],0)` in `naroth/test_language89.py` `Language89Tests.test_coverage_selection`. |
+| R21-L89-06 | `naroth/language89.py:53` | `        elif r["exact"] and r["expected"]!=UNKNOWN:correct+=1` -> `        elif False:correct+=1` | Same literal assertions in `naroth/test_language89.py` `Language89Tests.test_coverage_selection`: filtered correct must be exactly `1` for `b` and exactly `0` for `a`. |
+
+After strengthening, the full 56-probe sweep was rerun from a fresh disposable
+copy: **56/56 killed**. Equivalent-code exclusions: **0**.
+
+### Round 21 final full-suite run
+
+Command from `naroth/`:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after21 \
+PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. \
+--omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1461 tests in 1641.067s`, `OK`, `Summary: total=1461 passed=1461 failed=0 errors=0 skipped=0 time=1641.78s`.
+The Naroth test count stayed 1461 because the strengthened `test_language89.py`
+only added assertions to an existing test method.
+
+Coverage: `TOTAL 13446 0 100%` (13446/13446 statements, 0 missing lines).
+
+Separate tests outside `naroth/`:
+
+- From `ios-companion/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py' -q` -> `Ran 92 tests in 6.814s`, `OK (skipped=4)`. The 4 skips are pre-existing conditional compatibility checks in `test_offline_update.py` (2), `test_updater.py` (1), and `test_self_development.py` (1) when historical `/mnt/data` sources are absent; no `skipTest` was added and the focused mutation commands avoided those skip branches.
+- From `mobile_acceptance/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s . -p 'test_*.py' -q` -> `Ran 8 tests in 1.009s`, `OK`.
