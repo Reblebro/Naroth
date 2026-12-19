@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -125,10 +126,39 @@ def main(argv=None):
     parser.add_argument("--root", required=True, help="directory containing stage1..stageN output dirs")
     parser.add_argument("--stages", type=int, required=True)
     parser.add_argument("--write-summary", help="optional JSON output path")
+    parser.add_argument("--committed-record-commit", default="1ff07b7db7bfab39bc493114f8f30f86ffeb8616")
+    parser.add_argument("--source-commit", default=None)
+    parser.add_argument("--candidate-policy-commit", default=None)
     args = parser.parse_args(argv)
     committed = load_json(HERE / "manifest.json")
     committed_entries = committed["entries"]
+    corrections = committed.get("corrections") or {}
+    committed_historical_chain = committed["evidence"].get("full_chain_chain_length")
+    committed_correction_chain = corrections.get("full_chain_length")
+    if committed_correction_chain is None:
+        head_index = (corrections.get("correction_head") or {}).get("chain_index")
+        if isinstance(head_index, int):
+            committed_correction_chain = head_index + 1
+    committed_correction_signatures = corrections.get("full_chain_signatures_checked")
+    if committed_correction_signatures is None:
+        committed_correction_signatures = committed_correction_chain
     root = Path(args.root)
+    source_commit = args.source_commit
+    candidate_policy_commit = args.candidate_policy_commit
+    if source_commit is None or candidate_policy_commit is None:
+        repo = root / "stage1" / "repo"
+        def _git_rev(rev):
+            try:
+                return subprocess.check_output(
+                    ["git", "-c", "safe.directory=*", "-C", str(repo), "rev-parse", rev],
+                    text=True, stderr=subprocess.DEVNULL,
+                ).strip()
+            except (OSError, subprocess.SubprocessError):
+                return None
+        if candidate_policy_commit is None:
+            candidate_policy_commit = _git_rev("HEAD")
+        if source_commit is None:
+            source_commit = _git_rev("HEAD^")
     errors = []
     stage_rows = []
     aggregate_entries = {}
@@ -170,6 +200,10 @@ def main(argv=None):
             "errors": row["errors"],
         })
 
+    public_keys = [row["digests"]["public_key_sha256"] for row in stage_rows]
+    fresh_keys_unique = len(set(public_keys)) == len(public_keys)
+    if not fresh_keys_unique:
+        errors.append("stages do not use distinct fresh public keys")
     committed_ids = set(committed_entries)
     rebuilt_ids = set(aggregate_entries)
     missing = sorted(committed_ids - rebuilt_ids)
@@ -208,9 +242,10 @@ def main(argv=None):
     }
     summary = {
         "format": "naroth-drain-rebuild-verification-v1",
-        "committed_code_commit": "db2f1cb9b9fdd8fd8c940031002fb6dc091b9868",
-        "initial_rebuild_source_commit": "6dffce532a0b538a64aa807651f2499fdda8e943",
-        "fixture_fix_source_commit": "cb9ead5db508f83ab3ce301eb7951d65720af7c6",
+        "committed_code_commit": args.committed_record_commit,
+        "committed_record_commit": args.committed_record_commit,
+        "initial_rebuild_source_commit": source_commit,
+        "candidate_policy_commit": candidate_policy_commit,
         "stages": stage_rows,
         "aggregate": {
             "entries_total": len(aggregate_entries),
@@ -228,23 +263,29 @@ def main(argv=None):
             "committed_run_log_rows": committed["counts"]["run_log_rows"],
             "committed_run_log_outcomes": committed["counts"]["run_log_outcomes"],
             "evidence_chain_length_total": total_chain,
-            "committed_evidence_chain_length": committed["evidence"]["full_chain_chain_length"],
+            "committed_evidence_chain_length": committed_historical_chain,
+            "committed_historical_evidence_chain_length": committed_historical_chain,
+            "committed_correction_full_chain_length": committed_correction_chain,
             "signatures_checked_total": total_signatures,
             "committed_signatures_checked": committed["evidence"]["full_chain_signatures_checked"],
+            "committed_correction_signatures_checked": committed_correction_signatures,
+            "fresh_stage_public_keys_unique": fresh_keys_unique,
             "all_stage_chains_valid": not any(row["errors"] for row in stage_rows),
             "digest_comparison": {
                 "committed_queue_sha256": committed_digests["queue_sha256"],
                 "committed_run_log_sha256": committed_digests["run_log_sha256"],
                 "committed_evidence_head_file_sha256": committed_digests["evidence_head_file_sha256"],
                 "committed_evidence_bundle_file_sha256": committed_digests["evidence_bundle_file_sha256"],
+                "committed_correction_head_file_sha256": committed_digests.get("correction_head_file_sha256"),
+                "committed_correction_head_bundle_file_sha256": committed_digests.get("correction_head_bundle_file_sha256"),
                 "stage_matches_committed": stage_digest_matches,
                 "expected_differences": [
                     "Each stage has a fresh Ed25519 key and fresh key_id.",
                     "Each stage has fresh timestamps, session ids, chain index and record ids.",
-                    "The fresh rebuild splits the 200 entries into two stage states instead of one combined state.",
-                    "The committed record has 270 run-log rows and a 272-record chain from historical reopens.",
-                    "The fresh rebuild has 210 run-log rows (200 entries plus retries) and 207 signed evidence records.",
-                    "Blocked entry reason strings use the current repair planner wording instead of earlier recorded wording."
+                    "The fresh rebuild splits the 200 corrected-queue entries into two stage states instead of one combined state.",
+                    f"The committed record has {committed['counts']['run_log_rows']} run-log rows and a {committed_correction_chain}-record corrected full chain ({committed_historical_chain} historical records plus 2 signed correction records).",
+                    f"The fresh rebuild has {total_rows} run-log rows (200 entries plus retries/reopens) and {total_chain} signed evidence records.",
+                    f"Blocked entry reason strings use the current repair planner wording; {len(reason_mismatches)} of {len(committed_ids & rebuilt_ids)} entries differ from earlier recorded wording."
                 ],
             },
         },
