@@ -22,7 +22,7 @@ class AuditTests(unittest.TestCase):
     def test_outside_domain(self):
         with self.assertRaises(ValueError):a.audit(REF,VAR,SUITE,[[0]])
     def test_reference_error(self):
-        with self.assertRaises(ValueError):a.audit('def f(x):return 1//x',VAR,SUITE,AX)
+        with self.assertRaisesRegex(ValueError, 'Reference fails within the audit domain'):a.audit('def f(x):return 1//x',VAR,SUITE,AX)
     def test_type_exact(self):
         r=a.audit('def f(x):return x',{'bool':'def f(x):return x==1'},{'function':'f','cases':[{'args':[1],'expected':1}]},[[1]]);self.assertEqual(r['detected'],1)
     def test_variant_limit(self):

@@ -668,9 +668,9 @@ production function; no production code was changed.
 After strengthening, the full 58-probe sweep was rerun from a fresh disposable
 copy: **58/58 killed**. Equivalent-code exclusions: **0**.
 
-### Running list of modules swept (rounds 12-22)
+### Running list of modules swept (rounds 12-23)
 
-Every module swept in the systematic rounds 12-22, with its round numbers and
+Every module swept in the systematic rounds 12-23, with its round numbers and
 mutant count. Earlier rounds 8-11 were targeted audit probes and are recorded
 in the earlier sections above.
 
@@ -683,7 +683,10 @@ in the earlier sections above.
 | `binding87.py` | 16 | 7 |
 | `boundary_search72.py` | 18 | 7 |
 | `build_report.py` | 15 | 7 |
+| `calculation_audit.py` | 23 | 7 |
 | `calculation_construct.py` | 17 | 7 |
+| `calculation_exercise.py` | 23 | 7 |
+| `calculation_practice.py` | 23 | 7 |
 | `calculation_review.py` | 19 | 7 |
 | `candidate_demo25.py` | 12 | 1 |
 | `code_gate69.py` | 14 | 7 |
@@ -697,6 +700,7 @@ in the earlier sections above.
 | `context86.py` | 21 | 7 |
 | `context_runtime89.py` | 17 | 7 |
 | `continue78.py` | 19 | 7 |
+| `crash_frames.py` | 23 | 7 |
 | `development.py` | 17 | 7 |
 | `dialogue82.py` | 18 | 7 |
 | `dialogue83.py` | 18 | 7 |
@@ -704,6 +708,8 @@ in the earlier sections above.
 | `dialogue85.py` | 20 | 7 |
 | `exploration_chat.py` | 16 | 7 |
 | `first_session.py` | 12 | 1 |
+| `flow_brief.py` | 23 | 7 |
+| `function_flow.py` | 23 | 7 |
 | `grounded.py` | 19 | 7 |
 | `grounded90.py` | 17 | 7 |
 | `hardware.py` | 15 | 7 |
@@ -763,14 +769,16 @@ in the earlier sections above.
 | `setup_verification.sh` | 22 | 7 |
 | `speed_benchmark11.py` | 12 | 1 |
 | `synthesis65.py` | 16 | 7 |
+| `task_memory.py` | 23 | 7 |
 | `topic_benchmark.py` | 12 | 1 |
+| `topic_ground.py` | 23 | 7 |
 | `topics.py` | 21 | 7 |
 | `transfer79.py` | 12 | 2 |
 | `verification_demo20.py` | 12 | 2 |
 | `workflow.py` | 19 | 7 |
 
-Running totals across rounds 12-22: **92 distinct modules, 588 mutants**
-(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63).
+Running totals across rounds 12-23: **100 distinct modules, 644 mutants**
+(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56).
 
 ### Round 15 final full-suite run
 
@@ -1657,4 +1665,143 @@ Separate tests outside `naroth/`:
 - From `mobile_acceptance/`:
   `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s . -p 'test_*.py' -q`
   -> `Ran 8 tests in 0.821s`, `OK`.
+
+## Round 23 systematic mutation sweep (56 probes across 8 Naroth modules)
+
+### Scope and runner
+
+Started systematic coverage of the remaining Naroth Python modules outside the
+running list, choosing behavior-carrying modules with focused tests:
+
+- `naroth/calculation_audit.py`
+- `naroth/calculation_exercise.py`
+- `naroth/calculation_practice.py`
+- `naroth/crash_frames.py`
+- `naroth/flow_brief.py`
+- `naroth/function_flow.py`
+- `naroth/task_memory.py`
+- `naroth/topic_ground.py`
+
+No production code changed. The only test edit was strengthening the existing
+`naroth/tests/test_calculation_audit37.py` `AuditTests.test_reference_error`
+with a literal error-message assertion after the first sweep found one
+survivor. No `SkipTest` was added.
+
+Runner method: copied `naroth/` to the disposable directory `/tmp/naroth-mut23`.
+For each probe, restored the original production file, replaced one exact text
+span in one module, ran the focused existing test module/class from
+`/tmp/naroth-mut23` with
+`PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest -q <test>`, then restored the
+copy file. Each probe had a 90-second timeout. All 73 focused baseline tests
+passed on the disposable copy before the sweep. The workspace production tree
+was never mutated.
+
+### Final results (all 56 probes)
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R23-CAUD-01 | `naroth/calculation_audit.py:13` | `MAX_VARIANTS = 16` -> `MAX_VARIANTS = 17` | KILLED (rc=1, 0.79s) |
+| R23-CAUD-02 | `naroth/calculation_audit.py:27` | `if any(len(p[0]) != arity for p in parsed.values()):` -> `if any(len(p[0]) == arity for p in parsed.values()):` | KILLED (rc=1, 0.99s) |
+| R23-CAUD-03 | `naroth/calculation_audit.py:37` | `if any('error' in r for r in expected):` -> `if False:` | KILLED (rc=1, 0.60s) |
+| R23-CAUD-04 | `naroth/calculation_audit.py:47` | `if not rr.matches(got,expected[i]):` -> `if rr.matches(got,expected[i]):` | KILLED (rc=1, 0.60s) |
+| R23-CAUD-05 | `naroth/calculation_audit.py:49` | `hit=sum(i in selected for i,_ in mismatch)` -> `hit=sum(i not in selected for i,_ in mismatch)` | KILLED (rc=1, 0.63s) |
+| R23-CAUD-06 | `naroth/calculation_audit.py:52` | `status=('detected' if hit else 'missed' if mismatch else 'domain_equivalent')` -> `status=('missed' if hit else 'detected' if mismatch else 'domain_equivalent')` | KILLED (rc=1, 0.69s) |
+| R23-CAUD-07 | `naroth/calculation_audit.py:64` | `p.add_argument('command',choices=['calculation-audit'])` -> `p.add_argument('command',choices=['wrong-command'])` | KILLED (rc=1, 0.74s) |
+| R23-CEX-01 | `naroth/calculation_exercise.py:15` | `if fit['function'] != held['function']:` -> `if fit['function'] == held['function']:` | KILLED (rc=1, 0.73s) |
+| R23-CEX-02 | `naroth/calculation_exercise.py:20` | `if len(ref[0]) != len(base[0]):` -> `if len(ref[0]) == len(base[0]):` | KILLED (rc=1, 0.73s) |
+| R23-CEX-03 | `naroth/calculation_exercise.py:25` | `if any(key(c['args']) in final_keys for suite in (fit, held) for c in suite['cases']):` -> `if any(key(c['args']) not in final_keys for suite in (fit, held) for c in suite['cases']):` | KILLED (rc=1, 0.71s) |
+| R23-CEX-04 | `naroth/calculation_exercise.py:27` | `literal_loops=literal_loops, limit=limit` -> `literal_loops=literal_loops, limit=0` | KILLED (rc=1, 0.89s) |
+| R23-CEX-05 | `naroth/calculation_exercise.py:30` | `if proposal['status'] != 'validated_proposal':` -> `if proposal['status'] == 'validated_proposal':` | KILLED (rc=1, 1.01s) |
+| R23-CEX-06 | `naroth/calculation_exercise.py:35` | `if any(not rr.matches(cr.evaluate(ref,c['args']),{'value':c['expected']}) for c in suite['cases']):` -> `if any(rr.matches(cr.evaluate(ref,c['args']),{'value':c['expected']}) for c in suite['cases']):` | KILLED (rc=1, 0.77s) |
+| R23-CEX-07 | `naroth/calculation_exercise.py:38` | `return dict(report,status=final['status'],final_review=final)` -> `return dict(report,status='domain_matched',final_review=final)` | KILLED (rc=1, 0.98s) |
+| R23-CPRAC-01 | `naroth/calculation_practice.py:29` | `((0,), (2,), (7,))` -> `((0,), (2,), (7,), (8,))` | KILLED (rc=1, 0.77s) |
+| R23-CPRAC-02 | `naroth/calculation_practice.py:45` | `return {'function':'f','cases':` -> `return {'function':'g','cases':` | KILLED (rc=1, 0.66s) |
+| R23-CPRAC-03 | `naroth/calculation_practice.py:49` | `task.final],literal_loops=True,pair_limit=2048,regroup=regroup)` -> `task.final],literal_loops=False,pair_limit=2048,regroup=regroup)` | KILLED (rc=1, 0.67s) |
+| R23-CPRAC-04 | `naroth/calculation_practice.py:51` | `args=list(itertools.product(*task.final))` -> `args=list(itertools.product(*task.fit))` | KILLED (rc=1, 0.77s) |
+| R23-CPRAC-05 | `naroth/calculation_practice.py:56` | `for a in args) if p else 0` -> `for a in args) if False else 0` | KILLED (rc=1, 1.00s) |
+| R23-CPRAC-06 | `naroth/calculation_practice.py:57` | `counts=dict(total=len(args),before=passes(parsed),after=passes(cp))` -> `counts=dict(total=len(args)+1,before=passes(parsed),after=passes(cp))` | KILLED (rc=1, 1.00s) |
+| R23-CPRAC-07 | `naroth/calculation_practice.py:54` | `cp=cr.parse(candidate,'f',literal_loops=True) if candidate else None` -> `cp=cr.parse(candidate,'f',literal_loops=True) if not candidate else None` | KILLED (rc=1, 0.95s) |
+| R23-CFR-01 | `naroth/crash_frames.py:16` | `NATIVE = re.compile(r'^\s*#(\d{1,4})\s+pc\s+(?:0x)?([0-9a-fA-F]{4,16})\s+(\S+)(?:\s+(.*))?$')` -> `NATIVE = re.compile(r'^\s*#(\d{1,4})\s+pc\s+(?:0x)?([0-9a-f]{4,16})\s+(\S+)(?:\s+(.*))?$')` | KILLED (rc=1, 0.58s) |
+| R23-CFR-02 | `naroth/crash_frames.py:27` | `if len(builds) > 1 or ('BuildId:' in suffix and not builds):` -> `if len(builds) > 2 or ('BuildId:' in suffix and not builds):` | KILLED (rc=1, 0.64s) |
+| R23-CFR-03 | `naroth/crash_frames.py:29` | `return dict(index=int(m[1]), relative_pc=hex(int(m[2],16)), module=m[3],` -> `return dict(index=int(m[1])+1, relative_pc=hex(int(m[2],16)), module=m[3],` | KILLED (rc=1, 0.61s) |
+| R23-CFR-04 | `naroth/crash_frames.py:99` | `row['top_frame_count'] += parsed['index'] == 0` -> `row['top_frame_count'] += parsed['index'] == 1` | KILLED (rc=1, 0.68s) |
+| R23-CFR-05 | `naroth/crash_frames.py:34` | `json.dumps([row['module'],row['relative_pc'],row['build_id']],` -> `json.dumps([row['module'],row['relative_pc']],` | KILLED (rc=1, 0.69s) |
+| R23-CFR-06 | `naroth/crash_frames.py:84` | `self.unparsed += 1` -> `self.unparsed += 2` | KILLED (rc=1, 0.59s) |
+| R23-CFR-07 | `naroth/crash_frames.py:156` | `out.update(previous=old,comparison=logs.compare(old,now),frame_changes=compare(old,now),run_changes=compare_runs(old,now))` -> `out.update(previous=old,comparison=logs.compare(old,now),frame_changes=[],run_changes=compare_runs(old,now))` | KILLED (rc=1, 0.64s) |
+| R23-FB-01 | `naroth/flow_brief.py:10` | `'Not a correctness proof, runtime trace, or semantic influence analysis. '` -> `'A correctness proof, runtime trace, or semantic influence analysis. '` | KILLED (rc=1, 0.39s) |
+| R23-FB-02 | `naroth/flow_brief.py:19` | `if n['id'] not in relevant or n['kind'] == 'input':` -> `if n['id'] not in relevant and n['kind'] == 'input':` | KILLED (rc=1, 0.32s) |
+| R23-FB-03 | `naroth/flow_brief.py:22` | `for key in ('name','value','condition','alternatives'):` -> `for key in ('name','condition','alternatives'):` | KILLED (rc=1, 0.35s) |
+| R23-FB-04 | `naroth/flow_brief.py:31` | `omitted_nonreturn_nodes=sum(n['id'] not in relevant and n['kind']!='input' for n in r['nodes'])` -> `omitted_nonreturn_nodes=sum(n['id'] not in relevant or n['kind']!='input' for n in r['nodes'])` | KILLED (rc=1, 0.33s) |
+| R23-FB-05 | `naroth/flow_brief.py:30` | `result_in_return_graph=c['result'] in relevant` -> `result_in_return_graph=c['result'] not in relevant` | KILLED (rc=1, 0.33s) |
+| R23-FB-06 | `naroth/flow_brief.py:26` | `value_inputs=r['value_inputs']` -> `value_inputs=r['control_inputs']` | KILLED (rc=1, 0.41s) |
+| R23-FB-07 | `naroth/flow_brief.py:25` | `sha256=r['sha256'],source=source,` -> `sha256=r['sha256'][:-1],source=source,` | KILLED (rc=1, 0.36s) |
+| R23-FF-01 | `naroth/function_flow.py:119` | `return_inputs=[n['name'] for n in nodes if n['kind']=='input' and n['id'] in seen]` -> `return_inputs=[n['name'] for n in nodes if n['kind']=='input']` | KILLED (rc=1, 0.39s) |
+| R23-FF-02 | `naroth/function_flow.py:119` | `returned=nodes[result],return_inputs=` -> `returned=nodes[0],return_inputs=` | KILLED (rc=1, 0.33s) |
+| R23-FF-03 | `naroth/function_flow.py:70` | `if steps>MAX_STEPS:raise ValueError('Analysis step limit')` -> `if False:raise ValueError('Analysis step limit')` | KILLED (rc=1, 0.38s) |
+| R23-FF-04 | `naroth/function_flow.py:26` | `if not f.body or not isinstance(f.body[-1],ast.Return) or len(f.body)>32: raise ValueError('Expected final return')` -> `if not f.body or isinstance(f.body[-1],ast.Return) or len(f.body)>32: raise ValueError('Expected final return')` | KILLED (rc=1, 0.35s) |
+| R23-FF-05 | `naroth/function_flow.py:31` | `if isinstance(n,ast.Name) and n.id in local:return` -> `if False:return` | KILLED (rc=1, 0.42s) |
+| R23-FF-06 | `naroth/function_flow.py:64` | `if assignments(f.body[:-1]).intersection(functions):raise ValueError('Local shadows helper')` -> `if False:raise ValueError('Local shadows helper')` | KILLED (rc=1, 0.37s) |
+| R23-FF-07 | `naroth/function_flow.py:89` | `calls.append(dict(caller=name,callee=target,line=n.lineno,arguments=actual,result=result))` -> `calls.append(dict(caller=name,callee=target,line=n.lineno,arguments=actual,result=result));calls.append(dict(caller=name,callee=target,line=n.lineno,arguments=actual,result=result))` | KILLED (rc=1, 0.35s) |
+| R23-TM-01 | `naroth/task_memory.py:16` | `if not root.is_dir() or not title.strip() or not goal.strip():raise ValueError('Project directory, title and goal required')` -> `if not root.is_dir() or title.strip() or not goal.strip():raise ValueError('Project directory, title and goal required')` | KILLED (rc=1, 4.53s) |
+| R23-TM-02 | `naroth/task_memory.py:22` | `return dict(zip(['id','root','title','goal','created'],row))` -> `return dict(zip(['id','root','goal','title','created'],row))` | KILLED (rc=1, 4.13s) |
+| R23-TM-03 | `naroth/task_memory.py:30` | `if r['root']!=task['root'] or not r['sha256']:raise ValueError('Evidence must belong to this project and refer to existing content')` -> `if r['root']==task['root'] or not r['sha256']:raise ValueError('Evidence must belong to this project and refer to existing content')` | KILLED (rc=1, 8.39s) |
+| R23-TM-04 | `naroth/task_memory.py:34` | `if old:return old[0]` -> `if False:return old[0]` | KILLED (rc=1, 4.11s) |
+| R23-TM-05 | `naroth/task_memory.py:49` | `current[1]==r['sha256']` -> `current[1]!=r['sha256']` | KILLED (rc=1, 5.03s) |
+| R23-TM-06 | `naroth/task_memory.py:49` | `original[0]!=r['sha256']` -> `original[0]==r['sha256']` | KILLED (rc=1, 4.42s) |
+| R23-TM-07 | `naroth/task_memory.py:41` | `ORDER BY id DESC LIMIT ?` -> `ORDER BY id ASC LIMIT ?` | KILLED (rc=1, 4.95s) |
+| R23-TG-01 | `naroth/topic_ground.py:13` | `if status!='current' or not rel.endswith('.py'):continue` -> `if status!='current' and not rel.endswith('.py'):continue` | KILLED (rc=1, 4.26s) |
+| R23-TG-02 | `naroth/topic_ground.py:15` | `if path is not None and path not in (qualified,rel):continue` -> `if path is not None or path not in (qualified,rel):continue` | KILLED (rc=1, 4.43s) |
+| R23-TG-03 | `naroth/topic_ground.py:16` | `if digest in seen:continue` -> `if digest not in seen:continue` | KILLED (rc=1, 4.90s) |
+| R23-TG-04 | `naroth/topic_ground.py:24` | `result['topic']=name` -> `result['topic']='wrong'` | KILLED (rc=1, 5.24s) |
+| R23-TG-05 | `naroth/topic_ground.py:22` | `ref,reason=select_topic_reference(db,name,prompt,path)` -> `ref,reason=select_topic_reference(db,name,prompt)` | KILLED (rc=1, 5.35s) |
+| R23-TG-06 | `naroth/topic_ground.py:14` | `qualified=str(Path(root)/rel)` -> `qualified=rel` | KILLED (rc=1, 4.80s) |
+| R23-TG-07 | `naroth/topic_ground.py:28` | `p.add_argument('--path')` -> `p.add_argument('--path',default='missing.py')` | KILLED (rc=1, 4.42s) |
+
+Final sweep totals: **56 killed, 0 survived, 0 equivalent, 0 timeout**.
+
+### Initial survivors and strengthening
+
+The first sweep killed 55 and left one real survivor. `R23-CAUD-03` removed the
+reference-error check in `calculation_audit.audit`; `test_reference_error` only
+asserted `ValueError`, and the mutant raised a different `ValueError` from the
+suite-expectation check, so the test still passed.
+
+| Survivor ID | Module:line | Mutation | Test strengthening that killed it |
+|---|---|---|---|
+| R23-CAUD-03 | `naroth/calculation_audit.py:37` | `if any('error' in r for r in expected):` -> `if False:` | Changed `naroth/tests/test_calculation_audit37.py` `AuditTests.test_reference_error` to `with self.assertRaisesRegex(ValueError, 'Reference fails within the audit domain'):`. |
+
+After strengthening, the full 56-probe sweep was rerun from a fresh disposable
+copy: **56/56 killed**. Equivalent-code exclusions: **0**.
+
+### Round 23 final full-suite run
+
+Command from `naroth/`:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after23 \
+PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. \
+--omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1461 tests in 1758.057s`, `OK`,
+`Summary: total=1461 passed=1461 failed=0 errors=0 skipped=0 time=1759.17s`.
+The Naroth test count stayed 1461 because the test strengthening changed an
+existing test method without adding a new test.
+
+Coverage: `TOTAL 13446 0 100%` (13446/13446 statements, 0 missing lines).
+
+Separate tests outside `naroth/`:
+
+- From `ios-companion/`:
+  `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py' -q`
+  -> `Ran 111 tests in 11.985s`, `OK (skipped=4)`. The 4 skips are the
+  pre-existing conditional compatibility checks in `test_offline_update.py`
+  (2), `test_updater.py` (1), and `test_self_development.py` (1) when historical
+  `/mnt/data` sources are absent; no `SkipTest` was added.
+- From `mobile_acceptance/`:
+  `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s . -p 'test_*.py' -q`
+  -> `Ran 8 tests in 1.032s`, `OK`.
+
+Remaining Naroth production Python files outside the systematic running list:
+**80**. All 9 shell scripts remain swept.
 
