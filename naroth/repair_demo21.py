@@ -49,15 +49,16 @@ def run():
                      'repair_seconds':newtime,'manual_blank_seconds':oldtime,'local_attempts':x['local_attempts'],'search_attempts':x['search_attempts']})
     return {'scope':'Targeted synthetic arithmetic bugs. Explicit independent held-out examples; no code execution. v0.20 existing synthesis requires manually blanking return. Comparison with that assisted route is separate. Not general software repair.',
             'summary':{'tasks':len(rows),'validated_proposals':sum(x['status']=='validated_proposal' for x in rows),'local_mutation':sum(x['method']=='local_mutation' for x in rows),'bounded_synthesis':sum(x['method']=='bounded_synthesis' for x in rows),'baseline_validation_pass':sum(x['baseline_pass'] for x in rows),'candidate_validation_pass':sum(x['candidate_pass'] for x in rows),'validation_cases':sum(x['validation_total'] for x in rows),'manual_blank_solved':sum(x['old_manual_blank_status']=='validation_pass' for x in rows),'repair_seconds':sum(x['repair_seconds'] for x in rows),'manual_blank_seconds':sum(x['manual_blank_seconds'] for x in rows)},'rows':rows}
-def paired_timing():
+def paired_timing(clock=None):
+    now=time.perf_counter if clock is None else clock
     tasks=list(cases());times={'repair':[],'manual_blank':[]}
     for i in range(9):
         for method in (('repair','manual_blank') if i%2==0 else ('manual_blank','repair')):
-            start=time.perf_counter()
+            start=now()
             for body,prompt,fit,held in tasks:
                 r=repair.propose(body,fit,held) if method=='repair' else synthesis.synthesize(prompt,fit,held)
                 assert r['status']==('validated_proposal' if method=='repair' else 'validation_pass')
-            times[method].append(time.perf_counter()-start)
+            times[method].append(now()-start)
     med={k:statistics.median(v) for k,v in times.items()}
     return dict(samples_seconds=times,median_seconds=med,relative_time_reduction_percent=100*(1-med['repair']/med['manual_blank']),scope='Alternating warm full 24-task runs. Manually blanked baseline excludes manual preparation. Candidate repair includes baseline checks and diff.')
 

@@ -318,6 +318,25 @@ def _fixture(spec):
             fake_tk=types.SimpleNamespace(Tk=_FakeRoot)
             fake_ttk=types.SimpleNamespace(Frame=_FakeWidget,Label=_FakeWidget,Combobox=_FakeWidget)
             return lambda:(fake_tk,fake_ttk)
+        if kind=="rusage_reader":
+            return lambda: types.SimpleNamespace(ru_maxrss=524288)
+        if kind=="inference_components":
+            class _FakeInferenceModel:
+                def eval(self):return self
+                def generate_baseline(self,prompt,count):return [[len(prompt),int(count)]]
+            class _FakeFast:
+                @staticmethod
+                def generate(model,prompt,count):return model.generate_baseline(prompt,count)
+            class _FakeBatch:
+                @staticmethod
+                def generate_many(model,requests,size):return [model.generate_baseline(p,n) for p,n in requests]
+            state=[100.0]
+            def tick():
+                state[0]+=0.25
+                return state[0]
+            return {"model":_FakeInferenceModel(),"fast_decode":_FakeFast,"batch_decode":_FakeBatch,
+                    "requests":[("alpha",2)],"fresh":[("beta",3)],"torch_version":"fixture-torch",
+                    "step":7,"clock":tick}
         if kind=="torch_catalog":
             helper=importlib.import_module("_torch_fixtures104")
             return helper._value(spec["case"],int(spec["index"]),mod,fixture_root)
@@ -1168,6 +1187,25 @@ def _arg_lines(args):
                     "        fake_tk=types.SimpleNamespace(Tk=_FakeRoot)",
                     "        fake_ttk=types.SimpleNamespace(Frame=_FakeWidget,Label=_FakeWidget,Combobox=_FakeWidget)",
                     "        args.append(lambda:(fake_tk,fake_ttk))",
+                ])
+            elif kind=="rusage_reader":
+                lines.append("        args.append(lambda: types.SimpleNamespace(ru_maxrss=524288))")
+            elif kind=="inference_components":
+                lines.extend([
+                    "        class _FakeInferenceModel:",
+                    "            def eval(self):return self",
+                    "            def generate_baseline(self,prompt,count):return [[len(prompt),int(count)]]",
+                    "        class _FakeFast:",
+                    "            @staticmethod",
+                    "            def generate(model,prompt,count):return model.generate_baseline(prompt,count)",
+                    "        class _FakeBatch:",
+                    "            @staticmethod",
+                    "            def generate_many(model,requests,size):return [model.generate_baseline(p,n) for p,n in requests]",
+                    "        _infer_clock=[100.0]",
+                    "        def _infer_tick():",
+                    "            _infer_clock[0]+=0.25",
+                    "            return _infer_clock[0]",
+                    "        args.append({'model':_FakeInferenceModel(),'fast_decode':_FakeFast,'batch_decode':_FakeBatch,'requests':[('alpha',2)],'fresh':[('beta',3)],'torch_version':'fixture-torch','step':7,'clock':_infer_tick})",
                 ])
             elif kind=="torch_catalog":
                 lines.extend([

@@ -207,7 +207,9 @@ def check_manifest(m,arm,commit,run,now):
     expected=manifest(arm,commit,run,m["expires"]-3600)
     require(m==expected,"manifest identity/schema/hash mismatch")
     return m
-def memory_mib():return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024
+def memory_mib(reader=None):
+    usage=resource.getrusage(resource.RUSAGE_SELF) if reader is None else reader()
+    return usage.ru_maxrss/1024
 def main():
     a=argparse.ArgumentParser();a.add_argument("--out",type=Path,required=True);a.add_argument("--commit",required=True);a.add_argument("--run",required=True);r=a.parse_args()
     r.out.mkdir()

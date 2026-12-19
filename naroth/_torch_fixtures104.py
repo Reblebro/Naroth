@@ -14,13 +14,7 @@ import random
 import tempfile
 from pathlib import Path
 
-_REFUSE = {
-    "multiplicity99.py:memory_mib": "returns process-specific max RSS; exact cross-process check is not deterministic",
-    "repair_demo21.py:paired_timing": "returns wall-clock paired benchmark timings; exact deterministic check is not possible",
-    "speed_benchmark11.py:inference": "returns wall-clock benchmark medians; exact deterministic check is not possible",
-    "speed_benchmark11.py:storage": "returns wall-clock benchmark medians and process RSS; exact deterministic check is not possible",
-    "workflow.py:lock": "returns a context manager holding an OS file lock; exact deterministic return value is not comparable",
-}
+_REFUSE = {}
 
 _ARITY = {
     "approve_language88.py:validate_checkpoint": 1,
@@ -108,6 +102,17 @@ def _catalog(source_rel, symbol):
     if key == "activity_monitor.py:window":
         return {"args": [[{"__fixture__": "path", "name": "activity.sqlite", "content": ""},
                           {"__fixture__": "display_factory"}]]}
+    if key == "multiplicity99.py:memory_mib":
+        return {"args": [[{"__fixture__": "rusage_reader"}]]}
+    if key == "repair_demo21.py:paired_timing":
+        return {"args": [[{"__fixture__": "monotonic_clock"}]]}
+    if key == "speed_benchmark11.py:storage":
+        return {"args": [[None, None, {"__fixture__": "monotonic_clock"},
+                          {"__fixture__": "rusage_reader"}, 5, 5]]}
+    if key == "speed_benchmark11.py:inference":
+        return {"args": [[{"__fixture__": "inference_components"}]]}
+    if key == "workflow.py:lock":
+        return {"args": [["fixture.sqlite"]]}
     if key not in _ARITY:
         return None
     count = _ARITY[key]

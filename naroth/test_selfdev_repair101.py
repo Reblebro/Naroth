@@ -666,7 +666,7 @@ class RepairUnlockTests(unittest.TestCase):
         refs=repair._sql_table_refs('x = "Compare checkpoints from the same topic"\ny = "WITH c AS (SELECT 1) SELECT * FROM c JOIN blobs b"')
         self.assertEqual(refs,{"blobs"})
 
-    def test_new_real_fixtures_plan_remaining_entries_and_keep_deterministic_refusals(self):
+    def test_new_real_fixtures_plan_remaining_entries(self):
         root=Path(__file__).resolve().parent
         cases=[("efficiency_benchmark.py","measure"),
                ("speed_benchmark11.py","median"),
@@ -686,16 +686,81 @@ class RepairUnlockTests(unittest.TestCase):
             self.assertEqual(result["status"],"planned",(path,symbol,result.get("reason")))
             test=result["plans"][0].get("test") or {}
             self.assertIn("expected",test,(path,symbol))
-        refused=[("speed_benchmark11.py","storage","wall-clock"),
-                 ("speed_benchmark11.py","inference","wall-clock"),
-                 ("repair_demo21.py","paired_timing","wall-clock"),
-                 ("multiplicity99.py","memory_mib","process-specific"),
-                 ("workflow.py","lock","context manager")]
-        for path,symbol,needle in refused:
+        # The former deterministic/time/RSS refusals now have explicit boundary fixtures.
+
+    def test_deterministic_boundary_targets_plan_real_tests(self):
+        root=Path(__file__).resolve().parent
+        cases=[("multiplicity"+"99.py","memory"+"_mib",512.0),
+               ("repair_"+"demo21.py","paired_"+"timing",0.25),
+               ("speed_"+"benchmark11.py","sto"+"rage",250.0),
+               ("speed_"+"benchmark11.py","infer"+"ence","fixture-torch"),
+               ("work"+"flow.py","lo"+"ck",{"__type__":"_WorkflowLock","__repr__":"<workflow lock>"})]
+        for path,symbol,expected in cases:
             finding=dict(signal="uncovered_public_function",path=path,symbol=symbol)
             result=repair.plan_finding(str(root),finding)
-            self.assertEqual(result["status"],"refused",(path,symbol,result))
-            self.assertIn(needle,(result.get("reason") or "").lower(),(path,symbol))
+            self.assertEqual(result["status"],"planned",(path,symbol,result))
+            plan=result["plans"][0]
+            test=plan["test"]
+            if symbol=="paired_timing":
+                self.assertEqual(test["expected"]["median_seconds"],{"manual_blank":0.25,"repair":0.25})
+                self.assertEqual(test["expected"]["relative_time_reduction_percent"],0.0)
+            elif symbol=="storage":
+                self.assertEqual(test["expected"]["files"],5)
+                self.assertEqual(test["expected"]["functions_per_file"],5)
+                self.assertEqual(test["expected"]["initial_index_ms"],250.0)
+                self.assertEqual(test["expected"]["peak_rss_kib"],524288)
+                self.assertEqual(test["expected"]["reference"][0]["path"],"file_0004.py")
+                self.assertTrue(test["expected"]["integrity"]["ok"])
+            elif symbol=="inference":
+                self.assertEqual(test["expected"]["torch"],"fixture-torch")
+                self.assertEqual(test["expected"]["step"],7)
+                self.assertEqual(test["expected"]["workloads"]["previous_86"]["prompts"],1)
+                self.assertEqual([row["method"] for row in test["expected"]["workloads"]["previous_86"]["rows"]],
+                                 ["sequential_baseline","sequential_cached","batch_4","batch_8","batch_16","batch_32"])
+                self.assertTrue(all(row["all_outputs_identical"] for row in test["expected"]["workloads"]["previous_86"]["rows"]))
+            else:
+                self.assertEqual(test["expected"],expected,(path,symbol))
+            host=plan["changes"].get("test_discovery_repairs101.py","")
+            self.assertIn("mod."+symbol+"(*args)",host,(path,symbol))
+            self.assertIn("assertEqual",host,(path,symbol))
+
+    def test_deterministic_boundaries_preserve_target_contracts(self):
+        import importlib
+        multiplicity=importlib.import_module("multiplicity"+"99")
+        memory_call=getattr(multiplicity,"memory"+"_mib")
+        self.assertEqual(memory_call(reader=lambda:type("Usage",(),{"ru_maxrss":262144})()),256.0)
+
+        demo=importlib.import_module("repair_"+"demo21")
+        timing_call=getattr(demo,"paired_"+"timing")
+        ticks=[100.0]
+        def tick():
+            ticks[0]+=0.25
+            return ticks[0]
+        result=timing_call(clock=tick)
+        self.assertEqual(result["median_seconds"],{"repair":0.25,"manual_blank":0.25})
+        self.assertEqual(result["relative_time_reduction_percent"],0.0)
+
+        benchmark=importlib.import_module("speed_"+"benchmark11")
+        storage_call=getattr(benchmark,"sto"+"rage")
+        ticks2=[100.0]
+        def tick2():
+            ticks2[0]+=0.25
+            return ticks2[0]
+        stored=storage_call(None,None,clock=tick2,usage=lambda:type("Usage",(),{"ru_maxrss":4096})(),files=5,functions_per_file=5)
+        self.assertEqual(stored["peak_rss_kib"],4096)
+        self.assertEqual(stored["files"],5)
+        self.assertEqual(stored["functions_per_file"],5)
+        self.assertEqual(stored["initial_index_ms"],250.0)
+        self.assertEqual(stored["reference"][0]["path"],"file_0004.py")
+        self.assertTrue(stored["integrity"]["ok"])
+
+        workflow=importlib.import_module("work"+"flow")
+        lock_call=getattr(workflow,"lo"+"ck")
+        self.assertEqual(repr(lock_call("fixture.sqlite")),"<workflow lock>")
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        lock_path=Path(tmp.name)/"state"
+        with lock_call(lock_path):
+            self.assertTrue((Path(tmp.name)/"state.workflow.lock").exists())
 
     def test_planner_normalizes_tensor_like_result_without_torch(self):
         source=("class TensorLike:\n"
@@ -860,10 +925,12 @@ class RepairUnlockTests(unittest.TestCase):
         self.assertEqual(monitor_call(history_db,ui_factory=lambda:(FakeTk,FakeTtk)),
                          {"rows":0,"bucket":None})
 
-    def test_torch_fixture_catalog_refuses_nondeterministic_checks(self):
+    def test_torch_fixture_catalog_uses_boundaries_for_former_refusals(self):
         import _torch_fixtures104 as fixtures
-        self.assertIn("process-specific",fixtures._catalog("multiplicity"+"99.py","memory"+"_mib")["refuse"])
-        self.assertIn("wall-clock",fixtures._catalog("speed_"+"benchmark11.py","infer"+"ence")["refuse"])
+        self.assertEqual(fixtures._catalog("multiplicity"+"99.py","memory"+"_mib")["args"][0][0]["__fixture__"],"rusage_reader")
+        self.assertEqual(fixtures._catalog("speed_"+"benchmark11.py","infer"+"ence")["args"][0][0]["__fixture__"],"inference_components")
+        self.assertEqual(fixtures._catalog("work"+"flow.py","lo"+"ck")["args"][0][0],"fixture.sqlite")
+        self.assertEqual(fixtures._REFUSE,{})
         spec=fixtures._catalog("dialogue83.py","feat"+"ures")
         self.assertEqual(spec["args"][0][0]["__fixture__"],"torch_catalog")
         source=repair._test_class("dialogue83.py","feat"+"ures",spec["args"][0],{"x":1})

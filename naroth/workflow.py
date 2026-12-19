@@ -3,13 +3,25 @@ import argparse, collections, contextlib, fcntl, json, time, ast, re, sys
 from pathlib import Path
 import settings, topics, waypoints, development
 
-@contextlib.contextmanager
+class _WorkflowLock:
+    def __init__(self,path):self.path=path;self._handle=None
+    def __enter__(self):
+        p=Path(self.path).resolve();p.parent.mkdir(parents=True,exist_ok=True)
+        self._handle=open(str(p)+'.workflow.lock','a')
+        try:fcntl.flock(self._handle,fcntl.LOCK_EX)
+        except Exception:
+            self._handle.close();self._handle=None;raise
+        return None
+    def __exit__(self,exc_type,exc,tb):
+        handle=self._handle;self._handle=None
+        if handle is not None:
+            try:fcntl.flock(handle,fcntl.LOCK_UN)
+            finally:handle.close()
+        return False
+    def __repr__(self):return '<workflow lock>'
+
 def lock(path):
-    p=Path(path).resolve();p.parent.mkdir(parents=True,exist_ok=True)
-    with open(str(p)+'.workflow.lock','a') as f:
-        fcntl.flock(f,fcntl.LOCK_EX)
-        try:yield
-        finally:fcntl.flock(f,fcntl.LOCK_UN)
+    return _WorkflowLock(path)
 
 @contextlib.contextmanager
 def open_db(path,write=False):
