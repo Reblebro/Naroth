@@ -668,9 +668,9 @@ production function; no production code was changed.
 After strengthening, the full 58-probe sweep was rerun from a fresh disposable
 copy: **58/58 killed**. Equivalent-code exclusions: **0**.
 
-### Running list of modules swept (rounds 12-32)
+### Running list of modules swept (rounds 12-33)
 
-Every module swept in the systematic rounds 12-32, with its round numbers and
+Every module swept in the systematic rounds 12-33, with its round numbers and
 mutant count. Earlier rounds 8-11 were targeted audit probes and are recorded
 in the earlier sections above.
 
@@ -702,6 +702,7 @@ in the earlier sections above.
 | `code_reading.py` | 18 | 7 |
 | `cognition_eval97.py` | 20 | 7 |
 | `cognition_proposals97.py` | 13 | 7 |
+| `cognition_train97.py` | 33 | 8 |
 | `collaboration_dashboard.py` | 26 | 7 |
 | `collaboration_mailbox.py` | 17 | 7 |
 | `collaboration_room.py` | 31 | 7 |
@@ -760,10 +761,12 @@ in the earlier sections above.
 | `multiplicity99.py` | 32 | 7 |
 | `multiplicity_eval99.py` | 31 | 7 |
 | `multiplicity_select99.py` | 30 | 7 |
+| `multiplicity_worker99.py` | 33 | 9 |
 | `naroth/install.sh` | 22 | 7 |
 | `naroth/setup_desktop.sh` | 22 | 7 |
 | `naroth/setup_updates.sh` | 22 | 7 |
 | `naroth/setup_verification.sh` | 22 | 7 |
+| `naroth_reserve98.py` | 33 | 4 |
 | `naroth_train98.py` | 26 | 7 |
 | `native.py` | 32 | 7 |
 | `native_chat_adapter.py` | 21 | 7 |
@@ -773,6 +776,7 @@ in the earlier sections above.
 | `native_repair92.py` | 32 | 7 |
 | `native_repair93.py` | 21 | 7 |
 | `native_repair94.py` | 20 | 7 |
+| `native_repair95.py` | 33 | 12 |
 | `neural76.py` | 20 | 7 |
 | `neural77.py` | 25 | 7 |
 | `overnight_candidate.py` | 25 | 7 |
@@ -780,10 +784,12 @@ in the earlier sections above.
 | `pair_demo30.py` | 30 | 7 |
 | `parallel_train75.py` | 17 | 7 |
 | `persistent_reference_benchmark.py` | 28 | 7 |
+| `praxis100.py` | 33 | 12 |
 | `praxis_eval100.py` | 30 | 7 |
 | `praxis_plan100.py` | 32 | 7 |
 | `praxis_repair100.py` | 13 | 8 |
 | `praxis_select100.py` | 30 | 7 |
+| `praxis_worker100.py` | 33 | 11 |
 | `project_logs.py` | 15 | 8 |
 | `project_patch71.py` | 14 | 8 |
 | `project_review.py` | 14 | 8 |
@@ -849,8 +855,8 @@ in the earlier sections above.
 | `wiki.py` | 24 | 7 |
 | `workflow.py` | 19 | 7 |
 
-Running totals across rounds 12-32: **172 distinct modules, 1148 mutants**
-(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56, round 24: 56, round 25: 56, round 26: 56, round 27: 56, round 28: 56, round 29: 56, round 30: 56, round 31: 56, round 32: 56).
+Running totals across rounds 12-33: **178 distinct modules, 1204 mutants**
+(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56, round 24: 56, round 25: 56, round 26: 56, round 27: 56, round 28: 56, round 29: 56, round 30: 56, round 31: 56, round 32: 56, round 33: 56).
 
 ### Round 15 final full-suite run
 
@@ -3007,4 +3013,140 @@ Separate outside suites:
 Changed files: `naroth/docs/suite-doctor-mutation-record.md` only. No
 production code changed, no test files changed, and no `SkipTest` added.
 Remaining unswept Naroth production Python files: **8** (down from 16).
+
+## Round 33 systematic mutation sweep (56 probes across 6 Naroth modules)
+
+### Scope and runner
+
+Continued systematic coverage of the remaining Naroth Python modules outside
+the running list, choosing behavior-carrying modules with fast focused tests:
+
+- `naroth/cognition_train97.py`
+- `naroth/multiplicity_worker99.py`
+- `naroth/naroth_reserve98.py`
+- `naroth/native_repair95.py`
+- `naroth/praxis100.py`
+- `naroth/praxis_worker100.py`
+
+Two remaining files from the prior count were not swept and are not counted as
+swept:
+
+- `naroth/settings.py` is production code, but its only executable line defines
+  `HOME` from `SETH_NATIVE_HOME` and `Path.home()`. No existing test asserts the
+  environment override or the default path, so mutations to that line survive the
+  existing focused tests. It is untestable without a test edit, and no test was
+  edited.
+- `naroth/selfdev_checks/probe.py` is not production code. It is an owner-controlled
+  `unittest` probe harness mounted read-only outside the candidate and run as
+  external checks; no production module imports it.
+
+No production code changed. All 56 probes in the first fresh full sweep were killed
+on the first pass, so no existing test needed strengthening and no
+`SkipTest` was added. Probe allocation: `cognition_train97.py` 8,
+`multiplicity_worker99.py` 9, `naroth_reserve98.py` 4, `native_repair95.py` 12,
+`praxis100.py` 12, `praxis_worker100.py` 11 (total 56).
+
+Runner method: copied `naroth/` to the disposable directory `/tmp/naroth-mut33`.
+For each probe, restored the original production file, replaced one exact text
+span in one module, ran the focused existing test class or method from the
+disposable copy with `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest -q
+<targets>`, then restored the copy file. Each probe had a 90-second timeout.
+All focused baseline tests passed on the disposable copy before the sweep. The
+workspace production tree was never mutated. All 56 probe spans matched
+exactly once.
+
+### Final results (all 56 probes)
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R33-C97-01 | `cognition_train97.py:68` | `score=[0]*6;total=[0]*6` -> `score=[0]*5;total=[0]*6` | KILLED (rc=1, 3.69s) |
+| R33-C97-02 | `cognition_train97.py:72` | `return dict(correct=sum(score),total=sum(total),domains=score)` -> `return dict(correct=sum(score)+1,total=sum(total),domains=score)` | KILLED (rc=1, 3.92s) |
+| R33-C97-03 | `cognition_train97.py:72` | `return dict(correct=sum(score),total=sum(total),domains=score)` -> `return dict(correct=sum(score),total=sum(total)+1,domains=score)` | KILLED (rc=1, 3.64s) |
+| R33-C97-04 | `cognition_train97.py:80` | `return sum(float(native.loss(m,*native.batch(rows,r,12,ctx))) for _ in range(12))/12` -> `return 0.0` | KILLED (rc=1, 3.74s) |
+| R33-C97-05 | `cognition_train97.py:76` | `return [[native.BOS]+native.encode(x)+[native.EOS] for x in records[192:]],[[native.BOS]+native.encode(x)+[native.EOS] for x in records[:192]]` -> `return [native.encode(x)+[native.EOS] for x in records[192:]],[[native.BOS]+native.encode(x)+[native.EOS] for x in records[:192]]` | KILLED (rc=1, 3.24s) |
+| R33-C97-06 | `cognition_train97.py:56` | `rows.append((prompt,choices.index(str(correct)),group))\n    return rows` -> `rows.append((prompt,choices.index(str(correct)),group))\n    return rows[:-1]` | KILLED (rc=1, 3.24s) |
+| R33-C97-07 | `cognition_train97.py:76` | `return [[native.BOS]+native.encode(x)+[native.EOS] for x in records[192:]],[[native.BOS]+native.encode(x)+[native.EOS] for x in records[:192]]` -> `return [[native.BOS]+native.encode(x)+[native.EOS] for x in records[192:]],[[native.BOS]+native.encode(x)+[native.EOS] for x in records[:0]]` | KILLED (rc=1, 3.24s) |
+| R33-C97-08 | `cognition_train97.py:72` | `return dict(correct=sum(score),total=sum(total),domains=score)` -> `return dict(correct=sum(score),total=sum(total),domains=score+[0])` | KILLED (rc=1, 3.16s) |
+| R33-MW99-01 | `multiplicity_worker99.py:14` | `m.require(len(tokens)-1<=ctx,"free training context")` -> `m.require(len(tokens)-1<=0,"free training context")` | KILLED (rc=1, 13.47s) |
+| R33-MW99-02 | `multiplicity_worker99.py:17` | `torch.tensor([r+[native.PAD]*(n-len(r)) for r in x]),torch.tensor([r+[-100]*(n-len(r)) for r in y])` -> `torch.tensor([r+[native.PAD]*(n-len(r)+1) for r in x]),torch.tensor([r+[-100]*(n-len(r)) for r in y])` | KILLED (rc=1, 14.11s) |
+| R33-MW99-03 | `multiplicity_worker99.py:25` | `return F.cross_entropy(z,y)+.5*kl,int((batch[0]!=native.PAD).sum()),batch[0].numel()` -> `return F.cross_entropy(z,y)+.5*kl,int((batch[0]!=native.PAD).sum()),0` | KILLED (rc=1, 14.18s) |
+| R33-MW99-04 | `multiplicity_worker99.py:21` | `z,y=previous.logits(net,batch);a,b=z.chunk(2)` -> `z,y=previous.logits(net,batch);a,b=z.chunk(3)` | KILLED (rc=1, 11.33s) |
+| R33-MW99-05 | `multiplicity_worker99.py:31` | `m.require(ck["step"]==plan["parent_step"],"parent step")` -> `m.require(ck["step"]!=plan["parent_step"],"parent step")` | KILLED (rc=1, 4.61s) |
+| R33-MW99-06 | `multiplicity_worker99.py:50` | `m.require(bool(torch.isfinite(loss)),"nonfinite loss")` -> `m.require(not bool(torch.isfinite(loss)),"nonfinite loss")` | KILLED (rc=1, 10.76s) |
+| R33-MW99-07 | `multiplicity_worker99.py:51` | `opt.step();updates=i` -> `opt.step();updates=0` | KILLED (rc=1, 13.85s) |
+| R33-MW99-08 | `multiplicity_worker99.py:64` | `format="naroth-worker-receipt-v1"` -> `format="naroth-worker-receipt-v0"` | KILLED (rc=1, 13.76s) |
+| R33-MW99-09 | `multiplicity_worker99.py:39` | `shutil.copyfile(a.parent,a.out/"candidate.pt")` -> `shutil.copyfile(a.parent,a.out/"candidate-x.pt")` | KILLED (rc=1, 14.76s) |
+| R33-R98-01 | `naroth_reserve98.py:4` | `"naroth-broad-reserve-v2.json"` -> `"naroth-broad-reserve-v1.json"` | KILLED (rc=1, 3.50s) |
+| R33-R98-02 | `naroth_reserve98.py:4` | `Path(__file__).resolve().parent/` -> `Path(__file__).resolve().parent.parent/` | KILLED (rc=1, 3.61s) |
+| R33-R98-03 | `naroth_reserve98.py:4` | `frozen.DATA=` -> `frozen.DATA_OTHER=` | KILLED (rc=1, 3.85s) |
+| R33-R98-04 | `naroth_reserve98.py:3` | `import cognition_eval97 as frozen` -> `import cognition_eval97` | KILLED (rc=1, 3.95s) |
+| R33-NR95-01 | `native_repair95.py:36` | `>180 or not 1<=len(self.tree.body)<=2` -> `>0 or not 1<=len(self.tree.body)<=2` | KILLED (rc=1, 3.09s) |
+| R33-NR95-02 | `native_repair95.py:54` | `if not 1<=len(self.sites)<=MAX_SITES:` -> `if not 1<=len(self.sites)<=0:` | KILLED (rc=1, 3.70s) |
+| R33-NR95-03 | `native_repair95.py:91` | `if t=="const":return n[1]` -> `if t=="const":return 0` | KILLED (rc=1, 3.99s) |
+| R33-NR95-04 | `native_repair95.py:143` | `if type(value) is not int or value!=expected or p.run(p.initial,xy)!=expected:return False` -> `if type(value) is not int or value==expected or p.run(p.initial,xy)!=expected:return False` | KILLED (rc=1, 3.71s) |
+| R33-NR95-05 | `native_repair95.py:145` | `except (ValueError,TypeError,KeyError,IndexError,ArithmeticError,SyntaxError,RecursionError):return False` -> `except (ValueError,TypeError,KeyError,IndexError,ArithmeticError,SyntaxError,RecursionError):return True` | KILLED (rc=1, 3.41s) |
+| R33-NR95-06 | `native_repair95.py:206` | `bad[i]=rng.choice([j for j in range(len(p.sites[i][1])) if j!=target[i]])` -> `bad[i]=target[i]` | KILLED (rc=1, 3.92s) |
+| R33-NR95-07 | `native_repair95.py:209` | `while len(rows)<32:` -> `while len(rows)<31:` | KILLED (rc=1, 4.15s) |
+| R33-NR95-08 | `native_repair95.py:218` | `if not lower_verify(p.source(target),rows):continue` -> `if lower_verify(p.source(target),rows):continue` | KILLED (rc=1, 4.32s) |
+| R33-NR95-09 | `native_repair95.py:236` | `y.append(1.)` -> `y.append(0.)` | KILLED (rc=1, 3.58s) |
+| R33-NR95-10 | `native_repair95.py:237` | `y.append(0.)` -> `y.append(1.)` | KILLED (rc=1, 6.07s) |
+| R33-NR95-11 | `native_repair95.py:65` | `if type(n) is ast.Constant:return ("const",bounded(n.value))` -> `if type(n) is ast.Constant:return ("const",0)` | KILLED (rc=1, 4.73s) |
+| R33-NR95-12 | `native_repair95.py:196` | `raise ValueError("group")` -> `raise ValueError("bad")` | KILLED (rc=1, 3.68s) |
+| R33-P100-01 | `praxis100.py:21` | `p["steps"]==900` -> `p["steps"]==899` | KILLED (rc=1, 3.32s) |
+| R33-P100-02 | `praxis100.py:63` | `require(c["config"]==m.PARENT_CONFIG,"configuration")` -> `require(c["config"]!=m.PARENT_CONFIG,"configuration")` | KILLED (rc=1, 6.75s) |
+| R33-P100-03 | `praxis100.py:75` | `elif op=="mul":answer=f"x*{a}";expected=[x*a for x in inputs]` -> `elif op=="mul":answer=f"x*{a}";expected=[x*a+1 for x in inputs]` | KILLED (rc=1, 3.27s) |
+| R33-P100-04 | `praxis100.py:94` | `if op is ast.Eq:return a==b` -> `if op is ast.Eq:return a!=b` | KILLED (rc=1, 3.33s) |
+| R33-P100-05 | `praxis100.py:106` | `return dict(correct=False,syntax=False,constraint=False,outcome=False)` -> `return dict(correct=False,syntax=True,constraint=False,outcome=False)` | KILLED (rc=1, 3.30s) |
+| R33-P100-06 | `praxis100.py:192` | `if len(keys)!=2 or keys&seen or r["answer"]==s["answer"]:continue` -> `if len(keys)!=2 or keys&seen or r["answer"]!=s["answer"]:continue` | KILLED (rc=1, 3.54s) |
+| R33-P100-07 | `praxis100.py:203` | `require(len(a)==2*len(tr) and len(b)==2*len(dv) and not a&b,"cross split duplicate")` -> `require(len(a)==2*len(tr) and len(b)==2*len(dv) and a&b,"cross split duplicate")` | KILLED (rc=1, 3.32s) |
+| R33-P100-08 | `praxis100.py:211` | `return dict(rows=len(rows),pairs=len(pairs_),families=groups,distinct_answers=len(counts),sha256=m.objhash(pairs_))` -> `return dict(rows=len(rows)-1,pairs=len(pairs_),families=groups,distinct_answers=len(counts),sha256=m.objhash(pairs_))` | KILLED (rc=1, 15.13s) |
+| R33-P100-09 | `praxis100.py:74` | `if op=="add":answer=f"x+{b}";expected=[x+b for x in inputs]` -> `if op=="add":answer=f"x+{b}";expected=[x+b+1 for x in inputs]` | KILLED (rc=1, 3.18s) |
+| R33-P100-10 | `praxis100.py:76` | `elif op=="muladd":answer=f"x*{a}+{b}";expected=[x*a+b for x in inputs]` -> `elif op=="muladd":answer=f"x*{a}+{b}";expected=[x*a-b for x in inputs]` | KILLED (rc=1, 3.20s) |
+| R33-P100-11 | `praxis100.py:77` | `else:answer=f"x*{a}-{b}";expected=[x*a-b for x in inputs]` -> `else:answer=f"x*{a}-{b}";expected=[x*a+b for x in inputs]` | KILLED (rc=1, 3.29s) |
+| R33-P100-12 | `praxis100.py:96` | `if op is ast.GtE:return a>=b` -> `if op is ast.GtE:return a>b` | KILLED (rc=1, 3.24s) |
+| R33-PW100-01 | `praxis_worker100.py:16` | `p.require(ck["step"]==13050,"parent step")` -> `p.require(ck["step"]!=13050,"parent step")` | KILLED (rc=1, 3.28s) |
+| R33-PW100-02 | `praxis_worker100.py:31` | `q.out.mkdir();shutil.copyfile(q.parent,q.out/"candidate.pt")` -> `q.out.mkdir();shutil.copyfile(q.parent,q.out/"candidate-x.pt")` | KILLED (rc=1, 46.54s) |
+| R33-PW100-03 | `praxis_worker100.py:45` | `if i%300==0:` -> `if i%301==0:` | KILLED (rc=1, 43.83s) |
+| R33-PW100-04 | `praxis_worker100.py:50` | `tokens=tokens,targets=targets,positions=positions),q.out/"resume.pt")` -> `tokens=tokens,targets=targets,positions=positions),q.out/"resume-x.pt")` | KILLED (rc=1, 47.35s) |
+| R33-PW100-05 | `praxis_worker100.py:53` | `format="naroth-praxis-receipt-v1"` -> `format="naroth-praxis-receipt-v0"` | KILLED (rc=1, 45.75s) |
+| R33-PW100-06 | `praxis_worker100.py:53` | `status="complete",backend="native-neural"` -> `status="done",backend="native-neural"` | KILLED (rc=1, 43.67s) |
+| R33-PW100-07 | `praxis_worker100.py:53` | `backend="native-neural",arm=q.arm` -> `backend="native",arm=q.arm` | KILLED (rc=1, 43.98s) |
+| R33-PW100-08 | `praxis_worker100.py:53` | `arm=q.arm,run=q.run,commit=q.commit` -> `arm=q.arm+"x",run=q.run,commit=q.commit` | KILLED (rc=1, 43.89s) |
+| R33-PW100-09 | `praxis_worker100.py:53` | `commit=q.commit,manifest_sha256=mh,parent_sha256=cfg["parent_sha256"],` -> `commit=q.commit,manifest_sha256="0"*64,parent_sha256=cfg["parent_sha256"],` | KILLED (rc=1, 46.44s) |
+| R33-PW100-10 | `praxis_worker100.py:54` | `updates=cfg["steps"],resumed_from=begin` -> `updates=cfg["steps"]-1,resumed_from=begin` | KILLED (rc=1, 53.92s) |
+| R33-PW100-11 | `praxis_worker100.py:48` | `history.append(dict(step=i,metric=score,selected=take,supervised_loss=float(supervised.detach())))` -> `history.append(dict(step=i+1,metric=score,selected=take,supervised_loss=float(supervised.detach())))` | KILLED (rc=1, 51.66s) |
+
+Final sweep totals: **56 killed, 0 survived, 0 equivalent, 0 timeout**.
+Initial survivors in final sweep: **0**. Equivalent-code exclusions: **0**.
+
+### Round 33 final full-suite, coverage, and outside-suite verification
+
+Ran once from `naroth/` on the final production and test tree after the round
+33 sweep and record updates:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after33 PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. --omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1461 tests in 1740.042s`, `OK`,
+`Summary: total=1461 passed=1461 failed=0 errors=0 skipped=0 time=1740.80s`.
+
+Coverage report:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after33 python3 -m coverage report --omit="test_*.py,test/*"
+```
+
+Result: `TOTAL 13446 0 100%`.
+
+Separate outside suites:
+
+- From `ios-companion/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py' -q` -> `Ran 111 tests in 9.789s`, `OK (skipped=4)`. The four pre-existing conditional skips remain in `test_offline_update.py` (x2), `test_updater.py` (x1), and `test_self_development.py` (x1), all gated on `/mnt/data` availability.
+- From `mobile_acceptance/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s . -p 'test_*.py' -q` -> `Ran 8 tests in 0.757s`, `OK`.
+
+Changed files: `naroth/docs/suite-doctor-mutation-record.md` only. No
+production code changed, no test files changed, and no `SkipTest` added.
+Remaining unswept Naroth production Python files: **1** (`naroth/settings.py`,
+untestable with the existing tests as explained above). `naroth/selfdev_checks/probe.py`
+is not production code and remains outside the production sweep list.
 
