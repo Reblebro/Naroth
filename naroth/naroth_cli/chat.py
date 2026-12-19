@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 
-from . import core, levels, repo as repo_mod, theme, voice
+from . import core, levels, repo as repo_mod, theme, undo_command, undo_journal, voice
 from .config import CliError, load_config
 from .init_generator import generate_project_instruction
 from .presenter import SessionPresenter
@@ -64,7 +64,7 @@ INIT_SKIP_DIRS = set(SCAN_SKIP_DIRS) | {
     "vendor", "dist", "build", "out", ".next", ".tox", ".mypy_cache",
     ".pytest_cache", ".ruff_cache", ".idea", ".vscode",
 }
-SLASH_COMPLETIONS = ("/approve", "/compact", "/diff", "/exit", "/help", "/init", "/level", "/new", "/quit", "/repo", "/repos", "/status")
+SLASH_COMPLETIONS = ("/approve", "/compact", "/diff", "/exit", "/help", "/init", "/level", "/new", "/quit", "/repo", "/repos", "/status", "/undo")
 READLINE_DELIMS = " \t\n"
 READLINE_TAB_COMPLETE = "tab: complete"
 READLINE_TAB_DEFAULT = "tab: self-insert"
@@ -1111,6 +1111,14 @@ class ChatSession:
     def _out(self, text: str = "") -> None:
         self.presenter.write(str(text) + "\n")
 
+    @property
+    def undo_steps(self) -> int:
+        return undo_journal.available_steps(self.repo, self.home)
+
+    @property
+    def undo_available(self) -> int:
+        return self.undo_steps
+
     def _color(self) -> bool:
         return self.presenter.color_enabled()
 
@@ -1738,16 +1746,36 @@ class ChatSession:
             apply_info["status"] = "not_applied"
             apply_info["reason"] = "no repository patch to apply"
             return
+        changed_paths = list(changed) if isinstance(changed, (list, tuple)) else []
+        work_text = report.get("work_copy")
+        work_dir = Path(work_text) if isinstance(work_text, str) and work_text.strip() else None
+        undo_turn_id = None
+        snapshots = None
         try:
+            if work_dir is not None and work_dir.is_dir():
+                entries = undo_journal.capture_patch_entries(self.repo, work_dir, changed_paths)
+                undo_turn_id = undo_journal.record_turn(self.repo, entries, self.home)
+                if undo_turn_id is None:
+                    raise ValueError("could not write undo journal; no changes applied")
+            else:
+                snapshots = undo_journal.capture_old_snapshots(self.repo, changed_paths)
             repo_mod.git(self.repo, "apply", "--check", patch_path)
             repo_mod.git(self.repo, "apply", patch_path)
         except (ValueError, OSError) as exc:
+            if undo_turn_id is not None:
+                undo_journal.remove_turn(undo_turn_id, self.home)
             apply_info["status"] = "failed"
             apply_info["reason"] = str(exc)[:1000]
             report["status"] = "apply_failed"
             report["error"] = "could not apply patch to the original checkout: " + str(exc)[:500]
             report["exit_code"] = getattr(core, "EXIT_FAILED", 1)
         else:
+            if undo_turn_id is None:
+                try:
+                    entries = undo_journal.entries_after_apply(self.repo, snapshots or [])
+                    undo_journal.record_turn(self.repo, entries, self.home)
+                except (ValueError, OSError, TypeError):
+                    pass
             apply_info["status"] = "applied"
             apply_info["reason"] = "changes.patch applied to the original checkout; no commit or push was made"
         self._update_report_file(report, artifacts)
@@ -1767,6 +1795,7 @@ class ChatSession:
                 self.instruction_name or PROJECT_INSTRUCTION_NAME,
                 self.instruction_lines,
             ) if self.instruction_loaded else None),
+            undo=voice.undo_status_line(self.undo_steps),
         )
         self._out_panel(title, lines)
 
@@ -1929,6 +1958,27 @@ class ChatSession:
                 return
             overwrite = True
         content = generate_project_instruction(repo_path)
+        old_bytes = None
+        mode = 0o644
+        if info is not None:
+            try:
+                mode = stat.S_IMODE(info.st_mode)
+                old_bytes = path.read_bytes()
+            except OSError as exc:
+                self._say(voice.init_error_reply(self.level, str(exc)))
+                return
+        try:
+            entry = undo_journal.build_entry(
+                PROJECT_INSTRUCTION_NAME, old_bytes, content.encode("utf-8"), mode=mode)
+            undo_turn_id = undo_journal.record_turn(repo_path, [entry], self.home)
+        except (ValueError, OSError, TypeError) as exc:
+            self._say(voice.init_error_reply(
+                self.level, "could not write undo journal: " + str(exc)))
+            return
+        if undo_turn_id is None:
+            self._say(voice.init_error_reply(
+                self.level, "could not write undo journal"))
+            return
         try:
             if overwrite:
                 path.write_text(content, encoding="utf-8", newline="\n")
@@ -1937,10 +1987,12 @@ class ChatSession:
                 with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
                     stream.write(content)
         except FileExistsError:
+            undo_journal.remove_turn(undo_turn_id, self.home)
             self._say(voice.init_error_reply(
                 self.level, "NAROTH.md appeared; run /init again"))
             return
         except OSError as exc:
+            undo_journal.remove_turn(undo_turn_id, self.home)
             self._say(voice.init_error_reply(self.level, str(exc)))
             return
         self._load_project_instruction()
@@ -1983,6 +2035,9 @@ class ChatSession:
         if error is not None:
             self._show_error(error)
 
+    def _undo(self) -> None:
+        undo_command.handle_undo(self)
+
     def _command(self, line: str) -> bool:
         name, _, value = line.partition(" ")
         name = name.lower()
@@ -2004,6 +2059,9 @@ class ChatSession:
             return False
         if name == "/init":
             self._init_project()
+            return False
+        if name == "/undo":
+            self._undo()
             return False
         if name == "/diff":
             self._show_last_diff()
@@ -2096,7 +2154,8 @@ class ChatSession:
         )
         try:
             with self.presenter.working(label, background=True):
-                report = self.run_task_fn(self.repo, **kwargs)
+                with undo_journal.use_home(self.home):
+                    report = self.run_task_fn(self.repo, **kwargs)
         except KeyboardInterrupt as exc:
             self._out("")
             detail = str(exc).strip()

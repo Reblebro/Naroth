@@ -14,7 +14,7 @@ import sys
 import tempfile
 import time
 
-from . import FORMAT, full_access as full_access_mod, levels, native_planner as native_mod, repo as repo_mod, runner as runner_mod, theme
+from . import FORMAT, full_access as full_access_mod, levels, native_planner as native_mod, repo as repo_mod, runner as runner_mod, theme, undo_journal
 from .config import CONFIG_NAME, MAX_CONFIG_BYTES, CliError, load_config, load_task_plan
 
 MAX_PATCH = 4 * 1024 * 1024
@@ -460,7 +460,8 @@ def _validate_plan_edits(work: Path, plan: dict, *, full_access: bool = False,
 
 
 def _write_plan_edits(work: Path, staged: dict, changed: list[str], *,
-                      outside_staged: dict | None = None, outside_changed: list[str] | None = None) -> list[dict]:
+                      outside_staged: dict | None = None, outside_changed: list[str] | None = None,
+                      journal_repo=None, journal_state=None) -> list[dict]:
     outside_staged = outside_staged or {}
     outside_changed = outside_changed or []
     for name in changed:
@@ -490,11 +491,36 @@ def _write_plan_edits(work: Path, staged: dict, changed: list[str], *,
         except (OSError, ValueError) as exc:
             raise CliError(f"{name}: {exc}") from exc
     outside_results = []
+    undo_turn_id = None
+    if outside_changed:
+        try:
+            entries = [
+                undo_journal.build_entry(
+                    str(Path(outside_staged[key]["path"])),
+                    outside_staged[key]["original"].encode("utf-8"),
+                    outside_staged[key]["text"].encode("utf-8"),
+                    mode=outside_staged[key]["mode"],
+                )
+                for key in outside_changed
+            ]
+        except (ValueError, TypeError, OSError) as exc:
+            raise CliError("could not record undo journal: " + str(exc)) from exc
+        if journal_repo is None:
+            raise CliError("could not record undo journal: no repository")
+        undo_turn_id = undo_journal.record_turn(journal_repo, entries)
+        if undo_turn_id is None:
+            raise CliError("could not write undo journal; outside edits were not written")
+        if isinstance(journal_state, dict):
+            journal_state["turn_id"] = undo_turn_id
     for key in outside_changed:
         state = outside_staged[key]
         try:
             repo_mod.write_atomic(Path(state["path"]), state["text"], state["mode"])
         except (OSError, ValueError) as exc:
+            if undo_turn_id is not None:
+                undo_journal.remove_turn(undo_turn_id)
+                if isinstance(journal_state, dict):
+                    journal_state.pop("turn_id", None)
             raise CliError(f"{key}: {exc}") from exc
         outside_results.append({
             "path": key,
@@ -648,6 +674,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
     patches = {"before": b"", "changes": b"", "after": b""}
     changed_files: list[str] = []
     outside_changes: list[dict] = []
+    outside_journal: dict = {}
     after_ready = False
     full_access_warned = False
     apply_started = False
@@ -837,6 +864,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 outside_changes = _write_plan_edits(
                     work, staged, plan_changed,
                     outside_staged=outside_staged, outside_changed=outside_plan_changed,
+                    journal_repo=target, journal_state=outside_journal,
                 )
             except CliError as exc:
                 planner_report["status"] = "rejected"
@@ -895,11 +923,24 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             else:
                 patch_path = run_dir / "changes.patch"
                 _write_run_file(patch_path, patches["changes"])
+                undo_turn_id = None
+                previous_turn_id = outside_journal.get("turn_id") if isinstance(outside_journal, dict) else None
                 try:
+                    entries = undo_journal.capture_patch_entries(target, work, changed_files)
+                    if previous_turn_id:
+                        if not undo_journal.extend_turn(previous_turn_id, entries):
+                            raise ValueError("could not update undo journal; no changes applied")
+                        undo_turn_id = previous_turn_id
+                    else:
+                        undo_turn_id = undo_journal.record_turn(target, entries)
+                        if undo_turn_id is None:
+                            raise ValueError("could not write undo journal; no changes applied")
                     apply_started = True
                     repo_mod.git(target, "apply", "--check", str(patch_path))
                     repo_mod.git(target, "apply", str(patch_path))
                 except (ValueError, OSError) as exc:
+                    if undo_turn_id is not None and undo_turn_id != previous_turn_id:
+                        undo_journal.remove_turn(undo_turn_id)
                     report["apply"].update(status="failed", reason=str(exc)[:1000])
                     return finish("apply_failed", error="could not apply patch to the original checkout: " + str(exc)[:500])
                 report["apply"].update(

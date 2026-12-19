@@ -866,6 +866,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /compact       fold older turns into one summary line",
             "  /new           start a fresh conversation with no old turns",
             "  /init          write NAROTH.md with project instructions",
+            "  /undo          take back the last edit Naroth made",
             "  /diff          show the last task diff (read-only)",
             "  /approve on or /approve off  turn the edit approval gate on or off",
             "  /repo [PATH]   show or change the target Git repository",
@@ -884,6 +885,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /compact       fold older turns into a short summary line",
             "  /new           start a fresh conversation and clear old turns",
             "  /init          scan this repo and write NAROTH.md instructions",
+            "  /undo          take back the last edit Naroth made, safely",
             "  /diff          show the last task diff in read-only form",
             "  /approve on or /approve off  switch the edit approval gate on or off",
             "  /repo [PATH]   view or switch the target Git repository",
@@ -903,6 +905,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /compact       fold older turns into one summary line",
             "  /new           start fresh; clear old turns, keep the repo",
             "  /init          scan the repo and write NAROTH.md",
+            "  /undo          undo the last edit Naroth made",
             "  /diff          show the last task diff (read-only)",
             "  /approve on or /approve off  set the edit approval gate",
             "REPO & VOICE",
@@ -923,6 +926,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /compact       fold older turns into one short summary line",
             "  /new           start a fresh conversation and clear the context",
             "  /init          scan the repo and write a short NAROTH.md",
+            "  /undo          restore the last edit Naroth made",
             "  /diff          show the last task diff, read-only and capped",
             "  /approve on or /approve off  configure the edit approval gate",
             "  /repo [PATH]   view or override the target Git repository",
@@ -940,6 +944,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
         "  /compact       FOLD OLDER TURNS INTO ONE SUMMARY LINE",
         "  /new           START A FRESH CONVERSATION AND CLEAR OLD TURNS",
         "  /init          SCAN THIS REPO AND WRITE NAROTH.md",
+        "  /undo          TAKE BACK THE LAST EDIT NAROTH MADE",
         "  /diff          SHOW THE LAST TASK DIFF IN READ-ONLY FORM",
         "  /approve on or /approve off  TURN THE EDIT APPROVAL GATE ON OR OFF",
         "  /repo [PATH]   SHOW OR CHANGE THE TARGET GIT REPOSITORY",
@@ -953,7 +958,8 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
 def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: str,
                  state_text: str | None = None, last_task: dict | None = None,
                  approve: bool = False, kept: int = 0, folded: int = 0,
-                 instruction: str | None = None) -> tuple[str, list[str]]:
+                 instruction: str | None = None,
+                 undo: str | None = None) -> tuple[str, list[str]]:
     """Return the title and session status lines in the level voice and layout."""
     spec = levels.get_level(level)
     state_value = str(state_text or "unknown")
@@ -965,6 +971,12 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
         if not text.lower().startswith("instruction:"):
             text = "instruction: " + text
         instruction_row = "  " + text
+    undo_row = None
+    if undo is not None and str(undo).strip():
+        text = str(undo).strip()
+        if not text.lower().startswith("undo:"):
+            text = "undo: " + text
+        undo_row = "  " + text
     task_rows: list[str] = []
     if isinstance(last_task, dict):
         status = str(last_task.get("status") or "unknown")
@@ -997,6 +1009,8 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
         ]
         if instruction_row is not None:
             lines.append(instruction_row)
+        if undo_row is not None:
+            lines.append(undo_row)
         lines.extend("  " + row for row in task_rows)
         return "STATUS // Simple", lines
     if spec.name == "Smart":
@@ -1011,6 +1025,8 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
         ]
         if instruction_row is not None:
             lines.append(instruction_row)
+        if undo_row is not None:
+            lines.append(undo_row)
         lines.extend("  " + row for row in task_rows)
         return "SESSION STATUS", lines
     if spec.name == "Super":
@@ -1024,6 +1040,8 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
         ]
         if instruction_row is not None:
             lines.append(instruction_row)
+        if undo_row is not None:
+            lines.append(undo_row)
         lines.extend([
             "REPOSITORY",
             f"  repo: {repo_text}",
@@ -1045,6 +1063,8 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
         ]
         if instruction_row is not None:
             lines.append(instruction_row)
+        if undo_row is not None:
+            lines.append(undo_row)
         lines.extend("  " + row for row in task_rows)
         return "SESSION REPORT // Ultra", lines
     lines = [
@@ -1058,6 +1078,8 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
     ]
     if instruction_row is not None:
         lines.append(instruction_row)
+    if undo_row is not None:
+        lines.append(undo_row)
     lines.extend("  " + row for row in task_rows)
     return "MAX STATUS", lines
 
@@ -1640,3 +1662,196 @@ def init_error_reply(level: str, detail: str) -> str:
         "MAX": "MAX COULD NOT WRITE NAROTH.md: {detail}.",
     }
     return replies[spec.name].format(detail=clean or "unknown error")
+
+
+def _undo_clean(value, limit: int = 180) -> str:
+    text = "".join(ch for ch in str(value) if ch >= " " and ch != "\x7f")
+    return " ".join(text.split())[:limit] or "unknown path"
+
+
+def undo_status_line(count: int) -> str:
+    """Return the /status row that shows available undo steps."""
+    value = max(0, int(count))
+    unit = "step" if value == 1 else "steps"
+    return f"undo: {value} {unit} available"
+
+
+def undo_no_repo_reply(level: str) -> str:
+    """Return the /undo reply when no repository is selected."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "No repo yet. Use /repo <path> before /undo.",
+        "Smart": "No repository yet; choose one with /repo <path> before /undo.",
+        "Super": "No repo selected. Pick one with /repo <path>, then run /undo.",
+        "Ultra": "No repository selected. Use /repo <path> before /undo.",
+        "MAX": "NO REPO YET. USE /REPO <PATH> BEFORE /UNDO.",
+    }
+    return replies[spec.name]
+
+
+def undo_empty_reply(level: str) -> str:
+    """Return the /undo reply when the undo journal is empty."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "Nothing to undo: the undo journal is empty.",
+        "Smart": "There is nothing to undo yet; the undo journal is empty.",
+        "Super": "Undo journal is empty. Nothing to take back.",
+        "Ultra": "No undo steps are available; the journal is empty.",
+        "MAX": "NOTHING TO UNDO. THE UNDO JOURNAL IS EMPTY.",
+    }
+    return replies[spec.name]
+
+
+def undo_too_old_reply(level: str) -> str:
+    """Return the /undo reply when the turn is too old to have a journal."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "That turn is too old to have an undo journal; the journal is empty, so nothing changed.",
+        "Smart": "That turn is too old to have an undo journal; its journal is empty, so I left everything unchanged.",
+        "Super": "Too old to undo: no journal exists for that turn (journal empty). Nothing changed.",
+        "Ultra": "The last turn is too old to have a journal; its journal is empty and no files changed.",
+        "MAX": "THAT TURN IS TOO OLD TO HAVE AN UNDO JOURNAL. JOURNAL EMPTY. NOTHING CHANGED.",
+    }
+    return replies[spec.name]
+
+
+def undo_outside_repo_reply(level: str, path: str) -> str:
+    """Return the /undo refusal when a path is outside the current repo."""
+    spec = levels.get_level(level)
+    clean = _undo_clean(path)
+    replies = {
+        "Simple": "Refusing undo: {path} is outside this repo, so nothing changed.",
+        "Smart": "I can't undo that: {path} is outside this repo. No files changed.",
+        "Super": "Undo refused: {path} is outside the repo; nothing was touched.",
+        "Ultra": "Undo blocked because {path} is outside this repository; no changes made.",
+        "MAX": "UNDO REFUSED: {path} IS OUTSIDE THIS REPO. NOTHING CHANGED.",
+    }
+    return replies[spec.name].format(path=clean)
+
+
+def undo_protected_reply(level: str, path: str) -> str:
+    """Return the /undo refusal when a path is protected."""
+    spec = levels.get_level(level)
+    clean = _undo_clean(path)
+    replies = {
+        "Simple": "Refusing undo: {path} is a protected path, so nothing changed.",
+        "Smart": "I won't touch {path}: it is a protected path. No files changed.",
+        "Super": "Undo refused: {path} is protected. Nothing was touched.",
+        "Ultra": "Undo blocked because {path} is a protected path; no changes made.",
+        "MAX": "UNDO REFUSED: {path} IS PROTECTED. NOTHING CHANGED.",
+    }
+    return replies[spec.name].format(path=clean)
+
+
+def undo_error_reply(level: str, detail: str) -> str:
+    """Return the /undo error reply in the level voice."""
+    spec = levels.get_level(level)
+    clean = _undo_clean(detail)
+    replies = {
+        "Simple": "Could not undo: {detail}.",
+        "Smart": "I could not undo the last edit: {detail}.",
+        "Super": "Undo failed: {detail}.",
+        "Ultra": "Unable to undo the last edit: {detail}.",
+        "MAX": "MAX COULD NOT UNDO: {detail}.",
+    }
+    return replies[spec.name].format(detail=clean)
+
+
+def undo_header_reply(level: str, count: int) -> str:
+    """Return the /undo header when files were restored."""
+    spec = levels.get_level(level)
+    value = max(0, int(count))
+    unit = "file" if value == 1 else "files"
+    replies = {
+        "Simple": "Undid the last turn ({count} {unit} restored):",
+        "Smart": "Undo complete for the last turn ({count} {unit} restored):",
+        "Super": "Last turn undone ({count} {unit} restored):",
+        "Ultra": "Undo summary for the last turn ({count} {unit} restored):",
+        "MAX": "MAX UNDID THE LAST TURN ({count} {unit} RESTORED):",
+    }
+    return replies[spec.name].format(count=value, unit=unit)
+
+
+def undo_restored_line(level: str, path: str, line_count: int) -> str:
+    """Return the per-file /undo restore line with the line count."""
+    spec = levels.get_level(level)
+    clean = _undo_clean(path)
+    count = max(0, int(line_count))
+    replies = {
+        "Simple": "restored {path}: {count} lines put back",
+        "Smart": "Restored {path}: {count} lines put back.",
+        "Super": "{path} restored: {count} lines put back.",
+        "Ultra": "Restored {path} with {count} lines put back.",
+        "MAX": "MAX RESTORED {path}: {count} lines put back.",
+    }
+    return replies[spec.name].format(path=clean, count=count)
+
+
+def undo_skip_changed_reply(level: str, path: str) -> str:
+    """Return the /undo skip line for a file edited after Naroth wrote it."""
+    spec = levels.get_level(level)
+    clean = _undo_clean(path)
+    replies = {
+        "Simple": "Skipped {path}: it changed since Naroth wrote it and was left untouched.",
+        "Smart": "Skipped {path}: the file changed since Naroth wrote it, so I left it untouched.",
+        "Super": "{path} skipped: it changed since Naroth wrote it and stays untouched.",
+        "Ultra": "Skipped {path} because it changed since Naroth wrote it; it remains untouched.",
+        "MAX": "MAX SKIPPED {path}: IT CHANGED SINCE NAROTH WROTE IT. UNTOUCHED.",
+    }
+    return replies[spec.name].format(path=clean)
+
+
+def undo_skip_missing_reply(level: str, path: str) -> str:
+    """Return the /undo skip line for a file that is missing from disk."""
+    spec = levels.get_level(level)
+    clean = _undo_clean(path)
+    replies = {
+        "Simple": "Skipped {path}: the file is missing, so it was left untouched.",
+        "Smart": "Skipped {path}; the file is missing, so I left it alone.",
+        "Super": "{path} skipped: it is missing from disk and left untouched.",
+        "Ultra": "Skipped {path} because the file is missing from disk; it remains untouched.",
+        "MAX": "MAX SKIPPED {path}: FILE IS MISSING. UNTOUCHED.",
+    }
+    return replies[spec.name].format(path=clean)
+
+
+def undo_skip_created_reply(level: str, path: str) -> str:
+    """Return the /undo skip line for a file Naroth created."""
+    spec = levels.get_level(level)
+    clean = _undo_clean(path)
+    replies = {
+        "Simple": "Skipped {path}: it did not exist before this edit, and undo never deletes files.",
+        "Smart": "Skipped {path}; Naroth created it, and undo never deletes files.",
+        "Super": "{path} skipped: undo never deletes files, so it stays untouched.",
+        "Ultra": "Skipped {path}: undo restores old bytes and never deletes files.",
+        "MAX": "MAX SKIPPED {path}: UNDO NEVER DELETES FILES. UNTOUCHED.",
+    }
+    return replies[spec.name].format(path=clean)
+
+
+def undo_skip_not_regular_reply(level: str, path: str) -> str:
+    """Return the /undo skip line for a path that is not a regular file."""
+    spec = levels.get_level(level)
+    clean = _undo_clean(path)
+    replies = {
+        "Simple": "Skipped {path}: it is not a regular file, so undo left it untouched.",
+        "Smart": "Skipped {path}; it is not a regular file and stays untouched.",
+        "Super": "{path} skipped: not a regular file, left untouched.",
+        "Ultra": "Skipped {path}: undo only restores regular files; it remains untouched.",
+        "MAX": "MAX SKIPPED {path}: NOT A REGULAR FILE. UNTOUCHED.",
+    }
+    return replies[spec.name].format(path=clean)
+
+
+def undo_skip_write_error_reply(level: str, path: str) -> str:
+    """Return the /undo line when a file could not be restored."""
+    spec = levels.get_level(level)
+    clean = _undo_clean(path)
+    replies = {
+        "Simple": "Skipped {path}: the restore write failed.",
+        "Smart": "I could not restore {path}; the write failed.",
+        "Super": "{path} restore failed; file left untouched.",
+        "Ultra": "Unable to restore {path}: write failed; file untouched.",
+        "MAX": "MAX COULD NOT RESTORE {path}: WRITE FAILED. UNTOUCHED.",
+    }
+    return replies[spec.name].format(path=clean)

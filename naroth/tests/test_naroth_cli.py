@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import base64
 import contextlib
 import importlib.util
 import io
@@ -21,7 +22,7 @@ from types import SimpleNamespace
 import unittest
 from unittest import mock
 
-from naroth_cli import chat, config, core, full_access, levels, native_planner, presenter, repo as repo_mod, runner, theme, voice
+from naroth_cli import chat, config, core, full_access, levels, native_planner, presenter, repo as repo_mod, runner, theme, undo_journal, voice
 
 NAROTH_DIR = Path(__file__).resolve().parents[1]
 TOY_TEST = (
@@ -11727,7 +11728,7 @@ class NarothCliTests(unittest.TestCase):
 
         def complete_all(text):
             results = []
-            for state in range(12):
+            for state in range(len(chat.SLASH_COMPLETIONS) + 1):
                 item = fake.completer(text, state)
                 if item is None:
                     break
@@ -12359,7 +12360,8 @@ class NarothCliTests(unittest.TestCase):
             return "".join(self.chunks)
 
     def _collect_chat(self, repo, level, inputs, *, plain=True, env=None,
-                      stream=None, run_task_fn=None, approve=None):
+                      stream=None, run_task_fn=None, approve=None,
+                      apply_patch=False, full_access=False, root=False):
         writer = self._FakeWriter()
         provided_stream = io.StringIO() if stream is None else stream
         iterator = iter(inputs)
@@ -12371,7 +12373,8 @@ class NarothCliTests(unittest.TestCase):
             repo=repo, level=level, allow_tests=True, plain=plain,
             stream=provided_stream, writer=writer, env=env, width=80,
             input_fn=fake_input, run_task_fn=run_task_fn, home=self.home,
-            approve=approve,
+            approve=approve, apply_patch=apply_patch,
+            full_access=full_access, root=root,
         )
         rc = session.run()
         return rc, writer.text(), provided_stream, session
@@ -14036,6 +14039,402 @@ class NarothCliTests(unittest.TestCase):
         flat2 = self._flat_panel_text(out2)
         for line in status_lines2:
             self.assertIn(" ".join(line.split()), flat2)
+
+    def test_chat_undo_restores_one_file_exactly_cli_and_status_count(self):
+        repo = self.make_repo(name="b29-undo-one-repo")
+        plan = self.write_plan(name="b29-undo-one-plan.json")
+        original_text = "def add(a, b):\n    return a - b\n"
+        before_bytes = (repo / "calc.py").read_bytes()
+        before_sha = repo_mod.sha(before_bytes)
+        proc = self.run_cli(
+            "run", "--repo", repo, "--task-file", plan,
+            "--allow-tests", "--apply-patch", "--json",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["apply"]["status"], "applied")
+        edited_bytes = (repo / "calc.py").read_bytes()
+        self.assertNotEqual(edited_bytes, before_bytes)
+        edited_sha = repo_mod.sha(edited_bytes)
+        journal = undo_journal.undo_journal_path(self.home)
+        self.assertEqual(journal, self.home.resolve() / ".naroth" / "undo.json")
+        self.assertTrue(journal.is_file())
+        self.assertFalse(journal.is_symlink())
+        self.assertEqual(journal.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(journal.parent.stat().st_mode & 0o777, 0o700)
+        data = json.loads(journal.read_text(encoding="utf-8"))
+        self.assertEqual(data["version"], undo_journal.UNDO_VERSION)
+        self.assertEqual(len(data["turns"]), 1)
+        entries = data["turns"][0]["entries"]
+        self.assertEqual(len(entries), 1)
+        entry = entries[0]
+        self.assertEqual(entry["path"], "calc.py")
+        self.assertEqual(entry["old_sha256"], before_sha)
+        self.assertEqual(entry["new_sha256"], edited_sha)
+        self.assertEqual(base64.b64decode(entry["old_bytes_b64"]), before_bytes)
+
+        chat_proc = self.run_cli(
+            "--repo", repo, "--level", "Smart", "--plain", cwd=self.root,
+            input_text="/status\n/undo\n/status\n/exit\n",
+        )
+        self.assertEqual(chat_proc.returncode, 0, chat_proc.stderr)
+        out = chat_proc.stdout
+        self.assertNotIn("\x1b", out)
+        header = voice.undo_header_reply("Smart", 1)
+        restored_line = voice.undo_restored_line("Smart", "calc.py", 2)
+        self.assertIn(header, out)
+        self.assertIn(restored_line, out)
+        self.assertLess(out.index(header), out.index(restored_line))
+        flat = self._flat_panel_text(out)
+        self.assertIn("undo: 1 step available", flat)
+        self.assertIn("undo: 0 steps available", flat)
+        self.assertLess(flat.index("undo: 1 step available"),
+                        flat.index("undo: 0 steps available"))
+        after_bytes = (repo / "calc.py").read_bytes()
+        self.assertEqual(after_bytes, before_bytes)
+        self.assertEqual(repo_mod.sha(after_bytes), before_sha)
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), original_text)
+        self.assertEqual(repo_mod.git(repo, "diff").decode(), "")
+        after_journal = json.loads(journal.read_text(encoding="utf-8"))
+        self.assertEqual(after_journal["turns"], [])
+
+    def test_chat_undo_restores_several_files_one_turn_newest_first(self):
+        repo = self.make_repo(
+            name="b29-undo-multi-repo",
+            calc="def add(a, b):\n    return a + b\n",
+            files={"alpha.py": "A = 1\nB = 2\n", "beta.py": "X = 1\nY = 2\nZ = 3\n"},
+        )
+        names = ("alpha.py", "beta.py")
+        before = {name: (repo / name).read_bytes() for name in names}
+        before_sha = {name: repo_mod.sha(raw) for name, raw in before.items()}
+        plan = self.write_plan(
+            edits=[
+                {"path": "alpha.py", "old": "A = 1\n", "new": "A = 10\n"},
+                {"path": "beta.py", "old": "Z = 3\n", "new": "Z = 30\n"},
+            ],
+            name="b29-undo-multi-plan.json",
+        )
+        with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
+                contextlib.redirect_stderr(io.StringIO()):
+            report = core.run_task(
+                repo, task_file=str(plan), allow_tests=True, apply_patch=True,
+            )
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["apply"]["status"], "applied")
+        self.assertEqual(report["changed_files"], list(names))
+        for name in names:
+            self.assertNotEqual((repo / name).read_bytes(), before[name])
+        journal_data = json.loads(
+            undo_journal.undo_journal_path(self.home).read_text(encoding="utf-8")
+        )
+        self.assertEqual(len(journal_data["turns"]), 1)
+        journal_entries = journal_data["turns"][0]["entries"]
+        self.assertEqual([item["path"] for item in journal_entries], list(names))
+        for item in journal_entries:
+            name = item["path"]
+            self.assertEqual(base64.b64decode(item["old_bytes_b64"]), before[name])
+            self.assertEqual(item["old_sha256"], before_sha[name])
+            self.assertEqual(item["new_sha256"], repo_mod.sha((repo / name).read_bytes()))
+
+        rc, out, stream, session = self._collect_chat(
+            repo, "Simple", ["/status", "/undo", "/status", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        line_beta = voice.undo_restored_line("Simple", "beta.py", 3)
+        line_alpha = voice.undo_restored_line("Simple", "alpha.py", 2)
+        self.assertIn(line_beta, out)
+        self.assertIn(line_alpha, out)
+        self.assertLess(out.index(line_beta), out.index(line_alpha))
+        flat = self._flat_panel_text(out)
+        self.assertIn("undo: 1 step available", flat)
+        self.assertIn("undo: 0 steps available", flat)
+        for name in names:
+            self.assertEqual((repo / name).read_bytes(), before[name])
+            self.assertEqual(repo_mod.sha((repo / name).read_bytes()), before_sha[name])
+        self.assertEqual(session.undo_steps, 0)
+        after_journal = json.loads(
+            undo_journal.undo_journal_path(self.home).read_text(encoding="utf-8")
+        )
+        self.assertEqual(after_journal["turns"], [])
+
+    def test_chat_undo_skips_edited_since_file_and_reports(self):
+        repo = self.make_repo(
+            name="b29-undo-skip-repo",
+            files={"extra.py": "def helper():\n    return 1\n"},
+        )
+        before_extra = (repo / "extra.py").read_bytes()
+        plan = self.write_plan(
+            edits=[
+                {"path": "calc.py", "old": "    return a - b\n", "new": "    return a + b\n"},
+                {"path": "extra.py", "old": "    return 1\n", "new": "    return 2\n"},
+            ],
+            name="b29-undo-skip-plan.json",
+        )
+        with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
+                contextlib.redirect_stderr(io.StringIO()):
+            report = core.run_task(
+                repo, task_file=str(plan), allow_tests=True, apply_patch=True,
+            )
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["apply"]["status"], "applied")
+        user_bytes = b"def add(a, b):\n    return 999\n# edited by the user after Naroth\n"
+        (repo / "calc.py").write_bytes(user_bytes)
+        user_sha = repo_mod.sha(user_bytes)
+        rc, out, stream, session = self._collect_chat(
+            repo, "Ultra", ["/undo", "/status", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        skip_line = voice.undo_skip_changed_reply("Ultra", "calc.py")
+        self.assertIn(skip_line, out)
+        self.assertIn("changed since Naroth wrote it", out)
+        self.assertIn("untouched", out)
+        restored_extra = voice.undo_restored_line("Ultra", "extra.py", 2)
+        self.assertIn(restored_extra, out)
+        self.assertEqual((repo / "calc.py").read_bytes(), user_bytes)
+        self.assertEqual(repo_mod.sha((repo / "calc.py").read_bytes()), user_sha)
+        self.assertEqual((repo / "extra.py").read_bytes(), before_extra)
+        self.assertEqual(repo_mod.sha((repo / "extra.py").read_bytes()),
+                         repo_mod.sha(before_extra))
+        self.assertEqual(session.undo_steps, 0)
+        after_journal = json.loads(
+            undo_journal.undo_journal_path(self.home).read_text(encoding="utf-8")
+        )
+        self.assertEqual(after_journal["turns"], [])
+
+    def test_chat_undo_empty_and_too_old_refuse_all_levels_no_changes(self):
+        repo = self.make_repo(name="b29-undo-empty-repo")
+        before_bytes = (repo / "calc.py").read_bytes()
+        before_head = self.head(repo)
+        before_status = repo_mod.git(repo, "status", "--porcelain").decode()
+        empty_replies = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(case="empty", level=level):
+                rc, out, stream, session = self._collect_chat(
+                    repo, level, ["/undo", "/status", "/exit"], plain=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                reply = voice.undo_empty_reply(level)
+                empty_replies.add(reply)
+                self.assertIn(reply, out)
+                lower = out.lower()
+                self.assertIn("empty", lower)
+                self.assertIn("journal", lower)
+                self.assertIn("undo: 0 steps available", self._flat_panel_text(out))
+                self.assertEqual(session.undo_steps, 0)
+                self.assertFalse(undo_journal.undo_journal_path(self.home).exists())
+        self.assertEqual(len(empty_replies), 5)
+        no_repo_replies = {voice.undo_no_repo_reply(level) for level in levels.LEVEL_NAMES}
+        self.assertEqual(len(no_repo_replies), 5)
+        for reply in no_repo_replies:
+            self.assertIn("/undo", reply.lower())
+            self.assertIn("/repo", reply.lower())
+
+        chat.save_user_session({
+            "turns": [{
+                "kind": "task", "text": "old edit",
+                "reply": "result: passed | tests=passed | changed=calc.py",
+                "status": "passed", "changed": ["calc.py"],
+            }],
+            "folded": 0, "summary": "", "folded_tasks": 0,
+            "folded_chat": 0, "last_folded_status": "",
+        }, self.home)
+        too_old_replies = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(case="too-old", level=level):
+                rc, out, stream, session = self._collect_chat(
+                    repo, level, ["/undo", "/status", "/exit"], plain=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                reply = voice.undo_too_old_reply(level)
+                too_old_replies.add(reply)
+                self.assertIn(reply, out)
+                lower = out.lower()
+                self.assertIn("too old", lower)
+                self.assertIn("journal", lower)
+                self.assertIn("undo: 0 steps available", self._flat_panel_text(out))
+                self.assertEqual(session.undo_steps, 0)
+        self.assertEqual(len(too_old_replies), 5)
+        self.assertEqual((repo / "calc.py").read_bytes(), before_bytes)
+        self.assertEqual(self.head(repo), before_head)
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), before_status)
+        self.assertFalse(undo_journal.undo_journal_path(self.home).exists())
+
+    def test_chat_undo_outside_repo_refuses_all_levels_and_keeps_journal(self):
+        repo_a = self.make_repo(name="b29-undo-outside-a")
+        repo_b = self.make_repo(name="b29-undo-outside-b")
+        before_a = (repo_a / "calc.py").read_bytes()
+        before_b = (repo_b / "calc.py").read_bytes()
+        plan = self.write_plan(name="b29-undo-outside-plan.json")
+        with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
+                contextlib.redirect_stderr(io.StringIO()):
+            report = core.run_task(
+                repo_a, task_file=str(plan), allow_tests=True, apply_patch=True,
+            )
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["apply"]["status"], "applied")
+        edited_a = (repo_a / "calc.py").read_bytes()
+        self.assertNotEqual(edited_a, before_a)
+        expected_path = str(repo_a.resolve() / "calc.py")
+        outside_replies = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(case="other-repo", level=level):
+                rc, out, stream, session = self._collect_chat(
+                    repo_b, level, ["/undo", "/status", "/exit"], plain=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                reply = voice.undo_outside_repo_reply(level, expected_path)
+                outside_replies.add(reply)
+                self.assertIn(reply, out)
+                lower = out.lower()
+                self.assertIn("outside", lower)
+                self.assertIn("repo", lower)
+                self.assertIn("undo: 0 steps available", self._flat_panel_text(out))
+                self.assertEqual((repo_b / "calc.py").read_bytes(), before_b)
+                self.assertEqual((repo_a / "calc.py").read_bytes(), edited_a)
+                self.assertEqual(session.undo_steps, 0)
+        self.assertEqual(len(outside_replies), 5)
+        self.assertEqual(undo_journal.available_steps(repo_a, self.home), 1)
+        journal_path = undo_journal.undo_journal_path(self.home)
+        self.assertEqual(
+            len(json.loads(journal_path.read_text(encoding="utf-8"))["turns"]), 1,
+        )
+        rc, out, stream, session = self._collect_chat(
+            repo_a, "Smart", ["/undo", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn(voice.undo_restored_line("Smart", "calc.py", 2), out)
+        self.assertEqual((repo_a / "calc.py").read_bytes(), before_a)
+
+        outside = self.root / "b29-outside-edit.txt"
+        outside.write_bytes(b"outside old\n")
+        before_outside = outside.read_bytes()
+        repo_c = self.make_repo(
+            name="b29-undo-outside-c",
+            calc="def add(a, b):\n    return a + b\n",
+        )
+        outside_plan = self.write_plan(
+            edits=[{"path": str(outside.resolve()), "old": "outside old\n",
+                    "new": "outside new\n"}],
+            name="b29-outside-edit-plan.json",
+        )
+        with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
+                contextlib.redirect_stderr(io.StringIO()):
+            outside_report = core.run_task(
+                repo_c, task_file=str(outside_plan), allow_tests=True,
+                apply_patch=True, full_access=True,
+            )
+        self.assertEqual(outside_report["status"], "passed")
+        self.assertEqual(outside.read_bytes(), b"outside new\n")
+        journal_data = json.loads(journal_path.read_text(encoding="utf-8"))
+        self.assertEqual(len(journal_data["turns"]), 1)
+        outside_entry = journal_data["turns"][0]["entries"][0]
+        self.assertEqual(outside_entry["path"], str(outside.resolve()))
+        self.assertEqual(base64.b64decode(outside_entry["old_bytes_b64"]), before_outside)
+        self.assertEqual(outside_entry["new_sha256"], repo_mod.sha(b"outside new\n"))
+        rc, out, stream, session = self._collect_chat(
+            repo_c, "Simple", ["/undo", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn(voice.undo_outside_repo_reply("Simple", str(outside.resolve())), out)
+        self.assertEqual(outside.read_bytes(), b"outside new\n")
+        self.assertEqual(
+            len(json.loads(journal_path.read_text(encoding="utf-8"))["turns"]), 1,
+        )
+
+    def test_chat_undo_never_writes_git_and_help_lists_undo_five_levels(self):
+        repo = self.make_repo(name="b29-undo-git-repo")
+        before_calc = (repo / "calc.py").read_bytes()
+        plan = self.write_plan(name="b29-undo-git-plan.json")
+        with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
+                contextlib.redirect_stderr(io.StringIO()):
+            report = core.run_task(
+                repo, task_file=str(plan), allow_tests=True, apply_patch=True,
+            )
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["apply"]["status"], "applied")
+
+        def git_snapshot():
+            root = repo / ".git"
+            snapshot = {}
+            for path in sorted(root.rglob("*")):
+                rel = path.relative_to(root).as_posix()
+                if path.is_symlink():
+                    snapshot[rel] = ("link", os.readlink(path))
+                elif path.is_dir():
+                    snapshot[rel] = ("dir",)
+                else:
+                    info = path.stat()
+                    snapshot[rel] = ("file", path.read_bytes(), info.st_mode & 0o777)
+            return snapshot
+
+        before_git = git_snapshot()
+        rc, out, stream, session = self._collect_chat(
+            repo, "MAX", ["/undo", "/status", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertIn(voice.undo_restored_line("MAX", "calc.py", 2), out)
+        self.assertEqual((repo / "calc.py").read_bytes(), before_calc)
+        self.assertEqual(git_snapshot(), before_git)
+
+        config_path = repo / ".git" / "config"
+        config_bytes = config_path.read_bytes()
+        bad_old = b"[core]\n\trepositoryformatversion = 99\n"
+        entry = undo_journal.build_entry(".git/config", bad_old, config_bytes)
+        turn_id = undo_journal.record_turn(repo, [entry], self.home)
+        self.assertIsNotNone(turn_id)
+        before_git2 = git_snapshot()
+        rc, out, stream, session = self._collect_chat(
+            repo, "Simple", ["/undo", "/status", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertIn(voice.undo_protected_reply("Simple", ".git/config"), out)
+        self.assertEqual(config_path.read_bytes(), config_bytes)
+        self.assertEqual(git_snapshot(), before_git2)
+        journal_data = json.loads(
+            undo_journal.undo_journal_path(self.home).read_text(encoding="utf-8")
+        )
+        self.assertEqual(len(journal_data["turns"]), 1)
+        self.assertEqual(session.undo_steps, 0)
+
+        self.assertIn("/undo", chat.SLASH_COMPLETIONS)
+        self.assertEqual(chat.slash_command_matches("/u"), ["/undo"])
+        help_lines_seen = set()
+        help_count = 0
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(help_level=level):
+                _title, help_lines = voice.help_panel(level)
+                undo_lines = [line for line in help_lines if "/undo" in line]
+                self.assertEqual(len(undo_lines), 1)
+                help_lines_seen.add(undo_lines[0])
+                rc, out, stream, session = self._collect_chat(
+                    repo, level, ["/help", "/exit"], plain=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                self.assertIn("/undo", out)
+                flat = self._flat_panel_text(out)
+                self.assertIn("/undo", flat)
+                for line in help_lines:
+                    self.assertIn(" ".join(line.split()), flat)
+                help_count += 1
+        self.assertEqual(len(help_lines_seen), 5)
+        self.assertEqual(help_count, 5)
 
 
 if __name__ == "__main__":
