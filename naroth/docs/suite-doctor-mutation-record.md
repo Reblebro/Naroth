@@ -668,9 +668,9 @@ production function; no production code was changed.
 After strengthening, the full 58-probe sweep was rerun from a fresh disposable
 copy: **58/58 killed**. Equivalent-code exclusions: **0**.
 
-### Running list of modules swept (rounds 12-30)
+### Running list of modules swept (rounds 12-31)
 
-Every module swept in the systematic rounds 12-30, with its round numbers and
+Every module swept in the systematic rounds 12-31, with its round numbers and
 mutant count. Earlier rounds 8-11 were targeted audit probes and are recorded
 in the earlier sections above.
 
@@ -703,6 +703,7 @@ in the earlier sections above.
 | `cognition_proposals97.py` | 13 | 7 |
 | `collaboration_dashboard.py` | 26 | 7 |
 | `collaboration_mailbox.py` | 17 | 7 |
+| `collaboration_room.py` | 31 | 7 |
 | `compare17.py` | 16 | 7 |
 | `composition63.py` | 20 | 7 |
 | `construction_audit29.py` | 28 | 7 |
@@ -730,6 +731,7 @@ in the earlier sections above.
 | `flow_brief.py` | 23 | 7 |
 | `flow_demo39.py` | 28 | 7 |
 | `flow_demo40.py` | 27 | 7 |
+| `focus.py` | 31 | 7 |
 | `frame_demo45.py` | 27 | 7 |
 | `function_flow.py` | 23 | 7 |
 | `grounded.py` | 19 | 7 |
@@ -754,6 +756,7 @@ in the earlier sections above.
 | `local_verification66.py` | 12 | 1 |
 | `loop_review32.py` | 29 | 7 |
 | `maintenance_demo19.py` | 29 | 7 |
+| `multiplicity_eval99.py` | 31 | 7 |
 | `multiplicity_select99.py` | 30 | 7 |
 | `naroth/install.sh` | 22 | 7 |
 | `naroth/setup_desktop.sh` | 22 | 7 |
@@ -782,8 +785,13 @@ in the earlier sections above.
 | `project_triage70.py` | 15 | 7 |
 | `reading_trace.py` | 24 | 7 |
 | `reference_transfer.py` | 18 | 7 |
+| `refinement15_benchmark.py` | 31 | 7 |
 | `refinement_benchmark.py` | 12 | 1 |
 | `regression29.py` | 30 | 7 |
+| `regression30.py` | 31 | 7 |
+| `regression31.py` | 31 | 7 |
+| `regression32.py` | 31 | 7 |
+| `regression33.py` | 31 | 7 |
 | `release_updater.py` | 16 | 7 |
 | `repair.py` | 14 | 6 |
 | `repair_demo21.py` | 29 | 7 |
@@ -833,8 +841,8 @@ in the earlier sections above.
 | `wiki.py` | 24 | 7 |
 | `workflow.py` | 19 | 7 |
 
-Running totals across rounds 12-30: **156 distinct modules, 1036 mutants**
-(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56, round 24: 56, round 25: 56, round 26: 56, round 27: 56, round 28: 56, round 29: 56, round 30: 56).
+Running totals across rounds 12-31: **164 distinct modules, 1092 mutants**
+(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56, round 24: 56, round 25: 56, round 26: 56, round 27: 56, round 28: 56, round 29: 56, round 30: 56, round 31: 56).
 
 ### Round 15 final full-suite run
 
@@ -2737,4 +2745,137 @@ Separate outside suites:
 Changed files: `naroth/docs/suite-doctor-mutation-record.md` only. No
 production code changed, no test files changed, and no `SkipTest` added.
 Remaining unswept Naroth production Python files: **24** (down from 32).
+
+## Round 31 systematic mutation sweep (56 probes across 8 Naroth modules)
+
+### Scope and runner
+
+Continued systematic coverage of the remaining Naroth Python modules outside
+the running list, choosing behavior-carrying modules with fast focused tests:
+
+- `naroth/regression30.py`
+- `naroth/regression31.py`
+- `naroth/regression32.py`
+- `naroth/regression33.py`
+- `naroth/multiplicity_eval99.py`
+- `naroth/refinement15_benchmark.py`
+- `naroth/focus.py`
+- `naroth/collaboration_room.py`
+
+No production code changed. All 56 probes in the final fresh sweep were killed
+on the first full pass, so no existing test needed strengthening and no
+`SkipTest` was added.
+
+Runner method: copied `naroth/` to the disposable directory `/tmp/naroth-mut31`.
+For each probe, restored the original production file, replaced one exact text
+span in one module, ran the focused existing test module/class from the
+disposable copy with `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest -q
+<targets>`, then restored the copy file. Each probe had a 90-second timeout.
+All focused baseline tests passed on the disposable copy before the sweep. The
+workspace production tree was never mutated. All 56 probe spans matched
+exactly once.
+
+Two initial probe-span checks were corrected before the final sweep:
+`multiplicity_eval99.py` needed the full `m.require(...)` span, and
+`collaboration_room.py` needed the `Evidence needed: ' + fields[2]` substring
+without the leading quote. One candidate probe on
+`refinement15_benchmark.fresh` (changing `f='edge_'+str(i)` to
+`f='edge_'+str(i%63)`) survived because the existing test checks 64 distinct
+prompts, not function-name uniqueness; it was replaced by the non-equivalent
+`model_hashes={}` probe, which is killed by the existing model-hash length
+assertion. Because only the record file may change, no test was edited. The
+complete 56-probe sweep was then run fresh from the disposable copy.
+
+### Final results (all 56 probes)
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R31-RG30-01 | `regression30.py:16` | `correct=sum(r['correct'] for r in report.values()),total=sum(r['total'] for r in report.values()))` -> `correct=sum(r['correct'] for r in report.values())+1,total=sum(r['total'] for r in report.values()))` | KILLED (rc=1, 5.41s) |
+| R31-RG30-02 | `regression30.py:16` | `total=sum(r['total'] for r in report.values())` -> `total=-sum(r['total'] for r in report.values())` | KILLED (rc=1, 5.11s) |
+| R31-RG30-03 | `regression30.py:12` | `report[group]=dict(correct=sum(metric.score(` -> `report['not_'+group]=dict(correct=sum(metric.score(` | KILLED (rc=1, 5.11s) |
+| R31-RG30-04 | `regression30.py:17` | `Path('regression-v30.json')` -> `Path('regression-v30-wrong.json')` | KILLED (rc=1, 5.02s) |
+| R31-RG30-05 | `regression30.py:17` | `print(report)` -> `print({})` | KILLED (rc=1, 4.92s) |
+| R31-RG30-06 | `regression30.py:17` | `json.dumps(report,indent=2)` -> `json.dumps({},indent=2)` | KILLED (rc=1, 4.99s) |
+| R31-RG30-07 | `regression30.py:16` | `report['combined']=dict(correct=` -> `report['summary']=dict(correct=` | KILLED (rc=1, 4.96s) |
+| R31-RG31-01 | `regression31.py:16` | `correct=sum(r['correct'] for r in report.values()),total=sum(r['total'] for r in report.values()))` -> `correct=sum(r['correct'] for r in report.values())+1,total=sum(r['total'] for r in report.values()))` | KILLED (rc=1, 6.12s) |
+| R31-RG31-02 | `regression31.py:16` | `total=sum(r['total'] for r in report.values())` -> `total=-sum(r['total'] for r in report.values())` | KILLED (rc=1, 6.34s) |
+| R31-RG31-03 | `regression31.py:12` | `report[group]=dict(correct=sum(metric.score(` -> `report['not_'+group]=dict(correct=sum(metric.score(` | KILLED (rc=1, 6.41s) |
+| R31-RG31-04 | `regression31.py:17` | `Path('regression-v31.json')` -> `Path('regression-v31-wrong.json')` | KILLED (rc=1, 6.30s) |
+| R31-RG31-05 | `regression31.py:17` | `print(report)` -> `print({})` | KILLED (rc=1, 6.45s) |
+| R31-RG31-06 | `regression31.py:17` | `json.dumps(report,indent=2)` -> `json.dumps({},indent=2)` | KILLED (rc=1, 6.21s) |
+| R31-RG31-07 | `regression31.py:16` | `report['combined']=dict(correct=` -> `report['summary']=dict(correct=` | KILLED (rc=1, 6.17s) |
+| R31-RG32-01 | `regression32.py:16` | `correct=sum(r['correct'] for r in report.values()),total=sum(r['total'] for r in report.values()))` -> `correct=sum(r['correct'] for r in report.values())+1,total=sum(r['total'] for r in report.values()))` | KILLED (rc=1, 7.54s) |
+| R31-RG32-02 | `regression32.py:16` | `total=sum(r['total'] for r in report.values())` -> `total=-sum(r['total'] for r in report.values())` | KILLED (rc=1, 7.49s) |
+| R31-RG32-03 | `regression32.py:12` | `report[group]=dict(correct=sum(metric.score(` -> `report['not_'+group]=dict(correct=sum(metric.score(` | KILLED (rc=1, 8.08s) |
+| R31-RG32-04 | `regression32.py:17` | `Path('regression-v32.json')` -> `Path('regression-v32-wrong.json')` | KILLED (rc=1, 7.02s) |
+| R31-RG32-05 | `regression32.py:17` | `print(report)` -> `print({})` | KILLED (rc=1, 7.38s) |
+| R31-RG32-06 | `regression32.py:17` | `json.dumps(report,indent=2)` -> `json.dumps({},indent=2)` | KILLED (rc=1, 7.39s) |
+| R31-RG32-07 | `regression32.py:16` | `report['combined']=dict(correct=` -> `report['summary']=dict(correct=` | KILLED (rc=1, 7.03s) |
+| R31-RG33-01 | `regression33.py:16` | `correct=sum(r['correct'] for r in report.values()),total=sum(r['total'] for r in report.values()))` -> `correct=sum(r['correct'] for r in report.values())+1,total=sum(r['total'] for r in report.values()))` | KILLED (rc=1, 8.07s) |
+| R31-RG33-02 | `regression33.py:16` | `total=sum(r['total'] for r in report.values())` -> `total=-sum(r['total'] for r in report.values())` | KILLED (rc=1, 8.76s) |
+| R31-RG33-03 | `regression33.py:12` | `report[group]=dict(correct=sum(metric.score(` -> `report['not_'+group]=dict(correct=sum(metric.score(` | KILLED (rc=1, 9.07s) |
+| R31-RG33-04 | `regression33.py:17` | `Path('regression-v33.json')` -> `Path('regression-v33-wrong.json')` | KILLED (rc=1, 8.23s) |
+| R31-RG33-05 | `regression33.py:17` | `print(report)` -> `print({})` | KILLED (rc=1, 8.29s) |
+| R31-RG33-06 | `regression33.py:17` | `json.dumps(report,indent=2)` -> `json.dumps({},indent=2)` | KILLED (rc=1, 8.06s) |
+| R31-RG33-07 | `regression33.py:16` | `report['combined']=dict(correct=` -> `report['summary']=dict(correct=` | KILLED (rc=1, 8.22s) |
+| R31-ME99-01 | `multiplicity_eval99.py:13` | `m.require(data["id"]=="naroth-multiplicity-reserve-v3","reserve ID")` -> `m.require(data["id"]!="naroth-multiplicity-reserve-v3","reserve ID")` | KILLED (rc=1, 3.39s) |
+| R31-ME99-02 | `multiplicity_eval99.py:15` | `for f in range(5)),"family counts")` -> `for f in range(6)),"family counts")` | KILLED (rc=1, 3.17s) |
+| R31-ME99-03 | `multiplicity_eval99.py:17` | `len(free)==48 and` -> `len(free)==47 and` | KILLED (rc=1, 3.16s) |
+| R31-ME99-04 | `multiplicity_eval99.py:34` | `deltas=[int(y["correct"])-int(x["correct"]) for x,y in zip(a["rows"],b["rows"])]` -> `deltas=[int(x["correct"])-int(y["correct"]) for x,y in zip(a["rows"],b["rows"])]` | KILLED (rc=1, 2.99s) |
+| R31-ME99-05 | `multiplicity_eval99.py:46` | `wins=deltas.count(1)` -> `wins=deltas.count(-1)` | KILLED (rc=1, 3.27s) |
+| R31-ME99-06 | `multiplicity_eval99.py:46` | `losses=deltas.count(-1)` -> `losses=deltas.count(1)` | KILLED (rc=1, 3.02s) |
+| R31-ME99-07 | `multiplicity_eval99.py:33` | `m.require([r["id"] for r in a["rows"]]==[r["id"] for r in b["rows"]],"task identity mismatch")` -> `m.require([r["id"] for r in a["rows"]]!=[r["id"] for r in b["rows"]],"task identity mismatch")` | KILLED (rc=1, 3.25s) |
+| R31-RF15-01 | `refinement15_benchmark.py:12` | `for i in range(64):` -> `for i in range(63):` | KILLED (rc=1, 3.48s) |
+| R31-RF15-02 | `refinement15_benchmark.py:33` | `model_hashes={k:hashlib.sha256(p.read_bytes()).hexdigest() for k,p in agent.paths.items()}` -> `model_hashes={}` | KILLED (rc=1, 3.93s) |
+| R31-RF15-03 | `refinement15_benchmark.py:14` | `\n    return ',fmt(dst)` -> `\n    return',fmt(dst)` | KILLED (rc=1, 3.70s) |
+| R31-RF15-04 | `refinement15_benchmark.py:19` | `sets['new_structures']=fresh()` -> `sets['other']=fresh()` | KILLED (rc=1, 3.61s) |
+| R31-RF15-05 | `refinement15_benchmark.py:25` | `new_match=metric.score(new.get('completion'),expected)` -> `new_match=0` | KILLED (rc=1, 3.19s) |
+| R31-RF15-06 | `refinement15_benchmark.py:24` | `if group!='plain' and group!='new_structures':paired.append(prompt)` -> `if group!='plain':paired.append(prompt)` | KILLED (rc=1, 3.45s) |
+| R31-RF15-07 | `refinement15_benchmark.py:26` | `report[group]=dict(total=len(rows),old=sum(` -> `report[group]=dict(total=len(rows)+1,old=sum(` | KILLED (rc=1, 3.47s) |
+| R31-FOCUS-01 | `focus.py:34` | `return total/count` -> `return 'bad'` | KILLED (rc=1, 6.06s) |
+| R31-FOCUS-02 | `focus.py:18` | `if not result:raise ValueError('Empty dataset')` -> `if result:raise ValueError('Empty dataset')` | KILLED (rc=1, 3.03s) |
+| R31-FOCUS-03 | `focus.py:58` | `if step%a.archive_every==0:` -> `if step%a.archive_every==2:` | KILLED (rc=1, 6.55s) |
+| R31-FOCUS-04 | `focus.py:59` | `n.save(obj,a.output/f'step-{step}.pt')` -> `n.save(obj,a.output/f'other-{step}.pt')` | KILLED (rc=1, 6.74s) |
+| R31-FOCUS-05 | `focus.py:61` | `json.dumps({'step':step,'completion_validation_loss':v,'best_loss':best_loss})` -> `json.dumps({'step':step+1,'completion_validation_loss':v,'best_loss':best_loss})` | KILLED (rc=1, 7.48s) |
+| R31-FOCUS-06 | `focus.py:68` | `for step in range(start+1,start+a.steps+1):` -> `for step in range(start+1,start+a.steps):` | KILLED (rc=1, 6.32s) |
+| R31-FOCUS-07 | `focus.py:54` | `improved=v<best_loss` -> `improved=False` | KILLED (rc=1, 6.81s) |
+| R31-CR-01 | `collaboration_room.py:59` | `Evidence needed: ' + fields[2]` -> `Needed: ' + fields[2]` | KILLED (rc=1, 0.60s) |
+| R31-CR-02 | `collaboration_room.py:80` | `if not last or last[0] != digest:` -> `if True:` | KILLED (rc=1, 0.49s) |
+| R31-CR-03 | `collaboration_room.py:47` | `parts = [name + ': ' + status]` -> `parts = [name + ': ' + status + '!']` | KILLED (rc=1, 0.49s) |
+| R31-CR-04 | `collaboration_room.py:90` | `'SELECT observed,messages FROM room ORDER BY id DESC LIMIT 50'` -> `'SELECT observed,messages FROM room ORDER BY id ASC LIMIT 50'` | KILLED (rc=1, 0.58s) |
+| R31-CR-05 | `collaboration_room.py:143` | `esc = lambda v: html.escape(str(v))` -> `esc = lambda v: str(v)` | KILLED (rc=1, 0.52s) |
+| R31-CR-06 | `collaboration_room.py:156` | `('<meta http-equiv="refresh" content="10">' if live else '')` -> `('<meta http-equiv="refresh" content="10">' if not live else '')` | KILLED (rc=1, 0.50s) |
+| R31-CR-07 | `collaboration_room.py:146` | `if index: blocks.append('<details><summary>Earlier exchange</summary>')` -> `if False: blocks.append('<details><summary>Earlier exchange</summary>')` | KILLED (rc=1, 0.54s) |
+
+Final sweep totals: **56 killed, 0 survived, 0 equivalent, 0 timeout**.
+Initial survivors in final sweep: **0**. Equivalent-code exclusions: **0**.
+
+### Round 31 final full-suite, coverage, and outside-suite verification
+
+Ran once from `naroth/` on the final production and test tree after the round
+31 sweep and record updates:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after31 PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. --omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1461 tests in 1653.838s`, `OK`,
+`Summary: total=1461 passed=1461 failed=0 errors=0 skipped=0 time=1654.65s`.
+
+Coverage report:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after31 python3 -m coverage report --omit="test_*.py,test/*"
+```
+
+Result: `TOTAL 13446 0 100%`.
+
+Separate outside suites:
+
+- From `ios-companion/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py' -q` -> `Ran 111 tests in 10.300s`, `OK (skipped=4)`. The four pre-existing conditional skips remain in `test_offline_update.py` (x2), `test_updater.py` (x1), and `test_self_development.py` (x1), all gated on `/mnt/data` availability.
+- From `mobile_acceptance/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s . -p 'test_*.py' -q` -> `Ran 8 tests in 0.908s`, `OK`.
+
+Changed files: `naroth/docs/suite-doctor-mutation-record.md` only. No
+production code changed, no test files changed, and no `SkipTest` added.
+Remaining unswept Naroth production Python files: **16** (down from 24).
 
