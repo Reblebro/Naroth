@@ -668,9 +668,9 @@ production function; no production code was changed.
 After strengthening, the full 58-probe sweep was rerun from a fresh disposable
 copy: **58/58 killed**. Equivalent-code exclusions: **0**.
 
-### Running list of modules swept (rounds 12-25)
+### Running list of modules swept (rounds 12-26)
 
-Every module swept in the systematic rounds 12-25, with its round numbers and
+Every module swept in the systematic rounds 12-26, with its round numbers and
 mutant count. Earlier rounds 8-11 were targeted audit probes and are recorded
 in the earlier sections above.
 
@@ -684,6 +684,7 @@ in the earlier sections above.
 | `balanced.py` | 25 | 7 |
 | `batch_decode.py` | 24 | 7 |
 | `behavior.py` | 19 | 7 |
+| `benchmark.py` | 26 | 7 |
 | `binding87.py` | 16 | 7 |
 | `boundary_search72.py` | 18 | 7 |
 | `build_report.py` | 15 | 7 |
@@ -697,6 +698,7 @@ in the earlier sections above.
 | `code_reading.py` | 18 | 7 |
 | `cognition_eval97.py` | 20 | 7 |
 | `cognition_proposals97.py` | 13 | 7 |
+| `collaboration_dashboard.py` | 26 | 7 |
 | `collaboration_mailbox.py` | 17 | 7 |
 | `compare17.py` | 16 | 7 |
 | `composition63.py` | 20 | 7 |
@@ -722,6 +724,7 @@ in the earlier sections above.
 | `hardware.py` | 15 | 7 |
 | `identifiers.py` | 24 | 7 |
 | `install.sh` | 22 | 7 |
+| `intelligence.py` | 26 | 7 |
 | `ios-companion/app.js` | 21 | 7 |
 | `ios-companion/install_service.sh` | 22 | 7 |
 | `ios-companion/monitor.py` | 20 | 7 |
@@ -737,6 +740,7 @@ in the earlier sections above.
 | `naroth/setup_desktop.sh` | 22 | 7 |
 | `naroth/setup_updates.sh` | 22 | 7 |
 | `naroth/setup_verification.sh` | 22 | 7 |
+| `naroth_train98.py` | 26 | 7 |
 | `native_chat_adapter.py` | 21 | 7 |
 | `native_growth73.py` | 19 | 7 |
 | `native_reason81.py` | 20 | 7 |
@@ -759,7 +763,9 @@ in the earlier sections above.
 | `repair.py` | 14 | 6 |
 | `repair_review.py` | 15 | 8 |
 | `report_bridge.py` | 15 | 7 |
+| `retrieval_benchmark.py` | 26 | 7 |
 | `run_full_suite.py` | 12 | 2 |
+| `runtime_profile.py` | 26 | 7 |
 | `runtime_regression.py` | 25 | 7 |
 | `second_session.py` | 18 | 7 |
 | `self_develop96.py` | 13 | 6 |
@@ -771,10 +777,12 @@ in the earlier sections above.
 | `self_review.py` | 15 | 7 |
 | `self_verify.py` | 14 | 7 |
 | `selfdev_behavior97.py` | 12 | 3 |
+| `selfdev_discovery97.py` | 26 | 7 |
 | `selfdev_full_regression97.py` | 13 | 8 |
 | `selfdev_harness97.py` | 12 | 2 |
 | `selfdev_import97.py` | 13 | 7 |
 | `selfdev_policy97.py` | 25 | 7 |
+| `selfdev_resource97.py` | 26 | 7 |
 | `selfdev_review97.py` | 13 | 6 |
 | `selfdev_supervisor97.py` | 16 | 7 |
 | `selfdev_transfer97.py` | 13 | 7 |
@@ -793,8 +801,8 @@ in the earlier sections above.
 | `wiki.py` | 24 | 7 |
 | `workflow.py` | 19 | 7 |
 
-Running totals across rounds 12-25: **116 distinct modules, 756 mutants**
-(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56, round 24: 56, round 25: 56).
+Running totals across rounds 12-26: **124 distinct modules, 812 mutants**
+(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56, round 24: 56, round 25: 56, round 26: 56).
 
 ### Round 15 final full-suite run
 
@@ -2075,4 +2083,124 @@ Separate outside suites:
 Changed files: only `naroth/docs/suite-doctor-mutation-record.md`. No production
 code changed, no test changed in this round, and no `SkipTest` added. Remaining
 unswept Naroth production Python files: **64** (down from 72).
+
+## Round 26 systematic mutation sweep (56 probes across 8 Naroth modules)
+
+### Scope and runner
+
+Continued systematic coverage of the remaining Naroth Python modules outside
+the running list, choosing behavior-carrying modules with fast focused tests:
+
+- `naroth/benchmark.py`
+- `naroth/runtime_profile.py`
+- `naroth/retrieval_benchmark.py`
+- `naroth/intelligence.py`
+- `naroth/naroth_train98.py`
+- `naroth/collaboration_dashboard.py`
+- `naroth/selfdev_discovery97.py`
+- `naroth/selfdev_resource97.py`
+
+No production code changed. No test changed in this round and no `SkipTest`
+was added.
+
+Runner method: copied `naroth/` to the disposable directory `/tmp/naroth-mut26`.
+For each probe, restored the original production file, replaced one exact text
+span in one module, ran the focused existing test modules/classes/methods from
+the disposable copy with `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest -q
+<targets>`, then restored the copy file. Each probe had a 90-second timeout.
+All focused baseline tests passed on the disposable copy before the sweep. The
+workspace production tree was never mutated. One runner span spelling for
+`collaboration_dashboard.py` was corrected before the sweep ran.
+
+### Final results (all 56 probes)
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R26-BENCH-01 | `benchmark.py:15` | `model=str(path),step=c['step'],total=len(out)` -> `model='model',step=c['step'],total=len(out)` | KILLED (rc=1, 4.06s) |
+| R26-BENCH-02 | `benchmark.py:15` | `step=c['step'],total=len(out)` -> `step=0,total=len(out)` | KILLED (rc=1, 3.91s) |
+| R26-BENCH-03 | `benchmark.py:15` | `total=len(out),matched=` -> `total=len(out)+1,matched=` | KILLED (rc=1, 4.21s) |
+| R26-BENCH-04 | `benchmark.py:15` | `matched=sum(x['match'] for x in out)` -> `matched=0` | KILLED (rc=1, 3.94s) |
+| R26-BENCH-05 | `benchmark.py:15` | `valid=sum(x['valid'] for x in out)` -> `valid=sum(x['valid'] for x in out)+1` | KILLED (rc=1, 4.01s) |
+| R26-BENCH-06 | `benchmark.py:11` | `g=gen[0] if gen else ''` -> `g=''` | KILLED (rc=1, 3.61s) |
+| R26-BENCH-07 | `benchmark.py:10` | `for p,e in CASES:` -> `for p,e in CASES[:1]:` | KILLED (rc=1, 3.15s) |
+| R26-RPROF-01 | `runtime_profile.py:27` | `if p['fingerprint']!=fingerprint(path,report) or` -> `if p['fingerprint']==fingerprint(path,report) or` | KILLED (rc=1, 3.88s) |
+| R26-RPROF-02 | `runtime_profile.py:27` | `s['matches_reference'] is not True` -> `s['matches_reference'] is True` | KILLED (rc=1, 4.14s) |
+| R26-RPROF-03 | `runtime_profile.py:27` | `backend not in ('cached','baseline')` -> `backend not in ('baseline',)` | KILLED (rc=1, 3.89s) |
+| R26-RPROF-04 | `runtime_profile.py:27` | `threads not in hardware.candidates(report)` -> `threads in hardware.candidates(report)` | KILLED (rc=1, 3.98s) |
+| R26-RPROF-05 | `runtime_profile.py:39` | `expected=[m.generate_baseline(p,n) for p,n in PROMPTS]` -> `expected=[]` | KILLED (rc=1, 3.93s) |
+| R26-RPROF-06 | `runtime_profile.py:20` | `os.replace(tmp,path)` -> `os.path.exists(tmp)` | KILLED (rc=1, 4.00s) |
+| R26-RPROF-07 | `runtime_profile.py:73` | `'status':'not tuned'` -> `'status':'tuned'` | KILLED (rc=1, 4.02s) |
+| R26-RBEN-01 | `retrieval_benchmark.py:16` | `prompt=header+'\n    return '` -> `prompt=header` | KILLED (rc=1, 3.23s) |
+| R26-RBEN-02 | `retrieval_benchmark.py:16` | `expected=last.removeprefix('    return ')` -> `expected=last` | KILLED (rc=1, 3.27s) |
+| R26-RBEN-03 | `retrieval_benchmark.py:24` | `actual=res.get('completion')` -> `actual=None` | KILLED (rc=1, 3.14s) |
+| R26-RBEN-04 | `retrieval_benchmark.py:24` | `status=res['status']` -> `status='done'` | KILLED (rc=1, 3.28s) |
+| R26-RBEN-05 | `retrieval_benchmark.py:25` | `step=c['step'],total=len(rows)` -> `step=0,total=len(rows)` | KILLED (rc=1, 3.55s) |
+| R26-RBEN-06 | `retrieval_benchmark.py:25` | `total=len(rows),plain=sum` -> `total=len(rows)+1,plain=sum` | KILLED (rc=1, 3.29s) |
+| R26-RBEN-07 | `retrieval_benchmark.py:26` | `return cases` -> `return cases[:0]` | KILLED (rc=1, 3.28s) |
+| R26-INTEL-01 | `intelligence.py:30` | `y=ids[1:]` -> `y=ids[:]` | KILLED (rc=1, 3.57s) |
+| R26-INTEL-02 | `intelligence.py:30` | `n=len(native.encode(p))` -> `n=len(native.encode(p))+1` | KILLED (rc=1, 3.47s) |
+| R26-INTEL-03 | `intelligence.py:30` | `[-100]*n+y[n:]` -> `[-100]*(n-1)+y[n-1:]` | KILLED (rc=1, 3.49s) |
+| R26-INTEL-04 | `intelligence.py:34` | `'plain':benchmark.CASES` -> `'plainx':benchmark.CASES` | KILLED (rc=1, 3.36s) |
+| R26-INTEL-05 | `intelligence.py:34` | `'reference_fresh':strength_benchmark.cases(20261128,128)` -> `'reference_freshx':strength_benchmark.cases(20261128,128)` | KILLED (rc=1, 3.71s) |
+| R26-INTEL-06 | `intelligence.py:43` | `correct=sum(x['match'] for x in cases),total=len(cases)` -> `correct=sum(x['match'] for x in cases),total=len(cases)+1` | KILLED (rc=1, 3.46s) |
+| R26-INTEL-07 | `intelligence.py:47` | `return h.hexdigest()` -> `return '0'*64` | KILLED (rc=1, 3.43s) |
+| R26-NRT98-01 | `naroth_train98.py:21` | `return (q,order.index(y),g),[order.index(j) for j in range(4)]` -> `return (q,order.index(y),g),[order.index(j) for j in range(4)][:3]` | KILLED (rc=1, 3.09s) |
+| R26-NRT98-02 | `naroth_train98.py:21` | `return (q,order.index(y),g),[order.index(j) for j in range(4)]` -> `return (q,order.index(y),g+'x'),[order.index(j) for j in range(4)]` | KILLED (rc=1, 3.03s) |
+| R26-NRT98-03 | `naroth_train98.py:17` | `parts[1::2]!=list("ABCD")` -> `parts[1::2]!=list("ABCDE")` | KILLED (rc=1, 3.00s) |
+| R26-NRT98-04 | `naroth_train98.py:33` | `return F.cross_entropy(z,y)+.5*consistency` -> `return F.cross_entropy(z,y)+float('nan')*consistency` | KILLED (rc=1, 3.01s) |
+| R26-NRT98-05 | `naroth_train98.py:37` | `counts=[0]*6` -> `counts=[0]*5` | KILLED (rc=1, 2.99s) |
+| R26-NRT98-06 | `naroth_train98.py:45` | `total=len(rows),domains=counts` -> `total=0,domains=counts` | KILLED (rc=1, 2.99s) |
+| R26-NRT98-07 | `naroth_train98.py:45` | `consistent=stable)` -> `consistent=stable+25)` | KILLED (rc=1, 3.04s) |
+| R26-CDASH-01 | `collaboration_dashboard.py:15` | `if log is None and not sources:` -> `if False:` | KILLED (rc=1, 1.60s) |
+| R26-CDASH-02 | `collaboration_dashboard.py:16` | `format='seth-collaboration-snapshot-v1'` -> `format='seth-collaboration-snapshot-v2'` | KILLED (rc=1, 1.11s) |
+| R26-CDASH-03 | `collaboration_dashboard.py:18` | `if sources:` -> `if False:` | KILLED (rc=1, 0.53s) |
+| R26-CDASH-04 | `collaboration_dashboard.py:17` | `if log is not None:` -> `if False:` | KILLED (rc=1, 0.49s) |
+| R26-CDASH-05 | `collaboration_dashboard.py:44` | `html.escape(raw.decode())` -> `raw.decode()` | KILLED (rc=1, 0.52s) |
+| R26-CDASH-06 | `collaboration_dashboard.py:53` | `if self.headers.get('Host') not in valid:` -> `if self.headers.get('Host') in valid:` | KILLED (rc=1, 0.54s) |
+| R26-CDASH-07 | `collaboration_dashboard.py:77` | `'port must be between 1024 and 65535'` -> `'bad port'` | KILLED (rc=1, 0.49s) |
+| R26-SDISC-01 | `selfdev_discovery97.py:10` | `public=names[::3][:8]` -> `public=names[::3][:3]` | KILLED (rc=1, 0.41s) |
+| R26-SDISC-02 | `selfdev_discovery97.py:10` | `hidden=[n for n in names if n not in public][:12]` -> `hidden=[n for n in names if n not in public][:2]` | KILLED (rc=1, 0.41s) |
+| R26-SDISC-03 | `selfdev_discovery97.py:10` | `hidden=[n for n in names if n not in public][:12]` -> `hidden=[n for n in names if n in public][:12]` | KILLED (rc=1, 0.36s) |
+| R26-SDISC-04 | `selfdev_discovery97.py:8` | `name.endswith("Error")` -> `name.startswith("Error")` | KILLED (rc=1, 0.37s) |
+| R26-SDISC-05 | `selfdev_discovery97.py:8` | `name.endswith("Error")` -> `name.endswith("Exception")` | KILLED (rc=1, 0.36s) |
+| R26-SDISC-06 | `selfdev_discovery97.py:12` | `n+": "+message` -> `message+": "+n` | KILLED (rc=1, 0.36s) |
+| R26-SDISC-07 | `selfdev_discovery97.py:12` | `,""],"exception") for n in group)` -> `,""],"error") for n in group)` | KILLED (rc=1, 0.36s) |
+| R26-SRES-01 | `selfdev_resource97.py:22` | `if len(units)!=1:return` -> `if len(units)!=0:return` | KILLED (rc=1, 0.37s) |
+| R26-SRES-02 | `selfdev_resource97.py:21` | `len(row[2][0].split())==3` -> `len(row[2][0].split())==2` | KILLED (rc=1, 0.37s) |
+| R26-SRES-03 | `selfdev_resource97.py:25` | `if not isinstance(f,ast.FunctionDef) or f.name!=probe.symbol:continue` -> `if not isinstance(f,ast.FunctionDef) or f.name==probe.symbol:continue` | KILLED (rc=1, 0.37s) |
+| R26-SRES-04 | `selfdev_resource97.py:27` | `not isinstance(node.ops[0],ast.GtE)` -> `not isinstance(node.ops[0],ast.LtE)` | KILLED (rc=1, 0.38s) |
+| R26-SRES-05 | `selfdev_resource97.py:27` | `len(node.comparators)!=1` -> `len(node.comparators)!=2` | KILLED (rc=1, 0.37s) |
+| R26-SRES-06 | `selfdev_resource97.py:30` | `n.value!=2` -> `n.value!=3` | KILLED (rc=1, 0.37s) |
+| R26-SRES-07 | `selfdev_resource97.py:33` | `for guard in ("",f" and {name}[2] == {unit!r}"):` -> `for guard in ("",):` | KILLED (rc=1, 0.39s) |
+
+Final sweep totals: **56 killed, 0 survived, 0 equivalent, 0 timeout**.
+Initial-pass survivors: **0**. Equivalent-code exclusions: **0**.
+
+### Round 26 final full-suite, coverage, and outside-suite verification
+
+Ran from `naroth/` after the round 26 sweep:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after26 PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. --omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1461 tests in 1823.769s`, `OK`,
+`Summary: total=1461 passed=1461 failed=0 errors=0 skipped=0 time=1824.46s`.
+
+Coverage report:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after26 python3 -m coverage report --omit="test_*.py,test/*"
+```
+
+Result: `TOTAL 13446 0 100%`.
+
+Separate outside suites:
+
+- From `ios-companion/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py' -q` -> `Ran 111 tests in 10.323s`, `OK (skipped=4)`. The four pre-existing conditional skips remain in `test_offline_update.py` (x2), `test_updater.py` (x1), and `test_self_development.py` (x1), all gated on `/mnt/data` availability.
+- From `mobile_acceptance/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s . -p 'test_*.py' -q` -> `Ran 8 tests in 0.878s`, `OK`.
+
+Changed files: only `naroth/docs/suite-doctor-mutation-record.md`. No production
+code changed, no test changed in this round, and no `SkipTest` added. Remaining
+unswept Naroth production Python files: **56** (down from 64).
 
