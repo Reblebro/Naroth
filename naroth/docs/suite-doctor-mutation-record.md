@@ -668,9 +668,9 @@ production function; no production code was changed.
 After strengthening, the full 58-probe sweep was rerun from a fresh disposable
 copy: **58/58 killed**. Equivalent-code exclusions: **0**.
 
-### Running list of modules swept (rounds 12-21)
+### Running list of modules swept (rounds 12-22)
 
-Every module swept in the systematic rounds 12-21, with its round numbers and
+Every module swept in the systematic rounds 12-22, with its round numbers and
 mutant count. Earlier rounds 8-11 were targeted audit probes and are recorded
 in the earlier sections above.
 
@@ -707,7 +707,9 @@ in the earlier sections above.
 | `grounded.py` | 19 | 7 |
 | `grounded90.py` | 17 | 7 |
 | `hardware.py` | 15 | 7 |
+| `install.sh` | 22 | 7 |
 | `ios-companion/app.js` | 21 | 7 |
+| `ios-companion/install_service.sh` | 22 | 7 |
 | `ios-companion/monitor.py` | 20 | 7 |
 | `ios-companion/server.py` | 20 | 7 |
 | `ios-companion/sw.js` | 21 | 7 |
@@ -717,6 +719,10 @@ in the earlier sections above.
 | `language_runtime88.py` | 17 | 7 |
 | `lesson_memory.py` | 17 | 7 |
 | `local_verification66.py` | 12 | 1 |
+| `naroth/install.sh` | 22 | 7 |
+| `naroth/setup_desktop.sh` | 22 | 7 |
+| `naroth/setup_updates.sh` | 22 | 7 |
+| `naroth/setup_verification.sh` | 22 | 7 |
 | `native_chat_adapter.py` | 21 | 7 |
 | `native_growth73.py` | 19 | 7 |
 | `native_reason81.py` | 20 | 7 |
@@ -752,6 +758,9 @@ in the earlier sections above.
 | `selfdev_review97.py` | 13 | 6 |
 | `selfdev_supervisor97.py` | 16 | 7 |
 | `selfdev_transfer97.py` | 13 | 7 |
+| `setup_desktop.sh` | 22 | 7 |
+| `setup_updates.sh` | 22 | 7 |
+| `setup_verification.sh` | 22 | 7 |
 | `speed_benchmark11.py` | 12 | 1 |
 | `synthesis65.py` | 16 | 7 |
 | `topic_benchmark.py` | 12 | 1 |
@@ -760,8 +769,8 @@ in the earlier sections above.
 | `verification_demo20.py` | 12 | 2 |
 | `workflow.py` | 19 | 7 |
 
-Running totals across rounds 12-21: **83 distinct modules, 525 mutants**
-(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56).
+Running totals across rounds 12-22: **92 distinct modules, 588 mutants**
+(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63).
 
 ### Round 15 final full-suite run
 
@@ -1508,3 +1517,144 @@ Separate tests outside `naroth/`:
 
 - From `ios-companion/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py' -q` -> `Ran 92 tests in 6.814s`, `OK (skipped=4)`. The 4 skips are pre-existing conditional compatibility checks in `test_offline_update.py` (2), `test_updater.py` (1), and `test_self_development.py` (1) when historical `/mnt/data` sources are absent; no `skipTest` was added and the focused mutation commands avoided those skip branches.
 - From `mobile_acceptance/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s . -p 'test_*.py' -q` -> `Ran 8 tests in 1.009s`, `OK`.
+
+## Round 22 systematic mutation sweep (63 probes across 9 shell scripts)
+
+### Scope and runner
+
+This round swept all nine repository shell scripts, including the installer and
+setup scripts previously flagged as not swept:
+
+- Top-level dispatchers: `install.sh`, `setup_desktop.sh`, `setup_updates.sh`,
+  `setup_verification.sh`.
+- Installer and setup scripts: `ios-companion/install_service.sh`,
+  `naroth/install.sh`, `naroth/setup_desktop.sh`, `naroth/setup_updates.sh`,
+  `naroth/setup_verification.sh`.
+
+Added `ios-companion/tests/test_shell_scripts.py` with 19 focused tests. Each
+test copies the script and small source files to a disposable temporary
+directory, sets a fake `HOME`, and uses a controlled `PATH` with core utility
+symlinks plus recording stubs for `systemctl`, `gh`, `dropbox`, `xdg-open`,
+`xdg-user-dir`, and `python3`. No test runs an installer against the real host,
+real `HOME`, real systemd, real user data, or the workspace tree. The
+`install_service.sh` tests use real Python on the disposable copy for manifest
+and file validation; only the loopback readiness probe is stubbed so no network
+or live service is touched. No `SkipTest` was added and no production code was
+changed.
+
+Runner method: copied the top-level scripts, `ios-companion/` production files
+and the new test, and `naroth/` Python/JSONL/script/test files to the disposable
+directory `/tmp/naroth-mut22`. For each probe, restored the original script,
+replaced one exact text span in one shell file, ran the matching focused test
+class from `/tmp/naroth-mut22/ios-companion` with
+`PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest -q tests.test_shell_scripts.<Class>`,
+then restored the copy script. Each probe had a 90-second timeout. All 19
+focused tests passed on the disposable copy before the sweep. The workspace
+production tree was never mutated.
+
+### Final results (all 63 probes)
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R22-install.sh-01 | `install.sh:4` | `"$root/naroth/install.sh"` -> `"$root/naroth/setup_updates.sh"` | KILLED (rc=1, 0.30s) |
+| R22-install.sh-02 | `install.sh:4` | `exec bash "$root/naroth/install.sh" "$@"` -> `exec bash "$root/naroth/install.sh"` | KILLED (rc=1, 0.31s) |
+| R22-install.sh-03 | `install.sh:4` | `exec bash "$root/naroth/install.sh" "$@"` -> `exec bash "$root/naroth/install.sh" $@` | KILLED (rc=1, 0.28s) |
+| R22-install.sh-04 | `install.sh:3` | `dirname -- "${BASH_SOURCE[0]}"` -> `dirname -- "."` | KILLED (rc=1, 0.27s) |
+| R22-install.sh-05 | `install.sh:3` | `root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"` -> `root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/naroth"` | KILLED (rc=1, 0.28s) |
+| R22-install.sh-06 | `install.sh:4` | `exec bash "$root/naroth/install.sh" "$@"` -> `exec bash -n "$root/naroth/install.sh" "$@"` | KILLED (rc=1, 0.27s) |
+| R22-install.sh-07 | `install.sh:3` | `&& pwd)"` -> `&& echo /tmp)"` | KILLED (rc=1, 0.27s) |
+| R22-setup_desktop.sh-01 | `setup_desktop.sh:4` | `"$root/naroth/setup_desktop.sh"` -> `"$root/naroth/setup_updates.sh"` | KILLED (rc=1, 0.31s) |
+| R22-setup_desktop.sh-02 | `setup_desktop.sh:4` | `exec bash "$root/naroth/setup_desktop.sh" "$@"` -> `exec bash "$root/naroth/setup_desktop.sh"` | KILLED (rc=1, 0.28s) |
+| R22-setup_desktop.sh-03 | `setup_desktop.sh:4` | `exec bash "$root/naroth/setup_desktop.sh" "$@"` -> `exec bash "$root/naroth/setup_desktop.sh" $@` | KILLED (rc=1, 0.28s) |
+| R22-setup_desktop.sh-04 | `setup_desktop.sh:3` | `dirname -- "${BASH_SOURCE[0]}"` -> `dirname -- "."` | KILLED (rc=1, 0.27s) |
+| R22-setup_desktop.sh-05 | `setup_desktop.sh:3` | `root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"` -> `root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/naroth"` | KILLED (rc=1, 0.27s) |
+| R22-setup_desktop.sh-06 | `setup_desktop.sh:4` | `exec bash "$root/naroth/setup_desktop.sh" "$@"` -> `exec bash -n "$root/naroth/setup_desktop.sh" "$@"` | KILLED (rc=1, 0.27s) |
+| R22-setup_desktop.sh-07 | `setup_desktop.sh:3` | `&& pwd)"` -> `&& echo /tmp)"` | KILLED (rc=1, 0.26s) |
+| R22-setup_updates.sh-01 | `setup_updates.sh:4` | `"$root/naroth/setup_updates.sh"` -> `"$root/naroth/setup_desktop.sh"` | KILLED (rc=1, 0.26s) |
+| R22-setup_updates.sh-02 | `setup_updates.sh:4` | `exec bash "$root/naroth/setup_updates.sh" "$@"` -> `exec bash "$root/naroth/setup_updates.sh"` | KILLED (rc=1, 0.27s) |
+| R22-setup_updates.sh-03 | `setup_updates.sh:4` | `exec bash "$root/naroth/setup_updates.sh" "$@"` -> `exec bash "$root/naroth/setup_updates.sh" $@` | KILLED (rc=1, 0.27s) |
+| R22-setup_updates.sh-04 | `setup_updates.sh:3` | `dirname -- "${BASH_SOURCE[0]}"` -> `dirname -- "."` | KILLED (rc=1, 0.27s) |
+| R22-setup_updates.sh-05 | `setup_updates.sh:3` | `root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"` -> `root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/naroth"` | KILLED (rc=1, 0.27s) |
+| R22-setup_updates.sh-06 | `setup_updates.sh:4` | `exec bash "$root/naroth/setup_updates.sh" "$@"` -> `exec bash -n "$root/naroth/setup_updates.sh" "$@"` | KILLED (rc=1, 0.29s) |
+| R22-setup_updates.sh-07 | `setup_updates.sh:3` | `&& pwd)"` -> `&& echo /tmp)"` | KILLED (rc=1, 0.27s) |
+| R22-setup_verification.sh-01 | `setup_verification.sh:4` | `"$root/naroth/setup_verification.sh"` -> `"$root/naroth/setup_desktop.sh"` | KILLED (rc=1, 0.27s) |
+| R22-setup_verification.sh-02 | `setup_verification.sh:4` | `exec bash "$root/naroth/setup_verification.sh" "$@"` -> `exec bash "$root/naroth/setup_verification.sh"` | KILLED (rc=1, 0.27s) |
+| R22-setup_verification.sh-03 | `setup_verification.sh:4` | `exec bash "$root/naroth/setup_verification.sh" "$@"` -> `exec bash "$root/naroth/setup_verification.sh" $@` | KILLED (rc=1, 0.29s) |
+| R22-setup_verification.sh-04 | `setup_verification.sh:3` | `dirname -- "${BASH_SOURCE[0]}"` -> `dirname -- "."` | KILLED (rc=1, 0.33s) |
+| R22-setup_verification.sh-05 | `setup_verification.sh:3` | `root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"` -> `root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/naroth"` | KILLED (rc=1, 0.29s) |
+| R22-setup_verification.sh-06 | `setup_verification.sh:4` | `exec bash "$root/naroth/setup_verification.sh" "$@"` -> `exec bash -n "$root/naroth/setup_verification.sh" "$@"` | KILLED (rc=1, 0.27s) |
+| R22-setup_verification.sh-07 | `setup_verification.sh:3` | `&& pwd)"` -> `&& echo /tmp)"` | KILLED (rc=1, 0.26s) |
+| R22-SV-01 | `naroth/setup_verification.sh:6` | `base="$HOME/.local/share/seth-verification"` -> `base="$HOME/.local/share/seth-updates"` | KILLED (rc=1, 0.27s) |
+| R22-SV-02 | `naroth/setup_verification.sh:9` | `for f in local_verification66.py synthesis65.py native_chat_adapter.py exploration_chat.py test_synthesis65.py test_chat65.py test_exploration_chat.py; do` -> `for f in local_verification66.py synthesis65.py exploration_chat.py test_synthesis65.py test_chat65.py test_exploration_chat.py; do` | KILLED (rc=1, 0.31s) |
+| R22-SV-03 | `naroth/setup_verification.sh:10` | `install -m 600 "$src/$f" "$base/$f"` -> `install -m 644 "$src/$f" "$base/$f"` | KILLED (rc=1, 0.30s) |
+| R22-SV-04 | `naroth/setup_verification.sh:28` | `OnUnitInactiveSec=15min` -> `OnUnitInactiveSec=5min` | KILLED (rc=1, 0.27s) |
+| R22-SV-05 | `naroth/setup_verification.sh:34` | `systemctl --user enable --now seth-verification.timer` -> `systemctl --user enable --now seth-verification.service` | KILLED (rc=1, 0.27s) |
+| R22-SV-06 | `naroth/setup_verification.sh:35` | `systemctl --user start seth-verification.service \|\| echo 'One or more checks failed or were unavailable; see verification.json.'` -> `systemctl --user start seth-verification.service \|\| true` | KILLED (rc=1, 0.27s) |
+| R22-SV-07 | `naroth/setup_verification.sh:36` | `printf 'Automatic local checks installed. Results: %s\n' "$HOME/.local/share/seth-updates/verification.json"` -> `printf 'Automatic local checks installed. Results: %s\n' "$HOME/.local/share/seth-verification/verification.json"` | KILLED (rc=1, 0.29s) |
+| R22-SU-01 | `naroth/setup_updates.sh:6` | `command -v "$c" >/dev/null; done` -> `command -v "$c" >/dev/null \|\| true; done` | KILLED (rc=1, 0.59s) |
+| R22-SU-02 | `naroth/setup_updates.sh:11` | `gh auth status --hostname github.com` -> `gh auth status --hostname example.com` | KILLED (rc=1, 0.52s) |
+| R22-SU-03 | `naroth/setup_updates.sh:12` | `base="$HOME/.local/share/seth-updater"` -> `base="$HOME/.local/share/seth-updates"` | KILLED (rc=1, 0.50s) |
+| R22-SU-04 | `naroth/setup_updates.sh:16` | `install -m 600 "$src/release_updater.py" "$base/release_updater.py"` -> `install -m 644 "$src/release_updater.py" "$base/release_updater.py"` | KILLED (rc=1, 0.51s) |
+| R22-SU-05 | `naroth/setup_updates.sh:33` | `OnUnitInactiveSec=5min` -> `OnUnitInactiveSec=15min` | KILLED (rc=1, 0.50s) |
+| R22-SU-06 | `naroth/setup_updates.sh:50` | `if ! systemctl --user start seth-updater.service; then` -> `if systemctl --user start seth-updater.service; then` | KILLED (rc=1, 0.49s) |
+| R22-SU-07 | `naroth/setup_updates.sh:49` | `systemctl --user enable --now seth-updater.timer` -> `systemctl --user enable --now seth-updater.service` | KILLED (rc=1, 0.49s) |
+| R22-SD-01 | `naroth/setup_desktop.sh:4` | `"$root" != "$HOME/Downloads/seth-native-v49" && "$root" != "$HOME/Downloads/seth-native-v49/naroth"` -> `"$root" != "$HOME/Downloads/seth-native-v49" \|\| "$root" != "$HOME/Downloads/seth-native-v49/naroth"` | KILLED (rc=1, 0.27s) |
+| R22-SD-02 | `naroth/setup_desktop.sh:9` | `test -f "$root/$name"` -> `test -d "$root/$name"` | KILLED (rc=1, 0.26s) |
+| R22-SD-03 | `naroth/setup_desktop.sh:12` | `command -v "$cmd" >/dev/null \|\| { echo "Missing $cmd" >&2; exit 1; }` -> `command -v "$cmd" >/dev/null \|\| true` | KILLED (rc=1, 0.33s) |
+| R22-SD-04 | `naroth/setup_desktop.sh:138` | `if [[ "$root" == "$HOME/Downloads/seth-native-v49/naroth" ]]; then` -> `if [[ "$root" == "$HOME/Downloads/seth-native-v49/naroth-copy" ]]; then` | KILLED (rc=1, 0.31s) |
+| R22-SD-05 | `naroth/setup_desktop.sh:140` | `sed -i 's@%h/Downloads/seth-native-v49/@%h/Downloads/seth-native-v49/naroth/@g'` -> `sed -i 's@%h/Downloads/seth-native-v49/@%h/Downloads/seth-native-v49/other/@g'` | KILLED (rc=1, 0.31s) |
+| R22-SD-06 | `naroth/setup_desktop.sh:148` | `systemctl --user restart seth-room.service seth-mailbox.timer seth-activity.timer seth-bridge.service` -> `systemctl --user restart seth-room.service seth-mailbox.timer seth-activity.timer seth-room.service` | KILLED (rc=1, 0.32s) |
+| R22-SD-07 | `naroth/setup_desktop.sh:135` | `chmod 755 "$desktop/Seth.desktop"` -> `chmod 644 "$desktop/Seth.desktop"` | KILLED (rc=1, 0.35s) |
+| R22-NI-01 | `naroth/install.sh:4` | `app="$HOME/.local/share/seth-native-v49/app"\nstate=` -> `app="$HOME/.local/share/seth-native-v48/app"\nstate=` | KILLED (rc=1, 0.48s) |
+| R22-NI-02 | `naroth/install.sh:7` | `install -m 600 "$src/seed/latest.pt" "$app/seed/latest.pt"` -> `install -m 644 "$src/seed/latest.pt" "$app/seed/latest.pt"` | KILLED (rc=1, 0.61s) |
+| R22-NI-03 | `naroth/install.sh:25` | `if [[ ! -e "$state/development-v49" ]]; then` -> `if [[ -e "$state/development-v49" ]]; then` | KILLED (rc=1, 0.53s) |
+| R22-NI-04 | `naroth/install.sh:34` | `install -m 600 "$src/seed/composition-$f" "$tmp/$f"` -> `install -m 600 "$src/seed/$f" "$tmp/$f"` | KILLED (rc=1, 0.50s) |
+| R22-NI-05 | `naroth/install.sh:52` | ` adaptive) shift; exec "$py" "$app/adaptive.py" "$@" ;;` -> ` adaptive) shift; exec "$py" "$app/atlas.py" "$@" ;;` | KILLED (rc=1, 0.52s) |
+| R22-NI-06 | `naroth/install.sh:53` | ` composition-train) shift; exec "$py" "$app/intelligence.py" train --output "$SETH_NATIVE_HOME/composition-v49" --model "$SETH_NATIVE_HOME/development-v49/best.pt" "$@" ;;` -> ` composition-train) shift; exec "$py" "$app/intelligence.py" train --output "$SETH_NATIVE_HOME/development-v49" --model "$SETH_NATIVE_HOME/development-v49/best.pt" "$@" ;;` | KILLED (rc=1, 0.55s) |
+| R22-NI-07 | `naroth/install.sh:38` | `if [[ ! -f "$state/composition-v49/best.pt" \|\| ! -f "$state/composition-v49/latest.pt" ]]; then` -> `if [[ ! -f "$state/composition-v49/best.pt" && ! -f "$state/composition-v49/latest.pt" ]]; then` | KILLED (rc=1, 0.58s) |
+| R22-IS-01 | `ios-companion/install_service.sh:5` | `app="$HOME/.local/share/seth-ios"` -> `app="$HOME/.local/share/seth-ios-v2"` | KILLED (rc=1, 3.37s) |
+| R22-IS-02 | `ios-companion/install_service.sh:8` | `chmod 700 "$app" "$app/releases" "$app/updates" "$HOME/.config/seth-ios"` -> `chmod 755 "$app" "$app/releases" "$app/updates" "$HOME/.config/seth-ios"` | KILLED (rc=1, 2.48s) |
+| R22-IS-03 | `ios-companion/install_service.sh:15` | `elif [[ -e "$app/current" ]]; then` -> `elif [[ -L "$app/current" ]]; then` | KILLED (rc=1, 3.27s) |
+| R22-IS-04 | `ios-companion/install_service.sh:29` | `if old['sequence'] > incoming['sequence']:` -> `if old['sequence'] < incoming['sequence']:` | KILLED (rc=1, 2.50s) |
+| R22-IS-05 | `ios-companion/install_service.sh:64` | `if [[ "$changed" == 1 ]]; then` -> `if [[ "$changed" == 0 ]]; then` | KILLED (rc=1, 2.71s) |
+| R22-IS-06 | `ios-companion/install_service.sh:84` | `)" -lt 11 ]]; then` -> `)" -lt 10 ]]; then` | KILLED (rc=1, 2.54s) |
+| R22-IS-07 | `ios-companion/install_service.sh:136` | `systemctl --user enable --now seth-ios.service` -> `systemctl --user enable seth-ios.service` | KILLED (rc=1, 2.42s) |
+
+Final sweep totals: **63 killed, 0 survived, 0 equivalent, 0 timeout**.
+
+### Initial survivors and strengthening
+
+None. All 63 probes were killed on the first sweep. Equivalent-code exclusions:
+**0**.
+
+### Round 22 final full-suite run
+
+Command from `naroth/`:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after22 \
+PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. \
+--omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1461 tests in 1887.848s`, `OK`,
+`Summary: total=1461 passed=1461 failed=0 errors=0 skipped=0 time=1888.74s`.
+The Naroth test count stayed 1461 because this round added tests only outside
+`naroth/`.
+
+Coverage: `TOTAL 13446 0 100%` (13446/13446 statements, 0 missing lines).
+
+Separate tests outside `naroth/`:
+
+- From `ios-companion/`:
+  `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py' -q`
+  -> `Ran 111 tests in 9.461s`, `OK (skipped=4)`. The 111 tests include the 19
+  new shell-script tests. The 4 skips are the pre-existing conditional
+  compatibility checks in `test_offline_update.py` (2), `test_updater.py` (1),
+  and `test_self_development.py` (1) when historical `/mnt/data` sources are
+  absent; no `SkipTest` was added and the focused mutation commands avoided
+  those skip branches.
+- From `mobile_acceptance/`:
+  `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s . -p 'test_*.py' -q`
+  -> `Ran 8 tests in 0.821s`, `OK`.
+
