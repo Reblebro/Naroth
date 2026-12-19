@@ -53,7 +53,7 @@ MAX_DIFF_LINES = 200
 MAX_DIFF_FILES = 20
 MAX_DIFF_BYTES = 4 * 1024 * 1024 + 64 * 1024
 MAX_RECORDED_REPORT_BYTES = 16 * 1024 * 1024
-SLASH_COMPLETIONS = ("/approve", "/compact", "/diff", "/exit", "/help", "/level", "/quit", "/repo", "/repos", "/status")
+SLASH_COMPLETIONS = ("/approve", "/compact", "/diff", "/exit", "/help", "/level", "/new", "/quit", "/repo", "/repos", "/status")
 READLINE_DELIMS = " \t\n"
 READLINE_TAB_COMPLETE = "tab: complete"
 READLINE_TAB_DEFAULT = "tab: self-insert"
@@ -1677,6 +1677,22 @@ class ChatSession:
         self._out(self.summary)
         self._out(voice.context_line(self.folded, len(self.turns)))
 
+    def _new_conversation(self) -> None:
+        if not (self.turns or self.folded or self.folded_tasks
+                or self.folded_chat or self.summary or self.last_folded_status):
+            self._say(voice.new_nothing_reply(self.level))
+            return
+        self.turns = []
+        self.folded = 0
+        self.summary = ""
+        self.folded_tasks = 0
+        self.folded_chat = 0
+        self.last_folded_status = ""
+        self.last_task = None
+        self.last_report = None
+        self._save_session()
+        self._say(voice.new_reply(self.level))
+
     def _set_approve(self, value: str) -> None:
         raw = value.strip().lower()
         if not raw:
@@ -1726,6 +1742,9 @@ class ChatSession:
             return False
         if name == "/compact":
             self._compact()
+            return False
+        if name == "/new":
+            self._new_conversation()
             return False
         if name == "/diff":
             self._show_last_diff()

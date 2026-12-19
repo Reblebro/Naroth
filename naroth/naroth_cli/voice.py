@@ -864,6 +864,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /help, /       show this help and command menu",
             "  /status        show level, repo choice, and last task result",
             "  /compact       fold older turns into one summary line",
+            "  /new           start a fresh conversation with no old turns",
             "  /diff          show the last task diff (read-only)",
             "  /approve on or /approve off  turn the edit approval gate on or off",
             "  /repo [PATH]   show or change the target Git repository",
@@ -880,6 +881,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /help, /       show this help and command menu",
             "  /status        check the level, repo choice, and last task result",
             "  /compact       fold older turns into a short summary line",
+            "  /new           start a fresh conversation and clear old turns",
             "  /diff          show the last task diff in read-only form",
             "  /approve on or /approve off  switch the edit approval gate on or off",
             "  /repo [PATH]   view or switch the target Git repository",
@@ -897,6 +899,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /help, /       show this command deck",
             "  /status        level, repo choice, and last task result",
             "  /compact       fold older turns into one summary line",
+            "  /new           start fresh; clear old turns, keep the repo",
             "  /diff          show the last task diff (read-only)",
             "  /approve on or /approve off  set the edit approval gate",
             "REPO & VOICE",
@@ -915,6 +918,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /help, /       show this command reference",
             "  /status        report level, repository choice, and last task summary",
             "  /compact       fold older turns into one short summary line",
+            "  /new           start a fresh conversation and clear the context",
             "  /diff          show the last task diff, read-only and capped",
             "  /approve on or /approve off  configure the edit approval gate",
             "  /repo [PATH]   view or override the target Git repository",
@@ -930,6 +934,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
         "  /help, /       SHOW THIS MAX COMMAND BOARD",
         "  /status        SHOW LEVEL, REPO CHOICE, AND LAST TASK RESULT",
         "  /compact       FOLD OLDER TURNS INTO ONE SUMMARY LINE",
+        "  /new           START A FRESH CONVERSATION AND CLEAR OLD TURNS",
         "  /diff          SHOW THE LAST TASK DIFF IN READ-ONLY FORM",
         "  /approve on or /approve off  TURN THE EDIT APPROVAL GATE ON OR OFF",
         "  /repo [PATH]   SHOW OR CHANGE THE TARGET GIT REPOSITORY",
@@ -1489,3 +1494,29 @@ def compact_nothing_reply(level: str, kept: int, budget: int | None = None) -> s
         "MAX": "MAX HAS NOTHING TO FOLD: {k} TURNS FIT WITHIN THE {b}-TURN BUDGET.",
     }
     return templates[spec.name].format(k=k, b=b)
+
+
+def new_reply(level: str) -> str:
+    """Return the fresh-conversation reply in the level voice."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "New conversation. Old turns cleared; level and repo stay.",
+        "Smart": "Fresh conversation started; old turns cleared. Level and repo stay.",
+        "Super": "Fresh start! Old turns cleared; same level, same repo.",
+        "Ultra": "New conversation initialized: context cleared, level and repo kept.",
+        "MAX": "fresh board. same tools. go.",
+    }
+    return replies[spec.name]
+
+
+def new_nothing_reply(level: str) -> str:
+    """Return the /new reply when there is no conversation to clear."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "No conversation yet. Nothing to clear; board already fresh.",
+        "Smart": "No conversation yet; nothing to clear, this board is already fresh.",
+        "Super": "No conversation yet. Nothing to clear here; board already fresh.",
+        "Ultra": "No conversation yet. Nothing to clear; the board is already fresh.",
+        "MAX": "no conversation yet. nothing to clear. fresh board. go.",
+    }
+    return replies[spec.name]

@@ -13409,5 +13409,329 @@ class NarothCliTests(unittest.TestCase):
         self.assertFalse((repo / ".git" / "naroth-runs").exists())
 
 
+    def test_chat_new_resets_turns_and_folded_status_help_all_levels_repo_unchanged(self):
+        repo = self.make_repo(name="b27-new-reset-repo")
+        resolved = repo.resolve()
+        (repo / "calc.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+        (repo / "note.txt").write_text("staged note\n", encoding="utf-8")
+        repo_mod.git(repo, "add", "note.txt")
+        before_head = self.head(repo)
+        before_status = repo_mod.git(repo, "status", "--porcelain").decode()
+        before_diff = repo_mod.git(repo, "diff").decode()
+        before_cached = repo_mod.git(repo, "diff", "--cached").decode()
+        before_contents = {
+            name: (repo / name).read_text(encoding="utf-8")
+            for name in ("calc.py", "test_calc.py", ".naroth.json", "note.txt")
+        }
+        before_files = sorted(path.name for path in repo.iterdir())
+        session_path = chat.user_session_path(self.home)
+        self.assertIn("/new", chat.SLASH_COMPLETIONS)
+        self.assertEqual(chat.slash_command_matches("/n"), ["/new"])
+        base = dict(self._sample_report(), repo=str(resolved))
+
+        def fake_run(_repo, **kwargs):
+            return dict(base, level=kwargs.get("level", "Smart"),
+                        goal=kwargs.get("task"))
+
+        replies = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                if session_path.exists():
+                    session_path.unlink()
+                tasks = [f"Fix add() in calc.py item{i} so 2 + 3 = 5."
+                         for i in range(chat.TURN_BUDGET + 2)]
+                rc, out, stream, session = self._collect_chat(
+                    repo, level,
+                    tasks + ["/compact", "/new", "/status", "/help", "/exit"],
+                    plain=True, run_task_fn=fake_run,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                self.assertNotIn("\r", out)
+                reply = voice.new_reply(level)
+                replies.add(reply)
+                self.assertIn(reply, out)
+                self.assertIn("context: 2 folded, 6 kept", out)
+                self.assertIn("context: 0 folded, 0 kept", out)
+                self.assertLess(out.index("context: 2 folded, 6 kept"),
+                                out.index("context: 0 folded, 0 kept"))
+                if level == "MAX":
+                    self.assertEqual(reply, "fresh board. same tools. go.")
+
+                self.assertEqual(session.level, level)
+                self.assertEqual(session.repo, resolved)
+                self.assertEqual(session.repo_source, "explicit")
+                self.assertEqual(session.folded, 0)
+                self.assertEqual(session.folded_count, 0)
+                self.assertEqual(session.kept, 0)
+                self.assertEqual(session.kept_count, 0)
+                self.assertEqual(session.context_counts, (0, 0))
+                self.assertEqual(session.turns, [])
+                self.assertEqual(session.summary, "")
+                self.assertEqual(session.folded_tasks, 0)
+                self.assertEqual(session.folded_chat, 0)
+                self.assertEqual(session.last_folded_status, "")
+                self.assertIsNone(session.last_task)
+                self.assertIsNone(session.last_report)
+
+                flat = self._flat_panel_text(out)
+                self.assertIn(f"level: {level}", flat)
+                self.assertIn("context: 0 folded, 0 kept", flat)
+                _title, help_lines = voice.help_panel(level)
+                self.assertTrue(any("/new" in line for line in help_lines))
+                for line in help_lines:
+                    self.assertIn(" ".join(line.split()), flat)
+
+                self.assertTrue(session_path.is_file())
+                raw = session_path.read_text(encoding="utf-8")
+                saved = json.loads(raw)
+                self.assertEqual(saved["turns"], [])
+                self.assertEqual(saved["kept"], 0)
+                self.assertEqual(saved["folded"], 0)
+                self.assertEqual(saved["folded_tasks"], 0)
+                self.assertEqual(saved["folded_chat"], 0)
+                self.assertEqual(saved["summary"], "")
+                self.assertEqual(saved["last_folded_status"], "")
+                self.assertNotIn("item0", raw)
+                self.assertNotIn("item7", raw)
+                self.assertEqual(json.loads((self.home / ".naroth" / "state.json")
+                                           .read_text(encoding="utf-8"))["level"], level)
+
+                self.assertEqual(self.head(repo), before_head)
+                self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(),
+                                 before_status)
+                self.assertEqual(repo_mod.git(repo, "diff").decode(), before_diff)
+                self.assertEqual(repo_mod.git(repo, "diff", "--cached").decode(),
+                                 before_cached)
+                for name, content in before_contents.items():
+                    self.assertEqual((repo / name).read_text(encoding="utf-8"), content)
+                self.assertEqual(sorted(path.name for path in repo.iterdir()), before_files)
+                self.assertFalse((repo / ".git" / "naroth-runs").exists())
+        self.assertEqual(len(replies), 5)
+
+    def test_chat_new_when_empty_all_levels_says_so_and_changes_nothing(self):
+        repo = self.make_repo(name="b27-new-empty-repo")
+        resolved = repo.resolve()
+        session_path = chat.user_session_path(self.home)
+        replies = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                if session_path.exists():
+                    session_path.unlink()
+                rc, out, stream, session = self._collect_chat(
+                    repo, level, ["/new", "/status", "/help", "/exit"], plain=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                reply = voice.new_nothing_reply(level)
+                replies.add(reply)
+                self.assertIn(reply, out)
+                self.assertIn("no conversation yet", out.lower())
+                self.assertIn("nothing to clear", out.lower())
+                self.assertEqual(session.level, level)
+                self.assertEqual(session.repo, resolved)
+                self.assertEqual(session.folded, 0)
+                self.assertEqual(session.turns, [])
+                self.assertEqual(session.summary, "")
+                flat = self._flat_panel_text(out)
+                self.assertIn("context: 0 folded, 0 kept", flat)
+                self.assertIn(f"level: {level}", flat)
+                self.assertFalse(session_path.exists())
+        self.assertEqual(len(replies), 5)
+
+        empty_state = {"turns": [], "folded": 0, "summary": "",
+                       "folded_tasks": 0, "folded_chat": 0,
+                       "last_folded_status": ""}
+        chat.save_user_session(empty_state, self.home)
+        before_bytes = session_path.read_bytes()
+        before_mtime = session_path.stat().st_mtime_ns
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart", ["/new", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn(voice.new_nothing_reply("Smart"), out)
+        self.assertEqual(session.folded, 0)
+        self.assertEqual(session.turns, [])
+        self.assertEqual(session_path.read_bytes(), before_bytes)
+        self.assertEqual(session_path.stat().st_mtime_ns, before_mtime)
+
+    def test_chat_new_relaunch_starts_empty_and_does_not_replay_old_turns(self):
+        repo = self.make_repo(name="b27-new-relaunch-repo")
+        resolved = repo.resolve()
+        session_path = chat.user_session_path(self.home)
+        base = dict(self._sample_report(), repo=str(resolved))
+
+        def fake_run(_repo, **kwargs):
+            return dict(base, level=kwargs.get("level", "Smart"),
+                        goal=kwargs.get("task"))
+
+        tasks = [f"Fix add() in calc.py item{i} so 2 + 3 = 5."
+                 for i in range(chat.TURN_BUDGET + 2)]
+        rc, out, _stream, session = self._collect_chat(
+            repo, "Ultra", tasks + ["/compact", "/new", "/exit"],
+            plain=True, run_task_fn=fake_run,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(session.level, "Ultra")
+        self.assertEqual(session.repo, resolved)
+        self.assertEqual(session.folded, 0)
+        self.assertEqual(session.turns, [])
+        self.assertIn(voice.new_reply("Ultra"), out)
+        raw = session_path.read_text(encoding="utf-8")
+        saved = json.loads(raw)
+        self.assertEqual(saved["turns"], [])
+        self.assertEqual(saved["folded"], 0)
+        self.assertEqual(saved["kept"], 0)
+        self.assertEqual(saved["summary"], "")
+        for old in tasks:
+            self.assertNotIn(old, raw)
+        compacted_empty_bytes = session_path.read_bytes()
+        compacted_empty_mtime = session_path.stat().st_mtime_ns
+
+        rc2, out2, _stream2, session2 = self._collect_chat(
+            repo, None, ["/status", "/help", "/new", "/exit"], plain=True,
+            run_task_fn=fake_run,
+        )
+        self.assertEqual(rc2, 0)
+        self.assertEqual(session2.level, "Ultra")
+        self.assertEqual(session2.repo, resolved)
+        self.assertEqual(session2.folded, 0)
+        self.assertEqual(session2.turns, [])
+        self.assertEqual(session2.summary, "")
+        flat2 = self._flat_panel_text(out2)
+        self.assertIn("level: Ultra", flat2)
+        self.assertIn("context: 0 folded, 0 kept", flat2)
+        self.assertIn("/new", flat2.lower())
+        self.assertIn(voice.new_nothing_reply("Ultra"), out2)
+        self.assertNotIn("Summary:", out2)
+        for old in tasks:
+            self.assertNotIn(old, out2)
+        self.assertEqual(session_path.read_bytes(), compacted_empty_bytes)
+        self.assertEqual(session_path.stat().st_mtime_ns, compacted_empty_mtime)
+
+        if session_path.exists():
+            session_path.unlink()
+        notes = [f"note-{index}" for index in range(3)]
+        rc3, out3, _stream3, session3 = self._collect_chat(
+            repo, "Smart", notes + ["/new", "/status", "/exit"], plain=True,
+        )
+        self.assertEqual(rc3, 0)
+        self.assertIn(voice.new_reply("Smart"), out3)
+        self.assertEqual(session3.folded, 0)
+        self.assertEqual(session3.turns, [])
+        saved3 = json.loads(session_path.read_text(encoding="utf-8"))
+        self.assertEqual(saved3["turns"], [])
+        self.assertEqual(saved3["folded"], 0)
+        self.assertEqual(saved3["kept"], 0)
+        for old in notes:
+            self.assertNotIn(old, session_path.read_text(encoding="utf-8"))
+
+    def test_chat_new_preserves_level_and_auto_scanned_repo_without_rescan(self):
+        repo = self.make_repo(name="b27-auto-new-repo", base=self.home / "code")
+        resolved = repo.resolve()
+        empty_cwd = self.root / "b27-auto-new-cwd"
+        empty_cwd.mkdir()
+        inputs = iter(["hello board one", "hello board two", "/new", "/status",
+                       "/help", "/exit"])
+        prompts = []
+
+        def fake_input(prompt):
+            prompts.append(prompt)
+            return next(inputs)
+
+        writer = self._FakeWriter()
+        stream = io.StringIO()
+        session = chat.ChatSession(
+            repo=None, level="Ultra", plain=True, stream=stream, writer=writer,
+            width=80, home=self.home, cwd=empty_cwd, input_fn=fake_input,
+        )
+        self.assertEqual(session.repo, resolved)
+        self.assertEqual(session.repo_source, "auto")
+        before_repo = session.repo
+        before_source = session.repo_source
+        before_choice = session.repo_choice
+        before_candidates = list(session.repo_candidates)
+        before_scanned = list(session.scanned_locations)
+        state_path = self.home / ".naroth" / "state.json"
+        state_before = state_path.read_bytes()
+        with mock.patch.object(chat, "scan_repos",
+                               side_effect=AssertionError("/new must not rescan repos")):
+            self.assertEqual(session.run(), 0)
+        out = writer.text()
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertEqual(session.repo, before_repo)
+        self.assertEqual(session.repo_source, before_source)
+        self.assertEqual(session.repo_choice, before_choice)
+        self.assertEqual(session.repo_candidates, before_candidates)
+        self.assertEqual(session.scanned_locations, before_scanned)
+        self.assertEqual(session.level, "Ultra")
+        self.assertEqual(state_path.read_bytes(), state_before)
+        self.assertIn(voice.new_reply("Ultra"), out)
+        flat = self._flat_panel_text(out)
+        self.assertIn("level: Ultra", flat)
+        self.assertIn(str(resolved), out)
+        self.assertIn("context: 0 folded, 0 kept", flat)
+        self.assertEqual(len(prompts), 6)
+        self.assertIn(str(resolved), prompts[3])
+        self.assertIn("Ultra", prompts[3])
+        saved = json.loads(chat.user_session_path(self.home).read_text(encoding="utf-8"))
+        self.assertEqual(saved["turns"], [])
+        self.assertEqual(saved["folded"], 0)
+        self.assertEqual(saved["kept"], 0)
+        raw = chat.user_session_path(self.home).read_text(encoding="utf-8")
+        self.assertNotIn("hello board one", raw)
+        self.assertNotIn("hello board two", raw)
+
+    def test_chat_new_never_touches_repo_or_target_files(self):
+        repo = self.make_repo(name="b27-new-repo-unchanged")
+        (repo / "calc.py").write_text(
+            "def add(a, b):\n    return a + b  # local dirty edit\n", encoding="utf-8"
+        )
+        (repo / "scratch.txt").write_text("untracked scratch\n", encoding="utf-8")
+        before_head = self.head(repo)
+        before_status = repo_mod.git(repo, "status", "--porcelain").decode()
+        before_diff = repo_mod.git(repo, "diff").decode()
+        before_cached = repo_mod.git(repo, "diff", "--cached").decode()
+        before_contents = {
+            name: (repo / name).read_text(encoding="utf-8")
+            for name in ("calc.py", "test_calc.py", ".naroth.json", "scratch.txt")
+        }
+        before_files = sorted(path.name for path in repo.iterdir())
+        session_path = chat.user_session_path(self.home)
+        if session_path.exists():
+            session_path.unlink()
+        notes = [f"note-{index}" for index in range(chat.TURN_BUDGET + 2)]
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart", notes + ["/compact", "/new", "/status", "/exit"],
+            plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertNotIn("\r", out)
+        self.assertEqual(session.folded, 0)
+        self.assertEqual(session.turns, [])
+        self.assertEqual(session.summary, "")
+        self.assertIn("context: 0 folded, 0 kept", out)
+        self.assertIn(voice.new_reply("Smart"), out)
+        saved = json.loads(session_path.read_text(encoding="utf-8"))
+        self.assertEqual(saved["turns"], [])
+        self.assertEqual(saved["folded"], 0)
+        self.assertEqual(saved["summary"], "")
+        self.assertEqual(self.head(repo), before_head)
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(),
+                         before_status)
+        self.assertEqual(repo_mod.git(repo, "diff").decode(), before_diff)
+        self.assertEqual(repo_mod.git(repo, "diff", "--cached").decode(),
+                         before_cached)
+        for name, content in before_contents.items():
+            self.assertEqual((repo / name).read_text(encoding="utf-8"), content)
+        self.assertEqual(sorted(path.name for path in repo.iterdir()), before_files)
+        self.assertFalse((repo / ".git" / "naroth-runs").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
