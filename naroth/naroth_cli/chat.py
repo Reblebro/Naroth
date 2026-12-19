@@ -32,6 +32,8 @@ SCAN_SKIP_DIRS = frozenset({
     ".git", ".hg", ".svn", "node_modules", ".venv", "venv", "__pycache__",
     "site-packages", "Library", "Applications", "Downloads",
 })
+MAX_SCAN_PARENTS = 4
+MAX_SCAN_ENTRIES = 300
 MAX_SCAN_DIRS = 300
 MAX_SCAN_REPOS = 50
 MAX_DEF_FILES = 160
@@ -179,10 +181,75 @@ def save_user_state(state: dict, home=None) -> None:
                 pass
 
 
-def scan_repos(home=None) -> tuple[list[Path], list[str]]:
-    """Scan bounded common places under home for valid Git repositories.
+def _home_boundary(home=None) -> Path | None:
+    """Return a resolved absolute home path for upward-walk bounds."""
+    try:
+        base = Path.home() if home is None else Path(home)
+        if not base.is_absolute():
+            return None
+        resolved = base.resolve(strict=True)
+        if not resolved.is_dir() or resolved == Path(resolved.anchor):
+            return None
+    except (OSError, RuntimeError, ValueError, TypeError):
+        return None
+    return resolved
 
-    Symlinks are never followed, and every candidate must resolve inside home.
+
+def _resolved_directory(path) -> Path | None:
+    """Return a resolved directory path, or None when unsafe or unreadable."""
+    try:
+        resolved = Path(path).resolve(strict=True)
+        if not resolved.is_dir():
+            return None
+    except (OSError, RuntimeError, ValueError, TypeError):
+        return None
+    return resolved
+
+
+def _normal_git_marker(path: Path) -> bool:
+    """Return True when path has a normal .git directory, not a symlink."""
+    try:
+        info = (path / ".git").lstat()
+    except OSError:
+        return False
+    return stat.S_ISDIR(info.st_mode)
+
+
+def _cwd_repo(start, home_boundary: Path | None = None) -> Path | None:
+    """Walk from start upward to the nearest repo within a fixed bound."""
+    current = _resolved_directory(start)
+    if current is None:
+        return None
+    parents = 0
+    while True:
+        if home_boundary is not None and current == home_boundary:
+            return None
+        if _normal_git_marker(current):
+            try:
+                return core.resolve_repo(current)
+            except (CliError, ValueError, RuntimeError, OSError, TypeError):
+                pass
+        if parents >= MAX_SCAN_PARENTS:
+            return None
+        parent = current.parent
+        if parent == current:
+            return None
+        if home_boundary is not None and parent == home_boundary:
+            return None
+        current = parent
+        parents += 1
+
+
+def scan_repos(home=None, cwd=None) -> tuple[list[Path], list[str]]:
+    """Scan bounded places from cwd and home for valid Git repositories.
+
+    The search checks cwd upward to the nearest repo, stopping at home or
+    after MAX_SCAN_PARENTS parents. It then checks immediate child directories
+    of cwd, then immediate children of home and its common folders. Hidden
+    and skipped directories are ignored, symlinks are never followed, and the
+    total number of visited directory entries is capped by MAX_SCAN_ENTRIES.
+    Repositories are returned nearest-first. Home candidates must resolve
+    inside home.
     """
     try:
         base = Path.home() if home is None else Path(home)
@@ -196,11 +263,21 @@ def scan_repos(home=None) -> tuple[list[Path], list[str]]:
         except (OSError, RuntimeError, ValueError):
             pass
         return [], []
+    if cwd is None:
+        try:
+            cwd_path = Path.cwd()
+        except (OSError, RuntimeError, ValueError):
+            cwd_path = None
+    else:
+        cwd_path = Path(cwd)
+    cwd_real = _resolved_directory(cwd_path) if cwd_path is not None else None
     repos: list[Path] = []
     seen: set[Path] = set()
     scanned: list[str] = []
     scanned_set: set[str] = set()
-    visited = 0
+    entries_visited = 0
+    dirs_listed = 0
+    scan_depth: dict[Path, int] = {}
 
     def note_scanned(path: Path) -> None:
         text = str(path)
@@ -208,15 +285,16 @@ def scan_repos(home=None) -> tuple[list[Path], list[str]]:
             scanned_set.add(text)
             scanned.append(text)
 
-    def add_repo(path: Path) -> bool:
-        gitdir = path / ".git"
+    def add_repo(path: Path, *, allow_outside_home: bool = False) -> bool:
+        if not _normal_git_marker(path):
+            return False
         try:
-            if gitdir.is_symlink() or not gitdir.is_dir():
-                return False
             target = core.resolve_repo(path)
         except (CliError, ValueError, RuntimeError, OSError, TypeError):
             return False
-        if not target.is_relative_to(home_real) or target in seen:
+        if not allow_outside_home and not target.is_relative_to(home_real):
+            return True
+        if target in seen:
             return True
         if len(repos) >= MAX_SCAN_REPOS:
             return True
@@ -224,41 +302,67 @@ def scan_repos(home=None) -> tuple[list[Path], list[str]]:
         repos.append(target)
         return True
 
-    def scan_dir(directory: Path, depth: int, *, common_children: bool = False) -> None:
-        nonlocal visited
-        if visited >= MAX_SCAN_DIRS or len(repos) >= MAX_SCAN_REPOS:
+    def scan_dir(
+        directory: Path,
+        depth: int,
+        *,
+        allow_outside_home: bool = False,
+        common_children: bool = False,
+    ) -> None:
+        nonlocal entries_visited, dirs_listed
+        if (entries_visited >= MAX_SCAN_ENTRIES or dirs_listed >= MAX_SCAN_DIRS
+                or len(repos) >= MAX_SCAN_REPOS
+                or scan_depth.get(directory, -1) >= depth):
             return
         try:
             with os.scandir(directory) as entries_iter:
-                entries = sorted(entries_iter, key=lambda item: item.name)
+                scan_depth[directory] = depth
+                dirs_listed += 1
+                entries = []
+                while entries_visited < MAX_SCAN_ENTRIES:
+                    try:
+                        entry = next(entries_iter)
+                    except StopIteration:
+                        break
+                    entries_visited += 1
+                    entries.append(entry)
         except OSError:
             return
+        entries.sort(key=lambda item: item.name)
         for entry in entries:
-            if visited >= MAX_SCAN_DIRS or len(repos) >= MAX_SCAN_REPOS:
+            if len(repos) >= MAX_SCAN_REPOS:
                 break
             if entry.name.startswith(".") or entry.name in SCAN_SKIP_DIRS:
                 continue
             try:
                 if entry.is_symlink() or not entry.is_dir(follow_symlinks=False):
                     continue
-                child = Path(entry.path)
-                resolved = child.resolve(strict=True)
-            except (OSError, RuntimeError):
+                resolved = Path(entry.path).resolve(strict=True)
+            except (OSError, RuntimeError, ValueError):
                 continue
-            if not resolved.is_relative_to(home_real) or resolved == home_real:
+            if resolved == directory or resolved == home_real:
                 continue
-            visited += 1
-            if add_repo(resolved):
+            if not allow_outside_home and not resolved.is_relative_to(home_real):
+                continue
+            if add_repo(resolved, allow_outside_home=allow_outside_home):
                 continue
             if common_children and entry.name in COMMON_REPO_DIRS:
                 note_scanned(resolved)
-                scan_dir(resolved, 1)
+                scan_dir(resolved, 1, allow_outside_home=allow_outside_home)
             elif depth > 0:
-                scan_dir(resolved, depth - 1)
+                scan_dir(resolved, depth - 1, allow_outside_home=allow_outside_home)
 
+    if cwd_real is not None:
+        target = _cwd_repo(cwd_real, home_real)
+        if target is not None:
+            if target not in seen and len(repos) < MAX_SCAN_REPOS:
+                seen.add(target)
+                repos.append(target)
+        if cwd_real != home_real:
+            scan_dir(cwd_real, 0, allow_outside_home=True)
     note_scanned(home_real)
     scan_dir(home_real, 0, common_children=True)
-    return sorted(repos, key=lambda item: str(item)), scanned
+    return repos, scanned
 
 
 def task_keywords(text: str) -> set[str]:
@@ -333,8 +437,21 @@ class ChatSession:
         env=None,
         width=None,
         presenter=None,
+        cwd=None,
+        home=None,
     ):
-        self.home = _safe_home()
+        self.home = _safe_home(home)
+        self.home_boundary = _home_boundary(home)
+        if cwd is None:
+            try:
+                self.cwd = Path.cwd()
+            except (OSError, RuntimeError, ValueError):
+                self.cwd = None
+        else:
+            try:
+                self.cwd = Path(cwd)
+            except (TypeError, ValueError):
+                self.cwd = None
         saved = load_user_state(self.home) if self.home is not None else {}
         if level is None:
             level = saved.get("level", levels.DEFAULT_LEVEL)
@@ -381,16 +498,15 @@ class ChatSession:
             self.repo_source = "explicit"
             self._remember(last_repo=str(self.repo))
         else:
-            try:
-                current = core.resolve_repo(Path.cwd())
-            except (CliError, ValueError, RuntimeError, OSError, TypeError):
-                current = None
+            current = (_cwd_repo(self.cwd, self.home_boundary)
+                       if self.cwd is not None else None)
             if current is not None:
                 self.repo = current
                 self.repo_source = "cwd"
                 self._remember(last_repo=str(self.repo))
             else:
-                repos, scanned = scan_repos(self.home) if self.home is not None else ([], [])
+                repos, scanned = (scan_repos(self.home, cwd=self.cwd)
+                                  if self.home is not None else ([], []))
                 self.repo_candidates = repos
                 self.scanned_locations = scanned
                 if repos:
@@ -434,7 +550,7 @@ class ChatSession:
                 for repo in repos:
                     if Path(repo).resolve() == saved:
                         return repo
-        return sorted(repos, key=lambda item: str(item))[0]
+        return repos[0]
 
     def _out(self, text: str = "") -> None:
         self.presenter.write(str(text) + "\n")

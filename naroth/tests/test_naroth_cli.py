@@ -840,7 +840,9 @@ class NarothCliTests(unittest.TestCase):
             "/exit",
         ]) + "\n"
 
-        proc = self.run_cli("--plain", cwd=self.root, input_text=script)
+        no_repo_cwd = self.root / "no-repo-cwd"
+        no_repo_cwd.mkdir()
+        proc = self.run_cli("--plain", cwd=no_repo_cwd, input_text=script)
 
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("repo: (none; use /repo <path>)", proc.stdout)
@@ -11317,6 +11319,220 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(positions, sorted(positions))
         self.assertNotIn("RUN STEPS", out)
         self.assertIn("naroth: goodbye.", out)
+
+    def test_chat_auto_scan_walks_up_to_nearest_repo_and_caps_parents(self):
+        too_deep = self.make_repo(name="too-deep-repo")
+        deep_cwd = too_deep
+        for index in range(chat.MAX_SCAN_PARENTS + 1):
+            deep_cwd = deep_cwd / f"n{index}"
+            deep_cwd.mkdir()
+        deep_proc = self.run_cli("--plain", cwd=deep_cwd, input_text="/repo\n/exit\n")
+        self.assertEqual(deep_proc.returncode, 0, deep_proc.stderr)
+        self.assertIn("repo: (none; use /repo <path>)", deep_proc.stdout)
+        self.assertNotIn(f"REPO {too_deep.resolve()}", deep_proc.stdout)
+        self.assertIn("STATE needs-repo", deep_proc.stdout)
+
+        near = self.make_repo(name="up-near-repo")
+        other = self.make_repo(name="home-other-repo", base=self.home)
+        nested = near / "pkg" / "sub"
+        nested.mkdir(parents=True)
+        repos, _ = chat.scan_repos(home=self.home, cwd=nested)
+        self.assertEqual(repos[0], near.resolve())
+        self.assertIn(other.resolve(), repos)
+        proc = self.run_cli("--plain", cwd=nested, input_text="/repo\n/exit\n")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn(f"Omnivareth chat | level: Smart | repo: {near.resolve()}", proc.stdout)
+        self.assertIn(f"REPO {near.resolve()}", proc.stdout)
+        self.assertIn("STATE ready", proc.stdout)
+        self.assertNotIn(f"repo: {other.resolve()}", proc.stdout)
+
+    def test_chat_auto_scan_walk_stops_at_home_boundary(self):
+        outer = self.make_repo(name="outer-home-parent-repo")
+        nested_home = outer / "home"
+        nested_home.mkdir()
+        cwd = nested_home / "work" / "sub"
+        cwd.mkdir(parents=True)
+        self.assertIsNone(chat._safe_home(nested_home))
+        inputs = iter(["/exit"])
+        stream = io.StringIO()
+        session = chat.ChatSession(
+            home=nested_home, cwd=cwd, plain=True, stream=stream,
+            input_fn=lambda _prompt: next(inputs),
+        )
+        self.assertIsNone(session.repo)
+        self.assertEqual(session.run(), 0)
+        out = stream.getvalue()
+        self.assertIn("repo: (none; use /repo <path>)", out)
+        self.assertIn("STATE needs-repo", out)
+        self.assertNotIn(f"repo: {outer.resolve()}", out)
+        self.assertFalse((nested_home / ".naroth").exists())
+
+    def test_chat_auto_scan_checks_immediate_cwd_and_home_children(self):
+        cwd = self.root / "cwd-workspace"
+        cwd.mkdir()
+        sibling = self.make_repo(name="cwd-sibling-repo", base=cwd)
+        home_repo = self.make_repo(name="home-child-repo", base=self.home)
+        repos, _ = chat.scan_repos(home=self.home, cwd=cwd)
+        self.assertEqual(repos, [sibling.resolve(), home_repo.resolve()])
+        proc = self.run_cli("--plain", cwd=cwd, input_text="/repo\n/exit\n")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        flat = self._flat_panel_text(proc.stdout)
+        self.assertIn(f"Omnivareth chat | level: Smart | repo: {sibling.resolve()}", flat)
+        self.assertIn(f"REPO {sibling.resolve()}", flat)
+        self.assertIn("STATE ready", flat)
+        self.assertIn(voice.repo_picked_reply(sibling.resolve(), "Smart"), flat)
+        self.assertNotIn(f"repo: {home_repo.resolve()}", proc.stdout)
+
+        empty_cwd = self.root / "empty-home-scan-cwd"
+        empty_cwd.mkdir()
+        repos_home, _ = chat.scan_repos(home=self.home, cwd=empty_cwd)
+        self.assertEqual(repos_home, [home_repo.resolve()])
+        home_proc = self.run_cli("--plain", cwd=empty_cwd, input_text="/repo\n/exit\n")
+        self.assertEqual(home_proc.returncode, 0, home_proc.stderr)
+        home_flat = self._flat_panel_text(home_proc.stdout)
+        self.assertIn(f"Omnivareth chat | level: Smart | repo: {home_repo.resolve()}",
+                      home_flat)
+        self.assertIn(f"REPO {home_repo.resolve()}", home_flat)
+        self.assertIn("STATE ready", home_flat)
+
+    def test_chat_auto_scan_skips_hidden_skip_dirs_and_symlink_loops(self):
+        cwd = self.root / "skip-cwd"
+        cwd.mkdir()
+        hidden = self.make_repo(name=".hidden-repo", base=cwd)
+        self.make_repo(name="node_modules", base=cwd)
+        os.symlink(cwd, cwd / "loop")
+        os.symlink(hidden, cwd / "linked-repo")
+        self.make_repo(name=".hidden-home-repo", base=self.home)
+        self.make_repo(name="node_modules", base=self.home)
+        os.symlink(self.home, self.home / "loop")
+        repos, _ = chat.scan_repos(home=self.home, cwd=cwd)
+        self.assertEqual(repos, [])
+        proc = self.run_cli(
+            "--plain", cwd=cwd,
+            input_text="help me\nFix add() so 2 + 3 = 5.\n/exit\n",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        out = proc.stdout
+        self.assertIn("repo: (none; use /repo <path>)", out)
+        self.assertIn("STATE needs-repo", out)
+        self.assertIn(voice.reply("help me", "Smart"), self._flat_panel_text(out))
+        self.assertIn(voice.no_repo_reply([str(self.home.resolve())], "Smart"),
+                      self._flat_panel_text(out))
+        self.assertNotIn("running task", out)
+        self.assertEqual(list(self.root.rglob("naroth-runs")), [])
+
+    def test_chat_auto_scan_caps_entries_visited_across_cwd_and_home(self):
+        home_repo = self.make_repo(name="cap-home-repo", base=self.home)
+        heavy_cwd = self.root / "heavy-cwd"
+        heavy_cwd.mkdir()
+        for index in range(12):
+            (heavy_cwd / f"file-{index:02d}.txt").write_text("x", encoding="utf-8")
+        empty_cwd = self.root / "cap-empty-cwd"
+        empty_cwd.mkdir()
+        with mock.patch.object(chat, "MAX_SCAN_ENTRIES", 6):
+            repos, _ = chat.scan_repos(home=self.home, cwd=heavy_cwd)
+            self.assertEqual(repos, [])
+            self.assertIn(home_repo.resolve(),
+                          chat.scan_repos(home=self.home, cwd=empty_cwd)[0])
+
+        big_home = self.root / "big-home"
+        big_home.mkdir()
+        for index in range(25):
+            (big_home / f"entry-{index:02d}.txt").write_text("x", encoding="utf-8")
+        real_scandir = os.scandir
+        yielded = []
+
+        class CountingScandir:
+            def __init__(self, inner):
+                self.inner = inner
+
+            def __enter__(self):
+                self.inner.__enter__()
+                return self
+
+            def __exit__(self, *exc):
+                return self.inner.__exit__(*exc)
+
+            def __iter__(self):
+                return self
+
+            def __next__(self):
+                entry = next(self.inner)
+                yielded.append(entry.name)
+                return entry
+
+        def counting_scandir(path):
+            return CountingScandir(real_scandir(path))
+
+        with mock.patch.object(chat, "MAX_SCAN_ENTRIES", 6), \
+                mock.patch.object(chat.os, "scandir", side_effect=counting_scandir):
+            repos, _ = chat.scan_repos(home=big_home, cwd=empty_cwd)
+        self.assertEqual(repos, [])
+        self.assertEqual(len(yielded), 6)
+
+    def test_chat_auto_scan_remembers_repo_and_slash_repo_overrides(self):
+        cwd = self.root / "remember-cwd"
+        cwd.mkdir()
+        nearest = self.make_repo(name="remember-nearest-repo", base=cwd)
+        remembered = self.make_repo(name="remember-home-repo", base=self.home)
+        state_path = self.home / ".naroth" / "state.json"
+
+        save = self.run_cli("--repo", remembered, "--plain", cwd=cwd, input_text="/exit\n")
+        self.assertEqual(save.returncode, 0, save.stderr)
+        self.assertEqual(json.loads(state_path.read_text(encoding="utf-8"))["last_repo"],
+                         str(remembered.resolve()))
+
+        proc = self.run_cli("--plain", cwd=cwd, input_text="/repo\n/exit\n")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        proc_flat = self._flat_panel_text(proc.stdout)
+        self.assertIn(f"Omnivareth chat | level: Smart | repo: {remembered.resolve()}",
+                      proc_flat)
+        self.assertIn(f"REPO {remembered.resolve()}", proc_flat)
+        self.assertNotIn(f"REPO {nearest.resolve()}", proc_flat)
+
+        switched = self.run_cli("--plain", cwd=cwd,
+                                input_text=f"/repo {nearest}\n/repo\n/exit\n")
+        self.assertEqual(switched.returncode, 0, switched.stderr)
+        self.assertIn(f"REPO {nearest.resolve()}", self._flat_panel_text(switched.stdout))
+        self.assertEqual(json.loads(state_path.read_text(encoding="utf-8"))["last_repo"],
+                         str(nearest.resolve()))
+
+        again = self.run_cli("--plain", cwd=cwd, input_text="/repo\n/exit\n")
+        self.assertEqual(again.returncode, 0, again.stderr)
+        again_flat = self._flat_panel_text(again.stdout)
+        self.assertIn(f"Omnivareth chat | level: Smart | repo: {nearest.resolve()}",
+                      again_flat)
+        self.assertIn(f"REPO {nearest.resolve()}", again_flat)
+
+    def test_chat_auto_scan_no_repo_reply_each_level_after_widening(self):
+        cwd = self.root / "no-repo-all-levels"
+        cwd.mkdir()
+        (self.home / "code").mkdir()
+        home_real = str(self.home.resolve())
+        code_real = str((self.home / "code").resolve())
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                proc = self.run_cli(
+                    "--level", level, "--plain", cwd=cwd,
+                    input_text="help me\nFix add() so 2 + 3 = 5.\n/exit\n",
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+                out = proc.stdout
+                self.assertIn(f"Omnivareth chat | level: {level} | repo: (none; use /repo <path>)",
+                              out)
+                self.assertIn("STATE needs-repo", out)
+                flat = self._flat_panel_text(out)
+                missing = voice.no_repo_reply([home_real, code_real], level)
+                self.assertTrue(missing)
+                self.assertIn(missing, flat)
+                self.assertIn(voice.reply("help me", level), flat)
+                self.assertIn("/repo", missing.lower())
+                self.assertNotIn("running task", out)
+                self.assertNotIn("planner_failed", out)
+                self.assertNotIn("naroth: error:", out)
+                self.assertEqual(list(self.root.rglob("naroth-runs")), [])
 
 
 if __name__ == "__main__":

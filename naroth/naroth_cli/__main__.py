@@ -36,7 +36,7 @@ def _emit(event) -> None:
 def _add_chat_options(parser: argparse.ArgumentParser, prefix: str) -> None:
     parser.add_argument(
         "--repo", type=Path, default=None, dest=prefix + "repo", metavar="PATH",
-        help="chat target Git repository (default: current directory, or a bounded auto-scan under home)",
+        help="chat target Git repository (default: nearest repo from cwd upward, cwd/home children, or bounded auto-scan)",
     )
     parser.add_argument(
         "--level", choices=levels.LEVEL_NAMES, default=None, dest=prefix + "level",
