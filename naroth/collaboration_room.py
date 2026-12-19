@@ -157,8 +157,10 @@ def render(rows, status, health=None, activities=None, live=True):
     return ('''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">''' + ('<meta http-equiv="refresh" content="10">' if live else '') + '''<title>Seth | Collaboration room</title><style>body{margin:0;background:#10111a;color:#e6e8f0;font:16px system-ui}section{border:1px solid #34354a;border-radius:12px;margin:14px 0;padding:12px 16px}summary{cursor:pointer;color:#c6b6ff;padding:8px}a{color:#c6b6ff}article b{letter-spacing:.03em}main{max-width:760px;margin:auto;padding:24px}h1{font-size:26px}h2{font-size:12px;color:#b6b9c8;font-weight:normal}article{padding:14px 18px;margin:12px 0;border-radius:16px;max-width:86%;overflow-wrap:anywhere}article p{white-space:pre-wrap;margin:8px 0 0}.incoming{margin-left:auto;background:#342b50}.reply{background:#232a39}.status{color:#bfc7d8;font-size:14px}b{font-size:13px;color:#d0c4ff}</style><main><h1>SETH / Waypoint workspace</h1><p><a href="/">Live view</a> · <a href="/?history=1">Pause refresh / browse history</a></p><p class="status">''' + esc(status) + '''</p><p class="status">Latest exchange first. Live view refreshes every 10 seconds. Diagnostic reviews are rule-based; notes are not model conversations.</p>''' + panels + '<h2>MAILBOX HISTORY</h2>' + (''.join(blocks) or '<p>No receipts recorded yet.</p>') + '</main></html>').encode()
 
 
-def serve(folder, path, port):
+def serve(folder, path, port, server_factory=None, health_provider=None, clock=None, max_requests=None):
     state = {'status': 'Starting', 'health': {}}
+    health_check = local_health if health_provider is None else health_provider
+    now = time.monotonic if clock is None else clock
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -185,19 +187,26 @@ def serve(folder, path, port):
     class LocalServer(HTTPServer):
         def get_request(self):
             conn, addr = super().get_request(); conn.settimeout(2); return conn, addr
-    with LocalServer(('127.0.0.1', port), Handler) as server:
+    factory = LocalServer if server_factory is None else server_factory
+    requests = 0
+    with factory(('127.0.0.1', port), Handler) as server:
         server.timeout = 1
         deadline = 0
         health_deadline = 0
         print(f'Collaboration room: http://127.0.0.1:{server.server_port}/', flush=True)
         while True:
-            if time.monotonic() >= deadline:
+            if now() >= deadline:
                 state['status'] = collect(folder, path)
-                deadline = time.monotonic() + 10
-            if time.monotonic() >= health_deadline:
-                state['health'] = local_health()
-                health_deadline = time.monotonic() + 30
+                deadline = now() + 10
+            if now() >= health_deadline:
+                state['health'] = health_check()
+                health_deadline = now() + 30
             server.handle_request()
+            requests += 1
+            if max_requests is not None and requests >= max_requests:
+                break
+    return {'port': server.server_port, 'requests': requests,
+            'status': state['status'], 'health': state['health']}
 
 
 def main():

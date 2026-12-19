@@ -123,9 +123,12 @@ def describe(row):
     return '\n\n'.join(lines)
 
 
-def window(path):
-    import tkinter as tk
-    from tkinter import ttk
+def window(path, ui_factory=None):
+    if ui_factory is None:
+        import tkinter as tk
+        from tkinter import ttk
+    else:
+        tk, ttk = ui_factory()
     root = tk.Tk()
     root.title('Seth / Jarvis activity')
     root.geometry('530x410')
@@ -164,6 +167,7 @@ def window(path):
     picker.bind('<<ComboboxSelected>>', selected)
     refresh()
     root.mainloop()
+    return {'rows': len(state['rows']), 'bucket': state['bucket']}
 
 
 def main():

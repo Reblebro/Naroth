@@ -284,6 +284,40 @@ def _fixture(spec):
                 state[0]+=0.25
                 return state[0]
             return tick
+        if kind=="room_server_factory":
+            class _FakeRoomServer:
+                server_port=8766;timeout=0
+                def __init__(self,*a,**k):pass
+                def __enter__(self):return self
+                def __exit__(self,*a):return False
+                def handle_request(self):return None
+            return _FakeRoomServer
+        if kind=="health_provider":
+            return lambda:{"Website":"active"}
+        if kind=="wiki_server_factory":
+            class _FakeWikiServer:
+                def serve_forever(self):return None
+                def server_close(self):return None
+            def make_wiki_server(db,port):
+                return _FakeWikiServer(),"http://127.0.0.1:%d/token/home"%int(port)
+            return make_wiki_server
+        if kind=="display_factory":
+            class _FakeWidget:
+                def __init__(self,*a,**k):pass
+                def pack(self,*a,**k):pass
+                def bind(self,*a,**k):pass
+                def config(self,*a,**k):pass
+                def __setitem__(self,k,v):pass
+                def current(self,*a,**k):return -1
+            class _FakeRoot(_FakeWidget):
+                def title(self,*a,**k):pass
+                def geometry(self,*a,**k):pass
+                def minsize(self,*a,**k):pass
+                def after(self,*a,**k):pass
+                def mainloop(self,*a,**k):pass
+            fake_tk=types.SimpleNamespace(Tk=_FakeRoot)
+            fake_ttk=types.SimpleNamespace(Frame=_FakeWidget,Label=_FakeWidget,Combobox=_FakeWidget)
+            return lambda:(fake_tk,fake_ttk)
         if kind=="torch_catalog":
             helper=importlib.import_module("_torch_fixtures104")
             return helper._value(spec["case"],int(spec["index"]),mod,fixture_root)
@@ -1093,6 +1127,47 @@ def _arg_lines(args):
                     "            _clock_state[0]+=0.25",
                     "            return _clock_state[0]",
                     "        args.append(_fake_clock)",
+                ])
+            elif kind=="room_server_factory":
+                lines.extend([
+                    "        class _FakeRoomServer:",
+                    "            server_port=8766",
+                    "            timeout=0",
+                    "            def __init__(self,*a,**k):pass",
+                    "            def __enter__(self):return self",
+                    "            def __exit__(self,*a):return False",
+                    "            def handle_request(self):return None",
+                    "        args.append(_FakeRoomServer)",
+                ])
+            elif kind=="health_provider":
+                lines.append("        args.append(lambda:{'Website':'active'})")
+            elif kind=="wiki_server_factory":
+                lines.extend([
+                    "        class _FakeWikiServer:",
+                    "            def serve_forever(self):return None",
+                    "            def server_close(self):return None",
+                    "        def _make_wiki_server(db,port):",
+                    "            return _FakeWikiServer(),'http://127.0.0.1:%d/token/home'%int(port)",
+                    "        args.append(_make_wiki_server)",
+                ])
+            elif kind=="display_factory":
+                lines.extend([
+                    "        class _FakeWidget:",
+                    "            def __init__(self,*a,**k):pass",
+                    "            def pack(self,*a,**k):pass",
+                    "            def bind(self,*a,**k):pass",
+                    "            def config(self,*a,**k):pass",
+                    "            def __setitem__(self,k,v):pass",
+                    "            def current(self,*a,**k):return -1",
+                    "        class _FakeRoot(_FakeWidget):",
+                    "            def title(self,*a,**k):pass",
+                    "            def geometry(self,*a,**k):pass",
+                    "            def minsize(self,*a,**k):pass",
+                    "            def after(self,*a,**k):pass",
+                    "            def mainloop(self,*a,**k):pass",
+                    "        fake_tk=types.SimpleNamespace(Tk=_FakeRoot)",
+                    "        fake_ttk=types.SimpleNamespace(Frame=_FakeWidget,Label=_FakeWidget,Combobox=_FakeWidget)",
+                    "        args.append(lambda:(fake_tk,fake_ttk))",
                 ])
             elif kind=="torch_catalog":
                 lines.extend([

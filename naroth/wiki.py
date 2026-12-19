@@ -95,8 +95,10 @@ def server(db,port=8765):
             raw=page.encode();self.send_response(status);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(raw)));self.send_header('Cache-Control','no-store');self.send_header('Referrer-Policy','no-referrer');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");self.end_headers();self.wfile.write(raw)
     httpd=ThreadingHTTPServer(('127.0.0.1',port),Handler);return httpd,f'http://127.0.0.1:{httpd.server_port}{base}/home'
 
-def serve(db,port=8765):
-    httpd,url=server(db,port);print('Local read-only wiki: '+url,flush=True)
+def serve(db,port=8765,server_factory=None):
+    factory=server if server_factory is None else server_factory
+    httpd,url=factory(db,port);print('Local read-only wiki: '+url,flush=True)
     try:httpd.serve_forever()
     except KeyboardInterrupt:pass
     finally:httpd.server_close()
+    return url

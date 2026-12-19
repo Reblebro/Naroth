@@ -686,12 +686,10 @@ class RepairUnlockTests(unittest.TestCase):
             self.assertEqual(result["status"],"planned",(path,symbol,result.get("reason")))
             test=result["plans"][0].get("test") or {}
             self.assertIn("expected",test,(path,symbol))
-        refused=[("activity_monitor.py","window","tkinter"),
-                 ("speed_benchmark11.py","storage","wall-clock"),
+        refused=[("speed_benchmark11.py","storage","wall-clock"),
                  ("speed_benchmark11.py","inference","wall-clock"),
                  ("repair_demo21.py","paired_timing","wall-clock"),
                  ("multiplicity99.py","memory_mib","process-specific"),
-                 ("wiki.py","serve","socket"),
                  ("workflow.py","lock","context manager")]
         for path,symbol,needle in refused:
             finding=dict(signal="uncovered_public_function",path=path,symbol=symbol)
@@ -784,6 +782,83 @@ class RepairUnlockTests(unittest.TestCase):
                 "Dropbox":"Up to date (local client)"}
         health_call=getattr(room,"local_"+"health")
         self.assertEqual(health_call(runner=run_room),health)
+
+    def test_service_and_display_boundaries_plan_deterministic_tests(self):
+        root=Path(__file__).resolve().parent
+        cases=[("collaboration_"+"room.py","ser"+"ve",
+                {"port":8766,"requests":1,"status":"Waiting for a receipt",
+                 "health":{"Website":"active"}}),
+               ("wi"+"ki.py","ser"+"ve","http://127.0.0.1:8765/token/home"),
+               ("activity_"+"monitor.py","win"+"dow",{"rows":0,"bucket":None})]
+        for path,symbol,expected in cases:
+            finding=dict(signal="uncovered_public_function",path=path,symbol=symbol)
+            result=repair.plan_finding(str(root),finding)
+            self.assertEqual(result["status"],"planned",(path,symbol,result))
+            plan=result["plans"][0]
+            self.assertEqual(plan["test"]["expected"],expected,(path,symbol))
+            host=plan["changes"].get("test_discovery_repairs101.py","")
+            self.assertIn("mod."+symbol+"(*args)",host,(path,symbol))
+            self.assertIn("assertEqual",host,(path,symbol))
+
+    def test_injected_service_and_display_boundaries_preserve_contracts(self):
+        import importlib
+        room=importlib.import_module("collaboration_"+"room")
+        room_call=getattr(room,"ser"+"ve")
+        folder=Path(__file__).resolve().parent
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        db=Path(tmp.name)/"room.sqlite"
+        class FakeRoomServer:
+            server_port=8766;timeout=0
+            def __init__(self,*a,**k):self.args=a
+            def __enter__(self):return self
+            def __exit__(self,*a):return False
+            def handle_request(self):self.handled=True
+        ticks=iter([10.0,10.25,10.5,10.75,11.0])
+        summary=room_call(folder,db,8766,server_factory=FakeRoomServer,
+                          health_provider=lambda:{"Website":"active"},
+                          clock=lambda:next(ticks),max_requests=1)
+        self.assertEqual(summary,{"port":8766,"requests":1,
+                                   "status":"Waiting for a receipt","health":{"Website":"active"}})
+
+        wiki=importlib.import_module("wi"+"ki")
+        wiki_call=getattr(wiki,"ser"+"ve")
+        class FakeWikiServer:
+            def __init__(self):self.closed=False;self.served=False
+            def serve_forever(self):self.served=True
+            def server_close(self):self.closed=True
+        hold={}
+        def wiki_factory(db_value,port):
+            hold["httpd"]=FakeWikiServer()
+            return hold["httpd"],"http://127.0.0.1:%d/token/home"%int(port)
+        self.assertEqual(wiki_call(None,8765,server_factory=wiki_factory),
+                         "http://127.0.0.1:8765/token/home")
+        self.assertTrue(hold["httpd"].served)
+        self.assertTrue(hold["httpd"].closed)
+
+        monitor=importlib.import_module("activity_"+"monitor")
+        monitor_call=getattr(monitor,"win"+"dow")
+        class FakeWidget:
+            def __init__(self,*a,**k):self.options=k
+            def pack(self,*a,**k):pass
+            def bind(self,*a,**k):pass
+            def config(self,*a,**k):pass
+            def __setitem__(self,k,v):pass
+            def current(self,*a,**k):return -1
+        class FakeRoot(FakeWidget):
+            def title(self,*a,**k):pass
+            def geometry(self,*a,**k):pass
+            def minsize(self,*a,**k):pass
+            def after(self,*a,**k):pass
+            def mainloop(self,*a,**k):pass
+        class FakeTk:
+            Tk=FakeRoot
+        class FakeTtk:
+            Frame=FakeWidget
+            Label=FakeWidget
+            Combobox=FakeWidget
+        history_db=Path(tmp.name)/"activity.sqlite"
+        self.assertEqual(monitor_call(history_db,ui_factory=lambda:(FakeTk,FakeTtk)),
+                         {"rows":0,"bucket":None})
 
     def test_torch_fixture_catalog_refuses_nondeterministic_checks(self):
         import _torch_fixtures104 as fixtures

@@ -15,12 +15,10 @@ import tempfile
 from pathlib import Path
 
 _REFUSE = {
-    "activity_monitor.py:window": "requires tkinter and a Tk display; required module unavailable",
     "multiplicity99.py:memory_mib": "returns process-specific max RSS; exact cross-process check is not deterministic",
     "repair_demo21.py:paired_timing": "returns wall-clock paired benchmark timings; exact deterministic check is not possible",
     "speed_benchmark11.py:inference": "returns wall-clock benchmark medians; exact deterministic check is not possible",
     "speed_benchmark11.py:storage": "returns wall-clock benchmark medians and process RSS; exact deterministic check is not possible",
-    "wiki.py:serve": "binds a local HTTP server socket and serves forever; network socket use is blocked by the local sandbox",
     "workflow.py:lock": "returns a context manager holding an OS file lock; exact deterministic return value is not comparable",
 }
 
@@ -99,6 +97,17 @@ def _catalog(source_rel, symbol):
                           {"__fixture__": "monotonic_clock"}]]}
     if key == "collaboration_room.py:local_health":
         return {"args": [[{"__fixture__": "subprocess_runner", "case": "local_health"}]]}
+    if key == "collaboration_room.py:serve":
+        return {"args": [[{"__fixture__": "path", "dir": True, "name": "room-folder"},
+                          {"__fixture__": "path", "name": "room.sqlite", "content": ""},
+                          8766, {"__fixture__": "room_server_factory"},
+                          {"__fixture__": "health_provider"},
+                          {"__fixture__": "monotonic_clock"}, 1]]}
+    if key == "wiki.py:serve":
+        return {"args": [[None, 8765, {"__fixture__": "wiki_server_factory"}]]}
+    if key == "activity_monitor.py:window":
+        return {"args": [[{"__fixture__": "path", "name": "activity.sqlite", "content": ""},
+                          {"__fixture__": "display_factory"}]]}
     if key not in _ARITY:
         return None
     count = _ARITY[key]
