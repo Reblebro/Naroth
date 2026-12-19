@@ -211,9 +211,11 @@ def main(argv=None) -> int:
         )
 
     try:
-        color = theme.color_enabled(sys.stdout, force_color=args.color, plain=args.plain)
-        if not args.json and theme.spinner_enabled(sys.stdout, color=color, plain=args.plain):
-            with theme.Spinner(sys.stdout, f"running task at level {args.level}", color=True):
+        plain_mode = theme.plain_fallback(sys.stdout, force_color=args.color, plain=args.plain)
+        color = not plain_mode
+        if not args.json and theme.spinner_enabled(sys.stdout, color=color, plain=plain_mode):
+            with theme.Spinner(sys.stdout, f"running task at level {args.level}", color=True,
+                               level=args.level):
                 report = _execute_run()
         else:
             report = _execute_run()

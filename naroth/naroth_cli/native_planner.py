@@ -4125,16 +4125,22 @@ def _explicit_operator_tokens(task: str) -> list[str]:
     return found
 
 
-def _try_keyword_operator(name: str, target: dict, task: str, examples: dict, budget: int) -> tuple[dict | None, dict]:
-    info = {"strategy": "keyword-operator", "steps": 0, "reason": ""}
-    params, expr = _simple_return(target)
-    if params is None or len(params) != 2:
-        info["reason"] = "keyword operator fallback needs a simple two-argument function"
-        return None, info
-    if not examples:
-        info["reason"] = "no gathered examples are available to verify operator intent"
-        return None, info
-    cleaned = re.sub(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", " ", task)
+_KEYWORD_OPERATOR_QUALIFIER = re.compile(
+    r"\b(?:absolute|positive)\s+(?:difference|distance)\b"
+    r"|\bdistance\s+between\b"
+    r"|\b(?:average|mean)\b"
+    r"|\b(?:twice|double|doubled|doubles|doubling)\b"
+    r"|\b(?:negate[ds]?|negating|negative\s+of|opposite\s+of)\b",
+    re.I,
+)
+
+
+def _keyword_clean_task(name: str, task: str) -> str:
+    return re.sub(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", " ", task)
+
+
+def _keyword_operator_intent(name: str, task: str) -> tuple[str | None, str]:
+    cleaned = _keyword_clean_task(name, task)
     unambiguous = (
         ("+", r"\b(?:sum|sums|plus|total)\b"),
         ("-", r"\b(?:subtract|subtracts|minus|difference)\b"),
@@ -4157,19 +4163,24 @@ def _try_keyword_operator(name: str, target: dict, task: str, examples: dict, bu
                 matched = ["+"]
     if len(matched) != 1:
         if explicit:
-            info["reason"] = "ambiguous operator symbols found"
-        else:
-            info["reason"] = "no clear operator intent found" if not matched else "ambiguous operator words found"
-        return None, info
-    op_text = matched[0]
-    if budget <= 0:
-        info["reason"] = "planner step budget exhausted"
-        return None, info
-    info["steps"] += 1
+            return None, "ambiguous operator symbols found"
+        return None, ("no clear operator intent found" if not matched else "ambiguous operator words found")
+    return matched[0], ""
+
+
+def _keyword_operator_candidate(params: list[str], op_text: str) -> ast.BinOp:
     left = ast.Name(id=params[0], ctx=ast.Load())
     right = ast.Name(id=params[1], ctx=ast.Load())
     op_node = {"+": ast.Add, "-": ast.Sub, "*": ast.Mult, "//": ast.FloorDiv, "%": ast.Mod}[op_text]()
-    candidate = ast.BinOp(left=left, op=op_node, right=right)
+    return ast.BinOp(left=left, op=op_node, right=right)
+
+
+def _finish_keyword_candidate(name: str, target: dict, params: list[str], expr,
+                              candidate, examples: dict, info: dict, budget: int):
+    if budget <= 0:
+        info["reason"] = "planner step budget exhausted"
+        return None
+    info["steps"] += 1
     try:
         code_gate69.validate_expression(candidate, _scope(target, params))
         code_gate69.evaluate(
@@ -4177,19 +4188,156 @@ def _try_keyword_operator(name: str, target: dict, task: str, examples: dict, bu
         )
     except (ValueError, TypeError, KeyError, ArithmeticError):
         info["reason"] = "operator candidate failed bounded validation"
-        return None, info
+        return None
     candidate_text = ast.unparse(candidate)
     cases = [(args, expected) for args, expected, _source in examples.values()]
     if not _verify_with_constants(name, params, candidate_text, cases, target):
         info["reason"] = "fallback expression did not match all gathered examples"
-        return None, info
+        return None
     edit = _replace_expr_edit(target, expr, candidate_text)
     if edit is None:
         info["reason"] = "no change from current expression"
-        return None, info
+        return None
     info["edit"] = edit
     info["expression"] = candidate_text
-    info["reason"] = "clear task operator wording matched a safe two-argument expression verified against gathered examples"
+    return edit
+
+
+def _try_keyword_operator(name: str, target: dict, task: str, examples: dict, budget: int) -> tuple[dict | None, dict]:
+    info = {"strategy": "keyword-operator", "steps": 0, "reason": ""}
+    params, expr = _simple_return(target)
+    if params is None or len(params) != 2:
+        info["reason"] = "keyword operator fallback needs a simple two-argument function"
+        return None, info
+    if not examples:
+        info["reason"] = "no gathered examples are available to verify operator intent"
+        return None, info
+    cleaned = _keyword_clean_task(name, task)
+    if _KEYWORD_OPERATOR_QUALIFIER.search(cleaned):
+        info["reason"] = "task qualifies the operator with a later fallback pass"
+        return None, info
+    op_text, error = _keyword_operator_intent(name, task)
+    if op_text is None:
+        info["reason"] = error
+        return None, info
+    candidate = _keyword_operator_candidate(params, op_text)
+    edit = _finish_keyword_candidate(name, target, params, expr, candidate, examples, info, budget)
+    if edit is not None:
+        info["reason"] = "clear task operator wording matched a safe two-argument expression verified against gathered examples"
+    return edit, info
+
+
+def _try_keyword_absolute_difference(name: str, target: dict, task: str, examples: dict,
+                                     budget: int) -> tuple[dict | None, dict]:
+    info = {"strategy": "keyword-absolute-difference", "steps": 0, "reason": ""}
+    params, expr = _simple_return(target)
+    if params is None or len(params) != 2:
+        info["reason"] = "absolute difference fallback needs a simple two-argument function"
+        return None, info
+    if not examples:
+        info["reason"] = "no gathered examples are available to verify absolute difference intent"
+        return None, info
+    cleaned = _keyword_clean_task(name, task)
+    if not re.search(
+            r"\b(?:absolute|positive)\s+(?:difference|distance)\b"
+            r"|\babsolute\s+value\s+of\s+(?:the\s+)?difference\b|\bdistance\s+between\b",
+            cleaned, re.I):
+        info["reason"] = "task does not ask for an absolute or positive difference"
+        return None, info
+    op_text, _error = _keyword_operator_intent(name, task)
+    if op_text != "-":
+        info["reason"] = "absolute difference needs clear difference wording"
+        return None, info
+    candidate = ast.Call(
+        func=ast.Name(id="abs", ctx=ast.Load()),
+        args=[_keyword_operator_candidate(params, "-")], keywords=[],
+    )
+    edit = _finish_keyword_candidate(name, target, params, expr, candidate, examples, info, budget)
+    if edit is not None:
+        info["reason"] = "task absolute-difference wording matched a safe expression verified against gathered examples"
+    return edit, info
+
+
+def _try_keyword_average(name: str, target: dict, task: str, examples: dict,
+                         budget: int) -> tuple[dict | None, dict]:
+    info = {"strategy": "keyword-average", "steps": 0, "reason": ""}
+    params, expr = _simple_return(target)
+    if params is None or len(params) != 2:
+        info["reason"] = "average fallback needs a simple two-argument function"
+        return None, info
+    if not examples:
+        info["reason"] = "no gathered examples are available to verify average intent"
+        return None, info
+    cleaned = _keyword_clean_task(name, task)
+    if not re.search(r"\b(?:average|mean)\b", cleaned, re.I):
+        info["reason"] = "task does not ask for an average or mean"
+        return None, info
+    op_text, _error = _keyword_operator_intent(name, task)
+    if op_text not in (None, "+"):
+        info["reason"] = "average wording conflicts with operator wording"
+        return None, info
+    candidate = ast.BinOp(
+        left=_keyword_operator_candidate(params, "+"), op=ast.FloorDiv(),
+        right=ast.Constant(value=2),
+    )
+    edit = _finish_keyword_candidate(name, target, params, expr, candidate, examples, info, budget)
+    if edit is not None:
+        info["reason"] = "task average wording matched a safe expression verified against gathered examples"
+    return edit, info
+
+
+def _try_keyword_double(name: str, target: dict, task: str, examples: dict,
+                        budget: int) -> tuple[dict | None, dict]:
+    info = {"strategy": "keyword-double", "steps": 0, "reason": ""}
+    params, expr = _simple_return(target)
+    if params is None or len(params) != 2:
+        info["reason"] = "double fallback needs a simple two-argument function"
+        return None, info
+    if not examples:
+        info["reason"] = "no gathered examples are available to verify double intent"
+        return None, info
+    cleaned = _keyword_clean_task(name, task)
+    if not re.search(r"\b(?:twice|double|doubled|doubles|doubling)\b", cleaned, re.I):
+        info["reason"] = "task does not ask for twice or double"
+        return None, info
+    op_text, _error = _keyword_operator_intent(name, task)
+    if op_text is None:
+        info["reason"] = "double wording needs a clear base operator"
+        return None, info
+    candidate = ast.BinOp(
+        left=_keyword_operator_candidate(params, op_text), op=ast.Mult(),
+        right=ast.Constant(value=2),
+    )
+    edit = _finish_keyword_candidate(name, target, params, expr, candidate, examples, info, budget)
+    if edit is not None:
+        info["reason"] = "task double wording matched a safe expression verified against gathered examples"
+    return edit, info
+
+
+def _try_keyword_negated(name: str, target: dict, task: str, examples: dict,
+                         budget: int) -> tuple[dict | None, dict]:
+    info = {"strategy": "keyword-negated", "steps": 0, "reason": ""}
+    params, expr = _simple_return(target)
+    if params is None or len(params) != 2:
+        info["reason"] = "negated operator fallback needs a simple two-argument function"
+        return None, info
+    if not examples:
+        info["reason"] = "no gathered examples are available to verify negated operator intent"
+        return None, info
+    cleaned = _keyword_clean_task(name, task)
+    if not re.search(r"\b(?:negate[ds]?|negating|negative\s+of|opposite\s+of)\b", cleaned, re.I):
+        info["reason"] = "task does not ask to negate the operator result"
+        return None, info
+    op_text, _error = _keyword_operator_intent(name, task)
+    if op_text is None:
+        info["reason"] = "negated operator wording needs a clear base operator"
+        return None, info
+    candidate = ast.UnaryOp(
+        op=ast.USub(), operand=_keyword_operator_candidate(params, op_text),
+    )
+    edit = _finish_keyword_candidate(name, target, params, expr, candidate, examples, info, budget)
+    if edit is not None:
+        info["reason"] = "task negated-operator wording matched a safe expression verified against gathered examples"
     return edit, info
 
 
@@ -5765,19 +5913,42 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             result["evidence"]["program"] = info.get("program")
         if edit is not None:
             strategy = info["strategy"]
+    fallback_passes = (
+        ("keyword-operator", _try_keyword_operator),
+        ("keyword-absolute-difference", _try_keyword_absolute_difference),
+        ("keyword-average", _try_keyword_average),
+        ("keyword-double", _try_keyword_double),
+        ("keyword-negated", _try_keyword_negated),
+    )
+    fallback_log = []
     if edit is None and retry_budget >= 1:
-        remaining = max(0, step_budget - spent)
-        if remaining > 0:
-            result["attempts"] = 2
-            edit, info = _try_keyword_operator(name, target, task, examples, remaining)
-        else:
-            info = {"strategy": "keyword-operator", "steps": 0, "reason": "planner step budget exhausted"}
-        spent = min(step_budget, spent + info["steps"])
-        reasons.append(info["reason"])
-        result["steps"] = spent
-        if edit is not None:
-            strategy = info["strategy"]
-            result["evidence"]["expression"] = info.get("expression")
+        for pass_number, (pass_strategy, pass_fn) in enumerate(fallback_passes, start=1):
+            if retry_budget < pass_number:
+                break
+            remaining = max(0, step_budget - spent)
+            if remaining > 0:
+                result["attempts"] = result.get("attempts", 0) + 1
+                edit, info = pass_fn(name, target, task, examples, remaining)
+            else:
+                info = {"strategy": pass_strategy, "steps": 0,
+                        "reason": "planner step budget exhausted"}
+            spent = min(step_budget, spent + info["steps"])
+            reasons.append(info["reason"])
+            result["steps"] = spent
+            fallback_log.append({
+                "pass": pass_number,
+                "strategy": pass_strategy,
+                "steps": info["steps"],
+                "reason": info["reason"],
+            })
+            if edit is not None:
+                strategy = info["strategy"]
+                result["evidence"]["expression"] = info.get("expression")
+                break
+            if remaining <= 0:
+                break
+        if fallback_log:
+            result["evidence"]["fallback_passes"] = fallback_log
     if edit is None:
         detail = "; ".join(reason for reason in reasons if reason)
         result["summary"] = (

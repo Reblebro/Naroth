@@ -11,6 +11,7 @@ from pathlib import Path
 import pty
 import re
 import select
+import shutil
 import signal
 import subprocess
 import sys
@@ -10587,6 +10588,404 @@ class NarothCliTests(unittest.TestCase):
                 path.write_text(json.dumps(value), encoding="utf-8")
                 with self.assertRaises(config.CliError):
                     config.load_task_plan(path)
+
+    @staticmethod
+    def _panel_titles(text):
+        titles = []
+        for line in text.splitlines():
+            if line.startswith("╭─ "):
+                rest = line[3:]
+                end = rest.find(" ─")
+                if end != -1:
+                    titles.append(rest[:end].strip())
+        return tuple(titles)
+
+    def test_terminal_pure_renderers_have_distinct_level_outputs(self):
+        sample = self._sample_report()
+        banners = {}
+        prompts = {}
+        statuses = {}
+        spinners = {}
+        titles = {}
+        styles = {}
+        expected_titles = {
+            "Simple": ("OMNIVARETH // LEVEL Simple", "RUN STEPS", "TASK RESULT",
+                       "TEST SUMMARY", "diff: (+ added, - removed)"),
+            "Smart": ("OMNIVARETH // LEVEL Smart", "RUN STEPS", "TASK RESULT",
+                      "diff: (+ added, - removed)", "TEST SUMMARY"),
+            "Super": ("OMNIVARETH // LEVEL Super", "LEVEL PROFILE", "RUN STEPS",
+                      "TASK RESULT", "TEST SUMMARY", "diff: (+ added, - removed)"),
+            "Ultra": ("OMNIVARETH // LEVEL Ultra", "ULTRA FOCUS", "RUN STEPS",
+                      "diff: (+ added, - removed)", "TASK RESULT", "TEST SUMMARY"),
+            "MAX": ("OMNIVARETH // LEVEL MAX", "MAX PROFILE", "RUN STEPS",
+                    "TASK RESULT", "diff: (+ added, - removed)", "TEST SUMMARY",
+                    "MAX SIGNALS"),
+        }
+        expected_layouts = {
+            "Simple": ("RUN STEPS", "TASK RESULT", "TEST SUMMARY", "DIFF"),
+            "Smart": ("RUN STEPS", "TASK RESULT", "DIFF", "TEST SUMMARY"),
+            "Super": ("LEVEL PROFILE", "RUN STEPS", "TASK RESULT", "TEST SUMMARY", "DIFF"),
+            "Ultra": ("ULTRA FOCUS", "RUN STEPS", "DIFF", "TASK RESULT", "TEST SUMMARY"),
+            "MAX": ("MAX PROFILE", "RUN STEPS", "TASK RESULT", "DIFF", "TEST SUMMARY",
+                    "MAX SIGNALS"),
+        }
+        expected_markers = {
+            "Simple": "$", "Smart": "›", "Super": "»", "Ultra": "✦", "MAX": "█",
+        }
+        expected_status_markers = {
+            "Simple": "·", "Smart": "›", "Super": "▸", "Ultra": "◆", "MAX": "▣",
+        }
+        expected_status_separators = {
+            "Simple": " | ", "Smart": " · ", "Super": " │ ",
+            "Ultra": " ┃ ", "MAX": " █ ",
+        }
+        expected_frames = {
+            "Simple": ("|", "/", "-", "\\"),
+            "Smart": ("·", "•", "●", "◉"),
+            "Super": ("◐", "◓", "◑", "◒"),
+            "Ultra": ("◇", "◆", "◈", "✦", "✧", "◈"),
+            "MAX": ("⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"),
+        }
+        expected_styles = {
+            "Simple": "style: simple compact report",
+            "Smart": "style: smart focused report",
+            "Super": "style: super accented report",
+            "Ultra": "style: ultra strong report",
+            "MAX": "STYLE: MAX FULL-EFFECTS REPORT",
+        }
+        for name in levels.LEVEL_NAMES:
+            with self.subTest(level=name):
+                banner = theme.render_banner(name, color=False, width=80)
+                self.assertIsInstance(banner, str)
+                self.assertTrue(banner.endswith("\n"))
+                self.assertNotIn("\x1b", banner)
+                self.assertIn(f"OMNIVARETH // LEVEL {name}", banner)
+                banners[name] = banner
+
+                marker = theme.prompt_marker(name)
+                self.assertIsInstance(marker, str)
+                self.assertTrue(marker)
+                self.assertNotIn("\n", marker)
+                self.assertEqual(marker, expected_markers[name])
+                prompt = theme.render_prompt(name, "/repo", color=False)
+                expected_prompt = f"{marker} repo /repo │ OMNIVARETH [{name}] > "
+                self.assertEqual(prompt, expected_prompt)
+                colored_prompt = theme.render_prompt(name, "/repo", color=True)
+                self.assertIn("\x1b[", colored_prompt)
+                self.assertEqual(theme.strip_ansi(colored_prompt), prompt)
+                prompts[name] = prompt
+
+                status = theme.render_status_line(name, "/repo", "ready",
+                                                  color=False, width=80)
+                self.assertEqual(status, theme.render_status_bar(
+                    name, "/repo", "ready", color=False, width=80))
+                self.assertTrue(status.splitlines())
+                for line in status.splitlines():
+                    self.assertEqual(theme._display_width(line), 80)
+                    self.assertTrue(line.startswith("│") and line.endswith("│"))
+                for expected in (f"LEVEL {name}", "REPO /repo", "STATE ready"):
+                    self.assertIn(expected, status)
+                expected_status = (
+                    f"{expected_status_markers[name]} LEVEL {name}"
+                    f"{expected_status_separators[name]}REPO /repo"
+                    f"{expected_status_separators[name]}STATE ready"
+                )
+                self.assertIn(expected_status, status)
+                colored_status = theme.render_status_line(name, "/repo", "ready",
+                                                          color=True, width=80)
+                self.assertIn("\x1b[", colored_status)
+                self.assertEqual([theme.strip_ansi(line) for line in colored_status.splitlines()],
+                                 status.splitlines())
+                statuses[name] = status
+
+                frames = theme.spinner_frames(name)
+                self.assertIsInstance(frames, tuple)
+                self.assertEqual(frames, expected_frames[name])
+                self.assertGreaterEqual(len(frames), 3)
+                self.assertTrue(all(isinstance(frame, str) and frame for frame in frames))
+                frame_text = theme.render_spinner_frame(name, 0, "working", color=False)
+                self.assertEqual(frame_text, f"{frames[0]} working")
+                next_frame = theme.render_spinner_frame(name, 1, "working", color=False)
+                self.assertEqual(next_frame, f"{frames[1]} working")
+                colored_frame = theme.render_spinner_frame(name, 0, "working", color=True)
+                self.assertIn("\x1b[", colored_frame)
+                self.assertEqual(theme.strip_ansi(colored_frame), frame_text)
+                spinner_obj = theme.Spinner(io.StringIO(), "working", color=False, level=name)
+                self.assertEqual(spinner_obj._frame_text(0),
+                                 "\r" + frame_text + "\x1b[K")
+                self.assertEqual(spinner_obj._frame_text(1),
+                                 "\r" + next_frame + "\x1b[K")
+                spinners[name] = frames
+
+                report = theme.render_task_report(
+                    dict(sample, level=name), level=name, color=False, width=80
+                )
+                colored_report = theme.render_task_report(
+                    dict(sample, level=name), level=name, color=True, width=80
+                )
+                self.assertIsInstance(report, str)
+                self.assertNotIn("\x1b", report)
+                self.assertNotIn("\r", report)
+                self.assertIn("\x1b[", colored_report)
+                self.assertEqual(theme.strip_ansi(colored_report), report)
+                self.assertEqual(theme.render_human(
+                    dict(sample, level=name), level=name, color=False, width=80), report)
+                for text in ("OMNIVARETH", f"level: {name}", "TASK RESULT",
+                             "TEST SUMMARY", "diff:", "-    return a - b",
+                             "+    return a + b", f"LEVEL {name}", "REPO /repo",
+                             "STATE passed", "result: PASSED"):
+                    self.assertIn(text, report)
+                self.assertEqual(self._panel_titles(report), expected_titles[name])
+                self.assertEqual(theme.task_report_layout(name), expected_layouts[name])
+                titles[name] = self._panel_titles(report)
+                style_lines = [
+                    line for line in report.splitlines()
+                    if line.startswith(("style:", "STYLE:"))
+                ]
+                self.assertEqual(len(style_lines), 1, report)
+                self.assertEqual(style_lines[0], expected_styles[name])
+                styles[name] = style_lines[0]
+                without_steps = theme.render_task_report(
+                    dict(sample, level=name), level=name, color=False, width=80,
+                    include_steps=False, include_banner=False,
+                )
+                self.assertNotIn("RUN STEPS", without_steps)
+                self.assertNotIn("OMNIVARETH // LEVEL", without_steps)
+                self.assertIn("TASK RESULT", without_steps)
+                self.assertIn("TEST SUMMARY", without_steps)
+                for line in without_steps.splitlines():
+                    if line:
+                        self.assertLessEqual(theme._display_width(line), 80)
+
+        for rendered in (banners, prompts, statuses, spinners, titles, styles):
+            self.assertEqual(len(set(rendered[name] for name in levels.LEVEL_NAMES)),
+                             len(levels.LEVEL_NAMES))
+        self.assertEqual(styles["MAX"], "STYLE: MAX FULL-EFFECTS REPORT")
+        self.assertEqual(styles["MAX"], styles["MAX"].upper())
+        self.assertNotIn("max", styles["MAX"])
+        max_plain = theme.render_task_report(
+            dict(sample, level="MAX"), level="MAX", color=False, width=80
+        )
+        for text in ("MAX PROFILE", "MAX SIGNALS", "LEVEL=MAX", "EFFECTS=FULL",
+                     "ANIMATION=ON", "STATUS PASSED", "TESTS FAILED -> PASSED"):
+            self.assertIn(text, max_plain)
+        self.assertNotIn("level: max", max_plain)
+        ultra_plain = theme.render_task_report(
+            dict(sample, level="Ultra"), level="Ultra", color=False, width=80
+        )
+        self.assertIn("ULTRA FOCUS", ultra_plain)
+        self.assertIn("=" * 64, ultra_plain)
+        self.assertNotIn("#" * 64, ultra_plain)
+        self.assertEqual(theme.animation_frames("Ultra", color=True), [])
+        self.assertGreaterEqual(len(theme.animation_frames("MAX", color=True)), 3)
+        self.assertGreater(len(theme.spinner_frames("MAX")),
+                           len(theme.spinner_frames("Ultra")))
+        self.assertIn("⠋", theme.spinner_frames("MAX"))
+
+    def test_terminal_plain_fallback_for_non_tty_and_no_color(self):
+        class FakeTTY(io.StringIO):
+            def isatty(self):
+                return True
+
+        sample = dict(self._sample_report(), level="MAX")
+        tty = FakeTTY()
+        non_tty = io.StringIO()
+        self.assertFalse(theme.plain_fallback(tty))
+        modes = (
+            (non_tty, {}),
+            (tty, {"env": {"NO_COLOR": "1"}}),
+            (tty, {"env": {"TERM": "dumb"}}),
+            (tty, {"plain": True}),
+        )
+        for stream, kwargs in modes:
+            with self.subTest(kwargs=kwargs, tty=isinstance(stream, FakeTTY)):
+                self.assertTrue(theme.plain_fallback(stream, **kwargs))
+                color = theme.color_enabled(stream, **kwargs)
+                self.assertFalse(color)
+                self.assertFalse(theme.spinner_enabled(
+                    stream, color=color, plain=kwargs.get("plain", False),
+                    env=kwargs.get("env"),
+                ))
+                self.assertFalse(theme.animation_enabled(
+                    stream, level="MAX", color=color,
+                    plain=kwargs.get("plain", False), env=kwargs.get("env"),
+                ))
+        self.assertTrue(theme.plain_fallback(non_tty, force_color=True) is False)
+        plain_report = theme.render_task_report(sample, level="MAX", color=False, width=80)
+        self.assertNotIn("\x1b", plain_report)
+        self.assertNotIn("\r", plain_report)
+        self.assertIn("#" * 64, plain_report)
+        self.assertIn("level: MAX", plain_report)
+        self.assertTrue(plain_report.endswith("\n"))
+
+        out = FakeTTY()
+        with mock.patch.dict(os.environ, {"NO_COLOR": "1"}, clear=False):
+            theme.emit_banner(out, level="MAX", animate=True, sleep=lambda _s: None)
+            theme.emit_human(sample, out, sleep=lambda _s: None)
+        text = out.getvalue()
+        self.assertNotIn("\x1b", text)
+        self.assertNotIn("\r", text)
+        self.assertNotIn("⠋", text)
+        self.assertIn("#" * 64, text)
+        self.assertIn("local coding CLI v1.0.0", text)
+        self.assertIn("TASK RESULT", text)
+        self.assertIn("result: PASSED", text)
+        plain_stream = io.StringIO()
+        theme.emit_banner(plain_stream, level="MAX", animate=True, sleep=lambda _s: None)
+        theme.emit_human(sample, plain_stream, sleep=lambda _s: None)
+        self.assertNotIn("\x1b", plain_stream.getvalue())
+        self.assertNotIn("\r", plain_stream.getvalue())
+        self.assertIn("TASK RESULT", plain_stream.getvalue())
+
+    def test_native_planner_retry_budgets_above_one_unlock_extra_fallback_passes(self):
+        note = levels.resolve_budgets("MAX")["note"]
+        self.assertNotIn("do not add more fallback passes yet", note)
+        self.assertIn("fallback pass", note)
+        cases = (
+            ("gap", "Make gap return the absolute difference of a and b.",
+             "abs(a - b)", "keyword-absolute-difference", "Smart", "Super", 3),
+            ("avg", "Make avg return the average of a and b.",
+             "(a + b) // 2", "keyword-average", "Super", "Ultra", 4),
+            ("twice_sum", "Make twice_sum return twice the sum of a and b.",
+             "(a + b) * 2", "keyword-double", "Ultra", "MAX", 5),
+            ("neg_sum", "Make neg_sum return the negative of the sum of a and b.",
+             "-(a + b)", "keyword-negated", "Ultra", "MAX", 6),
+        )
+        for index, (func, task, expression, strategy, low_level, high_level, high_attempts) in enumerate(cases):
+            with self.subTest(func=func):
+                calc = f"def {func}(a, b):\n    return 0\n"
+                test = (
+                    "import unittest\n"
+                    f"from calc import {func}\n\n"
+                    "class T(unittest.TestCase):\n"
+                    "    def test_zero(self):\n"
+                    f"        self.assertEqual({func}(0, 0), 0)\n"
+                )
+                repo = self.make_repo(calc=calc, test=test, name=f"retry-pass-{index}-repo")
+                low = self.run_task_direct(repo, task, level=low_level)
+                low_budget = levels.resolve_budgets(low_level)["retry_budget"]
+                self.assertEqual(low["status"], "planner_failed", low.get("error"))
+                self.assertEqual(low["planner"]["retry_budget"], low_budget)
+                self.assertEqual(low["planner"]["attempts"], 1 + low_budget)
+                self.assertIsNone(low["planner"]["strategy"])
+                self.assertEqual(low["changed_files"], [])
+                self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+                high = self.run_task_direct(repo, task, level=high_level)
+                self.assertEqual(high["status"], "passed", high.get("error"))
+                self.assertEqual(high["planner"]["retry_budget"],
+                                 levels.resolve_budgets(high_level)["retry_budget"])
+                self.assertEqual(high["planner"]["attempts"], high_attempts)
+                self.assertEqual(high["planner"]["strategy"], strategy)
+                self.assertEqual(high["planner"]["evidence"]["expression"], expression)
+                self.assertEqual(high["changed_files"], ["calc.py"])
+                self.assertEqual(high["tests"]["after"]["status"], "passed")
+                self.assertIn("return " + expression,
+                              (Path(high["work_copy"]) / "calc.py").read_text(encoding="utf-8"))
+                self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_retry_budget_records_every_extra_fallback_pass(self):
+        repo = self.make_repo(
+            calc="def add(a, b):\n    return 0\n",
+            test=(
+                "import unittest\n"
+                "from calc import add\n\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_wrong(self):\n"
+                "        self.assertEqual(add(2, 3), 99)\n"
+            ),
+            name="retry-pass-map-repo",
+        )
+        strategies = [
+            "keyword-operator", "keyword-absolute-difference", "keyword-average",
+            "keyword-double", "keyword-negated",
+        ]
+        final = None
+        for budget in range(6):
+            with self.subTest(retry_budget=budget):
+                result = native_planner.plan(
+                    repo, "Make add return the sum of a and b.",
+                    step_budget=40, retry_budget=budget,
+                    test_command=["python3", "-m", "unittest", "-q"],
+                )
+                self.assertEqual(result["status"], "unsupported")
+                self.assertEqual(result["retry_budget"], budget)
+                self.assertEqual(result["attempts"], 1 + budget)
+                passes = result["evidence"].get("fallback_passes", [])
+                self.assertEqual([item["strategy"] for item in passes],
+                                 strategies[:budget])
+                self.assertEqual([item["pass"] for item in passes],
+                                 list(range(1, budget + 1)))
+                self.assertLessEqual(result["steps"], result["step_budget"])
+                final = result
+        self.assertEqual(final["evidence"]["fallback_passes"][0]["steps"], 1)
+        self.assertIn("did not match all gathered examples",
+                      final["evidence"]["fallback_passes"][0]["reason"])
+        self.assertIn("--task-file", final["summary"])
+
+    def test_terminal_end_to_end_level_memory_autoscan_and_no_repo_voice(self):
+        empty_cwd = self.root / "e2e-empty-cwd"
+        empty_cwd.mkdir()
+        state_path = self.home / ".naroth" / "state.json"
+        first = self.run_cli("--plain", cwd=empty_cwd,
+                             input_text="/level MAX\n/level\n/exit\n")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertIn("OMNIVARETH // LEVEL MAX", first.stdout)
+        self.assertIn("#" * 64, first.stdout)
+        self.assertIn("level: MAX", first.stdout)
+        self.assertIn(theme.prompt_marker("MAX") + " repo (none) │ OMNIVARETH [MAX] > ",
+                      first.stdout)
+        self.assertEqual(json.loads(state_path.read_text(encoding="utf-8"))["level"], "MAX")
+
+        repo = self.make_repo(name="e2e-auto-repo", base=self.home / "code")
+        resolved = repo.resolve()
+        outside = self.root / "e2e-outside"
+        outside.mkdir()
+        second = self.run_cli("--plain", cwd=outside, input_text="/level\nBruh\n/exit\n")
+        self.assertEqual(second.returncode, 0, second.stderr)
+        second_flat = self._flat_panel_text(second.stdout)
+        self.assertIn("Omnivareth chat | level: MAX | repo: " + str(resolved), second_flat)
+        self.assertIn("REPO " + str(resolved), second.stdout)
+        self.assertIn("STATE ready", second.stdout)
+        self.assertIn("level: MAX", second.stdout)
+        self.assertIn(voice.repo_picked_reply(resolved, "MAX"), second_flat)
+        self.assertIn(voice.reply("Bruh", "MAX"), second_flat)
+        self.assertIn(theme.prompt_marker("MAX") + f" repo {resolved} │ OMNIVARETH [MAX] > ",
+                      second.stdout)
+        self.assertNotIn("running task", second.stdout)
+        self.assertNotIn("planner_failed", second.stdout)
+        self.assertFalse((repo / ".git" / "naroth-runs").exists())
+        self.assertEqual(json.loads(state_path.read_text(encoding="utf-8"))["last_repo"],
+                         str(resolved))
+
+        shutil.rmtree(repo)
+        third = self.run_cli(
+            "--plain", cwd=outside,
+            input_text="/level\nhelp me\nFix add() so 2 + 3 = 5.\n/exit\n",
+        )
+        self.assertEqual(third.returncode, 0, third.stderr)
+        third_flat = self._flat_panel_text(third.stdout)
+        self.assertIn("Omnivareth chat | level: MAX | repo: (none; use /repo <path>)",
+                      third_flat)
+        self.assertIn("LEVEL MAX", third.stdout)
+        self.assertIn("STATE needs-repo", third.stdout)
+        self.assertIn("level: MAX", third.stdout)
+        self.assertIn(voice.reply("help me", "MAX"), third_flat)
+        home_real = str(self.home.resolve())
+        code_real = str((self.home / "code").resolve())
+        missing = voice.no_repo_reply([home_real, code_real], "MAX")
+        self.assertIn(missing, third_flat)
+        self.assertTrue(missing.startswith("MAX SCANNED "))
+        self.assertIn("FOR GIT REPOS AND FOUND NONE. WHICH REPO PATH SHOULD MAX USE? TRY /REPO <PATH>.", missing)
+        self.assertIn("MAX", missing)
+        self.assertNotIn("max", missing)
+        self.assertEqual(voice.reply("help me", "MAX"), voice.reply("help me", "MAX").upper())
+        self.assertIn(theme.prompt_marker("MAX") + " repo (none) │ OMNIVARETH [MAX] > ",
+                      third.stdout)
+        self.assertNotIn("running task", third.stdout)
+        self.assertNotIn("planner_failed", third.stdout)
+        self.assertNotIn("no target repository", third.stdout)
+        self.assertIn("naroth: goodbye.", third.stdout)
+        self.assertEqual(list(self.root.rglob("naroth-runs")), [])
 
 
 if __name__ == "__main__":

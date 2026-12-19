@@ -1,11 +1,12 @@
 """Omnivareth terminal theme using only terminal escape codes and stdlib.
 
-Palette: deep purple, crimson, gold, and jade success accents. The static
-layout is identical with and without color; color wraps lines with ANSI
-truecolor SGR codes only. Plain fallback is used when color is off or the
-terminal cannot color/animate. Only level MAX animates, and only on a color
-TTY; otherwise the full static banner is printed. JSON mode never calls this
-module.
+Palette: deep purple, crimson, gold, and jade success accents. Each level has
+pure text renderers for its banner, prompt marker, status line, spinner frames,
+and task-report layout. The visible text is identical with and without color;
+color wraps lines with ANSI truecolor SGR codes only. A clean plain fallback is
+used when color is off, output is not a TTY, or NO_COLOR/TERM=dumb is set. Only
+level MAX animates, and only on a color TTY; otherwise the full static banner is
+printed. JSON mode never calls this module.
 """
 from __future__ import annotations
 
@@ -36,7 +37,38 @@ BOX_BL = "╰"
 BOX_BR = "╯"
 BOX_H = "─"
 BOX_V = "│"
-SPINNER_FRAMES = ("⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏")
+SPINNER_FRAMES_BY_LEVEL = {
+    "Simple": ("|", "/", "-", "\\"),
+    "Smart": ("·", "•", "●", "◉"),
+    "Super": ("◐", "◓", "◑", "◒"),
+    "Ultra": ("◇", "◆", "◈", "✦", "✧", "◈"),
+    "MAX": ("⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"),
+}
+SPINNER_FRAMES = SPINNER_FRAMES_BY_LEVEL["MAX"]
+_PROMPT_MARKERS = {
+    "Simple": "$", "Smart": "›", "Super": "»", "Ultra": "✦", "MAX": "█",
+}
+_STATUS_MARKERS = {
+    "Simple": "·", "Smart": "›", "Super": "▸", "Ultra": "◆", "MAX": "▣",
+}
+_STATUS_SEPARATORS = {
+    "Simple": " | ", "Smart": " · ", "Super": " │ ", "Ultra": " ┃ ", "MAX": " █ ",
+}
+_REPORT_STYLES = {
+    "Simple": "style: simple compact report",
+    "Smart": "style: smart focused report",
+    "Super": "style: super accented report",
+    "Ultra": "style: ultra strong report",
+    "MAX": "STYLE: MAX FULL-EFFECTS REPORT",
+}
+_TASK_REPORT_LAYOUTS = {
+    "Simple": ("RUN STEPS", "TASK RESULT", "TEST SUMMARY", "DIFF"),
+    "Smart": ("RUN STEPS", "TASK RESULT", "DIFF", "TEST SUMMARY"),
+    "Super": ("LEVEL PROFILE", "RUN STEPS", "TASK RESULT", "TEST SUMMARY", "DIFF"),
+    "Ultra": ("ULTRA FOCUS", "RUN STEPS", "DIFF", "TASK RESULT", "TEST SUMMARY"),
+    "MAX": ("MAX PROFILE", "RUN STEPS", "TASK RESULT", "DIFF", "TEST SUMMARY",
+            "MAX SIGNALS"),
+}
 
 _GLYPHS = {
     "O": [" ### ", "#   #", "#   #", "#   #", " ### "],
@@ -305,24 +337,32 @@ def render_panel(title: str, lines: list[str], *, color: bool = False,
     return out
 
 
-def render_status_bar(level: str, repo, state, *, color: bool = False,
-                      width: int | None = None) -> str:
-    """Return a compact width-aware header with level, repo, and run state."""
+def render_status_line(level: str, repo, state, *, color: bool = False,
+                       width: int | None = None) -> str:
+    """Return a width-aware level-specific status line with level, repo, and state."""
     spec = get_level(level)
     repo_text = sanitize_text(repo if repo not in (None, "") else "(none)")
     state_text = sanitize_text(state if state not in (None, "") else "unknown")
-    parts = [f"LEVEL {spec.name}", f"REPO {repo_text}", f"STATE {state_text}"]
+    parts = [
+        f"{_STATUS_MARKERS[spec.name]} LEVEL {spec.name}",
+        f"REPO {repo_text}",
+        f"STATE {state_text}",
+    ]
+    separator = _STATUS_SEPARATORS[spec.name]
     total_width = _terminal_width() if width is None else max(5, int(width))
     inner = total_width - 4
-    plain_inner = (" " + BOX_V + " ").join(parts)
+    plain_inner = separator.join(parts)
     if color:
-        sep = _paint(" " + BOX_V + " ", CRIMSON, True, bold=True)
-        level_part = _paint(parts[0], GOLD, True, bold=True)
-        repo_part = _paint(parts[1], BRIGHT_GOLD, True)
-        state_part = _paint(parts[2], GOLD, True, bold=True)
+        background = DEEP_PURPLE if spec.effects == "full" else None
+        strong = spec.effects in ("strong", "full")
+        sep = _paint(separator, CRIMSON, True, bold=True, background=background)
+        level_part = _paint(parts[0], GOLD, True, bold=True, background=background)
+        repo_part = _paint(parts[1], BRIGHT_GOLD, True, bold=strong, background=background)
+        state_part = _paint(parts[2], GOLD, True, bold=True, background=background)
         colored_inner = level_part + sep + repo_part + sep + state_part
-        left = _paint(BOX_V, CRIMSON, True, bold=True)
-        right = _paint(BOX_V, CRIMSON, True, bold=True)
+        border_rgb = GOLD if strong else CRIMSON
+        left = _paint(BOX_V, border_rgb, True, bold=True, background=background)
+        right = _paint(BOX_V, border_rgb, True, bold=True, background=background)
         wrapped = _wrap_ansi_line(colored_inner, inner)
         return "\n".join(
             left + " " + _pad_visible(line, inner) + " " + right for line in wrapped
@@ -331,6 +371,31 @@ def render_status_bar(level: str, repo, state, *, color: bool = False,
     return "\n".join(
         BOX_V + " " + _pad_visible(line, inner) + " " + BOX_V for line in wrapped
     )
+
+
+def render_status_bar(level: str, repo, state, *, color: bool = False,
+                      width: int | None = None) -> str:
+    """Compatibility wrapper for render_status_line."""
+    return render_status_line(level, repo, state, color=color, width=width)
+
+
+def spinner_frames(level: str = DEFAULT_LEVEL) -> tuple[str, ...]:
+    """Return the pure spinner frame tuple for a level."""
+    return SPINNER_FRAMES_BY_LEVEL[get_level(level).name]
+
+
+def render_spinner_frame(level: str, index: int, label: str, *,
+                         color: bool = False) -> str:
+    """Return one pure spinner line for a level without carriage or clear codes."""
+    spec = get_level(level)
+    frames = spinner_frames(spec.name)
+    frame = frames[index % len(frames)]
+    text = f"{frame} {sanitize_text(label)}"
+    if not color:
+        return text
+    background = DEEP_PURPLE if spec.effects == "full" else None
+    return _paint(text, GOLD if spec.effects in ("quiet", "accent") else BRIGHT_GOLD,
+                  True, bold=spec.effects in ("strong", "full"), background=background)
 
 
 def spinner_enabled(stream, *, color: bool, plain: bool = False, env=None) -> bool:
@@ -349,20 +414,19 @@ def spinner_enabled(stream, *, color: bool, plain: bool = False, env=None) -> bo
 class Spinner:
     """Small TTY progress spinner; disabled for plain, NO_COLOR, and non-TTY."""
 
-    def __init__(self, stream, label: str, *, color: bool = True, interval: float = 0.08):
+    def __init__(self, stream, label: str, *, color: bool = True, interval: float = 0.08,
+                 level: str = DEFAULT_LEVEL):
         self.stream = stream
         self.label = sanitize_text(label)
         self.color = color
         self.interval = interval
+        self.level = get_level(level).name
         self._stop = threading.Event()
         self._thread = None
         self.enabled = False
 
     def _frame_text(self, index: int) -> str:
-        frame = SPINNER_FRAMES[index % len(SPINNER_FRAMES)]
-        text = f"{frame} {self.label}"
-        if self.color:
-            text = _paint(text, GOLD, True, bold=True)
+        text = render_spinner_frame(self.level, index, self.label, color=self.color)
         return "\r" + text + "\x1b[K"
 
     def _run(self) -> None:
@@ -413,6 +477,11 @@ def color_enabled(stream, *, force_color=False, plain=False, env=None) -> bool:
         return bool(stream.isatty())
     except (AttributeError, OSError, ValueError):
         return False
+
+
+def plain_fallback(stream, *, force_color=False, plain=False, env=None) -> bool:
+    """Return True when output should use the clean plain fallback."""
+    return not color_enabled(stream, force_color=force_color, plain=plain, env=env)
 
 
 def animation_enabled(stream, *, level: str, color: bool, plain=False, env=None) -> bool:
@@ -495,9 +564,10 @@ def emit_banner(stream=None, *, level: str = DEFAULT_LEVEL, force_color: bool = 
     """Write the banner for interactive level changes; animate only MAX on a color TTY."""
     stream = sys.stdout if stream is None else stream
     spec = get_level(level)
-    color = color_enabled(stream, force_color=force_color, plain=plain)
+    plain_mode = plain_fallback(stream, force_color=force_color, plain=plain)
+    color = not plain_mode
     panel_width = _terminal_width() if width is None else max(5, int(width))
-    if animate and animation_enabled(stream, level=spec.name, color=color, plain=plain):
+    if animate and animation_enabled(stream, level=spec.name, color=color, plain=plain_mode):
         frames = animation_frames(spec.name, color=True, width=panel_width)
         if frames:
             height = frames[0].rstrip("\n").count("\n") + 1
@@ -684,6 +754,16 @@ def step_marker(level: str = DEFAULT_LEVEL) -> str:
     }[spec.name]
 
 
+def prompt_marker(level: str = DEFAULT_LEVEL) -> str:
+    """Return a level-specific prompt marker."""
+    return _PROMPT_MARKERS[get_level(level).name]
+
+
+def task_report_layout(level: str = DEFAULT_LEVEL) -> tuple[str, ...]:
+    """Return the ordered task-report section keys for a level."""
+    return _TASK_REPORT_LAYOUTS[get_level(level).name]
+
+
 def render_step_line(label: str, value, *, color: bool = False,
                      level: str | None = None, success: bool | None = None) -> str:
     """Render one aligned, sanitized step line with optional truecolor accent."""
@@ -712,7 +792,7 @@ def render_step_lines(report: dict, *, level: str | None = None,
     ]
 
 
-def render_prompt(level: str = DEFAULT_LEVEL, repo=None, *, color: bool = False) -> str:
+def _render_prompt_base(level: str = DEFAULT_LEVEL, repo=None, *, color: bool = False) -> str:
     """Render a prompt line that shows the target repo, level, and Omnivareth name."""
     spec = get_level(level)
     repo_text = sanitize_text(repo if repo not in (None, "") else "(none)")
@@ -722,9 +802,20 @@ def render_prompt(level: str = DEFAULT_LEVEL, repo=None, *, color: bool = False)
     return prompt
 
 
-def render_human(report: dict, *, level=None, color=False, width: int | None = None,
-                 include_steps: bool = True, include_banner: bool = True) -> str:
-    """Render the readable Omnivareth report in rounded panels. Colored output strips to plain."""
+def render_prompt(level: str = DEFAULT_LEVEL, repo=None, *, color: bool = False) -> str:
+    """Render a level-specific prompt line with target repo, level, and Omnivareth name."""
+    spec = get_level(level)
+    prompt = f"{prompt_marker(spec.name)} {_render_prompt_base(spec.name, repo, color=False)}"
+    if color:
+        background = DEEP_PURPLE if spec.effects == "full" else None
+        return _paint(prompt, BRIGHT_GOLD if spec.effects in ("quiet", "full") else GOLD,
+                      True, bold=spec.effects in ("strong", "full"), background=background)
+    return prompt
+
+
+def render_task_report(report: dict, *, level=None, color=False, width: int | None = None,
+                       include_steps: bool = True, include_banner: bool = True) -> str:
+    """Render a level-specific readable task report. Colored output strips to plain."""
     chosen = level or report.get("level") or DEFAULT_LEVEL
     spec = get_level(chosen)
     label_rgb = GOLD if spec.effects != "quiet" else BRIGHT_GOLD
@@ -744,16 +835,33 @@ def render_human(report: dict, *, level=None, color=False, width: int | None = N
     apply_info = report.get("apply") or {}
     artifacts = report.get("artifacts") or {}
 
-    lines = _banner_lines(chosen, color, width=panel_width) if include_banner else []
-    if lines:
+    lines: list[str] = []
+    if include_banner:
+        lines.extend(_banner_lines(chosen, color, width=panel_width))
         lines.append("")
-    lines.append(render_status_bar(spec.name, report.get("repo"), report.get("status"),
-                                   color=color, width=panel_width))
+    lines.append(render_status_line(spec.name, report.get("repo"), report.get("status"),
+                                    color=color, width=panel_width))
     lines.append("")
-    if include_steps:
-        lines.extend(render_panel("RUN STEPS", render_step_lines(report, level=chosen, color=color),
-                                  color=color, level=chosen, width=panel_width))
-        lines.append("")
+
+    style_text = _REPORT_STYLES[spec.name]
+    if color:
+        style_rgb = BRIGHT_GOLD if spec.effects == "quiet" else GOLD
+        style_painted = _paint(
+            style_text, style_rgb, True,
+            bold=spec.effects in ("strong", "full"),
+            background=DEEP_PURPLE if spec.effects == "full" else None,
+        )
+        lines.extend(_wrap_ansi_line(style_painted, panel_width))
+    else:
+        lines.extend(_wrap_plain_text(style_text, panel_width))
+    lines.append("")
+
+    blocks: dict[str, list[str]] = {
+        "RUN STEPS": render_panel(
+            "RUN STEPS", render_step_lines(report, level=chosen, color=color),
+            color=color, level=chosen, width=panel_width,
+        ),
+    }
 
     result_rows: list[str] = []
     if spec.effects in ("strong", "full"):
@@ -799,9 +907,8 @@ def render_human(report: dict, *, level=None, color=False, width: int | None = N
     else:
         result_line = "result: " + result_text
     result_rows.append(result_line)
-    lines.extend(render_panel("TASK RESULT", result_rows, color=color, level=chosen,
-                              width=panel_width))
-    lines.append("")
+    blocks["TASK RESULT"] = render_panel("TASK RESULT", result_rows, color=color, level=chosen,
+                                        width=panel_width)
 
     diff = report.get("diff") or ""
     diff_rows: list[str] = []
@@ -816,9 +923,8 @@ def render_human(report: dict, *, level=None, color=False, width: int | None = N
             if isinstance(item, dict) and item.get("diff"):
                 for diff_line in str(item["diff"]).rstrip("\n").splitlines():
                     diff_rows.append(_diff_line(diff_line, chosen, color))
-    lines.extend(render_panel("diff: (+ added, - removed)", diff_rows, color=color, level=chosen,
-                              width=panel_width))
-    lines.append("")
+    blocks["DIFF"] = render_panel("diff: (+ added, - removed)", diff_rows, color=color,
+                                   level=chosen, width=panel_width)
 
     test_rows = [
         row(
@@ -833,20 +939,99 @@ def render_human(report: dict, *, level=None, color=False, width: int | None = N
         test_rows.append(row("tests note", tests["reason"]))
     if tests.get("warning"):
         test_rows.append(row("warning", tests["warning"]))
-    lines.extend(render_panel("TEST SUMMARY", test_rows, color=color, level=chosen,
-                              width=panel_width))
+    blocks["TEST SUMMARY"] = render_panel("TEST SUMMARY", test_rows, color=color, level=chosen,
+                                          width=panel_width)
+
+    if spec.name in ("Super", "Ultra", "MAX"):
+        background = DEEP_PURPLE if color and spec.effects == "full" else None
+        strong = spec.effects in ("strong", "full")
+        if spec.name == "MAX":
+            profile_title = "MAX PROFILE"
+            profile_rows = [
+                _paint(f"LEVEL={spec.name}", BRIGHT_GOLD, color, bold=True, background=background),
+                _paint(f"EFFECTS={spec.effects.upper()}", BRIGHT_GOLD, color, bold=True, background=background),
+                _paint(f"EDIT BUDGET={spec.edit_budget}", BRIGHT_GOLD, color, bold=True, background=background),
+                _paint(f"ROUND BUDGET={spec.round_budget}", BRIGHT_GOLD, color, bold=True, background=background),
+                _paint(f"RETRY BUDGET={spec.retry_budget}", BRIGHT_GOLD, color, bold=True, background=background),
+                _paint(f"TEST TIMEOUT={spec.default_timeout}/{spec.timeout_cap}", BRIGHT_GOLD, color, bold=True, background=background),
+                _paint("ANIMATION=" + ("ON" if spec.animation else "OFF"), BRIGHT_GOLD, color, bold=True, background=background),
+            ]
+        elif spec.name == "Ultra":
+            profile_title = "ULTRA FOCUS"
+            profile_rows = [
+                _paint(f"level={spec.name}", label_rgb, color, bold=strong),
+                _paint(f"effects={spec.effects}", label_rgb, color, bold=strong),
+                _paint(f"edit_budget={spec.edit_budget}", label_rgb, color, bold=strong),
+                _paint(f"round_budget={spec.round_budget}", label_rgb, color, bold=strong),
+                _paint(f"retry_budget={spec.retry_budget}", label_rgb, color, bold=strong),
+                _paint(f"timeout={spec.default_timeout}s/{spec.timeout_cap}s", label_rgb, color, bold=strong),
+                _paint("animation=" + ("on" if spec.animation else "off"), label_rgb, color, bold=strong),
+            ]
+        else:
+            profile_title = "LEVEL PROFILE"
+            profile_rows = [
+                _paint(f"level={spec.name}", label_rgb, color, bold=strong),
+                _paint(f"effects={spec.effects}", label_rgb, color, bold=strong),
+                _paint(f"edit_budget={spec.edit_budget}", label_rgb, color, bold=strong),
+                _paint(f"round_budget={spec.round_budget}", label_rgb, color, bold=strong),
+                _paint(f"retry_budget={spec.retry_budget}", label_rgb, color, bold=strong),
+                _paint(f"timeout={spec.default_timeout}s/{spec.timeout_cap}s", label_rgb, color, bold=strong),
+                _paint("animation=" + ("on" if spec.animation else "off"), label_rgb, color, bold=strong),
+            ]
+        blocks[profile_title] = render_panel(profile_title, profile_rows, color=color,
+                                              level=chosen, width=panel_width)
+
+    if spec.name == "MAX":
+        background = DEEP_PURPLE if color else None
+        changed_count = len(changed) if isinstance(changed, (list, tuple)) else 0
+        signal_rows = [
+            _paint(sanitize_text(f"STATUS {str(report.get('status') or 'unknown').upper()}"),
+                   BRIGHT_GOLD, color, bold=True, background=background),
+            _paint(sanitize_text(
+                f"STRATEGY {str(planner.get('strategy') or planner.get('kind') or 'none').upper()}"),
+                BRIGHT_GOLD, color, bold=True, background=background),
+            _paint(sanitize_text(f"CHANGED {changed_count}"), BRIGHT_GOLD, color, bold=True,
+                   background=background),
+            _paint(
+                sanitize_text(
+                    f"TESTS {str(baseline.get('status') or 'not_run').upper()} -> "
+                    f"{str(after.get('status') or 'not_run').upper()}"
+                ),
+                BRIGHT_GOLD, color, bold=True, background=background,
+            ),
+        ]
+        blocks["MAX SIGNALS"] = render_panel("MAX SIGNALS", signal_rows, color=color,
+                                              level=chosen, width=panel_width)
+
+    for key in _TASK_REPORT_LAYOUTS[spec.name]:
+        if key == "RUN STEPS" and not include_steps:
+            continue
+        lines.extend(blocks[key])
+        lines.append("")
+    while lines and lines[-1] == "":
+        lines.pop()
     return "\n".join(lines) + "\n"
+
+
+def render_human(report: dict, *, level=None, color=False, width: int | None = None,
+                 include_steps: bool = True, include_banner: bool = True) -> str:
+    """Compatibility wrapper for the pure render_task_report function."""
+    return render_task_report(
+        report, level=level, color=color, width=width,
+        include_steps=include_steps, include_banner=include_banner,
+    )
 
 
 def emit_human(report: dict, stream=None, *, force_color=False, plain=False,
                sleep=time.sleep, width: int | None = None,
                include_steps: bool = True, include_banner: bool = True) -> None:
-    """Write the human report. Animate only MAX on a color TTY; else static."""
+    """Write the human report. Animate only MAX on a color TTY; else plain static."""
     stream = sys.stdout if stream is None else stream
-    color = color_enabled(stream, force_color=force_color, plain=plain)
+    plain_mode = plain_fallback(stream, force_color=force_color, plain=plain)
+    color = not plain_mode
     level = report.get("level") or DEFAULT_LEVEL
     panel_width = _terminal_width() if width is None else max(5, int(width))
-    animate = include_banner and animation_enabled(stream, level=level, color=color, plain=plain)
+    animate = include_banner and animation_enabled(stream, level=level, color=color, plain=plain_mode)
     if animate:
         frames = animation_frames(level, color=True, width=panel_width)
         if frames:
@@ -858,6 +1043,6 @@ def emit_human(report: dict, stream=None, *, force_color=False, plain=False,
                 sleep(0.07)
                 stream.write(f"\x1b[{height}A\r")
             stream.write("\x1b[?25h")
-    stream.write(render_human(report, level=level, color=color, width=panel_width,
-                              include_steps=include_steps, include_banner=include_banner))
+    stream.write(render_task_report(report, level=level, color=color, width=panel_width,
+                                    include_steps=include_steps, include_banner=include_banner))
     stream.flush()

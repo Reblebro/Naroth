@@ -417,7 +417,7 @@ class ChatSession:
         self.stream.flush()
 
     def _color(self) -> bool:
-        return theme.color_enabled(self.stream, force_color=self.color, plain=self.plain)
+        return not theme.plain_fallback(self.stream, force_color=self.color, plain=self.plain)
 
     def _out_panel(self, title: str, lines: list[str]) -> None:
         safe_lines = [theme.sanitize_text(line) for line in lines]
@@ -637,7 +637,7 @@ class ChatSession:
         spinner_on = theme.spinner_enabled(self.stream, color=color, plain=self.plain)
         try:
             if spinner_on:
-                with theme.Spinner(self.stream, label, color=True):
+                with theme.Spinner(self.stream, label, color=True, level=self.level):
                     report = self.run_task_fn(self.repo, **kwargs)
             else:
                 self._out("naroth: " + theme.sanitize_text(label))
