@@ -324,6 +324,19 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
                     result=value.split(*args) if args else value.split()
                     if len(result)>MAX_SEQ: raise ValueError('split bound')
                     return bounded(result)
+            if attr=='splitlines' and not args:
+                value=ev(f.value)
+                if type(value) is str:
+                    result=value.splitlines()
+                    if len(result)>MAX_SEQ: raise ValueError('splitlines bound')
+                    return bounded(result)
+            if attr=='join' and len(args)==1:
+                value=ev(f.value)
+                parts=args[0]
+                if type(value) is str and type(parts) in (str,list,tuple):
+                    if len(parts)>MAX_SEQ: raise ValueError('join bound')
+                    if all(type(item) is str for item in parts):
+                        return bounded(value.join(parts))
             if attr=='is_absolute' and not args:
                 value=ev(f.value)
                 if type(value) is PurePosixPath: return value.is_absolute()
@@ -482,6 +495,10 @@ def _validate_expression(node,scope,functions,state):
                 check(f.value)
                 for n in args:check(n)
                 return
+            if attr=='splitlines' and not args:
+                check(f.value);return
+            if attr=='join' and len(args)==1:
+                check(f.value);check(args[0]);return
             if attr=='is_absolute' and not args:
                 check(f.value);return
             if attr in ('items','values') and not args:

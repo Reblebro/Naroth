@@ -1436,3 +1436,131 @@ torch-dependent behavior tests were run; torch/numpy are not installed. The
 probe cases exercise only the five bounded shapes; planner grammar refusals
 for other shapes remain covered by the pre-existing suite and the new focused
 negative assertions.
+
+## Batch 15 — fresh functions across six families, including argument-order
+
+Batch 15 closes the last skipped kind (`argument-order`) on a fresh real
+function that fits the bounded grammar, and adds five more fresh, previously
+unprobed real functions across different families. All six target files are
+distinct and disjoint from the targets used in earlier probe batches. The
+wrong-edit checks are unchanged: fixed cases require
+`changed_files == [target]`, baseline failed, after passed, an exact literal
+`expected_edit` in the diff, and no literal `forbidden_edit`.
+
+### Production changes and bounds
+
+- `naroth/code_gate69.py`: the bounded expression grammar now accepts
+  no-argument `str.splitlines()` and one-argument `str.join(parts)` where
+  `parts` is a string, list, or tuple of strings. Results stay inside the
+  existing `MAX_TEXT` bound, the iterable is limited to `MAX_SEQ` parts, and
+  non-string members, extra arguments, or wrong arity are refused. `splitlines`
+  is validation-only plus evaluation and `join` is validation-only plus
+  evaluation; both are covered by the existing bounded fuel/node limits.
+- `naroth/naroth_cli/native_planner.py`: helper extraction now supports a
+  helper whose parameters correspond one-to-one to the target function's
+  distinct call arguments, not only a single parameter. The bounds remain
+  exact: the same bounded expression validation and helper-example verification
+  apply, the helper name must be new, and the substituted expression must still
+  match the target AST exactly. The existing one-parameter helper path remains
+  intact.
+
+### Real-function probe results
+
+All six functions are unmodified Naroth/iOS module functions from files not
+targeted by earlier probes. Each case ran in a disposable copy with fixture
+tests written to a fresh `probe_real_function_families_batch15_test.py`:
+
+| ID | Family | Target | Fixture defect / prompt | Planner result | Exact expected edit |
+| --- | --- | --- | --- | --- | --- |
+| R01 | `rename-function` | `naroth/project_structure.py:spelling` | Defect renames `spelling` to `legacy_spelling`; prompt: rename `legacy_spelling()` to `spelling()` across the project | `rename-function`, 1 step; updates the definition and both module call sites | `+def spelling(expr):` |
+| M01 | `missing-import` | `naroth/project_patch71.py:sha` | Defect removes `import hashlib`; prompt: fix `project_patch71.sha`; `hashlib` is not imported | `missing-import`, 1 step; inserts `import hashlib` after the module docstring | `+import hashlib` |
+| E01 | `exception-type` | `ios-companion/updater.py:private_directory` | Defect changes `ValueError` to `RuntimeError`; prompt: invalid updater directories should raise `ValueError` | `exception-type`, 1 step; replaces only the raise type in the target | `+        raise ValueError('updater directory must be mode 0700 and not symlinked')` |
+| D01 | `default-value` | `ios-companion/monitor.py:public_summary` | Defect changes default `now=None` to `now=0`; prompt: fix the default value of `now` in `monitor.public_summary` to `None` | `default-value`, 1 step; replaces only the default expression | `+def public_summary(data, now=None):` |
+| H01 | `add-helper` | `naroth/loop_review32.py:src` | Empty patch; prompt: add helper `render_source(source_text, parameter_names)` and use it in `src()` | `add-helper`, 1 step; extracts multi-parameter expression into `render_source` | `+    return render_source(body, params)` |
+| A01 | `argument-order` | `naroth/calculation_demo28.py:source` | Defect swaps `body` and `arity` in the return expression; prompt: fix `calculation_demo28.source`; swap the arguments back | `argument-handling`, 1 step; candidate expression `'def f(' + ','.join('abc'[:arity]) + '):\n' + '\n'.join(('    ' + line for line in body.splitlines())) + '\n'` | `+    return 'def f(' + ','.join('abc'[:arity]) + '):\n' + '\n'.join(('    ' + line for line in body.splitlines())) + '\n'` |
+
+Forbidden literal neighbours pinned by the probe: R01 `+def spell(expr):`;
+M01 `+import hashlib\n import json`; E01
+`+        raise RuntimeError('updater directory must be mode 0700 and not symlinked')`;
+D01 `+def public_summary(data, now=0):`; H01
+`+    return render_source(source_text, parameter_names)`; A01
+`+    return 'def f(' + ','.join('abc'[:body]) + '):\n' + '\n'.join(('    ' + line for line in arity.splitlines())) + '\n'`.
+
+Result for `real-function-families-batch15-probe-6`: **fixed=6, abstain=0,
+fail=0**. Every case had baseline failed, after passed, changed only its target
+file, and produced its exact expected edit without the forbidden neighbour.
+Per-kind fixed counts: `rename-function` 1, `missing-import` 1,
+`exception-type` 1, `default-value` 1, `helper` 1, `argument-order` 1.
+
+### Focused tests and boundaries
+
+`naroth/tests/test_naroth_cli.py` adds two focused tests and one manifest
+test:
+
+- `test_native_planner_batch15_join_splitlines_argument_order_and_bounds`:
+  pins the swapped-argument repair on a fresh string-rendering function,
+  exact expected and forbidden diff lines, work-copy equality, unchanged real
+  fixture, `splitlines` empty-line preservation, `join` on string and list
+  inputs, refusal of `splitlines(1)` and `join()` arity, refusal of non-string
+  join members, and the `MAX_SEQ` join bound.
+- `test_native_planner_batch15_multiparameter_helper_and_bounds`: pins a
+  two-parameter helper extraction with renamed parameters, exact helper body,
+  call expression, helper example count, exact target/helper diff, and no
+  forbidden call expression.
+- `test_real_function_families_batch15_probe_manifest`: loads the compressed
+  gate probe and asserts ids, families, six distinct fresh targets disjoint from
+  earlier family probes, exact expected and forbidden edits, fixture fields,
+  prompt/test presence, patch literals, and boundary values.
+
+### Mutation checks
+
+Each mutant was applied alone to the production file or gate loader, checked
+with its focused test, and restored (file hashes verified unchanged):
+
+| Mutant | Killed by |
+| --- | --- |
+| Probe loader returns `{}` | `test_real_function_families_batch15_probe_manifest` |
+| Probe loader drops the last case | Same manifest test |
+| Probe loader removes `expected_edit` from every case | Same manifest test |
+| `splitlines` evaluation calls `split()` instead | Argument-order focused test |
+| `join` rejects a string iterable | Argument-order focused test |
+| `join` accepts non-string members | Argument-order focused test |
+| `join` drops the `MAX_SEQ` bound | Argument-order focused test |
+| `join` validator requires two args | Argument-order focused test |
+| `splitlines` validator requires an argument | Argument-order focused test |
+| Helper extraction limited back to one parameter | Helper focused test |
+| Helper reverse mapping keeps target names | Helper focused test |
+| Helper environment uses the first target parameter for all | Helper focused test |
+| Helper call arguments are reversed | Helper focused test |
+
+Result: **13 / 13 mutants killed** by focused tests.
+
+Three production mutants were also run against the full batch 15 probe:
+limiting helper extraction to one parameter produced
+`fixed=5 abstain=1 fail=0` (H01 abstained); rejecting a string iterable in
+`join` produced `fixed=5 abstain=1 fail=0` (A01 abstained); using `split()` in
+`splitlines` produced `fixed=4 abstain=2 fail=0` (H01 and A01 abstained), so
+**3 / 3 probe mutants were killed**.
+
+### Full CLI suite and gate
+
+Two consecutive full CLI suite runs from `naroth/`:
+
+```text
+Ran 221 tests in 195.065s
+OK
+```
+
+```text
+Ran 221 tests in 194.163s
+OK
+```
+
+The full gate was run from `naroth-cli/` with
+`PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py` on the final Batch 15
+commit, after the final edit; the final report records its exact output,
+commit hash, and `real-repo-unchanged` result. No external holdout harness or
+torch-dependent behavior tests were run; torch/numpy are not installed. The
+probe cases exercise only the six bounded fresh shapes; planner grammar
+refusals for other fresh shapes remain covered by the pre-existing suite and
+the new focused negative assertions. No merge or deployment was performed.

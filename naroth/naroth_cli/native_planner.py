@@ -4327,8 +4327,12 @@ def _try_add_helper(files: dict, functions: dict, task: str, *, test_command=Non
         for helper_param, call_arg in zip(helper_params, call_args)
     }
     target_key = ast.dump(expr, include_attributes=False)
-    if len(helper_params) == 1 and len(call_args) == 1:
-        reverse_mapping = {call_args[0]: ast.Name(id=helper_params[0], ctx=ast.Load())}
+    if (helper_params and len(helper_params) == len(call_args) and
+            len(set(call_args)) == len(call_args)):
+        reverse_mapping = {
+            call_arg: ast.Name(id=helper_param, ctx=ast.Load())
+            for helper_param, call_arg in zip(helper_params, call_args)
+        }
         extracted = _substitute_names(expr, reverse_mapping)
         try:
             code_gate69.validate_expression(extracted, set(helper_params))
@@ -4343,7 +4347,10 @@ def _try_add_helper(files: dict, functions: dict, task: str, *, test_command=Non
                 ok = True
                 for args, expected in target_cases:
                     target_env = dict(zip(params, args))
-                    helper_env = {helper_params[0]: target_env[call_args[0]]}
+                    helper_env = {
+                        helper_param: target_env[call_arg]
+                        for helper_param, call_arg in zip(helper_params, call_args)
+                    }
                     try:
                         actual = code_gate69.evaluate(extracted, helper_env, [code_gate69.MAX_FUEL])
                     except (ValueError, TypeError, KeyError, ArithmeticError, IndexError):

@@ -9683,6 +9683,138 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("+        return body[2:]", guard["patch"])
         self.assertIn("self.assertEqual(code_gate69._docstring_body([]), [])", guard["test"])
 
+    def test_native_planner_batch15_join_splitlines_argument_order_and_bounds(self):
+        import code_gate69
+        calc = (
+            "def source(body, arity):\n"
+            "    return 'def f('+','.join('abc'[:body])+'):\\n'+'\\n'.join('    '+line for line in arity.splitlines())+'\\n'\n"
+        )
+        test = (
+            "import unittest\n"
+            "import calc\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_source(self):\n"
+            "        self.assertEqual(calc.source('return 1', 1), 'def f(a):\\n    return 1\\n')\n"
+            "        self.assertEqual(calc.source('x = 2\\nreturn x', 2), 'def f(a,b):\\n    x = 2\\n    return x\\n')\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="batch15-argument-repo")
+        report = self.run_task_direct(
+            repo, "Fix calc.source; swap the arguments back."
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "argument-handling")
+        self.assertEqual(report["planner"]["steps"], 1)
+        expression = (
+            "'def f(' + ','.join('abc'[:arity]) + '):\\n' + "
+            "'\\n'.join(('    ' + line for line in body.splitlines())) + '\\n'"
+        )
+        self.assertEqual(report["planner"]["evidence"]["expression"], expression)
+        expected_calc = (
+            "def source(body, arity):\n"
+            "    return 'def f(' + ','.join('abc'[:arity]) + '):\\n' + '\\n'.join(('    ' + line for line in body.splitlines())) + '\\n'\n"
+        )
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"), expected_calc
+        )
+        self.assertIn(
+            "+    return 'def f(' + ','.join('abc'[:arity]) + '):\\n' + '\\n'.join(('    ' + line for line in body.splitlines())) + '\\n'",
+            report["diff"],
+        )
+        self.assertNotIn(
+            "+    return 'def f(' + ','.join('abc'[:body]) + '):\\n' + '\\n'.join(('    ' + line for line in arity.splitlines())) + '\\n'",
+            report["diff"],
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+        parsed = ast.parse(
+            "'def f(' + ','.join('abc'[:arity]) + '):\\n' + "
+            "'\\n'.join(('    ' + line for line in body.splitlines())) + '\\n'",
+            mode="eval",
+        ).body
+        code_gate69.validate_expression(parsed, {"body", "arity"})
+        self.assertEqual(
+            code_gate69.evaluate(parsed, {"body": "return 1", "arity": 1}, [code_gate69.MAX_FUEL]),
+            "def f(a):\n    return 1\n",
+        )
+        self.assertEqual(
+            code_gate69.evaluate(
+                ast.parse("'a\\n\\nb'.splitlines()", mode="eval").body, {}, [code_gate69.MAX_FUEL]
+            ),
+            ["a", "", "b"],
+        )
+        self.assertEqual(
+            code_gate69.evaluate(
+                ast.parse("'x'.join('abc')", mode="eval").body, {}, [code_gate69.MAX_FUEL]
+            ),
+            "axbxc",
+        )
+        self.assertEqual(
+            code_gate69.evaluate(
+                ast.parse("'x'.join(['a', 'b'])", mode="eval").body, {}, [code_gate69.MAX_FUEL]
+            ),
+            "axb",
+        )
+        for invalid in ("'x'.splitlines(1)", "'x'.join()"):
+            with self.assertRaises(ValueError):
+                code_gate69.validate_expression(
+                    ast.parse(invalid, mode="eval").body, set()
+                )
+        with self.assertRaises(ValueError):
+            code_gate69.evaluate(
+                ast.parse("'x'.join(['a', 1])", mode="eval").body, {}, [code_gate69.MAX_FUEL]
+            )
+        with self.assertRaises(ValueError):
+            code_gate69.evaluate(
+                ast.parse("'x'.join('a' * 129)", mode="eval").body, {}, [code_gate69.MAX_FUEL]
+            )
+
+    def test_native_planner_batch15_multiparameter_helper_and_bounds(self):
+        calc = (
+            "def src(body,params):\n"
+            "    return f'def f({params}):\\n'+'\\n'.join('    '+line for line in body.splitlines())+'\\n'\n"
+        )
+        test = (
+            "import unittest\n"
+            "from calc import render_source, src\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_render_source(self):\n"
+            "        self.assertEqual(render_source('return 1', 'x'), 'def f(x):\\n    return 1\\n')\n"
+            "        self.assertEqual(render_source('x = 2\\nreturn x', 'a,b'), 'def f(a,b):\\n    x = 2\\n    return x\\n')\n"
+            "        self.assertEqual(src('return 1', 'x'), 'def f(x):\\n    return 1\\n')\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="batch15-helper-repo")
+        report = self.run_task_direct(
+            repo,
+            "Add a helper function render_source(source_text, parameter_names) and use it in src().",
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "add-helper")
+        self.assertEqual(report["planner"]["steps"], 1)
+        self.assertEqual(report["changed_files"], ["calc.py"])
+        evidence = report["planner"]["evidence"]
+        self.assertEqual(evidence["helper"], "render_source")
+        self.assertEqual(evidence["call_expression"], "render_source(body, params)")
+        self.assertEqual(evidence["helper_examples"], 2)
+        self.assertEqual(
+            evidence["helper_expression"],
+            "f'def f({parameter_names}):\\n' + '\\n'.join(('    ' + line for line in source_text.splitlines())) + '\\n'",
+        )
+        expected_calc = (
+            "def src(body,params):\n"
+            "    return render_source(body, params)\n"
+            "\n\n"
+            "def render_source(source_text, parameter_names):\n"
+            "    return f'def f({parameter_names}):\\n' + '\\n'.join(('    ' + line for line in source_text.splitlines())) + '\\n'\n"
+        )
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"), expected_calc
+        )
+        self.assertIn("+    return render_source(body, params)", report["diff"])
+        self.assertIn("+def render_source(source_text, parameter_names):", report["diff"])
+        self.assertNotIn(
+            "+    return render_source(source_text, parameter_names)", report["diff"]
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
     def test_real_function_families_batch14_probe_manifest(self):
         gate_path = NAROTH_DIR.parent / "naroth-cli" / "regression_gate.py"
         spec = importlib.util.spec_from_file_location("regression_gate_batch14_test", gate_path)
@@ -9757,6 +9889,99 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("self.assertEqual(impact({'a': ['b'], 'b': ['c'], 'c': [], 'd': ['a']}, \"c\")", while_loop["test"])
         self.assertIn("'c': ['c']", while_loop["test"])
         self.assertIn("self.assertRaises(ValueError)", while_loop["test"])
+
+    def test_real_function_families_batch15_probe_manifest(self):
+        gate_path = NAROTH_DIR.parent / "naroth-cli" / "regression_gate.py"
+        spec = importlib.util.spec_from_file_location("regression_gate_batch15_test", gate_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        probe = module._real_function_families_batch15_probe_data()
+        self.assertEqual(probe["test_file"], "probe_real_function_families_batch15_test.py")
+        self.assertEqual(probe["fixture_test"], "import unittest\n")
+        self.assertIn("PYTHONPATH=naroth:ios-companion", probe["fixture_config"])
+        cases = probe["cases"]
+        self.assertEqual(
+            [case["id"] for case in cases],
+            ["R01", "M01", "E01", "D01", "H01", "A01"],
+        )
+        self.assertEqual(
+            probe["expected_fixed"],
+            ["R01", "M01", "E01", "D01", "H01", "A01"],
+        )
+        self.assertEqual(probe["expected_abstain"], [])
+        targets = [case["target"] for case in cases]
+        self.assertEqual(len(set(targets)), 6)
+        self.assertEqual(sorted(Path(target).stem for target in targets), [
+            "calculation_demo28", "loop_review32", "monitor",
+            "project_patch71", "project_structure", "updater",
+        ])
+        previous_targets = set()
+        for loader in (
+            "_real_function_families_probe_data",
+            "_real_function_families_batch12_probe_data",
+            "_real_function_families_batch13_probe_data",
+            "_real_function_families_batch14_probe_data",
+        ):
+            previous_targets.update(
+                case["target"] for case in getattr(module, loader)()["cases"]
+            )
+        self.assertTrue(set(targets).isdisjoint(previous_targets))
+        self.assertEqual([case["family"] for case in cases], [
+            "rename-function", "missing-import", "exception-type",
+            "default-value", "helper", "argument-order",
+        ])
+        self.assertEqual([case["expected_edit"] for case in cases], [
+            "+def spelling(expr):",
+            "+import hashlib",
+            "+        raise ValueError('updater directory must be mode 0700 and not symlinked')",
+            "+def public_summary(data, now=None):",
+            "+    return render_source(body, params)",
+            "+    return 'def f(' + ','.join('abc'[:arity]) + '):\\n' + '\\n'.join(('    ' + line for line in body.splitlines())) + '\\n'",
+        ])
+        self.assertEqual([case["forbidden_edit"] for case in cases], [
+            "+def spell(expr):",
+            "+import hashlib\n import json",
+            "+        raise RuntimeError('updater directory must be mode 0700 and not symlinked')",
+            "+def public_summary(data, now=0):",
+            "+    return render_source(source_text, parameter_names)",
+            "+    return 'def f(' + ','.join('abc'[:body]) + '):\\n' + '\\n'.join(('    ' + line for line in arity.splitlines())) + '\\n'",
+        ])
+        for case in cases:
+            self.assertTrue(case["prompt"])
+            self.assertTrue(case["test"])
+            self.assertTrue(case["expected_edit"].startswith("+"))
+            self.assertTrue(case["forbidden_edit"].startswith("+"))
+            self.assertNotEqual(case["expected_edit"], case["forbidden_edit"])
+            if case["id"] == "H01":
+                self.assertEqual(case["patch"], "")
+            else:
+                self.assertTrue(case["patch"].startswith("diff --git a/" + case["target"] + " b/"))
+        rename = cases[0]
+        self.assertIn("-def spelling(expr):", rename["patch"])
+        self.assertIn("+def legacy_spelling(expr):", rename["patch"])
+        self.assertIn("project_structure.spelling(expr)", rename["test"])
+        self.assertIn("hasattr(project_structure, 'legacy_spelling')", rename["test"])
+        missing = cases[1]
+        self.assertIn("-import hashlib", missing["patch"])
+        self.assertIn("project_patch71.sha(b'abc')", missing["test"])
+        self.assertIn("'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'", missing["test"])
+        exception = cases[2]
+        self.assertIn("+        raise RuntimeError('updater directory must be mode 0700 and not symlinked')", exception["patch"])
+        self.assertIn("self.assertRaises(ValueError)", exception["test"])
+        self.assertIn("os.chmod(path, 0o755)", exception["test"])
+        default = cases[3]
+        self.assertIn("-def public_summary(data, now=None):", default["patch"])
+        self.assertIn("+def public_summary(data, now=0):", default["patch"])
+        self.assertIn("signature.parameters['now'].default", default["test"])
+        helper = cases[4]
+        self.assertIn("from loop_review32 import render_source, src", helper["test"])
+        self.assertIn("render_source('return 1', 'x')", helper["test"])
+        self.assertIn("src('return 1', 'x')", helper["test"])
+        argument = cases[5]
+        self.assertIn("-    return 'def f('+','.join('abc'[:arity])+'):\\n'+'\\n'.join('    '+line for line in body.splitlines())+'\\n'", argument["patch"])
+        self.assertIn("+    return 'def f('+','.join('abc'[:body])+'):\\n'+'\\n'.join('    '+line for line in arity.splitlines())+'\\n'", argument["patch"])
+        self.assertIn("calculation_demo28.source('return 1', 1)", argument["test"])
+        self.assertIn("calculation_demo28.source('x = 2\\nreturn x', 2)", argument["test"])
 
     def test_generalization_probe_mixed_raise_repair_requires_desired_type_present(self):
         mixed_test = (
