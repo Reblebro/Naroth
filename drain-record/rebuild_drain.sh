@@ -66,6 +66,7 @@ if [ "$STAGE_INDEX" -lt 1 ] || [ "$STAGE_INDEX" -gt "$STAGE_COUNT" ]; then
   echo "error: stage index must be between 1 and stage count" >&2; exit 2
 fi
 mkdir -p "$OUT"
+OUT="$(cd "$OUT" && pwd)"
 
 git -c safe.directory='*' clone --quiet --no-hardlinks "$REPO_SOURCE" "$OUT/repo"
 git -C "$OUT/repo" checkout --quiet "$CANDIDATE_COMMIT"
