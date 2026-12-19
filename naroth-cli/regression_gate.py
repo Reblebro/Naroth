@@ -538,6 +538,48 @@ REAL_FUNCTION_FAMILIES_BATCH15_PROBE_DATA_B64 = (
 )
 
 
+REAL_FUNCTION_FAMILIES_BATCH16_PROBE_DATA_B64 = (
+    "eNrtWntz2zYS/yoY/kOpomRJlh9iRmnSVEncJnHGUdvLSBoNSIIWYgpUCNKP8/i73y4ASqQelu1ceteZ0B6TxGN3sY8fdkHfWj6V"
+    "TFru8NZi13PmpyyYsICnlmvVCFwJS7NEkErC5nGSNs5ZWrETJhlN/OnknKbMrhIuySDJGKEiIDSKKmbwEAdmUSrt8fBiPLT9OEmA"
+    "wYQKecUSaCXPe+RSzdo84SqJxXlheK9Hmmr4FgaZuBDxlZgk7ItaiJ5y71h7XCVhnJALByThgsy44LNs1uApm8lKtVot8/NjAbrh"
+    "saAR0LHnCQsZLCrQa2l3qlXLsUI649ENKHBG53MuzuugtPp5RpMAO+PE40HAxN+oZXIJjHkAzN40W/A4p6k/hbeAhyGp1895Suie"
+    "oEmcTvciKkDUczZJMpHyGTs+bsxviHdv90jU6/UdJEaiVqvtpPPiBal32s4Rqam/L16MBAlYSFAFZr1VF9rwMqbq3Y6sOApGlnvs"
+    "jKwpl2mc3Ji3EFQzNc9exAWOajfvDIENSh9ZJa2PrIXaYY2kcOVGMDZQ89AII0tZYWStmAHan/cuQQnfSuTSCL96FaJonU4pkKC1"
+    "12s+hcxqfClKu0bD+xZeOu42ht1IoJsm8WyOIfKaX5MNDoMWekYY9adE8yazTKZkSi8hSFISMQpv6ZTl1IlRJ9GKgFcg1QBGKU3A"
+    "+MDoPufEcUziKD7DFZNM8BRbRsI0rE8biZHwIyoleQOyDmCwrOTTGvj6CsA3d2j0c+xQnjdRsFyRLAoXDg+XB62kR25XwMFVLuqQ"
+    "BRS4MASCQt1XAcElxzCyjK0uaUJbjokuaS3flmgKzXfQbkLsu9BWAftdKKvw30K53Xw6aaRd3BWQw3JbANqdu7ul/cAm3W+3X/eH"
+    "/f5H9gu4pF7Ego02fE0j+SMI//+NqJh8HxRt/TDg32DAKL76sQn+o8y3XzQfJjUNSIpYkqLFKltSuwomO5gKPnYebrJb5imI3jox"
+    "R/cnTVaqe9JMcGeV8d4599fgQ5kFMWi6Xrcd8hPkrJfjYrUpIY0FddcjcM16JubUv9hVb5Yo5gRVofhpZ6GobxM/4nuwHsGSUp24"
+    "qXelTNw8pFQlbh6CRWLrsItVor6pMtFUikkcpxM/ns2gkqng8lwi00SvziWomyG8Q9Vff758yzPskYU/v2Q8gsJMEDBGxH1YNNIh"
+    "hqgqW7CqAIcP+XkGKldpu+LQ0BRMsVjW8siq10dWbjlTCm4eYkaQ5bI8lGkSxP4FSxbL069mgYLOmHnkM/QyHpjXqzi5cMlHmk53"
+    "q2G17FpaoGEsUFTwM0WPqKpNF18eI9r1QCtUQgzMaQI+vlAejM9mTKRyU921ydz3lF0hCFoQkJgBeuqy9DoDgV9p9g+twIprnOj1"
+    "yAkuda0gKwR5/2tGoZZf11LF3stksudxsYdmhlAb2vObdBqLfRuDb2YrXNVC2eOqs6Vexmu4RksH770EHytuLiWIAgwLfMYPgSkb"
+    "1RhWbFIjtmM3vsRcVGzq2UNXgL9BI+hvJFS36YWxcGEL7E8MO9QADDTVwAXx4uCmISEcU2xRJ3NF7Mvdqh4nAUt2wd52CZHN04UU"
+    "6xIqMH25E0znlCeTgM3i/WYJRsvtKwC62lmCztVOBZoaMxeQSSo2Dwnt9Zq42IKCvFoLGswLrXugJa/eImYwYbCbEfoTNLeVs44N"
+    "SMk4S3zYt0GJjsAoqW9Qem3dKWpG27Vc11rVNVRk7SG+UAbTbZy0cR/JTKxy0ivNuDqQDB16zaVerAowgDvJgp4P0IVPaogd2tXy"
+    "keOtHWbCx2TJdqHXsdVpj+0Ob23wZHhASK7QqmPngWa7QJJd0ijDjEFzcWh1aGMTs8d3SmiKEoNkSRrHkWwAkgeZD4RQxoTNGU17"
+    "ojq+W4f5ordoKz4j8orO1Ua3wGziARBuAu6ys+0+KSuMX+L0J8X3oRCtpZxkoLcJGnaCUC124/P6SvGkXVmlBSjXAsgz/kOrK1GB"
+    "MWFXH0n7GiqV9jKYroFHu8DD8RZc8pEFjteG42bMNcqcUjmNuFf68MClxA8PesRGOCxPhgAyDV9kLHLcer8Tt1AFsOJLFsXz7mEJ"
+    "uta6VtBrQ38JwDb0I4YdIIQd5AjGrpmfYRyR2PezRJJYRDcYBBRUSIM6vkJqxFLMgSIGXvarypmIBHfx4usGGYCDx3NdtyiCEHmg"
+    "OqgxfRqR0yiiM6r8nkH2ogOKSXyYxxKyeiAep5CEpPwS4SJlUcTPmfBZA3O3PBk0uoWoUZHrQOqYsmsAFc8JfZFGjjGDg9p3YgxW"
+    "R05hYZEjMw+YAU/pyBvpQKY1D3nEHCwgnCzjwdJ028k/iSxR+RVYHyXLkyvMIqHLvEmGqVccsG4Lsz18Wnam8Zz7ch1rVgwbgL5k"
+    "+iz3RPzegirVRFiwCW7WXGM34pSnLEHnV8X9RA16KPRoiTX0GKl3487GVVc82Jl8G/HAo0fHrUMvPA6bLT9ktNOCn2bADgLK2u32"
+    "vtds7h+26H73sHV0RLu+12k1w/CwFbabzdYBDe4Fpm3MFWcGtP1Op909Dv2W3+p0aeiFHf+42z0MvW670z6irNNincNO1+vud3za"
+    "6R50uy3v6Pig7R0fHNj3JoWQM6A5k/jKTSiHvOFP3LD6SRInldD+Q58maF9xyS0WMXd2KbVj1z5T8VlPb+Zsa2q3xud3drObi4K5"
+    "/k6Y065cgrdF0wqsFdpLcFZoRxhrHyGOqb/F6hUlg8KtEngOPi48CpbVC7yGhjvYVT713/VfDQgPyOuz0/cm1Mhfb/tnfUWj97Pt"
+    "VPDBqVYbIYOVxYJVqiYje5JNTI71BD2Xcx+YOWyOl0v2AahVSgPlab7mVcgwyjPaeUayIiOoMqdxBhX76lo2QcfCDGuQIb9Cmsf2"
+    "F4ixBiE5nuXQ8QGkOXlwSWlkn+jTM11Xquc16Ag8SASMNA2AcgFBVbHdGeQVyY1bjPOiR7w6678c9Mng5S/v+kbUCrjHyYdB/03/"
+    "jHw8O3n/8uwz+b3/WR8VkEH/X4PqNmonHz71zwY4+zQnpmxD/nz57o/+p8rPVchjIK2O5lNqO9X7sKdsO/RsYuZVMd0qHMvzdFqc"
+    "fobmlJWlPYtKwmsTZZP5/DcwCVOGEI+ab6948P1AaQMbg0rtHaiUzyzhUqFxBZlKPSVsKvUodFKFYnv1bA3/QwK0DHLuAqarBg+c"
+    "VJnGuWooQ8EdTxngdh7TCG468A2C5SJIckV+Oz35kId2Sk7hGaj1DBkDcshAgRwI8w0Yt6r8R4Dc+tQiygUcgvbffF6BEjuAAk/J"
+    "nt8nqgm1ATfUBlaAWhsQFIk+Dt6Ej1qRSo04bRNULmwJxloC5VK9j8DKgls8Hi3zyUu8/Mu0vGEPzrRAnH8IYJaoLbS9laB2ZdPl"
+    "qENrRd8haFfzmAfIY5EaIoKU0LrlkO2AvY1YcRFGYC2olnEhXpELMtK/mt1eOpvvzfHwMATX5Ck+pXFAb+x7t4yiDytYx6r8FgNJ"
+    "f4PSweTm+0jeMlkMUKEF/Uv+Ksrcohx5wLm5SHffshetidztqi1o7Cy3IOrJlHJhucNiK0jEAO+H5n/z9IcXfWKo6++++du2YBqM"
+    "BnxhE/3xAeLxdqQic2S5ZDiymLjE7wcj6+PnwdvTDx9fDt72dDS7+lb3I65HmANj/VL/xdxn+r4IZ9361UxJYo9NQG/RJD+/mqgt"
+    "keMhDO5UrcOJimjYSKzxnbWUd1t5ZoBlgsUn9D+Gg3X3H8T9MJA="
+)
+
+
 def _probe_data() -> dict:
     raw = zlib.decompress(base64.b64decode(PROBE_DATA_B64))
     return json.loads(raw.decode("utf-8"))
@@ -610,6 +652,11 @@ def _real_function_families_batch14_probe_data() -> dict:
 
 def _real_function_families_batch15_probe_data() -> dict:
     raw = zlib.decompress(base64.b64decode(REAL_FUNCTION_FAMILIES_BATCH15_PROBE_DATA_B64))
+    return json.loads(raw.decode("utf-8"))
+
+
+def _real_function_families_batch16_probe_data() -> dict:
+    raw = zlib.decompress(base64.b64decode(REAL_FUNCTION_FAMILIES_BATCH16_PROBE_DATA_B64))
     return json.loads(raw.decode("utf-8"))
 
 
@@ -1040,6 +1087,10 @@ def main() -> int:
         record(
             "real-function-families-batch15-probe-6",
             lambda: _check_probe("real-function-families-batch15", _real_function_families_batch15_probe_data(), tmp, env),
+        )
+        record(
+            "real-function-families-batch16-probe-6",
+            lambda: _check_probe("real-function-families-batch16", _real_function_families_batch16_probe_data(), tmp, env),
         )
         record("plain-ansi", lambda: _check_plain_ansi(tmp, env))
         record("real-repo-unchanged", lambda: _check_unchanged(before))

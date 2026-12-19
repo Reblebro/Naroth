@@ -2337,6 +2337,11 @@ def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, c
                 candidate = _replace_at(current, path, ast.Name(id=other, ctx=ast.Load()))
                 if fresh(candidate):
                     yield candidate
+        if isinstance(node, (ast.List, ast.Tuple)):
+            for index, replacement in _starred_display_replacements(node):
+                candidate = _replace_at(current, path + (("elts", index),), replacement)
+                if fresh(candidate):
+                    yield candidate
     if not constants:
         return
     for path, node in _paths(current):
@@ -3561,6 +3566,16 @@ def _replace_at(root, path, replacement):
     return result
 
 
+def _starred_display_replacements(node):
+    if not isinstance(node, (ast.List, ast.Tuple)):
+        return
+    for index, item in enumerate(node.elts):
+        if isinstance(item, ast.Starred):
+            yield index, copy.deepcopy(item.value)
+        elif isinstance(item, (ast.Name, ast.Subscript)):
+            yield index, ast.Starred(value=copy.deepcopy(item), ctx=ast.Load())
+
+
 def _simplify_arithmetic(node):
     if isinstance(node, ast.BinOp):
         left = _simplify_arithmetic(node.left)
@@ -3653,6 +3668,11 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
                 if other == node.id:
                     continue
                 candidate = _replace_at(current, path, ast.Name(id=other, ctx=ast.Load()))
+                if fresh(candidate):
+                    yield candidate
+        if isinstance(node, (ast.List, ast.Tuple)):
+            for index, replacement in _starred_display_replacements(node):
+                candidate = _replace_at(current, path + (("elts", index),), replacement)
                 if fresh(candidate):
                     yield candidate
     # Then try integer off-by-one mutations. A constant with parameters is
@@ -3765,9 +3785,15 @@ def _substitute_names(node, mapping: dict):
 def _simple_return(target: dict):
     node = target["node"]
     params = _simple_params(node)
-    if params is None or len(node.body) != 1 or not isinstance(node.body[0], ast.Return) or node.body[0].value is None:
+    if params is None:
         return None, None
-    return params, node.body[0].value
+    body = list(node.body)
+    if (body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant)
+            and type(body[0].value.value) is str):
+        body = body[1:]
+    if len(body) != 1 or not isinstance(body[0], ast.Return) or body[0].value is None:
+        return None, None
+    return params, body[0].value
 
 
 def _verify_source(name: str, params: list[str], expression: str) -> str:

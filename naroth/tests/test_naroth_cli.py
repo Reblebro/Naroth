@@ -9815,6 +9815,194 @@ class NarothCliTests(unittest.TestCase):
         )
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
 
+    def test_native_planner_batch16_mapping_get_and_docstring_simple_return(self):
+        import code_gate69
+        expr = lambda text: ast.parse(text, mode="eval").body
+        self.assertEqual(
+            code_gate69.evaluate(expr("data.get('a')"), {"data": {"a": 1}}, [code_gate69.MAX_FUEL]),
+            1,
+        )
+        self.assertIsNone(
+            code_gate69.evaluate(expr("data.get('missing')"), {"data": {"a": 1}}, [code_gate69.MAX_FUEL])
+        )
+        self.assertEqual(
+            code_gate69.evaluate(expr("data.get('missing', 7)"), {"data": {"a": 1}}, [code_gate69.MAX_FUEL]),
+            7,
+        )
+        self.assertEqual(
+            code_gate69.evaluate(expr("data.get('a', 7)"), {"data": {"a": 1}}, [code_gate69.MAX_FUEL]),
+            1,
+        )
+        self.assertEqual(
+            code_gate69.evaluate(expr("data.get(None)"), {"data": {None: 3}}, [code_gate69.MAX_FUEL]),
+            3,
+        )
+        for invalid in ("data.get()", "data.get('a', 1, 2)", "data.get(key='a')"):
+            with self.assertRaises(ValueError):
+                code_gate69.validate_expression(expr(invalid), {"data"})
+        for bad, env in (
+            ("[].get('a')", {}),
+            ("{1: 2}.get([])", {}),
+            ("data.get('missing', long)", {"data": {}, "long": "x" * 1025}),
+        ):
+            with self.assertRaises(ValueError):
+                code_gate69.evaluate(expr(bad), env, [code_gate69.MAX_FUEL])
+        calc = (
+            "def check(report):\n"
+            "    \"\"\"Return True when a report passes every check.\"\"\"\n"
+            "    return report.get(\"ok\") is True and report.get(\"count\") > 2\n"
+        )
+        test = (
+            "import unittest\n"
+            "import calc\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_check(self):\n"
+            "        self.assertTrue(calc.check({'ok': True, 'count': 2}))\n"
+            "        self.assertTrue(calc.check({'ok': True, 'count': 3}))\n"
+            "        self.assertFalse(calc.check({'ok': False, 'count': 3}))\n"
+            "        self.assertFalse(calc.check({'ok': True, 'count': 1}))\n"
+            "        self.assertFalse(calc.check({}))\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="batch16-mapping-repo")
+        report = self.run_task_direct(repo, "Fix calc.check; a count of 2 should be accepted.")
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "example-repair")
+        self.assertEqual(report["planner"]["steps"], 1)
+        self.assertEqual(
+            report["planner"]["evidence"]["expression"],
+            "report.get('ok') is True and report.get('count') >= 2",
+        )
+        self.assertIn("+    return report.get('ok') is True and report.get('count') >= 2", report["diff"])
+        self.assertNotIn(
+            "+    return report.get(\"ok\") is True and report.get(\"count\") > 2", report["diff"]
+        )
+        expected = (
+            "def check(report):\n"
+            "    \"\"\"Return True when a report passes every check.\"\"\"\n"
+            "    return report.get('ok') is True and report.get('count') >= 2\n"
+        )
+        self.assertEqual((Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"), expected)
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_native_planner_batch16_starred_display_and_bounds(self):
+        import code_gate69
+        expr = lambda text: ast.parse(text, mode="eval").body
+        self.assertEqual(
+            code_gate69.evaluate(
+                expr("[prefix, '--', *argv]"),
+                {"prefix": "sudo", "argv": ["python3", "-m"]},
+                [code_gate69.MAX_FUEL],
+            ),
+            ["sudo", "--", "python3", "-m"],
+        )
+        self.assertEqual(
+            code_gate69.evaluate(expr("('a', *items)"), {"items": (1, 2)}, [code_gate69.MAX_FUEL]),
+            ("a", 1, 2),
+        )
+        self.assertEqual(
+            code_gate69.evaluate(expr("{*items, 3}"), {"items": [1, 2]}, [code_gate69.MAX_FUEL]),
+            {1, 2, 3},
+        )
+        self.assertEqual(
+            code_gate69.evaluate(expr("[*text]"), {"text": "ab"}, [code_gate69.MAX_FUEL]),
+            ["a", "b"],
+        )
+        code_gate69.validate_expression(expr("[prefix, '--', *argv]"), {"prefix", "argv"})
+        with self.assertRaises(ValueError):
+            code_gate69.validate_expression(expr("[*items]"), set())
+        with self.assertRaises(ValueError):
+            code_gate69.validate_expression(expr("max(*items)"), {"items"})
+        bad_context = ast.List(
+            elts=[
+                ast.Starred(
+                    value=ast.Name(id="items", ctx=ast.Load()),
+                    ctx=ast.Store(),
+                )
+            ],
+            ctx=ast.Load(),
+        )
+        with self.assertRaises(ValueError):
+            code_gate69.validate_expression(bad_context, {"items"})
+        for bad, env in (
+            ("[*items]", {"items": 1}),
+            ("[*mapping]", {"mapping": {"a": 1}}),
+            ("[*items]", {"items": [0] * 129}),
+        ):
+            with self.assertRaises(ValueError):
+                code_gate69.evaluate(expr(bad), env, [code_gate69.MAX_FUEL])
+        self.assertEqual(
+            code_gate69.evaluate(expr("[*items]"), {"items": [0] * 128}, [code_gate69.MAX_FUEL]),
+            [0] * 128,
+        )
+        add = expr("[prefix, items]")
+        self.assertEqual(
+            [ast.unparse(item) for _index, item in native_planner._starred_display_replacements(add)],
+            ["*prefix", "*items"],
+        )
+        self.assertEqual(
+            [ast.unparse(item) for _index, item in native_planner._starred_display_replacements(expr("(prefix, items)"))],
+            ["*prefix", "*items"],
+        )
+        remove = expr("[*prefix, items]")
+        self.assertEqual(
+            [ast.unparse(item) for _index, item in native_planner._starred_display_replacements(remove)],
+            ["prefix", "*items"],
+        )
+        self.assertEqual(
+            list(native_planner._starred_display_replacements(expr("(1, 2)"))), []
+        )
+        expression_candidates = [
+            ast.unparse(candidate)
+            for candidate in native_planner._expression_candidates(
+                expr("['run', items]"), ["prefix", "items"]
+            )
+        ]
+        self.assertIn("['run', *items]", expression_candidates)
+        minimal_candidates = [
+            ast.unparse(candidate)
+            for candidate in native_planner._minimal_body_expression_candidates(
+                expr("['run', items]"), ["prefix", "items"]
+            )
+        ]
+        self.assertIn("['run', *items]", minimal_candidates)
+        tuple_candidates = [
+            ast.unparse(candidate)
+            for candidate in native_planner._minimal_body_expression_candidates(
+                expr("('run', items)"), ["prefix", "items"]
+            )
+        ]
+        self.assertIn("('run', *items)", tuple_candidates)
+        calc = (
+            "def wrap(prefix, items):\n"
+            "    \"\"\"Build a command list.\"\"\"\n"
+            "    return [prefix, items]\n"
+        )
+        test = (
+            "import unittest\n"
+            "import calc\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_wrap(self):\n"
+            "        self.assertEqual(calc.wrap('run', [1, 2]), ['run', 1, 2])\n"
+            "        self.assertEqual(calc.wrap('x', []), ['x'])\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="batch16-starred-repo")
+        report = self.run_task_direct(
+            repo, "Fix calc.wrap; items must be unpacked as separate list elements."
+        )
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "example-repair")
+        self.assertEqual(report["planner"]["steps"], 2)
+        self.assertEqual(report["planner"]["evidence"]["expression"], "[prefix, *items]")
+        self.assertIn("+    return [prefix, *items]", report["diff"])
+        self.assertNotIn("+    return [prefix, items]", report["diff"])
+        expected = (
+            "def wrap(prefix, items):\n"
+            "    \"\"\"Build a command list.\"\"\"\n"
+            "    return [prefix, *items]\n"
+        )
+        self.assertEqual((Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"), expected)
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
     def test_real_function_families_batch14_probe_manifest(self):
         gate_path = NAROTH_DIR.parent / "naroth-cli" / "regression_gate.py"
         spec = importlib.util.spec_from_file_location("regression_gate_batch14_test", gate_path)
@@ -9982,6 +10170,94 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("+    return 'def f('+','.join('abc'[:body])+'):\\n'+'\\n'.join('    '+line for line in arity.splitlines())+'\\n'", argument["patch"])
         self.assertIn("calculation_demo28.source('return 1', 1)", argument["test"])
         self.assertIn("calculation_demo28.source('x = 2\\nreturn x', 2)", argument["test"])
+
+    def test_real_function_families_batch16_probe_manifest(self):
+        gate_path = NAROTH_DIR.parent / "naroth-cli" / "regression_gate.py"
+        spec = importlib.util.spec_from_file_location("regression_gate_batch16_test", gate_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        probe = module._real_function_families_batch16_probe_data()
+        self.assertEqual(probe["test_file"], "probe_real_function_families_batch16_test.py")
+        self.assertEqual(probe["fixture_test"], "import unittest\n")
+        self.assertIn("PYTHONPATH=naroth:naroth-cli", probe["fixture_config"])
+        cases = probe["cases"]
+        self.assertEqual(
+            [case["id"] for case in cases],
+            ["G01", "S01", "A01", "M01", "E01", "E02"],
+        )
+        self.assertEqual(
+            probe["expected_fixed"],
+            ["G01", "S01", "A01", "M01", "E01", "E02"],
+        )
+        self.assertEqual(probe["expected_abstain"], [])
+        targets = [case["target"] for case in cases]
+        self.assertEqual(len(set(targets)), 6)
+        self.assertEqual(sorted(Path(target).stem for target in targets), [
+            "language_runtime88", "pair_demo30", "runner",
+            "self_develop96", "topics", "workflow",
+        ])
+        previous_targets = set()
+        for loader in (
+            "_real_function_families_probe_data",
+            "_real_function_families_batch12_probe_data",
+            "_real_function_families_batch13_probe_data",
+            "_real_function_families_batch14_probe_data",
+            "_real_function_families_batch15_probe_data",
+        ):
+            previous_targets.update(
+                case["target"] for case in getattr(module, loader)()["cases"]
+            )
+        self.assertTrue(set(targets).isdisjoint(previous_targets))
+        self.assertEqual([case["family"] for case in cases], [
+            "mapping-get-guard", "starred-list-unpack", "argument-order",
+            "missing-import", "exception-type", "exception-type",
+        ])
+        expected_edits = [
+            "+    return (report.get('research_gate') is True and all((report['results'][k]['correct_answers'] >= v and report['results'][k]['wrong_answers'] == 0 and (report['results'][k]['unknown_rejected'] == report['results'][k]['unknown']) for k, v in minimum.items())) and (report['conditional']['preferred'] >= 24))",
+            "+    return [sudo, '--', *argv]",
+            "+    return 'def f(' + ','.join('ab'[:n]) + '):\\n' + ''.join(('    ' + line + '\\n' for line in body.splitlines()))",
+            "+import hashlib",
+            "+    if not row:raise ValueError(f'Unknown topic: {name}')",
+            "+    if not row:raise ValueError(f'Unknown workflow {wid}')",
+        ]
+        forbidden_edits = [
+            "+    return (report.get('research_gate') is True and all((report['results'][k]['correct_answers'] > v",
+            "+    return [sudo, '--', argv]",
+            "+    return 'def f(' + ','.join('ab'[:body]) + '):\\n' + ''.join(('    ' + line + '\\n' for line in n.splitlines()))",
+            "+import hashlib\n+import json",
+            "+    if not row:raise KeyError(f'Unknown topic: {name}')",
+            "+    if not row:raise KeyError(f'Unknown workflow {wid}')",
+        ]
+        self.assertEqual([case["expected_edit"] for case in cases], expected_edits)
+        self.assertEqual([case["forbidden_edit"] for case in cases], forbidden_edits)
+        for case in cases:
+            self.assertTrue(case["prompt"])
+            self.assertTrue(case["test"])
+            self.assertTrue(case["expected_edit"].startswith("+"))
+            self.assertTrue(case["forbidden_edit"].startswith("+"))
+            self.assertNotEqual(case["expected_edit"], case["forbidden_edit"])
+            self.assertTrue(case["patch"].startswith("diff --git a/" + case["target"] + " b/"))
+        mapping = cases[0]
+        self.assertIn("+            and all(report[\"results\"][k][\"correct_answers\"]>v", mapping["patch"])
+        self.assertIn("self.assertTrue(language_runtime88.gate(base))", mapping["test"])
+        self.assertIn("self.assertFalse(language_runtime88.gate(low))", mapping["test"])
+        starred = cases[1]
+        self.assertIn("+    return [sudo, \"--\", argv]", starred["patch"])
+        self.assertIn("runner.root_command('/usr/bin/sudo', ['python3', '-m', 'unittest'])", starred["test"])
+        self.assertIn("runner.root_command('sudo', [])", starred["test"])
+        argument = cases[2]
+        self.assertIn("pair_demo30.source('return 1', 1)", argument["test"])
+        self.assertIn("pair_demo30.source('x = 2\\nreturn x', 2)", argument["test"])
+        missing = cases[3]
+        self.assertIn("-import argparse,contextlib,fcntl,hashlib,json,", missing["patch"])
+        self.assertIn("self_develop96.digest(b'abc')", missing["test"])
+        self.assertIn("self_develop96.digest(b'')", missing["test"])
+        for index, exception in enumerate(cases[4:], start=4):
+            self.assertIn("self.assertRaises(ValueError)", exception["test"])
+            if index == 4:
+                self.assertIn("topics.name_id(db, 'alpha')", exception["test"])
+            else:
+                self.assertIn("workflow.get(db, 1)", exception["test"])
 
     def test_generalization_probe_mixed_raise_repair_requires_desired_type_present(self):
         mixed_test = (

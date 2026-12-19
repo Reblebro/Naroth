@@ -1564,3 +1564,196 @@ torch-dependent behavior tests were run; torch/numpy are not installed. The
 probe cases exercise only the six bounded fresh shapes; planner grammar
 refusals for other fresh shapes remain covered by the pre-existing suite and
 the new focused negative assertions. No merge or deployment was performed.
+## Batch 16 — fresh scan, bounded mapping `.get`, docstring simple returns, and starred displays
+
+Batch 16 begins with a fresh static scan of tracked Python functions that were
+not targeted by earlier probe loaders. The scan filtered out the 42 files
+already used by earlier probe loaders, kept small functions with bounded
+shapes, and produced 316 candidate functions across `simple_return`,
+`straight-line`, `for`, and `other` body shapes. A safe-import pass then kept
+functions whose modules can be imported in this environment; torch/numpy are
+not installed, so torch-dependent modules were excluded from runtime probing.
+
+The first runtime scan selected six fresh real functions in six previously
+untargeted files. Four fit existing bounded repair rules (`argument-order`,
+`missing-import`, and two `exception-type` cases). Two exposed general gaps
+and initially ended as `planner_failed` with no edit:
+
+- Mapping lookup gap: `language_runtime88.gate` uses a bounded dictionary
+  `.get(key)` lookup and a generator over `dict.items()`. The expression
+  validator/evaluator had no general bounded mapping `.get(key[, default])`
+  rule, so it could not validate or evaluate the real function.
+- Simple-return and starred-display gap: `runner.root_command` has a function
+  docstring followed by one `return` of a list that unpacks `*argv`. The
+  simple-return shape detector required exactly one body statement (rejecting
+  the docstring), and list/tuple expression evaluation and candidate synthesis
+  had no bounded `*` display rule.
+
+Both gaps were closed with general rules, with no function or file
+special-casing. The six fresh cases then repaired exactly with 0 wrong edits
+and 0 abstains. Remaining scanned shapes that still abstain are outside the
+bounded grammar for stated general reasons: regex-based string transforms
+(no general regex expression synthesis rule), file/database/IO bodies (the
+grammar excludes unbounded side-effect and IO calls), and torch-dependent
+modules (unavailable imports here, and no torch expression rule).
+
+### Production changes and bounds
+
+- `naroth/code_gate69.py`:
+  - Bounded mapping `.get(key[, default])` is accepted by the validator for
+    one or two positional arguments and no keywords. Evaluation requires a
+    `dict` or `_BoundedCounter` receiver, accepts only `str`, `int`, `bool`, or
+    `None` keys, returns the bounded stored value when present, and otherwise
+    returns the bounded default or `None`. Non-dict receivers, invalid keys,
+    wrong arity, and oversized defaults are refused with `ValueError`;
+    existing `bounded()` text/sequence/integer limits still apply.
+  - List, tuple, and set literal evaluation now expands bounded `ast.Starred`
+    elements whose value is a `list`, `tuple`, `set`, `frozenset`, `str`, or
+    `_BoundedDeque`. Expansion is checked against `MAX_SEQ` before and after
+    the loop, and the final value still passes `bounded()`. Non-iterables and
+    mappings are refused. Expression validation permits `Starred` only with
+    `Load` context inside these displays and recursively validates its value.
+- `naroth/naroth_cli/native_planner.py`:
+  - `_starred_display_replacements(node)` yields one-element display edits for
+    list/tuple nodes: add `*` to `Name`/`Subscript` elements and remove `*`
+    from `Starred` elements. Both `_expression_candidates` and
+    `_minimal_body_expression_candidates` integrate this shared rule through
+    `_replace_at` and their existing fresh-candidate deduplication, so the same
+    bounded candidates are available in simple-return and conditional-body
+    planning.
+  - `_simple_return` now skips one leading string-literal docstring statement
+    before checking for a single `return`, consistent with the other shape
+    detectors. No new statement shape is accepted: two body statements after
+    the docstring still reject.
+
+### Real-function probe results
+
+**6 fixed / 0 abstain / 0 fail**. All cases are unmodified tracked Naroth
+functions from files not targeted by earlier probes. Every fixed case had
+`changed_files == [target]`, baseline tests failed, after tests passed, the
+diff contained its exact literal `expected_edit`, and the diff did not contain
+its literal `forbidden_edit`.
+
+| ID | Tracked file and function | Kind / family | Planner result | Baseline | After | Outcome |
+| --- | --- | --- | --- | --- | --- | --- |
+| G01 | `naroth/language_runtime88.py:gate` | mapping-get-guard | `example-repair`, steps 4 | failed | passed | fixed |
+| S01 | `naroth/naroth_cli/runner.py:root_command` | starred-list-unpack | `example-repair`, steps 2 | failed | passed | fixed |
+| A01 | `naroth/pair_demo30.py:source` | argument-order | `argument-handling`, steps 1 | failed | passed | fixed |
+| M01 | `naroth/self_develop96.py:digest` | missing-import | `missing-import`, steps 1 | failed | passed | fixed |
+| E01 | `naroth/topics.py:name_id` | exception-type | `exception-type`, steps 1 | failed | passed | fixed |
+| E02 | `naroth/workflow.py:get` | exception-type | `exception-type`, steps 1 | failed | passed | fixed |
+
+Per-kind fixed/abstain/fail counts:
+
+- `mapping-get-guard`: 1 fixed / 0 abstain / 0 fail
+- `starred-list-unpack`: 1 fixed / 0 abstain / 0 fail
+- `argument-order`: 1 fixed / 0 abstain / 0 fail
+- `missing-import`: 1 fixed / 0 abstain / 0 fail
+- `exception-type`: 2 fixed / 0 abstain / 0 fail
+- Total: 6 fixed / 0 abstain / 0 fail
+
+Exact expected edits verified by the probe:
+
+- G01: `+    return (report.get('research_gate') is True and all((report['results'][k]['correct_answers'] >= v and report['results'][k]['wrong_answers'] == 0 and (report['results'][k]['unknown_rejected'] == report['results'][k]['unknown']) for k, v in minimum.items())) and (report['conditional']['preferred'] >= 24))`
+- S01: `+    return [sudo, '--', *argv]`
+- A01: `+    return 'def f(' + ','.join('ab'[:n]) + '):\n' + ''.join(('    ' + line + '\n' for line in body.splitlines()))`
+- M01: `+import hashlib`
+- E01: `+    if not row:raise ValueError(f'Unknown topic: {name}')`
+- E02: `+    if not row:raise ValueError(f'Unknown workflow {wid}')`
+
+Forbidden neighbours that were verified absent included the wrong-operator G01
+return prefix, `[sudo, '--', argv]`, the swapped A01 body/arity expression,
+`+import hashlib` plus a second wrong import, and the two `KeyError` exception
+lines.
+
+The compressed Batch 16 probe is stored in
+`naroth-cli/regression_gate.py:_real_function_families_batch16_probe_data`
+and registered as `real-function-families-batch16-probe-6` in the full gate,
+with fixture test command `env PYTHONPATH=naroth:naroth-cli python3 -B -m
+unittest -q probe_real_function_families_batch16_test.py`.
+
+### Focused tests and boundaries
+
+`naroth/tests/test_naroth_cli.py` adds two focused planner/grammar tests and
+one manifest test:
+
+- `test_native_planner_batch16_mapping_get_and_docstring_simple_return`: pins
+  `.get` existing/missing/default/`None`-key evaluation, refusal of 0/3-arg
+  arity and keyword form, refusal of non-dict receivers, invalid list keys,
+  and an oversized default; then pins a docstring-bearing real-style simple
+  return repaired in one step with exact canonical diff, `example-repair`
+  strategy, one step, and unchanged original fixture.
+- `test_native_planner_batch16_starred_display_and_bounds`: pins list, tuple,
+  set, and string starred evaluation; 128-element acceptance, 129-element
+  refusal, and refusal of non-iterable/mapping starred values; refusal of
+  starred call arguments, `Store` context, and unknown starred names; the
+  helper's add/remove behavior on lists and tuples; both candidate generators
+  producing `*items`; and a docstring-bearing starred-list repair in two
+  steps with exact diff and unchanged original fixture.
+- `test_real_function_families_batch16_probe_manifest`: loads the compressed
+  gate probe and asserts the fixture fields, ids, families, six distinct
+  targets disjoint from earlier family probe loaders, exact expected and
+  forbidden edits, prompt/test presence, patch literals, and module import
+  checks for all six cases.
+
+### Mutation checks
+
+Each mutant was applied alone to a production file or gate loader, checked
+with the focused test command, and restored (file hashes were verified
+unchanged):
+
+| Mutant | Killed by |
+| --- | --- |
+| Missing `.get` returns `0` instead of `None` | Mapping focused test |
+| `.get` ignores its default | Mapping focused test |
+| `.get` returns an unbounded default | Mapping focused test |
+| `.get` receiver check disabled | Mapping focused test |
+| `.get` invalid-key check disabled | Mapping focused test |
+| `.get` validator accepts 0/3-arg arity | Mapping focused test |
+| `.get` validator branch removed | Mapping focused test |
+| Starred evaluator iterable-type check disabled | Starred focused test |
+| Starred evaluator bound clears instead of raising | Starred focused test |
+| Starred validator context check disabled | Starred focused test |
+| Starred validator value check disabled | Starred focused test |
+| Starred evaluator rejects string iterables | Starred focused test |
+| Starred evaluator accepts dict iterables | Starred focused test |
+| Starred helper add-star branch disabled | Starred focused test |
+| Starred helper remove-star branch disabled | Starred focused test |
+| Starred helper tuple support disabled | Starred focused test |
+| Starred integration in minimal-body candidates disabled | Starred focused test |
+| Starred integration in expression candidates disabled | Starred focused test |
+| `_simple_return` docstring stripping disabled | Both focused planner tests |
+| Batch 16 loader returns `{}` | Manifest test |
+| Batch 16 loader drops the last case | Manifest test |
+| Batch 16 loader removes `expected_edit` from every case | Manifest test |
+
+Result: **22 / 22 mutants killed** by focused tests.
+
+Three production mutants were also run against the full batch 16 probe:
+removing the `.get` validator branch produced `fixed=5 abstain=1 fail=0`
+(G01 abstained); disabling helper add-star produced `fixed=5 abstain=1
+fail=0` (S01 abstained); disabling docstring stripping produced `fixed=5
+abstain=1 fail=0` (S01 abstained). So **3 / 3 probe mutants were killed**.
+
+### Full CLI suite and gate
+
+Two consecutive full CLI suite runs from `naroth/`:
+
+```text
+Ran 224 tests in 197.255s
+OK
+```
+
+```text
+Ran 224 tests in 196.068s
+OK
+```
+
+The full gate was run from `naroth-cli/` with
+`PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py` on the final Batch 16
+commit, after the final edit; the final task report records its exact output,
+commit hash, and `real-repo-unchanged` result. No external holdout harness or
+torch-dependent behavior tests were run; torch/numpy are not installed. The
+probe cases exercise only the six bounded fresh shapes; planner grammar
+refusals for other fresh shapes remain covered by the pre-existing suite and
+the new focused negative assertions. No merge or deployment was performed.

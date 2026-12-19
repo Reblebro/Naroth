@@ -227,7 +227,17 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
             left=right
         return True
     if t in (ast.List,ast.Tuple,ast.Set):
-        values=[ev(n) for n in node.elts]
+        values=[]
+        for n in node.elts:
+            if isinstance(n,ast.Starred):
+                value=ev(n.value)
+                if type(value) not in (list,tuple,set,frozenset,str,_BoundedDeque):
+                    raise ValueError('starred iterable')
+                values.extend(list(value))
+                if len(values)>MAX_SEQ: raise ValueError('literal bound')
+            else:
+                values.append(ev(n))
+        if len(values)>MAX_SEQ: raise ValueError('literal bound')
         if t is ast.Tuple: return bounded(tuple(values))
         if t is ast.List: return bounded(list(values))
         return bounded(set(values))
@@ -337,6 +347,14 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
                     if len(parts)>MAX_SEQ: raise ValueError('join bound')
                     if all(type(item) is str for item in parts):
                         return bounded(value.join(parts))
+            if attr=='get' and len(args) in (1,2):
+                value=ev(f.value)
+                if type(value) not in (dict,_BoundedCounter): raise ValueError('get receiver')
+                key=args[0]
+                if type(key) not in (str,int,bool) and key is not None: raise ValueError('invalid dict key')
+                if key in value: return bounded(value[key])
+                if len(args)==2: return bounded(args[1])
+                return None
             if attr=='is_absolute' and not args:
                 value=ev(f.value)
                 if type(value) is PurePosixPath: return value.is_absolute()
@@ -425,7 +443,11 @@ def _validate_expression(node,scope,functions,state):
         return
     if t in (ast.List,ast.Tuple,ast.Set):
         if len(node.elts)>MAX_SEQ:raise ValueError('literal bound')
-        for n in node.elts:check(n)
+        for n in node.elts:
+            if isinstance(n,ast.Starred):
+                if not isinstance(n.ctx,ast.Load): raise ValueError('unsupported starred context')
+                check(n.value)
+            else:check(n)
         return
     if t is ast.Dict:
         if len(node.keys)>MAX_SEQ:raise ValueError('literal bound')
@@ -499,6 +521,10 @@ def _validate_expression(node,scope,functions,state):
                 check(f.value);return
             if attr=='join' and len(args)==1:
                 check(f.value);check(args[0]);return
+            if attr=='get' and len(args) in (1,2):
+                check(f.value)
+                for n in args:check(n)
+                return
             if attr=='is_absolute' and not args:
                 check(f.value);return
             if attr in ('items','values') and not args:
