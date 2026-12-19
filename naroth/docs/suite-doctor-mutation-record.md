@@ -668,9 +668,9 @@ production function; no production code was changed.
 After strengthening, the full 58-probe sweep was rerun from a fresh disposable
 copy: **58/58 killed**. Equivalent-code exclusions: **0**.
 
-### Running list of modules swept (rounds 12-27)
+### Running list of modules swept (rounds 12-28)
 
-Every module swept in the systematic rounds 12-27, with its round numbers and
+Every module swept in the systematic rounds 12-28, with its round numbers and
 mutant count. Earlier rounds 8-11 were targeted audit probes and are recorded
 in the earlier sections above.
 
@@ -704,6 +704,7 @@ in the earlier sections above.
 | `collaboration_mailbox.py` | 17 | 7 |
 | `compare17.py` | 16 | 7 |
 | `composition63.py` | 20 | 7 |
+| `construction_audit29.py` | 28 | 7 |
 | `construction_demo29.py` | 27 | 7 |
 | `context80.py` | 18 | 7 |
 | `context86.py` | 21 | 7 |
@@ -717,11 +718,14 @@ in the earlier sections above.
 | `dialogue83.py` | 18 | 7 |
 | `dialogue84.py` | 19 | 7 |
 | `dialogue85.py` | 20 | 7 |
+| `efficiency_benchmark.py` | 28 | 7 |
 | `exploration_chat.py` | 16 | 7 |
+| `fallback_benchmark31.py` | 28 | 7 |
 | `fast_decode.py` | 25 | 7 |
 | `feedback_demo27.py` | 27 | 7 |
 | `first_session.py` | 12 | 1 |
 | `flow_brief.py` | 23 | 7 |
+| `flow_demo39.py` | 28 | 7 |
 | `flow_demo40.py` | 27 | 7 |
 | `frame_demo45.py` | 27 | 7 |
 | `function_flow.py` | 23 | 7 |
@@ -756,7 +760,9 @@ in the earlier sections above.
 | `neural76.py` | 20 | 7 |
 | `neural77.py` | 25 | 7 |
 | `overnight_candidate.py` | 25 | 7 |
+| `pair_audit30.py` | 28 | 7 |
 | `parallel_train75.py` | 17 | 7 |
+| `persistent_reference_benchmark.py` | 28 | 7 |
 | `praxis_repair100.py` | 13 | 8 |
 | `project_logs.py` | 15 | 8 |
 | `project_patch71.py` | 14 | 8 |
@@ -797,7 +803,9 @@ in the earlier sections above.
 | `setup_updates.sh` | 22 | 7 |
 | `setup_verification.sh` | 22 | 7 |
 | `speed_benchmark11.py` | 12 | 1 |
+| `strength_benchmark.py` | 28 | 7 |
 | `synthesis65.py` | 16 | 7 |
+| `synthesis_audit.py` | 28 | 7 |
 | `synthesis_benchmark.py` | 27 | 7 |
 | `task_memory.py` | 23 | 7 |
 | `topic_benchmark.py` | 12 | 1 |
@@ -809,8 +817,8 @@ in the earlier sections above.
 | `wiki.py` | 24 | 7 |
 | `workflow.py` | 19 | 7 |
 
-Running totals across rounds 12-27: **132 distinct modules, 868 mutants**
-(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56, round 24: 56, round 25: 56, round 26: 56, round 27: 56).
+Running totals across rounds 12-28: **140 distinct modules, 924 mutants**
+(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56, round 24: 56, round 25: 56, round 26: 56, round 27: 56, round 28: 56).
 
 ### Round 15 final full-suite run
 
@@ -2350,4 +2358,124 @@ Separate outside suites:
 Changed files: `naroth/docs/suite-doctor-mutation-record.md` and
 `naroth/test_atlas.py`. No production code changed and no `SkipTest` added.
 Remaining unswept Naroth production Python files: **48** (down from 56).
+
+## Round 28 systematic mutation sweep (56 probes across 8 Naroth modules)
+
+### Scope and runner
+
+Continued systematic coverage of the remaining Naroth Python modules outside
+the running list, choosing behavior-carrying modules with fast focused tests:
+
+- `naroth/strength_benchmark.py`
+- `naroth/fallback_benchmark31.py`
+- `naroth/flow_demo39.py`
+- `naroth/construction_audit29.py`
+- `naroth/pair_audit30.py`
+- `naroth/persistent_reference_benchmark.py`
+- `naroth/synthesis_audit.py`
+- `naroth/efficiency_benchmark.py`
+
+No production code changed. All 56 probes were killed on the first pass, so no
+existing test needed strengthening and no `SkipTest` was added.
+
+Runner method: copied `naroth/` to the disposable directory `/tmp/naroth-mut28`.
+For each probe, restored the original production file, replaced one exact text
+span in one module, ran the focused existing test module/class from the
+disposable copy with `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest -q
+<targets>`, then restored the copy file. Each probe had a 90-second timeout.
+All focused baseline tests passed on the disposable copy before the sweep. The
+workspace production tree was never mutated. All 56 probe spans matched
+exactly once.
+
+### Final results (all 56 probes)
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R28-SBM-01 | `strength_benchmark.py:6` | `def cases(seed=62397,count=48):` -> `def cases(seed=62397,count=47):` | KILLED (rc=1, 3.25s) |
+| R28-SBM-02 | `strength_benchmark.py:16` | `return dict(model=str(path),step=c['step'],groups=result)` -> `return dict(model='model',step=c['step'],groups=result)` | KILLED (rc=1, 3.22s) |
+| R28-SBM-03 | `strength_benchmark.py:15` | `total=len(out),seconds=time.perf_counter()-start,cases=out)` -> `total=len(out)+1,seconds=time.perf_counter()-start,cases=out)` | KILLED (rc=1, 3.29s) |
+| R28-SBM-04 | `strength_benchmark.py:15` | `correct=sum(r['match'] for r in out)` -> `correct=sum(r['match'] for r in out)+1` | KILLED (rc=1, 3.56s) |
+| R28-SBM-05 | `strength_benchmark.py:15` | `seconds=time.perf_counter()-start,cases=out)` -> `seconds=time.perf_counter()-start,cases=[])` | KILLED (rc=1, 3.37s) |
+| R28-SBM-06 | `strength_benchmark.py:14` | `expected=e,actual=g` -> `expected='wrong',actual=g` | KILLED (rc=1, 3.58s) |
+| R28-SBM-07 | `strength_benchmark.py:15` | `seconds=time.perf_counter()-start` -> `seconds=-1.0` | KILLED (rc=1, 3.51s) |
+| R28-FB31-01 | `fallback_benchmark31.py:11` | `for i,old in enumerate(audit,1):` -> `for i,old in enumerate(audit):` | KILLED (rc=1, 3.57s) |
+| R28-FB31-02 | `fallback_benchmark31.py:14` | `row=dict(task=i,baseline=src,reference=ref)` -> `row=dict(task=i,baseline='',reference=ref)` | KILLED (rc=1, 3.40s) |
+| R28-FB31-03 | `fallback_benchmark31.py:14` | `row=dict(task=i,baseline=src,reference=ref)` -> `row=dict(task=i,baseline=src,reference='')` | KILLED (rc=1, 3.36s) |
+| R28-FB31-04 | `fallback_benchmark31.py:18` | `elapsed_ms=elapsed*1000` -> `elapsed_ms=-1.0` | KILLED (rc=1, 3.53s) |
+| R28-FB31-05 | `fallback_benchmark31.py:21` | `Path('self-development-v31.json').write_text` -> `Path('self-development-v31-wrong.json').write_text` | KILLED (rc=1, 3.24s) |
+| R28-FB31-06 | `fallback_benchmark31.py:21` | `dict(scope=__doc__,summary=summary,rows=rows)` -> `dict(scope='wrong',summary=summary,rows=rows)` | KILLED (rc=1, 3.04s) |
+| R28-FB31-07 | `fallback_benchmark31.py:21` | `print(summary);Path('self-development-v31.json')` -> `print('{}');Path('self-development-v31.json')` | KILLED (rc=1, 3.18s) |
+| R28-F39-01 | `flow_demo39.py:8` | `for i in range(120):` -> `for i in range(119):` | KILLED (rc=1, 0.27s) |
+| R28-F39-02 | `flow_demo39.py:26` | `total=len(rows),rows=rows)` -> `total=len(rows)+1,rows=rows)` | KILLED (rc=1, 0.27s) |
+| R28-F39-03 | `flow_demo39.py:26` | `v39_correct=sum(r['correct'] for r in rows)` -> `v39_correct=sum(r['correct'] for r in rows)+1` | KILLED (rc=1, 0.28s) |
+| R28-F39-04 | `flow_demo39.py:26` | `v38_supported=sum(r['v38']!='unsupported' for r in rows)` -> `v38_supported=sum(r['v38']!='unsupported' for r in rows)+1` | KILLED (rc=1, 0.28s) |
+| R28-F39-05 | `flow_demo39.py:26` | `scope='Targeted synthetic multi-function comprehension; not broad intelligence or independent software development'` -> `scope='wrong'` | KILLED (rc=1, 0.28s) |
+| R28-F39-06 | `flow_demo39.py:26` | `total=len(rows),rows=rows)` -> `total=len(rows),rows=[])` | KILLED (rc=1, 0.28s) |
+| R28-F39-07 | `flow_demo39.py:10` | `mode=i%4` -> `mode=i%5` | KILLED (rc=1, 0.25s) |
+| R28-CA29-01 | `construction_audit29.py:23` | `summary=dict(tasks=len(rows),validated=` -> `summary=dict(tasks=len(rows)+1,validated=` | KILLED (rc=1, 4.79s) |
+| R28-CA29-02 | `construction_audit29.py:23` | `validated=sum(r['report']['status']=='validated_proposal' for r in rows)` -> `validated=sum(r['report']['status']=='validated_proposal' for r in rows)+1` | KILLED (rc=1, 4.96s) |
+| R28-CA29-03 | `construction_audit29.py:23` | `domain_matched=sum(r['audit'] is not None and r['audit']['status']=='domain_matched' for r in rows)` -> `domain_matched=sum(r['audit'] is not None and r['audit']['status']=='domain_matched' for r in rows)+1` | KILLED (rc=1, 4.82s) |
+| R28-CA29-04 | `construction_audit29.py:24` | `Path('construction-audit-v29.json')` -> `Path('construction-audit-v29-wrong.json')` | KILLED (rc=1, 4.52s) |
+| R28-CA29-05 | `construction_audit29.py:17` | `for bad,oracle,n in TASKS:` -> `for bad,oracle,n in TASKS[:5]:` | KILLED (rc=1, 4.54s) |
+| R28-CA29-06 | `construction_audit29.py:24` | `dict(scope=__doc__,summary=summary,rows=rows)` -> `dict(scope=__doc__,summary={},rows=rows)` | KILLED (rc=1, 4.69s) |
+| R28-CA29-07 | `construction_audit29.py:21` | `rows.append(dict(baseline=s,reference=ref,report=r,audit=a))` -> `rows.append(dict(baseline=s,reference=ref,report=r,audit=None))` | KILLED (rc=1, 4.44s) |
+| R28-PA30-01 | `pair_audit30.py:16` | `for bad,oracle,n in TASKS:` -> `for bad,oracle,n in TASKS[:5]:` | KILLED (rc=1, 4.23s) |
+| R28-PA30-02 | `pair_audit30.py:22` | `summary=dict(tasks=len(rows),solved=` -> `summary=dict(tasks=len(rows)+1,solved=` | KILLED (rc=1, 4.14s) |
+| R28-PA30-03 | `pair_audit30.py:22` | `solved=sum(r['report']['status']=='validated_proposal' and r['audit']['status']=='domain_matched' for r in rows)` -> `solved=sum(r['report']['status']=='validated_proposal' and r['audit']['status']=='domain_matched' for r in rows)+1` | KILLED (rc=1, 4.37s) |
+| R28-PA30-04 | `pair_audit30.py:23` | `Path('pair-audit-v30.json')` -> `Path('pair-audit-v30-wrong.json')` | KILLED (rc=1, 4.26s) |
+| R28-PA30-05 | `pair_audit30.py:23` | `dict(scope=__doc__,summary=summary,rows=rows)` -> `dict(scope=__doc__,summary={},rows=rows)` | KILLED (rc=1, 4.12s) |
+| R28-PA30-06 | `pair_audit30.py:20` | `rows.append(dict(baseline=src,reference=ref,report=r,audit=audit))` -> `rows.append(dict(baseline=src,reference=ref,report=r,audit=None))` | KILLED (rc=1, 4.13s) |
+| R28-PA30-07 | `pair_audit30.py:16` | `for bad,oracle,n in TASKS:` -> `for bad,oracle,n in TASKS[:0]:` | KILLED (rc=1, 3.18s) |
+| R28-PRB-01 | `persistent_reference_benchmark.py:12` | `files=48,functions_per_file=80` -> `files=47,functions_per_file=80` | KILLED (rc=1, 0.51s) |
+| R28-PRB-02 | `persistent_reference_benchmark.py:12` | `functions_per_file=80)` -> `functions_per_file=79)` | KILLED (rc=1, 0.52s) |
+| R28-PRB-03 | `persistent_reference_benchmark.py:9` | `for _ in range(15):` -> `for _ in range(14):` | KILLED (rc=1, 0.52s) |
+| R28-PRB-04 | `persistent_reference_benchmark.py:12` | `repeats=len(times)` -> `repeats=len(times)+1` | KILLED (rc=1, 0.54s) |
+| R28-PRB-05 | `persistent_reference_benchmark.py:12` | `cold_ms=cold*1000` -> `cold_ms=-1.0` | KILLED (rc=1, 0.52s) |
+| R28-PRB-06 | `persistent_reference_benchmark.py:12` | `warm_ms=statistics.median(times)*1000` -> `warm_ms=-1.0` | KILLED (rc=1, 0.52s) |
+| R28-PRB-07 | `persistent_reference_benchmark.py:7` | `if i==4 else ''` -> `if i==5 else ''` | KILLED (rc=1, 0.49s) |
+| R28-SA16-01 | `synthesis_audit.py:22` | `'total':len(rows)` -> `'total':len(rows)+1` | KILLED (rc=1, 3.42s) |
+| R28-SA16-02 | `synthesis_audit.py:22` | `report={'solved':sum(r['result']['status']=='validation_pass' for r in rows),` -> `report={'solved':sum(r['result']['status']=='validation_pass' for r in rows)+1,` | KILLED (rc=1, 3.53s) |
+| R28-SA16-03 | `synthesis_audit.py:11` | `for i,(expr,arity) in enumerate(FAMILIES):` -> `for i,(expr,arity) in enumerate(FAMILIES[:11]):` | KILLED (rc=1, 3.51s) |
+| R28-SA16-04 | `synthesis_audit.py:22` | `scope':'12 additional synthetic functions using the same bounded grammar; 28 fit and 64 disjoint audit cases each, no search-engine edits after results. Not broad coding intelligence.'` -> `scope':'wrong'` | KILLED (rc=1, 3.72s) |
+| R28-SA16-05 | `synthesis_audit.py:22` | `(ROOT/'synthesis-audit-v16.json').write_text` -> `(ROOT/'synthesis-audit-v16-wrong.json').write_text` | KILLED (rc=1, 3.52s) |
+| R28-SA16-06 | `synthesis_audit.py:22` | `print(report['solved'],report['total'])` -> `print('none')` | KILLED (rc=1, 3.92s) |
+| R28-SA16-07 | `synthesis_audit.py:22` | `'rows':rows}` -> `'rows':[]}` | KILLED (rc=1, 3.90s) |
+| R28-EB-01 | `efficiency_benchmark.py:8` | `for i in range(n):` -> `for i in range(n-1):` | KILLED (rc=1, 8.75s) |
+| R28-EB-02 | `efficiency_benchmark.py:10` | `return statistics.median(times)` -> `return -1.0` | KILLED (rc=1, 7.53s) |
+| R28-EB-03 | `efficiency_benchmark.py:28` | `reference_fixture_files=len(rows)` -> `reference_fixture_files=len(rows)+1` | KILLED (rc=1, 7.82s) |
+| R28-EB-04 | `efficiency_benchmark.py:28` | `training_all_positions=y.numel()` -> `training_all_positions=y.numel()*0` | KILLED (rc=1, 7.95s) |
+| R28-EB-05 | `efficiency_benchmark.py:28` | `training_full_ms=statistics.median(a)*1000` -> `training_full_ms=0.0` | KILLED (rc=1, 7.48s) |
+| R28-EB-06 | `efficiency_benchmark.py:28` | `training_selective_ms=statistics.median(b)*1000` -> `training_selective_ms=0.0` | KILLED (rc=1, 8.42s) |
+| R28-EB-07 | `efficiency_benchmark.py:28` | `scope='Synthetic 48-file Python retrieval fixture; repeated within one process. Training forward/backward only, 30 paired repeats, same fixed batch. No measured watts.'` -> `scope='wrong'` | KILLED (rc=1, 8.38s) |
+
+Final sweep totals: **56 killed, 0 survived, 0 equivalent, 0 timeout**.
+Initial survivors: **0**. Equivalent-code exclusions: **0**.
+
+### Round 28 final full-suite, coverage, and outside-suite verification
+
+Ran from `naroth/` after the round 28 sweep:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after28 PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. --omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1461 tests in 1811.394s`, `OK`,
+`Summary: total=1461 passed=1461 failed=0 errors=0 skipped=0 time=1812.15s`.
+
+Coverage report:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after28 python3 -m coverage report --omit="test_*.py,test/*"
+```
+
+Result: `TOTAL 13446 0 100%`.
+
+Separate outside suites:
+
+- From `ios-companion/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py' -q` -> `Ran 111 tests in 9.468s`, `OK (skipped=4)`. The four pre-existing conditional skips remain in `test_offline_update.py` (x2), `test_updater.py` (x1), and `test_self_development.py` (x1), all gated on `/mnt/data` availability.
+- From `mobile_acceptance/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s . -p 'test_*.py' -q` -> `Ran 8 tests in 0.803s`, `OK`.
+
+Changed files: `naroth/docs/suite-doctor-mutation-record.md` only. No
+production code changed, no test files changed, and no `SkipTest` added.
+Remaining unswept Naroth production Python files: **40** (down from 48).
 
