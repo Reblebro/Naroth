@@ -668,9 +668,9 @@ production function; no production code was changed.
 After strengthening, the full 58-probe sweep was rerun from a fresh disposable
 copy: **58/58 killed**. Equivalent-code exclusions: **0**.
 
-### Running list of modules swept (rounds 12-28)
+### Running list of modules swept (rounds 12-29)
 
-Every module swept in the systematic rounds 12-28, with its round numbers and
+Every module swept in the systematic rounds 12-29, with its round numbers and
 mutant count. Earlier rounds 8-11 were targeted audit probes and are recorded
 in the earlier sections above.
 
@@ -692,6 +692,7 @@ in the earlier sections above.
 | `build_report.py` | 15 | 7 |
 | `calculation_audit.py` | 23 | 7 |
 | `calculation_construct.py` | 17 | 7 |
+| `calculation_demo28.py` | 29 | 7 |
 | `calculation_exercise.py` | 23 | 7 |
 | `calculation_practice.py` | 23 | 7 |
 | `calculation_review.py` | 19 | 7 |
@@ -718,7 +719,9 @@ in the earlier sections above.
 | `dialogue83.py` | 18 | 7 |
 | `dialogue84.py` | 19 | 7 |
 | `dialogue85.py` | 20 | 7 |
+| `dossier_demo18.py` | 29 | 7 |
 | `efficiency_benchmark.py` | 28 | 7 |
+| `exercise_demo33.py` | 29 | 7 |
 | `exploration_chat.py` | 16 | 7 |
 | `fallback_benchmark31.py` | 28 | 7 |
 | `fast_decode.py` | 25 | 7 |
@@ -745,8 +748,11 @@ in the earlier sections above.
 | `language87.py` | 19 | 7 |
 | `language89.py` | 21 | 7 |
 | `language_runtime88.py` | 17 | 7 |
+| `lesson_demo23.py` | 29 | 7 |
 | `lesson_memory.py` | 17 | 7 |
 | `local_verification66.py` | 12 | 1 |
+| `loop_review32.py` | 29 | 7 |
+| `maintenance_demo19.py` | 29 | 7 |
 | `naroth/install.sh` | 22 | 7 |
 | `naroth/setup_desktop.sh` | 22 | 7 |
 | `naroth/setup_updates.sh` | 22 | 7 |
@@ -774,9 +780,11 @@ in the earlier sections above.
 | `refinement_benchmark.py` | 12 | 1 |
 | `release_updater.py` | 16 | 7 |
 | `repair.py` | 14 | 6 |
+| `repair_demo21.py` | 29 | 7 |
 | `repair_review.py` | 15 | 8 |
 | `report_bridge.py` | 15 | 7 |
 | `retrieval_benchmark.py` | 26 | 7 |
+| `review_demo22.py` | 29 | 7 |
 | `run_full_suite.py` | 12 | 2 |
 | `runtime_profile.py` | 26 | 7 |
 | `runtime_regression.py` | 25 | 7 |
@@ -817,8 +825,8 @@ in the earlier sections above.
 | `wiki.py` | 24 | 7 |
 | `workflow.py` | 19 | 7 |
 
-Running totals across rounds 12-28: **140 distinct modules, 924 mutants**
-(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56, round 24: 56, round 25: 56, round 26: 56, round 27: 56, round 28: 56).
+Running totals across rounds 12-29: **148 distinct modules, 980 mutants**
+(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56, round 24: 56, round 25: 56, round 26: 56, round 27: 56, round 28: 56, round 29: 56).
 
 ### Round 15 final full-suite run
 
@@ -2478,4 +2486,126 @@ Separate outside suites:
 Changed files: `naroth/docs/suite-doctor-mutation-record.md` only. No
 production code changed, no test files changed, and no `SkipTest` added.
 Remaining unswept Naroth production Python files: **40** (down from 48).
+
+## Round 29 systematic mutation sweep (56 probes across 8 Naroth modules)
+
+### Scope and runner
+
+Continued systematic coverage of the remaining Naroth Python modules outside
+the running list, choosing behavior-carrying modules with fast focused tests:
+
+- `naroth/calculation_demo28.py`
+- `naroth/lesson_demo23.py`
+- `naroth/loop_review32.py`
+- `naroth/maintenance_demo19.py`
+- `naroth/exercise_demo33.py`
+- `naroth/review_demo22.py`
+- `naroth/dossier_demo18.py`
+- `naroth/repair_demo21.py`
+
+No production code changed. All 56 probes were killed on the first pass, so no
+existing test needed strengthening and no `SkipTest` was added.
+
+Runner method: copied `naroth/` to the disposable directory `/tmp/naroth-mut29`.
+For each probe, restored the original production file, replaced one exact text
+span in one module, ran the focused existing test module/class from the
+disposable copy with `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest -q
+<targets>`, then restored the copy file. Each probe had a 90-second timeout.
+All focused baseline tests passed on the disposable copy before the sweep. The
+workspace production tree was never mutated. All 56 probe spans matched
+exactly once.
+
+### Final results (all 56 probes)
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R29-CD28-01 | `calculation_demo28.py:28` | `for i,(bad,good,oracle,arity) in enumerate(TASKS):` -> `for i,(bad,good,oracle,arity) in enumerate(TASKS[:11]):` | KILLED (rc=1, 0.29s) |
+| R29-CD28-02 | `calculation_demo28.py:35` | `summary=dict(tasks=len(rows),previous_supported=` -> `summary=dict(tasks=len(rows)+1,previous_supported=` | KILLED (rc=1, 0.34s) |
+| R29-CD28-03 | `calculation_demo28.py:35` | `new_matched=sum(r['report']['status']=='domain_matched' for r in rows)` -> `new_matched=sum(r['report']['status']=='domain_matched' for r in rows)+1` | KILLED (rc=1, 0.40s) |
+| R29-CD28-04 | `calculation_demo28.py:37` | `Path('self-development-v30.json')` -> `Path('self-development-v30-wrong.json')` | KILLED (rc=1, 0.38s) |
+| R29-CD28-05 | `calculation_demo28.py:36` | `summary=summary,rows=rows)` -> `summary=summary,rows=[])` | KILLED (rc=1, 0.38s) |
+| R29-CD28-06 | `calculation_demo28.py:37` | `print(summary)` -> `print('none')` | KILLED (rc=1, 0.34s) |
+| R29-CD28-07 | `calculation_demo28.py:35` | `summary=dict(tasks=len(rows),previous_supported=` -> `summary=dict(tasks=0,previous_supported=` | KILLED (rc=1, 0.33s) |
+| R29-L23-01 | `lesson_demo23.py:13` | `for expr in PATTERNS:` -> `for expr in PATTERNS[:12]:` | KILLED (rc=1, 2.33s) |
+| R29-L23-02 | `lesson_demo23.py:23` | `summary=dict(tasks=len(rows),old_solved=` -> `summary=dict(tasks=0,old_solved=` | KILLED (rc=1, 2.95s) |
+| R29-L23-03 | `lesson_demo23.py:23` | `old_solved=sum(r['old_review']['status']=='domain_matched' for r in rows)` -> `old_solved=sum(r['old_review']['status']=='domain_matched' for r in rows)+1` | KILLED (rc=1, 2.80s) |
+| R29-L23-04 | `lesson_demo23.py:23` | `new_solved=sum(bool(r['new_report']['final_review'] and r['new_report']['final_review']['status']=='domain_matched') for r in rows)` -> `new_solved=sum(bool(r['new_report']['final_review'] and r['new_report']['final_review']['status']=='domain_matched') for r in rows)+1` | KILLED (rc=1, 2.78s) |
+| R29-L23-05 | `lesson_demo23.py:23` | `total=sum(r['old_review']['counts']['total'] for r in rows)` -> `total=sum(r['old_review']['counts']['total'] for r in rows)+1` | KILLED (rc=1, 2.98s) |
+| R29-L23-06 | `lesson_demo23.py:23` | `old_pass=old_pass,new_pass=new_pass` -> `old_pass=-1,new_pass=new_pass` | KILLED (rc=1, 2.79s) |
+| R29-L23-07 | `lesson_demo23.py:23` | `new_pass=new_pass,total=sum` -> `new_pass=-1,total=sum` | KILLED (rc=1, 2.74s) |
+| R29-LR32-01 | `loop_review32.py:27` | `for name,bad,good,expr,params in TASKS:` -> `for name,bad,good,expr,params in TASKS[:7]:` | KILLED (rc=1, 0.62s) |
+| R29-LR32-02 | `loop_review32.py:30` | `row=dict(task=name,baseline=triple[0],candidate=triple[1],reference=triple[2],axes=axes)` -> `row=dict(baseline=triple[0],candidate=triple[1],reference=triple[2],axes=axes)` | KILLED (rc=1, 0.51s) |
+| R29-LR32-03 | `loop_review32.py:30` | `row=dict(task=name,baseline=triple[0],candidate=triple[1],reference=triple[2],axes=axes)` -> `row=dict(task=name,baseline=triple[0],reference=triple[2],axes=axes)` | KILLED (rc=1, 0.52s) |
+| R29-LR32-04 | `loop_review32.py:30` | `row=dict(task=name,baseline=triple[0],candidate=triple[1],reference=triple[2],axes=axes)` -> `row=dict(task=name,baseline=triple[0],candidate=triple[1],axes=axes)` | KILLED (rc=1, 0.56s) |
+| R29-LR32-05 | `loop_review32.py:30` | `row=dict(task=name,baseline=triple[0],candidate=triple[1],reference=triple[2],axes=axes)` -> `row=dict(task=name,candidate=triple[1],reference=triple[2],axes=axes)` | KILLED (rc=1, 0.53s) |
+| R29-LR32-06 | `loop_review32.py:32` | `**({} if legacy else {'literal_loops':True})` -> `**({} if legacy else {})` | KILLED (rc=1, 0.54s) |
+| R29-LR32-07 | `loop_review32.py:36` | `print(json.dumps(rows,indent=2))` -> `print(json.dumps([]))` | KILLED (rc=1, 0.50s) |
+| R29-MD19-01 | `maintenance_demo19.py:34` | `'modules':len(sd.MODULES)` -> `'modules':len(sd.MODULES)+1` | KILLED (rc=1, 1.50s) |
+| R29-MD19-02 | `maintenance_demo19.py:34` | `'test_files':len(sp.TESTS)` -> `'test_files':len(sp.TESTS)+1` | KILLED (rc=1, 1.33s) |
+| R29-MD19-03 | `maintenance_demo19.py:34` | `'direct_module_test_pairs':direct` -> `'direct_module_test_pairs':direct+1` | KILLED (rc=1, 1.42s) |
+| R29-MD19-04 | `maintenance_demo19.py:34` | `'transitive_module_test_pairs':linked` -> `'transitive_module_test_pairs':linked+1` | KILLED (rc=1, 1.49s) |
+| R29-MD19-05 | `maintenance_demo19.py:34` | `'rows':rows,'hardware_plan':p` -> `'rows':rows[:-1],'hardware_plan':p` | KILLED (rc=1, 1.41s) |
+| R29-MD19-06 | `maintenance_demo19.py:34` | `'integrity_ok':topics.verify(db)['ok']` -> `'integrity_ok':False` | KILLED (rc=1, 1.38s) |
+| R29-MD19-07 | `maintenance_demo19.py:34` | `'repeat_plan_reused':reused['knowledge']==p['knowledge'] and reused['status']=='reused'` -> `'repeat_plan_reused':False` | KILLED (rc=1, 1.53s) |
+| R29-EX33-01 | `exercise_demo33.py:21` | `for name,bad,_,expr,params in TASKS:` -> `for name,bad,_,expr,params in TASKS[:7]:` | KILLED (rc=1, 0.42s) |
+| R29-EX33-02 | `exercise_demo33.py:19` | `def main():
+    rows=[]` -> `def main():
+    rows=[{'task':'x','report':{'status':'domain_matched'}}]` | KILLED (rc=1, 0.55s) |
+| R29-EX33-03 | `exercise_demo33.py:23` | `rows.append({'task':name,'report':r})` -> `rows.append({'task':'same','report':r})` | KILLED (rc=1, 0.54s) |
+| R29-EX33-04 | `exercise_demo33.py:23` | `rows.append({'task':name,'report':r})` -> `rows.append({'task':name,'report':dict(r,status='failed')})` | KILLED (rc=1, 0.56s) |
+| R29-EX33-05 | `exercise_demo33.py:23` | `rows.append({'task':name,'report':r})` -> `rows.append({'task':name,'report':r});rows.append({'task':name,'report':r})` | KILLED (rc=1, 0.49s) |
+| R29-EX33-06 | `exercise_demo33.py:25` | `Path('self-development-v33.json')` -> `Path('self-development-v33-wrong.json')` | KILLED (rc=1, 0.53s) |
+| R29-EX33-07 | `exercise_demo33.py:25` | `json.dumps(rows,indent=2)` -> `json.dumps([],indent=2)` | KILLED (rc=1, 0.46s) |
+| R29-RD22-01 | `review_demo22.py:9` | `zip(old.cases(),old.FAMILIES)` -> `zip(list(old.cases())[:23],old.FAMILIES)` | KILLED (rc=1, 0.63s) |
+| R29-RD22-02 | `review_demo22.py:25` | `summary=dict(tasks=len(rows),old_heldout_cases=` -> `summary=dict(tasks=len(rows)+1,old_heldout_cases=` | KILLED (rc=1, 0.78s) |
+| R29-RD22-03 | `review_demo22.py:25` | `domain_matched=sum(x['review']['status']=='domain_matched' for x in rows)` -> `domain_matched=sum(x['review']['status']=='domain_matched' for x in rows)+1` | KILLED (rc=1, 0.83s) |
+| R29-RD22-04 | `review_demo22.py:25` | `domain_pass=sum(x['review']['counts']['candidate_pass'] for x in rows)` -> `domain_pass=sum(x['review']['counts']['candidate_pass'] for x in rows)+1` | KILLED (rc=1, 0.65s) |
+| R29-RD22-05 | `review_demo22.py:25` | `biased_tasks=len(hidden)` -> `biased_tasks=len(hidden)+1` | KILLED (rc=1, 0.60s) |
+| R29-RD22-06 | `review_demo22.py:25` | `old_detected=sum(x['old_status']!='validated_proposal' for x in hidden)` -> `old_detected=sum(x['old_status']!='validated_proposal' for x in hidden)+1` | KILLED (rc=1, 0.70s) |
+| R29-RD22-07 | `review_demo22.py:25` | `new_detected=sum(x['review']['status']=='domain_mismatch' for x in hidden)` -> `new_detected=sum(x['review']['status']=='domain_mismatch' for x in hidden)+1` | KILLED (rc=1, 0.60s) |
+| R29-DD18-01 | `dossier_demo18.py:23` | `'restored_revision_reused':True` -> `'restored_revision_reused':False` | KILLED (rc=1, 1.31s) |
+| R29-DD18-02 | `dossier_demo18.py:23` | `'repeat_audit_status':r['status']` -> `'repeat_audit_status':'changed'` | KILLED (rc=1, 1.33s) |
+| R29-DD18-03 | `dossier_demo18.py:23` | `'comment_only_delta':next(x for x in diff['modules'] if x['path']=='hardware.py')` -> `'comment_only_delta':next(x for x in diff['modules'] if x['path']=='settings.py')` | KILLED (rc=1, 1.15s) |
+| R29-DD18-04 | `dossier_demo18.py:23` | `'added_function_delta':next(x for x in diff2['modules'] if x['path']=='hardware.py')` -> `'added_function_delta':next(x for x in diff2['modules'] if x['path']=='settings.py')` | KILLED (rc=1, 1.36s) |
+| R29-DD18-05 | `dossier_demo18.py:23` | `'expanded':stats(new)` -> `'expanded':{'modules':len(sd.MODULES)-1}` | KILLED (rc=1, 1.31s) |
+| R29-DD18-06 | `dossier_demo18.py:23` | `'atlas_audit_records':len(atlas.topic_report(db,sr.TOPIC)['self_audits'])` -> `'atlas_audit_records':0` | KILLED (rc=1, 1.23s) |
+| R29-DD18-07 | `dossier_demo18.py:23` | `'median_repeat_seconds':statistics.median(repeats)` -> `'median_repeat_seconds':'not-float'` | KILLED (rc=1, 1.29s) |
+| R29-R21-01 | `repair_demo21.py:21` | `for i,(bad,good,arity) in enumerate(FAMILIES):` -> `for i,(bad,good,arity) in enumerate(FAMILIES[:23]):` | KILLED (rc=1, 0.74s) |
+| R29-R21-02 | `repair_demo21.py:24` | `for span,n in [(12,24),(150,64)]:` -> `for span,n in [(12,23),(150,64)]:` | KILLED (rc=1, 0.75s) |
+| R29-R21-03 | `repair_demo21.py:24` | `for span,n in [(12,24),(150,64)]:` -> `for span,n in [(12,24),(150,63)]:` | KILLED (rc=1, 0.76s) |
+| R29-R21-04 | `repair_demo21.py:51` | `'summary':{'tasks':len(rows),` -> `'summary':{'tasks':len(rows)+1,` | KILLED (rc=1, 0.89s) |
+| R29-R21-05 | `repair_demo21.py:51` | `'validated_proposals':sum(x['status']=='validated_proposal' for x in rows)` -> `'validated_proposals':sum(x['status']=='validated_proposal' for x in rows)+1` | KILLED (rc=1, 0.75s) |
+| R29-R21-06 | `repair_demo21.py:51` | `'candidate_validation_pass':sum(x['candidate_pass'] for x in rows)` -> `'candidate_validation_pass':sum(x['candidate_pass'] for x in rows)+1` | KILLED (rc=1, 0.73s) |
+| R29-R21-07 | `repair_demo21.py:51` | `'validation_cases':sum(x['validation_total'] for x in rows)` -> `'validation_cases':sum(x['validation_total'] for x in rows)+1` | KILLED (rc=1, 0.72s) |
+
+Final sweep totals: **56 killed, 0 survived, 0 equivalent, 0 timeout**.
+Initial survivors: **0**. Equivalent-code exclusions: **0**.
+
+### Round 29 final full-suite, coverage, and outside-suite verification
+
+Ran from `naroth/` after the round 29 sweep:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after29 PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. --omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1461 tests in 1961.713s`, `OK`,
+`Summary: total=1461 passed=1461 failed=0 errors=0 skipped=0 time=1962.63s`.
+
+Coverage report:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after29 python3 -m coverage report --omit="test_*.py,test/*"
+```
+
+Result: `TOTAL 13446 0 100%`.
+
+Separate outside suites:
+
+- From `ios-companion/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py' -q` -> `Ran 111 tests in 9.846s`, `OK (skipped=4)`. The four pre-existing conditional skips remain in `test_offline_update.py` (x2), `test_updater.py` (x1), and `test_self_development.py` (x1), all gated on `/mnt/data` availability.
+- From `mobile_acceptance/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s . -p 'test_*.py' -q` -> `Ran 8 tests in 0.817s`, `OK`.
+
+Changed files: `naroth/docs/suite-doctor-mutation-record.md` only. No
+production code changed, no test files changed, and no `SkipTest` added.
+Remaining unswept Naroth production Python files: **32** (down from 40).
 
