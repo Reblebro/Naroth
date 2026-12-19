@@ -668,9 +668,9 @@ production function; no production code was changed.
 After strengthening, the full 58-probe sweep was rerun from a fresh disposable
 copy: **58/58 killed**. Equivalent-code exclusions: **0**.
 
-### Running list of modules swept (rounds 12-19)
+### Running list of modules swept (rounds 12-20)
 
-Every module swept in the systematic rounds 12-19, with its round numbers and
+Every module swept in the systematic rounds 12-20, with its round numbers and
 mutant count. Earlier rounds 8-11 were targeted audit probes and are recorded
 in the earlier sections above.
 
@@ -688,9 +688,11 @@ in the earlier sections above.
 | `candidate_demo25.py` | 12 | 1 |
 | `code_gate69.py` | 14 | 7 |
 | `code_reading.py` | 18 | 7 |
+| `cognition_eval97.py` | 20 | 7 |
 | `cognition_proposals97.py` | 13 | 7 |
 | `collaboration_mailbox.py` | 17 | 7 |
 | `compare17.py` | 16 | 7 |
+| `composition63.py` | 20 | 7 |
 | `context80.py` | 18 | 7 |
 | `context_runtime89.py` | 17 | 7 |
 | `continue78.py` | 19 | 7 |
@@ -698,16 +700,22 @@ in the earlier sections above.
 | `dialogue82.py` | 18 | 7 |
 | `dialogue83.py` | 18 | 7 |
 | `dialogue84.py` | 19 | 7 |
+| `dialogue85.py` | 20 | 7 |
 | `exploration_chat.py` | 16 | 7 |
 | `first_session.py` | 12 | 1 |
 | `grounded.py` | 19 | 7 |
 | `grounded90.py` | 17 | 7 |
 | `hardware.py` | 15 | 7 |
+| `ios-companion/monitor.py` | 20 | 7 |
+| `ios-companion/server.py` | 20 | 7 |
 | `language87.py` | 19 | 7 |
 | `language_runtime88.py` | 17 | 7 |
 | `lesson_memory.py` | 17 | 7 |
 | `local_verification66.py` | 12 | 1 |
 | `native_growth73.py` | 19 | 7 |
+| `native_reason81.py` | 20 | 7 |
+| `native_repair94.py` | 20 | 7 |
+| `neural76.py` | 20 | 7 |
 | `parallel_train75.py` | 17 | 7 |
 | `praxis_repair100.py` | 13 | 8 |
 | `project_logs.py` | 15 | 8 |
@@ -744,8 +752,8 @@ in the earlier sections above.
 | `verification_demo20.py` | 12 | 2 |
 | `workflow.py` | 19 | 7 |
 
-Running totals across rounds 12-19: **67 distinct modules, 413 mutants**
-(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56).
+Running totals across rounds 12-20: **75 distinct modules, 469 mutants**
+(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56).
 
 ### Round 15 final full-suite run
 
@@ -1231,5 +1239,127 @@ The literal bounds assertions for R19-BH-02 were added inside the existing
 `test_invalid_spec` method, so the test count stayed 1461 and the archived
 `verification_demo20` test-case counts used by `test_backlog_round8` stayed
 unchanged.
+
+Coverage: `TOTAL 13446 0 100%` (13446/13446 statements, 0 missing lines).
+
+## Round 20 systematic mutation sweep (56 probes across 8 modules)
+
+### Scope and runner
+
+Selected 8 unswept production modules with focused real tests: 6 in `naroth/`
+and 2 outside it in `ios-companion/`. None of these modules was in the
+round-12 through round-19 module lists.
+
+| Module | Mutants | Focused real test file(s) |
+|---|---|---|
+| `dialogue85.py` | 7 | `test_dialogue85.py` |
+| `native_repair94.py` | 7 | `test_native_repair94.py` |
+| `native_reason81.py` | 7 | `test_native_reason81.py` |
+| `neural76.py` | 7 | `test_neural76.py` |
+| `cognition_eval97.py` | 7 | `test_cognition_eval97.py` |
+| `composition63.py` | 7 | `test_composition63.py` |
+| `ios-companion/server.py` | 7 | `ios-companion/tests/test_server.py` |
+| `ios-companion/monitor.py` | 7 | `ios-companion/tests/test_monitor.py` |
+
+Runner method: copy `naroth/` and `ios-companion/` to the disposable directory
+`/tmp/naroth-mut20`. For each probe, restore the original production file in the
+copy, replace one exact text span in one module, run only the focused real test
+file(s) above from the matching copy directory with
+`python3 -B -m unittest -q <test file(s)>`, then restore the copy file. Each
+probe had a 90-second timeout. All focused baseline test files passed on the
+copy before the sweep. The workspace production tree was never mutated.
+
+### Final results (all 56 probes)
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R20-D85-01 | `dialogue85.py:24` | `    r=native.encode(" "+a)+[native.EOS]` -> `    r=native.encode(" "+a)+[native.BOS]` | KILLED (rc=1, 2.01s) |
+| R20-D85-02 | `dialogue85.py:24` | `    r=native.encode(" "+a)+[native.EOS]` -> `    r=native.encode(a)+[native.EOS]` | KILLED (rc=1, 2.15s) |
+| R20-D85-03 | `dialogue85.py:32` | `    y=torch.tensor([[-100]*s+r[s+1:]+[-100]*(n-len(r)+1) for r,s in rows])` -> `    y=torch.tensor([[0]*s+r[s+1:]+[-100]*(n-len(r)+1) for r,s in rows])` | KILLED (rc=1, 1.85s) |
+| R20-D85-04 | `dialogue85.py:47` | `            state[k][:len(v)].copy_(v)` -> `            state[k][:len(v)].zero_()` | KILLED (rc=1, 1.88s) |
+| R20-D85-05 | `dialogue85.py:49` | `            state[k].copy_(v)` -> `            state[k].zero_()` | KILLED (rc=1, 1.89s) |
+| R20-D85-06 | `dialogue85.py:71` | `            ids=logits.argmax(-1)` -> `            ids=logits.argmin(-1)` | KILLED (rc=1, 1.96s) |
+| R20-D85-07 | `dialogue85.py:81` | `    return re.sub(r"\s+"," ",s.strip()).lower()` -> `    return s.strip().lower()` | KILLED (rc=1, 2.05s) |
+| R20-NR94-01 | `native_repair94.py:63` | `    return [steps//shards+(i<steps%shards) for i in range(shards)]` -> `    return [steps//shards+(i<=steps%shards) for i in range(shards)]` | KILLED (rc=1, 2.08s) |
+| R20-NR94-02 | `native_repair94.py:40` | `        if len(r.sites(target))!=k:raise ValueError("unexpected expression topology")` -> `        if len(r.sites(target))==k:raise ValueError("unexpected expression topology")` | KILLED (rc=1, 2.69s) |
+| R20-NR94-03 | `native_repair94.py:41` | `        for i in rng.sample(range(k),depth):` -> `        for i in rng.sample(range(k),min(depth,2)):` | KILLED (rc=1, 2.04s) |
+| R20-NR94-04 | `native_repair94.py:43` | `            broken=r.edit(broken,i,rng.choice([j for j in range(len(r.OPS)) if j!=old]))` -> `            broken=r.edit(broken,0,rng.choice([j for j in range(len(r.OPS)) if j!=old]))` | KILLED (rc=1, 2.09s) |
+| R20-NR94-05 | `native_repair94.py:46` | `            while len(rows)<32:` -> `            while len(rows)<16:` | KILLED (rc=1, 1.97s) |
+| R20-NR94-06 | `native_repair94.py:55` | `        return broken,target,rows[:8],rows[8:16],rows[16:]` -> `        return broken,target,rows[:8],rows[8:16],rows[16:24]` | KILLED (rc=1, 2.39s) |
+| R20-NR94-07 | `native_repair94.py:60` | `    return [fixture(rng,split,depths[i%len(depths)],rng.choice(shapes)) for i in range(n)]` -> `    return [fixture(rng,split,depths[i%len(depths)],rng.choice(shapes)) for i in range(n-1)]` | KILLED (rc=1, 2.21s) |
+| R20-N81-01 | `native_reason81.py:29` | `            steps.append(("op",{"add":0,"subtract":1,"multiply by":2}[m[1].lower()],int(m[2])))` -> `            steps.append(("op",{"add":1,"subtract":0,"multiply by":2}[m[1].lower()],int(m[2])))` | KILLED (rc=1, 0.48s) |
+| R20-N81-02 | `native_reason81.py:26` | `        if s.lower()=="trace:":s="";break` -> `        if False:s="";break` | KILLED (rc=1, 0.52s) |
+| R20-N81-03 | `native_reason81.py:34` | `        if len(steps)>MAX_OPS:raise ValueError("too many operations")` -> `        if len(steps)>MAX_OPS+1:raise ValueError("too many operations")` | KILLED (rc=1, 0.43s) |
+| R20-N81-04 | `native_reason81.py:32` | `            if not m:raise ValueError("unsupported arithmetic clause")` -> `            if not m:return None` | KILLED (rc=1, 0.49s) |
+| R20-N81-05 | `native_reason81.py:33` | `            steps.append(("if",int(m[1]),int(m[2]),int(m[3])))` -> `            steps.append(("if",int(m[2]),int(m[1]),int(m[3])))` | KILLED (rc=1, 0.44s) |
+| R20-N81-06 | `native_reason81.py:24` | `    initial=int(m[1]);s=s[m.end():].lstrip();steps=[]` -> `    initial=0;s=s[m.end():].lstrip();steps=[]` | KILLED (rc=1, 0.54s) |
+| R20-N81-07 | `native_reason81.py:29` | `            steps.append(("op",{"add":0,"subtract":1,"multiply by":2}[m[1].lower()],int(m[2])))` -> `            steps.append(("op",{"add":0,"subtract":1,"multiply by":2}[m[1].lower()],-int(m[2])))` | KILLED (rc=1, 0.39s) |
+| R20-N76-01 | `neural76.py:17` | `     v=a+b+c if op==0 else a-b-c if op==1 else a*b+c` -> `     v=a+b-c if op==0 else a-b-c if op==1 else a*b+c` | KILLED (rc=1, 1.97s) |
+| R20-N76-02 | `neural76.py:25` | ` def digit(self,op,a,b,c):self.calls+=1;return self.t[op,a,b,c]` -> ` def digit(self,op,a,b,c):self.calls+=1;return (0,0)` | KILLED (rc=1, 1.79s) |
+| R20-N76-03 | `neural76.py:28` | `  for i in range(max(len(x),len(y))):` -> `  for i in range(min(len(x),len(y))):` | KILLED (rc=1, 1.85s) |
+| R20-N76-04 | `neural76.py:34` | `  if (a<0)==(b<0):` -> `  if (a<0)!=(b<0):` | KILLED (rc=1, 2.03s) |
+| R20-N76-05 | `neural76.py:47` | `  return -total if (a<0)!=(b<0) else total` -> `  return total` | KILLED (rc=1, 2.01s) |
+| R20-N76-06 | `neural76.py:49` | `  if type(a)!=int or abs(a)>10**12 or len(ops)>32 or any(type(op)!=int or op not in (0,1,2) or type(b)!=int or abs(b)>10**12 for op,b in ops):` -> `  if type(a)!=int or abs(a)>10**12 or len(ops)>33 or any(type(op)!=int or op not in (0,1,2) or type(b)!=int or abs(b)>10**12 for op,b in ops):` | KILLED (rc=1, 1.96s) |
+| R20-N76-07 | `neural76.py:53` | `   a=self.add(a,b) if op==0 else self.add(a,-b) if op==1 else self.mul(a,b);values.append(a)` -> `   a=self.add(a,b) if op==0 else self.add(a,b) if op==1 else self.mul(a,b);values.append(a)` | KILLED (rc=1, 1.95s) |
+| R20-C97-01 | `cognition_eval97.py:18` | `            return {ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,ast.FloorDiv:operator.floordiv}[type(n.op)](run(n.left),run(n.right))` -> `            return {ast.Add:operator.sub,ast.Sub:operator.add,ast.Mult:operator.mul,ast.FloorDiv:operator.floordiv}[type(n.op)](run(n.left),run(n.right))` | KILLED (rc=1, 2.23s) |
+| R20-C97-02 | `cognition_eval97.py:16` | `        if type(n) is ast.Constant and type(n.value) is int:return n.value` -> `        if type(n) is ast.Constant and type(n.value) is int:return n.value+1` | KILLED (rc=1, 2.25s) |
+| R20-C97-03 | `cognition_eval97.py:22` | `    rows=data["rows"];assert len(rows)==240 and len({r["id"] for r in rows})==240` -> `    rows=data["rows"];assert len(rows)==240 and len({r["id"] for r in rows})==239` | KILLED (rc=1, 2.07s) |
+| R20-C97-04 | `cognition_eval97.py:26` | `        assert all(sum(r["answer"]==i for r in sub)==10 for i in range(4))` -> `        assert all(sum(r["answer"]==i for r in sub)==11 for i in range(4))` | KILLED (rc=1, 2.20s) |
+| R20-C97-05 | `cognition_eval97.py:32` | `            assert good==[r["answer"]]` -> `            assert good==[]` | KILLED (rc=1, 1.87s) |
+| R20-C97-06 | `cognition_eval97.py:46` | `    groups={d:dict(correct=sum(x["correct"] for x in results if x["domain"]==d),total=40) for d in data["domains"]}` -> `    groups={d:dict(correct=sum(x["correct"] for x in results if x["domain"]==d),total=39) for d in data["domains"]}` | KILLED (rc=1, 2.64s) |
+| R20-C97-07 | `cognition_eval97.py:54` | `wins=sum(v==1 for g in deltas for v in g)` -> `wins=sum(v==-1 for g in deltas for v in g)` | KILLED (rc=1, 2.48s) |
+| R20-C63-01 | `composition63.py:9` | `    '+': ('sum of', 'total of', 'combined value of'),` -> `    '+': ('total of', 'combined value of'),` | KILLED (rc=1, 0.21s) |
+| R20-C63-02 | `composition63.py:15` | `PREFIXES = tuple((phrase + ' (', op) for op, phrases in PHRASES.items() for phrase in phrases)` -> `PREFIXES = tuple((phrase + '(', op) for op, phrases in PHRASES.items() for phrase in phrases)` | KILLED (rc=1, 0.20s) |
+| R20-C63-03 | `composition63.py:28` | `    params = [s.strip() for s in args.split(',')]` -> `    params = [s.strip() for s in args.split(' ')]` | KILLED (rc=1, 0.19s) |
+| R20-C63-04 | `composition63.py:29` | `    if (keyword.iskeyword(fn) or not 1 <= len(params) <= 6 or len(set(params)) != len(params)` -> `    if (keyword.iskeyword(fn) or not 1 <= len(params) <= 6 or len(set(params)) == len(params)` | KILLED (rc=1, 0.21s) |
+| R20-C63-05 | `composition63.py:11` | `    '*': ('product of', 'multiplication of', 'first times second of'),` -> `    '/': ('product of', 'multiplication of', 'first times second of'),` | KILLED (rc=1, 0.22s) |
+| R20-C63-06 | `composition63.py:51` | `                return f'{op}({left}, {right})' if op in ('min', 'max') else f'({left} {op} {right})'` -> `                return f'{op}({left}, {right})' if op in ('min', 'max', '+') else f'({left} {op} {right})'` | KILLED (rc=1, 0.19s) |
+| R20-C63-07 | `composition63.py:42` | `        if depth > 8 or count > 63:` -> `        if depth > 0 or count > 63:` | KILLED (rc=1, 0.19s) |
+| R20-SRV-01 | `ios-companion/server.py:140` | `        if report.get("format") != PROJECT_FORMATS[project] or report.get("project") != project:` -> `        if report.get("format") != PROJECT_FORMATS[project] or report.get("project") == project:` | KILLED (rc=1, 1.01s) |
+| R20-SRV-02 | `ios-companion/server.py:149` | `                result["revision"] = sha[:10]` -> `                result["revision"] = sha[:11]` | KILLED (rc=1, 1.11s) |
+| R20-SRV-03 | `ios-companion/server.py:157` | `                result["kinds"] = {k:n for k,v in kinds.items() if k in allowed if (n := bounded_int(v)) is not None}` -> `                result["kinds"] = {k:n for k,v in kinds.items() if k not in allowed if (n := bounded_int(v)) is not None}` | KILLED (rc=1, 1.01s) |
+| R20-SRV-04 | `ios-companion/server.py:178` | `            if status in ("ok", "missing", "unavailable", "received_not_interpreted"):` -> `            if status in ("missing", "unavailable", "received_not_interpreted"):` | KILLED (rc=1, 1.02s) |
+| R20-SRV-05 | `ios-companion/server.py:195` | `        if previous == digest:\n            return` -> `        if previous != digest:\n            return` | KILLED (rc=1, 1.01s) |
+| R20-SRV-06 | `ios-companion/server.py:226` | `        if not METRICS or stamp - METRICS[-1]["time"] >= 2:` -> `        if not METRICS or stamp - METRICS[-1]["time"] >= 3:` | KILLED (rc=1, 1.09s) |
+| R20-SRV-07 | `ios-companion/server.py:776` | `        return len(auth) <= 256 and secrets.compare_digest(auth, expected)` -> `        return len(auth) <= 256 or secrets.compare_digest(auth, expected)` | KILLED (rc=1, 0.99s) |
+| R20-MON-01 | `ios-companion/monitor.py:91` | `        if self.root.is_symlink() or self.root.stat().st_mode & 0o077:` -> `        if self.root.is_symlink() or self.root.stat().st_mode & 0o000:` | KILLED (rc=1, 0.51s) |
+| R20-MON-02 | `ios-companion/monitor.py:104` | `        os.chmod(path, 0o600)` -> `        os.chmod(path, 0o644)` | KILLED (rc=1, 1.46s) |
+| R20-MON-03 | `ios-companion/monitor.py:140` | `                cpu, ram, gpu = self.sample(read_gpu)` -> `                self.sample(read_gpu); cpu, ram, gpu = 0, None, None` | KILLED (rc=1, 0.44s) |
+| R20-MON-04 | `ios-companion/monitor.py:198` | `                'mode':'host background', 'interval_seconds':self.interval,` -> `                'mode':'on demand', 'interval_seconds':self.interval,` | KILLED (rc=1, 0.46s) |
+| R20-MON-05 | `ios-companion/monitor.py:205` | `        hours = max(1,min(24,int(hours)))` -> `        hours = max(0,min(24,int(hours)))` | KILLED (rc=1, 0.43s) |
+| R20-MON-06 | `ios-companion/monitor.py:208` | `        seconds = max(10, (hours*3600)//MAX_QUERY_POINTS)` -> `        seconds = max(1, (hours*3600)//MAX_QUERY_POINTS//4)` | KILLED (rc=1, 0.44s) |
+| R20-MON-07 | `ios-companion/monitor.py:168` | `                    self.current = {'cpu_percent':cpu, 'memory':ram, 'gpu':gpu, 'time':stamp,` -> `                    self.current = {'cpu_percent':None, 'memory':ram, 'gpu':gpu, 'time':stamp,` | KILLED (rc=1, 0.49s) |
+
+Final sweep totals: **56 killed, 0 survived, 0 equivalent, 0 timeout**.
+
+### Initial survivors and strengthening
+
+The first sweep killed 54 and left 2 real survivors. Both were killed by adding
+hardcoded literal assertions to the real focused tests; no production code was
+changed.
+
+| Survivor ID | Module:line | Mutation | Test strengthening that killed it |
+|---|---|---|---|
+| R20-SRV-03 | `ios-companion/server.py:157` | `                result["kinds"] = {k:n for k,v in kinds.items() if k in allowed if (n := bounded_int(v)) is not None}` -> `                result["kinds"] = {k:n for k,v in kinds.items() if k not in allowed if (n := bounded_int(v)) is not None}` | Add hardcoded literal `self.assertEqual(result['kinds'], {'error': 4})` in `ios-companion/tests/test_server.py` `test_valid_report_uses_only_allowlisted_evidence`. |
+| R20-MON-06 | `ios-companion/monitor.py:208` | `        seconds = max(10, (hours*3600)//MAX_QUERY_POINTS)` -> `        seconds = max(1, (hours*3600)//MAX_QUERY_POINTS//4)` | In `ios-companion/tests/test_monitor.py` `test_history_is_bounded_and_downsampled`, fix the timestamp with literal `now=1_800_000_000` and patched monitor time, then assert literal first-point CPU `0.5` and second-point time delta `-3580`. |
+
+After strengthening, the full 56-probe sweep was rerun from a fresh disposable
+copy: **56/56 killed**. Equivalent-code exclusions: **0**.
+
+### Round 20 final full-suite run
+
+Command from `naroth/`:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after20 \
+PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. \
+--omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1461 tests in 1537.767s`, `OK`, `Summary: total=1461 passed=1461 failed=0 errors=0 skipped=0 time=1538.55s`.
+The Naroth test count stayed 1461 because the strengthened test files are in
+`ios-companion/tests/`, outside the Naroth discovery root. The focused
+`ios-companion/tests/test_server.py` and `test_monitor.py` files passed 23/23
+tests after strengthening.
 
 Coverage: `TOTAL 13446 0 100%` (13446/13446 statements, 0 missing lines).

@@ -62,6 +62,7 @@ class ProjectReportTests(TestCase):
             encoded=json.dumps(result)
             self.assertTrue(result['present']);self.assertEqual(result['revision'],'aaaaaaaaaa')
             self.assertEqual(result['metrics']['low_address_faults'],2)
+            self.assertEqual(result['kinds'], {'error': 4})
             self.assertNotIn('SECRET',encoded);self.assertNotIn('private_path',encoded)
             self.assertNotIn('token',encoded)
             self.assertEqual(result['freshness'],'recent')

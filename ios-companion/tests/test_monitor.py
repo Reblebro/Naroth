@@ -5,6 +5,7 @@ from pathlib import Path
 import tempfile
 import time
 from unittest import TestCase
+from unittest.mock import patch
 
 base=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('seth_ios_monitor',base/'monitor.py')
@@ -34,12 +35,15 @@ class MonitorTests(TestCase):
         with tempfile.TemporaryDirectory() as folder:
             m=mod.Monitor(Path(folder)/'private',lambda x:(0,None,None),lambda:None,lambda:[],10)
             with m._db() as db:
-                now=int(time.time())
+                now=1_800_000_000
                 db.executemany('INSERT INTO samples(t,cpu,ram,gpu) VALUES (?,?,?,?)',
                     [(now-3600+i*10,float(i%100),50.0,None) for i in range(360)])
-            data=m.history(1)
+            with patch.object(mod.time,'time',return_value=now):
+                data=m.history(1)
             self.assertLessEqual(len(data['points']),mod.MAX_QUERY_POINTS)
             self.assertIsNone(data['points'][0]['gpu'])
+            self.assertEqual(data['points'][0]['cpu'],0.5)
+            self.assertEqual(data['points'][1]['time']-now,-3580)
 
     def test_unsafe_directories_rejected(self):
         with tempfile.TemporaryDirectory() as folder:
