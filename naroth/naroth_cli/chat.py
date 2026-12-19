@@ -17,6 +17,7 @@ import tempfile
 
 from . import core, levels, theme, voice
 from .config import CliError, load_config
+from .presenter import SessionPresenter
 
 PROMPT_NAME = "OMNIVARETH"
 USER_STATE_DIR = ".naroth"
@@ -327,6 +328,11 @@ class ChatSession:
         input_fn=None,
         emit=None,
         run_task_fn=None,
+        clock=None,
+        writer=None,
+        env=None,
+        width=None,
+        presenter=None,
     ):
         self.home = _safe_home()
         saved = load_user_state(self.home) if self.home is not None else {}
@@ -355,6 +361,10 @@ class ChatSession:
         self.input_fn = input_fn
         self.emit = emit
         self.run_task_fn = core.run_task if run_task_fn is None else run_task_fn
+        self.clock = clock
+        self.writer = writer
+        self.env = env
+        self.width = width
         self.repo = None
         self.repo_source = None
         self.repo_candidates: list[Path] = []
@@ -388,6 +398,20 @@ class ChatSession:
                     self.repo_source = "auto"
                     self._remember(last_repo=str(self.repo))
         self.state = "unknown"
+        if presenter is not None:
+            self.presenter = presenter
+        else:
+            self.presenter = SessionPresenter(
+                level=self.level,
+                repo=self.repo,
+                stream=self.stream,
+                writer=writer,
+                clock=clock,
+                plain=self.plain,
+                force_color=self.color,
+                env=env,
+                width=width,
+            )
 
     def _remember(self, *, level=None, last_repo=None) -> None:
         if self.home is None:
@@ -413,11 +437,10 @@ class ChatSession:
         return sorted(repos, key=lambda item: str(item))[0]
 
     def _out(self, text: str = "") -> None:
-        self.stream.write(str(text) + "\n")
-        self.stream.flush()
+        self.presenter.write(str(text) + "\n")
 
     def _color(self) -> bool:
-        return not theme.plain_fallback(self.stream, force_color=self.color, plain=self.plain)
+        return self.presenter.color_enabled()
 
     def _out_panel(self, title: str, lines: list[str]) -> None:
         safe_lines = [theme.sanitize_text(line) for line in lines]
@@ -428,8 +451,9 @@ class ChatSession:
         self._out_panel(f"NAROTH // {self.level}", [text])
 
     def _show_status(self, state: str = "ready") -> None:
-        repo_text = str(self.repo) if self.repo is not None else "(none)"
-        self._out(theme.render_status_bar(self.level, repo_text, state, color=self._color()))
+        self.presenter.set_level(self.level)
+        self.presenter.set_repo(self.repo)
+        self.presenter.status(state)
 
     def _show_error(self, message: str) -> None:
         self._out("naroth: error: " + theme.sanitize_text(message))
@@ -447,24 +471,21 @@ class ChatSession:
         self._out("hint: type a task, /help for commands, /level to switch voice.")
 
     def _show_banner(self, *, animate: bool = True) -> None:
-        theme.emit_banner(
-            self.stream,
-            level=self.level,
-            force_color=self.color,
-            plain=self.plain,
-            animate=animate,
-        )
+        self.presenter.set_level(self.level)
+        self.presenter.set_repo(self.repo)
+        self.presenter.banner(animate=animate)
 
     def _prompt(self) -> str:
-        return theme.render_prompt(self.level, self.repo, color=self._color())
+        self.presenter.set_level(self.level)
+        self.presenter.set_repo(self.repo)
+        return self.presenter.prompt()
 
     def _read(self, prompt: str) -> str:
         if self.input_fn is not None:
             return self.input_fn(prompt)
         if self.stream is sys.stdout:
             return input(prompt)
-        self.stream.write(prompt)
-        self.stream.flush()
+        self.presenter.write(prompt)
         line = sys.stdin.readline()
         if line == "":
             raise EOFError
@@ -634,13 +655,8 @@ class ChatSession:
             allow_implicit_config=(self.repo_source == "auto"),
             emit=self.emit,
         )
-        spinner_on = theme.spinner_enabled(self.stream, color=color, plain=self.plain)
         try:
-            if spinner_on:
-                with theme.Spinner(self.stream, label, color=True, level=self.level):
-                    report = self.run_task_fn(self.repo, **kwargs)
-            else:
-                self._out("naroth: " + theme.sanitize_text(label))
+            with self.presenter.working(label, background=True):
                 report = self.run_task_fn(self.repo, **kwargs)
         except KeyboardInterrupt as exc:
             self._out("")
@@ -659,11 +675,10 @@ class ChatSession:
         for line in theme.render_step_lines(report, level=self.level, color=color):
             self._out(line)
         self._out("")
-        theme.emit_human(
+        self.presenter.set_level(self.level)
+        self.presenter.set_repo(self.repo)
+        self.presenter.finish(
             report,
-            self.stream,
-            force_color=self.color,
-            plain=self.plain,
             include_steps=False,
             include_banner=False,
         )

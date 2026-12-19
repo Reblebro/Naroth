@@ -881,6 +881,20 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
     else:
         planner_text = planner_kind + " (explicit edit plan)"
     result_rows.append(row("planner", planner_text))
+    attempts_value = planner.get("attempts")
+    steps_value = planner.get("steps")
+    attempts_text = (
+        str(attempts_value)
+        if isinstance(attempts_value, int) and not isinstance(attempts_value, bool)
+        else "none"
+    )
+    steps_text = (
+        str(steps_value)
+        if isinstance(steps_value, int) and not isinstance(steps_value, bool)
+        else "0"
+    )
+    result_rows.append(row("attempts", attempts_text))
+    result_rows.append(row("steps", steps_text))
     access_text = "enabled (opt-in)" if full_access.get("enabled") else "off (default limited)"
     if full_access.get("enabled"):
         access_text += "; run tests as root: " + ("yes" if full_access.get("run_as_root") else "no")

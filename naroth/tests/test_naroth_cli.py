@@ -21,7 +21,7 @@ from types import SimpleNamespace
 import unittest
 from unittest import mock
 
-from naroth_cli import chat, config, core, full_access, levels, native_planner, repo as repo_mod, runner, theme, voice
+from naroth_cli import chat, config, core, full_access, levels, native_planner, presenter, repo as repo_mod, runner, theme, voice
 
 NAROTH_DIR = Path(__file__).resolve().parents[1]
 TOY_TEST = (
@@ -10986,6 +10986,337 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("no target repository", third.stdout)
         self.assertIn("naroth: goodbye.", third.stdout)
         self.assertEqual(list(self.root.rglob("naroth-runs")), [])
+
+    def test_session_presenter_fake_clock_writer_start_mid_done_all_levels(self):
+        class FakeClock:
+            def __init__(self):
+                self.now = 100.0
+
+            def __call__(self):
+                return self.now
+
+        class FakeTTY(io.StringIO):
+            def isatty(self):
+                return True
+
+        sample = self._sample_report()
+        outputs = {}
+        for index, name in enumerate(levels.LEVEL_NAMES):
+            with self.subTest(level=name):
+                clock = FakeClock()
+                chunks = []
+                stream = FakeTTY()
+                report = dict(
+                    sample, level=name, repo="/repo",
+                    planner={"kind": "native-naroth-planner", "strategy": "example-repair",
+                             "attempts": index + 2, "steps": index * 3 + 5},
+                    tests={"runner": "direct-unsandboxed", "sandbox": "none",
+                           "baseline": {"status": "failed"}, "after": {"status": "passed"}},
+                )
+                session_presenter = presenter.SessionPresenter(
+                    level=name, repo="/repo", stream=stream, writer=chunks.append,
+                    clock=clock, env={}, width=80, animate=False, frame_interval=0.1,
+                )
+                session_presenter.start()
+                start_text = theme.strip_ansi("".join(chunks))
+                self.assertEqual(
+                    start_text,
+                    theme.render_banner(name, color=False, width=80)
+                    + "\n"
+                    + theme.render_status_line(name, "/repo", "ready", color=False, width=80)
+                    + "\n",
+                )
+                prompt = session_presenter.prompt()
+                self.assertIn("\x1b[", prompt)
+                self.assertEqual(
+                    theme.strip_ansi(prompt),
+                    theme.render_prompt(name, "/repo", color=False),
+                )
+                self.assertTrue(
+                    theme.strip_ansi(prompt).startswith(theme.prompt_marker(name) + " repo /repo")
+                )
+                self.assertNotIn(prompt, "".join(chunks))
+
+                chunks.clear()
+                frames = theme.spinner_frames(name)
+                self.assertGreaterEqual(len(frames), 3)
+                session_presenter.begin_work("working")
+                begin_text = "".join(chunks)
+                self.assertIn("\x1b[?25l", begin_text)
+                frame_zero = theme.strip_ansi(
+                    theme.render_spinner_frame(name, 0, "working", color=False)
+                )
+                self.assertIn(
+                    "\r" + frame_zero + "\x1b[K", theme.strip_ansi(begin_text)
+                )
+                clock.now += 0.1
+                mid_one = session_presenter.tick()
+                self.assertEqual(theme.strip_ansi(mid_one), f"{frames[1]} working")
+                clock.now += 0.1
+                mid_two = session_presenter.tick()
+                self.assertEqual(theme.strip_ansi(mid_two), f"{frames[2]} working")
+                mid_text = "".join(chunks)
+                self.assertIn(frames[0], mid_text)
+                self.assertIn(frames[1], mid_text)
+                self.assertIn(frames[2], mid_text)
+                same_before = len(chunks)
+                self.assertIsNone(session_presenter.tick())
+                self.assertEqual(len(chunks), same_before)
+                session_presenter.end_work()
+                self.assertIn("\r\x1b[2K\x1b[?25h", "".join(chunks))
+                after_done = len(chunks)
+                clock.now += 1.0
+                self.assertIsNone(session_presenter.tick())
+                self.assertEqual(len(chunks), after_done)
+
+                chunks.clear()
+                session_presenter.finish(report)
+                done_text = "".join(chunks)
+                expected_plain = theme.render_task_report(
+                    report, level=name, color=False, width=80,
+                    include_banner=False, include_steps=True,
+                )
+                self.assertEqual(theme.strip_ansi(done_text), expected_plain)
+                self.assertIn(f"attempts: {index + 2}", expected_plain)
+                self.assertIn(f"steps: {index * 3 + 5}", expected_plain)
+                self.assertIn("RUN STEPS", expected_plain)
+                outputs[name] = theme.strip_ansi(done_text)
+        self.assertEqual(len(set(outputs.values())), len(levels.LEVEL_NAMES))
+
+        max_clock = FakeClock()
+        max_chunks = []
+        max_sleeps = []
+        max_presenter = presenter.SessionPresenter(
+            level="MAX", repo="/repo", stream=FakeTTY(), writer=max_chunks.append,
+            clock=max_clock, env={}, width=80, sleep=max_sleeps.append,
+        )
+        max_presenter.start()
+        max_text = "".join(max_chunks)
+        max_frames = theme.animation_frames("MAX", color=True, width=80)
+        self.assertGreaterEqual(len(max_frames), 3)
+        self.assertEqual(max_sleeps, [0.07] * len(max_frames))
+        self.assertIn("\x1b[?25l", max_text)
+        self.assertIn("\x1b[?25h", max_text)
+        self.assertGreaterEqual(
+            theme.strip_ansi(max_text).count("OMNIVARETH // LEVEL MAX"),
+            len(max_frames) + 1,
+        )
+
+        ultra_clock = FakeClock()
+        ultra_chunks = []
+        ultra_sleeps = []
+        ultra_presenter = presenter.SessionPresenter(
+            level="Ultra", repo="/repo", stream=FakeTTY(), writer=ultra_chunks.append,
+            clock=ultra_clock, env={}, width=80, sleep=ultra_sleeps.append,
+        )
+        ultra_presenter.start()
+        ultra_text = "".join(ultra_chunks)
+        self.assertEqual(theme.animation_frames("Ultra", color=True, width=80), [])
+        self.assertEqual(ultra_sleeps, [])
+        self.assertNotIn("\x1b[?25l", ultra_text)
+        self.assertIn("OMNIVARETH // LEVEL Ultra", theme.strip_ansi(ultra_text))
+
+    def test_session_presenter_plain_fallback_is_identical_and_clean(self):
+        class FakeClock:
+            def __init__(self):
+                self.now = 100.0
+
+            def __call__(self):
+                return self.now
+
+        class FakeTTY(io.StringIO):
+            def isatty(self):
+                return True
+
+        base_report = dict(
+            self._sample_report(), repo="/repo",
+            tests={"runner": "direct-unsandboxed", "sandbox": "none",
+                   "baseline": {"status": "failed"}, "after": {"status": "passed"}},
+        )
+        modes = (
+            ("non_tty", io.StringIO(), {}, False),
+            ("no_color", FakeTTY(), {"NO_COLOR": "1"}, False),
+            ("term_dumb", FakeTTY(), {"TERM": "dumb"}, False),
+            ("plain_flag", FakeTTY(), {}, True),
+        )
+        for index, name in enumerate(levels.LEVEL_NAMES):
+            report = dict(
+                base_report, level=name,
+                planner={"kind": "native-naroth-planner", "strategy": "example-repair",
+                         "attempts": index + 2, "steps": index * 3 + 5},
+            )
+            label_text = "running task at level " + name
+            rendered = {}
+            for label, stream, env, plain in modes:
+                with self.subTest(level=name, mode=label):
+                    clock = FakeClock()
+                    chunks = []
+                    sleeps = []
+
+                    def forbidden_sleep(seconds):
+                        sleeps.append(seconds)
+                        raise AssertionError("plain fallback must not animate")
+
+                    session_presenter = presenter.SessionPresenter(
+                        level=name, repo="/repo", stream=stream, writer=chunks.append,
+                        clock=clock, env=env, plain=plain, width=80, animate=True,
+                        sleep=forbidden_sleep,
+                    )
+                    session_presenter.start()
+                    prompt = session_presenter.prompt()
+                    chunks.append(prompt)
+                    session_presenter.begin_work(label_text)
+                    clock.now += 0.5
+                    self.assertIsNone(session_presenter.tick())
+                    session_presenter.end_work()
+                    session_presenter.finish(report)
+                    out = "".join(chunks)
+                    self.assertEqual(sleeps, [])
+                    for raw in ("\x1b", "\r", "\x07"):
+                        self.assertNotIn(raw, out)
+                    self.assertNotIn(
+                        theme.render_spinner_frame(name, 0, label_text, color=False), out
+                    )
+                    self.assertIn("naroth: " + label_text + "\n", out)
+                    self.assertIn(
+                        theme.prompt_marker(name) + f" repo /repo │ OMNIVARETH [{name}] > ",
+                        out,
+                    )
+                    self.assertIn(f"OMNIVARETH // LEVEL {name}", out)
+                    self.assertIn("STATE ready", out)
+                    self.assertIn("STATE passed", out)
+                    self.assertIn(f"attempts: {index + 2}", out)
+                    self.assertIn(f"steps: {index * 3 + 5}", out)
+                    self.assertIn("RUN STEPS", out)
+                    if name == "MAX":
+                        self.assertNotIn("⠋", out)
+                        self.assertIn("STYLE: MAX FULL-EFFECTS REPORT", out)
+                        self.assertIn("MAX PROFILE", out)
+                        self.assertIn("MAX SIGNALS", out)
+                    expected_report = theme.render_task_report(
+                        report, level=name, color=False, width=80,
+                        include_banner=False, include_steps=True,
+                    )
+                    self.assertTrue(out.endswith(expected_report))
+                    rendered[label] = out
+            first = rendered["non_tty"]
+            for label, out in rendered.items():
+                self.assertEqual(out, first, "plain mode differs: " + label)
+
+    def test_chat_session_presenter_fake_clock_writer_and_mid_work_frames(self):
+        class FakeClock:
+            def __init__(self):
+                self.now = 100.0
+
+            def __call__(self):
+                return self.now
+
+        class FakeTTY(io.StringIO):
+            def isatty(self):
+                return True
+
+        repo = self.make_repo(name="b19-fake-session")
+        resolved = repo.resolve()
+        report = dict(
+            self._sample_report(), level="MAX", repo=str(resolved),
+            planner={"kind": "native-naroth-planner", "strategy": "example-repair",
+                     "attempts": 3, "steps": 8},
+            tests={"runner": "direct-unsandboxed", "sandbox": "none",
+                   "baseline": {"status": "failed"}, "after": {"status": "passed"}},
+        )
+        clock = FakeClock()
+        chunks = []
+        prompts = []
+        inputs = iter(["Fix add() so 2 + 3 = 5.", "/exit"])
+        holder = {}
+
+        def fake_input(prompt):
+            prompts.append(prompt)
+            return next(inputs)
+
+        def fake_run_task(_repo, **_kwargs):
+            clock.now += 0.16
+            holder["session"].presenter.tick()
+            return report
+
+        stream = FakeTTY()
+        session = chat.ChatSession(
+            repo=repo, level="MAX", allow_tests=True, stream=stream,
+            writer=chunks.append, clock=clock, env={},
+            input_fn=fake_input, run_task_fn=fake_run_task,
+        )
+        holder["session"] = session
+        self.assertEqual(session.run(), 0)
+        output = "".join(chunks)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertIn("\x1b[?25l", output)
+        self.assertIn("\x1b[?25h", output)
+        frames = theme.spinner_frames("MAX")
+        self.assertIn(frames[0], output)
+        self.assertIn(frames[2], output)
+        stripped = theme.strip_ansi(output)
+        self.assertIn("OMNIVARETH // LEVEL MAX", stripped)
+        self.assertIn("LEVEL MAX", stripped)
+        self.assertIn("STATE ready", stripped)
+        self.assertIn("STATE passed", stripped)
+        self.assertIn("attempts: 3", stripped)
+        self.assertIn("steps: 8", stripped)
+        self.assertIn("MAX PROFILE", stripped)
+        self.assertIn("MAX SIGNALS", stripped)
+        self.assertIn("result: PASSED", stripped)
+        self.assertNotIn("RUN STEPS", stripped)
+        self.assertTrue(prompts)
+        self.assertIn("\x1b[", prompts[0])
+        for prompt in prompts:
+            self.assertEqual(
+                theme.strip_ansi(prompt),
+                theme.render_prompt("MAX", resolved, color=False),
+            )
+            self.assertTrue(
+                theme.strip_ansi(prompt).startswith(theme.prompt_marker("MAX") + " repo ")
+            )
+        before = len(chunks)
+        clock.now += 1.0
+        self.assertIsNone(session.presenter.tick())
+        self.assertEqual(len(chunks), before)
+
+    def test_session_presenter_end_to_end_level_run(self):
+        repo = self.make_repo(name="b19-e2e-repo")
+        resolved = repo.resolve()
+        proc = self.run_cli(
+            "--allow-tests", "--level", "Ultra", "--plain", cwd=repo,
+            input_text="Fix add() so 2 + 3 = 5.\n/exit\n",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        out = proc.stdout
+        self.assertNotIn("\x1b", out)
+        self.assertNotIn("\r", out)
+        self.assertIn("OMNIVARETH // LEVEL Ultra", out)
+        self.assertIn(
+            theme.prompt_marker("Ultra") + f" repo {resolved} │ OMNIVARETH [Ultra] > ",
+            out,
+        )
+        self.assertIn("LEVEL Ultra", out)
+        self.assertIn("REPO " + str(resolved), out)
+        self.assertIn("STATE ready", out)
+        self.assertIn("STATE passed", out)
+        report = self.latest_report(repo)
+        attempts = report["planner"]["attempts"]
+        steps = report["planner"]["steps"]
+        self.assertIsInstance(attempts, int)
+        self.assertGreaterEqual(attempts, 1)
+        self.assertIsInstance(steps, int)
+        self.assertGreater(steps, 0)
+        self.assertIn(f"attempts: {attempts}", out)
+        self.assertIn(f"steps: {steps}", out)
+        for line in theme.render_step_lines(report, level="Ultra", color=False):
+            self.assertIn(line, out)
+        positions = [out.index(text) for text in (
+            "ULTRA FOCUS", "diff: (+ added, - removed)", "TASK RESULT", "TEST SUMMARY",
+        )]
+        self.assertEqual(positions, sorted(positions))
+        self.assertNotIn("RUN STEPS", out)
+        self.assertIn("naroth: goodbye.", out)
 
 
 if __name__ == "__main__":
