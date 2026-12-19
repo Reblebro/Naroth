@@ -2599,10 +2599,17 @@ def chat_env(home: Path) -> dict:
 
 
 def run_chat(checkout: Path, home: Path, cwd: Path, input_text: str, args=()):
+    return run_chat_raw(checkout, home, cwd, input_text, ("--plain", *args))
+
+
+def run_chat_raw(checkout: Path, home: Path, cwd: Path, input_text: str, args=(), env_extra=None):
+    env = chat_env(home)
+    if env_extra:
+        env.update(env_extra)
     return subprocess.run(
-        [str(checkout / "bin" / "naroth"), "chat", "--plain", *args],
+        [str(checkout / "bin" / "naroth"), "chat", *args],
         cwd=str(cwd),
-        env=chat_env(home),
+        env=env,
         input=input_text,
         text=True,
         stdout=subprocess.PIPE,
@@ -2610,6 +2617,13 @@ def run_chat(checkout: Path, home: Path, cwd: Path, input_text: str, args=()):
         timeout=120,
         check=False,
     )
+
+
+def chat_command_sections(out: str, level: str) -> list[str]:
+    pattern = re.compile(
+        r"[^\n]* repo [^\n]* │ OMNIVARETH \[" + re.escape(level) + r"\] > "
+    )
+    return pattern.split(out)
 
 
 def check_chat_clean(proc) -> tuple[str, str]:
@@ -2656,6 +2670,15 @@ def _chat_repo(repo: Path, env: dict) -> None:
         "    unittest.main()\n"
     )
     init_repo(repo, fixture(calc, test), env)
+
+
+def _plain_repo(repo: Path, env: dict, label: str = "repo") -> None:
+    init_repo(repo, {"README.md": f"{label}\n"}, env)
+
+
+def _repo_line_present(out: str, repo: Path) -> bool:
+    resolved = str(repo.resolve())
+    return f"repo: {resolved}" in out or f"REPO {resolved}" in out
 
 
 def check_chat_case(case: dict, checkout: Path, tmp: Path, env: dict) -> tuple[str, str]:
@@ -2868,6 +2891,430 @@ def check_chat_case(case: dict, checkout: Path, tmp: Path, env: dict) -> tuple[s
                  f"state level={state.get('level')!r} expected {level!r}")
             return "PASS", f"{level} no-repo chat replied in voice twice without a task run"
 
+        if scenario == "discovery_home_nearest":
+            direct = home / "zeta-home"
+            common = home / "code" / "alpha-code"
+            env = chat_env(home)
+            _plain_repo(direct, env, "direct")
+            _plain_repo(common, env, "common")
+            proc = run_chat(checkout, home, cwd, "/repo\n/exit\n")
+            out, _err = check_chat_clean(proc)
+            need(f"Omnivareth chat | level: Smart | repo: {direct.resolve()}" in out,
+                 f"direct home child was not picked; wanted {direct.resolve()}")
+            need(f"repo: {direct.resolve()}" in out,
+                 f"startup /repo did not show direct home child {direct.resolve()}")
+            need(f"repo: {common.resolve()}" not in out,
+                 "common-folder repo was picked or shown instead of nearer direct home child")
+            return "PASS", "direct home child selected before common-folder descendant"
+
+        if scenario == "discovery_common_depth":
+            nested = home / "code" / "sub" / "nested-code"
+            env = chat_env(home)
+            _plain_repo(nested, env, "nested")
+            proc = run_chat(checkout, home, cwd, "/repo\n/exit\n")
+            out, _err = check_chat_clean(proc)
+            need("Omnivareth chat | level: Smart | repo: (none; use /repo <path>)" in out,
+                 "common-folder grandchild was treated as an immediate child repo")
+            need("REPO (none)" in out and "STATE needs-repo" in out,
+                 "expected no repo for a grandchild of a common folder")
+            need(str(nested.resolve()) not in out,
+                 "common-folder grandchild path appeared in output")
+            return "PASS", "common-folder grandchild ignored; only immediate children scanned"
+
+        if scenario == "discovery_parent_cap":
+            repo = tmp / "bounds" / "repo"
+            env = chat_env(home)
+            _plain_repo(repo, env, "bounds")
+            c4 = repo / "a" / "b" / "c" / "d"
+            c5 = c4 / "e"
+            c4.mkdir(parents=True)
+            c5.mkdir()
+            proc4 = run_chat(checkout, home, c4, "/repo\n/exit\n")
+            out4, _err4 = check_chat_clean(proc4)
+            need(f"Omnivareth chat | level: Smart | repo: {repo.resolve()}" in out4,
+                 "repo at exactly 4 parents was not found")
+            home5 = tmp / "home5"
+            home5.mkdir()
+            proc5 = run_chat(checkout, home5, c5, "/repo\n/exit\n")
+            out5, _err5 = check_chat_clean(proc5)
+            need("repo: (none; use /repo <path>)" in out5 and "STATE needs-repo" in out5,
+                 "repo at 5 parents was found past the 4-parent cap")
+            need(f"repo: {repo.resolve()}" not in out5,
+                 "5-parent repo leaked into output")
+            return "PASS", "repo found at 4 parents and rejected at 5 parents"
+
+        if scenario == "discovery_stop_home":
+            outer = tmp / "outer-repo"
+            env = chat_env(home)
+            _plain_repo(outer, env, "outer")
+            nested_home = outer / "home"
+            nested_cwd = nested_home / "work" / "sub"
+            nested_cwd.mkdir(parents=True)
+            proc = run_chat(checkout, nested_home, nested_cwd, "/repo\n/exit\n")
+            out, _err = check_chat_clean(proc)
+            need("repo: (none; use /repo <path>)" in out and "STATE needs-repo" in out,
+                 "upward walk crossed the home boundary and found an outer repo")
+            need(str(outer.resolve()) not in out, "outer repo path leaked past home boundary")
+            need(not (nested_home / ".naroth").exists(),
+                 "unsafe home under outer repo got a .naroth state directory")
+            return "PASS", "upward walk stopped before home boundary"
+
+        if scenario == "discovery_cap":
+            home299 = tmp / "home299"
+            home300 = tmp / "home300"
+            home299.mkdir()
+            home300.mkdir()
+            cwd299 = tmp / "cwd299"
+            cwd300 = tmp / "cwd300"
+            cwd299.mkdir()
+            cwd300.mkdir()
+            env = chat_env(home)
+            repo299 = home299 / "cap-repo"
+            repo300 = home300 / "cap-repo"
+            _plain_repo(repo299, env, "cap299")
+            _plain_repo(repo300, env, "cap300")
+            for index in range(299):
+                (cwd299 / f"f{index:03d}.txt").write_text("x", encoding="utf-8")
+            for index in range(300):
+                (cwd300 / f"f{index:03d}.txt").write_text("x", encoding="utf-8")
+            proc299 = run_chat(checkout, home299, cwd299, "/repo\n/exit\n")
+            out299, _err299 = check_chat_clean(proc299)
+            need(f"Omnivareth chat | level: Smart | repo: {repo299.resolve()}" in out299,
+                 "home repo at the 300th visited entry was not found")
+            proc300 = run_chat(checkout, home300, cwd300, "/repo\n/exit\n")
+            out300, _err300 = check_chat_clean(proc300)
+            need("repo: (none; use /repo <path>)" in out300 and "STATE needs-repo" in out300,
+                 "scan continued past the shared 300-entry cap and found a home repo")
+            need(str(repo300.resolve()) not in out300,
+                 "home repo past the entry cap appeared in output")
+            return "PASS", "shared 300-entry cap truncates before later home repo"
+
+        if scenario == "discovery_symlink_loop":
+            outside = tmp / "outside-repo"
+            env = chat_env(home)
+            _plain_repo(outside, env, "outside")
+            (home / "code").mkdir()
+            os.symlink(cwd, cwd / "loop")
+            os.symlink(cwd, home / "loop-home")
+            os.symlink(outside, cwd / "linked-outside")
+            os.symlink(outside, home / "code" / "linked-code")
+            proc = run_chat(checkout, home, cwd, "/repo\n/exit\n")
+            out, _err = check_chat_clean(proc)
+            need("repo: (none; use /repo <path>)" in out and "STATE needs-repo" in out,
+                 "symlink or symlink loop produced a repository candidate")
+            need(str(outside.resolve()) not in out, "symlinked outside repo path appeared in output")
+            return "PASS", "symlink loop and outside repo symlinks skipped without crash"
+
+        if scenario == "discovery_no_repo_all_levels":
+            (home / "code").mkdir(parents=True)
+            locations = f"{home.resolve()}, {(home / 'code').resolve()}"
+            for level in ("Simple", "Smart", "Super", "Ultra", "MAX"):
+                proc = run_chat(
+                    checkout, home, cwd,
+                    "Bruh\nFix add() so it returns the sum of its inputs.\n/exit\n",
+                    ("--level", level),
+                )
+                out, _err = check_chat_clean(proc)
+                flat = flat_chat_output(out)
+                for forbidden in ("running task", "planner_failed", "naroth: error:"):
+                    need(forbidden not in out, f"{level}: unexpected {forbidden!r}")
+                for wanted in (f"Omnivareth chat | level: {level} | repo: (none; use /repo <path>)",
+                               "REPO (none)", "STATE needs-repo", f"NAROTH // {level}"):
+                    need(wanted in out, f"{level}: missing {wanted!r}")
+                need(normalize_phrase(LEVEL_ACK[level]) in flat,
+                     f"{level}: missing small-talk voice")
+                reply = NO_REPO_TEMPLATES[level].format(locations=locations)
+                need(normalize_phrase(reply) in flat,
+                     f"{level}: missing no-repo discovery reply")
+            need(not list(tmp.rglob("naroth-runs")), "no-repo chats created a task run directory")
+            return "PASS", "no-repo discovery reply passed at all five levels"
+
+        if scenario == "b21_help_status_level":
+            level = case["level"]
+            repo = tmp / "repo"
+            env = chat_env(home)
+            _chat_repo(repo, env)
+            proc = run_chat(
+                checkout, home, cwd,
+                "/help\n/status\n/exit\n",
+                ("--level", level, "--repo", str(repo)),
+            )
+            out, _err = check_chat_clean(proc)
+            parts = chat_command_sections(out, level)
+            need(len(parts) >= 4, f"expected three {level} prompts, got {len(parts) - 1}")
+            help_sec, status_sec = parts[1], parts[2]
+            for command in ("/repo", "/level", "/status", "/help", "/exit"):
+                need(command in help_sec, f"{level} /help missing {command}")
+            need("unknown command" not in help_sec.lower(), "help reported an unknown command")
+            need(re.search(rf"(?i)\blevel\b\s*[:\-]?\s*{re.escape(level)}", status_sec) is not None,
+                 f"{level} /status did not show the level")
+            need(str(repo.resolve()) in status_sec, f"{level} /status did not show the repo path")
+            need(re.search(r"(?i)(explicit|--repo|flag|command[- ]line|chosen|source)", status_sec) is not None,
+                 f"{level} /status did not say how the repo was chosen")
+            need(re.search(r"(?i)last task", status_sec) is not None,
+                 f"{level} /status did not show a last-task field")
+            need(re.search(r"(?i)(none|no task|not run|no run|never|empty)", status_sec) is not None,
+                 f"{level} /status before a task did not show an empty last-task summary")
+            need("Traceback" not in out and "\x1b" not in out,
+                 f"{level} help/status output is not clean")
+            return "PASS", f"{level} /help and /status showed voice, level, repo, source, and empty last task"
+
+        if scenario == "b21_status_sources_and_task":
+            # explicit source, then a real task, then /status last-task summary
+            repo = tmp / "explicit-repo"
+            env = chat_env(home)
+            _chat_repo(repo, env)
+            proc = run_chat(
+                checkout, home, cwd,
+                "Fix add() so 2 + 3 = 5.\n/status\n/exit\n",
+                ("--level", "Ultra", "--repo", str(repo), "--allow-tests"),
+            )
+            out, _err = check_chat_clean(proc)
+            parts = chat_command_sections(out, "Ultra")
+            need(len(parts) >= 4, f"expected three Ultra prompts, got {len(parts) - 1}")
+            status_sec = parts[2]
+            need(str(repo.resolve()) in status_sec, "explicit /status missing repo")
+            need(re.search(r"(?i)(explicit|--repo|flag|command[- ]line|chosen)", status_sec) is not None,
+                 "explicit /status missing explicit choice reason")
+            need(re.search(r"(?i)last task", status_sec) is not None,
+                 "explicit /status missing last-task field after task")
+            need(re.search(r"(?i)passed", status_sec) is not None,
+                 "explicit /status missing passed last-task summary")
+            # cwd source
+            home_cwd = tmp / "home-cwd"
+            home_cwd.mkdir()
+            cwd_repo = tmp / "cwd-repo"
+            _chat_repo(cwd_repo, chat_env(home_cwd))
+            proc_cwd = run_chat(checkout, home_cwd, cwd_repo, "/status\n/exit\n")
+            out_cwd, _err_cwd = check_chat_clean(proc_cwd)
+            parts_cwd = chat_command_sections(out_cwd, "Smart")
+            need(len(parts_cwd) >= 3, f"expected two cwd prompts, got {len(parts_cwd) - 1}")
+            status_cwd = parts_cwd[1]
+            need(str(cwd_repo.resolve()) in status_cwd, "cwd /status missing repo")
+            need(re.search(r"(?i)(cwd|current directory|working directory|upward|nearest|inside|repo root)", status_cwd) is not None,
+                 "cwd /status missing cwd choice reason")
+            # auto-scan source
+            home_auto = tmp / "home-auto"
+            (home_auto / "code").mkdir(parents=True)
+            auto_repo = home_auto / "code" / "auto-repo"
+            _chat_repo(auto_repo, chat_env(home_auto))
+            proc_auto = run_chat(checkout, home_auto, cwd, "/status\n/exit\n")
+            out_auto, _err_auto = check_chat_clean(proc_auto)
+            parts_auto = chat_command_sections(out_auto, "Smart")
+            need(len(parts_auto) >= 3, f"expected two auto prompts, got {len(parts_auto) - 1}")
+            status_auto = parts_auto[1]
+            need(str(auto_repo.resolve()) in status_auto, "auto /status missing repo")
+            need(re.search(r"(?i)(auto|scan|discovered|found by|nearest)", status_auto) is not None,
+                 "auto /status missing auto-scan choice reason")
+            return "PASS", "status shows explicit, cwd, auto sources and passed last-task summary"
+
+        if scenario == "b21_plain_fallback":
+            repo = tmp / "plain-repo"
+            env = chat_env(home)
+            _chat_repo(repo, env)
+            variants = [
+                ("non_tty", (), {}),
+                ("plain", ("--plain",), {}),
+                ("no_color", (), {"NO_COLOR": "1"}),
+                ("term_dumb", (), {"TERM": "dumb"}),
+            ]
+            for label, args, env_extra in variants:
+                proc = run_chat_raw(
+                    checkout, home, cwd, "/help\n/status\n/exit\n",
+                    ("--repo", str(repo), *args), env_extra=env_extra,
+                )
+                need(proc.returncode == 0,
+                     f"{label}: rc={proc.returncode} stderr={proc.stderr[-300:]!r}")
+                combined = proc.stdout + proc.stderr
+                need("Traceback" not in combined, f"{label}: Traceback in output")
+                need("\x1b" not in combined, f"{label}: ANSI escape in plain fallback")
+                need("\r" not in combined, f"{label}: carriage return in plain fallback")
+                need("/status" in proc.stdout and "/help" in proc.stdout,
+                     f"{label}: help/status missing in plain fallback")
+                need("naroth: goodbye." in proc.stdout, f"{label}: missing goodbye")
+            return "PASS", "non-TTY, --plain, NO_COLOR, and TERM=dumb fall back to clean plain output"
+
+        if scenario == "b21_missing_readline":
+            repo = tmp / "noreadline-repo"
+            env = chat_env(home)
+            _chat_repo(repo, env)
+            blocker = tmp / "no-readline-site"
+            blocker.mkdir()
+            (blocker / "sitecustomize.py").write_text(
+                "import sys\n"
+                "class _BlockReadline:\n"
+                "    def find_spec(self, fullname, path=None, target=None):\n"
+                "        if fullname == 'readline' or fullname.startswith('readline.'):\n"
+                "            raise ImportError('readline blocked by holdout')\n"
+                "        return None\n"
+                "sys.meta_path.insert(0, _BlockReadline())\n",
+                encoding="utf-8",
+            )
+            env_blocked = {"PYTHONPATH": str(blocker)}
+            check = subprocess.run(
+                ["python3", "-B", "-c", "import readline"],
+                cwd=str(cwd), env={**chat_env(home), **env_blocked},
+                text=True, capture_output=True, timeout=30, check=False,
+            )
+            need(check.returncode != 0, "missing-readline blocker was not active")
+            proc = run_chat_raw(
+                checkout, home, cwd,
+                "/help\n/status\n/exit\n",
+                ("--plain", "--repo", str(repo)), env_extra=env_blocked,
+            )
+            out, _err = check_chat_clean(proc)
+            need("Traceback" not in out and "ImportError" not in out,
+                 "missing readline leaked a traceback/import error")
+            need("/help" in out and "/status" in out and "naroth: goodbye." in out,
+                 "plain input missing help/status/goodbye with readline blocked")
+            return "PASS", "plain input still works when readline import is unavailable"
+
+        if scenario == "b21_voice_distinct":
+            repo = tmp / "voice-repo"
+            env = chat_env(home)
+            _chat_repo(repo, env)
+            help_norms = []
+            status_norms = []
+            for level in ("Simple", "Smart", "Super", "Ultra", "MAX"):
+                level_home = tmp / f"home-{level}"
+                level_home.mkdir()
+                proc = run_chat(
+                    checkout, level_home, cwd,
+                    "/help\n/status\n/exit\n",
+                    ("--level", level, "--repo", str(repo)),
+                )
+                out, _err = check_chat_clean(proc)
+                parts = chat_command_sections(out, level)
+                need(len(parts) >= 4, f"{level}: expected three prompts, got {len(parts) - 1}")
+                help_sec, status_sec = parts[1], parts[2]
+                def normalize(section: str) -> str:
+                    section = section.replace(str(repo.resolve()), "<REPO>")
+                    for name in ("Simple", "Smart", "Super", "Ultra", "MAX"):
+                        section = re.sub(r"(?i)\\b" + name + r"\\b", "<LEVEL>", section)
+                    return normalize_phrase(section)
+                help_norms.append((level, normalize(help_sec)))
+                status_norms.append((level, normalize(status_sec)))
+            need(len({value for _level, value in help_norms}) == 5,
+                 "help content is not distinct in each of the five level voices: "
+                 + repr([level for level, _value in help_norms]))
+            need(len({value for _level, value in status_norms}) == 5,
+                 "status content is not distinct in each of the five level voices: "
+                 + repr([level for level, _value in status_norms]))
+            return "PASS", "help and status have distinct content in all five level voices"
+
+        if scenario == "b21_tty_gate_fake":
+            probe = tmp / "tty_gate_probe.py"
+            probe.write_text(block(
+                '''
+                import io, json, sys, types
+                from pathlib import Path
+
+                mode, checkout_text, work_text = sys.argv[1:4]
+                checkout = Path(checkout_text)
+                work = Path(work_text)
+                sys.path.insert(0, str(checkout / "naroth"))
+
+                events = []
+                class FakeReadline(types.ModuleType):
+                    def __init__(self):
+                        super().__init__("readline")
+                    def __getattr__(self, name):
+                        if name.startswith("__"):
+                            raise AttributeError(name)
+                        def call(*args, **kwargs):
+                            events.append(name)
+                            if name == "get_completer":
+                                return None
+                            if name == "get_completer_delims":
+                                return " \\t\\n"
+                            if name == "get_current_history_length":
+                                return 0
+                            if name in ("get_line_buffer", "get_begidx", "get_endidx"):
+                                return "" if name == "get_line_buffer" else 0
+                            return None
+                        return call
+                sys.modules["readline"] = FakeReadline()
+                from naroth_cli import chat
+
+                class FakeTTY(io.StringIO):
+                    def isatty(self):
+                        return True
+
+                home = work / "home"
+                cwd = work / "cwd"
+                home.mkdir(parents=True, exist_ok=True)
+                cwd.mkdir(parents=True, exist_ok=True)
+                plain = mode == "plain"
+                env = {"TERM": "xterm-256color"}
+                if mode == "no_color":
+                    env["NO_COLOR"] = "1"
+                elif mode == "term_dumb":
+                    env["TERM"] = "dumb"
+                if mode == "non_tty":
+                    fake_in = io.StringIO("/help\\n/status\\n/exit\\n")
+                    fake_out = io.StringIO()
+                else:
+                    fake_in = FakeTTY("/help\\n/status\\n/exit\\n")
+                    fake_out = FakeTTY()
+                old_in, old_out = sys.stdin, sys.stdout
+                sys.stdin, sys.stdout = fake_in, fake_out
+                try:
+                    session = chat.ChatSession(
+                        home=home, cwd=cwd, level="Smart", plain=plain,
+                        stream=sys.stdout, env=env,
+                    )
+                    rc = session.run()
+                finally:
+                    sys.stdin, sys.stdout = old_in, old_out
+                text = fake_out.getvalue()
+                print(json.dumps({
+                    "rc": rc,
+                    "events": events,
+                    "ansi": "\\x1b" in text,
+                    "has_exit": "naroth: goodbye." in text,
+                    "has_help": "Commands:" in text or "/repo" in text,
+                    "has_status": "/status" in text,
+                    "traceback": "Traceback" in text,
+                }))
+                ''',
+            ), encoding="utf-8")
+
+            def probe_result(mode: str):
+                mode_dir = tmp / f"gate-{mode}"
+                mode_dir.mkdir()
+                proc = subprocess.run(
+                    [sys.executable, "-B", str(probe), mode, str(checkout), str(mode_dir)],
+                    cwd=str(cwd), env=chat_env(home), text=True,
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    timeout=60, check=False,
+                )
+                need(proc.returncode == 0,
+                     f"{mode}: probe rc={proc.returncode} stderr={proc.stderr[-300:]!r}")
+                try:
+                    return json.loads(proc.stdout.strip().splitlines()[-1])
+                except Exception as exc:
+                    raise CheckFailure(f"{mode}: probe output not JSON: {proc.stdout[-300:]!r} ({exc})")
+
+            active = probe_result("tty")
+            need(active["rc"] == 0 and active["has_exit"] and not active["traceback"],
+                 f"fake tty session failed: {active}")
+            setup_names = {
+                "set_completer", "set_completer_delims", "parse_and_bind",
+                "add_history", "read_history_file", "write_history_file",
+                "set_history_length", "clear_history",
+            }
+            need(any(name in setup_names for name in active["events"]),
+                 f"fake tty gate did not enable readline history/completion: {active['events']}")
+            for mode in ("plain", "no_color", "term_dumb", "non_tty"):
+                result = probe_result(mode)
+                need(result["rc"] == 0 and result["has_exit"] and not result["traceback"],
+                     f"{mode}: session failed: {result}")
+                need(not result["ansi"], f"{mode}: ANSI escape in plain fallback")
+                touched = [name for name in result["events"] if name in setup_names]
+                need(not touched,
+                     f"{mode}: readline history/completion was configured despite plain fallback: {touched}")
+            return "PASS", "fake TTY enables readline; plain, NO_COLOR, TERM=dumb, and non-TTY keep it off"
+
         return "FAIL", f"unknown chat scenario {scenario!r}"
     except CheckFailure as exc:
         return "FAIL", str(exc)
@@ -2900,6 +3347,23 @@ CHAT_CASES: list[dict] = [
     chat_case("UX13_no_repo_voice_super", "no_repo_voice", "no_repo_voice", level="Super"),
     chat_case("UX14_no_repo_voice_ultra", "no_repo_voice", "no_repo_voice", level="Ultra"),
     chat_case("UX15_no_repo_voice_max", "no_repo_voice", "no_repo_voice", level="MAX"),
+    chat_case("DISC01_home_direct_before_common_nearest", "discovery", "discovery_home_nearest"),
+    chat_case("DISC02_common_folder_immediate_only", "discovery", "discovery_common_depth"),
+    chat_case("DISC03_four_parent_limit", "discovery", "discovery_parent_cap"),
+    chat_case("DISC04_stop_before_home", "discovery", "discovery_stop_home"),
+    chat_case("DISC05_shared_entry_cap_truncation", "discovery", "discovery_cap"),
+    chat_case("DISC06_symlink_loop_skipped", "discovery", "discovery_symlink_loop"),
+    chat_case("DISC07_no_repo_reply_all_levels", "discovery", "discovery_no_repo_all_levels"),
+    chat_case("B21_01_help_status_simple", "batch21_ui", "b21_help_status_level", level="Simple"),
+    chat_case("B21_02_help_status_smart", "batch21_ui", "b21_help_status_level", level="Smart"),
+    chat_case("B21_03_help_status_super", "batch21_ui", "b21_help_status_level", level="Super"),
+    chat_case("B21_04_help_status_ultra", "batch21_ui", "b21_help_status_level", level="Ultra"),
+    chat_case("B21_05_help_status_max", "batch21_ui", "b21_help_status_level", level="MAX"),
+    chat_case("B21_06_status_sources_and_task", "batch21_ui", "b21_status_sources_and_task"),
+    chat_case("B21_07_plain_fallback_rules", "batch21_ui", "b21_plain_fallback"),
+    chat_case("B21_08_tty_gate_injected_fake", "batch21_ui", "b21_tty_gate_fake"),
+    chat_case("B21_09_missing_readline_plain", "batch21_ui", "b21_missing_readline"),
+    chat_case("B21_10_help_status_voice_distinct", "batch21_ui", "b21_voice_distinct"),
 ]
 CASES.extend(CHAT_CASES)
 
