@@ -13113,5 +13113,301 @@ class NarothCliTests(unittest.TestCase):
                          "def add(a, b):\n    return a - b\n")
 
 
+    def test_chat_compact_folds_older_turns_all_levels_session_and_repo_unchanged(self):
+        repo = self.make_repo(name="b26-compact-fold-repo")
+        resolved = repo.resolve()
+        (repo / "calc.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+        (repo / "note.txt").write_text("staged note\n", encoding="utf-8")
+        repo_mod.git(repo, "add", "note.txt")
+        before_head = self.head(repo)
+        before_status = repo_mod.git(repo, "status", "--porcelain").decode()
+        before_diff = repo_mod.git(repo, "diff").decode()
+        before_cached = repo_mod.git(repo, "diff", "--cached").decode()
+        before_calc = (repo / "calc.py").read_text(encoding="utf-8")
+        before_note = (repo / "note.txt").read_text(encoding="utf-8")
+        before_files = sorted(path.name for path in repo.iterdir())
+        session_path = chat.user_session_path(self.home)
+        self.assertEqual(session_path, self.home / ".naroth" / "session.json")
+        self.assertEqual(session_path, chat.session_path(self.home))
+        self.assertIn("/compact", chat.SLASH_COMPLETIONS)
+        self.assertEqual(chat.slash_command_matches("/c"), ["/compact"])
+        base = dict(self._sample_report(), repo=str(resolved))
+
+        def fake_run(_repo, **kwargs):
+            return dict(base, level=kwargs.get("level", "Smart"),
+                        goal=kwargs.get("task"))
+
+        fold_replies = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                if session_path.exists():
+                    session_path.unlink()
+                tasks = [f"Fix add() in calc.py item{i} so 2 + 3 = 5."
+                         for i in range(chat.TURN_BUDGET + 2)]
+                rc, out, stream, session = self._collect_chat(
+                    repo, level,
+                    tasks + ["/compact", "/status", "/help", "/exit"],
+                    plain=True, run_task_fn=fake_run,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                self.assertNotIn("\r", out)
+                self.assertEqual(session.folded, 2)
+                self.assertEqual(session.folded_count, 2)
+                self.assertEqual(session.kept, 6)
+                self.assertEqual(session.kept_count, 6)
+                self.assertEqual(session.context_counts, (2, 6))
+                self.assertEqual(len(session.turns), 6)
+                reply = voice.compact_reply(level, 2, 6)
+                fold_replies.add(reply)
+                self.assertIn(reply, out)
+                self.assertIn("context: 2 folded, 6 kept", out)
+                self.assertIn(voice.context_line(2, 6), out)
+                self.assertIn("turn budget target", out.lower())
+                self.assertIn("6", out)
+                summary = voice.compact_summary_line(2, 2, 2, 0, "passed")
+                self.assertEqual(session.summary, summary)
+                self.assertIn(summary, out)
+                self.assertIn("folded 2 turns", summary)
+                if level == "MAX":
+                    self.assertEqual(reply, reply.upper())
+
+                flat = self._flat_panel_text(out)
+                _title, help_lines = voice.help_panel(level)
+                self.assertTrue(any("/compact" in line.lower() for line in help_lines))
+                for line in help_lines:
+                    self.assertIn(" ".join(line.split()), flat)
+                _st_title, status_lines = voice.status_panel(
+                    level, level_name=level, repo_text=str(resolved),
+                    chosen_text="explicit", state_text="ready", kept=6, folded=2,
+                )
+                status_context = [line for line in status_lines
+                                  if line.strip().startswith("context:")]
+                self.assertEqual(len(status_context), 1)
+                self.assertIn(" ".join(status_context[0].split()), flat)
+
+                self.assertTrue(session_path.is_file())
+                self.assertEqual(session_path.stat().st_mode & 0o777, 0o600)
+                raw = session_path.read_text(encoding="utf-8")
+                saved = json.loads(raw)
+                self.assertEqual(saved["folded"], 2)
+                self.assertEqual(saved["kept"], 6)
+                self.assertEqual(len(saved["turns"]), 6)
+                self.assertIn("Summary: folded 2 turns", saved["summary"])
+                self.assertIn("item2", raw)
+                self.assertIn("item7", raw)
+                self.assertNotIn("item0", raw)
+                self.assertNotIn("item1", raw)
+
+                self.assertEqual(self.head(repo), before_head)
+                self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(),
+                                 before_status)
+                self.assertEqual(repo_mod.git(repo, "diff").decode(), before_diff)
+                self.assertEqual(repo_mod.git(repo, "diff", "--cached").decode(),
+                                 before_cached)
+                self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before_calc)
+                self.assertEqual((repo / "note.txt").read_text(encoding="utf-8"), before_note)
+                self.assertEqual(sorted(path.name for path in repo.iterdir()), before_files)
+                self.assertFalse((repo / ".git" / "naroth-runs").exists())
+        self.assertEqual(len(fold_replies), 5)
+
+    def test_chat_compact_nothing_to_fold_voice_and_change_nothing_all_levels(self):
+        repo = self.make_repo(name="b26-compact-nothing-repo")
+        resolved = repo.resolve()
+        session_path = chat.user_session_path(self.home)
+        base = dict(self._sample_report(), repo=str(resolved))
+
+        def fake_run(_repo, **kwargs):
+            return dict(base, level=kwargs.get("level", "Smart"),
+                        goal=kwargs.get("task"))
+
+        replies = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                if session_path.exists():
+                    session_path.unlink()
+                tasks = [f"Fix add() in calc.py item{i} so 2 + 3 = 5."
+                         for i in range(3)]
+                rc, out, stream, session = self._collect_chat(
+                    repo, level, tasks + ["/exit"], plain=True,
+                    run_task_fn=fake_run,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(session.folded, 0)
+                self.assertEqual(len(session.turns), 3)
+                before_bytes = session_path.read_bytes()
+                before_mtime = session_path.stat().st_mtime_ns
+                rc2, out2, stream2, session2 = self._collect_chat(
+                    repo, level, ["/compact", "/status", "/exit"],
+                    plain=True, run_task_fn=fake_run,
+                )
+                self.assertEqual(rc2, 0)
+                self.assertEqual(stream2.getvalue(), "")
+                self.assertNotIn("\x1b", out2)
+                reply = voice.compact_nothing_reply(level, 3)
+                replies.add(reply)
+                self.assertIn(reply, out2)
+                self.assertIn("nothing to fold", out2.lower())
+                self.assertEqual(session2.folded, 0)
+                self.assertEqual(len(session2.turns), 3)
+                self.assertEqual(session2.summary, "")
+                self.assertNotIn("Summary:", out2)
+                self.assertIn("context: 0 folded, 3 kept", out2)
+                self.assertEqual(session_path.read_bytes(), before_bytes)
+                self.assertEqual(session_path.stat().st_mtime_ns, before_mtime)
+        self.assertEqual(len(replies), 5)
+
+        fresh_home = self.root / "b26-fresh-home"
+        fresh_home.mkdir()
+        writer = self._FakeWriter()
+        stream = io.StringIO()
+        inputs = iter(["/compact", "/exit"])
+        fresh = chat.ChatSession(
+            repo=repo, level="Smart", plain=True, stream=stream, writer=writer,
+            width=80, home=fresh_home, input_fn=lambda _prompt: next(inputs),
+        )
+        self.assertEqual(fresh.run(), 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", writer.text())
+        self.assertIn(voice.compact_nothing_reply("Smart", 0), writer.text())
+        self.assertFalse(chat.user_session_path(fresh_home).exists())
+
+    def test_chat_compact_relaunch_keeps_compacted_counts_and_drops_context(self):
+        repo = self.make_repo(name="b26-compact-relaunch-repo")
+        resolved = repo.resolve()
+        session_path = chat.user_session_path(self.home)
+        base = dict(self._sample_report(), repo=str(resolved))
+
+        def fake_run(_repo, **kwargs):
+            return dict(base, level=kwargs.get("level", "Smart"),
+                        goal=kwargs.get("task"))
+
+        tasks = [f"Fix add() in calc.py item{i} so 2 + 3 = 5."
+                 for i in range(chat.TURN_BUDGET + 2)]
+        rc, out, _stream, session = self._collect_chat(
+            repo, "Smart", tasks + ["/compact", "/exit"],
+            plain=True, run_task_fn=fake_run,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(session.folded, 2)
+        self.assertEqual(len(session.turns), 6)
+        summary = session.summary
+        self.assertIn("Summary: folded 2 turns", summary)
+        compacted_bytes = session_path.read_bytes()
+
+        rc2, out2, _stream2, session2 = self._collect_chat(
+            repo, "Smart", ["/status", "/help", "/exit"],
+            plain=True, run_task_fn=fake_run,
+        )
+        self.assertEqual(rc2, 0)
+        self.assertEqual(session2.folded, 2)
+        self.assertEqual(len(session2.turns), 6)
+        self.assertEqual(session2.summary, summary)
+        self.assertIn("context: 2 folded, 6 kept", out2)
+        self.assertIn(summary, out2)
+        self.assertIn("/compact", out2.lower())
+        raw = session_path.read_text(encoding="utf-8")
+        for dropped in tasks[:2]:
+            self.assertNotIn(dropped, out2)
+            self.assertNotIn(dropped, raw)
+        for kept in tasks[2:]:
+            self.assertIn(kept, raw)
+        self.assertEqual(session_path.read_bytes(), compacted_bytes)
+
+        rc3, out3, _stream3, session3 = self._collect_chat(
+            repo, "Smart", ["note alpha", "note beta", "/compact", "/status", "/exit"],
+            plain=True, run_task_fn=fake_run,
+        )
+        self.assertEqual(rc3, 0)
+        self.assertEqual(session3.folded, 4)
+        self.assertEqual(len(session3.turns), 6)
+        self.assertIn("context: 4 folded, 6 kept", out3)
+        self.assertIn("Summary: folded 2 turns", session3.summary)
+        self.assertIn("total 4", session3.summary)
+        raw3 = session_path.read_text(encoding="utf-8")
+        for dropped in tasks[:4]:
+            self.assertNotIn(dropped, raw3)
+        for kept in tasks[4:]:
+            self.assertIn(kept, raw3)
+        self.assertIn("note alpha", raw3)
+        self.assertIn("note beta", raw3)
+
+    def test_chat_compact_help_status_and_completion_all_levels(self):
+        repo = self.make_repo(name="b26-compact-help-repo")
+        resolved = repo.resolve()
+        session_path = chat.user_session_path(self.home)
+        self.assertIn("/compact", chat.SLASH_COMPLETIONS)
+        self.assertEqual(chat.slash_command_matches("/c"), ["/compact"])
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                if session_path.exists():
+                    session_path.unlink()
+                rc, out, stream, session = self._collect_chat(
+                    repo, level, ["/help", "/status", "/exit"], plain=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                flat = self._flat_panel_text(out)
+                _title, help_lines = voice.help_panel(level)
+                self.assertTrue(any("/compact" in line.lower() for line in help_lines))
+                self.assertIn("/compact", flat.lower())
+                for line in help_lines:
+                    self.assertIn(" ".join(line.split()), flat)
+                self.assertIn("context: 0 folded, 0 kept", flat)
+                _st_title, status_lines = voice.status_panel(
+                    level, level_name=level, repo_text=str(resolved),
+                    chosen_text="explicit", state_text="ready",
+                )
+                context_rows = [line for line in status_lines
+                                if line.strip().startswith("context:")]
+                self.assertEqual(len(context_rows), 1)
+                self.assertIn(" ".join(context_rows[0].split()), flat)
+                self.assertEqual(session.folded, 0)
+                self.assertEqual(len(session.turns), 0)
+                self.assertFalse(session_path.exists())
+
+    def test_chat_compact_never_touches_repo_or_target_files(self):
+        repo = self.make_repo(name="b26-compact-repo-unchanged")
+        (repo / "calc.py").write_text(
+            "def add(a, b):\n    return a + b  # local dirty edit\n", encoding="utf-8"
+        )
+        (repo / "scratch.txt").write_text("untracked scratch\n", encoding="utf-8")
+        before_head = self.head(repo)
+        before_status = repo_mod.git(repo, "status", "--porcelain").decode()
+        before_diff = repo_mod.git(repo, "diff").decode()
+        before_cached = repo_mod.git(repo, "diff", "--cached").decode()
+        before_contents = {
+            name: (repo / name).read_text(encoding="utf-8")
+            for name in ("calc.py", "test_calc.py", ".naroth.json", "scratch.txt")
+        }
+        before_files = sorted(path.name for path in repo.iterdir())
+        session_path = chat.user_session_path(self.home)
+        if session_path.exists():
+            session_path.unlink()
+        notes = [f"note-{index}" for index in range(chat.TURN_BUDGET + 2)]
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart", notes + ["/compact", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertNotIn("\r", out)
+        self.assertEqual(session.folded, 2)
+        self.assertEqual(len(session.turns), 6)
+        self.assertIn("context: 2 folded, 6 kept", out)
+        self.assertEqual(self.head(repo), before_head)
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(),
+                         before_status)
+        self.assertEqual(repo_mod.git(repo, "diff").decode(), before_diff)
+        self.assertEqual(repo_mod.git(repo, "diff", "--cached").decode(),
+                         before_cached)
+        for name, content in before_contents.items():
+            self.assertEqual((repo / name).read_text(encoding="utf-8"), content)
+        self.assertEqual(sorted(path.name for path in repo.iterdir()), before_files)
+        self.assertFalse((repo / ".git" / "naroth-runs").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

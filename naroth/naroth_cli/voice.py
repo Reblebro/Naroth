@@ -848,6 +848,9 @@ def no_repo_reply(scanned, level: str) -> str:
     return templates[spec.name].format(locations=locations)
 
 
+CONTEXT_TURN_BUDGET = 6
+
+
 def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
     """Return the title and command lines for /help in the level voice."""
     spec = levels.get_level(level)
@@ -860,6 +863,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             approval_line,
             "  /help, /       show this help and command menu",
             "  /status        show level, repo choice, and last task result",
+            "  /compact       fold older turns into one summary line",
             "  /diff          show the last task diff (read-only)",
             "  /approve on or /approve off  turn the edit approval gate on or off",
             "  /repo [PATH]   show or change the target Git repository",
@@ -875,6 +879,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             approval_line,
             "  /help, /       show this help and command menu",
             "  /status        check the level, repo choice, and last task result",
+            "  /compact       fold older turns into a short summary line",
             "  /diff          show the last task diff in read-only form",
             "  /approve on or /approve off  switch the edit approval gate on or off",
             "  /repo [PATH]   view or switch the target Git repository",
@@ -891,6 +896,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "SESSION",
             "  /help, /       show this command deck",
             "  /status        level, repo choice, and last task result",
+            "  /compact       fold older turns into one summary line",
             "  /diff          show the last task diff (read-only)",
             "  /approve on or /approve off  set the edit approval gate",
             "REPO & VOICE",
@@ -908,6 +914,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             approval_line,
             "  /help, /       show this command reference",
             "  /status        report level, repository choice, and last task summary",
+            "  /compact       fold older turns into one short summary line",
             "  /diff          show the last task diff, read-only and capped",
             "  /approve on or /approve off  configure the edit approval gate",
             "  /repo [PATH]   view or override the target Git repository",
@@ -922,6 +929,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
         approval_line,
         "  /help, /       SHOW THIS MAX COMMAND BOARD",
         "  /status        SHOW LEVEL, REPO CHOICE, AND LAST TASK RESULT",
+        "  /compact       FOLD OLDER TURNS INTO ONE SUMMARY LINE",
         "  /diff          SHOW THE LAST TASK DIFF IN READ-ONLY FORM",
         "  /approve on or /approve off  TURN THE EDIT APPROVAL GATE ON OR OFF",
         "  /repo [PATH]   SHOW OR CHANGE THE TARGET GIT REPOSITORY",
@@ -934,11 +942,12 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
 
 def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: str,
                  state_text: str | None = None, last_task: dict | None = None,
-                 approve: bool = False) -> tuple[str, list[str]]:
+                 approve: bool = False, kept: int = 0, folded: int = 0) -> tuple[str, list[str]]:
     """Return the title and session status lines in the level voice and layout."""
     spec = levels.get_level(level)
     state_value = str(state_text or "unknown")
     approval_row = "  " + approve_state_line(spec.name, bool(approve))
+    context_row = "  " + context_line(folded, kept)
     task_rows: list[str] = []
     if isinstance(last_task, dict):
         status = str(last_task.get("status") or "unknown")
@@ -967,6 +976,7 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             f"  chosen: {chosen_text}",
             f"  state: {state_value}",
             approval_row,
+            context_row,
         ]
         lines.extend("  " + row for row in task_rows)
         return "STATUS // Simple", lines
@@ -978,6 +988,7 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             f"  chosen: {chosen_text}",
             f"  state: {state_value}",
             approval_row,
+            context_row,
         ]
         lines.extend("  " + row for row in task_rows)
         return "SESSION STATUS", lines
@@ -988,6 +999,7 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             f"  level: {level_name}",
             f"  state: {state_value}",
             approval_row,
+            context_row,
             "REPOSITORY",
             f"  repo: {repo_text}",
             f"  chosen: {chosen_text}",
@@ -1004,6 +1016,7 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             f"  chosen: {chosen_text}",
             f"  state: {state_value}",
             approval_row,
+            context_row,
         ]
         lines.extend("  " + row for row in task_rows)
         return "SESSION REPORT // Ultra", lines
@@ -1014,6 +1027,7 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
         f"  chosen: {chosen_text}",
         f"  state: {state_value}",
         approval_row,
+        context_row,
     ]
     lines.extend("  " + row for row in task_rows)
     return "MAX STATUS", lines
@@ -1423,3 +1437,55 @@ def approve_cancel_reply(level: str, reason: str) -> str:
     if spec.name == "Ultra":
         return cause + ". Cancelled, nothing was written."
     return cause.upper() + ". MAX CANCELLED TASK; NOTHING WAS WRITTEN."
+
+
+def context_line(folded: int, kept: int, budget: int | None = None) -> str:
+    """Return the explicit context turn budget line shown after compaction."""
+    target = CONTEXT_TURN_BUDGET if budget is None else int(budget)
+    return (f"context: {int(folded)} folded, {int(kept)} kept "
+            f"(turn budget target: keep newest {target})")
+
+
+def compact_summary_line(folded: int, folded_total: int, tasks: int,
+                         chats: int, last_status: str | None = None) -> str:
+    """Return one short summary line for turns folded by /compact."""
+    status = str(last_status or "none")
+    folded = int(folded)
+    folded_total = int(folded_total)
+    details = (f"{int(tasks)} tasks, {int(chats)} chat, status {status}"
+               if folded == folded_total else
+               f"total {folded_total}; {int(tasks)} tasks, {int(chats)} chat, status {status}")
+    return f"Summary: folded {folded} turns into one line ({details})."
+
+
+def compact_reply(level: str, folded: int, kept: int, budget: int | None = None) -> str:
+    """Return the /compact fold message in the level voice."""
+    spec = levels.get_level(level)
+    target = CONTEXT_TURN_BUDGET if budget is None else int(budget)
+    n = int(folded)
+    k = int(kept)
+    b = int(target)
+    templates = {
+        "Simple": "Compacted: folded {n} older turns, kept {k} (budget {b}).",
+        "Smart": "Compacted. Folded {n} older turns; kept the newest {k} (budget {b}).",
+        "Super": "Compacted! Folded {n} older turns; newest {k} kept. Budget: {b} turns.",
+        "Ultra": "Compaction complete: folded {n} older turns, kept {k} (turn budget {b}).",
+        "MAX": "MAX COMPACTED: FOLDED {n} OLDER TURNS, KEPT {k} (TURN BUDGET {b}).",
+    }
+    return templates[spec.name].format(n=n, k=k, b=b)
+
+
+def compact_nothing_reply(level: str, kept: int, budget: int | None = None) -> str:
+    """Return the /compact reply when no older turns need folding."""
+    spec = levels.get_level(level)
+    target = CONTEXT_TURN_BUDGET if budget is None else int(budget)
+    k = int(kept)
+    b = int(target)
+    templates = {
+        "Simple": "Nothing to fold: {k} turns fit in the {b}-turn budget.",
+        "Smart": "Nothing to fold yet; {k} turns fit within the {b}-turn budget.",
+        "Super": "Nothing to fold here. {k} turns are within the {b}-turn budget.",
+        "Ultra": "Nothing to fold: {k} turns stay within the {b}-turn budget.",
+        "MAX": "MAX HAS NOTHING TO FOLD: {k} TURNS FIT WITHIN THE {b}-TURN BUDGET.",
+    }
+    return templates[spec.name].format(k=k, b=b)

@@ -27,7 +27,15 @@ from .presenter import SessionPresenter
 PROMPT_NAME = "OMNIVARETH"
 USER_STATE_DIR = ".naroth"
 USER_STATE_FILE = "state.json"
+USER_SESSION_FILE = "session.json"
+SESSION_FILE = USER_SESSION_FILE
 MAX_USER_STATE_BYTES = 8 * 1024
+MAX_USER_SESSION_BYTES = 1024 * 1024
+MAX_SESSION_TURNS = 100
+SESSION_TEXT_LIMIT = 4000
+TURN_BUDGET = voice.CONTEXT_TURN_BUDGET
+COMPACT_KEEP_TURNS = TURN_BUDGET
+MAX_CONTEXT_TURNS = TURN_BUDGET
 COMMON_REPO_DIRS = (
     "repos", "repo", "repositories", "src", "source", "code", "projects",
     "project", "workspace", "work", "dev", "Developer", "git", "Documents",
@@ -45,7 +53,7 @@ MAX_DIFF_LINES = 200
 MAX_DIFF_FILES = 20
 MAX_DIFF_BYTES = 4 * 1024 * 1024 + 64 * 1024
 MAX_RECORDED_REPORT_BYTES = 16 * 1024 * 1024
-SLASH_COMPLETIONS = ("/approve", "/diff", "/exit", "/help", "/level", "/quit", "/repo", "/repos", "/status")
+SLASH_COMPLETIONS = ("/approve", "/compact", "/diff", "/exit", "/help", "/level", "/quit", "/repo", "/repos", "/status")
 READLINE_DELIMS = " \t\n"
 READLINE_TAB_COMPLETE = "tab: complete"
 READLINE_TAB_DEFAULT = "tab: self-insert"
@@ -222,6 +230,194 @@ def save_user_state(state: dict, home=None) -> None:
                 os.unlink(tmp)
             except OSError:
                 pass
+
+
+def user_session_path(home=None) -> Path:
+    """Return the user-level chat session file path, outside any repository."""
+    base = _safe_home(home)
+    if base is None:
+        raise CliError("HOME must be an absolute directory other than / and outside any Git repository")
+    return base / USER_STATE_DIR / USER_SESSION_FILE
+
+
+def _clean_session_turn(item) -> dict | None:
+    """Return one bounded session turn, or None for malformed entries."""
+    if type(item) is not dict:
+        return None
+    text = item.get("text", item.get("user", ""))
+    reply = item.get("reply", item.get("assistant", ""))
+    if not isinstance(text, str):
+        text = "" if text is None else str(text)
+    if not isinstance(reply, str):
+        reply = "" if reply is None else str(reply)
+    text = text.replace("\0", "").strip()[:SESSION_TEXT_LIMIT]
+    reply = reply.replace("\0", "").strip()[:SESSION_TEXT_LIMIT]
+    if not text and not reply:
+        return None
+    kind = item.get("kind")
+    if kind not in ("task", "chat"):
+        kind = "task" if item.get("status") else "chat"
+    turn = {"kind": kind, "text": text, "reply": reply}
+    status = item.get("status")
+    if isinstance(status, str) and status.strip():
+        turn["status"] = status.replace("\0", "").strip()[:80]
+    changed = item.get("changed")
+    if isinstance(changed, (list, tuple)):
+        cleaned = [str(entry).replace("\0", "").strip()[:300]
+                   for entry in changed if str(entry).strip()][:20]
+        if cleaned:
+            turn["changed"] = cleaned
+    return turn
+
+
+def _session_turns(raw) -> list[dict]:
+    if not isinstance(raw, (list, tuple)):
+        return []
+    turns = []
+    for item in list(raw)[-MAX_SESSION_TURNS:]:
+        turn = _clean_session_turn(item)
+        if turn is not None:
+            turns.append(turn)
+    return turns
+
+
+def load_user_session(home=None) -> dict:
+    """Read saved chat turns, folded count, and summary; ignore bad state."""
+    try:
+        path = user_session_path(home)
+    except CliError:
+        return {}
+    try:
+        parent = path.parent
+        parent_info = parent.lstat()
+        if not stat.S_ISDIR(parent_info.st_mode):
+            return {}
+        resolved_parent = parent.resolve(strict=True)
+        if resolved_parent != parent:
+            return {}
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_USER_SESSION_BYTES:
+            return {}
+        resolved_path = path.resolve(strict=True)
+        if not resolved_path.is_relative_to(resolved_parent):
+            return {}
+        raw = path.read_bytes()
+    except (OSError, RuntimeError, ValueError):
+        return {}
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeError, ValueError, RecursionError):
+        return {}
+    if type(data) is not dict:
+        return {}
+    turns = _session_turns(data.get("turns"))
+    folded = data.get("folded")
+    if type(folded) is not int or folded < 0 or folded > 1_000_000:
+        folded = 0
+    summary = data.get("summary")
+    if not isinstance(summary, str):
+        summary = ""
+    summary = summary.replace("\0", "").strip()[:500]
+    if folded > 0 and not summary:
+        summary = f"Summary: folded {folded} earlier turns."
+
+    def nonneg(name: str) -> int:
+        value = data.get(name)
+        return value if type(value) is int and 0 <= value <= 1_000_000 else 0
+
+    last_status = data.get("last_folded_status")
+    if not isinstance(last_status, str):
+        last_status = ""
+    last_status = last_status.replace("\0", "").strip()[:80]
+    return {
+        "turns": turns,
+        "kept": len(turns),
+        "folded": folded,
+        "summary": summary,
+        "folded_tasks": nonneg("folded_tasks"),
+        "folded_chat": nonneg("folded_chat"),
+        "last_folded_status": last_status,
+        "budget": TURN_BUDGET,
+    }
+
+
+def save_user_session(state: dict, home=None) -> None:
+    """Atomically write chat session context with owner-only perms."""
+    try:
+        path = user_session_path(home)
+    except CliError:
+        return
+    if type(state) is not dict:
+        state = {}
+    turns = _session_turns(state.get("turns"))
+    folded = state.get("folded", 0)
+    if type(folded) is not int or folded < 0 or folded > 1_000_000:
+        folded = 0
+    summary = state.get("summary", "")
+    if not isinstance(summary, str):
+        summary = ""
+    summary = summary.replace("\0", "").strip()[:500]
+    clean = {
+        "budget": TURN_BUDGET,
+        "folded": folded,
+        "kept": len(turns),
+        "summary": summary,
+        "turns": turns,
+    }
+    for name in ("folded_tasks", "folded_chat"):
+        value = state.get(name, 0)
+        clean[name] = value if type(value) is int and 0 <= value <= 1_000_000 else 0
+    last_status = state.get("last_folded_status", "")
+    clean["last_folded_status"] = (last_status.replace("\0", "").strip()[:80]
+                                   if isinstance(last_status, str) else "")
+    repo_text = state.get("repo")
+    if isinstance(repo_text, str) and 1 <= len(repo_text) <= 4096 and "\0" not in repo_text:
+        clean["repo"] = repo_text
+    try:
+        encoded = json.dumps(clean, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
+    except (TypeError, ValueError, RecursionError):
+        return
+    raw = encoded.encode("utf-8")
+    if len(raw) > MAX_USER_SESSION_BYTES:
+        return
+    parent = path.parent
+    tmp = None
+    try:
+        if parent.is_symlink():
+            return
+        parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if parent.is_symlink() or not parent.is_dir():
+            return
+        home_real = path.parents[1]
+        resolved_parent = parent.resolve(strict=True)
+        if resolved_parent != parent or not resolved_parent.is_relative_to(home_real):
+            return
+        fd, tmp = tempfile.mkstemp(prefix=".session-", dir=str(parent))
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(encoded)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+    except OSError:
+        if tmp is not None:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+
+
+def session_path(home=None) -> Path:
+    """Alias for user_session_path."""
+    return user_session_path(home)
+
+
+def load_session(home=None) -> dict:
+    """Alias for load_user_session."""
+    return load_user_session(home)
+
+
+def save_session(state: dict, home=None) -> None:
+    """Alias for save_user_session."""
+    save_user_session(state, home)
 
 
 def _home_boundary(home=None) -> Path | None:
@@ -609,6 +805,21 @@ class ChatSession:
         self.scanned_locations: list[str] = []
         self.last_task = None
         self.last_report = None
+        self.turns: list[dict] = []
+        self.folded = 0
+        self.summary = ""
+        self.folded_tasks = 0
+        self.folded_chat = 0
+        self.last_folded_status = ""
+        if self.home is not None:
+            saved_session = load_user_session(self.home)
+            if saved_session:
+                self.turns = [dict(turn) for turn in saved_session.get("turns", [])]
+                self.folded = int(saved_session.get("folded", 0))
+                self.summary = str(saved_session.get("summary") or "")
+                self.folded_tasks = int(saved_session.get("folded_tasks", 0))
+                self.folded_chat = int(saved_session.get("folded_chat", 0))
+                self.last_folded_status = str(saved_session.get("last_folded_status") or "")
         self.readline_module = readline_module
         if save_level or approve is not None:
             self._remember(
@@ -664,6 +875,26 @@ class ChatSession:
     @property
     def approval(self) -> bool:
         return self.approve
+
+    @property
+    def kept(self) -> int:
+        return len(self.turns)
+
+    @property
+    def kept_count(self) -> int:
+        return len(self.turns)
+
+    @property
+    def kept_turns(self) -> list[dict]:
+        return list(self.turns)
+
+    @property
+    def folded_count(self) -> int:
+        return self.folded
+
+    @property
+    def context_counts(self) -> tuple[int, int]:
+        return self.folded, len(self.turns)
 
     def _remember(self, *, level=None, last_repo=None, approve=None) -> None:
         if self.home is None:
@@ -958,6 +1189,10 @@ class ChatSession:
         )
         self._out_panel(title, lines)
         self._show_status(state)
+        if self.folded > 0:
+            if self.summary:
+                self._out(theme.sanitize_text(self.summary))
+            self._out(voice.context_line(self.folded, len(self.turns)))
         if self.repo_source == "auto" and self.repo is not None:
             self._say(voice.repo_picked_reply(self.repo, self.level))
         if error is not None:
@@ -1363,8 +1598,84 @@ class ChatSession:
             state_text=self.state,
             last_task=self.last_task,
             approve=self.approve,
+            kept=len(self.turns),
+            folded=self.folded,
         )
         self._out_panel(title, lines)
+
+    def _session_dict(self) -> dict:
+        return {
+            "repo": str(self.repo) if self.repo is not None else "",
+            "turns": self.turns,
+            "folded": self.folded,
+            "summary": self.summary,
+            "folded_tasks": self.folded_tasks,
+            "folded_chat": self.folded_chat,
+            "last_folded_status": self.last_folded_status,
+        }
+
+    def _save_session(self) -> None:
+        if self.home is not None:
+            save_user_session(self._session_dict(), self.home)
+
+    def _record_turn(self, kind: str, text: str, reply: str, *, status=None,
+                     changed=None) -> None:
+        turn = {
+            "kind": "task" if kind == "task" else "chat",
+            "text": str(text).strip(),
+            "reply": str(reply).strip(),
+        }
+        if status is not None:
+            turn["status"] = str(status)
+        if changed:
+            cleaned = [str(item) for item in changed if str(item).strip()]
+            if cleaned:
+                turn["changed"] = cleaned
+        self.turns.append(turn)
+        self._save_session()
+
+    @staticmethod
+    def _task_turn_info(report: dict) -> tuple[str, str, list[str]]:
+        status = str(report.get("status") or "unknown")
+        tests = report.get("tests") if isinstance(report.get("tests"), dict) else {}
+        after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
+        tests_status = str(after.get("status") or "not_run")
+        raw_changed = report.get("changed_files")
+        changed = []
+        if isinstance(raw_changed, (list, tuple)):
+            changed = [str(item) for item in raw_changed if str(item).strip()]
+        shown = ", ".join(changed[:10]) if changed else "none"
+        if len(changed) > 10:
+            shown += f" +{len(changed) - 10} more"
+        reply = f"result: {status} | tests={tests_status} | changed={shown}"
+        return reply, status, changed
+
+    def _compact(self) -> None:
+        total = len(self.turns)
+        if total <= TURN_BUDGET:
+            self._say(voice.compact_nothing_reply(self.level, total))
+            return
+        folded_now = total - TURN_BUDGET
+        to_fold = self.turns[:folded_now]
+        self.turns = self.turns[folded_now:]
+        self.folded += folded_now
+        for turn in to_fold:
+            info = turn if isinstance(turn, dict) else {}
+            if info.get("kind") == "task":
+                self.folded_tasks += 1
+                status = str(info.get("status") or "").strip()
+                if status:
+                    self.last_folded_status = status
+            else:
+                self.folded_chat += 1
+        self.summary = voice.compact_summary_line(
+            folded_now, self.folded, self.folded_tasks, self.folded_chat,
+            self.last_folded_status,
+        )
+        self._save_session()
+        self._say(voice.compact_reply(self.level, folded_now, len(self.turns)))
+        self._out(self.summary)
+        self._out(voice.context_line(self.folded, len(self.turns)))
 
     def _set_approve(self, value: str) -> None:
         raw = value.strip().lower()
@@ -1412,6 +1723,9 @@ class ChatSession:
             return False
         if name == "/status":
             self._show_session_status()
+            return False
+        if name == "/compact":
+            self._compact()
             return False
         if name == "/diff":
             self._show_last_diff()
@@ -1540,6 +1854,8 @@ class ChatSession:
             include_steps=False,
             include_banner=False,
         )
+        reply_text, status, changed = self._task_turn_info(report)
+        self._record_turn("task", goal, reply_text, status=status, changed=changed)
 
     def _repo_defines_named_target(self, text: str) -> bool:
         """Return True when a prose-like repair prompt names a repo function."""
@@ -1610,7 +1926,9 @@ class ChatSession:
                     self._handle_task(text)
                 else:
                     reply = voice.reply(text, self.level)
-                    self._say(reply if reply is not None else voice.reply("unclear", self.level))
+                    reply = reply if reply is not None else voice.reply("unclear", self.level)
+                    self._say(reply)
+                    self._record_turn("chat", text, reply)
         except KeyboardInterrupt:
             self._out("")
             self._out("naroth: interrupted; chat closed.")
