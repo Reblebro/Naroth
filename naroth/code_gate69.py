@@ -4,6 +4,7 @@ It never executes repository code or generated code.
 import ast
 import copy
 import html
+import json
 import operator
 import unicodedata
 from pathlib import PurePosixPath
@@ -168,6 +169,36 @@ def _html_escape_call(node):
             type(node.func.value) is ast.Name and node.func.value.id=='html' and
             node.func.attr=='escape')
 
+def _json_dumps_call(node):
+    return (type(node) is ast.Call and type(node.func) is ast.Attribute and
+            type(node.func.value) is ast.Name and node.func.value.id=='json' and
+            node.func.attr=='dumps')
+
+def _json_dumps_options(node):
+    options={}
+    seen=set()
+    for keyword in node.keywords:
+        if keyword.arg in seen or keyword.arg not in ('sort_keys','ensure_ascii','separators','indent'):
+            raise ValueError('unsupported json argument')
+        seen.add(keyword.arg)
+        value=keyword.value
+        if keyword.arg in ('sort_keys','ensure_ascii'):
+            if type(value) is not ast.Constant or type(value.value) is not bool:
+                raise ValueError('unsupported json argument')
+            options[keyword.arg]=value.value
+        elif keyword.arg=='separators':
+            if (type(value) not in (ast.Tuple,ast.List) or len(value.elts)!=2 or
+                    not all(type(item) is ast.Constant and type(item.value) is str for item in value.elts)):
+                raise ValueError('unsupported json argument')
+            options['separators']=(bounded(value.elts[0].value),bounded(value.elts[1].value))
+        elif type(value) is ast.Constant and value.value is None:
+            options['indent']=None
+        elif type(value) is ast.Constant and type(value.value) is int and 0<=value.value<=8:
+            options['indent']=value.value
+        else:
+            raise ValueError('unsupported json argument')
+    return options
+
 def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
     fuel[0]-=1
     if fuel[0]<0: raise ValueError('budget')
@@ -281,6 +312,16 @@ def evaluate(node,env,fuel,functions=None,depth=0,stack=(),globals_=None):
         text=ev(node.args[0])
         if type(text) is not str: raise ValueError('html text argument')
         return bounded(html.escape(text,quote=quote))
+    if t is ast.Call and _json_dumps_call(node):
+        if len(node.args)!=1 or 'json' in env: raise ValueError('unsupported json call')
+        options=_json_dumps_options(node)
+        value=ev(node.args[0])
+        bounded(value)
+        try:
+            result=json.dumps(value,**options)
+        except (TypeError,ValueError,OverflowError,RecursionError):
+            raise ValueError('unsupported json value')
+        return bounded(result)
     if t is ast.Call and not node.keywords:
         f=node.func; args=[ev(arg) for arg in node.args]
         if type(f) is ast.Name:
@@ -468,6 +509,10 @@ def _validate_expression(node,scope,functions,state):
         if 'html' in scope or len(node.args)!=1 or len(node.keywords)>1: raise ValueError('unsupported expression structure')
         if node.keywords and (node.keywords[0].arg!='quote' or type(node.keywords[0].value) is not ast.Constant or type(node.keywords[0].value.value) is not bool):
             raise ValueError('unsupported expression structure')
+        check(node.args[0]);return
+    if t is ast.Call and _json_dumps_call(node):
+        if 'json' in scope or len(node.args)!=1: raise ValueError('unsupported expression structure')
+        _json_dumps_options(node)
         check(node.args[0]);return
     if t is ast.Call and not node.keywords:
         f=node.func

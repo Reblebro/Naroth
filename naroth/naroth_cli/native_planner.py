@@ -2342,6 +2342,13 @@ def _minimal_body_expression_candidates(current: ast.AST, names: list[str], *, c
                 candidate = _replace_at(current, path + (("elts", index),), replacement)
                 if fresh(candidate):
                     yield candidate
+        if isinstance(node, ast.Call):
+            for index, replacement in _boolean_keyword_replacements(node):
+                candidate = _replace_at(
+                    current, path + (("keywords", index), ("value", None)), replacement
+                )
+                if fresh(candidate):
+                    yield candidate
     if not constants:
         return
     for path, node in _paths(current):
@@ -3576,6 +3583,15 @@ def _starred_display_replacements(node):
             yield index, ast.Starred(value=copy.deepcopy(item), ctx=ast.Load())
 
 
+def _boolean_keyword_replacements(node):
+    if not isinstance(node, ast.Call):
+        return
+    for index, keyword in enumerate(node.keywords):
+        if (keyword.arg is not None and isinstance(keyword.value, ast.Constant)
+                and type(keyword.value.value) is bool):
+            yield index, ast.Constant(value=not keyword.value.value)
+
+
 def _simplify_arithmetic(node):
     if isinstance(node, ast.BinOp):
         left = _simplify_arithmetic(node.left)
@@ -3673,6 +3689,13 @@ def _expression_candidates(current: ast.AST, params: list[str], *,
         if isinstance(node, (ast.List, ast.Tuple)):
             for index, replacement in _starred_display_replacements(node):
                 candidate = _replace_at(current, path + (("elts", index),), replacement)
+                if fresh(candidate):
+                    yield candidate
+        if isinstance(node, ast.Call):
+            for index, replacement in _boolean_keyword_replacements(node):
+                candidate = _replace_at(
+                    current, path + (("keywords", index), ("value", None)), replacement
+                )
                 if fresh(candidate):
                     yield candidate
     # Then try integer off-by-one mutations. A constant with parameters is

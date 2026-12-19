@@ -10259,6 +10259,204 @@ class NarothCliTests(unittest.TestCase):
             else:
                 self.assertIn("workflow.get(db, 1)", exception["test"])
 
+    def test_native_planner_batch17_bounded_json_dumps(self):
+        import code_gate69
+        expr = lambda text: ast.parse(text, mode="eval").body
+        options = "json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(',', ':'))"
+        self.assertEqual(
+            code_gate69.evaluate(
+                expr(options), {"obj": {"b": 1, "a": "é"}}, [code_gate69.MAX_FUEL]
+            ),
+            '{"a":"é","b":1}',
+        )
+        code_gate69.validate_expression(expr(options), {"obj"})
+        self.assertEqual(
+            code_gate69.evaluate(
+                expr("json.dumps(obj, sort_keys=True, indent=2)"),
+                {"obj": {"b": 2, "a": 1}},
+                [code_gate69.MAX_FUEL],
+            ),
+            "\n".join(['{', '  "a": 1,', '  "b": 2', '}']),
+        )
+        self.assertEqual(
+            code_gate69.evaluate(
+                expr("json.dumps(obj, separators=[',', ':'])"),
+                {"obj": {"a": 1, "b": 2}},
+                [code_gate69.MAX_FUEL],
+            ),
+            '{"a":1,"b":2}',
+        )
+        escaped = code_gate69.evaluate(
+            expr("json.dumps(obj, ensure_ascii=True)"),
+            {"obj": {"a": "é"}},
+            [code_gate69.MAX_FUEL],
+        )
+        self.assertTrue(escaped.isascii())
+        self.assertIn("00e9", escaped)
+        for invalid in (
+            "json.dumps()",
+            "json.dumps(obj, 1)",
+            "json.dumps(obj, sort_keys=1)",
+            "json.dumps(obj, unknown=True)",
+            "json.dumps(obj, unknown=None)",
+            "json.dumps(obj, separators=(',', 1))",
+            "json.dumps(obj, separators=(',', ':', 'x'))",
+            "json.dumps(obj, indent=9)",
+            "json.dumps(obj, indent=True)",
+            "json.dumps(obj, sort_keys=True, sort_keys=False)",
+        ):
+            with self.assertRaises(ValueError):
+                code_gate69.validate_expression(expr(invalid), {"obj"})
+        with self.assertRaises(ValueError):
+            code_gate69.validate_expression(expr(options), {"obj", "json"})
+        with self.assertRaises(ValueError):
+            code_gate69.validate_expression(expr("json.loads(obj)"), {"obj"})
+        for invalid, env in (
+            (options, {"obj": {"a": 1}, "json": object()}),
+            ("json.dumps(obj)", {"obj": {"x": "a" * 1024}}),
+            ("json.dumps(obj)", {"obj": {1, 2}}),
+        ):
+            with self.assertRaises(ValueError):
+                code_gate69.evaluate(expr(invalid), env, [code_gate69.MAX_FUEL])
+
+    def test_native_planner_batch17_boolean_keyword_candidates_and_repair(self):
+        expr = lambda text: ast.parse(text, mode="eval").body
+        replacements = list(
+            native_planner._boolean_keyword_replacements(expr("f(a=True, b=False, c=1, **kw)"))
+        )
+        self.assertEqual(
+            [(index, ast.unparse(value)) for index, value in replacements],
+            [(0, "False"), (1, "True")],
+        )
+        self.assertEqual(
+            list(native_planner._boolean_keyword_replacements(expr("f(*items)"))), []
+        )
+        buggy = "json.dumps(obj, sort_keys=False, ensure_ascii=False, separators=(',', ':'))"
+        fixed = "json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(',', ':'))"
+        self.assertIn(
+            fixed,
+            [
+                ast.unparse(candidate)
+                for candidate in native_planner._expression_candidates(expr(buggy), ["obj"])
+            ],
+        )
+        self.assertIn(
+            fixed,
+            [
+                ast.unparse(candidate)
+                for candidate in native_planner._minimal_body_expression_candidates(
+                    expr(buggy), ["obj"]
+                )
+            ],
+        )
+        calc = (
+            "import json\n\n"
+            "def canonical(obj):\n"
+            "    return json.dumps(obj, sort_keys=False, ensure_ascii=False, separators=(',', ':'))\n"
+        )
+        test = (
+            "import unittest\n"
+            "import calc\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_canonical(self):\n"
+            "        self.assertEqual(calc.canonical({'b': 1, 'a': 2}), '{\"a\":2,\"b\":1}')\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="batch17-json-repo")
+        report = self.run_task_direct(repo, "Fix calc.canonical; JSON output must sort keys.")
+        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["planner"]["strategy"], "example-repair")
+        self.assertEqual(report["planner"]["steps"], 1)
+        self.assertEqual(report["planner"]["evidence"]["expression"], fixed)
+        self.assertIn("+    return " + fixed, report["diff"])
+        self.assertNotIn("+    return " + buggy, report["diff"])
+        expected = (
+            "import json\n\n"
+            "def canonical(obj):\n"
+            "    return " + fixed + "\n"
+        )
+        self.assertEqual(
+            (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"), expected
+        )
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
+
+    def test_real_function_families_batch17_probe_manifest(self):
+        gate_path = NAROTH_DIR.parent / "naroth-cli" / "regression_gate.py"
+        spec = importlib.util.spec_from_file_location("regression_gate_batch17_test", gate_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        probe = module._real_function_families_batch17_probe_data()
+        self.assertEqual(probe["test_file"], "probe_real_function_families_batch17_test.py")
+        self.assertEqual(probe["fixture_test"], "import unittest\n")
+        self.assertIn("PYTHONPATH=naroth", probe["fixture_config"])
+        cases = probe["cases"]
+        ids = ["J01", "Y01", "T01", "D01", "D02", "M01"]
+        self.assertEqual([case["id"] for case in cases], ids)
+        self.assertEqual(probe["expected_fixed"], ids)
+        self.assertEqual(probe["expected_abstain"], [])
+        targets = [case["target"] for case in cases]
+        self.assertEqual(len(set(targets)), 6)
+        self.assertEqual(sorted(Path(target).stem for target in targets), [
+            "activity_monitor", "collaboration_dashboard", "lesson_memory",
+            "reading_trace", "self_dossier", "waypoints",
+        ])
+        previous_targets = set()
+        for loader in (
+            "_real_function_families_probe_data",
+            "_real_function_families_batch12_probe_data",
+            "_real_function_families_batch13_probe_data",
+            "_real_function_families_batch14_probe_data",
+            "_real_function_families_batch15_probe_data",
+            "_real_function_families_batch16_probe_data",
+        ):
+            previous_targets.update(
+                case["target"] for case in getattr(module, loader)()["cases"]
+            )
+        self.assertTrue(set(targets).isdisjoint(previous_targets))
+        self.assertEqual([case["family"] for case in cases], [
+            "bounded-json-dumps", "exception-type", "exception-type",
+            "default-value", "default-value", "missing-import",
+        ])
+        expected_edits = [
+            "+    return json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(',', ':'))",
+            "+    if previous is not None and log is None: raise ValueError('--previous requires --log')",
+            "+    if set(choices)!=set('ABCD') or lines[-1]!='Answer:':raise ValueError('Expected four-choice reading format')",
+            "+def collect(folder, path, now=None):",
+            "+def search(dbpath,root,query,limit=5):",
+            "+import hashlib",
+        ]
+        forbidden_edits = [
+            "+    return json.dumps(obj, sort_keys=False, ensure_ascii=False, separators=(',', ':'))",
+            "+    if previous is not None and log is None: raise RuntimeError('--previous requires --log')",
+            "+    if set(choices)!=set('ABCD') or lines[-1]!='Answer:':raise RuntimeError('Expected four-choice reading format')",
+            "+def collect(folder, path, now=0):",
+            "+def search(dbpath,root,query,limit=10):",
+            "+import hashlib\n+import json",
+        ]
+        self.assertEqual([case["expected_edit"] for case in cases], expected_edits)
+        self.assertEqual([case["forbidden_edit"] for case in cases], forbidden_edits)
+        for case in cases:
+            self.assertTrue(case["prompt"])
+            self.assertTrue(case["test"])
+            self.assertTrue(case["expected_edit"].startswith("+"))
+            self.assertTrue(case["forbidden_edit"].startswith("+"))
+            self.assertNotEqual(case["expected_edit"], case["forbidden_edit"])
+            self.assertTrue(case["patch"].startswith("diff --git a/" + case["target"] + " b/"))
+        self.assertIn("sort_keys=False", cases[0]["patch"])
+        self.assertIn("lesson_memory.canonical", cases[0]["test"])
+        self.assertIn("raise RuntimeError('--previous requires --log')", cases[1]["patch"])
+        self.assertIn("collaboration_dashboard.bundle(previous={})", cases[1]["test"])
+        self.assertIn("raise RuntimeError('Expected four-choice reading format')", cases[2]["patch"])
+        self.assertIn("reading_trace.answer(", cases[2]["test"])
+        self.assertIn("def collect(folder, path, now=0):", cases[3]["patch"])
+        self.assertIn("signature.parameters['now'].default", cases[3]["test"])
+        self.assertIn("assertIsNone", cases[3]["test"])
+        self.assertIn("def search(dbpath,root,query,limit=10):", cases[4]["patch"])
+        self.assertIn("signature.parameters['limit'].default", cases[4]["test"])
+        self.assertIn("assertEqual(signature.parameters['limit'].default, 5)", cases[4]["test"])
+        self.assertIn("-import hashlib", cases[5]["patch"])
+        self.assertIn("self_dossier.structure(source)", cases[5]["test"])
+        self.assertIn("result['module_ast']", cases[5]["test"])
+
     def test_generalization_probe_mixed_raise_repair_requires_desired_type_present(self):
         mixed_test = (
             "import unittest\n"

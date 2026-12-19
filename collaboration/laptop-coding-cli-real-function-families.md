@@ -1757,3 +1757,194 @@ torch-dependent behavior tests were run; torch/numpy are not installed. The
 probe cases exercise only the six bounded fresh shapes; planner grammar
 refusals for other fresh shapes remain covered by the pre-existing suite and
 the new focused negative assertions. No merge or deployment was performed.
+
+## Batch 17 — fresh scan, bounded `json.dumps`, and boolean keyword toggles
+
+Batch 17 begins with a fresh static scan of tracked Python functions that were
+not targeted by any earlier probe loader. It filtered out all 53 target files
+used by earlier probes, collected small functions with bounded shapes, and
+import-tested fresh non-test modules. 55 fresh modules imported safely in this
+environment; torch/numpy are not installed, so torch-dependent modules were
+excluded from runtime probing.
+
+A baseline runtime scan selected six fresh real functions in six previously
+untargeted files. Five fit existing bounded repair rules (`default-value` x2,
+`exception-type` x2, `missing-import`). One exposed a general gap and initially
+ended as `planner_failed` with no edit:
+
+- Bounded JSON and keyword-option gap: `lesson_memory.canonical(obj)` returns
+  `json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(',',':'))`.
+  The bounded expression validator/evaluator had no general `json.dumps`
+  special-call rule, and expression candidate synthesis did not toggle boolean
+  literal keyword values. The planner therefore could not validate or evaluate
+  the real function or synthesize the `sort_keys=False` -> `True` edit.
+
+This gap was closed with one general bounded rule plus one general candidate
+rule, with no function, file, or name special-casing. The six fresh cases then
+repaired exactly with 0 wrong edits and 0 abstains.
+
+Remaining fresh shapes still abstain honestly for stated general reasons:
+regex tokenization and transforms (for example `re.findall`, `casefold`, and
+`dict.fromkeys` in `waypoints.query_terms`) have no general regex synthesis
+rule; free-form SQLite/database bodies, filesystem/IO bodies, datetime
+formatting/timezone bodies (`activity_monitor.stamp`), and module-alias
+external helper calls (`self_dossier.full_audit`, `grounded.evidence`) are
+outside the bounded pure-expression grammar because they perform unbounded
+IO/side effects or call aliases the evaluator does not model; torch-dependent
+modules are unavailable here. Safety checks were not weakened to accept
+these shapes.
+
+### Production changes and bounds
+
+- `naroth/code_gate69.py`:
+  - Added bounded `json.dumps(obj, ...)` special-call support, recognizing only
+    a direct `json.dumps` call with exactly one positional argument. If `json`
+    is shadowed in the validation scope or evaluation environment, the call is
+    refused.
+  - Allowed keyword options are strictly bounded: `sort_keys` and
+    `ensure_ascii` must be boolean literals; `separators` must be a two-element
+    tuple or list of string literals (each bounded); `indent` must be `None` or
+    an integer literal `0..8`. Duplicate keywords, unknown keywords, wrong
+    arity, and other value types are refused with `ValueError`.
+  - Evaluation serializes only bounded input values with `json.dumps`, catches
+    `TypeError`/`ValueError`/`OverflowError`/`RecursionError` as `ValueError`,
+    and passes the resulting string through `bounded()` so existing `MAX_TEXT`
+    and other value limits still apply. Validation mirrors the same option and
+    shadowing checks and recursively validates the argument expression.
+- `naroth/naroth_cli/native_planner.py`:
+  - `_boolean_keyword_replacements(node)` is a general bounded helper for any
+    `ast.Call`: it yields one replacement for each keyword whose value is a
+    boolean literal, flipping `True` <-> `False`. Non-boolean, positional, and
+    `**` keywords are untouched.
+  - Both `_expression_candidates` and `_minimal_body_expression_candidates`
+    integrate this helper through `_replace_at` on the keyword value node and
+    existing fresh-candidate deduplication. No new statement shape or
+    unbounded expression form is accepted.
+
+### Real-function probe results
+
+**6 fixed / 0 abstain / 0 fail**. All cases are unmodified tracked Naroth
+functions from files not targeted by earlier probes. Every fixed case had
+`changed_files == [target]`, baseline tests failed, after tests passed, the
+diff contained its exact literal `expected_edit`, and the diff did not contain
+its literal `forbidden_edit`.
+
+| ID | Tracked file and function | Kind / family | Planner result | Baseline | After | Outcome |
+| --- | --- | --- | --- | --- | --- | --- |
+| J01 | `naroth/lesson_memory.py:canonical` | bounded-json-dumps | `example-repair`, steps 1 | failed | passed | fixed |
+| Y01 | `naroth/collaboration_dashboard.py:bundle` | exception-type | `exception-type`, steps 1 | failed | passed | fixed |
+| T01 | `naroth/reading_trace.py:answer` | exception-type | `exception-type`, steps 1 | failed | passed | fixed |
+| D01 | `naroth/activity_monitor.py:collect` | default-value | `default-value`, steps 1 | failed | passed | fixed |
+| D02 | `naroth/waypoints.py:search` | default-value | `default-value`, steps 1 | failed | passed | fixed |
+| M01 | `naroth/self_dossier.py:structure` | missing-import | `missing-import`, steps 1 | failed | passed | fixed |
+
+Per-kind fixed/abstain/fail counts:
+
+- `bounded-json-dumps`: 1 fixed / 0 abstain / 0 fail
+- `exception-type`: 2 fixed / 0 abstain / 0 fail
+- `default-value`: 2 fixed / 0 abstain / 0 fail
+- `missing-import`: 1 fixed / 0 abstain / 0 fail
+- Total: 6 fixed / 0 abstain / 0 fail
+
+Exact expected edits verified by the probe:
+
+- J01: `+    return json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(',', ':'))`
+- Y01: `+    if previous is not None and log is None: raise ValueError('--previous requires --log')`
+- T01: `+    if set(choices)!=set('ABCD') or lines[-1]!='Answer:':raise ValueError('Expected four-choice reading format')`
+- D01: `+def collect(folder, path, now=None):`
+- D02: `+def search(dbpath,root,query,limit=5):`
+- M01: `+import hashlib`
+
+Forbidden neighbours verified absent included the J01 `sort_keys=False` line,
+the two mutated `RuntimeError` exception lines, the D01 `now=0` and D02
+`limit=10` headers, and `+import hashlib` plus a second wrong import.
+
+The compressed Batch 17 probe is stored in
+`naroth-cli/regression_gate.py:_real_function_families_batch17_probe_data`
+and registered as `real-function-families-batch17-probe-6` in the full gate,
+with fixture test command `env PYTHONPATH=naroth python3 -B -m unittest -q
+probe_real_function_families_batch17_test.py`.
+
+### Focused tests and boundaries
+
+`naroth/tests/test_naroth_cli.py` adds two focused planner/grammar tests and
+one manifest test:
+
+- `test_native_planner_batch17_bounded_json_dumps`: pins bounded `json.dumps`
+  evaluation with sorted keys, non-ASCII `ensure_ascii=False`/`True`,
+  separators as tuple and list, and bounded `indent`; pins refusal of wrong
+  arity, non-bool options, bad/extra separators, out-of-range/bool indent,
+  duplicate keywords, unknown keyword names, shadowed `json` in scope and
+  environment, non-`dumps` methods, non-serializable values, and oversized
+  output.
+- `test_native_planner_batch17_boolean_keyword_candidates_and_repair`: pins
+  `_boolean_keyword_replacements` toggling only boolean literal keywords
+  (True -> False and False -> True); pins both expression candidate generators
+  producing the canonical sorted JSON candidate; then pins an end-to-end
+  real-style JSON canonical repair in one step with exact canonical diff,
+  `example-repair` strategy, one step, and unchanged original fixture.
+- `test_real_function_families_batch17_probe_manifest`: loads the compressed
+  gate probe and asserts the fixture fields, six ids, families, six distinct
+  targets disjoint from earlier family probe loaders, exact expected and
+  forbidden edits, prompt/test presence, patch literals, and module import
+  checks for all six cases.
+
+### Mutation checks
+
+Each mutant was applied alone to a production file or gate loader, checked
+with the focused test command, and restored (file hashes were verified
+unchanged):
+
+| Mutant | Killed by |
+| --- | --- |
+| Evaluator json branch disabled | Bounded JSON focused test |
+| Validator json branch disabled | Bounded JSON focused test |
+| Evaluator json shadow check disabled | Bounded JSON focused test |
+| Validator json shadow check disabled | Bounded JSON focused test |
+| Json output bound removed | Bounded JSON focused test |
+| Json sort_keys bool check weakened | Bounded JSON focused test |
+| Json separators type check disabled | Bounded JSON focused test |
+| Json indent bound widened | Bounded JSON focused test |
+| Json duplicate keyword check disabled | Bounded JSON focused test |
+| Json unknown keyword allowlist widened | Bounded JSON focused test |
+| Json serialization TypeError not converted | Bounded JSON focused test |
+| Json receiver attr check widened | Bounded JSON focused test |
+| Boolean keyword helper ignores False | Boolean keyword focused test |
+| Boolean keyword toggle keeps value | Boolean keyword focused test |
+| Boolean keyword helper disabled | Boolean keyword focused test |
+| Call mutation in expression candidates disabled | Boolean keyword focused test |
+| Call mutation in minimal candidates disabled | Boolean keyword focused test |
+| Batch 17 loader returns `{}` | Manifest test |
+| Batch 17 loader drops last case | Manifest test |
+| Batch 17 loader removes `expected_edit` | Manifest test |
+
+Result: **20 / 20 focused mutants killed**.
+
+Three production mutants were also run against the full batch 17 probe:
+disabling the evaluator `json.dumps` branch, disabling the validator
+`json.dumps` branch, and disabling the boolean keyword helper each produced
+`fixed=5 abstain=1 fail=0` (J01 abstained). So **3 / 3 probe mutants were
+killed**, for **23 / 23 total mutants killed**.
+
+### Full CLI suite and gate
+
+Two consecutive full CLI suite runs from `naroth/`:
+
+```text
+Ran 227 tests in 201.738s
+OK
+```
+
+```text
+Ran 227 tests in 200.530s
+OK
+```
+
+The full gate was run from `naroth-cli/` with
+`PYTHONDONTWRITEBYTECODE=1 python3 -B regression_gate.py` on the final Batch 17
+commit, after the final edit; the final task report records its exact output,
+commit hash, and `real-repo-unchanged` result. No external holdout harness or
+torch-dependent behavior tests were run; torch/numpy are not installed. The
+probe cases exercise only the six bounded fresh shapes; planner grammar
+refusals for other fresh shapes remain covered by the pre-existing suite and
+the new focused negative assertions. No merge or deployment was performed.
