@@ -22,8 +22,12 @@ EXCLUDED_IOS_SKIPS = (
 )
 IOS_SKIP_NOTE = ('Pre-existing conditional iOS skips are outside the Naroth suite and are excluded by name; '
                  'they do not count toward the Naroth zero-skip requirement.')
-IOS_MIN_TESTS = 111
-MOBILE_MIN_TESTS = 8
+ALLOWED_NAROTH_SKIPS = ()
+MINIMUM_TEST_COUNTS = {
+    'naroth_suite': 1489,
+    'ios_companion': 111,
+    'mobile_acceptance': 8,
+}
 OUTSIDE_SUITE_TIMEOUT = 120
 
 
@@ -87,9 +91,11 @@ def mutation_record():
 def suite_result():
     configured = os.environ.get('NAROTH_SUITE_REPORT')
     path = Path(configured) if configured else ROOT / 'docs' / 'suite-result.txt'
+    min_tests = MINIMUM_TEST_COUNTS['naroth_suite']
     base = {'path':str(path), 'excluded_ios_skips':list(EXCLUDED_IOS_SKIPS),
-            'excluded_ios_note':IOS_SKIP_NOTE,
-            'threshold':'skipped=0, failed=0, errors=0, passed=total'}
+            'excluded_ios_note':IOS_SKIP_NOTE, 'min_tests':min_tests,
+            'threshold':f'skipped=0 (allowed set: {len(ALLOWED_NAROTH_SKIPS)}), failed=0, '
+                        f'errors=0, passed=total, tests>={min_tests}'}
     if not path.is_file():
         if configured:
             return {**base, 'status':'fail', 'summary':f'suite report not found: {path}',
@@ -98,6 +104,7 @@ def suite_result():
     ran = None
     summary_values = None
     status_line = None
+    body_skips = []
     for line in path.read_text().splitlines():
         match = re.match(r'^Ran (\d+) tests? in ', line)
         if match:
@@ -107,19 +114,47 @@ def suite_result():
             summary_values = tuple(int(value) for value in match.groups())
         if re.match(r'^(OK|FAILED)\b', line):
             status_line = line.strip()
+        match = re.match(r'^\s*([A-Za-z_][\w.]*)(?:\s+\(([^)]+)\))?\s+\.\.\.\s+skipped(?:\s|$)', line)
+        if match:
+            body_skips.append(match.group(2) or match.group(1))
     if summary_values is None or ran is None:
         return {**base, 'status':'fail', 'summary':'suite report is missing its final result line',
                 'problems':['suite report is missing its final result line']}
     total, passed, failed, errors, skipped = summary_values
+    status_match = re.match(r'^(OK|FAILED)(?:\s*\(([^)]*)\))?$', status_line or '')
+    status_counts = None
+    if status_match:
+        status_counts = {'failures':0, 'errors':0, 'skipped':0}
+        for key, value in re.findall(r'(failures|errors|skipped)=(\d+)', status_match.group(2) or ''):
+            status_counts[key] = int(value)
     problems = []
     if status_line is None or not status_line.startswith('OK'):
         problems.append(f'test run status is not OK: {status_line or "missing"}')
+    if status_counts is None:
+        problems.append(f'cannot parse test run status line: {status_line or "missing"}')
+    else:
+        if status_counts['skipped'] != len(ALLOWED_NAROTH_SKIPS):
+            problems.append(f'OK line skip count is {status_counts["skipped"]}; '
+                            f'expected {len(ALLOWED_NAROTH_SKIPS)} (allowed Naroth skips)')
+        if status_counts['skipped'] != skipped:
+            problems.append(f'OK line reports {status_counts["skipped"]} skipped test(s) '
+                            f'but Summary skipped is {skipped}')
+    allowed_skip_count = len(ALLOWED_NAROTH_SKIPS)
     if skipped:
-        problems.append(f'{skipped} skipped test(s); expected 0')
+        problems.append(f'{skipped} skipped test(s); expected {allowed_skip_count}')
     if failed:
         problems.append(f'{failed} failed test(s); expected 0')
     if errors:
         problems.append(f'{errors} error(s); expected 0')
+    if total < min_tests:
+        problems.append(f'suite has {total} tests; expected at least {min_tests}')
+    unexpected_body = [name for name in body_skips if name not in ALLOWED_NAROTH_SKIPS]
+    if unexpected_body:
+        problems.append('suite report body lists skipped test(s) not in allowed set: '
+                        + ', '.join(unexpected_body))
+    if len(body_skips) != skipped:
+        problems.append(f'suite report body lists {len(body_skips)} skipped test(s) '
+                        f'but Summary skipped is {skipped}')
     missing = total - (passed + failed + errors + skipped)
     if missing:
         problems.append(f'{missing} test(s) missing from summary counts: total={total}, passed={passed}, '
@@ -128,7 +163,9 @@ def suite_result():
         problems.append(f'passed count {passed} does not equal expected total {total}')
     if ran != total:
         problems.append(f'Ran line reports {ran} tests but summary total is {total}')
-    result = {**base, 'tests':total, 'passed':passed, 'failed':failed, 'errors':errors, 'skipped':skipped}
+    result = {**base, 'tests':total, 'passed':passed, 'failed':failed, 'errors':errors, 'skipped':skipped,
+              'status_line_skips':status_counts['skipped'] if status_counts is not None else None,
+              'report_body_skips':body_skips}
     if problems:
         return {**result, 'status':'fail', 'problems':problems,
                 'summary':'Suite result check failed: ' + '; '.join(problems)}
@@ -149,9 +186,25 @@ def coverage_gate():
                     'problems':[f'coverage report not found: {path}']}
         return {**base, 'status':'absent', 'detail':f'coverage report not present ({path}); check not run'}
     total_line = None
+    files_checked = 0
+    problems = []
     for line in path.read_text().splitlines():
-        if line.strip().startswith('TOTAL'):
-            total_line = line.strip()
+        stripped = line.strip()
+        if stripped.startswith('TOTAL'):
+            total_line = stripped
+            continue
+        match = re.match(r'^(.+?)\s+(\d+)\s+(\d+)\s+(\d+(?:\.\d+)?)%\s*$', stripped)
+        if match:
+            filename = match.group(1).strip()
+            files_checked += 1
+            file_missed = int(match.group(3))
+            file_percent = float(match.group(4))
+            if file_missed > MAX_MISSED_STATEMENTS:
+                problems.append(f'{filename} has {file_missed} missed statement(s); '
+                                f'threshold allows {MAX_MISSED_STATEMENTS}')
+            if file_percent < MIN_COVERAGE_PERCENT:
+                problems.append(f'{filename} coverage is {file_percent:g}%; '
+                                f'threshold is {MIN_COVERAGE_PERCENT:g}%')
     if total_line is None:
         return {**base, 'status':'fail', 'summary':'coverage report has no TOTAL summary line',
                 'problems':['coverage report has no TOTAL summary line']}
@@ -162,16 +215,16 @@ def coverage_gate():
     statements = int(match.group(1))
     missed = int(match.group(2))
     percent = float(match.group(3))
-    problems = []
     if missed > MAX_MISSED_STATEMENTS:
         problems.append(f'coverage has {missed} missed statement(s); threshold allows {MAX_MISSED_STATEMENTS}')
     if percent < MIN_COVERAGE_PERCENT:
         problems.append(f'coverage is {percent:g}%; threshold is {MIN_COVERAGE_PERCENT:g}%')
-    result = {**base, 'statements':statements, 'missed':missed, 'cover_percent':percent}
+    result = {**base, 'statements':statements, 'missed':missed, 'cover_percent':percent,
+              'files_checked':files_checked}
     if problems:
         return {**result, 'status':'fail', 'problems':problems,
                 'summary':f'Coverage check failed: {statements} statements, {missed} missed, {percent:g}% '
-                          f'(threshold 100%, 0 missed allowed)'}
+                          f'(threshold 100%, 0 missed allowed): ' + '; '.join(problems)}
     return {**result, 'status':'pass',
             'summary':f'Coverage: {statements} statements, {missed} missed, {percent:g}% '
                       '(threshold 100%, 0 missed allowed)'}
@@ -282,12 +335,12 @@ def outside_suites():
         'iOS', ios_dir, ios_runnable,
         [sys.executable, '-B', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_*.py', '-v'],
         'NAROTH_IOS_REPORT', 'ios-suite-result.txt', 'ios-companion/tests',
-        IOS_MIN_TESTS, EXCLUDED_IOS_SKIPS)
+        MINIMUM_TEST_COUNTS['ios_companion'], EXCLUDED_IOS_SKIPS)
     mobile = _run_or_read_suite(
         'mobile', mobile_dir, mobile_runnable,
         [sys.executable, '-B', '-m', 'unittest', 'discover', '-s', '.', '-p', 'test_*.py', '-v'],
         'NAROTH_MOBILE_REPORT', 'mobile-suite-result.txt', 'mobile_acceptance',
-        MOBILE_MIN_TESTS)
+        MINIMUM_TEST_COUNTS['mobile_acceptance'])
     suites = {'ios':ios, 'mobile':mobile}
     problems = list(ios.get('problems', [])) + list(mobile.get('problems', []))
     absent = [name for name in ('ios', 'mobile') if suites[name]['status'] == 'absent']
@@ -295,8 +348,8 @@ def outside_suites():
     present_values = [suite for suite in (ios, mobile) if suite['status'] != 'absent']
     totals = {field:sum(suite[field] for suite in present_values)
               for field in ('tests', 'failures', 'errors', 'skips')}
-    threshold = ('iOS at least 111 tests with only the 4 named skips; '
-                 'mobile at least 8 tests; 0 failures and 0 errors')
+    threshold = (f'iOS at least {MINIMUM_TEST_COUNTS["ios_companion"]} tests with only the 4 named skips; '
+                 f'mobile at least {MINIMUM_TEST_COUNTS["mobile_acceptance"]} tests; 0 failures and 0 errors')
     if failed:
         status = 'fail'
         summary = 'Outside suites check failed: ' + '; '.join(problems)

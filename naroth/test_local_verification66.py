@@ -13,15 +13,17 @@ from unittest.mock import patch
 import local_verification66 as v
 
 REAL_ROOT = Path(__file__).resolve().parent
-CLEAN_SUITE_REPORT = '''----------------------------------------------------------------------
-Ran 1476 tests in 10.000s
+BASE_SUITE_TESTS = v.MINIMUM_TEST_COUNTS['naroth_suite']
+CLEAN_SUITE_REPORT = f'''----------------------------------------------------------------------
+Ran {BASE_SUITE_TESTS} tests in 10.000s
 
 OK
 
-Summary: total=1476 passed=1476 failed=0 errors=0 skipped=0 time=10.00s
+Summary: total={BASE_SUITE_TESTS} passed={BASE_SUITE_TESTS} failed=0 errors=0 skipped=0 time=10.00s
 '''
 CLEAN_COVERAGE_REPORT = '''Name                                       Stmts   Miss  Cover
 -------------------------------------------------------
+clean_module.py                            12      0   100%
 TOTAL 13697 0 100%
 '''
 IOS_SKIP_LINES = (
@@ -166,9 +168,11 @@ class LocalVerificationTests(unittest.TestCase):
             suite = data['suite_result']
             self.assertEqual(suite['status'], 'pass')
             self.assertEqual((suite['tests'], suite['passed'], suite['failed'],
-                              suite['errors'], suite['skipped']), (1476, 1476, 0, 0, 0))
-            self.assertIn('Naroth suite: 1476 tests, 1476 passed, 0 failed, 0 errors, 0 skipped',
-                          suite['summary'])
+                              suite['errors'], suite['skipped']),
+                             (BASE_SUITE_TESTS, BASE_SUITE_TESTS, 0, 0, 0))
+            self.assertEqual(suite['min_tests'], BASE_SUITE_TESTS)
+            self.assertIn(f'Naroth suite: {BASE_SUITE_TESTS} tests, {BASE_SUITE_TESTS} passed, '
+                          '0 failed, 0 errors, 0 skipped', suite['summary'])
             self.assertIn('excluded by name', suite['excluded_ios_note'])
             self.assertIn('ios-companion/tests/test_offline_update.py::OfflineShellTests.test_previous_v05_updater_can_validate_patch',
                           suite['excluded_ios_skips'])
@@ -178,6 +182,7 @@ class LocalVerificationTests(unittest.TestCase):
             self.assertEqual(coverage['status'], 'pass')
             self.assertEqual((coverage['statements'], coverage['missed'], coverage['cover_percent']),
                              (13697, 0, 100.0))
+            self.assertEqual(coverage['files_checked'], 1)
             self.assertEqual(coverage['threshold'], '100% coverage and 0 missed statements allowed')
             self.assertIn('threshold 100%, 0 missed allowed', coverage['summary'])
             saved = json.loads(dest.read_text())
@@ -191,22 +196,30 @@ class LocalVerificationTests(unittest.TestCase):
         variants = [
             ('one skipped test',
              CLEAN_SUITE_REPORT.replace('\nOK\n', '\nOK (skipped=1)\n', 1)
-             .replace('passed=1476', 'passed=1475').replace('skipped=0', 'skipped=1'),
+             .replace(f'passed={BASE_SUITE_TESTS}', f'passed={BASE_SUITE_TESTS - 1}')
+             .replace('skipped=0', 'skipped=1'),
              '1 skipped test(s); expected 0'),
             ('one errored test',
              CLEAN_SUITE_REPORT.replace('\nOK\n', '\nFAILED (errors=1)\n', 1)
-             .replace('passed=1476', 'passed=1475').replace('errors=0', 'errors=1'),
+             .replace(f'passed={BASE_SUITE_TESTS}', f'passed={BASE_SUITE_TESTS - 1}')
+             .replace('errors=0', 'errors=1'),
              '1 error(s); expected 0'),
             ('one failed test',
              CLEAN_SUITE_REPORT.replace('\nOK\n', '\nFAILED (failures=1)\n', 1)
-             .replace('passed=1476', 'passed=1475').replace('failed=0', 'failed=1'),
+             .replace(f'passed={BASE_SUITE_TESTS}', f'passed={BASE_SUITE_TESTS - 1}')
+             .replace('failed=0', 'failed=1'),
              '1 failed test(s); expected 0'),
             ('missing test from summary count',
-             CLEAN_SUITE_REPORT.replace('passed=1476', 'passed=1475'),
+             CLEAN_SUITE_REPORT.replace(f'passed={BASE_SUITE_TESTS}',
+                                         f'passed={BASE_SUITE_TESTS - 1}'),
              '1 test(s) missing from summary counts'),
             ('Ran line count mismatch',
-             CLEAN_SUITE_REPORT.replace('Ran 1476 tests', 'Ran 1477 tests'),
-             'Ran line reports 1477 tests but summary total is 1476'),
+             CLEAN_SUITE_REPORT.replace(f'Ran {BASE_SUITE_TESTS} tests',
+                                         f'Ran {BASE_SUITE_TESTS + 1} tests'),
+             f'Ran line reports {BASE_SUITE_TESTS + 1} tests but summary total is {BASE_SUITE_TESTS}'),
+            ('malformed status line',
+             CLEAN_SUITE_REPORT.replace('\nOK\n', '\nOK unusual\n', 1),
+             'cannot parse test run status line: OK unusual'),
             ('missing final result line', 'no final result line\n',
              'suite report is missing its final result line'),
         ]
@@ -259,6 +272,119 @@ class LocalVerificationTests(unittest.TestCase):
                 self.assertEqual(data['suite_result']['status'], 'pass')
                 self.assertEqual(data['mutation_record']['status'], 'pass')
                 self.assertIn('"coverage": {', raw)
+
+    def test_suite_gate_fails_below_stored_minimum_even_if_consistent(self):
+        minimum = v.MINIMUM_TEST_COUNTS['naroth_suite']
+        for label, total in (('1475/1475 consistent report', 1475),
+                             ('0/0 consistent report', 0)):
+            with self.subTest(label=label), tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                root, _ = self.copy_gate_tree(base)
+                report = (f'----------------------------------------------------------------------\n'
+                          f'Ran {total} tests in 10.000s\n\nOK\n\n'
+                          f'Summary: total={total} passed={total} failed=0 errors=0 '
+                          f'skipped=0 time=10.00s\n')
+                self.write_reports(root, suite=report)
+                rc, data, raw = self.run_gate_copy(root, base / 'verification.json')
+                self.assertEqual(rc, 1)
+                suite = data['suite_result']
+                self.assertEqual(suite['status'], 'fail')
+                self.assertEqual(suite['tests'], total)
+                self.assertEqual(suite['min_tests'], minimum)
+                expected = f'suite has {total} tests; expected at least {minimum}'
+                self.assertIn(expected, suite['problems'])
+                self.assertIn(expected, suite['summary'])
+                self.assertEqual(suite['report_body_skips'], [])
+                self.assertEqual(data['coverage']['status'], 'pass')
+                self.assertEqual(data['overall']['status'], 'fail')
+                self.assertIn('"suite_result": {', raw)
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            self.write_reports(root)
+            with patch.dict(v.MINIMUM_TEST_COUNTS, {'naroth_suite': minimum + 1}):
+                rc, data, raw = self.run_gate_copy(root, base / 'store-read.json')
+            self.assertEqual(rc, 1)
+            suite = data['suite_result']
+            self.assertEqual(suite['status'], 'fail')
+            self.assertEqual(suite['min_tests'], minimum + 1)
+            self.assertIn(f'suite has {BASE_SUITE_TESTS} tests; expected at least {minimum + 1}',
+                          suite['summary'])
+
+    def test_suite_gate_fails_on_skip_only_in_ok_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            attack = CLEAN_SUITE_REPORT.replace('\nOK\n', '\nOK (skipped=1)\n', 1)
+            self.write_reports(root, suite=attack)
+            rc, data, raw = self.run_gate_copy(root, base / 'verification.json')
+            self.assertEqual(rc, 1)
+            suite = data['suite_result']
+            self.assertEqual(suite['status'], 'fail')
+            self.assertEqual(suite['tests'], BASE_SUITE_TESTS)
+            self.assertEqual(suite['skipped'], 0)
+            self.assertEqual(suite['status_line_skips'], 1)
+            self.assertEqual(suite['report_body_skips'], [])
+            expected_count = 'OK line skip count is 1; expected 0 (allowed Naroth skips)'
+            expected_mismatch = 'OK line reports 1 skipped test(s) but Summary skipped is 0'
+            for expected in (expected_count, expected_mismatch):
+                self.assertIn(expected, suite['problems'])
+                self.assertIn(expected, suite['summary'])
+            self.assertEqual(data['coverage']['status'], 'pass')
+            self.assertEqual(data['overall']['status'], 'fail')
+            self.assertIn('"suite_result": {', raw)
+
+    def test_suite_gate_fails_on_skip_only_in_report_body(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            attack = ("test_quiet_skip (test_hidden.QuietTests.test_quiet_skip) "
+                      "... skipped 'quiet condition'\n\n" + CLEAN_SUITE_REPORT)
+            self.write_reports(root, suite=attack)
+            rc, data, raw = self.run_gate_copy(root, base / 'verification.json')
+            self.assertEqual(rc, 1)
+            suite = data['suite_result']
+            self.assertEqual(suite['status'], 'fail')
+            self.assertEqual(suite['skipped'], 0)
+            self.assertEqual(suite['status_line_skips'], 0)
+            self.assertEqual(suite['report_body_skips'],
+                             ['test_hidden.QuietTests.test_quiet_skip'])
+            expected_name = ('suite report body lists skipped test(s) not in allowed set: '
+                             'test_hidden.QuietTests.test_quiet_skip')
+            expected_count = 'suite report body lists 1 skipped test(s) but Summary skipped is 0'
+            for expected in (expected_name, expected_count):
+                self.assertIn(expected, suite['problems'])
+                self.assertIn(expected, suite['summary'])
+            self.assertEqual(data['coverage']['status'], 'pass')
+            self.assertEqual(data['overall']['status'], 'fail')
+            self.assertIn('"suite_result": {', raw)
+
+    def test_coverage_gate_fails_on_per_file_missed_under_clean_total(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            attack = '''Name                                       Stmts   Miss  Cover
+-------------------------------------------------------
+quiet_file.py                              12      1    92%
+TOTAL 12 0 100%
+'''
+            self.write_reports(root, coverage=attack)
+            rc, data, raw = self.run_gate_copy(root, base / 'verification.json')
+            self.assertEqual(rc, 1)
+            coverage = data['coverage']
+            self.assertEqual(coverage['status'], 'fail')
+            self.assertEqual((coverage['statements'], coverage['missed'],
+                              coverage['cover_percent'], coverage['files_checked']),
+                             (12, 0, 100.0, 1))
+            expected_missed = 'quiet_file.py has 1 missed statement(s); threshold allows 0'
+            expected_percent = 'quiet_file.py coverage is 92%; threshold is 100%'
+            for expected in (expected_missed, expected_percent):
+                self.assertIn(expected, coverage['problems'])
+                self.assertIn(expected, coverage['summary'])
+            self.assertIn('Coverage check failed', coverage['summary'])
+            self.assertEqual(data['suite_result']['status'], 'pass')
+            self.assertEqual(data['overall']['status'], 'fail')
+            self.assertIn('"coverage": {', raw)
 
     def test_outside_suites_clean_reports_pass(self):
         with tempfile.TemporaryDirectory() as tmp:
