@@ -668,9 +668,9 @@ production function; no production code was changed.
 After strengthening, the full 58-probe sweep was rerun from a fresh disposable
 copy: **58/58 killed**. Equivalent-code exclusions: **0**.
 
-### Running list of modules swept (rounds 12-29)
+### Running list of modules swept (rounds 12-30)
 
-Every module swept in the systematic rounds 12-29, with its round numbers and
+Every module swept in the systematic rounds 12-30, with its round numbers and
 mutant count. Earlier rounds 8-11 were targeted audit probes and are recorded
 in the earlier sections above.
 
@@ -749,10 +749,12 @@ in the earlier sections above.
 | `language89.py` | 21 | 7 |
 | `language_runtime88.py` | 17 | 7 |
 | `lesson_demo23.py` | 29 | 7 |
+| `lesson_demo24.py` | 30 | 7 |
 | `lesson_memory.py` | 17 | 7 |
 | `local_verification66.py` | 12 | 1 |
 | `loop_review32.py` | 29 | 7 |
 | `maintenance_demo19.py` | 29 | 7 |
+| `multiplicity_select99.py` | 30 | 7 |
 | `naroth/install.sh` | 22 | 7 |
 | `naroth/setup_desktop.sh` | 22 | 7 |
 | `naroth/setup_updates.sh` | 22 | 7 |
@@ -767,9 +769,12 @@ in the earlier sections above.
 | `neural77.py` | 25 | 7 |
 | `overnight_candidate.py` | 25 | 7 |
 | `pair_audit30.py` | 28 | 7 |
+| `pair_demo30.py` | 30 | 7 |
 | `parallel_train75.py` | 17 | 7 |
 | `persistent_reference_benchmark.py` | 28 | 7 |
+| `praxis_eval100.py` | 30 | 7 |
 | `praxis_repair100.py` | 13 | 8 |
+| `praxis_select100.py` | 30 | 7 |
 | `project_logs.py` | 15 | 8 |
 | `project_patch71.py` | 14 | 8 |
 | `project_review.py` | 14 | 8 |
@@ -778,12 +783,14 @@ in the earlier sections above.
 | `reading_trace.py` | 24 | 7 |
 | `reference_transfer.py` | 18 | 7 |
 | `refinement_benchmark.py` | 12 | 1 |
+| `regression29.py` | 30 | 7 |
 | `release_updater.py` | 16 | 7 |
 | `repair.py` | 14 | 6 |
 | `repair_demo21.py` | 29 | 7 |
 | `repair_review.py` | 15 | 8 |
 | `report_bridge.py` | 15 | 7 |
 | `retrieval_benchmark.py` | 26 | 7 |
+| `retrieval_curriculum.py` | 30 | 7 |
 | `review_demo22.py` | 29 | 7 |
 | `run_full_suite.py` | 12 | 2 |
 | `runtime_profile.py` | 26 | 7 |
@@ -801,6 +808,7 @@ in the earlier sections above.
 | `selfdev_discovery97.py` | 26 | 7 |
 | `selfdev_full_regression97.py` | 13 | 8 |
 | `selfdev_harness97.py` | 12 | 2 |
+| `selfdev_historical97.py` | 30 | 7 |
 | `selfdev_import97.py` | 13 | 7 |
 | `selfdev_policy97.py` | 25 | 7 |
 | `selfdev_resource97.py` | 26 | 7 |
@@ -825,8 +833,8 @@ in the earlier sections above.
 | `wiki.py` | 24 | 7 |
 | `workflow.py` | 19 | 7 |
 
-Running totals across rounds 12-29: **148 distinct modules, 980 mutants**
-(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56, round 24: 56, round 25: 56, round 26: 56, round 27: 56, round 28: 56, round 29: 56).
+Running totals across rounds 12-30: **156 distinct modules, 1036 mutants**
+(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56, round 24: 56, round 25: 56, round 26: 56, round 27: 56, round 28: 56, round 29: 56, round 30: 56).
 
 ### Round 15 final full-suite run
 
@@ -2608,4 +2616,125 @@ Separate outside suites:
 Changed files: `naroth/docs/suite-doctor-mutation-record.md` only. No
 production code changed, no test files changed, and no `SkipTest` added.
 Remaining unswept Naroth production Python files: **32** (down from 40).
+
+## Round 30 systematic mutation sweep (56 probes across 8 Naroth modules)
+
+### Scope and runner
+
+Continued systematic coverage of the remaining Naroth Python modules outside
+the running list, choosing behavior-carrying modules with fast focused tests:
+
+- `naroth/lesson_demo24.py`
+- `naroth/retrieval_curriculum.py`
+- `naroth/pair_demo30.py`
+- `naroth/regression29.py`
+- `naroth/selfdev_historical97.py`
+- `naroth/praxis_select100.py`
+- `naroth/multiplicity_select99.py`
+- `naroth/praxis_eval100.py`
+
+No production code changed. All 56 probes were killed on the first pass, so no
+existing test needed strengthening and no `SkipTest` was added.
+
+Runner method: copied `naroth/` to the disposable directory `/tmp/naroth-mut30`.
+For each probe, restored the original production file, replaced one exact text
+span in one module, ran the focused existing test module/class from the
+disposable copy with `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest -q
+<targets>`, then restored the copy file. Each probe had a 90-second timeout.
+All focused baseline tests passed on the disposable copy before the sweep. The
+workspace production tree was never mutated. All 56 probe spans matched
+exactly once.
+
+### Final results (all 56 probes)
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R30-L24-01 | `lesson_demo24.py:17` | `for expr in PATTERNS:` -> `for expr in PATTERNS[:12]:` | KILLED (rc=1, 3.76s) |
+| R30-L24-02 | `lesson_demo24.py:32` | `summary=dict(tasks=len(rows),solved=len(success),` -> `summary=dict(tasks=0,solved=len(success),` | KILLED (rc=1, 4.61s) |
+| R30-L24-03 | `lesson_demo24.py:32` | `solved=len(success),unsolved=` -> `solved=len(success)+1,unsolved=` | KILLED (rc=1, 5.40s) |
+| R30-L24-04 | `lesson_demo24.py:32` | `unsolved=len(rows)-len(success)` -> `unsolved=len(rows)-len(success)+1` | KILLED (rc=1, 5.74s) |
+| R30-L24-05 | `lesson_demo24.py:32` | `automatic_memory_hits=sum(r['memory_hit'] for r in success)` -> `automatic_memory_hits=sum(r['memory_hit'] for r in success)+1` | KILLED (rc=1, 7.41s) |
+| R30-L24-06 | `lesson_demo24.py:32` | `integrity=topics.verify(db)['ok']` -> `integrity=False` | KILLED (rc=1, 5.55s) |
+| R30-L24-07 | `lesson_demo24.py:32` | `knowledge_records=len(topic['knowledge'])` -> `knowledge_records=0` | KILLED (rc=1, 4.84s) |
+| R30-RC-01 | `retrieval_curriculum.py:22` | `train=build(7000,381,'learn_'); valid=build(100,991,'valid_')` -> `train=build(6999,381,'learn_'); valid=build(100,991,'valid_')` | KILLED (rc=1, 0.55s) |
+| R30-RC-02 | `retrieval_curriculum.py:22` | `train=build(7000,381,'learn_'); valid=build(100,991,'valid_')` -> `train=build(7000,381,'learn_'); valid=build(99,991,'valid_')` | KILLED (rc=1, 0.65s) |
+| R30-RC-03 | `retrieval_curriculum.py:24` | `train+=replay[:5000]` -> `train+=replay[:4999]` | KILLED (rc=1, 0.66s) |
+| R30-RC-04 | `retrieval_curriculum.py:25` | `('retrieval-train.jsonl',train)` -> `('retrieval-train-wrong.jsonl',train)` | KILLED (rc=1, 0.79s) |
+| R30-RC-05 | `retrieval_curriculum.py:25` | `('retrieval-validation.jsonl',valid)` -> `('retrieval-validation-wrong.jsonl',valid)` | KILLED (rc=1, 0.76s) |
+| R30-RC-06 | `retrieval_curriculum.py:27` | `print(len(train),len(valid))` -> `print(len(train),len(valid)+1)` | KILLED (rc=1, 0.91s) |
+| R30-RC-07 | `retrieval_curriculum.py:26` | `json.dumps(r)+'\n'` -> `json.dumps({'text':'x'})+'\n'` | KILLED (rc=1, 0.66s) |
+| R30-PD30-01 | `pair_demo30.py:22` | `return 'def f('+','.join('ab'[:n])+'):\n'` -> `return 'def f('+','.join('ab'[:n])+':\n'` | KILLED (rc=1, 0.56s) |
+| R30-PD30-02 | `pair_demo30.py:22` | `for line in body.splitlines())` -> `for line in body.splitlines()[:1])` | KILLED (rc=1, 0.78s) |
+| R30-PD30-03 | `pair_demo30.py:25` | `'function':'f','cases':[{'args':list(a)` -> `'function':'f','examples':[{'args':list(a)` | KILLED (rc=1, 0.72s) |
+| R30-PD30-04 | `pair_demo30.py:25` | `'args':list(a),'expected':` -> `'args':list(a)[:0],'expected':` | KILLED (rc=1, 0.57s) |
+| R30-PD30-05 | `pair_demo30.py:25` | `cr.evaluate(parsed,a)['value']` -> `cr.evaluate(parsed,a)['other']` | KILLED (rc=1, 0.54s) |
+| R30-PD30-06 | `pair_demo30.py:25` | `for a in itertools.product(axis,repeat=n)` -> `for a in []` | KILLED (rc=1, 0.60s) |
+| R30-PD30-07 | `pair_demo30.py:25` | `'function':'f','cases':` -> `'function':'g','cases':` | KILLED (rc=1, 0.61s) |
+| R30-RG29-01 | `regression29.py:16` | `correct=sum(r['correct'] for r in report.values()),total=sum(r['total'] for r in report.values()))` -> `correct=sum(r['correct'] for r in report.values())+1,total=sum(r['total'] for r in report.values()))` | KILLED (rc=1, 5.79s) |
+| R30-RG29-02 | `regression29.py:16` | `total=sum(r['total'] for r in report.values())` -> `total=-sum(r['total'] for r in report.values())` | KILLED (rc=1, 5.87s) |
+| R30-RG29-03 | `regression29.py:12` | `report[group]=dict(correct=sum(metric.score(` -> `report['not_'+group]=dict(correct=sum(metric.score(` | KILLED (rc=1, 5.45s) |
+| R30-RG29-04 | `regression29.py:17` | `Path('regression-v29.json')` -> `Path('regression-v29-wrong.json')` | KILLED (rc=1, 5.89s) |
+| R30-RG29-05 | `regression29.py:17` | `print(report)` -> `print({})` | KILLED (rc=1, 6.20s) |
+| R30-RG29-06 | `regression29.py:17` | `json.dumps(report,indent=2)` -> `json.dumps({},indent=2)` | KILLED (rc=1, 7.13s) |
+| R30-RG29-07 | `regression29.py:16` | `report['combined']=dict(correct=` -> `report['summary']=dict(correct=` | KILLED (rc=1, 6.37s) |
+| R30-H97-01 | `selfdev_historical97.py:5` | `if script.name not in ("selfdev_import97.py","test_selfdev_import97.py"):` -> `if script.name not in ("test_selfdev_import97.py",):` | KILLED (rc=1, 4.81s) |
+| R30-H97-02 | `selfdev_historical97.py:5` | `raise ValueError("unsupported script")` -> `raise ValueError("bad")` | KILLED (rc=1, 5.00s) |
+| R30-H97-03 | `selfdev_historical97.py:5` | `raise ValueError("unsupported script")` -> `pass` | KILLED (rc=1, 4.72s) |
+| R30-H97-04 | `selfdev_historical97.py:7` | `sys.argv[0]=str(script)` -> `sys.argv[0]=str(base)` | KILLED (rc=1, 5.28s) |
+| R30-H97-05 | `selfdev_historical97.py:8` | `runpy.run_path(str(script),run_name="__main__")` -> `runpy.run_path(str(script),run_name="other")` | KILLED (rc=1, 4.27s) |
+| R30-H97-06 | `selfdev_historical97.py:6` | `sys.path.insert(0,str(script.parent));sys.path.insert(0,str(base))` -> `sys.path.insert(0,str(base));sys.path.insert(0,str(script.parent))` | KILLED (rc=1, 4.81s) |
+| R30-H97-07 | `selfdev_historical97.py:4` | `base=Path(sys.argv.pop(1)).resolve(strict=True);script=Path(sys.argv.pop(1)).resolve(strict=True)` -> `base=Path(sys.argv.pop(2)).resolve(strict=True);script=Path(sys.argv.pop(1)).resolve(strict=True)` | KILLED (rc=1, 4.53s) |
+| R30-PS100-01 | `praxis_select100.py:7` | `if k!="details"` -> `if k!="other"` | KILLED (rc=1, 4.93s) |
+| R30-PS100-02 | `praxis_select100.py:9` | `set(rows)!=set(p.ARMS) or` -> `set(rows)==set(p.ARMS) or` | KILLED (rc=1, 4.66s) |
+| R30-PS100-03 | `praxis_select100.py:10` | `if r["selected_step"]>0 and p.eligible(r["metric"],base)]` -> `if r["selected_step"]>=0 and p.eligible(r["metric"],base)]` | KILLED (rc=1, 4.40s) |
+| R30-PS100-04 | `praxis_select100.py:10` | `if r["selected_step"]>0 and p.eligible(r["metric"],base)]` -> `if r["selected_step"]>0]` | KILLED (rc=1, 5.29s) |
+| R30-PS100-05 | `praxis_select100.py:11` | `min(eligible,key=lambda z:p.rank(z[1]["metric"],z[1]["parameters"],z[0]))` -> `max(eligible,key=lambda z:p.rank(z[1]["metric"],z[1]["parameters"],z[0]))` | KILLED (rc=1, 5.12s) |
+| R30-PS100-06 | `praxis_select100.py:11` | `"development_only") if eligible else ("parent","no_eligible_candidate")` -> `"development_only") if eligible else ("parent","incomplete_matrix")` | KILLED (rc=1, 4.71s) |
+| R30-PS100-07 | `praxis_select100.py:9` | `return "parent","incomplete_matrix"` -> `return "parent","no_eligible_candidate"` | KILLED (rc=1, 4.52s) |
+| R30-MS99-01 | `multiplicity_select99.py:8` | `paired=metrics["choice"]["correct_both"]` -> `paired=metrics["choice"]["correct_both"]+1` | KILLED (rc=1, 4.53s) |
+| R30-MS99-02 | `multiplicity_select99.py:8` | `free=metrics["free"]["correct"]` -> `free=metrics["free"]["correct"]+1` | KILLED (rc=1, 4.65s) |
+| R30-MS99-03 | `multiplicity_select99.py:8` | `free_groups=metrics["free"]["groups"]` -> `free_groups={}` | KILLED (rc=1, 4.67s) |
+| R30-MS99-04 | `multiplicity_select99.py:8` | `replay_loss=metrics["replay_loss"]` -> `replay_loss=metrics["replay_loss"]+1` | KILLED (rc=1, 5.14s) |
+| R30-MS99-05 | `multiplicity_select99.py:8` | `composite=m.composite(metrics)` -> `composite=0` | KILLED (rc=1, 4.32s) |
+| R30-MS99-06 | `multiplicity_select99.py:10` | `set(rows)!=set(m.ARMS) or` -> `set(rows)==set(m.ARMS) or` | KILLED (rc=1, 4.74s) |
+| R30-MS99-07 | `multiplicity_select99.py:11` | `if r["selected_step"]>0 and m.eligible(r["metrics"],base)]` -> `if r["selected_step"]>0]` | KILLED (rc=1, 4.43s) |
+| R30-PE100-01 | `praxis_eval100.py:10` | `before=a["correct"]` -> `before=a["correct"]+1` | KILLED (rc=1, 4.68s) |
+| R30-PE100-02 | `praxis_eval100.py:10` | `after=b["correct"]` -> `after=b["correct"]+1` | KILLED (rc=1, 4.27s) |
+| R30-PE100-03 | `praxis_eval100.py:10` | `total=a["total"]` -> `total=a["total"]+1` | KILLED (rc=1, 4.73s) |
+| R30-PE100-04 | `praxis_eval100.py:10` | `wins=sum(not x["correct"] and y["correct"] for x,y in zip(a["details"],b["details"]))` -> `wins=sum(not x["correct"] or y["correct"] for x,y in zip(a["details"],b["details"]))` | KILLED (rc=1, 4.61s) |
+| R30-PE100-05 | `praxis_eval100.py:10` | `losses=sum(x["correct"] and not y["correct"] for x,y in zip(a["details"],b["details"]))` -> `losses=sum(x["correct"] or not y["correct"] for x,y in zip(a["details"],b["details"]))` | KILLED (rc=1, 4.73s) |
+| R30-PE100-06 | `praxis_eval100.py:9` | `[r["id"] for r in a["details"]]==[r["id"] for r in b["details"]]` -> `[r["id"] for r in a["details"]]!=[r["id"] for r in b["details"]]` | KILLED (rc=1, 4.41s) |
+| R30-PE100-07 | `praxis_eval100.py:9` | `"free identity"` -> `"wrong"` | KILLED (rc=1, 4.69s) |
+
+Final sweep totals: **56 killed, 0 survived, 0 equivalent, 0 timeout**.
+Initial survivors: **0**. Equivalent-code exclusions: **0**.
+
+### Round 30 final full-suite, coverage, and outside-suite verification
+
+Ran once from `naroth/` on the final production and test tree after the round
+30 sweep and record updates:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after30 PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. --omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1461 tests in 1864.764s`, `OK`,
+`Summary: total=1461 passed=1461 failed=0 errors=0 skipped=0 time=1865.62s`.
+
+Coverage report:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after30 python3 -m coverage report --omit="test_*.py,test/*"
+```
+
+Result: `TOTAL 13446 0 100%`.
+
+Separate outside suites:
+
+- From `ios-companion/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py' -q` -> `Ran 111 tests in 11.855s`, `OK (skipped=4)`. The four pre-existing conditional skips remain in `test_offline_update.py` (x2), `test_updater.py` (x1), and `test_self_development.py` (x1), all gated on `/mnt/data` availability.
+- From `mobile_acceptance/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s . -p 'test_*.py' -q` -> `Ran 8 tests in 0.907s`, `OK`.
+
+Changed files: `naroth/docs/suite-doctor-mutation-record.md` only. No
+production code changed, no test files changed, and no `SkipTest` added.
+Remaining unswept Naroth production Python files: **24** (down from 32).
 
