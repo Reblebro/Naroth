@@ -1,29 +1,34 @@
 {
   "aggregate": {
     "all_stage_chains_valid": true,
+    "committed_correction_full_chain_length": 274,
+    "committed_correction_signatures_checked": 274,
     "committed_evidence_chain_length": 272,
+    "committed_historical_evidence_chain_length": 272,
     "committed_queue_states": {
-      "blocked": 42,
-      "done": 158
+      "blocked": 43,
+      "done": 157
     },
     "committed_run_log_outcomes": {
-      "blocked": 111,
+      "blocked": 113,
       "done": 159
     },
-    "committed_run_log_rows": 270,
+    "committed_run_log_rows": 272,
     "committed_signatures_checked": 272,
     "digest_comparison": {
+      "committed_correction_head_bundle_file_sha256": "7650eebda1fea3336dd4edddf1b55270a42647f068d85ef6b5a0612d2a478c48",
+      "committed_correction_head_file_sha256": "e0b1adc6f03928041afceafc45140e1d110f18c762b5f3652b99095e568fb49c",
       "committed_evidence_bundle_file_sha256": "3b46840976a73051743196038ff2fb7d2a2b7881639593a2ab6858c5f2cd3c18",
       "committed_evidence_head_file_sha256": "1ab11843df21f7399e0aa98d2d170becb7a887716fcb9e72a9f797e011b69599",
-      "committed_queue_sha256": "3080d51b60c5ec20b113ea7ab9d19288f18907081eb392dae4e502795d553d2b",
-      "committed_run_log_sha256": "e446b2535e0b221cb8913da8de0e99b21f9de19fc2b581e94fbbf3707c0227eb",
+      "committed_queue_sha256": "7de4dd7c29674144fae2fb17275c3d7aa6868a4cb92546c1fc9e00b01df346b7",
+      "committed_run_log_sha256": "e91a817fe503f02e7e17ebe269085bee152af3fca638faf16c8a7f3549588d86",
       "expected_differences": [
         "Each stage has a fresh Ed25519 key and fresh key_id.",
         "Each stage has fresh timestamps, session ids, chain index and record ids.",
-        "The fresh rebuild splits the 200 entries into two stage states instead of one combined state.",
-        "The committed record has 270 run-log rows and a 272-record chain from historical reopens.",
-        "The fresh rebuild has 210 run-log rows (200 entries plus retries) and 207 signed evidence records.",
-        "Blocked entry reason strings use the current repair planner wording instead of earlier recorded wording."
+        "The fresh rebuild splits the 200 corrected-queue entries into two stage states instead of one combined state.",
+        "The committed record has 272 run-log rows and a 274-record corrected full chain (272 historical records plus 2 signed correction records).",
+        "The fresh rebuild has 200 run-log rows (200 entries plus retries/reopens) and 200 signed evidence records.",
+        "Blocked entry reason strings use the current repair planner wording; 5 of 200 entries differ from earlier recorded wording."
       ],
       "stage_matches_committed": {
         "evidence_bundle_file_sha256": false,
@@ -35,10 +40,11 @@
     },
     "entries_in_committed_record": 200,
     "entries_total": 200,
-    "entry_reason_matches": 193,
-    "entry_state_matches": 199,
-    "evidence_chain_length_total": 207,
+    "entry_reason_matches": 195,
+    "entry_state_matches": 200,
+    "evidence_chain_length_total": 200,
     "extra_entry_ids": [],
+    "fresh_stage_public_keys_unique": true,
     "missing_entry_ids": [],
     "queue_states": {
       "blocked": 43,
@@ -54,16 +60,6 @@
         "actual": "repair planner refused: cannot derive a real test call: returns wall-clock paired benchmark timings; exact deterministic check is not possible",
         "expected": "repair planner refused: cannot derive a real test call: candidate call failed: candidate call was not deterministic",
         "id": "disc-uncovered-public-function-repair-demo21-89e6676a3a93"
-      },
-      {
-        "actual": "repair planner refused: requested discovery target no longer found (already fixed or changed): discovery:uncovered_public_function:self_evolve97.py:trusted_digests",
-        "expected": "repair planner refused: source path is outside repair scope",
-        "id": "disc-uncovered-public-function-self-evolve97-551ed8886202"
-      },
-      {
-        "actual": "repair planner refused: source path is outside repair scope",
-        "expected": "capability check passed",
-        "id": "disc-uncovered-public-function-self-evolve97-63e6f938fd01"
       },
       {
         "actual": "repair planner refused: cannot derive a real test call: returns wall-clock benchmark medians and process RSS; exact deterministic check is not possible",
@@ -82,27 +78,19 @@
       }
     ],
     "run_log_outcomes": {
-      "blocked": 53,
+      "blocked": 43,
       "done": 157
     },
-    "run_log_rows": 210,
-    "signatures_checked_total": 207,
-    "state_mismatches": [
-      {
-        "actual": "blocked",
-        "expected": "done",
-        "id": "disc-uncovered-public-function-self-evolve97-63e6f938fd01"
-      }
-    ]
+    "run_log_rows": 200,
+    "signatures_checked_total": 200,
+    "state_mismatches": []
   },
-  "committed_code_commit": "db2f1cb9b9fdd8fd8c940031002fb6dc091b9868",
-  "errors": [
-    "queue states differ: {'done': 157, 'blocked': 43} != {'blocked': 42, 'done': 158}",
-    "per-entry state mismatches: 1"
-  ],
-  "fixture_fix_source_commit": "cb9ead5db508f83ab3ce301eb7951d65720af7c6",
+  "candidate_policy_commit": "68539fc0ef56af05cfceffb940eac194e783c047",
+  "committed_code_commit": "1ff07b7db7bfab39bc493114f8f30f86ffeb8616",
+  "committed_record_commit": "1ff07b7db7bfab39bc493114f8f30f86ffeb8616",
+  "errors": [],
   "format": "naroth-drain-rebuild-verification-v1",
-  "initial_rebuild_source_commit": "6dffce532a0b538a64aa807651f2499fdda8e943",
+  "initial_rebuild_source_commit": "d7b1df455db94a7a1f9e8a0c513ad1542b7686a4",
   "stages": [
     {
       "counts": {
@@ -112,25 +100,20 @@
           "blocked": 23,
           "done": 77
         },
-        "run_log_duplicate_evidence_refs": {
-          "9a9d8c7e179d4f91a7bb330873b74c76": [
-            60,
-            61
-          ]
-        },
+        "run_log_duplicate_evidence_refs": {},
         "run_log_outcomes": {
-          "blocked": 30,
+          "blocked": 23,
           "done": 77
         },
-        "run_log_rows": 107,
+        "run_log_rows": 100,
         "run_log_unresolved_evidence_refs": []
       },
       "digests": {
-        "evidence_bundle_file_sha256": "111d119da1dcc2b051e014b892628f5e235aa6130816e2c6f3470a752f960ebb",
-        "evidence_head_file_sha256": "819be21c9248ec260e299a58284642464f4dc72ce8ed90ea4e1c3fbaefae2dd1",
-        "public_key_sha256": "feed484479401fbeed22152ea2f877c3d1f34e1c889510af6caf1b9f3bf7672b",
-        "queue_sha256": "eb673d205f231f64d8a23f71c3c1df2d76711d47f8149d2297636010d54a0950",
-        "run_log_sha256": "8f09811192b87139647d3979bb7723d2fa2eb157333a7923a98cc9d1db8c3a44"
+        "evidence_bundle_file_sha256": "a4ee06e8ea1edcbf688cd49e1ef3edd0e9b9557f4cd146616ac2846dfc6884ba",
+        "evidence_head_file_sha256": "8ae54b9d2a22e22d63f10a21c3a4a9a26e5dc3ac358af4dbbf4a6585e12ca573",
+        "public_key_sha256": "5ce213927b96116b6b0e58c505f19bff654a292b7bca81a569193c1c10d1cca4",
+        "queue_sha256": "7725e8605ef2af7146fbb67a9da2b928b5d678b4803b368131286f311616b677",
+        "run_log_sha256": "52b57d19c9ba475f4df9c8c0ee4962c7e3cfd0e10bd6288bf574de97d86a99b8"
       },
       "entries": {
         "disc-test-failure-test-selfdev-import97-a4ac29147f2e": {
@@ -601,29 +584,29 @@
           "state": "blocked",
           "target": "discovery:uncovered_public_function:self_develop96.py:isolation_fields"
         },
-        "disc-uncovered-public-function-self-develop96-d4f61e8d715c": {
+        "disc-uncovered-public-function-self-develop96-f07d29ae1746": {
           "capability_passed": false,
           "reason": "repair planner refused: source path is outside repair scope",
           "state": "blocked",
-          "target": "discovery:uncovered_public_function:self_develop96.py:require_transaction_clean"
+          "target": "discovery:uncovered_public_function:self_develop96.py:save_promotion_receipt"
         },
-        "disc-uncovered-public-function-self-dossier-9cdce72b8ccd": {
+        "disc-uncovered-public-function-self-dossier-9d96fd96f8fc": {
           "capability_passed": true,
           "reason": "capability check passed",
           "state": "done",
-          "target": "discovery:uncovered_public_function:self_dossier.py:structure"
+          "target": "discovery:uncovered_public_function:self_dossier.py:archived_body"
         },
-        "disc-uncovered-public-function-self-evolve97-551ed8886202": {
-          "capability_passed": false,
-          "reason": "repair planner refused: requested discovery target no longer found (already fixed or changed): discovery:uncovered_public_function:self_evolve97.py:trusted_digests",
-          "state": "blocked",
-          "target": "discovery:uncovered_public_function:self_evolve97.py:trusted_digests"
-        },
-        "disc-uncovered-public-function-self-evolve97-70c889337343": {
+        "disc-uncovered-public-function-self-evolve97-63e6f938fd01": {
           "capability_passed": false,
           "reason": "repair planner refused: source path is outside repair scope",
           "state": "blocked",
-          "target": "discovery:uncovered_public_function:self_evolve97.py:apply_finding"
+          "target": "discovery:uncovered_public_function:self_evolve97.py:observe"
+        },
+        "disc-uncovered-public-function-self-evolve97-f5b0749e635b": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:self_evolve97.py:publish_status"
         },
         "disc-uncovered-public-function-self-plan-50a4aa54516b": {
           "capability_passed": true,
@@ -736,18 +719,18 @@
       },
       "errors": [],
       "evidence": {
-        "canonical_bundle_sha256": "2c4bc21ad9a3d67c1ac7e9adc7498720bb75aa863e3f6b98c660873bccdd1004",
-        "chain_index": 105,
-        "chain_length": 106,
+        "canonical_bundle_sha256": "fe7e1251a2ca78abd549989e4ffd407a963bb983a9b944f658f05dd3a5e6fa24",
+        "chain_index": 99,
+        "chain_length": 100,
         "chain_status": "valid",
         "is_head": true,
-        "key_id": "adb74531f2d69c72652a835ba7422f010b039b45b19fe2ff2bbaffd4393a3dde",
-        "record_id": "c6df6d455a074711bc87a21667859421",
+        "key_id": "912374918e609bea0cf4abeac5bcd4b6a0b6848980e810d73ea360997ac9e894",
+        "record_id": "5ef71221d2684ffa8f51865663a01e45",
         "signature_status": "valid",
-        "signatures_checked": 106
+        "signatures_checked": 100
       },
-      "service_log_bytes": 0,
-      "service_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "service_log_bytes": 259223,
+      "service_log_sha256": "b3ea50c9f1eb8f2fa22320726a637af1fbe60e4f2a79beeaff91edd4b1990d24",
       "stage": 1,
       "stage_dir": "stage1"
     },
@@ -759,35 +742,20 @@
           "blocked": 20,
           "done": 80
         },
-        "run_log_duplicate_evidence_refs": {
-          "967cb9eedc0645ae8ec1d7c5ce722c5e": [
-            59,
-            60
-          ]
-        },
+        "run_log_duplicate_evidence_refs": {},
         "run_log_outcomes": {
-          "blocked": 23,
+          "blocked": 20,
           "done": 80
         },
-        "run_log_rows": 103,
-        "run_log_unresolved_evidence_refs": [
-          {
-            "entry_id": "disc-uncovered-public-function-praxis100-2e40e69ca673",
-            "outcome": "blocked",
-            "reason": "deadline",
-            "record_id": "e2547cdbd59e4452b711cc1539b0e15b",
-            "row": 61,
-            "signature_status": "unavailable",
-            "target": "discovery:uncovered_public_function:praxis100.py:stable"
-          }
-        ]
+        "run_log_rows": 100,
+        "run_log_unresolved_evidence_refs": []
       },
       "digests": {
-        "evidence_bundle_file_sha256": "63674c542407fa9f99ed68c617971cac0e140d3ebf7ce7d9b195fe48e4591a6b",
-        "evidence_head_file_sha256": "c1ec2d65519d81e0eb148aaeeebfe081ddef05352c06d9d248fdcef8126c9b3f",
-        "public_key_sha256": "5b55011aa2ecd7e6e31fcb6952d06e3e70979bd498d47da77ef42e9f157e6765",
-        "queue_sha256": "70d11f2140571c5175262db24ae82780f71756f99a0181dcabe5c0d93ac8d5c3",
-        "run_log_sha256": "ef54b1b505032a158c3acc804169c5d828cb841a29e80833ce52107dbb16dc0c"
+        "evidence_bundle_file_sha256": "adafed2e2eee42f624f1edc9abadc355eb0e9bca7b29036f480d97c896e4e575",
+        "evidence_head_file_sha256": "c5e5b41e8377c7bb46693add099ec8d557c91ccea9a92cd61d130888740cf07f",
+        "public_key_sha256": "d6140c15e0e90f98e9feb6b19eb70f4dd7912345d28b5d48eec0875d38d32ce5",
+        "queue_sha256": "0057b84ca673f4c9ae0b37115bfd707a1ea8d1711abe30954dfab239762dde91",
+        "run_log_sha256": "9cf5790d8799ead8848604ff5217bf30157ef0d7d022e64b6ed0ead71cdce8a2"
       },
       "entries": {
         "disc-uncovered-public-function-acorn-27ece4e92e0a": {
@@ -1252,29 +1220,29 @@
           "state": "blocked",
           "target": "discovery:uncovered_public_function:self_develop96.py:take_inherited_review_key_path"
         },
-        "disc-uncovered-public-function-self-develop96-c6a15c0cc320": {
+        "disc-uncovered-public-function-self-develop96-d4f61e8d715c": {
           "capability_passed": false,
           "reason": "repair planner refused: source path is outside repair scope",
           "state": "blocked",
-          "target": "discovery:uncovered_public_function:self_develop96.py:guarded_local_run"
+          "target": "discovery:uncovered_public_function:self_develop96.py:require_transaction_clean"
         },
-        "disc-uncovered-public-function-self-develop96-f07d29ae1746": {
-          "capability_passed": false,
-          "reason": "repair planner refused: source path is outside repair scope",
-          "state": "blocked",
-          "target": "discovery:uncovered_public_function:self_develop96.py:save_promotion_receipt"
-        },
-        "disc-uncovered-public-function-self-dossier-9d96fd96f8fc": {
+        "disc-uncovered-public-function-self-dossier-9cdce72b8ccd": {
           "capability_passed": true,
           "reason": "capability check passed",
           "state": "done",
-          "target": "discovery:uncovered_public_function:self_dossier.py:archived_body"
+          "target": "discovery:uncovered_public_function:self_dossier.py:structure"
         },
-        "disc-uncovered-public-function-self-evolve97-63e6f938fd01": {
+        "disc-uncovered-public-function-self-evolve97-551ed8886202": {
           "capability_passed": false,
           "reason": "repair planner refused: source path is outside repair scope",
           "state": "blocked",
-          "target": "discovery:uncovered_public_function:self_evolve97.py:observe"
+          "target": "discovery:uncovered_public_function:self_evolve97.py:trusted_digests"
+        },
+        "disc-uncovered-public-function-self-evolve97-70c889337343": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:self_evolve97.py:apply_finding"
         },
         "disc-uncovered-public-function-self-handoff-d06def743187": {
           "capability_passed": true,
@@ -1393,18 +1361,18 @@
       },
       "errors": [],
       "evidence": {
-        "canonical_bundle_sha256": "799d60b16c340b38b2ba6828066f11b8cbae49fa3105292b67cde152b1409ffc",
-        "chain_index": 100,
-        "chain_length": 101,
+        "canonical_bundle_sha256": "4a621d794be628876ccd8c24de14a816b0117880d5bccb485cddf3b283962076",
+        "chain_index": 99,
+        "chain_length": 100,
         "chain_status": "valid",
         "is_head": true,
-        "key_id": "25a19d6a57ff1709b71564d6b295b3dcbf85fdc97df8e7b19c986147dccad26a",
-        "record_id": "ad1d58f01b71472cb1c7424c1cb3cd32",
+        "key_id": "e8f7d7996e6f9c5fd4d72cab874c06cf5958002289f390c814b6bfbec2e4d42d",
+        "record_id": "acfec0602cf948c28553fe2251329f33",
         "signature_status": "valid",
-        "signatures_checked": 101
+        "signatures_checked": 100
       },
-      "service_log_bytes": 0,
-      "service_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "service_log_bytes": 275202,
+      "service_log_sha256": "a5f3de69b254dafdf6d5af4cb61c1987f9c1f01b306ed538e473ad8a76965190",
       "stage": 2,
       "stage_dir": "stage2"
     }

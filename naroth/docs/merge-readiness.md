@@ -651,6 +651,56 @@ history:
   and that every protected target in the committed queue is blocked with the
   real refusal reason and agrees with the manifest.
 - The earlier fresh rebuild proof used base `e41b9a96` as candidate repo and
-  therefore has the old pre-module-scoped queue targets; it remains recorded as
-  history in `drain-record/rebuild-results.json` and `rebuild-stage-logs.json`,
-  not as the corrected committed queue.
+  therefore has the old pre-module-scoped queue targets; it is kept as the
+  historical proof above, not as the corrected committed queue. The current
+  `drain-record/rebuild-results.json` and `drain-record/rebuild-stage-logs.json`
+  record the new corrected-queue proof in the final section.
+
+### Fresh staged rebuild proof against corrected queue (2026-12-19)
+
+A new disposable bundle clone was made from commit
+`d7b1df455db94a7a1f9e8a0c513ad1542b7686a4` (branch tip with the fixed
+`rebuild_drain.sh` and updated `verify_rebuild.py`). Two fresh stage states with
+fresh Ed25519 keys were run with candidate base
+`d7b1df455db94a7a1f9e8a0c513ad1542b7686a4` plus temporary strict signing-policy
+commit `68539fc0ef56af05cfceffb940eac194e783c047`. `rebuild_drain.sh` now
+resolves its interpreter safely to an absolute path (explicit argument, local
+`naroth-test-venv`, or `command -v python3`; never `<clone>/python3`), canonicalizes
+the output directory, and has a fresh-clone regression test in
+`naroth/test_drain_record.py`. No old drain state, old key or private key was
+reused or committed.
+
+Fresh discovery produced the exact corrected 200 targets/ids; deterministic
+stage slicing partitioned them 100/100 with no missing or extra ids. Both stages
+ran to completion with one run-log row and one signed evidence record per entry:
+
+| Stage | Assigned | Queue done | Queue blocked | Run-log rows | Run-log done | Run-log blocked | Evidence chain | Signatures valid |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 100 | 77 | 23 | 100 | 77 | 23 | 100 | 100 |
+| 2 | 100 | 80 | 20 | 100 | 80 | 20 | 100 | 100 |
+| Total | 200 | 157 | 43 | 200 | 157 | 43 | 200 | 200 |
+
+All 200 records verify with the two distinct fresh stage Ed25519 public keys
+(stage 1 head `5ef71221d2684ffa8f51865663a01e45`, stage 2 head
+`acfec0602cf948c28553fe2251329f33`, both chain index 99). All 200 entries have
+valid signed evidence; unresolved references, duplicate references and missing
+current-entry evidence are zero. Recomputed stage queue/run-log/head/bundle
+digests match the recorded bytes, and canonical bundle hashes equal the signed
+heads. `verify_rebuild.py` returns `VERIFY_REBUILD PASS` with `errors=[]`.
+
+Comparison with the corrected committed manifest: fresh states match **200/200**
+(157 done / 43 blocked, exact targets, no state mismatches, no missing or extra
+ids). 195 of 200 reasons match exactly; the remaining 5 are still-blocked entries
+whose current repair-planner wording differs from earlier recorded wording:
+`activity-monitor`, `repair-demo21`, `speed-benchmark11`, `wiki`, and `workflow`
+(full ids and both strings are in `drain-record/rebuild-results.json`). The old
+base-e41 state difference (`observe`) is fixed by the corrected committed queue
+and does not appear in this proof.
+
+The cloud runner restarted once at `2026-12-19T03:46:58Z` after 91 stage-1 rows
+and 90 stage-2 rows. No entry was active; the same service command was relaunched
+with the same fresh state, config and stage key at `2026-12-19T03:47:19Z`, and
+both stages completed without any reopen or retry. No old signed history was
+rewritten or forged, and no private key is committed. These results are recorded
+in `drain-record/rebuild-results.json`, `drain-record/rebuild-stage-logs.json`,
+and `drain-record/README.md`.

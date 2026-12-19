@@ -1,48 +1,71 @@
 {
+  "candidate_policy_commit": "68539fc0ef56af05cfceffb940eac194e783c047",
   "commands": [
     "git bundle create <BUNDLE> HEAD && git clone <BUNDLE> <CLEAN_CHECKOUT>",
-    "REBUILD_STAGE_INDEX=1 REBUILD_STAGE_COUNT=2 <CLEAN_CHECKOUT>/drain-record/rebuild_drain.sh <REBUILD_ROOT>/stage1 <TORCH_PYTHON>",
-    "REBUILD_STAGE_INDEX=2 REBUILD_STAGE_COUNT=2 <CLEAN_CHECKOUT>/drain-record/rebuild_drain.sh <REBUILD_ROOT>/stage2 <TORCH_PYTHON>",
+    "REBUILD_STAGE_INDEX=1 REBUILD_STAGE_COUNT=2 DRAIN_SETUP_ONLY=1 <CLEAN_CHECKOUT>/drain-record/rebuild_drain.sh <REBUILD_ROOT>/stage1",
+    "REBUILD_STAGE_INDEX=2 REBUILD_STAGE_COUNT=2 DRAIN_SETUP_ONLY=1 <CLEAN_CHECKOUT>/drain-record/rebuild_drain.sh <REBUILD_ROOT>/stage2",
     "cd <CLEAN_CHECKOUT>/naroth && <TORCH_PYTHON> -B selfdev_queue100.py service --state <REBUILD_ROOT>/stageN/state --config <REBUILD_ROOT>/stageN/supervisor.json --review-key <REBUILD_ROOT>/stageN/review.key --local-runner --discover --discover-limit 200 --discover-tests --discover-test-module test_selfdev_import97 --max-runs 400 --daily-limit 1000 --cooldown-seconds 0 --refusal-wait 0",
-    "cd <CLEAN_CHECKOUT>/naroth && <TORCH_PYTHON> -B selfdev_queue100.py reopen --state <REBUILD_ROOT>/stageN/state --entry <ENTRY_ID> --reason \"<REASON>\" --review-key <REBUILD_ROOT>/stageN/review.key",
     "<TORCH_PYTHON> -B drain-record/verify_rebuild.py --root <REBUILD_ROOT> --stages 2 --write-summary drain-record/rebuild-results.json"
   ],
-  "committed_code_commit": "db2f1cb9b9fdd8fd8c940031002fb6dc091b9868",
+  "committed_code_commit": "1ff07b7db7bfab39bc493114f8f30f86ffeb8616",
   "digest_comparison_notes": {
-    "evidence_bundle": "Each stage head bundle uses its own fresh key and signs its own chain prefix; bundle file SHA-256 and canonical bundle_sha256 differ from the committed single chain bundle.",
-    "evidence_head": "Different head record ids, chain indexes (105 and 100 versus 271), fresh Ed25519 keys/key ids, timestamps and session ids; head file SHA-256 differs.",
-    "queue": "The fresh rebuild splits the 200 entries into two stage queues; neither queue digest can equal the committed single-queue digest. Canonical per-entry state comparison: 199/200 match.",
-    "run_log": "Fresh run logs contain 210 rows (200 entries plus retries) versus committed 270 historical rows; timestamps, evidence ids and paths differ, so SHA-256 differs.",
-    "verified_not_equal": "All digest values reported for each stage equal local recomputation, all 207 full-chain signatures verify valid with each stage public key, and every current queue entry has a valid signed evidence record in its stage chain."
+    "committed_record": "Corrected committed queue (200 entries, 157 done / 43 blocked) and 272-row run log (270 historical + 2 correction rows); historical head/chain 272 records and corrected full chain 274 records.",
+    "corrected_queue_result": "Fresh rebuild states now match the corrected committed manifest 200/200. Only 5 blocked reason strings differ in planner wording; all 5 entries are blocked in both records.",
+    "evidence_digests": "Fresh heads, bundles, record ids and keys differ by design because each stage has a fresh Ed25519 key and chain prefix. Within each stage, all digests were recomputed from committed stage bytes and canonical bundle hashes equal the signed heads.",
+    "fresh_rebuild": "Two fresh 100-entry stage states with fresh Ed25519 keys and timestamps; run logs have 100 rows each (one per entry, no retries/reopens) and chains have 100 signed records each (200 total).",
+    "queue_and_run_log_digests": "Committed queue digest is for one combined corrected queue; fresh queue digests are for the two deterministic halves, so they differ by design. Committed run log includes historical/correction history, while fresh run logs contain only the 100 new rows per stage."
   },
+  "earlier_proof_note": "The earlier 2026-12-18 proof used base e41b9a96 with the pre-module-scoped old queue and is superseded by this corrected-queue proof. Old signed drain history was not rewritten.",
   "environment": {
-    "candidate_base_commit": "e41b9a962728d8f4f545d0514a38ae68c9e14ddb",
-    "candidate_policy_commit": "0e6c655df9dff8fd26f422521bb2812f69620d07",
-    "candidate_policy_content": "{\"format\":\"seth-signing-policy-v1\",\"require_signed\":true}",
-    "cooldown_seconds_observed": 60,
-    "cooldown_source": "selfdev_queue100.py hard-coded 60s compute cooldown between runs",
-    "entries_per_stage": [
-      100,
-      100
-    ],
-    "fresh_clean_checkout": true,
-    "python": "naroth-test-venv/bin/python (torch 2.6.0+cpu, numpy 2.5.5)",
-    "runner_restart_note": "The cloud runner restarted once during the initial two-service pass. Both services stopped after 25 recorded rows each. Each stage service was restarted with the same committed service command; recover_stale_active reopened the interrupted active entry, and the two affected targets were reopened after the 300s discovery backoff expired.",
-    "stages": 2,
-    "state_reused_from_prior_drain": false
+    "candidate_base_commit": "d7b1df455db94a7a1f9e8a0c513ad1542b7686a4",
+    "candidate_policy_commit": "68539fc0ef56af05cfceffb940eac194e783c047",
+    "discovery_from_script": "fresh clone produced the exact corrected 200 targets/ids; deterministic slices partition them 100/100",
+    "disposable_clone_from_commit": "d7b1df455db94a7a1f9e8a0c513ad1542b7686a4",
+    "fresh_ed25519_keys": true,
+    "fresh_state_directories": true,
+    "old_drain_state_reused": false,
+    "private_key_committed": false,
+    "python": "<TORCH_PYTHON> from workspace naroth-test-venv (Python 3.12.3, torch 2.6.0+cpu), resolved by rebuild_drain.sh to an absolute path",
+    "runtime_note": "Each service enforces its 60-second compute cooldown between cycles; both stages completed with one run-log row and one signed evidence record per entry.",
+    "stages_ran_concurrently": true
   },
-  "fixture_retry_source_commit": "cb9ead5db508f83ab3ce301eb7951d65720af7c6",
   "format": "naroth-drain-rebuild-stage-logs-v1",
-  "initial_rebuild_source_commit": "6dffce532a0b538a64aa807651f2499fdda8e943",
-  "known_committed_record_difference": {
-    "committed_state": "done",
-    "entry_id": "disc-uncovered-public-function-self-evolve97-63e6f938fd01",
-    "explanation": "The committed drain ran before commit 17294cd7 made uncovered-function coverage checks module-scoped. The old check matched a same-named observe() reference in another module and marked self_evolve97.py:observe done. The current check correctly requires a module-scoped test reference; self_evolve97.py is in the protected-file prefix set and the repair planner refuses to edit protected source, so the fresh rebuild blocks it.",
-    "fresh_reason": "repair planner refused: source path is outside repair scope",
-    "fresh_state": "blocked",
-    "target": "discovery:uncovered_public_function:self_evolve97.py:observe"
+  "initial_rebuild_source_commit": "d7b1df455db94a7a1f9e8a0c513ad1542b7686a4",
+  "known_committed_record_differences": {
+    "entry_reason_matches": 195,
+    "entry_state_matches": 200,
+    "extra_entry_ids": [],
+    "missing_entry_ids": [],
+    "reason_mismatches": [
+      {
+        "actual": "repair planner refused: cannot derive a real test call: requires tkinter and a Tk display; required module unavailable",
+        "expected": "repair planner refused: cannot derive a real test call: required module unavailable: ModuleNotFoundError: No module named 'tkinter'",
+        "id": "disc-uncovered-public-function-activity-monitor-a46236e98b40"
+      },
+      {
+        "actual": "repair planner refused: cannot derive a real test call: returns wall-clock paired benchmark timings; exact deterministic check is not possible",
+        "expected": "repair planner refused: cannot derive a real test call: candidate call failed: candidate call was not deterministic",
+        "id": "disc-uncovered-public-function-repair-demo21-89e6676a3a93"
+      },
+      {
+        "actual": "repair planner refused: cannot derive a real test call: returns wall-clock benchmark medians and process RSS; exact deterministic check is not possible",
+        "expected": "repair planner refused: cannot derive a real test call: candidate call failed: sqlite3.OperationalError: disk I/O error",
+        "id": "disc-uncovered-public-function-speed-benchmark11-d77f7b86bb17"
+      },
+      {
+        "actual": "repair planner refused: cannot derive a real test call: binds a local HTTP server socket and serves forever; network socket use is blocked by the local sandbox",
+        "expected": "repair planner refused: cannot derive a real test call: no real sqlite schema could be derived from module schema or local SQL strings: ValueError: no real sqlite schema could be derived from module schema or local SQL strings",
+        "id": "disc-uncovered-public-function-wiki-9300e50f86c8"
+      },
+      {
+        "actual": "repair planner refused: cannot derive a real test call: returns a context manager holding an OS file lock; exact deterministic return value is not comparable",
+        "expected": "repair planner refused: cannot derive a real test call: candidate call failed: candidate call was not deterministic",
+        "id": "disc-uncovered-public-function-workflow-1e4c576f7714"
+      }
+    ],
+    "state_mismatches": []
   },
-  "recorded_at": "2026-12-18",
+  "recorded_at": "2026-12-19",
   "stages": [
     {
       "counts": {
@@ -52,25 +75,20 @@
           "blocked": 23,
           "done": 77
         },
-        "run_log_duplicate_evidence_refs": {
-          "9a9d8c7e179d4f91a7bb330873b74c76": [
-            60,
-            61
-          ]
-        },
+        "run_log_duplicate_evidence_refs": {},
         "run_log_outcomes": {
-          "blocked": 30,
+          "blocked": 23,
           "done": 77
         },
-        "run_log_rows": 107,
+        "run_log_rows": 100,
         "run_log_unresolved_evidence_refs": []
       },
       "digests": {
-        "evidence_bundle_file_sha256": "111d119da1dcc2b051e014b892628f5e235aa6130816e2c6f3470a752f960ebb",
-        "evidence_head_file_sha256": "819be21c9248ec260e299a58284642464f4dc72ce8ed90ea4e1c3fbaefae2dd1",
-        "public_key_sha256": "feed484479401fbeed22152ea2f877c3d1f34e1c889510af6caf1b9f3bf7672b",
-        "queue_sha256": "eb673d205f231f64d8a23f71c3c1df2d76711d47f8149d2297636010d54a0950",
-        "run_log_sha256": "8f09811192b87139647d3979bb7723d2fa2eb157333a7923a98cc9d1db8c3a44"
+        "evidence_bundle_file_sha256": "a4ee06e8ea1edcbf688cd49e1ef3edd0e9b9557f4cd146616ac2846dfc6884ba",
+        "evidence_head_file_sha256": "8ae54b9d2a22e22d63f10a21c3a4a9a26e5dc3ac358af4dbbf4a6585e12ca573",
+        "public_key_sha256": "5ce213927b96116b6b0e58c505f19bff654a292b7bca81a569193c1c10d1cca4",
+        "queue_sha256": "7725e8605ef2af7146fbb67a9da2b928b5d678b4803b368131286f311616b677",
+        "run_log_sha256": "52b57d19c9ba475f4df9c8c0ee4962c7e3cfd0e10bd6288bf574de97d86a99b8"
       },
       "entries": {
         "disc-test-failure-test-selfdev-import97-a4ac29147f2e": {
@@ -541,29 +559,29 @@
           "state": "blocked",
           "target": "discovery:uncovered_public_function:self_develop96.py:isolation_fields"
         },
-        "disc-uncovered-public-function-self-develop96-d4f61e8d715c": {
+        "disc-uncovered-public-function-self-develop96-f07d29ae1746": {
           "capability_passed": false,
           "reason": "repair planner refused: source path is outside repair scope",
           "state": "blocked",
-          "target": "discovery:uncovered_public_function:self_develop96.py:require_transaction_clean"
+          "target": "discovery:uncovered_public_function:self_develop96.py:save_promotion_receipt"
         },
-        "disc-uncovered-public-function-self-dossier-9cdce72b8ccd": {
+        "disc-uncovered-public-function-self-dossier-9d96fd96f8fc": {
           "capability_passed": true,
           "reason": "capability check passed",
           "state": "done",
-          "target": "discovery:uncovered_public_function:self_dossier.py:structure"
+          "target": "discovery:uncovered_public_function:self_dossier.py:archived_body"
         },
-        "disc-uncovered-public-function-self-evolve97-551ed8886202": {
-          "capability_passed": false,
-          "reason": "repair planner refused: requested discovery target no longer found (already fixed or changed): discovery:uncovered_public_function:self_evolve97.py:trusted_digests",
-          "state": "blocked",
-          "target": "discovery:uncovered_public_function:self_evolve97.py:trusted_digests"
-        },
-        "disc-uncovered-public-function-self-evolve97-70c889337343": {
+        "disc-uncovered-public-function-self-evolve97-63e6f938fd01": {
           "capability_passed": false,
           "reason": "repair planner refused: source path is outside repair scope",
           "state": "blocked",
-          "target": "discovery:uncovered_public_function:self_evolve97.py:apply_finding"
+          "target": "discovery:uncovered_public_function:self_evolve97.py:observe"
+        },
+        "disc-uncovered-public-function-self-evolve97-f5b0749e635b": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:self_evolve97.py:publish_status"
         },
         "disc-uncovered-public-function-self-plan-50a4aa54516b": {
           "capability_passed": true,
@@ -675,400 +693,49 @@
         }
       },
       "evidence": {
-        "canonical_bundle_sha256": "2c4bc21ad9a3d67c1ac7e9adc7498720bb75aa863e3f6b98c660873bccdd1004",
-        "chain_index": 105,
-        "chain_length": 106,
+        "canonical_bundle_sha256": "fe7e1251a2ca78abd549989e4ffd407a963bb983a9b944f658f05dd3a5e6fa24",
+        "chain_index": 99,
+        "chain_length": 100,
         "chain_status": "valid",
         "is_head": true,
-        "key_id": "adb74531f2d69c72652a835ba7422f010b039b45b19fe2ff2bbaffd4393a3dde",
-        "record_id": "c6df6d455a074711bc87a21667859421",
+        "key_id": "912374918e609bea0cf4abeac5bcd4b6a0b6848980e810d73ea360997ac9e894",
+        "record_id": "5ef71221d2684ffa8f51865663a01e45",
         "signature_status": "valid",
-        "signatures_checked": 106
+        "signatures_checked": 100
       },
       "initial_launch_log": null,
-      "retried_entries": [
+      "restarts": [
         {
-          "id": "disc-uncovered-public-function-context80-eda770dc7ca4",
-          "prior_attempts": 2,
-          "reason": "capability check passed",
-          "reopen_reason": "reopened after runner-restart interrupted active cycle cleared 300s backoff",
-          "reopened_at": 1797587616,
-          "state": "done",
-          "target": "discovery:uncovered_public_function:context80.py:short"
-        },
-        {
-          "id": "disc-uncovered-public-function-develop-19b7cba0722a",
-          "prior_attempts": 2,
-          "reason": "capability check passed",
-          "reopen_reason": "reopened after rebuild-safe fixture fix",
-          "reopened_at": 1797593306,
-          "state": "done",
-          "target": "discovery:uncovered_public_function:develop.py:validate"
-        },
-        {
-          "id": "disc-uncovered-public-function-multiplicity-eval99-d137372cb320",
-          "prior_attempts": 2,
-          "reason": "capability check passed",
-          "reopen_reason": "reopened after rebuild-safe fixture fix",
-          "reopened_at": 1797593307,
-          "state": "done",
-          "target": "discovery:uncovered_public_function:multiplicity_eval99.py:validate"
-        },
-        {
-          "id": "disc-uncovered-public-function-praxis100-c8da5842d2c5",
-          "prior_attempts": 1,
-          "reason": "capability check passed",
-          "reopen_reason": "reopened for staged rebuild retry after fixture/concurrency fixes",
-          "reopened_at": 1797592873,
-          "state": "done",
-          "target": "discovery:uncovered_public_function:praxis100.py:guard_row"
-        },
-        {
-          "id": "disc-uncovered-public-function-praxis100-d76b3e702ea7",
-          "prior_attempts": 1,
-          "reason": "capability check passed",
-          "reopen_reason": "reopened for staged rebuild retry after fixture/concurrency fixes",
-          "reopened_at": 1797592874,
-          "state": "done",
-          "target": "discovery:uncovered_public_function:praxis100.py:construct_row"
+          "at": "2026-12-19T03:47:19Z",
+          "cause": "cloud runner restart",
+          "recorded_in": "restarts.log (outside state directory)",
+          "reopen_needed": false,
+          "rows_before_restart": 91
         }
       ],
+      "retried_entries": [],
       "service_invocations": [
         {
-          "log_name": "service-resume1.log",
-          "service_summary": {
-            "attempted": 0,
-            "blocked": 25,
-            "code": "stopped",
-            "cooldown_waits": 0,
-            "crash_recovery": {
-              "at": 1797587287,
-              "cleaned_temp_receipts": [],
-              "entries": [
-                {
-                  "action": "reopened",
-                  "entry_id": "disc-uncovered-public-function-context80-eda770dc7ca4",
-                  "reason": "recovered stale active entry after interrupted active cycle",
-                  "state": "open"
-                }
-              ],
-              "finalized": 0,
-              "format": "seth-work-queue-recovery-v1",
-              "recovered": 1,
-              "reopened": 1
-            },
-            "detail": "no eligible open work queue entry",
-            "discovery": {
-              "added": 0,
-              "added_ids": [],
-              "capability_before_failed": 200,
-              "duplicates_skipped": 200,
-              "evidence": [
-                {
-                  "file": "test_selfdev_import97.py",
-                  "line": 8,
-                  "message": "ERROR test_actual_packet: ERROR: test_actual_packet (test_selfdev_import97.ImportTests.test_actual_packet)"
-                },
-                {
-                  "file": "build_report.py",
-                  "line": 5,
-                  "message": "unused import statement 'import json' (bound name json is never used)"
-                },
-                {
-                  "file": "exercise_demo33.py",
-                  "line": 4,
-                  "message": "unused import statement 'import behavior as b' (bound name b is never used)"
-                },
-                {
-                  "file": "loop_review32.py",
-                  "line": 4,
-                  "message": "unused import statement 'from pathlib import Path' (bound name Path is never used)"
-                },
-                {
-                  "file": "native_repair93.py",
-                  "line": 9,
-                  "message": "unused import statement 'from torch.nn import functional as F' (bound name F is never used)"
-                },
-                {
-                  "file": "project_triage70.py",
-                  "line": 11,
-                  "message": "unused import statement 'import re' (bound name re is never used)"
-                },
-                {
-                  "file": "self_review.py",
-                  "line": 6,
-                  "message": "unused import statement 'import hashlib' (bound name hashlib is never used)"
-                },
-                {
-                  "file": "seth_code91.py",
-                  "line": 9,
-                  "message": "unused import statement 'import collections' (bound name collections is never used)"
-                }
-              ],
-              "findings": 200,
-              "format": "seth-work-queue-discovery-v1",
-              "queue_entries": 100,
-              "repo": "<REBUILD_ROOT>/stage1/repo",
-              "scanned_at": 1797587287,
-              "signals": {
-                "test_failure": 1,
-                "uncovered_public_function": 192,
-                "unused_import": 7
-              },
-              "source_scan": {
-                "bytes_scanned": 1780765,
-                "files_considered": 178,
-                "files_scanned": 178,
-                "max_file_bytes": 2097152,
-                "max_files": 512,
-                "max_total_bytes": 16777216,
-                "recursive": true,
-                "skipped_large": 0,
-                "truncated": false
-              },
-              "status": "no_new_candidates",
-              "test_scan": {
-                "bytes_scanned": 951390,
-                "files_considered": 110,
-                "files_scanned": 110,
-                "max_file_bytes": 2097152,
-                "max_files": 256,
-                "max_total_bytes": 16777216,
-                "recursive": true,
-                "truncated": false
-              },
-              "unverified_skipped": 0
-            },
-            "done": 51,
-            "elapsed_seconds": 4772.785,
-            "entries_run": 76,
-            "reason": "no eligible open work queue entry",
-            "runs_this_start": 76,
-            "started_at": 1797587301,
-            "status": "stopped",
-            "stop_reason": "no_acceptable_entry",
-            "wait_seconds_waited": 892.0
-          }
+          "at": "2026-12-19T03:46:58Z",
+          "invocation": 1,
+          "recorded_rows": 91,
+          "status": "interrupted_by_cloud_runner_restart"
         },
         {
-          "log_name": "service-retry1.log",
+          "invocation": 2,
+          "python": "<TORCH_PYTHON>",
+          "resumed_at": "2026-12-19T03:47:19Z",
+          "resumed_from_same_state": true,
           "service_summary": {
-            "attempted": 0,
-            "blocked": 2,
-            "code": "stopped",
-            "cooldown_waits": 0,
-            "crash_recovery": {
-              "at": 1797592879,
-              "cleaned_temp_receipts": [],
-              "entries": [],
-              "finalized": 0,
-              "format": "seth-work-queue-recovery-v1",
-              "recovered": 0,
-              "reopened": 0
-            },
-            "detail": "no eligible open work queue entry",
-            "discovery": {
-              "added": 0,
-              "added_ids": [],
-              "capability_before_failed": 200,
-              "duplicates_skipped": 200,
-              "evidence": [
-                {
-                  "file": "test_selfdev_import97.py",
-                  "line": 8,
-                  "message": "ERROR test_actual_packet: ERROR: test_actual_packet (test_selfdev_import97.ImportTests.test_actual_packet)"
-                },
-                {
-                  "file": "build_report.py",
-                  "line": 5,
-                  "message": "unused import statement 'import json' (bound name json is never used)"
-                },
-                {
-                  "file": "exercise_demo33.py",
-                  "line": 4,
-                  "message": "unused import statement 'import behavior as b' (bound name b is never used)"
-                },
-                {
-                  "file": "loop_review32.py",
-                  "line": 4,
-                  "message": "unused import statement 'from pathlib import Path' (bound name Path is never used)"
-                },
-                {
-                  "file": "native_repair93.py",
-                  "line": 9,
-                  "message": "unused import statement 'from torch.nn import functional as F' (bound name F is never used)"
-                },
-                {
-                  "file": "project_triage70.py",
-                  "line": 11,
-                  "message": "unused import statement 'import re' (bound name re is never used)"
-                },
-                {
-                  "file": "self_review.py",
-                  "line": 6,
-                  "message": "unused import statement 'import hashlib' (bound name hashlib is never used)"
-                },
-                {
-                  "file": "seth_code91.py",
-                  "line": 9,
-                  "message": "unused import statement 'import collections' (bound name collections is never used)"
-                }
-              ],
-              "findings": 200,
-              "format": "seth-work-queue-discovery-v1",
-              "queue_entries": 100,
-              "repo": "<REBUILD_ROOT>/stage1/repo",
-              "scanned_at": 1797592879,
-              "signals": {
-                "test_failure": 1,
-                "uncovered_public_function": 192,
-                "unused_import": 7
-              },
-              "source_scan": {
-                "bytes_scanned": 1780765,
-                "files_considered": 178,
-                "files_scanned": 178,
-                "max_file_bytes": 2097152,
-                "max_files": 512,
-                "max_total_bytes": 16777216,
-                "recursive": true,
-                "skipped_large": 0,
-                "truncated": false
-              },
-              "status": "no_new_candidates",
-              "test_scan": {
-                "bytes_scanned": 951390,
-                "files_considered": 110,
-                "files_scanned": 110,
-                "max_file_bytes": 2097152,
-                "max_files": 256,
-                "max_total_bytes": 16777216,
-                "recursive": true,
-                "truncated": false
-              },
-              "unverified_skipped": 0
-            },
-            "done": 2,
-            "elapsed_seconds": 233.621,
-            "entries_run": 4,
-            "reason": "no eligible open work queue entry",
-            "runs_this_start": 4,
-            "started_at": 1797592891,
+            "format": "seth-work-queue-service-summary-v1",
             "status": "stopped",
             "stop_reason": "no_acceptable_entry",
-            "wait_seconds_waited": 69.0
-          }
-        },
-        {
-          "log_name": "service-retry2.log",
-          "service_summary": {
-            "attempted": 0,
-            "blocked": 0,
-            "code": "stopped",
-            "cooldown_waits": 0,
-            "crash_recovery": {
-              "at": 1797593309,
-              "cleaned_temp_receipts": [],
-              "entries": [],
-              "finalized": 0,
-              "format": "seth-work-queue-recovery-v1",
-              "recovered": 0,
-              "reopened": 0
-            },
-            "detail": "no eligible open work queue entry",
-            "discovery": {
-              "added": 0,
-              "added_ids": [],
-              "capability_before_failed": 200,
-              "duplicates_skipped": 200,
-              "evidence": [
-                {
-                  "file": "test_selfdev_import97.py",
-                  "line": 8,
-                  "message": "ERROR test_actual_packet: ERROR: test_actual_packet (test_selfdev_import97.ImportTests.test_actual_packet)"
-                },
-                {
-                  "file": "build_report.py",
-                  "line": 5,
-                  "message": "unused import statement 'import json' (bound name json is never used)"
-                },
-                {
-                  "file": "exercise_demo33.py",
-                  "line": 4,
-                  "message": "unused import statement 'import behavior as b' (bound name b is never used)"
-                },
-                {
-                  "file": "loop_review32.py",
-                  "line": 4,
-                  "message": "unused import statement 'from pathlib import Path' (bound name Path is never used)"
-                },
-                {
-                  "file": "native_repair93.py",
-                  "line": 9,
-                  "message": "unused import statement 'from torch.nn import functional as F' (bound name F is never used)"
-                },
-                {
-                  "file": "project_triage70.py",
-                  "line": 11,
-                  "message": "unused import statement 'import re' (bound name re is never used)"
-                },
-                {
-                  "file": "self_review.py",
-                  "line": 6,
-                  "message": "unused import statement 'import hashlib' (bound name hashlib is never used)"
-                },
-                {
-                  "file": "seth_code91.py",
-                  "line": 9,
-                  "message": "unused import statement 'import collections' (bound name collections is never used)"
-                }
-              ],
-              "findings": 200,
-              "format": "seth-work-queue-discovery-v1",
-              "queue_entries": 100,
-              "repo": "<REBUILD_ROOT>/stage1/repo",
-              "scanned_at": 1797593309,
-              "signals": {
-                "test_failure": 1,
-                "uncovered_public_function": 192,
-                "unused_import": 7
-              },
-              "source_scan": {
-                "bytes_scanned": 1780765,
-                "files_considered": 178,
-                "files_scanned": 178,
-                "max_file_bytes": 2097152,
-                "max_files": 512,
-                "max_total_bytes": 16777216,
-                "recursive": true,
-                "skipped_large": 0,
-                "truncated": false
-              },
-              "status": "no_new_candidates",
-              "test_scan": {
-                "bytes_scanned": 951390,
-                "files_considered": 110,
-                "files_scanned": 110,
-                "max_file_bytes": 2097152,
-                "max_files": 256,
-                "max_total_bytes": 16777216,
-                "recursive": true,
-                "truncated": false
-              },
-              "unverified_skipped": 0
-            },
-            "done": 2,
-            "elapsed_seconds": 112.52,
-            "entries_run": 2,
-            "reason": "no eligible open work queue entry",
-            "runs_this_start": 2,
-            "started_at": 1797593322,
-            "status": "stopped",
-            "stop_reason": "no_acceptable_entry",
-            "wait_seconds_waited": 8.0
+            "wait_seconds_waited": 377.0
           }
         }
       ],
+      "service_log_bytes": 259223,
+      "service_log_sha256": "b3ea50c9f1eb8f2fa22320726a637af1fbe60e4f2a79beeaff91edd4b1990d24",
       "stage": 1,
       "stage_dir_entry_ids": [
         "disc-test-failure-test-selfdev-import97-a4ac29147f2e",
@@ -1149,10 +816,10 @@
         "disc-uncovered-public-function-self-develop96-32aec8f0c59c",
         "disc-uncovered-public-function-self-develop96-5cc2dd7655cb",
         "disc-uncovered-public-function-self-develop96-ae8cee466b24",
-        "disc-uncovered-public-function-self-develop96-d4f61e8d715c",
-        "disc-uncovered-public-function-self-dossier-9cdce72b8ccd",
-        "disc-uncovered-public-function-self-evolve97-551ed8886202",
-        "disc-uncovered-public-function-self-evolve97-70c889337343",
+        "disc-uncovered-public-function-self-develop96-f07d29ae1746",
+        "disc-uncovered-public-function-self-dossier-9d96fd96f8fc",
+        "disc-uncovered-public-function-self-evolve97-63e6f938fd01",
+        "disc-uncovered-public-function-self-evolve97-f5b0749e635b",
         "disc-uncovered-public-function-self-plan-50a4aa54516b",
         "disc-uncovered-public-function-self-review-02d25fe46dcb",
         "disc-uncovered-public-function-self-review-26dde9cddce8",
@@ -1181,35 +848,20 @@
           "blocked": 20,
           "done": 80
         },
-        "run_log_duplicate_evidence_refs": {
-          "967cb9eedc0645ae8ec1d7c5ce722c5e": [
-            59,
-            60
-          ]
-        },
+        "run_log_duplicate_evidence_refs": {},
         "run_log_outcomes": {
-          "blocked": 23,
+          "blocked": 20,
           "done": 80
         },
-        "run_log_rows": 103,
-        "run_log_unresolved_evidence_refs": [
-          {
-            "entry_id": "disc-uncovered-public-function-praxis100-2e40e69ca673",
-            "outcome": "blocked",
-            "reason": "deadline",
-            "record_id": "e2547cdbd59e4452b711cc1539b0e15b",
-            "row": 61,
-            "signature_status": "unavailable",
-            "target": "discovery:uncovered_public_function:praxis100.py:stable"
-          }
-        ]
+        "run_log_rows": 100,
+        "run_log_unresolved_evidence_refs": []
       },
       "digests": {
-        "evidence_bundle_file_sha256": "63674c542407fa9f99ed68c617971cac0e140d3ebf7ce7d9b195fe48e4591a6b",
-        "evidence_head_file_sha256": "c1ec2d65519d81e0eb148aaeeebfe081ddef05352c06d9d248fdcef8126c9b3f",
-        "public_key_sha256": "5b55011aa2ecd7e6e31fcb6952d06e3e70979bd498d47da77ef42e9f157e6765",
-        "queue_sha256": "70d11f2140571c5175262db24ae82780f71756f99a0181dcabe5c0d93ac8d5c3",
-        "run_log_sha256": "ef54b1b505032a158c3acc804169c5d828cb841a29e80833ce52107dbb16dc0c"
+        "evidence_bundle_file_sha256": "adafed2e2eee42f624f1edc9abadc355eb0e9bca7b29036f480d97c896e4e575",
+        "evidence_head_file_sha256": "c5e5b41e8377c7bb46693add099ec8d557c91ccea9a92cd61d130888740cf07f",
+        "public_key_sha256": "d6140c15e0e90f98e9feb6b19eb70f4dd7912345d28b5d48eec0875d38d32ce5",
+        "queue_sha256": "0057b84ca673f4c9ae0b37115bfd707a1ea8d1711abe30954dfab239762dde91",
+        "run_log_sha256": "9cf5790d8799ead8848604ff5217bf30157ef0d7d022e64b6ed0ead71cdce8a2"
       },
       "entries": {
         "disc-uncovered-public-function-acorn-27ece4e92e0a": {
@@ -1674,29 +1326,29 @@
           "state": "blocked",
           "target": "discovery:uncovered_public_function:self_develop96.py:take_inherited_review_key_path"
         },
-        "disc-uncovered-public-function-self-develop96-c6a15c0cc320": {
+        "disc-uncovered-public-function-self-develop96-d4f61e8d715c": {
           "capability_passed": false,
           "reason": "repair planner refused: source path is outside repair scope",
           "state": "blocked",
-          "target": "discovery:uncovered_public_function:self_develop96.py:guarded_local_run"
+          "target": "discovery:uncovered_public_function:self_develop96.py:require_transaction_clean"
         },
-        "disc-uncovered-public-function-self-develop96-f07d29ae1746": {
-          "capability_passed": false,
-          "reason": "repair planner refused: source path is outside repair scope",
-          "state": "blocked",
-          "target": "discovery:uncovered_public_function:self_develop96.py:save_promotion_receipt"
-        },
-        "disc-uncovered-public-function-self-dossier-9d96fd96f8fc": {
+        "disc-uncovered-public-function-self-dossier-9cdce72b8ccd": {
           "capability_passed": true,
           "reason": "capability check passed",
           "state": "done",
-          "target": "discovery:uncovered_public_function:self_dossier.py:archived_body"
+          "target": "discovery:uncovered_public_function:self_dossier.py:structure"
         },
-        "disc-uncovered-public-function-self-evolve97-63e6f938fd01": {
+        "disc-uncovered-public-function-self-evolve97-551ed8886202": {
           "capability_passed": false,
           "reason": "repair planner refused: source path is outside repair scope",
           "state": "blocked",
-          "target": "discovery:uncovered_public_function:self_evolve97.py:observe"
+          "target": "discovery:uncovered_public_function:self_evolve97.py:trusted_digests"
+        },
+        "disc-uncovered-public-function-self-evolve97-70c889337343": {
+          "capability_passed": false,
+          "reason": "repair planner refused: source path is outside repair scope",
+          "state": "blocked",
+          "target": "discovery:uncovered_public_function:self_evolve97.py:apply_finding"
         },
         "disc-uncovered-public-function-self-handoff-d06def743187": {
           "capability_passed": true,
@@ -1814,273 +1466,49 @@
         }
       },
       "evidence": {
-        "canonical_bundle_sha256": "799d60b16c340b38b2ba6828066f11b8cbae49fa3105292b67cde152b1409ffc",
-        "chain_index": 100,
-        "chain_length": 101,
+        "canonical_bundle_sha256": "4a621d794be628876ccd8c24de14a816b0117880d5bccb485cddf3b283962076",
+        "chain_index": 99,
+        "chain_length": 100,
         "chain_status": "valid",
         "is_head": true,
-        "key_id": "25a19d6a57ff1709b71564d6b295b3dcbf85fdc97df8e7b19c986147dccad26a",
-        "record_id": "ad1d58f01b71472cb1c7424c1cb3cd32",
+        "key_id": "e8f7d7996e6f9c5fd4d72cab874c06cf5958002289f390c814b6bfbec2e4d42d",
+        "record_id": "acfec0602cf948c28553fe2251329f33",
         "signature_status": "valid",
-        "signatures_checked": 101
+        "signatures_checked": 100
       },
       "initial_launch_log": null,
-      "retried_entries": [
+      "restarts": [
         {
-          "id": "disc-uncovered-public-function-context80-9964d34939a0",
-          "prior_attempts": 2,
-          "reason": "capability check passed",
-          "reopen_reason": "reopened after runner-restart interrupted active cycle cleared 300s backoff",
-          "reopened_at": 1797587628,
-          "state": "done",
-          "target": "discovery:uncovered_public_function:context80.py:context_score"
-        },
-        {
-          "id": "disc-uncovered-public-function-praxis-select100-f9da70489fed",
-          "prior_attempts": 1,
-          "reason": "capability check passed",
-          "reopen_reason": "reopened for staged rebuild retry after fixture/concurrency fixes",
-          "reopened_at": 1797592877,
-          "state": "done",
-          "target": "discovery:uncovered_public_function:praxis_select100.py:compact"
-        },
-        {
-          "id": "disc-uncovered-public-function-praxis100-2e40e69ca673",
-          "prior_attempts": 1,
-          "reason": "capability check passed",
-          "reopen_reason": "reopened for staged rebuild retry after fixture/concurrency fixes",
-          "reopened_at": 1797592878,
-          "state": "done",
-          "target": "discovery:uncovered_public_function:praxis100.py:stable"
+          "at": "2026-12-19T03:47:19Z",
+          "cause": "cloud runner restart",
+          "recorded_in": "restarts.log (outside state directory)",
+          "reopen_needed": false,
+          "rows_before_restart": 90
         }
       ],
+      "retried_entries": [],
       "service_invocations": [
         {
-          "log_name": "service-resume1.log",
-          "service_summary": {
-            "attempted": 0,
-            "blocked": 21,
-            "code": "stopped",
-            "cooldown_waits": 0,
-            "crash_recovery": {
-              "at": 1797587287,
-              "cleaned_temp_receipts": [],
-              "entries": [
-                {
-                  "action": "reopened",
-                  "entry_id": "disc-uncovered-public-function-context80-9964d34939a0",
-                  "reason": "recovered stale active entry after interrupted active cycle",
-                  "state": "open"
-                }
-              ],
-              "finalized": 0,
-              "format": "seth-work-queue-recovery-v1",
-              "recovered": 1,
-              "reopened": 1
-            },
-            "detail": "no eligible open work queue entry",
-            "discovery": {
-              "added": 0,
-              "added_ids": [],
-              "capability_before_failed": 200,
-              "duplicates_skipped": 200,
-              "evidence": [
-                {
-                  "file": "test_selfdev_import97.py",
-                  "line": 8,
-                  "message": "ERROR test_actual_packet: ERROR: test_actual_packet (test_selfdev_import97.ImportTests.test_actual_packet)"
-                },
-                {
-                  "file": "build_report.py",
-                  "line": 5,
-                  "message": "unused import statement 'import json' (bound name json is never used)"
-                },
-                {
-                  "file": "exercise_demo33.py",
-                  "line": 4,
-                  "message": "unused import statement 'import behavior as b' (bound name b is never used)"
-                },
-                {
-                  "file": "loop_review32.py",
-                  "line": 4,
-                  "message": "unused import statement 'from pathlib import Path' (bound name Path is never used)"
-                },
-                {
-                  "file": "native_repair93.py",
-                  "line": 9,
-                  "message": "unused import statement 'from torch.nn import functional as F' (bound name F is never used)"
-                },
-                {
-                  "file": "project_triage70.py",
-                  "line": 11,
-                  "message": "unused import statement 'import re' (bound name re is never used)"
-                },
-                {
-                  "file": "self_review.py",
-                  "line": 6,
-                  "message": "unused import statement 'import hashlib' (bound name hashlib is never used)"
-                },
-                {
-                  "file": "seth_code91.py",
-                  "line": 9,
-                  "message": "unused import statement 'import collections' (bound name collections is never used)"
-                }
-              ],
-              "findings": 200,
-              "format": "seth-work-queue-discovery-v1",
-              "queue_entries": 100,
-              "repo": "<REBUILD_ROOT>/stage2/repo",
-              "scanned_at": 1797587287,
-              "signals": {
-                "test_failure": 1,
-                "uncovered_public_function": 192,
-                "unused_import": 7
-              },
-              "source_scan": {
-                "bytes_scanned": 1780765,
-                "files_considered": 178,
-                "files_scanned": 178,
-                "max_file_bytes": 2097152,
-                "max_files": 512,
-                "max_total_bytes": 16777216,
-                "recursive": true,
-                "skipped_large": 0,
-                "truncated": false
-              },
-              "status": "no_new_candidates",
-              "test_scan": {
-                "bytes_scanned": 951390,
-                "files_considered": 110,
-                "files_scanned": 110,
-                "max_file_bytes": 2097152,
-                "max_files": 256,
-                "max_total_bytes": 16777216,
-                "recursive": true,
-                "truncated": false
-              },
-              "unverified_skipped": 0
-            },
-            "done": 55,
-            "elapsed_seconds": 4840.361,
-            "entries_run": 76,
-            "reason": "no eligible open work queue entry",
-            "runs_this_start": 76,
-            "started_at": 1797587301,
-            "status": "stopped",
-            "stop_reason": "no_acceptable_entry",
-            "wait_seconds_waited": 859.0
-          }
+          "at": "2026-12-19T03:46:58Z",
+          "invocation": 1,
+          "recorded_rows": 90,
+          "status": "interrupted_by_cloud_runner_restart"
         },
         {
-          "log_name": "service-retry1.log",
+          "invocation": 2,
+          "python": "<TORCH_PYTHON>",
+          "resumed_at": "2026-12-19T03:47:19Z",
+          "resumed_from_same_state": true,
           "service_summary": {
-            "attempted": 0,
-            "blocked": 0,
-            "code": "stopped",
-            "cooldown_waits": 0,
-            "crash_recovery": {
-              "at": 1797593489,
-              "cleaned_temp_receipts": [],
-              "entries": [],
-              "finalized": 0,
-              "format": "seth-work-queue-recovery-v1",
-              "recovered": 0,
-              "reopened": 0
-            },
-            "detail": "no eligible open work queue entry",
-            "discovery": {
-              "added": 0,
-              "added_ids": [],
-              "capability_before_failed": 200,
-              "duplicates_skipped": 200,
-              "evidence": [
-                {
-                  "file": "test_selfdev_import97.py",
-                  "line": 8,
-                  "message": "ERROR test_actual_packet: ERROR: test_actual_packet (test_selfdev_import97.ImportTests.test_actual_packet)"
-                },
-                {
-                  "file": "build_report.py",
-                  "line": 5,
-                  "message": "unused import statement 'import json' (bound name json is never used)"
-                },
-                {
-                  "file": "exercise_demo33.py",
-                  "line": 4,
-                  "message": "unused import statement 'import behavior as b' (bound name b is never used)"
-                },
-                {
-                  "file": "loop_review32.py",
-                  "line": 4,
-                  "message": "unused import statement 'from pathlib import Path' (bound name Path is never used)"
-                },
-                {
-                  "file": "native_repair93.py",
-                  "line": 9,
-                  "message": "unused import statement 'from torch.nn import functional as F' (bound name F is never used)"
-                },
-                {
-                  "file": "project_triage70.py",
-                  "line": 11,
-                  "message": "unused import statement 'import re' (bound name re is never used)"
-                },
-                {
-                  "file": "self_review.py",
-                  "line": 6,
-                  "message": "unused import statement 'import hashlib' (bound name hashlib is never used)"
-                },
-                {
-                  "file": "seth_code91.py",
-                  "line": 9,
-                  "message": "unused import statement 'import collections' (bound name collections is never used)"
-                }
-              ],
-              "findings": 200,
-              "format": "seth-work-queue-discovery-v1",
-              "queue_entries": 100,
-              "repo": "<REBUILD_ROOT>/stage2/repo",
-              "scanned_at": 1797593489,
-              "signals": {
-                "test_failure": 1,
-                "uncovered_public_function": 192,
-                "unused_import": 7
-              },
-              "source_scan": {
-                "bytes_scanned": 1780765,
-                "files_considered": 178,
-                "files_scanned": 178,
-                "max_file_bytes": 2097152,
-                "max_files": 512,
-                "max_total_bytes": 16777216,
-                "recursive": true,
-                "skipped_large": 0,
-                "truncated": false
-              },
-              "status": "no_new_candidates",
-              "test_scan": {
-                "bytes_scanned": 951390,
-                "files_considered": 110,
-                "files_scanned": 110,
-                "max_file_bytes": 2097152,
-                "max_files": 256,
-                "max_total_bytes": 16777216,
-                "recursive": true,
-                "truncated": false
-              },
-              "unverified_skipped": 0
-            },
-            "done": 2,
-            "elapsed_seconds": 103.769,
-            "entries_run": 2,
-            "reason": "no eligible open work queue entry",
-            "runs_this_start": 2,
-            "started_at": 1797593501,
+            "format": "seth-work-queue-service-summary-v1",
             "status": "stopped",
             "stop_reason": "no_acceptable_entry",
-            "wait_seconds_waited": 18.0
+            "wait_seconds_waited": 409.0
           }
         }
       ],
+      "service_log_bytes": 275202,
+      "service_log_sha256": "a5f3de69b254dafdf6d5af4cb61c1987f9c1f01b306ed538e473ad8a76965190",
       "stage": 2,
       "stage_dir_entry_ids": [
         "disc-uncovered-public-function-acorn-27ece4e92e0a",
@@ -2160,10 +1588,10 @@
         "disc-uncovered-public-function-self-develop96-230b83c2d34f",
         "disc-uncovered-public-function-self-develop96-34d7d67da0a8",
         "disc-uncovered-public-function-self-develop96-8a7098c3069a",
-        "disc-uncovered-public-function-self-develop96-c6a15c0cc320",
-        "disc-uncovered-public-function-self-develop96-f07d29ae1746",
-        "disc-uncovered-public-function-self-dossier-9d96fd96f8fc",
-        "disc-uncovered-public-function-self-evolve97-63e6f938fd01",
+        "disc-uncovered-public-function-self-develop96-d4f61e8d715c",
+        "disc-uncovered-public-function-self-dossier-9cdce72b8ccd",
+        "disc-uncovered-public-function-self-evolve97-551ed8886202",
+        "disc-uncovered-public-function-self-evolve97-70c889337343",
         "disc-uncovered-public-function-self-handoff-d06def743187",
         "disc-uncovered-public-function-self-plan-b5ba9e7c1aaa",
         "disc-uncovered-public-function-self-review-1538ac0c4218",
