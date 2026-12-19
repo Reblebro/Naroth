@@ -19,6 +19,13 @@ runs the target CLI, and checks the exact expected outcome:
   is not added yet, an honest abstain with no edit is accepted.  A wrong edit
   always fails.
 
+The run summary labels actual outcomes without counting abstains as passes:
+PASS (exact expected fix and tests ran/passed), HONEST_ABSTAIN (clean no-edit
+planner failure for a semantic/safety reason), UNSUPPORTED (clean no-edit
+planner failure because the expression/grammar is outside the bounded
+evaluator), BLOCKED (CLI could not run or rejected the task before an edit),
+and FAIL (wrong edit, edits without passing tests, or invalid abstain).
+
 Run:
     python3 -B audit_holdouts/laptop_cli_next_holdouts.py \
         --checkout /path/to/laptop-coding-cli-checkout
@@ -75,6 +82,29 @@ def fix_case(cid: str, category: str, task: str, calc: str, test: str,
             "changed_files": ["calc.py"],
             "edits": [{"file": "calc.py", "remove": remove, "add": add}],
             "expected_files": fixture(block(expected_calc), block(expected_test)),
+            "tests": counts(after, 0),
+        },
+        "why": why,
+    }
+
+
+def new_fix_case(cid: str, category: str, task: str, calc: str, test: str,
+                 baseline: dict, expected_calc: str, edits: list[dict],
+                 after: int, why: str = "", expected_test: str | None = None) -> dict:
+    return {
+        "id": cid,
+        "category": category,
+        "task": task,
+        "files": fixture(block(calc), block(test)),
+        "expected_outcome": "correct_fix",
+        "baseline_tests": baseline,
+        "expected_fix": {
+            "changed_files": ["calc.py"],
+            "edits": edits,
+            "expected_files": fixture(
+                block(expected_calc),
+                block(expected_test if expected_test is not None else test),
+            ),
             "tests": counts(after, 0),
         },
         "why": why,
@@ -2037,6 +2067,334 @@ CASES: list[dict] = [
         2, 2,
         why="Loop over 65 values exceeds the 64-iteration cap; must abstain with no edit.",
     ),
+    # ------------------------------------------------------------------
+    # 9. Fresh hidden shapes for repaired planner kinds and new expressions.
+    # None of these target names or fixtures come from the CLI worker probes.
+    # ------------------------------------------------------------------
+    new_fix_case(
+        "NH01_rename_receipt_total",
+        "rename_function",
+        "Rename draft_receipt() to receipt_total() across the project.",
+        '''
+        def draft_receipt(prices):
+            return sum(prices)
+
+
+        def summarize_receipt(prices):
+            return draft_receipt(prices) + len(prices)
+        ''',
+        '''
+        import unittest
+        import calc
+
+        class ReceiptTests(unittest.TestCase):
+            def test_total(self):
+                self.assertEqual(calc.receipt_total([2, 3, 4]), 9)
+
+            def test_summary(self):
+                self.assertEqual(calc.summarize_receipt([2, 3]), 7)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        counts(2, 0, errors=1),
+        '''
+        def receipt_total(prices):
+            return sum(prices)
+
+
+        def summarize_receipt(prices):
+            return receipt_total(prices) + len(prices)
+        ''',
+        [
+            {"file": "calc.py", "remove": ["def draft_receipt(prices):"],
+             "add": ["def receipt_total(prices):"]},
+            {"file": "calc.py", "remove": ["    return draft_receipt(prices) + len(prices)"],
+             "add": ["    return receipt_total(prices) + len(prices)"]},
+        ],
+        2,
+        why="Fresh rename target with two call/definition hunks.",
+    ),
+    new_fix_case(
+        "NH02_missing_import_hashlib",
+        "missing_import",
+        "Fix crypto_fingerprint; hashlib is not imported.",
+        '''
+        """Ledger digest helpers."""
+        import json
+
+
+        def crypto_fingerprint(payload):
+            return hashlib.sha3_256(payload).hexdigest()
+        ''',
+        '''
+        import hashlib
+        import unittest
+        import calc
+
+        class FingerprintTests(unittest.TestCase):
+            def test_text_digest(self):
+                self.assertEqual(calc.crypto_fingerprint(b"ledger"), hashlib.sha3_256(b"ledger").hexdigest())
+
+            def test_empty_digest(self):
+                self.assertEqual(calc.crypto_fingerprint(b""), hashlib.sha3_256(b"").hexdigest())
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        counts(2, 0, errors=2),
+        '''
+        """Ledger digest helpers."""
+        import hashlib
+        import json
+
+
+        def crypto_fingerprint(payload):
+            return hashlib.sha3_256(payload).hexdigest()
+        ''',
+        [{"file": "calc.py", "remove": [], "add": ["import hashlib"]}],
+        2,
+        why="Fresh missing-stdlib-import target after a module docstring.",
+    ),
+    new_fix_case(
+        "NH03_exception_verify_commission",
+        "exception_type",
+        "Fix verify_commission; negative commission rates should raise ValueError.",
+        '''
+        def verify_commission(rate):
+            if rate < 0:
+                raise RuntimeError('commission rate cannot be negative')
+            return rate
+        ''',
+        '''
+        import unittest
+        import calc
+
+        class CommissionTests(unittest.TestCase):
+            def test_negative_rejected(self):
+                with self.assertRaises(ValueError):
+                    calc.verify_commission(-1)
+
+            def test_non_negative_allowed(self):
+                self.assertEqual(calc.verify_commission(15), 15)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        counts(2, 0, errors=1),
+        '''
+        def verify_commission(rate):
+            if rate < 0:
+                raise ValueError('commission rate cannot be negative')
+            return rate
+        ''',
+        [{"file": "calc.py",
+          "remove": ["        raise RuntimeError('commission rate cannot be negative')"],
+          "add": ["        raise ValueError('commission rate cannot be negative')"]}],
+        2,
+        why="Fresh exception-type target backed by assertRaises(ValueError).",
+    ),
+    new_fix_case(
+        "NH04_default_convert_points",
+        "default_value",
+        "Fix the default value of divisor in calc.convert_points to 10.",
+        '''
+        def convert_points(points, divisor=100):
+            return points // divisor
+        ''',
+        '''
+        import unittest
+        from calc import convert_points
+
+        class PointsTests(unittest.TestCase):
+            def test_default_divisor(self):
+                self.assertEqual(convert_points(240), 24)
+
+            def test_explicit_divisor(self):
+                self.assertEqual(convert_points(240, 100), 2)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        counts(2, 1),
+        '''
+        def convert_points(points, divisor=10):
+            return points // divisor
+        ''',
+        [{"file": "calc.py", "remove": ["def convert_points(points, divisor=100):"],
+          "add": ["def convert_points(points, divisor=10):"]}],
+        2,
+        why="Fresh default-value target checked by an omitted-argument test call.",
+    ),
+    new_fix_case(
+        "NH05_helper_quote_fields",
+        "add_helper_multi_param",
+        "Add a helper function quote_fields(label, content) and use it in render_quoted().",
+        '''
+        def render_quoted(title, body):
+            return '"' + title + '": ' + body
+        ''',
+        '''
+        import unittest
+        import calc
+
+        class QuoteTests(unittest.TestCase):
+            def test_render_quoted(self):
+                self.assertEqual(calc.render_quoted('note', 'body'), '"note": body')
+
+            def test_quote_fields(self):
+                self.assertEqual(calc.quote_fields('tag', 'text'), '"tag": text')
+                self.assertEqual(calc.quote_fields('subject', ''), '"subject": ')
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        counts(2, 0, errors=1),
+        '''
+        def render_quoted(title, body):
+            return quote_fields(title, body)
+
+
+        def quote_fields(label, content):
+            return '"' + label + '": ' + content
+        ''',
+        [{"file": "calc.py",
+          "remove": [r"""    return '"' + title + '": ' + body"""],
+          "add": ["    return quote_fields(title, body)", "", "",
+                  "def quote_fields(label, content):",
+                  r"""    return '"' + label + '": ' + content"""]}],
+        2,
+        why="Fresh two-parameter add-helper target with helper examples in tests.",
+    ),
+    new_fix_case(
+        "NH06_argument_order_build_route",
+        "argument_order",
+        "Fix build_route; swap the prefix and suffix arguments back.",
+        '''
+        def build_route(prefix, suffix):
+            return suffix + '/' + prefix
+        ''',
+        '''
+        import unittest
+        import calc
+
+        class RouteTests(unittest.TestCase):
+            def test_route(self):
+                self.assertEqual(calc.build_route('api', 'users'), 'api/users')
+
+            def test_nested_route(self):
+                self.assertEqual(calc.build_route('v1', 'orders'), 'v1/orders')
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        counts(2, 2),
+        '''
+        def build_route(prefix, suffix):
+            return prefix + '/' + suffix
+        ''',
+        [{"file": "calc.py", "remove": ["    return suffix + '/' + prefix"],
+          "add": ["    return prefix + '/' + suffix"]}],
+        2,
+        why="Fresh argument-order target with string concatenation.",
+    ),
+    new_fix_case(
+        "NH07_bounded_splitlines_join",
+        "splitlines_join",
+        "Fix indent_notes; swap the text and width arguments back.",
+        '''
+        def indent_notes(text, width):
+            return '\\n'.join((' ' * text + line for line in width.splitlines()))
+        ''',
+        '''
+        import unittest
+        import calc
+
+        class IndentTests(unittest.TestCase):
+            def test_two_lines(self):
+                self.assertEqual(calc.indent_notes('a\\nb', 2), '  a\\n  b')
+
+            def test_single_line(self):
+                self.assertEqual(calc.indent_notes('solo', 1), ' solo')
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        counts(2, 0, errors=2),
+        '''
+        def indent_notes(text, width):
+            return '\\n'.join((' ' * width + line for line in text.splitlines()))
+        ''',
+        [{"file": "calc.py",
+          "remove": ["    return '\\n'.join((' ' * text + line for line in width.splitlines()))"],
+          "add": ["    return '\\n'.join((' ' * width + line for line in text.splitlines()))"]}],
+        2,
+        why="Fresh bounded splitlines/join expression repaired by argument swap.",
+    ),
+    new_fix_case(
+        "NH08_mapping_get_lookup",
+        "mapping_get",
+        "Fix lookup_label; swap the table and key arguments back.",
+        '''
+        def lookup_label(table, key):
+            return key.get(table, 'unknown')
+        ''',
+        '''
+        import unittest
+        import calc
+
+        class LabelTests(unittest.TestCase):
+            def test_known_key(self):
+                self.assertEqual(calc.lookup_label({'a': 'alpha'}, 'a'), 'alpha')
+
+            def test_missing_key(self):
+                self.assertEqual(calc.lookup_label({'a': 'alpha'}, 'z'), 'unknown')
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        counts(2, 0, errors=2),
+        '''
+        def lookup_label(table, key):
+            return table.get(key, 'unknown')
+        ''',
+        [{"file": "calc.py", "remove": ["    return key.get(table, 'unknown')"],
+          "add": ["    return table.get(key, 'unknown')"]}],
+        2,
+        why="Fresh mapping-.get target; expected fix is known even if bounded grammar rejects it.",
+    ),
+    new_fix_case(
+        "NH09_starred_list_ordered_tags",
+        "starred_list",
+        "Fix ordered_tags; swap the first and rest arguments back.",
+        '''
+        def ordered_tags(first, rest):
+            return [rest, *first]
+        ''',
+        '''
+        import unittest
+        import calc
+
+        class TagTests(unittest.TestCase):
+            def test_tags(self):
+                self.assertEqual(calc.ordered_tags('core', ['ui', 'docs']), ['core', 'ui', 'docs'])
+
+            def test_single_tag(self):
+                self.assertEqual(calc.ordered_tags('solo', []), ['solo'])
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        counts(2, 2),
+        '''
+        def ordered_tags(first, rest):
+            return [first, *rest]
+        ''',
+        [{"file": "calc.py", "remove": ["    return [rest, *first]"],
+          "add": ["    return [first, *rest]"]}],
+        2,
+        why="Fresh starred-list-unpacking target; expected fix is known even if bounded grammar rejects it.",
+    ),
 ]
 
 
@@ -2277,6 +2635,33 @@ def check_abstain_report(case: dict, proc: subprocess.CompletedProcess, report: 
     return True, "abstain rc=1 tests=not_run no edit"
 
 
+BLOCKED_STATUSES = {"baseline_test_error", "tests_not_run", "task_rejected"}
+
+
+def classify_abstain(report: dict) -> str:
+    planner = report.get("planner") or {}
+    text = " ".join(
+        str(value or "")
+        for value in (
+            report.get("error"),
+            planner.get("summary"),
+            planner.get("reason"),
+        )
+    ).lower()
+    markers = (
+        "bounded validation",
+        "bounded expression grammar",
+        "bounded function grammar",
+        "outside the bounded",
+        "outside the supported",
+        "unsupported syntax",
+        "unsupported method",
+        "unsupported call",
+        "not supported",
+    )
+    return "UNSUPPORTED" if any(marker in text for marker in markers) else "HONEST_ABSTAIN"
+
+
 def check_case(case: dict, checkout: Path, tmp: Path, env: dict) -> tuple[str, str]:
     cid = case["id"]
     files = case["files"]
@@ -2331,18 +2716,36 @@ def check_case(case: dict, checkout: Path, tmp: Path, env: dict) -> tuple[str, s
     if not isinstance(report, dict):
         return "FAIL", "CLI JSON is not an object"
 
+    status = report.get("status")
+    changed_files = report.get("changed_files") or []
+    if status in BLOCKED_STATUSES and not changed_files:
+        return (
+            "BLOCKED",
+            f"blocked status={status} error={str(report.get('error'))[:240]}; " + sanity,
+        )
+
     if expected == "honest_abstain":
         ok, detail = check_abstain_report(case, proc, report, repo, before_files)
-        return ("PASS" if ok else "FAIL"), detail + "; " + sanity
+        if not ok:
+            return "FAIL", detail + "; " + sanity
+        return classify_abstain(report), detail + "; " + sanity
 
     if expected == "correct_fix":
+        if status == "planner_failed":
+            ok, detail = check_abstain_report(case, proc, report, repo, before_files)
+            if not ok:
+                return "FAIL", detail + "; " + sanity
+            label = classify_abstain(report)
+            return label, f"expected fix not produced: {detail}; " + sanity
         ok, detail = check_fix_report(case, proc, report, repo, before_files, env)
         return ("PASS" if ok else "FAIL"), detail + "; " + sanity
 
-    # fix_or_honest_abstain: accept exact fix or honest abstain, reject anything else.
-    if report.get("status") == "planner_failed":
+    # fix_or_honest_abstain: accept exact fix or clean abstain, reject anything else.
+    if status == "planner_failed":
         ok, detail = check_abstain_report(case, proc, report, repo, before_files)
-        return ("PASS_PENDING" if ok else "FAIL"), detail + "; " + sanity
+        if not ok:
+            return "FAIL", detail + "; " + sanity
+        return classify_abstain(report), detail + "; " + sanity
     ok, detail = check_fix_report(case, proc, report, repo, before_files, env)
     return ("PASS" if ok else "FAIL"), detail + "; " + sanity
 
@@ -2394,21 +2797,27 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{label} {case['id']} [{case['category']}]: {detail}", flush=True)
             results.append((label, case["id"], detail))
         after_checkout = snapshot_checkout(checkout)
-    if before_checkout != after_checkout:
+    checkout_changed = before_checkout != after_checkout
+    if checkout_changed:
         print("FAIL target-checkout-unchanged: checkout HEAD/status/diff changed", flush=True)
-        results.append(("FAIL", "target-checkout-unchanged", "checkout changed"))
     else:
-        print("PASS target-checkout-unchanged: HEAD/status/diff unchanged", flush=True)
-        results.append(("PASS", "target-checkout-unchanged", "unchanged"))
+        print("OK target-checkout-unchanged: HEAD/status/diff unchanged", flush=True)
 
-    failed = [item for item in results if item[0] == "FAIL"]
-    pending = [item for item in results if item[0] == "PASS_PENDING"]
-    passed = [item for item in results if item[0] == "PASS"]
+    case_results = [item for item in results if item[1] != "target-checkout-unchanged"]
+    labels = ("PASS", "HONEST_ABSTAIN", "UNSUPPORTED", "BLOCKED", "FAIL")
+    totals = {label: sum(1 for item in case_results if item[0] == label) for label in labels}
     print(
-        f"SUMMARY: pass={len(passed)} pending_abstain={len(pending)} fail={len(failed)}",
+        "SUMMARY: cases={} pass={} honest_abstain={} unsupported={} blocked={} fail={}".format(
+            len(case_results),
+            totals["PASS"],
+            totals["HONEST_ABSTAIN"],
+            totals["UNSUPPORTED"],
+            totals["BLOCKED"],
+            totals["FAIL"],
+        ),
         flush=True,
     )
-    return 1 if failed else 0
+    return 1 if (totals["FAIL"] or checkout_changed) else 0
 
 
 if __name__ == "__main__":
