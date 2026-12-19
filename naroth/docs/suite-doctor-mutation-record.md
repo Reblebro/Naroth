@@ -668,9 +668,9 @@ production function; no production code was changed.
 After strengthening, the full 58-probe sweep was rerun from a fresh disposable
 copy: **58/58 killed**. Equivalent-code exclusions: **0**.
 
-### Running list of modules swept (rounds 12-31)
+### Running list of modules swept (rounds 12-32)
 
-Every module swept in the systematic rounds 12-31, with its round numbers and
+Every module swept in the systematic rounds 12-32, with its round numbers and
 mutant count. Earlier rounds 8-11 were targeted audit probes and are recorded
 in the earlier sections above.
 
@@ -679,6 +679,7 @@ in the earlier sections above.
 | `acorn.py` | 24 | 7 |
 | `activity_monitor.py` | 25 | 7 |
 | `adaptive.py` | 16 | 7 |
+| `approve_context89.py` | 32 | 7 |
 | `approve_language88.py` | 16 | 7 |
 | `arithmetic_lessons.py` | 18 | 7 |
 | `atlas.py` | 27 | 7 |
@@ -756,6 +757,7 @@ in the earlier sections above.
 | `local_verification66.py` | 12 | 1 |
 | `loop_review32.py` | 29 | 7 |
 | `maintenance_demo19.py` | 29 | 7 |
+| `multiplicity99.py` | 32 | 7 |
 | `multiplicity_eval99.py` | 31 | 7 |
 | `multiplicity_select99.py` | 30 | 7 |
 | `naroth/install.sh` | 22 | 7 |
@@ -763,9 +765,12 @@ in the earlier sections above.
 | `naroth/setup_updates.sh` | 22 | 7 |
 | `naroth/setup_verification.sh` | 22 | 7 |
 | `naroth_train98.py` | 26 | 7 |
+| `native.py` | 32 | 7 |
 | `native_chat_adapter.py` | 21 | 7 |
+| `native_conversation68.py` | 32 | 7 |
 | `native_growth73.py` | 19 | 7 |
 | `native_reason81.py` | 20 | 7 |
+| `native_repair92.py` | 32 | 7 |
 | `native_repair93.py` | 21 | 7 |
 | `native_repair94.py` | 20 | 7 |
 | `neural76.py` | 20 | 7 |
@@ -776,6 +781,7 @@ in the earlier sections above.
 | `parallel_train75.py` | 17 | 7 |
 | `persistent_reference_benchmark.py` | 28 | 7 |
 | `praxis_eval100.py` | 30 | 7 |
+| `praxis_plan100.py` | 32 | 7 |
 | `praxis_repair100.py` | 13 | 8 |
 | `praxis_select100.py` | 30 | 7 |
 | `project_logs.py` | 15 | 8 |
@@ -823,11 +829,13 @@ in the earlier sections above.
 | `selfdev_review97.py` | 13 | 6 |
 | `selfdev_supervisor97.py` | 16 | 7 |
 | `selfdev_transfer97.py` | 13 | 7 |
+| `seth_code91.py` | 32 | 7 |
 | `setup_desktop.sh` | 22 | 7 |
 | `setup_updates.sh` | 22 | 7 |
 | `setup_verification.sh` | 22 | 7 |
 | `speed_benchmark11.py` | 12 | 1 |
 | `strength_benchmark.py` | 28 | 7 |
+| `synthesis.py` | 32 | 7 |
 | `synthesis65.py` | 16 | 7 |
 | `synthesis_audit.py` | 28 | 7 |
 | `synthesis_benchmark.py` | 27 | 7 |
@@ -841,8 +849,8 @@ in the earlier sections above.
 | `wiki.py` | 24 | 7 |
 | `workflow.py` | 19 | 7 |
 
-Running totals across rounds 12-31: **164 distinct modules, 1092 mutants**
-(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56, round 24: 56, round 25: 56, round 26: 56, round 27: 56, round 28: 56, round 29: 56, round 30: 56, round 31: 56).
+Running totals across rounds 12-32: **172 distinct modules, 1148 mutants**
+(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56, round 24: 56, round 25: 56, round 26: 56, round 27: 56, round 28: 56, round 29: 56, round 30: 56, round 31: 56, round 32: 56).
 
 ### Round 15 final full-suite run
 
@@ -2876,4 +2884,127 @@ Separate outside suites:
 Changed files: `naroth/docs/suite-doctor-mutation-record.md` only. No
 production code changed, no test files changed, and no `SkipTest` added.
 Remaining unswept Naroth production Python files: **16** (down from 24).
+
+
+## Round 32 systematic mutation sweep (56 probes across 8 Naroth modules)
+
+### Scope and runner
+
+Continued systematic coverage of the remaining Naroth Python modules outside
+the running list, choosing behavior-carrying modules with fast focused tests:
+
+- `naroth/approve_context89.py`
+- `naroth/multiplicity99.py`
+- `naroth/native.py`
+- `naroth/native_conversation68.py`
+- `naroth/native_repair92.py`
+- `naroth/praxis_plan100.py`
+- `naroth/seth_code91.py`
+- `naroth/synthesis.py`
+
+No production code changed. All 56 probes in the first fresh full sweep were killed
+on the first pass, so no existing test needed strengthening and no
+`SkipTest` was added.
+
+Runner method: copied `naroth/` to the disposable directory `/tmp/naroth-mut32`.
+For each probe, restored the original production file, replaced one exact text
+span in one module, ran the focused existing test module/class from the
+disposable copy with `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest -q
+<targets>`, then restored the copy file. Each probe had a 90-second timeout.
+All focused baseline tests passed on the disposable copy before the sweep. The
+workspace production tree was never mutated. All 56 probe spans matched
+exactly once.
+
+### Final results (all 56 probes)
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R32-AC89-01 | `approve_context89.py:15` | `raw=bounded(a.pointer,128*1024)` -> `raw=bounded(a.pointer,128)` | KILLED (rc=1, 6.87s) |
+| R32-AC89-02 | `approve_context89.py:15` | `digits=bounded(a.digits,2*1024*1024)` -> `digits=bounded(a.digits,1024)` | KILLED (rc=1, 7.30s) |
+| R32-AC89-03 | `approve_context89.py:20` | `if c!=1400 or n!=1400:raise ValueError("digit verification failed")` -> `if c!=1399 or n!=1400:raise ValueError("digit verification failed")` | KILLED (rc=1, 7.17s) |
+| R32-AC89-04 | `approve_context89.py:22` | `pointer_sha256=hashlib.sha256(raw).hexdigest()` -> `pointer_sha256=hashlib.sha256(digits).hexdigest()` | KILLED (rc=1, 7.70s) |
+| R32-AC89-05 | `approve_context89.py:22` | `digit_sha256=hashlib.sha256(digits).hexdigest()` -> `digit_sha256=hashlib.sha256(raw).hexdigest()` | KILLED (rc=1, 8.08s) |
+| R32-AC89-06 | `approve_context89.py:23` | `report["research_gate"]=report_passes(report)` -> `report["research_gate"]=False` | KILLED (rc=1, 8.08s) |
+| R32-AC89-07 | `approve_context89.py:27` | `(a.out/"pointer.pt").write_bytes(raw)` -> `(a.out/"pointer.pt").write_bytes(digits)` | KILLED (rc=1, 8.58s) |
+| R32-M99-01 | `multiplicity99.py:17` | `if not condition:raise ValueError(message)` -> `if condition:raise ValueError(message)` | KILLED (rc=1, 3.26s) |
+| R32-M99-02 | `multiplicity99.py:49` | `cfg["layers"]+=2` -> `cfg["layers"]+=1` | KILLED (rc=1, 14.47s) |
+| R32-M99-03 | `multiplicity99.py:65` | `def count(m):return sum(x.numel() for x in m.parameters())` -> `def count(m):return 0` | KILLED (rc=1, 14.28s) |
+| R32-M99-04 | `multiplicity99.py:168` | `constraint=bool(re.fullmatch(digit+r"(?:\s*\+\s*"+digit+r"){"+str(row["count"]-1)+"}",s))` -> `constraint=True` | KILLED (rc=1, 16.17s) |
+| R32-M99-05 | `multiplicity99.py:170` | `outcome=all(eval_expr(s,x)==v for x,v in zip(row["inputs"],row["expected"]))` -> `outcome=any(eval_expr(s,x)==v for x,v in zip(row["inputs"],row["expected"]))` | KILLED (rc=1, 16.47s) |
+| R32-M99-06 | `multiplicity99.py:71` | `target=800 if split=="train" else 40` -> `target=799 if split=="train" else 40` | KILLED (rc=1, 15.63s) |
+| R32-M99-07 | `multiplicity99.py:215` | `print("PLANNER",canonical(dict(arms=ARMS,run=r.run,commit=r.commit,datasets=dataset_hashes())),flush=True)` -> `print("PLAN",canonical(dict(arms=ARMS,run=r.run,commit=r.commit,datasets=dataset_hashes())),flush=True)` | KILLED (rc=1, 14.65s) |
+| R32-NAT-01 | `native.py:64` | `if len(rows)<10: raise ValueError('At least 10 records required')` -> `if len(rows)<13: raise ValueError('At least 10 records required')` | KILLED (rc=1, 2.87s) |
+| R32-NAT-02 | `native.py:65` | `k=max(1,len(rows)//10); return rows[k:],rows[:k],hashlib.sha256(raw).hexdigest()` -> `k=max(2,len(rows)//10); return rows[k:],rows[:k],hashlib.sha256(raw).hexdigest()` | KILLED (rc=1, 2.78s) |
+| R32-NAT-03 | `native.py:65` | `random.Random(7331).shuffle(rows); k=max(1,len(rows)//10); return rows[k:],rows[:k],hashlib.sha256(raw).hexdigest()` -> `random.Random(7331).shuffle(rows); k=max(1,len(rows)//10); return rows[k:],rows[:k],hashlib.md5(raw).hexdigest()` | KILLED (rc=1, 2.78s) |
+| R32-NAT-04 | `native.py:69` | `xs.append(x+[PAD]*p); ys.append(y+[-100]*p)` -> `xs.append(x+[PAD]*(p+1)); ys.append(y+[-100]*(p+1))` | KILLED (rc=1, 2.92s) |
+| R32-NAT-05 | `native.py:74` | `return sum(float(loss(m,*batch(rows,rng,12,m.config['context']))) for _ in range(6))/6` -> `return 0.0` | KILLED (rc=1, 2.79s) |
+| R32-NAT-06 | `native.py:87` | `for step in range(start+1,start+a.steps+1):` -> `for step in range(start+1,start+a.steps):` | KILLED (rc=1, 6.15s) |
+| R32-NAT-07 | `native.py:83` | `optimizer=opt.state_dict(),step=step,rng=rng.getstate()` -> `optimizer=opt.state_dict(),step=step+1,rng=rng.getstate()` | KILLED (rc=1, 5.91s) |
+| R32-NC68-01 | `native_conversation68.py:81` | `for name in ('corpus.jsonl', 'copy-corpus.jsonl'):` -> `for name in ('corpus.jsonl',):` | KILLED (rc=1, 2.86s) |
+| R32-NC68-02 | `native_conversation68.py:86` | `if t.startswith('def '):` -> `if t.startswith('class '):` | KILLED (rc=1, 2.89s) |
+| R32-NC68-03 | `native_conversation68.py:87` | `r = [native.BOS] + native.encode(t) + [native.EOS]` -> `r = native.encode(t) + [native.EOS]` | KILLED (rc=1, 3.08s) |
+| R32-NC68-04 | `native_conversation68.py:95` | `if len(r)-1<=ctx: rows.extend([(r,0)]*40)` -> `if len(r)-1<=ctx: rows.extend([(r,1)]*40)` | KILLED (rc=1, 3.71s) |
+| R32-NC68-05 | `native_conversation68.py:102` | `selected = rng.choices(chat, k=10) + rng.choices(code, k=6)` -> `selected = rng.choices(chat, k=9) + rng.choices(code, k=6)` | KILLED (rc=1, 3.36s) |
+| R32-NC68-06 | `native_conversation68.py:102` | `selected = rng.choices(chat, k=10) + rng.choices(code, k=6)` -> `selected = rng.choices(chat, k=10) + rng.choices(code, k=7)` | KILLED (rc=1, 3.08s) |
+| R32-NC68-07 | `native_conversation68.py:105` | `y = [[-100]*start+r[start+1:]+[-100]*(length-len(r)+1) for r,start in selected]` -> `y = [[-100]*start+r[start+1:]+[-100]*(length-len(r)) for r,start in selected]` | KILLED (rc=1, 2.94s) |
+| R32-NR92-01 | `native_repair92.py:38` | `result=[original]` -> `result=[]` | KILLED (rc=1, 2.88s) |
+| R32-NR92-02 | `native_repair92.py:48` | `return list(dict.fromkeys(result))` -> `return result[:4]` | KILLED (rc=1, 3.11s) |
+| R32-NR92-03 | `native_repair92.py:32` | `gate.validate_expression(f.body[0].value,set(names))` -> `pass` | KILLED (rc=1, 3.03s) |
+| R32-NR92-04 | `native_repair92.py:85` | `matches=[i for i,c in enumerate(cs) if features(c,cases)[0]==1.]` -> `matches=[i for i,c in enumerate(cs) if features(c,cases)[0]>=0.]` | KILLED (rc=1, 3.07s) |
+| R32-NR92-05 | `native_repair92.py:70` | `equal+=err==0` -> `equal+=err!=0` | KILLED (rc=1, 3.04s) |
+| R32-NR92-06 | `native_repair92.py:132` | `if {x for x,_ in search}&{x for x,_ in validation}:raise ValueError("search and validation inputs overlap")` -> `if False:raise ValueError("search and validation inputs overlap")` | KILLED (rc=1, 2.83s) |
+| R32-NR92-07 | `native_repair92.py:125` | `xs.append(fs+[[0.]*FEATURES]*(MAX_CANDIDATES-len(fs)))` -> `xs.append(fs+[[0.]*FEATURES]*(MAX_CANDIDATES-len(fs)-1))` | KILLED (rc=1, 2.89s) |
+| R32-PP100-01 | `praxis_plan100.py:15` | `format="naroth-praxis-diagnosis-v1"` -> `format="naroth-praxis-diagnosis-v0"` | KILLED (rc=1, 17.07s) |
+| R32-PP100-02 | `praxis_plan100.py:13` | `q.out.mkdir()` -> `None` | KILLED (rc=1, 15.64s) |
+| R32-PP100-03 | `praxis_plan100.py:14` | `for arm in p.ARMS:m.save(q.out/(arm+".json"),p.manifest(arm,q.commit,q.run))` -> `for arm in p.ARMS[:2]:m.save(q.out/(arm+".json"),p.manifest(arm,q.commit,q.run))` | KILLED (rc=1, 13.39s) |
+| R32-PP100-04 | `praxis_plan100.py:15` | `train=p.dataset_stats(tr),dev=p.dataset_stats(dv)` -> `train=p.dataset_stats(dv),dev=p.dataset_stats(tr)` | KILLED (rc=1, 12.94s) |
+| R32-PP100-05 | `praxis_plan100.py:12` | `for f in p.FAMILIES}` -> `for f in p.FAMILIES[:-1]}` | KILLED (rc=1, 13.14s) |
+| R32-PP100-06 | `praxis_plan100.py:17` | `tokenizer=dict(vocab=native.VOCAB,bytes_per_ascii_character=1,roundtrip=native.decode(native.encode("x*3+2 café λ"))=="x*3+2 café λ")` -> `tokenizer=dict(vocab=native.VOCAB,bytes_per_ascii_character=1,roundtrip=False)` | KILLED (rc=1, 12.93s) |
+| R32-PP100-07 | `praxis_plan100.py:18` | `max_prompt_bytes=max(len(native.encode(r["prompt"])) for pair in tr+dv for r in pair),scope="actual generated behavior and answer distributions; no inference about private thoughts"` -> `max_prompt_bytes=0,scope="actual generated behavior and answer distributions; no inference about private thoughts"` | KILLED (rc=1, 12.94s) |
+| R32-SC91-01 | `seth_code91.py:77` | `if p.is_absolute() or any(c in ("","..",".") for c in s.split("/")):` -> `if False:` | KILLED (rc=1, 0.98s) |
+| R32-SC91-02 | `seth_code91.py:82` | `low.startswith(".env.")` -> `low.startswith(".envX.")` | KILLED (rc=1, 0.92s) |
+| R32-SC91-03 | `seth_code91.py:101` | `elif current.exists():raise ValueError("file already exists")` -> `elif False:raise ValueError("file already exists")` | KILLED (rc=1, 0.91s) |
+| R32-SC91-04 | `seth_code91.py:245` | `if type(i)!=int or not 0<=i<len(self.tests):raise ValueError("no such owner-approved test")` -> `if type(i)!=int or not 0<=i<=len(self.tests):raise ValueError("no such owner-approved test")` | KILLED (rc=1, 0.89s) |
+| R32-SC91-05 | `seth_code91.py:248` | `result["patch_sha256"]=sha(self.patch())` -> `result["patch_sha256"]=sha(self.patch())+"x"` | KILLED (rc=1, 0.93s) |
+| R32-SC91-06 | `seth_code91.py:142` | `"/work/.git"` -> `"/work/.gitx"` | KILLED (rc=1, 0.89s) |
+| R32-SC91-07 | `seth_code91.py:314` | `"status":"retry" if failures<3 else "model_error"` -> `"status":"retry" if failures<4 else "model_error"` | KILLED (rc=1, 0.89s) |
+| R32-SYN-01 | `synthesis.py:20` | `('+',operator.add)` -> `('+',operator.sub)` | KILLED (rc=1, 17.14s) |
+| R32-SYN-02 | `synthesis.py:32` | `return tuple((type(x),x) for x in values)` -> `return tuple(x for x in values)` | KILLED (rc=1, 0.86s) |
+| R32-SYN-03 | `synthesis.py:43` | `if spec['function']!=target.name or any(len(c['args'])!=len(params) for c in spec['cases']):raise ValueError('Example function or arity mismatch')` -> `if any(len(c['args'])!=len(params) for c in spec['cases']):raise ValueError('Example function or arity mismatch')` | KILLED (rc=1, 1.21s) |
+| R32-SYN-04 | `synthesis.py:43` | `if spec['function']!=target.name or any(len(c['args'])!=len(params) for c in spec['cases']):raise ValueError('Example function or arity mismatch')` -> `if spec['function']!=target.name or False:raise ValueError('Example function or arity mismatch')` | KILLED (rc=1, 1.20s) |
+| R32-SYN-05 | `synthesis.py:48` | `if any(typed(c['args']) in keys for c in validation['cases']):raise ValueError('Validation arguments must be separate from search examples')` -> `if False:raise ValueError('Validation arguments must be separate from search examples')` | KILLED (rc=1, 1.18s) |
+| R32-SYN-06 | `synthesis.py:196` | `if fit['status']!='pass':raise RuntimeError('Synthesis and independent AST evaluator disagree')` -> `if fit['status']=='pass':raise RuntimeError('Synthesis and independent AST evaluator disagree')` | KILLED (rc=1, 1.22s) |
+| R32-SYN-07 | `synthesis.py:198` | `completion=text,body=body,cost=solution.cost,stop='fit_found',` -> `completion='x',body=body,cost=solution.cost,stop='fit_found',` | KILLED (rc=1, 1.19s) |
+
+Final sweep totals: **56 killed, 0 survived, 0 equivalent, 0 timeout**.
+Initial survivors in final sweep: **0**. Equivalent-code exclusions: **0**.
+
+### Round 32 final full-suite, coverage, and outside-suite verification
+
+Ran once from `naroth/` on the final production and test tree after the round
+32 sweep and record updates:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after32 PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. --omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1461 tests in 1853.829s`, `OK`,
+`Summary: total=1461 passed=1461 failed=0 errors=0 skipped=0 time=1854.62s`.
+
+Coverage report:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after32 python3 -m coverage report --omit="test_*.py,test/*"
+```
+
+Result: `TOTAL 13446 0 100%`.
+
+Separate outside suites:
+
+- From `ios-companion/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py' -q` -> `Ran 111 tests in 9.159s`, `OK (skipped=4)`. The four pre-existing conditional skips remain in `test_offline_update.py` (x2), `test_updater.py` (x1), and `test_self_development.py` (x1), all gated on `/mnt/data` availability.
+- From `mobile_acceptance/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s . -p 'test_*.py' -q` -> `Ran 8 tests in 0.775s`, `OK`.
+
+Changed files: `naroth/docs/suite-doctor-mutation-record.md` only. No
+production code changed, no test files changed, and no `SkipTest` added.
+Remaining unswept Naroth production Python files: **8** (down from 16).
 
