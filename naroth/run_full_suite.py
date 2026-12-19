@@ -2,6 +2,7 @@
 """Run the full Naroth test discovery suite and print a short summary."""
 import importlib
 import os
+import subprocess
 import sys
 import time
 import unittest
@@ -39,6 +40,10 @@ def main():
     errors = len(result.errors)
     skipped = len(result.skipped)
     passed = total - failed - errors - skipped
+    head = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', '--verify', 'HEAD'],
+                          capture_output=True, text=True, check=False).stdout.strip()
+    if head:
+        print(f'\nCommit: {head}')
     print(
         f"\nSummary: total={total} passed={passed} failed={failed} "
         f"errors={errors} skipped={skipped} time={elapsed:.2f}s"

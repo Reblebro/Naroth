@@ -11,6 +11,7 @@ import time
 
 ROOT = Path(__file__).resolve().parent
 DEST = Path.home() / '.local/share/seth-updates/verification.json'
+GATE_START = time.time()
 LIMIT = 1024 * 1024
 MIN_COVERAGE_PERCENT = 100.0
 MAX_MISSED_STATEMENTS = 0
@@ -24,7 +25,7 @@ IOS_SKIP_NOTE = ('Pre-existing conditional iOS skips are outside the Naroth suit
                  'they do not count toward the Naroth zero-skip requirement.')
 ALLOWED_NAROTH_SKIPS = ()
 MINIMUM_TEST_COUNTS = {
-    'naroth_suite': 1489,
+    'naroth_suite': 1494,
     'ios_companion': 111,
     'mobile_acceptance': 8,
 }
@@ -320,8 +321,7 @@ def _run_or_read_suite(label, suite_dir, runnable, command, env_var, default_rep
         return absent(f'{label} suite not runnable: {suite_dir}; no report present at {report_path}')
     result = _parse_unittest_report(text, label, path_prefix, min_tests, allowed_skips)
     result['source'] = source
-    if source == 'run':
-        result['path'] = str(suite_dir)
+    result['path'] = str(suite_dir) if source == 'run' else str(report_path)
     return result
 
 
@@ -373,9 +373,142 @@ def outside_suites():
     return result
 
 
+def current_head():
+    for directory in (ROOT, Path.cwd()):
+        try:
+            proc = subprocess.run(['git', '-C', str(directory), 'rev-parse', '--verify', 'HEAD'],
+                                  capture_output=True, text=True, timeout=10, check=False)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        head = proc.stdout.strip().lower()
+        if proc.returncode == 0 and re.fullmatch(r'[0-9a-f]{40}', head):
+            return head
+    return None
+
+
+def write_report_commit(report_path, commit=None):
+    path = Path(report_path)
+    sidecar = path.with_name(path.name + '.meta.json')
+    sidecar.write_text(json.dumps({'commit': commit or current_head()}, sort_keys=True) + '\n')
+    return sidecar
+
+
+def report_commit(report_path):
+    path = Path(report_path)
+    sidecar = path.with_name(path.name + '.meta.json')
+    if sidecar.is_file():
+        try:
+            meta = json.loads(sidecar.read_text())
+        except (OSError, ValueError):
+            meta = {}
+        value = meta.get('commit') if isinstance(meta, dict) else None
+        return value.strip().lower() if isinstance(value, str) and value.strip() else None
+    match = re.search(r'(?mi)^\s*(?:#\s*)?commit:\s*([0-9a-f]{7,64})\s*$',
+                      path.read_text(encoding='utf-8', errors='replace'))
+    return match.group(1).lower() if match else None
+
+
+def worktree_newest_change(report_paths):
+    root = ROOT
+    for candidate in (ROOT, *ROOT.parents):
+        if (candidate / '.git').exists():
+            root = candidate
+            break
+    else:
+        root = ROOT.parent
+    skip = set()
+    for report in report_paths:
+        path = Path(report)
+        skip.add(path.resolve())
+        skip.add(path.with_name(path.name + '.meta.json').resolve())
+    newest = None
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in ('.git', '__pycache__')]
+        for filename in filenames:
+            path = Path(dirpath) / filename
+            if path.resolve() in skip:
+                continue
+            mtime = path.stat().st_mtime
+            if newest is None or mtime > newest:
+                newest = mtime
+    return newest
+
+
+def _freshness_entry(name, result, gate_start, head, newest_change):
+    path_text = result.get('path')
+    if result.get('source') == 'run' and result.get('status') != 'absent':
+        if head is None:
+            return {'status':'fail', 'source':'run',
+                    'summary':f'{name} live result cannot be verified: current HEAD SHA unavailable'}
+        return {'status':'pass', 'source':'run', 'path':path_text, 'commit':head,
+                'summary':f'{name} live result is fresh on HEAD {head}'}
+    if result.get('status') == 'absent' or not path_text:
+        return {'status':'absent', 'path':path_text,
+                'summary':f'{name} report absent: {result.get("detail", "no report present")}'}
+    path = Path(path_text)
+    if not path.is_file():
+        return {'status':'absent', 'path':str(path),
+                'summary':f'{name} report absent: report file missing'}
+    mtime = path.stat().st_mtime
+    sha = report_commit(path)
+    if head is None:
+        return {'status':'fail', 'path':str(path), 'mtime':mtime, 'commit':sha,
+                'summary':f'{name} report cannot be verified: current HEAD SHA unavailable'}
+    if sha is None:
+        return {'status':'fail', 'path':str(path), 'mtime':mtime, 'commit':None,
+                'summary':f'{name} report has no commit SHA'}
+    if sha != head:
+        return {'status':'fail', 'path':str(path), 'mtime':mtime, 'commit':sha, 'head':head,
+                'summary':f'{name} report commit SHA {sha} does not match current HEAD {head}'}
+    if mtime < gate_start:
+        return {'status':'stale', 'path':str(path), 'mtime':mtime, 'commit':sha,
+                'gate_start_utc':gate_start,
+                'summary':f'{name} report is stale: mtime {mtime} is older than gate start {gate_start}'}
+    if newest_change is not None and mtime < newest_change:
+        return {'status':'stale', 'path':str(path), 'mtime':mtime, 'commit':sha,
+                'worktree_newest_change_utc':newest_change,
+                'summary':f'{name} report is stale: mtime {mtime} is older than '
+                          f'worktree newest change {newest_change}'}
+    return {'status':'pass', 'path':str(path), 'mtime':mtime, 'commit':sha,
+            'gate_start_utc':gate_start,
+            'summary':f'{name} report is fresh and matches HEAD {sha}'}
+
+
+def freshness(report_results):
+    head = current_head()
+    report_paths = [result.get('path') for result in report_results.values()
+                    if result.get('source') != 'run' and result.get('path')]
+    newest_change = worktree_newest_change(report_paths)
+    reports = {}
+    problems = []
+    for name, result in report_results.items():
+        entry = _freshness_entry(name, result, GATE_START, head, newest_change)
+        reports[name] = entry
+        if entry['status'] in ('fail', 'stale'):
+            problems.append(entry['summary'])
+    absent = [name for name, entry in reports.items() if entry['status'] == 'absent']
+    if problems:
+        status = 'fail'
+        summary = 'Freshness check failed: ' + '; '.join(problems)
+    elif absent:
+        status = 'absent'
+        summary = ('Freshness incomplete (absent, not pass): absent report(s): '
+                   + '; '.join(f'{name} ({reports[name]["summary"]})' for name in absent))
+    else:
+        status = 'pass'
+        summary = f'Freshness: all reports are fresh and match HEAD {head}'
+    result = {'status':status, 'summary':summary, 'gate_start_utc':GATE_START, 'head':head,
+              'worktree_newest_change_utc':newest_change, 'reports':reports}
+    if absent:
+        result['detail'] = summary
+    if problems:
+        result['problems'] = problems
+    return result
+
+
 def overall_summary(data):
     steps = ('brain', 'website_home', 'website_chat', 'mutation_record',
-             'suite_result', 'coverage', 'outside_suites')
+             'suite_result', 'coverage', 'outside_suites', 'freshness')
     failed = [name for name in steps if data[name]['status'] == 'fail']
     present = []
     absent = []
@@ -421,7 +554,10 @@ def report():
             'website_chat':page('/chat', b'id="chat-form"'), 'mutation_record':mutation_record(),
             'suite_result':suite_result(), 'coverage':coverage_gate(),
             'outside_suites':outside_suites(),
-            'scope':'Fixed local regression bundle, mutation record, suite result, coverage, outside suites and HTTP availability only. No live inference or deployment test.'}
+            'scope':'Fixed local regression bundle, mutation record, suite result, coverage, outside suites, freshness and HTTP availability only. No live inference or deployment test.'}
+    data['freshness'] = freshness({
+        'suite_result': data['suite_result'], 'coverage': data['coverage'],
+        'ios': data['outside_suites']['ios'], 'mobile': data['outside_suites']['mobile']})
     data['overall'] = overall_summary(data)
     return data
 
@@ -440,7 +576,7 @@ def main():
     print(json.dumps(data, indent=2))
     ok = all(data[k]['status']=='pass' for k in ('brain','website_home','website_chat'))
     ok = ok and all(data[k]['status'] != 'fail' for k in
-                    ('mutation_record','suite_result','coverage','outside_suites'))
+                    ('mutation_record','suite_result','coverage','outside_suites','freshness'))
     return 0 if ok else 1
 
 

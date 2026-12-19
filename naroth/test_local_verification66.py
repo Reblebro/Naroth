@@ -150,12 +150,19 @@ class LocalVerificationTests(unittest.TestCase):
         return rc, json.loads(out.getvalue()), out.getvalue()
 
     def write_reports(self, root, suite=CLEAN_SUITE_REPORT, coverage=CLEAN_COVERAGE_REPORT,
-                      ios=CLEAN_IOS_REPORT, mobile=CLEAN_MOBILE_REPORT):
+                      ios=CLEAN_IOS_REPORT, mobile=CLEAN_MOBILE_REPORT,
+                      commit=None, stamp=True):
         reports = {'suite-result.txt':suite, 'coverage-summary.txt':coverage,
                    'ios-suite-result.txt':ios, 'mobile-suite-result.txt':mobile}
         for name, text in reports.items():
             if text is not None:
                 (root / 'docs' / name).write_text(text)
+        head = commit or v.current_head()
+        if stamp:
+            for name, text in reports.items():
+                if text is not None:
+                    v.write_report_commit(root / 'docs' / name, head)
+        return head
 
     def test_gate_passes_with_clean_suite_and_coverage_reports(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -629,6 +636,178 @@ TOTAL 12 0 100%
             self.assertEqual(unavailable['ios']['status'], 'absent')
             self.assertIn('could not run', unavailable['ios']['detail'])
             self.assertIn('boom', unavailable['ios']['detail'])
+
+    def test_freshness_accepts_fresh_reports_matching_head(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            head = self.write_reports(root)
+            self.assertTrue(head)
+            dest = base / 'fresh.json'
+            rc, data, raw = self.run_gate_copy(root, dest)
+            self.assertEqual(rc, 0)
+            fresh = data['freshness']
+            self.assertEqual(fresh['status'], 'pass')
+            self.assertEqual(fresh['head'], head)
+            for name in ('suite_result', 'coverage', 'ios', 'mobile'):
+                entry = fresh['reports'][name]
+                self.assertEqual(entry['status'], 'pass')
+                self.assertEqual(entry['commit'], head)
+                self.assertIn('fresh and matches HEAD', entry['summary'])
+            self.assertEqual(data['overall']['status'], 'pass')
+            self.assertIn('freshness', data['overall']['steps_present'])
+            saved = json.loads(dest.read_text())
+            self.assertEqual(saved['freshness'], fresh)
+            self.assertIn('"freshness": {', raw)
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            head = v.current_head()
+            self.write_reports(root, stamp=False)
+            suite_path = root / 'docs' / 'suite-result.txt'
+            suite_path.write_text(CLEAN_SUITE_REPORT + f'Commit: {head}\n')
+            for name in ('coverage-summary.txt', 'ios-suite-result.txt', 'mobile-suite-result.txt'):
+                v.write_report_commit(root / 'docs' / name, head)
+            rc, data, raw = self.run_gate_copy(root, base / 'inline.json')
+            self.assertEqual(rc, 0)
+            self.assertEqual(data['freshness']['status'], 'pass')
+            self.assertEqual(data['freshness']['reports']['suite_result']['status'], 'pass')
+            self.assertEqual(data['freshness']['reports']['suite_result']['commit'], head)
+
+    def test_freshness_marks_old_mtime_stale(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            self.write_reports(root)
+            suite_path = root / 'docs' / 'suite-result.txt'
+            old = v.GATE_START - 600
+            os.utime(suite_path, (old, old))
+            rc, data, raw = self.run_gate_copy(root, base / 'old.json')
+            self.assertEqual(rc, 1)
+            fresh = data['freshness']
+            self.assertEqual(fresh['status'], 'fail')
+            entry = fresh['reports']['suite_result']
+            self.assertEqual(entry['status'], 'stale')
+            self.assertIn('is older than gate start', entry['summary'])
+            self.assertIn('stale', entry['summary'])
+            self.assertIn('suite_result report is stale', fresh['summary'])
+            self.assertEqual(data['overall']['status'], 'fail')
+            self.assertIn('freshness', data['overall']['steps_failed'])
+            self.assertEqual(data['suite_result']['status'], 'pass')
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            head = self.write_reports(root)
+            newest = root / 'newer_worktree_change.py'
+            future = max((root / 'docs').glob('*.txt')).stat().st_mtime + 100
+            newest.write_text('changed = True\n')
+            os.utime(newest, (future, future))
+            rc, data, raw = self.run_gate_copy(root, base / 'worktree.json')
+            self.assertEqual(rc, 1)
+            entry = data['freshness']['reports']['suite_result']
+            self.assertEqual(entry['status'], 'stale')
+            self.assertIn('older than worktree newest change', entry['summary'])
+            self.assertEqual(data['freshness']['head'], head)
+            self.assertIn('freshness', data['overall']['steps_failed'])
+
+    def test_freshness_fails_on_wrong_head_sha(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            head = self.write_reports(root)
+            wrong = '0' * 40
+            self.assertNotEqual(head, wrong)
+            v.write_report_commit(root / 'docs' / 'suite-result.txt', wrong)
+            rc, data, raw = self.run_gate_copy(root, base / 'wrong-sha.json')
+            self.assertEqual(rc, 1)
+            fresh = data['freshness']
+            self.assertEqual(fresh['status'], 'fail')
+            entry = fresh['reports']['suite_result']
+            self.assertEqual(entry['status'], 'fail')
+            self.assertEqual(entry['commit'], wrong)
+            self.assertEqual(entry['head'], head)
+            self.assertIn('does not match current HEAD', entry['summary'])
+            self.assertIn('does not match current HEAD', fresh['summary'])
+            self.assertEqual(fresh['reports']['coverage']['status'], 'pass')
+            self.assertEqual(data['overall']['status'], 'fail')
+            self.assertIn('freshness', data['overall']['steps_failed'])
+            self.assertIn('"freshness": {', raw)
+
+    def test_freshness_fails_on_report_with_no_sha(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            self.write_reports(root, stamp=False)
+            rc, data, raw = self.run_gate_copy(root, base / 'no-sha.json')
+            self.assertEqual(rc, 1)
+            fresh = data['freshness']
+            self.assertEqual(fresh['status'], 'fail')
+            for name in ('suite_result', 'coverage', 'ios', 'mobile'):
+                entry = fresh['reports'][name]
+                self.assertEqual(entry['status'], 'fail')
+                self.assertIsNone(entry['commit'])
+                self.assertIn('report has no commit SHA', entry['summary'])
+            self.assertIn('report has no commit SHA', fresh['summary'])
+            self.assertEqual(data['suite_result']['status'], 'pass')
+            self.assertEqual(data['coverage']['status'], 'pass')
+            self.assertEqual(data['overall']['status'], 'fail')
+            self.assertIn('freshness', data['overall']['steps_failed'])
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            self.write_reports(root, stamp=False)
+            (root / 'docs' / 'suite-result.txt.meta.json').write_text('{not json')
+            rc, data, raw = self.run_gate_copy(root, base / 'bad-meta.json')
+            self.assertEqual(rc, 1)
+            self.assertIn('suite_result report has no commit SHA',
+                          data['freshness']['summary'])
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            report = base / 'report.txt'
+            report.write_text('report\n')
+            with patch.object(v.subprocess, 'run', side_effect=OSError('no git')):
+                self.assertIsNone(v.current_head())
+            with patch.object(v, 'ROOT', base), patch.object(v, 'current_head', return_value=None):
+                live = v.freshness({'ios': {'status':'pass', 'source':'run', 'path':str(base)}})
+                self.assertEqual(live['reports']['ios']['status'], 'fail')
+                self.assertIn('current HEAD SHA unavailable', live['summary'])
+                file_result = v.freshness({'suite_result': {'status':'pass', 'path':str(report)}})
+                self.assertEqual(file_result['reports']['suite_result']['status'], 'fail')
+                self.assertIn('cannot be verified', file_result['summary'])
+
+    def test_freshness_missing_report_is_absent_not_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            self.write_reports(root)
+            coverage_path = root / 'docs' / 'coverage-summary.txt'
+            coverage_path.unlink()
+            coverage_path.with_name(coverage_path.name + '.meta.json').unlink()
+            dest = base / 'missing.json'
+            rc, data, raw = self.run_gate_copy(root, dest)
+            self.assertEqual(rc, 0)
+            self.assertEqual(data['coverage']['status'], 'absent')
+            fresh = data['freshness']
+            self.assertEqual(fresh['status'], 'absent')
+            self.assertNotEqual(fresh['status'], 'pass')
+            self.assertIn('absent', fresh['summary'])
+            self.assertIn('not pass', fresh['summary'])
+            self.assertIn('coverage', fresh['summary'])
+            self.assertEqual(fresh['reports']['coverage']['status'], 'absent')
+            for name in ('suite_result', 'ios', 'mobile'):
+                self.assertEqual(fresh['reports'][name]['status'], 'pass')
+            overall = data['overall']
+            self.assertEqual(overall['status'], 'absent')
+            self.assertIn('freshness', overall['steps_absent'])
+            self.assertIn('freshness', overall['summary'])
+            saved = json.loads(dest.read_text())
+            self.assertEqual(saved['freshness'], fresh)
+            self.assertIn('"freshness": {', raw)
+            with patch.object(v, 'ROOT', root):
+                direct = v.freshness({'suite_result': {'status':'pass',
+                                                       'path':str(root / 'docs' / 'gone.txt')}})
+            self.assertEqual(direct['reports']['suite_result']['status'], 'absent')
+            self.assertIn('report file missing', direct['summary'])
 
     def test_gate_fails_on_broken_record_copy_then_passes_when_restored(self):
         with tempfile.TemporaryDirectory() as tmp:
