@@ -12160,6 +12160,190 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("/repos", proc.stdout)
 
+    def test_chat_launch_panel_lines_and_level_voices(self):
+        repo = self.make_repo(name="launch-panel-repo")
+        resolved = repo.resolve()
+        branch = repo_mod.git(repo, "branch", "--show-current").decode().strip()
+        titles = set()
+        hints = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                proc = self.run_cli(
+                    "--repo", repo, "--level", level, "--plain",
+                    cwd=self.root, input_text="/exit\n",
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+                out = proc.stdout
+                self.assertNotIn("\x1b", out)
+                flat = self._flat_panel_text(out)
+                title, lines = voice.launch_panel(
+                    level,
+                    repo_text=str(resolved),
+                    repo_name=repo.name,
+                    git_info={"status": "git", "branch": branch, "dirty": False},
+                    state_text="ready",
+                    state_help="Type /help for commands, or enter a task. Ctrl+D or /exit leaves.",
+                    version=theme.VERSION,
+                )
+                titles.add(title)
+                hints.add(lines[-1])
+                self.assertIn(" ".join(title.split()), flat)
+                for line in lines:
+                    self.assertIn(" ".join(line.split()), flat)
+                self.assertIn("naroth coding CLI v" + theme.VERSION, flat)
+                self.assertIn(f"level: {level}", flat)
+                self.assertIn(f"repo name: {repo.name}", flat)
+                self.assertIn(f"repo path: {resolved}", flat)
+                self.assertIn(f"branch {branch}", flat)
+                self.assertIn("clean", flat)
+                self.assertIn("state: ready", flat)
+                hint_lines = [
+                    line for line in out.splitlines()
+                    if "/repos" in line and "/level" in line and "/help" in line
+                ]
+                self.assertEqual(len(hint_lines), 1, out)
+                self.assertIn("hint:", hint_lines[0].lower())
+                self.assertLess(out.index(title), out.index(f"OMNIVARETH [{level}] > "))
+                if level == "MAX":
+                    self.assertIn("MAX", title)
+                    self.assertNotIn("level: Max", out)
+                    self.assertNotIn("level: max", out)
+        self.assertEqual(len(titles), 5)
+        self.assertEqual(len(hints), 5)
+
+    def test_chat_launch_panel_no_repo_case(self):
+        cwd = self.root / "launch-no-repo-cwd"
+        cwd.mkdir()
+        for level in levels.LEVEL_NAMES:
+            _title, lines = voice.launch_panel(
+                level,
+                repo_text="(none; use /repo <path>)",
+                repo_name=None,
+                git_info={"status": "none"},
+                state_text="needs-repo",
+                state_help="Use /repo <path> to choose a Git repository. /help lists commands; Ctrl+D or /exit leaves.",
+                version=theme.VERSION,
+            )
+            self.assertIn("repo: no repo yet", lines)
+            self.assertFalse(any(line.startswith("git:") for line in lines))
+        for level in ("Smart", "MAX"):
+            with self.subTest(level=level):
+                proc = self.run_cli(
+                    "--level", level, "--plain", cwd=cwd, input_text="/exit\n",
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+                out = proc.stdout
+                self.assertNotIn("\x1b", out)
+                flat = self._flat_panel_text(out)
+                self.assertIn("repo: no repo yet", flat)
+                self.assertIn(
+                    f"Omnivareth chat | level: {level} | repo: (none; use /repo <path>)",
+                    flat,
+                )
+                self.assertIn("state: needs-repo", flat)
+                self.assertNotIn("git: ", flat)
+                hint_lines = [
+                    line for line in out.splitlines()
+                    if "/repos" in line and "/level" in line and "/help" in line
+                ]
+                self.assertEqual(len(hint_lines), 1, out)
+
+    def test_chat_launch_panel_non_git_path_gone_and_git_failures(self):
+        repo = self.make_repo(name="launch-failure-repo")
+        info = chat.launch_git_status(repo)
+        self.assertEqual(info["status"], "git")
+        non_git = self.root / "launch-not-git-folder"
+        non_git.mkdir()
+        self.assertEqual(chat.launch_git_status(non_git)["status"], "not-git")
+
+        inputs = iter(["/exit"])
+        stream = io.StringIO()
+        session = chat.ChatSession(
+            repo=repo, level="Smart", plain=True, stream=stream,
+            input_fn=lambda _prompt: next(inputs),
+        )
+        session.repo = non_git
+        self.assertEqual(session.run(), 0)
+        non_git_out = stream.getvalue()
+        self.assertNotIn("Traceback", non_git_out)
+        non_git_flat = self._flat_panel_text(non_git_out)
+        self.assertIn("git: not a git repository", non_git_flat)
+        self.assertIn(f"repo name: {non_git.name}", non_git_flat)
+        self.assertIn(f"repo path: {non_git}", non_git_flat)
+
+        gone = self.make_repo(name="launch-gone-repo")
+        gone_inputs = iter(["/exit"])
+        gone_stream = io.StringIO()
+        gone_session = chat.ChatSession(
+            repo=gone, level="Ultra", plain=True, stream=gone_stream,
+            input_fn=lambda _prompt: next(gone_inputs),
+        )
+        shutil.rmtree(gone)
+        self.assertEqual(gone_session.run(), 0)
+        gone_out = gone_stream.getvalue()
+        self.assertNotIn("Traceback", gone_out)
+        self.assertIn("git: path is gone", self._flat_panel_text(gone_out))
+
+        with mock.patch.object(chat.shutil, "which", return_value=None):
+            self.assertEqual(chat.launch_git_status(repo)["status"], "missing-git")
+            missing_inputs = iter(["/exit"])
+            missing_stream = io.StringIO()
+            missing_session = chat.ChatSession(
+                repo=repo, level="MAX", plain=True, stream=missing_stream,
+                input_fn=lambda _prompt: next(missing_inputs),
+            )
+            self.assertEqual(missing_session.run(), 0)
+        missing_out = missing_stream.getvalue()
+        self.assertNotIn("Traceback", missing_out)
+        self.assertIn("git: git is not available", self._flat_panel_text(missing_out))
+
+        with mock.patch.object(chat.subprocess, "run", side_effect=FileNotFoundError("git")):
+            self.assertEqual(chat.launch_git_status(repo)["status"], "missing-git")
+        with mock.patch.object(
+            chat.subprocess, "run",
+            side_effect=chat.subprocess.TimeoutExpired(["git"], chat.LAUNCH_GIT_TIMEOUT),
+        ):
+            self.assertEqual(chat.launch_git_status(repo)["status"], "unavailable")
+        _title, lines = voice.launch_panel(
+            "Smart", repo_text=str(repo), repo_name=repo.name,
+            git_info={"status": "unavailable"}, state_text="ready",
+            state_help="Type /help for commands, or enter a task. Ctrl+D or /exit leaves.",
+            version=theme.VERSION,
+        )
+        self.assertIn("git: branch and tree unavailable", lines)
+
+    def test_chat_launch_panel_dirty_tree_case(self):
+        repo = self.make_repo(name="launch-dirty-repo")
+        branch = repo_mod.git(repo, "branch", "--show-current").decode().strip()
+        clean_info = chat.launch_git_status(repo)
+        self.assertEqual(clean_info["status"], "git")
+        self.assertEqual(clean_info["branch"], branch)
+        self.assertFalse(clean_info["dirty"])
+        (repo / "calc.py").write_text(
+            (repo / "calc.py").read_text(encoding="utf-8") + "# local edit\n",
+            encoding="utf-8",
+        )
+        dirty_info = chat.launch_git_status(repo)
+        self.assertEqual(dirty_info["status"], "git")
+        self.assertEqual(dirty_info["branch"], branch)
+        self.assertTrue(dirty_info["dirty"])
+        proc = self.run_cli(
+            "--repo", repo, "--level", "Super", "--plain",
+            cwd=self.root, input_text="/exit\n",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        out = proc.stdout
+        self.assertNotIn("\x1b", out)
+        flat = self._flat_panel_text(out)
+        self.assertIn(f"branch {branch}", flat)
+        self.assertIn("tree dirty", flat)
+        self.assertNotIn("tree clean", flat)
+        self.assertIn(f"repo name: {repo.name}", flat)
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), " M calc.py\n")
+
 
 if __name__ == "__main__":
     unittest.main()

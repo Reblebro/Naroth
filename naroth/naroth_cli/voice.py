@@ -1125,3 +1125,59 @@ def repo_number_error(level: str, reason: str, value: str, *, count: int = 0,
             "MAX": "UNKNOWN REPO NUMBER {number}. THE LAST /REPOS LIST IS EMPTY. RUN /REPOS OR USE /REPO PATH.",
         }
     return templates[spec.name].format(number=number, total=total)
+
+
+def launch_panel(level: str, *, repo_text: str, repo_name: str | None,
+                 git_info: dict | None, state_text: str, state_help: str,
+                 version: str) -> tuple[str, list[str]]:
+    """Return title and lines for the startup status panel in level voice."""
+    spec = levels.get_level(level)
+    legacy = f"Omnivareth chat | level: {spec.name} | repo: {repo_text}"
+    version_line = f"naroth coding CLI v{version} | local only | stdlib only"
+    if repo_name:
+        repo_line = f"repo name: {repo_name} | repo path: {repo_text}"
+    else:
+        repo_line = "repo: no repo yet"
+    info = git_info if isinstance(git_info, dict) else {}
+    git_state = info.get("status", "none")
+    branch = str(info.get("branch") or "detached HEAD")
+    tree = "dirty" if bool(info.get("dirty")) else "clean"
+    if git_state == "git":
+        templates = {
+            "Simple": "git: branch {branch} | tree {tree}",
+            "Smart": "git: on branch {branch} | working tree {tree}",
+            "Super": "git: branch {branch} | tree {tree}",
+            "Ultra": "git: branch {branch} | working tree {tree}",
+            "MAX": "git: branch {branch} | tree {tree} | MAX IS READY",
+        }
+        git_line = templates[spec.name].format(branch=branch, tree=tree)
+    elif git_state == "not-git":
+        git_line = "git: not a git repository"
+    elif git_state == "missing-git":
+        git_line = "git: git is not available"
+    elif git_state == "path-gone":
+        git_line = "git: path is gone"
+    elif git_state in ("none", ""):
+        git_line = None
+    else:
+        git_line = "git: branch and tree unavailable"
+    state_line = f"state: {state_text} | {state_help}"
+    hints = {
+        "Simple": "hint: type a task, or use /repos, /level, /help.",
+        "Smart": "hint: type a task, or use /repos, /level, /help for commands.",
+        "Super": "hint: give me a task, or hit /repos, /level, /help.",
+        "Ultra": "hint: enter a task, or use /repos, /level, /help.",
+        "MAX": "hint: GIVE MAX A TASK, OR USE /repos, /level, /help.",
+    }
+    titles = {
+        "Simple": "OMNIVARETH CHAT // Simple",
+        "Smart": "OMNIVARETH CHAT",
+        "Super": "OMNIVARETH CHAT // Super",
+        "Ultra": "OMNIVARETH CHAT // Ultra",
+        "MAX": "OMNIVARETH CHAT // MAX",
+    }
+    lines = [legacy, version_line, repo_line]
+    if git_line is not None:
+        lines.append(git_line)
+    lines.extend([state_line, hints[spec.name]])
+    return titles[spec.name], lines

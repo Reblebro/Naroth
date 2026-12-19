@@ -12,11 +12,13 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 
-from . import core, levels, theme, voice
+from . import core, levels, repo as repo_mod, theme, voice
 from .config import CliError, load_config
 from .presenter import SessionPresenter
 
@@ -261,6 +263,71 @@ def _cwd_repo(start, home_boundary: Path | None = None) -> Path | None:
             return None
         current = parent
         parents += 1
+
+
+LAUNCH_GIT_TIMEOUT = 1.0
+
+
+def launch_git_status(repo) -> dict:
+    """Return a bounded Git branch and tree summary for the launch panel."""
+    if repo is None:
+        return {"status": "none"}
+    try:
+        path = Path(repo)
+        if not path.exists():
+            return {"status": "path-gone"}
+        if not path.is_dir():
+            return {"status": "not-git"}
+    except (OSError, RuntimeError, ValueError, TypeError):
+        return {"status": "path-gone"}
+    git_bin = shutil.which("git")
+    if not git_bin:
+        return {"status": "missing-git"}
+    try:
+        proc = subprocess.run(
+            [
+                git_bin,
+                "--no-optional-locks",
+                "-c", "core.hooksPath=/dev/null",
+                "-c", "core.fsmonitor=false",
+                "-c", "protocol.ext.allow=never",
+                "-C", str(path),
+                "status", "--porcelain=v2", "--branch", "--untracked-files=normal",
+            ],
+            env=repo_mod.git_env(),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=LAUNCH_GIT_TIMEOUT,
+            check=False,
+        )
+    except FileNotFoundError:
+        return {"status": "missing-git"}
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return {"status": "unavailable"}
+    if proc.returncode != 0:
+        try:
+            if not path.exists():
+                return {"status": "path-gone"}
+            if not path.is_dir():
+                return {"status": "not-git"}
+        except OSError:
+            return {"status": "path-gone"}
+        return {"status": "not-git"}
+    try:
+        text = proc.stdout.decode("utf-8", "replace")
+    except (AttributeError, UnicodeError):
+        return {"status": "unavailable"}
+    branch = ""
+    dirty = False
+    for line in text.splitlines():
+        if line.startswith("# branch.head "):
+            branch = line[len("# branch.head "):].strip()
+        elif line and not line.startswith("#"):
+            dirty = True
+    if not branch or branch == "(detached)":
+        branch = "detached HEAD"
+    return {"status": "git", "branch": branch, "dirty": dirty}
 
 
 def scan_repos(home=None, cwd=None) -> tuple[list[Path], list[str]]:
@@ -837,6 +904,10 @@ class ChatSession:
     def _startup(self) -> None:
         self._show_banner(animate=True)
         repo_text = str(self.repo) if self.repo is not None else "(none; use /repo <path>)"
+        repo_name = None
+        if self.repo is not None:
+            repo_name = Path(self.repo).name or str(self.repo)
+        git_info = launch_git_status(self.repo)
         state, error = self._config_state()
         self.state = state
         if state == "ready":
@@ -845,12 +916,16 @@ class ChatSession:
             state_help = "Fix the repo config below or use /repo <path>. /help lists commands; Ctrl+D or /exit leaves."
         else:
             state_help = "Use /repo <path> to choose a Git repository. /help lists commands; Ctrl+D or /exit leaves."
-        self._out_panel("OMNIVARETH CHAT", [
-            f"Omnivareth chat | level: {self.level} | repo: {repo_text}",
-            f"naroth coding CLI v{theme.VERSION} | local only | stdlib only",
-            f"state: {state} | {state_help}",
-            "hint: type a task, /help for commands, /level to switch voice.",
-        ])
+        title, lines = voice.launch_panel(
+            self.level,
+            repo_text=repo_text,
+            repo_name=repo_name,
+            git_info=git_info,
+            state_text=state,
+            state_help=state_help,
+            version=theme.VERSION,
+        )
+        self._out_panel(title, lines)
         self._show_status(state)
         if self.repo_source == "auto" and self.repo is not None:
             self._say(voice.repo_picked_reply(self.repo, self.level))
