@@ -704,3 +704,91 @@ both stages completed without any reopen or retry. No old signed history was
 rewritten or forged, and no private key is committed. These results are recorded
 in `drain-record/rebuild-results.json`, `drain-record/rebuild-stage-logs.json`,
 and `drain-record/README.md`.
+
+
+### Final merge-readiness closeout: full 200-entry fresh rebuild (2026-12-19)
+
+Final code commit under review: `d30f6ceccd00ef7ff8e723aa2e3bcf9767b40561` on branch `freebuff/acorn-wildcard-shadowing`. This section is added by the following documentation-only commit on the same branch. No merge to `main`, deploy, activation, secret use, or change to old signed history was done.
+
+#### Full fresh rebuild result
+
+A fresh bundle clone was made from the final code commit. Two fresh 100-entry stages ran concurrently in temporary directories with fresh state directories and fresh Ed25519 keys (private keys mode `0600`, no old key or state reused, no private key committed). The candidate clone had temporary strict signing-policy commit `d3f07aa6ea5f06c252481bcf3d82e62117f2f670` (`REBUILD_CANDIDATE_COMMIT=d30f6ceccd00ef7ff8e723aa2e3bcf9767b40561`). Each service ran the documented command with `--discover --discover-limit 200 --discover-tests --discover-test-module test_selfdev_import97 --max-runs 400 --daily-limit 1000 --cooldown-seconds 0 --refusal-wait 0` from the local venv with torch `2.6.0+cpu` and numpy `2.5.5`.
+
+Fresh discovery found 200 findings, matched all 200 committed entry ids/targets (0 missing, 0 extra, 0 target mismatches), and added no new entries (`added=0`, `duplicates_skipped=200`).
+
+| Stage | Assigned | Queue done | Queue blocked | Run-log rows | Unique row ids | Evidence chain | Signatures valid | Head record | Head chain index |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| 1 | 100 | 85 | 15 | 100 | 100 | 101 | 101 | `597f2af0e1d0424399a6fbcc638f605b` | 100 |
+| 2 | 100 | 84 | 16 | 100 | 100 | 101 | 101 | `bad2bc82677d4572a255595c75d00f83` | 100 |
+| Total | 200 | 169 | 31 | 200 | 200 | 202 | 202 | | |
+
+- Stage 1 fresh key id: `c35c03f5b6c82a1b7a9fb08bb05d8ccc9bcee16b551e20ac430c9eec0e5e498d`; head bundle SHA-256 `a6019d506531d0129892bfe4e09448c26eef9188fe0aeed9d7d0a6125ba0815f`; head file SHA-256 `28907aa823924ef3541563a34719c6eb1fb131c500355e4ed5cd8202f385cb62`.
+- Stage 2 fresh key id: `f852f19d6d86c6abce2b6faed89d49f54407d2826d3717be896869fe2920a044`; head bundle SHA-256 `31408e9675b10b7f5fdbfc356a23155f19b0a2cb5af45c41f47918f3d677074b`.
+- Both heads verify with `selfdev_evidence97.verify_bundle(..., require_signed=True)`: `valid=true`, `signature_status=valid`, `signature_algorithm=ed25519`, `chain_status=valid`, `signatures_checked=101`, `is_head=true`, `error=null`.
+- Final queue states and run-log outcomes are exactly `done=169`, `blocked=31`, `open=0`, `active=0`, `attempted=0`. Every done entry has `capability_passed=true`; every run-log row matches its final queue state. No duplicate run-log entry ids, unresolved evidence references, or missing evidence records.
+- The only blocked reason is `repair planner refused: source path is outside repair scope` (31 entries). All protected entries in the fresh queue are listed below.
+
+The actual fresh partition is **169 done / 31 blocked**. The old committed drain manifest has 157 done / 43 blocked because it predates the fixes in `928d5abe`, `21a80d55`, and `d30f6cec`. Compared with the old manifest, exactly 12 entries changed from `blocked` to `done`, with `capability check passed`; all other 188 entries match state and reason. The 12 newly done entries are:
+
+- `activity_monitor.py:window` (fixed in `21a80d55`)
+- `collaboration_mailbox.py:fetch` (fixed in `928d5abe`)
+- `collaboration_room.py:local_health` (fixed in `928d5abe`)
+- `collaboration_room.py:serve` (fixed in `21a80d55`)
+- `local_verification66.py:brain` (fixed in `928d5abe`)
+- `multiplicity99.py:memory_mib` (fixed in `d30f6cec`)
+- `release_updater.py:gh_json` (fixed in `928d5abe`)
+- `repair_demo21.py:paired_timing` (fixed in `d30f6cec`)
+- `speed_benchmark11.py:storage` (fixed in `d30f6cec`)
+- `speed_benchmark11.py:inference` (fixed in `d30f6cec`)
+- `wiki.py:serve` (fixed in `21a80d55`)
+- `workflow.py:lock` (fixed in `d30f6cec`)
+
+No real errors occurred in the fresh rebuild. `drain-record/verify_rebuild.py` returned `FAIL` (`exit 1`) only because it compares against the older committed 157/43 manifest: its errors are queue states differ (fresh 169 done / 31 blocked; committed 157 done / 43 blocked) and per-entry state mismatches: 12. Its chain and aggregate checks reported `all_stage_chains_valid=true`, `missing_entry_ids=[]`, `extra_entry_ids=[]`, `run_log_rows=200`, `signatures_checked_total=202`.
+
+One cloud-runner restart happened during the rebuild at chain index 94 of both stages. Each service automatically reopened its one stale active entry and re-ran it to completion: stage 1 `self_develop96.py:apply_promotion` and stage 2 `self_develop96.py:build_promotion_bundle` (both protected and blocked in the final queue). Each stage chain therefore has one orphan signed `planner_refused` record at chain index 94 (`c99eb1fa400b4bb18ec5cbfd41146323` in stage 1, `272283332f6941e39d4a5e680fe2a040` in stage 2) that is not attached to a run-log row. All 200 run-log rows attach distinct valid signed records; no entry was lost or double-run.
+
+Protected blocked entries (31):
+
+- `disc-uncovered-public-function-ed25519-98-0fbbba362a86` — `discovery:uncovered_public_function:ed25519_98.py:decode_private_marker`
+- `disc-uncovered-public-function-ed25519-98-2a5cf0bd423a` — `discovery:uncovered_public_function:ed25519_98.py:encode_public_pem`
+- `disc-uncovered-public-function-ed25519-98-85fa04b8c10d` — `discovery:uncovered_public_function:ed25519_98.py:point_equal`
+- `disc-uncovered-public-function-ed25519-98-8c43c98c040a` — `discovery:uncovered_public_function:ed25519_98.py:point_mul`
+- `disc-uncovered-public-function-ed25519-98-b388d476229a` — `discovery:uncovered_public_function:ed25519_98.py:decode_public`
+- `disc-uncovered-public-function-ed25519-98-c8b1ce4b1f90` — `discovery:uncovered_public_function:ed25519_98.py:recover_x`
+- `disc-uncovered-public-function-ed25519-98-f5b05f60f2c4` — `discovery:uncovered_public_function:ed25519_98.py:point_add`
+- `disc-uncovered-public-function-native-d48b06e2167b` — `discovery:uncovered_public_function:native.py:db_open`
+- `disc-uncovered-public-function-native-f2832b3ab558` — `discovery:uncovered_public_function:native.py:corpus`
+- `disc-uncovered-public-function-project-patch71-212418b82995` — `discovery:uncovered_public_function:project_patch71.py:apply_patch`
+- `disc-uncovered-public-function-project-patch71-46bbceb1d600` — `discovery:uncovered_public_function:project_patch71.py:bundle_parts`
+- `disc-uncovered-public-function-project-patch71-820a83ca5392` — `discovery:uncovered_public_function:project_patch71.py:context_ok`
+- `disc-uncovered-public-function-project-patch71-86ef15b2f820` — `discovery:uncovered_public_function:project_patch71.py:sign_payload`
+- `disc-uncovered-public-function-project-patch71-c8d462abfbd8` — `discovery:uncovered_public_function:project_patch71.py:scoped_paths`
+- `disc-uncovered-public-function-project-patch71-e3f99537ca3d` — `discovery:uncovered_public_function:project_patch71.py:verify_payload`
+- `disc-uncovered-public-function-quality-gate98-1e6e651001f2` — `discovery:uncovered_public_function:quality_gate98.py:write_report`
+- `disc-uncovered-public-function-quality-gate98-91cea209534d` — `discovery:uncovered_public_function:quality_gate98.py:select_suite_commands`
+- `disc-uncovered-public-function-quality-gate98-ba4f9f70f217` — `discovery:uncovered_public_function:quality_gate98.py:format_report`
+- `disc-uncovered-public-function-self-develop96-230b83c2d34f` — `discovery:uncovered_public_function:self_develop96.py:build_promotion_bundle`
+- `disc-uncovered-public-function-self-develop96-32aec8f0c59c` — `discovery:uncovered_public_function:self_develop96.py:apply_promotion`
+- `disc-uncovered-public-function-self-develop96-34d7d67da0a8` — `discovery:uncovered_public_function:self_develop96.py:checks_digest`
+- `disc-uncovered-public-function-self-develop96-5cc2dd7655cb` — `discovery:uncovered_public_function:self_develop96.py:resolve_local_runner`
+- `disc-uncovered-public-function-self-develop96-8a7098c3069a` — `discovery:uncovered_public_function:self_develop96.py:take_inherited_review_key_path`
+- `disc-uncovered-public-function-self-develop96-ae8cee466b24` — `discovery:uncovered_public_function:self_develop96.py:isolation_fields`
+- `disc-uncovered-public-function-self-develop96-d4f61e8d715c` — `discovery:uncovered_public_function:self_develop96.py:require_transaction_clean`
+- `disc-uncovered-public-function-self-develop96-f07d29ae1746` — `discovery:uncovered_public_function:self_develop96.py:save_promotion_receipt`
+- `disc-uncovered-public-function-self-evolve97-551ed8886202` — `discovery:uncovered_public_function:self_evolve97.py:trusted_digests`
+- `disc-uncovered-public-function-self-evolve97-63e6f938fd01` — `discovery:uncovered_public_function:self_evolve97.py:observe`
+- `disc-uncovered-public-function-self-evolve97-70c889337343` — `discovery:uncovered_public_function:self_evolve97.py:apply_finding`
+- `disc-uncovered-public-function-self-evolve97-f5b0749e635b` — `discovery:uncovered_public_function:self_evolve97.py:publish_status`
+- `disc-unused-import-seth-code91-6726e4af44a9` — `discovery:unused_import:seth_code91.py:collections`
+
+#### Proof and evidence file locations
+
+- Committed reproducible record and signed evidence: `drain-record/` — `manifest.json`, `state/work-queue.json`, `state/work-queue-runs.jsonl`, `evidence/` (274 signed records, historical 272 unchanged plus 2 correction records), `correction-head.json`, `review-public-key.txt`, `verify_drain.py`, `verify_rebuild.py`, `rebuild_drain.sh`, `rebuild_support.py`, `rebuild-results.json`, `rebuild-stage-logs.json`, and tests in `naroth/test_drain_record.py`.
+- The full fresh rebuild used temporary state, logs, and private keys under the chat workspace `.merge-proof/`; these temporary proof files and keys were removed after verification, and no private key was committed. The fresh results and digests are recorded in this section.
+- Old committed signed history was not modified or rewritten.
+
+#### Verification and unverified items
+
+- `drain-record/verify_drain.py` verifies the committed historical 272-record chain and corrected 274-record chain, all manifest evidence, and the corrected queue from a fresh clone. The committed queue is the older 157/43 record and is intentionally unchanged.
+- Quality gate on code commit `d30f6cec`: PASS, 919 tests passed, 0 failed, 0 skipped, 4/4 commands passed, 720.043s. The documentation-only commit adding this section is checked again with the same quality gate before push.
+- Unverified: no Docker image or container run (Docker is not installed); no two-physical-machine or SSH-tunnel transfer; no public-CA or public-hostname TLS; no systemd boot service or production activation. The full fresh rebuild used the local subprocess runner on a temporary clone with a temporary strict policy commit, not a separate machine. The fresh proof used two stages of 100 entries and a local venv with test-only torch/numpy, not one combined state; its private keys were removed, so only the recorded heads and verification results in this section are retained. Worker 7 must audit the final branch tip after this documentation-only commit.
