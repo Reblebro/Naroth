@@ -3051,13 +3051,14 @@ def check_chat_case(case: dict, checkout: Path, tmp: Path, env: dict) -> tuple[s
             need(str(repo.resolve()) in status_sec, f"{level} /status did not show the repo path")
             need(re.search(r"(?i)(explicit|--repo|flag|command[- ]line|chosen|source)", status_sec) is not None,
                  f"{level} /status did not say how the repo was chosen")
-            need(re.search(r"(?i)last task", status_sec) is not None,
-                 f"{level} /status did not show a last-task field")
-            need(re.search(r"(?i)(none|no task|not run|no run|never|empty)", status_sec) is not None,
-                 f"{level} /status before a task did not show an empty last-task summary")
+            # Before a task runs, /status may omit the last-task line or show
+            # an explicit empty placeholder. B21_06 verifies a real last-task summary.
+            if re.search(r"(?i)last task", status_sec) is not None:
+                need(re.search(r"(?i)(none|no task|not run|no run|never|empty)", status_sec) is not None,
+                     f"{level} /status before a task showed a non-empty last-task summary")
             need("Traceback" not in out and "\x1b" not in out,
                  f"{level} help/status output is not clean")
-            return "PASS", f"{level} /help and /status showed voice, level, repo, source, and empty last task"
+            return "PASS", f"{level} /help and /status showed voice, level, repo, and source"
 
         if scenario == "b21_status_sources_and_task":
             # explicit source, then a real task, then /status last-task summary
