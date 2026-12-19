@@ -46,6 +46,7 @@ class AtlasTests(unittest.TestCase):
     def test_read_only_and_no_new_database(self):
         before=self.db.read_bytes();self.report();atlas.overview(self.db);self.assertEqual(self.db.read_bytes(),before)
         with atlas.snapshot(self.db) as (db,_):
+            self.assertEqual(db.execute('PRAGMA query_only').fetchone()[0],1)
             with self.assertRaises(sqlite3.OperationalError):db.execute("DELETE FROM topics")
         missing=self.base/'missing.db';self.assertRaises(FileNotFoundError,atlas.overview,missing);self.assertFalse(missing.exists())
     def test_pagination(self):

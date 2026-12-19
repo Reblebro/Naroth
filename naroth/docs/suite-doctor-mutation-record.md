@@ -668,9 +668,9 @@ production function; no production code was changed.
 After strengthening, the full 58-probe sweep was rerun from a fresh disposable
 copy: **58/58 killed**. Equivalent-code exclusions: **0**.
 
-### Running list of modules swept (rounds 12-26)
+### Running list of modules swept (rounds 12-27)
 
-Every module swept in the systematic rounds 12-26, with its round numbers and
+Every module swept in the systematic rounds 12-27, with its round numbers and
 mutant count. Earlier rounds 8-11 were targeted audit probes and are recorded
 in the earlier sections above.
 
@@ -681,6 +681,8 @@ in the earlier sections above.
 | `adaptive.py` | 16 | 7 |
 | `approve_language88.py` | 16 | 7 |
 | `arithmetic_lessons.py` | 18 | 7 |
+| `atlas.py` | 27 | 7 |
+| `atlas_demo.py` | 27 | 7 |
 | `balanced.py` | 25 | 7 |
 | `batch_decode.py` | 24 | 7 |
 | `behavior.py` | 19 | 7 |
@@ -702,6 +704,7 @@ in the earlier sections above.
 | `collaboration_mailbox.py` | 17 | 7 |
 | `compare17.py` | 16 | 7 |
 | `composition63.py` | 20 | 7 |
+| `construction_demo29.py` | 27 | 7 |
 | `context80.py` | 18 | 7 |
 | `context86.py` | 21 | 7 |
 | `context_runtime89.py` | 17 | 7 |
@@ -716,11 +719,15 @@ in the earlier sections above.
 | `dialogue85.py` | 20 | 7 |
 | `exploration_chat.py` | 16 | 7 |
 | `fast_decode.py` | 25 | 7 |
+| `feedback_demo27.py` | 27 | 7 |
 | `first_session.py` | 12 | 1 |
 | `flow_brief.py` | 23 | 7 |
+| `flow_demo40.py` | 27 | 7 |
+| `frame_demo45.py` | 27 | 7 |
 | `function_flow.py` | 23 | 7 |
 | `grounded.py` | 19 | 7 |
 | `grounded90.py` | 17 | 7 |
+| `handoff_demo26.py` | 27 | 7 |
 | `hardware.py` | 15 | 7 |
 | `identifiers.py` | 24 | 7 |
 | `install.sh` | 22 | 7 |
@@ -791,6 +798,7 @@ in the earlier sections above.
 | `setup_verification.sh` | 22 | 7 |
 | `speed_benchmark11.py` | 12 | 1 |
 | `synthesis65.py` | 16 | 7 |
+| `synthesis_benchmark.py` | 27 | 7 |
 | `task_memory.py` | 23 | 7 |
 | `topic_benchmark.py` | 12 | 1 |
 | `topic_ground.py` | 23 | 7 |
@@ -801,8 +809,8 @@ in the earlier sections above.
 | `wiki.py` | 24 | 7 |
 | `workflow.py` | 19 | 7 |
 
-Running totals across rounds 12-26: **124 distinct modules, 812 mutants**
-(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56, round 24: 56, round 25: 56, round 26: 56).
+Running totals across rounds 12-27: **132 distinct modules, 868 mutants**
+(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56, round 24: 56, round 25: 56, round 26: 56, round 27: 56).
 
 ### Round 15 final full-suite run
 
@@ -2203,4 +2211,143 @@ Separate outside suites:
 Changed files: only `naroth/docs/suite-doctor-mutation-record.md`. No production
 code changed, no test changed in this round, and no `SkipTest` added. Remaining
 unswept Naroth production Python files: **56** (down from 64).
+
+## Round 27 systematic mutation sweep (56 probes across 8 Naroth modules)
+
+### Scope and runner
+
+Continued systematic coverage of the remaining Naroth Python modules outside
+the running list, choosing behavior-carrying modules with fast focused tests:
+
+- `naroth/atlas.py`
+- `naroth/construction_demo29.py`
+- `naroth/flow_demo40.py`
+- `naroth/frame_demo45.py`
+- `naroth/handoff_demo26.py`
+- `naroth/feedback_demo27.py`
+- `naroth/synthesis_benchmark.py`
+- `naroth/atlas_demo.py`
+
+No production code changed. One existing test was strengthened after the first
+pass found one real survivor. No `SkipTest` was added.
+
+Runner method: copied `naroth/` to the disposable directory `/tmp/naroth-mut27`.
+For each probe, restored the original production file, replaced one exact text
+span in one module, ran the focused existing test module/class from the
+disposable copy with `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest -q
+<targets>`, then restored the copy file. Each probe had a 90-second timeout.
+All focused baseline tests passed on the disposable copy before the sweep. The
+workspace production tree was never mutated. Two runner span spellings for
+`frame_demo45.py` and `feedback_demo27.py` were corrected before the sweep ran.
+
+### Final results (all 56 probes)
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R27-ATLAS-01 | `atlas.py:39` | `if type(limit) is not int or not 1 <= limit <= 200:` -> `if type(limit) is not int:` | KILLED (rc=1, 1.94s) |
+| R27-ATLAS-02 | `atlas.py:46` | `raise ValueError('Unknown topic')` -> `raise KeyError('Unknown topic')` | KILLED (rc=1, 2.03s) |
+| R27-ATLAS-03 | `atlas.py:22` | `db.execute('PRAGMA query_only=ON')` -> `db.execute('PRAGMA query_only=OFF')` | KILLED (rc=1, 2.17s) |
+| R27-ATLAS-04 | `atlas.py:25` | `if not REQUIRED <= tables:` -> `if REQUIRED <= tables:` | KILLED (rc=1, 1.73s) |
+| R27-ATLAS-05 | `atlas.py:60` | `if type(after) is not int or after<0:` -> `if type(after) is not int or after>0:` | KILLED (rc=1, 1.93s) |
+| R27-ATLAS-06 | `atlas.py:77` | `result[-1]['id'] if more else None` -> `result[-1]['id'] if True else None` | KILLED (rc=1, 1.73s) |
+| R27-ATLAS-07 | `atlas.py:194` | `if ta!=tb: raise ValueError('Compare checkpoints from the same topic')` -> `if ta==tb: raise ValueError('Compare checkpoints from the same topic')` | KILLED (rc=1, 1.83s) |
+| R27-CD29-01 | `construction_demo29.py:12` | `return {'function':'f','cases':` -> `return {'function':'g','cases':` | KILLED (rc=1, 0.30s) |
+| R27-CD29-02 | `construction_demo29.py:12` | `itertools.product(*axes)` -> `itertools.product(*axes[:1])` | KILLED (rc=1, 0.32s) |
+| R27-CD29-03 | `construction_demo29.py:12` | `'expected':cr.evaluate(p,a)['value']` -> `'expected':cr.evaluate(p,a)['value']+1` | KILLED (rc=1, 0.66s) |
+| R27-CD29-04 | `construction_demo29.py:25` | `totals=dict(tasks=len(rows),previous_supported=` -> `totals=dict(tasks=len(rows)+1,previous_supported=` | KILLED (rc=1, 0.54s) |
+| R27-CD29-05 | `construction_demo29.py:26` | `Path('self-development-v29.json')` -> `Path('self-development-v29x.json')` | KILLED (rc=1, 0.50s) |
+| R27-CD29-06 | `construction_demo29.py:25` | `validated=sum(r['report']['status']=='validated_proposal' for r in rows)` -> `validated=sum(r['report']['status']=='validated_proposal' for r in rows)+1` | KILLED (rc=1, 0.56s) |
+| R27-CD29-07 | `construction_demo29.py:25` | `audit_matched=sum(r['audit'] is not None and r['audit']['status']=='domain_matched' for r in rows)` -> `audit_matched=sum(r['audit'] is not None and r['audit']['status']=='domain_matched' for r in rows)+1` | KILLED (rc=1, 0.58s) |
+| R27-F40-01 | `flow_demo40.py:13` | `for i in range(120):` -> `for i in range(119):` | KILLED (rc=1, 0.47s) |
+| R27-F40-02 | `flow_demo40.py:41` | `total=len(rows),before_supported=` -> `total=len(rows)+1,before_supported=` | KILLED (rc=1, 0.36s) |
+| R27-F40-03 | `flow_demo40.py:41` | `legacy_total=len(legacy)` -> `legacy_total=0` | KILLED (rc=1, 0.35s) |
+| R27-F40-04 | `flow_demo40.py:41` | `before_supported=sum(r['before']['supported'] for r in rows)` -> `before_supported=sum(r['before']['supported'] for r in rows)+1` | KILLED (rc=1, 0.35s) |
+| R27-F40-05 | `flow_demo40.py:41` | `after_supported=sum(r['after']['supported'] for r in rows)` -> `after_supported=sum(r['after']['supported'] for r in rows)+1` | KILLED (rc=1, 0.40s) |
+| R27-F40-06 | `flow_demo40.py:41` | `before_correct=sum(r['before']['correct'] for r in rows)` -> `before_correct=sum(r['before']['correct'] for r in rows)+1` | KILLED (rc=1, 0.38s) |
+| R27-F40-07 | `flow_demo40.py:41` | `legacy_graphs_identical=equal` -> `legacy_graphs_identical=-1` | KILLED (rc=1, 0.35s) |
+| R27-F45-01 | `frame_demo45.py:13` | `'unchanged',a,a,False` -> `'unchanged',a,a,True` | KILLED (rc=1, 0.31s) |
+| R27-F45-02 | `frame_demo45.py:28` | `changed_cases=5` -> `changed_cases=4` | KILLED (rc=1, 0.35s) |
+| R27-F45-03 | `frame_demo45.py:28` | `old_correct=sum(x['expected_change']==x['old_headline_comparison_flags_change'] for x in rows)` -> `old_correct=0` | KILLED (rc=1, 0.35s) |
+| R27-F45-04 | `frame_demo45.py:28` | `old_changes_flagged=sum(x['expected_change'] and x['old_headline_comparison_flags_change'] for x in rows)` -> `old_changes_flagged=1` | KILLED (rc=1, 0.27s) |
+| R27-F45-05 | `frame_demo45.py:28` | `new_correct=sum(x['expected_change']==x['new_frame_comparison_flags_change'] for x in rows)` -> `new_correct=0` | KILLED (rc=1, 0.40s) |
+| R27-F45-06 | `frame_demo45.py:28` | `new_changes_flagged=sum(x['expected_change'] and x['new_frame_comparison_flags_change'] for x in rows)` -> `new_changes_flagged=0` | KILLED (rc=1, 0.38s) |
+| R27-F45-07 | `frame_demo45.py:23` | `if name=='late_frame':` -> `if False:` | KILLED (rc=1, 0.32s) |
+| R27-HD26-01 | `handoff_demo26.py:16` | `Path('handoff-example-v26.json')` -> `Path('handoff-example-v26x.json')` | KILLED (rc=1, 1.12s) |
+| R27-HD26-02 | `handoff_demo26.py:15` | `focused_source_bytes=r['source_bytes']` -> `focused_source_bytes=r['source_bytes']+1` | KILLED (rc=1, 1.08s) |
+| R27-HD26-03 | `handoff_demo26.py:15` | `handoff_json_bytes=payload` -> `handoff_json_bytes=payload+1` | KILLED (rc=1, 0.94s) |
+| R27-HD26-04 | `handoff_demo26.py:15` | `matched_tests=r['matched_test_count']` -> `matched_tests=r['matched_test_count']+1` | KILLED (rc=1, 1.08s) |
+| R27-HD26-05 | `handoff_demo26.py:15` | `included_tests=len(r['included_tests'])` -> `included_tests=len(r['included_tests'])+1` | KILLED (rc=1, 0.95s) |
+| R27-HD26-06 | `handoff_demo26.py:15` | `source_reduction_percent=(1-r['source_bytes']/full)*100` -> `source_reduction_percent=(1-r['source_bytes']/full)*100+1` | KILLED (rc=1, 1.01s) |
+| R27-HD26-07 | `handoff_demo26.py:15` | `payload_reduction_percent=(1-payload/full)*100` -> `payload_reduction_percent=(1-payload/full)*100+1` | KILLED (rc=1, 1.09s) |
+| R27-FB27-01 | `feedback_demo27.py:31` | `'feedback-ticket-v27.json'` -> `'feedback-ticket-v27x.json'` | KILLED (rc=1, 3.50s) |
+| R27-FB27-02 | `feedback_demo27.py:30` | `valid_notes=len(result['notes'])` -> `valid_notes=len(result['notes'])+1` | KILLED (rc=1, 3.44s) |
+| R27-FB27-03 | `feedback_demo27.py:30` | `invalid_rejected=sum(x['rejected'] for x in outcomes)` -> `invalid_rejected=sum(x['rejected'] for x in outcomes)-1` | KILLED (rc=1, 3.40s) |
+| R27-FB27-04 | `feedback_demo27.py:30` | `invalid_total=len(outcomes)` -> `invalid_total=len(outcomes)+1` | KILLED (rc=1, 3.12s) |
+| R27-FB27-05 | `feedback_demo27.py:30` | `archive_reused=not again['created'] and again['knowledge']==result['knowledge']` -> `archive_reused=False` | KILLED (rc=1, 3.39s) |
+| R27-FB27-06 | `feedback_demo27.py:30` | `revision_links=len(links)` -> `revision_links=len(links)+1` | KILLED (rc=1, 3.35s) |
+| R27-FB27-07 | `feedback_demo27.py:30` | `claims_verified=False` -> `claims_verified=True` | KILLED (rc=1, 3.17s) |
+| R27-SBEN-01 | `synthesis_benchmark.py:49` | `total=len(rows),old_solved=` -> `total=len(rows)+1,old_solved=` | KILLED (rc=1, 3.39s) |
+| R27-SBEN-02 | `synthesis_benchmark.py:49` | `,rows=rows)` -> `,rows=[])` | KILLED (rc=1, 3.85s) |
+| R27-SBEN-03 | `synthesis_benchmark.py:49` | `old_solved=sum(r['old_solved'] for r in rows)` -> `old_solved=sum(r['old_solved'] for r in rows)+1` | KILLED (rc=1, 3.39s) |
+| R27-SBEN-04 | `synthesis_benchmark.py:49` | `new_solved=sum(r['new_solved'] for r in rows)` -> `new_solved=sum(r['new_solved'] for r in rows)+1` | KILLED (rc=1, 3.50s) |
+| R27-SBEN-05 | `synthesis_benchmark.py:49` | `old_total_seconds=sum(r['old_seconds'] for r in rows)` -> `old_total_seconds=-1` | KILLED (rc=1, 3.37s) |
+| R27-SBEN-06 | `synthesis_benchmark.py:49` | `new_total_seconds=sum(r['new_seconds'] for r in rows)` -> `new_total_seconds=-1` | KILLED (rc=1, 3.60s) |
+| R27-SBEN-07 | `synthesis_benchmark.py:47` | `old_audit=baseline` -> `old_audit=None` | KILLED (rc=1, 3.44s) |
+| R27-ADEMO-01 | `atlas_demo.py:15` | `{'.cpp','.c','.hpp','.md','.sh','.ps1'}` -> `{'.c','.hpp','.md','.sh','.ps1'}` | KILLED (rc=1, 0.36s) |
+| R27-ADEMO-02 | `atlas_demo.py:16` | `if f.file_size>256*1024:continue` -> `if f.file_size>0:continue` | KILLED (rc=1, 0.33s) |
+| R27-ADEMO-03 | `atlas_demo.py:35` | `'indexed_scale_files':len(src)` -> `'indexed_scale_files':len(src)+1` | KILLED (rc=1, 0.52s) |
+| R27-ADEMO-04 | `atlas_demo.py:35` | `'original_work_items':len(start['work_items'])` -> `'original_work_items':len(start['work_items'])+1` | KILLED (rc=1, 0.45s) |
+| R27-ADEMO-05 | `atlas_demo.py:30` | `{'args':[2,0],'expected':2}` -> `{'args':[2,0],'expected':999}` | KILLED (rc=1, 0.47s) |
+| R27-ADEMO-06 | `atlas_demo.py:35` | `'timing_repeats':15` -> `'timing_repeats':14` | KILLED (rc=1, 0.45s) |
+| R27-ADEMO-07 | `atlas_demo.py:35` | `'integrity':topics.verify(db)['ok']` -> `'integrity':False` | KILLED (rc=1, 0.54s) |
+
+Final sweep totals: **56 killed, 0 survived, 0 equivalent, 0 timeout**.
+
+### Initial survivor and strengthening
+
+The first pass found one real survivor:
+
+| Survivor ID | Module:line | Mutation | Test strengthening that killed it |
+|---|---|---|---|
+| R27-ATLAS-03 | `naroth/atlas.py:22` | `db.execute('PRAGMA query_only=ON')` -> `db.execute('PRAGMA query_only=OFF')` | Added literal `self.assertEqual(db.execute('PRAGMA query_only').fetchone()[0],1)` inside `naroth/test_atlas.py` `AtlasTests.test_read_only_and_no_new_database` before the existing write-rejection assertion. |
+
+After strengthening, the full 56-probe sweep was rerun from a fresh disposable
+copy: **56/56 killed**. Equivalent-code exclusions: **0**.
+
+### Round 27 final full-suite, coverage, and outside-suite verification
+
+Ran from `naroth/` after the round 27 sweep and test strengthening:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after27b PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. --omit="test_*.py,test/*" run_full_suite.py
+```
+
+The first full-suite attempt failed one static-analysis assertion in
+`test_backlog_round8.LocalScriptEdgeTests.test_verification_demo20_entrypoint_redirects_report`
+because the first strengthened assertion called `atlas.scalar`, which added one
+static symbol match and changed the expected count from 970 to 971. The
+assertion was changed to the direct
+`db.execute('PRAGMA query_only').fetchone()[0]` check. The focused backlog test,
+`test_atlas.AtlasTests`, and the `R27-ATLAS-03` mutant check then passed, and
+the full suite was rerun.
+
+Final result: `Ran 1461 tests in 1683.722s`, `OK`,
+`Summary: total=1461 passed=1461 failed=0 errors=0 skipped=0 time=1684.42s`.
+
+Coverage report:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after27b python3 -m coverage report --omit="test_*.py,test/*"
+```
+
+Result: `TOTAL 13446 0 100%`.
+
+Separate outside suites:
+
+- From `ios-companion/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py' -q` -> `Ran 111 tests in 13.689s`, `OK (skipped=4)`. The four pre-existing conditional skips remain in `test_offline_update.py` (x2), `test_updater.py` (x1), and `test_self_development.py` (x1), all gated on `/mnt/data` availability.
+- From `mobile_acceptance/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s . -p 'test_*.py' -q` -> `Ran 8 tests in 0.927s`, `OK`.
+
+Changed files: `naroth/docs/suite-doctor-mutation-record.md` and
+`naroth/test_atlas.py`. No production code changed and no `SkipTest` added.
+Remaining unswept Naroth production Python files: **48** (down from 56).
 
