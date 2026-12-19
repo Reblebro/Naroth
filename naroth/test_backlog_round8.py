@@ -844,6 +844,11 @@ class LocalVerificationEntryTests(unittest.TestCase):
             def getresponse(self): return Response()
             def close(self): pass
         fake = subprocess.CompletedProcess([], 0, b'30\n', b'')
+        real_run = subprocess.run
+        def fake_run(cmd, *args, **kwargs):
+            if isinstance(cmd, list) and any('unittest' in str(part) for part in cmd):
+                return fake
+            return real_run(cmd, *args, **kwargs)
         old_argv = sys.argv
         old_cwd = os.getcwd()
         with tempfile.TemporaryDirectory() as tmp:
@@ -853,7 +858,7 @@ class LocalVerificationEntryTests(unittest.TestCase):
             out = io.StringIO()
             try:
                 with patch.object(Path, 'home', return_value=temp), \
-                        patch.object(subprocess, 'run', return_value=fake), \
+                        patch.object(subprocess, 'run', side_effect=fake_run), \
                         patch.object(http.client, 'HTTPConnection', Connection), \
                         contextlib.redirect_stdout(out):
                     with self.assertRaises(SystemExit) as raised:

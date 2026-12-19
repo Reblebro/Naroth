@@ -1,5 +1,7 @@
 import io
 import json
+import re
+import shutil
 import tempfile
 import threading
 import unittest
@@ -8,6 +10,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 import local_verification66 as v
+
+REAL_ROOT = Path(__file__).resolve().parent
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -62,6 +66,110 @@ class LocalVerificationTests(unittest.TestCase):
         self.assertEqual(result['tests_run'], 30)
         self.assertIn('approved local test bundle', result['baseline'])
         self.assertGreaterEqual(result['elapsed_ms'], 0)
+
+    def copy_gate_tree(self, base):
+        workspace = base / 'workspace'
+        root = workspace / 'naroth'
+        (root / 'tools').mkdir(parents=True)
+        (root / 'docs').mkdir()
+        shutil.copy2(REAL_ROOT / 'tools' / 'verify_mutation_record.py',
+                     root / 'tools' / 'verify_mutation_record.py')
+        real_record = REAL_ROOT / 'docs' / 'suite-doctor-mutation-record.md'
+        copy_record = root / 'docs' / real_record.name
+        text = real_record.read_text()
+        copy_record.write_text(text)
+        for module in set(re.findall(r'`([^`]+?):\d+`', text)):
+            if module.startswith('naroth/'):
+                src = REAL_ROOT / module[len('naroth/'):]
+                dest = root / module[len('naroth/'):]
+            elif module.startswith('ios-companion/'):
+                src = REAL_ROOT.parent / module
+                dest = workspace / module
+            elif module.endswith('.py'):
+                src = REAL_ROOT / module
+                dest = root / module
+            else:
+                src = (REAL_ROOT.parent / module
+                       if (REAL_ROOT.parent / module).is_file()
+                       else REAL_ROOT / module)
+                dest = workspace / module if src.is_relative_to(REAL_ROOT.parent) else root / module
+            if src.is_file():
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                if not dest.exists():
+                    shutil.copy2(src, dest)
+        return root, copy_record
+
+    def run_gate_copy(self, root, dest):
+        out = io.StringIO()
+        with patch.object(v, 'ROOT', root), patch.object(v, 'DEST', dest), \
+                patch.object(v, 'brain', return_value={'status':'pass'}), \
+                patch.object(v, 'page', side_effect=lambda *args: {'status':'pass'}), \
+                redirect_stdout(out):
+            rc = v.main()
+        return rc, json.loads(out.getvalue()), out.getvalue()
+
+    def test_gate_fails_on_broken_record_copy_then_passes_when_restored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, copy_record = self.copy_gate_tree(base)
+            original = copy_record.read_text()
+            line = next(x for x in original.splitlines() if x.startswith('| R34-SET-01 |'))
+            broken = line.replace(' | KILLED', '\n| KILLED', 1)
+            self.assertNotEqual(broken, line)
+            copy_record.write_text(original.replace(line, broken, 1))
+            rc, data, raw = self.run_gate_copy(root, base / 'broken.json')
+            self.assertEqual(rc, 1)
+            self.assertEqual(data['mutation_record']['status'], 'fail')
+            self.assertTrue(data['mutation_record']['summary'].startswith('FAIL:'))
+            problems = '\n'.join(data['mutation_record']['problems'])
+            self.assertIn('split row', problems)
+            self.assertIn('one physical line', problems)
+            self.assertNotIn('source file missing', problems)
+            self.assertEqual(data['mutation_record']['exit_code'], 1)
+            copy_record.write_text(original)
+            rc, data, raw = self.run_gate_copy(root, base / 'restored.json')
+            self.assertEqual(rc, 0)
+            self.assertEqual(data['mutation_record']['status'], 'pass')
+            self.assertEqual(
+                data['mutation_record']['summary'],
+                'OK: verified 1255 mutation rows, 179 modules, 1210 mutants, '
+                'unswept production Python files: none')
+            self.assertIn('"mutation_record": {', raw)
+            self.assertIn('"summary": "OK: verified 1255 mutation rows', raw)
+
+    def test_gate_reports_absent_record_and_fails_when_present_but_broken(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root = base / 'naroth'
+            root.mkdir()
+            rc, data, raw = self.run_gate_copy(root, base / 'absent.json')
+            self.assertEqual(rc, 0)
+            self.assertEqual(data['mutation_record'], {
+                'status': 'absent',
+                'detail': 'mutation record and verifier not present; check not run'})
+            self.assertIn('"status": "absent"', raw)
+            record = root / 'docs' / 'suite-doctor-mutation-record.md'
+            record.parent.mkdir()
+            record.write_text('placeholder')
+            with patch.object(v, 'ROOT', root):
+                missing_tool = v.mutation_record()
+            self.assertEqual(missing_tool['status'], 'fail')
+            self.assertIn('verifier missing', missing_tool['summary'])
+            tool = root / 'tools' / 'verify_mutation_record.py'
+            tool.parent.mkdir()
+            shutil.copy2(REAL_ROOT / 'tools' / 'verify_mutation_record.py', tool)
+            record.unlink()
+            with patch.object(v, 'ROOT', root):
+                missing_record = v.mutation_record()
+            self.assertEqual(missing_record['status'], 'fail')
+            self.assertTrue(missing_record['summary'].startswith('FAIL: cannot read record'))
+            record.write_text('placeholder')
+            with patch.object(v, 'ROOT', root), \
+                    patch.object(v.subprocess, 'run', side_effect=OSError('boom')):
+                error = v.mutation_record()
+            self.assertEqual(error['status'], 'fail')
+            self.assertIn('could not run', error['summary'])
+            self.assertIn('boom', error['summary'])
 
     def test_report_and_main_write_real_verification(self):
         self.start_server()

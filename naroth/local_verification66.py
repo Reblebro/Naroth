@@ -45,11 +45,36 @@ def brain():
         return {'status':'unavailable'}
 
 
+def mutation_record():
+    record = ROOT / 'docs' / 'suite-doctor-mutation-record.md'
+    tool = ROOT / 'tools' / 'verify_mutation_record.py'
+    if not record.is_file() and not tool.is_file():
+        return {'status':'absent', 'detail':'mutation record and verifier not present; check not run'}
+    if not tool.is_file():
+        return {'status':'fail', 'summary':f'mutation record verifier missing: {tool}'}
+    start = time.monotonic()
+    try:
+        p = subprocess.run([sys.executable, '-B', str(tool), '--record', str(record), '--root', str(ROOT)],
+                           cwd=ROOT, capture_output=True, text=True, timeout=20, check=False)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        return {'status':'fail', 'summary':f'mutation record verifier could not run: {exc}',
+                'elapsed_ms':round((time.monotonic()-start)*1000)}
+    stdout = p.stdout.decode('utf-8', 'replace') if isinstance(p.stdout, bytes) else (p.stdout or '')
+    stderr = p.stderr.decode('utf-8', 'replace') if isinstance(p.stderr, bytes) else (p.stderr or '')
+    lines = stdout.strip().splitlines()
+    summary = lines[0] if lines else stderr.strip()
+    elapsed = round((time.monotonic()-start)*1000)
+    if p.returncode == 0 and summary.startswith('OK: '):
+        return {'status':'pass', 'summary':summary, 'elapsed_ms':elapsed}
+    return {'status':'fail', 'summary':summary or 'mutation record verification failed',
+            'problems':lines[1:], 'exit_code':p.returncode, 'elapsed_ms':elapsed}
+
+
 def report():
     return {'format':'seth-verification-v1', 'checked_utc':int(time.time()),
             'brain':brain(), 'website_home':page('/', b'<html'),
-            'website_chat':page('/chat', b'id="chat-form"'),
-            'scope':'Fixed local regression bundle and HTTP availability only. No live inference or deployment test.'}
+            'website_chat':page('/chat', b'id="chat-form"'), 'mutation_record':mutation_record(),
+            'scope':'Fixed local regression bundle, mutation record verification and HTTP availability only. No live inference or deployment test.'}
 
 
 def main():
@@ -64,7 +89,8 @@ def main():
     finally:
         Path(name).unlink(missing_ok=True)
     print(json.dumps(data, indent=2))
-    return 0 if all(data[k]['status']=='pass' for k in ('brain','website_home','website_chat')) else 1
+    ok = all(data[k]['status']=='pass' for k in ('brain','website_home','website_chat'))
+    return 0 if ok and data['mutation_record']['status'] != 'fail' else 1
 
 
 if __name__ == '__main__':
