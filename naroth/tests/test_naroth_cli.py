@@ -12359,7 +12359,7 @@ class NarothCliTests(unittest.TestCase):
             return "".join(self.chunks)
 
     def _collect_chat(self, repo, level, inputs, *, plain=True, env=None,
-                      stream=None, run_task_fn=None):
+                      stream=None, run_task_fn=None, approve=None):
         writer = self._FakeWriter()
         provided_stream = io.StringIO() if stream is None else stream
         iterator = iter(inputs)
@@ -12371,6 +12371,7 @@ class NarothCliTests(unittest.TestCase):
             repo=repo, level=level, allow_tests=True, plain=plain,
             stream=provided_stream, writer=writer, env=env, width=80,
             input_fn=fake_input, run_task_fn=run_task_fn, home=self.home,
+            approve=approve,
         )
         rc = session.run()
         return rc, writer.text(), provided_stream, session
@@ -12643,6 +12644,473 @@ class NarothCliTests(unittest.TestCase):
                 self.assertNotIn("more lines not shown", out)
                 outputs[label] = out
         self.assertEqual(len(set(outputs.values())), 1)
+
+
+    def test_chat_approve_yes_all_levels_fake_writer_scripted_input(self):
+        repo = self.make_repo(name="b25-approve-yes-repo")
+        resolved = repo.resolve()
+        base = dict(self._sample_report(), repo=str(resolved))
+
+        def fake_run(_repo, **kwargs):
+            return dict(base, level=kwargs.get("level", "Smart"))
+
+        questions = set()
+        headers = set()
+        answers = ("yes", "y", "YES", "yes", "y")
+        for index, level in enumerate(levels.LEVEL_NAMES):
+            with self.subTest(level=level):
+                rc, out, stream, session = self._collect_chat(
+                    repo, level,
+                    ["Fix add() so 2 + 3 = 5.", answers[index], "/exit"],
+                    plain=True, run_task_fn=fake_run, approve=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                self.assertNotIn("\r", out)
+                header = voice.approve_diff_header(level)
+                question = voice.approve_question(level)
+                headers.add(header)
+                questions.add(question)
+                self.assertIn(header, out)
+                self.assertIn("-    return a - b", out)
+                self.assertIn("+    return a + b", out)
+                self.assertIn(question, out)
+                self.assertIn("y", question.lower())
+                self.assertIn("yes", question.lower())
+                self.assertIn("?", question)
+                self.assertLess(out.index("-    return a - b"), out.index(question))
+                self.assertLess(out.index(question), out.index("result: PASSED"))
+                self.assertIn(voice.usage_line(level, base), out)
+                self.assertEqual(session.last_task["status"], "passed")
+                self.assertEqual(session.approve, True)
+                self.assertEqual(session.last_report["diff"], base["diff"])
+                if level == "MAX":
+                    self.assertEqual(question, question.upper())
+        self.assertEqual(len(questions), 5)
+        self.assertEqual(len(headers), 5)
+
+    def test_chat_approve_no_empty_eof_cancel_fake_writer_scripted_input(self):
+        repo = self.make_repo(name="b25-approve-no-repo")
+        resolved = repo.resolve()
+        base = dict(self._sample_report(), repo=str(resolved))
+        calls = []
+
+        def fake_run(_repo, **kwargs):
+            calls.append(kwargs.get("task"))
+            return dict(base, level=kwargs.get("level", "Smart"))
+
+        replies = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                rc, out, stream, session = self._collect_chat(
+                    repo, level,
+                    ["Fix add() so 2 + 3 = 5.", "no", "/exit"],
+                    plain=True, run_task_fn=fake_run, approve=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertNotIn("\x1b", out)
+                reply = voice.approve_cancel_reply(level, "declined")
+                replies.add(reply)
+                self.assertIn(reply, out)
+                self.assertIn("nothing was written", out.lower())
+                self.assertIn("cancelled", out.lower())
+                self.assertTrue(voice.approve_question(level) in out)
+                self.assertNotIn("result: PASSED", out)
+                self.assertNotIn("usage:", out.lower())
+                self.assertIsNone(session.last_report)
+                self.assertIsNone(session.last_task)
+                self.assertEqual(calls[-1], "Fix add() so 2 + 3 = 5.")
+        self.assertEqual(len(replies), 5)
+
+        for answer, reason in (("maybe", "declined"), ("n", "declined"),
+                               ("", "empty"), ("   ", "empty")):
+            with self.subTest(answer=answer):
+                rc, out, stream, session = self._collect_chat(
+                    repo, "Smart",
+                    ["Fix add() so 2 + 3 = 5.", answer, "/exit"],
+                    plain=True, run_task_fn=fake_run, approve=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertIn(voice.approve_cancel_reply("Smart", reason), out)
+                self.assertIn("nothing was written", out.lower())
+                self.assertNotIn("result: PASSED", out)
+                self.assertIsNone(session.last_report)
+
+        iterator = iter(["Fix add() so 2 + 3 = 5."])
+        writer = self._FakeWriter()
+        stream = io.StringIO()
+
+        def eof_input(_prompt):
+            try:
+                return next(iterator)
+            except StopIteration as exc:
+                raise EOFError from exc
+
+        session = chat.ChatSession(
+            repo=repo, level="MAX", allow_tests=True, approve=True,
+            plain=True, stream=stream, writer=writer, width=80,
+            input_fn=eof_input, run_task_fn=fake_run, home=self.home,
+        )
+        self.assertEqual(session.run(), 0)
+        out = writer.text()
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertIn(voice.approve_cancel_reply("MAX", "eof"), out)
+        self.assertIn("end of input", out.lower())
+        self.assertIn("nothing was written", out.lower())
+        self.assertNotIn("result: PASSED", out)
+        self.assertIsNone(session.last_report)
+        self.assertIn("chat closed.", out)
+
+    def test_chat_approve_no_edit_task_skips_prompt_fake_writer(self):
+        repo = self.make_repo(name="b25-approve-noedit-repo")
+        resolved = repo.resolve()
+        base = dict(
+            self._sample_report(), repo=str(resolved), status="no_patch",
+            changed_files=[], diff="", artifacts={},
+            planner={"kind": "explicit-edit-plan", "steps": 0, "attempts": 0},
+            tests={"runner": "skipped", "baseline": {"status": "not_run"},
+                   "after": {"status": "not_run"}},
+        )
+
+        def fake_run(_repo, **kwargs):
+            return dict(base, level=kwargs.get("level", "Smart"))
+
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                rc, out, stream, session = self._collect_chat(
+                    repo, level,
+                    ["Fix add() so 2 + 3 = 5.", "/exit"],
+                    plain=True, run_task_fn=fake_run, approve=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertNotIn("\x1b", out)
+                self.assertNotIn(voice.approve_question(level), out)
+                self.assertNotIn(voice.approve_diff_header(level), out)
+                self.assertNotIn("nothing was written", out.lower())
+                self.assertIn("result: NO_PATCH", out)
+                self.assertIn(voice.usage_line(level, base), out)
+                self.assertEqual(session.last_task["status"], "no_patch")
+
+    def test_chat_approve_setting_saved_restored_help_status_all_levels(self):
+        repo = self.make_repo(name="b25-approve-state-repo")
+        resolved = repo.resolve()
+        self.assertIn("/approve", chat.SLASH_COMPLETIONS)
+        self.assertEqual(chat.slash_command_matches("/a"), ["/approve"])
+        set_replies = set()
+        status_rows_on = set()
+        status_rows_off = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                rc, out, stream, session = self._collect_chat(
+                    repo, level,
+                    ["/status", "/approve on", "/help", "/status",
+                     "/approve maybe", "/approve", "/approve off",
+                     "/help", "/status", "/exit"],
+                    plain=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                flat = self._flat_panel_text(out)
+                on_reply = voice.approve_set_reply(level, True)
+                off_reply = voice.approve_set_reply(level, False)
+                set_replies.update((on_reply, off_reply))
+                self.assertIn(on_reply, out)
+                self.assertIn(off_reply, out)
+                self.assertIn(voice.approve_usage_reply(level), flat)
+                self.assertIn(voice.approve_status_reply(level, True), flat)
+                self.assertIn("approval: on", flat.lower())
+                self.assertIn("approval: off", flat.lower())
+                _title_on, help_on = voice.help_panel(level, approve=True)
+                _title_off, help_off = voice.help_panel(level, approve=False)
+                for line in help_on:
+                    self.assertIn(" ".join(line.split()), flat)
+                for line in help_off:
+                    self.assertIn(" ".join(line.split()), flat)
+                _st_title, st_on = voice.status_panel(
+                    level, level_name=level, repo_text=str(resolved),
+                    chosen_text="explicit", state_text="ready", approve=True,
+                )
+                _st_title2, st_off = voice.status_panel(
+                    level, level_name=level, repo_text=str(resolved),
+                    chosen_text="explicit", state_text="ready", approve=False,
+                )
+                on_rows = [line for line in st_on if "approval" in line.lower()]
+                off_rows = [line for line in st_off if "approval" in line.lower()]
+                self.assertEqual(len(on_rows), 1)
+                self.assertEqual(len(off_rows), 1)
+                status_rows_on.add(on_rows[0].lower())
+                status_rows_off.add(off_rows[0].lower())
+                for line in on_rows + off_rows:
+                    self.assertIn(" ".join(line.split()), flat)
+        self.assertEqual(len(set_replies), 10)
+        self.assertEqual(len(status_rows_on), 5)
+        self.assertEqual(len(status_rows_off), 5)
+
+        state_path = self.home / ".naroth" / "state.json"
+        first = self.run_cli(
+            "--repo", repo, "--level", "Ultra", "--plain", cwd=self.root,
+            input_text="/approve on\n/exit\n",
+        )
+        self.assertEqual(first.returncode, 0, first.stderr)
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        self.assertEqual(state.get("level"), "Ultra")
+        self.assertIs(state.get("approve"), True)
+        self.assertIs(state.get("approval"), True)
+        self.assertEqual(chat.load_user_state(self.home).get("approve"), True)
+
+        restored = self.run_cli(
+            "--repo", repo, "--plain", cwd=self.root,
+            input_text="/status\n/help\n/exit\n",
+        )
+        self.assertEqual(restored.returncode, 0, restored.stderr)
+        restored_flat = self._flat_panel_text(restored.stdout)
+        self.assertIn("level: Ultra", restored_flat)
+        self.assertIn("approval: on", restored_flat.lower())
+        self.assertIn("/approve on or /approve off", restored_flat)
+        session = chat.ChatSession(repo=repo, home=self.home, plain=True,
+                                   stream=io.StringIO())
+        self.assertEqual(session.approve, True)
+        self.assertTrue(session.approval)
+
+        turned_off = self.run_cli(
+            "--repo", repo, "--plain", cwd=self.root,
+            input_text="/approve off\n/status\n/exit\n",
+        )
+        self.assertEqual(turned_off.returncode, 0, turned_off.stderr)
+        self.assertIn("approval: off", self._flat_panel_text(turned_off.stdout).lower())
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        self.assertIs(state.get("approve"), False)
+        self.assertIs(state.get("approval"), False)
+        self.assertEqual(chat.load_user_state(self.home).get("approve"), False)
+        restored_off = self.run_cli(
+            "--repo", repo, "--plain", cwd=self.root,
+            input_text="/status\n/exit\n",
+        )
+        self.assertEqual(restored_off.returncode, 0, restored_off.stderr)
+        self.assertIn("approval: off", self._flat_panel_text(restored_off.stdout).lower())
+
+    def test_chat_approve_plain_modes_and_noninteractive_stream(self):
+        class FakeTTY(io.StringIO):
+            def isatty(self):
+                return True
+
+        repo = self.make_repo(name="b25-approve-plain-repo")
+        resolved = repo.resolve()
+        base = dict(self._sample_report(), repo=str(resolved))
+
+        def fake_run(_repo, **kwargs):
+            return dict(base, level=kwargs.get("level", "Smart"))
+
+        modes = (
+            ("non_tty", io.StringIO(), {}, False),
+            ("no_color", FakeTTY(), {"NO_COLOR": "1"}, False),
+            ("term_dumb", FakeTTY(), {"TERM": "dumb"}, False),
+            ("plain_flag", FakeTTY(), {}, True),
+        )
+        outputs = {}
+        for label, stream, env, plain in modes:
+            with self.subTest(mode=label):
+                rc, out, provided_stream, session = self._collect_chat(
+                    repo, "Smart",
+                    ["Fix add() so 2 + 3 = 5.", "y", "/exit"],
+                    plain=plain, env=env, stream=stream,
+                    run_task_fn=fake_run, approve=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(provided_stream.getvalue(), "")
+                for raw in ("\x1b", "\r", "\x07"):
+                    self.assertNotIn(raw, out)
+                self.assertIn(voice.approve_diff_header("Smart"), out)
+                self.assertIn(voice.approve_question("Smart"), out)
+                self.assertIn("+    return a + b", out)
+                self.assertIn("result: PASSED", out)
+                outputs[label] = out
+        self.assertEqual(len(set(outputs.values())), 1)
+
+        class BlockingStdin:
+            def isatty(self):
+                return False
+
+            def fileno(self):
+                raise OSError("no file descriptor")
+
+            def readline(self):
+                raise AssertionError("non-interactive approval prompt must not read")
+
+        writer = self._FakeWriter()
+        stream = io.StringIO()
+        session = chat.ChatSession(
+            repo=repo, level="Ultra", allow_tests=True, approve=True,
+            plain=True, stream=stream, writer=writer, width=80,
+            input_fn=None, run_task_fn=fake_run, home=self.home,
+        )
+        with mock.patch.object(chat.sys, "stdin", BlockingStdin()):
+            session._run_task("Fix add() so 2 + 3 = 5.")
+        out = writer.text()
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertIn(voice.approve_diff_header("Ultra"), out)
+        self.assertIn(voice.approve_question("Ultra"), out)
+        self.assertIn(voice.approve_cancel_reply("Ultra", "noninteractive"), out)
+        self.assertIn("non-interactive", out.lower())
+        self.assertIn("nothing was written", out.lower())
+        self.assertNotIn("result: PASSED", out)
+        self.assertIsNone(session.last_report)
+
+    def test_chat_approve_proposed_diff_cut_same_limits_as_diff(self):
+        repo = self.make_repo(name="b25-approve-cut-repo")
+        resolved = repo.resolve()
+        big_lines = ["diff --git a/big.py b/big.py", "--- a/big.py", "+++ b/big.py",
+                     "@@ -1,250 +1,250 @@"]
+        for index in range(250):
+            big_lines.append(f"+line-{index:03d}")
+        report = dict(
+            self._sample_report(), level="Smart", repo=str(resolved),
+            changed_files=["big.py"], diff="\n".join(big_lines) + "\n",
+            artifacts={},
+        )
+
+        def fake_big(_repo, **kwargs):
+            return report
+
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart",
+            ["Fix add() so 2 + 3 = 5.", "no", "/exit"],
+            plain=True, run_task_fn=fake_big, approve=True,
+        )
+        self.assertEqual(rc, 0)
+        header = voice.approve_diff_header("Smart")
+        question = voice.approve_question("Smart")
+        self.assertIn(header, out)
+        self.assertIn(question, out)
+        tail = out[out.index(header) + len(header):out.index(question)]
+        shown = [line for line in tail.splitlines()
+                 if line.startswith(("diff --git ", "index ", "--- ", "+++ ", "@@ ",
+                                     "+", "-"))]
+        self.assertEqual(len(shown), chat.MAX_DIFF_LINES)
+        self.assertEqual(shown[-1], "+line-195")
+        self.assertNotIn("+line-196", tail)
+        self.assertIn(voice.diff_cut_reply("Smart"), tail)
+        self.assertIn(voice.approve_cancel_reply("Smart", "declined"), out)
+        self.assertNotIn("result: PASSED", out)
+
+        file_lines = []
+        for index in range(25):
+            file_lines.extend([
+                f"diff --git a/f{index:02d}.py b/f{index:02d}.py",
+                f"--- a/f{index:02d}.py",
+                f"+++ b/f{index:02d}.py",
+                "@@ -1 +1 @@",
+                f"-old{index:02d}",
+                f"+new{index:02d}",
+            ])
+        report_files = dict(
+            report, changed_files=[f"f{index:02d}.py" for index in range(25)],
+            diff="\n".join(file_lines) + "\n",
+        )
+
+        def fake_files(_repo, **kwargs):
+            return report_files
+
+        rc2, out2, stream2, session2 = self._collect_chat(
+            repo, "Smart",
+            ["Fix add() so 2 + 3 = 5.", "no", "/exit"],
+            plain=True, run_task_fn=fake_files, approve=True,
+        )
+        self.assertEqual(rc2, 0)
+        self.assertIn(voice.approve_diff_header("Smart"), out2)
+        self.assertIn(voice.approve_question("Smart"), out2)
+        tail2 = out2[out2.index(voice.approve_diff_header("Smart")) + len(voice.approve_diff_header("Smart")):
+                  out2.index(voice.approve_question("Smart"))]
+        shown2 = [line for line in tail2.splitlines()
+                  if line.startswith(("diff --git ", "index ", "--- ", "+++ ", "@@ ",
+                                      "+", "-"))]
+        self.assertEqual(len(shown2), chat.MAX_DIFF_FILES * 6)
+        self.assertNotIn("f20.py", tail2)
+        self.assertIn(voice.diff_cut_reply("Smart"), tail2)
+        self.assertNotIn("result: PASSED", out2)
+
+    def test_chat_approve_real_task_cancelled_writes_nothing_and_yes_continues(self):
+        def real_run(_repo, **kwargs):
+            with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                return core.run_task(_repo, **kwargs)
+
+        repo = self.make_repo(name="b25-approve-real-cancel-repo")
+        resolved = repo.resolve()
+        before_head = self.head(repo)
+        before_calc = (repo / "calc.py").read_text(encoding="utf-8")
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart",
+            ["/approve on", "Fix add() so 2 + 3 = 5.", "no", "/exit"],
+            plain=True, run_task_fn=real_run,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertIn(voice.approve_diff_header("Smart"), out)
+        self.assertIn("diff --git a/calc.py b/calc.py", out)
+        self.assertIn("-    return a - b", out)
+        self.assertIn("+    return a + b", out)
+        self.assertIn(voice.approve_question("Smart"), out)
+        self.assertIn(voice.approve_cancel_reply("Smart", "declined"), out)
+        self.assertNotIn("result: PASSED", out)
+        self.assertIsNone(session.last_report)
+        self.assertEqual(self.head(repo), before_head)
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before_calc)
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+        self.assertFalse((repo / ".git" / "naroth-runs").exists())
+
+        eof_proc = self.run_cli(
+            "--allow-tests", "--plain", cwd=repo,
+            input_text="/approve on\nFix add() so 2 + 3 = 5.\n",
+            timeout=60,
+        )
+        self.assertEqual(eof_proc.returncode, 0, eof_proc.stderr)
+        self.assertNotIn("Traceback", eof_proc.stderr)
+        self.assertIn("end of input", eof_proc.stdout.lower())
+        self.assertIn("nothing was written", eof_proc.stdout.lower())
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before_calc)
+        self.assertEqual(self.head(repo), before_head)
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+        self.assertFalse((repo / ".git" / "naroth-runs").exists())
+
+        yes_repo = self.make_repo(name="b25-approve-real-yes-repo")
+        yes_resolved = yes_repo.resolve()
+        yes_before_calc = (yes_repo / "calc.py").read_text(encoding="utf-8")
+        rc2, out2, stream2, session2 = self._collect_chat(
+            yes_repo, "Smart",
+            ["/approve on", "Fix add() so 2 + 3 = 5.", "yes", "/exit"],
+            plain=True, run_task_fn=real_run,
+        )
+        self.assertEqual(rc2, 0)
+        self.assertEqual(stream2.getvalue(), "")
+        self.assertIn(voice.approve_question("Smart"), out2)
+        self.assertIn("result: PASSED", out2)
+        report = self.latest_report(yes_repo)
+        self.assertEqual(report["status"], "passed")
+        self.assertIn("return a + b", report["diff"])
+        work_copy = Path(report["work_copy"])
+        self.assertIn("return a + b", (work_copy / "calc.py").read_text(encoding="utf-8"))
+        self.assertEqual((yes_repo / "calc.py").read_text(encoding="utf-8"), yes_before_calc)
+        self.assertEqual(repo_mod.git(yes_repo, "status", "--porcelain").decode(), "")
+        self.assertEqual(session2.last_task["status"], "passed")
+        self.assertEqual(session2.last_report["repo"], str(yes_resolved))
+
+        apply_repo = self.make_repo(name="b25-approve-real-apply-repo")
+        rc3, out3, stream3, session3 = self._collect_chat(
+            apply_repo, "Smart",
+            ["/approve on", "Fix add() so 2 + 3 = 5.", "no", "/exit"],
+            plain=True, run_task_fn=real_run, approve=None,
+        )
+        self.assertEqual(rc3, 0)
+        self.assertNotIn("result: PASSED", out3)
+        self.assertFalse((apply_repo / ".git" / "naroth-runs").exists())
+        self.assertEqual((apply_repo / "calc.py").read_text(encoding="utf-8"),
+                         "def add(a, b):\n    return a - b\n")
 
 
 if __name__ == "__main__":

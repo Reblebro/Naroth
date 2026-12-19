@@ -8,10 +8,12 @@ state file, and makes no network or external model calls.
 from __future__ import annotations
 
 import contextlib
+import io
 import json
 import os
 from pathlib import Path
 import re
+import select
 import shutil
 import stat
 import subprocess
@@ -43,7 +45,7 @@ MAX_DIFF_LINES = 200
 MAX_DIFF_FILES = 20
 MAX_DIFF_BYTES = 4 * 1024 * 1024 + 64 * 1024
 MAX_RECORDED_REPORT_BYTES = 16 * 1024 * 1024
-SLASH_COMPLETIONS = ("/diff", "/exit", "/help", "/level", "/quit", "/repo", "/repos", "/status")
+SLASH_COMPLETIONS = ("/approve", "/diff", "/exit", "/help", "/level", "/quit", "/repo", "/repos", "/status")
 READLINE_DELIMS = " \t\n"
 READLINE_TAB_COMPLETE = "tab: complete"
 READLINE_TAB_DEFAULT = "tab: self-insert"
@@ -134,7 +136,7 @@ def user_state_path(home=None) -> Path:
 
 
 def load_user_state(home=None) -> dict:
-    """Read saved level and last repo; ignore absent, unsafe, or bad state."""
+    """Read saved level, approval, and last repo; ignore absent, unsafe, or bad state."""
     try:
         path = user_state_path(home)
     except CliError:
@@ -166,6 +168,12 @@ def load_user_state(home=None) -> dict:
     level = data.get("level")
     if type(level) is str and level in levels.LEVEL_NAMES:
         clean["level"] = level
+    approve = data.get("approve")
+    if type(approve) is not bool:
+        approve = data.get("approval")
+    if type(approve) is bool:
+        clean["approve"] = approve
+        clean["approval"] = approve
     last_repo = data.get("last_repo")
     if (type(last_repo) is str and 1 <= len(last_repo) <= 4096
             and "\0" not in last_repo and Path(last_repo).is_absolute()):
@@ -182,6 +190,12 @@ def save_user_state(state: dict, home=None) -> None:
     clean = {}
     if state.get("level") in levels.LEVEL_NAMES:
         clean["level"] = state["level"]
+    approve = state.get("approve")
+    if type(approve) is not bool:
+        approve = state.get("approval")
+    if type(approve) is bool:
+        clean["approve"] = approve
+        clean["approval"] = approve
     last_repo = state.get("last_repo")
     if type(last_repo) is str and last_repo and "\0" not in last_repo:
         clean["last_repo"] = last_repo
@@ -523,6 +537,7 @@ class ChatSession:
         full_access: bool = False,
         root: bool = False,
         apply_patch: bool = False,
+        approve: bool | None = None,
         test_timeout=None,
         rounds=None,
         plain: bool = False,
@@ -570,6 +585,8 @@ class ChatSession:
         self.full_access = bool(full_access)
         self.root = bool(root)
         self.apply_patch = bool(apply_patch)
+        self.approve = (bool(saved.get("approve", False))
+                        if approve is None else bool(approve))
         self.test_timeout = test_timeout
         self.rounds = rounds
         self.plain = bool(plain)
@@ -593,8 +610,11 @@ class ChatSession:
         self.last_task = None
         self.last_report = None
         self.readline_module = readline_module
-        if save_level:
-            self._remember(level=self.level)
+        if save_level or approve is not None:
+            self._remember(
+                level=self.level if (save_level or approve is not None) else None,
+                approve=self.approve if approve is not None else None,
+            )
         if repo is not None:
             try:
                 self.repo = core.resolve_repo(Path(repo))
@@ -641,7 +661,11 @@ class ChatSession:
                 width=width,
             )
 
-    def _remember(self, *, level=None, last_repo=None) -> None:
+    @property
+    def approval(self) -> bool:
+        return self.approve
+
+    def _remember(self, *, level=None, last_repo=None, approve=None) -> None:
         if self.home is None:
             return
         state = load_user_state(self.home)
@@ -649,6 +673,8 @@ class ChatSession:
             state["level"] = level
         if last_repo is not None:
             state["last_repo"] = str(last_repo)
+        if approve is not None:
+            state["approve"] = bool(approve)
         save_user_state(state, self.home)
 
     @staticmethod
@@ -1024,7 +1050,7 @@ class ChatSession:
             self._show_error(error)
 
     def _show_help(self) -> None:
-        title, lines = voice.help_panel(self.level)
+        title, lines = voice.help_panel(self.level, approve=self.approve)
         self._out_panel(title, lines)
 
     @staticmethod
@@ -1121,6 +1147,16 @@ class ChatSession:
             shown.append(line)
         return shown, cut
 
+    def _write_diff_block(self, diff_text: str, header: str) -> None:
+        """Write bounded unified diff lines with a cut notice in level voice."""
+        shown, cut = self._limit_diff_lines(diff_text)
+        self._out(header)
+        color = self._color()
+        for line in shown:
+            self._out(theme._diff_line(line, self.level, color))
+        if cut:
+            self._out(voice.diff_cut_reply(self.level))
+
     def _show_last_diff(self) -> None:
         """Show the last task run diff read-only with bounded output."""
         report = self.last_report
@@ -1133,13 +1169,190 @@ class ChatSession:
         if not diff_text.strip():
             self._say(voice.diff_no_change_reply(self.level))
             return
-        shown, cut = self._limit_diff_lines(diff_text)
-        self._out(voice.diff_header(self.level))
-        color = self._color()
-        for line in shown:
-            self._out(theme._diff_line(line, self.level, color))
-        if cut:
-            self._out(voice.diff_cut_reply(self.level))
+        self._write_diff_block(diff_text, voice.diff_header(self.level))
+
+    @staticmethod
+    def _report_has_changes(report: dict) -> bool:
+        """Return True when a task report records a file change."""
+        if not isinstance(report, dict):
+            return False
+        changed = report.get("changed_files")
+        if isinstance(changed, (list, tuple)) and any(str(item).strip() for item in changed):
+            return True
+        diff = report.get("diff")
+        if isinstance(diff, str) and diff.strip():
+            return True
+        full_access = report.get("full_access")
+        if isinstance(full_access, dict):
+            outside = full_access.get("outside_edits")
+            if isinstance(outside, (list, tuple)) and outside:
+                return True
+        return False
+
+    @classmethod
+    def _proposed_diff_text(cls, report: dict) -> str:
+        """Return the proposed unified diff from the task report."""
+        text = cls._last_diff_text(report)
+        if text.strip():
+            return text
+        if not isinstance(report, dict):
+            return ""
+        artifacts = report.get("artifacts") if isinstance(report.get("artifacts"), dict) else {}
+        full_access = report.get("full_access") if isinstance(report.get("full_access"), dict) else {}
+        for path in (artifacts.get("outside_patch"), full_access.get("outside_patch")):
+            if isinstance(path, str) and path.strip():
+                outside = cls._read_bounded_text(path, MAX_DIFF_BYTES)
+                if outside and outside.strip():
+                    return outside
+        return ""
+
+    def _discard_cancelled_run(self, report: dict) -> None:
+        """Remove a cancelled run directory inside this repo's run storage."""
+        try:
+            if not isinstance(report, dict) or self.repo is None:
+                return
+            run_text = report.get("run_dir")
+            if not isinstance(run_text, str) or not run_text.strip():
+                return
+            repo_path = Path(self.repo).resolve(strict=True)
+            runs = repo_path / ".git" / "naroth-runs"
+            if runs.is_symlink() or not runs.is_dir():
+                return
+            resolved_runs = runs.resolve(strict=True)
+            run_path = Path(run_text)
+            info = run_path.lstat()
+            if not stat.S_ISDIR(info.st_mode) or run_path.is_symlink():
+                return
+            resolved_run = run_path.resolve(strict=True)
+            if resolved_run.parent != resolved_runs:
+                return
+            shutil.rmtree(resolved_run)
+            try:
+                if not any(resolved_runs.iterdir()):
+                    resolved_runs.rmdir()
+            except OSError:
+                pass
+        except (OSError, RuntimeError, ValueError, TypeError):
+            return
+
+    @staticmethod
+    def _stdin_has_buffered_input(stream_in) -> bool:
+        """Return True when non-TTY stdin has data ready without waiting."""
+        if isinstance(stream_in, io.StringIO):
+            return True
+        try:
+            fileno = stream_in.fileno()
+        except (AttributeError, OSError, ValueError, TypeError):
+            return False
+        try:
+            ready, _, _ = select.select([fileno], [], [], 0)
+        except (OSError, ValueError, TypeError):
+            try:
+                ready, _, _ = select.select([stream_in], [], [], 0)
+            except (OSError, ValueError, TypeError):
+                return False
+        return bool(ready)
+
+    @staticmethod
+    def _stream_is_tty(stream) -> bool:
+        try:
+            return bool(stream.isatty())
+        except (AttributeError, OSError, ValueError):
+            return False
+
+    def _ask_approval(self) -> tuple[bool | None, str]:
+        """Ask the yes/no edit approval question without hanging."""
+        question = voice.approve_question(self.level)
+        self._out(question)
+        if self.input_fn is not None:
+            try:
+                answer = self._read(question)
+            except (EOFError, StopIteration):
+                return None, "eof"
+            except KeyboardInterrupt:
+                return None, "interrupted"
+        else:
+            stream_in = sys.stdin
+            stdin_interactive = self._stream_is_tty(stream_in)
+            output_interactive = self._stream_is_tty(self.stream)
+            if not stdin_interactive:
+                if not self._stdin_has_buffered_input(stream_in):
+                    return None, "noninteractive"
+            elif not output_interactive:
+                return None, "noninteractive"
+            try:
+                answer = self._read("")
+            except (EOFError, StopIteration):
+                return None, "eof"
+            except KeyboardInterrupt:
+                return None, "interrupted"
+            except (OSError, ValueError):
+                return None, "noninteractive"
+        text = str(answer).strip()
+        if not text:
+            return None, "empty"
+        if text.lower() in ("y", "yes"):
+            return True, "approved"
+        return None, "declined"
+
+    def _update_report_file(self, report: dict, artifacts: dict) -> None:
+        report_path = artifacts.get("report")
+        if not isinstance(report_path, str) or not report_path.strip():
+            return
+        try:
+            path = Path(report_path)
+            info = path.lstat()
+            if not stat.S_ISREG(info.st_mode):
+                return
+            run_text = report.get("run_dir")
+            if isinstance(run_text, str) and run_text.strip():
+                run_path = Path(run_text).resolve(strict=True)
+                if not path.resolve(strict=True).is_relative_to(run_path):
+                    return
+            path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n",
+                            encoding="utf-8")
+        except (OSError, RuntimeError, ValueError, TypeError):
+            return
+
+    def _apply_approved_patch(self, report: dict) -> None:
+        """Apply the saved patch to the original checkout after approval."""
+        if not isinstance(report, dict):
+            return
+        apply_info = report.get("apply")
+        if not isinstance(apply_info, dict):
+            apply_info = {}
+            report["apply"] = apply_info
+        apply_info["requested"] = True
+        status = str(report.get("status") or "unknown")
+        if status != "passed":
+            apply_info["status"] = "not_applied"
+            apply_info["reason"] = "--apply-patch requires passed tests; task status is " + status
+            return
+        artifacts = report.get("artifacts") if isinstance(report.get("artifacts"), dict) else {}
+        patch_path = artifacts.get("changes_patch")
+        changed = report.get("changed_files")
+        diff = report.get("diff")
+        has_changes = (
+            (isinstance(changed, (list, tuple)) and any(str(item).strip() for item in changed))
+            or (isinstance(diff, str) and diff.strip())
+        )
+        if not has_changes or not isinstance(patch_path, str) or not patch_path.strip():
+            apply_info["status"] = "not_applied"
+            apply_info["reason"] = "no repository patch to apply"
+            return
+        try:
+            repo_mod.git(self.repo, "apply", "--check", patch_path)
+            repo_mod.git(self.repo, "apply", patch_path)
+        except (ValueError, OSError) as exc:
+            apply_info["status"] = "failed"
+            apply_info["reason"] = str(exc)[:1000]
+            report["status"] = "apply_failed"
+            report["error"] = "could not apply patch to the original checkout: " + str(exc)[:500]
+            report["exit_code"] = getattr(core, "EXIT_FAILED", 1)
+        else:
+            apply_info["status"] = "applied"
+            apply_info["reason"] = "changes.patch applied to the original checkout; no commit or push was made"
+        self._update_report_file(report, artifacts)
 
     def _show_session_status(self) -> None:
         title, lines = voice.status_panel(
@@ -1149,8 +1362,22 @@ class ChatSession:
             chosen_text=self._repo_choice_text(),
             state_text=self.state,
             last_task=self.last_task,
+            approve=self.approve,
         )
         self._out_panel(title, lines)
+
+    def _set_approve(self, value: str) -> None:
+        raw = value.strip().lower()
+        if not raw:
+            self._say(voice.approve_status_reply(self.level, self.approve))
+            return
+        if raw not in ("on", "off"):
+            self._say(voice.approve_usage_reply(self.level))
+            return
+        enabled = raw == "on"
+        self.approve = enabled
+        self._remember(level=self.level, approve=enabled)
+        self._say(voice.approve_set_reply(self.level, enabled))
 
     def _set_level(self, value: str) -> None:
         if not value:
@@ -1188,6 +1415,9 @@ class ChatSession:
             return False
         if name == "/diff":
             self._show_last_diff()
+            return False
+        if name == "/approve":
+            self._set_approve(value)
             return False
         if name == "/repo":
             if value:
@@ -1258,6 +1488,7 @@ class ChatSession:
             self._show_status("ready")
         label = f"running task at level {self.level} in {self.repo}"
         color = self._color()
+        approval_on = bool(self.approve)
         kwargs = dict(
             task=goal,
             allow_tests=self.allow_tests,
@@ -1266,7 +1497,7 @@ class ChatSession:
             level=self.level,
             full_access=self.full_access,
             root=self.root,
-            apply_patch=self.apply_patch,
+            apply_patch=self.apply_patch and not approval_on,
             allow_implicit_config=(self.repo_source == "auto"),
             emit=self.emit,
         )
@@ -1287,6 +1518,16 @@ class ChatSession:
         if not isinstance(report, dict):
             self._out("naroth: error: task returned no report")
             return
+        if approval_on and self._report_has_changes(report):
+            proposed = self._proposed_diff_text(report)
+            self._write_diff_block(proposed, voice.approve_diff_header(self.level))
+            approved, reason = self._ask_approval()
+            if approved is not True:
+                self._discard_cancelled_run(report)
+                self._say(voice.approve_cancel_reply(self.level, reason))
+                return
+            if self.apply_patch:
+                self._apply_approved_patch(report)
         self.last_task = self._summarize_task(report)
         self.last_report = report
         for line in theme.render_step_lines(report, level=self.level, color=color):

@@ -848,17 +848,20 @@ def no_repo_reply(scanned, level: str) -> str:
     return templates[spec.name].format(locations=locations)
 
 
-def help_panel(level: str) -> tuple[str, list[str]]:
+def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
     """Return the title and command lines for /help in the level voice."""
     spec = levels.get_level(level)
     level_list = ", ".join(levels.LEVEL_NAMES)
+    approval_line = approve_state_line(spec.name, bool(approve))
     if spec.name == "Simple":
         return "HELP // Simple", [
             "Commands:",
             "Simple help. Enter a task in one line for the local Naroth task flow.",
+            approval_line,
             "  /help, /       show this help and command menu",
             "  /status        show level, repo choice, and last task result",
             "  /diff          show the last task diff (read-only)",
+            "  /approve on or /approve off  turn the edit approval gate on or off",
             "  /repo [PATH]   show or change the target Git repository",
             "  /repos         list scanned repos; pick one with /repo NUMBER",
             "  /level [NAME]  show or change the level: " + level_list,
@@ -869,9 +872,11 @@ def help_panel(level: str) -> tuple[str, list[str]]:
         return "COMMANDS", [
             "Commands:",
             "Hi there! Here is the command menu. Type a task line whenever you are ready.",
+            approval_line,
             "  /help, /       show this help and command menu",
             "  /status        check the level, repo choice, and last task result",
             "  /diff          show the last task diff in read-only form",
+            "  /approve on or /approve off  switch the edit approval gate on or off",
             "  /repo [PATH]   view or switch the target Git repository",
             "  /repos         list the repositories the auto-scan found",
             "  /level [NAME]  change the voice: " + level_list,
@@ -882,10 +887,12 @@ def help_panel(level: str) -> tuple[str, list[str]]:
         return "COMMAND DECK // Super", [
             "Commands:",
             "Super here. Pick a command or hand me the fix.",
+            approval_line,
             "SESSION",
             "  /help, /       show this command deck",
             "  /status        level, repo choice, and last task result",
             "  /diff          show the last task diff (read-only)",
+            "  /approve on or /approve off  set the edit approval gate",
             "REPO & VOICE",
             "  /repo [PATH]   show or change the target Git repository",
             "  /repos         list scanned repos; pick one with /repo NUMBER",
@@ -898,9 +905,11 @@ def help_panel(level: str) -> tuple[str, list[str]]:
         return "CONTROL SURFACE // Ultra", [
             "Commands:",
             "Ultra command reference. State a concrete task or choose a command.",
+            approval_line,
             "  /help, /       show this command reference",
             "  /status        report level, repository choice, and last task summary",
             "  /diff          show the last task diff, read-only and capped",
+            "  /approve on or /approve off  configure the edit approval gate",
             "  /repo [PATH]   view or override the target Git repository",
             "  /repos         list the repositories the auto-scan found",
             "  /level [NAME]  select voice: " + level_list,
@@ -910,9 +919,11 @@ def help_panel(level: str) -> tuple[str, list[str]]:
     return "MAX COMMANDS", [
         "COMMANDS:",
         "MAX IS READY TO HELP. PICK A COMMAND OR GIVE MAX THE CODE TASK.",
+        approval_line,
         "  /help, /       SHOW THIS MAX COMMAND BOARD",
         "  /status        SHOW LEVEL, REPO CHOICE, AND LAST TASK RESULT",
         "  /diff          SHOW THE LAST TASK DIFF IN READ-ONLY FORM",
+        "  /approve on or /approve off  TURN THE EDIT APPROVAL GATE ON OR OFF",
         "  /repo [PATH]   SHOW OR CHANGE THE TARGET GIT REPOSITORY",
         "  /repos         LIST SCANNED REPOS; PICK ONE WITH /REPO NUMBER",
         "  /level [NAME]  CHANGE THE VOICE: " + level_list,
@@ -922,10 +933,12 @@ def help_panel(level: str) -> tuple[str, list[str]]:
 
 
 def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: str,
-                 state_text: str | None = None, last_task: dict | None = None) -> tuple[str, list[str]]:
+                 state_text: str | None = None, last_task: dict | None = None,
+                 approve: bool = False) -> tuple[str, list[str]]:
     """Return the title and session status lines in the level voice and layout."""
     spec = levels.get_level(level)
     state_value = str(state_text or "unknown")
+    approval_row = "  " + approve_state_line(spec.name, bool(approve))
     task_rows: list[str] = []
     if isinstance(last_task, dict):
         status = str(last_task.get("status") or "unknown")
@@ -953,6 +966,7 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             f"  repo: {repo_text}",
             f"  chosen: {chosen_text}",
             f"  state: {state_value}",
+            approval_row,
         ]
         lines.extend("  " + row for row in task_rows)
         return "STATUS // Simple", lines
@@ -963,6 +977,7 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             f"  repo: {repo_text}",
             f"  chosen: {chosen_text}",
             f"  state: {state_value}",
+            approval_row,
         ]
         lines.extend("  " + row for row in task_rows)
         return "SESSION STATUS", lines
@@ -972,6 +987,7 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             "SESSION",
             f"  level: {level_name}",
             f"  state: {state_value}",
+            approval_row,
             "REPOSITORY",
             f"  repo: {repo_text}",
             f"  chosen: {chosen_text}",
@@ -987,6 +1003,7 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             f"  repo: {repo_text}",
             f"  chosen: {chosen_text}",
             f"  state: {state_value}",
+            approval_row,
         ]
         lines.extend("  " + row for row in task_rows)
         return "SESSION REPORT // Ultra", lines
@@ -996,6 +1013,7 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
         f"  repo: {repo_text}",
         f"  chosen: {chosen_text}",
         f"  state: {state_value}",
+        approval_row,
     ]
     lines.extend("  " + row for row in task_rows)
     return "MAX STATUS", lines
@@ -1293,3 +1311,115 @@ def diff_cut_reply(level: str) -> str:
         "MAX": "MAX DIFF CUT: more lines not shown.",
     }
     return replies[spec.name]
+
+
+def approve_state_line(level: str, approve: bool) -> str:
+    """Return the approval setting line in the level voice."""
+    spec = levels.get_level(level)
+    state = "on" if approve else "off"
+    templates = {
+        "Simple": "approval: {state} (edit approval gate; use /approve on or /approve off)",
+        "Smart": "approval: {state} (edit approval gate; change it with /approve on or /approve off)",
+        "Super": "approval: {state} (edit approval gate; set with /approve on or /approve off)",
+        "Ultra": "approval: {state} (edit approval gate; configure with /approve on or /approve off)",
+        "MAX": "MAX APPROVAL: {state} (MAX EDIT GATE; USE /APPROVE ON OR /APPROVE OFF)",
+    }
+    shown = state.upper() if spec.name == "MAX" else state
+    return templates[spec.name].format(state=shown)
+
+
+def approve_question(level: str) -> str:
+    """Return the short yes/no edit approval question in the level voice."""
+    spec = levels.get_level(level)
+    questions = {
+        "Simple": "Apply these changes? y/yes applies; anything else cancels.",
+        "Smart": "Apply these changes? Answer y or yes to apply; anything else cancels.",
+        "Super": "Apply this diff? y/yes applies it; anything else cancels.",
+        "Ultra": "Apply the proposed changes? y or yes applies; anything else cancels.",
+        "MAX": "MAX ASKS: APPLY THESE CHANGES? Y OR YES APPLIES; ANYTHING ELSE CANCELS.",
+    }
+    return questions[spec.name]
+
+
+def approve_diff_header(level: str) -> str:
+    """Return the proposed-diff header for approval in the level voice."""
+    spec = levels.get_level(level)
+    headers = {
+        "Simple": "proposed diff (read-only, not applied yet):",
+        "Smart": "Proposed changes diff (not applied yet):",
+        "Super": "proposed diff (review before applying):",
+        "Ultra": "Proposed changes diff for review (not applied yet):",
+        "MAX": "MAX PROPOSED DIFF (NOT APPLIED YET):",
+    }
+    return headers[spec.name]
+
+
+def approve_set_reply(level: str, enabled: bool) -> str:
+    """Return the /approve on or /approve off confirmation in the level voice."""
+    spec = levels.get_level(level)
+    state = "on" if enabled else "off"
+    templates = {
+        "Simple": "approval: {state}. Tasks that change files {behavior}.",
+        "Smart": "approval: {state}. I will {behavior}.",
+        "Super": "approval: {state}; {behavior}.",
+        "Ultra": "approval: {state}. The edit gate will {behavior}.",
+        "MAX": "APPROVAL: {state}. TASKS {behavior_upper}.",
+    }
+    behavior = ("ask y/yes before continuing" if enabled
+                else "run without an approval prompt")
+    return templates[spec.name].format(
+        state=state.upper() if spec.name == "MAX" else state,
+        behavior=behavior,
+        behavior_upper=behavior.upper(),
+    )
+
+
+def approve_status_reply(level: str, enabled: bool) -> str:
+    """Return the current /approve setting in the level voice."""
+    spec = levels.get_level(level)
+    state = "on" if enabled else "off"
+    templates = {
+        "Simple": "approval is {state}. Use /approve on or /approve off to change it.",
+        "Smart": "approval is {state}. Use /approve on or /approve off to change it.",
+        "Super": "approval is {state}. Set /approve on or /approve off to switch.",
+        "Ultra": "approval is {state}. Use /approve on or /approve off to configure it.",
+        "MAX": "MAX APPROVAL IS {state}. USE /APPROVE ON OR /APPROVE OFF TO CHANGE IT.",
+    }
+    return templates[spec.name].format(
+        state=state.upper() if spec.name == "MAX" else state
+    )
+
+
+def approve_usage_reply(level: str) -> str:
+    """Return the /approve usage error in the level voice."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "Use /approve on or /approve off.",
+        "Smart": "Use /approve on or /approve off to change approval.",
+        "Super": "Approval takes /approve on or /approve off.",
+        "Ultra": "Use /approve on or /approve off for the approval gate.",
+        "MAX": "USE /APPROVE ON OR /APPROVE OFF.",
+    }
+    return replies[spec.name]
+
+
+def approve_cancel_reply(level: str, reason: str) -> str:
+    """Return the cancellation reply when edit approval is not given."""
+    spec = levels.get_level(level)
+    reasons = {
+        "declined": "Approval declined",
+        "empty": "Empty answer",
+        "eof": "End of input before approval",
+        "noninteractive": "Non-interactive input",
+        "interrupted": "Approval interrupted",
+    }
+    cause = reasons.get(str(reason), "Approval not given")
+    if spec.name == "Simple":
+        return cause + ". Task cancelled; nothing was written."
+    if spec.name == "Smart":
+        return cause + ". Cancelled; nothing was written."
+    if spec.name == "Super":
+        return "Cancelled; nothing was written. " + cause + "."
+    if spec.name == "Ultra":
+        return cause + ". Cancelled, nothing was written."
+    return cause.upper() + ". MAX CANCELLED TASK; NOTHING WAS WRITTEN."
