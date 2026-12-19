@@ -268,11 +268,12 @@ def scan_repos(home=None, cwd=None) -> tuple[list[Path], list[str]]:
 
     The search checks cwd upward to the nearest repo, stopping at home or
     after MAX_SCAN_PARENTS parents. It then checks immediate child directories
-    of cwd, then immediate children of home and its common folders. Hidden
-    and skipped directories are ignored, symlinks are never followed, and the
-    total number of visited directory entries is capped by MAX_SCAN_ENTRIES.
-    Repositories are returned nearest-first. Home candidates must resolve
-    inside home.
+    of cwd, immediate children of home, and immediate children of its common
+    folders. Hidden and skipped directories are ignored, symlinks are never
+    followed, and the total number of visited directory entries is capped by
+    MAX_SCAN_ENTRIES. Repositories are returned nearest-first: cwd upward,
+    cwd children, home children, then common-folder children. Home candidates
+    must resolve inside home.
     """
     try:
         base = Path.home() if home is None else Path(home)
@@ -352,6 +353,7 @@ def scan_repos(home=None, cwd=None) -> tuple[list[Path], list[str]]:
         except OSError:
             return
         entries.sort(key=lambda item: item.name)
+        common_dirs: list[Path] = []
         for entry in entries:
             if len(repos) >= MAX_SCAN_REPOS:
                 break
@@ -371,9 +373,13 @@ def scan_repos(home=None, cwd=None) -> tuple[list[Path], list[str]]:
                 continue
             if common_children and entry.name in COMMON_REPO_DIRS:
                 note_scanned(resolved)
-                scan_dir(resolved, 1, allow_outside_home=allow_outside_home)
+                common_dirs.append(resolved)
             elif depth > 0:
                 scan_dir(resolved, depth - 1, allow_outside_home=allow_outside_home)
+        for resolved in common_dirs:
+            if len(repos) >= MAX_SCAN_REPOS:
+                break
+            scan_dir(resolved, 0, allow_outside_home=allow_outside_home)
 
     if cwd_real is not None:
         target = _cwd_repo(cwd_real, home_real)

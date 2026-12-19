@@ -11907,6 +11907,53 @@ class NarothCliTests(unittest.TestCase):
             self.assertEqual(missing_tty.run(), 0)
         self.assertIn("naroth: goodbye.", missing_tty_stream.getvalue())
 
+    def test_chat_auto_scan_direct_home_child_beats_common_folder_repo(self):
+        empty_cwd = self.root / "ordering-empty-cwd"
+        empty_cwd.mkdir()
+        direct = self.make_repo(name="zeta-home", base=self.home)
+        common = self.home / "code"
+        common.mkdir()
+        nested = self.make_repo(name="alpha-code", base=common)
+        repos, _ = chat.scan_repos(home=self.home, cwd=empty_cwd)
+        self.assertEqual(repos, [direct.resolve(), nested.resolve()])
+        proc = self.run_cli(
+            "--plain", cwd=empty_cwd, input_text="/repo\n/status\n/exit\n",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        flat = self._flat_panel_text(proc.stdout)
+        self.assertIn(f"repo: {direct.resolve()}", flat)
+        self.assertIn(f"REPO {direct.resolve()}", flat)
+        self.assertIn("chosen: scan", flat)
+        self.assertNotIn(f"repo: {nested.resolve()}", flat)
+        self.assertNotIn(f"REPO {nested.resolve()}", proc.stdout)
+
+    def test_chat_auto_scan_common_folder_checks_immediate_children_only(self):
+        empty_cwd = self.root / "common-depth-empty-cwd"
+        empty_cwd.mkdir()
+        common = self.home / "code"
+        immediate = self.make_repo(name="alpha-code", base=common)
+        sub = common / "sub"
+        sub.mkdir()
+        nested = self.make_repo(name="nested-code", base=sub)
+        repos, _ = chat.scan_repos(home=self.home, cwd=empty_cwd)
+        self.assertEqual(repos, [immediate.resolve()])
+        self.assertNotIn(nested.resolve(), repos)
+        proc = self.run_cli("--plain", cwd=empty_cwd, input_text="/repo\n/exit\n")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn(str(immediate.resolve()), self._flat_panel_text(proc.stdout))
+        self.assertNotIn(str(nested.resolve()), proc.stdout)
+
+        deep_home = self.root / "deep-only-home"
+        (deep_home / "code" / "sub").mkdir(parents=True)
+        deep = self.make_repo(name="only-nested-code", base=deep_home / "code" / "sub")
+        deep_repos, deep_scanned = chat.scan_repos(home=deep_home, cwd=empty_cwd)
+        self.assertEqual(deep_repos, [])
+        self.assertEqual(deep_scanned, [
+            str(deep_home.resolve()),
+            str((deep_home / "code").resolve()),
+        ])
+        self.assertNotIn(str(deep.resolve()), deep_scanned)
+
 
 if __name__ == "__main__":
     unittest.main()
