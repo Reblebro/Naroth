@@ -668,9 +668,9 @@ production function; no production code was changed.
 After strengthening, the full 58-probe sweep was rerun from a fresh disposable
 copy: **58/58 killed**. Equivalent-code exclusions: **0**.
 
-### Running list of modules swept (rounds 12-33)
+### Running list of modules swept (rounds 12-34)
 
-Every module swept in the systematic rounds 12-33, with its round numbers and
+Every module swept in the systematic rounds 12-34, with its round numbers and
 mutant count. Earlier rounds 8-11 were targeted audit probes and are recorded
 in the earlier sections above.
 
@@ -836,6 +836,7 @@ in the earlier sections above.
 | `selfdev_supervisor97.py` | 16 | 7 |
 | `selfdev_transfer97.py` | 13 | 7 |
 | `seth_code91.py` | 32 | 7 |
+| `settings.py` | 34 | 6 |
 | `setup_desktop.sh` | 22 | 7 |
 | `setup_updates.sh` | 22 | 7 |
 | `setup_verification.sh` | 22 | 7 |
@@ -855,8 +856,8 @@ in the earlier sections above.
 | `wiki.py` | 24 | 7 |
 | `workflow.py` | 19 | 7 |
 
-Running totals across rounds 12-33: **178 distinct modules, 1204 mutants**
-(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56, round 24: 56, round 25: 56, round 26: 56, round 27: 56, round 28: 56, round 29: 56, round 30: 56, round 31: 56, round 32: 56, round 33: 56).
+Running totals across rounds 12-34: **179 distinct modules, 1210 mutants**
+(round 12: 18, round 13: 55, round 14: 58, round 15: 58, round 16: 56, round 17: 56, round 18: 56, round 19: 56, round 20: 56, round 21: 56, round 22: 63, round 23: 56, round 24: 56, round 25: 56, round 26: 56, round 27: 56, round 28: 56, round 29: 56, round 30: 56, round 31: 56, round 32: 56, round 33: 56, round 34: 6).
 
 ### Round 15 final full-suite run
 
@@ -3148,5 +3149,81 @@ Changed files: `naroth/docs/suite-doctor-mutation-record.md` only. No
 production code changed, no test files changed, and no `SkipTest` added.
 Remaining unswept Naroth production Python files: **1** (`naroth/settings.py`,
 untestable with the existing tests as explained above). `naroth/selfdev_checks/probe.py`
+is not production code and remains outside the production sweep list.
+
+## Round 34 final mutation sweep (`settings.py`, 6 probes)
+
+### Added test
+
+Added `naroth/test_settings.py` with two reload tests in `SettingsTests`:
+
+- `test_seth_native_home_override_reload`: patches `SETH_NATIVE_HOME` and
+  `Path.home`, reloads `settings`, and asserts `settings.HOME` is exactly the
+  temporary override path.
+- `test_default_home_reload_with_patched_path_home`: removes `SETH_NATIVE_HOME`,
+  patches `Path.home`, reloads `settings`, and asserts `settings.HOME` is exactly
+  `home / '.local/share/seth-native'`.
+
+Each test reloads the module so the value is fresh, and `tearDown` reloads it again
+to restore the module state after the patch context exits. Focused baseline:
+`PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest -q test_settings.SettingsTests`
+passed (`Ran 2 tests`, `OK`).
+
+### Re-probe runner and results
+
+Runner copied `naroth/` to the disposable directory `/tmp/naroth-mut34`. For each
+probe it restored `settings.py`, replaced one exact span in line 4, ran the
+focused `test_settings.SettingsTests` from the disposable copy, then restored the
+file. All 6 spans matched exactly once, the baseline passed, and the workspace
+production tree was never mutated. All 6 mutations were killed by the new test on
+the first fresh pass.
+
+| ID | Module:line | Exact mutation (old -> new) | Result |
+|---|---|---|---|
+| R34-SET-01 | `settings.py:4` | `HOME=Path(os.environ.get('SETH_NATIVE_HOME',Path.home()/'.local/share/seth-native'))` -> `HOME=Path(Path.home()/'.local/share/seth-native')` | KILLED (rc=1, 0.51s) |
+| R34-SET-02 | `settings.py:4` | `HOME=Path(os.environ.get('SETH_NATIVE_HOME',Path.home()/'.local/share/seth-native'))` -> `HOME=Path(os.environ.get('HOME',Path.home()/'.local/share/seth-native'))` | KILLED (rc=1, 0.51s) |
+| R34-SET-03 | `settings.py:4` | `HOME=Path(os.environ.get('SETH_NATIVE_HOME',Path.home()/'.local/share/seth-native'))` -> `HOME=Path('/seth-native-hardcoded')` | KILLED (rc=1, 0.50s) |
+| R34-SET-04 | `settings.py:4` | `HOME=Path(os.environ.get('SETH_NATIVE_HOME',Path.home()/'.local/share/seth-native'))` -> `HOME=Path(os.environ.get('SETH_NATIVE_HOME',''))/'.local/share/seth-native'` | KILLED (rc=1, 0.59s) |
+| R34-SET-05 | `settings.py:4` | `HOME=Path(os.environ.get('SETH_NATIVE_HOME',Path.home()/'.local/share/seth-native'))` -> `HOME=Path(os.environ.get('SETH_NATIVE_HOME_DEFAULT',Path.home()/'.local/share/seth-native'))` | KILLED (rc=1, 0.63s) |
+| R34-SET-06 | `settings.py:4` | `HOME=Path(os.environ.get('SETH_NATIVE_HOME',Path.home()/'.local/share/seth-native'))` -> `HOME=Path(Path.home()/'.local/share/seth-native' if Path.home() else os.environ.get('SETH_NATIVE_HOME'))` | KILLED (rc=1, 0.47s) |
+
+Mutation coverage: dropped the environment branch (`R34-SET-01`), swapped the
+precedence to `HOME` (`R34-SET-02`) and preferred the fallback over the environment
+(`R34-SET-06`), hardcoded a path (`R34-SET-03`), used a wrong join (`R34-SET-04`),
+and ignored the environment variable by using a wrong key (`R34-SET-05`).
+
+Final sweep totals: **6 killed, 0 survived, 0 equivalent, 0 timeout**.
+This completes the systematic production sweep. Remaining unswept Naroth
+production Python files: **none**. `naroth/selfdev_checks/probe.py` is not
+production code and remains outside the production sweep list.
+
+### Round 34 final full-suite, coverage, and outside-suite verification
+
+Ran once from `naroth/` on the final production and test tree after the round
+34 test addition, re-probe, and record updates:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after34 PYTHONDONTWRITEBYTECODE=1 python3 -m coverage run --source=. --omit="test_*.py,test/*" run_full_suite.py
+```
+
+Result: `Ran 1463 tests in 1685.148s`, `OK`,
+`Summary: total=1463 passed=1463 failed=0 errors=0 skipped=0 time=1686.07s`.
+
+Coverage report:
+
+```
+PYTHONPATH=/tmp/naroth-cov/pylib COVERAGE_FILE=/tmp/naroth-cov/.coverage-after34 python3 -m coverage report --omit="test_*.py,test/*"
+```
+
+Result: `TOTAL 13446 0 100%`.
+
+Separate outside suites:
+
+- From `ios-companion/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py' -q` -> `Ran 111 tests in 9.493s`, `OK (skipped=4)`. The four pre-existing conditional skips remain in `test_offline_update.py` (x2), `test_updater.py` (x1), and `test_self_development.py` (x1), all gated on `/mnt/data` availability.
+- From `mobile_acceptance/`: `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s . -p 'test_*.py' -q` -> `Ran 8 tests in 0.777s`, `OK`.
+
+Changed files: `naroth/docs/suite-doctor-mutation-record.md` and
+`naroth/test_settings.py`. No production code changed and no `SkipTest` was added.
+Remaining unswept Naroth production Python files: **none**. `naroth/selfdev_checks/probe.py`
 is not production code and remains outside the production sweep list.
 
