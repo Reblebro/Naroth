@@ -1,6 +1,6 @@
 # Worker 9 slice-boundary audit — `ffeea295`
 
-Audit date: 2026-12-19. Audit branch: `work/accuracy-auditor`. Target branch `work/selfdev-champ` was not edited or pushed. Review used a detached worktree at the exact commit and an archive copy for tests, corpus, and mutation execution.
+Audit date: 2026-12-19. Audit branch: `work/accuracy-auditor`. Target branch `work/selfdev-champ` was not edited or pushed. Review used a detached worktree at the exact commit and an archive copy for tests, corpus, and mutation execution. Follow-up `89e3ce6ef56b1e9e40bfa048ee45fff30e78bc1e` resolves the refusal-mapping and reversed-order failures; see `selfdev-slice-fix-audit-89e3ce6.md`.
 
 ## Verdict and exact commit
 

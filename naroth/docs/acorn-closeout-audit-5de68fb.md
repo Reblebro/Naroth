@@ -1,6 +1,6 @@
 # Acorn closeout audit — `5de68fb`
 
-Audit date: 2026-12-19. Audit branch: `work/accuracy-auditor`. Target branch `freebuff/acorn-wildcard-shadowing` was not edited or pushed. Static review used a detached worktree at the exact commit.
+Audit date: 2026-12-19. Audit branch: `work/accuracy-auditor`. Target branch `freebuff/acorn-wildcard-shadowing` was not edited or pushed. Static review used a detached worktree at the exact commit. Follow-up `13f03eec558db36607be3e08efe0f3847d6955a4` resolves both flagged gaps; see `acorn-closeout-followup-audit-13f03ee.md`.
 
 ## Exact commit and diff scope
 

@@ -206,19 +206,19 @@ def main() -> int:
         shape_cases = {
             "default_parameter": (
                 "def f(values, n=0):\n    return values[:n + 1]\n",
-                "target function needs exactly two simple positional parameters",
+                "not a supported simple function",
             ),
             "keyword_only_parameter": (
                 "def f(values, *, n):\n    return values[:n + 1]\n",
-                "target function needs exactly two simple positional parameters",
+                "not a supported simple function",
             ),
             "positional_only_parameters": (
                 "def f(values, n, /):\n    return values[:n + 1]\n",
-                "target function needs exactly two simple positional parameters",
+                "not a supported simple function",
             ),
             "vararg_parameter": (
                 "def f(values, *n):\n    return values[:n + 1]\n",
-                "target function needs exactly two simple positional parameters",
+                "not a supported simple function",
             ),
         }
         for label, (source, reason) in shape_cases.items():
