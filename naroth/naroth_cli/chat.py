@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import re
 import select
+import shlex
 import shutil
 import stat
 import subprocess
@@ -22,6 +23,7 @@ import tempfile
 
 from . import core, levels, repo as repo_mod, theme, voice
 from .config import CliError, load_config
+from .init_generator import generate_project_instruction
 from .presenter import SessionPresenter
 
 PROMPT_NAME = "OMNIVARETH"
@@ -53,7 +55,16 @@ MAX_DIFF_LINES = 200
 MAX_DIFF_FILES = 20
 MAX_DIFF_BYTES = 4 * 1024 * 1024 + 64 * 1024
 MAX_RECORDED_REPORT_BYTES = 16 * 1024 * 1024
-SLASH_COMPLETIONS = ("/approve", "/compact", "/diff", "/exit", "/help", "/level", "/new", "/quit", "/repo", "/repos", "/status")
+PROJECT_INSTRUCTION_NAME = "NAROTH.md"
+MAX_INSTRUCTION_BYTES = 64 * 1024
+MAX_INIT_ENTRIES = 500
+MAX_INIT_DEPTH = 4
+MAX_INIT_LINES = 40
+INIT_SKIP_DIRS = set(SCAN_SKIP_DIRS) | {
+    "vendor", "dist", "build", "out", ".next", ".tox", ".mypy_cache",
+    ".pytest_cache", ".ruff_cache", ".idea", ".vscode",
+}
+SLASH_COMPLETIONS = ("/approve", "/compact", "/diff", "/exit", "/help", "/init", "/level", "/new", "/quit", "/repo", "/repos", "/status")
 READLINE_DELIMS = " \t\n"
 READLINE_TAB_COMPLETE = "tab: complete"
 READLINE_TAB_DEFAULT = "tab: self-insert"
@@ -418,6 +429,147 @@ def load_session(home=None) -> dict:
 def save_session(state: dict, home=None) -> None:
     """Alias for save_user_session."""
     save_user_session(state, home)
+
+
+def project_instruction_path(repo) -> Path:
+    """Return the project instruction file path at a repository root."""
+    return Path(repo) / PROJECT_INSTRUCTION_NAME
+
+
+_ENTRY_POINT_NAMES = frozenset({
+    "main.py", "app.py", "cli.py", "run.py", "serve.py", "start.py",
+    "__main__.py", "manage.py", "wsgi.py", "asgi.py",
+    "main.js", "index.js", "server.js", "app.js",
+    "main.ts", "index.ts", "main.go", "main.rs",
+    "Main.java", "Program.cs",
+})
+_SOURCE_LANGUAGES = {
+    ".py": "Python", ".js": "JavaScript", ".jsx": "JavaScript",
+    ".ts": "TypeScript", ".tsx": "TypeScript", ".go": "Go",
+    ".rs": "Rust", ".java": "Java", ".c": "C", ".h": "C",
+    ".cpp": "C++", ".hpp": "C++", ".cs": "C#", ".rb": "Ruby",
+    ".php": "PHP", ".swift": "Swift", ".kt": "Kotlin", ".sh": "Shell",
+}
+_README_NAMES = ("README.md", "README.txt", "README.rst", "README")
+_INIT_COMMON_FILES = (
+    ".naroth.json", "pyproject.toml", "package.json", "Cargo.toml",
+    "go.mod", "Makefile", "README.md", ".gitignore", "setup.cfg",
+    "tox.ini", "pytest.ini",
+)
+_INIT_LAYOUT_DIRS = ("src", "lib", "pkg", "app", "docs", "scripts", "bin")
+
+
+def _read_init_text(path, limit: int) -> str | None:
+    """Read a regular UTF-8 text file read-only for /init scanning."""
+    try:
+        candidate = Path(path)
+        info = candidate.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
+            return None
+        raw = candidate.read_bytes()
+    except (OSError, RuntimeError, ValueError, TypeError):
+        return None
+    if len(raw) > limit or b"\0" in raw:
+        return None
+    return raw.decode("utf-8", "replace")
+
+
+def _clean_init_line(value, limit: int = 160) -> str:
+    text = theme.sanitize_text(str(value))
+    text = text.replace("\r", " ").replace("\n", " ").replace("\t", " ").replace("\0", " ")
+    return " ".join(text.split())[:limit].strip()
+
+
+def _scan_init_files(repo_path: Path) -> tuple[list[str], list[str], bool]:
+    """Return bounded relative files, dirs, and a cap flag for /init."""
+    files: list[str] = []
+    dirs: set[str] = set()
+    truncated = False
+    stack = [(repo_path, "", 0)]
+    while stack:
+        current, prefix, depth = stack.pop()
+        try:
+            entries = sorted(os.scandir(current), key=lambda entry: entry.name)
+        except OSError:
+            continue
+        subdirs = []
+        for entry in entries:
+            if len(files) >= MAX_INIT_ENTRIES or len(dirs) >= MAX_INIT_ENTRIES:
+                truncated = True
+                break
+            name = entry.name
+            if not prefix and name == PROJECT_INSTRUCTION_NAME:
+                continue
+            try:
+                if entry.is_symlink():
+                    continue
+                rel = name if not prefix else prefix + "/" + name
+                if entry.is_dir(follow_symlinks=False):
+                    if name in INIT_SKIP_DIRS or name.startswith("."):
+                        continue
+                    dirs.add(rel)
+                    if depth < MAX_INIT_DEPTH:
+                        subdirs.append((Path(entry.path), rel, depth + 1))
+                elif entry.is_file(follow_symlinks=False):
+                    files.append(rel)
+            except OSError:
+                continue
+        for item in reversed(subdirs):
+            stack.append(item)
+    return sorted(set(files)), sorted(dirs), truncated
+
+
+def _init_readme_description(repo_path: Path, root_files: list[str]) -> tuple[str | None, str | None]:
+    root_lookup = {name.casefold(): name for name in root_files}
+    for wanted in _README_NAMES:
+        actual = root_lookup.get(wanted.casefold())
+        if actual is None:
+            continue
+        text = _read_init_text(repo_path / actual, 16 * 1024)
+        if text is None:
+            continue
+        for raw_line in text.splitlines()[:40]:
+            line = raw_line.strip()
+            if not line or line.startswith(("```", "~~~", "---", "===")):
+                continue
+            if line.startswith(("[![", "![", "<", "<!--", "| ")):
+                continue
+            cleaned = _clean_init_line(line.lstrip("#").strip().rstrip("#").strip(), 140)
+            if cleaned:
+                return cleaned, actual
+    return None, None
+
+
+def _init_manifest_name(repo_path: Path, root_files: list[str]) -> tuple[str | None, str | None]:
+    root_lookup = {name.casefold(): name for name in root_files}
+    for wanted in ("package.json", "pyproject.toml", "cargo.toml", "go.mod"):
+        actual = root_lookup.get(wanted)
+        if actual is None:
+            continue
+        text = _read_init_text(repo_path / actual, 32 * 1024)
+        if text is None:
+            continue
+        name = None
+        if actual.casefold() == "package.json":
+            try:
+                data = json.loads(text)
+            except (ValueError, RecursionError):
+                data = None
+            if isinstance(data, dict) and isinstance(data.get("name"), str):
+                name = data.get("name").strip()
+        elif actual.casefold() == "go.mod":
+            match = re.search(r"(?m)^\s*module\s+(\S+)", text)
+            if match:
+                name = match.group(1).strip()
+        else:
+            match = re.search(r"(?m)^\s*name\s*=\s*['\"]([^'\"]+)['\"]", text)
+            if match:
+                name = match.group(1).strip()
+        if name:
+            cleaned = _clean_init_line(name, 100)
+            if cleaned:
+                return cleaned, actual
+    return None, None
 
 
 def _home_boundary(home=None) -> Path | None:
@@ -856,6 +1008,7 @@ class ChatSession:
                     self.repo_choice = ("remembered" if self._saved_repo_matches(self.repo, saved_last)
                                         else "scan")
                     self._remember(last_repo=str(self.repo))
+        self._load_project_instruction()
         self.state = "unknown"
         if presenter is not None:
             self.presenter = presenter
@@ -1189,6 +1342,11 @@ class ChatSession:
         )
         self._out_panel(title, lines)
         self._show_status(state)
+        if self.instruction_loaded:
+            self._out(voice.project_instruction_line(
+                self.instruction_name or PROJECT_INSTRUCTION_NAME,
+                self.instruction_lines,
+            ))
         if self.folded > 0:
             if self.summary:
                 self._out(theme.sanitize_text(self.summary))
@@ -1252,6 +1410,7 @@ class ChatSession:
         self.repo_choice = "scan"
         self.repo_list_pick = True
         self._remember(last_repo=str(target))
+        self._load_project_instruction()
         self._out("repo: " + theme.sanitize_text(str(target)))
         state, error = self._config_state()
         self.state = state
@@ -1277,6 +1436,7 @@ class ChatSession:
         self.repo_choice = "explicit"
         self.repo_list_pick = False
         self._remember(last_repo=str(target))
+        self._load_project_instruction()
         self._out("repo: " + theme.sanitize_text(str(target)))
         state, error = self._config_state()
         self.state = state
@@ -1495,9 +1655,8 @@ class ChatSession:
         except (AttributeError, OSError, ValueError):
             return False
 
-    def _ask_approval(self) -> tuple[bool | None, str]:
-        """Ask the yes/no edit approval question without hanging."""
-        question = voice.approve_question(self.level)
+    def _ask_confirm(self, question: str) -> tuple[bool | None, str]:
+        """Ask a yes/no question without hanging; only y or yes is true."""
         self._out(question)
         if self.input_fn is not None:
             try:
@@ -1529,6 +1688,10 @@ class ChatSession:
         if text.lower() in ("y", "yes"):
             return True, "approved"
         return None, "declined"
+
+    def _ask_approval(self) -> tuple[bool | None, str]:
+        """Ask the yes/no edit approval question without hanging."""
+        return self._ask_confirm(voice.approve_question(self.level))
 
     def _update_report_file(self, report: dict, artifacts: dict) -> None:
         report_path = artifacts.get("report")
@@ -1600,6 +1763,10 @@ class ChatSession:
             approve=self.approve,
             kept=len(self.turns),
             folded=self.folded,
+            instruction=(voice.project_instruction_line(
+                self.instruction_name or PROJECT_INSTRUCTION_NAME,
+                self.instruction_lines,
+            ) if self.instruction_loaded else None),
         )
         self._out_panel(title, lines)
 
@@ -1693,6 +1860,95 @@ class ChatSession:
         self._save_session()
         self._say(voice.new_reply(self.level))
 
+    def _load_project_instruction(self) -> None:
+        """Load NAROTH.md from the current repo as read-only session context."""
+        self.instruction_path = None
+        self.instruction_name = None
+        self.instruction_text = ""
+        self.instruction_lines = 0
+        self.instruction_loaded = False
+        self.project_instruction_path = None
+        self.project_instruction_name = None
+        self.project_instruction_text = ""
+        self.project_instruction = ""
+        self.project_instruction_lines = 0
+        self.project_instruction_loaded = False
+        if self.repo is None:
+            return
+        try:
+            path = project_instruction_path(Path(self.repo).resolve(strict=True))
+            info = path.lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_INSTRUCTION_BYTES:
+                return
+            raw = path.read_bytes()
+        except (OSError, RuntimeError, ValueError, TypeError):
+            return
+        if len(raw) > MAX_INSTRUCTION_BYTES or b"\0" in raw:
+            return
+        text = raw.decode("utf-8", "replace")
+        self.instruction_path = path
+        self.instruction_name = PROJECT_INSTRUCTION_NAME
+        self.instruction_text = text
+        self.instruction_lines = len(text.splitlines())
+        self.instruction_loaded = True
+        self.project_instruction_path = path
+        self.project_instruction_name = PROJECT_INSTRUCTION_NAME
+        self.project_instruction_text = text
+        self.project_instruction = text
+        self.project_instruction_lines = self.instruction_lines
+        self.project_instruction_loaded = True
+
+    def _init_project(self) -> None:
+        """Scan the repo, ask before overwriting NAROTH.md, and write it."""
+        if self.repo is None:
+            self._say(voice.init_no_repo_reply(self.level))
+            return
+        try:
+            repo_path = Path(self.repo).resolve(strict=True)
+        except (OSError, RuntimeError, ValueError, TypeError) as exc:
+            self._say(voice.init_error_reply(self.level, str(exc)))
+            return
+        path = project_instruction_path(repo_path)
+        overwrite = False
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            info = None
+        except OSError as exc:
+            self._say(voice.init_error_reply(self.level, str(exc)))
+            return
+        if info is not None:
+            if not stat.S_ISREG(info.st_mode):
+                self._say(voice.init_error_reply(
+                    self.level, "existing NAROTH.md is not a regular file"))
+                return
+            confirmed, reason = self._ask_confirm(
+                voice.init_overwrite_question(self.level))
+            if confirmed is not True:
+                self._say(voice.init_cancel_reply(self.level, reason))
+                return
+            overwrite = True
+        content = generate_project_instruction(repo_path)
+        try:
+            if overwrite:
+                path.write_text(content, encoding="utf-8", newline="\n")
+            else:
+                fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+                with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
+                    stream.write(content)
+        except FileExistsError:
+            self._say(voice.init_error_reply(
+                self.level, "NAROTH.md appeared; run /init again"))
+            return
+        except OSError as exc:
+            self._say(voice.init_error_reply(self.level, str(exc)))
+            return
+        self._load_project_instruction()
+        if overwrite:
+            self._say(voice.init_updated_reply(self.level))
+        else:
+            self._say(voice.init_written_reply(self.level))
+
     def _set_approve(self, value: str) -> None:
         raw = value.strip().lower()
         if not raw:
@@ -1746,6 +2002,9 @@ class ChatSession:
         if name == "/new":
             self._new_conversation()
             return False
+        if name == "/init":
+            self._init_project()
+            return False
         if name == "/diff":
             self._show_last_diff()
             return False
@@ -1782,6 +2041,7 @@ class ChatSession:
         self.repo = picked
         self.repo_choice = "scan"
         self._remember(last_repo=str(picked))
+        self._load_project_instruction()
         self._out("repo: " + theme.sanitize_text(str(picked)))
         state, _error = self._config_state()
         self.state = state

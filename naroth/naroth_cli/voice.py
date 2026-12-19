@@ -865,6 +865,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /status        show level, repo choice, and last task result",
             "  /compact       fold older turns into one summary line",
             "  /new           start a fresh conversation with no old turns",
+            "  /init          write NAROTH.md with project instructions",
             "  /diff          show the last task diff (read-only)",
             "  /approve on or /approve off  turn the edit approval gate on or off",
             "  /repo [PATH]   show or change the target Git repository",
@@ -882,6 +883,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /status        check the level, repo choice, and last task result",
             "  /compact       fold older turns into a short summary line",
             "  /new           start a fresh conversation and clear old turns",
+            "  /init          scan this repo and write NAROTH.md instructions",
             "  /diff          show the last task diff in read-only form",
             "  /approve on or /approve off  switch the edit approval gate on or off",
             "  /repo [PATH]   view or switch the target Git repository",
@@ -900,6 +902,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /status        level, repo choice, and last task result",
             "  /compact       fold older turns into one summary line",
             "  /new           start fresh; clear old turns, keep the repo",
+            "  /init          scan the repo and write NAROTH.md",
             "  /diff          show the last task diff (read-only)",
             "  /approve on or /approve off  set the edit approval gate",
             "REPO & VOICE",
@@ -919,6 +922,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /status        report level, repository choice, and last task summary",
             "  /compact       fold older turns into one short summary line",
             "  /new           start a fresh conversation and clear the context",
+            "  /init          scan the repo and write a short NAROTH.md",
             "  /diff          show the last task diff, read-only and capped",
             "  /approve on or /approve off  configure the edit approval gate",
             "  /repo [PATH]   view or override the target Git repository",
@@ -935,6 +939,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
         "  /status        SHOW LEVEL, REPO CHOICE, AND LAST TASK RESULT",
         "  /compact       FOLD OLDER TURNS INTO ONE SUMMARY LINE",
         "  /new           START A FRESH CONVERSATION AND CLEAR OLD TURNS",
+        "  /init          SCAN THIS REPO AND WRITE NAROTH.md",
         "  /diff          SHOW THE LAST TASK DIFF IN READ-ONLY FORM",
         "  /approve on or /approve off  TURN THE EDIT APPROVAL GATE ON OR OFF",
         "  /repo [PATH]   SHOW OR CHANGE THE TARGET GIT REPOSITORY",
@@ -947,12 +952,19 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
 
 def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: str,
                  state_text: str | None = None, last_task: dict | None = None,
-                 approve: bool = False, kept: int = 0, folded: int = 0) -> tuple[str, list[str]]:
+                 approve: bool = False, kept: int = 0, folded: int = 0,
+                 instruction: str | None = None) -> tuple[str, list[str]]:
     """Return the title and session status lines in the level voice and layout."""
     spec = levels.get_level(level)
     state_value = str(state_text or "unknown")
     approval_row = "  " + approve_state_line(spec.name, bool(approve))
     context_row = "  " + context_line(folded, kept)
+    instruction_row = None
+    if instruction is not None and str(instruction).strip():
+        text = str(instruction).strip()
+        if not text.lower().startswith("instruction:"):
+            text = "instruction: " + text
+        instruction_row = "  " + text
     task_rows: list[str] = []
     if isinstance(last_task, dict):
         status = str(last_task.get("status") or "unknown")
@@ -983,6 +995,8 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             approval_row,
             context_row,
         ]
+        if instruction_row is not None:
+            lines.append(instruction_row)
         lines.extend("  " + row for row in task_rows)
         return "STATUS // Simple", lines
     if spec.name == "Smart":
@@ -995,6 +1009,8 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             approval_row,
             context_row,
         ]
+        if instruction_row is not None:
+            lines.append(instruction_row)
         lines.extend("  " + row for row in task_rows)
         return "SESSION STATUS", lines
     if spec.name == "Super":
@@ -1005,10 +1021,14 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             f"  state: {state_value}",
             approval_row,
             context_row,
+        ]
+        if instruction_row is not None:
+            lines.append(instruction_row)
+        lines.extend([
             "REPOSITORY",
             f"  repo: {repo_text}",
             f"  chosen: {chosen_text}",
-        ]
+        ])
         if task_rows:
             lines.append("LAST TASK")
             lines.extend("  " + row for row in task_rows)
@@ -1023,6 +1043,8 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             approval_row,
             context_row,
         ]
+        if instruction_row is not None:
+            lines.append(instruction_row)
         lines.extend("  " + row for row in task_rows)
         return "SESSION REPORT // Ultra", lines
     lines = [
@@ -1034,6 +1056,8 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
         approval_row,
         context_row,
     ]
+    if instruction_row is not None:
+        lines.append(instruction_row)
     lines.extend("  " + row for row in task_rows)
     return "MAX STATUS", lines
 
@@ -1520,3 +1544,99 @@ def new_nothing_reply(level: str) -> str:
         "MAX": "no conversation yet. nothing to clear. fresh board. go.",
     }
     return replies[spec.name]
+
+
+def project_instruction_line(filename: str = "NAROTH.md", line_count: int = 0) -> str:
+    """Return the status/startup line for a loaded project instruction file."""
+    count = max(0, int(line_count))
+    unit = "line" if count == 1 else "lines"
+    return (f"instruction: {filename} loaded as session context "
+            f"({count} {unit})")
+
+
+def init_written_reply(level: str, filename: str = "NAROTH.md") -> str:
+    """Return the /init creation reply in the level voice."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "Wrote {name} with project instructions.",
+        "Smart": "Done. I scanned the repo and wrote {name}.",
+        "Super": "{name} written. Repo instructions are ready.",
+        "Ultra": "Project instructions written to {name}.",
+        "MAX": "MAX WROTE {name}. REPO INSTRUCTIONS READY.",
+    }
+    return replies[spec.name].format(name=filename)
+
+
+def init_updated_reply(level: str, filename: str = "NAROTH.md") -> str:
+    """Return the /init overwrite confirmation in the level voice."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "Updated {name} with fresh project instructions.",
+        "Smart": "Overwrote {name} with fresh project instructions.",
+        "Super": "{name} refreshed; project instructions updated.",
+        "Ultra": "{name} overwritten with updated project instructions.",
+        "MAX": "MAX UPDATED {name}. PROJECT INSTRUCTIONS REFRESHED.",
+    }
+    return replies[spec.name].format(name=filename)
+
+
+def init_overwrite_question(level: str, filename: str = "NAROTH.md") -> str:
+    """Return the yes/no overwrite question for /init in the level voice."""
+    spec = levels.get_level(level)
+    questions = {
+        "Simple": "{name} exists. Overwrite? y/yes overwrites; anything else keeps it.",
+        "Smart": "{name} already exists. Overwrite it? Answer y or yes to replace it; anything else keeps it.",
+        "Super": "{name} is already here. Overwrite? y/yes replaces; anything else keeps it.",
+        "Ultra": "{name} already exists. Overwrite with a fresh file? y or yes overwrites; anything else keeps it.",
+        "MAX": "MAX ASKS: {name} EXISTS. OVERWRITE? Y OR YES OVERWRITES; ANYTHING ELSE KEEPS IT.",
+    }
+    return questions[spec.name].format(name=filename)
+
+
+def init_cancel_reply(level: str, reason: str, filename: str = "NAROTH.md") -> str:
+    """Return the /init reply when an existing file is left untouched."""
+    spec = levels.get_level(level)
+    causes = {
+        "declined": "Overwrite declined",
+        "empty": "Empty answer",
+        "eof": "End of input",
+        "noninteractive": "Non-interactive input",
+        "interrupted": "Prompt interrupted",
+    }
+    cause = causes.get(str(reason), "Overwrite not given")
+    if spec.name == "Simple":
+        return cause + ". {name} left untouched and unchanged.".format(name=filename)
+    if spec.name == "Smart":
+        return cause + ". I left {name} untouched; it is unchanged.".format(name=filename)
+    if spec.name == "Super":
+        return cause + ". No overwrite; {name} stays untouched and unchanged.".format(name=filename)
+    if spec.name == "Ultra":
+        return cause + "; {name} remains untouched and unchanged.".format(name=filename)
+    return cause.upper() + ". {name} UNTOUCHED AND UNCHANGED.".format(name=filename)
+
+
+def init_no_repo_reply(level: str) -> str:
+    """Return the /init reply when no repository is selected."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "No repo yet. Use /repo <path> before /init.",
+        "Smart": "No repository yet; choose one with /repo <path> before /init.",
+        "Super": "No repo selected. Pick one with /repo <path>, then run /init.",
+        "Ultra": "No repository selected. Use /repo <path> before /init.",
+        "MAX": "NO REPO YET. USE /REPO <PATH> BEFORE /INIT.",
+    }
+    return replies[spec.name]
+
+
+def init_error_reply(level: str, detail: str) -> str:
+    """Return the /init error reply in the level voice."""
+    spec = levels.get_level(level)
+    clean = str(detail).replace("\r", " ").replace("\n", " ").strip()[:160]
+    replies = {
+        "Simple": "Could not write NAROTH.md: {detail}.",
+        "Smart": "I could not update NAROTH.md: {detail}.",
+        "Super": "NAROTH.md write failed: {detail}.",
+        "Ultra": "Unable to write NAROTH.md: {detail}.",
+        "MAX": "MAX COULD NOT WRITE NAROTH.md: {detail}.",
+    }
+    return replies[spec.name].format(detail=clean or "unknown error")

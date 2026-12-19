@@ -13733,5 +13733,310 @@ class NarothCliTests(unittest.TestCase):
         self.assertFalse((repo / ".git" / "naroth-runs").exists())
 
 
+    def test_chat_init_writes_instruction_file_help_all_levels_and_source_unchanged(self):
+        repo = self.make_repo(
+            name="b28-init-write-repo",
+            files={"README.md": "# Demo Calc\n\nA small demo project.\n",
+                   "main.py": "print('demo')\n"},
+        )
+        before_head = self.head(repo)
+        before_status = repo_mod.git(repo, "status", "--porcelain").decode()
+        before_diff = repo_mod.git(repo, "diff").decode()
+        before_cached = repo_mod.git(repo, "diff", "--cached").decode()
+        source_names = ("calc.py", "test_calc.py", ".naroth.json", "README.md", "main.py")
+        before_contents = {
+            name: (repo / name).read_text(encoding="utf-8") for name in source_names
+        }
+        before_files = sorted(path.name for path in repo.iterdir())
+        self.assertIn("/init", chat.SLASH_COMPLETIONS)
+        self.assertEqual(chat.slash_command_matches("/i"), ["/init"])
+        self.assertEqual(chat.PROJECT_INSTRUCTION_NAME, "NAROTH.md")
+        instruction_path = repo / "NAROTH.md"
+        self.assertEqual(chat.project_instruction_path(repo), instruction_path)
+        written_replies = set()
+        help_lines_checked = 0
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                if instruction_path.exists():
+                    instruction_path.unlink()
+                rc, out, stream, session = self._collect_chat(
+                    repo, level, ["/help", "/init", "/status", "/exit"],
+                    plain=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                self.assertNotIn("\r", out)
+                reply = voice.init_written_reply(level)
+                written_replies.add(reply)
+                self.assertIn(reply, out)
+                self.assertIn("NAROTH.md", reply)
+
+                flat = self._flat_panel_text(out)
+                _title, help_lines = voice.help_panel(level)
+                self.assertTrue(any("/init" in line for line in help_lines))
+                self.assertIn("/init", flat)
+                for line in help_lines:
+                    self.assertIn(" ".join(line.split()), flat)
+                help_lines_checked += 1
+
+                self.assertTrue(instruction_path.is_file())
+                self.assertFalse(instruction_path.is_symlink())
+                content = instruction_path.read_text(encoding="utf-8")
+                self.assertLess(len(content.splitlines()), 40)
+                for heading in ("## What this project is", "## Entry points",
+                                "## How to run the tests", "## Conventions"):
+                    self.assertIn(heading, content)
+                self.assertIn("Demo Calc", content)
+                self.assertIn("main.py", content)
+                self.assertIn("python3 -m unittest -q", content)
+                self.assertIn("Python", content)
+                self.assertIn(".naroth.json", content)
+
+                self.assertTrue(session.instruction_loaded)
+                self.assertTrue(session.project_instruction_loaded)
+                self.assertEqual(session.instruction_name, "NAROTH.md")
+                self.assertEqual(session.instruction_text, content)
+                self.assertEqual(session.project_instruction_text, content)
+                self.assertEqual(session.instruction_lines, len(content.splitlines()))
+                expected_line = voice.project_instruction_line(
+                    "NAROTH.md", len(content.splitlines())
+                )
+                self.assertIn(expected_line, out)
+                self.assertIn(" ".join(expected_line.split()), flat)
+                self.assertIn("loaded as session context", out)
+
+                self.assertEqual(self.head(repo), before_head)
+                self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(),
+                                 "?? NAROTH.md\n")
+                self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(),
+                                 before_status + "?? NAROTH.md\n")
+                self.assertEqual(repo_mod.git(repo, "diff").decode(), before_diff)
+                self.assertEqual(repo_mod.git(repo, "diff", "--cached").decode(),
+                                 before_cached)
+                for name, original in before_contents.items():
+                    self.assertEqual((repo / name).read_text(encoding="utf-8"), original)
+                self.assertEqual(sorted(path.name for path in repo.iterdir()),
+                                 sorted(before_files + ["NAROTH.md"]))
+                self.assertFalse((repo / ".git" / "naroth-runs").exists())
+                instruction_path.unlink()
+        self.assertEqual(len(written_replies), 5)
+        self.assertEqual(help_lines_checked, 5)
+
+    def test_chat_init_file_shape_detection_and_missing_items(self):
+        mini = self.make_repo(name="b28-init-minimal-repo")
+        (mini / ".naroth.json").unlink()
+        content = chat.generate_project_instruction(mini)
+        self.assertLess(len(content.splitlines()), 40)
+        self.assertIn("# Project instructions", content)
+        for heading in ("## What this project is", "## Entry points",
+                        "## How to run the tests", "## Conventions"):
+            self.assertIn(heading, content)
+        lower = content.lower()
+        self.assertIn("not detected", lower)
+        self.assertIn("could not detect", lower)
+        self.assertIn("could not detect a common entry-point file", lower)
+        self.assertIn("could not detect a runnable test command", lower)
+        self.assertIn("Python", content)
+        self.assertIn("test naming", content)
+        self.assertNotIn("NAROTH.md", content)
+        self.assertNotIn("\x1b", content)
+
+    def test_chat_init_refuses_overwrite_no_empty_eof_all_levels(self):
+        repo = self.make_repo(name="b28-init-refuse-repo")
+        resolved = repo.resolve()
+        instruction_path = repo / "NAROTH.md"
+        sentinel = "# Old rules\nKEEP_OLD_MARKER\n"
+        source_before = (repo / "calc.py").read_text(encoding="utf-8")
+        questions = set()
+        cancels = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                instruction_path.write_text(sentinel, encoding="utf-8")
+                before_bytes = instruction_path.read_bytes()
+                before_mtime = instruction_path.stat().st_mtime_ns
+                rc, out, stream, session = self._collect_chat(
+                    repo, level, ["/init", "no", "/exit"], plain=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                question = voice.init_overwrite_question(level)
+                cancel = voice.init_cancel_reply(level, "declined")
+                questions.add(question)
+                cancels.add(cancel)
+                self.assertIn(question, out)
+                self.assertIn(cancel, out)
+                self.assertIn("untouched", out.lower())
+                self.assertIn("unchanged", out.lower())
+                self.assertEqual(instruction_path.read_bytes(), before_bytes)
+                self.assertEqual(instruction_path.stat().st_mtime_ns, before_mtime)
+                self.assertEqual(instruction_path.read_text(encoding="utf-8"), sentinel)
+                self.assertEqual(session.level, level)
+                self.assertEqual(session.repo, resolved)
+                self.assertTrue(session.instruction_loaded)
+                self.assertIn("KEEP_OLD_MARKER", session.instruction_text)
+                self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), source_before)
+        self.assertEqual(len(questions), 5)
+        self.assertEqual(len(cancels), 5)
+
+        instruction_path.write_text(sentinel, encoding="utf-8")
+        before_bytes = instruction_path.read_bytes()
+        rc, out, _stream, _session = self._collect_chat(
+            repo, "Smart", ["/init", "", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn(voice.init_cancel_reply("Smart", "empty"), out)
+        self.assertEqual(instruction_path.read_bytes(), before_bytes)
+        for answer in ("maybe", "n", "NO"):
+            rc, out, _stream, _session = self._collect_chat(
+                repo, "Ultra", ["/init", answer, "/exit"], plain=True,
+            )
+            self.assertEqual(rc, 0)
+            self.assertIn(voice.init_cancel_reply("Ultra", "declined"), out)
+            self.assertEqual(instruction_path.read_bytes(), before_bytes)
+
+        rc, out, _stream, _session = self._collect_chat(
+            repo, "MAX", ["/init"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertNotIn("\x1b", out)
+        self.assertIn(voice.init_cancel_reply("MAX", "eof"), out)
+        self.assertIn("chat closed.", out)
+        self.assertEqual(instruction_path.read_bytes(), before_bytes)
+        self.assertEqual(instruction_path.read_text(encoding="utf-8"), sentinel)
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), source_before)
+
+    def test_chat_init_overwrites_existing_on_yes_all_levels(self):
+        repo = self.make_repo(
+            name="b28-init-overwrite-repo",
+            files={"README.md": "# Overwrite Demo\n", "main.py": "print('ok')\n"},
+        )
+        instruction_path = repo / "NAROTH.md"
+        sentinel = "# Stale instructions\nOLD_MARKER\n"
+        source_names = ("calc.py", "test_calc.py", ".naroth.json", "README.md", "main.py")
+        before_contents = {
+            name: (repo / name).read_text(encoding="utf-8") for name in source_names
+        }
+        before_head = self.head(repo)
+        updated_replies = set()
+        answers = ("yes", "y", "YES", "yes", "y")
+        for index, level in enumerate(levels.LEVEL_NAMES):
+            with self.subTest(level=level):
+                instruction_path.write_text(sentinel, encoding="utf-8")
+                rc, out, stream, session = self._collect_chat(
+                    repo, level,
+                    ["/init", answers[index], "/status", "/help", "/exit"],
+                    plain=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                self.assertIn(voice.init_overwrite_question(level), out)
+                reply = voice.init_updated_reply(level)
+                updated_replies.add(reply)
+                self.assertIn(reply, out)
+                self.assertIn("NAROTH.md", reply)
+                if level == "MAX":
+                    self.assertIn("MAX", reply)
+                content = instruction_path.read_text(encoding="utf-8")
+                self.assertNotIn("OLD_MARKER", content)
+                self.assertNotIn("Stale instructions", content)
+                self.assertLess(len(content.splitlines()), 40)
+                for heading in ("## What this project is", "## Entry points",
+                                "## How to run the tests", "## Conventions"):
+                    self.assertIn(heading, content)
+                self.assertIn("Overwrite Demo", content)
+                self.assertIn("main.py", content)
+                self.assertIn("python3 -m unittest -q", content)
+                self.assertTrue(session.instruction_loaded)
+                self.assertEqual(session.instruction_text, content)
+                flat = self._flat_panel_text(out)
+                expected_line = voice.project_instruction_line(
+                    "NAROTH.md", len(content.splitlines())
+                )
+                self.assertIn(" ".join(expected_line.split()), flat)
+                self.assertIn("/init", flat)
+                self.assertEqual(self.head(repo), before_head)
+                self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(),
+                                 "?? NAROTH.md\n")
+                self.assertEqual(repo_mod.git(repo, "diff").decode(), "")
+                for name, original in before_contents.items():
+                    self.assertEqual((repo / name).read_text(encoding="utf-8"), original)
+                instruction_path.unlink()
+        self.assertEqual(len(updated_replies), 5)
+
+    def test_chat_init_loads_at_launch_status_line_and_absent_no_change(self):
+        repo = self.make_repo(
+            name="b28-init-load-repo",
+            files={"NAROTH.md": "# Project Rules\nRULE_MARKER_X\n"},
+        )
+        before_head = self.head(repo)
+        before_status = repo_mod.git(repo, "status", "--porcelain").decode()
+        before_diff = repo_mod.git(repo, "diff").decode()
+        rc, out, stream, session = self._collect_chat(
+            repo, "Ultra", ["/status", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertTrue(session.instruction_loaded)
+        self.assertTrue(session.project_instruction_loaded)
+        self.assertEqual(session.instruction_name, "NAROTH.md")
+        self.assertEqual(session.project_instruction_name, "NAROTH.md")
+        self.assertEqual(session.instruction_path, repo / "NAROTH.md")
+        self.assertIn("RULE_MARKER_X", session.instruction_text)
+        self.assertEqual(session.project_instruction_text, session.instruction_text)
+        self.assertEqual(session.instruction_lines, 2)
+        expected_line = voice.project_instruction_line("NAROTH.md", 2)
+        flat = self._flat_panel_text(out)
+        self.assertIn(expected_line, out)
+        self.assertIn(" ".join(expected_line.split()), flat)
+        self.assertIn("NAROTH.md", flat)
+        self.assertIn("loaded as session context", flat)
+        _title, status_lines = voice.status_panel(
+            "Ultra", level_name="Ultra", repo_text=str(repo.resolve()),
+            chosen_text="explicit", state_text="ready", instruction=expected_line,
+        )
+        for line in status_lines:
+            self.assertIn(" ".join(line.split()), flat)
+        self.assertEqual(self.head(repo), before_head)
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), before_status)
+        self.assertEqual(repo_mod.git(repo, "diff").decode(), before_diff)
+        self.assertFalse(chat.user_session_path(self.home).exists())
+
+        cli = self.run_cli(
+            "--repo", repo, "--level", "MAX", "--plain", cwd=self.root,
+            input_text="/status\n/exit\n",
+        )
+        self.assertEqual(cli.returncode, 0, cli.stderr)
+        self.assertNotIn("\x1b", cli.stdout)
+        cli_flat = self._flat_panel_text(cli.stdout)
+        self.assertIn("NAROTH.md", cli_flat)
+        self.assertIn("loaded as session context", cli_flat)
+
+        absent = self.make_repo(name="b28-init-absent-repo")
+        self.assertFalse((absent / "NAROTH.md").exists())
+        rc2, out2, stream2, session2 = self._collect_chat(
+            absent, "Simple", ["/status", "/exit"], plain=True,
+        )
+        self.assertEqual(rc2, 0)
+        self.assertEqual(stream2.getvalue(), "")
+        self.assertNotIn("\x1b", out2)
+        self.assertFalse(session2.instruction_loaded)
+        self.assertFalse(session2.project_instruction_loaded)
+        self.assertEqual(session2.instruction_text, "")
+        self.assertIsNone(session2.instruction_path)
+        self.assertNotIn("loaded as session context", out2.lower())
+        self.assertNotIn("instruction:", self._flat_panel_text(out2).lower())
+        _t, status_lines2 = voice.status_panel(
+            "Simple", level_name="Simple", repo_text=str(absent.resolve()),
+            chosen_text="explicit", state_text="ready",
+        )
+        flat2 = self._flat_panel_text(out2)
+        for line in status_lines2:
+            self.assertIn(" ".join(line.split()), flat2)
+
+
 if __name__ == "__main__":
     unittest.main()
