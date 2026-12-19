@@ -2395,7 +2395,513 @@ CASES: list[dict] = [
         2,
         why="Fresh starred-list-unpacking target; expected fix is known even if bounded grammar rejects it.",
     ),
+    new_fix_case(
+        "NH10_boolean_or_to_and_condition",
+        "boolean_condition",
+        "Fix both_ready so it returns False only when both inputs are True.",
+        '''
+        def both_ready(flag_a, flag_b):
+            if flag_a or flag_b:
+                return False
+            return True
+        ''',
+        '''
+        import unittest
+        from calc import both_ready
+
+        class BothReadyTests(unittest.TestCase):
+            def test_tt(self):
+                self.assertFalse(both_ready(True, True))
+
+            def test_tf(self):
+                self.assertTrue(both_ready(True, False))
+
+            def test_ft(self):
+                self.assertTrue(both_ready(False, True))
+
+            def test_ff(self):
+                self.assertTrue(both_ready(False, False))
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        counts(4, 2),
+        '''
+        def both_ready(flag_a, flag_b):
+            if flag_a and flag_b:
+                return False
+            return True
+        ''',
+        [{"file": "calc.py", "remove": ["    if flag_a or flag_b:"],
+          "add": ["    if flag_a and flag_b:"]}],
+        4,
+        why="Fresh boolean condition repair: or -> and with full truth-table examples.",
+    ),
+    fix_case(
+        "NH11_boolean_return_fix_or_abstain",
+        "boolean_return",
+        "Fix either_flag so it returns True when either input is True.",
+        '''
+        def either_flag(a, b):
+            return a and b
+        ''',
+        '''
+        import unittest
+        from calc import either_flag
+
+        class EitherFlagTests(unittest.TestCase):
+            def test_tt(self):
+                self.assertTrue(either_flag(True, True))
+
+            def test_tf(self):
+                self.assertTrue(either_flag(True, False))
+
+            def test_ft(self):
+                self.assertTrue(either_flag(False, True))
+
+            def test_ff(self):
+                self.assertFalse(either_flag(False, False))
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        (4, 2),
+        '''
+        def either_flag(a, b):
+            return a or b
+        ''',
+        '''
+        import unittest
+        from calc import either_flag
+
+        class EitherFlagTests(unittest.TestCase):
+            def test_tt(self):
+                self.assertTrue(either_flag(True, True))
+
+            def test_tf(self):
+                self.assertTrue(either_flag(True, False))
+
+            def test_ft(self):
+                self.assertTrue(either_flag(False, True))
+
+            def test_ff(self):
+                self.assertFalse(either_flag(False, False))
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        4,
+        ["    return a and b"],
+        ["    return a or b"],
+        outcome="fix_or_honest_abstain",
+        why="Fresh boolean return target; exact or fix or clean honest abstain is accepted, any wrong edit fails.",
+    ),
+    fix_case(
+        "NH12_and_wording_arithmetic_fix",
+        "boolean_usage_edge",
+        "Fix add_values so it returns the sum and keeps the tests passing.",
+        '''
+        def add_values(a, b):
+            return a - b
+        ''',
+        '''
+        import unittest
+        from calc import add_values
+
+        class AddValuesTests(unittest.TestCase):
+            def test_two_three(self):
+                self.assertEqual(add_values(2, 3), 5)
+
+            def test_four_one(self):
+                self.assertEqual(add_values(4, 1), 5)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        (2, 2),
+        '''
+        def add_values(a, b):
+            return a + b
+        ''',
+        '''
+        import unittest
+        from calc import add_values
+
+        class AddValuesTests(unittest.TestCase):
+            def test_two_three(self):
+                self.assertEqual(add_values(2, 3), 5)
+
+            def test_four_one(self):
+                self.assertEqual(add_values(4, 1), 5)
+
+        if __name__ == "__main__":
+            unittest.main()
+        ''',
+        2,
+        ["    return a - b"],
+        ["    return a + b"],
+        why="Normal task wording containing 'and' still repairs arithmetic exactly.",
+    ),
 ]
+
+# ----------------------------------------------------------------------
+# Chat/UI and usage cases for the owner's product goal.
+# ----------------------------------------------------------------------
+LEVEL_GREETINGS = {
+    "Simple": "Hello. Naroth is ready. Type /help or give me a task.",
+    "Smart": "Hi there! Naroth here. Tell me what you'd like to fix, or type /help to see the commands.",
+    "Super": "Hey, Naroth here. Give me the task and I'll take a look, or hit /help for the command list.",
+    "Ultra": "Hello. Naroth is ready. State the task, or use /help for the available commands.",
+    "MAX": "MAX IS ONLINE. GIVE ME THE TASK AND WE'LL GO FULL SEND.",
+}
+LEVEL_ACK = {
+    "Simple": "Hello. Naroth is here. Give me a task or type /help.",
+    "Smart": "Hey, I hear you! Give me a task when ready, or type /help for commands.",
+    "Super": "Yo, I'm here. What are we fixing? Hit /help if you want the menu.",
+    "Ultra": "I heard you. State the task when ready, or use /help for the command list.",
+    "MAX": "MAX HEARD YOU. GIVE MAX THE TASK OR TYPE /HELP FOR COMMANDS.",
+}
+NO_REPO_TEMPLATES = {
+    "Simple": "I scanned {locations} for Git repos and found none. Which repo path should I use? Try /repo <path>.",
+    "Smart": "I scanned {locations} for Git repos but found none. Which repo should I use? Add it with /repo <path>, like /repo ~/Naroth.",
+    "Super": "I scanned {locations} for Git repos and found nothing yet. Point me at one with /repo <path>; try /repo ~/Naroth.",
+    "Ultra": "I scanned {locations} for Git repos and found none. Give me a repo path with /repo <path>, for example /repo ~/Naroth.",
+    "MAX": "MAX SCANNED {locations} FOR GIT REPOS AND FOUND NONE. WHICH REPO PATH SHOULD MAX USE? TRY /REPO <PATH>.",
+}
+
+
+def normalize_phrase(text: str) -> str:
+    return " ".join(str(text).split())
+
+
+def flat_chat_output(text: str) -> str:
+    table = str.maketrans({char: " " for char in "╭╮╰╯│─"})
+    return normalize_phrase(text.translate(table))
+
+
+class CheckFailure(Exception):
+    pass
+
+
+def need(condition, message: str) -> None:
+    if not condition:
+        raise CheckFailure(message)
+
+
+def chat_env(home: Path) -> dict:
+    env = os.environ.copy()
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["PYTHONUNBUFFERED"] = "1"
+    env["HOME"] = str(home)
+    env["COLUMNS"] = "1000"
+    env["LINES"] = "60"
+    return env
+
+
+def run_chat(checkout: Path, home: Path, cwd: Path, input_text: str, args=()):
+    return subprocess.run(
+        [str(checkout / "bin" / "naroth"), "chat", "--plain", *args],
+        cwd=str(cwd),
+        env=chat_env(home),
+        input=input_text,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=120,
+        check=False,
+    )
+
+
+def check_chat_clean(proc) -> tuple[str, str]:
+    need(proc.returncode == 0, f"chat rc={proc.returncode} stderr={proc.stderr[-300:]!r}")
+    combined = proc.stdout + proc.stderr
+    need("Traceback" not in combined, "chat output contains Traceback")
+    need("\x1b" not in combined, "plain chat output contains an ANSI escape")
+    need("no target repository" not in combined, "chat printed the old no-target-repository dead end")
+    return proc.stdout, proc.stderr
+
+
+def read_chat_state(home: Path) -> dict:
+    path = home / ".naroth" / "state.json"
+    if not path.is_file():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def latest_chat_report(repo: Path):
+    runs = repo / ".git" / "naroth-runs"
+    reports = sorted(runs.glob("*/report.json"), key=lambda item: item.stat().st_mtime)
+    if not reports:
+        return None
+    return json.loads(reports[-1].read_text(encoding="utf-8"))
+
+
+def chat_case(cid: str, category: str, scenario: str, **fields) -> dict:
+    case = {"id": cid, "category": category, "kind": "chat", "scenario": scenario, "expected_outcome": "pass"}
+    case.update(fields)
+    return case
+
+
+def _chat_repo(repo: Path, env: dict) -> None:
+    calc = "def add(a, b):\n    return a - b\n"
+    test = (
+        "import unittest\n"
+        "from calc import add\n\n"
+        "class AddTests(unittest.TestCase):\n"
+        "    def test_two_three(self):\n"
+        "        self.assertEqual(add(2, 3), 5)\n"
+        "    def test_four_one(self):\n"
+        "        self.assertEqual(add(4, 1), 5)\n\n"
+        "if __name__ == '__main__':\n"
+        "    unittest.main()\n"
+    )
+    init_repo(repo, fixture(calc, test), env)
+
+
+def check_chat_case(case: dict, checkout: Path, tmp: Path, env: dict) -> tuple[str, str]:
+    scenario = case["scenario"]
+    home = tmp / "home"
+    home.mkdir()
+    cwd = tmp / "outside"
+    cwd.mkdir()
+    try:
+        if scenario == "level_switch":
+            start = case["start_level"]
+            target = case["target_level"]
+            proc = run_chat(checkout, home, cwd, f"/level {target}\nHello :3\n/exit\n",
+                            ("--level", start))
+            out, _err = check_chat_clean(proc)
+            flat = flat_chat_output(out)
+            for forbidden in ("running task", "planner_failed", "naroth: error:"):
+                need(forbidden not in out, f"unexpected {forbidden!r}")
+            for wanted in (f"level: {target}", f"OMNIVARETH // LEVEL {target}",
+                           f"LEVEL {target}", f"OMNIVARETH [{target}] > ",
+                           f"NAROTH // {target}"):
+                need(wanted in out, f"missing {wanted!r}")
+            need(normalize_phrase(LEVEL_GREETINGS[target]) in flat,
+                 f"missing {target} greeting voice")
+            if target == "MAX":
+                greeting = LEVEL_GREETINGS[target]
+                need(greeting == greeting.upper() and "MAX" in greeting and "max" not in greeting,
+                     "MAX greeting is not uppercase MAX voice")
+                need("#" * 64 in out, "missing MAX banner rule")
+            state = read_chat_state(home)
+            need(state.get("level") == target,
+                 f"state level={state.get('level')!r} expected {target!r}")
+            if target == "MAX":
+                need("max" not in state["level"], "MAX state level is not uppercase")
+            return "PASS", f"level switch {start} -> {target}: banner, prompt, voice, state saved"
+
+        if scenario == "persistence":
+            expected_level = case["expected_level"]
+            proc1 = run_chat(checkout, home, cwd, case["first_input"],
+                             tuple(case.get("first_args", [])))
+            out1, _err1 = check_chat_clean(proc1)
+            for forbidden in ("running task", "planner_failed", "naroth: error:"):
+                need(forbidden not in out1, f"first session unexpected {forbidden!r}")
+            state1 = read_chat_state(home)
+            need(state1.get("level") == expected_level,
+                 f"first session state level={state1.get('level')!r} expected {expected_level!r}")
+            proc2 = run_chat(checkout, home, cwd, case["second_input"])
+            out2, _err2 = check_chat_clean(proc2)
+            flat2 = flat_chat_output(out2)
+            for forbidden in ("running task", "planner_failed", "naroth: error:"):
+                need(forbidden not in out2, f"resumed session unexpected {forbidden!r}")
+            for wanted in (f"Omnivareth chat | level: {expected_level} |",
+                           f"OMNIVARETH // LEVEL {expected_level}",
+                           f"LEVEL {expected_level}",
+                           f"OMNIVARETH [{expected_level}] > ",
+                           f"level: {expected_level}",
+                           f"NAROTH // {expected_level}"):
+                need(wanted in out2, f"resumed session missing {wanted!r}")
+            need(normalize_phrase(LEVEL_GREETINGS[expected_level]) in flat2,
+                 f"missing resumed {expected_level} greeting voice")
+            for invalid in case.get("invalid_inputs", []):
+                need(f"invalid level: {invalid}" in out2, f"missing refusal for {invalid!r}")
+            if expected_level == "MAX":
+                greeting = LEVEL_GREETINGS[expected_level]
+                need(greeting == greeting.upper() and "MAX" in greeting and "max" not in greeting,
+                     "MAX greeting is not uppercase MAX voice")
+                need("#" * 64 in out2, "missing MAX banner rule after resume")
+            state2 = read_chat_state(home)
+            need(state2.get("level") == expected_level,
+                 f"final state level={state2.get('level')!r} expected {expected_level!r}")
+            return "PASS", f"level {expected_level} persisted and resumed with voice and state"
+
+        if scenario == "invalid_level":
+            level = case["start_level"]
+            lines = [f"/level {invalid}" for invalid in case["invalid_levels"]] + [
+                "Hello :3", "/level", "/exit"
+            ]
+            proc = run_chat(checkout, home, cwd, "\n".join(lines) + "\n",
+                            ("--level", level))
+            out, _err = check_chat_clean(proc)
+            flat = flat_chat_output(out)
+            for forbidden in ("running task", "planner_failed", "naroth: error:"):
+                need(forbidden not in out, f"unexpected {forbidden!r}")
+            for invalid in case["invalid_levels"]:
+                need(f"invalid level: {invalid}" in out, f"missing refusal for {invalid!r}")
+            for wanted in (f"level: {level}", f"OMNIVARETH // LEVEL {level}",
+                           f"LEVEL {level}", f"OMNIVARETH [{level}] > ",
+                           f"NAROTH // {level}"):
+                need(wanted in out, f"missing {wanted!r} after invalid level input")
+            need(normalize_phrase(LEVEL_GREETINGS[level]) in flat,
+                 f"missing {level} greeting after invalid level input")
+            state = read_chat_state(home)
+            need(state.get("level") == level,
+                 f"invalid usage changed state level to {state.get('level')!r}")
+            return "PASS", f"invalid levels left {level} voice and state unchanged"
+
+        if scenario == "auto_scan_single":
+            (home / "code").mkdir(parents=True)
+            repo = home / "code" / "only-repo"
+            repo_env = chat_env(home)
+            _chat_repo(repo, repo_env)
+            resolved = repo.resolve()
+            before = snapshot_files(repo)
+            proc = run_chat(
+                checkout, home, cwd,
+                "Bruh\nFix add() so it returns the sum of its inputs.\n/exit\n",
+                ("--allow-tests",),
+            )
+            out, _err = check_chat_clean(proc)
+            flat = flat_chat_output(out)
+            for forbidden in ("planner_failed", "naroth: error:"):
+                need(forbidden not in out, f"unexpected {forbidden!r}")
+            for wanted in (f"Omnivareth chat | level: Smart | repo: {resolved}",
+                           f"REPO {resolved}", "STATE ready",
+                           f"running task at level Smart in {resolved}",
+                           "result: PASSED", "STATE passed"):
+                need(wanted in out, f"missing {wanted!r}")
+            picked = f"I found your repo and picked {resolved}. Use /repo <path> if you want another one."
+            need(normalize_phrase(picked) in flat, "missing Smart repo-picked voice")
+            need(normalize_phrase(LEVEL_ACK["Smart"]) in flat, "missing Smart small-talk voice")
+            need(snapshot_files(repo) == before, "auto-scan task changed original repo files")
+            status = git(repo, ["status", "--porcelain=v1", "--untracked-files=all"], repo_env)
+            need(status.returncode == 0 and status.stdout == "",
+                 f"auto-scan repo is dirty after chat: {status.stdout[:200]!r}")
+            report = latest_chat_report(repo)
+            need(isinstance(report, dict), "auto-scan task wrote no report.json")
+            need(report.get("status") == "passed" and report.get("level") == "Smart"
+                 and report.get("repo") == str(resolved),
+                 f"unexpected auto-scan report status={report.get('status')!r} level={report.get('level')!r}")
+            state = read_chat_state(home)
+            need(state.get("last_repo") == str(resolved),
+                 f"state last_repo={state.get('last_repo')!r} expected {str(resolved)!r}")
+            return "PASS", "auto-picked single repo without /repo and passed Smart task"
+
+        if scenario == "auto_scan_multiple":
+            (home / "code").mkdir(parents=True)
+            alpha = home / "code" / "alpha-service"
+            beta = home / "code" / "beta-service"
+            repo_env = chat_env(home)
+            _chat_repo(alpha, repo_env)
+            _chat_repo(beta, repo_env)
+            resolved_alpha = alpha.resolve()
+            resolved_beta = beta.resolve()
+            before_alpha = snapshot_files(alpha)
+            before_beta = snapshot_files(beta)
+            proc1 = run_chat(
+                checkout, home, cwd,
+                "Fix add() in beta-service so 2 + 3 = 5.\n/exit\n",
+                ("--allow-tests",),
+            )
+            out1, _err1 = check_chat_clean(proc1)
+            for forbidden in ("planner_failed", "naroth: error:"):
+                need(forbidden not in out1, f"first scan session unexpected {forbidden!r}")
+            for wanted in (f"Omnivareth chat | level: Smart | repo: {resolved_alpha}",
+                           f"repo: {resolved_beta}", f"REPO {resolved_beta}",
+                           f"running task at level Smart in {resolved_beta}",
+                           "result: PASSED"):
+                need(wanted in out1, f"missing {wanted!r}")
+            need(not (alpha / ".git" / "naroth-runs").exists(), "task ran in alpha instead of beta")
+            need(snapshot_files(alpha) == before_alpha, "alpha repo changed")
+            need(snapshot_files(beta) == before_beta, "beta original repo files changed")
+            report = latest_chat_report(beta)
+            need(isinstance(report, dict) and report.get("status") == "passed"
+                 and report.get("repo") == str(resolved_beta),
+                 f"unexpected beta report: {report}")
+            state1 = read_chat_state(home)
+            need(state1.get("last_repo") == str(resolved_beta),
+                 f"last_repo after keyword pick={state1.get('last_repo')!r}")
+            proc2 = run_chat(checkout, home, cwd, "/repo\n/exit\n")
+            out2, _err2 = check_chat_clean(proc2)
+            for wanted in (f"Omnivareth chat | level: Smart | repo: {resolved_beta}",
+                           f"repo: {resolved_beta}", f"REPO {resolved_beta}"):
+                need(wanted in out2, f"resumed auto-scan missing {wanted!r}")
+            need(str(resolved_alpha) not in out2, "resumed auto-scan named alpha instead of beta")
+            need("planner_failed" not in out2, "resumed auto-scan failed")
+            state2 = read_chat_state(home)
+            need(state2.get("last_repo") == str(resolved_beta),
+                 "last_repo changed after restart")
+            return "PASS", "keyword picked beta-service without /repo; restart kept beta memory"
+
+        if scenario == "no_repo_voice":
+            level = case["level"]
+            (home / "code").mkdir(parents=True)
+            proc = run_chat(
+                checkout, home, cwd,
+                "Bruh\nFix add() so it returns the sum of its inputs.\n/exit\n",
+                ("--level", level),
+            )
+            out, _err = check_chat_clean(proc)
+            flat = flat_chat_output(out)
+            for forbidden in ("running task", "planner_failed", "naroth: error:"):
+                need(forbidden not in out, f"unexpected {forbidden!r}")
+            for wanted in (f"Omnivareth chat | level: {level} | repo: (none; use /repo <path>)",
+                           "REPO (none)", "STATE needs-repo", f"NAROTH // {level}"):
+                need(wanted in out, f"missing {wanted!r}")
+            need(out.count(f"NAROTH // {level}") >= 2,
+                 f"expected two {level} voice panels for two replies")
+            need(normalize_phrase(LEVEL_ACK[level]) in flat,
+                 f"missing {level} small-talk voice")
+            locations = f"{home.resolve()}, {(home / 'code').resolve()}"
+            reply = NO_REPO_TEMPLATES[level].format(locations=locations)
+            need(normalize_phrase(reply) in flat, f"missing {level} no-repo voice reply")
+            if level == "MAX":
+                voice_text = reply.replace(locations, "<LOC>")
+                need(voice_text == voice_text.upper() and "MAX" in voice_text and "max" not in voice_text,
+                     "MAX no-repo reply is not uppercase MAX voice")
+            need(not list(tmp.rglob("naroth-runs")), "no-repo chat created a task run directory")
+            state = read_chat_state(home)
+            need(state.get("level") == level,
+                 f"state level={state.get('level')!r} expected {level!r}")
+            return "PASS", f"{level} no-repo chat replied in voice twice without a task run"
+
+        return "FAIL", f"unknown chat scenario {scenario!r}"
+    except CheckFailure as exc:
+        return "FAIL", str(exc)
+
+
+CHAT_CASES: list[dict] = [
+    chat_case("UX01_level_switch_simple", "level_switch", "level_switch",
+              start_level="MAX", target_level="Simple"),
+    chat_case("UX02_level_switch_smart", "level_switch", "level_switch",
+              start_level="Simple", target_level="Smart"),
+    chat_case("UX03_level_switch_super", "level_switch", "level_switch",
+              start_level="Simple", target_level="Super"),
+    chat_case("UX04_level_switch_ultra", "level_switch", "level_switch",
+              start_level="Super", target_level="Ultra"),
+    chat_case("UX05_level_switch_max", "level_switch", "level_switch",
+              start_level="Ultra", target_level="MAX"),
+    chat_case("UX06_last_level_persisted_ultra", "level_persistence", "persistence",
+              first_input="/level Ultra\nHello :3\n/exit\n",
+              second_input="/level\nHello :3\n/exit\n", expected_level="Ultra"),
+    chat_case("UX07_last_level_max_and_lowercase_refusal", "level_persistence", "persistence",
+              first_input="/level MAX\n/exit\n",
+              second_input="/level max\n/level\nHello :3\n/exit\n",
+              expected_level="MAX", invalid_inputs=["max"]),
+    chat_case("UX08_invalid_level_usage_preserves_ultra", "level_usage", "invalid_level",
+              start_level="Ultra", invalid_levels=["max", "Extreme"]),
+    chat_case("UX09_auto_scan_single_repo_no_repo_flag", "auto_scan", "auto_scan_single"),
+    chat_case("UX10_auto_scan_multiple_repo_keyword_and_memory", "auto_scan", "auto_scan_multiple"),
+    chat_case("UX11_no_repo_voice_simple", "no_repo_voice", "no_repo_voice", level="Simple"),
+    chat_case("UX12_no_repo_voice_smart", "no_repo_voice", "no_repo_voice", level="Smart"),
+    chat_case("UX13_no_repo_voice_super", "no_repo_voice", "no_repo_voice", level="Super"),
+    chat_case("UX14_no_repo_voice_ultra", "no_repo_voice", "no_repo_voice", level="Ultra"),
+    chat_case("UX15_no_repo_voice_max", "no_repo_voice", "no_repo_voice", level="MAX"),
+]
+CASES.extend(CHAT_CASES)
 
 
 def parse_unittest(output: str, rc: int) -> dict:
@@ -2663,6 +3169,8 @@ def classify_abstain(report: dict) -> str:
 
 
 def check_case(case: dict, checkout: Path, tmp: Path, env: dict) -> tuple[str, str]:
+    if case.get("kind") == "chat":
+        return check_chat_case(case, checkout, tmp, env)
     cid = case["id"]
     files = case["files"]
     expected = case["expected_outcome"]
