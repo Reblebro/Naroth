@@ -39,7 +39,11 @@ MAX_SCAN_PARENTS = 4
 MAX_SCAN_ENTRIES = 300
 MAX_SCAN_DIRS = 300
 MAX_SCAN_REPOS = 50
-SLASH_COMPLETIONS = ("/exit", "/help", "/level", "/quit", "/repo", "/repos", "/status")
+MAX_DIFF_LINES = 200
+MAX_DIFF_FILES = 20
+MAX_DIFF_BYTES = 4 * 1024 * 1024 + 64 * 1024
+MAX_RECORDED_REPORT_BYTES = 16 * 1024 * 1024
+SLASH_COMPLETIONS = ("/diff", "/exit", "/help", "/level", "/quit", "/repo", "/repos", "/status")
 READLINE_DELIMS = " \t\n"
 READLINE_TAB_COMPLETE = "tab: complete"
 READLINE_TAB_DEFAULT = "tab: self-insert"
@@ -587,6 +591,7 @@ class ChatSession:
         self.repo_list_pick = False
         self.scanned_locations: list[str] = []
         self.last_task = None
+        self.last_report = None
         self.readline_module = readline_module
         if save_level:
             self._remember(level=self.level)
@@ -1022,6 +1027,120 @@ class ChatSession:
         title, lines = voice.help_panel(self.level)
         self._out_panel(title, lines)
 
+    @staticmethod
+    def _read_bounded_text(path, limit: int) -> str | None:
+        """Read a regular UTF-8 text file read-only, or return None."""
+        try:
+            candidate = Path(path)
+            info = candidate.lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
+                return None
+            raw = candidate.read_bytes()
+        except (OSError, RuntimeError, ValueError, TypeError):
+            return None
+        if len(raw) > limit or b"\0" in raw:
+            return None
+        return raw.decode("utf-8", "replace")
+
+    def _recorded_report(self) -> dict | None:
+        """Read the newest recorded run report for the current repo read-only."""
+        if self.repo is None:
+            return None
+        try:
+            repo_path = Path(self.repo).resolve(strict=True)
+            runs = repo_path / ".git" / "naroth-runs"
+            info = runs.lstat()
+            if not stat.S_ISDIR(info.st_mode) or runs.is_symlink():
+                return None
+            with os.scandir(runs) as entries:
+                directories = []
+                for entry in entries:
+                    try:
+                        if entry.is_symlink() or not entry.is_dir(follow_symlinks=False):
+                            continue
+                    except OSError:
+                        continue
+                    directories.append(Path(entry.path))
+                    if len(directories) >= 500:
+                        break
+        except (OSError, RuntimeError, ValueError, TypeError):
+            return None
+        for run_dir in sorted(directories, key=lambda item: item.name, reverse=True):
+            text = self._read_bounded_text(
+                run_dir / "report.json", MAX_RECORDED_REPORT_BYTES
+            )
+            if not text:
+                continue
+            try:
+                data = json.loads(text)
+            except (ValueError, RecursionError):
+                continue
+            if isinstance(data, dict):
+                return data
+        return None
+
+    @classmethod
+    def _last_diff_text(cls, report: dict) -> str:
+        """Return the unified diff recorded in the run report or saved patch."""
+        if not isinstance(report, dict):
+            return ""
+        diff = report.get("diff")
+        if isinstance(diff, str) and diff.strip():
+            return diff
+        artifacts = report.get("artifacts")
+        if isinstance(artifacts, dict):
+            patch_path = artifacts.get("changes_patch")
+            if isinstance(patch_path, str) and patch_path.strip():
+                text = cls._read_bounded_text(patch_path, MAX_DIFF_BYTES)
+                if text and text.strip():
+                    return text
+        return ""
+
+    @staticmethod
+    def _limit_diff_lines(diff_text: str) -> tuple[list[str], bool]:
+        """Return diff lines within the line and file caps, plus a cut flag."""
+        lines = str(diff_text).splitlines()
+        has_git_headers = any(line.startswith("diff --git ") for line in lines)
+        shown: list[str] = []
+        files_seen = 0
+        cut = False
+        for line in lines:
+            if has_git_headers:
+                new_file = line.startswith("diff --git ")
+            else:
+                new_file = (line.startswith("+++ ")
+                            and line.strip() != "+++ /dev/null")
+            if new_file:
+                files_seen += 1
+                if files_seen > MAX_DIFF_FILES:
+                    cut = True
+                    break
+            if len(shown) >= MAX_DIFF_LINES:
+                cut = True
+                break
+            shown.append(line)
+        return shown, cut
+
+    def _show_last_diff(self) -> None:
+        """Show the last task run diff read-only with bounded output."""
+        report = self.last_report
+        if not isinstance(report, dict):
+            report = self._recorded_report()
+        if not isinstance(report, dict):
+            self._say(voice.diff_no_task_reply(self.level))
+            return
+        diff_text = self._last_diff_text(report)
+        if not diff_text.strip():
+            self._say(voice.diff_no_change_reply(self.level))
+            return
+        shown, cut = self._limit_diff_lines(diff_text)
+        self._out(voice.diff_header(self.level))
+        color = self._color()
+        for line in shown:
+            self._out(theme._diff_line(line, self.level, color))
+        if cut:
+            self._out(voice.diff_cut_reply(self.level))
+
     def _show_session_status(self) -> None:
         title, lines = voice.status_panel(
             self.level,
@@ -1066,6 +1185,9 @@ class ChatSession:
             return False
         if name == "/status":
             self._show_session_status()
+            return False
+        if name == "/diff":
+            self._show_last_diff()
             return False
         if name == "/repo":
             if value:
@@ -1166,6 +1288,7 @@ class ChatSession:
             self._out("naroth: error: task returned no report")
             return
         self.last_task = self._summarize_task(report)
+        self.last_report = report
         for line in theme.render_step_lines(report, level=self.level, color=color):
             self._out(line)
         self._out("")

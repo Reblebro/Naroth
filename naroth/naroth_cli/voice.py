@@ -858,6 +858,7 @@ def help_panel(level: str) -> tuple[str, list[str]]:
             "Simple help. Enter a task in one line for the local Naroth task flow.",
             "  /help, /       show this help and command menu",
             "  /status        show level, repo choice, and last task result",
+            "  /diff          show the last task diff (read-only)",
             "  /repo [PATH]   show or change the target Git repository",
             "  /repos         list scanned repos; pick one with /repo NUMBER",
             "  /level [NAME]  show or change the level: " + level_list,
@@ -870,6 +871,7 @@ def help_panel(level: str) -> tuple[str, list[str]]:
             "Hi there! Here is the command menu. Type a task line whenever you are ready.",
             "  /help, /       show this help and command menu",
             "  /status        check the level, repo choice, and last task result",
+            "  /diff          show the last task diff in read-only form",
             "  /repo [PATH]   view or switch the target Git repository",
             "  /repos         list the repositories the auto-scan found",
             "  /level [NAME]  change the voice: " + level_list,
@@ -883,6 +885,7 @@ def help_panel(level: str) -> tuple[str, list[str]]:
             "SESSION",
             "  /help, /       show this command deck",
             "  /status        level, repo choice, and last task result",
+            "  /diff          show the last task diff (read-only)",
             "REPO & VOICE",
             "  /repo [PATH]   show or change the target Git repository",
             "  /repos         list scanned repos; pick one with /repo NUMBER",
@@ -897,6 +900,7 @@ def help_panel(level: str) -> tuple[str, list[str]]:
             "Ultra command reference. State a concrete task or choose a command.",
             "  /help, /       show this command reference",
             "  /status        report level, repository choice, and last task summary",
+            "  /diff          show the last task diff, read-only and capped",
             "  /repo [PATH]   view or override the target Git repository",
             "  /repos         list the repositories the auto-scan found",
             "  /level [NAME]  select voice: " + level_list,
@@ -908,6 +912,7 @@ def help_panel(level: str) -> tuple[str, list[str]]:
         "MAX IS READY TO HELP. PICK A COMMAND OR GIVE MAX THE CODE TASK.",
         "  /help, /       SHOW THIS MAX COMMAND BOARD",
         "  /status        SHOW LEVEL, REPO CHOICE, AND LAST TASK RESULT",
+        "  /diff          SHOW THE LAST TASK DIFF IN READ-ONLY FORM",
         "  /repo [PATH]   SHOW OR CHANGE THE TARGET GIT REPOSITORY",
         "  /repos         LIST SCANNED REPOS; PICK ONE WITH /REPO NUMBER",
         "  /level [NAME]  CHANGE THE VOICE: " + level_list,
@@ -1181,3 +1186,110 @@ def launch_panel(level: str, *, repo_text: str, repo_name: str | None,
         lines.append(git_line)
     lines.extend([state_line, hints[spec.name]])
     return titles[spec.name], lines
+
+
+def usage_stats(report: dict) -> dict:
+    """Return real usage counts derived from the recorded run report."""
+    data = report if isinstance(report, dict) else {}
+    changed_raw = data.get("changed_files")
+    files = 0
+    if isinstance(changed_raw, (list, tuple)):
+        files = len([item for item in changed_raw if str(item).strip()])
+    diff = data.get("diff")
+    added = 0
+    removed = 0
+    if isinstance(diff, str):
+        for line in diff.splitlines():
+            if line.startswith("+") and not line.startswith("+++"):
+                added += 1
+            elif line.startswith("-") and not line.startswith("---"):
+                removed += 1
+    planner = data.get("planner") if isinstance(data.get("planner"), dict) else {}
+    steps_raw = planner.get("steps")
+    steps = (steps_raw if isinstance(steps_raw, int) and not isinstance(steps_raw, bool)
+             and steps_raw >= 0 else 0)
+    tests = data.get("tests") if isinstance(data.get("tests"), dict) else {}
+    commands = 0
+    for phase_name in ("baseline", "after"):
+        phase = tests.get(phase_name)
+        if not isinstance(phase, dict):
+            continue
+        command = phase.get("command")
+        if isinstance(command, (list, tuple)):
+            if any(str(part).strip() for part in command):
+                commands += 1
+        elif isinstance(command, str) and command.strip():
+            commands += 1
+    return {
+        "files": files,
+        "added": added,
+        "removed": removed,
+        "steps": steps,
+        "commands": commands,
+    }
+
+
+def usage_line(level: str, report: dict) -> str:
+    """Return one short read-only usage line in the level voice."""
+    spec = levels.get_level(level)
+    stats = usage_stats(report)
+    templates = {
+        "Simple": "usage: files changed {files}|lines added {added}|lines removed {removed}|steps {steps}|commands run {commands}",
+        "Smart": "Usage -> files changed {files}|lines added {added}|lines removed {removed}|steps {steps}|commands run {commands}",
+        "Super": "usage » files changed {files}|lines added {added}|lines removed {removed}|steps {steps}|commands run {commands}",
+        "Ultra": "Ultra usage:files changed {files}|lines added {added}|lines removed {removed}|steps {steps}|commands run {commands}",
+        "MAX": "MAX USAGE:FILES CHANGED {files}|LINES ADDED {added}|LINES REMOVED {removed}|STEPS {steps}|COMMANDS RUN {commands}",
+    }
+    return templates[spec.name].format(**stats)
+
+
+def diff_header(level: str) -> str:
+    """Return the read-only diff header in the level voice."""
+    spec = levels.get_level(level)
+    headers = {
+        "Simple": "diff (last task, read-only):",
+        "Smart": "Last task diff (read-only):",
+        "Super": "super diff (read-only):",
+        "Ultra": "Diff for the last task run (read-only):",
+        "MAX": "MAX LAST TASK DIFF (READ-ONLY):",
+    }
+    return headers[spec.name]
+
+
+def diff_no_task_reply(level: str) -> str:
+    """Return the /diff reply before any task has run."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "No task has run yet. Run a task, then /diff shows changes.",
+        "Smart": "No task has run yet. Run a task first, then use /diff.",
+        "Super": "No task has run yet. Nothing to diff; run a task, then hit /diff.",
+        "Ultra": "No task has run yet. Run a task, then use /diff.",
+        "MAX": "MAX HAS NO TASK RUN YET. RUN A TASK, THEN USE /DIFF.",
+    }
+    return replies[spec.name]
+
+
+def diff_no_change_reply(level: str) -> str:
+    """Return the /diff reply when the last task changed nothing."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "The last task changed nothing. No diff to show.",
+        "Smart": "The last task changed nothing, so there is no diff to show.",
+        "Super": "Last task changed nothing. No diff to show.",
+        "Ultra": "The last task changed nothing and produced no changes. No diff to show.",
+        "MAX": "THE LAST TASK CHANGED NOTHING. NO DIFF TO SHOW.",
+    }
+    return replies[spec.name]
+
+
+def diff_cut_reply(level: str) -> str:
+    """Return the truncation notice for a cut /diff in the level voice."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "... (more lines not shown)",
+        "Smart": "... (more lines not shown; use the saved patch for all)",
+        "Super": "... cut: more lines not shown.",
+        "Ultra": "... (diff limited; more lines not shown).",
+        "MAX": "MAX DIFF CUT: more lines not shown.",
+    }
+    return replies[spec.name]

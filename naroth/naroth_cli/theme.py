@@ -1024,6 +1024,31 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
         lines.append("")
     while lines and lines[-1] == "":
         lines.pop()
+    from . import voice as _voice
+    usage_text = sanitize_text(_voice.usage_line(spec.name, report))
+    usage_chunks: list[str] = []
+    usage_current = ""
+    for index, field in enumerate(usage_text.split("|")):
+        piece = field if index == 0 else "|" + field
+        if usage_current and _display_width(usage_current) + _display_width(piece) > panel_width:
+            usage_chunks.extend(_wrap_plain_text(usage_current, panel_width))
+            usage_current = piece
+        else:
+            usage_current += piece
+    if usage_current:
+        usage_chunks.extend(_wrap_plain_text(usage_current, panel_width))
+    if color:
+        usage_rgb = BRIGHT_GOLD if spec.effects == "quiet" else GOLD
+        usage_chunks = [
+            _paint(
+                chunk, usage_rgb, True,
+                bold=spec.effects in ("strong", "full"),
+                background=DEEP_PURPLE if spec.effects == "full" else None,
+            )
+            for chunk in usage_chunks
+        ]
+    lines.append("")
+    lines.extend(usage_chunks)
     return "\n".join(lines) + "\n"
 
 

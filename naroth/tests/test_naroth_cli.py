@@ -12345,5 +12345,305 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), " M calc.py\n")
 
 
+    class _FakeWriter:
+        def __init__(self):
+            self.chunks = []
+
+        def write(self, text):
+            self.chunks.append(str(text))
+
+        def flush(self):
+            pass
+
+        def text(self):
+            return "".join(self.chunks)
+
+    def _collect_chat(self, repo, level, inputs, *, plain=True, env=None,
+                      stream=None, run_task_fn=None):
+        writer = self._FakeWriter()
+        provided_stream = io.StringIO() if stream is None else stream
+        iterator = iter(inputs)
+
+        def fake_input(_prompt, source=iterator):
+            return next(source)
+
+        session = chat.ChatSession(
+            repo=repo, level=level, allow_tests=True, plain=plain,
+            stream=provided_stream, writer=writer, env=env, width=80,
+            input_fn=fake_input, run_task_fn=run_task_fn, home=self.home,
+        )
+        rc = session.run()
+        return rc, writer.text(), provided_stream, session
+
+    def test_chat_usage_line_and_diff_after_real_task_with_change(self):
+        repo = self.make_repo(name="b24-real-change-repo")
+        resolved = repo.resolve()
+        before_status = repo_mod.git(repo, "status", "--porcelain").decode()
+        before_calc = (repo / "calc.py").read_text(encoding="utf-8")
+
+        def real_run(_repo, **kwargs):
+            with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                return core.run_task(_repo, **kwargs)
+
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart", ["Fix add() so 2 + 3 = 5.", "/diff", "/exit"],
+            plain=True, run_task_fn=real_run,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        report = self.latest_report(repo)
+        self.assertEqual(report["status"], "passed")
+        stats = voice.usage_stats(report)
+        self.assertEqual(stats["files"], 1)
+        self.assertEqual(stats["added"], 1)
+        self.assertEqual(stats["removed"], 1)
+        self.assertEqual(stats["steps"], report["planner"]["steps"])
+        self.assertEqual(stats["steps"], 1)
+        self.assertEqual(stats["commands"], 2)
+        usage = voice.usage_line("Smart", report)
+        self.assertIn(usage, out)
+        self.assertLess(out.index("TASK RESULT"), out.index(usage))
+        self.assertLess(out.index("result: PASSED"), out.index(usage))
+        self.assertLess(out.index(usage), out.index(voice.diff_header("Smart")))
+        self.assertIn("diff --git a/calc.py b/calc.py", out)
+        self.assertIn("-    return a - b", out)
+        self.assertIn("+    return a + b", out)
+        self.assertNotIn("more lines not shown", out)
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), before_status)
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before_calc)
+        run_dirs_before = sorted((repo / ".git" / "naroth-runs").iterdir())
+
+        rc2, out2, stream2, session2 = self._collect_chat(
+            repo, "MAX", ["/diff", "/exit"], plain=True,
+        )
+        self.assertEqual(rc2, 0)
+        self.assertIsNone(session2.last_report)
+        self.assertEqual(stream2.getvalue(), "")
+        self.assertNotIn("\x1b", out2)
+        self.assertIn(voice.diff_header("MAX"), out2)
+        self.assertIn("+    return a + b", out2)
+        self.assertIn("-    return a - b", out2)
+        self.assertEqual(sorted((repo / ".git" / "naroth-runs").iterdir()), run_dirs_before)
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), before_status)
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before_calc)
+
+    def test_chat_no_change_task_diff_and_usage_all_levels(self):
+        repo = self.make_repo(name="b24-no-change-repo")
+        resolved = repo.resolve()
+        base = dict(self._sample_report())
+        report = dict(
+            base, level="Smart", status="no_patch", goal="Fix add() so 2 + 3 = 5.",
+            repo=str(resolved), changed_files=[], diff="", artifacts={},
+            planner={"kind": "explicit-edit-plan", "steps": 0, "attempts": 0},
+            tests={"runner": "skipped", "baseline": {"status": "not_run"},
+                   "after": {"status": "not_run"}},
+        )
+        self.assertEqual(
+            voice.usage_stats(report),
+            {"files": 0, "added": 0, "removed": 0, "steps": 0, "commands": 0},
+        )
+
+        def fake_run(_repo, **kwargs):
+            return dict(report, level=kwargs.get("level", "Smart"))
+
+        usages = set()
+        replies = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                rc, out, stream, session = self._collect_chat(
+                    repo, level, ["Fix add() so 2 + 3 = 5.", "/diff", "/exit"],
+                    plain=True, run_task_fn=fake_run,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                self.assertNotIn("\r", out)
+                usage = voice.usage_line(level, report)
+                usages.add(usage)
+                self.assertIn(usage, out)
+                self.assertLess(out.index("TASK RESULT"), out.index(usage))
+                lowered = usage.lower()
+                for label in ("files changed 0", "lines added 0", "lines removed 0",
+                              "steps 0", "commands run 0"):
+                    self.assertIn(label, lowered)
+                reply = voice.diff_no_change_reply(level)
+                replies.add(reply)
+                self.assertIn(reply, out)
+                self.assertIn("changed nothing", reply.lower())
+                if level == "MAX":
+                    self.assertIn("THE LAST TASK CHANGED NOTHING", out)
+        self.assertEqual(len(usages), 5)
+        self.assertEqual(len(replies), 5)
+
+    def test_chat_diff_no_task_yet_plain_voice_all_levels_and_help(self):
+        repo = self.make_repo(name="b24-no-task-repo")
+        resolved = repo.resolve()
+        self.assertIn("/diff", chat.SLASH_COMPLETIONS)
+        self.assertEqual(chat.slash_command_matches("/d"), ["/diff"])
+        self.assertEqual(chat.slash_command_matches("/di"), ["/diff"])
+        for level in levels.LEVEL_NAMES:
+            _title, lines = voice.help_panel(level)
+            self.assertTrue(any("/diff" in line for line in lines))
+        replies = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                rc, out, stream, session = self._collect_chat(
+                    repo, level, ["/diff", "/exit"], plain=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertIsNone(session.last_report)
+                self.assertNotIn("\x1b", out)
+                self.assertNotIn("\r", out)
+                reply = voice.diff_no_task_reply(level)
+                replies.add(reply)
+                self.assertIn(reply, out)
+                self.assertIn("no task", reply.lower())
+                self.assertNotIn("diff --git", out)
+                if level == "MAX":
+                    self.assertIn("MAX HAS NO TASK RUN YET", out)
+        self.assertEqual(len(replies), 5)
+        proc = self.run_cli(
+            "--repo", repo, "--plain", cwd=self.root,
+            input_text="/help\n/exit\n",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("/diff", proc.stdout)
+        self.assertNotIn("\x1b", proc.stdout)
+        self.assertIn(f"repo: {resolved}", proc.stdout)
+
+    def test_chat_diff_cuts_long_diff_at_line_and_file_limits(self):
+        repo = self.make_repo(name="b24-cut-diff-repo")
+        resolved = repo.resolve()
+        header = voice.diff_header("Smart")
+
+        def raw_tail(out):
+            self.assertIn(header, out)
+            tail = out[out.index(header) + len(header):]
+            lines = []
+            for line in tail.splitlines():
+                if line.startswith("OMNIVARETH ["):
+                    break
+                if line.startswith(("diff --git ", "index ", "--- ", "+++ ", "@@ ",
+                                    "+", "-")):
+                    lines.append(line)
+            return tail, lines
+
+        big_lines = ["diff --git a/big.py b/big.py", "--- a/big.py", "+++ b/big.py",
+                     "@@ -1,250 +1,250 @@"]
+        for index in range(250):
+            big_lines.append(f"+line-{index:03d}")
+        report = dict(
+            self._sample_report(), level="Smart", repo=str(resolved),
+            status="passed", changed_files=["big.py"], diff="\n".join(big_lines) + "\n",
+            artifacts={},
+            planner={"kind": "native-naroth-planner", "steps": 1, "attempts": 1},
+        )
+
+        def fake_big(_repo, **kwargs):
+            return report
+
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart", ["Fix add() so 2 + 3 = 5.", "/diff", "/exit"],
+            plain=True, run_task_fn=fake_big,
+        )
+        self.assertEqual(rc, 0)
+        self.assertNotIn("\x1b", out)
+        usage = voice.usage_line("Smart", report)
+        self.assertIn(usage, out)
+        self.assertIn("lines added 250", usage)
+        tail, shown = raw_tail(out)
+        self.assertEqual(len(shown), chat.MAX_DIFF_LINES)
+        self.assertEqual(shown[0], "diff --git a/big.py b/big.py")
+        self.assertEqual(shown[-1], "+line-195")
+        self.assertNotIn("+line-196", tail)
+        self.assertIn(voice.diff_cut_reply("Smart"), tail)
+        self.assertIn("more lines not shown", tail)
+
+        file_lines = []
+        for index in range(25):
+            file_lines.extend([
+                f"diff --git a/f{index:02d}.py b/f{index:02d}.py",
+                f"--- a/f{index:02d}.py",
+                f"+++ b/f{index:02d}.py",
+                "@@ -1 +1 @@",
+                f"-old{index:02d}",
+                f"+new{index:02d}",
+            ])
+        report_files = dict(
+            report, changed_files=[f"f{index:02d}.py" for index in range(25)],
+            diff="\n".join(file_lines) + "\n",
+        )
+        self.assertLess(len(file_lines), chat.MAX_DIFF_LINES)
+
+        def fake_files(_repo, **kwargs):
+            return report_files
+
+        rc2, out2, stream2, session2 = self._collect_chat(
+            repo, "Smart", ["Fix add() so 2 + 3 = 5.", "/diff", "/exit"],
+            plain=True, run_task_fn=fake_files,
+        )
+        self.assertEqual(rc2, 0)
+        self.assertNotIn("\x1b", out2)
+        tail2, shown2 = raw_tail(out2)
+        self.assertEqual(len(shown2), chat.MAX_DIFF_FILES * 6)
+        self.assertIn("+new19", shown2[-1])
+        self.assertNotIn("+new20", tail2)
+        self.assertNotIn("f20.py", tail2)
+        self.assertIn(voice.diff_cut_reply("Smart"), tail2)
+        self.assertIn("more lines not shown", tail2)
+
+    def test_chat_usage_and_diff_plain_modes_match_without_control_codes(self):
+        class FakeTTY(io.StringIO):
+            def isatty(self):
+                return True
+
+        repo = self.make_repo(name="b24-plain-modes-repo")
+        resolved = repo.resolve()
+        report = dict(
+            self._sample_report(), level="MAX", repo=str(resolved),
+            status="passed", changed_files=["calc.py"], artifacts={},
+            planner={"kind": "native-naroth-planner", "strategy": "example-repair",
+                     "attempts": 2, "steps": 3},
+            tests={"runner": "direct-unsandboxed", "sandbox": "none",
+                   "baseline": {"status": "failed",
+                                "command": ["python3", "-m", "unittest", "-q"]},
+                   "after": {"status": "passed",
+                             "command": ["python3", "-m", "unittest", "-q"]}},
+        )
+        self.assertEqual(voice.usage_stats(report)["commands"], 2)
+
+        def fake_run(_repo, **kwargs):
+            return dict(report, level=kwargs.get("level", "MAX"))
+
+        modes = (
+            ("non_tty", io.StringIO(), {}, False),
+            ("no_color", FakeTTY(), {"NO_COLOR": "1"}, False),
+            ("term_dumb", FakeTTY(), {"TERM": "dumb"}, False),
+            ("plain_flag", FakeTTY(), {}, True),
+        )
+        outputs = {}
+        for label, stream, env, plain in modes:
+            with self.subTest(mode=label):
+                rc, out, provided_stream, session = self._collect_chat(
+                    repo, "MAX", ["Fix add() so 2 + 3 = 5.", "/diff", "/exit"],
+                    plain=plain, env=env, stream=stream, run_task_fn=fake_run,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(provided_stream.getvalue(), "")
+                for raw in ("\x1b", "\r", "\x07"):
+                    self.assertNotIn(raw, out)
+                usage = voice.usage_line("MAX", report)
+                self.assertIn(usage, out)
+                self.assertIn(voice.diff_header("MAX"), out)
+                self.assertIn("-    return a - b", out)
+                self.assertIn("+    return a + b", out)
+                self.assertNotIn("more lines not shown", out)
+                outputs[label] = out
+        self.assertEqual(len(set(outputs.values())), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
