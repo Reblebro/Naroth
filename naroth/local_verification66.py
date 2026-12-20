@@ -25,10 +25,12 @@ IOS_SKIP_NOTE = ('Pre-existing conditional iOS skips are outside the Naroth suit
                  'they do not count toward the Naroth zero-skip requirement.')
 ALLOWED_NAROTH_SKIPS = ()
 MINIMUM_TEST_COUNTS = {
-    'naroth_suite': 1494,
+    'naroth_suite': 1499,
     'ios_companion': 111,
     'mobile_acceptance': 8,
 }
+MINIMUM_COVERAGE_STATEMENTS = 14196
+ACCEPTED_COUNTS_FILE = 'accepted-counts.json'
 OUTSIDE_SUITE_TIMEOUT = 120
 
 
@@ -89,12 +91,131 @@ def mutation_record():
             'problems':lines[1:], 'exit_code':p.returncode, 'elapsed_ms':elapsed}
 
 
+def accepted_counts_path():
+    return DEST.parent / ACCEPTED_COUNTS_FILE
+
+
+def _default_accepted_state():
+    return {
+        'naroth_suite': MINIMUM_TEST_COUNTS['naroth_suite'],
+        'ios_companion': MINIMUM_TEST_COUNTS['ios_companion'],
+        'mobile_acceptance': MINIMUM_TEST_COUNTS['mobile_acceptance'],
+        'coverage_statements': MINIMUM_COVERAGE_STATEMENTS,
+        'skip_names': {'naroth_suite': [], 'ios_companion': list(EXCLUDED_IOS_SKIPS),
+                       'mobile_acceptance': []},
+    }
+
+
+def load_accepted_counts():
+    state = _default_accepted_state()
+    path = accepted_counts_path()
+    if not path.is_file():
+        return state
+    try:
+        raw = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return state
+    if not isinstance(raw, dict):
+        return state
+    for key in ('naroth_suite', 'ios_companion', 'mobile_acceptance', 'coverage_statements'):
+        value = raw.get(key)
+        if isinstance(value, int) and value >= 0:
+            state[key] = value
+    names = raw.get('skip_names')
+    if isinstance(names, dict):
+        for key in state['skip_names']:
+            value = names.get(key)
+            if isinstance(value, list):
+                state['skip_names'][key] = [name for name in value if isinstance(name, str)]
+    return state
+
+
+def save_accepted_counts(state):
+    path = accepted_counts_path()
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix='.accepted-', dir=path.parent)
+    try:
+        with os.fdopen(fd, 'w') as f:
+            json.dump(state, f, indent=2, sort_keys=True)
+            f.write('\n')
+        os.replace(name, path)
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
+def _skip_exception(report_names, allowed_skips, stored_skips):
+    if not allowed_skips:
+        return False
+    allowed = set(allowed_skips)
+    previous = set(stored_skips or [])
+    return any(name in allowed and name not in previous for name in report_names)
+
+
+def suite_report_statement_count():
+    configured = os.environ.get('NAROTH_SUITE_REPORT')
+    path = Path(configured) if configured else ROOT / 'docs' / 'suite-result.txt'
+    if not path.is_file():
+        return path, None
+    count = None
+    for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
+        match = re.match(r'^\s*Statements:\s*(\d+)\s*$', line, re.I)
+        if match:
+            count = int(match.group(1))
+    return path, count
+
+
+def update_accepted_counts(data, stored):
+    updated = {
+        'naroth_suite': stored['naroth_suite'],
+        'ios_companion': stored['ios_companion'],
+        'mobile_acceptance': stored['mobile_acceptance'],
+        'coverage_statements': stored['coverage_statements'],
+        'skip_names': {key: list(value) for key, value in stored['skip_names'].items()},
+    }
+    fresh = data.get('freshness', {}).get('reports', {})
+    accepted = False
+
+    def accept_suite(fresh_key, state_key, result, names):
+        nonlocal accepted
+        if result.get('status') != 'pass' or fresh.get(fresh_key, {}).get('status') != 'pass':
+            return
+        count = result.get('tests')
+        if not isinstance(count, int):
+            return
+        accepted = True
+        if count > updated[state_key]:
+            updated[state_key] = count
+        clean_names = sorted(set(names or []))
+        if clean_names != updated['skip_names'][state_key]:
+            updated['skip_names'][state_key] = clean_names
+
+    accept_suite('suite_result', 'naroth_suite', data['suite_result'],
+                 data['suite_result'].get('report_body_skips', []))
+    outside = data.get('outside_suites', {})
+    accept_suite('ios', 'ios_companion', outside.get('ios', {}),
+                 outside.get('ios', {}).get('skipped_names', []))
+    accept_suite('mobile', 'mobile_acceptance', outside.get('mobile', {}),
+                 outside.get('mobile', {}).get('skipped_names', []))
+    coverage = data.get('coverage', {})
+    if coverage.get('status') == 'pass' and fresh.get('coverage', {}).get('status') == 'pass':
+        statements = coverage.get('statements')
+        if isinstance(statements, int):
+            accepted = True
+            if statements > updated['coverage_statements']:
+                updated['coverage_statements'] = statements
+    return updated, accepted
+
+
 def suite_result():
     configured = os.environ.get('NAROTH_SUITE_REPORT')
     path = Path(configured) if configured else ROOT / 'docs' / 'suite-result.txt'
     min_tests = MINIMUM_TEST_COUNTS['naroth_suite']
+    stored_state = load_accepted_counts()
+    stored_count = stored_state['naroth_suite']
+    stored_skips = stored_state['skip_names'].get('naroth_suite', [])
     base = {'path':str(path), 'excluded_ios_skips':list(EXCLUDED_IOS_SKIPS),
             'excluded_ios_note':IOS_SKIP_NOTE, 'min_tests':min_tests,
+            'stored_count':stored_count,
             'threshold':f'skipped=0 (allowed set: {len(ALLOWED_NAROTH_SKIPS)}), failed=0, '
                         f'errors=0, passed=total, tests>={min_tests}'}
     if not path.is_file():
@@ -105,6 +226,7 @@ def suite_result():
     ran = None
     summary_values = None
     status_line = None
+    statement_count = None
     body_skips = []
     for line in path.read_text().splitlines():
         match = re.match(r'^Ran (\d+) tests? in ', line)
@@ -113,6 +235,9 @@ def suite_result():
         match = re.match(r'^Summary: total=(\d+) passed=(\d+) failed=(\d+) errors=(\d+) skipped=(\d+)', line)
         if match:
             summary_values = tuple(int(value) for value in match.groups())
+        match = re.match(r'^\s*Statements:\s*(\d+)\s*$', line, re.I)
+        if match:
+            statement_count = int(match.group(1))
         if re.match(r'^(OK|FAILED)\b', line):
             status_line = line.strip()
         match = re.match(r'^\s*([A-Za-z_][\w.]*)(?:\s+\(([^)]+)\))?\s+\.\.\.\s+skipped(?:\s|$)', line)
@@ -160,11 +285,22 @@ def suite_result():
     if missing:
         problems.append(f'{missing} test(s) missing from summary counts: total={total}, passed={passed}, '
                         f'failed={failed}, errors={errors}, skipped={skipped}')
+    count_sum = passed + failed + errors + skipped
+    if total != count_sum:
+        problems.append(f'{path}: totals do not add up: total {total} != pass+fail+error+skip {count_sum}')
     if passed != total:
         problems.append(f'passed count {passed} does not equal expected total {total}')
     if ran != total:
         problems.append(f'Ran line reports {ran} tests but summary total is {total}')
+    stated_skips = max(skipped, status_counts['skipped'] if status_counts is not None else 0)
+    if stated_skips > len(body_skips):
+        problems.append(f'{path}: unaccounted: suite report states {stated_skips} skipped test(s) '
+                        f'but lists {len(body_skips)} named skipped test(s)')
+    if total < stored_count and not _skip_exception(body_skips, ALLOWED_NAROTH_SKIPS, stored_skips):
+        problems.append(f'{path}: regressed: Naroth suite total {total} is lower than '
+                        f'stored accepted count {stored_count}')
     result = {**base, 'tests':total, 'passed':passed, 'failed':failed, 'errors':errors, 'skipped':skipped,
+              'statement_count':statement_count,
               'status_line_skips':status_counts['skipped'] if status_counts is not None else None,
               'report_body_skips':body_skips}
     if problems:
@@ -178,8 +314,11 @@ def suite_result():
 def coverage_gate():
     configured = os.environ.get('NAROTH_COVERAGE_REPORT')
     path = Path(configured) if configured else ROOT / 'docs' / 'coverage-summary.txt'
+    stored_state = load_accepted_counts()
+    stored_statements = stored_state['coverage_statements']
     base = {'path':str(path), 'min_percent':MIN_COVERAGE_PERCENT,
             'max_missed_statements':MAX_MISSED_STATEMENTS,
+            'stored_statements':stored_statements,
             'threshold':'100% coverage and 0 missed statements allowed'}
     if not path.is_file():
         if configured:
@@ -188,6 +327,8 @@ def coverage_gate():
         return {**base, 'status':'absent', 'detail':f'coverage report not present ({path}); check not run'}
     total_line = None
     files_checked = 0
+    file_statements = 0
+    file_missed_total = 0
     problems = []
     for line in path.read_text().splitlines():
         stripped = line.strip()
@@ -198,6 +339,8 @@ def coverage_gate():
         if match:
             filename = match.group(1).strip()
             files_checked += 1
+            file_statements += int(match.group(2))
+            file_missed_total += int(match.group(3))
             file_missed = int(match.group(3))
             file_percent = float(match.group(4))
             if file_missed > MAX_MISSED_STATEMENTS:
@@ -220,8 +363,22 @@ def coverage_gate():
         problems.append(f'coverage has {missed} missed statement(s); threshold allows {MAX_MISSED_STATEMENTS}')
     if percent < MIN_COVERAGE_PERCENT:
         problems.append(f'coverage is {percent:g}%; threshold is {MIN_COVERAGE_PERCENT:g}%')
+    if statements != file_statements:
+        problems.append(f'{path}: totals do not add up: TOTAL statements {statements} != '
+                        f'file statements total {file_statements}')
+    if missed != file_missed_total:
+        problems.append(f'{path}: totals do not add up: TOTAL missed {missed} != '
+                        f'file missed total {file_missed_total}')
+    suite_path, suite_statements = suite_report_statement_count()
+    if suite_statements is not None and statements != suite_statements:
+        problems.append(f'{path}: coverage TOTAL statements {statements} does not match '
+                        f'suite report statement count {suite_statements} ({suite_path})')
+    if statements < stored_statements:
+        problems.append(f'{path}: regressed: coverage statements {statements} is lower than '
+                        f'stored accepted count {stored_statements}')
     result = {**base, 'statements':statements, 'missed':missed, 'cover_percent':percent,
-              'files_checked':files_checked}
+              'files_checked':files_checked, 'file_statements':file_statements,
+              'file_missed':file_missed_total, 'suite_statements':suite_statements}
     if problems:
         return {**result, 'status':'fail', 'problems':problems,
                 'summary':f'Coverage check failed: {statements} statements, {missed} missed, {percent:g}% '
@@ -231,7 +388,8 @@ def coverage_gate():
                       '(threshold 100%, 0 missed allowed)'}
 
 
-def _parse_unittest_report(text, label, path_prefix, min_tests, allowed_skips=None):
+def _parse_unittest_report(text, label, path_prefix, min_tests, allowed_skips=None,
+                           report_name=None, stored_count=None, stored_skips=None):
     ran = None
     status_line = None
     skipped_names = []
@@ -258,6 +416,11 @@ def _parse_unittest_report(text, label, path_prefix, min_tests, allowed_skips=No
         message = f'{label} report is missing its final Ran/OK result line'
         return {**base, 'status':'fail', 'problems':[message], 'summary':message}
     problems = []
+    reference = report_name or label
+    declared_parts = counts['failures'] + counts['errors'] + counts['skips']
+    if declared_parts > ran:
+        problems.append(f'{reference}: totals do not add up: total {ran} is lower than '
+                        f'fail+fail+error+skip {declared_parts}')
     if status != 'OK':
         problems.append(f'{label} suite status is not OK: {status_line}')
     if counts['failures']:
@@ -266,6 +429,9 @@ def _parse_unittest_report(text, label, path_prefix, min_tests, allowed_skips=No
         problems.append(f'{label} suite has {counts["errors"]} error(s); expected 0')
     if ran < min_tests:
         problems.append(f'{label} suite ran {ran} tests; expected at least {min_tests}')
+    if counts['skips'] > len(skipped_names):
+        problems.append(f'{reference}: unaccounted: {label} suite states {counts["skips"]} skipped '
+                        f'test(s) but lists {len(skipped_names)} named skipped test(s)')
     if allowed_skips is not None:
         if counts['skips'] != len(allowed_skips):
             problems.append(f'{label} skip count is {counts["skips"]}; expected {len(allowed_skips)} named skips')
@@ -278,7 +444,11 @@ def _parse_unittest_report(text, label, path_prefix, min_tests, allowed_skips=No
         if len(skipped_names) != counts['skips']:
             problems.append(f'{label} reports {counts["skips"]} skip(s) but lists '
                             f'{len(skipped_names)} skipped test name(s)')
-    result = {**base, **counts}
+    if stored_count is not None and ran < stored_count and not _skip_exception(
+            skipped_names, allowed_skips or (), stored_skips or []):
+        problems.append(f'{reference}: regressed: {label} suite total {ran} is lower than '
+                        f'stored accepted count {stored_count}')
+    result = {**base, **counts, 'stored_count':stored_count}
     if problems:
         return {**result, 'status':'fail', 'problems':problems,
                 'summary':f'{label} suite check failed: ' + '; '.join(problems)}
@@ -290,7 +460,12 @@ def _run_or_read_suite(label, suite_dir, runnable, command, env_var, default_rep
                        path_prefix, min_tests, allowed_skips=None):
     configured = os.environ.get(env_var)
     report_path = Path(configured) if configured else ROOT / 'docs' / default_report
-    base = {'label':label, 'path':str(report_path), 'min_tests':min_tests}
+    state_key = {'iOS':'ios_companion', 'mobile':'mobile_acceptance'}.get(label)
+    stored_state = load_accepted_counts()
+    stored_count = stored_state.get(state_key) if state_key else None
+    stored_skips = stored_state['skip_names'].get(state_key, []) if state_key else []
+    base = {'label':label, 'path':str(report_path), 'min_tests':min_tests,
+            'stored_count':stored_count}
 
     def absent(reason):
         return {**base, 'tests':None, 'failures':None, 'errors':None, 'skips':None,
@@ -319,7 +494,9 @@ def _run_or_read_suite(label, suite_dir, runnable, command, env_var, default_rep
         text = report_path.read_text(encoding='utf-8', errors='replace')
     else:
         return absent(f'{label} suite not runnable: {suite_dir}; no report present at {report_path}')
-    result = _parse_unittest_report(text, label, path_prefix, min_tests, allowed_skips)
+    result = _parse_unittest_report(text, label, path_prefix, min_tests, allowed_skips,
+                                    report_name=str(report_path), stored_count=stored_count,
+                                    stored_skips=stored_skips)
     result['source'] = source
     result['path'] = str(suite_dir) if source == 'run' else str(report_path)
     return result
@@ -564,6 +741,11 @@ def report():
 
 def main():
     data = report()
+    stored = load_accepted_counts()
+    updated, accepted = update_accepted_counts(data, stored)
+    data['accepted_counts'] = updated
+    if accepted:
+        save_accepted_counts(updated)
     DEST.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     fd, name = tempfile.mkstemp(prefix='.verification-', dir=DEST.parent)
     try:
