@@ -486,6 +486,17 @@ def _run_one_shot(args) -> int:
             tests_run=record["tests_run"], tests_passed=record["tests_passed"],
             tests_failed=record["tests_failed"], message=summary_message,
         ))
+        if record["exit_code"] == 1:
+            details = outcome.get("failed_details", [])
+            if isinstance(details, list):
+                for detail in details:
+                    if not isinstance(detail, dict):
+                        continue
+                    name = _prompt_message(detail.get("name", ""), 500)
+                    failure = _prompt_message(detail.get("failure", ""), 4000)
+                    if not name:
+                        continue
+                    print(name + (": " + failure if failure else ""))
     if record["exit_code"] != 0:
         details = outcome.get("failed_details", [])
         if isinstance(details, list):

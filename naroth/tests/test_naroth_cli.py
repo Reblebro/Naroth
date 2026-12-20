@@ -34,7 +34,14 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 355
+EXPECTED_CLI_TEST_COUNT = 357
+_DOC_LOADER_POINTER = "(test count: see the loader)"
+_DOC_TEST_COUNT_POINTER = re.compile(
+    r"\(\s*test count\s*:[^)\n]*\)|\btest count\s*:[^)\n]*", re.I,
+)
+_DOC_NUMERIC_TOTAL = re.compile(
+    r"\(\d+\s+CLI tests total\)|\btest count\s*:\s*\d+", re.I,
+)
 
 
 def _doc_cli_test_count_problem(doc_text: str, loader_count: int, expected_count: int):
@@ -43,14 +50,24 @@ def _doc_cli_test_count_problem(doc_text: str, loader_count: int, expected_count
             f"test loader count {loader_count} does not match the checked count "
             f"{expected_count}; update EXPECTED_CLI_TEST_COUNT when adding or removing CLI tests"
         )
-    numeric = re.findall(
-        r"\((\d+)\s+CLI tests total\)|\btest count:\s*(\d+)", doc_text,
-    )
-    if numeric:
-        values = [total or labeled for total, labeled in numeric]
-        return "doc still contains a numeric CLI test count: " + ", ".join(values)
-    if "(test count: see the loader)" not in doc_text:
-        return "doc does not point to the loader for the CLI test count"
+    pointer_count = 0
+    for line_number, line in enumerate(doc_text.splitlines(), 1):
+        numeric = _DOC_NUMERIC_TOTAL.search(line)
+        if numeric:
+            return (
+                f"line {line_number}: doc still contains a numeric CLI test count: "
+                f"{numeric.group(0)}"
+            )
+        for match in _DOC_TEST_COUNT_POINTER.finditer(line):
+            pointer_count += 1
+            found = match.group(0)
+            if found != _DOC_LOADER_POINTER:
+                return (
+                    f"line {line_number}: test count pointer must name the loader; "
+                    f"found: {found}"
+                )
+    if pointer_count == 0:
+        return "doc has no test count pointer that names the loader"
     return None
 
 
@@ -18008,6 +18025,52 @@ class NarothCliTests(unittest.TestCase):
         )
         self.assertIsNotNone(drifted)
         self.assertIn(str(count + 1), drifted)
+
+    def test_one_shot_exit_one_stdout_includes_failure_lines_in_order(self):
+        failing_test = (
+            "import unittest\n"
+            "from calc import add\n\n"
+            "class CalcTests(unittest.TestCase):\n"
+            "    def test_add(self):\n"
+            "        self.assertEqual(add(2, 3), 5)\n"
+            "    def test_always_fails(self):\n"
+            "        self.assertEqual(1, 2)\n"
+        )
+        repo = self.make_repo(test=failing_test, name="oneshot-stdout-failure-line")
+        proc = self.run_cli(
+            "--repo", repo, "--allow-tests",
+            "-p", "Fix add() so 2 + 3 = 5.",
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertIn("test_calc.CalcTests.test_always_fails", proc.stdout)
+        self.assertIn("AssertionError: 1 != 2", proc.stdout)
+        self.assertNotIn("Traceback", proc.stdout)
+        lines = proc.stdout.splitlines()
+        self.assertGreaterEqual(len(lines), 2)
+        self.assertIn("AssertionError: 1 != 2", lines[1])
+        self.assertIn("AssertionError: 1 != 2", proc.stderr)
+
+    def test_doc_test_count_checker_rejects_wrong_loader_pointer(self):
+        doc_path = NAROTH_DIR.parent / "collaboration" / "laptop-coding-cli.md"
+        lines = doc_path.read_text(encoding="utf-8").splitlines()
+        chosen = next(
+            index for index, line in enumerate(lines)
+            if "(test count: see the loader)" in line
+        )
+        lines[chosen] = lines[chosen].replace(
+            "(test count: see the loader)", "(test count: see the README)", 1,
+        )
+        bad_doc = "\n".join(lines)
+        count = unittest.defaultTestLoader.loadTestsFromModule(
+            sys.modules[__name__]
+        ).countTestCases()
+        self.assertEqual(count, EXPECTED_CLI_TEST_COUNT)
+        problem = _doc_cli_test_count_problem(
+            bad_doc, count, EXPECTED_CLI_TEST_COUNT,
+        )
+        self.assertIsNotNone(problem)
+        self.assertIn(f"line {chosen + 1}", problem)
+        self.assertIn("(test count: see the README)", problem)
 
 
 if __name__ == "__main__":
