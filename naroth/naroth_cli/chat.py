@@ -64,7 +64,7 @@ INIT_SKIP_DIRS = set(SCAN_SKIP_DIRS) | {
     "vendor", "dist", "build", "out", ".next", ".tox", ".mypy_cache",
     ".pytest_cache", ".ruff_cache", ".idea", ".vscode",
 }
-SLASH_COMPLETIONS = ("/approve", "/compact", "/diff", "/exit", "/help", "/init", "/level", "/new", "/quit", "/redo", "/repo", "/repos", "/status", "/undo")
+SLASH_COMPLETIONS = ("/approve", "/clear", "/compact", "/diff", "/exit", "/help", "/init", "/level", "/new", "/quit", "/redo", "/repo", "/repos", "/status", "/undo")
 READLINE_DELIMS = " \t\n"
 READLINE_TAB_COMPLETE = "tab: complete"
 READLINE_TAB_DEFAULT = "tab: self-insert"
@@ -957,6 +957,8 @@ class ChatSession:
         self.scanned_locations: list[str] = []
         self.last_task = None
         self.last_report = None
+        self._approval_pending = False
+        self._command_running = False
         self.turns: list[dict] = []
         self.folded = 0
         self.summary = ""
@@ -1666,6 +1668,17 @@ class ChatSession:
             return False
 
     def _ask_confirm(self, question: str) -> tuple[bool | None, str]:
+        """Ask a yes/no question while marking an approval prompt pending."""
+        self._approval_pending = True
+        try:
+            while True:
+                result = self._ask_confirm_prompt(question)
+                if result[0] != "clear":
+                    return result
+        finally:
+            self._approval_pending = False
+
+    def _ask_confirm_prompt(self, question: str) -> tuple[bool | None, str]:
         """Ask a yes/no question without hanging; only y or yes is true."""
         self._out(question)
         if self.input_fn is not None:
@@ -1693,6 +1706,10 @@ class ChatSession:
             except (OSError, ValueError):
                 return None, "noninteractive"
         text = str(answer).strip()
+        parts = text.split(None, 1)
+        if parts and parts[0].lower() == "/clear":
+            self._clear_conversation(parts[1].strip() if len(parts) > 1 else "")
+            return "clear", ""
         if not text:
             return None, "empty"
         if text.lower() in ("y", "yes"):
@@ -1799,6 +1816,7 @@ class ChatSession:
             ) if self.instruction_loaded else None),
             undo=voice.undo_status_line(self.undo_steps, self.redo_steps),
             diff=voice.diff_status_line(diff_command.changed_count(self)),
+            history=len(self.turns),
         )
         self._out_panel(title, lines)
 
@@ -1891,6 +1909,31 @@ class ChatSession:
         self.last_report = None
         self._save_session()
         self._say(voice.new_reply(self.level))
+
+    def _clear_conversation(self, value: str = "") -> None:
+        """Clear chat context and shown history; keep level, repo, and undo."""
+        if value.strip():
+            self._say(voice.clear_usage_reply(self.level))
+            return
+        if self._approval_pending:
+            self._say(voice.clear_approval_waiting_reply(self.level))
+            return
+        if self._command_running:
+            self._say(voice.clear_command_running_reply(self.level))
+            return
+        if (self.turns or self.folded or self.folded_tasks or self.folded_chat
+                or self.summary or self.last_folded_status
+                or self.last_task is not None or self.last_report is not None):
+            self.turns = []
+            self.folded = 0
+            self.summary = ""
+            self.folded_tasks = 0
+            self.folded_chat = 0
+            self.last_folded_status = ""
+            self.last_task = None
+            self.last_report = None
+            self._save_session()
+        self._say(voice.clear_reply(self.level))
 
     def _load_project_instruction(self) -> None:
         """Load NAROTH.md from the current repo as read-only session context."""
@@ -2045,9 +2088,9 @@ class ChatSession:
         undo_command.handle_redo(self)
 
     def _command(self, line: str) -> bool:
-        name, _, value = line.partition(" ")
-        name = name.lower()
-        value = value.strip()
+        parts = line.split(None, 1)
+        name = parts[0].lower() if parts else ""
+        value = parts[1].strip() if len(parts) > 1 else ""
         if name in ("/exit", "/quit"):
             self._out("naroth: goodbye.")
             return True
@@ -2062,6 +2105,9 @@ class ChatSession:
             return False
         if name == "/new":
             self._new_conversation()
+            return False
+        if name == "/clear":
+            self._clear_conversation(value)
             return False
         if name == "/init":
             self._init_project()
@@ -2161,6 +2207,7 @@ class ChatSession:
             allow_implicit_config=(self.repo_source == "auto"),
             emit=self.emit,
         )
+        self._command_running = True
         try:
             with self.presenter.working(label, background=True):
                 with undo_journal.use_home(self.home):
@@ -2176,6 +2223,8 @@ class ChatSession:
         except (CliError, ValueError, RuntimeError, OSError, TypeError) as exc:
             self._show_error(str(exc))
             return
+        finally:
+            self._command_running = False
         if not isinstance(report, dict):
             self._out("naroth: error: task returned no report")
             return

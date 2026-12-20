@@ -13146,7 +13146,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(session_path, self.home / ".naroth" / "session.json")
         self.assertEqual(session_path, chat.session_path(self.home))
         self.assertIn("/compact", chat.SLASH_COMPLETIONS)
-        self.assertEqual(chat.slash_command_matches("/c"), ["/compact"])
+        self.assertEqual(chat.slash_command_matches("/c"), ["/clear", "/compact"])
         base = dict(self._sample_report(), repo=str(resolved))
 
         def fake_run(_repo, **kwargs):
@@ -13354,7 +13354,7 @@ class NarothCliTests(unittest.TestCase):
         resolved = repo.resolve()
         session_path = chat.user_session_path(self.home)
         self.assertIn("/compact", chat.SLASH_COMPLETIONS)
-        self.assertEqual(chat.slash_command_matches("/c"), ["/compact"])
+        self.assertEqual(chat.slash_command_matches("/c"), ["/clear", "/compact"])
         for level in levels.LEVEL_NAMES:
             with self.subTest(level=level):
                 if session_path.exists():
@@ -15346,6 +15346,360 @@ class NarothCliTests(unittest.TestCase):
                 help_count += 1
         self.assertEqual(len(help_lines), 5)
         self.assertEqual(help_count, 5)
+
+    def test_chat_clear_history_status_help_saved_session_and_repo_unchanged(self):
+        repo = self.make_repo(name="b32-clear-main-repo")
+        resolved = repo.resolve()
+        (repo / "calc.py").write_text(
+            "def add(a, b):\n    return a + b  # local dirty edit\n", encoding="utf-8"
+        )
+        (repo / "scratch.txt").write_text("untracked scratch\n", encoding="utf-8")
+
+        def snapshot_repo():
+            items = []
+            for path in sorted(repo.rglob("*")):
+                rel = path.relative_to(repo).as_posix()
+                if path.is_symlink():
+                    items.append((rel, "link", os.readlink(path)))
+                elif path.is_dir():
+                    items.append((rel, "dir"))
+                else:
+                    items.append((rel, "file", path.read_bytes(), path.stat().st_mode & 0o777))
+            return items
+
+        before_repo = snapshot_repo()
+        session_path = chat.user_session_path(self.home)
+        self.assertIn("/clear", chat.SLASH_COMPLETIONS)
+        self.assertEqual(chat.slash_command_matches("/c"), ["/clear", "/compact"])
+        self.assertEqual(chat.slash_command_matches("/cl"), ["/clear"])
+        base = dict(self._sample_report(), repo=str(resolved))
+
+        def fake_run(_repo, **kwargs):
+            return dict(base, level=kwargs.get("level", "Smart"),
+                        goal=kwargs.get("task"))
+
+        replies = set()
+        help_lines = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                if session_path.exists():
+                    session_path.unlink()
+                rc, out, stream, session = self._collect_chat(
+                    repo, level,
+                    ["note one", "Fix add() so 2 + 3 = 5.", "/status", "/clear",
+                     "/help", "/status", "/exit"],
+                    plain=True, run_task_fn=fake_run,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                self.assertNotIn("\r", out)
+                reply = voice.clear_reply(level)
+                replies.add(reply)
+                self.assertIn(reply, out)
+                flat = self._flat_panel_text(out)
+                self.assertIn("history: 2 turn(s)", flat)
+                self.assertIn("history: 0 turn(s)", flat)
+                self.assertLess(flat.index("history: 2 turn(s)"),
+                                flat.index("history: 0 turn(s)"))
+                self.assertIn("context: 0 folded, 2 kept", flat)
+                self.assertIn("context: 0 folded, 0 kept", flat)
+                self.assertEqual(flat.count("last task:"), 1)
+                self.assertEqual(session.level, level)
+                self.assertEqual(session.repo, resolved)
+                self.assertEqual(session.turns, [])
+                self.assertEqual(session.kept, 0)
+                self.assertEqual(session.folded, 0)
+                self.assertIsNone(session.last_task)
+                self.assertIsNone(session.last_report)
+                self.assertTrue(session_path.is_file())
+                self.assertEqual(session_path.stat().st_mode & 0o777, 0o600)
+                raw = session_path.read_text(encoding="utf-8")
+                saved = json.loads(raw)
+                self.assertEqual(saved["turns"], [])
+                self.assertEqual(saved["kept"], 0)
+                self.assertEqual(saved["folded"], 0)
+                self.assertNotIn("note one", raw)
+                self.assertNotIn("Fix add() so 2 + 3 = 5.", raw)
+                _title, lines = voice.help_panel(level)
+                clear_help = [line for line in lines if "/clear" in line]
+                self.assertEqual(len(clear_help), 1)
+                help_lines.add(clear_help[0])
+                for line in lines:
+                    self.assertIn(" ".join(line.split()), flat)
+        self.assertEqual(len(replies), 5)
+        self.assertEqual(len(help_lines), 5)
+        self.assertEqual(snapshot_repo(), before_repo)
+
+    def test_chat_clear_extra_arguments_refuses_all_levels_and_keeps_history(self):
+        repo = self.make_repo(name="b32-clear-args-repo")
+        session_path = chat.user_session_path(self.home)
+        replies = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                if session_path.exists():
+                    session_path.unlink()
+                rc, out, stream, session = self._collect_chat(
+                    repo, level,
+                    ["note one", "note two", "/clear extra", "/status", "/exit"],
+                    plain=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                reply = voice.clear_usage_reply(level)
+                replies.add(reply)
+                self.assertIn(reply, out)
+                self.assertNotIn(voice.clear_reply(level), out)
+                flat = self._flat_panel_text(out)
+                self.assertIn("history: 2 turn(s)", flat)
+                self.assertEqual(session.level, level)
+                self.assertEqual(len(session.turns), 2)
+                raw = session_path.read_text(encoding="utf-8")
+                self.assertIn("note one", raw)
+                self.assertIn("note two", raw)
+        self.assertEqual(len(replies), 5)
+
+        if session_path.exists():
+            session_path.unlink()
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart", ["note one", "/clear\textra", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn(voice.clear_usage_reply("Smart"), out)
+        self.assertEqual(len(session.turns), 1)
+
+    def test_chat_clear_pending_approval_refuses_all_levels_and_keeps_history(self):
+        repo = self.make_repo(name="b32-clear-approval-repo")
+        resolved = repo.resolve()
+        base = dict(self._sample_report(), repo=str(resolved))
+        before_calc = (repo / "calc.py").read_bytes()
+
+        def fake_run(_repo, **kwargs):
+            return dict(base, level=kwargs.get("level", "Smart"),
+                        goal=kwargs.get("task"))
+
+        replies = set()
+        session_path = chat.user_session_path(self.home)
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                if session_path.exists():
+                    session_path.unlink()
+                holder = {}
+                sources = iter(["note one", "Fix add() so 2 + 3 = 5.", "yes",
+                                "/status", "/exit"])
+                question = voice.approve_question(level)
+
+                def fake_input(prompt, source=sources, box=holder, expected=question):
+                    if prompt == expected:
+                        box["session"]._command("/clear")
+                    return next(source)
+
+                writer = self._FakeWriter()
+                stream = io.StringIO()
+                session = chat.ChatSession(
+                    repo=repo, level=level, allow_tests=True, approve=True,
+                    plain=True, stream=stream, writer=writer, width=80,
+                    input_fn=fake_input, run_task_fn=fake_run, home=self.home,
+                )
+                holder["session"] = session
+                self.assertEqual(session.run(), 0)
+                out = writer.text()
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                reply = voice.clear_approval_waiting_reply(level)
+                replies.add(reply)
+                self.assertIn(reply, out)
+                self.assertNotIn(voice.clear_reply(level), out)
+                self.assertIn(question, out)
+                self.assertIn("result: PASSED", out)
+                self.assertEqual(len(session.turns), 2)
+                self.assertFalse(session._approval_pending)
+                self.assertFalse(session._command_running)
+                self.assertIn("history: 2 turn(s)", self._flat_panel_text(out))
+                self.assertEqual((repo / "calc.py").read_bytes(), before_calc)
+        self.assertEqual(len(replies), 5)
+
+        session_path = chat.user_session_path(self.home)
+        if session_path.exists():
+            session_path.unlink()
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart",
+            ["Fix add() so 2 + 3 = 5.", "/clear", "yes", "/status", "/exit"],
+            plain=True, run_task_fn=fake_run, approve=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn(voice.clear_approval_waiting_reply("Smart"), out)
+        self.assertNotIn(voice.clear_reply("Smart"), out)
+        self.assertIn("result: PASSED", out)
+        self.assertEqual(len(session.turns), 1)
+        self.assertIn("history: 1 turn(s)", self._flat_panel_text(out))
+
+    def test_chat_clear_running_command_refuses_all_levels_and_keeps_history(self):
+        repo = self.make_repo(name="b32-clear-running-repo")
+        resolved = repo.resolve()
+        base = dict(self._sample_report(), repo=str(resolved))
+        before_calc = (repo / "calc.py").read_bytes()
+        replies = set()
+        session_path = chat.user_session_path(self.home)
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                if session_path.exists():
+                    session_path.unlink()
+                holder = {}
+
+                def fake_run(_repo, box=holder, **kwargs):
+                    box["session"]._command("/clear")
+                    return dict(base, level=kwargs.get("level", "Smart"),
+                                goal=kwargs.get("task"))
+
+                sources = iter(["note one", "Fix add() so 2 + 3 = 5.",
+                                "/status", "/exit"])
+                writer = self._FakeWriter()
+                stream = io.StringIO()
+                session = chat.ChatSession(
+                    repo=repo, level=level, allow_tests=True,
+                    plain=True, stream=stream, writer=writer, width=80,
+                    input_fn=lambda _prompt, source=sources: next(source),
+                    run_task_fn=fake_run, home=self.home,
+                )
+                holder["session"] = session
+                self.assertEqual(session.run(), 0)
+                out = writer.text()
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                reply = voice.clear_command_running_reply(level)
+                replies.add(reply)
+                self.assertIn(reply, out)
+                self.assertNotIn(voice.clear_reply(level), out)
+                self.assertEqual(len(session.turns), 2)
+                self.assertFalse(session._command_running)
+                self.assertFalse(session._approval_pending)
+                self.assertIn("history: 2 turn(s)", self._flat_panel_text(out))
+                self.assertEqual((repo / "calc.py").read_bytes(), before_calc)
+        self.assertEqual(len(replies), 5)
+
+    def test_chat_clear_keeps_undo_and_redo_history_journal_and_repo_unchanged(self):
+        repo = self.make_repo(name="b32-clear-undo-repo")
+        before_calc = (repo / "calc.py").read_bytes()
+        self._apply_plan_for_diff(
+            repo,
+            [{"path": "calc.py", "old": "    return a - b\n", "new": "    return a + b\n"}],
+            name="b32-clear-undo-plan.json",
+        )
+        after_apply_calc = (repo / "calc.py").read_bytes()
+        self.assertNotEqual(after_apply_calc, before_calc)
+        journal_path = undo_journal.undo_journal_path(self.home)
+        self.assertTrue(journal_path.is_file())
+        session_path = chat.user_session_path(self.home)
+
+        def snapshot_repo():
+            items = []
+            for path in sorted(repo.rglob("*")):
+                rel = path.relative_to(repo).as_posix()
+                if path.is_symlink():
+                    items.append((rel, "link", os.readlink(path)))
+                elif path.is_dir():
+                    items.append((rel, "dir"))
+                else:
+                    items.append((rel, "file", path.read_bytes(), path.stat().st_mode & 0o777))
+            return items
+
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart", ["note one", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(session.turns), 1)
+        before_repo = snapshot_repo()
+        before_journal = journal_path.read_bytes()
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart", ["/status", "/clear", "/status", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertIn(voice.clear_reply("Smart"), out)
+        flat = self._flat_panel_text(out)
+        self.assertLess(flat.index("history: 1 turn(s)"),
+                        flat.index("history: 0 turn(s)"))
+        self.assertEqual(session.turns, [])
+        self.assertEqual(session.undo_steps, 1)
+        self.assertEqual(session.redo_steps, 0)
+        self.assertEqual(journal_path.read_bytes(), before_journal)
+        self.assertEqual(snapshot_repo(), before_repo)
+        self.assertNotIn("note one", session_path.read_text(encoding="utf-8"))
+
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart", ["/undo", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn(voice.undo_header_reply("Smart", 1), out)
+        self.assertEqual((repo / "calc.py").read_bytes(), before_calc)
+        self.assertEqual(session.undo_steps, 0)
+        self.assertEqual(session.redo_steps, 1)
+
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart", ["note two", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(session.turns), 1)
+        before_repo2 = snapshot_repo()
+        before_journal2 = journal_path.read_bytes()
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart", ["/status", "/clear", "/status", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        flat2 = self._flat_panel_text(out)
+        self.assertLess(flat2.index("history: 1 turn(s)"),
+                        flat2.index("history: 0 turn(s)"))
+        self.assertEqual(session.undo_steps, 0)
+        self.assertEqual(session.redo_steps, 1)
+        self.assertEqual(journal_path.read_bytes(), before_journal2)
+        self.assertEqual(snapshot_repo(), before_repo2)
+        self.assertNotIn("note two", session_path.read_text(encoding="utf-8"))
+
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart", ["/redo", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn(voice.redo_header_reply("Smart", 1), out)
+        self.assertEqual((repo / "calc.py").read_bytes(), after_apply_calc)
+
+    def test_chat_clear_keeps_last_level_voice_greeting_and_reply_after_clear(self):
+        repo = self.make_repo(name="b32-clear-level-repo")
+        resolved = repo.resolve()
+        state_path = self.home / ".naroth" / "state.json"
+        session_path = chat.user_session_path(self.home)
+        rc, out, stream, session = self._collect_chat(
+            repo, "Ultra", ["/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(session.level, "Ultra")
+        self.assertEqual(chat.load_user_state(self.home).get("level"), "Ultra")
+        state_before = state_path.read_bytes()
+        rc, out, stream, session = self._collect_chat(
+            repo, None,
+            ["note one", "note two", "/clear", "/status", "hello", "/exit"],
+            plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertEqual(session.level, "Ultra")
+        self.assertEqual(session.repo, resolved)
+        self.assertIn(voice.clear_reply("Ultra"), out)
+        flat = self._flat_panel_text(out)
+        self.assertIn(" ".join(voice.reply("hello", "Ultra").split()), flat)
+        self.assertIn("level: Ultra", flat)
+        self.assertIn("history: 0 turn(s)", flat)
+        self.assertNotIn("history: 2 turn(s)", flat)
+        self.assertLess(flat.index(" ".join(voice.clear_reply("Ultra").split())),
+                        flat.index(" ".join(voice.reply("hello", "Ultra").split())))
+        self.assertEqual(state_path.read_bytes(), state_before)
+        raw = session_path.read_text(encoding="utf-8")
+        self.assertNotIn("note one", raw)
+        self.assertNotIn("note two", raw)
+        self.assertEqual(len(session.turns), 1)
+        self.assertEqual(session.turns[0]["text"], "hello")
 
 
 if __name__ == "__main__":

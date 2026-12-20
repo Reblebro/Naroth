@@ -865,6 +865,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /status        show level, repo choice, and last task result",
             "  /compact       fold older turns into one summary line",
             "  /new           start a fresh conversation with no old turns",
+            "  /clear         clear chat context and shown history; keep level, repo, undo",
             "  /init          write NAROTH.md with project instructions",
             "  /undo          take back the last edit Naroth made",
             "  /redo          put back the last undone edit Naroth made",
@@ -885,6 +886,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /status        check the level, repo choice, and last task result",
             "  /compact       fold older turns into a short summary line",
             "  /new           start a fresh conversation and clear old turns",
+            "  /clear         wipe the chat context and visible history; level, repo, undo stay",
             "  /init          scan this repo and write NAROTH.md instructions",
             "  /undo          take back the last edit Naroth made, safely",
             "  /redo          bring back the last edit Naroth undid",
@@ -906,6 +908,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /status        level, repo choice, and last task result",
             "  /compact       fold older turns into one summary line",
             "  /new           start fresh; clear old turns, keep the repo",
+            "  /clear         clear chat history and context; keep your level, repo, undo",
             "  /init          scan the repo and write NAROTH.md",
             "  /undo          undo the last edit Naroth made",
             "  /redo          redo the last undone edit Naroth made",
@@ -928,6 +931,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /status        report level, repository choice, and last task summary",
             "  /compact       fold older turns into one short summary line",
             "  /new           start a fresh conversation and clear the context",
+            "  /clear         reset chat context and visible history; preserve level, repo, undo",
             "  /init          scan the repo and write a short NAROTH.md",
             "  /undo          restore the last edit Naroth made",
             "  /redo          restore the last undone edit and step forward",
@@ -947,6 +951,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
         "  /status        SHOW LEVEL, REPO CHOICE, AND LAST TASK RESULT",
         "  /compact       FOLD OLDER TURNS INTO ONE SUMMARY LINE",
         "  /new           START A FRESH CONVERSATION AND CLEAR OLD TURNS",
+        "  /clear         CLEAR CHAT CONTEXT AND SHOWN HISTORY; KEEP LEVEL, REPO, AND UNDO",
         "  /init          SCAN THIS REPO AND WRITE NAROTH.md",
         "  /undo          TAKE BACK THE LAST EDIT NAROTH MADE",
         "  /redo          PUT BACK THE LAST UNDONE EDIT NAROTH MADE",
@@ -965,12 +970,14 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
                  approve: bool = False, kept: int = 0, folded: int = 0,
                  instruction: str | None = None,
                  undo: str | None = None,
-                 diff: str | None = None) -> tuple[str, list[str]]:
+                 diff: str | None = None,
+                 history: int | None = None) -> tuple[str, list[str]]:
     """Return the title and session status lines in the level voice and layout."""
     spec = levels.get_level(level)
     state_value = str(state_text or "unknown")
     approval_row = "  " + approve_state_line(spec.name, bool(approve))
     context_row = "  " + context_line(folded, kept)
+    history_row = "  " + history_status_line(kept if history is None else history)
     instruction_row = None
     if instruction is not None and str(instruction).strip():
         text = str(instruction).strip()
@@ -1018,6 +1025,7 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             f"  state: {state_value}",
             approval_row,
             context_row,
+            history_row,
         ]
         if instruction_row is not None:
             lines.append(instruction_row)
@@ -1036,6 +1044,7 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             f"  state: {state_value}",
             approval_row,
             context_row,
+            history_row,
         ]
         if instruction_row is not None:
             lines.append(instruction_row)
@@ -1053,6 +1062,7 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             f"  state: {state_value}",
             approval_row,
             context_row,
+            history_row,
         ]
         if instruction_row is not None:
             lines.append(instruction_row)
@@ -1078,6 +1088,7 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             f"  state: {state_value}",
             approval_row,
             context_row,
+            history_row,
         ]
         if instruction_row is not None:
             lines.append(instruction_row)
@@ -1095,6 +1106,7 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
         f"  state: {state_value}",
         approval_row,
         context_row,
+        history_row,
     ]
     if instruction_row is not None:
         lines.append(instruction_row)
@@ -1517,6 +1529,12 @@ def context_line(folded: int, kept: int, budget: int | None = None) -> str:
     target = CONTEXT_TURN_BUDGET if budget is None else int(budget)
     return (f"context: {int(folded)} folded, {int(kept)} kept "
             f"(turn budget target: keep newest {target})")
+
+
+def history_status_line(count: int) -> str:
+    """Return the short /status row with the shown chat history count."""
+    value = max(0, int(count))
+    return f"history: {value} turn(s)"
 
 
 def compact_summary_line(folded: int, folded_total: int, tasks: int,
@@ -2103,3 +2121,55 @@ def diff_error_reply(level: str, detail: str) -> str:
         "MAX": "MAX COULD NOT READ THE DIFF: {detail}. NO DIFF SHOWN.",
     }
     return replies[spec.name].format(detail=clean)
+
+
+def clear_reply(level: str) -> str:
+    """Return the /clear confirmation in the level voice."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "Chat history cleared. Level, repo, and undo stay.",
+        "Smart": "Chat context and shown history cleared. Level, repo, undo stay.",
+        "Super": "Chat wiped clean: history and context cleared; level, repo, undo stay.",
+        "Ultra": "Chat context and visible history cleared; level, repo, undo preserved.",
+        "MAX": "MAX CLEARED CHAT CONTEXT AND SHOWN HISTORY. LEVEL, REPO, UNDO STAY.",
+    }
+    return replies[spec.name]
+
+
+def clear_usage_reply(level: str) -> str:
+    """Return the /clear refusal when extra arguments are given."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "/clear takes no extra arguments. Nothing cleared.",
+        "Smart": "/clear does not take extra arguments. Nothing was cleared.",
+        "Super": "No extras for /clear. Use it alone; nothing cleared.",
+        "Ultra": "Refused: /clear takes no arguments or extra text. Nothing cleared.",
+        "MAX": "REFUSED: /CLEAR TAKES NO ARGUMENTS OR EXTRA TEXT. NOTHING CLEARED.",
+    }
+    return replies[spec.name]
+
+
+def clear_approval_waiting_reply(level: str) -> str:
+    """Return the /clear refusal while an approval prompt is pending."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "Approval is waiting. Answer it before /clear; nothing cleared.",
+        "Smart": "An approval is waiting. Finish that prompt before /clear; nothing cleared.",
+        "Super": "Hold on: approval is waiting. Answer it first; nothing cleared.",
+        "Ultra": "Refused: approval is pending. Resolve it before /clear; nothing cleared.",
+        "MAX": "REFUSED: APPROVAL IS WAITING. ANSWER IT BEFORE /CLEAR. NOTHING CLEARED.",
+    }
+    return replies[spec.name]
+
+
+def clear_command_running_reply(level: str) -> str:
+    """Return the /clear refusal while a command or task is still running."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "A command is still running. Wait, then /clear; nothing cleared.",
+        "Smart": "A command is still running, so nothing was cleared. Wait, then /clear.",
+        "Super": "Easy: a command is still running. Let it finish; nothing cleared.",
+        "Ultra": "Refused: a command is still running. Wait before /clear; nothing cleared.",
+        "MAX": "REFUSED: A COMMAND IS STILL RUNNING. WAIT BEFORE /CLEAR. NOTHING CLEARED.",
+    }
+    return replies[spec.name]
