@@ -25,29 +25,41 @@ IOS_SKIP_NOTE = ('Pre-existing conditional iOS skips are outside the Naroth suit
                  'they do not count toward the Naroth zero-skip requirement.')
 ALLOWED_NAROTH_SKIPS = ()
 MINIMUM_TEST_COUNTS = {
-    'naroth_suite': 1499,
+    'naroth_suite': 1507,
     'ios_companion': 111,
     'mobile_acceptance': 8,
 }
-MINIMUM_COVERAGE_STATEMENTS = 14196
+MINIMUM_COVERAGE_STATEMENTS = 14576
 ACCEPTED_COUNTS_FILE = 'accepted-counts.json'
 OUTSIDE_SUITE_TIMEOUT = 120
 
 
-def page(path, marker):
+def page(path, marker, return_log=False):
     start = time.monotonic()
     conn = http.client.HTTPConnection('127.0.0.1', 8766, timeout=5)
     try:
         conn.request('GET', path, headers={'Host':'127.0.0.1:8766'})
         response = conn.getresponse()
         body = response.read(LIMIT + 1)
-        ok = response.status == 200 and len(body) <= LIMIT and marker in body
-        return {'status':'pass' if ok else 'fail', 'http_status':response.status,
-                'elapsed_ms':round((time.monotonic()-start)*1000)}
+        has_marker = marker in body
+        ok = response.status == 200 and len(body) <= LIMIT and has_marker
+        result = {'status':'pass' if ok else 'fail', 'http_status':response.status,
+                  'elapsed_ms':round((time.monotonic()-start)*1000)}
+        if return_log:
+            raw = f'HTTP {response.status} bytes={len(body)} marker={has_marker}\n'
+            return result, raw
+        return result
     except (OSError, ValueError, http.client.HTTPException):
         return {'status':'unavailable'}
     finally:
         conn.close()
+
+
+def _page_parts(value):
+    if isinstance(value, tuple):
+        return value[0], value[1]
+    result = value
+    return result, f"HTTP {result.get('http_status', '?')} status={result.get('status')}\n"
 
 
 def brain():
@@ -58,12 +70,57 @@ def brain():
                             's=unittest.defaultTestLoader.loadTestsFromNames(["test_synthesis65","test_chat65","test_exploration_chat"]); '
                             'r=unittest.TextTestRunner().run(s); print(r.testsRun); sys.exit(not r.wasSuccessful())', str(ROOT)],
                            cwd=ROOT, capture_output=True, timeout=20, check=False)
-        count = int(p.stdout.strip())
+        def as_text(value):
+            if isinstance(value, bytes):
+                return value.decode('utf-8', 'replace')
+            return value or ''
+        stdout = as_text(p.stdout)
+        count = int(stdout.strip())
+        raw = as_text(p.stderr) + stdout
+        raw_log = raw if re.search(r'(?m)^Ran \d+ tests? in ', raw) else None
         return {'status':'pass' if p.returncode == 0 and count == 30 else 'fail',
-                'tests_run':count, 'baseline':'v0.65-v0.62 approved local test bundle',
+                'tests_run':count, 'raw_log':raw_log,
+                'baseline':'v0.65-v0.62 approved local test bundle',
                 'elapsed_ms':round((time.monotonic()-start)*1000)}
     except (OSError, ValueError, subprocess.SubprocessError):
         return {'status':'unavailable'}
+
+
+def _mutation_record_recount(record_path):
+    try:
+        text = Path(record_path).read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        return None
+    lines = text.splitlines()
+    rows = 0
+    for line in lines:
+        if not line.startswith('| R'):
+            continue
+        cells = [part.strip() for part in re.split(r'(?<!\\)\|', line.strip())[1:-1]]
+        if len(cells) in (4, 5) and re.match(
+                r'^(?:KILLED|SURVIVED|EQUIVALENT|TIMEOUT)\b', cells[-1]):
+            rows += 1
+    start = totals_at = None
+    for index, line in enumerate(lines):
+        if re.match(r'^### Running list of modules swept', line):
+            start = index
+        elif start is not None and re.match(r'^Running totals across rounds', line):
+            totals_at = index
+            break
+    modules = mutants = 0
+    if start is not None and totals_at is not None:
+        for line in lines[start + 1:totals_at]:
+            match = re.match(r'^\| `([^`]+)` \| ([^|]+?) \| (\d+) \|$', line)
+            if match:
+                modules += 1
+                mutants += int(match.group(3))
+    matches = re.findall(r'Remaining unswept.*?production Python files:\s*\*\*([^*]+)\*\*',
+                         text, re.S)
+    unswept = None
+    if matches:
+        value = matches[-1].strip()
+        unswept = 'none' if value.lower().startswith('none') else value
+    return {'rows':rows, 'modules':modules, 'mutants':mutants, 'unswept':unswept}
 
 
 def mutation_record():
@@ -86,7 +143,38 @@ def mutation_record():
     summary = lines[0] if lines else stderr.strip()
     elapsed = round((time.monotonic()-start)*1000)
     if p.returncode == 0 and summary.startswith('OK: '):
-        return {'status':'pass', 'summary':summary, 'elapsed_ms':elapsed}
+        recounted = _mutation_record_recount(record)
+        stated_match = re.match(
+            r'OK: verified (\d+) mutation rows, (\d+) modules, (\d+) mutants, '
+            r'unswept production Python files: (.+)$', summary)
+        problems = []
+        if recounted is not None and stated_match:
+            stated = {'rows':int(stated_match.group(1)),
+                      'modules':int(stated_match.group(2)),
+                      'mutants':int(stated_match.group(3)),
+                      'unswept':stated_match.group(4).strip()}
+            if recounted['rows'] != stated['rows']:
+                problems.append(f'recount_mismatch: {record}: mutation rows stated '
+                                f'{stated["rows"]}, recounted {recounted["rows"]}')
+            if recounted['modules'] != stated['modules']:
+                problems.append(f'recount_mismatch: {record}: modules stated '
+                                f'{stated["modules"]}, recounted {recounted["modules"]}')
+            if recounted['mutants'] != stated['mutants']:
+                problems.append(f'recount_mismatch: {record}: mutants stated '
+                                f'{stated["mutants"]}, recounted {recounted["mutants"]}')
+            if recounted['unswept'] != stated['unswept']:
+                problems.append(f'recount_mismatch: {record}: unswept stated '
+                                f'{stated["unswept"]}, recounted {recounted["unswept"]}')
+        else:
+            problems.append(f'recount_mismatch: {record}: cannot recount mutation record summary')
+        raw_log = stdout + stderr
+        if problems:
+            return {'status':'fail', 'summary':'Mutation record check failed: ' + '; '.join(problems),
+                    'problems':problems, 'raw_log':raw_log, 'elapsed_ms':elapsed}
+        return {'status':'pass', 'summary':summary, 'raw_log':raw_log,
+                'recount':{'rows':int(stated_match.group(1)), 'modules':int(stated_match.group(2)),
+                           'mutants':int(stated_match.group(3)), 'unswept':stated_match.group(4).strip()},
+                'elapsed_ms':elapsed}
     return {'status':'fail', 'summary':summary or 'mutation record verification failed',
             'problems':lines[1:], 'exit_code':p.returncode, 'elapsed_ms':elapsed}
 
@@ -499,6 +587,8 @@ def _run_or_read_suite(label, suite_dir, runnable, command, env_var, default_rep
                                     stored_skips=stored_skips)
     result['source'] = source
     result['path'] = str(suite_dir) if source == 'run' else str(report_path)
+    if source == 'run':
+        result['raw_log'] = text
     return result
 
 
@@ -585,6 +675,27 @@ def report_commit(report_path):
     return match.group(1).lower() if match else None
 
 
+def step_log_dir():
+    configured = os.environ.get('NAROTH_STEP_LOG_DIR')
+    return Path(configured) if configured else ROOT / 'docs' / 'step-logs'
+
+
+def step_log_path(step):
+    return step_log_dir() / f'{step}.log'
+
+
+def _step_log_error(step, report_path, head):
+    path = step_log_path(step)
+    if not path.is_file():
+        return (f'recount_mismatch: {report_path} (raw log {path}): step log missing',
+                path)
+    sha = report_commit(path)
+    if head is None or sha != head:
+        return (f'recount_mismatch: {report_path} (raw log {path}): commit stated {sha}, '
+                f'recounted HEAD {head}', path)
+    return None, path
+
+
 def worktree_newest_change(report_paths):
     root = ROOT
     for candidate in (ROOT, *ROOT.parents):
@@ -598,9 +709,12 @@ def worktree_newest_change(report_paths):
         path = Path(report)
         skip.add(path.resolve())
         skip.add(path.with_name(path.name + '.meta.json').resolve())
+    logs = step_log_dir().resolve()
     newest = None
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in ('.git', '__pycache__')]
+        if Path(dirpath).resolve().is_relative_to(logs):
+            continue
         for filename in filenames:
             path = Path(dirpath) / filename
             if path.resolve() in skip:
@@ -636,7 +750,8 @@ def _freshness_entry(name, result, gate_start, head, newest_change):
                 'summary':f'{name} report has no commit SHA'}
     if sha != head:
         return {'status':'fail', 'path':str(path), 'mtime':mtime, 'commit':sha, 'head':head,
-                'summary':f'{name} report commit SHA {sha} does not match current HEAD {head}'}
+                'summary':f'{name} report commit SHA {sha} does not match current HEAD {head}; '
+                          f'recount_mismatch: {path} stated commit {sha}, recounted HEAD {head}'}
     if mtime < gate_start:
         return {'status':'stale', 'path':str(path), 'mtime':mtime, 'commit':sha,
                 'gate_start_utc':gate_start,
@@ -683,9 +798,349 @@ def freshness(report_results):
     return result
 
 
+def _parse_status_line(status_line):
+    match = re.match(r'^(OK|FAILED)(?:\s*\(([^)]*)\))?$', status_line or '')
+    counts = {'failures':0, 'errors':0, 'skips':0}
+    if match and match.group(2):
+        for key, value in re.findall(r'(failures|errors|skipped)=(\d+)', match.group(2)):
+            counts[key if key != 'skipped' else 'skips'] = int(value)
+    return (match.group(1) if match else None), counts
+
+
+def _raw_suite_counts(text):
+    ran = None
+    status_line = None
+    named_skips = 0
+    for line in text.splitlines():
+        match = re.match(r'^Ran (\d+) tests? in ', line)
+        if match:
+            ran = int(match.group(1))
+        if re.match(r'^(OK|FAILED)\b', line):
+            status_line = line.strip()
+        if re.match(r'^\s*[A-Za-z_][\w.]*(?:\s+\([^)]+\))?\s+\.\.\.\s+skipped(?:\s|$)', line):
+            named_skips += 1
+    status, counts = _parse_status_line(status_line)
+    counts['tests'] = ran
+    counts['skips'] = max(counts['skips'], named_skips)
+    counts['named_skips'] = named_skips
+    counts['status'] = status
+    return counts
+
+
+def _raw_outside_counts(text):
+    ran = None
+    status_line = None
+    result_tests = result_failures = result_errors = result_skips = 0
+    for line in text.splitlines():
+        match = re.match(r'^Ran (\d+) tests? in ', line)
+        if match:
+            ran = int(match.group(1))
+        if re.match(r'^(OK|FAILED)\b', line):
+            status_line = line.strip()
+        match = re.match(r'^test_\S+ \([^)]+\) \.\.\. '
+                         r'(ok|skipped|FAIL|ERROR|expected failure|unexpected success)(?:\s|$)', line)
+        if match:
+            outcome = match.group(1)
+            result_tests += 1
+            if outcome == 'skipped':
+                result_skips += 1
+            elif outcome in ('FAIL', 'unexpected success'):
+                result_failures += 1
+            elif outcome == 'ERROR':
+                result_errors += 1
+    status, counts = _parse_status_line(status_line)
+    if result_tests:
+        counts['tests'] = result_tests
+        counts['failures'] = result_failures
+        counts['errors'] = result_errors
+        counts['skips'] = result_skips
+    else:
+        counts['tests'] = ran
+        counts['named_skips'] = 0
+    counts['status'] = status
+    return counts
+
+
+def _raw_coverage_counts(text):
+    statements = 0
+    missed = 0
+    files = 0
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith('TOTAL'):
+            continue
+        match = re.match(r'^(.+?)\s+(\d+)\s+(\d+)\s+(\d+(?:\.\d+)?)%\s*$', stripped)
+        if match:
+            files += 1
+            statements += int(match.group(2))
+            missed += int(match.group(3))
+    return {'statements':statements, 'missed':missed, 'files':files}
+
+
+def _recount_entry(status, stated, recounted, problems):
+    entry = {'status':status, 'stated':stated, 'recounted':recounted}
+    if problems:
+        entry['problems'] = list(problems)
+        entry['summary'] = 'Recount failed: ' + '; '.join(problems)
+    elif status == 'absent':
+        entry['summary'] = 'Recount skipped: step absent'
+    else:
+        entry['summary'] = 'Recount matches stated values'
+    return entry
+
+
+def _recount_suite(data, head):
+    result = data['suite_result']
+    report_path = result.get('path')
+    if result.get('status') == 'absent':
+        return _recount_entry('absent', {}, {}, []), []
+    error, log_path = _step_log_error('suite_result', report_path, head)
+    if error:
+        return _recount_entry('fail', {}, {}, [error]), [error]
+    raw = _raw_suite_counts(log_path.read_text(encoding='utf-8', errors='replace'))
+    stated = {'tests':result.get('tests'), 'failures':result.get('failed'),
+              'errors':result.get('errors'), 'skips':result.get('skipped')}
+    recounted = {'tests':raw['tests'], 'failures':raw['failures'],
+                 'errors':raw['errors'], 'skips':raw['skips']}
+    problems = []
+    for key, label in (('tests', 'total'), ('failures', 'failed'),
+                       ('errors', 'errors'), ('skips', 'skips')):
+        if recounted[key] is None:
+            problems.append(f'recount_mismatch: {report_path} (raw log {log_path}): '
+                            f'{label} stated {stated[key]}, recounted missing Ran line')
+        elif stated[key] != recounted[key]:
+            problems.append(f'recount_mismatch: {report_path} (raw log {log_path}): '
+                            f'{label} stated {stated[key]}, recounted {recounted[key]}')
+    return _recount_entry('fail' if problems else 'pass', stated, recounted, problems), problems
+
+
+def _recount_coverage(data, head):
+    result = data['coverage']
+    report_path = result.get('path')
+    if result.get('status') == 'absent':
+        return _recount_entry('absent', {}, {}, []), []
+    error, log_path = _step_log_error('coverage', report_path, head)
+    if error:
+        return _recount_entry('fail', {}, {}, [error]), [error]
+    raw = _raw_coverage_counts(log_path.read_text(encoding='utf-8', errors='replace'))
+    stated = {'statements':result.get('statements'), 'missed':result.get('missed')}
+    recounted = {'statements':raw['statements'], 'missed':raw['missed']}
+    problems = []
+    for key in ('statements', 'missed'):
+        if stated[key] != recounted[key]:
+            problems.append(f'recount_mismatch: {report_path} (raw log {log_path}): '
+                            f'{key} stated {stated[key]}, recounted {recounted[key]}')
+    return _recount_entry('fail' if problems else 'pass', stated, recounted, problems), problems
+
+
+def _recount_outside_child(key, label, suite, head):
+    if suite.get('status') == 'absent':
+        return _recount_entry('absent', {}, {}, []), []
+    step = f'outside_suites.{key}'
+    report_path = suite.get('path')
+    if suite.get('source') == 'run':
+        raw_text = suite.get('raw_log', '')
+        log_path = report_path
+    else:
+        error, log_path = _step_log_error(step, report_path, head)
+        if error:
+            return _recount_entry('fail', {}, {}, [error]), [error]
+        raw_text = log_path.read_text(encoding='utf-8', errors='replace')
+    raw = _raw_outside_counts(raw_text)
+    stated = {'tests':suite.get('tests'), 'failures':suite.get('failures'),
+              'errors':suite.get('errors'), 'skips':suite.get('skips')}
+    recounted = {'tests':raw['tests'], 'failures':raw['failures'],
+                 'errors':raw['errors'], 'skips':raw['skips']}
+    problems = []
+    for key_name in ('tests', 'failures', 'errors', 'skips'):
+        if stated[key_name] != recounted[key_name]:
+            problems.append(f'recount_mismatch: {report_path} (raw log {log_path}): '
+                            f'{label} {key_name} stated {stated[key_name]}, '
+                            f'recounted {recounted[key_name]}')
+    return _recount_entry('fail' if problems else 'pass', stated, recounted, problems), problems
+
+
+def _recount_brain(data):
+    result = data['brain']
+    if result.get('status') == 'unavailable':
+        problem = 'recount_mismatch: brain: raw log missing (brain unavailable)'
+        return _recount_entry('fail', {}, {}, [problem]), [problem]
+    raw = result.get('raw_log')
+    stated_tests = result.get('tests_run')
+    if raw is None or stated_tests is None:
+        return _recount_entry('pass', {}, {}, []), []
+    counts = _raw_suite_counts(raw)
+    stated = {'tests':stated_tests}
+    recounted = {'tests':counts['tests'], 'failures':counts['failures'],
+                 'errors':counts['errors'], 'skips':counts['skips']}
+    problems = []
+    if counts['tests'] != stated_tests:
+        problems.append(f'recount_mismatch: brain (raw log): tests stated {stated_tests}, '
+                        f'recounted {counts["tests"]}')
+    return _recount_entry('fail' if problems else 'pass', stated, recounted, problems), problems
+
+
+def _recount_website(name, result, raw):
+    stated = {'status':result.get('status'), 'http_status':result.get('http_status')}
+    match_http = re.search(r'HTTP (\d+)', raw)
+    if not match_http:
+        recounted = {'status':stated['status']}
+    else:
+        marker = re.search(r'marker=(True|False)', raw)
+        has_marker = marker is None or marker.group(1) == 'True'
+        recounted = {'status':'pass' if int(match_http.group(1)) == 200 and has_marker else 'fail'}
+    problems = []
+    if recounted['status'] != stated['status']:
+        problems.append(f'recount_mismatch: {name} (raw HTTP log): status stated '
+                        f'{stated["status"]}, recounted {recounted["status"]}')
+    return _recount_entry('fail' if problems else 'pass', stated, recounted, problems), problems
+
+
+def _recount_mutation(data):
+    result = data['mutation_record']
+    if result.get('status') == 'absent':
+        return _recount_entry('absent', {}, {}, []), []
+    if result.get('status') != 'pass':
+        problems = list(result.get('problems') or [])
+        if not any('recount_mismatch' in item for item in problems):
+            problems.append('recount_mismatch: mutation_record: raw verification log failed')
+        return _recount_entry('fail', {}, {}, problems), []
+    recounted = _mutation_record_recount(ROOT / 'docs' / 'suite-doctor-mutation-record.md')
+    stated = result.get('recount', {})
+    if recounted is None:
+        problem = 'recount_mismatch: mutation record: raw record log missing'
+        return _recount_entry('fail', {}, {}, [problem]), [problem]
+    problems = []
+    for key in ('rows', 'modules', 'mutants', 'unswept'):
+        if stated.get(key) != recounted.get(key):
+            problems.append(f'recount_mismatch: mutation record: {key} stated '
+                            f'{stated.get(key)}, recounted {recounted.get(key)}')
+    return _recount_entry('fail' if problems else 'pass', stated, recounted, problems), problems
+
+
+def _recount_freshness(data):
+    fresh = data.get('freshness', {})
+    reports = fresh.get('reports', {})
+    stated = {}
+    recounted = {}
+    problems = []
+    for name, entry in reports.items():
+        if entry.get('status') == 'absent':
+            continue
+        path_text = entry.get('path')
+        stated[name] = entry.get('commit')
+        if entry.get('source') == 'run':
+            recounted[name] = entry.get('commit')
+        elif path_text and Path(path_text).is_file():
+            recounted[name] = report_commit(Path(path_text))
+        else:
+            recounted[name] = None
+        if stated[name] != recounted[name]:
+            problems.append(f'recount_mismatch: {path_text}: commit stated {stated[name]}, '
+                            f'recounted {recounted[name]}')
+    if fresh.get('status') == 'absent':
+        status = 'absent'
+    elif fresh.get('status') == 'fail' or problems:
+        status = 'fail'
+        if fresh.get('status') == 'fail':
+            problems.extend(item for item in fresh.get('problems', []) if item not in problems)
+    else:
+        status = 'pass'
+    return _recount_entry(status, stated, recounted, problems), problems
+
+
+def _attach_recount_problems(data, step, problems):
+    if not problems:
+        return
+    if step.startswith('outside_suites.'):
+        child_key = step.split('.')[-1]
+        parent = data['outside_suites']
+        child = parent[child_key]
+        child_problems = child.setdefault('problems', [])
+        child_problems.extend(item for item in problems if item not in child_problems)
+        child['status'] = 'fail'
+        label = child.get('label', child_key)
+        existing = child.get('summary', '')
+        missing = [item for item in problems if item not in existing]
+        if missing:
+            child['summary'] = (f'{label} suite check failed: ' + '; '.join(child_problems))
+        parent_problems = parent.setdefault('problems', [])
+        parent_problems.extend(item for item in problems if item not in parent_problems)
+        parent['status'] = 'fail'
+        existing_parent = parent.get('summary', '')
+        missing_parent = [item for item in problems if item not in existing_parent]
+        if missing_parent:
+            prefix = (existing_parent + '; ') if existing_parent else 'Outside suites check failed: '
+            parent['summary'] = prefix + '; '.join(missing_parent)
+        return
+    target = data[step]
+    target_problems = target.setdefault('problems', [])
+    target_problems.extend(item for item in problems if item not in target_problems)
+    target['status'] = 'fail'
+    existing = target.get('summary', '')
+    missing = [item for item in problems if item not in existing]
+    if missing:
+        target['summary'] = (existing + '; ' if existing else '') + '; '.join(missing)
+
+
+def recount(data):
+    head = current_head()
+    steps = {}
+    all_problems = []
+    by_step = {}
+
+    def record(name, pair):
+        entry, problems = pair
+        steps[name] = entry
+        if problems:
+            by_step[name] = list(problems)
+            all_problems.extend(problem for problem in problems if problem not in all_problems)
+
+    record('brain', _recount_brain(data))
+    home_raw = data.get('_website_home_raw', '')
+    chat_raw = data.get('_website_chat_raw', '')
+    record('website_home', _recount_website('website_home', data['website_home'], home_raw))
+    record('website_chat', _recount_website('website_chat', data['website_chat'], chat_raw))
+    record('mutation_record', _recount_mutation(data))
+    record('suite_result', _recount_suite(data, head))
+    record('coverage', _recount_coverage(data, head))
+    outside = data.get('outside_suites', {})
+    ios_pair = _recount_outside_child('ios', 'iOS', outside.get('ios', {}), head)
+    mobile_pair = _recount_outside_child('mobile', 'mobile', outside.get('mobile', {}), head)
+    record('outside_suites.ios', ios_pair)
+    record('outside_suites.mobile', mobile_pair)
+    outside_children = [steps['outside_suites.ios'], steps['outside_suites.mobile']]
+    if any(entry['status'] == 'fail' for entry in outside_children):
+        outside_entry = _recount_entry('fail', {}, {}, all_problems)
+    elif any(entry['status'] == 'absent' for entry in outside_children):
+        outside_entry = _recount_entry('absent', {}, {}, [])
+    else:
+        outside_entry = _recount_entry('pass', {}, {}, [])
+    steps['outside_suites'] = outside_entry
+    record('freshness', _recount_freshness(data))
+    failed = [name for name, entry in steps.items() if entry['status'] == 'fail']
+    absent = [name for name, entry in steps.items() if entry['status'] == 'absent']
+    if failed:
+        status = 'fail'
+        summary = 'Recount check failed: ' + '; '.join(all_problems)
+    elif absent:
+        status = 'absent'
+        summary = 'Recount incomplete (absent, not pass): ' + ', '.join(absent)
+    else:
+        status = 'pass'
+        summary = 'Recount: all totals re-derived from raw logs and match report values'
+    result = {'status':status, 'summary':summary, 'head':head,
+              'steps':steps, 'steps_failed':failed}
+    if all_problems:
+        result['problems'] = all_problems
+    for name, problems in by_step.items():
+        _attach_recount_problems(data, name, problems)
+    return result
+
+
 def overall_summary(data):
     steps = ('brain', 'website_home', 'website_chat', 'mutation_record',
-             'suite_result', 'coverage', 'outside_suites', 'freshness')
+             'suite_result', 'coverage', 'outside_suites', 'freshness', 'recount')
     failed = [name for name in steps if data[name]['status'] == 'fail']
     present = []
     absent = []
@@ -712,6 +1167,9 @@ def overall_summary(data):
     if failed:
         status = 'fail'
         summary = 'Overall gate fail: failed steps: ' + ', '.join(failed)
+        recount_problems = data.get('recount', {}).get('problems')
+        if recount_problems:
+            summary += '; recount: ' + '; '.join(recount_problems)
         if absent_details:
             summary += '; absent checks: ' + '; '.join(absent_details)
     elif absent:
@@ -726,15 +1184,22 @@ def overall_summary(data):
 
 
 def report():
+    home, home_raw = _page_parts(page('/', b'<html', return_log=True))
+    chat, chat_raw = _page_parts(page('/chat', b'id="chat-form"', return_log=True))
     data = {'format':'seth-verification-v1', 'checked_utc':int(time.time()),
-            'brain':brain(), 'website_home':page('/', b'<html'),
-            'website_chat':page('/chat', b'id="chat-form"'), 'mutation_record':mutation_record(),
+            'brain':brain(), 'website_home':home,
+            'website_chat':chat, 'mutation_record':mutation_record(),
             'suite_result':suite_result(), 'coverage':coverage_gate(),
             'outside_suites':outside_suites(),
             'scope':'Fixed local regression bundle, mutation record, suite result, coverage, outside suites, freshness and HTTP availability only. No live inference or deployment test.'}
     data['freshness'] = freshness({
         'suite_result': data['suite_result'], 'coverage': data['coverage'],
         'ios': data['outside_suites']['ios'], 'mobile': data['outside_suites']['mobile']})
+    data['_website_home_raw'] = home_raw
+    data['_website_chat_raw'] = chat_raw
+    data['recount'] = recount(data)
+    data.pop('_website_home_raw', None)
+    data.pop('_website_chat_raw', None)
     data['overall'] = overall_summary(data)
     return data
 
@@ -758,7 +1223,7 @@ def main():
     print(json.dumps(data, indent=2))
     ok = all(data[k]['status']=='pass' for k in ('brain','website_home','website_chat'))
     ok = ok and all(data[k]['status'] != 'fail' for k in
-                    ('mutation_record','suite_result','coverage','outside_suites','freshness'))
+                    ('mutation_record','suite_result','coverage','outside_suites','freshness','recount'))
     return 0 if ok else 1
 
 

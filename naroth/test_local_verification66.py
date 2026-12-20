@@ -34,19 +34,26 @@ IOS_SKIP_LINES = (
     "test_comparison_reuses_verified_baseline (test_self_development.SourceInspectionTests.test_comparison_reuses_verified_baseline) ... skipped 'old source not attached'",
     "test_previous_published_updater_can_validate_new_release (test_updater.PreviousUpdaterCompatibilityTests.test_previous_published_updater_can_validate_new_release) ... skipped 'prior release source not available in isolated package'",
 )
-CLEAN_IOS_REPORT = ('\n'.join(IOS_SKIP_LINES) +
+IOS_OK_LINES = tuple(
+    f'test_ios_pass_{index} (test_sample.SampleTests.test_ios_pass_{index}) ... ok'
+    for index in range(1, 108))
+CLEAN_IOS_REPORT = ('\n'.join(IOS_OK_LINES) + '\n' + '\n'.join(IOS_SKIP_LINES) +
                     '\n\n----------------------------------------------------------------------\n'
                     'Ran 111 tests in 10.000s\n\nOK (skipped=4)\n')
-CLEAN_MOBILE_REPORT = '''----------------------------------------------------------------------
-Ran 8 tests in 0.800s
-
-OK
-'''
+MOBILE_OK_LINES = tuple(
+    f'test_mobile_pass_{index} (test_mobile_pack.MobileTests.test_mobile_pass_{index}) ... ok'
+    for index in range(1, 9))
+CLEAN_MOBILE_REPORT = ('\n'.join(MOBILE_OK_LINES) +
+                       '\n\n----------------------------------------------------------------------\n'
+                       'Ran 8 tests in 0.800s\n\nOK\n')
 IOS_SKIP_EXTRA_REPORT = CLEAN_IOS_REPORT.replace(
-    '----------------------------------------------------------------------\n',
-    "test_unexpected_skip (test_offline_update.OfflineShellTests.test_unexpected_skip) ... skipped 'extra conditional skip'\n"
-    '----------------------------------------------------------------------\n', 1).replace('OK (skipped=4)', 'OK (skipped=5)')
-MOBILE_FAILURE_REPORT = CLEAN_MOBILE_REPORT.replace('\nOK\n', '\nFAILED (failures=1)\n', 1)
+    IOS_OK_LINES[0],
+    "test_unexpected_skip (test_offline_update.OfflineShellTests.test_unexpected_skip) ... skipped 'extra conditional skip'",
+    1).replace('OK (skipped=4)', 'OK (skipped=5)')
+MOBILE_FAILURE_REPORT = CLEAN_MOBILE_REPORT.replace(
+    MOBILE_OK_LINES[0],
+    MOBILE_OK_LINES[0].replace('... ok', '... FAIL'), 1).replace(
+    '\nOK\n', '\nFAILED (failures=1)\n', 1)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -145,15 +152,24 @@ class LocalVerificationTests(unittest.TestCase):
             env.update(env_overrides)
         with patch.dict(os.environ, env, clear=True), patch.object(v, 'ROOT', root), \
                 patch.object(v, 'DEST', dest), \
-                patch.object(v, 'brain', return_value={'status':'pass'}), \
-                patch.object(v, 'page', side_effect=lambda *args: {'status':'pass'}), \
+                patch.object(v, 'brain', return_value={'status':'pass', 'tests_run':30,
+                                                       'raw_log':'Ran 30 tests in 0.1s\n\nOK\n30\n'}), \
+                patch.object(v, 'page', side_effect=lambda *args, **kwargs: {'status':'pass'}), \
                 redirect_stdout(out):
             rc = v.main()
         return rc, json.loads(out.getvalue()), out.getvalue()
 
+    def write_step_log(self, root, step, text, commit=None):
+        path = root / 'docs' / 'step-logs' / f'{step}.log'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        v.write_report_commit(path, commit or v.current_head())
+        return path
+
     def write_reports(self, root, suite=CLEAN_SUITE_REPORT, coverage=CLEAN_COVERAGE_REPORT,
                       ios=CLEAN_IOS_REPORT, mobile=CLEAN_MOBILE_REPORT,
-                      commit=None, stamp=True):
+                      commit=None, stamp=True, raw_suite=None, raw_coverage=None,
+                      raw_ios=None, raw_mobile=None):
         reports = {'suite-result.txt':suite, 'coverage-summary.txt':coverage,
                    'ios-suite-result.txt':ios, 'mobile-suite-result.txt':mobile}
         for name, text in reports.items():
@@ -164,6 +180,15 @@ class LocalVerificationTests(unittest.TestCase):
             for name, text in reports.items():
                 if text is not None:
                     v.write_report_commit(root / 'docs' / name, head)
+        raw_logs = {
+            'suite_result':CLEAN_SUITE_REPORT if raw_suite is None else raw_suite,
+            'coverage':CLEAN_COVERAGE_REPORT if raw_coverage is None else raw_coverage,
+            'outside_suites.ios':CLEAN_IOS_REPORT if raw_ios is None else raw_ios,
+            'outside_suites.mobile':CLEAN_MOBILE_REPORT if raw_mobile is None else raw_mobile,
+        }
+        for step, text in raw_logs.items():
+            if text is not None:
+                self.write_step_log(root, step, text, head)
         return head
 
     def test_gate_passes_with_clean_suite_and_coverage_reports(self):
@@ -919,7 +944,7 @@ TOTAL 12 0 100%
                                                         f'Ran {higher} tests', 1)
                              .replace(f'total={BASE_SUITE_TESTS}', f'total={higher}', 1)
                              .replace(f'passed={BASE_SUITE_TESTS}', f'passed={higher}', 1))
-            self.write_reports(root, suite=higher_report)
+            self.write_reports(root, suite=higher_report, raw_suite=higher_report)
             rc, data, raw = self.run_gate_copy(root, dest)
             self.assertEqual(rc, 0)
             self.assertEqual(json.loads(state_path.read_text())['naroth_suite'], higher)
@@ -1003,10 +1028,10 @@ TOTAL 12 0 100%
                           'OfflineShellTests.test_extra_allowed')
             extra_line = ("test_extra_allowed (test_offline_update.OfflineShellTests."
                           "test_extra_allowed) ... skipped 'extra allowed'")
-            lowered = ('\n'.join(list(IOS_SKIP_LINES) + [extra_line]) +
+            lowered = ('\n'.join(list(IOS_OK_LINES[:105]) + list(IOS_SKIP_LINES) + [extra_line]) +
                        '\n\n----------------------------------------------------------------------\n'
                        'Ran 110 tests in 10.000s\n\nOK (skipped=5)\n')
-            self.write_reports(root, ios=lowered)
+            self.write_reports(root, ios=lowered, raw_ios=lowered)
             with patch.object(v, 'MINIMUM_TEST_COUNTS',
                               {**v.MINIMUM_TEST_COUNTS, 'ios_companion': 100}), \
                     patch.object(v, 'EXCLUDED_IOS_SKIPS',
@@ -1071,6 +1096,247 @@ TOTAL 12 0 100%
             self.assertIn(expected, mobile['summary'])
             self.assertIn('unaccounted', mobile['summary'])
             self.assertEqual(data['overall']['status'], 'fail')
+
+    def test_recount_seeded_report_higher_test_total_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            higher = BASE_SUITE_TESTS + 1
+            report = (CLEAN_SUITE_REPORT.replace(f'Ran {BASE_SUITE_TESTS} tests',
+                                                  f'Ran {higher} tests', 1)
+                      .replace(f'total={BASE_SUITE_TESTS}', f'total={higher}', 1)
+                      .replace(f'passed={BASE_SUITE_TESTS}', f'passed={higher}', 1))
+            self.write_reports(root, suite=report)
+            rc, data, raw = self.run_gate_copy(root, base / 'recount-higher.json')
+            self.assertEqual(rc, 1)
+            suite = data['suite_result']
+            suite_path = root / 'docs' / 'suite-result.txt'
+            log_path = root / 'docs' / 'step-logs' / 'suite_result.log'
+            expected = (f'recount_mismatch: {suite_path} (raw log {log_path}): '
+                        f'total stated {higher}, recounted {BASE_SUITE_TESTS}')
+            self.assertIn(expected, '\n'.join(suite['problems']))
+            self.assertIn(expected, suite['summary'])
+            self.assertIn('recount_mismatch', suite['summary'])
+            recount = data['recount']
+            self.assertEqual(recount['status'], 'fail')
+            self.assertEqual(recount['steps']['suite_result']['stated']['tests'], higher)
+            self.assertEqual(recount['steps']['suite_result']['recounted']['tests'], BASE_SUITE_TESTS)
+            self.assertIn('recount_mismatch', '\n'.join(recount['problems']))
+            self.assertIn('suite_result', data['overall']['steps_failed'])
+            self.assertIn('recount', data['overall']['steps_failed'])
+            self.assertIn('"recount": {', raw)
+
+    def test_recount_seeded_zero_skips_with_named_skip_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            raw_skip = ("test_hidden (test_mod.SkipTests.test_hidden) ... skipped 'condition'\n"
+                        + CLEAN_SUITE_REPORT.replace('\nOK\n', '\nOK (skipped=1)\n', 1))
+            self.write_reports(root, suite=CLEAN_SUITE_REPORT, raw_suite=raw_skip)
+            rc, data, raw = self.run_gate_copy(root, base / 'recount-skips.json')
+            self.assertEqual(rc, 1)
+            suite = data['suite_result']
+            suite_path = root / 'docs' / 'suite-result.txt'
+            log_path = root / 'docs' / 'step-logs' / 'suite_result.log'
+            expected = (f'recount_mismatch: {suite_path} (raw log {log_path}): '
+                        'skips stated 0, recounted 1')
+            self.assertIn(expected, '\n'.join(suite['problems']))
+            self.assertIn(expected, suite['summary'])
+            recount = data['recount']['steps']['suite_result']
+            self.assertEqual(recount['stated']['skips'], 0)
+            self.assertEqual(recount['recounted']['skips'], 1)
+            self.assertEqual(data['recount']['status'], 'fail')
+            self.assertIn('suite_result', data['overall']['steps_failed'])
+
+    def test_recount_seeded_coverage_higher_statements_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            higher = BASE_COVERAGE_STATEMENTS + 4
+            coverage_report = CLEAN_COVERAGE_REPORT.replace(
+                f'clean_module.py                            {BASE_COVERAGE_STATEMENTS}      0',
+                f'clean_module.py                            {higher}      0', 1).replace(
+                f'TOTAL {BASE_COVERAGE_STATEMENTS} 0 100%', f'TOTAL {higher} 0 100%', 1)
+            suite_report = CLEAN_SUITE_REPORT.replace(
+                f'Statements: {BASE_COVERAGE_STATEMENTS}', f'Statements: {higher}', 1)
+            self.write_reports(root, suite=suite_report, coverage=coverage_report)
+            rc, data, raw = self.run_gate_copy(root, base / 'recount-coverage.json')
+            self.assertEqual(rc, 1)
+            coverage = data['coverage']
+            coverage_path = root / 'docs' / 'coverage-summary.txt'
+            log_path = root / 'docs' / 'step-logs' / 'coverage.log'
+            expected = (f'recount_mismatch: {coverage_path} (raw log {log_path}): '
+                        f'statements stated {higher}, recounted {BASE_COVERAGE_STATEMENTS}')
+            self.assertIn(expected, '\n'.join(coverage['problems']))
+            self.assertIn(expected, coverage['summary'])
+            self.assertEqual(data['suite_result']['status'], 'pass')
+            self.assertEqual(data['recount']['steps']['coverage']['stated']['statements'], higher)
+            self.assertEqual(data['recount']['steps']['coverage']['recounted']['statements'],
+                             BASE_COVERAGE_STATEMENTS)
+            self.assertIn('coverage', data['overall']['steps_failed'])
+            self.assertIn('recount', data['overall']['steps_failed'])
+
+    def test_recount_seeded_missing_step_log_fails(self):
+        for step in ('suite_result', 'coverage', 'outside_suites.ios', 'outside_suites.mobile'):
+            with self.subTest(step=step), tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                root, _ = self.copy_gate_tree(base)
+                self.write_reports(root)
+                log_path = root / 'docs' / 'step-logs' / f'{step}.log'
+                log_path.unlink()
+                rc, data, raw = self.run_gate_copy(root, base / 'missing-log.json')
+                self.assertEqual(rc, 1)
+                recount = data['recount']
+                self.assertEqual(recount['status'], 'fail')
+                problems = '\n'.join(recount['problems'])
+                self.assertIn('recount_mismatch', problems)
+                self.assertIn(str(log_path), problems)
+                self.assertIn('step log missing', problems)
+                self.assertEqual(recount['steps'][step]['status'], 'fail')
+                self.assertIn('recount_mismatch', data['overall']['summary'])
+                if step.startswith('outside_suites.'):
+                    self.assertIn('outside_suites', data['overall']['steps_failed'])
+                    self.assertIn('outside_suites', problems)
+                else:
+                    self.assertIn(step, data['overall']['steps_failed'])
+                self.assertIn('step log missing', raw)
+
+    def test_recount_seeded_older_commit_step_log_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            head = self.write_reports(root)
+            old = '1' * 40
+            self.assertNotEqual(old, head)
+            log_path = root / 'docs' / 'step-logs' / 'suite_result.log'
+            v.write_report_commit(log_path, old)
+            rc, data, raw = self.run_gate_copy(root, base / 'old-log.json')
+            self.assertEqual(rc, 1)
+            recount = data['recount']
+            self.assertEqual(recount['status'], 'fail')
+            expected = (f'recount_mismatch: {root / "docs" / "suite-result.txt"} '
+                        f'(raw log {log_path}): commit stated {old}, recounted HEAD {head}')
+            self.assertIn(expected, '\n'.join(recount['problems']))
+            self.assertIn(expected, data['suite_result']['summary'])
+            self.assertEqual(recount['steps']['suite_result']['status'], 'fail')
+            self.assertEqual(data['freshness']['status'], 'pass')
+            self.assertIn('suite_result', data['overall']['steps_failed'])
+            self.assertIn('recount', data['overall']['steps_failed'])
+            self.assertNotIn('freshness', data['overall']['steps_failed'])
+
+    def test_mobile_ok_skipped_one_fails_gate_with_skip_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            mobile_attack = CLEAN_MOBILE_REPORT.replace('\nOK\n', '\nOK (skipped=1)\n', 1)
+            self.write_reports(root, mobile=mobile_attack)
+            rc, data, raw = self.run_gate_copy(root, base / 'mobile-ok-skipped.json')
+            self.assertNotEqual(rc, 0)
+            self.assertEqual(rc, 1)
+            outside = data['outside_suites']
+            self.assertEqual(outside['status'], 'fail')
+            mobile = outside['mobile']
+            self.assertEqual(mobile['status'], 'fail')
+            problems = '\n'.join(mobile['problems'])
+            self.assertIn('unaccounted: mobile suite states 1 skipped test(s) but lists '
+                          '0 named skipped test(s)', problems)
+            self.assertIn('recount_mismatch', problems)
+            self.assertIn('skips stated 1, recounted 0', problems)
+            self.assertIn('outside_suites', data['overall']['steps_failed'])
+            self.assertEqual(data['recount']['status'], 'fail')
+            self.assertEqual(data['overall']['status'], 'fail')
+            self.assertIn('"outside_suites": {', raw)
+
+    def test_recount_suite_missing_ran_line_in_raw_log_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            self.write_reports(root, raw_suite='OK\n')
+            rc, data, raw = self.run_gate_copy(root, base / 'raw-no-ran.json')
+            self.assertEqual(rc, 1)
+            suite = data['suite_result']
+            suite_path = root / 'docs' / 'suite-result.txt'
+            log_path = root / 'docs' / 'step-logs' / 'suite_result.log'
+            expected = (f'recount_mismatch: {suite_path} (raw log {log_path}): '
+                        f'total stated {BASE_SUITE_TESTS}, recounted missing Ran line')
+            self.assertIn(expected, '\n'.join(suite['problems']))
+            self.assertEqual(data['recount']['steps']['suite_result']['recounted']['tests'], None)
+            self.assertIn('recount', data['overall']['steps_failed'])
+
+    def test_recount_helper_edge_branches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            self.assertIsNone(v._mutation_record_recount(base / 'missing.md'))
+            with patch.object(v, 'ROOT', base):
+                entry, problems = v._recount_mutation({'mutation_record': {
+                    'status':'pass', 'recount':{'rows':0, 'modules':0, 'mutants':0, 'unswept':'x'}}})
+            self.assertEqual(entry['status'], 'fail')
+            self.assertIn('mutation record: raw record log missing', problems[0])
+            self.assertEqual(v._raw_outside_counts('Ran 5 tests in 0.1s\n\nOK\n')['tests'], 5)
+            outcomes = ('test_a (m.C.test_a) ... FAIL\n'
+                        'test_b (m.C.test_b) ... ERROR\n'
+                        'test_c (m.C.test_c) ... expected failure\n'
+                        'test_d (m.C.test_d) ... unexpected success\n'
+                        "test_e (m.C.test_e) ... skipped 'reason'\n"
+                        'Ran 5 tests in 0.1s\nFAILED (failures=2, errors=1, skipped=1)\n')
+            counts = v._raw_outside_counts(outcomes)
+            self.assertEqual((counts['tests'], counts['failures'], counts['errors'], counts['skips']),
+                             (5, 2, 1, 1))
+            entry, problems = v._recount_brain({'brain': {'status':'unavailable'}})
+            self.assertEqual(entry['status'], 'fail')
+            self.assertIn('raw log missing', problems[0])
+            entry, problems = v._recount_brain({'brain': {'status':'pass', 'tests_run':30,
+                                                         'raw_log':'Ran 31 tests in 0.1s\n\nOK\n'}})
+            self.assertEqual(entry['status'], 'fail')
+            self.assertIn('tests stated 30, recounted 31', problems[0])
+            entry, problems = v._recount_website(
+                'website_home', {'status':'pass', 'http_status':200},
+                'HTTP 500 bytes=1 marker=True\n')
+            self.assertEqual(entry['status'], 'fail')
+            self.assertIn('status stated pass, recounted fail', problems[0])
+            with patch.object(v, 'ROOT', REAL_ROOT):
+                entry, problems = v._recount_mutation({'mutation_record': {
+                    'status':'pass', 'recount':{'rows':0, 'modules':0, 'mutants':0, 'unswept':'x'}}})
+            self.assertEqual(entry['status'], 'fail')
+            self.assertIn('rows stated 0, recounted 1255', '\n'.join(problems))
+            report_path = base / 'missing-report.txt'
+            entry, problems = v._recount_freshness({'freshness': {
+                'status':'fail', 'problems':['fresh problem'],
+                'reports':{'suite_result':{'status':'pass', 'path':str(report_path),
+                                           'commit':'abc'}}}})
+            self.assertEqual(entry['status'], 'fail')
+            self.assertIn('commit stated abc, recounted None', problems[0])
+            v._attach_recount_problems({}, 'suite_result', [])
+            fake = v.subprocess.CompletedProcess([], 0, '30\n', 'Ran 30 tests in 0.1s\n\nOK\n')
+            with patch.object(v, 'ROOT', REAL_ROOT), \
+                    patch.object(v.subprocess, 'run', return_value=fake):
+                result = v.brain()
+            self.assertEqual(result['status'], 'pass')
+            self.assertIn('Ran 30 tests', result['raw_log'])
+            fake_bad = v.subprocess.CompletedProcess(
+                [], 0, 'OK: verified 1 mutation rows, 2 modules, 3 mutants, '
+                'unswept production Python files: wrong\n', '')
+            with patch.object(v, 'ROOT', REAL_ROOT), \
+                    patch.object(v.subprocess, 'run', return_value=fake_bad):
+                bad = v.mutation_record()
+            self.assertEqual(bad['status'], 'fail')
+            for label in ('mutation rows stated 1, recounted 1255',
+                          'modules stated 2, recounted 179',
+                          'mutants stated 3, recounted 1210',
+                          'unswept stated wrong, recounted none'):
+                self.assertIn(label, bad['summary'])
+            with patch.object(v, 'ROOT', REAL_ROOT), \
+                    patch.object(v, '_mutation_record_recount', return_value=None), \
+                    patch.object(v.subprocess, 'run', return_value=fake_bad):
+                no_recount = v.mutation_record()
+            self.assertEqual(no_recount['status'], 'fail')
+            self.assertIn('cannot recount mutation record summary', no_recount['summary'])
+            fake_no_summary = v.subprocess.CompletedProcess([], 0, 'OK: unusual\n', '')
+            with patch.object(v, 'ROOT', REAL_ROOT), \
+                    patch.object(v.subprocess, 'run', return_value=fake_no_summary):
+                no_summary = v.mutation_record()
+            self.assertEqual(no_summary['status'], 'fail')
+            self.assertIn('cannot recount mutation record summary', no_summary['summary'])
 
     def test_gate_fails_on_broken_record_copy_then_passes_when_restored(self):
         with tempfile.TemporaryDirectory() as tmp:
