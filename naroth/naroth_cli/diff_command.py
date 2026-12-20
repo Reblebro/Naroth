@@ -104,12 +104,17 @@ def _base_valid(root: Path, base) -> bool:
 
 
 def _read_only_git(root: Path, args: list[str], *, limit: int = repo_mod.MAX_PATCH) -> bytes:
-    """Run a read-only Git command with a temporary index copy outside .git."""
+    """Run a read-only Git command with a temporary index copy outside .git.
+
+    The copy keeps the source index mtime so Git's racy-clean check still
+    re-reads a same-size file changed within the same timestamp second.
+    """
     with tempfile.TemporaryDirectory(prefix="naroth-diff-") as temp_dir:
         env = repo_mod.git_env()
         env["PAGER"] = "cat"
         env["GIT_PAGER"] = "cat"
         index_raw = None
+        index_stat = None
         try:
             index_text = repo_mod.git(
                 root, "rev-parse", "--git-path", "index"
@@ -120,11 +125,22 @@ def _read_only_git(root: Path, args: list[str], *, limit: int = repo_mod.MAX_PAT
             info = index_path.lstat()
             if stat.S_ISREG(info.st_mode):
                 index_raw = index_path.read_bytes()
+                index_stat = info
         except (ValueError, OSError, UnicodeError, UnicodeDecodeError):
             index_raw = None
-        if index_raw is not None:
+            index_stat = None
+        if index_raw is not None and index_stat is not None:
             temp_index = Path(temp_dir) / "index"
             temp_index.write_bytes(index_raw)
+            try:
+                os.utime(
+                    temp_index,
+                    ns=(index_stat.st_atime_ns, index_stat.st_mtime_ns),
+                )
+            except OSError as exc:
+                raise ValueError(
+                    "Git: could not preserve temporary index timestamp: " + str(exc)
+                ) from exc
             env["GIT_INDEX_FILE"] = str(temp_index)
         try:
             proc = subprocess.run(

@@ -34,7 +34,7 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 357
+EXPECTED_CLI_TEST_COUNT = 358
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test count\s*:[^)\n]*\)|\btest count\s*:[^)\n]*", re.I,
@@ -15176,6 +15176,50 @@ class NarothCliTests(unittest.TestCase):
         flat2 = self._flat_panel_text(out2)
         self.assertIn("blob.bin | Bin", flat2)
         self.assertIn("1 file changed, 0 insertions(+), 0 deletions(-)", flat2)
+
+    def test_chat_diff_detects_same_size_edit_with_racy_index_timestamp(self):
+        repo = self.make_repo(
+            name="b31-diff-racy-index-repo",
+            files={"extra.py": "def helper():\n    return 1\n"},
+        )
+        repo_mod.git(repo, "config", "core.trustctime", "false")
+        calc = repo / "calc.py"
+        extra = repo / "extra.py"
+        fixed_second = 1_700_000_000
+        base_ns = fixed_second * 1_000_000_000
+        os.utime(calc, ns=(base_ns + 400_000_000, base_ns + 400_000_000))
+        repo_mod.git(repo, "add", "calc.py")
+        index = repo / ".git" / "index"
+        os.utime(index, ns=(base_ns + 500_000_000, base_ns + 500_000_000))
+        calc.write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+        os.utime(calc, ns=(base_ns + 800_000_000, base_ns + 800_000_000))
+        extra.write_text("def helper():\n    return 22\n", encoding="utf-8")
+        extra_ns = (fixed_second + 2) * 1_000_000_000 + 100_000_000
+        os.utime(extra, ns=(extra_ns, extra_ns))
+        report = dict(
+            self._sample_report(), repo=str(repo.resolve()),
+            base_commit=self.head(repo), status="passed",
+            changed_files=["calc.py"], diff="", artifacts={},
+            planner={"kind": "explicit-edit-plan", "steps": 1, "attempts": 1},
+        )
+
+        def fake_run(_repo, **_kwargs):
+            return report
+
+        rc, out, stream, _session = self._collect_chat(
+            repo, "Smart",
+            ["Fix add() so 2 + 3 = 5.", "/diff calc.py", "/diff --stat", "/exit"],
+            plain=True, run_task_fn=fake_run,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x00", out)
+        self.assertIn("-    return a - b", out)
+        self.assertIn("+    return a + b", out)
+        flat = self._flat_panel_text(out)
+        self.assertIn("calc.py | 2 +-", flat)
+        self.assertIn("extra.py | 2 +-", flat)
+        self.assertIn("2 files changed", flat)
 
     def test_chat_diff_refuses_no_change_nongit_and_no_base(self):
         repo = self.make_repo(name="b31-diff-empty-repo")
