@@ -336,25 +336,157 @@ def _run_evidence_issues(text):
     return issues, (float(start_match.group(1)) if start_match else None)
 
 
+def _line_evidence_binding(line):
+    match = re.search(r'(?:commit|sha)\s*[=:]\s*([0-9a-fA-F]{40})\b', line or '', re.I)
+    if match is None:
+        match = re.search(r'\b([0-9a-fA-F]{40})\b', line or '')
+    commit = match.group(1).lower() if match else None
+    dirty = None
+    dirty_match = re.search(r'\bdirty\s*[=:]\s*(yes|true|1|no|false|0)\b', line or '', re.I)
+    if dirty_match:
+        dirty = dirty_match.group(1).lower() in ('yes', 'true', '1')
+    elif re.search(r'\b(?:not[-_ ]dirty|clean)\b', line or '', re.I):
+        dirty = False
+    elif re.search(r'\bdirty\b', line or '', re.I):
+        dirty = True
+    return commit, dirty
+
+
+def _suite_binding(text):
+    lines = [line.strip() for line in text.splitlines()]
+    start_line = next((line for line in lines if 'Run-Start:' in line), '')
+    start_commit, dirty = _line_evidence_binding(start_line)
+    summary_line = next((line for line in lines if line.startswith('Summary:')), '')
+    summary_commit, summary_dirty = _line_evidence_binding(summary_line)
+    commit_line = next((line for line in lines if re.match(r'^(?:Commit|Run-Commit)\s*:', line)), '')
+    end_commit, end_dirty = _line_evidence_binding(commit_line)
+    dirty_line = next((line for line in lines if re.match(r'^(?:Dirty|Run-Dirty)\s*:', line)), '')
+    _, dirty_line_value = _line_evidence_binding(dirty_line)
+    flags = [value for value in (dirty, summary_dirty, end_dirty, dirty_line_value)
+             if value is not None]
+    return {'start_commit':start_commit,
+            'summary_commits':[commit for commit in (summary_commit, end_commit) if commit],
+            'dirty':any(flags)}
+
+
 def _coverage_evidence(text):
-    start_match = re.search(r'Coverage-Start:\s*([0-9]+(?:\.[0-9]+)?)(?=\s|$)', text)
+    lines = [line.strip() for line in text.splitlines()]
+    start_line = next((line for line in lines if 'Coverage-Start:' in line), '')
+    start_match = re.search(r'Coverage-Start:\s*([0-9]+(?:\.[0-9]+)?)(?=\s|$)', start_line)
     tests_match = re.search(r'Coverage-Tests:\s*(\d+)(?=\s|$)', text)
+    start_commit, dirty = _line_evidence_binding(start_line)
+    commit_line = next((line for line in lines
+                        if re.match(r'^(?:Coverage-Commit|Commit)\s*:', line)), '')
+    explicit_commit, explicit_dirty = _line_evidence_binding(commit_line)
+    dirty_line = next((line for line in lines
+                       if re.match(r'^(?:Coverage-Dirty|Dirty)\s*:', line)), '')
+    _, dirty_line_value = _line_evidence_binding(dirty_line)
+    commit = start_commit or explicit_commit
+    secondary = ([explicit_commit]
+                 if start_commit and explicit_commit and start_commit != explicit_commit else [])
+    flags = [value for value in (dirty, explicit_dirty, dirty_line_value)
+             if value is not None]
     return {'start':float(start_match.group(1)) if start_match else None,
-            'tests':int(tests_match.group(1)) if tests_match else None}
+            'tests':int(tests_match.group(1)) if tests_match else None,
+            'commit':commit, 'secondary_commits':secondary, 'dirty':any(flags)}
+
+
+def _is_ancestor(older, newer):
+    for directory in (ROOT, Path.cwd()):
+        try:
+            proc = subprocess.run(['git', '-C', str(directory), 'merge-base',
+                                   '--is-ancestor', older, newer],
+                                  capture_output=True, text=True, timeout=10, check=False)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if proc.returncode == 0:
+            return True
+        if proc.returncode == 1:
+            return False
+    return None
+
+
+def _stale_side(evidence_commit, head):
+    if _is_ancestor(evidence_commit, head) is True:
+        return 'evidence is stale'
+    if _is_ancestor(head, evidence_commit) is True:
+        return 'commit under test is stale'
+    return 'evidence is stale'
+
+
+def _head_commit_issue(side, evidence_commit, head):
+    if head is None:
+        return (f'evidence commit mismatch: {side} commit {evidence_commit} has no '
+                'commit under test; evidence is stale')
+    stale = _stale_side(evidence_commit, head)
+    return (f'evidence commit mismatch: {side} commit {evidence_commit} does not match '
+            f'commit under test {head}; {stale}')
+
+
+def _summary_commit_issue(side, primary_label, primary, secondary, head):
+    if head is not None and secondary == head and primary != head:
+        stale = f'{primary_label} is stale'
+    elif head is not None and primary == head and secondary != head:
+        stale = f'{side} summary is stale'
+    else:
+        stale = 'evidence is stale'
+    return (f'evidence commit mismatch: {primary_label} commit {primary} does not match '
+            f'{side} summary commit {secondary} (commit under test {head}); {stale}')
+
+
+def _suite_binding_issues(text, head):
+    binding = _suite_binding(text)
+    primary = binding['start_commit']
+    issues = []
+    if primary is None:
+        issues.append('evidence is unbound: suite log Run-Start line has no commit SHA')
+    else:
+        if head is None or primary != head:
+            issues.append(_head_commit_issue('suite evidence', primary, head))
+        for secondary in binding['summary_commits']:
+            if secondary != primary:
+                issues.append(_summary_commit_issue(
+                    'suite', 'suite Run-Start line', primary, secondary, head))
+    if not binding['summary_commits']:
+        issues.append('evidence is unbound: suite summary has no commit SHA')
+    if binding['dirty']:
+        issues.append(f'dirty tree evidence refused: suite log Run-Start commit '
+                      f'{primary or "unbound"} reports dirty tree; release gate requires clean evidence')
+    return issues, binding
+
+
+def _coverage_binding_issues(evidence, head):
+    commit = evidence['commit']
+    issues = []
+    if commit is None:
+        issues.append('evidence is unbound: coverage data has no commit SHA')
+    else:
+        if head is None or commit != head:
+            issues.append(_head_commit_issue('coverage evidence', commit, head))
+        for secondary in evidence['secondary_commits']:
+            issues.append(_summary_commit_issue(
+                'coverage', 'coverage data', commit, secondary, head))
+    if evidence['dirty']:
+        issues.append(f'dirty tree evidence refused: coverage data commit '
+                      f'{commit or "unbound"} reports dirty tree; release gate requires clean evidence')
+    return issues
 
 
 def _suite_evidence_for_stitch(suite_path):
     if not suite_path.is_file():
         return None
     text = suite_path.read_text(encoding='utf-8', errors='replace')
-    start_match = re.search(r'Run-Start:\s*([0-9]+(?:\.[0-9]+)?)(?=\s|$)', text)
+    start_line = next((line for line in text.splitlines() if 'Run-Start:' in line), '')
+    start_match = re.search(r'Run-Start:\s*([0-9]+(?:\.[0-9]+)?)(?=\s|$)', start_line)
     if start_match is None or re.search(r'Run-Mode:\s*full-discovery\b', text) is None:
         return None
     total_match = re.search(r'Summary: total=(\d+)', text)
     if total_match is None:
         total_match = re.search(r'Ran (\d+) tests? in ', text)
+    start_commit, _ = _line_evidence_binding(start_line)
     return {'start':float(start_match.group(1)),
-            'tests':int(total_match.group(1)) if total_match else None}
+            'tests':int(total_match.group(1)) if total_match else None,
+            'commit':start_commit}
 
 
 def update_accepted_counts(data, stored):
@@ -403,12 +535,13 @@ def suite_result():
     configured = os.environ.get('NAROTH_SUITE_REPORT')
     path = Path(configured) if configured else ROOT / 'docs' / 'suite-result.txt'
     min_tests = MINIMUM_TEST_COUNTS['naroth_suite']
+    head = current_head()
     stored_state = load_accepted_counts()
     stored_count = stored_state['naroth_suite']
     stored_skips = stored_state['skip_names'].get('naroth_suite', [])
     base = {'path':str(path), 'excluded_ios_skips':list(EXCLUDED_IOS_SKIPS),
             'excluded_ios_note':IOS_SKIP_NOTE, 'min_tests':min_tests,
-            'stored_count':stored_count,
+            'stored_count':stored_count, 'head':head,
             'threshold':f'skipped=0 (allowed set: {len(ALLOWED_NAROTH_SKIPS)}), failed=0, '
                         f'errors=0, passed=total, tests>={min_tests}'}
     if not path.is_file():
@@ -450,6 +583,9 @@ def suite_result():
     problems = []
     evidence_issues, run_start = _run_evidence_issues(text)
     problems.extend(evidence_issues)
+    binding_issues, suite_binding = _suite_binding_issues(text, head)
+    problems.extend(binding_issues)
+    suite_commit = suite_binding['start_commit']
     if status_line is None or not status_line.startswith('OK'):
         problems.append(f'test run status is not OK: {status_line or "missing"}')
     if status_counts is None:
@@ -506,6 +642,7 @@ def suite_result():
                         f'stored accepted count {stored_count}')
     result = {**base, 'tests':total, 'passed':passed, 'failed':failed, 'errors':errors, 'skipped':skipped,
               'statement_count':statement_count, 'run_start':run_start,
+              'evidence_commit':suite_commit, 'evidence_dirty':suite_binding['dirty'],
               'status_line_skips':status_counts['skipped'] if status_counts is not None else None,
               'report_body_skips':body_skips}
     if problems:
@@ -513,18 +650,20 @@ def suite_result():
                 'summary':'Suite result check failed: ' + '; '.join(problems)}
     return {**result, 'status':'pass',
             'summary':f'Naroth suite: {total} tests, {passed} passed, 0 failed, 0 errors, 0 skipped; '
-                      'pre-existing conditional iOS skips excluded by name (see excluded_ios_skips)'}
+                      'pre-existing conditional iOS skips excluded by name (see excluded_ios_skips); '
+                      f'evidence bound to commit {suite_commit} on a clean tree'}
 
 
 def coverage_gate():
     configured = os.environ.get('NAROTH_COVERAGE_REPORT')
     path = Path(configured) if configured else ROOT / 'docs' / 'coverage-summary.txt'
+    head = current_head()
     stored_state = load_accepted_counts()
     stored_statements = stored_state['coverage_statements']
     base = {'path':str(path), 'min_percent':MIN_COVERAGE_PERCENT,
             'max_missed_statements':MAX_MISSED_STATEMENTS,
             'stored_statements':stored_statements,
-            'threshold':'100% coverage and 0 missed statements allowed'}
+            'threshold':'100% coverage and 0 missed statements allowed', 'head':head}
     if not path.is_file():
         if configured:
             return {**base, 'status':'fail', 'summary':f'coverage report not found: {path}',
@@ -586,8 +725,20 @@ def coverage_gate():
     if suite_statements is not None and statements != suite_statements:
         problems.append(f'{path}: coverage TOTAL statements {statements} does not match '
                         f'suite report statement count {suite_statements} ({suite_path})')
+    problems.extend(_coverage_binding_issues(coverage_evidence, head))
     suite_evidence = _suite_evidence_for_stitch(suite_path)
     if suite_evidence is not None:
+        if suite_evidence['commit'] and coverage_evidence['commit'] and \
+                suite_evidence['commit'] != coverage_evidence['commit']:
+            if suite_evidence['commit'] == head:
+                stale = 'coverage data is stale'
+            elif coverage_evidence['commit'] == head:
+                stale = 'suite log is stale'
+            else:
+                stale = 'evidence is stale'
+            problems.append(f'evidence commit mismatch: suite log commit {suite_evidence["commit"]} '
+                            f'does not match coverage data commit {coverage_evidence["commit"]} '
+                            f'(commit under test {head}); {stale}')
         if coverage_evidence['start'] is None or coverage_evidence['tests'] is None:
             problems.append('stitched_evidence: coverage data is missing start time or test count '
                             'markers (Coverage-Start:, Coverage-Tests:)')
@@ -623,14 +774,19 @@ def coverage_gate():
               'file_missed':file_missed_total, 'suite_statements':suite_statements,
               'coverage_start':coverage_evidence['start'],
               'coverage_tests':coverage_evidence['tests'],
-              'suite_run_start':suite_evidence['start'] if suite_evidence is not None else None}
+              'evidence_commit':coverage_evidence['commit'],
+              'evidence_dirty':coverage_evidence['dirty'],
+              'suite_run_start':suite_evidence['start'] if suite_evidence is not None else None,
+              'suite_evidence_commit':(suite_evidence['commit']
+                                       if suite_evidence is not None else None)}
     if problems:
         return {**result, 'status':'fail', 'problems':problems,
                 'summary':f'Coverage check failed: {statements} statements, {missed} missed, {percent:g}% '
                           f'(threshold 100%, 0 missed allowed): ' + '; '.join(problems)}
     return {**result, 'status':'pass',
             'summary':f'Coverage: {statements} statements, {missed} missed, {percent:g}% '
-                      '(threshold 100%, 0 missed allowed)'}
+                      'threshold 100%, 0 missed allowed; '
+                      f'evidence bound to commit {coverage_evidence["commit"]} on a clean tree'}
 
 
 def _skip_failure_message(label, stated, names, status_line, reason):
@@ -855,7 +1011,7 @@ def report_commit(report_path):
             meta = {}
         value = meta.get('commit') if isinstance(meta, dict) else None
         return value.strip().lower() if isinstance(value, str) and value.strip() else None
-    match = re.search(r'(?mi)^\s*(?:#\s*)?commit:\s*([0-9a-f]{7,64})\s*$',
+    match = re.search(r'(?mi)^\s*(?:#\s*)?(?:Coverage-)?commit:\s*([0-9a-f]{7,64})\s*$',
                       path.read_text(encoding='utf-8', errors='replace'))
     return match.group(1).lower() if match else None
 
@@ -1364,6 +1520,9 @@ def overall_summary(data):
     else:
         status = 'pass'
         summary = 'Overall gate pass: all steps present and passed: ' + ', '.join(present)
+        evidence_commit = data.get('suite_result', {}).get('evidence_commit')
+        if evidence_commit:
+            summary += f'; evidence bound to commit {evidence_commit}'
     return {'status':status, 'summary':summary, 'steps_present':present,
             'steps_absent':absent, 'steps_failed':failed}
 
@@ -1372,6 +1531,7 @@ def report():
     home, home_raw = _page_parts(page('/', b'<html', return_log=True))
     chat, chat_raw = _page_parts(page('/chat', b'id="chat-form"', return_log=True))
     data = {'format':'seth-verification-v1', 'checked_utc':int(time.time()),
+            'commit':current_head(),
             'brain':brain(), 'website_home':home,
             'website_chat':chat, 'mutation_record':mutation_record(),
             'suite_result':suite_result(), 'coverage':coverage_gate(),

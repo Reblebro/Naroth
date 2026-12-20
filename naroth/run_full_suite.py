@@ -60,6 +60,20 @@ def _discoverable_test_files(root):
     return files
 
 
+def _git_state():
+    head_proc = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', '--verify', 'HEAD'],
+                               capture_output=True, text=True, check=False)
+    head = head_proc.stdout.strip().lower()
+    if head_proc.returncode != 0 or len(head) != 40 or any(
+            char not in '0123456789abcdef' for char in head):
+        head = 'unbound'
+    status_proc = subprocess.run(['git', '-C', str(ROOT), 'status', '--porcelain',
+                                  '--untracked-files=normal'],
+                                 capture_output=True, text=True, check=False)
+    dirty = status_proc.returncode == 0 and bool(status_proc.stdout.strip())
+    return head, dirty
+
+
 def main():
     missing = missing_packages()
     if missing:
@@ -71,10 +85,12 @@ def main():
         sys.path.insert(0, str(ROOT))
     start = time.monotonic()
     start_epoch = time.time()
+    head, dirty = _git_state()
+    dirty_text = 'yes' if dirty else 'no'
     suite = unittest.defaultTestLoader.discover(str(ROOT), pattern="test_*.py", top_level_dir=str(ROOT))
     counts, import_failed = _suite_test_counts(suite)
     print()
-    print(f'Run-Start: {start_epoch:.6f}')
+    print(f'Run-Start: {start_epoch:.6f} commit={head} dirty={dirty_text}')
     print('Run-Mode: full-discovery')
     print(f'Discovery-Root: {ROOT}')
     print('Discovery-Pattern: test_*.py')
@@ -93,13 +109,13 @@ def main():
     errors = len(result.errors)
     skipped = len(result.skipped)
     passed = total - failed - errors - skipped
-    head = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', '--verify', 'HEAD'],
-                          capture_output=True, text=True, check=False).stdout.strip()
-    if head:
+    if head != 'unbound':
         print(f'\nCommit: {head}')
+    print(f'Dirty: {dirty_text}')
     print(
         f"\nSummary: total={total} passed={passed} failed={failed} "
-        f"errors={errors} skipped={skipped} time={elapsed:.2f}s"
+        f"errors={errors} skipped={skipped} time={elapsed:.2f}s "
+        f"commit={head} dirty={dirty_text}"
     )
     return 0 if result.wasSuccessful() else 1
 

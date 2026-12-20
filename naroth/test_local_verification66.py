@@ -18,7 +18,8 @@ REAL_ROOT = Path(__file__).resolve().parent
 BASE_SUITE_TESTS = v.MINIMUM_TEST_COUNTS['naroth_suite']
 BASE_COVERAGE_STATEMENTS = v.MINIMUM_COVERAGE_STATEMENTS
 CLEAN_RUN_START = '1700000000.000'
-CLEAN_SUITE_REPORT = f'''Run-Start: {CLEAN_RUN_START}
+CLEAN_EVIDENCE_COMMIT = v.current_head() or '0' * 40
+CLEAN_SUITE_REPORT = f'''Run-Start: {CLEAN_RUN_START} commit={CLEAN_EVIDENCE_COMMIT} dirty=no
 Run-Mode: full-discovery
 Discovery-Root: naroth
 Discovery-Pattern: test_*.py
@@ -29,11 +30,16 @@ Ran {BASE_SUITE_TESTS} tests in 10.000s
 
 OK
 
-Summary: total={BASE_SUITE_TESTS} passed={BASE_SUITE_TESTS} failed=0 errors=0 skipped=0 time=10.00s
+Commit: {CLEAN_EVIDENCE_COMMIT}
+Dirty: no
+
+Summary: total={BASE_SUITE_TESTS} passed={BASE_SUITE_TESTS} failed=0 errors=0 skipped=0 time=10.00s commit={CLEAN_EVIDENCE_COMMIT} dirty=no
 Statements: {BASE_COVERAGE_STATEMENTS}
 '''
-CLEAN_COVERAGE_REPORT = f'''Coverage-Start: {CLEAN_RUN_START}
+CLEAN_COVERAGE_REPORT = f'''Coverage-Start: {CLEAN_RUN_START} commit={CLEAN_EVIDENCE_COMMIT} dirty=no
 Coverage-Tests: {BASE_SUITE_TESTS}
+Coverage-Commit: {CLEAN_EVIDENCE_COMMIT}
+Coverage-Dirty: no
 Name                                       Stmts   Miss  Cover
 -------------------------------------------------------
 clean_module.py                            {BASE_COVERAGE_STATEMENTS}      0   100%
@@ -794,7 +800,11 @@ TOTAL 12 0 100%
             self.assertEqual(rc, 1)
             fresh = data['freshness']
             self.assertEqual(fresh['status'], 'fail')
-            for name in ('suite_result', 'coverage', 'ios', 'mobile'):
+            for name in ('suite_result', 'coverage'):
+                entry = fresh['reports'][name]
+                self.assertEqual(entry['status'], 'pass')
+                self.assertEqual(entry['commit'], CLEAN_EVIDENCE_COMMIT)
+            for name in ('ios', 'mobile'):
                 entry = fresh['reports'][name]
                 self.assertEqual(entry['status'], 'fail')
                 self.assertIsNone(entry['commit'])
@@ -1567,7 +1577,8 @@ TOTAL 12 0 100%
             f'Coverage-Tests: {BASE_SUITE_TESTS}', f'Coverage-Tests: {BASE_SUITE_TESTS + 1}', 1)
         no_markers = '\n'.join(line for line in CLEAN_COVERAGE_REPORT.splitlines()
                                 if not line.startswith(('Coverage-Start:', 'Coverage-Tests:'))) + '\n'
-        no_start = clean.replace(f'Run-Start: {CLEAN_RUN_START}\n', '', 1)
+        no_start = clean.replace(
+            f'Run-Start: {CLEAN_RUN_START} commit={CLEAN_EVIDENCE_COMMIT} dirty=no\n', '', 1)
         rows = [
             ('accept: clean whole run', clean, None, {}, True, ()),
             ('reject: filtered run -k', filtered_k, None, {}, False,
@@ -1621,6 +1632,106 @@ TOTAL 12 0 100%
                     for text in expected:
                         self.assertIn(text, problems, label)
 
+    def test_commit_binding_accept_reject_table(self):
+        def gate_case(suite_text, coverage_text=None, coverage_older=False):
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                root, _ = self.copy_gate_tree(base)
+                self.write_reports(root, suite=suite_text,
+                                   coverage=CLEAN_COVERAGE_REPORT if coverage_text is None
+                                   else coverage_text)
+                if coverage_older:
+                    suite_path = root / 'docs' / 'suite-result.txt'
+                    coverage_path = root / 'docs' / 'coverage-summary.txt'
+                    stamp = suite_path.stat().st_mtime - 1
+                    os.utime(coverage_path, (stamp, stamp))
+                rc, data, raw = self.run_gate_copy(root, base / 'binding.json')
+                return rc, data
+
+        commit = CLEAN_EVIDENCE_COMMIT
+        bad_suite = 'a' * 40
+        bad_coverage = 'b' * 40
+        suite_wrong = CLEAN_SUITE_REPORT.replace(commit, bad_suite)
+        coverage_wrong = CLEAN_COVERAGE_REPORT.replace(commit, bad_coverage)
+        both_wrong = (CLEAN_SUITE_REPORT.replace(commit, bad_suite),
+                      CLEAN_COVERAGE_REPORT.replace(commit, bad_coverage))
+        suite_unbound = CLEAN_SUITE_REPORT.replace(
+            f' commit={commit}', '', 1)
+        suite_start_wrong = CLEAN_SUITE_REPORT.replace(
+            f'Run-Start: {CLEAN_RUN_START} commit={commit}',
+            f'Run-Start: {CLEAN_RUN_START} commit={bad_suite}', 1)
+        suite_summary_unbound = CLEAN_SUITE_REPORT.replace(
+            f'Commit: {commit}\n', '', 1).replace(
+            f' commit={commit} dirty=no\nStatements:', '\nStatements:', 1)
+        suite_dirty = CLEAN_SUITE_REPORT.replace('dirty=no', 'dirty=yes').replace(
+            'Dirty: no', 'Dirty: yes')
+        coverage_unbound = CLEAN_COVERAGE_REPORT.replace(
+            f' commit={commit}', '', 1).replace(
+            f'Coverage-Commit: {commit}\n', '', 1)
+        coverage_mismatch_summary = CLEAN_COVERAGE_REPORT.replace(
+            f'Coverage-Commit: {commit}', f'Coverage-Commit: {bad_coverage}', 1)
+        coverage_dirty = CLEAN_COVERAGE_REPORT.replace('dirty=no', 'dirty=yes').replace(
+            'Coverage-Dirty: no', 'Coverage-Dirty: yes')
+        earlier_coverage = CLEAN_COVERAGE_REPORT.replace(
+            f'Coverage-Start: {CLEAN_RUN_START}', 'Coverage-Start: 1699999999.000', 1)
+        rows = [
+            ('accept: bound evidence matches commit under test', CLEAN_SUITE_REPORT,
+             None, {}, True, ()),
+            ('reject: suite evidence commit differs from commit under test',
+             suite_wrong, None, {}, False,
+             (f'evidence commit mismatch: suite evidence commit {bad_suite} does not match '
+              f'commit under test {commit}; evidence is stale',)),
+            ('reject: coverage evidence commit differs from commit under test',
+             CLEAN_SUITE_REPORT, coverage_wrong, {}, False,
+             (f'evidence commit mismatch: coverage evidence commit {bad_coverage} does not '
+              f'match commit under test {commit}; evidence is stale',)),
+            ('reject: suite and coverage commits disagree', *both_wrong, {}, False,
+             (f'evidence commit mismatch: suite log commit {bad_suite} does not match '
+              f'coverage data commit {bad_coverage}', 'evidence is stale')),
+            ('reject: suite Run-Start line has no commit SHA', suite_unbound, None, {}, False,
+             ('evidence is unbound: suite log Run-Start line has no commit SHA',)),
+            ('reject: suite summary has no commit SHA', suite_summary_unbound, None, {}, False,
+             ('evidence is unbound: suite summary has no commit SHA',)),
+            ('reject: coverage data has no commit SHA', CLEAN_SUITE_REPORT, coverage_unbound,
+             {}, False, ('evidence is unbound: coverage data has no commit SHA',)),
+            ('reject: suite evidence reports dirty tree', suite_dirty, None, {}, False,
+             ('dirty tree evidence refused: suite log Run-Start commit',
+              'reports dirty tree; release gate requires clean evidence')),
+            ('reject: coverage evidence reports dirty tree', CLEAN_SUITE_REPORT,
+             coverage_dirty, {}, False,
+             ('dirty tree evidence refused: coverage data commit',
+              'reports dirty tree; release gate requires clean evidence')),
+            ('reject: suite Run-Start commit differs from summary commit',
+             suite_start_wrong, None, {}, False,
+             ('suite Run-Start line is stale',)),
+            ('reject: coverage summary commit differs from coverage data commit',
+             CLEAN_SUITE_REPORT, coverage_mismatch_summary, {}, False,
+             ('coverage summary is stale',)),
+            ('reject: round 44 stitched coverage from earlier run still refused',
+             CLEAN_SUITE_REPORT, earlier_coverage, {}, False,
+             ('stitched_evidence: start time differs', 'coverage data is stale')),
+            ('reject: round 44 coverage file older than suite log still refused',
+             CLEAN_SUITE_REPORT, None, {'coverage_older':True}, False,
+             ('stitched_evidence: coverage file', 'coverage data is stale')),
+        ]
+        for label, suite_text, coverage_text, kwargs, expect_pass, expected in rows:
+            with self.subTest(label=label):
+                rc, data = gate_case(suite_text, coverage_text, **kwargs)
+                if expect_pass:
+                    self.assertEqual(rc, 0, label)
+                    self.assertEqual(data['suite_result']['status'], 'pass', label)
+                    self.assertEqual(data['coverage']['status'], 'pass', label)
+                    self.assertEqual(data['overall']['status'], 'pass', label)
+                    self.assertIn(f'evidence bound to commit {commit}',
+                                  data['overall']['summary'])
+                else:
+                    self.assertEqual(rc, 1, label)
+                    self.assertEqual(data['overall']['status'], 'fail', label)
+                    problems = '\n'.join(data['suite_result'].get('problems', []) +
+                                          data['coverage'].get('problems', []))
+                    for text in expected:
+                        self.assertIn(text, problems, label)
+
     def test_evidence_helper_variants(self):
         reasons = v._filter_reasons(
             'Discovery-Pattern: test_only_one.py\n'
@@ -1662,11 +1773,81 @@ TOTAL 12 0 100%
             fallback.write_text(f'Run-Start: {CLEAN_RUN_START}\nRun-Mode: full-discovery\n'
                                 'Ran 5 tests in 1.000s\n\nOK\n')
             self.assertEqual(v._suite_evidence_for_stitch(fallback),
-                             {'start': float(CLEAN_RUN_START), 'tests': 5})
+                             {'start': float(CLEAN_RUN_START), 'tests': 5, 'commit': None})
             neither = base / 'neither.txt'
             neither.write_text(f'Run-Start: {CLEAN_RUN_START}\nRun-Mode: full-discovery\n')
             self.assertEqual(v._suite_evidence_for_stitch(neither),
-                             {'start': float(CLEAN_RUN_START), 'tests': None})
+                             {'start': float(CLEAN_RUN_START), 'tests': None,
+                              'commit': None})
+        commit = CLEAN_EVIDENCE_COMMIT
+        bad = 'a' * 40
+        self.assertEqual(v._line_evidence_binding(f'commit={commit} dirty=yes'),
+                         (commit, True))
+        self.assertEqual(v._line_evidence_binding(f'{commit} clean'), (commit, False))
+        self.assertEqual(v._line_evidence_binding('not-dirty'), (None, False))
+        self.assertEqual(v._line_evidence_binding('dirty'), (None, True))
+        self.assertEqual(v._line_evidence_binding('unbound'), (None, None))
+        binding = v._suite_binding(
+            f'Run-Start: 1 commit={commit} dirty=no\nCommit: {commit}\nDirty: no\n')
+        self.assertEqual(binding['start_commit'], commit)
+        self.assertTrue(binding['dirty'] is False)
+        issues, _ = v._suite_binding_issues(f'Run-Start: 1 commit={commit}\n', commit)
+        self.assertIn('evidence is unbound: suite summary has no commit SHA', issues)
+        issues, _ = v._suite_binding_issues('Run-Start: 1\n', commit)
+        self.assertIn('evidence is unbound: suite log Run-Start line has no commit SHA', issues)
+        cov = v._coverage_evidence(
+            f'Coverage-Start: 1\nCoverage-Tests: 5\nCoverage-Commit: {commit}\n'
+            'Coverage-Dirty: yes\n')
+        self.assertEqual(cov['commit'], commit)
+        self.assertTrue(cov['dirty'])
+        cov_mixed = v._coverage_evidence(
+            f'Coverage-Start: 1 commit={bad}\nCoverage-Commit: {commit}\n')
+        self.assertEqual(cov_mixed['secondary_commits'], [commit])
+        self.assertIn('evidence is unbound: coverage data has no commit SHA',
+                      '\n'.join(v._coverage_binding_issues(
+                          {'commit':None, 'secondary_commits':[], 'dirty':False}, commit)))
+        self.assertIn('coverage summary is stale', '\n'.join(
+            v._coverage_binding_issues(
+                {'commit':commit, 'secondary_commits':[bad], 'dirty':False}, commit)))
+        head = v.current_head()
+        self.assertTrue(v._is_ancestor(head, head))
+        parent_proc = v.subprocess.run(
+            ['git', '-C', str(REAL_ROOT), 'rev-parse', 'HEAD~1'],
+            capture_output=True, text=True, check=False)
+        parent = parent_proc.stdout.strip()
+        self.assertTrue(parent)
+        self.assertFalse(v._is_ancestor(head, parent))
+        with patch.object(v.subprocess, 'run', side_effect=OSError('no git')):
+            self.assertIsNone(v._is_ancestor(bad, head))
+        self.assertEqual(v._stale_side(parent, head), 'evidence is stale')
+        self.assertEqual(v._stale_side(head, parent), 'commit under test is stale')
+        self.assertEqual(v._stale_side(bad, head), 'evidence is stale')
+        self.assertIn('has no commit under test',
+                      v._head_commit_issue('suite evidence', commit, None))
+        self.assertIn('suite Run-Start line is stale', v._summary_commit_issue(
+            'suite', 'suite Run-Start line', bad, head, head))
+        self.assertIn('suite summary is stale', v._summary_commit_issue(
+            'suite', 'suite Run-Start line', head, bad, head))
+        self.assertIn('evidence is stale', v._summary_commit_issue(
+            'suite', 'suite Run-Start line', bad, 'b' * 40, head))
+        bad_proc = MagicMock()
+        bad_proc.returncode = 1
+        bad_proc.stdout = ''
+        dirty_proc = MagicMock()
+        dirty_proc.returncode = 0
+        dirty_proc.stdout = ' M x\n'
+        head_proc = MagicMock()
+        head_proc.returncode = 0
+        head_proc.stdout = commit + '\n'
+        clean_proc = MagicMock()
+        clean_proc.returncode = 0
+        clean_proc.stdout = ''
+        with patch.object(run_full_suite.subprocess, 'run',
+                          side_effect=[bad_proc, dirty_proc]):
+            self.assertEqual(run_full_suite._git_state(), ('unbound', True))
+        with patch.object(run_full_suite.subprocess, 'run',
+                          side_effect=[head_proc, clean_proc]):
+            self.assertEqual(run_full_suite._git_state(), (commit, False))
         old_cwd = os.getcwd()
         self.addCleanup(lambda: os.chdir(old_cwd))
         failed_class = type('_FailedTest', (), {'__module__': 'unittest.loader'})

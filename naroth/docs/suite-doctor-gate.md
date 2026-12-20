@@ -31,3 +31,22 @@ The suite report must prove that the whole test suite was discovered and run. `r
 - A different test count fails with `stitched_evidence: test count differs: suite log says <suite count>, coverage data says <coverage count>; coverage data is stale` when coverage has fewer tests, or `...; suite log is stale` when coverage has more tests.
 - A coverage report or raw coverage log older than the suite log fails with `stitched_evidence: coverage file <coverage path> is older than suite log <suite path>; coverage data is stale`.
 - Equal start times, equal test counts, and equal or newer coverage file times are accepted.
+
+## Commit binding rules
+
+Every evidence file carries the commit SHA it was produced from:
+
+- The suite log `Run-Start:` line has `commit=<40-hex SHA> dirty=<yes|no>`; the suite `Commit:` line and `Summary:` line also carry `commit=<40-hex SHA>`, and `Dirty:` / `Summary:` carry the dirty state.
+- The coverage report `Coverage-Start:` line has `commit=<40-hex SHA> dirty=<yes|no>`, with `Coverage-Commit:` and `Coverage-Dirty:` lines as summary evidence. The raw coverage log carries the same header.
+- The gate reads these fields and its suite, coverage, and overall summaries name the accepted evidence commit.
+
+The commit under test is the current `HEAD`. The gate refuses a run when the evidence commit does not match `HEAD`:
+
+- Mismatched commit: `evidence commit mismatch: suite evidence commit <evidence SHA> does not match commit under test <HEAD SHA>; evidence is stale` (or `...; commit under test is stale` when `HEAD` is older than the evidence), and the same message for `coverage evidence`.
+- Suite and coverage disagree: `evidence commit mismatch: suite log commit <suite SHA> does not match coverage data commit <coverage SHA> (commit under test <HEAD SHA>); <side> is stale`.
+- Summary disagrees with its start line: `evidence commit mismatch: <primary> commit <primary SHA> does not match <side> summary commit <summary SHA> (commit under test <HEAD SHA>); <side or line> is stale`.
+- Missing commit: `evidence is unbound: suite log Run-Start line has no commit SHA`, `evidence is unbound: suite summary has no commit SHA`, or `evidence is unbound: coverage data has no commit SHA`. An unbound log never passes as bound.
+
+### Dirty tree rule for the release gate
+
+`run_full_suite.py` records `dirty=yes` when `git status --porcelain` had uncommitted changes when the run started, and `dirty=no` for a clean tree. The gate accepts only clean evidence. Any suite or coverage evidence marked dirty is refused for the release gate with `dirty tree evidence refused: suite log Run-Start commit <SHA> reports dirty tree; release gate requires clean evidence` or `dirty tree evidence refused: coverage data commit <SHA> reports dirty tree; release gate requires clean evidence`.
