@@ -867,6 +867,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /new           start a fresh conversation with no old turns",
             "  /clear         clear chat context and shown history; keep level, repo, undo",
             "  /resume        reload the saved session (naroth --continue does this at launch)",
+            "  /sessions      list saved sessions newest first; /sessions <n> resumes; /sessions remove <n> removes",
             "  /init          write NAROTH.md with project instructions",
             "  /undo          take back the last edit Naroth made",
             "  /redo          put back the last undone edit Naroth made",
@@ -889,6 +890,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /new           start a fresh conversation and clear old turns",
             "  /clear         wipe the chat context and visible history; level, repo, undo stay",
             "  /resume        reload the saved session; launch with naroth --continue for the same start",
+            "  /sessions      view saved sessions; /sessions <n> restores one; /sessions remove <n> frees it",
             "  /init          scan this repo and write NAROTH.md instructions",
             "  /undo          take back the last edit Naroth made, safely",
             "  /redo          bring back the last edit Naroth undid",
@@ -912,6 +914,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /new           start fresh; clear old turns, keep the repo",
             "  /clear         clear chat history and context; keep your level, repo, undo",
             "  /resume        reload the saved session; naroth --continue does this at launch",
+            "  /sessions      show saved sessions; /sessions <n> resumes; /sessions remove <n> clears one",
             "  /init          scan the repo and write NAROTH.md",
             "  /undo          undo the last edit Naroth made",
             "  /redo          redo the last undone edit Naroth made",
@@ -936,6 +939,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /new           start a fresh conversation and clear the context",
             "  /clear         reset chat context and visible history; preserve level, repo, undo",
             "  /resume        reload saved repo, level, and recent turns; naroth --continue does this at startup",
+            "  /sessions      list saved sessions; /sessions <n> restores; /sessions remove <n> frees a slot",
             "  /init          scan the repo and write a short NAROTH.md",
             "  /undo          restore the last edit Naroth made",
             "  /redo          restore the last undone edit and step forward",
@@ -957,6 +961,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
         "  /new           START A FRESH CONVERSATION AND CLEAR OLD TURNS",
         "  /clear         CLEAR CHAT CONTEXT AND SHOWN HISTORY; KEEP LEVEL, REPO, AND UNDO",
         "  /resume         RELOAD THE SAVED SESSION; NAROTH --continue DOES THIS AT LAUNCH",
+        "  /sessions       LIST SAVED SESSIONS NEWEST FIRST; /sessions <N> RESUMES; /sessions remove <N> FREES ONE",
         "  /init          SCAN THIS REPO AND WRITE NAROTH.md",
         "  /undo          TAKE BACK THE LAST EDIT NAROTH MADE",
         "  /redo          PUT BACK THE LAST UNDONE EDIT NAROTH MADE",
@@ -2192,5 +2197,116 @@ def clear_command_running_reply(level: str) -> str:
         "Super": "Easy: a command is still running. Let it finish; nothing cleared.",
         "Ultra": "Refused: a command is still running. Wait before /clear; nothing cleared.",
         "MAX": "REFUSED: A COMMAND IS STILL RUNNING. WAIT BEFORE /CLEAR. NOTHING CLEARED.",
+    }
+    return replies[spec.name]
+
+
+def sessions_line(level: str, number: int, session_level: str,
+                  repo_name: str, prompt: str) -> str:
+    """Return one /sessions list line in the current level voice."""
+    spec = levels.get_level(level)
+    values = {
+        "number": number,
+        "session_level": str(session_level),
+        "repo_name": str(repo_name),
+        "prompt": str(prompt),
+    }
+    templates = {
+        "Simple": "Session {number}: level {session_level}, repo {repo_name} - {prompt}",
+        "Smart": "#{number} [{session_level}] {repo_name}: {prompt}",
+        "Super": "Session {number} | level {session_level} | repo {repo_name} | {prompt}",
+        "Ultra": "session {number} :: {session_level} :: {repo_name} :: {prompt}",
+        "MAX": "SESSION {number} | LEVEL {session_level} | REPO {repo_name} | {prompt}",
+    }
+    return templates[spec.name].format(**values)
+
+
+def sessions_empty_reply(level: str) -> str:
+    """Return the /sessions reply when no saved sessions exist."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "No saved sessions yet.",
+        "Smart": "You have no saved sessions yet.",
+        "Super": "No saved sessions on the board yet.",
+        "Ultra": "No saved sessions are available.",
+        "MAX": "MAX HAS NO SAVED SESSIONS YET.",
+    }
+    return replies[spec.name]
+
+
+def sessions_removed_reply(level: str, number: int) -> str:
+    """Return the /sessions remove confirmation in the level voice."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "Removed session {number}.",
+        "Smart": "Session {number} was removed.",
+        "Super": "Session {number} cleared out.",
+        "Ultra": "Session {number} removed from storage.",
+        "MAX": "MAX REMOVED SESSION {number}.",
+    }
+    return replies[spec.name].format(number=number)
+
+
+def sessions_in_use_reply(level: str, number: int) -> str:
+    """Return the plain refusal when removing the session in use."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "Session {number} is in use and cannot be removed. Switch sessions first.",
+        "Smart": "Session {number} is in use, so it stays. Switch to another session first.",
+        "Super": "Session {number} is in use. Can't remove it; switch sessions first.",
+        "Ultra": "Refused: session {number} is in use and cannot be removed. Switch sessions first.",
+        "MAX": "REFUSED: SESSION {number} IS IN USE AND CANNOT BE REMOVED. SWITCH SESSIONS FIRST.",
+    }
+    return replies[spec.name].format(number=number)
+
+
+def sessions_missing_reply(level: str, number: int) -> str:
+    """Return the plain refusal when a numbered session does not exist."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "Session {number} does not exist; nothing removed.",
+        "Smart": "I could not find session {number}; nothing was removed.",
+        "Super": "No session {number} here; nothing removed.",
+        "Ultra": "Session {number} was not found; nothing removed.",
+        "MAX": "MAX COULD NOT FIND SESSION {number}; NOTHING REMOVED.",
+    }
+    return replies[spec.name].format(number=number)
+
+
+def sessions_limit_reply(level: str, free_number: int) -> str:
+    """Return the plain refusal when the 20-session cap is reached."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "Session limit 20 reached; session not saved. Run /sessions remove {free} to free a slot.",
+        "Smart": "The 20-session limit is full, so this session was not saved. Run /sessions remove {free} to free a slot.",
+        "Super": "20 sessions is the cap. Free one with /sessions remove {free}, then try again.",
+        "Ultra": "Saved session limit reached (20). Run /sessions remove {free} to free a numbered slot.",
+        "MAX": "MAX HIT THE 20-SESSION LIMIT; THIS SESSION WAS NOT SAVED. RUN /SESSIONS REMOVE {free} TO FREE A SLOT.",
+    }
+    return replies[spec.name].format(free=free_number)
+
+
+def sessions_usage_reply(level: str) -> str:
+    """Return plain usage for /sessions commands."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "Use /sessions to list, /sessions <n> to resume, or /sessions remove <n> to remove.",
+        "Smart": "Try /sessions, /sessions <n>, or /sessions remove <n> with a positive session number.",
+        "Super": "Usage: /sessions, /sessions <n>, or /sessions remove <n>.",
+        "Ultra": "Command syntax: /sessions | /sessions <n> | /sessions remove <n>.",
+        "MAX": "USE /SESSIONS, /SESSIONS <N>, OR /SESSIONS REMOVE <N> WITH A POSITIVE SESSION NUMBER.",
+    }
+    return replies[spec.name]
+
+
+def sessions_pending_reply(level: str) -> str:
+    """Return the refusal while an approval or command is still active."""
+    spec = levels.get_level(level)
+    replies = {
+        "Simple": "A task or approval is still active. Finish it before changing sessions; current chat unchanged.",
+        "Smart": "An approval or command is still active. Finish it before changing sessions; current chat unchanged.",
+        "Super": "Hold on: work is still active. Finish it before changing sessions; current chat unchanged.",
+        "Ultra": "Refused: an approval or command is pending. Resolve it before changing sessions; current chat unchanged.",
+        "MAX": "REFUSED: AN APPROVAL OR COMMAND IS PENDING. RESOLVE IT BEFORE CHANGING SESSIONS. CURRENT CHAT UNCHANGED.",
     }
     return replies[spec.name]

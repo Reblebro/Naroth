@@ -64,7 +64,7 @@ INIT_SKIP_DIRS = set(SCAN_SKIP_DIRS) | {
     "vendor", "dist", "build", "out", ".next", ".tox", ".mypy_cache",
     ".pytest_cache", ".ruff_cache", ".idea", ".vscode",
 }
-SLASH_COMPLETIONS = ("/approve", "/clear", "/compact", "/diff", "/exit", "/help", "/init", "/level", "/new", "/quit", "/redo", "/repo", "/repos", "/resume", "/status", "/undo")
+SLASH_COMPLETIONS = ("/approve", "/clear", "/compact", "/diff", "/exit", "/help", "/init", "/level", "/new", "/quit", "/redo", "/repo", "/repos", "/resume", "/sessions", "/status", "/undo")
 READLINE_DELIMS = " \t\n"
 READLINE_TAB_COMPLETE = "tab: complete"
 READLINE_TAB_DEFAULT = "tab: self-insert"
@@ -2090,8 +2090,8 @@ class ChatSession:
         if name == "/clear":
             self._clear_conversation(value)
             return False
-        if name == "/resume":
-            return session_resume.handle_resume(self, value)
+        if name in ("/resume", "/sessions"):
+            return session_resume.handle_chat_command(self, name, value)
         if name == "/init":
             self._init_project()
             return False

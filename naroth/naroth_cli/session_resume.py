@@ -1,4 +1,4 @@
-"""Bounded session save/resume support for naroth --continue and /resume."""
+"""Bounded numbered session save/resume support for naroth chat."""
 from __future__ import annotations
 
 import json
@@ -12,14 +12,23 @@ from . import core, levels, undo_journal, voice
 from .config import CliError
 
 RESUME_DIR = "Naroth"
-RESUME_FILE = ".naroth-session.json"
-RESUME_DISPLAY = "~/Naroth/.naroth-session.json"
+SESSIONS_DIR = "sessions"
+LEGACY_FILE = ".naroth-session.json"
+INDEX_FILE = ".naroth-sessions.json"
+LEGACY_DISPLAY = "~/Naroth/.naroth-session.json"
+SESSIONS_DISPLAY = "~/Naroth/sessions/"
+INDEX_DISPLAY = "~/Naroth/.naroth-sessions.json"
 RESUME_VERSION = 1
+MAX_SESSIONS = 20
+MAX_SESSIONS_LIST = 10
+MAX_SESSIONS_INDEX_BYTES = 4 * 1024
 MAX_RESUME_BYTES = 16 * 1024
 MAX_RESUME_HISTORY = 6
 MAX_RESUME_PROMPT_CHARS = 240
 MAX_RESUME_REPLY_CHARS = 300
 MAX_RESUME_PATH_CHARS = 4096
+MAX_SESSION_LINE_CHARS = 60
+_SESSION_FILE_RE = re.compile(r"^session-([1-9][0-9]{0,8})\.json$")
 _SECRET_KEY_MARKERS = (
     "SECRET", "TOKEN", "PASSWORD", "PASSWD", "API_KEY", "APIKEY",
     "PRIVATE_KEY", "CREDENTIAL", "AUTH",
@@ -72,13 +81,38 @@ def _safe_home(home=None) -> Path | None:
 
 
 def resume_session_path(home=None) -> Path:
-    """Return ~/Naroth/.naroth-session.json for a safe home directory."""
+    """Return the legacy ~/Naroth/.naroth-session.json path for a safe home."""
     base = _safe_home(home)
     if base is None:
         raise ValueError(
             "HOME must be an absolute directory other than / and outside any Git repository"
         )
-    return base / RESUME_DIR / RESUME_FILE
+    return base / RESUME_DIR / LEGACY_FILE
+
+
+def sessions_folder_path(home=None) -> Path:
+    """Return ~/Naroth/sessions for a safe home directory."""
+    base = _safe_home(home)
+    if base is None:
+        raise ValueError(
+            "HOME must be an absolute directory other than / and outside any Git repository"
+        )
+    return base / RESUME_DIR / SESSIONS_DIR
+
+
+def session_file_path(home, number: int) -> Path:
+    """Return ~/Naroth/sessions/session-<n>.json for a safe home."""
+    return sessions_folder_path(home) / f"session-{int(number)}.json"
+
+
+def sessions_index_path(home=None) -> Path:
+    """Return ~/Naroth/.naroth-sessions.json for a safe home directory."""
+    base = _safe_home(home)
+    if base is None:
+        raise ValueError(
+            "HOME must be an absolute directory other than / and outside any Git repository"
+        )
+    return base / RESUME_DIR / INDEX_FILE
 
 
 def _plain_text(value, limit: int) -> str:
@@ -113,16 +147,101 @@ def _error(reason: str, detail: str = "") -> dict:
     return {"ok": False, "reason": reason, "detail": str(detail or "")}
 
 
-def _resume_file_present(home=None) -> bool:
+def _folder_status(base: Path, folder: Path, *, create: bool = False) -> str:
+    """Return ok/missing/unsafe for a folder below base without symlink escapes."""
     try:
-        base = _safe_home(home)
-        if base is None:
-            return False
-        path = base / RESUME_DIR / RESUME_FILE
+        relative = folder.relative_to(base)
+    except (ValueError, TypeError):
+        return "unsafe"
+    if not relative.parts:
+        return "ok"
+    current = base
+    for part in relative.parts:
+        current = current / part
+        try:
+            info = current.lstat()
+        except FileNotFoundError:
+            if not create:
+                return "missing"
+            try:
+                current.mkdir(mode=0o700)
+            except FileExistsError:
+                pass
+            except OSError:
+                return "unsafe"
+            try:
+                info = current.lstat()
+            except OSError:
+                return "unsafe"
+        except OSError:
+            return "unsafe"
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+            return "unsafe"
+        try:
+            resolved = current.resolve(strict=True)
+        except (OSError, RuntimeError, ValueError):
+            return "unsafe"
+        if resolved != current or not resolved.is_relative_to(base):
+            return "unsafe"
+    return "ok"
+
+
+def _valid_number(value) -> int | None:
+    if type(value) is int and 1 <= value <= 999_999_999:
+        return value
+    if isinstance(value, str) and re.fullmatch(r"[1-9][0-9]{0,8}", value.strip()):
+        return int(value.strip())
+    return None
+
+
+def _list_session_numbers(base: Path) -> list[int]:
+    folder = base / RESUME_DIR / SESSIONS_DIR
+    if _folder_status(base, folder) != "ok":
+        return []
+    numbers = []
+    try:
+        entries = list(folder.iterdir())
+    except OSError:
+        return []
+    for entry in entries:
+        match = _SESSION_FILE_RE.fullmatch(entry.name)
+        if match is None:
+            continue
+        number = int(match.group(1))
+        try:
+            info = entry.lstat()
+        except OSError:
+            continue
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+            continue
+        numbers.append(number)
+    return sorted(numbers)
+
+
+def _read_bounded_file(path: Path, limit: int) -> tuple[str, bytes | None]:
+    try:
         info = path.lstat()
-    except (OSError, RuntimeError, ValueError, TypeError):
-        return False
-    return stat.S_ISREG(info.st_mode)
+    except FileNotFoundError:
+        return "missing", None
+    except OSError:
+        return "read_error", None
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        return "shape", None
+    if info.st_size > limit:
+        return "too_large", None
+    try:
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(str(path), flags)
+        try:
+            with os.fdopen(fd, "rb") as stream:
+                raw = stream.read(limit + 1)
+        except OSError:
+            return "read_error", None
+    except OSError:
+        return "read_error", None
+    if len(raw) > limit:
+        return "too_large", None
+    return "ok", raw
 
 
 def _load_history(data: dict, key: str) -> tuple[list[dict] | None, bool]:
@@ -151,52 +270,20 @@ def _load_history(data: dict, key: str) -> tuple[list[dict] | None, bool]:
     return items, True
 
 
-def load_resume_session(home=None) -> dict:
-    """Validate and load the saved session file without changing anything."""
-    try:
-        base = _safe_home(home)
-    except (OSError, RuntimeError, ValueError, TypeError):
-        base = None
-    if base is None:
-        return _error("home")
-    path = base / RESUME_DIR / RESUME_FILE
-    parent = path.parent
-    try:
-        parent_info = parent.lstat()
-    except FileNotFoundError:
-        return _error("missing")
-    except OSError:
-        return _error("read_error")
-    if not stat.S_ISDIR(parent_info.st_mode):
-        return _error("unsafe", "saved session folder is not a directory")
-    try:
-        resolved_parent = parent.resolve(strict=True)
-    except (OSError, RuntimeError, ValueError):
-        return _error("read_error")
-    if resolved_parent != parent or not resolved_parent.is_relative_to(base):
+def _load_session_path(path: Path, base: Path, *, number=None,
+                       check_repo: bool = True) -> dict:
+    parent_status = _folder_status(base, path.parent)
+    if parent_status == "missing":
+        return _error("missing", "" if number is None else str(number))
+    if parent_status != "ok":
         return _error("unsafe", "saved session folder is not safe")
-    try:
-        info = path.lstat()
-    except FileNotFoundError:
-        return _error("missing")
-    except OSError:
-        return _error("read_error")
-    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+    status, raw = _read_bounded_file(path, MAX_RESUME_BYTES)
+    if status == "too_large":
+        return _error("too_large", str(MAX_RESUME_BYTES))
+    if status == "shape":
         return _error("shape", "saved session file is not a regular file")
-    if info.st_size > MAX_RESUME_BYTES:
-        return _error("too_large", str(MAX_RESUME_BYTES))
-    try:
-        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-        fd = os.open(str(path), flags)
-        try:
-            with os.fdopen(fd, "rb") as stream:
-                raw = stream.read(MAX_RESUME_BYTES + 1)
-        except OSError:
-            return _error("read_error")
-    except OSError:
-        return _error("read_error")
-    if len(raw) > MAX_RESUME_BYTES:
-        return _error("too_large", str(MAX_RESUME_BYTES))
+    if status != "ok":
+        return _error(status)
     try:
         text = raw.decode("utf-8")
         data = json.loads(text)
@@ -247,29 +334,32 @@ def load_resume_session(home=None) -> dict:
         if type(value) is not int or value < 0 or value > 1_000_000:
             return _error("shape")
         counts[name] = value
-    repo_path = Path(repo_raw)
-    try:
-        if not repo_path.exists():
-            return _error("repo_missing", repo_raw)
-        if not repo_path.is_dir():
-            return _error("repo_not_git", repo_raw)
-    except (OSError, RuntimeError, ValueError, TypeError):
-        return _error("repo_missing", repo_raw)
-    try:
-        resolved_repo = core.resolve_repo(repo_path)
-    except (CliError, ValueError, RuntimeError, OSError, TypeError):
+    repo_value = repo_raw
+    if check_repo:
+        repo_path = Path(repo_raw)
         try:
             if not repo_path.exists():
                 return _error("repo_missing", repo_raw)
+            if not repo_path.is_dir():
+                return _error("repo_not_git", repo_raw)
         except (OSError, RuntimeError, ValueError, TypeError):
             return _error("repo_missing", repo_raw)
-        return _error("repo_not_git", repo_raw)
-    if resolved_repo is None:
-        return _error("repo_not_git", repo_raw)
-    return {
+        try:
+            resolved_repo = core.resolve_repo(repo_path)
+        except (CliError, ValueError, RuntimeError, OSError, TypeError):
+            try:
+                if not repo_path.exists():
+                    return _error("repo_missing", repo_raw)
+            except (OSError, RuntimeError, ValueError, TypeError):
+                return _error("repo_missing", repo_raw)
+            return _error("repo_not_git", repo_raw)
+        if resolved_repo is None:
+            return _error("repo_not_git", repo_raw)
+        repo_value = resolved_repo
+    result = {
         "ok": True,
         "level": spec.name,
-        "repo": resolved_repo,
+        "repo": repo_value,
         "repo_text": repo_raw,
         "undo_journal": journal_raw,
         "undo": counts["undo"],
@@ -277,6 +367,211 @@ def load_resume_session(home=None) -> dict:
         "history": history,
         "path": path,
     }
+    if number is not None:
+        result["number"] = number
+    return result
+
+
+def _read_index(base: Path) -> dict | None:
+    folder = base / RESUME_DIR
+    if _folder_status(base, folder) != "ok":
+        return None
+    path = folder / INDEX_FILE
+    status, raw = _read_bounded_file(path, MAX_SESSIONS_INDEX_BYTES)
+    if status != "ok":
+        return None
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeError, ValueError, RecursionError):
+        return None
+    if type(data) is not dict:
+        return None
+    if "version" in data:
+        version = data.get("version")
+        if type(version) is not int or version != RESUME_VERSION:
+            return None
+    count = data.get("count")
+    last = data.get("last")
+    if type(count) is not int or type(last) is not int:
+        return None
+    if count < 0 or count > 10_000 or last < 0 or last > 999_999_999:
+        return None
+    return {"version": RESUME_VERSION, "count": count, "last": last}
+
+
+def _write_index(base: Path, *, count: int, last: int) -> bool:
+    folder = base / RESUME_DIR
+    if _folder_status(base, folder, create=True) != "ok":
+        return False
+    path = folder / INDEX_FILE
+    document = {"version": RESUME_VERSION, "count": int(count), "last": int(last)}
+    raw = (json.dumps(document, indent=2, ensure_ascii=False, sort_keys=True)
+           + "\n").encode("utf-8")
+    if len(raw) > MAX_SESSIONS_INDEX_BYTES:
+        return False
+    tmp = None
+    try:
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            info = None
+        if info is not None and (stat.S_ISLNK(info.st_mode)
+                                 or not stat.S_ISREG(info.st_mode)):
+            return False
+        fd, tmp = tempfile.mkstemp(prefix=".naroth-sessions-", dir=str(folder))
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(raw)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+        return True
+    except OSError:
+        return False
+    finally:
+        if tmp is not None and os.path.exists(tmp):
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+
+
+def _sync_index(base: Path, *, last_hint: int = 0) -> bool:
+    numbers = _list_session_numbers(base)
+    previous = _read_index(base) or {}
+    last = max(
+        int(previous.get("last", 0) or 0),
+        int(last_hint or 0),
+        max(numbers, default=0),
+    )
+    return _write_index(base, count=len(numbers), last=last)
+
+
+def _write_session_file(base: Path, number: int, document: dict) -> bool:
+    folder = base / RESUME_DIR / SESSIONS_DIR
+    if _folder_status(base, folder, create=True) != "ok":
+        return False
+    path = folder / f"session-{number}.json"
+    raw = b""
+    while True:
+        encoded = json.dumps(
+            document, indent=2, ensure_ascii=False, sort_keys=True
+        ) + "\n"
+        raw = encoded.encode("utf-8")
+        if len(raw) <= MAX_RESUME_BYTES:
+            break
+        if document.get("history"):
+            document["history"] = document["history"][1:]
+            continue
+        return False
+    tmp = None
+    try:
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            info = None
+        if info is not None and (stat.S_ISLNK(info.st_mode)
+                                 or not stat.S_ISREG(info.st_mode)):
+            return False
+        fd, tmp = tempfile.mkstemp(prefix=".session-", dir=str(folder))
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(raw)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+        return True
+    except OSError:
+        return False
+    finally:
+        if tmp is not None and os.path.exists(tmp):
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+
+
+def _migrate_legacy(base: Path, secrets: list[str]) -> tuple[str, dict | None]:
+    legacy = base / RESUME_DIR / LEGACY_FILE
+    parent_status = _folder_status(base, legacy.parent)
+    if parent_status == "missing":
+        return "none", None
+    if parent_status != "ok":
+        return "none", None
+    try:
+        legacy_info = legacy.lstat()
+    except FileNotFoundError:
+        return "none", None
+    except OSError:
+        return "error", _error("read_error")
+    folder = base / RESUME_DIR / SESSIONS_DIR
+    folder_status = _folder_status(base, folder)
+    if folder_status == "unsafe":
+        return "none", None
+    folder_empty = folder_status == "missing"
+    if folder_status == "ok":
+        try:
+            folder_empty = not any(folder.iterdir())
+        except OSError:
+            folder_empty = False
+    index_path = base / RESUME_DIR / INDEX_FILE
+    try:
+        index_path.lstat()
+        index_exists = True
+    except FileNotFoundError:
+        index_exists = False
+    except OSError:
+        index_exists = True
+    if not folder_empty or index_exists:
+        return "none", None
+    if stat.S_ISLNK(legacy_info.st_mode) or not stat.S_ISREG(legacy_info.st_mode):
+        return "error", _error("shape", "saved session file is not a regular file")
+    result = _load_session_path(legacy, base, number=1, check_repo=True)
+    if not result.get("ok"):
+        return "error", result
+    history = []
+    for item in list(result.get("history") or [])[-MAX_RESUME_HISTORY:]:
+        history.append({
+            "prompt": _plain_text(
+                _scrub(item.get("prompt", ""), secrets),
+                MAX_RESUME_PROMPT_CHARS,
+            ),
+            "reply": _plain_text(
+                _scrub(item.get("reply", ""), secrets),
+                MAX_RESUME_REPLY_CHARS,
+            ),
+        })
+    document = {
+        "version": RESUME_VERSION,
+        "level": result["level"],
+        "repo": result["repo_text"],
+        "undo_journal": result["undo_journal"],
+        "undo": result["undo"],
+        "redo": result["redo"],
+        "history": history,
+    }
+    if not _write_session_file(base, 1, document):
+        return "error", _error("read_error")
+    _sync_index(base, last_hint=1)
+    return "migrated", result
+
+
+def load_resume_session(home=None, number=None) -> dict:
+    """Validate and load one saved session without changing anything."""
+    try:
+        base = _safe_home(home)
+    except (OSError, RuntimeError, ValueError, TypeError):
+        base = None
+    if base is None:
+        return _error("home")
+    target = None
+    if number is not None:
+        target = _valid_number(number)
+        if target is None:
+            return _error("bad_number", str(number))
+    numbers = _list_session_numbers(base)
+    if target is None:
+        if not numbers:
+            return _error("missing")
+        target = max(numbers)
+    path = base / RESUME_DIR / SESSIONS_DIR / f"session-{target}.json"
+    return _load_session_path(path, base, number=target, check_repo=True)
 
 
 def refusal_line(result: dict, *, inside_chat: bool = False) -> str:
@@ -285,7 +580,15 @@ def refusal_line(result: dict, *, inside_chat: bool = False) -> str:
     reason = result.get("reason") if isinstance(result, dict) else ""
     detail = _single_line((result or {}).get("detail", ""), MAX_RESUME_PATH_CHARS)
     if reason == "missing":
-        cause = f"no saved session found at {RESUME_DISPLAY}"
+        if detail.isdigit():
+            cause = f"no saved session {detail} found at {SESSIONS_DISPLAY}"
+        else:
+            cause = (
+                f"no saved session found at {SESSIONS_DISPLAY} "
+                f"or legacy {LEGACY_DISPLAY}"
+            )
+    elif reason == "bad_number":
+        cause = f"invalid session number: {detail or '(none)'}"
     elif reason == "corrupt":
         cause = "saved session file is corrupt (invalid JSON)"
     elif reason == "shape":
@@ -421,50 +724,56 @@ def _build_document(session, home: Path) -> dict:
     }
 
 
+def _limit_refusal(session, home: Path, free_number: int) -> None:
+    if getattr(session, "_resume_limit_refused", False):
+        return
+    try:
+        level = getattr(session, "level", levels.DEFAULT_LEVEL)
+        line = voice.sessions_limit_reply(level, free_number)
+    except (ValueError, TypeError, AttributeError):
+        line = (
+            f"Session limit {MAX_SESSIONS} reached; session not saved. "
+            f"Run /sessions remove {free_number} to free a slot."
+        )
+    _write_line(session, line, presenter_ready=True)
+    session._resume_limit_refused = True
+
+
 def save_session(session) -> bool:
-    """Atomically write the bounded session file; never raise or write secrets."""
+    """Atomically write one bounded numbered session file; never raise or leak secrets."""
     try:
         home = _safe_home(getattr(session, "home", None))
         if home is None:
             return False
-        path = home / RESUME_DIR / RESUME_FILE
+        folder = home / RESUME_DIR / SESSIONS_DIR
+        if _folder_status(home, folder, create=True) != "ok":
+            return False
         document = _build_document(session, home)
-        raw = b""
-        while True:
-            encoded = json.dumps(
-                document, indent=2, ensure_ascii=False, sort_keys=True
-            ) + "\n"
-            raw = encoded.encode("utf-8")
-            if len(raw) <= MAX_RESUME_BYTES:
-                break
-            if document.get("history"):
-                document["history"] = document["history"][1:]
-                continue
+        numbers = _list_session_numbers(home)
+        target = getattr(session, "_resume_session_number", None)
+        if type(target) is not int or target <= 0:
+            if len(numbers) >= MAX_SESSIONS:
+                _limit_refusal(session, home, min(numbers) if numbers else 1)
+                return False
+            previous = _read_index(home) or {}
+            last = max(int(previous.get("last", 0) or 0),
+                       max(numbers, default=0))
+            target = last + 1
+            while target in numbers or (folder / f"session-{target}.json").exists():
+                target += 1
+        elif target not in numbers and len(numbers) >= MAX_SESSIONS:
+            _limit_refusal(session, home, min(numbers) if numbers else 1)
             return False
-        parent = path.parent
-        if parent.is_symlink():
+        if not _write_session_file(home, target, document):
             return False
-        parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        if parent.is_symlink() or not parent.is_dir():
-            return False
-        resolved_parent = parent.resolve(strict=True)
-        if resolved_parent != parent or not resolved_parent.is_relative_to(home):
-            return False
-        tmp = None
-        try:
-            fd, tmp = tempfile.mkstemp(prefix=".naroth-session-", dir=str(parent))
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(raw)
-            os.chmod(tmp, 0o600)
-            os.replace(tmp, path)
-        finally:
-            if tmp is not None and os.path.exists(tmp):
-                try:
-                    os.unlink(tmp)
-                except OSError:
-                    pass
-        session._resume_existed = True
+        session._resume_session_number = target
         session._resume_touched = True
+        session._resume_limit_refused = False
+        session._resume_refused = False
+        session._resume_refusal_reason = ""
+        previous = _read_index(home) or {}
+        last_hint = max(int(previous.get("last", 0) or 0), target)
+        _sync_index(home, last_hint=last_hint)
         return True
     except (OSError, RuntimeError, ValueError, TypeError, AttributeError):
         return False
@@ -490,8 +799,17 @@ def _apply_result(session, result: dict, *, at_startup: bool) -> None:
     session.folded_tasks = 0
     session.folded_chat = 0
     session.last_folded_status = ""
+    try:
+        session.undo_steps = int(result.get("undo", 0) or 0)
+        session.redo_steps = int(result.get("redo", 0) or 0)
+    except (AttributeError, ValueError, TypeError):
+        pass
+    session._resume_session_number = result.get("number")
     session._resume_active = True
     session._resume_touched = True
+    session._resume_refused = False
+    session._resume_refusal_reason = ""
+    session._resume_limit_refused = False
     session._load_project_instruction()
     try:
         state, error = session._config_state()
@@ -506,28 +824,11 @@ def _apply_result(session, result: dict, *, at_startup: bool) -> None:
             session._show_error(error)
 
 
-def start_session(session, continue_requested: bool, level_explicit: bool = False) -> None:
-    """Handle --continue at startup, printing one plain result line."""
+def _fresh_reset(session, level_explicit: bool) -> None:
+    session._resume_session_number = None
     session._resume_active = False
     session._resume_touched = False
-    try:
-        session._resume_existed = _resume_file_present(getattr(session, "home", None))
-    except (OSError, RuntimeError, ValueError, TypeError):
-        session._resume_existed = False
-    if not continue_requested:
-        return
-    try:
-        result = load_resume_session(getattr(session, "home", None))
-    except Exception:
-        result = _error("read_error")
-    if result.get("ok"):
-        try:
-            _apply_result(session, result, at_startup=True)
-        except (AttributeError, ValueError, RuntimeError, OSError, TypeError):
-            result = _error("shape")
-        else:
-            _write_line(session, voice.resume_reply(session.level, str(session.repo)))
-            return
+    session._resume_limit_refused = False
     if not level_explicit:
         try:
             session.level = levels.DEFAULT_LEVEL
@@ -541,11 +842,126 @@ def start_session(session, continue_requested: bool, level_explicit: bool = Fals
     session.last_folded_status = ""
     session.last_task = None
     session.last_report = None
+
+
+def _parse_continue(value) -> tuple[bool, int | None, bool]:
+    if value is True:
+        return True, None, False
+    if type(value) is int:
+        if 1 <= value <= 999_999_999:
+            return True, value, False
+        return True, None, True
+    text = str(value or "").strip()
+    if text.lower() in ("", "last", "true"):
+        return True, None, False
+    number = _valid_number(text)
+    if number is None:
+        return True, None, True
+    return True, number, False
+
+
+def _migration_notice() -> str:
+    return "naroth: migrated old session file to session 1; old file kept."
+
+
+def start_session(session, continue_requested=False, level_explicit: bool = False) -> None:
+    """Handle migration and --continue [N] at startup with plain result lines."""
+    session._resume_session_number = None
+    session._resume_active = False
+    session._resume_touched = False
+    session._resume_limit_refused = False
+    session._resume_refused = False
+    session._resume_refusal_reason = ""
+    session._resume_started_empty = True
+    home_arg = getattr(session, "home", None)
+    try:
+        home = _safe_home(home_arg) if home_arg is not None else None
+    except (OSError, RuntimeError, ValueError, TypeError):
+        home = None
+    migration_error = None
+    if home is not None:
+        try:
+            migration_state, migration_result = _migrate_legacy(
+                home, _secret_values(session),
+            )
+        except (OSError, RuntimeError, ValueError, TypeError):
+            migration_state, migration_result = "error", _error("read_error")
+        if migration_state == "migrated":
+            _write_line(session, _migration_notice())
+        elif migration_state == "error":
+            migration_error = migration_result
+            session._resume_refused = True
+            session._resume_refusal_reason = str((migration_result or {}).get("reason") or "")
+        try:
+            session._resume_started_empty = not _list_session_numbers(home)
+        except (OSError, RuntimeError, ValueError, TypeError):
+            session._resume_started_empty = True
+    if not continue_requested:
+        return
+    if migration_error is not None:
+        _fresh_reset(session, level_explicit)
+        session._resume_refused = True
+        session._resume_refusal_reason = str(migration_error.get("reason") or "")
+        _write_line(session, refusal_line(migration_error, inside_chat=False))
+        return
+    _requested, number, bad = _parse_continue(continue_requested)
+    if bad:
+        result = _error("bad_number", str(continue_requested))
+    elif home is None:
+        result = _error("home")
+    else:
+        try:
+            result = load_resume_session(home, number=number)
+        except (OSError, RuntimeError, ValueError, TypeError):
+            result = _error("read_error")
+    if result.get("ok"):
+        try:
+            _apply_result(session, result, at_startup=True)
+        except (AttributeError, ValueError, RuntimeError, OSError, TypeError):
+            result = _error("shape")
+        else:
+            _write_line(session, voice.resume_reply(session.level, str(session.repo)))
+            return
+    _fresh_reset(session, level_explicit)
+    session._resume_refused = True
+    session._resume_refusal_reason = str(result.get("reason") or "")
     _write_line(session, refusal_line(result, inside_chat=False))
 
 
+def _pending_message(session, action: str) -> bool:
+    if (getattr(session, "_approval_pending", False)
+            or getattr(session, "_command_running", False)):
+        try:
+            level = getattr(session, "level", levels.DEFAULT_LEVEL)
+            line = voice.sessions_pending_reply(level)
+        except (ValueError, TypeError, AttributeError):
+            line = (
+                "naroth: finish the pending approval or running command first; "
+                "current chat unchanged."
+            )
+        _write_line(session, line, presenter_ready=True)
+        return True
+    return False
+
+
+def _resume_result_in_chat(session, result: dict) -> bool:
+    if not result.get("ok"):
+        _write_line(session, refusal_line(result, inside_chat=True),
+                    presenter_ready=True)
+        return False
+    try:
+        _apply_result(session, result, at_startup=False)
+    except (AttributeError, ValueError, RuntimeError, OSError, TypeError):
+        _write_line(session, refusal_line(_error("read_error"), inside_chat=True),
+                    presenter_ready=True)
+        return False
+    _write_line(session, voice.resume_reply(session.level, str(session.repo)),
+                presenter_ready=True)
+    return False
+
+
 def handle_resume(session, value: str = "") -> bool:
-    """Handle /resume inside an open chat; return False to keep the chat open."""
+    """Handle /resume inside an open chat; restore the last saved session."""
     if str(value or "").strip():
         _write_line(
             session,
@@ -553,42 +969,215 @@ def handle_resume(session, value: str = "") -> bool:
             presenter_ready=True,
         )
         return False
-    if (getattr(session, "_approval_pending", False)
-            or getattr(session, "_command_running", False)):
-        _write_line(
-            session,
-            "naroth: session not resumed: finish the pending approval or running "
-            "command first; current chat unchanged.",
-            presenter_ready=True,
-        )
+    if _pending_message(session, "resume"):
         return False
+    home_arg = getattr(session, "home", None)
     try:
-        result = load_resume_session(getattr(session, "home", None))
+        result = load_resume_session(home_arg)
     except Exception:
         result = _error("read_error")
-    if not result.get("ok"):
-        _write_line(session, refusal_line(result, inside_chat=True), presenter_ready=True)
-        return False
+    return _resume_result_in_chat(session, result)
+
+
+def _repo_name_text(repo_raw: str) -> str:
     try:
-        _apply_result(session, result, at_startup=False)
-    except (AttributeError, ValueError, RuntimeError, OSError, TypeError):
+        name = Path(repo_raw).name
+    except (OSError, RuntimeError, ValueError, TypeError):
+        name = ""
+    return _single_line(name or repo_raw or "(no repo)", 80) or "(no repo)"
+
+
+def _first_prompt_line(history) -> str:
+    if not isinstance(history, list) or not history:
+        return "(no prompt)"
+    first = history[0] if isinstance(history[0], dict) else {}
+    text = str(first.get("prompt") or "")
+    lines = text.splitlines()
+    line = lines[0] if lines else ""
+    line = _single_line(line, MAX_SESSION_LINE_CHARS)
+    if len(line) > MAX_SESSION_LINE_CHARS:
+        line = line[:MAX_SESSION_LINE_CHARS].rstrip()
+    return line or "(no prompt)"
+
+
+def _list_sessions(session) -> bool:
+    try:
+        level = getattr(session, "level", levels.DEFAULT_LEVEL)
+    except (ValueError, TypeError):
+        level = levels.DEFAULT_LEVEL
+    home_arg = getattr(session, "home", None)
+    try:
+        base = _safe_home(home_arg) if home_arg is not None else None
+    except (OSError, RuntimeError, ValueError, TypeError):
+        base = None
+    lines = []
+    if base is not None:
+        numbers = sorted(_list_session_numbers(base), reverse=True)
+        for number in numbers:
+            if len(lines) >= MAX_SESSIONS_LIST:
+                break
+            path = base / RESUME_DIR / SESSIONS_DIR / f"session-{number}.json"
+            result = _load_session_path(path, base, number=number, check_repo=False)
+            if not result.get("ok"):
+                continue
+            repo_name = _repo_name_text(result.get("repo_text", ""))
+            prompt = _first_prompt_line(result.get("history"))
+            try:
+                line = voice.sessions_line(
+                    level, number, result["level"], repo_name, prompt,
+                )
+            except (ValueError, TypeError, KeyError, AttributeError):
+                continue
+            lines.append(line)
+    if not lines:
+        try:
+            text = voice.sessions_empty_reply(level)
+        except (ValueError, TypeError, KeyError, AttributeError):
+            text = "No saved sessions yet."
+        _write_line(session, text, presenter_ready=True)
+        return False
+    for line in lines:
+        _write_line(session, line, presenter_ready=True)
+    return False
+
+
+def _parse_session_arg(token: str) -> int | None:
+    return _valid_number(str(token or "").strip())
+
+
+def _remove_session(session, number: int) -> bool:
+    try:
+        level = getattr(session, "level", levels.DEFAULT_LEVEL)
+    except (ValueError, TypeError):
+        level = levels.DEFAULT_LEVEL
+    if getattr(session, "_resume_session_number", None) == number:
+        try:
+            line = voice.sessions_in_use_reply(level, number)
+        except (ValueError, TypeError, KeyError, AttributeError):
+            line = (
+                f"Session {number} is in use. Start a new session or resume "
+                "another one before removing it."
+            )
+        _write_line(session, line, presenter_ready=True)
+        return False
+    home_arg = getattr(session, "home", None)
+    try:
+        base = _safe_home(home_arg) if home_arg is not None else None
+    except (OSError, RuntimeError, ValueError, TypeError):
+        base = None
+    missing = False
+    if base is None:
+        missing = True
+    folder = base / RESUME_DIR / SESSIONS_DIR if base is not None else None
+    if base is not None and _folder_status(base, folder) != "ok":
+        missing = True
+    path = folder / f"session-{number}.json" if folder is not None else None
+    if not missing:
+        try:
+            info = path.lstat()
+            if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+                missing = True
+        except FileNotFoundError:
+            missing = True
+        except OSError:
+            missing = True
+    if missing:
+        try:
+            line = voice.sessions_missing_reply(level, number)
+        except (ValueError, TypeError, KeyError, AttributeError):
+            line = f"Session {number} does not exist; nothing removed."
+        _write_line(session, line, presenter_ready=True)
+        return False
+    previous = _read_index(base) or {}
+    last_keep = max(int(previous.get("last", 0) or 0), number,
+                    max(_list_session_numbers(base), default=0))
+    try:
+        path.unlink()
+    except OSError:
         _write_line(
             session,
-            refusal_line(_error("read_error"), inside_chat=True),
+            f"Could not remove session {number}; nothing removed.",
             presenter_ready=True,
         )
         return False
-    _write_line(session, voice.resume_reply(session.level, str(session.repo)),
-                presenter_ready=True)
+    _sync_index(base, last_hint=last_keep)
+    session._resume_limit_refused = False
+    try:
+        line = voice.sessions_removed_reply(level, number)
+    except (ValueError, TypeError, KeyError, AttributeError):
+        line = f"Removed session {number}."
+    _write_line(session, line, presenter_ready=True)
+    return False
+
+
+def _resume_number_in_chat(session, number: int) -> bool:
+    if _pending_message(session, "sessions"):
+        return False
+    home_arg = getattr(session, "home", None)
+    try:
+        result = load_resume_session(home_arg, number=number)
+    except Exception:
+        result = _error("read_error")
+    return _resume_result_in_chat(session, result)
+
+
+def handle_sessions(session, value: str = "") -> bool:
+    """Handle /sessions, /sessions <n>, and /sessions remove <n>."""
+    try:
+        level = getattr(session, "level", levels.DEFAULT_LEVEL)
+    except (ValueError, TypeError):
+        level = levels.DEFAULT_LEVEL
+    text = str(value or "").strip()
+    if not text:
+        return _list_sessions(session)
+    parts = text.split()
+    if parts[0].lower() == "remove":
+        if len(parts) != 2:
+            _write_usage(session, level)
+            return False
+        number = _parse_session_arg(parts[1])
+        if number is None:
+            _write_usage(session, level)
+            return False
+        if _pending_message(session, "remove"):
+            return False
+        return _remove_session(session, number)
+    if len(parts) == 1:
+        number = _parse_session_arg(parts[0])
+        if number is None:
+            _write_usage(session, level)
+            return False
+        return _resume_number_in_chat(session, number)
+    _write_usage(session, level)
+    return False
+
+
+def _write_usage(session, level: str) -> None:
+    try:
+        line = voice.sessions_usage_reply(level)
+    except (ValueError, TypeError, KeyError, AttributeError):
+        line = "Use /sessions, /sessions <n>, or /sessions remove <n>."
+    _write_line(session, line, presenter_ready=True)
+
+
+def handle_chat_command(session, name: str, value: str = "") -> bool:
+    """Dispatch /resume and /sessions from chat without extra chat state."""
+    command = str(name or "").strip().lower()
+    if command == "/resume":
+        return handle_resume(session, value)
+    if command == "/sessions":
+        return handle_sessions(session, value)
     return False
 
 
 def finish_session(session, rc: int) -> int:
-    """Save the session file on a clean exit; preserve an untouched old file."""
+    """Save the current numbered session on a clean exit."""
     if rc == 0:
         active = bool(getattr(session, "_resume_active", False))
         touched = bool(getattr(session, "_resume_touched", False))
-        existed = bool(getattr(session, "_resume_existed", False))
-        if active or touched or not existed:
+        started_empty = bool(getattr(session, "_resume_started_empty", True))
+        refused = bool(getattr(session, "_resume_refused", False))
+        reason = str(getattr(session, "_resume_refusal_reason", "") or "")
+        if active or touched or (started_empty and (not refused or reason == "missing")):
             save_session(session)
     return rc

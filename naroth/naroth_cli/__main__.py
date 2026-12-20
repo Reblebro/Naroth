@@ -43,8 +43,9 @@ def _add_chat_options(parser: argparse.ArgumentParser, prefix: str) -> None:
         help="initial chat level Simple, Smart, Super, Ultra, MAX (default: saved level, else Smart)",
     )
     parser.add_argument(
-        "--continue", action="store_true", dest=prefix + "continue_session",
-        help="chat: resume the last saved session from ~/Naroth/.naroth-session.json (same as /resume; default: start fresh)",
+        "--continue", nargs="?", const="last", default=None, dest=prefix + "continue_session",
+        metavar="N",
+        help="chat: resume the last saved session, or session N, from ~/Naroth/sessions/ (same as /resume or /sessions <n>; default: start fresh)",
     )
     parser.add_argument(
         "--allow-tests", action="store_true", dest=prefix + "allow_tests",
