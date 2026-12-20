@@ -9,18 +9,33 @@
 
 ## Run evidence rules
 
-The suite report must prove that the whole test suite was discovered and run. `run_full_suite.py` writes `Run-Start: <epoch>`, `Run-Mode: full-discovery`, `Discovery-Root`, `Discovery-Pattern: test_*.py`, `Discovery-Modules: <count>`, one `Module-Tests: <module> <count>` line per discovered test file, and `Import-Failed: <module>` for an import failure.
+The suite report must prove that the whole test suite was discovered and run. `run_full_suite.py` writes `Run-Start: <epoch>`, `Gate-Version: <gate version>`, `Producer-Version: <producer version>`, `Run-Mode: full-discovery`, `Discovery-Root`, `Discovery-Pattern: test_*.py`, `Discovery-Modules: <count>`, one `Discovery-Module: <module>` line and one `Module-Tests: <module> <count> passed=<p> failed=<f> errors=<e> skipped=<s> result=<pass|fail|skipped|import-error|empty>` line per discovered test file, and `Import-Failed: <module>` for an import failure.
 
 ### Filtered run check
 
 - The suite is accepted only when `Run-Mode: full-discovery` is present. A missing mode fails with `whole-suite evidence missing: Run-Mode full-discovery marker not found`; a valid mode and timestamp are required as whole-suite evidence.
 - A filter in a `Run-Mode`, `Discovery-Mode`, `Discovery-Pattern`, `Discovery-Scope`, `Discovery-Path`, `Run-Command`, `Command`, `Invocation`, `Run-Args`, `Filter`, `Filtered`, `Filter-Args`, or `python`/`pytest`/`unittest` header line fails with `filtered run rejected: <reason>`. The reason names what was filtered: `name filter -k <pattern>`, `module filter -m <module>`, `single file path <file>`, `discover limited to folder <folder>`, `discovery pattern <pattern> filters modules`, a non-`full-discovery` run mode, or the reported filter header.
 
-### Empty or missing module check
+### Module coverage and empty or missing module check
 
-- A discovered module with `Module-Tests: <module> 0` fails with `empty module: <module> ran 0 tests`.
-- A module import failure fails with `module import failed: <module> failed to import`. The gate reads `Import-Failed: <module>`, `unittest.loader._FailedTest.<module>`, `ImportError while importing test module '<module>'`, and `Failed to import test module: <module>`, even when the runner's final status line says `OK`.
+Module coverage of the evidence. The loader discovers N test modules. The suite log must carry a per-module line for every one, with its own test count and result. The gate refuses when a discovered module has no line, when a module line has zero tests, or when a module's tests are all skipped. Name the module in the message.
+
+- Missing module line: a `Discovery-Module: <module>` entry with no matching `Module-Tests: <module> ...` line fails with `missing module evidence: <module> has no Module-Tests line`.
+- Zero tests: a module with `Module-Tests: <module> 0 ...` fails with `empty module: <module> ran 0 tests`.
+- All skipped: a module whose skipped count equals its test count, or whose `result` is `skipped`, fails with `all tests skipped in module: <module> (skipped=<s>, tests=<count>)`.
+- Module import error: a module whose `result` is `import-error` fails with `module import failed: <module> failed to import`. A module import failure fails with that message from `Import-Failed: <module>`, `unittest.loader._FailedTest.<module>`, `ImportError while importing test module '<module>'`, and `Failed to import test module: <module>`, even when the runner's final status line says `OK`.
+- An import error in any discovered module fails the gate even when the other modules pass. The suite run cannot pass on the rest; every discovered module must import and run.
 - A `Discovery-Modules` count that does not match the number of `Module-Tests` lines fails with `module evidence mismatch: Discovery-Modules says <declared> but Module-Tests lists <listed>`.
+
+## Gate version binding
+
+Gate version binding. The evidence must record the gate version that judged it, and the version of the tool that produced it. A mismatch with the running gate refuses, with both versions named, so evidence from an older gate cannot be replayed as current.
+
+Both the suite log and the coverage report must carry `Gate-Version:` and `Producer-Version:` lines. The running gate records its `GATE_VERSION` and the producer records `PRODUCER_VERSION` in `run_full_suite.py` and in the coverage driver evidence.
+
+- Gate version mismatch: `gate version mismatch: <suite|coverage> gate version <evidence version> does not match running gate version <running gate version>; evidence gate is stale`.
+- Producer version mismatch: `producer version mismatch: <suite|coverage> producer version <evidence version> does not match running producer version <running producer version>; evidence producer is stale`.
+- Missing version: `gate version unbound: <side> has no Gate-Version (running gate <version>)` or `producer version unbound: <side> has no Producer-Version (running producer <version>)`. Unbound version evidence never passes.
 
 ### Stitched evidence check
 

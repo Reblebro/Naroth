@@ -10,6 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 REQUIRED = ("torch", "numpy")
+GATE_VERSION = 'seth-suite-doctor-gate-r46'
+PRODUCER_VERSION = 'seth-run-full-suite-r46'
 
 
 def missing_packages():
@@ -60,6 +62,45 @@ def _discoverable_test_files(root):
     return files
 
 
+def _module_result_map(entries):
+    counts = {}
+    for entry in entries:
+        test = entry[0] if isinstance(entry, tuple) else entry
+        module = getattr(test.__class__, '__module__', '')
+        counts[module] = counts.get(module, 0) + 1
+    return counts
+
+
+def _module_evidence_lines(files, counts, result, import_failed):
+    failed = _module_result_map(result.failures)
+    errors = _module_result_map(result.errors)
+    skipped = _module_result_map(result.skipped)
+    lines = []
+    for path in files:
+        relative = path.relative_to(ROOT)
+        rel = relative.as_posix()
+        module = '.'.join(relative.with_suffix('').parts)
+        total = counts.get(module, 0)
+        failed_count = failed.get(module, 0)
+        error_count = errors.get(module, 0)
+        skipped_count = skipped.get(module, 0)
+        passed = max(0, total - failed_count - error_count - skipped_count)
+        if total == 0:
+            status = ('import-error'
+                      if any(module == item or module.endswith('.' + item)
+                             or path.stem == item for item in import_failed)
+                      else 'empty')
+        elif failed_count or error_count:
+            status = 'fail'
+        elif skipped_count == total:
+            status = 'skipped'
+        else:
+            status = 'pass'
+        lines.append(f'Module-Tests: {rel} {total} passed={passed} failed={failed_count} '
+                     f'errors={error_count} skipped={skipped_count} result={status}')
+    return lines
+
+
 def _git_state():
     head_proc = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', '--verify', 'HEAD'],
                                capture_output=True, text=True, check=False)
@@ -91,17 +132,15 @@ def main():
     counts, import_failed = _suite_test_counts(suite)
     print()
     print(f'Run-Start: {start_epoch:.6f} commit={head} dirty={dirty_text}')
+    print(f'Gate-Version: {GATE_VERSION}')
+    print(f'Producer-Version: {PRODUCER_VERSION}')
     print('Run-Mode: full-discovery')
     print(f'Discovery-Root: {ROOT}')
     print('Discovery-Pattern: test_*.py')
     files = _discoverable_test_files(ROOT)
     print(f'Discovery-Modules: {len(files)}')
     for path in files:
-        relative = path.relative_to(ROOT)
-        module = '.'.join(relative.with_suffix('').parts)
-        print(f'Module-Tests: {relative.as_posix()} {counts.get(module, 0)}')
-    for module in import_failed:
-        print(f'Import-Failed: {module}')
+        print(f'Discovery-Module: {path.relative_to(ROOT).as_posix()}')
     result = unittest.TextTestRunner(verbosity=1).run(suite)
     elapsed = time.monotonic() - start
     total = result.testsRun
@@ -109,6 +148,10 @@ def main():
     errors = len(result.errors)
     skipped = len(result.skipped)
     passed = total - failed - errors - skipped
+    for line in _module_evidence_lines(files, counts, result, import_failed):
+        print(line)
+    for module in import_failed:
+        print(f'Import-Failed: {module}')
     if head != 'unbound':
         print(f'\nCommit: {head}')
     print(f'Dirty: {dirty_text}')

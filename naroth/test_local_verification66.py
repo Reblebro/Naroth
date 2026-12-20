@@ -20,11 +20,14 @@ BASE_COVERAGE_STATEMENTS = v.MINIMUM_COVERAGE_STATEMENTS
 CLEAN_RUN_START = '1700000000.000'
 CLEAN_EVIDENCE_COMMIT = v.current_head() or '0' * 40
 CLEAN_SUITE_REPORT = f'''Run-Start: {CLEAN_RUN_START} commit={CLEAN_EVIDENCE_COMMIT} dirty=no
+Gate-Version: {v.GATE_VERSION}
+Producer-Version: {v.PRODUCER_VERSION}
 Run-Mode: full-discovery
 Discovery-Root: naroth
 Discovery-Pattern: test_*.py
 Discovery-Modules: 1
-Module-Tests: test_clean.py {BASE_SUITE_TESTS}
+Discovery-Module: test_clean.py
+Module-Tests: test_clean.py {BASE_SUITE_TESTS} passed={BASE_SUITE_TESTS} failed=0 errors=0 skipped=0 result=pass
 ----------------------------------------------------------------------
 Ran {BASE_SUITE_TESTS} tests in 10.000s
 
@@ -40,11 +43,15 @@ CLEAN_COVERAGE_REPORT = f'''Coverage-Start: {CLEAN_RUN_START} commit={CLEAN_EVID
 Coverage-Tests: {BASE_SUITE_TESTS}
 Coverage-Commit: {CLEAN_EVIDENCE_COMMIT}
 Coverage-Dirty: no
+Gate-Version: {v.GATE_VERSION}
+Producer-Version: {v.PRODUCER_VERSION}
 Name                                       Stmts   Miss  Cover
 -------------------------------------------------------
 clean_module.py                            {BASE_COVERAGE_STATEMENTS}      0   100%
 TOTAL {BASE_COVERAGE_STATEMENTS} 0 100%
 '''
+CLEAN_SUMMARY_PREFIX = (f'Summary: total={BASE_SUITE_TESTS} passed={BASE_SUITE_TESTS} '
+                        'failed=0 errors=0 skipped=0')
 IOS_SKIP_LINES = (
     "test_previous_v05_updater_can_validate_patch (test_offline_update.OfflineShellTests.test_previous_v05_updater_can_validate_patch) ... skipped 'v0.5 source not mounted'",
     "test_v04_updater_accepts_v052_manifest (test_offline_update.OfflineShellTests.test_v04_updater_accepts_v052_manifest) ... skipped 'v0.4 source not mounted'",
@@ -257,22 +264,27 @@ class LocalVerificationTests(unittest.TestCase):
         variants = [
             ('one skipped test',
              CLEAN_SUITE_REPORT.replace('\nOK\n', '\nOK (skipped=1)\n', 1)
-             .replace(f'passed={BASE_SUITE_TESTS}', f'passed={BASE_SUITE_TESTS - 1}')
-             .replace('skipped=0', 'skipped=1'),
+             .replace(CLEAN_SUMMARY_PREFIX,
+                      f'Summary: total={BASE_SUITE_TESTS} passed={BASE_SUITE_TESTS - 1} '
+                      'failed=0 errors=0 skipped=1'),
              '1 skipped test(s); expected 0'),
             ('one errored test',
              CLEAN_SUITE_REPORT.replace('\nOK\n', '\nFAILED (errors=1)\n', 1)
-             .replace(f'passed={BASE_SUITE_TESTS}', f'passed={BASE_SUITE_TESTS - 1}')
-             .replace('errors=0', 'errors=1'),
+             .replace(CLEAN_SUMMARY_PREFIX,
+                      f'Summary: total={BASE_SUITE_TESTS} passed={BASE_SUITE_TESTS - 1} '
+                      'failed=0 errors=1 skipped=0'),
              '1 error(s); expected 0'),
             ('one failed test',
              CLEAN_SUITE_REPORT.replace('\nOK\n', '\nFAILED (failures=1)\n', 1)
-             .replace(f'passed={BASE_SUITE_TESTS}', f'passed={BASE_SUITE_TESTS - 1}')
-             .replace('failed=0', 'failed=1'),
+             .replace(CLEAN_SUMMARY_PREFIX,
+                      f'Summary: total={BASE_SUITE_TESTS} passed={BASE_SUITE_TESTS - 1} '
+                      'failed=1 errors=0 skipped=0'),
              '1 failed test(s); expected 0'),
             ('missing test from summary count',
-             CLEAN_SUITE_REPORT.replace(f'passed={BASE_SUITE_TESTS}',
-                                         f'passed={BASE_SUITE_TESTS - 1}'),
+             CLEAN_SUITE_REPORT.replace(
+                 CLEAN_SUMMARY_PREFIX,
+                 f'Summary: total={BASE_SUITE_TESTS} passed={BASE_SUITE_TESTS - 1} '
+                 'failed=0 errors=0 skipped=0'),
              '1 test(s) missing from summary counts'),
             ('Ran line count mismatch',
              CLEAN_SUITE_REPORT.replace(f'Ran {BASE_SUITE_TESTS} tests',
@@ -879,8 +891,10 @@ TOTAL 12 0 100%
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             root, _ = self.copy_gate_tree(base)
-            attack = CLEAN_SUITE_REPORT.replace(f'passed={BASE_SUITE_TESTS}',
-                                                f'passed={BASE_SUITE_TESTS - 1}', 1)
+            attack = CLEAN_SUITE_REPORT.replace(
+                CLEAN_SUMMARY_PREFIX,
+                f'Summary: total={BASE_SUITE_TESTS} passed={BASE_SUITE_TESTS - 1} '
+                'failed=0 errors=0 skipped=0', 1)
             self.write_reports(root, suite=attack)
             rc, data, raw = self.run_gate_copy(root, base / 'totals.json')
             self.assertEqual(rc, 1)
@@ -955,8 +969,9 @@ TOTAL 12 0 100%
             self.assertEqual(stored['naroth_suite'], BASE_SUITE_TESTS)
             lower = BASE_SUITE_TESTS - 1
             attack = (CLEAN_SUITE_REPORT.replace(f'Ran {BASE_SUITE_TESTS} tests', f'Ran {lower} tests', 1)
-                      .replace(f'total={BASE_SUITE_TESTS}', f'total={lower}', 1)
-                      .replace(f'passed={BASE_SUITE_TESTS}', f'passed={lower}', 1))
+                      .replace(CLEAN_SUMMARY_PREFIX,
+                               f'Summary: total={lower} passed={lower} '
+                               'failed=0 errors=0 skipped=0', 1))
             lower_coverage = CLEAN_COVERAGE_REPORT.replace(
                 f'Coverage-Tests: {BASE_SUITE_TESTS}', f'Coverage-Tests: {lower}', 1)
             self.write_reports(root, suite=attack, coverage=lower_coverage)
@@ -980,8 +995,9 @@ TOTAL 12 0 100%
             higher = BASE_SUITE_TESTS + 1
             higher_report = (CLEAN_SUITE_REPORT.replace(f'Ran {BASE_SUITE_TESTS} tests',
                                                         f'Ran {higher} tests', 1)
-                             .replace(f'total={BASE_SUITE_TESTS}', f'total={higher}', 1)
-                             .replace(f'passed={BASE_SUITE_TESTS}', f'passed={higher}', 1))
+                             .replace(CLEAN_SUMMARY_PREFIX,
+                                      f'Summary: total={higher} passed={higher} '
+                                      'failed=0 errors=0 skipped=0', 1))
             higher_coverage = CLEAN_COVERAGE_REPORT.replace(
                 f'Coverage-Tests: {BASE_SUITE_TESTS}', f'Coverage-Tests: {higher}', 1)
             self.write_reports(root, suite=higher_report, coverage=higher_coverage,
@@ -1092,8 +1108,9 @@ TOTAL 12 0 100%
             root, _ = self.copy_gate_tree(base)
             lower = BASE_SUITE_TESTS - 1
             attack = (CLEAN_SUITE_REPORT.replace('\nOK\n', '\nOK (skipped=1)\n', 1)
-                      .replace(f'passed={BASE_SUITE_TESTS}', f'passed={lower}', 1)
-                      .replace('skipped=0', 'skipped=1', 1))
+                      .replace(CLEAN_SUMMARY_PREFIX,
+                               f'Summary: total={BASE_SUITE_TESTS} passed={lower} '
+                               'failed=0 errors=0 skipped=1', 1))
             self.write_reports(root, suite=attack)
             rc, data, raw = self.run_gate_copy(root, base / 'unaccounted.json')
             self.assertEqual(rc, 1)
@@ -1145,8 +1162,9 @@ TOTAL 12 0 100%
             higher = BASE_SUITE_TESTS + 1
             report = (CLEAN_SUITE_REPORT.replace(f'Ran {BASE_SUITE_TESTS} tests',
                                                   f'Ran {higher} tests', 1)
-                      .replace(f'total={BASE_SUITE_TESTS}', f'total={higher}', 1)
-                      .replace(f'passed={BASE_SUITE_TESTS}', f'passed={higher}', 1))
+                      .replace(CLEAN_SUMMARY_PREFIX,
+                               f'Summary: total={higher} passed={higher} '
+                               'failed=0 errors=0 skipped=0', 1))
             self.write_reports(root, suite=report)
             rc, data, raw = self.run_gate_copy(root, base / 'recount-higher.json')
             self.assertEqual(rc, 1)
@@ -1560,9 +1578,14 @@ TOTAL 12 0 100%
         filtered_discover = clean.replace(
             'Discovery-Pattern: test_*.py\n',
             'Discovery-Pattern: test_*.py\nRun-Command: python3 -m unittest discover -s tests\n', 1)
+        clean_module_line = (f'Module-Tests: test_clean.py {BASE_SUITE_TESTS} '
+                             f'passed={BASE_SUITE_TESTS} failed=0 errors=0 skipped=0 result=pass\n')
         empty_module = clean.replace('Discovery-Modules: 1', 'Discovery-Modules: 2', 1).replace(
-            f'Module-Tests: test_clean.py {BASE_SUITE_TESTS}\n',
-            f'Module-Tests: test_clean.py {BASE_SUITE_TESTS}\nModule-Tests: test_empty.py 0\n', 1)
+            'Discovery-Module: test_clean.py\n',
+            'Discovery-Module: test_clean.py\nDiscovery-Module: test_empty.py\n', 1).replace(
+            clean_module_line,
+            clean_module_line + 'Module-Tests: test_empty.py 0 passed=0 failed=0 errors=0 '
+            'skipped=0 result=empty\n', 1)
         import_failed = clean.replace(
             '----------------------------------------------------------------------\n',
             'ERROR: test_bad_import (unittest.loader._FailedTest.test_bad_import)\n'
@@ -1732,6 +1755,93 @@ TOTAL 12 0 100%
                     for text in expected:
                         self.assertIn(text, problems, label)
 
+    def test_module_version_accept_reject_table(self):
+        def gate_case(suite_text, coverage_text=None):
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                root, _ = self.copy_gate_tree(base)
+                self.write_reports(root, suite=suite_text,
+                                   coverage=CLEAN_COVERAGE_REPORT if coverage_text is None
+                                   else coverage_text)
+                rc, data, raw = self.run_gate_copy(root, base / 'module-version.json')
+                return rc, data
+
+        clean = CLEAN_SUITE_REPORT
+        clean_module_line = (f'Module-Tests: test_clean.py {BASE_SUITE_TESTS} '
+                             f'passed={BASE_SUITE_TESTS} failed=0 errors=0 skipped=0 result=pass\n')
+        missing_module = clean.replace(clean_module_line, '', 1)
+        zero_module = clean.replace('Discovery-Modules: 1', 'Discovery-Modules: 2', 1).replace(
+            'Discovery-Module: test_clean.py\n',
+            'Discovery-Module: test_clean.py\nDiscovery-Module: test_empty.py\n', 1).replace(
+            clean_module_line,
+            clean_module_line + 'Module-Tests: test_empty.py 0 passed=0 failed=0 errors=0 '
+            'skipped=0 result=empty\n', 1)
+        skipped_module = clean.replace('Discovery-Modules: 1', 'Discovery-Modules: 2', 1).replace(
+            'Discovery-Module: test_clean.py\n',
+            'Discovery-Module: test_clean.py\nDiscovery-Module: test_skip.py\n', 1).replace(
+            clean_module_line,
+            clean_module_line + 'Module-Tests: test_skip.py 2 passed=0 failed=0 errors=0 '
+            'skipped=2 result=skipped\n', 1)
+        import_error_module = clean.replace(
+            'Discovery-Modules: 1', 'Discovery-Modules: 2', 1).replace(
+            'Discovery-Module: test_clean.py\n',
+            'Discovery-Module: test_clean.py\nDiscovery-Module: test_bad.py\n', 1).replace(
+            clean_module_line,
+            clean_module_line + 'Module-Tests: test_bad.py 1 passed=0 failed=0 errors=1 '
+            'skipped=0 result=import-error\n', 1)
+        gate_wrong = clean.replace(f'Gate-Version: {v.GATE_VERSION}',
+                                   'Gate-Version: old-gate-r45', 1)
+        producer_wrong = clean.replace(f'Producer-Version: {v.PRODUCER_VERSION}',
+                                       'Producer-Version: old-producer-r45', 1)
+        coverage_gate_wrong = CLEAN_COVERAGE_REPORT.replace(
+            f'Gate-Version: {v.GATE_VERSION}', 'Gate-Version: old-gate-r45', 1)
+        coverage_producer_wrong = CLEAN_COVERAGE_REPORT.replace(
+            f'Producer-Version: {v.PRODUCER_VERSION}',
+            'Producer-Version: old-producer-r45', 1)
+        rows = [
+            ('accept: clean bound run with module and version evidence',
+             clean, None, True, ()),
+            ('reject: discovered module has no line', missing_module, None, False,
+             ('missing module evidence: test_clean.py has no Module-Tests line',)),
+            ('reject: module line with zero tests', zero_module, None, False,
+             ('empty module: test_empty.py ran 0 tests',)),
+            ('reject: all tests skipped in module', skipped_module, None, False,
+             ('all tests skipped in module: test_skip.py (skipped=2, tests=2)',)),
+            ('reject: gate version mismatch', gate_wrong, None, False,
+             (f'gate version mismatch: suite gate version old-gate-r45 does not match '
+              f'running gate version {v.GATE_VERSION}; evidence gate is stale',)),
+            ('reject: producer version mismatch', producer_wrong, None, False,
+             (f'producer version mismatch: suite producer version old-producer-r45 does not '
+              f'match running producer version {v.PRODUCER_VERSION}; evidence producer is stale',)),
+            ('reject: coverage gate version mismatch', clean, coverage_gate_wrong, False,
+             (f'gate version mismatch: coverage gate version old-gate-r45 does not match '
+              f'running gate version {v.GATE_VERSION}; evidence gate is stale',)),
+            ('reject: coverage producer version mismatch', clean, coverage_producer_wrong, False,
+             (f'producer version mismatch: coverage producer version old-producer-r45 does not '
+              f'match running producer version {v.PRODUCER_VERSION}; evidence producer is stale',)),
+            ('reject: import-error module fails while other modules pass',
+             import_error_module, None, False,
+             ('module import failed: test_bad.py failed to import',)),
+        ]
+        for label, suite_text, coverage_text, expect_pass, expected in rows:
+            with self.subTest(label=label):
+                rc, data = gate_case(suite_text, coverage_text)
+                if expect_pass:
+                    self.assertEqual(rc, 0, label)
+                    self.assertEqual(data['suite_result']['status'], 'pass', label)
+                    self.assertEqual(data['coverage']['status'], 'pass', label)
+                    self.assertEqual(data['overall']['status'], 'pass', label)
+                    self.assertEqual(data['gate_version'], v.GATE_VERSION)
+                    self.assertEqual(data['suite_result']['producer_version'],
+                                     v.PRODUCER_VERSION)
+                else:
+                    self.assertEqual(rc, 1, label)
+                    self.assertEqual(data['overall']['status'], 'fail', label)
+                    problems = '\n'.join(data['suite_result'].get('problems', []) +
+                                          data['coverage'].get('problems', []))
+                    for text in expected:
+                        self.assertIn(text, problems, label)
+
     def test_evidence_helper_variants(self):
         reasons = v._filter_reasons(
             'Discovery-Pattern: test_only_one.py\n'
@@ -1866,6 +1976,43 @@ TOTAL 12 0 100%
         self.assertTrue(discover.called)
         self.assertIn('Import-Failed: test_bad_import', out.getvalue())
         self.assertIn('Summary: total=1 passed=1 failed=0 errors=0 skipped=0', out.getvalue())
+        unbound_versions, info = v._version_issues('', 'suite')
+        self.assertIn(f'gate version unbound: suite has no Gate-Version '
+                      f'(running gate {v.GATE_VERSION})', unbound_versions)
+        self.assertIn(f'producer version unbound: suite has no Producer-Version '
+                      f'(running producer {v.PRODUCER_VERSION})', unbound_versions)
+        self.assertEqual(info, {'gate_version': None, 'producer_version': None})
+        class PassModule:
+            __module__ = 'test_pass_helper'
+        class FailModule:
+            __module__ = 'test_evidence_helper'
+        class SkipModule:
+            __module__ = 'test_skipped_helper'
+        pass_module = PassModule()
+        fail_module = FailModule()
+        skip_module = SkipModule()
+        module_result = unittest.TestResult()
+        module_result.failures = [(fail_module, 'tb')]
+        module_result.errors = [(fail_module, 'tb')]
+        module_result.skipped = [(fail_module, 'skip'), (skip_module, 'skip'), skip_module]
+        module_files = [run_full_suite.ROOT / name for name in (
+            'test_evidence_helper.py', 'test_pass_helper.py', 'test_skipped_helper.py',
+            'test_empty_helper.py', 'test_bad_import.py')]
+        module_counts = {'test_evidence_helper':3, 'test_pass_helper':1,
+                         'test_skipped_helper':2}
+        module_lines = run_full_suite._module_evidence_lines(
+            module_files, module_counts, module_result, ['test_bad_import'])
+        joined_modules = '\n'.join(module_lines)
+        self.assertIn('test_evidence_helper.py 3 passed=0 failed=1 errors=1 skipped=1 '
+                      'result=fail', joined_modules)
+        self.assertIn('test_pass_helper.py 1 passed=1 failed=0 errors=0 skipped=0 '
+                      'result=pass', joined_modules)
+        self.assertIn('test_skipped_helper.py 2 passed=0 failed=0 errors=0 skipped=2 '
+                      'result=skipped', joined_modules)
+        self.assertIn('test_empty_helper.py 0 passed=0 failed=0 errors=0 skipped=0 '
+                      'result=empty', joined_modules)
+        self.assertIn('test_bad_import.py 0 passed=0 failed=0 errors=0 skipped=0 '
+                      'result=import-error', joined_modules)
 
     def test_report_and_main_write_real_verification(self):
         self.start_server()

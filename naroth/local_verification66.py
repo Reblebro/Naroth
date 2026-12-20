@@ -30,6 +30,8 @@ MINIMUM_TEST_COUNTS = {
     'mobile_acceptance': 8,
 }
 MINIMUM_COVERAGE_STATEMENTS = 14872
+GATE_VERSION = 'seth-suite-doctor-gate-r46'
+PRODUCER_VERSION = 'seth-run-full-suite-r46'
 ACCEPTED_COUNTS_FILE = 'accepted-counts.json'
 OUTSIDE_SUITE_TIMEOUT = 120
 
@@ -310,14 +312,35 @@ def _run_evidence_issues(text):
     filtered = _filter_reasons(text)
     if filtered:
         issues.append('filtered run rejected: ' + '; '.join(filtered))
+    discovered = []
+    for line in text.splitlines():
+        match = re.match(r'^Discovery-Module:\s*(\S+)\s*$', line.strip())
+        if match:
+            discovered.append(match.group(1))
     modules = []
     for line in text.splitlines():
-        match = re.match(r'^Module-Tests:\s*(\S+)\s+(\d+)\s*$', line.strip())
+        match = re.match(r'^Module-Tests:\s*(\S+)\s+(\d+)(.*)$', line.strip())
         if match:
-            modules.append((match.group(1), int(match.group(2))))
-    for module, count in modules:
+            extras = match.group(3)
+            skipped_match = re.search(r'\bskipped\s*=\s*(\d+)\b', extras)
+            result_match = re.search(r'\bresult\s*=\s*([A-Za-z0-9_-]+)', extras)
+            modules.append((match.group(1), int(match.group(2)),
+                            int(skipped_match.group(1)) if skipped_match else None,
+                            result_match.group(1).lower() if result_match else None))
+    module_names = {name for name, _, _, _ in modules}
+    for module, count, skipped_count, result in modules:
         if count == 0:
             issues.append(f'empty module: {module} ran 0 tests')
+        elif skipped_count == count or result in (
+                'skipped', 'all-skipped', 'all_skipped', 'allskipped', 'skip'):
+            issues.append(f'all tests skipped in module: {module} '
+                          f'(skipped={skipped_count if skipped_count is not None else count}, '
+                          f'tests={count})')
+        if result in ('import-error', 'import_failed', 'import-failed', 'importerror'):
+            issues.append(f'module import failed: {module} failed to import')
+    for module in discovered:
+        if module not in module_names:
+            issues.append(f'missing module evidence: {module} has no Module-Tests line')
     declared = re.search(r'(?m)^Discovery-Modules:\s*(\d+)\s*$', text)
     if declared and modules and int(declared.group(1)) != len(modules):
         issues.append(f'module evidence mismatch: Discovery-Modules says {int(declared.group(1))} '
@@ -334,6 +357,28 @@ def _run_evidence_issues(text):
     for module in failed:
         issues.append(f'module import failed: {module} failed to import')
     return issues, (float(start_match.group(1)) if start_match else None)
+
+
+def _version_issues(text, side):
+    gate_match = re.search(r'(?mi)^\s*Gate-Version\s*:\s*(\S+)\s*$', text)
+    producer_match = re.search(r'(?mi)^\s*Producer-Version\s*:\s*(\S+)\s*$', text)
+    gate_version = gate_match.group(1) if gate_match else None
+    producer_version = producer_match.group(1) if producer_match else None
+    issues = []
+    if gate_version is None:
+        issues.append(f'gate version unbound: {side} has no Gate-Version '
+                      f'(running gate {GATE_VERSION})')
+    elif gate_version != GATE_VERSION:
+        issues.append(f'gate version mismatch: {side} gate version {gate_version} does not match '
+                      f'running gate version {GATE_VERSION}; evidence gate is stale')
+    if producer_version is None:
+        issues.append(f'producer version unbound: {side} has no Producer-Version '
+                      f'(running producer {PRODUCER_VERSION})')
+    elif producer_version != PRODUCER_VERSION:
+        issues.append(f'producer version mismatch: {side} producer version {producer_version} '
+                      f'does not match running producer version {PRODUCER_VERSION}; '
+                      'evidence producer is stale')
+    return issues, {'gate_version':gate_version, 'producer_version':producer_version}
 
 
 def _line_evidence_binding(line):
@@ -585,6 +630,8 @@ def suite_result():
     problems.extend(evidence_issues)
     binding_issues, suite_binding = _suite_binding_issues(text, head)
     problems.extend(binding_issues)
+    version_issues, version_info = _version_issues(text, 'suite')
+    problems.extend(version_issues)
     suite_commit = suite_binding['start_commit']
     if status_line is None or not status_line.startswith('OK'):
         problems.append(f'test run status is not OK: {status_line or "missing"}')
@@ -643,6 +690,9 @@ def suite_result():
     result = {**base, 'tests':total, 'passed':passed, 'failed':failed, 'errors':errors, 'skipped':skipped,
               'statement_count':statement_count, 'run_start':run_start,
               'evidence_commit':suite_commit, 'evidence_dirty':suite_binding['dirty'],
+              'gate_version':GATE_VERSION, 'producer_version':PRODUCER_VERSION,
+              'evidence_gate_version':version_info['gate_version'],
+              'evidence_producer_version':version_info['producer_version'],
               'status_line_skips':status_counts['skipped'] if status_counts is not None else None,
               'report_body_skips':body_skips}
     if problems:
@@ -651,7 +701,8 @@ def suite_result():
     return {**result, 'status':'pass',
             'summary':f'Naroth suite: {total} tests, {passed} passed, 0 failed, 0 errors, 0 skipped; '
                       'pre-existing conditional iOS skips excluded by name (see excluded_ios_skips); '
-                      f'evidence bound to commit {suite_commit} on a clean tree'}
+                      f'evidence bound to commit {suite_commit} on a clean tree; '
+                      f'gate version {GATE_VERSION}, producer version {PRODUCER_VERSION}'}
 
 
 def coverage_gate():
@@ -726,6 +777,8 @@ def coverage_gate():
         problems.append(f'{path}: coverage TOTAL statements {statements} does not match '
                         f'suite report statement count {suite_statements} ({suite_path})')
     problems.extend(_coverage_binding_issues(coverage_evidence, head))
+    version_issues, version_info = _version_issues(text, 'coverage')
+    problems.extend(version_issues)
     suite_evidence = _suite_evidence_for_stitch(suite_path)
     if suite_evidence is not None:
         if suite_evidence['commit'] and coverage_evidence['commit'] and \
@@ -776,6 +829,9 @@ def coverage_gate():
               'coverage_tests':coverage_evidence['tests'],
               'evidence_commit':coverage_evidence['commit'],
               'evidence_dirty':coverage_evidence['dirty'],
+              'gate_version':GATE_VERSION, 'producer_version':PRODUCER_VERSION,
+              'evidence_gate_version':version_info['gate_version'],
+              'evidence_producer_version':version_info['producer_version'],
               'suite_run_start':suite_evidence['start'] if suite_evidence is not None else None,
               'suite_evidence_commit':(suite_evidence['commit']
                                        if suite_evidence is not None else None)}
@@ -786,7 +842,8 @@ def coverage_gate():
     return {**result, 'status':'pass',
             'summary':f'Coverage: {statements} statements, {missed} missed, {percent:g}% '
                       'threshold 100%, 0 missed allowed; '
-                      f'evidence bound to commit {coverage_evidence["commit"]} on a clean tree'}
+                      f'evidence bound to commit {coverage_evidence["commit"]} on a clean tree; '
+                      f'gate version {GATE_VERSION}, producer version {PRODUCER_VERSION}'}
 
 
 def _skip_failure_message(label, stated, names, status_line, reason):
@@ -1531,7 +1588,7 @@ def report():
     home, home_raw = _page_parts(page('/', b'<html', return_log=True))
     chat, chat_raw = _page_parts(page('/chat', b'id="chat-form"', return_log=True))
     data = {'format':'seth-verification-v1', 'checked_utc':int(time.time()),
-            'commit':current_head(),
+            'commit':current_head(), 'gate_version':GATE_VERSION,
             'brain':brain(), 'website_home':home,
             'website_chat':chat, 'mutation_record':mutation_record(),
             'suite_result':suite_result(), 'coverage':coverage_gate(),
