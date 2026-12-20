@@ -25,11 +25,11 @@ IOS_SKIP_NOTE = ('Pre-existing conditional iOS skips are outside the Naroth suit
                  'they do not count toward the Naroth zero-skip requirement.')
 ALLOWED_NAROTH_SKIPS = ()
 MINIMUM_TEST_COUNTS = {
-    'naroth_suite': 1507,
+    'naroth_suite': 1509,
     'ios_companion': 111,
     'mobile_acceptance': 8,
 }
-MINIMUM_COVERAGE_STATEMENTS = 14576
+MINIMUM_COVERAGE_STATEMENTS = 14595
 ACCEPTED_COUNTS_FILE = 'accepted-counts.json'
 OUTSIDE_SUITE_TIMEOUT = 120
 
@@ -384,6 +384,15 @@ def suite_result():
     if stated_skips > len(body_skips):
         problems.append(f'{path}: unaccounted: suite report states {stated_skips} skipped test(s) '
                         f'but lists {len(body_skips)} named skipped test(s)')
+    if stated_skips != len(body_skips):
+        problems.append(_skip_failure_message(
+            'Naroth', stated_skips, body_skips, status_line,
+            'skip count does not match named skip lines; no unnamed or count-only skips allowed'))
+    suite_disallowed = [name for name in body_skips if name not in ALLOWED_NAROTH_SKIPS]
+    if suite_disallowed:
+        problems.append(_skip_failure_message(
+            'Naroth', stated_skips, body_skips, status_line,
+            f'named skip is not allowed (allowed_skips={ALLOWED_NAROTH_SKIPS!r} allows nothing)'))
     if total < stored_count and not _skip_exception(body_skips, ALLOWED_NAROTH_SKIPS, stored_skips):
         problems.append(f'{path}: regressed: Naroth suite total {total} is lower than '
                         f'stored accepted count {stored_count}')
@@ -476,6 +485,12 @@ def coverage_gate():
                       '(threshold 100%, 0 missed allowed)'}
 
 
+def _skip_failure_message(label, stated, names, status_line, reason):
+    name_text = ', '.join(f"'{name}'" for name in names) if names else '(no named skip)'
+    return (f'{label} suite skip {name_text}: {reason}; stated {stated} skipped test(s), '
+            f'counted {len(names)} named skip line(s); status line {status_line or "missing"}')
+
+
 def _parse_unittest_report(text, label, path_prefix, min_tests, allowed_skips=None,
                            report_name=None, stored_count=None, stored_skips=None):
     ran = None
@@ -499,7 +514,9 @@ def _parse_unittest_report(text, label, path_prefix, min_tests, allowed_skips=No
         for key, value in re.findall(r'(failures|errors|skipped)=(\d+)', match.group(2)):
             counts[key if key != 'skipped' else 'skips'] = int(value)
     base = {'tests':ran or 0, 'failures':counts['failures'], 'errors':counts['errors'],
-            'skips':counts['skips'], 'skipped_names':skipped_names, 'min_tests':min_tests}
+            'skips':counts['skips'], 'skipped_names':skipped_names, 'min_tests':min_tests,
+            'status_line':status_line,
+            'allowed_skips':list(allowed_skips) if allowed_skips is not None else None}
     if ran is None or status is None:
         message = f'{label} report is missing its final Ran/OK result line'
         return {**base, 'status':'fail', 'problems':[message], 'summary':message}
@@ -517,18 +534,38 @@ def _parse_unittest_report(text, label, path_prefix, min_tests, allowed_skips=No
         problems.append(f'{label} suite has {counts["errors"]} error(s); expected 0')
     if ran < min_tests:
         problems.append(f'{label} suite ran {ran} tests; expected at least {min_tests}')
-    if counts['skips'] > len(skipped_names):
+    named_count = len(skipped_names)
+    if counts['skips'] > named_count:
         problems.append(f'{reference}: unaccounted: {label} suite states {counts["skips"]} skipped '
-                        f'test(s) but lists {len(skipped_names)} named skipped test(s)')
+                        f'test(s) but lists {named_count} named skipped test(s)')
+    if counts['skips'] != named_count:
+        problems.append(_skip_failure_message(
+            label, counts['skips'], skipped_names, status_line,
+            'skip count does not match named skip lines; no unnamed or count-only skips allowed'))
+    allowed = set(allowed_skips or ())
+    disallowed = [name for name in skipped_names if name not in allowed]
+    if disallowed:
+        allowed_desc = ('None' if allowed_skips is None
+                        else '(' + ', '.join(repr(item) for item in allowed_skips) + ')')
+        problems.append(_skip_failure_message(
+            label, counts['skips'], skipped_names, status_line,
+            f'named skip is not allowed (allowed_skips={allowed_desc} allows nothing)'))
     if allowed_skips is not None:
         if counts['skips'] != len(allowed_skips):
             problems.append(f'{label} skip count is {counts["skips"]}; expected {len(allowed_skips)} named skips')
+            if counts['skips'] == named_count and not disallowed and not sorted(set(allowed_skips) - set(skipped_names)):
+                problems.append(_skip_failure_message(
+                    label, counts['skips'], skipped_names, status_line,
+                    f'skip count does not match allowed_skips length {len(allowed_skips)}'))
         unexpected = sorted(set(skipped_names) - set(allowed_skips))
         if unexpected:
             problems.append(f'{label} has skip name(s) not on allowed list: ' + ', '.join(unexpected))
         missing = sorted(set(allowed_skips) - set(skipped_names))
         if missing:
             problems.append(f'{label} is missing allowed skip name(s): ' + ', '.join(missing))
+            problems.append(_skip_failure_message(
+                label, counts['skips'], skipped_names, status_line,
+                'allowed skip name(s) are missing: ' + ', '.join(missing)))
         if len(skipped_names) != counts['skips']:
             problems.append(f'{label} reports {counts["skips"]} skip(s) but lists '
                             f'{len(skipped_names)} skipped test name(s)')

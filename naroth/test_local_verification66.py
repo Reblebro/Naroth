@@ -54,6 +54,15 @@ MOBILE_FAILURE_REPORT = CLEAN_MOBILE_REPORT.replace(
     MOBILE_OK_LINES[0],
     MOBILE_OK_LINES[0].replace('... ok', '... FAIL'), 1).replace(
     '\nOK\n', '\nFAILED (failures=1)\n', 1)
+NAMED_MOBILE_SKIP = 'mobile_acceptance/test_acceptance.py::AcceptanceTests.test_acceptance_skip'
+OTHER_MOBILE_SKIP = 'mobile_acceptance/test_acceptance.py::AcceptanceTests.test_other_allowed'
+MOBILE_NAMED_SKIP_LINE = (
+    "test_acceptance_skip (test_acceptance.AcceptanceTests.test_acceptance_skip) "
+    "... skipped 'conditional mobile skip'")
+MOBILE_NAMED_SKIP_REPORT = (
+    '\n'.join(list(MOBILE_OK_LINES[:7]) + [MOBILE_NAMED_SKIP_LINE]) +
+    '\n\n----------------------------------------------------------------------\n'
+    'Ran 8 tests in 0.800s\n\nOK (skipped=1)\n')
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1223,6 +1232,74 @@ TOTAL 12 0 100%
             self.assertIn('suite_result', data['overall']['steps_failed'])
             self.assertIn('recount', data['overall']['steps_failed'])
             self.assertNotIn('freshness', data['overall']['steps_failed'])
+
+    def test_skip_rules_accept_reject_table(self):
+        def make_report(skip_lines, status_line):
+            ok_count = max(0, 8 - len(skip_lines))
+            lines = list(MOBILE_OK_LINES[:ok_count]) + list(skip_lines)
+            return ('\n'.join(lines) + '\n\n----------------------------------------------------------------------\n'
+                    'Ran 8 tests in 0.800s\n\n' + status_line + '\n')
+
+        def skip_line(module, cls, method):
+            return (f"{method} ({module}.{cls}.{method}) ... skipped 'condition'")
+
+        one = [skip_line('test_acceptance', 'AcceptanceTests', 'test_acceptance_skip')]
+        twice = one + one
+        rows = [
+            ('accept: clean report, zero skips, allowed_skips=None', [], 'OK', None, True),
+            ('accept: clean report, zero skips, allowed_skips=()', [], 'OK', (), True),
+            ('accept: named skip count matches allowed_skips', one, 'OK (skipped=1)', (NAMED_MOBILE_SKIP,), True),
+            ('reject: count-only skip, no named line, allowed_skips=None', [], 'OK (skipped=1)', None, False),
+            ('reject: count-only skip with allowed list', [], 'OK (skipped=1)', (NAMED_MOBILE_SKIP,), False),
+            ('reject: named skip with allowed_skips=None', one, 'OK (skipped=1)', None, False),
+            ('reject: named skip with allowed_skips=()', one, 'OK (skipped=1)', (), False),
+            ('reject: named skip not in allowed list', one, 'OK (skipped=1)', (OTHER_MOBILE_SKIP,), False),
+            ('reject: named skip stated 2 but one named line', one, 'OK (skipped=2)', None, False),
+            ('reject: named skip stated 0 but one named line', one, 'OK', None, False),
+            ('reject: allowed named skip but stated 2 vs one line', one, 'OK (skipped=2)', (NAMED_MOBILE_SKIP,), False),
+            ('reject: duplicate named skip lines vs one allowed name', twice, 'OK (skipped=2)', (NAMED_MOBILE_SKIP,), False),
+            ('reject: allowed skip name absent from report', [], 'OK', (NAMED_MOBILE_SKIP,), False),
+        ]
+        for label, skip_lines, status_line, allowed, expect_pass in rows:
+            with self.subTest(label=label):
+                report = make_report(skip_lines, status_line)
+                result = v._parse_unittest_report(
+                    report, 'mobile', 'mobile_acceptance', 8, allowed_skips=allowed)
+                observed_pass = result['status'] == 'pass'
+                self.assertEqual(observed_pass, expect_pass, label)
+                if not expect_pass:
+                    problems = '\n'.join(result.get('problems', []))
+                    self.assertIn('mobile suite skip', problems)
+                    self.assertIn('stated ', problems)
+                    self.assertIn('counted ', problems)
+                if skip_lines:
+                    self.assertEqual(result['skipped_names'], [NAMED_MOBILE_SKIP]
+                                     if len(skip_lines) == 1 else [NAMED_MOBILE_SKIP, NAMED_MOBILE_SKIP])
+
+    def test_named_mobile_skip_allowed_none_fails_gate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root, _ = self.copy_gate_tree(base)
+            self.write_reports(root, mobile=MOBILE_NAMED_SKIP_REPORT,
+                               raw_mobile=MOBILE_NAMED_SKIP_REPORT)
+            rc, data, raw = self.run_gate_copy(root, base / 'named-mobile-skip.json')
+            self.assertEqual(rc, 1)
+            outside = data['outside_suites']
+            self.assertEqual(outside['status'], 'fail')
+            mobile = outside['mobile']
+            self.assertEqual(mobile['status'], 'fail')
+            self.assertEqual(mobile['skips'], 1)
+            self.assertEqual(mobile['skipped_names'], [NAMED_MOBILE_SKIP])
+            self.assertIsNone(mobile['allowed_skips'])
+            expected = (f"mobile suite skip '{NAMED_MOBILE_SKIP}': named skip is not allowed "
+                        '(allowed_skips=None allows nothing); stated 1 skipped test(s), '
+                        'counted 1 named skip line(s); status line OK (skipped=1)')
+            problems = '\n'.join(mobile['problems'])
+            self.assertIn(expected, problems)
+            self.assertIn(expected, mobile['summary'])
+            self.assertIn('outside_suites', data['overall']['steps_failed'])
+            self.assertEqual(data['recount']['status'], 'pass')
+            self.assertIn('skipped=1', raw.lower())
 
     def test_mobile_ok_skipped_one_fails_gate_with_skip_error(self):
         with tempfile.TemporaryDirectory() as tmp:
