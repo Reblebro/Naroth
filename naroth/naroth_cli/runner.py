@@ -14,6 +14,7 @@ import shlex
 import shutil
 import signal
 import subprocess
+import sys
 import time
 
 from . import repo
@@ -196,6 +197,19 @@ def build_docker_command(docker: str, name: str, image_id: str, work: Path, argv
         image_id,
         *argv,
     ]
+
+
+def _docker_proof_mount(command: list[str], image_id: str, proof_dir: Path) -> list[str]:
+    """Add a writable proof mount just before the image id."""
+    try:
+        index = command.index(image_id)
+    except ValueError:
+        return command
+    mount = [
+        "--mount",
+        f"type=bind,source={proof_dir.resolve()},target=/naroth-proof",
+    ]
+    return [*command[:index], *mount, *command[index:]]
 
 
 def _limits():
@@ -417,6 +431,103 @@ def _is_test_script_command(argv: list[str]) -> bool:
     return False
 
 
+_UNITTEST_PROOF_HOOK = (
+    "from unittest import runner as _unittest_runner\n"
+    "_proof_path = {proof!r}\n"
+    "_proof_token = {token!r}\n"
+    "_orig_run = _unittest_runner.TextTestRunner.run\n"
+    "def _naroth_proof_run(self, test):\n"
+    "    result = _orig_run(self, test)\n"
+    "    try:\n"
+    "        with open(_proof_path, 'a', encoding='utf-8') as stream:\n"
+    "            stream.write(_proof_token + '\\n')\n"
+    "    except OSError:\n"
+    "        pass\n"
+    "    return result\n"
+    "_unittest_runner.TextTestRunner.run = _naroth_proof_run\n"
+)
+_UNITTEST_PROOF_CODE = (
+    "import runpy as _runpy\n"
+    + _UNITTEST_PROOF_HOOK
+    + "_runpy.run_module('unittest', run_name='__main__', alter_sys=True)\n"
+)
+
+
+def _unittest_wrapper_argv(argv: list[str], proof_target: str, token: str) -> list[str] | None:
+    """Replace python -m unittest with a wrapper that records real completion."""
+    texts = [str(part) for part in argv]
+    if not _is_unittest_command(texts):
+        return None
+    start = 0
+    if texts and _base_token(texts[0]) in ("env", "env.exe"):
+        index = 1
+        while index < len(texts):
+            token_text = texts[index]
+            if token_text == "--":
+                index += 1
+                break
+            if token_text in ("-u", "--unset", "-C", "--chdir", "-P") and index + 1 < len(texts):
+                index += 2
+                continue
+            if token_text.startswith("-"):
+                index += 1
+                continue
+            if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", token_text):
+                index += 1
+                continue
+            break
+        start = index
+    rest = texts[start:]
+    if not rest:
+        return None
+    code = _UNITTEST_PROOF_CODE.format(proof=proof_target, token=token)
+    if _base_token(rest[0]) in ("unittest", "unittest.py"):
+        return [*texts[:start], sys.executable, "-c", code, *rest[1:]]
+    if not _is_python_executable(rest[0]):
+        return None
+    index = 1
+    while index < len(rest):
+        low = rest[index].lower()
+        if low == "-m":
+            if index + 1 >= len(rest):
+                return None
+            if rest[index + 1].lower() not in ("unittest", "unittest.py"):
+                return None
+            prefix = texts[:start] + rest[:index]
+            return [*prefix, "-c", code, *rest[index + 2:]]
+        if low in ("-c", "-", "--"):
+            return None
+        if low in ("-w", "-x", "--check-hash-based-pycs") and index + 1 < len(rest):
+            index += 2
+            continue
+        if low.startswith("-"):
+            index += 1
+            continue
+        return None
+    return None
+
+
+def _unittest_proof_ok(path, token: str) -> bool:
+    try:
+        raw = Path(path).read_bytes()
+    except (OSError, ValueError, TypeError):
+        return False
+    if not token or len(raw) > 4096:
+        return False
+    return token.encode("utf-8") in raw.splitlines()
+
+
+def _remove_proof_path(path) -> None:
+    try:
+        candidate = Path(path)
+        if candidate.is_dir() and not candidate.is_symlink():
+            shutil.rmtree(candidate, ignore_errors=True)
+        else:
+            candidate.unlink()
+    except (OSError, ValueError, TypeError):
+        pass
+
+
 def _parse_unittest_output(output: str):
     """Parse unittest summary counts. Return None when output is not unittest."""
     ran_matches = list(_UNITTEST_RAN.finditer(output))
@@ -468,7 +579,8 @@ def _signal_name(rc: int) -> str | None:
         return f"signal {-rc}"
 
 
-def _classify_exit(argv: list[str], rc: int, output: str, *, require_test_evidence: bool = False):
+def _classify_exit(argv: list[str], rc: int, output: str, *, require_test_evidence: bool = False,
+                   unittest_proof: bool = False):
     parsed = _parse_unittest_output(output)
     expected = _is_unittest_command(argv)
     killed_by = _signal_name(rc)
@@ -523,6 +635,13 @@ def _classify_exit(argv: list[str], rc: int, output: str, *, require_test_eviden
     counts = parsed["counts"]
     if rc != 0 and status == "passed":
         return "failed", f"unittest reported OK but process exited with code {rc}", counts
+    if status == "passed" and expected and not unittest_proof:
+        return (
+            "incomplete_tests",
+            "unittest command exited before unittest reported its own result; "
+            "printed summaries are not trusted without completion proof",
+            counts,
+        )
     return status, reason, counts
 
 
@@ -547,6 +666,10 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
     runner = selection["name"]
     log_path = Path(run_dir) / f"{phase}-tests.txt"
     started = time.monotonic()
+    expected_unittest = _is_unittest_command([str(part) for part in argv])
+    proof_token = os.urandom(16).hex() if expected_unittest else None
+    proof_dir = Path(run_dir) / f".{phase}-unittest-proof"
+    proof_file = proof_dir / "proof"
     if runner == "docker":
         docker = shutil.which("docker")
         warning = docker_warning(selection["docker"]["image_id"], argv)
@@ -556,9 +679,29 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
             result.update(status="runner_error", output=_read_log(log_path), seconds=round(time.monotonic() - started, 3))
             return result
         name = f"naroth-test-{run_id[:24]}-{phase}"
+        wrapped_argv = None
+        if proof_token:
+            _remove_proof_path(proof_dir)
+            try:
+                proof_dir.mkdir(mode=0o777)
+                os.chmod(proof_dir, 0o777)
+            except OSError:
+                proof_token = None
+            else:
+                wrapped_argv = _unittest_wrapper_argv(argv, "/naroth-proof/proof", proof_token)
+                if wrapped_argv is None:
+                    proof_token = None
         try:
-            command = build_docker_command(docker, name, selection["docker"]["image_id"], work, argv)
+            command = build_docker_command(
+                docker, name, selection["docker"]["image_id"], work,
+                wrapped_argv or argv,
+            )
+            if proof_token and wrapped_argv is not None:
+                command = _docker_proof_mount(
+                    command, selection["docker"]["image_id"], proof_dir,
+                )
         except RunnerUnavailable as exc:
+            _remove_proof_path(proof_dir)
             log_path.write_text("runner error: " + str(exc) + "\n", encoding="utf-8")
             result.update(status="runner_error", output=_read_log(log_path), seconds=round(time.monotonic() - started, 3))
             return result
@@ -567,10 +710,13 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
             rc, timed_out, error = _run_process(command, cwd=Path(work), log_path=log_path, timeout=timeout, env=env)
         except KeyboardInterrupt:
             _cleanup_container(docker, name)
+            _remove_proof_path(proof_dir)
             raise
         if timed_out:
             _cleanup_container(docker, name)
         output = _read_log(log_path)
+        proof_ok = bool(proof_token and _unittest_proof_ok(proof_file, proof_token))
+        _remove_proof_path(proof_dir)
         reason = None
         counts = None
         if error is not None:
@@ -582,6 +728,7 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
         else:
             status, reason, counts = _classify_exit(
                 argv, rc, output, require_test_evidence=require_test_evidence,
+                unittest_proof=proof_ok,
             )
         result.update(status=status, exit_code=rc, seconds=round(time.monotonic() - started, 3), output=output)
         if reason:
@@ -605,17 +752,53 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
     result["full_access"] = bool(selection.get("full_access"))
     result["run_as_root"] = bool(selection.get("run_as_root") if selection.get("full_access") else False)
     command = list(argv)
-    if selection.get("full_access") and selection.get("run_as_root") and os.geteuid() != 0:
+    proof_path = Path(run_dir) / f".{phase}-unittest.proof"
+    proof_dir = Path(run_dir) / f".{phase}-unittest-proof"
+    proof_file = proof_dir / "proof"
+    env = os.environ.copy()
+    proof_ok = False
+    uses_sudo = (bool(selection.get("full_access") and selection.get("run_as_root"))
+                 and os.geteuid() != 0)
+    if uses_sudo:
         sudo = selection.get("sudo_path")
         if not sudo:
             error_text = "root preauthentication was not completed; refusing to run tests as root"
             log_path.write_text("runner error: " + error_text + "\n", encoding="utf-8")
             result.update(status="runner_error", output=_read_log(log_path), seconds=round(time.monotonic() - started, 3))
             return result
-        command = root_command(sudo, argv)
+        if proof_token:
+            _remove_proof_path(proof_dir)
+            try:
+                proof_dir.mkdir(mode=0o700)
+                sitecustomize = proof_dir / "sitecustomize.py"
+                sitecustomize.write_text(
+                    _UNITTEST_PROOF_HOOK.format(
+                        proof=str(proof_file.resolve()), token=proof_token,
+                    ),
+                    encoding="utf-8",
+                )
+            except OSError:
+                proof_token = None
+                _remove_proof_path(proof_dir)
+            else:
+                existing = env.get("PYTHONPATH")
+                env["PYTHONPATH"] = str(proof_dir.resolve()) + (
+                    os.pathsep + existing if existing else ""
+                )
+        command = root_command(sudo, command)
+    elif proof_token:
+        _remove_proof_path(proof_path)
+        wrapped_argv = _unittest_wrapper_argv(argv, str(proof_path.resolve()), proof_token)
+        if wrapped_argv is not None:
+            command = wrapped_argv
+        else:
+            proof_token = None
     rc, timed_out, error = _run_process(command, cwd=Path(work), log_path=log_path,
-                                        timeout=timeout, env=os.environ.copy())
+                                        timeout=timeout, env=env)
     output = _read_log(log_path)
+    active_proof = proof_file if uses_sudo else proof_path
+    proof_ok = bool(proof_token and _unittest_proof_ok(active_proof, proof_token))
+    _remove_proof_path(proof_dir if uses_sudo else proof_path)
     reason = None
     counts = None
     if error is not None:
@@ -625,6 +808,7 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
     else:
         status, reason, counts = _classify_exit(
             argv, rc, output, require_test_evidence=require_test_evidence,
+            unittest_proof=proof_ok,
         )
     result.update(status=status, exit_code=rc, seconds=round(time.monotonic() - started, 3), output=output)
     if reason:

@@ -347,6 +347,33 @@ def record_report(home, repo, goal: str, report: dict, kind: str | None = None) 
     return save_memory(state, home)
 
 
+_GOAL_REQUEST_VERBS = frozenset({
+    "fix", "make", "change", "update", "modify", "repair", "correct", "ensure",
+    "get", "have", "let", "help", "please", "rewrite", "implement", "set", "turn",
+})
+_GOAL_FILLER = frozenset({"to", "so", "that", "it", "please", "now"})
+_GOAL_WORDS = {
+    "returns": "return", "returning": "return", "returned": "return",
+    "computes": "compute", "computing": "compute", "computed": "compute",
+    "calculate": "compute", "calculates": "compute", "calculating": "compute",
+    "calculated": "compute",
+}
+
+
+def _goal_key(goal: str) -> str:
+    """Normalize a goal so reworded prompts for the same change share a task."""
+    text = str(goal or "").casefold().replace("()", " ")
+    tokens = re.findall(r"[a-z0-9_]+", text)
+    while tokens and tokens[0] in _GOAL_REQUEST_VERBS:
+        tokens.pop(0)
+    kept = []
+    for token in tokens:
+        if token in _GOAL_FILLER:
+            continue
+        kept.append(_GOAL_WORDS.get(token, token))
+    return " ".join(kept)
+
+
 def _hint_task_type(state: dict, goal: str, kind: str) -> str:
     """Use the recorded type for this goal so hints match recorded lessons."""
     if kind == "test-run":
@@ -360,6 +387,15 @@ def _hint_task_type(state: dict, goal: str, kind: str) -> str:
             run_type = run.get("type")
             if run_goal == wanted and isinstance(run_type, str) and run_type:
                 return run_type
+        wanted_key = _goal_key(goal)
+        if wanted_key:
+            for run in reversed(state.get("runs", [])):
+                if not isinstance(run, dict) or run.get("kind") != "task":
+                    continue
+                run_type = run.get("type")
+                if (isinstance(run_type, str) and run_type
+                        and _goal_key(run.get("goal")) == wanted_key):
+                    return run_type
     return classify_task_type(goal)
 
 

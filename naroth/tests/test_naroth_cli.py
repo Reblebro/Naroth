@@ -34,7 +34,7 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 381
+EXPECTED_CLI_TEST_COUNT = 385
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -18933,6 +18933,144 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("test_naroth_cli.py", out)
         self.assertNotIn("PYTHONPATH=naroth", out)
         self.assertFalse((fresh / ".git" / "naroth-runs").exists())
+
+    def test_fake_pass_real_unittest_forged_summary_early_exit_never_passes(self):
+        argv = ["python3", "-B", "-m", "unittest", "-q"]
+        self.assertEqual(
+            runner._classify_exit(argv, 0, "Ran 1 test in 0.001s\nOK\n")[0],
+            "incomplete_tests",
+        )
+        cases = (
+            (
+                "import-exit",
+                "import os\n"
+                "print('Ran 1 test in 0.001s\\nOK', flush=True)\n"
+                "os._exit(0)\n",
+            ),
+            (
+                "test-exit",
+                "import os\n"
+                "import unittest\n\n"
+                "class ForgedTests(unittest.TestCase):\n"
+                "    def test_forged(self):\n"
+                "        print('Ran 1 test in 0.001s\\nOK', flush=True)\n"
+                "        os._exit(0)\n",
+            ),
+        )
+        for label, source in cases:
+            with self.subTest(case=label):
+                repo = self.make_repo(
+                    calc="def add(a, b):\n    return a + b\n",
+                    test=source,
+                    config_value={"test": argv, "docker_image": MISSING_IMAGE},
+                    name="forged-unittest-" + label,
+                )
+                proc = self.run_cli(
+                    "--allow-tests", "--plain", cwd=repo,
+                    input_text="Run the tests.\n/exit\n",
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+                report = self.latest_report(repo)
+                self.assertEqual(report["status"], "incomplete_tests")
+                self.assertEqual(report["tests"]["after"]["status"], "incomplete_tests")
+                self.assertNotIn("I ran the configured tests and they passed.", proc.stdout)
+                memory = selfdev.load_memory(self.home)
+                self.assertFalse(memory["skills"].get("tests", {}).get("successes", 0))
+                self.assertFalse(memory["runs"][-1]["passed"])
+
+    def test_memory_reworded_goal_matches_same_failed_strategy(self):
+        repo = self.make_repo(name="memory-reworded-goal-repo")
+        goals = ("Fix add() to return twice the sum.", "Make add() return twice the sum.")
+        failed = {
+            "status": "tests_failed", "error": "prior failure",
+            "planner": {"kind": "native-naroth-planner", "strategy": "keyword-double"},
+            "tests": {"after": {"status": "failed"}},
+        }
+        hints = []
+        for index, pair in enumerate(((goals[0], goals[1]), (goals[1], goals[0]))):
+            first, second = pair
+            with self.subTest(first=first):
+                home = self.root / (".home-reworded-" + str(index))
+                home.mkdir()
+                self.assertTrue(selfdev.record_report(home, repo, first, failed))
+                state = selfdev.load_memory(home)
+                self.assertEqual(state["runs"][-1]["type"], "expression-repair")
+                self.assertEqual(
+                    selfdev.plan_hint(home, first).get("avoid_strategy"),
+                    "keyword-double",
+                )
+                hint = selfdev.plan_hint(home, second)
+                self.assertEqual(hint.get("task_type"), "expression-repair")
+                self.assertEqual(hint.get("avoid_strategy"), "keyword-double")
+                self.assertIn("keyword-double", hint.get("avoid_strategies", []))
+                hints.append(hint)
+        plan_repo = self.make_repo(
+            calc="def add(a, b):\n    return 0\n",
+            test=(
+                "import unittest\n"
+                "from calc import add\n\n"
+                "class DoubleTests(unittest.TestCase):\n"
+                "    def test_double(self):\n"
+                "        self.assertEqual(add(2, 3), 10)\n"
+                "        self.assertEqual(add(1, 1), 4)\n"
+            ),
+            name="memory-reworded-plan-repo",
+        )
+        result = native_planner.plan(
+            plan_repo, goals[1], step_budget=40, retry_budget=5,
+            test_command=["python3", "-B", "-m", "unittest", "-q"],
+            memory_hint=hints[0],
+        )
+        self.assertNotEqual(result.get("strategy"), "keyword-double")
+        self.assertIn("keyword-double", (result.get("memory") or {}).get("skipped", []))
+
+    def test_no_config_startup_reply_max_connector_is_uppercase(self):
+        repo_name = "h5b-max"
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                line = voice.no_config_startup_reply(level, repo_name)
+                self.assertNotIn("\n", line)
+                self.assertNotIn("  ", line)
+                self.assertIn(repo_name, line)
+                self.assertNotIn("h5b-max in", line)
+                if level == "MAX":
+                    self.assertIn("MAX FOUND NO .NAROTH.JSON IN h5b-max YET.", line)
+                    self.assertNotIn(" in ", line)
+                else:
+                    self.assertIn(" in h5b-max ", line)
+                    self.assertNotIn(" IN h5b-max", line)
+
+    def test_chat_follow_up_after_repo_switch_reports_no_run_in_new_repo(self):
+        repo1 = self.make_repo(
+            calc="def add(a, b):\n    return a + b\n",
+            name="follow-up-switch-repo1",
+        )
+        repo2 = self.make_repo(name="follow-up-switch-repo2")
+        script = (
+            "Rename add to plus in calc.py.\n"
+            f"/repo {repo2}\n"
+            "What did you change?\n"
+            "Run them again.\n"
+            "Why did that fail?\n"
+            "/exit\n"
+        )
+        proc = self.run_cli("--allow-tests", "--plain", cwd=repo1, input_text=script)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        report1 = self.latest_report(repo1)
+        self.assertEqual(report1["status"], "passed")
+        self.assertIn("calc.py", report1["changed_files"])
+        self.assertFalse((repo2 / ".git" / "naroth-runs").exists())
+        flat = self._flat_panel_text(proc.stdout)
+        marker = f"repo: {repo2.resolve()}"
+        self.assertIn(marker, flat)
+        after = flat.rsplit(marker, 1)[1]
+        self.assertNotIn("The last run changed: calc.py.", after)
+        self.assertNotIn("calc.py", after)
+        line = talk._no_last_run_line("Smart")
+        self.assertEqual(after.count(line), 3)
+        self.assertGreaterEqual(after.lower().count("no run in this repo yet"), 3)
 
     def test_doc_test_count_checker_accepts_pointer_spacing_variants(self):
         good = (

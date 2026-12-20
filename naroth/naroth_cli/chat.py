@@ -1389,15 +1389,6 @@ class ChatSession:
         title, lines = voice.repos_panel(self.level, self.repo_list, current=self.repo)
         self._out_panel(title, lines)
 
-    @staticmethod
-    def _repo_number_token(value: str) -> str | None:
-        raw = value.strip()
-        if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ("'", '"'):
-            raw = raw[1:-1].strip()
-        if re.fullmatch(r"[+-]?\d+", raw):
-            return raw
-        return None
-
     def _select_repo_number(self, token: str) -> None:
         if self.repo_list is None:
             self._say(voice.repo_number_error(self.level, "no-list", token))
@@ -1423,6 +1414,7 @@ class ChatSession:
             self._say(voice.repo_number_error(
                 self.level, "stale", token, count=len(entries), path=str(entry)))
             return
+        session_resume.clear_last_run_for_repo(self, target)
         self.repo = target
         self.repo_source = "auto"
         self.repo_choice = "scan"
@@ -1448,6 +1440,7 @@ class ChatSession:
         except (CliError, ValueError, RuntimeError, OSError, TypeError) as exc:
             self._out("naroth: invalid repo: " + theme.sanitize_text(str(exc)))
             return
+        session_resume.clear_last_run_for_repo(self, target)
         self.repo = target
         self.repo_source = "explicit"
         self.repo_choice = "explicit"
@@ -2109,7 +2102,7 @@ class ChatSession:
             return False
         if name == "/repo":
             if value:
-                token = self._repo_number_token(value)
+                token = session_resume.repo_number_token(value)
                 if token is not None:
                     self._select_repo_number(token)
                 else:
@@ -2134,6 +2127,7 @@ class ChatSession:
         picked = choose_repo_for_task(goal, self.repo_candidates, last_repo=saved_last)
         if picked is None or self.repo is None or Path(picked) == Path(self.repo):
             return
+        session_resume.clear_last_run_for_repo(self, picked)
         self.repo = picked
         self.repo_choice = "scan"
         self._remember(last_repo=str(picked))

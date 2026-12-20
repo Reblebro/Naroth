@@ -1253,6 +1253,25 @@ def _apply_result(session, result: dict, *, at_startup: bool) -> None:
             session._show_error(error)
 
 
+def repo_number_token(value: str) -> str | None:
+    """Return a signed integer token for /repo NUMBER, or None for a path."""
+    raw = value.strip()
+    if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ("'", '"'):
+        raw = raw[1:-1].strip()
+    if re.fullmatch(r"[+-]?\d+", raw):
+        return raw
+    return None
+
+
+def clear_last_run_for_repo(session, target) -> None:
+    """Clear last-run context when the active repository changes."""
+    current = getattr(session, "repo", None)
+    if current is not None and Path(target) == Path(current):
+        return
+    session.last_task = None
+    session.last_report = None
+
+
 def _fresh_reset(session, level_explicit: bool) -> None:
     session._resume_session_number = None
     session._resume_active = False

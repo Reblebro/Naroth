@@ -305,11 +305,11 @@ def task_explanation(level: str, report: dict) -> str:
 
 def _no_last_run_line(level: str) -> str:
     templates = {
-        "Simple": "I have no last run yet. Give me a task or run the tests first.",
-        "Smart": "I have no last run in this chat yet. Give me a task or run the tests first, then ask again.",
-        "Super": "No last run yet. Give me a task or run the tests first.",
-        "Ultra": "I have no last run in context yet. Start a task or test run first.",
-        "MAX": "MAX HAS NO LAST RUN YET. GIVE MAX A TASK OR RUN THE TESTS FIRST.",
+        "Simple": "I have no last run yet. There is no run in this repo yet. Give me a task or run the tests first.",
+        "Smart": "I have no last run in this chat yet. There is no run in this repo yet. Give me a task or run the tests first, then ask again.",
+        "Super": "No last run yet. There is no run in this repo yet. Give me a task or run the tests first.",
+        "Ultra": "I have no last run in context yet. There is no run in this repo yet. Start a task or test run first.",
+        "MAX": "MAX HAS NO LAST RUN YET. THERE IS NO RUN IN THIS REPO YET. GIVE MAX A TASK OR RUN THE TESTS FIRST.",
     }
     return templates.get(level, templates["Smart"])
 
