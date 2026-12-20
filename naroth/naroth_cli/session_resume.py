@@ -19,10 +19,12 @@ LEGACY_DISPLAY = "~/Naroth/.naroth-session.json"
 SESSIONS_DISPLAY = "~/Naroth/sessions/"
 INDEX_DISPLAY = "~/Naroth/.naroth-sessions.json"
 RESUME_VERSION = 1
+REDACTED = "[redacted]"
 MAX_SESSIONS = 20
 MAX_SESSIONS_LIST = 10
 MAX_SESSIONS_INDEX_BYTES = 4 * 1024
 MAX_RESUME_BYTES = 16 * 1024
+MAX_LEGACY_USER_SESSION_BYTES = 1024 * 1024
 MAX_RESUME_HISTORY = 6
 MAX_RESUME_PROMPT_CHARS = 240
 MAX_RESUME_REPLY_CHARS = 300
@@ -36,6 +38,43 @@ _SECRET_KEY_MARKERS = (
 _ANSI_ESCAPE = re.compile(
     r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\)|[@-Z\\-_])"
 )
+_PEM_PRIVATE_KEY_RE = re.compile(
+    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?"
+    r"(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)",
+    re.DOTALL | re.IGNORECASE,
+)
+_BEARER_RE = re.compile(r"(?i)\bBearer\s+[^\s,;]+")
+_JWT_RE = re.compile(
+    r"(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{2,}\.[A-Za-z0-9_-]{2,}"
+    r"\.[A-Za-z0-9_-]{2,}={0,2}(?![A-Za-z0-9_-])"
+)
+_GITHUB_TOKEN_RE = re.compile(
+    r"(?<![A-Za-z0-9_])(?:gh[pous]_|github_pat_)[A-Za-z0-9_]{6,}(?![A-Za-z0-9_])"
+)
+_AWS_KEY_RE = re.compile(r"(?<![A-Za-z0-9])AKIA[0-9A-Z]{8,}(?![A-Za-z0-9])")
+_SLACK_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_])xox[A-Za-z0-9_-]{6,}")
+_STRIPE_KEY_RE = re.compile(
+    r"(?<![A-Za-z0-9_])(?:sk|rk)_live_[A-Za-z0-9]{4,}"
+)
+_GOOGLE_KEY_RE = re.compile(
+    r"(?<![A-Za-z0-9_-])AIza[0-9A-Za-z_-]{8,}"
+)
+_KEY_SEP_RE = re.compile(
+    r"(?i)(?P<q>[\"']?)(?P<key>[A-Za-z0-9_.-]+)(?P=q)(?P<sep>\s*[:=]\s*)"
+)
+_SECRET_KEY_MARKERS = (
+    "SECRET", "TOKEN", "PASSWORD", "PASSWD", "API_KEY", "APIKEY",
+    "API-KEY", "PRIVATE_KEY", "PRIVATEKEY", "PRIVATE-KEY", "CREDENTIAL",
+    "ACCESS_KEY", "ACCESSKEY", "ACCESS-KEY",
+)
+_BENIGN_ENV_KEYS = frozenset({
+    "PATH", "HOME", "PWD", "OLDPWD", "SHELL", "USER", "LOGNAME",
+    "TERM", "COLORTERM", "LANG", "LANGUAGE", "HOSTNAME", "TMPDIR",
+    "TEMP", "TMP", "PYTHONPATH", "PYTHONDONTWRITEBYTECODE",
+    "PYTHONUNBUFFERED", "PYTHONHASHSEED", "PYTHONIOENCODING",
+    "VIRTUAL_ENV", "CONDA_PREFIX", "COLUMNS", "LINES", "SHLVL",
+    "_", "DISPLAY", "WAYLAND_DISPLAY",
+})
 
 
 def _home_in_git_repo(path: Path) -> bool:
@@ -262,8 +301,8 @@ def _load_history(data: dict, key: str) -> tuple[list[dict] | None, bool]:
             return None, False
         if len(prompt) > 4096 or len(reply) > 4096:
             return None, False
-        prompt = _plain_text(prompt, 4000)
-        reply = _plain_text(reply, 4000)
+        prompt = _plain_text(scrub_text(prompt), 4000)
+        reply = _plain_text(scrub_text(reply), 4000)
         if not prompt and not reply:
             continue
         items.append({"prompt": prompt, "reply": reply})
@@ -546,6 +585,7 @@ def _migrate_legacy(base: Path, secrets: list[str]) -> tuple[str, dict | None]:
         "redo": result["redo"],
         "history": history,
     }
+    document = _scrub_structure(document, secrets)
     if not _write_session_file(base, 1, document):
         return "error", _error("read_error")
     _sync_index(base, last_hint=1)
@@ -647,32 +687,245 @@ def _write_line(session, text: str, *, presenter_ready: bool = False) -> None:
             pass
 
 
+def _looks_like_secret_key(key: str) -> bool:
+    upper = str(key or "").upper()
+    if not upper:
+        return False
+    if any(marker in upper for marker in _SECRET_KEY_MARKERS):
+        return True
+    if "AUTH" in upper:
+        if upper in ("AUTHOR", "AUTHORS", "AUTHORITY"):
+            return False
+        if upper.startswith(("AUTHOR_", "AUTHOR.", "AUTHOR-")):
+            return False
+        return True
+    return False
+
+
+def _env_values(mapping) -> list[str]:
+    items = getattr(mapping, "items", None)
+    if not callable(items):
+        return []
+    values = set()
+    for key, value in items():
+        if not isinstance(key, str) or not isinstance(value, str):
+            continue
+        if len(value) < 6:
+            continue
+        upper = key.upper()
+        benign = upper in _BENIGN_ENV_KEYS or upper.startswith(("LC_", "XDG_"))
+        if benign and not _looks_like_secret_key(key):
+            continue
+        values.add(value)
+    return sorted(values, key=len, reverse=True)
+
+
+def _scrub_key_values(text: str) -> str:
+    pieces = []
+    position = 0
+    for match in _KEY_SEP_RE.finditer(text):
+        if match.start() < position:
+            continue
+        if not _looks_like_secret_key(match.group("key")):
+            continue
+        start = match.end()
+        if start >= len(text):
+            continue
+        if text[start] in "\"'":
+            quote = text[start]
+            end = text.find(quote, start + 1)
+            end = len(text) if end == -1 else end + 1
+        else:
+            end = start
+            while end < len(text) and text[end] not in " \t\r\n,;":
+                end += 1
+        if end <= start:
+            continue
+        pieces.append(text[position:start])
+        pieces.append(REDACTED)
+        position = end
+    if not pieces:
+        return text
+    pieces.append(text[position:])
+    return "".join(pieces)
+
+
+def scrub_text(value, secrets=None) -> str:
+    """Redact credential shapes and env values from one text value."""
+    if not isinstance(value, str):
+        value = "" if value is None else str(value)
+    text = _PEM_PRIVATE_KEY_RE.sub(REDACTED, value)
+    text = _BEARER_RE.sub("Bearer " + REDACTED, text)
+    text = _JWT_RE.sub(REDACTED, text)
+    text = _GITHUB_TOKEN_RE.sub(REDACTED, text)
+    text = _AWS_KEY_RE.sub(REDACTED, text)
+    text = _SLACK_TOKEN_RE.sub(REDACTED, text)
+    text = _STRIPE_KEY_RE.sub(REDACTED, text)
+    text = _GOOGLE_KEY_RE.sub(REDACTED, text)
+    text = _scrub_key_values(text)
+    if secrets is None:
+        secrets = _env_values(os.environ)
+    for secret in secrets:
+        if isinstance(secret, str) and len(secret) >= 6 and secret in text:
+            text = text.replace(secret, REDACTED)
+    return text
+
+
+def _scrub_structure(value, secrets=None):
+    if isinstance(value, dict):
+        return {
+            key: _scrub_structure(item, secrets)
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_scrub_structure(item, secrets) for item in value]
+    if isinstance(value, str):
+        return scrub_text(value, secrets)
+    return value
+
+
+def scrub_mapping(value):
+    """Scrub all string values in a dict/list in place and return it."""
+    if isinstance(value, dict):
+        for key in list(value):
+            value[key] = _scrub_structure(value[key])
+    elif isinstance(value, list):
+        for index in range(len(value)):
+            value[index] = _scrub_structure(value[index])
+    return value
+
+
 def _secret_values(session) -> list[str]:
-    mappings = []
+    values = set(_env_values(os.environ))
     env = getattr(session, "env", None)
     if isinstance(env, dict):
-        mappings.append(env)
-    mappings.append(os.environ)
-    values = set()
-    for mapping in mappings:
-        for key, value in mapping.items():
-            if not isinstance(key, str) or not isinstance(value, str):
-                continue
-            if len(value) < 6:
-                continue
-            upper = key.upper()
-            if any(marker in upper for marker in _SECRET_KEY_MARKERS):
-                values.add(value)
+        values.update(_env_values(env))
     return sorted(values, key=len, reverse=True)
 
 
 def _scrub(value, secrets: list[str]):
-    if not isinstance(value, str):
-        value = "" if value is None else str(value)
-    for secret in secrets:
-        if secret in value:
-            value = value.replace(secret, "[redacted]")
-    return value
+    return scrub_text(value, secrets)
+
+
+def _atomic_private_write(path: Path, raw: bytes) -> bool:
+    tmp = None
+    try:
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            info = None
+        if info is not None and (stat.S_ISLNK(info.st_mode)
+                                 or not stat.S_ISREG(info.st_mode)):
+            return False
+        fd, tmp = tempfile.mkstemp(
+            prefix="." + path.name + "-", dir=str(path.parent),
+        )
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(raw)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+        return True
+    except OSError:
+        return False
+    finally:
+        if tmp is not None and os.path.exists(tmp):
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+
+
+def _scrub_json_file(path: Path, base: Path, secrets, limit: int,
+                     *, backup: bool = False) -> tuple[bool, bool]:
+    if _folder_status(base, path.parent) != "ok":
+        return False, False
+    status, raw = _read_bounded_file(path, limit)
+    if status != "ok":
+        return False, False
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeError, ValueError, RecursionError):
+        return False, False
+    if not isinstance(data, (dict, list)):
+        return False, False
+    cleaned = _scrub_structure(data, secrets)
+    if cleaned == data:
+        return False, True
+    try:
+        encoded = json.dumps(
+            cleaned, indent=2, ensure_ascii=False, sort_keys=True,
+        ) + "\n"
+        out_raw = encoded.encode("utf-8")
+    except (UnicodeError, ValueError, TypeError, RecursionError):
+        return False, False
+    if len(out_raw) > limit:
+        return False, False
+    if backup:
+        backup_path = path.with_name(path.name + ".bak")
+        if not _atomic_private_write(backup_path, raw):
+            return False, False
+    if not _atomic_private_write(path, out_raw):
+        return False, False
+    return True, True
+
+
+def _clean_saved_files(base: Path, secrets: list[str]) -> tuple[bool, bool]:
+    """Scrub old-format files and existing saved files in place."""
+    old_changed = False
+    saved_changed = False
+    old_targets = (
+        (base / ".naroth" / "session.json", MAX_LEGACY_USER_SESSION_BYTES),
+        (base / RESUME_DIR / LEGACY_FILE, MAX_RESUME_BYTES),
+    )
+    for path, limit in old_targets:
+        try:
+            changed, _ok = _scrub_json_file(
+                path, base, secrets, limit, backup=True,
+            )
+        except (OSError, RuntimeError, ValueError, TypeError):
+            changed = False
+        if changed:
+            old_changed = True
+    numbered = [
+        base / RESUME_DIR / SESSIONS_DIR / f"session-{number}.json"
+        for number in _list_session_numbers(base)
+    ]
+    numbered.append(base / RESUME_DIR / INDEX_FILE)
+    for path in numbered:
+        limit = (MAX_SESSIONS_INDEX_BYTES if path.name == INDEX_FILE
+                 else MAX_RESUME_BYTES)
+        try:
+            changed, _ok = _scrub_json_file(path, base, secrets, limit)
+        except (OSError, RuntimeError, ValueError, TypeError):
+            changed = False
+        if changed:
+            saved_changed = True
+    return old_changed, saved_changed
+
+
+def _scrub_session_memory(session, secrets: list[str]) -> None:
+    turns = getattr(session, "turns", None)
+    if isinstance(turns, list):
+        for turn in turns:
+            if not isinstance(turn, dict):
+                continue
+            for key in ("text", "reply", "status"):
+                value = turn.get(key)
+                if isinstance(value, str):
+                    turn[key] = scrub_text(value, secrets)
+            changed = turn.get("changed")
+            if isinstance(changed, list):
+                turn["changed"] = [
+                    scrub_text(item, secrets) if isinstance(item, str) else item
+                    for item in changed
+                ]
+    for name in ("summary", "last_folded_status"):
+        value = getattr(session, name, None)
+        if isinstance(value, str):
+            try:
+                setattr(session, name, scrub_text(value, secrets))
+            except (AttributeError, ValueError, TypeError):
+                pass
 
 
 def _history_for_save(session) -> list[dict]:
@@ -713,7 +966,7 @@ def _build_document(session, home: Path) -> dict:
         journal_text = str(undo_journal.undo_journal_path(home))
     except (ValueError, OSError, RuntimeError, TypeError):
         journal_text = str(home / ".naroth" / "undo.json")
-    return {
+    document = {
         "version": RESUME_VERSION,
         "level": level_name,
         "repo": repo_text,
@@ -722,6 +975,7 @@ def _build_document(session, home: Path) -> dict:
         "redo": _safe_count(session, "redo_steps"),
         "history": _history_for_save(session),
     }
+    return _scrub_structure(document, _secret_values(session))
 
 
 def _limit_refusal(session, home: Path, free_number: int) -> None:
@@ -748,6 +1002,14 @@ def save_session(session) -> bool:
         folder = home / RESUME_DIR / SESSIONS_DIR
         if _folder_status(home, folder, create=True) != "ok":
             return False
+        secrets = _secret_values(session)
+        try:
+            _scrub_json_file(
+                home / ".naroth" / "session.json", home, secrets,
+                MAX_LEGACY_USER_SESSION_BYTES,
+            )
+        except (OSError, RuntimeError, ValueError, TypeError):
+            pass
         document = _build_document(session, home)
         numbers = _list_session_numbers(home)
         target = getattr(session, "_resume_session_number", None)
@@ -864,6 +1126,16 @@ def _migration_notice() -> str:
     return "naroth: migrated old session file to session 1; old file kept."
 
 
+def _cleanup_notice() -> str:
+    return (
+        "naroth: cleaned old session file: redacted secret values; backup kept."
+    )
+
+
+def _saved_cleanup_notice() -> str:
+    return "naroth: cleaned saved session file: redacted secret values."
+
+
 def start_session(session, continue_requested=False, level_explicit: bool = False) -> None:
     """Handle migration and --continue [N] at startup with plain result lines."""
     session._resume_session_number = None
@@ -880,9 +1152,24 @@ def start_session(session, continue_requested=False, level_explicit: bool = Fals
         home = None
     migration_error = None
     if home is not None:
+        secrets = _secret_values(session)
+        old_changed = False
+        saved_changed = False
+        try:
+            old_changed, saved_changed = _clean_saved_files(home, secrets)
+        except (OSError, RuntimeError, ValueError, TypeError):
+            old_changed = saved_changed = False
+        try:
+            _scrub_session_memory(session, secrets)
+        except (AttributeError, ValueError, TypeError, OSError, RuntimeError):
+            pass
+        if old_changed:
+            _write_line(session, _cleanup_notice())
+        elif saved_changed:
+            _write_line(session, _saved_cleanup_notice())
         try:
             migration_state, migration_result = _migrate_legacy(
-                home, _secret_values(session),
+                home, secrets,
             )
         except (OSError, RuntimeError, ValueError, TypeError):
             migration_state, migration_result = "error", _error("read_error")
@@ -984,7 +1271,8 @@ def _repo_name_text(repo_raw: str) -> str:
         name = Path(repo_raw).name
     except (OSError, RuntimeError, ValueError, TypeError):
         name = ""
-    return _single_line(name or repo_raw or "(no repo)", 80) or "(no repo)"
+    text = scrub_text(name or repo_raw or "(no repo)")
+    return _single_line(text, 80) or "(no repo)"
 
 
 def _first_prompt_line(history) -> str:

@@ -29,15 +29,13 @@ from .presenter import SessionPresenter
 PROMPT_NAME = "OMNIVARETH"
 USER_STATE_DIR = ".naroth"
 USER_STATE_FILE = "state.json"
-USER_SESSION_FILE = "session.json"
-SESSION_FILE = USER_SESSION_FILE
+SESSION_FILE = USER_SESSION_FILE = "session.json"
 MAX_USER_STATE_BYTES = 8 * 1024
 MAX_USER_SESSION_BYTES = 1024 * 1024
 MAX_SESSION_TURNS = 100
 SESSION_TEXT_LIMIT = 4000
 TURN_BUDGET = voice.CONTEXT_TURN_BUDGET
-COMPACT_KEEP_TURNS = TURN_BUDGET
-MAX_CONTEXT_TURNS = TURN_BUDGET
+COMPACT_KEEP_TURNS = MAX_CONTEXT_TURNS = TURN_BUDGET
 COMMON_REPO_DIRS = (
     "repos", "repo", "repositories", "src", "source", "code", "projects",
     "project", "workspace", "work", "dev", "Developer", "git", "Documents",
@@ -366,13 +364,13 @@ def save_user_session(state: dict, home=None) -> None:
     if not isinstance(summary, str):
         summary = ""
     summary = summary.replace("\0", "").strip()[:500]
-    clean = {
+    clean = session_resume.scrub_mapping({
         "budget": TURN_BUDGET,
         "folded": folded,
         "kept": len(turns),
         "summary": summary,
         "turns": turns,
-    }
+    })
     for name in ("folded_tasks", "folded_chat"):
         value = state.get(name, 0)
         clean[name] = value if type(value) is int and 0 <= value <= 1_000_000 else 0

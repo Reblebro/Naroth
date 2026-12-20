@@ -16837,6 +16837,351 @@ class NarothCliTests(unittest.TestCase):
                 len(entry["reply"]), session_resume.MAX_RESUME_REPLY_CHARS,
             )
 
+    def _assert_secret_scrubbed_in_saved_files(self, secrets):
+        paths = [chat.user_session_path(self.home)]
+        sessions_dir = self.home / "Naroth" / "sessions"
+        if sessions_dir.is_dir():
+            paths.extend(sorted(
+                path for path in sessions_dir.rglob("*") if path.is_file()
+            ))
+        paths.append(self.home / "Naroth" / ".naroth-sessions.json")
+        checked = 0
+        for path in paths:
+            if not path.is_file():
+                continue
+            checked += 1
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600, str(path))
+            raw = path.read_text(encoding="utf-8")
+            for secret in secrets:
+                self.assertNotIn(secret, raw, f"secret leaked into {path}")
+        self.assertGreaterEqual(checked, 3)
+
+    def test_chat_scrub_token_shapes_not_saved_in_any_file(self):
+        repo = self.make_repo(name="b35-token-shapes-repo")
+        ghp = "ghp_" + "A1" * 18
+        gho = "gho_" + "B2" * 18
+        ghu = "ghu_" + "C3" * 18
+        ghs = "ghs_" + "D4" * 18
+        github_pat = "github_pat_" + "E5" * 10 + "_" + "F6" * 10
+        aws_key = "AKIA" + "FAKE1234FAKE5678"
+        slack = "xoxb-" + "000000000000-000000000000-fakefakefakefake"
+        stripe_sk = "sk_live_" + "fake0123456789abcdef"
+        stripe_rk = "rk_live_" + "fakefedcba9876543210"
+        google_key = "AIza" + "SyFakeKey" + "0123456789abcdefghijklmnopq"
+        api_key_value = "plainvalue1234567890"
+        password_value = "hunter2fakevalue"
+        secrets = [
+            ghp, gho, ghu, ghs, github_pat, aws_key, slack, stripe_sk,
+            stripe_rk, google_key, api_key_value, password_value,
+        ]
+        prompts = [
+            f"github tokens {ghp} {gho} {ghu} {ghs}",
+            f"pat {github_pat} AWS {aws_key} slack {slack}",
+            f"stripe {stripe_sk} {stripe_rk} google {google_key}",
+            f"note API_KEY={api_key_value} and password: {password_value}",
+        ]
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart", prompts + ["/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        for secret in secrets:
+            self.assertNotIn(secret, out)
+        self._assert_secret_scrubbed_in_saved_files(secrets)
+        saved = json.loads(
+            (self.home / "Naroth" / "sessions" / "session-1.json").read_text(
+                encoding="utf-8"),
+        )
+        self.assertEqual(
+            saved["history"][0]["prompt"],
+            "github tokens [redacted] [redacted] [redacted] [redacted]",
+        )
+        for entry in saved["history"]:
+            self.assertIn("[redacted]", entry["prompt"])
+
+    def test_chat_scrub_bearer_header_not_saved(self):
+        repo = self.make_repo(name="b35-bearer-repo")
+        bearer_value = "fakeBearerToken1234567890"
+        prompt = "note Authorization: Bearer " + bearer_value + " for the call"
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart", [prompt, "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn(bearer_value, out)
+        self._assert_secret_scrubbed_in_saved_files([bearer_value])
+        saved = json.loads(
+            (self.home / "Naroth" / "sessions" / "session-1.json").read_text(
+                encoding="utf-8"),
+        )
+        self.assertIn("[redacted]", saved["history"][0]["prompt"])
+        self.assertNotIn("fakeBearerToken", saved["history"][0]["prompt"])
+
+    def test_chat_scrub_pem_private_key_not_saved(self):
+        repo = self.make_repo(name="b35-pem-repo")
+        pem_body = "MIIEfakekeybodylineAAAABBBBCCCCDDDD"
+        pem = (
+            "-----BEGIN " + "RSA PRIVATE KEY-----\n"
+            + pem_body + "\n"
+            + "-----END " + "RSA PRIVATE KEY-----"
+        )
+        prompt = "here is the key:\n" + pem + "\nthanks"
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart", [prompt, "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn(pem_body, out)
+        self._assert_secret_scrubbed_in_saved_files([pem_body])
+        saved_raw = (
+            self.home / "Naroth" / "sessions" / "session-1.json"
+        ).read_text(encoding="utf-8")
+        self.assertNotIn("PRIVATE KEY", saved_raw)
+        self.assertIn("[redacted]", saved_raw)
+        self.assertNotIn("BEGIN RSA", saved_raw)
+
+    def test_chat_scrub_jwt_not_saved(self):
+        repo = self.make_repo(name="b35-jwt-repo")
+        jwt_header = "eyJhbGciOiJIUzI1NiJ9"
+        jwt_payload = "eyJzdWIiOiJmYWtlLXVzZXIifQ"
+        jwt_signature = "ZmFrZXNpZ25hdHVyZVZhbHVl"
+        jwt = ".".join([jwt_header, jwt_payload, jwt_signature])
+        prompt = "verify JWT " + jwt + " now"
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart", [prompt, "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        for piece in (jwt, jwt_signature):
+            self.assertNotIn(piece, out)
+        self._assert_secret_scrubbed_in_saved_files([jwt, jwt_signature])
+        saved_raw = (
+            self.home / "Naroth" / "sessions" / "session-1.json"
+        ).read_text(encoding="utf-8")
+        self.assertNotIn(jwt_header, saved_raw)
+        self.assertIn("[redacted]", saved_raw)
+
+    def test_chat_scrub_plain_env_value_not_saved(self):
+        repo = self.make_repo(name="b35-plain-env-repo")
+        env_value = "plain-env-value-b35-12345"
+        prompt = "value is " + env_value + " end"
+        with mock.patch.dict(os.environ, {"NAROTH_PLAIN_B35": env_value}):
+            rc, out, stream, session = self._collect_chat(
+                repo, "Smart", [prompt, "/exit"], plain=True,
+            )
+            self.assertEqual(rc, 0)
+            self.assertEqual(stream.getvalue(), "")
+            self.assertNotIn(env_value, out)
+            self._assert_secret_scrubbed_in_saved_files([env_value])
+            user_raw = chat.user_session_path(self.home).read_text(encoding="utf-8")
+            self.assertNotIn(env_value, user_raw)
+            self.assertIn("[redacted]", user_raw)
+        saved = json.loads(
+            (self.home / "Naroth" / "sessions" / "session-1.json").read_text(
+                encoding="utf-8"),
+        )
+        self.assertIn("[redacted]", saved["history"][0]["prompt"])
+        self.assertIn("value is", saved["history"][0]["prompt"])
+
+    def test_chat_scrub_legacy_files_cleaned_on_start_with_backup(self):
+        repo = self.make_repo(name="b35-legacy-clean-repo")
+        resolved = repo.resolve()
+        token = "ghp_" + "G7" * 18
+        jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJmYWtlIn0.ZmFrZXNpZ25hdHVyZQ"
+        user_path = self.home / ".naroth" / "session.json"
+        user_backup = self.home / ".naroth" / "session.json.bak"
+        legacy_path = self.home / "Naroth" / ".naroth-session.json"
+        legacy_backup = self.home / "Naroth" / ".naroth-session.json.bak"
+        session_one = self.home / "Naroth" / "sessions" / "session-1.json"
+        index_path = self.home / "Naroth" / ".naroth-sessions.json"
+        user_doc = {
+            "budget": 6,
+            "folded": 0,
+            "kept": 2,
+            "summary": "",
+            "turns": [
+                {"kind": "chat", "text": "use " + token + " now", "reply": "ok"},
+                {"kind": "chat", "text": "keep this note", "reply": "fine"},
+            ],
+            "folded_tasks": 0,
+            "folded_chat": 0,
+            "last_folded_status": "",
+            "repo": str(resolved),
+        }
+        legacy_doc = {
+            "version": 1,
+            "level": "Ultra",
+            "repo": str(resolved),
+            "undo_journal": str(undo_journal.undo_journal_path(self.home)),
+            "undo": 0,
+            "redo": 0,
+            "history": [
+                {"prompt": "legacy jwt " + jwt, "reply": "legacy reply"},
+                {"prompt": "keep legacy note", "reply": "keep reply"},
+            ],
+        }
+        user_raw = (
+            json.dumps(user_doc, indent=2, ensure_ascii=False, sort_keys=True)
+            + "\n"
+        ).encode("utf-8")
+        legacy_raw = (
+            json.dumps(legacy_doc, indent=2, ensure_ascii=False, sort_keys=True)
+            + "\n"
+        ).encode("utf-8")
+        self._clear_saved_sessions()
+        user_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        user_path.write_bytes(user_raw)
+        os.chmod(user_path, 0o600)
+        legacy_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        legacy_path.write_bytes(legacy_raw)
+        os.chmod(legacy_path, 0o600)
+
+        rc, out, stream, session = self._collect_chat(
+            None, "Smart", ["/status", "/exit"], plain=True,
+            continue_session=True, cwd=self.root,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertEqual(out.count("cleaned old session file"), 1)
+        self.assertEqual(out.count("migrated old session file to session 1"), 1)
+        self.assertIn("backup kept", out)
+        self.assertNotIn(token, out)
+        self.assertNotIn(jwt, out)
+        self.assertNotIn("ZmFrZXNpZ25hdHVyZQ", out)
+        self.assertIn("cleaned", out.lower())
+        self.assertIn("redacted", out.lower())
+        self.assertEqual(user_path.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(user_backup.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(user_backup.read_bytes(), user_raw)
+        self.assertEqual(legacy_path.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(legacy_backup.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(legacy_backup.read_bytes(), legacy_raw)
+        user_saved = json.loads(user_path.read_text(encoding="utf-8"))
+        self.assertNotIn(token, user_saved["turns"][0]["text"])
+        self.assertIn("[redacted]", user_saved["turns"][0]["text"])
+        self.assertEqual(user_saved["turns"][1]["text"], "keep this note")
+        legacy_saved = json.loads(legacy_path.read_text(encoding="utf-8"))
+        self.assertNotIn(jwt, legacy_saved["history"][0]["prompt"])
+        self.assertIn("[redacted]", legacy_saved["history"][0]["prompt"])
+        self.assertEqual(legacy_saved["history"][1]["prompt"], "keep legacy note")
+        self.assertTrue(session_one.is_file())
+        self.assertEqual(session_one.stat().st_mode & 0o777, 0o600)
+        migrated = json.loads(session_one.read_text(encoding="utf-8"))
+        self.assertNotIn(jwt, migrated["history"][0]["prompt"])
+        self.assertIn("[redacted]", migrated["history"][0]["prompt"])
+        self.assertEqual(migrated["history"][1]["prompt"], "keep legacy note")
+        self.assertEqual(
+            json.loads(index_path.read_text(encoding="utf-8")),
+            {"version": 1, "count": 1, "last": 1},
+        )
+        self.assertEqual(session.level, "Ultra")
+        self.assertEqual(session.repo, resolved)
+        self.assertNotIn(token, json.dumps(
+            [turn["text"] for turn in session.turns], ensure_ascii=False))
+        self.assertNotIn(jwt, json.dumps(
+            [turn["text"] for turn in session.turns], ensure_ascii=False))
+
+        user_backup_before = user_backup.read_bytes()
+        legacy_backup_before = legacy_backup.read_bytes()
+        rc, out, stream, session = self._collect_chat(
+            None, "Smart", ["/status", "/exit"], plain=True, cwd=self.root,
+        )
+        self.assertEqual(rc, 0)
+        self.assertNotIn("cleaned old session file", out)
+        self.assertEqual(user_backup.read_bytes(), user_backup_before)
+        self.assertEqual(legacy_backup.read_bytes(), legacy_backup_before)
+        self.assertNotIn(token, (self.home / ".naroth" / "session.json").read_text(
+            encoding="utf-8"))
+
+    def test_chat_scrub_existing_numbered_session_and_sessions_list(self):
+        repo = self.make_repo(name="b35-numbered-clean-repo")
+        resolved = repo.resolve()
+        token = "ghp_" + "H8" * 18
+        sessions_dir = self.home / "Naroth" / "sessions"
+        session_one = sessions_dir / "session-1.json"
+        index_path = self.home / "Naroth" / ".naroth-sessions.json"
+        self._clear_saved_sessions()
+        sessions_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        document = {
+            "version": 1,
+            "level": "Smart",
+            "repo": str(resolved),
+            "undo_journal": str(undo_journal.undo_journal_path(self.home)),
+            "undo": 0,
+            "redo": 0,
+            "history": [
+                {"prompt": "old prompt " + token, "reply": "old reply"},
+            ],
+        }
+        session_one.write_text(
+            json.dumps(document, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        os.chmod(session_one, 0o600)
+        index_path.write_text(
+            json.dumps({"version": 1, "count": 1, "last": 1}, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        os.chmod(index_path, 0o600)
+        for path in (chat.user_state_path(self.home), chat.user_session_path(self.home)):
+            if path.exists():
+                path.unlink()
+
+        rc, out, stream, session = self._collect_chat(
+            None, "Smart", ["/sessions", "/exit"], plain=True, cwd=self.root,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn(token, out)
+        self.assertEqual(out.count("cleaned saved session file"), 1)
+        self.assertIn("redacted", out.lower())
+        raw = session_one.read_text(encoding="utf-8")
+        self.assertNotIn(token, raw)
+        self.assertIn("[redacted]", raw)
+        self.assertEqual(json.loads(raw)["history"][0]["prompt"],
+                         "old prompt [redacted]")
+        self.assertNotIn(token, index_path.read_text(encoding="utf-8"))
+
+    def test_chat_scrub_keeps_normal_prompt_unchanged(self):
+        repo = self.make_repo(name="b35-normal-prompt-repo")
+        prompts = [
+            "note alpha: key=value timeout=30 stays as typed.",
+            "Fix add() so 2 + 3 = 5.",
+        ]
+        base = dict(self._sample_report(), repo=str(repo.resolve()))
+
+        def fake_run(_repo, **kwargs):
+            return dict(base, level=kwargs.get("level", "Smart"),
+                        goal=kwargs.get("task"))
+
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart", prompts + ["/exit"], plain=True,
+            run_task_fn=fake_run,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        user_saved = json.loads(
+            chat.user_session_path(self.home).read_text(encoding="utf-8"),
+        )
+        self.assertEqual(
+            [turn["text"] for turn in user_saved["turns"]], prompts,
+        )
+        numbered = json.loads(
+            (self.home / "Naroth" / "sessions" / "session-1.json").read_text(
+                encoding="utf-8"),
+        )
+        self.assertEqual(
+            [entry["prompt"] for entry in numbered["history"]], prompts,
+        )
+        for path in (
+            chat.user_session_path(self.home),
+            self.home / "Naroth" / "sessions" / "session-1.json",
+        ):
+            self.assertNotIn("[redacted]", path.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()
