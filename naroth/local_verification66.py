@@ -25,11 +25,11 @@ IOS_SKIP_NOTE = ('Pre-existing conditional iOS skips are outside the Naroth suit
                  'they do not count toward the Naroth zero-skip requirement.')
 ALLOWED_NAROTH_SKIPS = ()
 MINIMUM_TEST_COUNTS = {
-    'naroth_suite': 1511,
+    'naroth_suite': 1512,
     'ios_companion': 111,
     'mobile_acceptance': 8,
 }
-MINIMUM_COVERAGE_STATEMENTS = 14750
+MINIMUM_COVERAGE_STATEMENTS = 14872
 ACCEPTED_COUNTS_FILE = 'accepted-counts.json'
 OUTSIDE_SUITE_TIMEOUT = 120
 

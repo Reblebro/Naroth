@@ -50,3 +50,5 @@ The commit under test is the current `HEAD`. The gate refuses a run when the evi
 ### Dirty tree rule for the release gate
 
 `run_full_suite.py` records `dirty=yes` when `git status --porcelain` had uncommitted changes when the run started, and `dirty=no` for a clean tree. The gate accepts only clean evidence. Any suite or coverage evidence marked dirty is refused for the release gate with `dirty tree evidence refused: suite log Run-Start commit <SHA> reports dirty tree; release gate requires clean evidence` or `dirty tree evidence refused: coverage data commit <SHA> reports dirty tree; release gate requires clean evidence`.
+
+A real-tree run that produces bound evidence at one commit is refused when re-gated at the next commit: the refusal names the evidence commit, the commit under test, and says `evidence is stale`.
