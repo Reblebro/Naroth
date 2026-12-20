@@ -161,6 +161,20 @@ class SessionPresenter:
         else:
             self.write("naroth: " + clean_label + "\n")
 
+    def update_work(self, label: str) -> None:
+        """Update the live work label for a real phase without restarting work."""
+        if not self._running:
+            return
+        clean_label = theme.sanitize_text(label)
+        if clean_label == self._work_label:
+            return
+        self._work_label = clean_label
+        if self._spinner_active:
+            self._last_frame = None
+            self.tick(force=True)
+        else:
+            self.write("naroth: " + clean_label + "\n")
+
     def tick(self, *, force: bool = False):
         """Advance the spinner from the clock only while work is in progress."""
         if not self._running or not self._spinner_active:

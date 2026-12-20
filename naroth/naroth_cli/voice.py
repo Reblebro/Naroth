@@ -420,7 +420,7 @@ _REPLIES = {
         "checkin": "Ready. Give me a task or type /help.",
         "help": "Tell me a task in one line, or type /help for commands. Use /level to change my voice.",
         "ack": "Hello. Naroth is here. Give me a task or type /help.",
-        "question": "I answer as Naroth, a local coding CLI. Ask for a code fix in a repo, or type /help.",
+        "question": "I don't know that from the repo or a real run, and I won't guess.",
         "unclear": "I did not catch a task. Tell me what to fix in a repo, or type /help.",
     },
     "Smart": {
@@ -432,7 +432,7 @@ _REPLIES = {
         "checkin": "I'm doing well, thanks! Ready to help with a task or a /help command.",
         "help": "Happy to help! Describe the code fix you want, or type /help for the command list. /level changes my voice.",
         "ack": "Hey, I hear you! Give me a task when ready, or type /help for commands.",
-        "question": "Good question. I'm your local coding helper: describe a fix and I'll check the repo, or type /help for commands.",
+        "question": "I can't answer that from the repo or a real run, and I won't guess.",
         "unclear": "I'm not sure what you want yet. Tell me what to fix, or type /help and I'll show the commands.",
     },
     "Super": {
@@ -444,7 +444,7 @@ _REPLIES = {
         "checkin": "Running sharp and ready. What are we fixing next? Type /help if you want the menu.",
         "help": "Tell me the fix and I'll dig in. Hit /help for commands, or /level to switch my voice.",
         "ack": "Yo, I'm here. What are we fixing? Hit /help if you want the menu.",
-        "question": "Fair question. I'm Naroth, your local coding CLI. Hand me a code fix, or hit /help for commands.",
+        "question": "No repo fact or real run backs that up, so I won't guess.",
         "unclear": "That didn't land as a task. Give me the fix in one line, or hit /help for commands.",
     },
     "Ultra": {
@@ -456,7 +456,7 @@ _REPLIES = {
         "checkin": "Steady and ready. Give me a concrete task or type /help.",
         "help": "State the code task in one line. Use /help for commands, or /level to change the voice.",
         "ack": "I heard you. State the task when ready, or use /help for the command list.",
-        "question": "I am Naroth, a local deterministic coding CLI. State a concrete code task, or use /help for commands.",
+        "question": "That is outside the repo and real runs; I have no facts, so I will not guess.",
         "unclear": "I could not parse that as a task. State the fix you want, or use /help for commands.",
     },
     "MAX": {
@@ -468,7 +468,7 @@ _REPLIES = {
         "checkin": "MAX IS READY. FULL SEND. WHAT ARE WE BUILDING?",
         "help": "MAX IS READY TO HELP. GIVE MAX THE CODE TASK OR TYPE /HELP FOR COMMANDS. /LEVEL CHANGES THE VOICE.",
         "ack": "MAX HEARD YOU. GIVE MAX THE TASK OR TYPE /HELP FOR COMMANDS.",
-        "question": "MAX ANSWERS: NAROTH IS A LOCAL CODING CLI. GIVE MAX A REAL CODE TASK OR TYPE /HELP.",
+        "question": "MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS.",
         "unclear": "MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP.",
     },
 }
@@ -814,6 +814,12 @@ def reply(text: str, level: str) -> str | None:
     category = classify_small_talk(text) or "unclear"
     spec = levels.get_level(level)
     return _REPLIES[spec.name][category]
+
+
+def general_question_reply(level: str) -> str:
+    """Return one clear line for a general question Naroth cannot answer."""
+    spec = levels.get_level(level)
+    return _REPLIES[spec.name]["question"]
 
 
 def repo_picked_reply(repo, level: str) -> str:
@@ -1308,7 +1314,8 @@ def launch_panel(level: str, *, repo_text: str, repo_name: str | None,
         "Ultra": "OMNIVARETH CHAT // Ultra",
         "MAX": "OMNIVARETH CHAT // MAX",
     }
-    lines = [legacy, version_line, repo_line]
+    header_line = f"NAROTH // OMNIVARETH // level {spec.name} // repo {repo_text}"
+    lines = [legacy, version_line, header_line, repo_line]
     if git_line is not None:
         lines.append(git_line)
     lines.extend([state_line, hints[spec.name]])

@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 
-from . import core, diff_command, levels, repo as repo_mod, session_resume, theme, undo_command, undo_journal, voice
+from . import core, diff_command, levels, repo as repo_mod, session_resume, talk, theme, undo_command, undo_journal, voice
 from .config import CliError, load_config
 from .init_generator import generate_project_instruction
 from .presenter import SessionPresenter
@@ -2142,16 +2142,16 @@ class ChatSession:
             locations = []
         self._say(voice.no_repo_reply(locations, self.level))
 
-    def _handle_task(self, goal: str) -> None:
+    def _handle_task(self, goal: str, test_only: bool = False) -> None:
         goal = session_resume.scrub_text(goal)
         self._select_repo_for_task(goal)
         if self.repo is None:
             self._missing_repo_reply()
             return
         self._remember(last_repo=str(self.repo))
-        self._run_task(goal)
+        self._run_task(goal, test_only=test_only)
 
-    def _run_task(self, goal: str) -> dict | None:
+    def _run_task(self, goal: str, test_only: bool = False) -> dict | None:
         if self.repo is None:
             self._missing_repo_reply()
             return
@@ -2179,6 +2179,7 @@ class ChatSession:
             apply_patch=self.apply_patch and not approval_on,
             allow_implicit_config=(self.repo_source == "auto"),
             emit=self.emit,
+            **talk.task_hooks(self, goal, test_only),
         )
         self._command_running = True
         try:
@@ -2223,6 +2224,8 @@ class ChatSession:
             include_steps=False,
             include_banner=False,
         )
+        self._out(talk.task_explanation(self.level, report))
+        talk.record_task(self, goal, report, test_only)
         reply_text, status, changed = self._task_turn_info(report)
         self._record_turn("task", goal, reply_text, status=status, changed=changed)
         return report
@@ -2291,14 +2294,8 @@ class ChatSession:
                 if text.startswith("/"):
                     if self._command(text):
                         return 0
-                elif (voice.is_task_request(routed)
-                      or self._repo_defines_named_target(routed)):
-                    self._handle_task(routed)
                 else:
-                    reply = voice.reply(routed, self.level)
-                    reply = reply if reply is not None else voice.reply("unclear", self.level)
-                    self._say(reply)
-                    self._record_turn("chat", text, reply)
+                    talk.route_chat(self, text, routed)
         except KeyboardInterrupt:
             self._out("")
             self._out("naroth: interrupted; chat closed.")

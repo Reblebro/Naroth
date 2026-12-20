@@ -27,6 +27,14 @@ CRIMSON = (190, 24, 62)
 GOLD = (236, 188, 72)
 BRIGHT_GOLD = (255, 222, 128)
 JADE = (104, 214, 156)
+VIOLET = (178, 132, 255)
+LEVEL_ACCENTS = {
+    "Simple": JADE,
+    "Smart": GOLD,
+    "Super": CRIMSON,
+    "Ultra": VIOLET,
+    "MAX": BRIGHT_GOLD,
+}
 VERSION = __version__
 RESET = "\x1b[0m"
 _SGR = re.compile(r"\x1b\[[0-9;]*m")
@@ -130,6 +138,10 @@ def _fg(rgb, bright=False):
 
 def _bg(rgb):
     return f"\x1b[48;2;{rgb[0]};{rgb[1]};{rgb[2]}m"
+
+
+def _accent(level: str):
+    return LEVEL_ACCENTS[get_level(level).name]
 
 
 def _paint(text, rgb, color, *, bold=False, background=None):
@@ -297,8 +309,9 @@ def render_panel(title: str, lines: list[str], *, color: bool = False,
                  level: str | None = None, width: int | None = None) -> list[str]:
     """Return rounded box lines wrapped and padded to the terminal or given width."""
     spec = get_level(level or DEFAULT_LEVEL)
-    border_rgb = GOLD if spec.effects in ("strong", "full") else CRIMSON
-    title_rgb = GOLD
+    accent = _accent(spec.name)
+    border_rgb = accent
+    title_rgb = accent
     clean_title = sanitize_text(title)
     content = [str(line) for line in lines]
     if not color:
@@ -355,12 +368,14 @@ def render_status_line(level: str, repo, state, *, color: bool = False,
     if color:
         background = DEEP_PURPLE if spec.effects == "full" else None
         strong = spec.effects in ("strong", "full")
-        sep = _paint(separator, CRIMSON, True, bold=True, background=background)
-        level_part = _paint(parts[0], GOLD, True, bold=True, background=background)
+        accent = _accent(spec.name)
+        sep = _paint(separator, BRIGHT_GOLD if spec.effects == "full" else CRIMSON,
+                     True, bold=True, background=background)
+        level_part = _paint(parts[0], accent, True, bold=True, background=background)
         repo_part = _paint(parts[1], BRIGHT_GOLD, True, bold=strong, background=background)
-        state_part = _paint(parts[2], GOLD, True, bold=True, background=background)
+        state_part = _paint(parts[2], accent, True, bold=True, background=background)
         colored_inner = level_part + sep + repo_part + sep + state_part
-        border_rgb = GOLD if strong else CRIMSON
+        border_rgb = accent
         left = _paint(BOX_V, border_rgb, True, bold=True, background=background)
         right = _paint(BOX_V, border_rgb, True, bold=True, background=background)
         wrapped = _wrap_ansi_line(colored_inner, inner)
@@ -394,8 +409,8 @@ def render_spinner_frame(level: str, index: int, label: str, *,
     if not color:
         return text
     background = DEEP_PURPLE if spec.effects == "full" else None
-    return _paint(text, GOLD if spec.effects in ("quiet", "accent") else BRIGHT_GOLD,
-                  True, bold=spec.effects in ("strong", "full"), background=background)
+    return _paint(text, _accent(spec.name), True,
+                  bold=spec.effects in ("strong", "full"), background=background)
 
 
 def spinner_enabled(stream, *, color: bool, plain: bool = False, env=None) -> bool:
@@ -511,36 +526,41 @@ def _banner_content_lines(level: str, color: bool, frame=None) -> list[str]:
     lines: list[str] = []
     version_line = _version_tag()
     if spec.effects == "quiet" and level == "Simple":
-        lines.append(_paint("OMNIVARETH", GOLD, color, bold=True))
+        accent = _accent(spec.name)
+        lines.append(_paint("OMNIVARETH", accent, color, bold=True))
         lines.append(_paint(version_line, BRIGHT_GOLD, color))
         return lines
     if spec.effects == "quiet":
+        accent = _accent(spec.name)
         for index, row in enumerate(_ECLIPSE_COMPACT):
             rgb = GOLD if index == 1 else CRIMSON
             lines.append(_paint(row, rgb, color, bold=(index == 1)))
-        lines.append(_paint("OMNIVARETH", GOLD, color, bold=True))
+        lines.append(_paint("OMNIVARETH", accent, color, bold=True))
         lines.append(_paint(version_line, BRIGHT_GOLD, color))
         return lines
+    accent = _accent(spec.name)
     rows = _ECLIPSE_FRAMES[frame if frame is not None else len(_ECLIPSE_FRAMES) - 1]
     for index, row in enumerate(rows):
-        rgb = GOLD if index in (0, 1) else CRIMSON
+        rgb = accent if index in (0, 1, 4) else CRIMSON
         lines.append(_paint(row, rgb, color, bold=(index in (0, 1, 4))))
-    lines.append(_paint("OMNIVARETH // local coding eclipse", GOLD, color, bold=True,
-                        background=DEEP_PURPLE if color else None))
-    lines.append(_paint(version_line, BRIGHT_GOLD, color,
-                        background=DEEP_PURPLE if color else None))
+    lines.append(_paint("OMNIVARETH // local coding eclipse", accent, color, bold=True,
+                        background=DEEP_PURPLE if level == "MAX" and color else None))
+    lines.append(_paint(version_line, BRIGHT_GOLD if level == "MAX" else accent, color,
+                        bold=level == "MAX",
+                        background=DEEP_PURPLE if level == "MAX" and color else None))
     if level in ("Ultra", "MAX"):
         for row in block_wordmark():
-            lines.append(_paint(row, BRIGHT_GOLD, color, bold=True))
+            lines.append(_paint(row, accent, color, bold=True,
+                                background=DEEP_PURPLE if level == "MAX" and color else None))
     if level == "Ultra":
         rule = "=" * 64
-        lines.append(_paint(rule, GOLD, color, bold=True))
+        lines.append(_paint(rule, accent, color, bold=True))
     elif level == "MAX":
         rule = "#" * 64
-        lines.append(_paint(rule, GOLD, color, bold=True, background=DEEP_PURPLE if color else None))
+        lines.append(_paint(rule, accent, color, bold=True, background=DEEP_PURPLE if color else None))
     elif level == "Super":
         rule = "-" * 40
-        lines.append(_paint(rule, CRIMSON, color, bold=True))
+        lines.append(_paint(rule, accent, color, bold=True))
     return lines
 
 
@@ -600,28 +620,15 @@ def _diff_line(line: str, level: str, color: bool) -> str:
     spec = get_level(level)
     if not color:
         return line
-    if spec.effects in ("quiet",):
-        if line.startswith("+") and not line.startswith("+++"):
-            return _paint(line, JADE, color, bold=False)
-        if line.startswith("-") and not line.startswith("---"):
-            return _paint(line, CRIMSON, color, bold=False)
-        if line.startswith("diff --git") or line.startswith("---") or line.startswith("+++") or line.startswith("@@"):
-            return _paint(line, GOLD, color, bold=False)
-        return line
-    if spec.effects == "accent":
-        if line.startswith("+") and not line.startswith("+++"):
-            return _paint(line, JADE, color, bold=True)
-        if line.startswith("-") and not line.startswith("---"):
-            return _paint(line, CRIMSON, color, bold=True)
-        if line.startswith("diff --git") or line.startswith("---") or line.startswith("+++") or line.startswith("@@"):
-            return _paint(line, GOLD, color, bold=True)
-        return line
+    accent = _accent(spec.name)
+    strong = spec.effects in ("strong", "full")
+    background = DEEP_PURPLE if spec.effects == "full" else None
     if line.startswith("+") and not line.startswith("+++"):
-        return _paint(line, JADE, color, bold=True)
+        return _paint(line, JADE, color, bold=strong, background=background)
     if line.startswith("-") and not line.startswith("---"):
-        return _paint(line, CRIMSON, color, bold=True)
+        return _paint(line, CRIMSON, color, bold=strong, background=background)
     if line.startswith("diff --git") or line.startswith("---") or line.startswith("+++") or line.startswith("@@"):
-        return _paint(line, GOLD, color, bold=True, background=DEEP_PURPLE)
+        return _paint(line, accent, color, bold=strong, background=background)
     return line
 
 
@@ -683,17 +690,20 @@ def step_rows(report: dict) -> list[tuple[str, str]]:
         scan = f"verified repository {repo}"
 
     kind = _clean_step_value(planner.get("kind") or "planner")
-    plan_bits = [kind]
-    strategy = planner.get("strategy")
-    if strategy:
-        plan_bits.append("strategy=" + _clean_step_value(strategy))
-    edit_count = planner.get("edit_count")
-    if isinstance(edit_count, int) and not isinstance(edit_count, bool):
-        plan_bits.append(f"{edit_count} edit" + ("" if edit_count == 1 else "s"))
-    planner_status = planner.get("status")
-    if planner_status and _clean_step_value(planner_status) not in ("validated", "applied", "not_started"):
-        plan_bits.append("status=" + _clean_step_value(planner_status))
-    plan = _clip_visible(", ".join(plan_bits))
+    if kind == "test-run":
+        plan = "test-run"
+    else:
+        plan_bits = [kind]
+        strategy = planner.get("strategy")
+        if strategy:
+            plan_bits.append("strategy=" + _clean_step_value(strategy))
+        edit_count = planner.get("edit_count")
+        if isinstance(edit_count, int) and not isinstance(edit_count, bool):
+            plan_bits.append(f"{edit_count} edit" + ("" if edit_count == 1 else "s"))
+        planner_status = planner.get("status")
+        if planner_status and _clean_step_value(planner_status) not in ("validated", "applied", "not_started", "tests_only"):
+            plan_bits.append("status=" + _clean_step_value(planner_status))
+        plan = _clip_visible(", ".join(plan_bits))
 
     changed_raw = data.get("changed_files")
     changed = []
@@ -722,7 +732,12 @@ def step_rows(report: dict) -> list[tuple[str, str]]:
     runner = _clean_step_value(tests.get("runner") or "not_selected")
     baseline_status = _clean_step_value(baseline.get("status") or "not_run")
     after_status = _clean_step_value(after.get("status") or "not_run")
-    if runner == "not_selected" and baseline_status == "not_run" and after_status == "not_run":
+    if kind == "test-run":
+        if runner == "skipped" or after_status == "not_run":
+            test = "test run not run (runner skipped)"
+        else:
+            test = _clip_visible(f"test run {after_status} ({runner})")
+    elif runner == "not_selected" and baseline_status == "not_run" and after_status == "not_run":
         test = "not run (tests disabled or not selected)"
     else:
         test = _clip_visible(
@@ -776,9 +791,9 @@ def render_step_line(label: str, value, *, color: bool = False,
     if clean_label == "result" and success is not None:
         rgb = JADE if success else CRIMSON
     else:
-        rgb = BRIGHT_GOLD if spec.effects == "quiet" else GOLD
+        rgb = _accent(spec.name)
     return _paint(line, rgb, color, bold=(spec.effects in ("strong", "full")),
-                  background=DEEP_PURPLE if spec.effects == "full" and clean_label == "result" else None)
+                  background=DEEP_PURPLE if spec.effects == "full" else None)
 
 
 def render_step_lines(report: dict, *, level: str | None = None,
@@ -808,8 +823,8 @@ def render_prompt(level: str = DEFAULT_LEVEL, repo=None, *, color: bool = False)
     prompt = f"{prompt_marker(spec.name)} {_render_prompt_base(spec.name, repo, color=False)}"
     if color:
         background = DEEP_PURPLE if spec.effects == "full" else None
-        return _paint(prompt, BRIGHT_GOLD if spec.effects in ("quiet", "full") else GOLD,
-                      True, bold=spec.effects in ("strong", "full"), background=background)
+        return _paint(prompt, _accent(spec.name), True,
+                      bold=spec.effects in ("strong", "full"), background=background)
     return prompt
 
 
@@ -818,7 +833,7 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
     """Render a level-specific readable task report. Colored output strips to plain."""
     chosen = level or report.get("level") or DEFAULT_LEVEL
     spec = get_level(chosen)
-    label_rgb = GOLD if spec.effects != "quiet" else BRIGHT_GOLD
+    label_rgb = _accent(spec.name)
     panel_width = _terminal_width() if width is None else max(5, int(width))
 
     def row(label: str, value: str) -> str:
@@ -828,6 +843,7 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
         return _paint(
             sanitize_text(label + ": " + str(value)),
             label_rgb, color, bold=(spec.effects in ("strong", "full")),
+            background=DEEP_PURPLE if color and spec.effects == "full" else None,
         )
 
     tests = report.get("tests") or {}
@@ -848,7 +864,7 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
 
     style_text = _REPORT_STYLES[spec.name]
     if color:
-        style_rgb = BRIGHT_GOLD if spec.effects == "quiet" else GOLD
+        style_rgb = _accent(spec.name)
         style_painted = _paint(
             style_text, style_rgb, True,
             bold=spec.effects in ("strong", "full"),
@@ -879,7 +895,9 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
     result_rows.append(row("work copy", report.get("work_copy")))
     result_rows.append(row("work branch", report.get("work_branch")))
     planner_kind = str(planner.get("kind"))
-    if planner_kind == "native-naroth-planner":
+    if planner_kind == "test-run":
+        planner_text = "test-run (configured tests only, no edit plan)"
+    elif planner_kind == "native-naroth-planner":
         planner_text = planner_kind + " (deterministic, no external service)"
     else:
         planner_text = planner_kind + " (explicit edit plan)"
@@ -943,15 +961,24 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
     blocks["DIFF"] = render_panel("diff: (+ added, - removed)", diff_rows, color=color,
                                    level=chosen, width=panel_width)
 
-    test_rows = [
-        row(
+    if tests.get("mode") == "test-only":
+        test_rows = [row(
             "tests",
-            "runner={} sandbox={} baseline={} after={}".format(
+            "mode=test-only runner={} sandbox={} result={}".format(
                 tests.get("runner", "not_selected"), tests.get("sandbox", "none"),
-                baseline.get("status", "not_run"), after.get("status", "not_run"),
+                after.get("status", "not_run"),
             ),
-        )
-    ]
+        )]
+    else:
+        test_rows = [
+            row(
+                "tests",
+                "runner={} sandbox={} baseline={} after={}".format(
+                    tests.get("runner", "not_selected"), tests.get("sandbox", "none"),
+                    baseline.get("status", "not_run"), after.get("status", "not_run"),
+                ),
+            )
+        ]
     if tests.get("reason"):
         test_rows.append(row("tests note", tests["reason"]))
     if tests.get("warning"):
@@ -1041,7 +1068,7 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
     if usage_current:
         usage_chunks.extend(_wrap_plain_text(usage_current, panel_width))
     if color:
-        usage_rgb = BRIGHT_GOLD if spec.effects == "quiet" else GOLD
+        usage_rgb = _accent(spec.name)
         usage_chunks = [
             _paint(
                 chunk, usage_rgb, True,

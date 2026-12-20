@@ -9,7 +9,7 @@ import re
 import sys
 from pathlib import Path
 
-from . import __version__, chat, levels, session_resume, theme, voice
+from . import __version__, chat, levels, selfdev, session_resume, theme, voice
 from .config import CliError
 from .core import run_task
 from .selftest import run_self_test
@@ -146,6 +146,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     selftest = sub.add_parser("self-test", help="run a real CLI smoke test in a temporary toy repository")
     selftest.add_argument("--keep", action="store_true", help="keep the temporary toy repository for inspection")
+    selfcheck = sub.add_parser(
+        "self-check",
+        help="inspect Naroth CLI code and tests, report gaps and skills, and optionally run its own tests",
+    )
+    selfcheck.add_argument(
+        "--run-tests", action="store_true", dest="self_check_run_tests",
+        help="run the real Naroth CLI test suite; a skill counts only when the real run passes",
+    )
+    selfcheck.add_argument(
+        "--level", choices=levels.LEVEL_NAMES, default=levels.DEFAULT_LEVEL,
+        dest="self_check_level", help="level voice for the self-check summary",
+    )
     return parser
 
 
@@ -526,6 +538,10 @@ def main(argv=None) -> int:
         )
     if args.command == "self-test":
         return run_self_test(keep=args.keep)
+    if args.command == "self-check":
+        return selfdev.run_self_check_cli(
+            run_tests=bool(args.self_check_run_tests), level=args.self_check_level,
+        )
     if args.command in (None, "chat"):
         repo_arg = _chat_arg(args, "repo")
         level_arg = _chat_arg(args, "level")

@@ -1,0 +1,272 @@
+"""Natural terminal intent handling for Naroth CLI.
+
+Classifies input as a test run, repository question, change request, general
+question, small talk, or unclear text. Repository answers use real inspected
+files. Unanswerable general questions get one clear line and no invented facts.
+"""
+from __future__ import annotations
+
+import re
+
+from . import repo_answers, session_resume, selfdev, theme, voice
+
+_TEST_RUN_RE = re.compile(
+    r"^(?:(?:hey|hi|hello|naroth|please|pls)[,\s]+)*"
+    r"(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?)?"
+    r"(?:run|start|execute|do)\s+"
+    r"(?:(?:the|all|my|our|this|repo|repository|project|configured)\s+)*"
+    r"tests?(?:\s+(?:now|please|for me|in (?:this|the) (?:repo|repository|project)))*"
+    r"[.!?]?$",
+    re.I,
+)
+_TEST_SUITE_RE = re.compile(
+    r"^(?:(?:hey|hi|hello|naroth|please|pls)[,\s]+)*"
+    r"(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?)?"
+    r"(?:run|start|execute)\s+(?:the\s+)?test\s+suite(?:\s+(?:now|please|for me))?[.!?]?$",
+    re.I,
+)
+_QUESTION_START = re.compile(
+    r"^(?:what|which|where|who|how|when|why|is|are|does|do|did|can|could|"
+    r"should|would|will)\b",
+    re.I,
+)
+_PHASE_TEXT = {
+    "thinking": "thinking",
+    "reading": "reading repository",
+    "editing": "editing files",
+    "running tests": "running tests",
+    "tests": "running tests",
+}
+
+
+def is_test_run_request(text: str) -> bool:
+    """Return True only for a clear request to run the configured tests."""
+    if not isinstance(text, str):
+        return False
+    value = " ".join(text.strip().split())
+    if not value:
+        return False
+    return bool(_TEST_RUN_RE.fullmatch(value) or _TEST_SUITE_RE.fullmatch(value))
+
+
+def is_general_question(text: str) -> bool:
+    """Return True for a question-shaped line that is not a small-talk category."""
+    if not isinstance(text, str):
+        return False
+    value = text.strip()
+    if not value:
+        return False
+    return value.endswith("?") or bool(_QUESTION_START.match(value))
+
+
+def classify_intent(text: str, *, repo=None) -> str:
+    """Classify chat input into one of the six natural terminal intents."""
+    if not isinstance(text, str) or not text.strip():
+        return "unclear"
+    value = text.strip()
+    if is_test_run_request(value):
+        return "test_run"
+    if voice.is_task_request(value):
+        return "change_request"
+    if repo_answers.is_repo_question(value, repo=repo):
+        return "repo_question"
+    category = voice.classify_small_talk(value)
+    if category is not None:
+        return "general_question" if category == "question" else "small_talk"
+    if is_general_question(value):
+        return "general_question"
+    return "unclear"
+
+
+def progress_label(level: str, phase: str) -> str:
+    """Return a clear live-status label for one real work phase."""
+    key = " ".join(str(phase or "").strip().casefold().split())
+    label = _PHASE_TEXT.get(key, key or "working")
+    return f"{label} at level {level}"
+
+
+def make_progress(session):
+    """Return a small callback that updates the live presenter phase."""
+    def update(phase):
+        session.presenter.update_work(progress_label(session.level, phase))
+    return update
+
+
+def task_hooks(session, goal: str, test_only: bool = False) -> dict:
+    """Return additive run_task hooks for memory reuse and live phases."""
+    kind = "test-run" if test_only else "task"
+    hint = selfdev.plan_hint(session.home, goal, kind=kind)
+    hooks = {"progress": make_progress(session), "memory_hint": hint}
+    if test_only:
+        hooks["test_only"] = True
+    return hooks
+
+
+def record_task(session, goal: str, report: dict, test_only: bool = False) -> None:
+    """Record a real finished report in Naroth's self-development memory."""
+    kind = "test-run" if test_only else "task"
+    selfdev.record_report(session.home, session.repo, goal, report, kind=kind)
+
+
+def _files_text(report: dict) -> str:
+    changed_raw = report.get("changed_files")
+    changed = []
+    if isinstance(changed_raw, (list, tuple)):
+        changed = [str(item) for item in changed_raw if str(item).strip()]
+    if not changed:
+        return "no files"
+    shown = ", ".join(changed[:3])
+    if len(changed) > 3:
+        shown += f" +{len(changed) - 3} more"
+    return shown
+
+
+def _short_error(report: dict, limit: int = 120) -> str:
+    text = session_resume.scrub_text(str(report.get("error") or ""))
+    text = " ".join(text.split())
+    if len(text) > limit:
+        text = text[: limit - 3].rstrip() + "..."
+    return theme.sanitize_text(text)
+
+
+def task_explanation(level: str, report: dict) -> str:
+    """Explain a finished task or test run in plain level-voice words."""
+    data = report if isinstance(report, dict) else {}
+    planner = data.get("planner") if isinstance(data.get("planner"), dict) else {}
+    tests = data.get("tests") if isinstance(data.get("tests"), dict) else {}
+    after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
+    baseline = tests.get("baseline") if isinstance(tests.get("baseline"), dict) else {}
+    status = str(data.get("status") or "unknown")
+    test_only = bool(data.get("test_only")) or planner.get("kind") == "test-run"
+    files = _files_text(data)
+    error = _short_error(data)
+    after_status = str(after.get("status") or "not_run")
+    baseline_status = str(baseline.get("status") or "not_run")
+    reason = session_resume.scrub_text(str(tests.get("reason") or ""))
+    reason = theme.sanitize_text(" ".join(reason.split())[:120])
+
+    if test_only:
+        if status == "passed":
+            key = "test_passed"
+        elif status == "tests_not_run":
+            key = "test_not_run"
+        elif status == "tests_failed":
+            key = "test_failed"
+        else:
+            key = "test_error"
+    elif status == "passed":
+        key = "task_passed_fixed" if baseline_status == "failed" else "task_passed"
+    elif status == "tests_failed":
+        key = "task_tests_failed"
+    elif status == "planner_failed":
+        key = "planner_failed"
+    elif status == "tests_not_run":
+        key = "tests_not_run"
+    else:
+        key = "task_error"
+
+    values = {"files": files, "error": error or reason or status, "status": status.upper()}
+    templates = {
+        "Simple": {
+            "test_passed": "I ran the tests and they passed.",
+            "test_failed": "I ran the tests and they failed.",
+            "test_not_run": "I did not run the tests: " + "{error}",
+            "test_error": "The test run did not pass: " + "{error}",
+            "task_passed_fixed": "I changed {files}; the tests failed before and passed after.",
+            "task_passed": "I changed {files} and the tests passed.",
+            "task_tests_failed": "I changed {files}, but the tests still failed.",
+            "planner_failed": "I did not change any files: " + "{error}",
+            "tests_not_run": "I changed {files}, but the tests did not run: " + "{error}",
+            "task_error": "The task did not finish: " + "{error}",
+        },
+        "Smart": {
+            "test_passed": "I ran the configured tests and they passed.",
+            "test_failed": "I ran the configured tests, and they failed.",
+            "test_not_run": "I did not run the tests: " + "{error}",
+            "test_error": "The test run did not pass: " + "{error}",
+            "task_passed_fixed": "I changed {files}; the tests failed before and passed after.",
+            "task_passed": "I changed {files} and the tests passed.",
+            "task_tests_failed": "I changed {files}, but the tests still failed.",
+            "planner_failed": "I did not change any files: " + "{error}",
+            "tests_not_run": "I changed {files}, but the tests did not run: " + "{error}",
+            "task_error": "The task did not finish: " + "{error}",
+        },
+        "Super": {
+            "test_passed": "Ran the tests. They passed.",
+            "test_failed": "Ran the tests. They failed.",
+            "test_not_run": "Tests did not run: " + "{error}",
+            "test_error": "Test run stopped short: " + "{error}",
+            "task_passed_fixed": "Changed {files}; tests were red, now green.",
+            "task_passed": "Changed {files}, and tests passed.",
+            "task_tests_failed": "Changed {files}, but tests still fail.",
+            "planner_failed": "No files changed: " + "{error}",
+            "tests_not_run": "Changed {files}, but tests did not run: " + "{error}",
+            "task_error": "Task stopped: " + "{error}",
+        },
+        "Ultra": {
+            "test_passed": "The configured tests ran and passed.",
+            "test_failed": "The configured tests ran and failed.",
+            "test_not_run": "The tests were not run: " + "{error}",
+            "test_error": "The test run did not pass: " + "{error}",
+            "task_passed_fixed": "Changed {files}; tests failed before the edit and passed after it.",
+            "task_passed": "Changed {files}; the tests passed.",
+            "task_tests_failed": "Changed {files}; the tests still failed.",
+            "planner_failed": "No files were changed: " + "{error}",
+            "tests_not_run": "Changed {files}; the tests did not run: " + "{error}",
+            "task_error": "The task did not finish: " + "{error}",
+        },
+        "MAX": {
+            "test_passed": "MAX RAN THE CONFIGURED TESTS. THEY PASSED.",
+            "test_failed": "MAX RAN THE CONFIGURED TESTS. THEY FAILED.",
+            "test_not_run": "MAX DID NOT RUN THE TESTS: " + "{error}",
+            "test_error": "MAX TEST RUN STOPPED: " + "{error}",
+            "task_passed_fixed": "MAX CHANGED {files}; TESTS FAILED BEFORE AND PASSED AFTER.",
+            "task_passed": "MAX CHANGED {files} AND TESTS PASSED.",
+            "task_tests_failed": "MAX CHANGED {files}, BUT TESTS STILL FAILED.",
+            "planner_failed": "MAX CHANGED NO FILES: " + "{error}",
+            "tests_not_run": "MAX CHANGED {files}, BUT TESTS DID NOT RUN: " + "{error}",
+            "task_error": "MAX TASK STOPPED: " + "{error}",
+        },
+    }
+    template = templates[level][key] if level in templates else templates["Smart"][key]
+    line = template.format(**values)
+    memory = planner.get("memory") if isinstance(planner.get("memory"), dict) else {}
+    skipped = memory.get("skipped")
+    if isinstance(skipped, list) and skipped:
+        skipped_text = ", ".join(str(item) for item in skipped if str(item))
+        if skipped_text:
+            if level == "MAX":
+                line += " MEMORY SKIPPED PREVIOUS FAILED STRATEGY: " + skipped_text.upper() + "."
+            else:
+                line += f" Memory skipped the earlier failed strategy: {skipped_text}."
+    return theme.sanitize_text("naroth: " + line)
+
+
+def route_chat(session, raw_text: str, routed: str) -> str:
+    """Route one non-command chat line through real talk/task handling."""
+    intent = classify_intent(routed, repo=session.repo)
+    if intent == "test_run":
+        session._handle_task(routed, test_only=True)
+        return "test_run"
+    if intent == "repo_question":
+        if session.repo is None:
+            session._missing_repo_reply()
+            return "repo_question"
+        answer = session_resume.scrub_text(
+            repo_answers.answer_question(session.repo, routed, session.level)
+        )
+        session._say(answer)
+        session._record_turn("chat", raw_text, answer)
+        return "repo_question"
+    if intent == "change_request" or session._repo_defines_named_target(routed):
+        session._handle_task(routed)
+        return "change_request"
+    if intent == "general_question":
+        reply = voice.general_question_reply(session.level)
+    else:
+        reply = voice.reply(routed, session.level)
+        if reply is None:
+            reply = voice.reply("unclear", session.level)
+    session._say(reply)
+    session._record_turn("chat", raw_text, reply)
+    return intent

@@ -1,0 +1,529 @@
+"""Read-only repository answers from real inspected files and counts.
+
+This module uses only the Python standard library and Naroth code. It never
+edits the repository and never calls an external model service.
+"""
+from __future__ import annotations
+
+import ast
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import stat
+
+SKIP_DIRS = frozenset({
+    ".git", ".hg", ".svn", "node_modules", ".venv", "venv", "__pycache__",
+    "site-packages", ".tox", ".mypy_cache", ".pytest_cache", ".ruff_cache",
+    "dist", "build", ".next",
+})
+MAX_FILES = 600
+MAX_READ_BYTES = 256 * 1024
+MAX_TOTAL_READ = 4 * 1024 * 1024
+MAX_LIST = 20
+_TEST_FILE_RE = re.compile(r"(^test_.*\.py$|.*_test\.py$|^tests?/.*\.(?:py|js|ts)$)", re.I)
+_FILE_MENTION_RE = re.compile(
+    r"\b([A-Za-z0-9_./-]+\.(?:py|md|txt|json|toml|ya?ml|js|jsx|ts|tsx|css|html|sh|rs|go|c|h|cpp|java|rb|php|ini|cfg))\b",
+    re.I,
+)
+_CODE_CALL_RE = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*\s*\(\)")
+_REPO_WORDS = re.compile(
+    r"\b(?:repo|repository|project|codebase|code base|folder|directory|directories|"
+    r"files?|modules?|functions?|classes?|methods?|tests?|test command|test suite|"
+    r"readme|config|configuration|package|packages|imports?|tree|structure|"
+    r"source files?|lines of code|defined|definition|implemented)\b",
+    re.I,
+)
+_QUESTION_START = re.compile(
+    r"^(?:what|which|where|who|how|when|why|is|are|does|do|did|can|could|"
+    r"list|show|find|tell|explain|describe|name|count|give)\b",
+    re.I,
+)
+_TASK_START = re.compile(
+    r"^(?:add|fix|make|change|update|remove|rename|refactor|implement|create|"
+    r"write|edit|patch|return|set|delete)\b",
+    re.I,
+)
+_STOP_SYMBOLS = frozenset({
+    "a", "an", "and", "are", "as", "at", "be", "by", "do", "does", "for",
+    "from", "how", "in", "into", "is", "it", "its", "me", "my", "of", "on",
+    "or", "please", "repo", "repository", "project", "file", "files", "show",
+    "list", "tell", "find", "where", "which", "what", "who", "when", "why",
+    "the", "this", "that", "to", "use", "with", "defined", "define", "function",
+    "functions", "class", "classes", "method", "methods", "module", "modules",
+    "test", "tests", "code", "line", "lines", "many", "much", "explain",
+    "describe", "name", "count", "give", "readme", "config", "tree",
+    "structure", "source", "sources", "working", "run", "runs", "can", "could",
+    "hi", "hello", "hey", "naroth",
+})
+_VOICE_PREFIX = {
+    "Simple": "Repo check: ",
+    "Smart": "I checked the repo: ",
+    "Super": "Dug through the repo: ",
+    "Ultra": "Repository inspection: ",
+    "MAX": "MAX INSPECTED THE REPO: ",
+}
+_README_NAMES = ("README.md", "README.txt", "README.rst", "README")
+
+
+def _clip(text, limit: int = 180) -> str:
+    value = " ".join(str(text or "").replace("\x00", " ").split())
+    if len(value) <= limit:
+        return value
+    if limit <= 3:
+        return value[:limit]
+    return value[: limit - 3].rstrip() + "..."
+
+
+def _safe_text(path: Path, limit: int = MAX_READ_BYTES) -> str | None:
+    try:
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
+            return None
+        raw = path.read_bytes()
+    except (OSError, RuntimeError, ValueError, TypeError):
+        return None
+    if len(raw) > limit or b"\x00" in raw:
+        return None
+    return raw.decode("utf-8", "replace")
+
+
+def scan_repo(repo) -> dict | None:
+    """Return a bounded read-only inventory of real repository files."""
+    try:
+        root = Path(repo).resolve(strict=True)
+        if not root.is_dir():
+            return None
+    except (OSError, RuntimeError, ValueError, TypeError):
+        return None
+    files: list[str] = []
+    dirs: list[str] = []
+    truncated = False
+    for dirpath, dirnames, filenames in os.walk(root, topdown=True, followlinks=False):
+        current = Path(dirpath)
+        keep_dirs = []
+        for name in sorted(dirnames):
+            if name in SKIP_DIRS or name.startswith("."):
+                continue
+            candidate = current / name
+            try:
+                if candidate.is_symlink():
+                    continue
+            except OSError:
+                continue
+            keep_dirs.append(name)
+            rel_dir = candidate.relative_to(root).as_posix()
+            dirs.append(rel_dir)
+        dirnames[:] = keep_dirs
+        for filename in sorted(filenames):
+            if len(files) >= MAX_FILES:
+                truncated = True
+                break
+            candidate = current / filename
+            try:
+                info = candidate.lstat()
+            except OSError:
+                continue
+            if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+                continue
+            files.append(candidate.relative_to(root).as_posix())
+        if truncated:
+            break
+    return {"root": root, "name": root.name or str(root), "files": sorted(files),
+            "dirs": sorted(set(dirs)), "truncated": truncated}
+
+
+def _extract_python(rel: str, text: str) -> dict:
+    info = {
+        "rel": rel, "lines": len(text.splitlines()), "ok": False,
+        "top_functions": [], "functions": [], "classes": [], "test_functions": [],
+    }
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError):
+        return info
+    source_lines = text.splitlines()
+    info["ok"] = True
+
+    def signature(node) -> str:
+        if 1 <= node.lineno <= len(source_lines):
+            return _clip(source_lines[node.lineno - 1].strip(), 120)
+        return node.name
+
+    def doc_first(node) -> str:
+        try:
+            value = ast.get_docstring(node) or ""
+        except (AttributeError, TypeError):
+            value = ""
+        return _clip(value.splitlines()[0] if value else "", 120)
+
+    def walk(node, prefix=""):
+        for child in getattr(node, "body", []):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                qual = (prefix + "." if prefix else "") + child.name
+                entry = {
+                    "name": child.name, "qualname": qual, "line": child.lineno,
+                    "signature": signature(child), "doc": doc_first(child),
+                    "rel": rel, "kind": "function",
+                }
+                info["functions"].append(entry)
+                if not prefix:
+                    info["top_functions"].append(entry)
+                if child.name.startswith("test_"):
+                    info["test_functions"].append(entry)
+                walk(child, qual)
+            elif isinstance(child, ast.ClassDef):
+                qual = (prefix + "." if prefix else "") + child.name
+                entry = {
+                    "name": child.name, "qualname": qual, "line": child.lineno,
+                    "signature": signature(child), "doc": doc_first(child),
+                    "rel": rel, "kind": "class",
+                }
+                info["classes"].append(entry)
+                walk(child, qual)
+
+    walk(tree)
+    return info
+
+
+def _python_inventory(root: Path, files: list[str]) -> dict[str, dict]:
+    inventory: dict[str, dict] = {}
+    for rel in files:
+        if not rel.endswith(".py"):
+            continue
+        text = _safe_text(root / rel)
+        if text is None:
+            continue
+        inventory[rel] = _extract_python(rel, text)
+    return inventory
+
+
+def _all_symbols(inventory: dict[str, dict]) -> list[dict]:
+    symbols: list[dict] = []
+    for info in inventory.values():
+        symbols.extend(info.get("top_functions", []))
+        symbols.extend(info.get("classes", []))
+    return symbols
+
+
+def _match_repo_file(scan: dict, mention: str) -> str | None:
+    needle = mention.replace("\\", "/").strip().lstrip("./").casefold()
+    files = scan["files"]
+    for rel in files:
+        if rel.casefold() == needle:
+            return rel
+    for rel in files:
+        if Path(rel).name.casefold() == needle:
+            return rel
+    for rel in files:
+        if rel.casefold().endswith("/" + needle):
+            return rel
+    return None
+
+
+def _has_symbol(repo, name: str) -> bool:
+    try:
+        root = Path(repo).resolve(strict=True)
+    except (OSError, RuntimeError, ValueError, TypeError):
+        return False
+    pattern = re.compile(r"(?:def|class)\s+" + re.escape(name) + r"\b")
+    checked = 0
+    for rel in scan_repo(root)["files"]:
+        if not rel.endswith(".py"):
+            continue
+        checked += 1
+        if checked > 300:
+            break
+        text = _safe_text(root / rel)
+        if text and pattern.search(text):
+            return True
+    return False
+
+
+def is_repo_question(text: str, repo=None) -> bool:
+    """Return True when input asks about repository files, symbols, or counts."""
+    if not isinstance(text, str):
+        return False
+    raw = text.strip()
+    if not raw:
+        return False
+    value = " ".join(raw.casefold().split())
+    looks_question = raw.endswith("?") or bool(_QUESTION_START.match(value))
+    if not looks_question:
+        return False
+    if _TASK_START.match(value) and not _QUESTION_START.match(value):
+        return False
+    if _REPO_WORDS.search(value) or _FILE_MENTION_RE.search(raw):
+        return True
+    if re.search(r"\bwhere\s+is\s+[A-Za-z_][A-Za-z0-9_]*\s+defined\b", value):
+        return True
+    return False
+
+
+def _format_voice(level: str, body: str) -> str:
+    from . import levels
+    try:
+        name = levels.get_level(level).name
+    except (ValueError, TypeError):
+        name = "Smart"
+    return _VOICE_PREFIX[name] + body
+
+
+def _test_command(root: Path) -> tuple[str | None, str]:
+    path = root / ".naroth.json"
+    text = _safe_text(path, 64 * 1024) if path.exists() else None
+    if not text:
+        return None, "No .naroth.json test command is configured."
+    try:
+        data = json.loads(text)
+    except (ValueError, RecursionError):
+        return None, "The .naroth.json file is not valid JSON, so no test command is available."
+    command = data.get("test") if isinstance(data, dict) else None
+    if (not isinstance(command, list) or not command
+            or not all(isinstance(part, str) and part.strip() for part in command)):
+        return None, "The .naroth.json file has no usable test command list."
+    return shlex.join(command), "Configured test command"
+
+
+def _file_description(root: Path, rel: str, py_info: dict | None) -> str:
+    if py_info is not None:
+        functions = py_info.get("top_functions", [])
+        classes = py_info.get("classes", [])
+        parts = [f"{rel} has {py_info['lines']} lines"]
+        if not py_info.get("ok"):
+            parts.append("Python syntax could not be parsed")
+        else:
+            if functions:
+                shown = ", ".join(f"{item['name']} (line {item['line']})" for item in functions[:8])
+                if len(functions) > 8:
+                    shown += f", +{len(functions) - 8} more"
+                parts.append(f"{len(functions)} function(s): {shown}")
+            else:
+                parts.append("0 top-level functions")
+            if classes:
+                shown = ", ".join(f"{item['name']} (line {item['line']})" for item in classes[:8])
+                parts.append(f"{len(classes)} class(es): {shown}")
+        return "; ".join(parts) + "."
+    text = _safe_text(root / rel)
+    if text is None:
+        return f"{rel} is binary or too large to read as text."
+    lines = text.splitlines()
+    first = ""
+    for line in lines:
+        if line.strip():
+            first = _clip(line, 140)
+            break
+    if first:
+        return f"{rel} has {len(lines)} lines. First line: {first}"
+    return f"{rel} has {len(lines)} lines and is empty."
+
+
+def _total_text_lines(root: Path, files: list[str]) -> tuple[int, int]:
+    total = 0
+    read_files = 0
+    budget = MAX_TOTAL_READ
+    for rel in files:
+        if budget <= 0:
+            break
+        path = root / rel
+        try:
+            info = path.lstat()
+        except OSError:
+            continue
+        if not stat.S_ISREG(info.st_mode) or info.st_size > min(MAX_READ_BYTES, budget):
+            continue
+        text = _safe_text(path)
+        if text is None:
+            continue
+        budget -= len(text.encode("utf-8", "replace"))
+        total += len(text.splitlines())
+        read_files += 1
+    return total, read_files
+
+
+def _count_answer(scan: dict, inventory: dict[str, dict], value: str, root: Path) -> str | None:
+    files = scan["files"]
+    if re.search(r"\b(?:how many|count|number of)\b.*\b(?:lines?|loc)\b", value) or "lines of code" in value:
+        total, read_files = _total_text_lines(root, files)
+        suffix = " (scan capped)" if scan["truncated"] else ""
+        return f"{total} lines in {read_files} readable text file(s){suffix}."
+    if re.search(r"\b(?:how many|count|number of)\b.*\btests?\b", value) or "test count" in value:
+        test_files = [rel for rel in files if _TEST_FILE_RE.search(rel)]
+        test_count = sum(len(info.get("test_functions", [])) for info in inventory.values())
+        names = ", ".join(test_files[:8]) + (f" (+{len(test_files) - 8} more)" if len(test_files) > 8 else "")
+        return (f"{len(test_files)} test file(s)"
+                + (f" ({names})" if names else "")
+                + f" and {test_count} Python test function(s).")
+    if re.search(r"\b(?:how many|count|number of)\b.*\b(?:python|py)\b.*\bfiles?\b", value):
+        py_files = [rel for rel in files if rel.endswith(".py")]
+        names = ", ".join(py_files[:MAX_LIST])
+        if len(py_files) > MAX_LIST:
+            names += f", +{len(py_files) - MAX_LIST} more"
+        return f"{len(py_files)} Python file(s)" + (f": {names}." if names else ".")
+    if re.search(r"\b(?:how many|count|number of)\b.*\bfunctions?\b", value):
+        top = sum(len(info.get("top_functions", [])) for info in inventory.values())
+        every = sum(len(info.get("functions", [])) for info in inventory.values())
+        return f"{top} top-level Python function(s) and {every} function(s) counting methods."
+    if re.search(r"\b(?:how many|count|number of)\b.*\bclasses?\b", value):
+        count = sum(len(info.get("classes", [])) for info in inventory.values())
+        return f"{count} top-level Python class(es)."
+    if re.search(r"\b(?:how many|count|number of)\b.*\b(?:files?|folders?|directories)\b", value) or "file count" in value:
+        ext_counts: dict[str, int] = {}
+        for rel in files:
+            suffix = Path(rel).suffix.lower() or "(no extension)"
+            ext_counts[suffix] = ext_counts.get(suffix, 0) + 1
+        top = sorted(ext_counts.items(), key=lambda item: (-item[1], item[0]))[:5]
+        breakdown = ", ".join(f"{suffix} {count}" for suffix, count in top)
+        suffix = " (scan capped)" if scan["truncated"] else ""
+        return (f"{len(files)} file(s) in {len(scan['dirs'])} director(y/ies){suffix}"
+                + (f"; by extension: {breakdown}" if breakdown else "") + ".")
+    return None
+
+
+def answer_question(repo, text: str, level: str = "Smart") -> str:
+    """Answer a repository question from a fresh bounded scan of real files."""
+    scan = scan_repo(repo)
+    if scan is None:
+        return _format_voice(level, "the repository path could not be read.")
+    root = scan["root"]
+    files = scan["files"]
+    dirs = scan["dirs"]
+    value = " ".join(str(text or "").casefold().split())
+    inventory = _python_inventory(root, files)
+
+    count = _count_answer(scan, inventory, value, root)
+    if count is not None:
+        return _format_voice(level, count)
+
+    if re.search(r"\b(?:test command|how (?:do|are|can) .*tests?.*run|how to run tests?)\b", value):
+        command, note = _test_command(root)
+        test_files = [rel for rel in files if _TEST_FILE_RE.search(rel)]
+        if command:
+            body = f"{note}: {command}. {len(test_files)} test file(s) in the repo."
+        else:
+            body = f"{note} {len(test_files)} test file(s) in the repo."
+        return _format_voice(level, body)
+
+    mentions = []
+    for match in _FILE_MENTION_RE.finditer(str(text or "")):
+        rel = _match_repo_file(scan, match.group(1))
+        if rel and rel not in mentions:
+            mentions.append(rel)
+    if mentions:
+        rel = mentions[0]
+        return _format_voice(level, _file_description(root, rel, inventory.get(rel)))
+
+    top_functions = [item for info in inventory.values() for item in info.get("top_functions", [])]
+    classes = [item for info in inventory.values() for item in info.get("classes", [])]
+    all_symbols = _all_symbols(inventory)
+
+    if re.search(r"\b(?:list|show|what are|which|name)\b.*\bfunctions?\b", value) and not re.search(
+            r"\b(?:where|defined|what does|explain|describe)\b", value):
+        if not top_functions:
+            return _format_voice(level, "no top-level Python functions were found in the scanned files.")
+        shown = ", ".join(f"{item['rel']}: {item['name']} (line {item['line']})" for item in top_functions[:MAX_LIST])
+        more = f", +{len(top_functions) - MAX_LIST} more" if len(top_functions) > MAX_LIST else ""
+        return _format_voice(level, f"{len(top_functions)} top-level Python function(s): {shown}{more}.")
+    if re.search(r"\b(?:list|show|what are|which|name)\b.*\bclasses?\b", value):
+        if not classes:
+            return _format_voice(level, "no top-level Python classes were found in the scanned files.")
+        shown = ", ".join(f"{item['rel']}: {item['name']} (line {item['line']})" for item in classes[:MAX_LIST])
+        more = f", +{len(classes) - MAX_LIST} more" if len(classes) > MAX_LIST else ""
+        return _format_voice(level, f"{len(classes)} top-level Python class(es): {shown}{more}.")
+
+    tokens = re.findall(r"[A-Za-z_][A-Za-z0-9_]*", str(text or ""))
+    symbol_hits = []
+    for token in tokens:
+        if token.casefold() in _STOP_SYMBOLS or len(token) < 2:
+            continue
+        for item in all_symbols:
+            if item["name"] == token and item not in symbol_hits:
+                symbol_hits.append(item)
+    if symbol_hits and re.search(r"\b(?:where|defined|definition|find|what does|what is|explain|describe|which file)\b", value):
+        item = symbol_hits[0]
+        body = f"{item['name']} is defined in {item['rel']} at line {item['line']}: {item['signature']}"
+        if item.get("doc"):
+            body += f" Doc: {item['doc']}"
+        return _format_voice(level, body if body.endswith((".", "!", "?")) else body + ".")
+    if re.search(r"\bwhere\s+(?:is|are)\b", value) and re.search(r"\bdefined\b", value):
+        wanted = re.search(r"\bwhere\s+is\s+([A-Za-z_][A-Za-z0-9_]*)\s+defined\b", value)
+        name = wanted.group(1) if wanted else "that symbol"
+        return _format_voice(level, f"no function or class named '{name}' was found in the repository Python files.")
+
+    if re.search(r"\b(?:readme|what is this (?:repo|repository|project)|describe (?:this|the) (?:repo|repository|project)|what does this (?:repo|repository|project) do)\b", value):
+        readme_rel = None
+        lookup = {Path(rel).name.casefold(): rel for rel in files if "/" not in rel}
+        for wanted in _README_NAMES:
+            if wanted.casefold() in lookup:
+                readme_rel = lookup[wanted.casefold()]
+                break
+        if readme_rel:
+            text_body = _safe_text(root / readme_rel) or ""
+            lines = text_body.splitlines()
+            summary = ""
+            for index, line in enumerate(lines):
+                stripped = line.strip()
+                if not stripped or stripped.startswith(("```", "~~~", "---", "===", "![", "[![", "<")):
+                    continue
+                if stripped.startswith("#"):
+                    heading = stripped.lstrip("#").strip()
+                    paragraph = ""
+                    for follow in lines[index + 1:index + 12]:
+                        candidate = follow.strip()
+                        if not candidate:
+                            if paragraph:
+                                break
+                            continue
+                        if candidate.startswith("#"):
+                            break
+                        paragraph += (" " if paragraph else "") + candidate
+                    summary = heading + (": " + _clip(paragraph, 160) if paragraph else "")
+                else:
+                    summary = _clip(stripped, 180)
+                break
+            body = f"{readme_rel} has {len(lines)} lines"
+            if summary:
+                body += f"; {summary.rstrip('.')}"
+            body += f". The repo has {len(files)} file(s) in {len(dirs)} director(y/ies)."
+            if scan["truncated"]:
+                body += " The scan hit its file cap."
+            return _format_voice(level, body)
+        body = (f"no README file was found. The repo has {len(files)} file(s) in "
+                f"{len(dirs)} director(y/ies).")
+        if scan["truncated"]:
+            body += " The scan hit its file cap."
+        return _format_voice(level, body)
+
+    if re.search(r"\b(?:what is the )?(?:repo|repository) name\b", value):
+        return _format_voice(level, f"the repository name is {scan['name']} and its path is {root}.")
+
+    if re.search(r"\b(?:files?|tree|structure|what is in (?:this|the) (?:repo|repository|project)|what(?:'s| is) in (?:this|the) (?:repo|repository|project))\b", value) or re.search(r"\b(?:list|show)\b", value):
+        if re.search(r"\b(?:tree|structure|directories|folders)\b", value):
+            dirs_shown = ", ".join(dirs[:MAX_LIST]) + (f", +{len(dirs) - MAX_LIST} more" if len(dirs) > MAX_LIST else "")
+            body = (f"{len(files)} file(s) and {len(dirs)} director(y/ies)"
+                    + (f"; directories: {dirs_shown}" if dirs_shown else "")
+                    + ".")
+        else:
+            shown = ", ".join(files[:MAX_LIST])
+            if len(files) > MAX_LIST:
+                shown += f", +{len(files) - MAX_LIST} more"
+            body = f"{len(files)} file(s): {shown}." if shown else "0 files were found."
+        if scan["truncated"]:
+            body += " The scan hit its file cap."
+        return _format_voice(level, body)
+
+    top_entries = [Path(rel).parts[0] + ("/" if len(Path(rel).parts) > 1 else "")
+                   for rel in files]
+    seen = []
+    for entry in top_entries:
+        if entry not in seen:
+            seen.append(entry)
+    shown = ", ".join(seen[:MAX_LIST])
+    if len(seen) > MAX_LIST:
+        shown += f", +{len(seen) - MAX_LIST} more"
+    body = (f"{scan['name']} at {root} has {len(files)} file(s) and "
+            f"{len(dirs)} director(y/ies). Top-level entries: {shown}.")
+    if scan["truncated"]:
+        body += " The scan hit its file cap."
+    return _format_voice(level, body)

@@ -549,7 +549,8 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
              test_timeout=None, rounds=None,
              level: str = levels.DEFAULT_LEVEL, full_access: bool = False,
              root: bool = False, apply_patch: bool = False,
-             allow_implicit_config: bool = False, emit=None) -> dict:
+             allow_implicit_config: bool = False, emit=None,
+             test_only: bool = False, progress=None, memory_hint=None) -> dict:
     """Run one coding task in a working copy of the target repository.
 
     Default mode writes only inside the target repo's .git/naroth-runs folder.
@@ -570,12 +571,30 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
     budgets = levels.resolve_budgets(spec.name, test_timeout=test_timeout, rounds=rounds)
     target = resolve_repo(repo)
     config = load_config(target, allow_implicit=allow_implicit_config)
+    if test_only and task_file is not None:
+        raise CliError("test-only run needs task text, not --task-file")
     plan = load_task_plan(task_file, edit_budget=spec.edit_budget) if task_file is not None else None
     if plan is not None:
         goal = plan["goal"]
     else:
         goal = _validate_task_text(task)
     _ensure_repo_writable(target)
+    hint = memory_hint if isinstance(memory_hint, dict) else {}
+    retry_floor = hint.get("retry_floor")
+    if type(retry_floor) is not int or not 0 <= retry_floor <= 5:
+        retry_floor = 0
+    effective_retry = spec.retry_budget
+    if plan is None:
+        effective_retry = max(spec.retry_budget, retry_floor)
+    progress_fn = progress if callable(progress) else None
+
+    def note(stage):
+        if progress_fn is None:
+            return
+        try:
+            progress_fn(stage)
+        except (OSError, ValueError, TypeError, RuntimeError):
+            pass
 
     run_id = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + secrets.token_hex(4)
     runs_dir = target / ".git" / "naroth-runs"
@@ -654,18 +673,20 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         "after": {"status": "not_run"},
     }
     planner_report = {
-        "kind": "explicit-edit-plan" if plan is not None else "native-naroth-planner",
-        "native_naroth": True,
+        "kind": ("test-run" if test_only else (
+            "explicit-edit-plan" if plan is not None else "native-naroth-planner")),
+        "native_naroth": not test_only,
         "model": None,
         "native_naroth_model": False,
         "status": "not_started",
         "summary": goal,
-        "edit_count": len(plan["edits"]) if plan is not None else None,
+        "edit_count": 0 if test_only else (len(plan["edits"]) if plan is not None else None),
         "round_budget": budgets["round_budget"],
         "step_budget": budgets["step_budget"],
-        "retry_budget": spec.retry_budget,
-        "attempts": None if plan is not None else 0,
+        "retry_budget": effective_retry,
+        "attempts": 0 if test_only else (None if plan is not None else 0),
         "strategy": None,
+        "memory": None,
         "steps": 0,
         "modules": list(native_mod.MODULES) if plan is None else [],
         "evidence": {},
@@ -713,6 +734,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         return report
 
     try:
+        note("thinking")
         if plan is not None:
             (run_dir / "task.json").write_bytes(plan["raw"])
         else:
@@ -760,6 +782,42 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             print(warning, file=sys.stderr, flush=True)
             full_access_warned = True
         effective_timeout = budgets["test_timeout"]
+        note("reading")
+        if test_only:
+            report["test_only"] = True
+            tests_report["mode"] = "test-only"
+            planner_report["status"] = "tests_only"
+            note("running tests")
+            if selection["name"] == "skipped":
+                print("naroth: " + selection["reason"], file=sys.stderr, flush=True)
+                return finish("tests_not_run", error=None)
+            after = _run_phase_tests(
+                work, run_dir, selection, config["test"], effective_timeout, "after", run_id
+            )
+            tests_report["after"] = after
+            if after["status"] == "passed":
+                status, error = "passed", None
+            elif after["status"] == "failed":
+                status = "tests_failed"
+                reason = after.get("reason")
+                error = "configured tests ended with status failed"
+                if reason:
+                    error += ": " + str(reason)
+                if full_access:
+                    error += f"; left: full-access tests may have changed {target}; run directory {run_dir}"
+                else:
+                    error += f"; left: original checkout unchanged; work copy {work}; run directory {run_dir}"
+            elif after["status"] == "timeout":
+                status, error = "test_timeout", "configured tests timed out"
+            elif after["status"] == "tests_skipped":
+                status, error = "tests_skipped", "configured tests skipped; a pass requires executed tests with 0 failures, 0 errors, and 0 skipped: " + str(after.get("reason") or "skipped tests")
+            elif after["status"] == "no_tests":
+                status, error = "no_tests", "configured tests ran no tests; a pass requires at least 1 executed test: " + str(after.get("reason") or "0 tests")
+            elif after["status"] == "incomplete_tests":
+                status, error = "incomplete_tests", "configured tests did not finish with a complete pass summary: " + str(after.get("reason") or "incomplete output")
+            else:
+                status, error = "test_runner_error", "test runner reported " + after["status"]
+            return finish(status, error=error)
 
         staged = None
         plan_changed: list[str] = []
@@ -781,8 +839,8 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         else:
             native_result = native_mod.plan(
                 work, goal, step_budget=budgets["step_budget"],
-                retry_budget=spec.retry_budget, emit=emit,
-                test_command=config["test"],
+                retry_budget=effective_retry, emit=emit,
+                test_command=config["test"], memory_hint=hint or None,
             )
             planner_report.update({
                 "status": native_result.get("status", "unsupported"),
@@ -791,7 +849,8 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 "steps": native_result.get("steps", 0),
                 "attempts": native_result.get("attempts", 0),
                 "step_budget": budgets["step_budget"],
-                "retry_budget": native_result.get("retry_budget", spec.retry_budget),
+                "retry_budget": native_result.get("retry_budget", effective_retry),
+                "memory": native_result.get("memory"),
                 "evidence": native_result.get("evidence", {}),
                 "modules": native_result.get("modules", list(native_mod.MODULES)),
                 "note": native_result.get("note", native_mod.NATIVE_NOTE),
@@ -849,6 +908,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                         "baseline_test_error",
                         error="root authentication failed; no tests or edits were applied: " + str(exc),
                     )
+            note("running tests")
             baseline = _run_phase_tests(
                 work, run_dir, selection, config["test"], effective_timeout, "baseline", run_id
             )
@@ -860,6 +920,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 return finish("baseline_test_error", error="baseline test runner " + baseline["status"] + "; no patch was applied")
 
         if active_plan is not None:
+            note("editing")
             try:
                 outside_changes = _write_plan_edits(
                     work, staged, plan_changed,
@@ -889,6 +950,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             print("naroth: " + selection["reason"], file=sys.stderr, flush=True)
             return finish("tests_not_run", error=None)
 
+        note("running tests")
         after = _run_phase_tests(
             work, run_dir, selection, config["test"], effective_timeout, "after", run_id
         )

@@ -22,7 +22,7 @@ from types import SimpleNamespace
 import unittest
 from unittest import mock
 
-from naroth_cli import chat, config, core, full_access, levels, native_planner, presenter, repo as repo_mod, runner, session_resume, theme, undo_journal, voice
+from naroth_cli import chat, config, core, full_access, levels, native_planner, presenter, repo as repo_mod, repo_answers, runner, selfdev, session_resume, talk, theme, undo_journal, voice
 
 NAROTH_DIR = Path(__file__).resolve().parents[1]
 TOY_TEST = (
@@ -34,7 +34,7 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 358
+EXPECTED_CLI_TEST_COUNT = 366
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test count\s*:[^)\n]*\)|\btest count\s*:[^)\n]*", re.I,
@@ -18115,6 +18115,348 @@ class NarothCliTests(unittest.TestCase):
         self.assertIsNotNone(problem)
         self.assertIn(f"line {chosen + 1}", problem)
         self.assertIn("(test count: see the README)", problem)
+
+    def test_talk_intent_classification_and_general_question_all_levels(self):
+        cases = {
+            "test_run": ("Run the tests.", "Run my tests.", "Run all tests.",
+                         "Start the tests.", "Execute the tests."),
+            "repo_question": ("What files are in this repo?", "How many Python files are there?",
+                              "Where is add defined?", "What does calc.py do?"),
+            "change_request": ("Fix add() so 2 + 3 = 5.", "Make add return the sum of a and b."),
+            "general_question": ("What is the capital of France?", "Why is the sky blue?"),
+            "small_talk": ("Hello :3", "Who are you?"),
+        }
+        for expected, prompts in cases.items():
+            for prompt in prompts:
+                with self.subTest(prompt=prompt):
+                    self.assertEqual(talk.classify_intent(prompt), expected)
+        exact_smart = "I can't answer that from the repo or a real run, and I won't guess."
+        self.assertEqual(voice.general_question_reply("Smart"), exact_smart)
+        replies = set()
+        for level in levels.LEVEL_NAMES:
+            line = voice.general_question_reply(level)
+            self.assertTrue(line)
+            self.assertNotIn("\n", line)
+            replies.add(line)
+            if level == "MAX":
+                self.assertEqual(line, line.upper())
+                self.assertIn("MAX", line)
+                self.assertNotIn("max", line)
+        self.assertEqual(len(replies), 5)
+
+    def test_chat_repo_questions_answer_real_files_counts_paths_all_levels(self):
+        repo = self.make_repo(
+            files={
+                "README.md": "# Toy Calc\nA tiny calculator.\n",
+                "helper.py": "def double(x):\n    return x * 2\n",
+            },
+            name="repo-question-real",
+        )
+        script = "\n".join([
+            "What files are in this repo?",
+            "How many Python files are there?",
+            "Where is add defined?",
+            "What does calc.py do?",
+            "what is the test command?",
+            "What is the capital of France?",
+            "/exit",
+        ]) + "\n"
+        proc = self.run_cli("--plain", cwd=repo, input_text=script)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        flat = self._flat_panel_text(proc.stdout)
+        for fact in (
+            "5 file(s): .naroth.json, README.md, calc.py, helper.py, test_calc.py.",
+            "3 Python file(s): calc.py, helper.py, test_calc.py.",
+            "add is defined in calc.py at line 1: def add(a, b):.",
+            "calc.py has 2 lines; 1 function(s): add (line 1).",
+            "Configured test command: python3 -m unittest -q.",
+            voice.general_question_reply("Smart"),
+        ):
+            self.assertIn(fact, flat)
+        self.assertNotIn("Paris", proc.stdout)
+        self.assertNotIn("I changed ", proc.stdout)
+        self.assertFalse((repo / ".git" / "naroth-runs").exists())
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+        prefixes = set()
+        for level in levels.LEVEL_NAMES:
+            answer = repo_answers.answer_question(repo, "Where is add defined?", level)
+            self.assertIn("calc.py", answer)
+            self.assertIn("line 1", answer)
+            prefixes.add(answer.split(" add is defined", 1)[0])
+            with self.subTest(level=level):
+                one = self.run_cli(
+                    "--repo", repo, "--level", level, "--plain", cwd=self.root,
+                    input_text="How many Python files are there?\n/exit\n",
+                )
+                self.assertEqual(one.returncode, 0, one.stderr)
+                self.assertIn(
+                    self._flat_panel_text(repo_answers.answer_question(
+                        repo, "How many Python files are there?", level)),
+                    self._flat_panel_text(one.stdout),
+                )
+                self.assertFalse((repo / ".git" / "naroth-runs").exists())
+        self.assertEqual(len(prefixes), 5)
+
+    def test_chat_change_request_plans_edits_tests_and_explains_plainly(self):
+        repo = self.make_repo(name="change-explain-real")
+        before = (repo / "calc.py").read_text(encoding="utf-8")
+        proc = self.run_cli(
+            "--allow-tests", "--plain", cwd=repo,
+            input_text="Fix add() so 2 + 3 = 5.\n/exit\n",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        out = proc.stdout
+        self.assertNotIn("Traceback", proc.stderr)
+        self.assertNotIn("\x1b[", out)
+        for phase in ("naroth: thinking at level Smart",
+                      "naroth: reading repository at level Smart",
+                      "naroth: running tests at level Smart",
+                      "naroth: editing files at level Smart"):
+            self.assertIn(phase, out)
+        self.assertIn("naroth: I changed calc.py; the tests failed before and passed after.", out)
+        report = self.latest_report(repo)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["changed_files"], ["calc.py"])
+        self.assertEqual(report["tests"]["after"]["status"], "passed")
+        self.assertEqual(report["planner"]["strategy"], "example-repair")
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+        memory_file = self.home / "Naroth" / "self-development.json"
+        self.assertTrue(memory_file.is_file())
+        self.assertEqual(memory_file.stat().st_mode & 0o777, 0o600)
+        memory = json.loads(memory_file.read_text(encoding="utf-8"))
+        self.assertEqual(memory["runs"][-1]["kind"], "task")
+        self.assertTrue(memory["runs"][-1]["passed"])
+        self.assertEqual(memory["runs"][-1]["type"], "expression-repair")
+        self.assertEqual(memory["skills"]["expression-repair"]["successes"], 1)
+        self.assertFalse(memory["skills"]["expression-repair"]["known"])
+
+    def test_chat_test_run_request_runs_configured_tests_and_reports(self):
+        repo = self.make_repo(
+            calc="def add(a, b):\n    return a + b\n", name="test-run-pass",
+        )
+        proc = self.run_cli(
+            "--allow-tests", "--plain", cwd=repo,
+            input_text="Run the tests.\n/exit\n",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        out = proc.stdout
+        self.assertNotIn("Traceback", proc.stderr)
+        for phase in ("naroth: thinking at level Smart",
+                      "naroth: reading repository at level Smart",
+                      "naroth: running tests at level Smart"):
+            self.assertIn(phase, out)
+        self.assertIn("I ran the configured tests and they passed.", out)
+        self.assertIn("test run passed (direct-unsandboxed)", out)
+        self.assertIn("test-run (configured tests only, no edit plan)", out)
+        report = self.latest_report(repo)
+        self.assertEqual(report["status"], "passed")
+        self.assertTrue(report.get("test_only"))
+        self.assertEqual(report["planner"]["kind"], "test-run")
+        self.assertEqual(report["tests"]["mode"], "test-only")
+        self.assertEqual(report["tests"]["after"]["status"], "passed")
+        self.assertEqual(report["tests"]["baseline"]["status"], "not_run")
+        self.assertEqual(report["changed_files"], [])
+        self.assertEqual(report["diff"], "")
+        self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
+        memory = json.loads(
+            (self.home / "Naroth" / "self-development.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(memory["runs"][-1]["kind"], "test-run")
+        self.assertEqual(memory["runs"][-1]["type"], "tests")
+        self.assertTrue(memory["runs"][-1]["passed"])
+        self.assertEqual(memory["skills"]["tests"]["successes"], 1)
+
+        failing = self.make_repo(
+            calc="def add(a, b):\n    return a - b\n", name="test-run-fail",
+        )
+        bad = self.run_cli(
+            "--allow-tests", "--plain", cwd=failing,
+            input_text="Run the tests.\n/exit\n",
+        )
+        self.assertEqual(bad.returncode, 0, bad.stderr)
+        self.assertNotIn("Traceback", bad.stderr)
+        self.assertIn("I ran the configured tests, and they failed.", bad.stdout)
+        bad_report = self.latest_report(failing)
+        self.assertEqual(bad_report["status"], "tests_failed")
+        self.assertEqual(bad_report["tests"]["after"]["status"], "failed")
+        self.assertEqual(repo_mod.git(failing, "status", "--porcelain").decode(), "")
+
+    def test_chat_general_question_exact_line_no_facts_or_task(self):
+        repo = self.make_repo(name="general-question-repo")
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                line = voice.general_question_reply(level)
+                proc = self.run_cli(
+                    "--repo", repo, "--level", level, "--plain", cwd=self.root,
+                    input_text="What is the capital of France?\n/exit\n",
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+                self.assertIn(line, self._flat_panel_text(proc.stdout))
+                self.assertNotIn("Paris", proc.stdout)
+                self.assertNotIn("planner_failed", proc.stdout)
+                self.assertNotIn("I changed ", proc.stdout)
+                if level == "MAX":
+                    self.assertIn("MAX", line)
+                    self.assertEqual(line, line.upper())
+        self.assertFalse((repo / ".git" / "naroth-runs").exists())
+
+    def test_selfdev_memory_persists_and_failed_type_gets_different_plan(self):
+        repo = self.make_repo(
+            calc="def add(a, b):\n    return 0\n", name="memory-reuse-repo",
+        )
+        goal = "Make add compute the sum"
+        failed = {
+            "status": "tests_failed", "error": "prior failure",
+            "planner": {"kind": "native-naroth-planner", "strategy": "example-repair"},
+            "tests": {"after": {"status": "failed"}},
+        }
+        self.assertTrue(selfdev.record_report(self.home, repo, goal, failed))
+        path = selfdev.memory_path(self.home)
+        self.assertEqual(path, self.home / "Naroth" / "self-development.json")
+        self.assertTrue(path.is_file())
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        raw = path.read_text(encoding="utf-8")
+        data = json.loads(raw)
+        self.assertEqual(data["runs"][-1]["type"], "expression-repair")
+        self.assertFalse(data["runs"][-1]["passed"])
+        self.assertIn("avoid example-repair", data["runs"][-1]["lesson"])
+        self.assertEqual(data["failures"]["expression-repair"]["avoid_strategy"],
+                         "example-repair")
+        self.assertIn("lesson", raw)
+        hint = selfdev.plan_hint(self.home, goal)
+        self.assertEqual(hint["avoid_strategy"], "example-repair")
+        self.assertIn("different plan", hint["lesson"])
+        with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
+                contextlib.redirect_stderr(io.StringIO()):
+            report = core.run_task(repo, task=goal, allow_tests=True, memory_hint=hint)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["tests"]["after"]["status"], "passed")
+        self.assertNotEqual(report["planner"]["strategy"], "example-repair")
+        self.assertEqual(report["planner"]["strategy"], "keyword-operator")
+        self.assertIn("example-repair", report["planner"]["memory"]["skipped"])
+        self.assertIn("Memory skipped: example-repair", report["planner"]["summary"])
+        self.assertTrue(selfdev.record_report(self.home, repo, goal, report))
+        self.assertTrue(selfdev.record_report(self.home, repo, goal, report))
+        final = selfdev.load_memory(self.home)
+        self.assertEqual(final["skills"]["expression-repair"]["successes"], 2)
+        self.assertTrue(final["skills"]["expression-repair"]["known"])
+        self.assertTrue(final["failures"]["expression-repair"]["resolved"])
+        known_hint = selfdev.plan_hint(self.home, goal)
+        self.assertTrue(known_hint.get("known_skill"))
+        self.assertEqual(known_hint.get("successes"), 2)
+
+    def test_self_check_inspects_reports_gaps_skills_and_records_only_real_pass(self):
+        plain = selfdev.self_check(home=self.home, level="Smart")
+        self.assertGreaterEqual(plain["modules"], 20)
+        self.assertGreater(plain["code_lines"], 0)
+        self.assertGreater(plain["test_cases"], 0)
+        self.assertTrue(plain["gaps"])
+        self.assertEqual(plain["known_skills"], [])
+        self.assertIsNone(plain["tests"])
+        self.assertIn("self-development.json", plain["memory_path"])
+        text = selfdev.format_self_check(plain, "Smart")
+        self.assertIn("SELF-CHECK // Smart", text)
+        self.assertIn("known skills:", text)
+        self.assertIn("pending:", text)
+        self.assertIn("gaps:", text)
+        self.assertIn("not run", text)
+        self.assertNotIn("Traceback", text)
+
+        proc = self.run_cli("self-check")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("SELF-CHECK // Smart", proc.stdout)
+        self.assertIn("modules", proc.stdout)
+        self.assertIn("gaps:", proc.stdout)
+        self.assertNotIn("Traceback", proc.stdout + proc.stderr)
+        max_proc = self.run_cli("self-check", "--level", "MAX")
+        self.assertEqual(max_proc.returncode, 0, max_proc.stderr)
+        self.assertIn("SELF-CHECK // MAX", max_proc.stdout)
+        self.assertIn("MAX INSPECTED THE REAL CODE AND TESTS", max_proc.stdout)
+        from naroth_cli import __main__ as cli_main
+        parsed = cli_main.build_parser().parse_args(["self-check", "--run-tests"])
+        self.assertTrue(parsed.self_check_run_tests)
+
+        def runner_ok(_base, _test_file):
+            return {"ok": True, "ran": 366, "returncode": 0, "seconds": 0.1,
+                    "summary": "Ran 366 test(s), exit 0"}
+
+        def runner_fail(_base, _test_file):
+            return {"ok": False, "ran": 10, "returncode": 1, "seconds": 0.1,
+                    "summary": "Ran 10 test(s), exit 1"}
+
+        first = selfdev.self_check(home=self.home, run_tests=True,
+                                   test_runner=runner_ok, level="MAX")
+        self.assertTrue(first["tests"]["ok"])
+        self.assertTrue(first["tests"]["ran"] > 0)
+        self.assertFalse(any("memory has no recorded" in gap for gap in first["gaps"]))
+        state = selfdev.load_memory(self.home)
+        self.assertEqual(state["skills"]["self-check"]["successes"], 1)
+        self.assertFalse(state["skills"]["self-check"]["known"])
+        self.assertIn("self-check", state["runs"][-1]["type"])
+        second = selfdev.self_check(home=self.home, run_tests=True,
+                                    test_runner=runner_ok, level="Smart")
+        self.assertTrue(second["tests"]["ok"])
+        state = selfdev.load_memory(self.home)
+        self.assertEqual(state["skills"]["self-check"]["successes"], 2)
+        self.assertTrue(state["skills"]["self-check"]["known"])
+        self.assertIn("self-check (2 passes)", second["known_skills"])
+        self.assertIn("self-check (2 passes)",
+                      selfdev.format_self_check(second, "Smart"))
+
+        failed = selfdev.self_check(home=self.home, run_tests=True,
+                                    test_runner=runner_fail, level="Smart")
+        self.assertFalse(failed["tests"]["ok"])
+        self.assertTrue(any("own test run failed" in gap for gap in failed["gaps"]))
+        state = selfdev.load_memory(self.home)
+        self.assertEqual(state["skills"]["self-check"]["successes"], 2)
+        self.assertEqual(state["failures"]["self-check"]["count"], 1)
+        self.assertEqual(state["runs"][-1]["passed"], False)
+
+    def test_chat_ui_distinct_level_accents_live_phases_colored_diff_and_header(self):
+        prompt_accents = set()
+        header = voice.launch_panel(
+            "Smart", repo_text="/repo", repo_name="repo",
+            git_info={"status": "none"}, state_text="ready",
+            state_help="help", version=theme.VERSION,
+        )[1]
+        self.assertIn("NAROTH // OMNIVARETH // level Smart // repo /repo", header)
+        self.assertTrue(any("OMNIVARETH" in line for line in header))
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                colored = theme.render_prompt(level, "/repo", color=True)
+                plain = theme.render_prompt(level, "/repo", color=False)
+                self.assertEqual(theme.strip_ansi(colored), plain)
+                codes = re.findall(r"\x1b\[38;2;(\d+;\d+;\d+)m", colored)
+                self.assertTrue(codes)
+                prompt_accents.add(codes[0])
+                plus = theme._diff_line("+ added", level, True)
+                minus = theme._diff_line("- removed", level, True)
+                self.assertIn("38;2;104;214;156", plus)
+                self.assertIn("38;2;190;24;62", minus)
+                hunk = theme._diff_line("@@ -1 +1 @@", level, True)
+                self.assertIn(codes[0], hunk)
+                if level == "MAX":
+                    self.assertIn("48;2;58;16;92", colored)
+                    self.assertIn("48;2;58;16;92", plus)
+                    self.assertIn("\x1b[1m", colored)
+        self.assertEqual(len(prompt_accents), 5)
+
+        repo = self.make_repo(name="ui-colored-diff-repo")
+        plan = self.write_plan(name="ui-colored-plan.json")
+        proc = self.run_cli(
+            "run", "--repo", repo, "--task-file", plan,
+            "--allow-tests", "--level", "Ultra", "--color",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("\x1b[", proc.stdout)
+        self.assertIn("38;2;104;214;156", proc.stdout)
+        self.assertIn("38;2;190;24;62", proc.stdout)
+        self.assertIn("38;2;178;132;255", proc.stdout)
+        self.assertIn("+    return a + b", theme.strip_ansi(proc.stdout))
+        self.assertNotIn("Traceback", proc.stderr)
 
 
 if __name__ == "__main__":

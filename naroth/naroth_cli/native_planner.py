@@ -5378,24 +5378,76 @@ def _try_missing_branch(name: str, target: dict, task: str, examples: dict,
 
 
 def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
-         test_command=None) -> dict:
+         test_command=None, memory_hint=None) -> dict:
     """Build a deterministic edit plan from the real repository contents."""
     result = _plan_impl(
         work, task, step_budget=step_budget, retry_budget=retry_budget, emit=emit,
-        test_command=test_command,
+        test_command=test_command, memory_hint=memory_hint,
     )
+    if (isinstance(result, dict) and result.get("status") != "planned"
+            and isinstance(memory_hint, dict)
+            and memory_hint.get("previous_status") == "tests_failed"
+            and (memory_hint.get("avoid_strategy") or memory_hint.get("avoid_strategies"))):
+        fallback = _plan_impl(
+            work, task, step_budget=step_budget, retry_budget=retry_budget, emit=None,
+            test_command=test_command, memory_hint=None,
+        )
+        if isinstance(fallback, dict) and fallback.get("status") == "planned":
+            memory_info = result.get("memory")
+            if isinstance(memory_info, dict):
+                memory_info = dict(memory_info)
+                memory_info["fallback_after_memory"] = True
+                fallback["memory"] = memory_info
+            fallback["summary"] = (
+                str(fallback.get("summary") or "").rstrip()
+                + " Memory lesson had no different working plan; reused the last plan."
+            )
+            result = fallback
     evidence = result.get("evidence") if isinstance(result, dict) else None
     note = _scan_summary_note(evidence)
     summary = result.get("summary") if isinstance(result, dict) else None
     if note and isinstance(summary, str) and summary:
         result["summary"] = summary.rstrip() + " Scan: " + note + "."
+    memory = result.get("memory") if isinstance(result, dict) else None
+    skipped = memory.get("skipped") if isinstance(memory, dict) else None
+    if skipped and isinstance(result.get("summary"), str):
+        result["summary"] = (
+            result["summary"].rstrip() + " Memory skipped: " + ", ".join(str(item) for item in skipped) + "."
+        )
     return result
 
 
 def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
-               test_command=None) -> dict:
+               test_command=None, memory_hint=None) -> dict:
     step_budget = step_budget if type(step_budget) is int and step_budget > 0 else 1
     retry_budget = retry_budget if type(retry_budget) is int and retry_budget > 0 else 0
+    memory = memory_hint if isinstance(memory_hint, dict) else {}
+    avoid_raw = memory.get("avoid_strategies")
+    avoid_list = []
+    if isinstance(avoid_raw, (list, tuple)):
+        avoid_list = [str(item) for item in avoid_raw if isinstance(item, str) and item]
+    single_avoid = memory.get("avoid_strategy")
+    if isinstance(single_avoid, str) and single_avoid and single_avoid not in avoid_list:
+        avoid_list.append(single_avoid)
+    avoid = set(avoid_list)
+    skipped_memory = []
+
+    def blocked(strategy):
+        if strategy in avoid:
+            if strategy not in skipped_memory:
+                skipped_memory.append(strategy)
+            return True
+        return False
+
+    memory_info = None
+    if memory:
+        memory_info = {
+            "task_type": memory.get("task_type"),
+            "lesson": memory.get("lesson"),
+            "avoided": sorted(avoid),
+            "skipped": skipped_memory,
+            "known_skill": bool(memory.get("known_skill")),
+        }
     result = {
         "status": "unsupported",
         "summary": _SUMMARY_UNSUPPORTED,
@@ -5408,6 +5460,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         "evidence": {},
         "modules": list(MODULES),
         "note": NATIVE_NOTE,
+        "memory": memory_info,
     }
     files, functions, scan_info = _scan(work)
     scan_evidence = {
@@ -5426,7 +5479,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         scan_evidence["skipped_truncated"] = scan_info["skipped_truncated"]
     result["evidence"] = dict(scan_evidence)
     rename_edits, rename_info = _try_rename(files, functions, task)
-    if rename_edits is not None:
+    if rename_edits is not None and not blocked("rename-function"):
         result.update({
             "status": "planned",
             "summary": (
@@ -5448,7 +5501,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             emit({"round": 1, "tool": "native_planner", "path": rename_edits[0]["path"],
                   "status": "planned", "reason": "rename-function"})
         return result
-    if _parse_rename_task(task) is not None:
+    if _parse_rename_task(task) is not None and not blocked("rename-function"):
         detail = rename_info["reason"]
         result["summary"] = (
             "Naroth native planner cannot plan this task yet: " + detail +
@@ -5459,7 +5512,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                   "status": "unsupported", "reason": detail[:300]})
         return result
     helper_spec, helper_error = _parse_helper_task(task)
-    if helper_spec is not None or helper_error:
+    if (helper_spec is not None or helper_error) and not blocked("add-helper"):
         helper_edit, helper_info = _try_add_helper(
             files, functions, task, test_command=test_command, work=work, budget=step_budget,
         )
@@ -5508,7 +5561,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
     default_edit, default_info = _try_default_value(
         name, target, task, files, test_command=test_command, work=work, budget=step_budget,
     )
-    if default_info.get("applicable"):
+    if default_info.get("applicable") and not blocked("default-value"):
         if default_edit is not None:
             result.update({
                 "status": "planned",
@@ -5542,7 +5595,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
     exception_edit, exception_info = _try_exception_type(
         name, target, task, files, test_command=test_command, work=work, budget=step_budget,
     )
-    if exception_info.get("applicable"):
+    if exception_info.get("applicable") and not blocked("exception-type"):
         if exception_edit is not None:
             result.update({
                 "status": "planned",
@@ -5655,7 +5708,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             emit({"round": 1, "tool": "native_planner", "path": target["path"], "status": "unsupported",
                   "reason": detail[:300]})
         return result
-    if _IMPORT_INTENT.search(task):
+    if _IMPORT_INTENT.search(task) and not blocked("missing-import"):
         edit, info = _try_missing_import(name, target, task)
         if edit is not None:
             result.update({
@@ -5700,7 +5753,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         return result
     branch_failure_reason = ""
     branch_failure_steps = 0
-    if _GUARD_INTENT.search(task):
+    if _GUARD_INTENT.search(task) and not blocked("add-guard"):
         edit, info = _try_add_guard(name, target, task, examples, step_budget)
         if edit is not None:
             result.update({
@@ -5724,7 +5777,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                       "status": "planned", "reason": "add-guard"})
             return result
         if (info["reason"] == "target function has no simple division or modulo divisor to guard" and
-                _BRANCH_INTENT.search(task)):
+                _BRANCH_INTENT.search(task) and not blocked("missing-branch")):
             branch_edit, branch_info = _try_missing_branch(
                 name, target, task, examples, step_budget,
                 wrapped_examples=repo_wrapped_examples, raise_examples=repo_raises_examples,
@@ -5763,7 +5816,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             emit({"round": 1, "tool": "native_planner", "path": target["path"],
                   "status": "unsupported", "reason": detail[:300]})
         return result
-    if _BRANCH_INTENT.search(task):
+    if _BRANCH_INTENT.search(task) and not blocked("missing-branch"):
         edit, info = _try_missing_branch(
             name, target, task, examples, step_budget,
             wrapped_examples=repo_wrapped_examples, raise_examples=repo_raises_examples,
@@ -5797,7 +5850,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         name, target, task, examples, step_budget,
         substring_examples=repo_substring_examples,
     )
-    if arg_info.get("applicable"):
+    if arg_info.get("applicable") and not blocked("argument-handling"):
         if arg_edit is not None:
             result.update({
                 "status": "planned",
@@ -5825,7 +5878,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                   "status": "unsupported", "reason": detail[:300]})
         return result
     return_edit, return_info = _try_explicit_return(name, target, task, examples, step_budget)
-    if return_info.get("applicable"):
+    if return_info.get("applicable") and not blocked("explicit-return"):
         if return_edit is not None:
             result.update({
                 "status": "planned",
@@ -5856,7 +5909,8 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
     strategy = None
     spent = branch_failure_steps
     reasons = [branch_failure_reason] if branch_failure_reason else []
-    if (examples or repo_wrapped_examples or repo_raises_examples) and _BOUNDARY_INTENT.search(task):
+    if ((examples or repo_wrapped_examples or repo_raises_examples)
+            and _BOUNDARY_INTENT.search(task) and not blocked("boundary-repair")):
         boundary_edit, boundary_info = _try_boundary_repair(
             name, target, task, examples, max(0, step_budget - spent),
             wrapped_examples=repo_wrapped_examples, raise_examples=repo_raises_examples,
@@ -5868,7 +5922,8 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             edit = boundary_edit
             strategy = boundary_info["strategy"]
             result["evidence"]["expression"] = boundary_info.get("expression")
-    if edit is None and (examples or repo_wrapped_examples or repo_raises_examples):
+    if (edit is None and (examples or repo_wrapped_examples or repo_raises_examples)
+            and not blocked("example-repair")):
         edit, info = _try_example_repair(
             name, target, examples, max(0, step_budget - spent), task=task,
             wrapped_examples=repo_wrapped_examples, raise_examples=repo_raises_examples,
@@ -5898,8 +5953,11 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             reasons.append("no gathered examples are available to verify the function body")
     if edit is None:
         remaining = max(0, step_budget - spent)
-        if remaining > 0:
+        if remaining > 0 and not blocked("symbolic65-list"):
             edit, info = _try_symbolic65(name, target, task, examples, remaining)
+        elif remaining > 0:
+            info = {"strategy": "symbolic65-list", "steps": 0,
+                    "reason": "skipped by memory lesson"}
         else:
             info = {"strategy": "symbolic65-list", "steps": 0, "reason": "planner step budget exhausted"}
         spent = min(step_budget, spent + info["steps"])
@@ -5925,6 +5983,10 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         for pass_number, (pass_strategy, pass_fn) in enumerate(fallback_passes, start=1):
             if retry_budget < pass_number:
                 break
+            if pass_strategy in avoid:
+                if pass_strategy not in skipped_memory:
+                    skipped_memory.append(pass_strategy)
+                continue
             remaining = max(0, step_budget - spent)
             if remaining > 0:
                 result["attempts"] = result.get("attempts", 0) + 1
