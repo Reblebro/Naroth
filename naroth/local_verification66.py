@@ -25,11 +25,11 @@ IOS_SKIP_NOTE = ('Pre-existing conditional iOS skips are outside the Naroth suit
                  'they do not count toward the Naroth zero-skip requirement.')
 ALLOWED_NAROTH_SKIPS = ()
 MINIMUM_TEST_COUNTS = {
-    'naroth_suite': 1513,
+    'naroth_suite': 1514,
     'ios_companion': 111,
     'mobile_acceptance': 8,
 }
-MINIMUM_COVERAGE_STATEMENTS = 14943
+MINIMUM_COVERAGE_STATEMENTS = 15095
 GATE_VERSION = 'seth-suite-doctor-gate-r47'
 PRODUCER_VERSION = 'seth-run-full-suite-r47'
 ACCEPTED_COUNTS_FILE = 'accepted-counts.json'
