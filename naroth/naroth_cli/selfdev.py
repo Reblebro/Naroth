@@ -351,7 +351,9 @@ _GOAL_REQUEST_VERBS = frozenset({
     "fix", "make", "change", "update", "modify", "repair", "correct", "ensure",
     "get", "have", "let", "help", "please", "rewrite", "implement", "set", "turn",
 })
-_GOAL_FILLER = frozenset({"to", "so", "that", "it", "please", "now"})
+_GOAL_FILLER = frozenset({
+    "to", "so", "that", "it", "please", "now", "from", "the", "a", "an", "of", "in",
+})
 _GOAL_WORDS = {
     "returns": "return", "returning": "return", "returned": "return",
     "computes": "compute", "computing": "compute", "computed": "compute",
@@ -371,7 +373,7 @@ def _goal_key(goal: str) -> str:
         if token in _GOAL_FILLER:
             continue
         kept.append(_GOAL_WORDS.get(token, token))
-    return " ".join(kept)
+    return " ".join(sorted(kept))
 
 
 def _hint_task_type(state: dict, goal: str, kind: str) -> str:

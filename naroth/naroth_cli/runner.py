@@ -6,6 +6,7 @@ mode is presented as a security guarantee for untrusted repository code.
 """
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import re
@@ -23,8 +24,8 @@ MAX_TEST_OUTPUT = 16 * 1000
 MAX_TEST_LOG_BYTES = 16 * 1024 * 1024
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
 _NAME = re.compile(r"[A-Za-z0-9_.-]{1,80}\Z")
-_UNITTEST_RAN = re.compile(r"(?m)^Ran (\d+) tests? in [0-9.]+s\s*$")
-_UNITTEST_SUMMARY = re.compile(r"(?m)^(OK|FAILED|NO TESTS RAN)(?: \(([^)\n]*)\))?\s*$")
+_UNITTEST_RAN = re.compile(r"(?m)^Ran (\d+) tests? in [0-9.]+s[ \t]*\r?$")
+_UNITTEST_SUMMARY = re.compile(r"(?m)^(OK|FAILED|NO TESTS RAN)(?: \(([^)\n]*)\))?[ \t]*\r?$")
 _UNITTEST_DETAIL = re.compile(r"([a-z][a-z ]*?)=(\d+)")
 
 
@@ -200,12 +201,13 @@ def build_docker_command(docker: str, name: str, image_id: str, work: Path, argv
 
 
 def _docker_proof_mount(command: list[str], image_id: str, proof_dir: Path) -> list[str]:
-    """Add a writable proof mount just before the image id."""
+    """Attach stdin and a writable proof mount just before the image id."""
     try:
         index = command.index(image_id)
     except ValueError:
         return command
     mount = [
+        "-i",
         "--mount",
         f"type=bind,source={proof_dir.resolve()},target=/naroth-proof",
     ]
@@ -293,7 +295,8 @@ def _terminate_process_group(proc: subprocess.Popen, *, grace: float = 2.0) -> N
 
 
 def _run_process(executable: list[str], *, cwd: Path, log_path: Path, timeout: int,
-                 env: dict | None = None) -> tuple[int | None, bool, str | None]:
+                 env: dict | None = None, pass_fds: tuple[int, ...] = (),
+                 stdin_data: bytes | None = None) -> tuple[int | None, bool, str | None]:
     """Run one bounded command with output on disk and process-group timeout."""
     try:
         with log_path.open("wb") as log:
@@ -301,16 +304,28 @@ def _run_process(executable: list[str], *, cwd: Path, log_path: Path, timeout: i
                 proc = subprocess.Popen(
                     executable,
                     cwd=str(cwd),
-                    stdin=subprocess.DEVNULL,
+                    stdin=subprocess.PIPE if stdin_data is not None else subprocess.DEVNULL,
                     stdout=log,
                     stderr=subprocess.STDOUT,
                     env=env,
+                    pass_fds=tuple(pass_fds),
                     start_new_session=True,
                     preexec_fn=_limits,
                 )
             except OSError as exc:
                 log.write(("runner error: " + str(exc) + "\n").encode("utf-8", "replace"))
                 return None, False, str(exc)
+            if stdin_data is not None and proc.stdin is not None:
+                try:
+                    proc.stdin.write(stdin_data)
+                    proc.stdin.flush()
+                except (BrokenPipeError, OSError):
+                    pass
+                finally:
+                    try:
+                        proc.stdin.close()
+                    except OSError:
+                        pass
             timed_out = False
             try:
                 proc.wait(timeout=timeout)
@@ -431,29 +446,76 @@ def _is_test_script_command(argv: list[str]) -> bool:
     return False
 
 
-_UNITTEST_PROOF_HOOK = (
-    "from unittest import runner as _unittest_runner\n"
-    "_proof_path = {proof!r}\n"
-    "_proof_token = {token!r}\n"
-    "_orig_run = _unittest_runner.TextTestRunner.run\n"
-    "def _naroth_proof_run(self, test):\n"
-    "    result = _orig_run(self, test)\n"
-    "    try:\n"
-    "        with open(_proof_path, 'a', encoding='utf-8') as stream:\n"
-    "            stream.write(_proof_token + '\\n')\n"
-    "    except OSError:\n"
-    "        pass\n"
-    "    return result\n"
-    "_unittest_runner.TextTestRunner.run = _naroth_proof_run\n"
-)
-_UNITTEST_PROOF_CODE = (
-    "import runpy as _runpy\n"
-    + _UNITTEST_PROOF_HOOK
-    + "_runpy.run_module('unittest', run_name='__main__', alter_sys=True)\n"
-)
+_NAROTH_HOOK_SOURCE = r'''
+import importlib as _naroth_importlib
+import json as _naroth_json
+import os as _naroth_os
+import sys as _naroth_sys
+import unittest.runner as _naroth_runner
+_naroth_cfg = {}
+try:
+    _naroth_line = _naroth_sys.stdin.readline()
+    if _naroth_line:
+        _naroth_cfg = _naroth_json.loads(_naroth_line)
+except Exception:
+    _naroth_cfg = {}
+_naroth_token = str(_naroth_cfg.get("t") or "")
+_naroth_fd = _naroth_cfg.get("fd")
+_naroth_path = _naroth_cfg.get("p")
+def _naroth_emit(result):
+    if not _naroth_token:
+        return
+    try:
+        data = {
+            "t": _naroth_token,
+            "ran": int(result.testsRun),
+            "failures": len(result.failures),
+            "errors": len(result.errors),
+            "skipped": len(getattr(result, "skipped", ()) or ()),
+            "successful": bool(result.wasSuccessful()),
+        }
+        blob = (_naroth_json.dumps(data, sort_keys=True) + "\n").encode("utf-8")
+        if _naroth_fd is not None:
+            fd = int(_naroth_fd)
+            _naroth_os.write(fd, blob)
+            try:
+                _naroth_os.close(fd)
+            except OSError:
+                pass
+        elif isinstance(_naroth_path, str) and _naroth_path:
+            with open(_naroth_path, "w", encoding="utf-8") as stream:
+                stream.write(blob.decode("utf-8"))
+    except Exception:
+        pass
+_naroth_orig_run = _naroth_runner.TextTestRunner.run
+class _NarothRunner(_naroth_runner.TextTestRunner):
+    def run(self, test):
+        result = _naroth_orig_run(self, test)
+        _naroth_emit(result)
+        return result
+'''
+_UNITTEST_WRAPPER_CODE = _NAROTH_HOOK_SOURCE + r'''
+_naroth_um = _naroth_importlib.import_module("unittest.main")
+_naroth_sys.argv[0] = "python -m unittest"
+_naroth_um.main(module=None, testRunner=_NarothRunner)
+'''
+_UNITTEST_SITECUSTOMIZE_CODE = _NAROTH_HOOK_SOURCE + r'''
+if _naroth_token:
+    _naroth_um = _naroth_importlib.import_module("unittest.main")
+    _naroth_orig_main = _naroth_um.main
+    _naroth_used = [False]
+    def _naroth_main(*args, **kwargs):
+        module = kwargs.get("module", args[0] if args else "__main__")
+        if _naroth_used[0] or module is not None:
+            return _naroth_orig_main(*args, **kwargs)
+        _naroth_used[0] = True
+        kwargs["testRunner"] = _NarothRunner
+        return _naroth_orig_main(*args, **kwargs)
+    _naroth_um.main = _naroth_main
+'''
 
 
-def _unittest_wrapper_argv(argv: list[str], proof_target: str, token: str) -> list[str] | None:
+def _unittest_wrapper_argv(argv: list[str], code: str) -> list[str] | None:
     """Replace python -m unittest with a wrapper that records real completion."""
     texts = [str(part) for part in argv]
     if not _is_unittest_command(texts):
@@ -480,7 +542,6 @@ def _unittest_wrapper_argv(argv: list[str], proof_target: str, token: str) -> li
     rest = texts[start:]
     if not rest:
         return None
-    code = _UNITTEST_PROOF_CODE.format(proof=proof_target, token=token)
     if _base_token(rest[0]) in ("unittest", "unittest.py"):
         return [*texts[:start], sys.executable, "-c", code, *rest[1:]]
     if not _is_python_executable(rest[0]):
@@ -507,14 +568,72 @@ def _unittest_wrapper_argv(argv: list[str], proof_target: str, token: str) -> li
     return None
 
 
-def _unittest_proof_ok(path, token: str) -> bool:
+def _read_proof_pipe(fd) -> bytes:
+    if fd is None:
+        return b""
+    chunks = []
+    total = 0
+    try:
+        os.set_blocking(fd, False)
+    except OSError:
+        pass
+    while total < 4096:
+        try:
+            chunk = os.read(fd, 4096 - total)
+        except (BlockingIOError, InterruptedError):
+            break
+        except OSError:
+            break
+        if not chunk:
+            break
+        chunks.append(chunk)
+        total += len(chunk)
+    return b"".join(chunks)
+
+
+def _read_proof_file(path) -> bytes:
     try:
         raw = Path(path).read_bytes()
     except (OSError, ValueError, TypeError):
-        return False
-    if not token or len(raw) > 4096:
-        return False
-    return token.encode("utf-8") in raw.splitlines()
+        return b""
+    return raw if len(raw) <= 4096 else b""
+
+
+def _parse_unittest_proof(raw, token: str) -> dict | None:
+    if not token or raw is None:
+        return None
+    if isinstance(raw, bytes):
+        if len(raw) > 4096:
+            return None
+        try:
+            raw = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            return None
+    if not isinstance(raw, str) or len(raw) > 4096:
+        return None
+    text = raw.strip()
+    if not text or "\n" in text:
+        return None
+    try:
+        data = json.loads(text)
+    except (ValueError, TypeError):
+        return None
+    if not isinstance(data, dict) or data.get("t") != token:
+        return None
+    if not isinstance(data.get("successful"), bool):
+        return None
+    proof = {"successful": data["successful"]}
+    for key in ("ran", "failures", "errors", "skipped"):
+        value = data.get(key)
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            return None
+        proof[key] = value
+    return proof
+
+
+def _proof_counts_match(proof: dict, counts: dict) -> bool:
+    return all(proof.get(key) == counts.get(key)
+               for key in ("ran", "failures", "errors", "skipped"))
 
 
 def _remove_proof_path(path) -> None:
@@ -534,19 +653,28 @@ def _parse_unittest_output(output: str):
     summary_matches = list(_UNITTEST_SUMMARY.finditer(output))
     if not ran_matches and not summary_matches:
         return None
+    if len(ran_matches) > 1 or len(summary_matches) > 1:
+        return {"status": "incomplete_tests",
+                "reason": "unittest output contains more than one summary; printed summaries are not trusted",
+                "counts": None}
     if not ran_matches:
         return {"status": "incomplete_tests",
                 "reason": "unittest summary is missing the Ran N tests line", "counts": None}
-    ran_match = ran_matches[-1]
+    ran_match = ran_matches[0]
     ran = int(ran_match.group(1))
-    tail = output[ran_match.end():]
-    summaries = list(_UNITTEST_SUMMARY.finditer(tail))
     counts = {"ran": ran, "failures": 0, "errors": 0, "skipped": 0}
-    if not summaries:
+    if not summary_matches:
         return {"status": "incomplete_tests",
                 "reason": "unittest output has no final OK/FAILED summary (possible early exit)",
                 "counts": counts}
-    summary = summaries[-1]
+    summary = summary_matches[0]
+    if summary.start() < ran_match.end():
+        return {"status": "incomplete_tests",
+                "reason": "unittest final summary appears before the Ran tests line", "counts": None}
+    trailing = output[summary.end():]
+    if trailing not in ("", "\n", "\r\n"):
+        return {"status": "incomplete_tests",
+                "reason": "unittest wrote output after the final summary", "counts": counts}
     word = summary.group(1)
     detail = (summary.group(2) or "").strip()
     for name, value in _UNITTEST_DETAIL.findall(detail):
@@ -580,7 +708,7 @@ def _signal_name(rc: int) -> str | None:
 
 
 def _classify_exit(argv: list[str], rc: int, output: str, *, require_test_evidence: bool = False,
-                   unittest_proof: bool = False):
+                   unittest_proof=False):
     parsed = _parse_unittest_output(output)
     expected = _is_unittest_command(argv)
     killed_by = _signal_name(rc)
@@ -633,15 +761,30 @@ def _classify_exit(argv: list[str], rc: int, output: str, *, require_test_eviden
     status = parsed["status"]
     reason = parsed["reason"]
     counts = parsed["counts"]
+    proof = unittest_proof if isinstance(unittest_proof, dict) else None
     if rc != 0 and status == "passed":
         return "failed", f"unittest reported OK but process exited with code {rc}", counts
-    if status == "passed" and expected and not unittest_proof:
-        return (
-            "incomplete_tests",
-            "unittest command exited before unittest reported its own result; "
-            "printed summaries are not trusted without completion proof",
-            counts,
-        )
+    if expected and status != "incomplete_tests" and counts is not None and proof is not None:
+        if not _proof_counts_match(proof, counts):
+            return (
+                "incomplete_tests",
+                "unittest summary counts do not match the completed TestResult counts",
+                counts,
+            )
+    if status == "passed" and expected:
+        if proof is None:
+            return (
+                "incomplete_tests",
+                "unittest command exited before unittest reported its own result; "
+                "printed summaries are not trusted without completion proof",
+                counts,
+            )
+        if not proof.get("successful"):
+            return (
+                "incomplete_tests",
+                "unittest completed TestResult was not successful",
+                counts,
+            )
     return status, reason, counts
 
 
@@ -669,7 +812,6 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
     expected_unittest = _is_unittest_command([str(part) for part in argv])
     proof_token = os.urandom(16).hex() if expected_unittest else None
     proof_dir = Path(run_dir) / f".{phase}-unittest-proof"
-    proof_file = proof_dir / "proof"
     if runner == "docker":
         docker = shutil.which("docker")
         warning = docker_warning(selection["docker"]["image_id"], argv)
@@ -680,6 +822,8 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
             return result
         name = f"naroth-test-{run_id[:24]}-{phase}"
         wrapped_argv = None
+        proof_name = f"{os.urandom(8).hex()}.json"
+        proof_file = proof_dir / proof_name
         if proof_token:
             _remove_proof_path(proof_dir)
             try:
@@ -688,9 +832,10 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
             except OSError:
                 proof_token = None
             else:
-                wrapped_argv = _unittest_wrapper_argv(argv, "/naroth-proof/proof", proof_token)
+                wrapped_argv = _unittest_wrapper_argv(argv, _UNITTEST_WRAPPER_CODE)
                 if wrapped_argv is None:
                     proof_token = None
+                    _remove_proof_path(proof_dir)
         try:
             command = build_docker_command(
                 docker, name, selection["docker"]["image_id"], work,
@@ -706,8 +851,15 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
             result.update(status="runner_error", output=_read_log(log_path), seconds=round(time.monotonic() - started, 3))
             return result
         env = os.environ.copy()
+        stdin_data = None
+        if proof_token and wrapped_argv is not None:
+            config = {"t": proof_token, "p": "/naroth-proof/" + proof_name}
+            stdin_data = (json.dumps(config, sort_keys=True) + "\n").encode("utf-8")
         try:
-            rc, timed_out, error = _run_process(command, cwd=Path(work), log_path=log_path, timeout=timeout, env=env)
+            rc, timed_out, error = _run_process(
+                command, cwd=Path(work), log_path=log_path, timeout=timeout,
+                env=env, stdin_data=stdin_data,
+            )
         except KeyboardInterrupt:
             _cleanup_container(docker, name)
             _remove_proof_path(proof_dir)
@@ -715,7 +867,8 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
         if timed_out:
             _cleanup_container(docker, name)
         output = _read_log(log_path)
-        proof_ok = bool(proof_token and _unittest_proof_ok(proof_file, proof_token))
+        proof = (_parse_unittest_proof(_read_proof_file(proof_file), proof_token)
+                 if proof_token and proof_file.exists() else None)
         _remove_proof_path(proof_dir)
         reason = None
         counts = None
@@ -728,7 +881,7 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
         else:
             status, reason, counts = _classify_exit(
                 argv, rc, output, require_test_evidence=require_test_evidence,
-                unittest_proof=proof_ok,
+                unittest_proof=proof,
             )
         result.update(status=status, exit_code=rc, seconds=round(time.monotonic() - started, 3), output=output)
         if reason:
@@ -752,53 +905,86 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
     result["full_access"] = bool(selection.get("full_access"))
     result["run_as_root"] = bool(selection.get("run_as_root") if selection.get("full_access") else False)
     command = list(argv)
-    proof_path = Path(run_dir) / f".{phase}-unittest.proof"
-    proof_dir = Path(run_dir) / f".{phase}-unittest-proof"
-    proof_file = proof_dir / "proof"
+    hook_dir = Path(run_dir) / f".{phase}-pyhook"
     env = os.environ.copy()
-    proof_ok = False
+    proof_fd_r = None
+    proof_fd_w = None
+    proof = None
     uses_sudo = (bool(selection.get("full_access") and selection.get("run_as_root"))
                  and os.geteuid() != 0)
+    if expected_unittest and proof_token:
+        try:
+            proof_fd_r, proof_fd_w = os.pipe()
+        except OSError:
+            proof_token = None
+            proof_fd_r = proof_fd_w = None
     if uses_sudo:
         sudo = selection.get("sudo_path")
         if not sudo:
+            if proof_fd_w is not None:
+                os.close(proof_fd_w)
+            if proof_fd_r is not None:
+                os.close(proof_fd_r)
             error_text = "root preauthentication was not completed; refusing to run tests as root"
             log_path.write_text("runner error: " + error_text + "\n", encoding="utf-8")
             result.update(status="runner_error", output=_read_log(log_path), seconds=round(time.monotonic() - started, 3))
             return result
-        if proof_token:
-            _remove_proof_path(proof_dir)
+        if proof_token and proof_fd_w is not None:
+            _remove_proof_path(hook_dir)
             try:
-                proof_dir.mkdir(mode=0o700)
-                sitecustomize = proof_dir / "sitecustomize.py"
-                sitecustomize.write_text(
-                    _UNITTEST_PROOF_HOOK.format(
-                        proof=str(proof_file.resolve()), token=proof_token,
-                    ),
-                    encoding="utf-8",
+                hook_dir.mkdir(mode=0o700)
+                (hook_dir / "sitecustomize.py").write_text(
+                    _UNITTEST_SITECUSTOMIZE_CODE, encoding="utf-8"
                 )
             except OSError:
                 proof_token = None
-                _remove_proof_path(proof_dir)
+                _remove_proof_path(hook_dir)
+                os.close(proof_fd_w)
+                os.close(proof_fd_r)
+                proof_fd_r = proof_fd_w = None
             else:
                 existing = env.get("PYTHONPATH")
-                env["PYTHONPATH"] = str(proof_dir.resolve()) + (
+                env["PYTHONPATH"] = str(hook_dir.resolve()) + (
                     os.pathsep + existing if existing else ""
                 )
         command = root_command(sudo, command)
-    elif proof_token:
-        _remove_proof_path(proof_path)
-        wrapped_argv = _unittest_wrapper_argv(argv, str(proof_path.resolve()), proof_token)
-        if wrapped_argv is not None:
+    elif expected_unittest and proof_token:
+        wrapped_argv = _unittest_wrapper_argv(argv, _UNITTEST_WRAPPER_CODE)
+        if wrapped_argv is not None and proof_fd_w is not None:
             command = wrapped_argv
         else:
             proof_token = None
-    rc, timed_out, error = _run_process(command, cwd=Path(work), log_path=log_path,
-                                        timeout=timeout, env=env)
+            if proof_fd_w is not None:
+                os.close(proof_fd_w)
+            if proof_fd_r is not None:
+                os.close(proof_fd_r)
+            proof_fd_r = proof_fd_w = None
+    stdin_data = None
+    pass_fds = ()
+    if proof_token and proof_fd_w is not None:
+        config = {"t": proof_token, "fd": proof_fd_w}
+        stdin_data = (json.dumps(config, sort_keys=True) + "\n").encode("utf-8")
+        pass_fds = (proof_fd_w,)
+    try:
+        rc, timed_out, error = _run_process(
+            command, cwd=Path(work), log_path=log_path, timeout=timeout,
+            env=env, pass_fds=pass_fds, stdin_data=stdin_data,
+        )
+    except KeyboardInterrupt:
+        if proof_fd_w is not None:
+            os.close(proof_fd_w)
+        if proof_fd_r is not None:
+            os.close(proof_fd_r)
+        _remove_proof_path(hook_dir)
+        raise
+    if proof_fd_w is not None:
+        os.close(proof_fd_w)
+    raw_proof = _read_proof_pipe(proof_fd_r) if proof_fd_r is not None else b""
+    if proof_fd_r is not None:
+        os.close(proof_fd_r)
+    _remove_proof_path(hook_dir)
     output = _read_log(log_path)
-    active_proof = proof_file if uses_sudo else proof_path
-    proof_ok = bool(proof_token and _unittest_proof_ok(active_proof, proof_token))
-    _remove_proof_path(proof_dir if uses_sudo else proof_path)
+    proof = _parse_unittest_proof(raw_proof, proof_token) if proof_token else None
     reason = None
     counts = None
     if error is not None:
@@ -808,7 +994,7 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
     else:
         status, reason, counts = _classify_exit(
             argv, rc, output, require_test_evidence=require_test_evidence,
-            unittest_proof=proof_ok,
+            unittest_proof=proof,
         )
     result.update(status=status, exit_code=rc, seconds=round(time.monotonic() - started, 3), output=output)
     if reason:

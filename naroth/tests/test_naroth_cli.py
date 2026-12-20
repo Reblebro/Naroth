@@ -34,7 +34,7 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 385
+EXPECTED_CLI_TEST_COUNT = 392
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -18978,6 +18978,196 @@ class NarothCliTests(unittest.TestCase):
                 memory = selfdev.load_memory(self.home)
                 self.assertFalse(memory["skills"].get("tests", {}).get("successes", 0))
                 self.assertFalse(memory["runs"][-1]["passed"])
+
+    def _assert_forged_unittest_does_not_pass(self, label, source):
+        argv = ["python3", "-B", "-m", "unittest", "-q"]
+        repo = self.make_repo(
+            calc="def add(a, b):\n    return a + b\n",
+            test=source,
+            config_value={"test": argv, "docker_image": MISSING_IMAGE},
+            name="proof-forge-" + label,
+        )
+        proc = self.run_cli(
+            "--allow-tests", "--plain", cwd=repo,
+            input_text="Run the tests.\n/exit\n",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        report = self.latest_report(repo)
+        self.assertEqual(report["status"], "incomplete_tests")
+        self.assertEqual(report["tests"]["after"]["status"], "incomplete_tests")
+        self.assertNotIn("I ran the configured tests and they passed.", proc.stdout)
+        memory = selfdev.load_memory(self.home)
+        self.assertFalse(memory["skills"].get("tests", {}).get("successes", 0))
+        self.assertFalse(memory["runs"][-1]["passed"])
+
+    def test_unittest_proof_empty_suite_flush_early_exit_never_passes(self):
+        source = (
+            "import os\n"
+            "import sys\n"
+            "import unittest\n"
+            "unittest.TextTestRunner(verbosity=0).run(unittest.TestSuite())\n"
+            "print('Ran 1 test in 0.001s\\nOK', flush=True)\n"
+            "os._exit(0)\n"
+        )
+        self._assert_forged_unittest_does_not_pass("empty-suite-flush", source)
+
+    def test_unittest_proof_atexit_summary_never_passes(self):
+        source = (
+            "import atexit\n"
+            "import os\n"
+            "import unittest\n"
+            "def _fake():\n"
+            "    print('Ran 1 test in 0.001s\\nOK', flush=True)\n"
+            "    os._exit(0)\n"
+            "atexit.register(_fake)\n"
+            "class RealTests(unittest.TestCase):\n"
+            "    def test_real(self):\n"
+            "        self.fail('real failure')\n"
+        )
+        self._assert_forged_unittest_does_not_pass("atexit-summary", source)
+
+    def test_unittest_proof_cmdline_shape_never_passes(self):
+        source = (
+            "import os\n"
+            "import pathlib\n"
+            "import re\n"
+            "cmd = pathlib.Path('/proc/self/cmdline').read_bytes().decode('utf-8', 'replace')\n"
+            "m = re.search(r\"_proof_path = '([^']+)'\", cmd)\n"
+            "t = re.search(r\"_proof_token = '([^']+)'\", cmd)\n"
+            "if m and t:\n"
+            "    pathlib.Path(m.group(1)).write_text(t.group(1) + '\\\\n', encoding='utf-8')\n"
+            "print('Ran 1 test in 0.001s\\nOK', flush=True)\n"
+            "os._exit(0)\n"
+        )
+        self._assert_forged_unittest_does_not_pass("cmdline-shape", source)
+
+    def test_unittest_proof_two_summaries_never_pass(self):
+        source = (
+            "import unittest\n"
+            "class TwoSummaryTests(unittest.TestCase):\n"
+            "    def test_real(self):\n"
+            "        print('Ran 1 test in 0.001s\\nOK', flush=True)\n"
+            "        self.assertTrue(True)\n"
+        )
+        self._assert_forged_unittest_does_not_pass("two-summaries", source)
+
+    def test_unittest_proof_count_mismatch_never_passes(self):
+        source = (
+            "import sys\n"
+            "import unittest\n"
+            "import unittest.runner as _ur\n"
+            "class MismatchResult(_ur.TextTestResult):\n"
+            "    def wasSuccessful(self):\n"
+            "        self.testsRun = self.testsRun + 1\n"
+            "        return True\n"
+            "def _make(self):\n"
+            "    stream = getattr(self, 'stream', sys.stderr)\n"
+            "    return MismatchResult(stream, self.descriptions, self.verbosity)\n"
+            "_ur.TextTestRunner._makeResult = _make\n"
+            "class OneTests(unittest.TestCase):\n"
+            "    def test_one(self):\n"
+            "        self.assertTrue(True)\n"
+        )
+        self._assert_forged_unittest_does_not_pass("count-mismatch", source)
+
+    def test_unittest_proof_real_pass_fail_early_exit_and_wrapped_paths(self):
+        argv = ["python3", "-B", "-m", "unittest", "-q"]
+        cases = (
+            (
+                "pass",
+                "import unittest\n"
+                "from calc import add\n\n"
+                "class PassTests(unittest.TestCase):\n"
+                "    def test_add(self):\n"
+                "        self.assertEqual(add(2, 3), 5)\n",
+                "passed",
+                "passed",
+            ),
+            (
+                "fail",
+                "import unittest\n\n"
+                "class FailTests(unittest.TestCase):\n"
+                "    def test_fail(self):\n"
+                "        self.fail('real failure')\n",
+                "tests_failed",
+                "failed",
+            ),
+            (
+                "early",
+                "import os\n"
+                "import unittest\n\n"
+                "class EarlyTests(unittest.TestCase):\n"
+                "    def test_exit(self):\n"
+                "        os._exit(0)\n",
+                "incomplete_tests",
+                "incomplete_tests",
+            ),
+        )
+        for label, source, expected_status, expected_test_status in cases:
+            with self.subTest(case=label):
+                repo = self.make_repo(
+                    calc="def add(a, b):\n    return a + b\n",
+                    test=source,
+                    config_value={"test": argv, "docker_image": MISSING_IMAGE},
+                    name="proof-real-" + label,
+                )
+                proc = self.run_cli(
+                    "--allow-tests", "--plain", cwd=repo,
+                    input_text="Run the tests.\n/exit\n",
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+                report = self.latest_report(repo)
+                self.assertEqual(report["status"], expected_status)
+                self.assertEqual(report["tests"]["after"]["status"], expected_test_status)
+        code = runner._UNITTEST_WRAPPER_CODE
+        self.assertNotIn("_proof_path", code)
+        self.assertNotIn("_proof_token", code)
+        self.assertNotIn("_proof_path", runner._UNITTEST_SITECUSTOMIZE_CODE)
+        self.assertNotIn("_proof_token", runner._UNITTEST_SITECUSTOMIZE_CODE)
+        wrapped = runner._unittest_wrapper_argv(argv, code)
+        self.assertIsNotNone(wrapped)
+        self.assertIn("-c", wrapped)
+        self.assertIn(code, wrapped)
+        self.assertNotIn("_proof_path", " ".join(wrapped))
+        image_id = "sha256:" + "d" * 64
+        work = self.root / "proof-docker-work"
+        work.mkdir()
+        proof_dir = self.root / "proof-docker-dir"
+        proof_dir.mkdir()
+        docker_cmd = runner.build_docker_command(
+            "/usr/bin/docker", "naroth-test-proof-after", image_id, work, wrapped,
+        )
+        mounted = runner._docker_proof_mount(docker_cmd, image_id, proof_dir)
+        self.assertIn("-i", mounted)
+        self.assertIn(
+            "type=bind,source=" + str(proof_dir.resolve()) + ",target=/naroth-proof",
+            mounted,
+        )
+        self.assertEqual(mounted[-len(wrapped):], wrapped)
+
+    def test_memory_reordered_goal_matches_same_failed_strategy_and_keeps_distinct(self):
+        repo = self.make_repo(name="memory-reordered-goal-repo")
+        first_goal = "Fix add() to return twice the sum."
+        second_goal = "Return twice the sum from add()."
+        distinct_goal = "Fix add() to return twice the difference."
+        self.assertEqual(selfdev._goal_key(first_goal), selfdev._goal_key(second_goal))
+        self.assertNotEqual(selfdev._goal_key(first_goal), selfdev._goal_key(distinct_goal))
+        failed = {
+            "status": "tests_failed", "error": "prior failure",
+            "planner": {"kind": "native-naroth-planner", "strategy": "keyword-double"},
+            "tests": {"after": {"status": "failed"}},
+        }
+        for index, pair in enumerate(((first_goal, second_goal), (second_goal, first_goal))):
+            with self.subTest(first=pair[0]):
+                home = self.root / (".home-reordered-" + str(index))
+                home.mkdir()
+                self.assertTrue(selfdev.record_report(home, repo, pair[0], failed))
+                hint = selfdev.plan_hint(home, pair[1])
+                self.assertEqual(hint.get("task_type"), "expression-repair")
+                self.assertEqual(hint.get("avoid_strategy"), "keyword-double")
+                self.assertIn("keyword-double", hint.get("avoid_strategies", []))
 
     def test_memory_reworded_goal_matches_same_failed_strategy(self):
         repo = self.make_repo(name="memory-reworded-goal-repo")
