@@ -347,10 +347,26 @@ def record_report(home, repo, goal: str, report: dict, kind: str | None = None) 
     return save_memory(state, home)
 
 
+def _hint_task_type(state: dict, goal: str, kind: str) -> str:
+    """Use the recorded type for this goal so hints match recorded lessons."""
+    if kind == "test-run":
+        return "tests"
+    wanted = _clean_text(goal, MAX_GOAL_CHARS).casefold()
+    if wanted:
+        for run in reversed(state.get("runs", [])):
+            if not isinstance(run, dict) or run.get("kind") != "task":
+                continue
+            run_goal = _clean_text(run.get("goal"), MAX_GOAL_CHARS).casefold()
+            run_type = run.get("type")
+            if run_goal == wanted and isinstance(run_type, str) and run_type:
+                return run_type
+    return classify_task_type(goal)
+
+
 def plan_hint(home, goal: str, kind: str = "task") -> dict:
     """Return a memory hint for the next planner run of the same task type."""
-    task_type = "tests" if kind == "test-run" else classify_task_type(goal)
     state = load_memory(home)
+    task_type = _hint_task_type(state, goal, kind)
     failure = state["failures"].get(task_type)
     if isinstance(failure, dict) and not failure.get("resolved"):
         avoid = failure.get("avoid_strategy")

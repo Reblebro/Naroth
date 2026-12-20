@@ -22,7 +22,7 @@ import sys
 import tempfile
 
 from . import core, diff_command, levels, repo as repo_mod, session_resume, talk, theme, undo_command, undo_journal, voice
-from .config import CliError, load_config
+from .config import CliError, config_missing, load_config
 from .init_generator import generate_project_instruction
 from .presenter import SessionPresenter
 
@@ -1146,6 +1146,15 @@ class ChatSession:
             return "needs-config", str(exc)
         return "ready", None
 
+    def _show_config_problem(self, error: str | None) -> None:
+        if error is None:
+            return
+        if config_missing(self.repo):
+            name = Path(self.repo).name if self.repo is not None else None
+            self._say(voice.no_config_startup_reply(self.level, name))
+        else:
+            self._show_error(error)
+
     def _show_hint(self) -> None:
         self._out("hint: type a task, /help for commands, /level to switch voice.")
 
@@ -1329,8 +1338,11 @@ class ChatSession:
         git_info = launch_git_status(self.repo)
         state, error = self._config_state()
         self.state = state
+        missing_config = state == "needs-config" and config_missing(self.repo)
         if state == "ready":
             state_help = "Type /help for commands, or enter a task. Ctrl+D or /exit leaves."
+        elif missing_config:
+            state_help = "No .naroth.json yet. Repo questions work now; add one to run tests or changes. /help lists commands; Ctrl+D or /exit leaves."
         elif state == "needs-config":
             state_help = "Fix the repo config below or use /repo <path>. /help lists commands; Ctrl+D or /exit leaves."
         else:
@@ -1357,7 +1369,9 @@ class ChatSession:
             self._out(voice.context_line(self.folded, len(self.turns)))
         if self.repo_source == "auto" and self.repo is not None:
             self._say(voice.repo_picked_reply(self.repo, self.level))
-        if error is not None:
+        if missing_config:
+            self._say(voice.no_config_startup_reply(self.level, repo_name))
+        elif error is not None:
             self._show_error(error)
 
     def _show_repo(self) -> None:
@@ -1420,8 +1434,7 @@ class ChatSession:
         self.state = state
         self._show_status(state)
         self._say(voice.repo_selected_reply(number, target, self.level))
-        if error is not None:
-            self._show_error(error)
+        self._show_config_problem(error)
 
     def _set_repo(self, value: str) -> None:
         raw = value.strip()
@@ -1445,8 +1458,7 @@ class ChatSession:
         state, error = self._config_state()
         self.state = state
         self._show_status(state)
-        if error is not None:
-            self._show_error(error)
+        self._show_config_problem(error)
 
     def _show_help(self) -> None:
         title, lines = voice.help_panel(self.level, approve=self.approve)
@@ -2048,8 +2060,7 @@ class ChatSession:
         state, error = self._config_state()
         self.state = state
         self._show_status(state)
-        if error is not None:
-            self._show_error(error)
+        self._show_config_problem(error)
 
     def _undo(self) -> None:
         undo_command.handle_undo(self)

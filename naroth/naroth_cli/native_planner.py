@@ -5859,7 +5859,16 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
                   "status": "unsupported", "reason": detail[:300]})
         return result
     return_edit, return_info = _try_explicit_return(name, target, task, examples, step_budget)
-    if return_info.get("applicable") and not blocked("explicit-return"):
+    if return_info.get("applicable"):
+        if blocked("explicit-return"):
+            result["summary"] = (
+                "Naroth native planner cannot plan this task yet: explicit-return was skipped "
+                "because memory marks it as failed. Use --task-file PLAN.json for an explicit edit plan."
+            )
+            if emit:
+                emit({"round": 1, "tool": "native_planner", "path": target["path"],
+                      "status": "unsupported", "reason": "skipped by memory lesson"})
+            return result
         if return_edit is not None:
             result.update({
                 "status": "planned",

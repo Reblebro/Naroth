@@ -30,6 +30,49 @@ _QUESTION_START = re.compile(
     r"should|would|will)\b",
     re.I,
 )
+_FOLLOW_PREFIX = (
+    r"^(?:(?:hey|hi|hello|naroth|please|pls)\b[\s,]*)*"
+    r"(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?)?"
+)
+_WHY_FAILED_RE = re.compile(
+    _FOLLOW_PREFIX +
+    r"(?:why\s+did\s+(?:that|it|this|the\s+(?:last\s+)?(?:run|task|test\s+run)|the\s+tests?)\s+fail"
+    r"|why\s+(?:did|does)\s+(?:that|it|this)\s+not\s+(?:work|pass)"
+    r"|what\s+went\s+wrong(?:\s+with\s+(?:that|it|the\s+last\s+run))?"
+    r"|what\s+was\s+the\s+error(?:\s+message)?(?:\s+from\s+(?:that|it|the\s+last\s+run))?"
+    r"|what\s+error\s+did\s+(?:that|it)\s+give"
+    r"|what\s+did\s+(?:that|it)\s+fail\s+with"
+    r"|explain\s+(?:that|the\s+last\s+run)\s+failure"
+    r")[.!?]*$",
+    re.I,
+)
+_RERUN_TESTS_RE = re.compile(
+    _FOLLOW_PREFIX +
+    r"(?:"
+    r"(?:run|rerun|re-?run|start|execute|do|try)\s+"
+    r"(?:them|it|that|the\s+tests?|tests|the\s+test\s+suite|the\s+test\s+run)\s+"
+    r"(?:again|once\s+more|one\s+more\s+time)"
+    r"|(?:rerun|re-?run)\s+(?:the\s+)?(?:tests?|test\s+suite|test\s+run|them|it|that)"
+    r")[.!?]*$",
+    re.I,
+)
+_CHANGED_FILES_RE = re.compile(
+    _FOLLOW_PREFIX +
+    r"(?:"
+    r"what\s+(?:did|have)\s+you\s+(?:change[ds]?|edit(?:ed)?|modif(?:y|ied)|fix(?:ed)?|touch(?:ed)?)"
+    r"|what\s+(?:file|files)\s+(?:did|have)\s+you\s+(?:change[ds]?|edit(?:ed)?|modif(?:y|ied)|fix(?:ed)?)"
+    r"|which\s+(?:file|files)\s+(?:did|have)\s+you\s+(?:change[ds]?|edit(?:ed)?|modif(?:y|ied)|fix(?:ed)?)"
+    r"|what\s+(?:file|files)\s+(?:changed|was\s+changed|were\s+changed)"
+    r"|which\s+(?:file|files)\s+(?:changed|was\s+changed|were\s+changed)"
+    r"|what\s+(?:changed|was\s+changed|were\s+changed)"
+    r"|what\s+did\s+(?:that|it)\s+change"
+    r"|show\s+(?:me\s+)?(?:that\s+file|the\s+(?:last\s+)?changed\s+files?|the\s+files?\s+changed|changed\s+files?)"
+    r"|show\s+(?:me\s+)?what\s+(?:you\s+)?changed"
+    r"|list\s+(?:the\s+)?(?:changed\s+)?files?"
+    r"|list\s+(?:what|which)\s+(?:changed|files?\s+changed)"
+    r")[.!?]*$",
+    re.I,
+)
 _PHASE_TEXT = {
     "thinking": "thinking",
     "reading": "reading repository",
@@ -59,11 +102,29 @@ def is_general_question(text: str) -> bool:
     return value.endswith("?") or bool(_QUESTION_START.match(value))
 
 
+def follow_up_kind(text: str) -> str | None:
+    """Return the follow-up kind for a line about the last run, or None."""
+    if not isinstance(text, str):
+        return None
+    value = " ".join(text.strip().split())
+    if not value:
+        return None
+    if _WHY_FAILED_RE.fullmatch(value):
+        return "why_failed"
+    if _RERUN_TESTS_RE.fullmatch(value):
+        return "rerun_tests"
+    if _CHANGED_FILES_RE.fullmatch(value):
+        return "changed_files"
+    return None
+
+
 def classify_intent(text: str, *, repo=None) -> str:
-    """Classify chat input into one of the six natural terminal intents."""
+    """Classify chat input into one of the natural terminal intents."""
     if not isinstance(text, str) or not text.strip():
         return "unclear"
     value = text.strip()
+    if follow_up_kind(value) is not None:
+        return "follow_up"
     if is_test_run_request(value):
         return "test_run"
     if voice.is_task_request(value):
@@ -242,9 +303,114 @@ def task_explanation(level: str, report: dict) -> str:
     return theme.sanitize_text("naroth: " + line)
 
 
+def _no_last_run_line(level: str) -> str:
+    templates = {
+        "Simple": "I have no last run yet. Give me a task or run the tests first.",
+        "Smart": "I have no last run in this chat yet. Give me a task or run the tests first, then ask again.",
+        "Super": "No last run yet. Give me a task or run the tests first.",
+        "Ultra": "I have no last run in context yet. Start a task or test run first.",
+        "MAX": "MAX HAS NO LAST RUN YET. GIVE MAX A TASK OR RUN THE TESTS FIRST.",
+    }
+    return templates.get(level, templates["Smart"])
+
+
+def _why_failed_line(level: str, report: dict) -> str:
+    status = str(report.get("status") or "unknown")
+    tests = report.get("tests") if isinstance(report.get("tests"), dict) else {}
+    after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
+    planner = report.get("planner") if isinstance(report.get("planner"), dict) else {}
+    detail = _short_error(report, 400)
+    if not detail:
+        for candidate in (after.get("reason"), tests.get("reason"), planner.get("summary")):
+            text = session_resume.scrub_text(str(candidate or ""))
+            text = theme.sanitize_text(" ".join(text.split()))
+            if text:
+                detail = text[:400]
+                break
+    if status == "passed":
+        templates = {
+            "Simple": "The last run did not fail. It passed.",
+            "Smart": "The last run did not fail; it passed.",
+            "Super": "Last run passed, so there is no failure to explain.",
+            "Ultra": "The last run passed; it has no failure.",
+            "MAX": "MAX READ THE LAST RUN: IT PASSED. THERE IS NO FAILURE TO EXPLAIN.",
+        }
+        return templates.get(level, templates["Smart"])
+    detail = detail or ("status " + status)
+    templates = {
+        "Simple": "The last run failed: {detail}",
+        "Smart": "The last run failed with status {status}: {detail}",
+        "Super": "Last run failed ({status}): {detail}",
+        "Ultra": "The last run failed with status {status}. Error: {detail}",
+        "MAX": "MAX READ THE LAST RUN: IT FAILED WITH STATUS {STATUS}: {DETAIL}",
+    }
+    line = templates.get(level, templates["Smart"]).format(
+        status=status, STATUS=status.upper(), detail=detail, DETAIL=detail.upper(),
+    )
+    return line.upper() if level == "MAX" else theme.sanitize_text(line)
+
+
+def _changed_files_line(level: str, report: dict) -> str:
+    raw = report.get("changed_files")
+    files = []
+    if isinstance(raw, (list, tuple)):
+        files = [str(item) for item in raw if str(item).strip()]
+    if not files:
+        templates = {
+            "Simple": "The last run did not change any files.",
+            "Smart": "The last run changed no files.",
+            "Super": "No files changed in the last run.",
+            "Ultra": "The last run changed no files.",
+            "MAX": "MAX READ THE LAST RUN: IT CHANGED NO FILES.",
+        }
+        return templates.get(level, templates["Smart"])
+    shown = ", ".join(files[:10])
+    if len(files) > 10:
+        shown += f" +{len(files) - 10} more"
+    templates = {
+        "Simple": "The last run changed: {files}.",
+        "Smart": "The last run changed: {files}.",
+        "Super": "Last run changed: {files}.",
+        "Ultra": "Files changed in the last run: {files}.",
+        "MAX": "MAX READ THE LAST RUN: IT CHANGED {files}.",
+    }
+    line = templates.get(level, templates["Smart"]).format(files=shown)
+    return line.upper() if level == "MAX" else theme.sanitize_text(line)
+
+
+def handle_follow_up(session, raw_text: str, kind: str | None = None) -> None:
+    """Answer or rerun from the last run without planning a new task."""
+    kind = kind or follow_up_kind(raw_text)
+    report = getattr(session, "last_report", None)
+    if not isinstance(report, dict):
+        report = None
+    if kind == "rerun_tests":
+        if report is None:
+            reply = theme.sanitize_text(_no_last_run_line(session.level))
+            session._say(reply)
+            session._record_turn("chat", raw_text, reply)
+            return
+        session._run_task("Run the tests.", test_only=True)
+        return
+    if report is None:
+        reply = _no_last_run_line(session.level)
+    elif kind == "why_failed":
+        reply = _why_failed_line(session.level, report)
+    elif kind == "changed_files":
+        reply = _changed_files_line(session.level, report)
+    else:
+        reply = _no_last_run_line(session.level)
+    reply = theme.sanitize_text(reply)
+    session._say(reply)
+    session._record_turn("chat", raw_text, reply)
+
+
 def route_chat(session, raw_text: str, routed: str) -> str:
     """Route one non-command chat line through real talk/task handling."""
     intent = classify_intent(routed, repo=session.repo)
+    if intent == "follow_up":
+        handle_follow_up(session, raw_text, follow_up_kind(routed))
+        return "follow_up"
     if intent == "test_run":
         session._handle_task(routed, test_only=True)
         return "test_run"

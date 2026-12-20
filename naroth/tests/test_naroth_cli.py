@@ -34,7 +34,7 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 374
+EXPECTED_CLI_TEST_COUNT = 381
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -3167,25 +3167,41 @@ class NarothCliTests(unittest.TestCase):
     def test_config_messages_and_exact_no_overwrite_setup(self):
         expected = ["env", "PYTHONPATH=naroth", "python3", "-B", "-m", "unittest",
                     "discover", "-s", "naroth/tests", "-p", "test_naroth_cli.py", "-q"]
+        auto_expected = ["python3", "-B", "-m", "unittest", "discover", "-q"]
         self.assertEqual(config.DEFAULT_CONFIG_TEST, expected)
+        self.assertEqual(config.DEFAULT_AUTO_TEST, auto_expected)
         self.assertEqual(config.CONFIG_TEST_JSON, json.dumps(expected, separators=(",", ":")))
+        self.assertEqual(config.AUTO_TEST_JSON, json.dumps(auto_expected, separators=(",", ":")))
         self.assertIn(config.CONFIG_TEST_JSON, config.SETUP_COMMAND)
         self.assertIn("! -e .naroth.json", config.SETUP_COMMAND)
         self.assertIn("! -L .naroth.json", config.SETUP_COMMAND)
         repo = self.root / "config-messages"
         repo.mkdir()
         cfg = repo / ".naroth.json"
+        auto_setup = config.setup_command_for(auto_expected)
 
         with self.assertRaises(config.CliError) as missing:
             config.load_config(repo)
         missing_text = str(missing.exception)
         self.assertIn("repo root config is missing", missing_text)
-        self.assertIn(config.CONFIG_TEST_JSON, missing_text)
-        self.assertIn(config.SETUP_COMMAND, missing_text)
+        self.assertIn(config.AUTO_TEST_JSON, missing_text)
+        self.assertIn(auto_setup, missing_text)
+        self.assertNotIn(config.CONFIG_TEST_JSON, missing_text)
+        self.assertNotIn("test_naroth_cli.py", missing_text)
         self.assertIn("Do not overwrite an existing .naroth.json", missing_text)
         self.assertIn("/repo <path>", missing_text)
         self.assertNotIn("must be a regular file", missing_text)
         self.assertFalse(cfg.exists())
+
+        naroth_repo = self.root / "naroth-shaped"
+        naroth_test = naroth_repo / "naroth" / "tests" / "test_naroth_cli.py"
+        naroth_test.parent.mkdir(parents=True)
+        naroth_test.write_text("# test file\n", encoding="utf-8")
+        self.assertEqual(config.suggested_test_argv(naroth_repo), expected)
+        with self.assertRaises(config.CliError) as naroth_missing:
+            config.load_config(naroth_repo)
+        self.assertIn(config.CONFIG_TEST_JSON, str(naroth_missing.exception))
+        self.assertIn(config.SETUP_COMMAND, str(naroth_missing.exception))
 
         cfg.write_text("", encoding="utf-8")
         with self.assertRaises(config.CliError) as empty:
@@ -3256,9 +3272,13 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("state: ready", out)
         self.assertIn("STATE needs-config", out)
         self.assertIn("state: needs-config", out)
+        self.assertIn(voice.no_config_startup_reply("Smart", repo.name), self._flat_panel_text(out))
         self.assertIn("repo root config is missing", out)
-        self.assertIn(config.CONFIG_TEST_JSON, out)
-        self.assertIn(config.SETUP_COMMAND, out)
+        auto_setup = config.setup_command_for(config.DEFAULT_AUTO_TEST)
+        self.assertIn(config.AUTO_TEST_JSON, out)
+        self.assertIn(auto_setup, out)
+        self.assertNotIn(config.CONFIG_TEST_JSON, out)
+        self.assertNotIn("test_naroth_cli.py", out)
         self.assertIn("Do not overwrite an existing .naroth.json", out)
         self.assertIn("/repo <path>", out)
         self.assertIn("naroth: error:", out)
@@ -3269,7 +3289,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertFalse(cfg.exists())
         self.assertFalse((repo / ".git" / "naroth-runs").exists())
 
-        setup = subprocess.run(["bash", "-c", config.SETUP_COMMAND], cwd=repo,
+        setup = subprocess.run(["bash", "-c", auto_setup], cwd=repo,
                                capture_output=True, text=True, check=False)
         self.assertEqual(setup.returncode, 0, setup.stderr)
         ready = self.run_cli("--plain", cwd=repo, input_text="/exit\n")
@@ -18663,6 +18683,256 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("unknown", state["runs"][-1]["lesson"])
         self.assertNotIn("expression-repair", state["runs"][-1]["lesson"])
         self.assertNotIn("expression-repair", state["failures"])
+
+    def test_fake_pass_python_c_with_trailing_m_unittest_is_rejected(self):
+        argv = ["python3", "-c", "print('Ran 1 test in 0.001s\\nOK')", "-m", "unittest"]
+        self.assertFalse(runner._is_unittest_command(argv))
+        status, _reason, _counts = runner._classify_exit(
+            argv, 0, "Ran 1 test in 0.001s\nOK\n", require_test_evidence=True,
+        )
+        self.assertEqual(status, "no_tests")
+        status_default, _reason, _counts = runner._classify_exit(
+            argv, 0, "Ran 1 test in 0.001s\nOK\n",
+        )
+        self.assertEqual(status_default, "no_tests")
+        repo = self.make_repo(
+            calc="def add(a, b):\n    return a + b\n",
+            config_value={"test": argv, "docker_image": MISSING_IMAGE},
+            name="fake-pass-python-c-loose-m",
+        )
+        proc = self.run_cli(
+            "--allow-tests", "--plain", cwd=repo,
+            input_text="Run the tests.\n/exit\n",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        report = self.latest_report(repo)
+        self.assertEqual(report["status"], "no_tests")
+        self.assertNotEqual(report["tests"]["after"]["status"], "passed")
+        memory = selfdev.load_memory(self.home)
+        self.assertFalse(memory["skills"].get("tests", {}).get("successes", 0))
+        self.assertFalse(memory["runs"][-1]["passed"])
+
+    def test_fake_pass_sh_c_with_trailing_m_unittest_is_rejected(self):
+        argv = ["sh", "-c", "printf 'Ran 1 test in 0.001s\\nOK\\n'", "-m", "unittest"]
+        self.assertFalse(runner._is_unittest_command(argv))
+        status, _reason, _counts = runner._classify_exit(
+            argv, 0, "Ran 1 test in 0.001s\nOK\n",
+        )
+        self.assertEqual(status, "no_tests")
+        repo = self.make_repo(
+            calc="def add(a, b):\n    return a + b\n",
+            config_value={"test": argv, "docker_image": MISSING_IMAGE},
+            name="fake-pass-sh-c-loose-m",
+        )
+        proc = self.run_cli(
+            "--allow-tests", "--plain", cwd=repo,
+            input_text="Run the tests.\n/exit\n",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        report = self.latest_report(repo)
+        self.assertEqual(report["status"], "no_tests")
+        self.assertNotEqual(report["tests"]["after"]["status"], "passed")
+        memory = selfdev.load_memory(self.home)
+        self.assertFalse(memory["skills"].get("tests", {}).get("successes", 0))
+        self.assertFalse(memory["runs"][-1]["passed"])
+
+    def test_memory_hint_uses_recorded_type_for_exact_explicit_return_wording(self):
+        goal = "Fix add() so it returns (a + b) * 1."
+        repo = self.make_repo(
+            name="memory-explicit-return-repeat-repo",
+            files={
+                "test_fail.py": (
+                    "import unittest\n\n"
+                    "class FailTests(unittest.TestCase):\n"
+                    "    def test_boom(self):\n"
+                    "        raise AssertionError('boom')\n"
+                ),
+            },
+        )
+        with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
+                contextlib.redirect_stderr(io.StringIO()):
+            first = core.run_task(repo, task=goal, allow_tests=True)
+        self.assertEqual(first["status"], "tests_failed")
+        self.assertEqual(first["planner"]["strategy"], "explicit-return")
+        self.assertEqual(first["changed_files"], ["calc.py"])
+        self.assertIn("(a + b) * 1", first["diff"])
+        self.assertTrue(selfdev.record_report(self.home, repo, goal, first))
+        state = selfdev.load_memory(self.home)
+        self.assertEqual(state["runs"][-1]["type"], "explicit-return")
+        self.assertEqual(selfdev.classify_task_type(goal), "expression-repair")
+        hint = selfdev.plan_hint(self.home, goal)
+        self.assertEqual(hint.get("task_type"), "explicit-return")
+        self.assertEqual(hint.get("avoid_strategy"), "explicit-return")
+        self.assertIn("explicit-return", hint.get("avoid_strategies", []))
+        before = (repo / "calc.py").read_text(encoding="utf-8")
+        with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
+                contextlib.redirect_stderr(io.StringIO()):
+            second = core.run_task(repo, task=goal, allow_tests=True, memory_hint=hint)
+        self.assertEqual(second["status"], "planner_failed")
+        self.assertIsNone(second["planner"]["strategy"])
+        self.assertEqual(second["changed_files"], [])
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
+        self.assertIn(
+            "explicit-return", (second["planner"].get("memory") or {}).get("skipped", []),
+        )
+        self.assertIn("Memory skipped: explicit-return", second["planner"]["summary"])
+
+    def test_chat_follow_up_rerun_tests_not_planned_or_written_as_failure(self):
+        repo = self.make_repo(
+            calc="def add(a, b):\n    return a + b\n", name="follow-up-rerun-tests",
+        )
+        script = "Run the tests.\nRun the tests again.\nRun them again.\n/exit\n"
+        proc = self.run_cli("--allow-tests", "--plain", cwd=repo, input_text=script)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        out = proc.stdout
+        self.assertNotIn("Traceback", proc.stderr)
+        self.assertNotIn("planner_failed", out)
+        self.assertEqual(out.count("I ran the configured tests and they passed."), 3)
+        runs = sorted((repo / ".git" / "naroth-runs").iterdir())
+        self.assertEqual(len(runs), 3)
+        for run_dir in runs:
+            report = json.loads((run_dir / "report.json").read_text(encoding="utf-8"))
+            self.assertEqual(report["status"], "passed")
+            self.assertTrue(report.get("test_only"))
+            self.assertEqual(report["planner"]["kind"], "test-run")
+            self.assertEqual(report["tests"]["after"]["status"], "passed")
+        memory = selfdev.load_memory(self.home)
+        self.assertEqual(memory["failures"], {})
+        self.assertEqual(len(memory["runs"]), 3)
+        for run in memory["runs"]:
+            self.assertEqual(run["kind"], "test-run")
+            self.assertTrue(run["passed"])
+            self.assertEqual(run["goal"], "Run the tests.")
+        raw = selfdev.memory_path(self.home).read_text(encoding="utf-8")
+        self.assertNotIn("again", raw.lower())
+        self.assertNotIn("could not be planned", raw)
+
+    def test_chat_follow_up_why_failed_and_changed_files_answer_from_last_run(self):
+        failed_repo = self.make_repo(name="follow-up-why-failed")
+        goal = "Fix add() so it returns a + b + 1."
+        proc = self.run_cli(
+            "--allow-tests", "--plain", cwd=failed_repo,
+            input_text=goal + "\nWhy did that fail?\n/exit\n",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        out = proc.stdout
+        self.assertNotIn("Traceback", proc.stderr)
+        self.assertNotIn(voice.general_question_reply("Smart"), out)
+        flat = self._flat_panel_text(out)
+        self.assertIn("The last run failed with status planner_failed:", flat)
+        self.assertIn("Naroth native planner cannot plan this task yet", flat)
+        self.assertIn("explicit return expression did not match gathered examples", flat)
+        failed_report = self.latest_report(failed_repo)
+        self.assertEqual(failed_report["status"], "planner_failed")
+        memory = selfdev.load_memory(self.home)
+        self.assertEqual(len(memory["runs"]), 1)
+        self.assertFalse(memory["runs"][0]["passed"])
+        self.assertEqual(memory["runs"][0]["goal"], goal)
+        self.assertNotIn("Why did that fail?", json.dumps(memory))
+
+        memory_file = selfdev.memory_path(self.home)
+        if memory_file.exists():
+            memory_file.unlink()
+        ok_repo = self.make_repo(
+            calc="def add(a, b):\n    return a + b\n", name="follow-up-changed-files",
+        )
+        proc2 = self.run_cli(
+            "--allow-tests", "--plain", cwd=ok_repo,
+            input_text=(
+                "Rename add to plus in calc.py.\n"
+                "What did you change?\n"
+                "Show that file.\n"
+                "/exit\n"
+            ),
+        )
+        self.assertEqual(proc2.returncode, 0, proc2.stderr)
+        out2 = proc2.stdout
+        self.assertNotIn("Traceback", proc2.stderr)
+        self.assertNotIn(voice.general_question_reply("Smart"), out2)
+        report2 = self.latest_report(ok_repo)
+        self.assertEqual(report2["status"], "passed")
+        self.assertEqual(report2["planner"]["strategy"], "rename-function")
+        changed = report2["changed_files"]
+        self.assertIn("calc.py", changed)
+        flat2 = self._flat_panel_text(out2)
+        self.assertEqual(flat2.count("The last run changed:"), 2)
+        for name in changed:
+            self.assertIn(name, flat2)
+        self.assertEqual(len(sorted((ok_repo / ".git" / "naroth-runs").iterdir())), 1)
+        memory2 = selfdev.load_memory(self.home)
+        self.assertEqual(memory2["failures"], {})
+        self.assertEqual(len(memory2["runs"]), 1)
+        self.assertTrue(memory2["runs"][0]["passed"])
+        raw2 = memory_file.read_text(encoding="utf-8")
+        self.assertNotIn("What did you change?", raw2)
+        self.assertNotIn("Show that file.", raw2)
+
+    def test_chat_follow_up_without_last_run_uses_level_voice(self):
+        replies = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                repo = self.make_repo(name="follow-up-no-last-" + level.lower())
+                proc = self.run_cli(
+                    "--repo", repo, "--level", level, "--plain", cwd=self.root,
+                    input_text=(
+                        "Why did that fail?\n"
+                        "Run them again.\n"
+                        "What did you change?\n"
+                        "/exit\n"
+                    ),
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+                flat = self._flat_panel_text(proc.stdout)
+                line = talk._no_last_run_line(level)
+                self.assertIn(line, flat)
+                replies.add(line)
+                self.assertGreaterEqual(flat.lower().count("no last run"), 3)
+                self.assertNotIn("planner_failed", proc.stdout)
+                self.assertFalse((repo / ".git" / "naroth-runs").exists())
+                self.assertFalse(selfdev.memory_path(self.home).exists())
+                if level == "MAX":
+                    self.assertEqual(line, line.upper())
+                    self.assertIn("MAX", line)
+        self.assertEqual(len(replies), 5)
+
+    def test_chat_fresh_git_repo_no_config_calm_start_and_repo_command(self):
+        fresh = self.root / "fresh-git-repo"
+        fresh.mkdir()
+        (fresh / "calc.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+        repo_mod.git(fresh, "init")
+        repo_mod.git(fresh, "add", ".")
+        repo_mod.git(fresh, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                     "commit", "-m", "initial fixture")
+        proc = self.run_cli(
+            "--plain", cwd=fresh,
+            input_text=(
+                "Why did that fail?\n"
+                "How many Python files are there?\n"
+                "Run the tests.\n"
+                "/exit\n"
+            ),
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        out = proc.stdout
+        first_prompt = out.index("OMNIVARETH [Smart] >")
+        startup = self._flat_panel_text(out[:first_prompt])
+        self.assertNotIn("naroth: error:", startup)
+        self.assertIn("state: needs-config", startup)
+        self.assertIn(voice.no_config_startup_reply("Smart", fresh.name), startup)
+        flat = self._flat_panel_text(out)
+        self.assertIn("I have no last run in this chat yet.", flat)
+        self.assertIn("1 Python file(s): calc.py", flat)
+        self.assertIn("naroth: error:", out)
+        self.assertIn("repo root config is missing", flat)
+        self.assertIn(config.AUTO_TEST_JSON, out)
+        self.assertIn(config.setup_command_for(config.DEFAULT_AUTO_TEST), out)
+        self.assertNotIn("test_naroth_cli.py", out)
+        self.assertNotIn("PYTHONPATH=naroth", out)
+        self.assertFalse((fresh / ".git" / "naroth-runs").exists())
 
     def test_doc_test_count_checker_accepts_pointer_spacing_variants(self):
         good = (

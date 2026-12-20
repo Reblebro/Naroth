@@ -319,27 +319,101 @@ def _run_process(executable: list[str], *, cwd: Path, log_path: Path, timeout: i
         return None, False, str(exc)
 
 
+_SHELL_EXECUTABLES = frozenset({
+    "sh", "bash", "dash", "zsh", "ksh", "mksh", "fish", "csh", "tcsh",
+    "cmd", "cmd.exe", "powershell", "powershell.exe", "pwsh", "pwsh.exe",
+})
+_PYTHON_EXE = re.compile(r"python(?:\d+(?:\.\d+)*)?(?:\.exe)?\Z")
+
+
+def _base_token(token: str) -> str:
+    return os.path.basename(str(token).replace("\\", "/")).lower()
+
+
+def _is_python_executable(token: str) -> bool:
+    return _PYTHON_EXE.fullmatch(_base_token(token)) is not None
+
+
+def _strip_env_prefix(texts: list[str]) -> list[str]:
+    if not texts or _base_token(texts[0]) not in ("env", "env.exe"):
+        return texts
+    index = 1
+    while index < len(texts):
+        token = texts[index]
+        if token == "--":
+            return texts[index + 1:]
+        if token in ("-u", "--unset", "-C", "--chdir", "-P") and index + 1 < len(texts):
+            index += 2
+            continue
+        if token.startswith("-"):
+            index += 1
+            continue
+        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", token):
+            index += 1
+            continue
+        return texts[index:]
+    return []
+
+
 def _is_unittest_command(argv: list[str]) -> bool:
     texts = [str(part) for part in argv]
     if not texts:
         return False
-    if os.path.basename(texts[0].lower()) in ("unittest", "unittest.py"):
+    first = _base_token(texts[0])
+    if first in _SHELL_EXECUTABLES:
+        return False
+    if first in ("unittest", "unittest.py"):
         return True
-    for index, token in enumerate(texts):
+    rest = _strip_env_prefix(texts)
+    if not rest or _base_token(rest[0]) in _SHELL_EXECUTABLES:
+        return False
+    if not _is_python_executable(rest[0]):
+        return False
+    index = 1
+    while index < len(rest):
+        token = rest[index]
         low = token.lower()
-        if low == "-m" and index + 1 < len(texts):
-            module = texts[index + 1].lower()
-            if module in ("unittest", "unittest.py") or module.startswith("unittest."):
-                return True
+        if low == "-m":
+            if index + 1 >= len(rest):
+                return False
+            module = rest[index + 1].lower()
+            return module in ("unittest", "unittest.py")
+        if low in ("-c", "-"):
+            return False
+        if low == "--":
+            return False
+        if low.startswith("-"):
+            if low in ("-w", "-x", "--check-hash-based-pycs") and index + 1 < len(rest):
+                index += 2
+                continue
+            index += 1
+            continue
+        return False
     return False
 
 
 def _is_test_script_command(argv: list[str]) -> bool:
-    for token in [str(part) for part in argv[1:]]:
-        base = os.path.basename(token.replace("\\", "/")).lower()
-        if base.endswith(".py") and (
-                base.startswith("test_") or base.endswith("_test.py") or base in ("tests.py", "test.py")):
-            return True
+    texts = [str(part) for part in argv]
+    if not texts or _base_token(texts[0]) in _SHELL_EXECUTABLES:
+        return False
+    rest = _strip_env_prefix(texts)
+    if not rest or not _is_python_executable(rest[0]):
+        return False
+    index = 1
+    while index < len(rest):
+        token = rest[index]
+        low = token.lower()
+        if low in ("-c", "-m", "-"):
+            return False
+        if low in ("-w", "-x") and index + 1 < len(rest):
+            index += 2
+            continue
+        if low.startswith("-"):
+            index += 1
+            continue
+        base = _base_token(token)
+        return base.endswith(".py") and (
+            base.startswith("test_") or base.endswith("_test.py") or base in ("tests.py", "test.py"))
     return False
 
 

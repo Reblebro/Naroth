@@ -18,21 +18,53 @@ DEFAULT_CONFIG_TEST = [
     "env", "PYTHONPATH=naroth", "python3", "-B", "-m", "unittest",
     "discover", "-s", "naroth/tests", "-p", "test_naroth_cli.py", "-q",
 ]
-CONFIG_TEST_JSON = json.dumps(DEFAULT_CONFIG_TEST, separators=(",", ":"))
-DEFAULT_CONFIG_JSON = '{"test":' + CONFIG_TEST_JSON + "}"
 DEFAULT_AUTO_TEST = ["python3", "-B", "-m", "unittest", "discover", "-q"]
-SETUP_COMMAND = (
-    "if [ ! -e .naroth.json ] && [ ! -L .naroth.json ]; then "
-    f"printf '%s\\n' '{DEFAULT_CONFIG_JSON}' > .naroth.json; fi"
-)
+CONFIG_TEST_JSON = json.dumps(DEFAULT_CONFIG_TEST, separators=(",", ":"))
+AUTO_TEST_JSON = json.dumps(DEFAULT_AUTO_TEST, separators=(",", ":"))
+DEFAULT_CONFIG_JSON = '{"test":' + CONFIG_TEST_JSON + "}"
+DEFAULT_AUTO_CONFIG_JSON = '{"test":' + AUTO_TEST_JSON + "}"
+
+
+def config_missing(repo) -> bool:
+    """Return True when repo has no .naroth.json entry at all."""
+    if not repo:
+        return False
+    try:
+        path = Path(repo) / CONFIG_NAME
+        return not path.exists() and not path.is_symlink()
+    except (OSError, RuntimeError, ValueError, TypeError):
+        return False
+
+
+def suggested_test_argv(repo) -> list[str]:
+    """Return the test command that fits this repo for a new .naroth.json."""
+    repo_path = Path(repo)
+    naroth_test = repo_path / "naroth" / "tests" / "test_naroth_cli.py"
+    if naroth_test.is_file() and not naroth_test.is_symlink():
+        return list(DEFAULT_CONFIG_TEST)
+    return list(DEFAULT_AUTO_TEST)
+
+
+def setup_command_for(argv) -> str:
+    config_json = json.dumps({"test": list(argv)}, separators=(",", ":"))
+    return (
+        "if [ ! -e .naroth.json ] && [ ! -L .naroth.json ]; then "
+        f"printf '%s\\n' '{config_json}' > .naroth.json; fi"
+    )
+
+
+SETUP_COMMAND = setup_command_for(DEFAULT_CONFIG_TEST)
 
 
 def _missing_config_message(path: Path) -> str:
+    argv = suggested_test_argv(path.parent)
+    test_json = json.dumps(argv, separators=(",", ":"))
+    setup = setup_command_for(argv)
     return (
         f"this repo has no usable {CONFIG_NAME}: repo root config is missing at {path}. "
         f"Create {CONFIG_NAME} at the repo root without overwriting an existing file. "
-        f"Do not overwrite an existing {CONFIG_NAME}. From the repo root, run: {SETUP_COMMAND} "
-        f"The config test list is {CONFIG_TEST_JSON}. "
+        f"Do not overwrite an existing {CONFIG_NAME}. From the repo root, run: {setup} "
+        f"The config test list is {test_json}. "
         "Or use /repo <path> in chat to choose another repository, or add a valid "
         f"{CONFIG_NAME} with a test command, then retry."
     )
@@ -89,11 +121,7 @@ def implicit_config(repo: Path) -> dict:
     its exact built-in test list; other repos use Python unittest discovery.
     """
     repo_path = Path(repo)
-    naroth_test = repo_path / "naroth" / "tests" / "test_naroth_cli.py"
-    if naroth_test.is_file() and not naroth_test.is_symlink():
-        argv = list(DEFAULT_CONFIG_TEST)
-    else:
-        argv = list(DEFAULT_AUTO_TEST)
+    argv = suggested_test_argv(repo_path)
     raw = (json.dumps({"test": argv}, separators=(",", ":")) + "\n").encode("utf-8")
     return {
         "test": argv,

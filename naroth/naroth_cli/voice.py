@@ -822,6 +822,20 @@ def general_question_reply(level: str) -> str:
     return _REPLIES[spec.name]["question"]
 
 
+def no_config_startup_reply(level: str, repo_name: str | None = None) -> str:
+    """Return a calm line for a fresh repo with no .naroth.json yet."""
+    spec = levels.get_level(level)
+    where = f" in {repo_name}" if repo_name else ""
+    templates = {
+        "Simple": "There is no .naroth.json{where} yet. You can ask about the repo now; add one when you want to run tests.",
+        "Smart": "No .naroth.json{where} yet. Repo questions work now; add one to run tests or changes.",
+        "Super": "No .naroth.json{where} yet. Ask about the repo now; add one when you want tests.",
+        "Ultra": "No .naroth.json{where} yet. Repo questions are available; add one to run tests or changes.",
+        "MAX": "MAX FOUND NO .NAROTH.JSON{where} YET. REPO QUESTIONS WORK NOW. ADD ONE TO RUN TESTS OR CHANGES.",
+    }
+    return templates[spec.name].format(where=where)
+
+
 def repo_picked_reply(repo, level: str) -> str:
     """Return an in-voice notice that names the auto-picked repository."""
     spec = levels.get_level(level)
