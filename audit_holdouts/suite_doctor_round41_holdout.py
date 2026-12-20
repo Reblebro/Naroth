@@ -61,6 +61,7 @@ def main() -> int:
     n_suite = max(int(minimums.get("naroth_suite", 1494)), 1494)
     n_ios = max(int(minimums.get("ios_companion", 111)), 111)
     n_mobile = max(int(minimums.get("mobile_acceptance", 8)), 8)
+    coverage_floor = max(int(getattr(v, "MINIMUM_COVERAGE_STATEMENTS", 13697)), 13697)
     results = []
 
     def check(name, ok, detail=""):
@@ -75,7 +76,8 @@ def main() -> int:
             ran=ran, status=status, total=total, passed=passed,
             failed=failed, errors=errors, skipped=skipped)
 
-    def clean_cov(rows=None, total=13697, missed=0, percent=100):
+    def clean_cov(rows=None, total=None, missed=0, percent=100):
+        total = coverage_floor if total is None else total
         if rows is None:
             rows = f"clean_module.py                            {total}      0   100%"
         return COV.format(rows=rows, total=total, missed=missed, percent=percent)
@@ -148,23 +150,23 @@ def main() -> int:
         # 2 coverage statement rows vs TOTAL.
         mismatch_cov = clean_cov(
             rows="clean_module.py                            10000      0   100%\n"
-                 "other_module.py                             3696      0   100%",
-            total=13697, missed=0, percent=100)
+                 f"other_module.py                             {coverage_floor - 10000 - 1}      0   100%",
+            total=coverage_floor, missed=0, percent=100)
         rc, d = run_case(base, clean_suite(), mismatch_cov, label="cov-sum")
         check("R41_02a_coverage_row_statements_do_not_add_to_total",
               rc != 0 and d["coverage"]["status"] == "fail",
               f"rc={rc} cov={d['coverage'].get('summary')!r}")
 
         coverage_lower = clean_cov(
-            rows="clean_module.py                            13696      0   100%",
-            total=13696, missed=0, percent=100)
+            rows=f"clean_module.py                            {coverage_floor - 1}      0   100%",
+            total=coverage_floor - 1, missed=0, percent=100)
         rc, d = run_case(base, clean_suite(), coverage_lower, label="cov-lower")
         results.append(("OBS_R41_02b_coverage_statements_one_lower", rc == 0, f"rc={rc} cov={d['coverage'].get('status')}"))
 
         missing_miss = clean_cov(
             rows="calc.py                                      50      1    98%\n"
-                 "clean_module.py                           13647      0   100%",
-            total=13697, missed=0, percent=100)
+                 f"clean_module.py                            {coverage_floor - 50}      0   100%",
+            total=coverage_floor, missed=0, percent=100)
         rc, d = run_case(base, clean_suite(), missing_miss, label="cov-miss")
         check("R41_02c_coverage_file_missed_under_clean_total",
               rc != 0 and d["coverage"]["status"] == "fail",
