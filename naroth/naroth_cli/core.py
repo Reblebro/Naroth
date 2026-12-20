@@ -800,6 +800,12 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             tests_report["after"] = after
             if after["status"] == "passed":
                 status, error = "passed", None
+            elif after["status"] == "passed_untrusted":
+                status = "passed_untrusted"
+                error = (
+                    "the tests reported a pass, but the run is not verified: "
+                    "a test file that runs code in the test process can forge an in-band proof"
+                )
             elif after["status"] == "failed":
                 status = "tests_failed"
                 reason = after.get("reason")
@@ -960,6 +966,12 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         tests_report["after"] = after
         if after["status"] == "passed":
             status, error = "passed", None
+        elif after["status"] == "passed_untrusted":
+            status = "passed_untrusted"
+            error = (
+                "the tests reported a pass, but the run is not verified: "
+                "a test file that runs code in the test process can forge an in-band proof"
+            )
         elif after["status"] == "failed":
             status = "tests_failed"
             reason = after.get("reason")
@@ -982,7 +994,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             status, error = "incomplete_tests", "configured tests did not finish with a complete pass summary: " + str(after.get("reason") or "incomplete output")
         else:
             status, error = "test_runner_error", "test runner reported " + after["status"]
-        if status == "passed" and apply_patch and report["apply"]["status"] == "pending":
+        if status in ("passed", "passed_untrusted") and apply_patch and report["apply"]["status"] == "pending":
             if not changed_files or not patches["changes"]:
                 report["apply"].update(status="not_applied", reason="no repository patch to apply")
             else:

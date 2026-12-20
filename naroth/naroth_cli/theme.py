@@ -744,7 +744,7 @@ def step_rows(report: dict) -> list[tuple[str, str]]:
             f"baseline {baseline_status} -> after {after_status} ({runner})"
         )
 
-    result = status.upper()
+    result = _display_status(status).upper()
     error = data.get("error")
     if error:
         result = _clip_visible(result + " - " + _clean_step_value(error), 88)
@@ -794,6 +794,11 @@ def render_step_line(label: str, value, *, color: bool = False,
         rgb = _accent(spec.name)
     return _paint(line, rgb, color, bold=(spec.effects in ("strong", "full")),
                   background=DEEP_PURPLE if spec.effects == "full" else None)
+
+
+def _display_status(value) -> str:
+    text = str(value or "")
+    return "not_verified" if text == "passed_untrusted" else text
 
 
 def render_step_lines(report: dict, *, level: str | None = None,
@@ -933,7 +938,7 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
     result_rows.append(row("report", artifacts.get("report")))
     if apply_info.get("requested"):
         result_rows.append(row("apply", apply_info.get("status") + (": " + str(apply_info["reason"]) if apply_info.get("reason") else "")))
-    result_text = sanitize_text(str(report.get("status", "error")).upper())
+    result_text = sanitize_text(_display_status(report.get("status", "error")).upper())
     if color:
         result_rgb = JADE if report.get("status") == "passed" else CRIMSON
         result_line = _paint("result: " + result_text, result_rgb, color, bold=True)
@@ -966,7 +971,7 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
             "tests",
             "mode=test-only runner={} sandbox={} result={}".format(
                 tests.get("runner", "not_selected"), tests.get("sandbox", "none"),
-                after.get("status", "not_run"),
+                _display_status(after.get("status", "not_run")),
             ),
         )]
     else:
@@ -975,7 +980,8 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
                 "tests",
                 "runner={} sandbox={} baseline={} after={}".format(
                     tests.get("runner", "not_selected"), tests.get("sandbox", "none"),
-                    baseline.get("status", "not_run"), after.get("status", "not_run"),
+                    _display_status(baseline.get("status", "not_run")),
+                    _display_status(after.get("status", "not_run")),
                 ),
             )
         ]
@@ -1029,7 +1035,7 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
         background = DEEP_PURPLE if color else None
         changed_count = len(changed) if isinstance(changed, (list, tuple)) else 0
         signal_rows = [
-            _paint(sanitize_text(f"STATUS {str(report.get('status') or 'unknown').upper()}"),
+            _paint(sanitize_text(f"STATUS {_display_status(report.get('status') or 'unknown').upper()}"),
                    BRIGHT_GOLD, color, bold=True, background=background),
             _paint(sanitize_text(
                 f"STRATEGY {str(planner.get('strategy') or planner.get('kind') or 'none').upper()}"),
@@ -1038,8 +1044,8 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
                    background=background),
             _paint(
                 sanitize_text(
-                    f"TESTS {str(baseline.get('status') or 'not_run').upper()} -> "
-                    f"{str(after.get('status') or 'not_run').upper()}"
+                    f"TESTS {_display_status(baseline.get('status') or 'not_run').upper()} -> "
+                    f"{_display_status(after.get('status') or 'not_run').upper()}"
                 ),
                 BRIGHT_GOLD, color, bold=True, background=background,
             ),

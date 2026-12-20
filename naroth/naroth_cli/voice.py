@@ -2346,6 +2346,8 @@ def one_shot_summary_line(level: str, *, status: str, changed_files=None,
         return text[:limit].rstrip()
 
     status_text = clean(status) or "unknown"
+    if status_text == "passed_untrusted":
+        status_text = "not_verified"
     changed = []
     if isinstance(changed_files, (list, tuple)):
         changed = [clean(item) for item in changed_files if str(item).strip()]
@@ -2375,6 +2377,14 @@ def one_shot_summary_line(level: str, *, status: str, changed_files=None,
         "Ultra": "Ultra one-shot summary: status {status}; changed {changed}; tests run {run}, passed {passed}, failed {failed}.",
         "MAX": "MAX ONE-SHOT RESULT: {STATUS}; CHANGED {changed}; TESTS {run} RUN, {passed} PASSED, {failed} FAILED.",
     }
+    if status_text == "not_verified":
+        templates = {
+            "Simple": "Task not_verified: changed {changed}; tests reported a pass, but the run is not verified.",
+            "Smart": "One-shot result: not_verified | changed: {changed} | tests reported a pass, but the run is not verified.",
+            "Super": "Super one-shot not_verified > changed {changed} > tests reported a pass, but the run is not verified.",
+            "Ultra": "Ultra one-shot summary: status not_verified; changed {changed}; tests reported a pass, but the run is not verified.",
+            "MAX": "MAX ONE-SHOT RESULT: NOT_VERIFIED; CHANGED {changed}; TESTS REPORTED A PASS, BUT THE RUN IS NOT VERIFIED.",
+        }
     line = templates[spec.name].format(**values)
     if msg:
         line += " " + (msg.upper() if spec.name == "MAX" else msg)

@@ -209,6 +209,8 @@ def task_explanation(level: str, report: dict) -> str:
     if test_only:
         if status == "passed":
             key = "test_passed"
+        elif status == "passed_untrusted":
+            key = "test_passed_untrusted"
         elif status == "tests_not_run":
             key = "test_not_run"
         elif status == "tests_failed":
@@ -217,6 +219,8 @@ def task_explanation(level: str, report: dict) -> str:
             key = "test_error"
     elif status == "passed":
         key = "task_passed_fixed" if baseline_status == "failed" else "task_passed"
+    elif status == "passed_untrusted":
+        key = "task_passed_untrusted"
     elif status == "tests_failed":
         key = "task_tests_failed"
     elif status == "planner_failed":
@@ -230,11 +234,13 @@ def task_explanation(level: str, report: dict) -> str:
     templates = {
         "Simple": {
             "test_passed": "I ran the tests and they passed.",
+            "test_passed_untrusted": "The tests reported a pass, but the run is not verified: a test file can forge an in-band proof, so this is not a verification.",
             "test_failed": "I ran the tests and they failed.",
             "test_not_run": "I did not run the tests: " + "{error}",
             "test_error": "The test run did not pass: " + "{error}",
             "task_passed_fixed": "I changed {files}; the tests failed before and passed after.",
             "task_passed": "I changed {files} and the tests passed.",
+            "task_passed_untrusted": "I changed {files}; the tests reported a pass, but the run is not verified because a test file can forge an in-band proof.",
             "task_tests_failed": "I changed {files}, but the tests still failed.",
             "planner_failed": "I did not change any files: " + "{error}",
             "tests_not_run": "I changed {files}, but the tests did not run: " + "{error}",
@@ -242,11 +248,13 @@ def task_explanation(level: str, report: dict) -> str:
         },
         "Smart": {
             "test_passed": "I ran the configured tests and they passed.",
+            "test_passed_untrusted": "The configured tests reported a pass, but the run is not verified: a test file that runs code in the test process can forge an in-band proof, so this is not a verification.",
             "test_failed": "I ran the configured tests, and they failed.",
             "test_not_run": "I did not run the tests: " + "{error}",
             "test_error": "The test run did not pass: " + "{error}",
             "task_passed_fixed": "I changed {files}; the tests failed before and passed after.",
             "task_passed": "I changed {files} and the tests passed.",
+            "task_passed_untrusted": "I changed {files}; the tests reported a pass, but the run is not verified: a test file that runs code in the test process can forge an in-band proof.",
             "task_tests_failed": "I changed {files}, but the tests still failed.",
             "planner_failed": "I did not change any files: " + "{error}",
             "tests_not_run": "I changed {files}, but the tests did not run: " + "{error}",
@@ -254,11 +262,13 @@ def task_explanation(level: str, report: dict) -> str:
         },
         "Super": {
             "test_passed": "Ran the tests. They passed.",
+            "test_passed_untrusted": "Tests reported a pass, but the run is not verified; a test file can forge an in-band proof in the test process.",
             "test_failed": "Ran the tests. They failed.",
             "test_not_run": "Tests did not run: " + "{error}",
             "test_error": "Test run stopped short: " + "{error}",
             "task_passed_fixed": "Changed {files}; tests were red, now green.",
             "task_passed": "Changed {files}, and tests passed.",
+            "task_passed_untrusted": "Changed {files}; tests reported a pass, but the run is not verified; a test file can forge an in-band proof.",
             "task_tests_failed": "Changed {files}, but tests still fail.",
             "planner_failed": "No files changed: " + "{error}",
             "tests_not_run": "Changed {files}, but tests did not run: " + "{error}",
@@ -266,11 +276,13 @@ def task_explanation(level: str, report: dict) -> str:
         },
         "Ultra": {
             "test_passed": "The configured tests ran and passed.",
+            "test_passed_untrusted": "The configured tests reported a pass, but the run is not verified: a test file can forge an in-band proof in the test process, so this is not a verification.",
             "test_failed": "The configured tests ran and failed.",
             "test_not_run": "The tests were not run: " + "{error}",
             "test_error": "The test run did not pass: " + "{error}",
             "task_passed_fixed": "Changed {files}; tests failed before the edit and passed after it.",
             "task_passed": "Changed {files}; the tests passed.",
+            "task_passed_untrusted": "Changed {files}; the tests reported a pass, but the run is not verified because a test file can forge an in-band proof.",
             "task_tests_failed": "Changed {files}; the tests still failed.",
             "planner_failed": "No files were changed: " + "{error}",
             "tests_not_run": "Changed {files}; the tests did not run: " + "{error}",
@@ -278,11 +290,13 @@ def task_explanation(level: str, report: dict) -> str:
         },
         "MAX": {
             "test_passed": "MAX RAN THE CONFIGURED TESTS. THEY PASSED.",
+            "test_passed_untrusted": "MAX: THE TESTS REPORTED A PASS, BUT THE RUN IS NOT VERIFIED. A TEST FILE CAN FORGE AN IN-BAND PROOF, SO THIS IS NOT A VERIFICATION.",
             "test_failed": "MAX RAN THE CONFIGURED TESTS. THEY FAILED.",
             "test_not_run": "MAX DID NOT RUN THE TESTS: " + "{error}",
             "test_error": "MAX TEST RUN STOPPED: " + "{error}",
             "task_passed_fixed": "MAX CHANGED {files}; TESTS FAILED BEFORE AND PASSED AFTER.",
             "task_passed": "MAX CHANGED {files} AND TESTS PASSED.",
+            "task_passed_untrusted": "MAX CHANGED {files}; THE TESTS REPORTED A PASS, BUT THE RUN IS NOT VERIFIED: A TEST FILE CAN FORGE AN IN-BAND PROOF.",
             "task_tests_failed": "MAX CHANGED {files}, BUT TESTS STILL FAILED.",
             "planner_failed": "MAX CHANGED NO FILES: " + "{error}",
             "tests_not_run": "MAX CHANGED {files}, BUT TESTS DID NOT RUN: " + "{error}",
@@ -294,14 +308,13 @@ def task_explanation(level: str, report: dict) -> str:
     if key in ("test_passed", "task_passed", "task_passed_fixed"):
         if level == "MAX":
             line += (
-                " MAX'S PASS CHECK IS A CONVENIENCE. A TEST FILE THAT RUNS ARBITRARY CODE IN THE "
-                "TEST PROCESS CAN FORGE AN IN-BAND PROOF. A PASS FROM UNTRUSTED TEST CODE IS NOT "
-                "A SECURITY GUARANTEE."
+                " MAX'S PASS CHECK IS A CONVENIENCE. A TEST FILE THAT RUNS CODE IN THE TEST "
+                "PROCESS CAN FORGE AN IN-BAND PROOF, SO A PASS FROM UNTRUSTED TEST CODE IS NOT A VERIFICATION."
             )
         else:
             line += (
-                " A test file that runs arbitrary code in the test process can forge an in-band "
-                "proof, so a pass from untrusted test code is a convenience, not a security guarantee."
+                " A test file that runs code in the test process can forge an in-band proof, "
+                "so a pass from untrusted test code is not a verification."
             )
     memory = planner.get("memory") if isinstance(planner.get("memory"), dict) else {}
     skipped = memory.get("skipped")
@@ -346,6 +359,15 @@ def _why_failed_line(level: str, report: dict) -> str:
             "Super": "Last run passed, so there is no failure to explain.",
             "Ultra": "The last run passed; it has no failure.",
             "MAX": "MAX READ THE LAST RUN: IT PASSED. THERE IS NO FAILURE TO EXPLAIN.",
+        }
+        return templates.get(level, templates["Smart"])
+    if status == "passed_untrusted":
+        templates = {
+            "Simple": "The last run is not verified: the tests reported a pass, but a test file can forge an in-band proof.",
+            "Smart": "The last run has status passed_untrusted: the tests reported a pass, but the run is not verified.",
+            "Super": "Last run is not verified ({status}): the tests reported a pass, but a test file can forge an in-band proof.",
+            "Ultra": "The last run has status {status}: the tests reported a pass, but the run is not verified.",
+            "MAX": "MAX READ THE LAST RUN: IT IS NOT VERIFIED. THE TESTS REPORTED A PASS, BUT A TEST FILE CAN FORGE AN IN-BAND PROOF.",
         }
         return templates.get(level, templates["Smart"])
     detail = detail or ("status " + status)

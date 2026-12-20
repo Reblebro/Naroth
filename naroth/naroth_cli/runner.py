@@ -872,6 +872,12 @@ def _classify_exit(argv: list[str], rc: int, output: str, *, require_test_eviden
                 "unittest completed TestResult was not successful",
                 counts,
             )
+        return (
+            "passed_untrusted",
+            "the tests reported a pass, but the run is not verified: "
+            "test code can forge an in-band proof in the test process",
+            counts,
+        )
     return status, reason, counts
 
 
@@ -1121,7 +1127,7 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
             argv, rc, output, require_test_evidence=require_test_evidence,
             unittest_proof=proof,
         )
-    if status == "passed" and expected_unittest and proof is not None:
+    if status in ("passed", "passed_untrusted") and expected_unittest and proof is not None:
         collect_log = Path(run_dir) / f".{phase}-collect.txt"
         collected = _collect_unittest_count(
             command, work=Path(work), env=env, timeout=timeout, log_path=collect_log,

@@ -455,6 +455,13 @@ def _run_one_shot(args) -> int:
                 if status == "passed" and after_status == "passed":
                     exit_code = 0
                     message = "task passed and tests passed"
+                elif status == "passed_untrusted":
+                    exit_code = 1
+                    passed = 0
+                    failed = 0
+                    message = report.get("error") or (
+                        "the tests reported a pass, but the run is not verified"
+                    )
                 elif status == "tests_failed":
                     exit_code = 1
                     message = "task ran but tests failed"

@@ -86,18 +86,19 @@ def run_self_test(keep: bool = False) -> int:
             report = json.loads(proc.stdout)
         except (ValueError, TypeError):
             report = None
-        check("CLI returned exit code 0", proc.returncode == 0, f"exit={proc.returncode}")
+        check("CLI returned exit code 1 for an unverified test pass", proc.returncode == 1, f"exit={proc.returncode}")
         check("CLI printed valid JSON report", isinstance(report, dict))
         if isinstance(report, dict):
             tests = report.get("tests") or {}
-            check("report status is passed", report.get("status") == "passed", str(report.get("status")))
+            check("report status is passed_untrusted", report.get("status") == "passed_untrusted", str(report.get("status")))
+            check("report says the run is not verified", "not verified" in str(report.get("error") or "").lower(), str(report.get("error")))
             check("report has a valid level", report.get("level") in ("Simple", "Smart", "Super", "Ultra", "MAX"),
                   str(report.get("level")))
             check("full access is off by default", (report.get("full_access") or {}).get("enabled") is False)
             check("apply patch is off by default", (report.get("apply") or {}).get("requested") is False)
             check("baseline test failed before the edit", (tests.get("baseline") or {}).get("status") == "failed",
                   str((tests.get("baseline") or {}).get("status")))
-            check("test passed after the edit", (tests.get("after") or {}).get("status") == "passed",
+            check("test report after the edit is passed_untrusted", (tests.get("after") or {}).get("status") == "passed_untrusted",
                   str((tests.get("after") or {}).get("status")))
             diff = report.get("diff") or ""
             check("diff shows the edit", "-    return a - b" in diff and "+    return a + b" in diff)
@@ -149,9 +150,9 @@ def run_self_test(keep: bool = False) -> int:
             native_report = json.loads(native_proc.stdout)
         except (ValueError, TypeError):
             native_report = None
-        check("native free-text CLI returned exit code 0", native_proc.returncode == 0, f"exit={native_proc.returncode}")
+        check("native free-text CLI returned exit code 1 for an unverified test pass", native_proc.returncode == 1, f"exit={native_proc.returncode}")
         if isinstance(native_report, dict):
-            check("native planner report is passed", native_report.get("status") == "passed",
+            check("native planner report is passed_untrusted", native_report.get("status") == "passed_untrusted",
                   str(native_report.get("status")))
             check("native planner kind is native-naroth-planner",
                   (native_report.get("planner") or {}).get("kind") == "native-naroth-planner",
@@ -179,7 +180,7 @@ def run_self_test(keep: bool = False) -> int:
         print("NAROTH SELF-TEST PASSED")
         print("  toy repo: " + str(repo))
         print("  baseline tests: failed")
-        print("  after tests: passed")
+        print("  after tests: reported a pass, not verified")
         print("  result: the real CLI made the edit, ran the test, recorded the diff, and left the original repo unchanged.")
         if isinstance(report, dict):
             print("  patch: " + str((report.get("artifacts") or {}).get("changes_patch")))

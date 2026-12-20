@@ -223,7 +223,7 @@ def classify_task_type(text: str, strategy: str | None = None) -> str:
 
 def _apply_outcome(state: dict, *, kind: str, task_type: str, strategy: str | None,
                    success: bool, status: str, goal: str, tests_status: str,
-                   lesson: str) -> None:
+                   lesson: str, failure: bool = True) -> None:
     run = {
         "kind": _clean_text(kind, 30),
         "type": _clean_text(task_type, 60),
@@ -253,7 +253,7 @@ def _apply_outcome(state: dict, *, kind: str, task_type: str, strategy: str | No
             avoid = failure.get("avoid_strategy")
             if avoid and strategy and strategy != avoid:
                 failure["resolved"] = True
-    else:
+    elif failure:
         failure = state["failures"].get(name) if isinstance(state["failures"].get(name), dict) else {}
         avoid = strategy or failure.get("avoid_strategy")
         state["failures"][name] = {
@@ -331,6 +331,11 @@ def record_report(home, repo, goal: str, report: dict, kind: str | None = None) 
     recorded_status = status
     if success:
         lesson = ""
+    elif status == "passed_untrusted":
+        lesson = (
+            f"{task_type} tests reported a pass, but the run is not verified; "
+            "test code can forge an in-band proof, so do not count this as a verified pass."
+        )
     elif status == "passed":
         recorded_status = "tests_unverified"
         lesson = (
@@ -343,6 +348,7 @@ def record_report(home, repo, goal: str, report: dict, kind: str | None = None) 
     _apply_outcome(
         state, kind=chosen_kind, task_type=task_type, strategy=strategy,
         success=success, status=recorded_status, goal=goal, tests_status=tests_status, lesson=lesson,
+        failure=status != "passed_untrusted",
     )
     return save_memory(state, home)
 
