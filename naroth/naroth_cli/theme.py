@@ -822,6 +822,9 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
     panel_width = _terminal_width() if width is None else max(5, int(width))
 
     def row(label: str, value: str) -> str:
+        from . import session_resume
+        if isinstance(value, str):
+            value = session_resume.scrub_text(value)
         return _paint(
             sanitize_text(label + ": " + str(value)),
             label_rgb, color, bold=(spec.effects in ("strong", "full")),

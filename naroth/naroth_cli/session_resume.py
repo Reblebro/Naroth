@@ -287,7 +287,8 @@ def _load_history(data: dict, key: str) -> tuple[list[dict] | None, bool]:
     raw = data.get(key)
     if not isinstance(raw, list) or len(raw) > 100:
         return None, False
-    items = []
+    raw_prompts = []
+    raw_replies = []
     for item in raw:
         if type(item) is not dict:
             return None, False
@@ -301,8 +302,14 @@ def _load_history(data: dict, key: str) -> tuple[list[dict] | None, bool]:
             return None, False
         if len(prompt) > 4096 or len(reply) > 4096:
             return None, False
-        prompt = _plain_text(scrub_text(prompt), 4000)
-        reply = _plain_text(scrub_text(reply), 4000)
+        raw_prompts.append(prompt)
+        raw_replies.append(reply)
+    prompts = scrub_lines(raw_prompts)
+    replies = scrub_lines(raw_replies)
+    items = []
+    for prompt, reply in zip(prompts, replies):
+        prompt = _plain_text(prompt, 4000)
+        reply = _plain_text(reply, 4000)
         if not prompt and not reply:
             continue
         items.append({"prompt": prompt, "reply": reply})
@@ -526,19 +533,14 @@ def _write_session_file(base: Path, number: int, document: dict) -> bool:
                 pass
 
 
-def _migrate_legacy(base: Path, secrets: list[str]) -> tuple[str, dict | None]:
-    legacy = base / RESUME_DIR / LEGACY_FILE
-    parent_status = _folder_status(base, legacy.parent)
-    if parent_status == "missing":
-        return "none", None
-    if parent_status != "ok":
-        return "none", None
-    try:
-        legacy_info = legacy.lstat()
-    except FileNotFoundError:
-        return "none", None
-    except OSError:
-        return "error", _error("read_error")
+def _write_migrated(base: Path, document: dict) -> bool:
+    if not _write_session_file(base, 1, document):
+        return False
+    _sync_index(base, last_hint=1)
+    return True
+
+
+def _migrate_legacy(base: Path, secrets: list[str], session=None) -> tuple[str, dict | None]:
     folder = base / RESUME_DIR / SESSIONS_DIR
     folder_status = _folder_status(base, folder)
     if folder_status == "unsafe":
@@ -559,37 +561,124 @@ def _migrate_legacy(base: Path, secrets: list[str]) -> tuple[str, dict | None]:
         index_exists = True
     if not folder_empty or index_exists:
         return "none", None
-    if stat.S_ISLNK(legacy_info.st_mode) or not stat.S_ISREG(legacy_info.st_mode):
+    legacy = base / RESUME_DIR / LEGACY_FILE
+    parent_status = _folder_status(base, legacy.parent)
+    if parent_status == "ok":
+        try:
+            legacy_info = legacy.lstat()
+        except FileNotFoundError:
+            legacy_info = None
+        except OSError:
+            return "error", _error("read_error")
+        if legacy_info is not None:
+            if stat.S_ISLNK(legacy_info.st_mode) or not stat.S_ISREG(legacy_info.st_mode):
+                return "error", _error("shape", "saved session file is not a regular file")
+            result = _load_session_path(legacy, base, number=1, check_repo=True)
+            if not result.get("ok"):
+                return "error", result
+            history = []
+            for item in list(result.get("history") or [])[-MAX_RESUME_HISTORY:]:
+                history.append({
+                    "prompt": _plain_text(
+                        _scrub(item.get("prompt", ""), secrets),
+                        MAX_RESUME_PROMPT_CHARS,
+                    ),
+                    "reply": _plain_text(
+                        _scrub(item.get("reply", ""), secrets),
+                        MAX_RESUME_REPLY_CHARS,
+                    ),
+                })
+            document = {
+                "version": RESUME_VERSION,
+                "level": result["level"],
+                "repo": result["repo_text"],
+                "undo_journal": result["undo_journal"],
+                "undo": result["undo"],
+                "redo": result["redo"],
+                "history": history,
+            }
+            document = _scrub_structure(document, secrets)
+            if not _write_migrated(base, document):
+                return "error", _error("read_error")
+            return "migrated", result
+    elif parent_status != "missing":
+        return "none", None
+    user_path = base / ".naroth" / "session.json"
+    if _folder_status(base, user_path.parent) != "ok":
+        return "none", None
+    status, raw = _read_bounded_file(user_path, MAX_LEGACY_USER_SESSION_BYTES)
+    if status == "missing":
+        return "none", None
+    if status == "shape":
         return "error", _error("shape", "saved session file is not a regular file")
-    result = _load_session_path(legacy, base, number=1, check_repo=True)
-    if not result.get("ok"):
-        return "error", result
+    if status == "too_large":
+        return "error", _error("too_large", str(MAX_LEGACY_USER_SESSION_BYTES))
+    if status != "ok":
+        return "error", _error("read_error")
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeError, ValueError, RecursionError):
+        return "error", _error("corrupt")
+    if type(data) is not dict:
+        return "error", _error("shape")
+    turns = data.get("turns", [])
+    if not isinstance(turns, list):
+        return "error", _error("shape")
+    raw_prompts = []
+    raw_replies = []
+    for item in turns:
+        if type(item) is not dict:
+            continue
+        prompt = item.get("text", item.get("user", ""))
+        reply = item.get("reply", item.get("assistant", ""))
+        if not isinstance(prompt, str):
+            prompt = "" if prompt is None else str(prompt)
+        if not isinstance(reply, str):
+            reply = "" if reply is None else str(reply)
+        raw_prompts.append(prompt)
+        raw_replies.append(reply)
+    prompts = scrub_lines(raw_prompts, secrets)
+    replies = scrub_lines(raw_replies, secrets)
     history = []
-    for item in list(result.get("history") or [])[-MAX_RESUME_HISTORY:]:
-        history.append({
-            "prompt": _plain_text(
-                _scrub(item.get("prompt", ""), secrets),
-                MAX_RESUME_PROMPT_CHARS,
-            ),
-            "reply": _plain_text(
-                _scrub(item.get("reply", ""), secrets),
-                MAX_RESUME_REPLY_CHARS,
-            ),
-        })
+    for prompt, reply in zip(prompts, replies):
+        prompt = _plain_text(prompt, MAX_RESUME_PROMPT_CHARS)
+        reply = _plain_text(reply, MAX_RESUME_REPLY_CHARS)
+        if not prompt and not reply:
+            continue
+        history.append({"prompt": prompt, "reply": reply})
+    try:
+        level_name = levels.get_level(getattr(session, "level", levels.DEFAULT_LEVEL)).name
+    except (ValueError, TypeError, AttributeError):
+        level_name = levels.DEFAULT_LEVEL
+    repo_raw = data.get("repo")
+    if not isinstance(repo_raw, str):
+        repo_raw = ""
+    try:
+        if repo_raw and not Path(repo_raw).is_absolute():
+            repo_raw = ""
+    except (OSError, RuntimeError, ValueError, TypeError):
+        repo_raw = ""
+    if (not repo_raw or len(repo_raw) > MAX_RESUME_PATH_CHARS
+            or "\0" in repo_raw):
+        repo_obj = getattr(session, "repo", None)
+        repo_raw = str(repo_obj) if repo_obj is not None else str(base)
+    try:
+        journal_text = str(undo_journal.undo_journal_path(base))
+    except (ValueError, OSError, RuntimeError, TypeError):
+        journal_text = str(base / ".naroth" / "undo.json")
     document = {
         "version": RESUME_VERSION,
-        "level": result["level"],
-        "repo": result["repo_text"],
-        "undo_journal": result["undo_journal"],
-        "undo": result["undo"],
-        "redo": result["redo"],
-        "history": history,
+        "level": level_name,
+        "repo": repo_raw,
+        "undo_journal": journal_text,
+        "undo": 0,
+        "redo": 0,
+        "history": history[-MAX_RESUME_HISTORY:],
     }
     document = _scrub_structure(document, secrets)
-    if not _write_session_file(base, 1, document):
+    if not _write_migrated(base, document):
         return "error", _error("read_error")
-    _sync_index(base, last_hint=1)
-    return "migrated", result
+    return "migrated", {"ok": True, "number": 1, "history": document["history"]}
 
 
 def load_resume_session(home=None, number=None) -> dict:
@@ -771,12 +860,80 @@ def scrub_text(value, secrets=None) -> str:
     return text
 
 
+def scrub_lines(values, secrets=None) -> list[str]:
+    """Scrub stored text lines as one joined block so split PEM blocks are redacted."""
+    if secrets is None:
+        secrets = _env_values(os.environ)
+    texts = [value if isinstance(value, str) else ("" if value is None else str(value))
+             for value in values]
+    if not texts:
+        return []
+    joined = "\n".join(texts)
+    spans = [match.span() for match in _PEM_PRIVATE_KEY_RE.finditer(joined)]
+    if not spans:
+        return [scrub_text(text, secrets) for text in texts]
+    result = []
+    start = 0
+    for text in texts:
+        end = start + len(text)
+        pieces = []
+        pos = 0
+        for match_start, match_end in spans:
+            if match_end <= start or match_start >= end:
+                continue
+            local_start = max(match_start, start) - start
+            local_end = min(match_end, end) - start
+            if local_end <= pos:
+                continue
+            if local_start > pos:
+                pieces.append(text[pos:local_start])
+            pieces.append(REDACTED)
+            pos = max(pos, local_end)
+        if not pieces:
+            result.append(scrub_text(text, secrets))
+        else:
+            if pos < len(text):
+                pieces.append(text[pos:])
+            result.append(scrub_text("".join(pieces), secrets))
+        start = end + 1
+    return result
+
+
+def _scrub_entry_list(items, fields, secrets=None):
+    cleaned = []
+    for item in items:
+        if isinstance(item, dict):
+            row = {}
+            for key, value in item.items():
+                if key in fields and isinstance(value, str):
+                    row[key] = value
+                else:
+                    row[key] = _scrub_structure(value, secrets)
+            cleaned.append(row)
+        else:
+            cleaned.append(_scrub_structure(item, secrets))
+    for field in fields:
+        indices = [index for index, item in enumerate(cleaned)
+                   if isinstance(item, dict) and isinstance(item.get(field), str)]
+        values = scrub_lines([cleaned[index][field] for index in indices], secrets)
+        for index, value in zip(indices, values):
+            cleaned[index][field] = value
+    return cleaned
+
+
 def _scrub_structure(value, secrets=None):
     if isinstance(value, dict):
-        return {
-            key: _scrub_structure(item, secrets)
-            for key, item in value.items()
-        }
+        result = {}
+        for key, item in value.items():
+            if key == "turns" and isinstance(item, list):
+                result[key] = _scrub_entry_list(
+                    item, ("text", "reply", "user", "assistant"), secrets,
+                )
+            elif key == "history" and isinstance(item, list):
+                result[key] = _scrub_entry_list(item, ("prompt", "reply"), secrets)
+            else:
+                result[key] = _scrub_structure(item, secrets)
+        return result
     if isinstance(value, list):
         return [_scrub_structure(item, secrets) for item in value]
     if isinstance(value, str):
@@ -786,13 +943,15 @@ def _scrub_structure(value, secrets=None):
 
 def scrub_mapping(value):
     """Scrub all string values in a dict/list in place and return it."""
-    if isinstance(value, dict):
-        for key in list(value):
-            value[key] = _scrub_structure(value[key])
-    elif isinstance(value, list):
-        for index in range(len(value)):
-            value[index] = _scrub_structure(value[index])
-    return value
+    cleaned = _scrub_structure(value)
+    if isinstance(value, dict) and isinstance(cleaned, dict):
+        value.clear()
+        value.update(cleaned)
+        return value
+    if isinstance(value, list) and isinstance(cleaned, list):
+        value[:] = cleaned
+        return value
+    return cleaned
 
 
 def _secret_values(session) -> list[str]:
@@ -862,7 +1021,7 @@ def _scrub_json_file(path: Path, base: Path, secrets, limit: int,
         return False, False
     if backup:
         backup_path = path.with_name(path.name + ".bak")
-        if not _atomic_private_write(backup_path, raw):
+        if not _atomic_private_write(backup_path, out_raw):
             return False, False
     if not _atomic_private_write(path, out_raw):
         return False, False
@@ -906,13 +1065,18 @@ def _clean_saved_files(base: Path, secrets: list[str]) -> tuple[bool, bool]:
 def _scrub_session_memory(session, secrets: list[str]) -> None:
     turns = getattr(session, "turns", None)
     if isinstance(turns, list):
+        for field in ("text", "reply"):
+            indices = [index for index, turn in enumerate(turns)
+                       if isinstance(turn, dict) and isinstance(turn.get(field), str)]
+            cleaned = scrub_lines([turns[index][field] for index in indices], secrets)
+            for index, value in zip(indices, cleaned):
+                turns[index][field] = value
         for turn in turns:
             if not isinstance(turn, dict):
                 continue
-            for key in ("text", "reply", "status"):
-                value = turn.get(key)
-                if isinstance(value, str):
-                    turn[key] = scrub_text(value, secrets)
+            value = turn.get("status")
+            if isinstance(value, str):
+                turn["status"] = scrub_text(value, secrets)
             changed = turn.get("changed")
             if isinstance(changed, list):
                 turn["changed"] = [
@@ -933,14 +1097,17 @@ def _history_for_save(session) -> list[dict]:
     if not isinstance(turns, list):
         return []
     secrets = _secret_values(session)
+    rows = [raw for raw in turns if type(raw) is dict]
+    raw_prompts = [
+        raw.get("text", raw.get("prompt", raw.get("user", ""))) for raw in rows
+    ]
+    raw_replies = [raw.get("reply", raw.get("assistant", "")) for raw in rows]
+    prompts = scrub_lines(raw_prompts, secrets)
+    replies = scrub_lines(raw_replies, secrets)
     items = []
-    for raw in turns[-MAX_RESUME_HISTORY * 2:]:
-        if type(raw) is not dict:
-            continue
-        prompt = raw.get("text", raw.get("prompt", raw.get("user", "")))
-        reply = raw.get("reply", raw.get("assistant", ""))
-        prompt = _plain_text(_scrub(prompt, secrets), MAX_RESUME_PROMPT_CHARS)
-        reply = _plain_text(_scrub(reply, secrets), MAX_RESUME_REPLY_CHARS)
+    for prompt, reply in zip(prompts, replies):
+        prompt = _plain_text(prompt, MAX_RESUME_PROMPT_CHARS)
+        reply = _plain_text(reply, MAX_RESUME_REPLY_CHARS)
         if not prompt and not reply:
             continue
         items.append({"prompt": prompt, "reply": reply})
@@ -1169,7 +1336,7 @@ def start_session(session, continue_requested=False, level_explicit: bool = Fals
             _write_line(session, _saved_cleanup_notice())
         try:
             migration_state, migration_result = _migrate_legacy(
-                home, secrets,
+                home, secrets, session,
             )
         except (OSError, RuntimeError, ValueError, TypeError):
             migration_state, migration_result = "error", _error("read_error")

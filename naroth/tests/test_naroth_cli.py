@@ -17080,15 +17080,27 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("redacted", out.lower())
         self.assertEqual(user_path.stat().st_mode & 0o777, 0o600)
         self.assertEqual(user_backup.stat().st_mode & 0o777, 0o600)
-        self.assertEqual(user_backup.read_bytes(), user_raw)
         self.assertEqual(legacy_path.stat().st_mode & 0o777, 0o600)
         self.assertEqual(legacy_backup.stat().st_mode & 0o777, 0o600)
-        self.assertEqual(legacy_backup.read_bytes(), legacy_raw)
         user_saved = json.loads(user_path.read_text(encoding="utf-8"))
+        user_backup_saved = json.loads(user_backup.read_text(encoding="utf-8"))
+        self.assertEqual(user_backup_saved, user_saved)
+        user_backup_raw = user_backup.read_text(encoding="utf-8")
+        self.assertNotIn(token, user_backup_raw)
+        self.assertNotEqual(user_backup.read_bytes(), user_raw)
+        self.assertIn("[redacted]", user_backup_raw)
+        self.assertEqual(user_backup_saved["turns"][1]["text"], "keep this note")
         self.assertNotIn(token, user_saved["turns"][0]["text"])
         self.assertIn("[redacted]", user_saved["turns"][0]["text"])
         self.assertEqual(user_saved["turns"][1]["text"], "keep this note")
         legacy_saved = json.loads(legacy_path.read_text(encoding="utf-8"))
+        legacy_backup_saved = json.loads(legacy_backup.read_text(encoding="utf-8"))
+        self.assertEqual(legacy_backup_saved, legacy_saved)
+        legacy_backup_raw = legacy_backup.read_text(encoding="utf-8")
+        self.assertNotIn(jwt, legacy_backup_raw)
+        self.assertNotEqual(legacy_backup.read_bytes(), legacy_raw)
+        self.assertIn("[redacted]", legacy_backup_raw)
+        self.assertEqual(legacy_backup_saved["history"][1]["prompt"], "keep legacy note")
         self.assertNotIn(jwt, legacy_saved["history"][0]["prompt"])
         self.assertIn("[redacted]", legacy_saved["history"][0]["prompt"])
         self.assertEqual(legacy_saved["history"][1]["prompt"], "keep legacy note")
@@ -17387,6 +17399,282 @@ class NarothCliTests(unittest.TestCase):
             ),
         )
         self.assertEqual(saved["history"], [])
+
+    def test_chat_sessions_shared_legacy_file_imports_once_into_session_one(self):
+        repo = self.make_repo(name="b36-shared-legacy-import-repo")
+        resolved = repo.resolve()
+        shared_path = self.home / ".naroth" / "session.json"
+        sessions_dir = self.home / "Naroth" / "sessions"
+        session_one = sessions_dir / "session-1.json"
+        session_two = sessions_dir / "session-2.json"
+        index_path = self.home / "Naroth" / ".naroth-sessions.json"
+        document = {
+            "budget": 6,
+            "folded": 1,
+            "kept": 2,
+            "summary": "old summary",
+            "turns": [
+                {"kind": "chat", "text": "shared legacy alpha", "reply": "old reply alpha"},
+                {"kind": "chat", "text": "shared legacy beta", "reply": "old reply beta"},
+            ],
+            "folded_tasks": 0,
+            "folded_chat": 1,
+            "last_folded_status": "",
+            "repo": str(resolved),
+        }
+        raw = (
+            json.dumps(document, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
+        ).encode("utf-8")
+        shared_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        shared_path.write_bytes(raw)
+        os.chmod(shared_path, 0o600)
+
+        rc, out, stream, session = self._collect_chat(
+            None, "Smart", ["/sessions", "/status", "/exit"], plain=True,
+            continue_session=True, cwd=self.root,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(out.count("migrated old session file to session 1"), 1)
+        self.assertEqual(shared_path.read_bytes(), raw)
+        self.assertTrue(session_one.is_file())
+        self.assertEqual(session_one.stat().st_mode & 0o777, 0o600)
+        saved_one = json.loads(session_one.read_text(encoding="utf-8"))
+        self.assertEqual(
+            [entry["prompt"] for entry in saved_one["history"]],
+            ["shared legacy alpha", "shared legacy beta"],
+        )
+        self.assertEqual(
+            [entry["reply"] for entry in saved_one["history"]],
+            ["old reply alpha", "old reply beta"],
+        )
+        self.assertEqual(saved_one["repo"], str(resolved))
+        self.assertEqual(
+            sorted(path.name for path in sessions_dir.iterdir()),
+            ["session-1.json"],
+        )
+        self.assertEqual(
+            json.loads(index_path.read_text(encoding="utf-8")),
+            {"version": 1, "count": 1, "last": 1},
+        )
+        self.assertEqual(
+            [turn["text"] for turn in session.turns],
+            ["shared legacy alpha", "shared legacy beta"],
+        )
+        self.assertEqual(
+            [turn["reply"] for turn in session.turns],
+            ["old reply alpha", "old reply beta"],
+        )
+        before_one = session_one.read_bytes()
+
+        rc, out2, stream2, fresh = self._collect_chat(
+            None, "Smart", ["/status", "/sessions", "/exit"], plain=True,
+            cwd=self.root,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream2.getvalue(), "")
+        self.assertEqual(out2.count("migrated old session file to session 1"), 0)
+        self.assertEqual(fresh.turns, [])
+        self.assertEqual(session_one.read_bytes(), before_one)
+        self.assertEqual(shared_path.read_bytes(), raw)
+
+        rc, out3, stream3, two = self._collect_chat(
+            repo, "Smart", ["new session only prompt", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream3.getvalue(), "")
+        self.assertEqual(out3.count("migrated old session file to session 1"), 0)
+        self.assertTrue(session_two.is_file())
+        raw_two = session_two.read_text(encoding="utf-8")
+        saved_two = json.loads(raw_two)
+        self.assertEqual(
+            [entry["prompt"] for entry in saved_two["history"]],
+            ["new session only prompt"],
+        )
+        for old in ("shared legacy alpha", "shared legacy beta"):
+            self.assertNotIn(old, raw_two)
+        self.assertEqual([turn["text"] for turn in two.turns],
+                         ["new session only prompt"])
+        self.assertEqual(session_one.read_bytes(), before_one)
+
+        rc, out4, stream4, resumed = self._collect_chat(
+            None, None, ["/status", "/exit"], plain=True,
+            continue_session=1, cwd=self.root,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream4.getvalue(), "")
+        self.assertEqual(
+            [turn["text"] for turn in resumed.turns],
+            ["shared legacy alpha", "shared legacy beta"],
+        )
+        self.assertEqual(session_one.read_bytes(), before_one)
+
+    def test_chat_scrub_multiline_pem_split_across_turns_not_saved(self):
+        repo = self.make_repo(name="b36-pem-turns-repo")
+        pem_body = "MIIEfakekeybodylineAAAABBBBCCCCDDDD"
+        begin_line = "-----BEGIN RSA PRIVATE KEY-----"
+        end_line = "-----END RSA PRIVATE KEY-----"
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart",
+            ["key note:", begin_line, pem_body, end_line, "after key", "/exit"],
+            plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertNotIn(pem_body, out)
+        self.assertNotIn("PRIVATE KEY", out)
+        user_path = chat.user_session_path(self.home)
+        session_one = self.home / "Naroth" / "sessions" / "session-1.json"
+        for path in (user_path, session_one):
+            self.assertTrue(path.is_file())
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            raw = path.read_text(encoding="utf-8")
+            for forbidden in (pem_body, "PRIVATE KEY", "BEGIN RSA", "END RSA"):
+                self.assertNotIn(forbidden, raw)
+            self.assertGreaterEqual(raw.count("[redacted]"), 3)
+        user_saved = json.loads(user_path.read_text(encoding="utf-8"))
+        self.assertEqual(
+            [turn["text"] for turn in user_saved["turns"]],
+            ["key note:", "[redacted]", "[redacted]", "[redacted]", "after key"],
+        )
+        numbered = json.loads(session_one.read_text(encoding="utf-8"))
+        self.assertEqual(
+            [entry["prompt"] for entry in numbered["history"]],
+            ["key note:", "[redacted]", "[redacted]", "[redacted]", "after key"],
+        )
+
+    def test_chat_scrub_goal_box_shows_same_redacted_goal_as_file(self):
+        repo = self.make_repo(name="b36-goal-redact-repo")
+        token = "ghp_" + "A1" * 18
+        raw_goal = "Please fix add in calc.py. Use token " + token + " for the request."
+        clean_goal = "Please fix add in calc.py. Use token [redacted] for the request."
+        base = dict(self._sample_report(), repo=str(repo.resolve()))
+        seen = {}
+
+        def fake_run(_repo, **kwargs):
+            seen["task"] = kwargs.get("task")
+            return dict(base, level=kwargs.get("level", "Smart"), goal=raw_goal)
+
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart", [raw_goal, "/status", "/exit"], plain=True,
+            run_task_fn=fake_run,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertNotIn(token, out)
+        flat = self._flat_panel_text(out)
+        self.assertIn("goal: " + clean_goal, flat)
+        self.assertIn("last goal: " + clean_goal, flat)
+        self.assertEqual(seen["task"], clean_goal)
+        user_path = chat.user_session_path(self.home)
+        session_one = self.home / "Naroth" / "sessions" / "session-1.json"
+        user_saved = json.loads(user_path.read_text(encoding="utf-8"))
+        task_turn = next(
+            turn for turn in user_saved["turns"] if turn.get("kind") == "task"
+        )
+        self.assertEqual(task_turn["text"], clean_goal)
+        numbered = json.loads(session_one.read_text(encoding="utf-8"))
+        self.assertEqual(numbered["history"][0]["prompt"], clean_goal)
+        for path in (user_path, session_one):
+            self.assertNotIn(token, path.read_text(encoding="utf-8"))
+
+    def test_chat_scrub_backups_scrub_secrets_and_pem_at_0600(self):
+        repo = self.make_repo(name="b36-backup-pem-repo")
+        resolved = repo.resolve()
+        token = "ghp_" + "C9" * 18
+        pem_body = "MIIEbackupbodylineAAAABBBBCCCCDDDD"
+        begin_line = "-----BEGIN RSA PRIVATE KEY-----"
+        end_line = "-----END RSA PRIVATE KEY-----"
+        user_path = self.home / ".naroth" / "session.json"
+        user_backup = self.home / ".naroth" / "session.json.bak"
+        legacy_path = self.home / "Naroth" / ".naroth-session.json"
+        legacy_backup = self.home / "Naroth" / ".naroth-session.json.bak"
+        session_one = self.home / "Naroth" / "sessions" / "session-1.json"
+        user_doc = {
+            "budget": 6,
+            "folded": 0,
+            "kept": 6,
+            "summary": "",
+            "turns": [
+                {"kind": "chat", "text": "before key", "reply": "ok"},
+                {"kind": "chat", "text": begin_line, "reply": "ok"},
+                {"kind": "chat", "text": pem_body, "reply": "ok"},
+                {"kind": "chat", "text": end_line, "reply": "ok"},
+                {"kind": "chat", "text": "use " + token + " now", "reply": "ok"},
+                {"kind": "chat", "text": "keep this note", "reply": "ok"},
+            ],
+            "folded_tasks": 0,
+            "folded_chat": 0,
+            "last_folded_status": "",
+            "repo": str(resolved),
+        }
+        legacy_doc = {
+            "version": 1,
+            "level": "Smart",
+            "repo": str(resolved),
+            "undo_journal": str(undo_journal.undo_journal_path(self.home)),
+            "undo": 0,
+            "redo": 0,
+            "history": [
+                {"prompt": "legacy start", "reply": "ok"},
+                {"prompt": begin_line, "reply": "ok"},
+                {"prompt": pem_body, "reply": "ok"},
+                {"prompt": end_line, "reply": "ok"},
+                {"prompt": "legacy token " + token, "reply": "ok"},
+                {"prompt": "keep legacy note", "reply": "ok"},
+            ],
+        }
+        user_raw = (
+            json.dumps(user_doc, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
+        ).encode("utf-8")
+        legacy_raw = (
+            json.dumps(legacy_doc, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
+        ).encode("utf-8")
+        user_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        user_path.write_bytes(user_raw)
+        os.chmod(user_path, 0o600)
+        legacy_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        legacy_path.write_bytes(legacy_raw)
+        os.chmod(legacy_path, 0o600)
+
+        rc, out, stream, session = self._collect_chat(
+            None, "Smart", ["/status", "/exit"], plain=True,
+            continue_session=True, cwd=self.root,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertNotIn(token, out)
+        self.assertNotIn(pem_body, out)
+        self.assertEqual(out.count("cleaned old session file"), 1)
+        self.assertEqual(out.count("migrated old session file to session 1"), 1)
+        for path, backup, original_raw, keep_text in (
+            (user_path, user_backup, user_raw, "keep this note"),
+            (legacy_path, legacy_backup, legacy_raw, "keep legacy note"),
+        ):
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
+            raw = path.read_text(encoding="utf-8")
+            backup_raw = backup.read_text(encoding="utf-8")
+            self.assertNotEqual(backup.read_bytes(), original_raw)
+            self.assertEqual(json.loads(backup_raw), json.loads(raw))
+            self.assertIn(keep_text, backup_raw)
+            self.assertIn("[redacted]", backup_raw)
+            for forbidden in (token, pem_body, "PRIVATE KEY", "BEGIN RSA", "END RSA"):
+                self.assertNotIn(forbidden, raw)
+                self.assertNotIn(forbidden, backup_raw)
+        self.assertTrue(session_one.is_file())
+        self.assertEqual(session_one.stat().st_mode & 0o777, 0o600)
+        session_one_raw = session_one.read_text(encoding="utf-8")
+        for forbidden in (token, pem_body, "PRIVATE KEY", "BEGIN RSA", "END RSA"):
+            self.assertNotIn(forbidden, session_one_raw)
+        migrated = json.loads(session_one_raw)
+        self.assertEqual(migrated["history"][-1]["prompt"], "keep legacy note")
+        self.assertGreaterEqual(session_one_raw.count("[redacted]"), 4)
 
 
 if __name__ == "__main__":

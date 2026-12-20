@@ -1078,7 +1078,7 @@ class ChatSession:
     @staticmethod
     def _summarize_task(report: dict) -> dict:
         status = str(report.get("status") or "unknown")
-        goal = " ".join(str(report.get("goal") or "").split())
+        goal = " ".join(session_resume.scrub_text(str(report.get("goal") or "")).split())
         if len(goal) > 120:
             goal = goal[:117] + "..."
         changed_raw = report.get("changed_files")
@@ -2143,6 +2143,7 @@ class ChatSession:
         self._say(voice.no_repo_reply(locations, self.level))
 
     def _handle_task(self, goal: str) -> None:
+        goal = session_resume.scrub_text(goal)
         self._select_repo_for_task(goal)
         if self.repo is None:
             self._missing_repo_reply()
@@ -2285,14 +2286,15 @@ class ChatSession:
                 if not text:
                     self._show_hint()
                     continue
+                routed = session_resume.scrub_text(text)
                 if text.startswith("/"):
                     if self._command(text):
                         return 0
-                elif (voice.is_task_request(text)
-                      or self._repo_defines_named_target(text)):
-                    self._handle_task(text)
+                elif (voice.is_task_request(routed)
+                      or self._repo_defines_named_target(routed)):
+                    self._handle_task(routed)
                 else:
-                    reply = voice.reply(text, self.level)
+                    reply = voice.reply(routed, self.level)
                     reply = reply if reply is not None else voice.reply("unclear", self.level)
                     self._say(reply)
                     self._record_turn("chat", text, reply)
