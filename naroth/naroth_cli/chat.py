@@ -958,15 +958,6 @@ class ChatSession:
         self.folded_tasks = 0
         self.folded_chat = 0
         self.last_folded_status = ""
-        if self.home is not None:
-            saved_session = load_user_session(self.home)
-            if saved_session:
-                self.turns = [dict(turn) for turn in saved_session.get("turns", [])]
-                self.folded = int(saved_session.get("folded", 0))
-                self.summary = str(saved_session.get("summary") or "")
-                self.folded_tasks = int(saved_session.get("folded_tasks", 0))
-                self.folded_chat = int(saved_session.get("folded_chat", 0))
-                self.last_folded_status = str(saved_session.get("last_folded_status") or "")
         self.readline_module = readline_module
         if save_level or approve is not None:
             self._remember(

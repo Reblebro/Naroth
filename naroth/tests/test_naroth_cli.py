@@ -13258,7 +13258,7 @@ class NarothCliTests(unittest.TestCase):
                 before_mtime = session_path.stat().st_mtime_ns
                 rc2, out2, stream2, session2 = self._collect_chat(
                     repo, level, ["/compact", "/status", "/exit"],
-                    plain=True, run_task_fn=fake_run,
+                    plain=True, run_task_fn=fake_run, continue_session=True,
                 )
                 self.assertEqual(rc2, 0)
                 self.assertEqual(stream2.getvalue(), "")
@@ -13304,14 +13304,27 @@ class NarothCliTests(unittest.TestCase):
         tasks = [f"Fix add() in calc.py item{i} so 2 + 3 = 5."
                  for i in range(chat.TURN_BUDGET + 2)]
         rc, out, _stream, session = self._collect_chat(
-            repo, "Smart", tasks + ["/compact", "/exit"],
+            repo, "Smart",
+            tasks + ["/compact", "note alpha", "note beta", "/compact",
+                     "/status", "/exit"],
             plain=True, run_task_fn=fake_run,
         )
         self.assertEqual(rc, 0)
-        self.assertEqual(session.folded, 2)
+        self.assertEqual(session.folded, 4)
         self.assertEqual(len(session.turns), 6)
-        summary = session.summary
-        self.assertIn("Summary: folded 2 turns", summary)
+        self.assertIn("context: 4 folded, 6 kept", out)
+        self.assertIn("Summary: folded 2 turns", session.summary)
+        self.assertIn("total 4", session.summary)
+        raw = session_path.read_text(encoding="utf-8")
+        for dropped in tasks[:4]:
+            self.assertNotIn(dropped, raw)
+        for kept in tasks[4:]:
+            self.assertIn(kept, raw)
+        self.assertIn("note alpha", raw)
+        self.assertIn("note beta", raw)
+        kept_texts = [turn["text"] for turn in session.turns]
+        kept_replies = [turn["reply"] for turn in session.turns]
+        self.assertEqual(kept_texts, tasks[4:] + ["note alpha", "note beta"])
         compacted_bytes = session_path.read_bytes()
 
         rc2, out2, _stream2, session2 = self._collect_chat(
@@ -13319,37 +13332,27 @@ class NarothCliTests(unittest.TestCase):
             plain=True, run_task_fn=fake_run,
         )
         self.assertEqual(rc2, 0)
-        self.assertEqual(session2.folded, 2)
-        self.assertEqual(len(session2.turns), 6)
-        self.assertEqual(session2.summary, summary)
-        self.assertIn("context: 2 folded, 6 kept", out2)
-        self.assertIn(summary, out2)
+        self.assertEqual(session2.folded, 0)
+        self.assertEqual(session2.turns, [])
+        self.assertEqual(session2.summary, "")
+        self.assertIn("context: 0 folded, 0 kept", out2)
+        self.assertNotIn("Summary:", out2)
         self.assertIn("/compact", out2.lower())
-        raw = session_path.read_text(encoding="utf-8")
-        for dropped in tasks[:2]:
-            self.assertNotIn(dropped, out2)
-            self.assertNotIn(dropped, raw)
-        for kept in tasks[2:]:
-            self.assertIn(kept, raw)
+        for old in tasks + ["note alpha", "note beta"]:
+            self.assertNotIn(old, out2)
         self.assertEqual(session_path.read_bytes(), compacted_bytes)
 
         rc3, out3, _stream3, session3 = self._collect_chat(
-            repo, "Smart", ["note alpha", "note beta", "/compact", "/status", "/exit"],
-            plain=True, run_task_fn=fake_run,
+            None, None, ["/status", "/exit"], plain=True,
+            continue_session=1, cwd=self.root,
         )
         self.assertEqual(rc3, 0)
-        self.assertEqual(session3.folded, 4)
-        self.assertEqual(len(session3.turns), 6)
-        self.assertIn("context: 4 folded, 6 kept", out3)
-        self.assertIn("Summary: folded 2 turns", session3.summary)
-        self.assertIn("total 4", session3.summary)
-        raw3 = session_path.read_text(encoding="utf-8")
-        for dropped in tasks[:4]:
-            self.assertNotIn(dropped, raw3)
-        for kept in tasks[4:]:
-            self.assertIn(kept, raw3)
-        self.assertIn("note alpha", raw3)
-        self.assertIn("note beta", raw3)
+        self.assertEqual(session3.folded, 0)
+        self.assertEqual(session3.summary, "")
+        self.assertIn("history: 6 turn(s)", self._flat_panel_text(out3))
+        self.assertEqual([turn["text"] for turn in session3.turns], kept_texts)
+        self.assertEqual([turn["reply"] for turn in session3.turns], kept_replies)
+        self.assertEqual(session_path.read_bytes(), compacted_bytes)
 
     def test_chat_compact_help_status_and_completion_all_levels(self):
         repo = self.make_repo(name="b26-compact-help-repo")
@@ -14260,11 +14263,31 @@ class NarothCliTests(unittest.TestCase):
             "folded": 0, "summary": "", "folded_tasks": 0,
             "folded_chat": 0, "last_folded_status": "",
         }, self.home)
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(case="shared-not-loaded", level=level):
+                rc, out, stream, session = self._collect_chat(
+                    repo, level, ["/undo", "/status", "/exit"], plain=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                self.assertIn(voice.undo_empty_reply(level), out)
+                self.assertNotIn(voice.undo_too_old_reply(level), out)
+                self.assertEqual(session.turns, [])
+
+        base = dict(self._sample_report(), repo=str(repo.resolve()))
+
+        def fake_run(_repo, **kwargs):
+            return dict(base, level=kwargs.get("level", "Smart"),
+                        goal=kwargs.get("task"))
+
         too_old_replies = set()
         for level in levels.LEVEL_NAMES:
             with self.subTest(case="too-old", level=level):
                 rc, out, stream, session = self._collect_chat(
-                    repo, level, ["/undo", "/status", "/exit"], plain=True,
+                    repo, level,
+                    ["Fix add() so 2 + 3 = 5.", "/undo", "/status", "/exit"],
+                    plain=True, run_task_fn=fake_run,
                 )
                 self.assertEqual(rc, 0)
                 self.assertEqual(stream.getvalue(), "")
@@ -14277,6 +14300,7 @@ class NarothCliTests(unittest.TestCase):
                 self.assertIn("journal", lower)
                 self.assertIn("undo: 0 redo: 0", self._flat_panel_text(out))
                 self.assertEqual(session.undo_steps, 0)
+                self.assertEqual((repo / "calc.py").read_bytes(), before_bytes)
         self.assertEqual(len(too_old_replies), 5)
         self.assertEqual((repo / "calc.py").read_bytes(), before_bytes)
         self.assertEqual(self.head(repo), before_head)
@@ -15615,7 +15639,8 @@ class NarothCliTests(unittest.TestCase):
         before_repo = snapshot_repo()
         before_journal = journal_path.read_bytes()
         rc, out, stream, session = self._collect_chat(
-            repo, "Smart", ["/status", "/clear", "/status", "/exit"], plain=True,
+            repo, "Smart",
+            ["note one", "/status", "/clear", "/status", "/exit"], plain=True,
         )
         self.assertEqual(rc, 0)
         self.assertEqual(stream.getvalue(), "")
@@ -15647,7 +15672,8 @@ class NarothCliTests(unittest.TestCase):
         before_repo2 = snapshot_repo()
         before_journal2 = journal_path.read_bytes()
         rc, out, stream, session = self._collect_chat(
-            repo, "Smart", ["/status", "/clear", "/status", "/exit"], plain=True,
+            repo, "Smart",
+            ["note two", "/status", "/clear", "/status", "/exit"], plain=True,
         )
         self.assertEqual(rc, 0)
         flat2 = self._flat_panel_text(out)
@@ -17181,6 +17207,186 @@ class NarothCliTests(unittest.TestCase):
             self.home / "Naroth" / "sessions" / "session-1.json",
         ):
             self.assertNotIn("[redacted]", path.read_text(encoding="utf-8"))
+
+    def test_chat_sessions_new_session_does_not_show_previous_prompts(self):
+        repo = self.make_repo(name="b36-session-isolation-repo")
+        sessions_dir = self.home / "Naroth" / "sessions"
+        session_one = sessions_dir / "session-1.json"
+        session_two = sessions_dir / "session-2.json"
+        rc, out1, stream1, one = self._collect_chat(
+            repo, "Smart", ["alpha session one prompt", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream1.getvalue(), "")
+        self.assertEqual([turn["text"] for turn in one.turns],
+                         ["alpha session one prompt"])
+        self.assertTrue(session_one.is_file())
+        self.assertIn(
+            "alpha session one prompt",
+            chat.user_session_path(self.home).read_text(encoding="utf-8"),
+        )
+
+        rc, out2, stream2, two = self._collect_chat(
+            repo, "Smart", ["/status", "beta session two prompt", "/status", "/exit"],
+            plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream2.getvalue(), "")
+        self.assertNotIn("\x1b", out2)
+        flat = self._flat_panel_text(out2)
+        self.assertIn("history: 0 turn(s)", flat)
+        self.assertIn("history: 1 turn(s)", flat)
+        self.assertLess(flat.index("history: 0 turn(s)"),
+                        flat.index("history: 1 turn(s)"))
+        self.assertIn("context: 0 folded, 0 kept", flat)
+        self.assertNotIn("alpha session one prompt", out2)
+        self.assertEqual([turn["text"] for turn in two.turns],
+                         ["beta session two prompt"])
+        self.assertTrue(session_two.is_file())
+        raw_two = session_two.read_text(encoding="utf-8")
+        saved_two = json.loads(raw_two)
+        self.assertEqual([item["prompt"] for item in saved_two["history"]],
+                         ["beta session two prompt"])
+        self.assertNotIn("alpha session one prompt", raw_two)
+        raw_one = session_one.read_text(encoding="utf-8")
+        self.assertIn("alpha session one prompt", raw_one)
+        self.assertNotIn("beta session two prompt", raw_one)
+
+    def test_chat_sessions_continue_number_shows_only_own_prompts_and_replies(self):
+        repo = self.make_repo(name="b36-continue-own-repo")
+        resolved = repo.resolve()
+        sessions_dir = self.home / "Naroth" / "sessions"
+        session_one = sessions_dir / "session-1.json"
+        rc, out1, stream1, one = self._collect_chat(
+            repo, "Ultra", ["alpha one", "alpha two", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream1.getvalue(), "")
+        replies_one = [turn["reply"] for turn in one.turns]
+        rc, out2, stream2, two = self._collect_chat(
+            repo, "Super", ["beta one", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream2.getvalue(), "")
+        self.assertTrue((sessions_dir / "session-2.json").is_file())
+        before_one = session_one.read_bytes()
+
+        rc, out, stream, resumed = self._collect_chat(
+            None, None, ["/status", "/exit"], plain=True,
+            continue_session=1, cwd=self.root,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertIn(voice.resume_reply("Ultra", str(resolved)), out)
+        self.assertIn("history: 2 turn(s)", self._flat_panel_text(out))
+        self.assertEqual(resumed.level, "Ultra")
+        self.assertEqual(resumed.repo, resolved)
+        self.assertEqual([turn["text"] for turn in resumed.turns],
+                         ["alpha one", "alpha two"])
+        self.assertEqual([turn["reply"] for turn in resumed.turns], replies_one)
+        self.assertNotIn("beta one", [turn["text"] for turn in resumed.turns])
+        self.assertEqual([turn["text"] for turn in two.turns], ["beta one"])
+        self.assertEqual(session_one.read_bytes(), before_one)
+
+    def test_chat_sessions_legacy_import_lands_only_in_session_one(self):
+        repo = self.make_repo(name="b36-legacy-isolation-repo")
+        resolved = repo.resolve()
+        legacy_path = self.home / "Naroth" / ".naroth-session.json"
+        sessions_dir = self.home / "Naroth" / "sessions"
+        session_one = sessions_dir / "session-1.json"
+        session_two = sessions_dir / "session-2.json"
+        legacy_document = {
+            "version": 1,
+            "level": "Smart",
+            "repo": str(resolved),
+            "undo_journal": str(undo_journal.undo_journal_path(self.home)),
+            "undo": 0,
+            "redo": 0,
+            "history": [
+                {"prompt": "legacy only prompt", "reply": "legacy only reply"},
+            ],
+        }
+        legacy_raw = (
+            json.dumps(legacy_document, indent=2, ensure_ascii=False, sort_keys=True)
+            + "\n"
+        ).encode("utf-8")
+        legacy_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        legacy_path.write_bytes(legacy_raw)
+        os.chmod(legacy_path, 0o600)
+
+        rc, out, stream, session = self._collect_chat(
+            None, "Smart", ["second session prompt", "/sessions", "/exit"],
+            plain=True, cwd=self.root,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(out.count("migrated old session file to session 1"), 1)
+        self.assertEqual(legacy_path.read_bytes(), legacy_raw)
+        self.assertEqual(json.loads(session_one.read_text(encoding="utf-8")),
+                         legacy_document)
+        self.assertTrue(session_two.is_file())
+        raw_two = session_two.read_text(encoding="utf-8")
+        saved_two = json.loads(raw_two)
+        self.assertEqual([item["prompt"] for item in saved_two["history"]],
+                         ["second session prompt"])
+        self.assertNotIn("legacy only prompt", raw_two)
+        self.assertEqual([turn["text"] for turn in session.turns],
+                         ["second session prompt"])
+        shared_raw = chat.user_session_path(self.home).read_text(encoding="utf-8")
+        self.assertNotIn("legacy only prompt", shared_raw)
+        self.assertIn("second session prompt", shared_raw)
+        lines = [line for line in out.splitlines()
+                 if re.match(r"^#\d+ ", line)]
+        self.assertEqual(len(lines), 2)
+        by_number = {
+            int(re.search(r"#(\d+)", line).group(1)): line for line in lines
+        }
+        self.assertIn("legacy only prompt", by_number[1])
+        self.assertNotIn("legacy only prompt", by_number[2])
+        self.assertIn("second session prompt", by_number[2])
+
+        before_one = session_one.read_bytes()
+        rc, out1, stream1, resumed = self._collect_chat(
+            None, None, ["/status", "/exit"], plain=True,
+            continue_session=1, cwd=self.root,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream1.getvalue(), "")
+        self.assertEqual([turn["text"] for turn in resumed.turns],
+                         ["legacy only prompt"])
+        self.assertEqual(session_one.read_bytes(), before_one)
+
+    def test_chat_sessions_fresh_home_starts_with_empty_prompt_list(self):
+        repo = self.make_repo(name="b36-fresh-home-repo")
+        fresh_home = self.root / "b36-fresh-home"
+        fresh_home.mkdir()
+        writer = self._FakeWriter()
+        stream = io.StringIO()
+        inputs = iter(["/status", "/sessions", "/exit"])
+        session = chat.ChatSession(
+            repo=repo, level="Smart", plain=True, stream=stream, writer=writer,
+            width=80, home=fresh_home, input_fn=lambda _prompt: next(inputs),
+        )
+        self.assertEqual(session.run(), 0)
+        out = writer.text()
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertEqual(session.turns, [])
+        flat = self._flat_panel_text(out)
+        self.assertIn("history: 0 turn(s)", flat)
+        self.assertNotIn("history: 1 turn(s)", flat)
+        self.assertIn("context: 0 folded, 0 kept", flat)
+        self.assertIn(voice.sessions_empty_reply("Smart"), out)
+        self.assertFalse(chat.user_session_path(fresh_home).exists())
+        saved = json.loads(
+            (fresh_home / "Naroth" / "sessions" / "session-1.json").read_text(
+                encoding="utf-8",
+            ),
+        )
+        self.assertEqual(saved["history"], [])
 
 
 if __name__ == "__main__":
