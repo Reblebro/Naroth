@@ -30,8 +30,8 @@ MINIMUM_TEST_COUNTS = {
     'mobile_acceptance': 8,
 }
 MINIMUM_COVERAGE_STATEMENTS = 14943
-GATE_VERSION = 'seth-suite-doctor-gate-r46'
-PRODUCER_VERSION = 'seth-run-full-suite-r46'
+GATE_VERSION = 'seth-suite-doctor-gate-r47'
+PRODUCER_VERSION = 'seth-run-full-suite-r47'
 ACCEPTED_COUNTS_FILE = 'accepted-counts.json'
 OUTSIDE_SUITE_TIMEOUT = 120
 
@@ -284,7 +284,7 @@ def _filter_reasons(text):
         for found in re.finditer(r'(?:^|\s)-k\s+(\S+)', value):
             add(f'name filter -k {found.group(1)}')
         for found in re.finditer(r'(?:^|\s)-m\s+(\S+)', value):
-            if found.group(1) != 'unittest':
+            if found.group(1) not in ('unittest', 'coverage'):
                 add(f'module filter -m {found.group(1)}')
         if 'discover' in value:
             for found in re.finditer(r'(?:^|\s)-s\s+(\S+)', value):
@@ -302,6 +302,82 @@ def _filter_reasons(text):
     return reasons
 
 
+def _command_environment_issues(text, side):
+    issues = []
+    if re.search(r'(?mi)^\s*Run-Command\s*:\s*\S[^\r\n]*$', text) is None:
+        issues.append(f'missing run command: {side} has no Run-Command line')
+    if re.search(r'(?mi)^\s*Run-Environment\s*:\s*\S[^\r\n]*$', text) is None:
+        issues.append(f'missing run environment: {side} has no Run-Environment line')
+    return issues
+
+
+def _parse_module_lines(text):
+    modules = []
+    for line in text.splitlines():
+        match = re.match(r'^Module-Tests:\s*(\S+)\s+(\d+)(.*)$', line.strip())
+        if not match:
+            continue
+        extras = match.group(3)
+
+        def number(name):
+            found = re.search(rf'\b{name}\s*=\s*(\d+)\b', extras)
+            return int(found.group(1)) if found else None
+
+        time_match = re.search(r'\btime\s*=\s*([0-9]+(?:\.[0-9]+)?)s?\b', extras)
+        result_match = re.search(r'\bresult\s*=\s*([A-Za-z0-9_-]+)', extras)
+        modules.append({'module':match.group(1), 'count':int(match.group(2)),
+                        'passed':number('passed'), 'failed':number('failed'),
+                        'errors':number('errors'), 'skipped':number('skipped'),
+                        'time':float(time_match.group(1)) if time_match else None,
+                        'result':result_match.group(1).lower() if result_match else None})
+    return modules
+
+
+def _module_count_issues(text, loader_counts):
+    issues = []
+    for entry in _parse_module_lines(text):
+        module = entry['module']
+        expected = loader_counts.get(module, 0)
+        if entry['count'] != expected:
+            issues.append(f'module count mismatch: {module} log says {entry["count"]} tests '
+                          f'but unittest loader collects {expected}')
+    return issues
+
+
+_LOADER_COUNT_CODE = '''import json, sys, unittest\nroot = sys.argv[1]\nsys.path.insert(0, root)\nsuite = unittest.defaultTestLoader.discover(root, pattern='test_*.py', top_level_dir=root)\ncounts = {}\ndef walk(item):\n    try:\n        children = iter(item)\n    except TypeError:\n        children = None\n    if children is None:\n        module = getattr(item.__class__, '__module__', '')\n        method = getattr(item, '_testMethodName', None)\n        if method and module != 'unittest.loader':\n            counts[module] = counts.get(module, 0) + 1\n        return\n    for child in children:\n        walk(child)\nwalk(suite)\nprint(json.dumps(counts))\n'''
+
+
+def _loader_module_counts(root=None):
+    root = Path(root or ROOT)
+    if not root.is_dir():
+        return None, f'cannot collect unittest loader counts: {root} is not a directory'
+    try:
+        proc = subprocess.run([sys.executable, '-I', '-c', _LOADER_COUNT_CODE, str(root)],
+                              cwd=root, capture_output=True, text=True, timeout=120, check=False)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        return None, f'cannot collect unittest loader counts: {exc}'
+    if proc.returncode != 0:
+        stderr = (proc.stderr or proc.stdout or '').strip().splitlines()
+        detail = stderr[-1] if stderr else 'loader failed'
+        return None, f'cannot collect unittest loader counts: {detail}'
+    lines = (proc.stdout or '').strip().splitlines()
+    if not lines:
+        return None, 'cannot collect unittest loader counts: loader produced no output'
+    try:
+        raw = json.loads(lines[-1])
+    except ValueError:
+        return None, 'cannot collect unittest loader counts: loader output is not JSON'
+    if not isinstance(raw, dict):
+        return None, 'cannot collect unittest loader counts: loader output is not a count map'
+    counts = {}
+    for module, count in raw.items():
+        try:
+            counts[module.replace('.', '/') + '.py'] = int(count)
+        except (TypeError, ValueError):
+            return None, 'cannot collect unittest loader counts: loader count is not an integer'
+    return counts, None
+
+
 def _run_evidence_issues(text):
     issues = []
     start_match = re.search(r'Run-Start:\s*([0-9]+(?:\.[0-9]+)?)(?=\s|$)', text)
@@ -312,23 +388,19 @@ def _run_evidence_issues(text):
     filtered = _filter_reasons(text)
     if filtered:
         issues.append('filtered run rejected: ' + '; '.join(filtered))
+    issues.extend(_command_environment_issues(text, 'suite log'))
     discovered = []
     for line in text.splitlines():
         match = re.match(r'^Discovery-Module:\s*(\S+)\s*$', line.strip())
         if match:
             discovered.append(match.group(1))
-    modules = []
-    for line in text.splitlines():
-        match = re.match(r'^Module-Tests:\s*(\S+)\s+(\d+)(.*)$', line.strip())
-        if match:
-            extras = match.group(3)
-            skipped_match = re.search(r'\bskipped\s*=\s*(\d+)\b', extras)
-            result_match = re.search(r'\bresult\s*=\s*([A-Za-z0-9_-]+)', extras)
-            modules.append((match.group(1), int(match.group(2)),
-                            int(skipped_match.group(1)) if skipped_match else None,
-                            result_match.group(1).lower() if result_match else None))
-    module_names = {name for name, _, _, _ in modules}
-    for module, count, skipped_count, result in modules:
+    modules = _parse_module_lines(text)
+    module_names = {entry['module'] for entry in modules}
+    for entry in modules:
+        module = entry['module']
+        count = entry['count']
+        skipped_count = entry['skipped']
+        result = entry['result']
         if count == 0:
             issues.append(f'empty module: {module} ran 0 tests')
         elif skipped_count == count or result in (
@@ -338,6 +410,20 @@ def _run_evidence_issues(text):
                           f'tests={count})')
         if result in ('import-error', 'import_failed', 'import-failed', 'importerror'):
             issues.append(f'module import failed: {module} failed to import')
+        fields = [entry.get(name) for name in ('passed', 'failed', 'errors', 'skipped')]
+        missing_fields = [name for name, value in zip(
+            ('passed', 'failed', 'errors', 'skipped'), fields) if value is None]
+        for name in missing_fields:
+            issues.append(f'module arithmetic mismatch: {module} line is missing {name}')
+        if not missing_fields:
+            passed, failed_count, error_count, skipped_count_value = fields
+            total_parts = passed + failed_count + error_count + skipped_count_value
+            if total_parts != count:
+                issues.append(f'module arithmetic mismatch: {module} says tests={count} but '
+                              f'passed={passed} + failed={failed_count} + errors={error_count} '
+                              f'+ skipped={skipped_count_value} = {total_parts}')
+        if entry['time'] is None:
+            issues.append(f'module time missing: {module} has no time on Module-Tests line')
     for module in discovered:
         if module not in module_names:
             issues.append(f'missing module evidence: {module} has no Module-Tests line')
@@ -345,6 +431,23 @@ def _run_evidence_issues(text):
     if declared and modules and int(declared.group(1)) != len(modules):
         issues.append(f'module evidence mismatch: Discovery-Modules says {int(declared.group(1))} '
                       f'but Module-Tests lists {len(modules)}')
+    summary_time = None
+    for line in text.splitlines():
+        if line.strip().startswith('Summary:'):
+            found = re.search(r'\btime\s*=\s*([0-9]+(?:\.[0-9]+)?)s?\b', line)
+            if found:
+                summary_time = float(found.group(1))
+    if summary_time is None:
+        found = re.search(r'(?m)^Ran \d+ tests? in ([0-9]+(?:\.[0-9]+)?)s', text)
+        if found:
+            summary_time = float(found.group(1))
+    if modules and all(entry['time'] is not None for entry in modules):
+        module_sum = sum(entry['time'] for entry in modules)
+        if summary_time is None:
+            issues.append('suite time missing: suite log has no Summary time or Ran time')
+        elif abs(summary_time - module_sum) > 0.05 * module_sum:
+            issues.append(f'suite time mismatch: suite total time {summary_time:.2f}s is not '
+                          f'within 5% of module time sum {module_sum:.2f}s')
     failed = []
     for pattern in (r'(?mi)^Import-Failed:\s*(\S+)\s*$',
                     r'_FailedTest\.([A-Za-z_]\w*)',
@@ -632,6 +735,11 @@ def suite_result():
     problems.extend(binding_issues)
     version_issues, version_info = _version_issues(text, 'suite')
     problems.extend(version_issues)
+    loader_counts, loader_error = _loader_module_counts()
+    if loader_error:
+        problems.append(f'module count check failed: {loader_error}')
+    else:
+        problems.extend(_module_count_issues(text, loader_counts))
     suite_commit = suite_binding['start_commit']
     if status_line is None or not status_line.startswith('OK'):
         problems.append(f'test run status is not OK: {status_line or "missing"}')
@@ -779,6 +887,7 @@ def coverage_gate():
     problems.extend(_coverage_binding_issues(coverage_evidence, head))
     version_issues, version_info = _version_issues(text, 'coverage')
     problems.extend(version_issues)
+    problems.extend(_command_environment_issues(text, 'coverage report'))
     suite_evidence = _suite_evidence_for_stitch(suite_path)
     if suite_evidence is not None:
         if suite_evidence['commit'] and coverage_evidence['commit'] and \

@@ -22,12 +22,14 @@ CLEAN_EVIDENCE_COMMIT = v.current_head() or '0' * 40
 CLEAN_SUITE_REPORT = f'''Run-Start: {CLEAN_RUN_START} commit={CLEAN_EVIDENCE_COMMIT} dirty=no
 Gate-Version: {v.GATE_VERSION}
 Producer-Version: {v.PRODUCER_VERSION}
+Run-Command: python3 run_full_suite.py
+Run-Environment: python=3.12 platform=linux
 Run-Mode: full-discovery
 Discovery-Root: naroth
 Discovery-Pattern: test_*.py
 Discovery-Modules: 1
 Discovery-Module: test_clean.py
-Module-Tests: test_clean.py {BASE_SUITE_TESTS} passed={BASE_SUITE_TESTS} failed=0 errors=0 skipped=0 result=pass
+Module-Tests: test_clean.py {BASE_SUITE_TESTS} passed={BASE_SUITE_TESTS} failed=0 errors=0 skipped=0 result=pass time=10.000s
 ----------------------------------------------------------------------
 Ran {BASE_SUITE_TESTS} tests in 10.000s
 
@@ -45,6 +47,8 @@ Coverage-Commit: {CLEAN_EVIDENCE_COMMIT}
 Coverage-Dirty: no
 Gate-Version: {v.GATE_VERSION}
 Producer-Version: {v.PRODUCER_VERSION}
+Run-Command: python3 run_full_suite.py
+Run-Environment: python=3.12 platform=linux
 Name                                       Stmts   Miss  Cover
 -------------------------------------------------------
 clean_module.py                            {BASE_COVERAGE_STATEMENTS}      0   100%
@@ -174,8 +178,9 @@ class LocalVerificationTests(unittest.TestCase):
                     shutil.copy2(src, dest)
         return root, copy_record
 
-    def run_gate_copy(self, root, dest, env_overrides=None):
+    def run_gate_copy(self, root, dest, env_overrides=None, loader_counts=None):
         out = io.StringIO()
+        counts = {'test_clean.py': BASE_SUITE_TESTS} if loader_counts is None else loader_counts
         env = {k: value for k, value in os.environ.items()
                if k not in ('NAROTH_SUITE_REPORT', 'NAROTH_COVERAGE_REPORT',
                             'NAROTH_IOS_REPORT', 'NAROTH_MOBILE_REPORT')}
@@ -185,6 +190,7 @@ class LocalVerificationTests(unittest.TestCase):
             env.update(env_overrides)
         with patch.dict(os.environ, env, clear=True), patch.object(v, 'ROOT', root), \
                 patch.object(v, 'DEST', dest), \
+                patch.object(v, '_loader_module_counts', return_value=(counts, None)), \
                 patch.object(v, 'brain', return_value={'status':'pass', 'tests_run':30,
                                                        'raw_log':'Ran 30 tests in 0.1s\n\nOK\n30\n'}), \
                 patch.object(v, 'page', side_effect=lambda *args, **kwargs: {'status':'pass'}), \
@@ -1579,7 +1585,8 @@ TOTAL 12 0 100%
             'Discovery-Pattern: test_*.py\n',
             'Discovery-Pattern: test_*.py\nRun-Command: python3 -m unittest discover -s tests\n', 1)
         clean_module_line = (f'Module-Tests: test_clean.py {BASE_SUITE_TESTS} '
-                             f'passed={BASE_SUITE_TESTS} failed=0 errors=0 skipped=0 result=pass\n')
+                             f'passed={BASE_SUITE_TESTS} failed=0 errors=0 skipped=0 result=pass '
+                             f'time=10.000s\n')
         empty_module = clean.replace('Discovery-Modules: 1', 'Discovery-Modules: 2', 1).replace(
             'Discovery-Module: test_clean.py\n',
             'Discovery-Module: test_clean.py\nDiscovery-Module: test_empty.py\n', 1).replace(
@@ -1768,7 +1775,8 @@ TOTAL 12 0 100%
 
         clean = CLEAN_SUITE_REPORT
         clean_module_line = (f'Module-Tests: test_clean.py {BASE_SUITE_TESTS} '
-                             f'passed={BASE_SUITE_TESTS} failed=0 errors=0 skipped=0 result=pass\n')
+                             f'passed={BASE_SUITE_TESTS} failed=0 errors=0 skipped=0 result=pass '
+                             f'time=10.000s\n')
         missing_module = clean.replace(clean_module_line, '', 1)
         zero_module = clean.replace('Discovery-Modules: 1', 'Discovery-Modules: 2', 1).replace(
             'Discovery-Module: test_clean.py\n',
@@ -1842,6 +1850,77 @@ TOTAL 12 0 100%
                     for text in expected:
                         self.assertIn(text, problems, label)
 
+    def test_module_number_arithmetic_time_command_table(self):
+        def gate_case(suite_text, coverage_text=None, loader_counts=None):
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                root, _ = self.copy_gate_tree(base)
+                self.write_reports(root, suite=suite_text,
+                                   coverage=CLEAN_COVERAGE_REPORT if coverage_text is None
+                                   else coverage_text)
+                rc, data, raw = self.run_gate_copy(
+                    root, base / 'round47.json', loader_counts=loader_counts)
+                return rc, data
+
+        clean = CLEAN_SUITE_REPORT
+        clean_module_line = (f'Module-Tests: test_clean.py {BASE_SUITE_TESTS} '
+                             f'passed={BASE_SUITE_TESTS} failed=0 errors=0 skipped=0 result=pass '
+                             f'time=10.000s\n')
+        count_mismatch = clean.replace(
+            clean_module_line,
+            f'Module-Tests: test_clean.py {BASE_SUITE_TESTS - 1} '
+            f'passed={BASE_SUITE_TESTS - 1} failed=0 errors=0 skipped=0 result=pass '
+            'time=10.000s\n', 1)
+        arithmetic_mismatch = clean.replace(
+            clean_module_line,
+            'Module-Tests: test_clean.py 4 passed=5 failed=0 errors=0 skipped=1 '
+            'result=pass time=10.000s\n', 1)
+        time_mismatch = clean.replace(
+            clean_module_line,
+            f'Module-Tests: test_clean.py {BASE_SUITE_TESTS} '
+            f'passed={BASE_SUITE_TESTS} failed=0 errors=0 skipped=0 result=pass '
+            'time=1.000s\n', 1)
+        missing_command = clean.replace('Run-Command: python3 run_full_suite.py\n', '', 1)
+        missing_environment = clean.replace(
+            'Run-Environment: python=3.12 platform=linux\n', '', 1)
+        rows = [
+            ('accept: clean run with matching module count, arithmetic and time',
+             clean, None, None, True, ()),
+            ('reject: module count differs from unittest loader',
+             count_mismatch, None, None, False,
+             (f'module count mismatch: test_clean.py log says {BASE_SUITE_TESTS - 1} tests '
+              f'but unittest loader collects {BASE_SUITE_TESTS}',)),
+            ('reject: module arithmetic does not add up',
+             arithmetic_mismatch, None, {'test_clean.py': 4}, False,
+             ('module arithmetic mismatch: test_clean.py says tests=4 but passed=5 + '
+              'failed=0 + errors=0 + skipped=1 = 6',)),
+            ('reject: suite total time differs from module time sum',
+             time_mismatch, None, None, False,
+             ('suite time mismatch: suite total time 10.00s is not within 5% of module '
+              'time sum 1.00s',)),
+            ('reject: run command missing',
+             missing_command, None, None, False,
+             ('missing run command: suite log has no Run-Command line',)),
+            ('reject: run environment missing',
+             missing_environment, None, None, False,
+             ('missing run environment: suite log has no Run-Environment line',)),
+        ]
+        for label, suite_text, coverage_text, loader_counts, expect_pass, expected in rows:
+            with self.subTest(label=label):
+                rc, data = gate_case(suite_text, coverage_text, loader_counts)
+                if expect_pass:
+                    self.assertEqual(rc, 0, label)
+                    self.assertEqual(data['suite_result']['status'], 'pass', label)
+                    self.assertEqual(data['coverage']['status'], 'pass', label)
+                    self.assertEqual(data['overall']['status'], 'pass', label)
+                else:
+                    self.assertEqual(rc, 1, label)
+                    self.assertEqual(data['overall']['status'], 'fail', label)
+                    problems = '\n'.join(data['suite_result'].get('problems', []) +
+                                          data['coverage'].get('problems', []))
+                    for text in expected:
+                        self.assertIn(text, problems, label)
+
     def test_evidence_helper_variants(self):
         reasons = v._filter_reasons(
             'Discovery-Pattern: test_only_one.py\n'
@@ -1873,7 +1952,9 @@ TOTAL 12 0 100%
         self.assertIn('module evidence mismatch: Discovery-Modules says 3 '
                       'but Module-Tests lists 1', joined_issues)
         prefixed, start = v._run_evidence_issues(
-            f'......Run-Start: {CLEAN_RUN_START}\nRun-Mode: full-discovery\n')
+            f'......Run-Start: {CLEAN_RUN_START}\n'
+            'Run-Command: python3 run_full_suite.py\n'
+            'Run-Environment: python=3.12\nRun-Mode: full-discovery\n')
         self.assertEqual(start, float(CLEAN_RUN_START))
         self.assertEqual(prefixed, [])
         with tempfile.TemporaryDirectory() as tmp:

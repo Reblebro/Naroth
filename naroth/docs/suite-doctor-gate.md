@@ -9,7 +9,7 @@
 
 ## Run evidence rules
 
-The suite report must prove that the whole test suite was discovered and run. `run_full_suite.py` writes `Run-Start: <epoch>`, `Gate-Version: <gate version>`, `Producer-Version: <producer version>`, `Run-Mode: full-discovery`, `Discovery-Root`, `Discovery-Pattern: test_*.py`, `Discovery-Modules: <count>`, one `Discovery-Module: <module>` line and one `Module-Tests: <module> <count> passed=<p> failed=<f> errors=<e> skipped=<s> result=<pass|fail|skipped|import-error|empty>` line per discovered test file, and `Import-Failed: <module>` for an import failure.
+The suite report must prove that the whole test suite was discovered and run. `run_full_suite.py` writes `Run-Start: <epoch>`, `Gate-Version: <gate version>`, `Producer-Version: <producer version>`, `Run-Command: <exact command line>`, `Run-Environment: <JSON environment snapshot>`, `Run-Mode: full-discovery`, `Discovery-Root`, `Discovery-Pattern: test_*.py`, `Discovery-Modules: <count>`, one `Discovery-Module: <module>` line and one `Module-Tests: <module> <count> passed=<p> failed=<f> errors=<e> skipped=<s> result=<pass|fail|skipped|import-error|empty> time=<seconds>s` line per discovered test file, and `Import-Failed: <module>` for an import failure. The producer also accepts `NAROTH_SUITE_ROOT` to point full discovery at a small module set without changing the default Naroth root.
 
 ### Filtered run check
 
@@ -27,11 +27,20 @@ Module coverage of the evidence. The loader discovers N test modules. The suite 
 - An import error in any discovered module fails the gate even when the other modules pass. The suite run cannot pass on the rest; every discovered module must import and run.
 - A `Discovery-Modules` count that does not match the number of `Module-Tests` lines fails with `module evidence mismatch: Discovery-Modules says <declared> but Module-Tests lists <listed>`.
 
+### Module count, arithmetic, time, command and environment checks
+
+The gate checks that the module evidence is true, not just present.
+
+- Count agreement: every `Module-Tests: <module> <count>` line is compared with the number of tests that `unittest` discovery collects for that module now, without running tests. A mismatch fails with `module count mismatch: <module> log says <log count> tests but unittest loader collects <loader count>`. A loader collection failure fails with `module count check failed: cannot collect unittest loader counts: <detail>`.
+- Arithmetic agreement: inside each module line, `tests` must equal `passed + failed + errors + skipped`. A mismatch fails with `module arithmetic mismatch: <module> says tests=<count> but passed=<p> + failed=<f> + errors=<e> + skipped=<s> = <sum>`. A missing field fails with `module arithmetic mismatch: <module> line is missing <field>`.
+- Time agreement: every module line must carry `time=<seconds>s`. The suite total time from `Summary:` (or the `Ran ... in ...s` line) must be within 5 percent of the sum of the per-module times. A wider difference fails with `suite time mismatch: suite total time <total>s is not within 5% of module time sum <sum>s`. A module line without a time fails with `module time missing: <module> has no time on Module-Tests line`.
+- Command and environment: the suite log and the coverage report must each carry a non-empty `Run-Command:` line and a non-empty `Run-Environment:` line. A missing command line fails with `missing run command: <suite log|coverage report> has no Run-Command line`; a missing environment line fails with `missing run environment: <suite log|coverage report> has no Run-Environment line`. The producer records the actual process command line and a sorted JSON snapshot of its environment; secret-like values are replaced by `<redacted>`.
+
 ## Gate version binding
 
 Gate version binding. The evidence must record the gate version that judged it, and the version of the tool that produced it. A mismatch with the running gate refuses, with both versions named, so evidence from an older gate cannot be replayed as current.
 
-Both the suite log and the coverage report must carry `Gate-Version:` and `Producer-Version:` lines. The running gate records its `GATE_VERSION` and the producer records `PRODUCER_VERSION` in `run_full_suite.py` and in the coverage driver evidence.
+Both the suite log and the coverage report must carry `Gate-Version:`, `Producer-Version:`, `Run-Command:` and `Run-Environment:` lines. The running gate records its `GATE_VERSION` and the producer records `PRODUCER_VERSION` in `run_full_suite.py` and in the coverage driver evidence.
 
 - Gate version mismatch: `gate version mismatch: <suite|coverage> gate version <evidence version> does not match running gate version <running gate version>; evidence gate is stale`.
 - Producer version mismatch: `producer version mismatch: <suite|coverage> producer version <evidence version> does not match running producer version <running producer version>; evidence producer is stale`.
