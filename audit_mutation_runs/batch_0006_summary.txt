@@ -1,0 +1,21 @@
+batch 6: rows=20/20 caught=16 survived=2 errored=2 restored=20 test_real=20 base_clean=True/True
+MR-infer-nomatch | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=2.963 | named test ran and failed (failures=1)
+MR-evidence-validate-guard | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=3.577 | named test ran and failed (failures=1)
+MR-evidence-several | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=2.563 | named test ran and failed (failures=1)
+MR-plan-explicit-several | status=survived | caught=no | restored=yes | test_real=yes | outcome=ok | rc=0 | seconds=3.352 | named test ran and passed
+MR-plan-issues-refusal-kind | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=3.042 | named test ran and failed (failures=1)
+MR-plan-strategy-condition | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=0.908 | named test ran and failed (failures=1)
+MR-plan-final-refusal-kind | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=2.639 | named test ran and failed (failures=1)
+MR-selfdev-passed | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=0.752 | named test ran and failed (failures=1)
+MR-selfdev-final | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=0.861 | named test ran and failed (failures=1)
+MR-discovery-guard | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=0.949 | named test ran and failed (failures=1)
+MR-discovery-issues | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=2.872 | named test ran and failed (failures=1)
+MR-discovery-task-wording | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=2.504 | named test ran and failed (failures=1)
+MR-append-return-multiline | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=0.993 | named test ran and failed (failures=1)
+MR-discovery-expr-guard | status=errored | caught=no | restored=yes | test_real=yes | outcome=ERROR | rc=1 | seconds=2.757 | named test ran and errored (failures=0, errors=1)
+MR-try-not-examples | status=survived | caught=no | restored=yes | test_real=yes | outcome=ok | rc=0 | seconds=3.176 | named test ran and passed
+MR-try-task-problem | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=3.114 | named test ran and failed (failures=1)
+MR-try-expr-none | status=errored | caught=no | restored=yes | test_real=yes | outcome=ERROR | rc=1 | seconds=2.776 | named test ran and errored (failures=0, errors=1)
+MR-append-return-oneline | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=0.981 | named test ran and failed (failures=1)
+CB-request-detect | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=0.853 | named test ran and failed (failures=1)
+CB-structure-async | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=5.155 | named test ran and failed (failures=1)

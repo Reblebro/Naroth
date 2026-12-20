@@ -1,0 +1,21 @@
+batch 5: rows=20/20 caught=16 survived=4 errored=0 restored=20 test_real=20 base_clean=True/True
+MR-task-expr-validate | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=3.309 | named test ran and failed (failures=1)
+MR-task-expr-multiple | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=3.512 | named test ran and failed (failures=1)
+MR-target-redefined | status=survived | caught=no | restored=yes | test_real=yes | outcome=ok | rc=0 | seconds=2.96 | named test ran and passed
+MR-target-decorated | status=survived | caught=no | restored=yes | test_real=yes | outcome=ok | rc=0 | seconds=3.17 | named test ran and passed
+MR-target-nested | status=survived | caught=no | restored=yes | test_real=yes | outcome=ok | rc=0 | seconds=3.008 | named test ran and passed
+MR-target-async | status=survived | caught=no | restored=yes | test_real=yes | outcome=ok | rc=0 | seconds=3.013 | named test ran and passed
+MR-returns-all-return | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=2.546 | named test ran and failed (failures=1)
+MR-returns-all-if | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=3.124 | named test ran and failed (failures=1)
+MR-control-flow | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=2.602 | named test ran and failed (failures=1)
+MR-control-nested | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=2.723 | named test ran and failed (failures=1)
+MR-shape-guard | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=2.6 | named test ran and failed (failures=1)
+MR-looks-like | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=2.774 | named test ran and failed (failures=1)
+MR-candidate-validate | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=3.123 | named test ran and failed (failures=1)
+MR-candidate-eval | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=0.902 | named test ran and failed (failures=1)
+MR-candidate-exact | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=0.85 | named test ran and failed (failures=1)
+MR-infer-one-example | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=2.85 | named test ran and failed (failures=1)
+MR-infer-task-mismatch | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=3.129 | named test ran and failed (failures=1)
+MR-infer-body-ambiguous | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=2.87 | named test ran and failed (failures=1)
+MR-infer-tier2-ambiguous | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=3.02 | named test ran and failed (failures=1)
+MR-infer-tier3-ambiguous | status=caught | caught=yes | restored=yes | test_real=yes | outcome=FAIL | rc=1 | seconds=2.56 | named test ran and failed (failures=1)
