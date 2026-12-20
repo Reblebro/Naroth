@@ -25,11 +25,11 @@ IOS_SKIP_NOTE = ('Pre-existing conditional iOS skips are outside the Naroth suit
                  'they do not count toward the Naroth zero-skip requirement.')
 ALLOWED_NAROTH_SKIPS = ()
 MINIMUM_TEST_COUNTS = {
-    'naroth_suite': 1509,
+    'naroth_suite': 1511,
     'ios_companion': 111,
     'mobile_acceptance': 8,
 }
-MINIMUM_COVERAGE_STATEMENTS = 14595
+MINIMUM_COVERAGE_STATEMENTS = 14750
 ACCEPTED_COUNTS_FILE = 'accepted-counts.json'
 OUTSIDE_SUITE_TIMEOUT = 120
 
@@ -252,6 +252,111 @@ def suite_report_statement_count():
     return path, count
 
 
+def _filter_reasons(text):
+    reasons = []
+
+    def add(reason):
+        if reason not in reasons:
+            reasons.append(reason)
+
+    for line in text.splitlines():
+        stripped = line.strip()
+        match = re.match(r'^(Run-Mode|Discovery-Mode|Discovery-Pattern|Discovery-Scope|'
+                         r'Discovery-Path|Run-Command|Command|Invocation|Run-Args|Filter|'
+                         r'Filtered|Filter-Args):\s*(.*)$', stripped)
+        if match:
+            key, value = match.group(1), match.group(2).strip()
+        elif re.match(r'^(?:python3?|pytest|unittest)\b', stripped):
+            key, value = 'command line', stripped
+        else:
+            continue
+        if key == 'Run-Mode' and value == 'full-discovery':
+            continue
+        if key == 'Discovery-Pattern' and value == 'test_*.py':
+            continue
+        if key in ('Run-Mode', 'Discovery-Mode') and value not in ('full', 'full-discovery'):
+            add(f"run mode '{value}' is not full-discovery")
+        if key == 'Discovery-Pattern':
+            add(f'discovery pattern {value} filters modules')
+        before = len(reasons)
+        for found in re.finditer(r'(?:^|\s)-k\s+(\S+)', value):
+            add(f'name filter -k {found.group(1)}')
+        for found in re.finditer(r'(?:^|\s)-m\s+(\S+)', value):
+            if found.group(1) != 'unittest':
+                add(f'module filter -m {found.group(1)}')
+        if 'discover' in value:
+            for found in re.finditer(r'(?:^|\s)-s\s+(\S+)', value):
+                if found.group(1) not in ('.', './'):
+                    add(f'discover limited to folder {found.group(1)}')
+        if key in ('Run-Command', 'Command', 'Invocation', 'Run-Args', 'Discovery-Path',
+                   'Discovery-Scope', 'Filter', 'Filtered', 'Filter-Args', 'command line'):
+            for test_path in re.findall(r'(?<![\w.-])([\w./-]*test_[\w.-]+\.py)(?![\w.-])', value):
+                add(f'single file path {test_path}')
+            if len(reasons) == before:
+                if key in ('Filter', 'Filtered', 'Filter-Args', 'Discovery-Scope'):
+                    add(f'filter {key.lower()} {value}')
+                elif key == 'Discovery-Path':
+                    add(f'single path {value}')
+    return reasons
+
+
+def _run_evidence_issues(text):
+    issues = []
+    start_match = re.search(r'Run-Start:\s*([0-9]+(?:\.[0-9]+)?)(?=\s|$)', text)
+    if start_match is None:
+        issues.append('suite log has no start marker (Run-Start: <epoch>)')
+    if re.search(r'Run-Mode:\s*\S+', text) is None:
+        issues.append('whole-suite evidence missing: Run-Mode full-discovery marker not found')
+    filtered = _filter_reasons(text)
+    if filtered:
+        issues.append('filtered run rejected: ' + '; '.join(filtered))
+    modules = []
+    for line in text.splitlines():
+        match = re.match(r'^Module-Tests:\s*(\S+)\s+(\d+)\s*$', line.strip())
+        if match:
+            modules.append((match.group(1), int(match.group(2))))
+    for module, count in modules:
+        if count == 0:
+            issues.append(f'empty module: {module} ran 0 tests')
+    declared = re.search(r'(?m)^Discovery-Modules:\s*(\d+)\s*$', text)
+    if declared and modules and int(declared.group(1)) != len(modules):
+        issues.append(f'module evidence mismatch: Discovery-Modules says {int(declared.group(1))} '
+                      f'but Module-Tests lists {len(modules)}')
+    failed = []
+    for pattern in (r'(?mi)^Import-Failed:\s*(\S+)\s*$',
+                    r'_FailedTest\.([A-Za-z_]\w*)',
+                    r"ImportError while importing test module ['\"]([^'\"]+)['\"]",
+                    r'Failed to import test module:\s*(\S+)'):
+        for match in re.finditer(pattern, text):
+            name = match.group(1).rstrip('.,:')
+            if name not in failed:
+                failed.append(name)
+    for module in failed:
+        issues.append(f'module import failed: {module} failed to import')
+    return issues, (float(start_match.group(1)) if start_match else None)
+
+
+def _coverage_evidence(text):
+    start_match = re.search(r'Coverage-Start:\s*([0-9]+(?:\.[0-9]+)?)(?=\s|$)', text)
+    tests_match = re.search(r'Coverage-Tests:\s*(\d+)(?=\s|$)', text)
+    return {'start':float(start_match.group(1)) if start_match else None,
+            'tests':int(tests_match.group(1)) if tests_match else None}
+
+
+def _suite_evidence_for_stitch(suite_path):
+    if not suite_path.is_file():
+        return None
+    text = suite_path.read_text(encoding='utf-8', errors='replace')
+    start_match = re.search(r'Run-Start:\s*([0-9]+(?:\.[0-9]+)?)(?=\s|$)', text)
+    if start_match is None or re.search(r'Run-Mode:\s*full-discovery\b', text) is None:
+        return None
+    total_match = re.search(r'Summary: total=(\d+)', text)
+    if total_match is None:
+        total_match = re.search(r'Ran (\d+) tests? in ', text)
+    return {'start':float(start_match.group(1)),
+            'tests':int(total_match.group(1)) if total_match else None}
+
+
 def update_accepted_counts(data, stored):
     updated = {
         'naroth_suite': stored['naroth_suite'],
@@ -316,7 +421,8 @@ def suite_result():
     status_line = None
     statement_count = None
     body_skips = []
-    for line in path.read_text().splitlines():
+    text = path.read_text(encoding='utf-8', errors='replace')
+    for line in text.splitlines():
         match = re.match(r'^Ran (\d+) tests? in ', line)
         if match:
             ran = int(match.group(1))
@@ -342,6 +448,8 @@ def suite_result():
         for key, value in re.findall(r'(failures|errors|skipped)=(\d+)', status_match.group(2) or ''):
             status_counts[key] = int(value)
     problems = []
+    evidence_issues, run_start = _run_evidence_issues(text)
+    problems.extend(evidence_issues)
     if status_line is None or not status_line.startswith('OK'):
         problems.append(f'test run status is not OK: {status_line or "missing"}')
     if status_counts is None:
@@ -397,7 +505,7 @@ def suite_result():
         problems.append(f'{path}: regressed: Naroth suite total {total} is lower than '
                         f'stored accepted count {stored_count}')
     result = {**base, 'tests':total, 'passed':passed, 'failed':failed, 'errors':errors, 'skipped':skipped,
-              'statement_count':statement_count,
+              'statement_count':statement_count, 'run_start':run_start,
               'status_line_skips':status_counts['skipped'] if status_counts is not None else None,
               'report_body_skips':body_skips}
     if problems:
@@ -421,13 +529,21 @@ def coverage_gate():
         if configured:
             return {**base, 'status':'fail', 'summary':f'coverage report not found: {path}',
                     'problems':[f'coverage report not found: {path}']}
+        suite_configured = os.environ.get('NAROTH_SUITE_REPORT')
+        suite_path = Path(suite_configured) if suite_configured else ROOT / 'docs' / 'suite-result.txt'
+        if suite_path.is_file():
+            problem = (f'stitched_evidence: coverage data is missing: {path}; '
+                       f'suite log present {suite_path}')
+            return {**base, 'status':'fail', 'summary':problem, 'problems':[problem]}
         return {**base, 'status':'absent', 'detail':f'coverage report not present ({path}); check not run'}
     total_line = None
     files_checked = 0
     file_statements = 0
     file_missed_total = 0
     problems = []
-    for line in path.read_text().splitlines():
+    text = path.read_text(encoding='utf-8', errors='replace')
+    coverage_evidence = _coverage_evidence(text)
+    for line in text.splitlines():
         stripped = line.strip()
         if stripped.startswith('TOTAL'):
             total_line = stripped
@@ -470,12 +586,44 @@ def coverage_gate():
     if suite_statements is not None and statements != suite_statements:
         problems.append(f'{path}: coverage TOTAL statements {statements} does not match '
                         f'suite report statement count {suite_statements} ({suite_path})')
+    suite_evidence = _suite_evidence_for_stitch(suite_path)
+    if suite_evidence is not None:
+        if coverage_evidence['start'] is None or coverage_evidence['tests'] is None:
+            problems.append('stitched_evidence: coverage data is missing start time or test count '
+                            'markers (Coverage-Start:, Coverage-Tests:)')
+        else:
+            if coverage_evidence['start'] != suite_evidence['start']:
+                stale = ('coverage data is stale'
+                         if coverage_evidence['start'] < suite_evidence['start']
+                         else 'suite log is stale')
+                problems.append(f"stitched_evidence: start time differs: suite log Run-Start "
+                                f"{suite_evidence['start']}, coverage data Coverage-Start "
+                                f"{coverage_evidence['start']}; {stale}")
+            if suite_evidence['tests'] is not None and coverage_evidence['tests'] != suite_evidence['tests']:
+                stale = ('coverage data is stale'
+                         if coverage_evidence['tests'] < suite_evidence['tests']
+                         else 'suite log is stale')
+                problems.append(f"stitched_evidence: test count differs: suite log says "
+                                f"{suite_evidence['tests']}, coverage data says "
+                                f"{coverage_evidence['tests']}; {stale}")
+            if path.stat().st_mtime < suite_path.stat().st_mtime:
+                problems.append(f'stitched_evidence: coverage file {path} is older than suite log '
+                                f'{suite_path}; coverage data is stale')
+    suite_log = step_log_path('suite_result')
+    coverage_log = step_log_path('coverage')
+    if suite_log.is_file() and coverage_log.is_file() and \
+            coverage_log.stat().st_mtime < suite_log.stat().st_mtime:
+        problems.append(f'stitched_evidence: coverage file {coverage_log} is older than suite log '
+                        f'{suite_log}; coverage data is stale')
     if statements < stored_statements:
         problems.append(f'{path}: regressed: coverage statements {statements} is lower than '
                         f'stored accepted count {stored_statements}')
     result = {**base, 'statements':statements, 'missed':missed, 'cover_percent':percent,
               'files_checked':files_checked, 'file_statements':file_statements,
-              'file_missed':file_missed_total, 'suite_statements':suite_statements}
+              'file_missed':file_missed_total, 'suite_statements':suite_statements,
+              'coverage_start':coverage_evidence['start'],
+              'coverage_tests':coverage_evidence['tests'],
+              'suite_run_start':suite_evidence['start'] if suite_evidence is not None else None}
     if problems:
         return {**result, 'status':'fail', 'problems':problems,
                 'summary':f'Coverage check failed: {statements} statements, {missed} missed, {percent:g}% '

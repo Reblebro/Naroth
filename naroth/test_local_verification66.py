@@ -5,17 +5,26 @@ import re
 import shutil
 import tempfile
 import threading
+import time
 import unittest
 from contextlib import redirect_stdout
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 import local_verification66 as v
+import run_full_suite
 
 REAL_ROOT = Path(__file__).resolve().parent
 BASE_SUITE_TESTS = v.MINIMUM_TEST_COUNTS['naroth_suite']
 BASE_COVERAGE_STATEMENTS = v.MINIMUM_COVERAGE_STATEMENTS
-CLEAN_SUITE_REPORT = f'''----------------------------------------------------------------------
+CLEAN_RUN_START = '1700000000.000'
+CLEAN_SUITE_REPORT = f'''Run-Start: {CLEAN_RUN_START}
+Run-Mode: full-discovery
+Discovery-Root: naroth
+Discovery-Pattern: test_*.py
+Discovery-Modules: 1
+Module-Tests: test_clean.py {BASE_SUITE_TESTS}
+----------------------------------------------------------------------
 Ran {BASE_SUITE_TESTS} tests in 10.000s
 
 OK
@@ -23,7 +32,9 @@ OK
 Summary: total={BASE_SUITE_TESTS} passed={BASE_SUITE_TESTS} failed=0 errors=0 skipped=0 time=10.00s
 Statements: {BASE_COVERAGE_STATEMENTS}
 '''
-CLEAN_COVERAGE_REPORT = f'''Name                                       Stmts   Miss  Cover
+CLEAN_COVERAGE_REPORT = f'''Coverage-Start: {CLEAN_RUN_START}
+Coverage-Tests: {BASE_SUITE_TESTS}
+Name                                       Stmts   Miss  Cover
 -------------------------------------------------------
 clean_module.py                            {BASE_COVERAGE_STATEMENTS}      0   100%
 TOTAL {BASE_COVERAGE_STATEMENTS} 0 100%
@@ -705,6 +716,8 @@ TOTAL 12 0 100%
             self.write_reports(root, stamp=False)
             suite_path = root / 'docs' / 'suite-result.txt'
             suite_path.write_text(CLEAN_SUITE_REPORT + f'Commit: {head}\n')
+            coverage_path = root / 'docs' / 'coverage-summary.txt'
+            os.utime(coverage_path, (suite_path.stat().st_mtime, suite_path.stat().st_mtime))
             for name in ('coverage-summary.txt', 'ios-suite-result.txt', 'mobile-suite-result.txt'):
                 v.write_report_commit(root / 'docs' / name, head)
             rc, data, raw = self.run_gate_copy(root, base / 'inline.json')
@@ -824,11 +837,15 @@ TOTAL 12 0 100%
             coverage_path.with_name(coverage_path.name + '.meta.json').unlink()
             dest = base / 'missing.json'
             rc, data, raw = self.run_gate_copy(root, dest)
-            self.assertEqual(rc, 0)
-            self.assertEqual(data['coverage']['status'], 'absent')
+            self.assertEqual(rc, 1)
+            coverage = data['coverage']
+            self.assertEqual(coverage['status'], 'fail')
+            expected = (f'stitched_evidence: coverage data is missing: {coverage_path}; '
+                        f'suite log present {root / "docs" / "suite-result.txt"}')
+            self.assertIn(expected, '\n'.join(coverage['problems']))
+            self.assertIn(expected, coverage['summary'])
             fresh = data['freshness']
             self.assertEqual(fresh['status'], 'absent')
-            self.assertNotEqual(fresh['status'], 'pass')
             self.assertIn('absent', fresh['summary'])
             self.assertIn('not pass', fresh['summary'])
             self.assertIn('coverage', fresh['summary'])
@@ -836,9 +853,9 @@ TOTAL 12 0 100%
             for name in ('suite_result', 'ios', 'mobile'):
                 self.assertEqual(fresh['reports'][name]['status'], 'pass')
             overall = data['overall']
-            self.assertEqual(overall['status'], 'absent')
+            self.assertEqual(overall['status'], 'fail')
+            self.assertIn('coverage', overall['steps_failed'])
             self.assertIn('freshness', overall['steps_absent'])
-            self.assertIn('freshness', overall['summary'])
             saved = json.loads(dest.read_text())
             self.assertEqual(saved['freshness'], fresh)
             self.assertIn('"freshness": {', raw)
@@ -930,7 +947,9 @@ TOTAL 12 0 100%
             attack = (CLEAN_SUITE_REPORT.replace(f'Ran {BASE_SUITE_TESTS} tests', f'Ran {lower} tests', 1)
                       .replace(f'total={BASE_SUITE_TESTS}', f'total={lower}', 1)
                       .replace(f'passed={BASE_SUITE_TESTS}', f'passed={lower}', 1))
-            self.write_reports(root, suite=attack)
+            lower_coverage = CLEAN_COVERAGE_REPORT.replace(
+                f'Coverage-Tests: {BASE_SUITE_TESTS}', f'Coverage-Tests: {lower}', 1)
+            self.write_reports(root, suite=attack, coverage=lower_coverage)
             rc, data, raw = self.run_gate_copy(root, dest)
             self.assertEqual(rc, 1)
             suite = data['suite_result']
@@ -953,7 +972,10 @@ TOTAL 12 0 100%
                                                         f'Ran {higher} tests', 1)
                              .replace(f'total={BASE_SUITE_TESTS}', f'total={higher}', 1)
                              .replace(f'passed={BASE_SUITE_TESTS}', f'passed={higher}', 1))
-            self.write_reports(root, suite=higher_report, raw_suite=higher_report)
+            higher_coverage = CLEAN_COVERAGE_REPORT.replace(
+                f'Coverage-Tests: {BASE_SUITE_TESTS}', f'Coverage-Tests: {higher}', 1)
+            self.write_reports(root, suite=higher_report, coverage=higher_coverage,
+                               raw_suite=higher_report)
             rc, data, raw = self.run_gate_copy(root, dest)
             self.assertEqual(rc, 0)
             self.assertEqual(json.loads(state_path.read_text())['naroth_suite'], higher)
@@ -1485,6 +1507,184 @@ TOTAL 12 0 100%
                 self.assertIn('suite report not found', v.suite_result()['summary'])
                 self.assertEqual(v.coverage_gate()['status'], 'fail')
                 self.assertIn('coverage report not found', v.coverage_gate()['summary'])
+
+    def test_run_evidence_accept_reject_table(self):
+        def gate_case(suite_text, coverage_text=None, missing_coverage=False,
+                      coverage_older=False, raw_coverage_older=False, same_mtime=False):
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                root, _ = self.copy_gate_tree(base)
+                self.write_reports(root, suite=suite_text,
+                                   coverage=CLEAN_COVERAGE_REPORT if coverage_text is None
+                                   else coverage_text)
+                suite_path = root / 'docs' / 'suite-result.txt'
+                coverage_path = root / 'docs' / 'coverage-summary.txt'
+                suite_log = root / 'docs' / 'step-logs' / 'suite_result.log'
+                coverage_log = root / 'docs' / 'step-logs' / 'coverage.log'
+                if missing_coverage:
+                    for path in (coverage_path, coverage_log):
+                        path.unlink()
+                        path.with_name(path.name + '.meta.json').unlink()
+                if coverage_older:
+                    stamp = suite_path.stat().st_mtime - 1
+                    os.utime(coverage_path, (stamp, stamp))
+                if raw_coverage_older:
+                    stamp = suite_log.stat().st_mtime - 1
+                    os.utime(coverage_log, (stamp, stamp))
+                if same_mtime:
+                    stamp = time.time() + 1
+                    for path in (suite_path, coverage_path, suite_log, coverage_log):
+                        os.utime(path, (stamp, stamp))
+                rc, data, raw = self.run_gate_copy(root, base / 'evidence.json')
+                return rc, data
+
+        clean = CLEAN_SUITE_REPORT
+        filtered_k = clean.replace('Run-Mode: full-discovery',
+                                   'Run-Mode: filtered -k test_foo', 1)
+        filtered_m = clean.replace(
+            'Discovery-Pattern: test_*.py\n',
+            'Discovery-Pattern: test_*.py\nRun-Command: python3 -m unittest -m test_one\n', 1)
+        filtered_file = clean.replace(
+            'Discovery-Pattern: test_*.py\n',
+            'Discovery-Pattern: test_*.py\nRun-Command: python3 -m unittest test_one.py\n', 1)
+        filtered_discover = clean.replace(
+            'Discovery-Pattern: test_*.py\n',
+            'Discovery-Pattern: test_*.py\nRun-Command: python3 -m unittest discover -s tests\n', 1)
+        empty_module = clean.replace('Discovery-Modules: 1', 'Discovery-Modules: 2', 1).replace(
+            f'Module-Tests: test_clean.py {BASE_SUITE_TESTS}\n',
+            f'Module-Tests: test_clean.py {BASE_SUITE_TESTS}\nModule-Tests: test_empty.py 0\n', 1)
+        import_failed = clean.replace(
+            '----------------------------------------------------------------------\n',
+            'ERROR: test_bad_import (unittest.loader._FailedTest.test_bad_import)\n'
+            '----------------------------------------------------------------------\n', 1)
+        earlier_coverage = CLEAN_COVERAGE_REPORT.replace(
+            f'Coverage-Start: {CLEAN_RUN_START}', 'Coverage-Start: 1699999999.000', 1)
+        later_coverage = CLEAN_COVERAGE_REPORT.replace(
+            f'Coverage-Start: {CLEAN_RUN_START}', 'Coverage-Start: 1700000001.000', 1)
+        fewer_tests = CLEAN_COVERAGE_REPORT.replace(
+            f'Coverage-Tests: {BASE_SUITE_TESTS}', f'Coverage-Tests: {BASE_SUITE_TESTS - 1}', 1)
+        more_tests = CLEAN_COVERAGE_REPORT.replace(
+            f'Coverage-Tests: {BASE_SUITE_TESTS}', f'Coverage-Tests: {BASE_SUITE_TESTS + 1}', 1)
+        no_markers = '\n'.join(line for line in CLEAN_COVERAGE_REPORT.splitlines()
+                                if not line.startswith(('Coverage-Start:', 'Coverage-Tests:'))) + '\n'
+        no_start = clean.replace(f'Run-Start: {CLEAN_RUN_START}\n', '', 1)
+        rows = [
+            ('accept: clean whole run', clean, None, {}, True, ()),
+            ('reject: filtered run -k', filtered_k, None, {}, False,
+             ('name filter -k test_foo',)),
+            ('reject: filtered run -m', filtered_m, None, {}, False,
+             ('module filter -m test_one',)),
+            ('reject: filtered run single file', filtered_file, None, {}, False,
+             ('single file path test_one.py',)),
+            ('reject: filtered run discover folder', filtered_discover, None, {}, False,
+             ('discover limited to folder tests',)),
+            ('reject: zero-test module', empty_module, None, {}, False,
+             ('empty module: test_empty.py ran 0 tests',)),
+            ('reject: import-failed module', import_failed, None, {}, False,
+             ('module import failed: test_bad_import failed to import',)),
+            ('reject: coverage from earlier run', clean, earlier_coverage, {}, False,
+             ('stitched_evidence: start time differs', 'coverage data is stale')),
+            ('reject: coverage from later run', clean, later_coverage, {}, False,
+             ('stitched_evidence: start time differs', 'suite log is stale')),
+            ('reject: coverage has fewer tests', clean, fewer_tests, {}, False,
+             ('stitched_evidence: test count differs', 'coverage data is stale')),
+            ('reject: coverage has more tests', clean, more_tests, {}, False,
+             ('stitched_evidence: test count differs', 'suite log is stale')),
+            ('reject: coverage markers missing', clean, no_markers, {}, False,
+             ('missing start time or test count markers',)),
+            ('reject: coverage missing', clean, None, {'missing_coverage':True}, False,
+             ('stitched_evidence: coverage data is missing',)),
+            ('reject: coverage file older than suite log', clean, None,
+             {'coverage_older':True}, False,
+             ('stitched_evidence: coverage file', 'is older than suite log', 'coverage data is stale')),
+            ('reject: coverage raw log older than suite log', clean, None,
+             {'raw_coverage_older':True}, False,
+             ('stitched_evidence: coverage file', 'is older than suite log', 'coverage data is stale')),
+            ('reject: suite log with no start marker', no_start, None, {}, False,
+             ('suite log has no start marker (Run-Start: <epoch>)',)),
+            ('accept: clean run with same timestamp', clean, None,
+             {'same_mtime':True}, True, ()),
+        ]
+        for label, suite_text, coverage_text, kwargs, expect_pass, expected in rows:
+            with self.subTest(label=label):
+                rc, data = gate_case(suite_text, coverage_text, **kwargs)
+                if expect_pass:
+                    self.assertEqual(rc, 0, label)
+                    self.assertEqual(data['suite_result']['status'], 'pass', label)
+                    self.assertEqual(data['coverage']['status'], 'pass', label)
+                    self.assertEqual(data['overall']['status'], 'pass', label)
+                else:
+                    self.assertEqual(rc, 1, label)
+                    self.assertEqual(data['overall']['status'], 'fail', label)
+                    problems = '\n'.join(data['suite_result'].get('problems', []) +
+                                          data['coverage'].get('problems', []))
+                    for text in expected:
+                        self.assertIn(text, problems, label)
+
+    def test_evidence_helper_variants(self):
+        reasons = v._filter_reasons(
+            'Discovery-Pattern: test_only_one.py\n'
+            'Discovery-Mode: subset\n'
+            'Command: python3 -m unittest discover -s . -k alpha -m unittest -m beta '
+            'discover -s tests test_one.py\n'
+            'python -m unittest -k bare\n'
+            'Filter: custom subset\n'
+            'Discovery-Path: custom_folder\n'
+            'Discovery-Scope: partial\n'
+            'Filter-Args: only foo\n'
+            'not a header line\n')
+        joined = '; '.join(reasons)
+        for expected in ('discovery pattern test_only_one.py filters modules',
+                         "run mode 'subset' is not full-discovery",
+                         'name filter -k alpha', 'module filter -m beta',
+                         'discover limited to folder tests', 'single file path test_one.py',
+                         'name filter -k bare', 'filter filter custom subset',
+                         'single path custom_folder', 'filter discovery-scope partial',
+                         'filter filter-args only foo'):
+            self.assertIn(expected, joined)
+        issues, start = v._run_evidence_issues(
+            'Discovery-Modules: 3\nModule-Tests: test_a.py 1\n')
+        self.assertIsNone(start)
+        joined_issues = '\n'.join(issues)
+        self.assertIn('suite log has no start marker (Run-Start: <epoch>)', joined_issues)
+        self.assertIn('whole-suite evidence missing: Run-Mode full-discovery marker not found',
+                      joined_issues)
+        self.assertIn('module evidence mismatch: Discovery-Modules says 3 '
+                      'but Module-Tests lists 1', joined_issues)
+        prefixed, start = v._run_evidence_issues(
+            f'......Run-Start: {CLEAN_RUN_START}\nRun-Mode: full-discovery\n')
+        self.assertEqual(start, float(CLEAN_RUN_START))
+        self.assertEqual(prefixed, [])
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            self.assertIsNone(v._suite_evidence_for_stitch(base / 'missing.txt'))
+            fallback = base / 'fallback.txt'
+            fallback.write_text(f'Run-Start: {CLEAN_RUN_START}\nRun-Mode: full-discovery\n'
+                                'Ran 5 tests in 1.000s\n\nOK\n')
+            self.assertEqual(v._suite_evidence_for_stitch(fallback),
+                             {'start': float(CLEAN_RUN_START), 'tests': 5})
+            neither = base / 'neither.txt'
+            neither.write_text(f'Run-Start: {CLEAN_RUN_START}\nRun-Mode: full-discovery\n')
+            self.assertEqual(v._suite_evidence_for_stitch(neither),
+                             {'start': float(CLEAN_RUN_START), 'tests': None})
+        old_cwd = os.getcwd()
+        self.addCleanup(lambda: os.chdir(old_cwd))
+        failed_class = type('_FailedTest', (), {'__module__': 'unittest.loader'})
+        failed_test = failed_class()
+        failed_test._testMethodName = 'test_bad_import'
+        result = unittest.TestResult()
+        result.testsRun = 1
+        runner = MagicMock()
+        runner.run.return_value = result
+        out = io.StringIO()
+        with patch.object(run_full_suite.unittest.defaultTestLoader, 'discover',
+                          return_value=[failed_test]) as discover, \
+                patch.object(run_full_suite.unittest, 'TextTestRunner', return_value=runner), \
+                redirect_stdout(out):
+            self.assertEqual(run_full_suite.main(), 0)
+        self.assertTrue(discover.called)
+        self.assertIn('Import-Failed: test_bad_import', out.getvalue())
+        self.assertIn('Summary: total=1 passed=1 failed=0 errors=0 skipped=0', out.getvalue())
 
     def test_report_and_main_write_real_verification(self):
         self.start_server()
