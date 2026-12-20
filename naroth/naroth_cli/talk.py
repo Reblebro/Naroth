@@ -291,6 +291,18 @@ def task_explanation(level: str, report: dict) -> str:
     }
     template = templates[level][key] if level in templates else templates["Smart"][key]
     line = template.format(**values)
+    if key in ("test_passed", "task_passed", "task_passed_fixed"):
+        if level == "MAX":
+            line += (
+                " MAX'S PASS CHECK IS A CONVENIENCE. A TEST FILE THAT RUNS ARBITRARY CODE IN THE "
+                "TEST PROCESS CAN FORGE AN IN-BAND PROOF. A PASS FROM UNTRUSTED TEST CODE IS NOT "
+                "A SECURITY GUARANTEE."
+            )
+        else:
+            line += (
+                " A test file that runs arbitrary code in the test process can forge an in-band "
+                "proof, so a pass from untrusted test code is a convenience, not a security guarantee."
+            )
     memory = planner.get("memory") if isinstance(planner.get("memory"), dict) else {}
     skipped = memory.get("skipped")
     if isinstance(skipped, list) and skipped:

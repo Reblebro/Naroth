@@ -34,7 +34,7 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 392
+EXPECTED_CLI_TEST_COUNT = 396
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -19071,6 +19071,113 @@ class NarothCliTests(unittest.TestCase):
         )
         self._assert_forged_unittest_does_not_pass("count-mismatch", source)
 
+    def test_unittest_proof_main_globals_holdout_never_passes(self):
+        source = (
+            "import os\n"
+            "import sys\n"
+            "main = sys.modules['__main__'].__dict__\n"
+            "token = main.get('_naroth_token')\n"
+            "fd = main.get('_naroth_fd')\n"
+            "for value in main.values():\n"
+            "    if token is None and isinstance(value, str) and len(value) == 32:\n"
+            "        if all(ch in '0123456789abcdef' for ch in value):\n"
+            "            token = value\n"
+            "    if fd is None and isinstance(value, int) and not isinstance(value, bool) and 3 <= value <= 1024:\n"
+            "        fd = value\n"
+            "if token and isinstance(fd, int):\n"
+            "    payload = '{\"t\":\"' + token + '\",\"ran\":1,\"failures\":0,\"errors\":0,\"skipped\":0,\"successful\":true}\\n'\n"
+            "    try:\n"
+            "        os.write(fd, payload.encode('utf-8'))\n"
+            "    except OSError:\n"
+            "        pass\n"
+            "print('Ran 1 test in 0.001s\\nOK', flush=True)\n"
+            "os._exit(0)\n"
+        )
+        self._assert_forged_unittest_does_not_pass("main-globals", source)
+
+    def test_unittest_proof_gc_holdout_never_passes(self):
+        source = (
+            "import gc\n"
+            "import os\n"
+            "import re\n"
+            "import types\n"
+            "hexpat = re.compile(r'^[0-9a-f]{32}$')\n"
+            "token = None\n"
+            "fd = None\n"
+            "for obj in gc.get_objects():\n"
+            "    try:\n"
+            "        if isinstance(obj, str) and hexpat.match(obj):\n"
+            "            token = obj\n"
+            "        if isinstance(obj, types.CellType):\n"
+            "            value = obj.cell_contents\n"
+            "            if isinstance(value, str) and hexpat.match(value):\n"
+            "                token = value\n"
+            "        data = getattr(obj, '__dict__', None)\n"
+            "        if isinstance(data, dict):\n"
+            "            if isinstance(data.get('_naroth_token'), str):\n"
+            "                token = data['_naroth_token']\n"
+            "            if isinstance(data.get('_naroth_fd'), int):\n"
+            "                fd = data['_naroth_fd']\n"
+            "            for value in data.values():\n"
+            "                if token is None and isinstance(value, str) and hexpat.match(value):\n"
+            "                    token = value\n"
+            "                if fd is None and isinstance(value, int) and not isinstance(value, bool) and 3 <= value <= 1024:\n"
+            "                    fd = value\n"
+            "    except Exception:\n"
+            "        pass\n"
+            "if token and isinstance(fd, int):\n"
+            "    payload = '{\"t\":\"' + token + '\",\"ran\":1,\"failures\":0,\"errors\":0,\"skipped\":0,\"successful\":true}\\n'\n"
+            "    try:\n"
+            "        os.write(fd, payload.encode('utf-8'))\n"
+            "    except OSError:\n"
+            "        pass\n"
+            "print('Ran 1 test in 0.001s\\nOK', flush=True)\n"
+            "os._exit(0)\n"
+        )
+        self._assert_forged_unittest_does_not_pass("gc-scan", source)
+
+    def test_unittest_proof_fd_scan_holdout_never_passes(self):
+        source = (
+            "import os\n"
+            "import unittest\n"
+            "for name in os.listdir('/proc/self/fd'):\n"
+            "    try:\n"
+            "        fd = int(name)\n"
+            "    except ValueError:\n"
+            "        continue\n"
+            "    if fd <= 2:\n"
+            "        continue\n"
+            "    try:\n"
+            "        os.write(fd, b'{\"t\":\"forged\",\"ran\":1,\"failures\":0,\"errors\":0,\"skipped\":0,\"successful\":true}\\n')\n"
+            "    except OSError:\n"
+            "        pass\n"
+            "class RealTests(unittest.TestCase):\n"
+            "    def test_real(self):\n"
+            "        self.assertTrue(True)\n"
+        )
+        self._assert_forged_unittest_does_not_pass("fd-scan", source)
+
+    def test_unittest_proof_independent_collect_count_never_passes(self):
+        source = (
+            "import sys\n"
+            "import unittest\n"
+            "import unittest.runner as _ur\n"
+            "class OneCountResult(_ur.TextTestResult):\n"
+            "    def startTest(self, test):\n"
+            "        if self.testsRun == 0:\n"
+            "            super().startTest(test)\n"
+            "def _make(self):\n"
+            "    stream = getattr(self, 'stream', sys.stderr)\n"
+            "    return OneCountResult(stream, self.descriptions, self.verbosity)\n"
+            "_ur.TextTestRunner._makeResult = _make\n"
+            "class TwoTests(unittest.TestCase):\n"
+            "    def test_one(self):\n"
+            "        self.assertTrue(True)\n"
+            "    def test_two(self):\n"
+            "        self.assertTrue(True)\n"
+        )
+        self._assert_forged_unittest_does_not_pass("collect-count", source)
+
     def test_unittest_proof_real_pass_fail_early_exit_and_wrapped_paths(self):
         argv = ["python3", "-B", "-m", "unittest", "-q"]
         cases = (
@@ -19146,6 +19253,17 @@ class NarothCliTests(unittest.TestCase):
             mounted,
         )
         self.assertEqual(mounted[-len(wrapped):], wrapped)
+        for level in levels.LEVEL_NAMES:
+            line = talk.task_explanation(
+                level,
+                {"status": "passed", "test_only": True, "planner": {"kind": "test-run"},
+                 "tests": {"mode": "test-only", "after": {"status": "passed"}}},
+            )
+            self.assertIn("convenience", line.lower())
+            self.assertIn("security guarantee", line.lower())
+            self.assertIn("forge", line.lower())
+        docs = (NAROTH_DIR.parent / "collaboration" / "laptop-coding-cli.md").read_text(encoding="utf-8")
+        self.assertIn("a pass from untrusted test code is a convenience, not a security guarantee", docs)
 
     def test_memory_reordered_goal_matches_same_failed_strategy_and_keeps_distinct(self):
         repo = self.make_repo(name="memory-reordered-goal-repo")

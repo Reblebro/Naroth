@@ -446,61 +446,147 @@ def _is_test_script_command(argv: list[str]) -> bool:
     return False
 
 
-_NAROTH_HOOK_SOURCE = r'''
-import importlib as _naroth_importlib
-import json as _naroth_json
-import os as _naroth_os
-import sys as _naroth_sys
-import unittest.runner as _naroth_runner
-_naroth_cfg = {}
-try:
+_UNITTEST_WRAPPER_CODE = r'''
+def _naroth_entry():
+    import importlib as _naroth_importlib
+    import json as _naroth_json
+    import os as _naroth_os
+    import sys as _naroth_sys
+    import unittest.runner as _naroth_runner
+    globals().pop("_naroth_entry", None)
     _naroth_line = _naroth_sys.stdin.readline()
-    if _naroth_line:
-        _naroth_cfg = _naroth_json.loads(_naroth_line)
-except Exception:
-    _naroth_cfg = {}
-_naroth_token = str(_naroth_cfg.get("t") or "")
-_naroth_fd = _naroth_cfg.get("fd")
-_naroth_path = _naroth_cfg.get("p")
-def _naroth_emit(result):
+    _naroth_cfg = _naroth_json.loads(_naroth_line) if _naroth_line else {}
+    _naroth_token = str(_naroth_cfg.get("t") or "")
+    _naroth_fd = _naroth_cfg.get("fd")
+    _naroth_path = _naroth_cfg.get("p")
+    _naroth_collect = bool(_naroth_cfg.get("c"))
+    del _naroth_cfg, _naroth_line
+    _naroth_state = {"done": False}
+    class _NarothCountResult:
+        def __init__(self, count):
+            self.testsRun = int(count)
+            self.failures = []
+            self.errors = []
+            self.skipped = []
+        def wasSuccessful(self):
+            return True
+    def _naroth_emit(result):
+        try:
+            _frame = _naroth_sys._getframe(1)
+            while _frame is not None and _frame.f_code.co_name != "_naroth_entry":
+                _frame = _frame.f_back
+            if _frame is None:
+                return
+            _locals = _frame.f_locals
+            _state = _locals.get("_naroth_state")
+            if not isinstance(_state, dict) or _state.get("done"):
+                return
+            _state["done"] = True
+            _token = _locals.get("_naroth_token") or ""
+            if not _token:
+                return
+            _fd = _locals.get("_naroth_fd")
+            _path = _locals.get("_naroth_path")
+            _data = {
+                "t": _token,
+                "ran": int(result.testsRun),
+                "failures": len(result.failures),
+                "errors": len(result.errors),
+                "skipped": len(getattr(result, "skipped", ()) or ()),
+                "successful": bool(result.wasSuccessful()),
+            }
+            _blob = (_naroth_json.dumps(_data, sort_keys=True) + "\n").encode("utf-8")
+            if _fd is not None:
+                _fd_num = int(_fd)
+                try:
+                    _naroth_os.write(_fd_num, _blob)
+                finally:
+                    try:
+                        _naroth_os.close(_fd_num)
+                    except OSError:
+                        pass
+            elif isinstance(_path, str) and _path:
+                with open(_path, "w", encoding="utf-8") as _stream:
+                    _stream.write(_blob.decode("utf-8"))
+        except Exception:
+            pass
+    _naroth_orig_run = _naroth_runner.TextTestRunner.run
+    class _NarothRunner(_naroth_runner.TextTestRunner):
+        def run(self, test):
+            if _naroth_collect:
+                _result = _NarothCountResult(int(test.countTestCases()))
+            else:
+                _result = _naroth_orig_run(self, test)
+            _naroth_emit(_result)
+            return _result
+    _naroth_um = _naroth_importlib.import_module("unittest.main")
+    _naroth_sys.argv[0] = "python -m unittest"
+    _naroth_um.main(module=None, testRunner=_NarothRunner)
+_naroth_entry()
+'''
+_UNITTEST_SITECUSTOMIZE_CODE = r'''
+def _naroth_install():
+    import importlib as _naroth_importlib
+    import json as _naroth_json
+    import os as _naroth_os
+    import sys as _naroth_sys
+    import unittest.runner as _naroth_runner
+    globals().pop("_naroth_install", None)
+    _naroth_line = _naroth_sys.stdin.readline()
+    _naroth_cfg = _naroth_json.loads(_naroth_line) if _naroth_line else {}
+    _naroth_token = str(_naroth_cfg.get("t") or "")
+    _naroth_fd = _naroth_cfg.get("fd")
+    _naroth_path = _naroth_cfg.get("p")
+    _naroth_collect = bool(_naroth_cfg.get("c"))
+    del _naroth_cfg, _naroth_line
     if not _naroth_token:
         return
-    try:
-        data = {
-            "t": _naroth_token,
-            "ran": int(result.testsRun),
-            "failures": len(result.failures),
-            "errors": len(result.errors),
-            "skipped": len(getattr(result, "skipped", ()) or ()),
-            "successful": bool(result.wasSuccessful()),
-        }
-        blob = (_naroth_json.dumps(data, sort_keys=True) + "\n").encode("utf-8")
-        if _naroth_fd is not None:
-            fd = int(_naroth_fd)
-            _naroth_os.write(fd, blob)
-            try:
-                _naroth_os.close(fd)
-            except OSError:
-                pass
-        elif isinstance(_naroth_path, str) and _naroth_path:
-            with open(_naroth_path, "w", encoding="utf-8") as stream:
-                stream.write(blob.decode("utf-8"))
-    except Exception:
-        pass
-_naroth_orig_run = _naroth_runner.TextTestRunner.run
-class _NarothRunner(_naroth_runner.TextTestRunner):
-    def run(self, test):
-        result = _naroth_orig_run(self, test)
-        _naroth_emit(result)
-        return result
-'''
-_UNITTEST_WRAPPER_CODE = _NAROTH_HOOK_SOURCE + r'''
-_naroth_um = _naroth_importlib.import_module("unittest.main")
-_naroth_sys.argv[0] = "python -m unittest"
-_naroth_um.main(module=None, testRunner=_NarothRunner)
-'''
-_UNITTEST_SITECUSTOMIZE_CODE = _NAROTH_HOOK_SOURCE + r'''
-if _naroth_token:
+    _naroth_state = {"done": False}
+    class _NarothCountResult:
+        def __init__(self, count):
+            self.testsRun = int(count)
+            self.failures = []
+            self.errors = []
+            self.skipped = []
+        def wasSuccessful(self):
+            return True
+    def _naroth_emit(result):
+        if _naroth_state.get("done"):
+            return
+        _naroth_state["done"] = True
+        try:
+            _data = {
+                "t": _naroth_token,
+                "ran": int(result.testsRun),
+                "failures": len(result.failures),
+                "errors": len(result.errors),
+                "skipped": len(getattr(result, "skipped", ()) or ()),
+                "successful": bool(result.wasSuccessful()),
+            }
+            _blob = (_naroth_json.dumps(_data, sort_keys=True) + "\n").encode("utf-8")
+            if _naroth_fd is not None:
+                _fd_num = int(_naroth_fd)
+                try:
+                    _naroth_os.write(_fd_num, _blob)
+                finally:
+                    try:
+                        _naroth_os.close(_fd_num)
+                    except OSError:
+                        pass
+            elif isinstance(_naroth_path, str) and _naroth_path:
+                with open(_naroth_path, "w", encoding="utf-8") as _stream:
+                    _stream.write(_blob.decode("utf-8"))
+        except Exception:
+            pass
+    _naroth_orig_run = _naroth_runner.TextTestRunner.run
+    class _NarothRunner(_naroth_runner.TextTestRunner):
+        def run(self, test):
+            if _naroth_collect:
+                _result = _NarothCountResult(int(test.countTestCases()))
+            else:
+                _result = _naroth_orig_run(self, test)
+            _naroth_emit(_result)
+            return _result
     _naroth_um = _naroth_importlib.import_module("unittest.main")
     _naroth_orig_main = _naroth_um.main
     _naroth_used = [False]
@@ -512,6 +598,7 @@ if _naroth_token:
         kwargs["testRunner"] = _NarothRunner
         return _naroth_orig_main(*args, **kwargs)
     _naroth_um.main = _naroth_main
+_naroth_install()
 '''
 
 
@@ -802,6 +889,45 @@ def _cleanup_container(docker: str, name: str) -> None:
         pass
 
 
+def _collect_unittest_count(command: list[str], *, work: Path, env: dict,
+                            timeout: int, log_path: Path) -> int | None:
+    """Count tests in a fresh process without running them."""
+    token = os.urandom(16).hex()
+    try:
+        fd_r, fd_w = os.pipe()
+    except OSError:
+        return None
+    config = (json.dumps({"t": token, "fd": fd_w, "c": True}, sort_keys=True) + "\n").encode("utf-8")
+    raw = b""
+    timed_out = False
+    error = None
+    try:
+        _rc, timed_out, error = _run_process(
+            command, cwd=work, log_path=log_path, timeout=timeout,
+            env=env, pass_fds=(fd_w,), stdin_data=config,
+        )
+    finally:
+        try:
+            os.close(fd_w)
+        except OSError:
+            pass
+        raw = _read_proof_pipe(fd_r)
+        try:
+            os.close(fd_r)
+        except OSError:
+            pass
+        try:
+            log_path.unlink()
+        except OSError:
+            pass
+    if timed_out or error is not None:
+        return None
+    proof = _parse_unittest_proof(raw, token)
+    if proof is None or not proof.get("successful"):
+        return None
+    return proof.get("ran")
+
+
 def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: dict,
                      timeout: int, phase: str, run_id: str,
                      require_test_evidence: bool = False) -> dict:
@@ -982,7 +1108,6 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
     raw_proof = _read_proof_pipe(proof_fd_r) if proof_fd_r is not None else b""
     if proof_fd_r is not None:
         os.close(proof_fd_r)
-    _remove_proof_path(hook_dir)
     output = _read_log(log_path)
     proof = _parse_unittest_proof(raw_proof, proof_token) if proof_token else None
     reason = None
@@ -996,6 +1121,15 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
             argv, rc, output, require_test_evidence=require_test_evidence,
             unittest_proof=proof,
         )
+    if status == "passed" and expected_unittest and proof is not None:
+        collect_log = Path(run_dir) / f".{phase}-collect.txt"
+        collected = _collect_unittest_count(
+            command, work=Path(work), env=env, timeout=timeout, log_path=collect_log,
+        )
+        if collected is None or proof.get("ran") != collected:
+            status = "incomplete_tests"
+            reason = "unittest test count from a fresh collection run does not match the completed TestResult count"
+    _remove_proof_path(hook_dir)
     result.update(status=status, exit_code=rc, seconds=round(time.monotonic() - started, 3), output=output)
     if reason:
         result["reason"] = reason
