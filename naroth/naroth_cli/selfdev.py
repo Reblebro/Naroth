@@ -18,7 +18,7 @@ import sys
 import tempfile
 import time
 
-from . import levels, session_resume, theme
+from . import levels, runner, session_resume, theme
 
 DATA_DIR = "Naroth"
 MEMORY_FILE = "self-development.json"
@@ -191,9 +191,7 @@ def save_memory(state: dict, home=None) -> bool:
 def classify_task_type(text: str, strategy: str | None = None) -> str:
     """Return a stable task type used to group lessons and skills."""
     if strategy and strategy in _STRATEGY_TYPES:
-        base = _STRATEGY_TYPES[strategy]
-        if base != "expression-repair":
-            return base
+        return _STRATEGY_TYPES[strategy]
     value = " ".join(str(text or "").casefold().split())
     if re.search(r"\brename\b", value):
         return "rename-function"
@@ -215,7 +213,12 @@ def classify_task_type(text: str, strategy: str | None = None) -> str:
         return "explicit-return"
     if re.search(r"\b(?:run|start|execute)\b.*\btests?\b", value):
         return "tests"
-    return "expression-repair"
+    if re.search(
+            r"\b(?:compute\w*|calculat\w*|sum|product|difference|quotient|average|mean|"
+            r"double|twice|negat\w*|operator|expression|add|adds|adding|subtract\w*|"
+            r"multipl\w*|divid\w*)\b|[+\-*/%]", value):
+        return "expression-repair"
+    return "unknown"
 
 
 def _apply_outcome(state: dict, *, kind: str, task_type: str, strategy: str | None,
@@ -277,6 +280,28 @@ def _lesson(task_type: str, status: str, strategy: str | None, error: str) -> st
     return base + (f" Last error: {why}" if why else "")
 
 
+def _real_test_pass(phase: dict) -> bool:
+    """Return True only when a phase shows a real unittest run with tests."""
+    if not isinstance(phase, dict) or phase.get("status") != "passed":
+        return False
+    command = phase.get("command")
+    if not isinstance(command, (list, tuple)) or not command:
+        return False
+    if not runner._is_unittest_command([str(part) for part in command]):
+        return False
+    counts = phase.get("unittest")
+    if not isinstance(counts, dict):
+        return False
+    ran = counts.get("ran")
+    if type(ran) is not int or ran < 1:
+        return False
+    for key in ("failures", "errors", "skipped"):
+        value = counts.get(key, 0)
+        if type(value) is not int or value != 0:
+            return False
+    return True
+
+
 def record_report(home, repo, goal: str, report: dict, kind: str | None = None) -> bool:
     """Record one real task or test-run report and update skills/lessons."""
     if not isinstance(report, dict):
@@ -293,24 +318,31 @@ def record_report(home, repo, goal: str, report: dict, kind: str | None = None) 
         strategy = str(strategy)
     if test_only:
         task_type = "tests"
-        phase = tests.get("after") if isinstance(tests.get("after"), dict) else {}
-        if not phase:
-            phase = tests.get("baseline") if isinstance(tests.get("baseline"), dict) else {}
+        after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
+        phase = after or (tests.get("baseline") if isinstance(tests.get("baseline"), dict) else {})
         tests_status = str(phase.get("status") or "not_run")
-        after_info = tests.get("after") if isinstance(tests.get("after"), dict) else {}
-        success = (status == "passed" and tests_status == "passed"
-                   and (tests.get("mode") == "test-only" or after_info.get("status") == "passed"))
+        success = status == "passed" and tests_status == "passed" and _real_test_pass(after)
         strategy = strategy or "test-run"
     else:
         task_type = classify_task_type(goal, strategy)
         after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
         tests_status = str(after.get("status") or "not_run")
-        success = status == "passed" and tests_status == "passed"
-    lesson = "" if success else _lesson(task_type, status, strategy, str(report.get("error") or ""))
+        success = status == "passed" and tests_status == "passed" and _real_test_pass(after)
+    recorded_status = status
+    if success:
+        lesson = ""
+    elif status == "passed":
+        recorded_status = "tests_unverified"
+        lesson = (
+            f"{task_type} claimed a pass without real unittest output with at least one test; "
+            "next time run a real unittest command."
+        )
+    else:
+        lesson = _lesson(task_type, status, strategy, str(report.get("error") or ""))
     state = load_memory(home)
     _apply_outcome(
         state, kind=chosen_kind, task_type=task_type, strategy=strategy,
-        success=success, status=status, goal=goal, tests_status=tests_status, lesson=lesson,
+        success=success, status=recorded_status, goal=goal, tests_status=tests_status, lesson=lesson,
     )
     return save_memory(state, home)
 

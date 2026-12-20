@@ -334,6 +334,15 @@ def _is_unittest_command(argv: list[str]) -> bool:
     return False
 
 
+def _is_test_script_command(argv: list[str]) -> bool:
+    for token in [str(part) for part in argv[1:]]:
+        base = os.path.basename(token.replace("\\", "/")).lower()
+        if base.endswith(".py") and (
+                base.startswith("test_") or base.endswith("_test.py") or base in ("tests.py", "test.py")):
+            return True
+    return False
+
+
 def _parse_unittest_output(output: str):
     """Parse unittest summary counts. Return None when output is not unittest."""
     ran_matches = list(_UNITTEST_RAN.finditer(output))
@@ -385,7 +394,7 @@ def _signal_name(rc: int) -> str | None:
         return f"signal {-rc}"
 
 
-def _classify_exit(argv: list[str], rc: int, output: str):
+def _classify_exit(argv: list[str], rc: int, output: str, *, require_test_evidence: bool = False):
     parsed = _parse_unittest_output(output)
     expected = _is_unittest_command(argv)
     killed_by = _signal_name(rc)
@@ -397,6 +406,30 @@ def _classify_exit(argv: list[str], rc: int, output: str):
                 None,
             )
         return "failed", f"test process killed by {killed_by} (exit code {rc})", None
+    untrusted_summary = (parsed is not None and not expected
+                         and not _is_test_script_command(argv))
+    if require_test_evidence and not expected:
+        if rc == 0:
+            if untrusted_summary:
+                return (
+                    "no_tests",
+                    "non-unittest command printed a unittest-looking summary; a pass requires a real unittest command",
+                    None,
+                )
+            return (
+                "no_tests",
+                "configured test command is not a unittest command; no real test run was verified",
+                None,
+            )
+        return "failed", f"process exited with code {rc}", None
+    if untrusted_summary:
+        if rc != 0:
+            return "failed", f"process exited with code {rc}", None
+        return (
+            "no_tests",
+            "non-unittest command printed unittest-looking output; a pass requires a real unittest command",
+            None,
+        )
     if (parsed is not None and not expected
             and parsed["status"] == "incomplete_tests" and parsed.get("counts") is None):
         # A bare OK/FAILED word without a Ran line is not a real unittest run.
@@ -406,7 +439,11 @@ def _classify_exit(argv: list[str], rc: int, output: str):
             if rc == 0:
                 return "incomplete_tests", "unittest command produced no complete unittest summary: no final OK/FAILED summary (possible early exit)", None
             return "failed", f"unittest command exited with code {rc} without a complete unittest summary", None
-        return ("passed", None, None) if rc == 0 else ("failed", f"process exited with code {rc}", None)
+        if rc != 0:
+            return "failed", f"process exited with code {rc}", None
+        if not output.strip():
+            return "no_tests", "process exited with code 0 without test output; no tests were verified", None
+        return "passed", None, None
     status = parsed["status"]
     reason = parsed["reason"]
     counts = parsed["counts"]
@@ -430,7 +467,8 @@ def _cleanup_container(docker: str, name: str) -> None:
 
 
 def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: dict,
-                     timeout: int, phase: str, run_id: str) -> dict:
+                     timeout: int, phase: str, run_id: str,
+                     require_test_evidence: bool = False) -> dict:
     """Run the configured test argv and return a pass/fail/timeout/error receipt."""
     runner = selection["name"]
     log_path = Path(run_dir) / f"{phase}-tests.txt"
@@ -468,7 +506,9 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
         elif rc in (125, 126, 127):
             status = "runner_error"
         else:
-            status, reason, counts = _classify_exit(argv, rc, output)
+            status, reason, counts = _classify_exit(
+                argv, rc, output, require_test_evidence=require_test_evidence,
+            )
         result.update(status=status, exit_code=rc, seconds=round(time.monotonic() - started, 3), output=output)
         if reason:
             result["reason"] = reason
@@ -509,7 +549,9 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
     elif timed_out:
         status = "timeout"
     else:
-        status, reason, counts = _classify_exit(argv, rc, output)
+        status, reason, counts = _classify_exit(
+            argv, rc, output, require_test_evidence=require_test_evidence,
+        )
     result.update(status=status, exit_code=rc, seconds=round(time.monotonic() - started, 3), output=output)
     if reason:
         result["reason"] = reason

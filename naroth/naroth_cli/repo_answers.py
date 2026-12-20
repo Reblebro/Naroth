@@ -65,6 +65,41 @@ _VOICE_PREFIX = {
     "MAX": "MAX INSPECTED THE REPO: ",
 }
 _README_NAMES = ("README.md", "README.txt", "README.rst", "README")
+_LANGUAGES = {
+    "python": ("Python", (".py",)), "py": ("Python", (".py",)),
+    "rust": ("Rust", (".rs",)), "rs": ("Rust", (".rs",)),
+    "javascript": ("JavaScript", (".js", ".jsx", ".mjs", ".cjs")),
+    "js": ("JavaScript", (".js", ".jsx", ".mjs", ".cjs")),
+    "typescript": ("TypeScript", (".ts", ".tsx")),
+    "ts": ("TypeScript", (".ts", ".tsx")),
+    "go": ("Go", (".go",)), "golang": ("Go", (".go",)),
+    "c": ("C", (".c", ".h")),
+    "c++": ("C++", (".cpp", ".cc", ".cxx", ".hpp", ".hh", ".hxx")),
+    "cpp": ("C++", (".cpp", ".cc", ".cxx", ".hpp", ".hh", ".hxx")),
+    "cxx": ("C++", (".cpp", ".cc", ".cxx", ".hpp", ".hh", ".hxx")),
+    "java": ("Java", (".java",)),
+    "ruby": ("Ruby", (".rb",)), "rb": ("Ruby", (".rb",)),
+    "php": ("PHP", (".php",)),
+    "shell": ("Shell", (".sh", ".bash")), "bash": ("Shell", (".sh", ".bash")),
+    "sh": ("Shell", (".sh", ".bash")),
+    "markdown": ("Markdown", (".md", ".markdown")), "md": ("Markdown", (".md", ".markdown")),
+    "json": ("JSON", (".json",)),
+    "html": ("HTML", (".html", ".htm")),
+    "css": ("CSS", (".css",)),
+    "yaml": ("YAML", (".yaml", ".yml")), "yml": ("YAML", (".yaml", ".yml")),
+    "toml": ("TOML", (".toml",)), "xml": ("XML", (".xml",)),
+    "sql": ("SQL", (".sql",)), "kotlin": ("Kotlin", (".kt", ".kts")),
+    "swift": ("Swift", (".swift",)), "scala": ("Scala", (".scala",)),
+    "haskell": ("Haskell", (".hs",)), "lua": ("Lua", (".lua",)),
+    "perl": ("Perl", (".pl", ".pm")), "r": ("R", (".r",)),
+    "dart": ("Dart", (".dart",)), "elixir": ("Elixir", (".ex", ".exs")),
+    "erlang": ("Erlang", (".erl",)), "clojure": ("Clojure", (".clj", ".cljs")),
+    "vue": ("Vue", (".vue",)), "svelte": ("Svelte", (".svelte",)),
+    "text": ("Text", (".txt",)),
+}
+_LANGUAGE_QUESTION = re.compile(
+    r"\b(?:how many|count|number of)\s+(?:the\s+)?\.?([a-z][a-z0-9+#]*)\s+files?\b"
+)
 
 
 def _clip(text, limit: int = 180) -> str:
@@ -158,21 +193,21 @@ def _extract_python(rel: str, text: str) -> dict:
             value = ""
         return _clip(value.splitlines()[0] if value else "", 120)
 
-    def walk(node, prefix=""):
+    def walk(node, prefix="", in_class=False):
         for child in getattr(node, "body", []):
             if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 qual = (prefix + "." if prefix else "") + child.name
                 entry = {
                     "name": child.name, "qualname": qual, "line": child.lineno,
                     "signature": signature(child), "doc": doc_first(child),
-                    "rel": rel, "kind": "function",
+                    "rel": rel, "kind": "method" if in_class else "function",
                 }
                 info["functions"].append(entry)
                 if not prefix:
                     info["top_functions"].append(entry)
                 if child.name.startswith("test_"):
                     info["test_functions"].append(entry)
-                walk(child, qual)
+                walk(child, qual, False)
             elif isinstance(child, ast.ClassDef):
                 qual = (prefix + "." if prefix else "") + child.name
                 entry = {
@@ -181,7 +216,7 @@ def _extract_python(rel: str, text: str) -> dict:
                     "rel": rel, "kind": "class",
                 }
                 info["classes"].append(entry)
-                walk(child, qual)
+                walk(child, qual, True)
 
     walk(tree)
     return info
@@ -202,7 +237,7 @@ def _python_inventory(root: Path, files: list[str]) -> dict[str, dict]:
 def _all_symbols(inventory: dict[str, dict]) -> list[dict]:
     symbols: list[dict] = []
     for info in inventory.values():
-        symbols.extend(info.get("top_functions", []))
+        symbols.extend(info.get("functions", []))
         symbols.extend(info.get("classes", []))
     return symbols
 
@@ -267,6 +302,8 @@ def _format_voice(level: str, body: str) -> str:
         name = levels.get_level(level).name
     except (ValueError, TypeError):
         name = "Smart"
+    if name == "MAX":
+        return _VOICE_PREFIX[name] + str(body).upper()
     return _VOICE_PREFIX[name] + body
 
 
@@ -355,12 +392,17 @@ def _count_answer(scan: dict, inventory: dict[str, dict], value: str, root: Path
         return (f"{len(test_files)} test file(s)"
                 + (f" ({names})" if names else "")
                 + f" and {test_count} Python test function(s).")
-    if re.search(r"\b(?:how many|count|number of)\b.*\b(?:python|py)\b.*\bfiles?\b", value):
-        py_files = [rel for rel in files if rel.endswith(".py")]
-        names = ", ".join(py_files[:MAX_LIST])
-        if len(py_files) > MAX_LIST:
-            names += f", +{len(py_files) - MAX_LIST} more"
-        return f"{len(py_files)} Python file(s)" + (f": {names}." if names else ".")
+    language_match = _LANGUAGE_QUESTION.search(value)
+    if language_match:
+        language = _LANGUAGES.get(language_match.group(1))
+        if language is not None:
+            display_name, extensions = language
+            matched = [rel for rel in files
+                       if any(rel.casefold().endswith(ext) for ext in extensions)]
+            names = ", ".join(matched[:MAX_LIST])
+            if len(matched) > MAX_LIST:
+                names += f", +{len(matched) - MAX_LIST} more"
+            return f"{len(matched)} {display_name} file(s)" + (f": {names}." if names else ".")
     if re.search(r"\b(?:how many|count|number of)\b.*\bfunctions?\b", value):
         top = sum(len(info.get("top_functions", [])) for info in inventory.values())
         every = sum(len(info.get("functions", [])) for info in inventory.values())
@@ -391,6 +433,21 @@ def answer_question(repo, text: str, level: str = "Smart") -> str:
     dirs = scan["dirs"]
     value = " ".join(str(text or "").casefold().split())
     inventory = _python_inventory(root, files)
+    mentions = []
+    for match in _FILE_MENTION_RE.finditer(str(text or "")):
+        rel = _match_repo_file(scan, match.group(1))
+        if rel and rel not in mentions:
+            mentions.append(rel)
+    if mentions and re.search(
+            r"\b(?:how many|count|number of)\b.*\b(?:lines?|loc)\b|\blines of code\b", value):
+        rel = mentions[0]
+        info = inventory.get(rel)
+        if info is not None:
+            return _format_voice(level, f"{rel} has {info['lines']} lines.")
+        body_text = _safe_text(root / rel)
+        if body_text is None:
+            return _format_voice(level, f"{rel} is binary or too large to read as text.")
+        return _format_voice(level, f"{rel} has {len(body_text.splitlines())} lines.")
 
     count = _count_answer(scan, inventory, value, root)
     if count is not None:
@@ -405,11 +462,6 @@ def answer_question(repo, text: str, level: str = "Smart") -> str:
             body = f"{note} {len(test_files)} test file(s) in the repo."
         return _format_voice(level, body)
 
-    mentions = []
-    for match in _FILE_MENTION_RE.finditer(str(text or "")):
-        rel = _match_repo_file(scan, match.group(1))
-        if rel and rel not in mentions:
-            mentions.append(rel)
     if mentions:
         rel = mentions[0]
         return _format_voice(level, _file_description(root, rel, inventory.get(rel)))
@@ -431,9 +483,28 @@ def answer_question(repo, text: str, level: str = "Smart") -> str:
         shown = ", ".join(f"{item['rel']}: {item['name']} (line {item['line']})" for item in classes[:MAX_LIST])
         more = f", +{len(classes) - MAX_LIST} more" if len(classes) > MAX_LIST else ""
         return _format_voice(level, f"{len(classes)} top-level Python class(es): {shown}{more}.")
+    if (re.search(r"\b(?:which|what|list|show|name|tell)\b.*\btests?\b", value)
+            and not re.search(r"\b(?:how many|count|number|command|run)\b", value)):
+        test_items = [item for info in inventory.values() for item in info.get("test_functions", [])]
+        if not test_items:
+            return _format_voice(
+                level, "no Python test functions starting with test_ were found in the scanned files."
+            )
+        shown = ", ".join(
+            f"{item['rel']}: {item['name']} (line {item['line']})" for item in test_items[:MAX_LIST]
+        )
+        more = f", +{len(test_items) - MAX_LIST} more" if len(test_items) > MAX_LIST else ""
+        return _format_voice(level, f"{len(test_items)} Python test function(s): {shown}{more}.")
 
     tokens = re.findall(r"[A-Za-z_][A-Za-z0-9_]*", str(text or ""))
     symbol_hits = []
+    raw_text = str(text or "")
+    for item in all_symbols:
+        qual = item.get("qualname") or item["name"]
+        if "." in qual and re.search(
+                r"(?<![A-Za-z0-9_])" + re.escape(qual) + r"(?![A-Za-z0-9_])", raw_text):
+            if item not in symbol_hits:
+                symbol_hits.append(item)
     for token in tokens:
         if token.casefold() in _STOP_SYMBOLS or len(token) < 2:
             continue
@@ -442,14 +513,17 @@ def answer_question(repo, text: str, level: str = "Smart") -> str:
                 symbol_hits.append(item)
     if symbol_hits and re.search(r"\b(?:where|defined|definition|find|what does|what is|explain|describe|which file)\b", value):
         item = symbol_hits[0]
-        body = f"{item['name']} is defined in {item['rel']} at line {item['line']}: {item['signature']}"
+        label = item.get("qualname") or item["name"]
+        body = f"{label} is defined in {item['rel']} at line {item['line']}: {item['signature']}"
         if item.get("doc"):
             body += f" Doc: {item['doc']}"
         return _format_voice(level, body if body.endswith((".", "!", "?")) else body + ".")
     if re.search(r"\bwhere\s+(?:is|are)\b", value) and re.search(r"\bdefined\b", value):
         wanted = re.search(r"\bwhere\s+is\s+([A-Za-z_][A-Za-z0-9_]*)\s+defined\b", value)
         name = wanted.group(1) if wanted else "that symbol"
-        return _format_voice(level, f"no function or class named '{name}' was found in the repository Python files.")
+        return _format_voice(
+            level, f"no function, method, or class named '{name}' was found in the repository Python files."
+        )
 
     if re.search(r"\b(?:readme|what is this (?:repo|repository|project)|describe (?:this|the) (?:repo|repository|project)|what does this (?:repo|repository|project) do)\b", value):
         readme_rel = None

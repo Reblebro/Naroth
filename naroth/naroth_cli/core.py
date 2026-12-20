@@ -531,7 +531,8 @@ def _write_plan_edits(work: Path, staged: dict, changed: list[str], *,
 
 
 def _run_phase_tests(work: Path, run_dir: Path, selection: dict, argv: list[str],
-                     timeout: int, phase: str, run_id: str) -> dict:
+                     timeout: int, phase: str, run_id: str,
+                     require_test_evidence: bool = False) -> dict:
     """Run tests in a disposable copy outside the target repo so side effects cannot change the patch."""
     temp_root = Path(tempfile.mkdtemp(prefix="naroth-test-"))
     test_copy = temp_root / "repo"
@@ -540,6 +541,7 @@ def _run_phase_tests(work: Path, run_dir: Path, selection: dict, argv: list[str]
         return runner_mod.run_test_command(
             argv=list(argv), work=test_copy, run_dir=run_dir, selection=selection,
             timeout=timeout, phase=phase, run_id=run_id,
+            require_test_evidence=require_test_evidence,
         )
     finally:
         shutil.rmtree(temp_root, ignore_errors=True)
@@ -792,7 +794,8 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 print("naroth: " + selection["reason"], file=sys.stderr, flush=True)
                 return finish("tests_not_run", error=None)
             after = _run_phase_tests(
-                work, run_dir, selection, config["test"], effective_timeout, "after", run_id
+                work, run_dir, selection, config["test"], effective_timeout, "after", run_id,
+                require_test_evidence=True,
             )
             tests_report["after"] = after
             if after["status"] == "passed":

@@ -5384,25 +5384,6 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
         work, task, step_budget=step_budget, retry_budget=retry_budget, emit=emit,
         test_command=test_command, memory_hint=memory_hint,
     )
-    if (isinstance(result, dict) and result.get("status") != "planned"
-            and isinstance(memory_hint, dict)
-            and memory_hint.get("previous_status") == "tests_failed"
-            and (memory_hint.get("avoid_strategy") or memory_hint.get("avoid_strategies"))):
-        fallback = _plan_impl(
-            work, task, step_budget=step_budget, retry_budget=retry_budget, emit=None,
-            test_command=test_command, memory_hint=None,
-        )
-        if isinstance(fallback, dict) and fallback.get("status") == "planned":
-            memory_info = result.get("memory")
-            if isinstance(memory_info, dict):
-                memory_info = dict(memory_info)
-                memory_info["fallback_after_memory"] = True
-                fallback["memory"] = memory_info
-            fallback["summary"] = (
-                str(fallback.get("summary") or "").rstrip()
-                + " Memory lesson had no different working plan; reused the last plan."
-            )
-            result = fallback
     evidence = result.get("evidence") if isinstance(result, dict) else None
     note = _scan_summary_note(evidence)
     summary = result.get("summary") if isinstance(result, dict) else None

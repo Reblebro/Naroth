@@ -34,14 +34,22 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 366
+EXPECTED_CLI_TEST_COUNT = 374
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
-    r"\(\s*test count\s*:[^)\n]*\)|\btest count\s*:[^)\n]*", re.I,
+    r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
 )
 _DOC_NUMERIC_TOTAL = re.compile(
-    r"\(\d+\s+CLI tests total\)|\btest count\s*:\s*\d+", re.I,
+    r"\(\d+\s+CLI tests total\)|\btest\s+count\s*:\s*\d+", re.I,
 )
+
+
+def _doc_pointer_names_loader(found: str) -> bool:
+    value = found.strip()
+    if value.startswith("(") and value.endswith(")"):
+        value = value[1:-1]
+    value = " ".join(value.replace(":", " : ").split()).casefold()
+    return value == "test count : see the loader"
 
 
 def _doc_cli_test_count_problem(doc_text: str, loader_count: int, expected_count: int):
@@ -61,7 +69,7 @@ def _doc_cli_test_count_problem(doc_text: str, loader_count: int, expected_count
         for match in _DOC_TEST_COUNT_POINTER.finditer(line):
             pointer_count += 1
             found = match.group(0)
-            if found != _DOC_LOADER_POINTER:
+            if not _doc_pointer_names_loader(found):
                 return (
                     f"line {line_number}: test count pointer must name the loader; "
                     f"found: {found}"
@@ -18037,6 +18045,9 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("AssertionError: 1 != 2", human.stderr)
         self.assertNotIn("Traceback", human.stderr)
 
+        memory_file = self.home / "Naroth" / "self-development.json"
+        if memory_file.exists():
+            memory_file.unlink()
         json_repo = self.make_repo(
             test=failing_test, name="oneshot-failed-name-json",
         )
@@ -18181,9 +18192,16 @@ class NarothCliTests(unittest.TestCase):
         prefixes = set()
         for level in levels.LEVEL_NAMES:
             answer = repo_answers.answer_question(repo, "Where is add defined?", level)
-            self.assertIn("calc.py", answer)
-            self.assertIn("line 1", answer)
-            prefixes.add(answer.split(" add is defined", 1)[0])
+            if level == "MAX":
+                self.assertEqual(answer, answer.upper())
+                self.assertTrue(answer.startswith("MAX INSPECTED THE REPO: "))
+                self.assertIn("CALC.PY", answer)
+                self.assertIn("LINE 1", answer)
+                prefixes.add(answer.split(" ADD IS DEFINED", 1)[0])
+            else:
+                self.assertIn("calc.py", answer)
+                self.assertIn("line 1", answer)
+                prefixes.add(answer.split(" add is defined", 1)[0])
             with self.subTest(level=level):
                 one = self.run_cli(
                     "--repo", repo, "--level", level, "--plain", cwd=self.root,
@@ -18457,6 +18475,214 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("38;2;178;132;255", proc.stdout)
         self.assertIn("+    return a + b", theme.strip_ansi(proc.stdout))
         self.assertNotIn("Traceback", proc.stderr)
+
+    def test_fake_pass_non_unittest_and_fake_unittest_text_never_record_skill(self):
+        self.assertEqual(runner._classify_exit(["true"], 0, "")[0], "no_tests")
+        self.assertEqual(
+            runner._classify_exit(
+                ["python3", "-c", "print('Ran 1 test in 0.001s\\nOK')"], 0,
+                "Ran 1 test in 0.001s\nOK\n",
+            )[0],
+            "no_tests",
+        )
+        cases = (
+            ("true", ["true"]),
+            ("fake-output", ["python3", "-c", "print('Ran 3 tests in 0.001s\\nOK')"]),
+        )
+        for label, argv in cases:
+            with self.subTest(case=label):
+                repo = self.make_repo(
+                    calc="def add(a, b):\n    return a + b\n",
+                    config_value={"test": argv, "docker_image": MISSING_IMAGE},
+                    name="fake-pass-" + label,
+                )
+                proc = self.run_cli(
+                    "--allow-tests", "--plain", cwd=repo,
+                    input_text="Run the tests.\n/exit\n",
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+                report = self.latest_report(repo)
+                self.assertNotEqual(report["status"], "passed")
+                self.assertNotEqual(report["tests"]["after"]["status"], "passed")
+                memory = selfdev.load_memory(self.home)
+                self.assertFalse(memory["skills"].get("tests", {}).get("successes", 0))
+                self.assertFalse(memory["runs"][-1]["passed"])
+        forged = {
+            "status": "passed", "test_only": True,
+            "planner": {"kind": "test-run"},
+            "tests": {"mode": "test-only", "after": {"status": "passed"}},
+        }
+        self.assertTrue(selfdev.record_report(
+            self.home, repo, "Run the tests", forged, kind="test-run",
+        ))
+        memory = selfdev.load_memory(self.home)
+        self.assertFalse(memory["skills"].get("tests", {}).get("successes", 0))
+
+    def test_memory_failed_strategy_never_reused_when_no_other_plan(self):
+        repo = self.make_repo(
+            calc="def add(a, b):\n    return a + b\n",
+            name="memory-no-reuse-repo",
+        )
+        goal = "Rename add to plus in calc.py."
+        memory = {
+            "task_type": "rename-function",
+            "lesson": "rename-function failed; next time avoid rename-function and try a different plan.",
+            "previous_status": "tests_failed",
+            "retry_floor": 0,
+            "avoid_strategy": "rename-function",
+            "avoid_strategies": ["rename-function"],
+        }
+        result = native_planner.plan(
+            repo, goal, step_budget=8, retry_budget=1,
+            test_command=["python3", "-m", "unittest", "-q"],
+            memory_hint=memory,
+        )
+        self.assertNotEqual(result.get("strategy"), "rename-function")
+        self.assertNotIn("reused the last plan", str(result.get("summary") or ""))
+        self.assertIn("rename-function", (result.get("memory") or {}).get("skipped", []))
+
+    def test_repo_answer_per_file_line_count_answers_that_file(self):
+        calc = (
+            "def add(a, b):\n"
+            "    return a + b\n"
+            "\n"
+            "\n"
+            "\n"
+            "class Calculator:\n"
+            "    \"\"\"Math helpers.\"\"\"\n"
+            "    def multiply(self, a, b):\n"
+            "        return a * b\n"
+        )
+        repo = self.make_repo(
+            calc=calc,
+            files={"notes.md": "\n".join(f"note {i}" for i in range(25)) + "\n"},
+            name="per-file-lines-repo",
+        )
+        self.assertEqual(len(calc.splitlines()), 9)
+        answer = repo_answers.answer_question(repo, "How many lines are in calc.py?", "Smart")
+        self.assertIn("calc.py has 9 lines", answer)
+        self.assertNotIn("readable text file", answer)
+        notes = repo_answers.answer_question(repo, "How many lines are in notes.md?", "Smart")
+        self.assertIn("notes.md has 25 lines", notes)
+        self.assertNotIn("readable text file", notes)
+
+    def test_repo_answer_language_with_zero_files_answers_zero(self):
+        repo = self.make_repo(name="language-zero-repo", files={"notes.md": "# note\n"})
+        rust = repo_answers.answer_question(
+            repo, "How many Rust files are in this repo?", "Smart",
+        )
+        self.assertIn("0 Rust file(s)", rust)
+        self.assertNotIn("in 0 director", rust)
+        js = repo_answers.answer_question(
+            repo, "How many JavaScript files are in this repo?", "Smart",
+        )
+        self.assertIn("0 JavaScript file(s)", js)
+        with_rs = self.make_repo(name="language-rs-repo", files={"main.rs": "fn main() {}\n"})
+        present = repo_answers.answer_question(
+            with_rs, "How many Rust files are in this repo?", "Smart",
+        )
+        self.assertIn("1 Rust file(s): main.rs", present)
+
+    def test_repo_answer_method_lookup_and_test_name_listing(self):
+        calc = (
+            "def add(a, b):\n"
+            "    return a + b\n"
+            "\n"
+            "\n"
+            "\n"
+            "class Calculator:\n"
+            "    \"\"\"Math helpers.\"\"\"\n"
+            "    def multiply(self, a, b):\n"
+            "        return a * b\n"
+        )
+        test = (
+            "import unittest\n"
+            "\n"
+            "class CalcTests(unittest.TestCase):\n"
+            "    def test_add(self):\n"
+            "        self.assertEqual(1, 1)\n"
+            "\n"
+            "def fmt():\n"
+            "    pass\n"
+            "\n"
+            "class FormatTests(unittest.TestCase):\n"
+            "    def test_fmt(self):\n"
+            "        self.assertTrue(True)\n"
+        )
+        repo = self.make_repo(calc=calc, test=test, name="method-tests-repo")
+        method = repo_answers.answer_question(repo, "Where is multiply defined?", "Smart")
+        self.assertIn("Calculator.multiply", method)
+        self.assertIn("calc.py at line 8", method)
+        self.assertNotIn("no function", method)
+        listed = repo_answers.answer_question(repo, "Which tests exist in this repo?", "Smart")
+        self.assertIn("test_add", listed)
+        self.assertIn("test_fmt", listed)
+        self.assertNotIn("Top-level entries", listed)
+
+    def test_repo_answer_max_body_is_all_caps(self):
+        repo = self.make_repo(name="max-caps-repo", files={"README.md": "# Toy\n"})
+        prompts = (
+            "How many Python files are there?",
+            "Where is add defined?",
+            "What files are in this repo?",
+            "Which tests exist in this repo?",
+            "What does calc.py do?",
+            "what is the test command?",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                answer = repo_answers.answer_question(repo, prompt, "MAX")
+                self.assertTrue(answer.startswith("MAX INSPECTED THE REPO: "))
+                self.assertEqual(answer, answer.upper())
+
+    def test_selfdev_unrecognized_goal_uses_unknown_task_type(self):
+        self.assertEqual(
+            selfdev.classify_task_type("Delete every file in the repository"), "unknown",
+        )
+        self.assertNotEqual(
+            selfdev.classify_task_type("Delete every file in the repository"),
+            "expression-repair",
+        )
+        self.assertEqual(
+            selfdev.classify_task_type("Fix add() so 2 + 3 = 5.", "example-repair"),
+            "expression-repair",
+        )
+        self.assertEqual(selfdev.classify_task_type("Rename add to plus"), "rename-function")
+        repo = self.make_repo(name="unknown-task-repo")
+        failed = {
+            "status": "planner_failed", "error": "no plan",
+            "planner": {"kind": "native-naroth-planner", "strategy": None},
+            "tests": {"after": {"status": "not_run"}},
+        }
+        self.assertTrue(selfdev.record_report(
+            self.home, repo, "Delete every file in the repository", failed,
+        ))
+        state = selfdev.load_memory(self.home)
+        self.assertEqual(state["runs"][-1]["type"], "unknown")
+        self.assertIn("unknown", state["runs"][-1]["lesson"])
+        self.assertNotIn("expression-repair", state["runs"][-1]["lesson"])
+        self.assertNotIn("expression-repair", state["failures"])
+
+    def test_doc_test_count_checker_accepts_pointer_spacing_variants(self):
+        good = (
+            "Batch note (test count: see the loader) and done.",
+            "Batch note (test count:see the loader) and done.",
+            "Batch note ( test  count : see   the loader ) and done.",
+            "Batch note: test  count :  see the loader",
+            "Batch note (Test Count : SEE THE LOADER) and done.",
+        )
+        for line in good:
+            with self.subTest(line=line):
+                self.assertIsNone(_doc_cli_test_count_problem(
+                    line, EXPECTED_CLI_TEST_COUNT, EXPECTED_CLI_TEST_COUNT,
+                ))
+        bad = "Batch note ( test count : see the README ) and done."
+        problem = _doc_cli_test_count_problem(
+            bad, EXPECTED_CLI_TEST_COUNT, EXPECTED_CLI_TEST_COUNT,
+        )
+        self.assertIsNotNone(problem)
+        self.assertIn("README", problem)
 
 
 if __name__ == "__main__":
