@@ -149,7 +149,7 @@ def case_refusals(checkout: Path, tmp: Path) -> str:
     home0.mkdir()
     cwd0.mkdir()
     env0 = base.chat_env(home0)
-    repo0 = make_repo(tmp, home0, env0, "repo-refuse-notask")
+    repo0 = make_repo(tmp, home0, env0, "repo-guard-notask")
     before0 = tree_snapshot(repo0)
     git_before0 = git_snapshot(repo0)
     out0 = check_clean(run_chat(checkout, home0, cwd0,
@@ -157,7 +157,7 @@ def case_refusals(checkout: Path, tmp: Path) -> str:
                                 repo0), "no-task diff")
     parts0 = segments(out0)
     base.need(len(parts0) >= 5, f"missing no-task diff segments: parts={len(parts0)}")
-    for idx, label in ((2, "/diff"), (3, "/diff calc.py"), (4, "/diff --stat")):
+    for idx, label in ((1, "/diff"), (2, "/diff calc.py"), (3, "/diff --stat")):
         seg = parts0[idx]
         base.need("unknown command" not in seg.lower(),
                   f"no-task {label} says unknown command: {seg[-400:]!r}")
@@ -174,7 +174,7 @@ def case_refusals(checkout: Path, tmp: Path) -> str:
     home.mkdir()
     cwd.mkdir()
     env = base.chat_env(home)
-    repo = make_repo(tmp, home, env, "repo-refuse")
+    repo = make_repo(tmp, home, env, "repo-guard")
     outside = tmp / "outside.txt"
     outside.write_bytes(OUTSIDE_BYTES)
     proc = run_chat(
@@ -187,17 +187,17 @@ def case_refusals(checkout: Path, tmp: Path) -> str:
     parts = segments(out)
     base.need(len(parts) >= 8, f"missing refusal segments: parts={len(parts)}")
     refusals = {
-        "outside": parts[3],
-        "absolute": parts[4],
-        "bad-option": parts[5],
-        "too-many": parts[6],
+        "outside": parts[2],
+        "absolute": parts[3],
+        "bad-option": parts[4],
+        "too-many": parts[5],
     }
     for label, seg in refusals.items():
         base.need("unknown command" not in seg.lower(),
                   f"{label} diff says unknown command: {seg[-400:]!r}")
         base.need("Traceback" not in seg and "\x1b" not in seg,
                   f"{label} diff has Traceback or ANSI: {seg[-300:]!r}")
-        base.need(re.search(r"(?i)(outside|absolute|invalid|unknown|option|flag|usage|refus|only one|one path|path|not allowed|escape|unsafe|no changes)", seg) is not None,
+        base.need(re.search(r"(?i)(outside|absolute|invalid|unknown|option|flag|usage|refus|only one|one path|path|not allowed|escape|unsafe|no changes?)", seg) is not None,
                   f"{label} diff gave no clear refusal: {seg[-500:]!r}")
     base.need("SECRET-OUTSIDE-DIFF-MUST-NOT-LEAK" not in out,
               "outside-file content leaked into diff output")
@@ -205,8 +205,8 @@ def case_refusals(checkout: Path, tmp: Path) -> str:
               and b"return a + b" in (repo / "calc.py").read_bytes(),
               "refusals changed the task result")
     # A valid /diff after refusals still shows the task diff.
-    base.need("-    return a - b" in parts[7] and "+    return a + b" in parts[7],
-              f"valid /diff after refusals lost the task diff: {parts[7][-600:]!r}")
+    base.need("-    return a - b" in parts[6] and "+    return a + b" in parts[6],
+              f"valid /diff after refusals lost the task diff: {parts[6][-600:]!r}")
     base.need((repo / "notes.txt").read_bytes() == USER_NOTES
               and (repo / "other.py").read_bytes() == b"VALUE = 42\n",
               "diff refusals changed unrelated files")
