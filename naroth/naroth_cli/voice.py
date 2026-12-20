@@ -866,6 +866,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /compact       fold older turns into one summary line",
             "  /new           start a fresh conversation with no old turns",
             "  /clear         clear chat context and shown history; keep level, repo, undo",
+            "  /resume        reload the saved session (naroth --continue does this at launch)",
             "  /init          write NAROTH.md with project instructions",
             "  /undo          take back the last edit Naroth made",
             "  /redo          put back the last undone edit Naroth made",
@@ -887,6 +888,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /compact       fold older turns into a short summary line",
             "  /new           start a fresh conversation and clear old turns",
             "  /clear         wipe the chat context and visible history; level, repo, undo stay",
+            "  /resume        reload the saved session; launch with naroth --continue for the same start",
             "  /init          scan this repo and write NAROTH.md instructions",
             "  /undo          take back the last edit Naroth made, safely",
             "  /redo          bring back the last edit Naroth undid",
@@ -909,6 +911,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /compact       fold older turns into one summary line",
             "  /new           start fresh; clear old turns, keep the repo",
             "  /clear         clear chat history and context; keep your level, repo, undo",
+            "  /resume        reload the saved session; naroth --continue does this at launch",
             "  /init          scan the repo and write NAROTH.md",
             "  /undo          undo the last edit Naroth made",
             "  /redo          redo the last undone edit Naroth made",
@@ -932,6 +935,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
             "  /compact       fold older turns into one short summary line",
             "  /new           start a fresh conversation and clear the context",
             "  /clear         reset chat context and visible history; preserve level, repo, undo",
+            "  /resume        reload saved repo, level, and recent turns; naroth --continue does this at startup",
             "  /init          scan the repo and write a short NAROTH.md",
             "  /undo          restore the last edit Naroth made",
             "  /redo          restore the last undone edit and step forward",
@@ -952,6 +956,7 @@ def help_panel(level: str, approve: bool = False) -> tuple[str, list[str]]:
         "  /compact       FOLD OLDER TURNS INTO ONE SUMMARY LINE",
         "  /new           START A FRESH CONVERSATION AND CLEAR OLD TURNS",
         "  /clear         CLEAR CHAT CONTEXT AND SHOWN HISTORY; KEEP LEVEL, REPO, AND UNDO",
+        "  /resume         RELOAD THE SAVED SESSION; NAROTH --continue DOES THIS AT LAUNCH",
         "  /init          SCAN THIS REPO AND WRITE NAROTH.md",
         "  /undo          TAKE BACK THE LAST EDIT NAROTH MADE",
         "  /redo          PUT BACK THE LAST UNDONE EDIT NAROTH MADE",
@@ -2121,6 +2126,22 @@ def diff_error_reply(level: str, detail: str) -> str:
         "MAX": "MAX COULD NOT READ THE DIFF: {detail}. NO DIFF SHOWN.",
     }
     return replies[spec.name].format(detail=clean)
+
+
+def resume_reply(level: str, repo) -> str:
+    """Return the one-line session-resume message in the level voice."""
+    spec = levels.get_level(level)
+    raw = str(repo)
+    path = "".join(ch if ch >= " " and ch != "\x7f" else " " for ch in raw)
+    path = path.strip()[:1000] or "unknown repo"
+    replies = {
+        "Simple": "Resumed session: repo {path} at level {level}.",
+        "Smart": "Resumed your last session: repo {path}, level {level}.",
+        "Super": "Session resumed! Repo {path}, level {level}.",
+        "Ultra": "Session resumed: repository {path}, level {level}.",
+        "MAX": "MAX RESUMED SESSION: REPO {path}, LEVEL {level}.",
+    }
+    return replies[spec.name].format(path=path, level=spec.name)
 
 
 def clear_reply(level: str) -> str:

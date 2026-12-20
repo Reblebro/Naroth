@@ -43,6 +43,10 @@ def _add_chat_options(parser: argparse.ArgumentParser, prefix: str) -> None:
         help="initial chat level Simple, Smart, Super, Ultra, MAX (default: saved level, else Smart)",
     )
     parser.add_argument(
+        "--continue", action="store_true", dest=prefix + "continue_session",
+        help="chat: resume the last saved session from ~/Naroth/.naroth-session.json (same as /resume; default: start fresh)",
+    )
+    parser.add_argument(
         "--allow-tests", action="store_true", dest=prefix + "allow_tests",
         help="chat: explicitly allow the configured test command to run directly on the host if Docker is unavailable",
     )
@@ -152,6 +156,7 @@ def main(argv=None) -> int:
     if args.command in (None, "chat"):
         repo_arg = _chat_arg(args, "repo")
         level_arg = _chat_arg(args, "level")
+        continue_session = _chat_arg(args, "continue_session", False)
         allow_tests = _chat_arg(args, "allow_tests", False)
         full_access = _chat_arg(args, "full_access", False)
         root = _chat_arg(args, "root", False)
@@ -170,6 +175,7 @@ def main(argv=None) -> int:
             session = chat.ChatSession(
                 repo=repo_arg,
                 level=level_arg,
+                continue_session=continue_session,
                 allow_tests=allow_tests,
                 full_access=full_access,
                 root=root,

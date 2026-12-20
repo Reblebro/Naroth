@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 
-from . import core, diff_command, levels, repo as repo_mod, theme, undo_command, undo_journal, voice
+from . import core, diff_command, levels, repo as repo_mod, session_resume, theme, undo_command, undo_journal, voice
 from .config import CliError, load_config
 from .init_generator import generate_project_instruction
 from .presenter import SessionPresenter
@@ -64,7 +64,7 @@ INIT_SKIP_DIRS = set(SCAN_SKIP_DIRS) | {
     "vendor", "dist", "build", "out", ".next", ".tox", ".mypy_cache",
     ".pytest_cache", ".ruff_cache", ".idea", ".vscode",
 }
-SLASH_COMPLETIONS = ("/approve", "/clear", "/compact", "/diff", "/exit", "/help", "/init", "/level", "/new", "/quit", "/redo", "/repo", "/repos", "/status", "/undo")
+SLASH_COMPLETIONS = ("/approve", "/clear", "/compact", "/diff", "/exit", "/help", "/init", "/level", "/new", "/quit", "/redo", "/repo", "/repos", "/resume", "/status", "/undo")
 READLINE_DELIMS = " \t\n"
 READLINE_TAB_COMPLETE = "tab: complete"
 READLINE_TAB_DEFAULT = "tab: self-insert"
@@ -100,7 +100,6 @@ def slash_command_matches(text: str, line: str | None = None) -> list[str]:
 
 
 def _is_bare_git_dir(path: Path) -> bool:
-    """Return True when path has the layout of a bare Git repository."""
     try:
         return (
             (path / "HEAD").is_file()
@@ -131,7 +130,6 @@ def _inside_git_repo(path: Path) -> bool:
 
 
 def _safe_home(home=None) -> Path | None:
-    """Return a resolved absolute home directory, or None for unsafe values."""
     try:
         base = Path.home() if home is None else Path(home)
         if not base.is_absolute():
@@ -573,7 +571,6 @@ def _init_manifest_name(repo_path: Path, root_files: list[str]) -> tuple[str | N
 
 
 def _home_boundary(home=None) -> Path | None:
-    """Return a resolved absolute home path for upward-walk bounds."""
     try:
         base = Path.home() if home is None else Path(home)
         if not base.is_absolute():
@@ -587,7 +584,6 @@ def _home_boundary(home=None) -> Path | None:
 
 
 def _resolved_directory(path) -> Path | None:
-    """Return a resolved directory path, or None when unsafe or unreadable."""
     try:
         resolved = Path(path).resolve(strict=True)
         if not resolved.is_dir():
@@ -598,7 +594,6 @@ def _resolved_directory(path) -> Path | None:
 
 
 def _normal_git_marker(path: Path) -> bool:
-    """Return True when path has a normal .git directory, not a symlink."""
     try:
         info = (path / ".git").lstat()
     except OSError:
@@ -607,7 +602,6 @@ def _normal_git_marker(path: Path) -> bool:
 
 
 def _cwd_repo(start, home_boundary: Path | None = None) -> Path | None:
-    """Walk from start upward to the nearest repo within a fixed bound."""
     current = _resolved_directory(start)
     if current is None:
         return None
@@ -881,6 +875,7 @@ class ChatSession:
         *,
         repo=None,
         level: str | None = None,
+        continue_session: bool = False,
         allow_tests: bool = False,
         full_access: bool = False,
         root: bool = False,
@@ -1012,6 +1007,7 @@ class ChatSession:
                     self._remember(last_repo=str(self.repo))
         self._load_project_instruction()
         self.state = "unknown"
+        session_resume.start_session(self, continue_session, save_level)
         if presenter is not None:
             self.presenter = presenter
         else:
@@ -1186,7 +1182,6 @@ class ChatSession:
         return line.rstrip("\n")
 
     def _readline_enabled(self, *, stdin=None) -> bool:
-        """Return True only on an interactive TTY outside plain fallbacks."""
         if self.plain:
             return False
         if self.input_fn is not None and self.readline_module is None:
@@ -1224,7 +1219,6 @@ class ChatSession:
         return complete
 
     def _activate_readline(self):
-        """Set up readline completion and clean history; return restore state."""
         if self.readline_module is False:
             return None
         module = self.readline_module
@@ -1289,7 +1283,6 @@ class ChatSession:
         return state
 
     def _deactivate_readline(self, state) -> None:
-        """Restore the readline completer, delimiters, bindings, and history."""
         if not isinstance(state, dict):
             return
         module = state.get("module")
@@ -1472,7 +1465,6 @@ class ChatSession:
 
     @staticmethod
     def _read_bounded_text(path, limit: int) -> str | None:
-        """Read a regular UTF-8 text file read-only, or return None."""
         try:
             candidate = Path(path)
             info = candidate.lstat()
@@ -1486,7 +1478,6 @@ class ChatSession:
         return raw.decode("utf-8", "replace")
 
     def _recorded_report(self) -> dict | None:
-        """Read the newest recorded run report for the current repo read-only."""
         if self.repo is None:
             return None
         try:
@@ -1524,7 +1515,6 @@ class ChatSession:
 
     @classmethod
     def _last_diff_text(cls, report: dict) -> str:
-        """Return the unified diff recorded in the run report or saved patch."""
         if not isinstance(report, dict):
             return ""
         diff = report.get("diff")
@@ -1541,7 +1531,6 @@ class ChatSession:
 
     @staticmethod
     def _limit_diff_lines(diff_text: str) -> tuple[list[str], bool]:
-        """Return diff lines within the line and file caps, plus a cut flag."""
         lines = str(diff_text).splitlines()
         has_git_headers = any(line.startswith("diff --git ") for line in lines)
         shown: list[str] = []
@@ -1565,7 +1554,6 @@ class ChatSession:
         return shown, cut
 
     def _write_diff_block(self, diff_text: str, header: str) -> None:
-        """Write bounded unified diff lines with a cut notice in level voice."""
         shown, cut = self._limit_diff_lines(diff_text)
         self._out(header)
         color = self._color()
@@ -1575,12 +1563,10 @@ class ChatSession:
             self._out(voice.diff_cut_reply(self.level))
 
     def _show_last_diff(self, value: str = "") -> None:
-        """Show the current repo diff read-only with bounded output."""
         diff_command.handle_diff(self, value)
 
     @staticmethod
     def _report_has_changes(report: dict) -> bool:
-        """Return True when a task report records a file change."""
         if not isinstance(report, dict):
             return False
         changed = report.get("changed_files")
@@ -1598,7 +1584,6 @@ class ChatSession:
 
     @classmethod
     def _proposed_diff_text(cls, report: dict) -> str:
-        """Return the proposed unified diff from the task report."""
         text = cls._last_diff_text(report)
         if text.strip():
             return text
@@ -1614,7 +1599,6 @@ class ChatSession:
         return ""
 
     def _discard_cancelled_run(self, report: dict) -> None:
-        """Remove a cancelled run directory inside this repo's run storage."""
         try:
             if not isinstance(report, dict) or self.repo is None:
                 return
@@ -1668,7 +1652,6 @@ class ChatSession:
             return False
 
     def _ask_confirm(self, question: str) -> tuple[bool | None, str]:
-        """Ask a yes/no question while marking an approval prompt pending."""
         self._approval_pending = True
         try:
             while True:
@@ -1717,7 +1700,6 @@ class ChatSession:
         return None, "declined"
 
     def _ask_approval(self) -> tuple[bool | None, str]:
-        """Ask the yes/no edit approval question without hanging."""
         return self._ask_confirm(voice.approve_question(self.level))
 
     def _update_report_file(self, report: dict, artifacts: dict) -> None:
@@ -1834,6 +1816,7 @@ class ChatSession:
     def _save_session(self) -> None:
         if self.home is not None:
             save_user_session(self._session_dict(), self.home)
+        session_resume.save_session(self)
 
     def _record_turn(self, kind: str, text: str, reply: str, *, status=None,
                      changed=None) -> None:
@@ -1911,7 +1894,6 @@ class ChatSession:
         self._say(voice.new_reply(self.level))
 
     def _clear_conversation(self, value: str = "") -> None:
-        """Clear chat context and shown history; keep level, repo, and undo."""
         if value.strip():
             self._say(voice.clear_usage_reply(self.level))
             return
@@ -1936,7 +1918,6 @@ class ChatSession:
         self._say(voice.clear_reply(self.level))
 
     def _load_project_instruction(self) -> None:
-        """Load NAROTH.md from the current repo as read-only session context."""
         self.instruction_path = None
         self.instruction_name = None
         self.instruction_text = ""
@@ -2109,6 +2090,8 @@ class ChatSession:
         if name == "/clear":
             self._clear_conversation(value)
             return False
+        if name == "/resume":
+            return session_resume.handle_resume(self, value)
         if name == "/init":
             self._init_project()
             return False
@@ -2254,14 +2237,12 @@ class ChatSession:
         self._record_turn("task", goal, reply_text, status=status, changed=changed)
 
     def _repo_defines_named_target(self, text: str) -> bool:
-        """Return True when a prose-like repair prompt names a repo function."""
         name = voice.candidate_target_name(text)
         if name is None or self.repo is None:
             return False
         return self._repo_defines_function(name)
 
     def _repo_defines_function(self, name: str) -> bool:
-        """Return True when a tracked-source .py file defines top-level name."""
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
             return False
         pattern = re.compile(r"^def\s+" + re.escape(name) + r"\s*\(", re.M)
@@ -2292,7 +2273,8 @@ class ChatSession:
 
     def run(self) -> int:
         with self._readline_context():
-            return self._run_session_loop()
+            rc = self._run_session_loop()
+        return session_resume.finish_session(self, rc)
 
     def _run_session_loop(self) -> int:
         try:

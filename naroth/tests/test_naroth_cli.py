@@ -22,7 +22,7 @@ from types import SimpleNamespace
 import unittest
 from unittest import mock
 
-from naroth_cli import chat, config, core, full_access, levels, native_planner, presenter, repo as repo_mod, runner, theme, undo_journal, voice
+from naroth_cli import chat, config, core, full_access, levels, native_planner, presenter, repo as repo_mod, runner, session_resume, theme, undo_journal, voice
 
 NAROTH_DIR = Path(__file__).resolve().parents[1]
 TOY_TEST = (
@@ -11747,7 +11747,7 @@ class NarothCliTests(unittest.TestCase):
                 fake.line = "/st"
                 self.assertEqual(complete_all("/st"), ["/status"])
                 fake.line = "/re"
-                self.assertEqual(complete_all("/re"), ["/redo", "/repo", "/repos"])
+                self.assertEqual(complete_all("/re"), ["/redo", "/repo", "/repos", "/resume"])
                 fake.line = "/rep"
                 self.assertEqual(complete_all("/rep"), ["/repo", "/repos"])
                 fake.line = "/repos"
@@ -12146,7 +12146,7 @@ class NarothCliTests(unittest.TestCase):
 
     def test_chat_repos_in_help_and_slash_completion(self):
         self.assertIn("/repos", chat.SLASH_COMPLETIONS)
-        self.assertEqual(chat.slash_command_matches("/re"), ["/redo", "/repo", "/repos"])
+        self.assertEqual(chat.slash_command_matches("/re"), ["/redo", "/repo", "/repos", "/resume"])
         self.assertEqual(chat.slash_command_matches("/rep"), ["/repo", "/repos"])
         self.assertEqual(chat.slash_command_matches("/repos"), ["/repos"])
         for level in levels.LEVEL_NAMES:
@@ -12361,7 +12361,8 @@ class NarothCliTests(unittest.TestCase):
 
     def _collect_chat(self, repo, level, inputs, *, plain=True, env=None,
                       stream=None, run_task_fn=None, approve=None,
-                      apply_patch=False, full_access=False, root=False):
+                      apply_patch=False, full_access=False, root=False,
+                      continue_session=False, cwd=None):
         writer = self._FakeWriter()
         provided_stream = io.StringIO() if stream is None else stream
         iterator = iter(inputs)
@@ -12374,7 +12375,8 @@ class NarothCliTests(unittest.TestCase):
             stream=provided_stream, writer=writer, env=env, width=80,
             input_fn=fake_input, run_task_fn=run_task_fn, home=self.home,
             approve=approve, apply_patch=apply_patch,
-            full_access=full_access, root=root,
+            full_access=full_access, root=root, continue_session=continue_session,
+            cwd=cwd,
         )
         rc = session.run()
         return rc, writer.text(), provided_stream, session
@@ -14769,7 +14771,7 @@ class NarothCliTests(unittest.TestCase):
         repo = self.make_repo(name="b30-redo-help-repo")
         self.assertIn("/redo", chat.SLASH_COMPLETIONS)
         self.assertEqual(chat.slash_command_matches("/red"), ["/redo"])
-        self.assertEqual(chat.slash_command_matches("/r"), ["/redo", "/repo", "/repos"])
+        self.assertEqual(chat.slash_command_matches("/r"), ["/redo", "/repo", "/repos", "/resume"])
         help_lines_seen = set()
         help_count = 0
         for level in levels.LEVEL_NAMES:
@@ -15700,6 +15702,481 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("note two", raw)
         self.assertEqual(len(session.turns), 1)
         self.assertEqual(session.turns[0]["text"], "hello")
+
+    def test_chat_continue_saves_and_resumes_level_repo_journal_and_history(self):
+        repo = self.make_repo(
+            name="b33-save-resume-repo",
+            files={"NAROTH.md": "B33 project instruction line.\n"},
+        )
+        resolved = repo.resolve()
+        state_path = chat.user_state_path(self.home)
+        session_path = chat.user_session_path(self.home)
+        resume_path = self.home / "Naroth" / ".naroth-session.json"
+
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                for path in (state_path, session_path, resume_path):
+                    if path.exists():
+                        path.unlink()
+                rc, out, stream, session = self._collect_chat(
+                    repo, level, ["note alpha", "note beta", "/exit"], plain=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                self.assertTrue(resume_path.is_file())
+                self.assertEqual(resume_path.stat().st_mode & 0o777, 0o600)
+                raw = resume_path.read_text(encoding="utf-8")
+                saved = json.loads(raw)
+                self.assertEqual(saved["version"], 1)
+                self.assertEqual(saved["level"], level)
+                self.assertEqual(saved["repo"], str(resolved))
+                self.assertEqual(
+                    saved["undo_journal"],
+                    str(undo_journal.undo_journal_path(self.home)),
+                )
+                self.assertEqual(saved["undo"], session.undo_steps)
+                self.assertEqual(saved["redo"], session.redo_steps)
+                self.assertEqual(
+                    [entry["prompt"] for entry in saved["history"]],
+                    ["note alpha", "note beta"],
+                )
+                self.assertEqual(
+                    [entry["reply"] for entry in saved["history"]],
+                    [turn["reply"] for turn in session.turns],
+                )
+
+                for path in (state_path, session_path, resume_path):
+                    if path.exists():
+                        path.unlink()
+                resume_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                resume_path.write_text(raw, encoding="utf-8")
+                os.chmod(resume_path, 0o600)
+                if state_path.exists():
+                    state_path.unlink()
+                if session_path.exists():
+                    session_path.unlink()
+                rc, out, stream, resumed = self._collect_chat(
+                    None, None, ["/status", "/exit"], plain=True,
+                    continue_session=True, cwd=self.root,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                self.assertIn(voice.resume_reply(level, str(resolved)), out)
+                flat = self._flat_panel_text(out)
+                self.assertIn(str(resolved), out)
+                self.assertIn(f"level: {level}", flat)
+                self.assertIn("chosen: explicit", flat)
+                self.assertIn("history: 2 turn(s)", flat)
+                self.assertEqual(resumed.level, level)
+                self.assertEqual(resumed.repo, resolved)
+                self.assertEqual(resumed.repo_source, "explicit")
+                self.assertEqual(resumed.repo_choice, "explicit")
+                self.assertEqual(resumed.state, "ready")
+                self.assertTrue(resumed.instruction_loaded)
+                self.assertEqual(
+                    [turn["text"] for turn in resumed.turns],
+                    ["note alpha", "note beta"],
+                )
+                self.assertEqual(
+                    [turn["reply"] for turn in resumed.turns],
+                    [entry["reply"] for entry in saved["history"]],
+                )
+                state = chat.load_user_state(self.home)
+                self.assertEqual(state.get("level"), level)
+                self.assertEqual(state.get("last_repo"), str(resolved))
+
+        for path in (state_path, session_path, resume_path):
+            if path.exists():
+                path.unlink()
+        rc, out, stream, session = self._collect_chat(
+            repo, "Super", ["/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertTrue(resume_path.is_file())
+        saved = json.loads(resume_path.read_text(encoding="utf-8"))
+        self.assertEqual(saved["level"], "Super")
+        self.assertEqual(saved["repo"], str(resolved))
+        self.assertEqual(saved["history"], [])
+
+        expected = voice.resume_reply("Super", str(resolved))
+        for args in (("--continue", "--plain"), ("chat", "--continue", "--plain")):
+            proc = self.run_cli(*args, cwd=self.root, input_text="/status\n/exit\n")
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertNotIn("Traceback", proc.stderr)
+            self.assertNotIn("\x1b", proc.stdout)
+            self.assertIn(expected, proc.stdout)
+            flat = self._flat_panel_text(proc.stdout)
+            self.assertIn("level: Super", flat)
+            self.assertIn("chosen: explicit", flat)
+            self.assertIn(str(resolved), proc.stdout)
+
+    def test_chat_continue_missing_repo_refuses_and_starts_fresh(self):
+        repo = self.make_repo(name="b33-missing-repo")
+        resolved = repo.resolve()
+        resume_path = self.home / "Naroth" / ".naroth-session.json"
+        rc, out, stream, session = self._collect_chat(
+            repo, "Ultra", ["note alpha", "note beta", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertTrue(resume_path.is_file())
+        before = resume_path.read_bytes()
+        for path in (chat.user_state_path(self.home), chat.user_session_path(self.home)):
+            if path.exists():
+                path.unlink()
+        shutil.rmtree(repo)
+
+        rc, out, stream, session = self._collect_chat(
+            None, None, ["/status", "/exit"], plain=True,
+            continue_session=True, cwd=self.root,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertIn("session not resumed", out)
+        self.assertIn("does not exist", out)
+        self.assertIn(str(resolved), out)
+        self.assertIn("starting fresh", out)
+        flat = self._flat_panel_text(out)
+        self.assertIn("repo: (none)", flat)
+        self.assertIn("history: 0 turn(s)", flat)
+        self.assertEqual(session.level, levels.DEFAULT_LEVEL)
+        self.assertIsNone(session.repo)
+        self.assertEqual(session.turns, [])
+        self.assertEqual(resume_path.read_bytes(), before)
+
+    def test_chat_continue_not_git_repo_refuses_and_starts_fresh(self):
+        repo = self.make_repo(name="b33-not-git-repo")
+        resolved = repo.resolve()
+        resume_path = self.home / "Naroth" / ".naroth-session.json"
+        rc, out, stream, session = self._collect_chat(
+            repo, "Ultra", ["note alpha", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        before = resume_path.read_bytes()
+        for path in (chat.user_state_path(self.home), chat.user_session_path(self.home)):
+            if path.exists():
+                path.unlink()
+        shutil.rmtree(repo / ".git")
+
+        rc, out, stream, session = self._collect_chat(
+            None, None, ["/status", "/exit"], plain=True,
+            continue_session=True, cwd=self.root,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertIn("session not resumed", out)
+        self.assertIn("not a Git repository", out)
+        self.assertIn(str(resolved), out)
+        self.assertIn("starting fresh", out)
+        self.assertIsNone(session.repo)
+        self.assertEqual(session.turns, [])
+        self.assertEqual(resume_path.read_bytes(), before)
+
+    def test_chat_continue_corrupt_json_refuses_and_starts_fresh(self):
+        resume_path = self.home / "Naroth" / ".naroth-session.json"
+        resume_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        for raw in (b"{not valid json", b"\xff\xfe\x00\x80"):
+            with self.subTest(raw=raw):
+                resume_path.write_bytes(raw)
+                for path in (chat.user_state_path(self.home), chat.user_session_path(self.home)):
+                    if path.exists():
+                        path.unlink()
+                rc, out, stream, session = self._collect_chat(
+                    None, None, ["/status", "/exit"], plain=True,
+                    continue_session=True, cwd=self.root,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                self.assertIn("session not resumed", out)
+                self.assertIn("corrupt", out)
+                self.assertIn("JSON", out)
+                self.assertIn("starting fresh", out)
+                self.assertEqual(session.level, levels.DEFAULT_LEVEL)
+                self.assertIsNone(session.repo)
+                self.assertEqual(session.turns, [])
+                self.assertEqual(resume_path.read_bytes(), raw)
+
+    def test_chat_continue_wrong_shape_or_missing_fields_refuses_and_starts_fresh(self):
+        repo = self.make_repo(name="b33-shape-repo")
+        empty_cwd = self.root / "b33-shape-empty-cwd"
+        empty_cwd.mkdir()
+        resume_path = self.home / "Naroth" / ".naroth-session.json"
+        resume_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        cases = (
+            b"[]",
+            b"\"text\"",
+            json.dumps({"level": "Smart"}).encode("utf-8"),
+            json.dumps({
+                "level": "Smart", "repo": str(repo.resolve()),
+                "undo_journal": "x", "history": "not-a-list",
+            }).encode("utf-8"),
+            json.dumps({
+                "level": "Nope", "repo": str(repo.resolve()),
+                "undo_journal": "x", "history": [],
+            }).encode("utf-8"),
+            json.dumps({
+                "level": "Smart", "repo": 123,
+                "undo_journal": "x", "history": [],
+            }).encode("utf-8"),
+            json.dumps({
+                "level": "Smart", "repo": str(repo.resolve()),
+                "undo_journal": "x", "history": [{"prompt": 1, "reply": "ok"}],
+            }).encode("utf-8"),
+        )
+        for raw in cases:
+            with self.subTest(raw=raw[:80]):
+                resume_path.write_bytes(raw)
+                for path in (chat.user_state_path(self.home), chat.user_session_path(self.home)):
+                    if path.exists():
+                        path.unlink()
+                rc, out, stream, session = self._collect_chat(
+                    None, None, ["/status", "/exit"], plain=True,
+                    continue_session=True, cwd=empty_cwd,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                self.assertIn("session not resumed", out)
+                self.assertIn("wrong shape or missing fields", out)
+                self.assertIn("starting fresh", out)
+                self.assertEqual(session.level, levels.DEFAULT_LEVEL)
+                self.assertIsNone(session.repo)
+                self.assertEqual(session.turns, [])
+                self.assertEqual(resume_path.read_bytes(), raw)
+
+    def test_chat_continue_oversized_file_refuses_and_starts_fresh(self):
+        resume_path = self.home / "Naroth" / ".naroth-session.json"
+        resume_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        raw = b"x" * (session_resume.MAX_RESUME_BYTES + 1)
+        resume_path.write_bytes(raw)
+        rc, out, stream, session = self._collect_chat(
+            None, None, ["/status", "/exit"], plain=True,
+            continue_session=True, cwd=self.root,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertIn("session not resumed", out)
+        self.assertIn("too large", out)
+        self.assertIn(str(session_resume.MAX_RESUME_BYTES), out)
+        self.assertIn("starting fresh", out)
+        self.assertEqual(session.level, levels.DEFAULT_LEVEL)
+        self.assertIsNone(session.repo)
+        self.assertEqual(session.turns, [])
+        self.assertEqual(resume_path.read_bytes(), raw)
+
+    def test_chat_continue_no_saved_session_refuses_and_starts_fresh(self):
+        resume_path = self.home / "Naroth" / ".naroth-session.json"
+        self.assertFalse(resume_path.exists())
+        rc, out, stream, session = self._collect_chat(
+            None, None, ["/status", "/exit"], plain=True,
+            continue_session=True, cwd=self.root,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertIn("session not resumed", out)
+        self.assertIn("no saved session", out)
+        self.assertIn("starting fresh", out)
+        self.assertEqual(session.level, levels.DEFAULT_LEVEL)
+        self.assertIsNone(session.repo)
+        self.assertEqual(session.turns, [])
+        self.assertTrue(resume_path.is_file())
+
+        repo = self.make_repo(name="b33-resume-no-file-repo")
+        fresh_path = self.home / "Naroth" / ".naroth-session.json"
+        fresh_path.unlink()
+        rc, out, stream, session = self._collect_chat(
+            repo, "Smart", ["/resume", "/status", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn("no saved session", out)
+        self.assertIn("current chat unchanged", out)
+        self.assertEqual(session.repo, repo.resolve())
+
+    def test_chat_fresh_start_keeps_saved_session_file(self):
+        repo = self.make_repo(name="b33-fresh-keeps-repo")
+        resolved = repo.resolve()
+        resume_path = self.home / "Naroth" / ".naroth-session.json"
+        rc, out, stream, session = self._collect_chat(
+            repo, "Ultra", ["note alpha", "note beta", "/exit"], plain=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertTrue(resume_path.is_file())
+        before = resume_path.read_bytes()
+        before_mtime = resume_path.stat().st_mtime_ns
+        expected_resume_line = voice.resume_reply("Ultra", str(resolved))
+
+        rc, out, stream, fresh = self._collect_chat(
+            None, "Simple", ["/status", "/exit"], plain=True, cwd=self.root,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertNotIn(expected_resume_line, out)
+        self.assertEqual(resume_path.read_bytes(), before)
+        self.assertEqual(resume_path.stat().st_mtime_ns, before_mtime)
+        self.assertEqual(fresh.level, "Simple")
+
+        proc = self.run_cli("--plain", cwd=self.root, input_text="/exit\n")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        self.assertNotIn(expected_resume_line, proc.stdout)
+        self.assertEqual(resume_path.read_bytes(), before)
+
+    def test_chat_continue_file_has_no_secrets_env_file_contents_or_diffs(self):
+        repo = self.make_repo(
+            name="b33-secret-repo",
+            calc="def add(a, b):\n    return a - b  # FILE_SECRET_CONTENT_B33\n",
+            files={"notes.txt": "FILE_SECRET_CONTENT_B33\n"},
+        )
+        resolved = repo.resolve()
+        env_secret = "ENV_SECRET_VALUE_B33_12345"
+        diff_secret = "FULL_DIFF_SECRET_B33_67890"
+        base = dict(self._sample_report(), repo=str(resolved))
+        base["changed_files"] = ["calc.py"]
+        base["diff"] = (
+            "diff --git a/calc.py b/calc.py\n"
+            "--- a/calc.py\n+++ b/calc.py\n"
+            "@@ -1,2 +1,2 @@\n"
+            "-    return a - b  # FILE_SECRET_CONTENT_B33\n"
+            f"+    return a + b  # {diff_secret}\n"
+        )
+
+        def fake_run(_repo, **kwargs):
+            return dict(base, level=kwargs.get("level", "Smart"),
+                        goal=kwargs.get("task"))
+
+        with mock.patch.dict(os.environ, {"NAROTH_SECRET_B33": env_secret}):
+            rc, out, stream, session = self._collect_chat(
+                repo, "Smart",
+                ["note alpha", "Fix add() so 2 + 3 = 5.", "/diff", "/exit"],
+                plain=True, run_task_fn=fake_run,
+            )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stream.getvalue(), "")
+        self.assertNotIn("\x1b", out)
+        self.assertIn(diff_secret, out)
+        resume_path = self.home / "Naroth" / ".naroth-session.json"
+        raw = resume_path.read_text(encoding="utf-8")
+        for forbidden in (
+            env_secret, "NAROTH_SECRET_B33", "FILE_SECRET_CONTENT_B33",
+            diff_secret, "diff --git", "@@ -1",
+        ):
+            self.assertNotIn(forbidden, raw)
+        saved = json.loads(raw)
+        self.assertEqual(
+            set(saved),
+            {"version", "level", "repo", "undo_journal", "undo", "redo", "history"},
+        )
+        self.assertEqual(saved["level"], "Smart")
+        self.assertEqual(saved["repo"], str(resolved))
+        self.assertEqual(saved["history"][0]["prompt"], "note alpha")
+        self.assertEqual(saved["history"][1]["prompt"], "Fix add() so 2 + 3 = 5.")
+        for entry in saved["history"]:
+            self.assertEqual(set(entry), {"prompt", "reply"})
+            self.assertLessEqual(
+                len(entry["prompt"]), session_resume.MAX_RESUME_PROMPT_CHARS,
+            )
+            self.assertLessEqual(
+                len(entry["reply"]), session_resume.MAX_RESUME_REPLY_CHARS,
+            )
+
+    def test_chat_resume_command_inside_chat_restores_level_repo_and_history(self):
+        repo_a = self.make_repo(name="b33-resume-command-a")
+        repo_b = self.make_repo(name="b33-resume-command-b")
+        resolved_a = repo_a.resolve()
+        resume_path = self.home / "Naroth" / ".naroth-session.json"
+        state_path = chat.user_state_path(self.home)
+        session_path = chat.user_session_path(self.home)
+        replies = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                for path in (state_path, session_path, resume_path):
+                    if path.exists():
+                        path.unlink()
+                rc, out, stream, session = self._collect_chat(
+                    repo_a, level, ["alpha note", "beta note", "/exit"], plain=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertTrue(resume_path.is_file())
+                for path in (state_path, session_path):
+                    if path.exists():
+                        path.unlink()
+                rc, out, stream, session = self._collect_chat(
+                    repo_b, "Smart", ["/resume", "/status", "/exit"], plain=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                expected = voice.resume_reply(level, str(resolved_a))
+                replies.add(expected)
+                self.assertIn(expected, out)
+                flat = self._flat_panel_text(out)
+                self.assertIn(str(resolved_a), out)
+                self.assertIn(f"level: {level}", flat)
+                self.assertIn("chosen: explicit", flat)
+                self.assertIn("history: 2 turn(s)", flat)
+                self.assertEqual(session.level, level)
+                self.assertEqual(session.repo, resolved_a)
+                self.assertEqual(session.repo_source, "explicit")
+                self.assertEqual(session.repo_choice, "explicit")
+                self.assertEqual(session.state, "ready")
+                self.assertEqual(
+                    [turn["text"] for turn in session.turns],
+                    ["alpha note", "beta note"],
+                )
+                state = chat.load_user_state(self.home)
+                self.assertEqual(state.get("level"), level)
+                self.assertEqual(state.get("last_repo"), str(resolved_a))
+        self.assertEqual(len(replies), 5)
+
+    def test_chat_continue_help_completion_and_level_voices_five_levels(self):
+        self.assertIn("/resume", chat.SLASH_COMPLETIONS)
+        self.assertEqual(chat.slash_command_matches("/res"), ["/resume"])
+        self.assertEqual(chat.slash_command_matches("/r"),
+                         ["/redo", "/repo", "/repos", "/resume"])
+        self.assertEqual(chat.slash_command_matches("/re"),
+                         ["/redo", "/repo", "/repos", "/resume"])
+        for args in (("--help",), ("chat", "--help")):
+            proc = self.run_cli(*args)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("--continue", proc.stdout)
+            self.assertIn(".naroth-session.json", proc.stdout)
+        repo = self.make_repo(name="b33-help-voice-repo")
+        help_lines = set()
+        replies = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                _title, lines = voice.help_panel(level)
+                resume_lines = [line for line in lines if "/resume" in line]
+                self.assertEqual(len(resume_lines), 1)
+                self.assertIn("--continue", resume_lines[0])
+                help_lines.add(resume_lines[0])
+                reply = voice.resume_reply(level, "/TMP/B33-REPO")
+                self.assertIn("/TMP/B33-REPO", reply)
+                self.assertIn(level, reply)
+                self.assertNotIn("\n", reply)
+                if level == "MAX":
+                    self.assertEqual(reply, reply.upper())
+                replies.add(reply)
+                rc, out, stream, session = self._collect_chat(
+                    repo, level, ["/help", "/exit"], plain=True,
+                )
+                self.assertEqual(rc, 0)
+                self.assertEqual(stream.getvalue(), "")
+                self.assertNotIn("\x1b", out)
+                self.assertIn("/resume", out)
+                self.assertIn("--continue", out)
+                flat = self._flat_panel_text(out)
+                for line in lines:
+                    self.assertIn(" ".join(line.split()), flat)
+        self.assertEqual(len(help_lines), 5)
+        self.assertEqual(len(replies), 5)
 
 
 if __name__ == "__main__":
