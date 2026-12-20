@@ -5,6 +5,7 @@ import argparse
 import contextlib
 import io
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -193,11 +194,16 @@ def _prompt_message(value, limit: int = 240) -> str:
 
 def _prompt_record(*, level, repo, status, exit_code, message,
                    changed_files=None, tests_run: int = 0,
-                   tests_passed: int = 0, tests_failed: int = 0) -> dict:
+                   tests_passed: int = 0, tests_failed: int = 0,
+                   failed_tests=None) -> dict:
     changed = []
     if isinstance(changed_files, (list, tuple)):
         changed = [_prompt_clean_text(item, 500) for item in changed_files
                    if str(item).strip()]
+    failed_names = []
+    if isinstance(failed_tests, (list, tuple)):
+        failed_names = [_prompt_clean_text(item, 500) for item in failed_tests
+                        if str(item).strip()]
     return {
         "level": _prompt_clean_text(level, 80),
         "repo": _prompt_clean_text(repo, 4096),
@@ -206,6 +212,7 @@ def _prompt_record(*, level, repo, status, exit_code, message,
         "tests_run": max(0, int(tests_run)),
         "tests_passed": max(0, int(tests_passed)),
         "tests_failed": max(0, int(tests_failed)),
+        "failed_tests": failed_names,
         "exit_code": int(exit_code),
         "message": _prompt_message(message),
     }
@@ -232,6 +239,53 @@ def _prompt_counts(report: dict) -> tuple[int, int, int]:
     failed = number("failures") + number("errors")
     passed = max(0, ran - failed - number("skipped"))
     return ran, passed, failed
+
+
+_UNITTEST_FAILURE_HEADER = re.compile(
+    r"^(FAIL|ERROR):\s+(.+?)\s+\(([^()\n]+)\)\s*$"
+)
+
+
+def _failed_test_details(output) -> list[dict]:
+    if not isinstance(output, str) or not output:
+        return []
+    lines = output.splitlines()
+    details = []
+    seen = set()
+    index = 0
+    while index < len(lines):
+        match = _UNITTEST_FAILURE_HEADER.match(lines[index].strip())
+        if not match:
+            index += 1
+            continue
+        short_name = match.group(2).strip()
+        full_name = match.group(3).strip()
+        name = full_name or short_name
+        failure = ""
+        cursor = index + 1
+        while cursor < len(lines):
+            raw = lines[cursor]
+            stripped = raw.strip()
+            if _UNITTEST_FAILURE_HEADER.match(stripped):
+                break
+            if (not stripped or stripped.startswith("======")
+                    or stripped.startswith("------")):
+                cursor += 1
+                continue
+            if (stripped.startswith("Traceback (most recent call last):")
+                    or stripped.startswith(("File \"", "File '"))):
+                cursor += 1
+                continue
+            if raw.startswith((" ", "\t")):
+                cursor += 1
+                continue
+            failure = stripped
+            break
+        if name and name not in seen:
+            seen.add(name)
+            details.append({"name": name, "failure": failure})
+        index = max(index + 1, cursor)
+    return details
 
 
 def _run_one_shot(args) -> int:
@@ -382,6 +436,10 @@ def _run_one_shot(args) -> int:
                 after_info = tests.get("after") if isinstance(tests.get("after"), dict) else {}
                 after_status = str(after_info.get("status") or "not_run")
                 ran, passed, failed = _prompt_counts(report)
+                failed_details = []
+                if status == "tests_failed" or failed > 0:
+                    failed_details = _failed_test_details(after_info.get("output"))
+                failed_names = [item["name"] for item in failed_details]
                 if status == "passed" and after_status == "passed":
                     exit_code = 0
                     message = "task passed and tests passed"
@@ -400,6 +458,7 @@ def _run_one_shot(args) -> int:
                     "status": status, "exit_code": exit_code, "message": message,
                     "repo": repo_out, "changed_files": changed,
                     "tests_run": ran, "tests_passed": passed, "tests_failed": failed,
+                    "failed_tests": failed_names, "failed_details": failed_details,
                     "has_report": True,
                 }
                 session_resume.finish_session(session, 0)
@@ -411,19 +470,36 @@ def _run_one_shot(args) -> int:
         tests_run=outcome.get("tests_run", 0),
         tests_passed=outcome.get("tests_passed", 0),
         tests_failed=outcome.get("tests_failed", 0),
+        failed_tests=outcome.get("failed_tests", []),
         exit_code=outcome.get("exit_code", 4),
         message=outcome.get("message", ""),
     )
     if json_mode:
         print(json.dumps(record, indent=2, ensure_ascii=False))
     elif outcome.get("has_report"):
+        summary_message = record["message"]
+        if record["failed_tests"]:
+            summary_message += ": " + ", ".join(record["failed_tests"])
         print(voice.one_shot_summary_line(
             record["level"], status=record["status"],
             changed_files=record["changed_files"],
             tests_run=record["tests_run"], tests_passed=record["tests_passed"],
-            tests_failed=record["tests_failed"], message=record["message"],
+            tests_failed=record["tests_failed"], message=summary_message,
         ))
     if record["exit_code"] != 0:
+        details = outcome.get("failed_details", [])
+        if isinstance(details, list):
+            for detail in details:
+                if not isinstance(detail, dict):
+                    continue
+                name = _prompt_clean_text(detail.get("name", ""), 500)
+                failure = _prompt_message(detail.get("failure", ""), 240)
+                if not name:
+                    continue
+                line = "naroth: failed test: " + name
+                if failure:
+                    line += ": " + failure
+                print(line, file=sys.stderr)
         print("naroth: error: " + record["message"], file=sys.stderr)
     return record["exit_code"]
 

@@ -34,6 +34,24 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
+EXPECTED_CLI_TEST_COUNT = 355
+
+
+def _doc_cli_test_count_problem(doc_text: str, loader_count: int, expected_count: int):
+    if loader_count != expected_count:
+        return (
+            f"test loader count {loader_count} does not match the checked count "
+            f"{expected_count}; update EXPECTED_CLI_TEST_COUNT when adding or removing CLI tests"
+        )
+    numeric = re.findall(
+        r"\((\d+)\s+CLI tests total\)|\btest count:\s*(\d+)", doc_text,
+    )
+    if numeric:
+        values = [total or labeled for total, labeled in numeric]
+        return "doc still contains a numeric CLI test count: " + ", ".join(values)
+    if "(test count: see the loader)" not in doc_text:
+        return "doc does not point to the loader for the CLI test count"
+    return None
 
 
 def _reset_sigint_in_child() -> None:
@@ -17679,7 +17697,8 @@ class NarothCliTests(unittest.TestCase):
 
     def test_doc_test_count_line_matches_unittest_loader(self):
         doc_path = NAROTH_DIR.parent / "collaboration" / "laptop-coding-cli.md"
-        lines = doc_path.read_text(encoding="utf-8").splitlines()
+        doc = doc_path.read_text(encoding="utf-8")
+        lines = doc.splitlines()
         claim = next(
             line for line in lines
             if "Saved session files and `.bak` backups" in line
@@ -17689,12 +17708,13 @@ class NarothCliTests(unittest.TestCase):
         ).countTestCases()
         self.assertGreater(count, 0)
         self.assertIn("(test count: see the loader)", claim)
-        self.assertIsNone(re.search(r"\(\d+\s+CLI tests total\)", claim))
-        numeric_claims = re.findall(
-            r"(?:(\d+)\s+CLI tests total|test count:\s*(\d+))", claim,
+        self.assertEqual(count, EXPECTED_CLI_TEST_COUNT)
+        self.assertIsNone(
+            _doc_cli_test_count_problem(doc, count, EXPECTED_CLI_TEST_COUNT)
         )
-        for total, labeled in numeric_claims:
-            self.assertEqual(int(total or labeled), count)
+        self.assertIsNotNone(
+            _doc_cli_test_count_problem(doc, count + 1, EXPECTED_CLI_TEST_COUNT)
+        )
 
     def test_one_shot_prompt_json_shape_exit_zero_and_session_recorded(self):
         repo = self.make_repo(name="oneshot-pass")
@@ -17711,7 +17731,7 @@ class NarothCliTests(unittest.TestCase):
         data = json.loads(proc.stdout)
         self.assertEqual(list(data.keys()), [
             "level", "repo", "status", "changed_files", "tests_run",
-            "tests_passed", "tests_failed", "exit_code", "message",
+            "tests_passed", "tests_failed", "failed_tests", "exit_code", "message",
         ])
         self.assertEqual(data["level"], "Smart")
         self.assertEqual(data["repo"], str(resolved))
@@ -17720,6 +17740,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(data["tests_run"], 1)
         self.assertEqual(data["tests_passed"], 1)
         self.assertEqual(data["tests_failed"], 0)
+        self.assertEqual(data["failed_tests"], [])
         self.assertEqual(data["exit_code"], 0)
         self.assertIsInstance(data["message"], str)
         self.assertTrue(data["message"])
@@ -17931,6 +17952,62 @@ class NarothCliTests(unittest.TestCase):
                 continue
             raw = path.read_text(encoding="utf-8", errors="replace")
             self.assertNotIn(token, raw, str(path))
+
+    def test_one_shot_exit_one_reports_failed_test_names_on_stderr_and_json(self):
+        failing_test = (
+            "import unittest\n"
+            "from calc import add\n\n"
+            "class CalcTests(unittest.TestCase):\n"
+            "    def test_add(self):\n"
+            "        self.assertEqual(add(2, 3), 5)\n"
+            "    def test_always_fails(self):\n"
+            "        self.assertEqual(1, 2)\n"
+        )
+        human_repo = self.make_repo(
+            test=failing_test, name="oneshot-failed-name-human",
+        )
+        human = self.run_cli(
+            "--repo", human_repo, "--allow-tests",
+            "-p", "Fix add() so 2 + 3 = 5.",
+        )
+        self.assertEqual(human.returncode, 1, human.stderr)
+        self.assertIn("test_always_fails", human.stdout)
+        self.assertIn("test_calc.CalcTests.test_always_fails", human.stderr)
+        self.assertIn("AssertionError: 1 != 2", human.stderr)
+        self.assertNotIn("Traceback", human.stderr)
+
+        json_repo = self.make_repo(
+            test=failing_test, name="oneshot-failed-name-json",
+        )
+        as_json = self.run_cli(
+            "--repo", json_repo, "--allow-tests", "--json",
+            "-p", "Fix add() so 2 + 3 = 5.",
+        )
+        self.assertEqual(as_json.returncode, 1, as_json.stderr)
+        data = json.loads(as_json.stdout)
+        self.assertEqual(data["exit_code"], 1)
+        self.assertEqual(data["failed_tests"], ["test_calc.CalcTests.test_always_fails"])
+        self.assertIn("test_calc.CalcTests.test_always_fails", as_json.stderr)
+        self.assertIn("AssertionError: 1 != 2", as_json.stderr)
+        self.assertNotIn("Traceback", as_json.stderr)
+        self.assertTrue(as_json.stdout.lstrip().startswith("{"))
+        self.assertEqual(as_json.stdout.strip().endswith("}"), True)
+
+    def test_doc_test_count_checker_rejects_loader_drift(self):
+        doc_path = NAROTH_DIR.parent / "collaboration" / "laptop-coding-cli.md"
+        doc = doc_path.read_text(encoding="utf-8")
+        count = unittest.defaultTestLoader.loadTestsFromModule(
+            sys.modules[__name__]
+        ).countTestCases()
+        self.assertEqual(count, EXPECTED_CLI_TEST_COUNT)
+        self.assertIsNone(
+            _doc_cli_test_count_problem(doc, count, EXPECTED_CLI_TEST_COUNT)
+        )
+        drifted = _doc_cli_test_count_problem(
+            doc, count + 1, EXPECTED_CLI_TEST_COUNT
+        )
+        self.assertIsNotNone(drifted)
+        self.assertIn(str(count + 1), drifted)
 
 
 if __name__ == "__main__":
