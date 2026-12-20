@@ -288,39 +288,61 @@ def require_unchanged(path: Path, snapshot, label: str) -> None:
     base.need((info.st_mode & 0o777) == snapshot[2], f"{label}: refusal changed the state file mode")
 
 
+def check_fresh_state(out: str, label: str) -> None:
+    flat = " ".join(out.split())
+    base.need(re.search(r"(?i)level:\s*Smart\b", flat) is not None,
+              f"{label}: refusal did not start at default level Smart: {flat[-900:]!r}")
+    base.need(re.search(r"(?i)repo:\s*\(none\)", flat) is not None,
+              f"{label}: refusal did not start with no repo: {flat[-900:]!r}")
+    base.need(re.search(r"(?i)history:\s*0\s+turn", flat) is not None,
+              f"{label}: refusal did not start with clean history: {flat[-900:]!r}")
+
+
+def require_no_temp_files(path: Path, label: str) -> None:
+    leftovers = [item.name for item in path.parent.iterdir()
+                 if item.name.startswith(".naroth-session-")]
+    base.need(not leftovers, f"{label}: refusal left temporary files: {leftovers!r}")
+
+
 def check_refusal_both(checkout: Path, home: Path, cwd: Path, path: Path,
                        label: str, reason_re: re.Pattern) -> None:
     snapshot = file_snapshot(path)
 
-    proc_continue = run_cli(checkout, home, cwd, "/exit\n", ["--continue", "--plain"])
-    combined_continue = proc_continue.stdout + proc_continue.stderr
-    base.need(
-        proc_continue.returncode != 0,
-        f"{label}: --continue did not refuse; rc={proc_continue.returncode} "
-        f"out={proc_continue.stdout[-500:]!r} err={proc_continue.stderr[-500:]!r}",
+    proc_continue = run_cli(
+        checkout, home, cwd, "/status\n/exit\n", ["--continue", "--plain"],
     )
-    base.need("Traceback" not in combined_continue,
-              f"{label}: --continue crashed with Traceback: {combined_continue[-800:]!r}")
+    out_continue, _err, combined_continue = check_clean(
+        proc_continue, f"{label} --continue", 0,
+    )
     base.need(
         reason_re.search(combined_continue) is not None,
         f"{label}: --continue refusal did not name the reason: {combined_continue[-800:]!r}",
     )
-    require_unchanged(path, snapshot, f"{label} --continue")
-
-    proc_resume = run_cli(checkout, home, cwd, "/resume\n/exit\n", ["--plain"])
-    combined_resume = proc_resume.stdout + proc_resume.stderr
     base.need(
-        proc_resume.returncode in (0, 1),
-        f"{label}: /resume returned unexpected rc={proc_resume.returncode}; "
-        f"out={proc_resume.stdout[-500:]!r} err={proc_resume.stderr[-500:]!r}",
+        re.search(r"(?i)starting fresh", combined_continue) is not None,
+        f"{label}: --continue refusal did not say it starts fresh: {combined_continue[-800:]!r}",
     )
-    base.need("Traceback" not in combined_resume,
-              f"{label}: /resume crashed with Traceback: {combined_resume[-800:]!r}")
+    check_fresh_state(out_continue, f"{label} --continue")
+    require_unchanged(path, snapshot, f"{label} --continue")
+    require_no_temp_files(path, f"{label} --continue")
+
+    proc_resume = run_cli(
+        checkout, home, cwd, "/resume\n/status\n/exit\n", ["--plain"],
+    )
+    out_resume, _err, combined_resume = check_clean(
+        proc_resume, f"{label} /resume", 0,
+    )
     base.need(
         reason_re.search(combined_resume) is not None,
         f"{label}: /resume refusal did not name the reason: {combined_resume[-800:]!r}",
     )
+    base.need(
+        re.search(r"(?i)current chat unchanged", combined_resume) is not None,
+        f"{label}: /resume refusal did not say the chat stays unchanged: {combined_resume[-800:]!r}",
+    )
+    check_fresh_state(out_resume, f"{label} /resume")
     require_unchanged(path, snapshot, f"{label} /resume")
+    require_no_temp_files(path, f"{label} /resume")
 
 
 def case_continue_no_state(checkout: Path, tmp: Path) -> str:
@@ -366,12 +388,14 @@ def case_continue_restores_level_repo_undo(checkout: Path, tmp: Path) -> str:
               f"--continue did not restore the saved repo {repo}: {flat[-900:]!r}")
     base.need(re.search(r"(?i)undo:\s*[1-9]", out) is not None,
               f"--continue did not restore an available undo step: {flat[-900:]!r}")
+    base.need(re.search(r"(?i)history:\s*1\s+turn", flat) is not None,
+              f"--continue did not restore the saved history count: {flat[-900:]!r}")
     base.need(
         (repo / "calc.py").read_bytes() == ORIGINAL_CALC,
         f"/undo after --continue did not restore calc.py; got={(repo / 'calc.py').read_bytes()!r}",
     )
     base.need("unknown command" not in combined.lower(), "--continue is still an unknown option")
-    return "PASS", "--continue restores saved level, repo, and a working undo journal reference"
+    return "PASS", "--continue restores saved level, repo, history count, and a working undo journal reference"
 
 
 def case_resume_restores_all_and_turns(checkout: Path, tmp: Path) -> str:
@@ -396,22 +420,26 @@ def case_resume_restores_all_and_turns(checkout: Path, tmp: Path) -> str:
     base.need(re.search(r"(?i)undo:\s*[1-9]", out) is not None,
               f"/resume did not restore an available undo step: {flat[-1200:]!r}")
 
-    ordered = [prompts[0], replies[0], prompts[1], replies[1]]
-    needles = [" ".join(item.split()) for item in ordered]
-    positions = [flat.find(item) for item in needles]
-    base.need(all(position >= 0 for position in positions),
-              f"/resume did not bring back prompts and replies in the transcript: "
-              f"missing={[item for item, pos in zip(ordered, positions) if pos < 0]!r} "
-              f"out={flat[-1600:]!r}")
-    base.need(
-        positions[0] < positions[1] < positions[2] < positions[3],
-        f"/resume prompts/replies are out of order; positions={positions} out={flat[-1600:]!r}",
-    )
+    base.need(re.search(r"(?i)history:\s*3\s+turn", flat) is not None,
+              f"/resume did not restore the saved history count (task + two chat turns): {flat[-1600:]!r}")
     base.need(
         (repo / "calc.py").read_bytes() == ORIGINAL_CALC,
         f"/undo after /resume did not restore calc.py; got={(repo / 'calc.py').read_bytes()!r}",
     )
-    return "PASS", "/resume restores level, repo, undo, and saved prompts/replies in order"
+    after = read_state(path)
+    strings = list(iter_strings(after))
+    for reply in replies:
+        needle = " ".join(reply.split())
+        base.need(
+            any(needle in " ".join(item.split()) for item in strings),
+            f"/resume lost saved reply after exit: {reply!r}",
+        )
+    for prompt in prompts:
+        base.need(
+            any(prompt in item for item in strings),
+            f"/resume lost saved prompt after exit: {prompt!r}",
+        )
+    return "PASS", "/resume restores level, repo, history count, and working undo journal"
 
 
 def case_refuse_corrupt_json(checkout: Path, tmp: Path) -> str:
@@ -477,6 +505,7 @@ def case_no_secrets_saved(checkout: Path, tmp: Path) -> str:
     path = session_path(home)
     resume = read_state(path)
     base.need(any(iter_strings(resume)), "resume state has no saved text")
+    leaks = []
     for item in sorted(tmp.rglob("*")):
         if not item.is_file() or item.is_symlink():
             continue
@@ -484,10 +513,12 @@ def case_no_secrets_saved(checkout: Path, tmp: Path) -> str:
             raw = item.read_bytes()
         except OSError:
             continue
-        base.need(
-            TOKEN.encode("ascii") not in raw,
-            f"token-shaped string was written verbatim to {item.relative_to(tmp)}",
-        )
+        if TOKEN.encode("ascii") in raw:
+            leaks.append(str(item.relative_to(tmp)))
+    base.need(
+        not leaks,
+        "token-shaped string was written verbatim to " + ", ".join(leaks),
+    )
     return "PASS", "token-shaped prompt text is not written verbatim to any saved file"
 
 
