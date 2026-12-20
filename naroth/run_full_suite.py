@@ -217,6 +217,7 @@ def main():
     print(f'Discovery-Modules: {len(files)}')
     for path in files:
         print(f'Discovery-Module: {path.relative_to(root).as_posix()}')
+    sys.stdout.flush()
     module_times = {}
     timed = _timed_suite(suite, module_times)
     result = unittest.TextTestRunner(verbosity=1).run(timed)

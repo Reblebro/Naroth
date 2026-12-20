@@ -352,7 +352,7 @@ def _loader_module_counts(root=None):
     if not root.is_dir():
         return None, f'cannot collect unittest loader counts: {root} is not a directory'
     try:
-        proc = subprocess.run([sys.executable, '-I', '-c', _LOADER_COUNT_CODE, str(root)],
+        proc = subprocess.run([sys.executable, '-B', '-c', _LOADER_COUNT_CODE, str(root)],
                               cwd=root, capture_output=True, text=True, timeout=120, check=False)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         return None, f'cannot collect unittest loader counts: {exc}'

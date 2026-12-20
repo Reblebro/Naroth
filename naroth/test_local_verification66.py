@@ -178,9 +178,11 @@ class LocalVerificationTests(unittest.TestCase):
                     shutil.copy2(src, dest)
         return root, copy_record
 
-    def run_gate_copy(self, root, dest, env_overrides=None, loader_counts=None):
+    def run_gate_copy(self, root, dest, env_overrides=None, loader_counts=None,
+                      loader_error=None):
         out = io.StringIO()
         counts = {'test_clean.py': BASE_SUITE_TESTS} if loader_counts is None else loader_counts
+        loader_result = (None, loader_error) if loader_error is not None else (counts, None)
         env = {k: value for k, value in os.environ.items()
                if k not in ('NAROTH_SUITE_REPORT', 'NAROTH_COVERAGE_REPORT',
                             'NAROTH_IOS_REPORT', 'NAROTH_MOBILE_REPORT')}
@@ -190,7 +192,7 @@ class LocalVerificationTests(unittest.TestCase):
             env.update(env_overrides)
         with patch.dict(os.environ, env, clear=True), patch.object(v, 'ROOT', root), \
                 patch.object(v, 'DEST', dest), \
-                patch.object(v, '_loader_module_counts', return_value=(counts, None)), \
+                patch.object(v, '_loader_module_counts', return_value=loader_result), \
                 patch.object(v, 'brain', return_value={'status':'pass', 'tests_run':30,
                                                        'raw_log':'Ran 30 tests in 0.1s\n\nOK\n30\n'}), \
                 patch.object(v, 'page', side_effect=lambda *args, **kwargs: {'status':'pass'}), \
@@ -2094,6 +2096,71 @@ TOTAL 12 0 100%
                       'result=empty', joined_modules)
         self.assertIn('test_bad_import.py 0 passed=0 failed=0 errors=0 skipped=0 '
                       'result=import-error', joined_modules)
+        self.assertEqual(run_full_suite._first_test_module(failed_test), 'test_bad_import')
+        class SuiteLeaf:
+            _testMethodName = 'test_hidden'
+        SuiteLeaf.__module__ = 'unittest.suite'
+        self.assertIsNone(run_full_suite._first_test_module(SuiteLeaf()))
+        with patch.object(run_full_suite.sys, 'orig_argv', []), \
+                patch.object(run_full_suite.sys, 'argv', ['run_full_suite.py']):
+            self.assertIn('run_full_suite.py', run_full_suite._command_line())
+        with patch.dict(os.environ, {'NAROTH_API_TOKEN': 'secret-value'}, clear=False):
+            snapshot = json.loads(run_full_suite._environment_snapshot())
+        self.assertEqual(snapshot.get('NAROTH_API_TOKEN'), '<redacted>')
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            missing_root = tmp_path / 'missing'
+            missing_counts, missing_error = v._loader_module_counts(missing_root)
+            self.assertIsNone(missing_counts)
+            self.assertIn('is not a directory', missing_error)
+            fake_ok = v.subprocess.CompletedProcess(
+                [], 0, '{"test_a":2,"pkg.test_b":1}\n', '')
+            with patch.object(v.subprocess, 'run', return_value=fake_ok):
+                self.assertEqual(v._loader_module_counts(tmp_path),
+                                 ({'test_a.py':2, 'pkg/test_b.py':1}, None))
+            with patch.object(v.subprocess, 'run', side_effect=OSError('boom')):
+                boom_counts, boom_error = v._loader_module_counts(tmp_path)
+            self.assertIsNone(boom_counts)
+            self.assertIn('boom', boom_error)
+            fake_fail = v.subprocess.CompletedProcess([], 2, '', 'last error line\n')
+            with patch.object(v.subprocess, 'run', return_value=fake_fail):
+                self.assertIn('last error line', v._loader_module_counts(tmp_path)[1])
+            fake_fail_empty = v.subprocess.CompletedProcess([], 2, '', '')
+            with patch.object(v.subprocess, 'run', return_value=fake_fail_empty):
+                self.assertIn('loader failed', v._loader_module_counts(tmp_path)[1])
+            fake_empty = v.subprocess.CompletedProcess([], 0, '', '')
+            with patch.object(v.subprocess, 'run', return_value=fake_empty):
+                self.assertIn('loader produced no output', v._loader_module_counts(tmp_path)[1])
+            fake_badjson = v.subprocess.CompletedProcess([], 0, 'not json\n', '')
+            with patch.object(v.subprocess, 'run', return_value=fake_badjson):
+                self.assertIn('loader output is not JSON', v._loader_module_counts(tmp_path)[1])
+            fake_list = v.subprocess.CompletedProcess([], 0, '[]\n', '')
+            with patch.object(v.subprocess, 'run', return_value=fake_list):
+                self.assertIn('loader output is not a count map',
+                              v._loader_module_counts(tmp_path)[1])
+            fake_badcount = v.subprocess.CompletedProcess([], 0, '{"test_a":"x"}\n', '')
+            with patch.object(v.subprocess, 'run', return_value=fake_badcount):
+                self.assertIn('loader count is not an integer',
+                              v._loader_module_counts(tmp_path)[1])
+            time_base = (f'Run-Start: {CLEAN_RUN_START}\n'
+                         'Run-Command: python3 run_full_suite.py\n'
+                         'Run-Environment: python=3.12\nRun-Mode: full-discovery\n'
+                         'Module-Tests: test_a.py 1 passed=1 failed=0 errors=0 skipped=0 '
+                         'result=pass time=1.000s\n')
+            ran_only, _ = v._run_evidence_issues(time_base + 'Ran 1 test in 1.000s\n')
+            self.assertNotIn('suite time mismatch', '\n'.join(ran_only))
+            no_time, _ = v._run_evidence_issues(time_base)
+            self.assertIn('suite time missing: suite log has no Summary time or Ran time',
+                          no_time)
+            base_dir = tmp_path / 'gate'
+            base_dir.mkdir()
+            root, _ = self.copy_gate_tree(base_dir)
+            self.write_reports(root)
+            rc, data, raw = self.run_gate_copy(root, base_dir / 'loader-error.json',
+                                               loader_error='loader exploded')
+            self.assertEqual(rc, 1)
+            self.assertIn('module count check failed: loader exploded',
+                          data['suite_result']['summary'])
 
     def test_report_and_main_write_real_verification(self):
         self.start_server()
