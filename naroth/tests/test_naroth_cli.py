@@ -17677,5 +17677,261 @@ class NarothCliTests(unittest.TestCase):
         self.assertGreaterEqual(session_one_raw.count("[redacted]"), 4)
 
 
+    def test_doc_test_count_line_matches_unittest_loader(self):
+        doc_path = NAROTH_DIR.parent / "collaboration" / "laptop-coding-cli.md"
+        lines = doc_path.read_text(encoding="utf-8").splitlines()
+        claim = next(
+            line for line in lines
+            if "Saved session files and `.bak` backups" in line
+        )
+        count = unittest.defaultTestLoader.loadTestsFromModule(
+            sys.modules[__name__]
+        ).countTestCases()
+        self.assertGreater(count, 0)
+        self.assertIn("(test count: see the loader)", claim)
+        self.assertIsNone(re.search(r"\(\d+\s+CLI tests total\)", claim))
+        numeric_claims = re.findall(
+            r"(?:(\d+)\s+CLI tests total|test count:\s*(\d+))", claim,
+        )
+        for total, labeled in numeric_claims:
+            self.assertEqual(int(total or labeled), count)
+
+    def test_one_shot_prompt_json_shape_exit_zero_and_session_recorded(self):
+        repo = self.make_repo(name="oneshot-pass")
+        resolved = repo.resolve()
+        before = (repo / "calc.py").read_text(encoding="utf-8")
+        task = "Fix add() so 2 + 3 = 5."
+
+        proc = self.run_cli(
+            "--repo", repo, "--allow-tests", "-p", task, "--json",
+        )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(list(data.keys()), [
+            "level", "repo", "status", "changed_files", "tests_run",
+            "tests_passed", "tests_failed", "exit_code", "message",
+        ])
+        self.assertEqual(data["level"], "Smart")
+        self.assertEqual(data["repo"], str(resolved))
+        self.assertEqual(data["status"], "passed")
+        self.assertEqual(data["changed_files"], ["calc.py"])
+        self.assertEqual(data["tests_run"], 1)
+        self.assertEqual(data["tests_passed"], 1)
+        self.assertEqual(data["tests_failed"], 0)
+        self.assertEqual(data["exit_code"], 0)
+        self.assertIsInstance(data["message"], str)
+        self.assertTrue(data["message"])
+        self.assertNotIn("\x1b", proc.stdout)
+        self.assertNotIn("OMNIVARETH", proc.stdout)
+        self.assertNotIn("naroth planner", proc.stdout)
+        self.assertIn("return a - b", (repo / "calc.py").read_text(encoding="utf-8"))
+        self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
+
+        user_path = chat.user_session_path(self.home)
+        session_one = self.home / "Naroth" / "sessions" / "session-1.json"
+        for path in (user_path, session_one):
+            self.assertTrue(path.is_file())
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        user_saved = json.loads(user_path.read_text(encoding="utf-8"))
+        self.assertEqual(user_saved["turns"][0]["kind"], "task")
+        self.assertEqual(user_saved["turns"][0]["text"], task)
+        numbered = json.loads(session_one.read_text(encoding="utf-8"))
+        self.assertEqual(numbered["history"][0]["prompt"], task)
+        self.assertEqual(numbered["level"], "Smart")
+
+    def test_one_shot_prompt_exit_one_when_tests_fail(self):
+        failing_test = (
+            "import unittest\n"
+            "from calc import add\n\n"
+            "class CalcTests(unittest.TestCase):\n"
+            "    def test_add(self):\n"
+            "        self.assertEqual(add(2, 3), 5)\n"
+            "    def test_always_fails(self):\n"
+            "        self.assertEqual(1, 2)\n"
+        )
+        repo = self.make_repo(test=failing_test, name="oneshot-tests-fail")
+        proc = self.run_cli(
+            "--repo", repo, "--allow-tests",
+            "-p", "Fix add() so 2 + 3 = 5.", "--json",
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["status"], "tests_failed")
+        self.assertEqual(data["changed_files"], ["calc.py"])
+        self.assertEqual(data["tests_run"], 2)
+        self.assertEqual(data["tests_passed"], 1)
+        self.assertEqual(data["tests_failed"], 1)
+        self.assertEqual(data["exit_code"], 1)
+        self.assertIn("tests failed", proc.stderr.lower())
+        self.assertNotIn("Traceback", proc.stderr)
+
+    def test_one_shot_prompt_exit_two_usage_errors(self):
+        proc = self.run_cli("--prompt", "", cwd=self.root)
+        self.assertEqual(proc.returncode, 2)
+        self.assertEqual(proc.stdout, "")
+        self.assertIn("error", proc.stderr.lower())
+        self.assertIn("prompt", proc.stderr.lower())
+        self.assertNotIn("Traceback", proc.stderr)
+
+        empty_stdin = self.run_cli(
+            "--prompt", "-", cwd=self.root, input_text="  \n",
+        )
+        self.assertEqual(empty_stdin.returncode, 2)
+        self.assertEqual(empty_stdin.stdout, "")
+        self.assertIn("stdin", empty_stdin.stderr.lower())
+
+        missing_value = self.run_cli("-p", cwd=self.root)
+        self.assertEqual(missing_value.returncode, 2)
+        self.assertIn("error", missing_value.stderr.lower())
+
+        bad_flag = self.run_cli(
+            "--prompt", "Fix add() so 2 + 3 = 5.", "--root", cwd=self.root,
+        )
+        self.assertEqual(bad_flag.returncode, 2)
+        self.assertIn("--full-access", bad_flag.stderr)
+        self.assertNotIn("Traceback", bad_flag.stderr)
+
+    def test_one_shot_prompt_exit_three_no_repo(self):
+        cwd = self.root / "empty-cwd"
+        cwd.mkdir()
+        proc = self.run_cli(
+            "--prompt", "Fix add() so 2 + 3 = 5.", "--allow-tests", cwd=cwd,
+        )
+        self.assertEqual(proc.returncode, 3, proc.stderr)
+        self.assertEqual(proc.stdout, "")
+        self.assertIn("no repository", proc.stderr.lower())
+        self.assertNotIn("Traceback", proc.stderr)
+
+        as_json = self.run_cli(
+            "--prompt", "Fix add() so 2 + 3 = 5.", "--json", cwd=cwd,
+        )
+        self.assertEqual(as_json.returncode, 3, as_json.stderr)
+        data = json.loads(as_json.stdout)
+        self.assertEqual(data["status"], "no_repo")
+        self.assertEqual(data["repo"], "")
+        self.assertEqual(data["changed_files"], [])
+        self.assertEqual(data["tests_run"], 0)
+        self.assertEqual(data["tests_passed"], 0)
+        self.assertEqual(data["tests_failed"], 0)
+        self.assertEqual(data["exit_code"], 3)
+        self.assertIn("no repository", data["message"].lower())
+        self.assertIn("no repository", as_json.stderr.lower())
+
+    def test_one_shot_prompt_exit_four_incomplete_and_blocked_path(self):
+        repo = self.make_repo(name="oneshot-incomplete")
+        proc = self.run_cli(
+            "--repo", repo, "--allow-tests", "--json",
+            "-p", "Add a web server with routes and a database.",
+        )
+        self.assertEqual(proc.returncode, 4, proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["status"], "planner_failed")
+        self.assertEqual(data["exit_code"], 4)
+        self.assertEqual(data["changed_files"], [])
+        self.assertEqual(data["tests_run"], 0)
+        self.assertIn("planner", data["message"].lower())
+        self.assertIn("planner", proc.stderr.lower())
+        self.assertNotIn("Traceback", proc.stderr)
+
+        missing = self.root / "missing-repo"
+        blocked = self.run_cli(
+            "--repo", missing, "--allow-tests",
+            "-p", "Fix add() so 2 + 3 = 5.",
+        )
+        self.assertEqual(blocked.returncode, 4, blocked.stderr)
+        self.assertEqual(blocked.stdout, "")
+        self.assertIn("blocked path", blocked.stderr.lower())
+        self.assertNotIn("Traceback", blocked.stderr)
+
+    def test_one_shot_prompt_level_override_not_persisted_and_remembered_level_used(self):
+        repo = self.make_repo(name="oneshot-level")
+        state_path = chat.user_state_path(self.home)
+        state_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        state_path.write_text(
+            json.dumps({"level": "Ultra", "approval": False}) + "\n",
+            encoding="utf-8",
+        )
+        task = "Fix add() so 2 + 3 = 5."
+
+        remembered = self.run_cli("--repo", repo, "--allow-tests", "-p", task)
+        self.assertEqual(remembered.returncode, 0, remembered.stderr)
+        self.assertIn("Ultra one-shot summary", remembered.stdout)
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        self.assertEqual(state["level"], "Ultra")
+        first_reports = [
+            json.loads(path.read_text(encoding="utf-8"))
+            for path in sorted((repo / ".git" / "naroth-runs").glob("*/report.json"))
+        ]
+        self.assertEqual([report["level"] for report in first_reports], ["Ultra"])
+
+        override = self.run_cli(
+            "--repo", repo, "--allow-tests", "--level", "Simple", "-p", task,
+        )
+        self.assertEqual(override.returncode, 0, override.stderr)
+        self.assertIn("Task passed:", override.stdout)
+        state_after_override = json.loads(state_path.read_text(encoding="utf-8"))
+        self.assertEqual(state_after_override["level"], "Ultra")
+        reports = [
+            json.loads(path.read_text(encoding="utf-8"))
+            for path in sorted((repo / ".git" / "naroth-runs").glob("*/report.json"))
+        ]
+        self.assertIn("Simple", [report["level"] for report in reports])
+
+        again = self.run_cli(
+            "--repo", repo, "--allow-tests", "-p", task, "--json",
+        )
+        self.assertEqual(again.returncode, 0, again.stderr)
+        again_data = json.loads(again.stdout)
+        self.assertEqual(again_data["level"], "Ultra")
+        self.assertEqual(json.loads(state_path.read_text(encoding="utf-8"))["level"], "Ultra")
+
+        summaries = {
+            level: voice.one_shot_summary_line(
+                level, status="passed", changed_files=["calc.py"],
+                tests_run=1, tests_passed=1, tests_failed=0, message="done",
+            )
+            for level in levels.LEVEL_NAMES
+        }
+        self.assertEqual(len(set(summaries.values())), 5)
+        self.assertTrue(summaries["MAX"].startswith(
+            "MAX ONE-SHOT RESULT: PASSED; CHANGED calc.py; TESTS 1 RUN, 1 PASSED, 0 FAILED."
+        ))
+        self.assertIn("DONE", summaries["MAX"])
+
+    def test_one_shot_prompt_stdin_redacts_secret_and_records_session(self):
+        repo = self.make_repo(name="oneshot-stdin")
+        token = "ghp_" + "D4" * 18
+        raw_task = "Fix add() so 2 + 3 = 5. Use token " + token + " for the request."
+        clean_task = "Fix add() so 2 + 3 = 5. Use token [redacted] for the request."
+        proc = self.run_cli(
+            "--repo", repo, "--level", "MAX", "--allow-tests",
+            "--prompt", "-", input_text=raw_task + "\n",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn(token, proc.stdout + proc.stderr)
+        self.assertNotIn("\x1b", proc.stdout)
+        self.assertIn("MAX ONE-SHOT RESULT: PASSED", proc.stdout)
+        report = self.latest_report(repo)
+        self.assertEqual(report["level"], "MAX")
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["goal"], clean_task)
+
+        user_path = chat.user_session_path(self.home)
+        session_one = self.home / "Naroth" / "sessions" / "session-1.json"
+        user_saved = json.loads(user_path.read_text(encoding="utf-8"))
+        numbered = json.loads(session_one.read_text(encoding="utf-8"))
+        self.assertEqual(user_saved["turns"][0]["text"], clean_task)
+        self.assertEqual(numbered["history"][0]["prompt"], clean_task)
+        files = [user_path, session_one]
+        files.extend(Path(report["run_dir"]).rglob("*"))
+        for path in files:
+            if not path.is_file():
+                continue
+            raw = path.read_text(encoding="utf-8", errors="replace")
+            self.assertNotIn(token, raw, str(path))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2151,7 +2151,7 @@ class ChatSession:
         self._remember(last_repo=str(self.repo))
         self._run_task(goal)
 
-    def _run_task(self, goal: str) -> None:
+    def _run_task(self, goal: str) -> dict | None:
         if self.repo is None:
             self._missing_repo_reply()
             return
@@ -2225,6 +2225,7 @@ class ChatSession:
         )
         reply_text, status, changed = self._task_turn_info(report)
         self._record_turn("task", goal, reply_text, status=status, changed=changed)
+        return report
 
     def _repo_defines_named_target(self, text: str) -> bool:
         name = voice.candidate_target_name(text)

@@ -2310,3 +2310,50 @@ def sessions_pending_reply(level: str) -> str:
         "MAX": "REFUSED: AN APPROVAL OR COMMAND IS PENDING. RESOLVE IT BEFORE CHANGING SESSIONS. CURRENT CHAT UNCHANGED.",
     }
     return replies[spec.name]
+
+
+def one_shot_summary_line(level: str, *, status: str, changed_files=None,
+                          tests_run: int = 0, tests_passed: int = 0,
+                          tests_failed: int = 0, message: str = "") -> str:
+    """Return one level-voice summary line for a one-shot prompt run."""
+    spec = levels.get_level(level)
+
+    def clean(value, limit: int = 160) -> str:
+        text = "".join(ch if ch >= " " and ch != "\x7f" else " " for ch in str(value or ""))
+        text = " ".join(text.split())
+        return text[:limit].rstrip()
+
+    status_text = clean(status) or "unknown"
+    changed = []
+    if isinstance(changed_files, (list, tuple)):
+        changed = [clean(item) for item in changed_files if str(item).strip()]
+    if not changed:
+        changed_text = "none"
+    else:
+        changed_text = ", ".join(changed[:3])
+        if len(changed) > 3:
+            changed_text += f" +{len(changed) - 3} more"
+    run = max(0, int(tests_run))
+    passed = max(0, int(tests_passed))
+    failed = max(0, int(tests_failed))
+    msg = clean(message, 240)
+    values = {
+        "status": status_text,
+        "STATUS": status_text.upper(),
+        "changed": changed_text,
+        "run": run,
+        "passed": passed,
+        "failed": failed,
+        "message": msg,
+    }
+    templates = {
+        "Simple": "Task {status}: changed {changed}; tests {passed} passed, {failed} failed, {run} run.",
+        "Smart": "One-shot result: {status} | changed: {changed} | tests: {run} run, {passed} passed, {failed} failed.",
+        "Super": "Super one-shot {status} > changed {changed} > tests {passed}/{run} passed, {failed} failed.",
+        "Ultra": "Ultra one-shot summary: status {status}; changed {changed}; tests run {run}, passed {passed}, failed {failed}.",
+        "MAX": "MAX ONE-SHOT RESULT: {STATUS}; CHANGED {changed}; TESTS {run} RUN, {passed} PASSED, {failed} FAILED.",
+    }
+    line = templates[spec.name].format(**values)
+    if msg:
+        line += " " + (msg.upper() if spec.name == "MAX" else msg)
+    return line

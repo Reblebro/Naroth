@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import json
 import sys
 from pathlib import Path
 
-from . import __version__, chat, levels, theme
+from . import __version__, chat, levels, session_resume, theme, voice
 from .config import CliError
 from .core import run_task
 from .selftest import run_self_test
@@ -86,12 +88,21 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="naroth",
         description=(
-            "Local interactive Naroth terminal chat. With no subcommand it opens the "
-            "Omnivareth chat prompt. No API key, cloud service, or external model service is used."
+            "Local Naroth coding CLI. With no subcommand it opens the Omnivareth chat prompt, "
+            "or use -p/--prompt for one task and exit. No API key, cloud service, or external "
+            "model service is used."
         ),
     )
     parser.add_argument("--version", action="version", version="naroth coding CLI " + __version__)
     _add_chat_options(parser, "chat_top_")
+    parser.add_argument(
+        "-p", "--prompt", dest="prompt", metavar="TASK", default=None,
+        help="run one task and exit; use -p - to read the task from standard input",
+    )
+    parser.add_argument(
+        "--json", action="store_true", dest="prompt_json",
+        help="with --prompt, print one JSON object to stdout and no other stdout text",
+    )
     sub = parser.add_subparsers(dest="command")
 
     run = sub.add_parser("run", help="run one coding task in an isolated working copy")
@@ -149,9 +160,283 @@ def _chat_arg(args, name: str, default=None):
     return default
 
 
+def _prompt_level(level_arg=None) -> str:
+    if level_arg:
+        try:
+            return levels.get_level(level_arg).name
+        except (ValueError, TypeError):
+            return str(level_arg)
+    try:
+        saved = chat.load_user_state().get("level", levels.DEFAULT_LEVEL)
+        return levels.get_level(saved).name
+    except (ValueError, TypeError, OSError, RuntimeError):
+        return levels.DEFAULT_LEVEL
+
+
+def _prompt_clean_text(value, limit: int = 4000) -> str:
+    text = session_resume.scrub_text("" if value is None else str(value))
+    text = theme.sanitize_text(text)
+    if len(text) > limit:
+        text = text[:limit]
+    return text
+
+
+def _prompt_message(value, limit: int = 240) -> str:
+    text = _prompt_clean_text(value, 4000)
+    text = " ".join(text.split())
+    if len(text) > limit:
+        if limit <= 3:
+            return text[:limit]
+        text = text[:limit - 3].rstrip() + "..."
+    return text
+
+
+def _prompt_record(*, level, repo, status, exit_code, message,
+                   changed_files=None, tests_run: int = 0,
+                   tests_passed: int = 0, tests_failed: int = 0) -> dict:
+    changed = []
+    if isinstance(changed_files, (list, tuple)):
+        changed = [_prompt_clean_text(item, 500) for item in changed_files
+                   if str(item).strip()]
+    return {
+        "level": _prompt_clean_text(level, 80),
+        "repo": _prompt_clean_text(repo, 4096),
+        "status": _prompt_clean_text(status, 120),
+        "changed_files": changed,
+        "tests_run": max(0, int(tests_run)),
+        "tests_passed": max(0, int(tests_passed)),
+        "tests_failed": max(0, int(tests_failed)),
+        "exit_code": int(exit_code),
+        "message": _prompt_message(message),
+    }
+
+
+def _prompt_fail(level, repo, status, exit_code, message, json_mode: bool) -> int:
+    record = _prompt_record(
+        level=level, repo=repo, status=status, exit_code=exit_code, message=message,
+    )
+    print("naroth: error: " + record["message"], file=sys.stderr)
+    if json_mode:
+        print(json.dumps(record, indent=2, ensure_ascii=False))
+    return exit_code
+
+
+def _prompt_counts(report: dict) -> tuple[int, int, int]:
+    tests = report.get("tests") if isinstance(report.get("tests"), dict) else {}
+    after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
+    counts = after.get("unittest") if isinstance(after.get("unittest"), dict) else {}
+    def number(name: str) -> int:
+        value = counts.get(name)
+        return value if type(value) is int and value >= 0 else 0
+    ran = number("ran")
+    failed = number("failures") + number("errors")
+    passed = max(0, ran - failed - number("skipped"))
+    return ran, passed, failed
+
+
+def _run_one_shot(args) -> int:
+    json_mode = bool(getattr(args, "prompt_json", False))
+    level_guess = _prompt_level(args.chat_top_level)
+
+    def usage(message: str) -> int:
+        return _prompt_fail(level_guess, "", "usage_error", 2, message, json_mode)
+
+    if args.command is not None:
+        return usage("--prompt cannot be combined with a subcommand")
+    if args.chat_top_continue_session is not None:
+        return usage("--prompt cannot be combined with --continue")
+    if args.chat_top_root and not args.chat_top_full_access:
+        return usage("--root requires --full-access; default mode stays limited")
+    if args.chat_top_test_timeout is not None and not 1 <= args.chat_top_test_timeout <= 900:
+        return usage("--test-timeout must be from 1 to 900")
+    if args.chat_top_rounds is not None and not 1 <= args.chat_top_rounds <= 80:
+        return usage("--rounds must be from 1 to 80")
+    task = args.prompt
+    if task == "-":
+        try:
+            task = sys.stdin.read(4001)
+        except (OSError, UnicodeError) as exc:
+            return usage("could not read task from stdin: " + str(exc))
+    if not isinstance(task, str):
+        task = "" if task is None else str(task)
+    if len(task) > 4000 or "\0" in task:
+        return usage("--prompt must be at most 4000 characters without NUL")
+    task = task.strip()
+    if not task:
+        source = " on stdin" if args.prompt == "-" else ""
+        return usage("--prompt needs nonempty task text" + source)
+
+    sink = io.StringIO()
+    try:
+        session = chat.ChatSession(
+            repo=args.chat_top_repo,
+            level=None,
+            continue_session=False,
+            allow_tests=bool(args.chat_top_allow_tests),
+            full_access=bool(args.chat_top_full_access),
+            root=bool(args.chat_top_root),
+            apply_patch=bool(args.chat_top_apply_patch),
+            test_timeout=args.chat_top_test_timeout,
+            rounds=args.chat_top_rounds,
+            plain=True,
+            color=False,
+            stream=sink,
+            err=sink,
+            emit=_emit,
+        )
+    except (CliError, ValueError, RuntimeError, OSError, TypeError) as exc:
+        message = "blocked path: " + str(exc)
+        record = _prompt_record(
+            level=level_guess, repo=str(args.chat_top_repo or ""),
+            status="blocked_path", exit_code=4, message=message,
+        )
+        print("naroth: error: " + record["message"], file=sys.stderr)
+        if json_mode:
+            print(json.dumps(record, indent=2, ensure_ascii=False))
+        return 4
+
+    if args.chat_top_level is not None:
+        try:
+            session.level = levels.get_level(args.chat_top_level).name
+        except (ValueError, TypeError):
+            return usage("level must be one of: " + ", ".join(levels.LEVEL_NAMES))
+        session.presenter.set_level(session.level)
+
+    goal = session_resume.scrub_text(task).strip()
+    session._select_repo_for_task(goal)
+    if session.repo is None:
+        outcome = {
+            "status": "no_repo", "exit_code": 3,
+            "message": "no repository found; use --repo PATH or run inside a Git repository",
+            "repo": "", "changed_files": [],
+            "tests_run": 0, "tests_passed": 0, "tests_failed": 0,
+            "has_report": False,
+        }
+    else:
+        session._remember(last_repo=str(session.repo))
+        state, error = session._config_state()
+        if error is not None:
+            session.state = state
+            outcome = {
+                "status": "blocked_path", "exit_code": 4,
+                "message": "blocked repository: " + str(error),
+                "repo": str(session.repo), "changed_files": [],
+                "tests_run": 0, "tests_passed": 0, "tests_failed": 0,
+                "has_report": False,
+            }
+        else:
+            session.state = "ready"
+            session.approve = False
+            sink.seek(0)
+            sink.truncate(0)
+            capture = io.StringIO()
+            report = None
+            run_error = None
+            try:
+                with contextlib.redirect_stderr(capture):
+                    report = session._run_task(goal)
+            except KeyboardInterrupt:
+                run_error = ("interrupted", "task interrupted")
+            except (CliError, ValueError, RuntimeError, OSError, TypeError) as exc:
+                run_error = ("incomplete", "task run failed: " + str(exc))
+            finally:
+                captured = capture.getvalue()
+                if captured:
+                    cleaned = session_resume.scrub_text(captured)
+                    sys.stderr.write(cleaned)
+                    if not cleaned.endswith("\n"):
+                        sys.stderr.write("\n")
+                    sys.stderr.flush()
+            if run_error is not None:
+                status, message = run_error
+                outcome = {
+                    "status": status, "exit_code": 4, "message": message,
+                    "repo": str(session.repo or ""), "changed_files": [],
+                    "tests_run": 0, "tests_passed": 0, "tests_failed": 0,
+                    "has_report": False,
+                }
+            elif not isinstance(report, dict):
+                lines = [line.strip() for line in sink.getvalue().splitlines() if line.strip()]
+                message = ""
+                for line in reversed(lines):
+                    if line.lower().startswith("naroth: error: "):
+                        message = line.split(":", 2)[2].strip()
+                        break
+                if not message:
+                    for line in reversed(lines):
+                        if line.lower().startswith("naroth: task interrupted"):
+                            message = line
+                            break
+                if not message and lines:
+                    message = lines[-1]
+                outcome = {
+                    "status": "incomplete", "exit_code": 4,
+                    "message": message or "task run did not finish",
+                    "repo": str(session.repo or ""), "changed_files": [],
+                    "tests_run": 0, "tests_passed": 0, "tests_failed": 0,
+                    "has_report": False,
+                }
+            else:
+                status = str(report.get("status") or "unknown")
+                tests = report.get("tests") if isinstance(report.get("tests"), dict) else {}
+                after_info = tests.get("after") if isinstance(tests.get("after"), dict) else {}
+                after_status = str(after_info.get("status") or "not_run")
+                ran, passed, failed = _prompt_counts(report)
+                if status == "passed" and after_status == "passed":
+                    exit_code = 0
+                    message = "task passed and tests passed"
+                elif status == "tests_failed":
+                    exit_code = 1
+                    message = "task ran but tests failed"
+                else:
+                    exit_code = 4
+                    message = report.get("error") or ("task could not finish: " + status)
+                changed = report.get("changed_files")
+                if not isinstance(changed, (list, tuple)):
+                    changed = []
+                repo_out = (report.get("repo") if isinstance(report.get("repo"), str)
+                            and report.get("repo") else session.repo)
+                outcome = {
+                    "status": status, "exit_code": exit_code, "message": message,
+                    "repo": repo_out, "changed_files": changed,
+                    "tests_run": ran, "tests_passed": passed, "tests_failed": failed,
+                    "has_report": True,
+                }
+                session_resume.finish_session(session, 0)
+    record = _prompt_record(
+        level=session.level,
+        repo=outcome.get("repo", str(session.repo or "")),
+        status=outcome.get("status", "unknown"),
+        changed_files=outcome.get("changed_files", []),
+        tests_run=outcome.get("tests_run", 0),
+        tests_passed=outcome.get("tests_passed", 0),
+        tests_failed=outcome.get("tests_failed", 0),
+        exit_code=outcome.get("exit_code", 4),
+        message=outcome.get("message", ""),
+    )
+    if json_mode:
+        print(json.dumps(record, indent=2, ensure_ascii=False))
+    elif outcome.get("has_report"):
+        print(voice.one_shot_summary_line(
+            record["level"], status=record["status"],
+            changed_files=record["changed_files"],
+            tests_run=record["tests_run"], tests_passed=record["tests_passed"],
+            tests_failed=record["tests_failed"], message=record["message"],
+        ))
+    if record["exit_code"] != 0:
+        print("naroth: error: " + record["message"], file=sys.stderr)
+    return record["exit_code"]
+
+
 def main(argv=None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.prompt is not None:
+        return _run_one_shot(args)
+    if getattr(args, "prompt_json", False):
+        return _prompt_fail(
+            _prompt_level(), "", "usage_error", 2, "--json requires --prompt", True,
+        )
     if args.command == "self-test":
         return run_self_test(keep=args.keep)
     if args.command in (None, "chat"):
