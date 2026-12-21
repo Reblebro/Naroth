@@ -236,6 +236,9 @@ def _run_verified_backed(ledger, ref, kind, type_name, home, commit) -> bool:
         return False
     if entry.get("type") != type_name:
         return False
+    # A verify-ci type never backs a verified run under any kind.
+    if _is_verify_ci_kind(type_name) or _is_verify_ci_kind(entry.get("type")):
+        return False
     if _is_verify_ci_kind(kind):
         return _verify_ci_backing_ok(home, commit)
     return True
@@ -264,7 +267,8 @@ def _prepare_verified_ledger(state: dict, home=None):
             ref = _clean_evidence_ref(item.get("evidence_ref"))
             kind = _clean_text(item.get("kind"), 30)
             type_name = _clean_text(item.get("type"), 60)
-            if ref is None or _is_verify_ci_kind(kind) or not kind or not type_name:
+            if (ref is None or _is_verify_ci_kind(kind)
+                    or _is_verify_ci_kind(type_name) or not kind or not type_name):
                 continue
             existing = ledger.get(ref)
             if not isinstance(existing, dict):
