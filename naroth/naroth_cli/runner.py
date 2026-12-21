@@ -461,7 +461,7 @@ def _naroth_entry():
     _naroth_path = _naroth_cfg.get("p")
     _naroth_collect = bool(_naroth_cfg.get("c"))
     del _naroth_cfg, _naroth_line
-    _naroth_state = {"done": False}
+    _naroth_state = {"done": False, "terminal_done": False, "post": None, "ran": None, "successful": False}
     class _NarothCountResult:
         def __init__(self, count):
             self.testsRun = int(count)
@@ -481,20 +481,53 @@ def _naroth_entry():
             _state = _locals.get("_naroth_state")
             if not isinstance(_state, dict) or _state.get("done"):
                 return
-            _state["done"] = True
             _token = _locals.get("_naroth_token") or ""
-            if not _token:
+            _post = _state.get("post")
+            if not _token or not isinstance(_post, str) or not _post:
                 return
             _fd = _locals.get("_naroth_fd")
             _path = _locals.get("_naroth_path")
+            _state["done"] = True
             _data = {
                 "t": _token,
+                "post": _post,
                 "ran": int(result.testsRun),
                 "failures": len(result.failures),
                 "errors": len(result.errors),
                 "skipped": len(getattr(result, "skipped", ()) or ()),
                 "successful": bool(result.wasSuccessful()),
             }
+            _blob = (_naroth_json.dumps(_data, sort_keys=True) + "\n").encode("utf-8")
+            if _fd is not None:
+                _naroth_os.write(int(_fd), _blob)
+            elif isinstance(_path, str) and _path:
+                with open(_path, "w", encoding="utf-8") as _stream:
+                    _stream.write(_blob.decode("utf-8"))
+        except Exception:
+            pass
+    def _naroth_emit_terminal():
+        try:
+            _frame = _naroth_sys._getframe(1)
+            while _frame is not None and _frame.f_code.co_name != "_naroth_entry":
+                _frame = _frame.f_back
+            if _frame is None:
+                return
+            _locals = _frame.f_locals
+            _state = _locals.get("_naroth_state")
+            if not isinstance(_state, dict) or _state.get("terminal_done") or not _state.get("done"):
+                return
+            _token = _locals.get("_naroth_token") or ""
+            _post = _state.get("post")
+            _ran = _state.get("ran")
+            _successful = _state.get("successful")
+            if (not _token or not isinstance(_post, str) or not _post
+                    or not isinstance(_ran, int) or isinstance(_ran, bool) or _ran < 0
+                    or not isinstance(_successful, bool)):
+                return
+            _fd = _locals.get("_naroth_fd")
+            _path = _locals.get("_naroth_path")
+            _state["terminal_done"] = True
+            _data = {"t": _token, "post": _post, "ran": _ran, "successful": _successful, "terminal": True}
             _blob = (_naroth_json.dumps(_data, sort_keys=True) + "\n").encode("utf-8")
             if _fd is not None:
                 _fd_num = int(_fd)
@@ -506,7 +539,7 @@ def _naroth_entry():
                     except OSError:
                         pass
             elif isinstance(_path, str) and _path:
-                with open(_path, "w", encoding="utf-8") as _stream:
+                with open(_path, "a", encoding="utf-8") as _stream:
                     _stream.write(_blob.decode("utf-8"))
         except Exception:
             pass
@@ -517,11 +550,20 @@ def _naroth_entry():
                 _result = _NarothCountResult(int(test.countTestCases()))
             else:
                 _result = _naroth_orig_run(self, test)
+            _post = _naroth_os.urandom(16).hex()
+            _naroth_state["post"] = _post
+            _naroth_state["ran"] = int(_result.testsRun)
+            _naroth_state["successful"] = bool(_result.wasSuccessful())
             _naroth_emit(_result)
             return _result
     _naroth_um = _naroth_importlib.import_module("unittest.main")
     _naroth_sys.argv[0] = "python -m unittest"
-    _naroth_um.main(module=None, testRunner=_NarothRunner)
+    try:
+        _naroth_um.main(module=None, testRunner=_NarothRunner)
+    except SystemExit:
+        _naroth_emit_terminal()
+        raise
+    _naroth_emit_terminal()
 _naroth_entry()
 '''
 _UNITTEST_SITECUSTOMIZE_CODE = r'''
@@ -541,7 +583,7 @@ def _naroth_install():
     del _naroth_cfg, _naroth_line
     if not _naroth_token:
         return
-    _naroth_state = {"done": False}
+    _naroth_state = {"done": False, "terminal_done": False, "post": None, "ran": None, "successful": False}
     class _NarothCountResult:
         def __init__(self, count):
             self.testsRun = int(count)
@@ -553,16 +595,41 @@ def _naroth_install():
     def _naroth_emit(result):
         if _naroth_state.get("done"):
             return
+        _post = _naroth_state.get("post")
+        if not isinstance(_post, str) or not _post:
+            return
         _naroth_state["done"] = True
         try:
             _data = {
                 "t": _naroth_token,
+                "post": _post,
                 "ran": int(result.testsRun),
                 "failures": len(result.failures),
                 "errors": len(result.errors),
                 "skipped": len(getattr(result, "skipped", ()) or ()),
                 "successful": bool(result.wasSuccessful()),
             }
+            _blob = (_naroth_json.dumps(_data, sort_keys=True) + "\n").encode("utf-8")
+            if _naroth_fd is not None:
+                _naroth_os.write(int(_naroth_fd), _blob)
+            elif isinstance(_naroth_path, str) and _naroth_path:
+                with open(_naroth_path, "w", encoding="utf-8") as _stream:
+                    _stream.write(_blob.decode("utf-8"))
+        except Exception:
+            pass
+    def _naroth_emit_terminal():
+        if _naroth_state.get("terminal_done") or not _naroth_state.get("done"):
+            return
+        _post = _naroth_state.get("post")
+        _ran = _naroth_state.get("ran")
+        _successful = _naroth_state.get("successful")
+        if (not isinstance(_post, str) or not _post
+                or not isinstance(_ran, int) or isinstance(_ran, bool) or _ran < 0
+                or not isinstance(_successful, bool)):
+            return
+        _naroth_state["terminal_done"] = True
+        try:
+            _data = {"t": _naroth_token, "post": _post, "ran": _ran, "successful": _successful, "terminal": True}
             _blob = (_naroth_json.dumps(_data, sort_keys=True) + "\n").encode("utf-8")
             if _naroth_fd is not None:
                 _fd_num = int(_naroth_fd)
@@ -574,7 +641,7 @@ def _naroth_install():
                     except OSError:
                         pass
             elif isinstance(_naroth_path, str) and _naroth_path:
-                with open(_naroth_path, "w", encoding="utf-8") as _stream:
+                with open(_naroth_path, "a", encoding="utf-8") as _stream:
                     _stream.write(_blob.decode("utf-8"))
         except Exception:
             pass
@@ -585,6 +652,10 @@ def _naroth_install():
                 _result = _NarothCountResult(int(test.countTestCases()))
             else:
                 _result = _naroth_orig_run(self, test)
+            _post = _naroth_os.urandom(16).hex()
+            _naroth_state["post"] = _post
+            _naroth_state["ran"] = int(_result.testsRun)
+            _naroth_state["successful"] = bool(_result.wasSuccessful())
             _naroth_emit(_result)
             return _result
     _naroth_um = _naroth_importlib.import_module("unittest.main")
@@ -596,7 +667,13 @@ def _naroth_install():
             return _naroth_orig_main(*args, **kwargs)
         _naroth_used[0] = True
         kwargs["testRunner"] = _NarothRunner
-        return _naroth_orig_main(*args, **kwargs)
+        try:
+            _returned = _naroth_orig_main(*args, **kwargs)
+        except SystemExit:
+            _naroth_emit_terminal()
+            raise
+        _naroth_emit_terminal()
+        return _returned
     _naroth_um.main = _naroth_main
 _naroth_install()
 '''
@@ -698,23 +775,42 @@ def _parse_unittest_proof(raw, token: str) -> dict | None:
             return None
     if not isinstance(raw, str) or len(raw) > 4096:
         return None
-    text = raw.strip()
-    if not text or "\n" in text:
+    lines = [line for line in raw.splitlines() if line.strip()]
+    if not lines or len(lines) > 2:
         return None
     try:
-        data = json.loads(text)
+        data = json.loads(lines[0])
     except (ValueError, TypeError):
         return None
     if not isinstance(data, dict) or data.get("t") != token:
         return None
     if not isinstance(data.get("successful"), bool):
         return None
-    proof = {"successful": data["successful"]}
+    proof = {"successful": data["successful"], "terminal": False}
     for key in ("ran", "failures", "errors", "skipped"):
         value = data.get(key)
         if not isinstance(value, int) or isinstance(value, bool) or value < 0:
             return None
         proof[key] = value
+    post = data.get("post")
+    if not isinstance(post, str) or not post or len(post) > 128:
+        post = ""
+    proof["post"] = post
+    if len(lines) == 2 and post:
+        try:
+            terminal = json.loads(lines[1])
+        except (ValueError, TypeError):
+            terminal = None
+        if (isinstance(terminal, dict)
+                and terminal.get("t") == token
+                and terminal.get("terminal") is True
+                and terminal.get("post") == post
+                and terminal.get("ran") == proof["ran"]
+                and isinstance(terminal.get("ran"), int)
+                and not isinstance(terminal.get("ran"), bool)
+                and isinstance(terminal.get("successful"), bool)
+                and terminal.get("successful") == proof["successful"]):
+            proof["terminal"] = True
     return proof
 
 
@@ -872,12 +968,12 @@ def _classify_exit(argv: list[str], rc: int, output: str, *, require_test_eviden
                 "unittest completed TestResult was not successful",
                 counts,
             )
-        return (
-            "passed_untrusted",
-            "the tests reported a pass, but the run is not verified: "
-            "test code can forge an in-band proof in the test process",
-            counts,
-        )
+        if not proof.get("terminal"):
+            return (
+                "passed_untrusted",
+                "unittest reported OK but the wrapper did not return normally to write the terminal proof record",
+                counts,
+            )
     return status, reason, counts
 
 
@@ -929,7 +1025,7 @@ def _collect_unittest_count(command: list[str], *, work: Path, env: dict,
     if timed_out or error is not None:
         return None
     proof = _parse_unittest_proof(raw, token)
-    if proof is None or not proof.get("successful"):
+    if proof is None or not proof.get("successful") or not proof.get("terminal"):
         return None
     return proof.get("ran")
 
@@ -1127,7 +1223,7 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
             argv, rc, output, require_test_evidence=require_test_evidence,
             unittest_proof=proof,
         )
-    if status in ("passed", "passed_untrusted") and expected_unittest and proof is not None:
+    if status == "passed" and expected_unittest and proof is not None:
         collect_log = Path(run_dir) / f".{phase}-collect.txt"
         collected = _collect_unittest_count(
             command, work=Path(work), env=env, timeout=timeout, log_path=collect_log,

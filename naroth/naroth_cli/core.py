@@ -994,7 +994,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             status, error = "incomplete_tests", "configured tests did not finish with a complete pass summary: " + str(after.get("reason") or "incomplete output")
         else:
             status, error = "test_runner_error", "test runner reported " + after["status"]
-        if status in ("passed", "passed_untrusted") and apply_patch and report["apply"]["status"] == "pending":
+        if status == "passed" and apply_patch and report["apply"]["status"] == "pending":
             if not changed_files or not patches["changes"]:
                 report["apply"].update(status="not_applied", reason="no repository patch to apply")
             else:
