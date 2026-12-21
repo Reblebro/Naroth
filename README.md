@@ -11,7 +11,7 @@ Naroth is an experimental local AI built from original neural weights, Waypoint 
 - [Naroth reserve benchmark](collaboration/naroth-benchmark-reserve.md): frozen independent-of-training evaluation for the next native research candidate.
 - [Native generalization workflow](.github/workflows/naroth-native98.yml): real weight updates, option-permutation consistency and coding replay. Results are only established by completed workflow evidence.
 
-The deterministic evolution engine is software, not evidence of native neural intelligence. The separately configured Ollama coding agent is optional and is not the native model. No external model is required for native training.
+The deterministic evolution engine is software, not evidence of native neural intelligence. No external model or network service is required for native training or for the local coding CLI.
 
 ## Repository and deployment
 
@@ -19,7 +19,7 @@ See [published releases](https://github.com/Reblebro/Naroth/releases). Current s
 
 - [Experimental development controller](naroth/self_evolve97.py)
 - [Bounded supervisor](naroth/selfdev_supervisor97.py)
-- [Legacy coding agent](naroth/seth_code91.py)
+- [Legacy tool loop](naroth/seth_code91.py)
 - [Brain regression](.github/workflows/seth-regression.yml)
 - [Full changelog](CHANGELOG.md)
 
@@ -37,6 +37,18 @@ Standalone regression tests are being organized under `naroth/tests/`. Run the r
 - Root shell entry points delegate to their original scripts under `naroth/`.
 
 **Layout migration:** existing releases and activation records are unchanged. Historical proof bundles remain tied to their original commits and controller digests; old receipts must not be accepted as proof of a changed controller. The pre-migration source is retained at `archive/pre-compact-root-20261203`. New mobile integration configuration uses the `naroth/` source directory, while existing flat installations remain unchanged. The repository layout does not itself authorize installation or activation. Open worker branches must be reconciled with this layout before integration.
+
+## Local coding CLI
+
+`naroth/naroth_cli` is a local coding CLI for real Git repositories. It uses only Naroth code and the Python standard library; no pip package, third-party library, network call, or external model service is needed.
+
+Run `naroth`, `Naroth`, or `naroth chat` with no `run` subcommand to open an interactive Omnivareth chat. It shows the current level and target repository, runs the real CLI task flow for each task line, and supports `/level [NAME]`, `/repo [PATH]`, `/help`, and `/exit`. Startup supports `--repo PATH` and `--level LEVEL`. It makes a working copy on a branch inside the target repository, applies an explicit edit plan or a narrow native deterministic plan made from a free-text task, runs the repository's configured test command under the test rules, and records before/after patches and a report. Free-text planning uses Naroth's stdlib-only `project_structure`, `code_gate69`, and `synthesis65` modules for small evidence-backed cases. If it cannot plan, it fails honestly with `planner_failed` and tells you to use `--task-file`. It has an Omnivareth terminal theme with deep purple, crimson, and gold accents, an eclipse banner, and an `OMNIVARETH` wordmark. Plain fallback is automatic when color or animation is unavailable.
+
+The five levels are `Simple`, `Smart`, `Super`, `Ultra`, `MAX`, in that order. Each level has real edit, planner step, planner fallback, and test timeout budgets plus distinct effects. `MAX` is always written in capitals and gives the largest budgets and full animated effects on a color TTY.
+
+For unittest commands, the CLI parses the summary and only marks a pass when at least 1 test ran with 0 failures, 0 errors, and 0 skipped. Skipped, zero-test, and incomplete runs fail and do not unlock `--apply-patch`. Tests run in a disposable copy outside the target repository, so relative writes cannot reach the retained work copy or patches. Plain output escapes terminal control bytes in report data. The native planner enforces its step budget, gathers assertions only from test files or configured test targets, abstains on example overflow or conflict, and requires clear operator intent plus gathered examples before applying fallback or symbolic expressions. Full-access mode still refuses symlink paths and protected secret or key names, including private-key filenames such as `id_rsa` and `id_ed25519`. The interactive chat gives each level a distinct deterministic local voice for greetings and small talk, and shows rounded panels, a compact status bar, a slash-command menu, and a TTY progress spinner. Plain, `NO_COLOR`, non-TTY, and JSON output stay clean with no animation.
+
+Default mode stays limited and keeps edits inside the working copy. Optional `--full-access` permits edits and direct host test commands outside the target repository with a plain warning. `--root` runs tests as root through a normal sudo prompt and requires `--full-access`. Optional `--apply-patch` applies the repository patch to the original checkout after a real passing test run. In the chat, these optional flags stay off unless passed at startup. No commit, push, API key, or cloud service is used. Use `naroth run ...` for one-shot runs and `naroth self-test` for the smoke test. See [laptop setup and usage](collaboration/laptop-coding-cli.md) for Pop!_OS install commands that put both `naroth` and `Naroth` on `PATH` with `~/.local/bin` symlinks and no `sudo`.
 
 ## Acorn 001
 

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+script="$(readlink -f -- "${BASH_SOURCE[0]}")"
+root="$(cd -- "$(dirname -- "$script")/.." && pwd)"
+py="${NAROTH_PYTHON:-python3}"
+export PYTHONPATH="$root/naroth${PYTHONPATH:+:$PYTHONPATH}"
+exec "$py" -B -m naroth_cli "$@"
