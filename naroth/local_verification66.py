@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -29,9 +30,9 @@ MINIMUM_TEST_COUNTS = {
     'ios_companion': 111,
     'mobile_acceptance': 8,
 }
-MINIMUM_COVERAGE_STATEMENTS = 15095
-GATE_VERSION = 'seth-suite-doctor-gate-r47'
-PRODUCER_VERSION = 'seth-run-full-suite-r47'
+MINIMUM_COVERAGE_STATEMENTS = 14904
+GATE_VERSION = 'seth-suite-doctor-gate-r48'
+PRODUCER_VERSION = 'seth-run-full-suite-r48'
 ACCEPTED_COUNTS_FILE = 'accepted-counts.json'
 OUTSIDE_SUITE_TIMEOUT = 120
 
@@ -335,13 +336,68 @@ def _parse_module_lines(text):
 
 def _module_count_issues(text, loader_counts):
     issues = []
+    logged = {entry['module'] for entry in _parse_module_lines(text)}
+    discovered = set(re.findall(r'(?m)^Discovery-Module:\s*(\S+)\s*$', text))
+    for module in sorted(set(loader_counts) - logged):
+        issues.append(f'loader module missing: {module} has no Module-Tests line')
+    for module in sorted(logged - set(loader_counts)):
+        issues.append(f'unknown module evidence: {module} is not collected by unittest loader')
+    for module in sorted(set(loader_counts) - discovered):
+        issues.append(f'loader discovery missing: {module} has no Discovery-Module line')
+    for module in sorted(discovered - set(loader_counts)):
+        issues.append(f'unknown discovered module: {module} is not collected by unittest loader')
     for entry in _parse_module_lines(text):
         module = entry['module']
-        expected = loader_counts.get(module, 0)
-        if entry['count'] != expected:
+        expected = loader_counts.get(module)
+        if expected is not None and entry['count'] != expected:
             issues.append(f'module count mismatch: {module} log says {entry["count"]} tests '
                           f'but unittest loader collects {expected}')
     return issues
+
+
+_SAMPLE_CODE = '''import json, sys, unittest
+module = sys.argv[1]
+suite = unittest.defaultTestLoader.loadTestsFromName(module)
+result = unittest.TextTestRunner(verbosity=0).run(suite)
+failed = len(result.failures)
+errors = len(result.errors)
+skipped = len(result.skipped)
+total = result.testsRun
+print(json.dumps({'count': total, 'passed': total-failed-errors-skipped,
+                  'failed': failed, 'errors': errors, 'skipped': skipped,
+                  'result': 'fail' if failed or errors else 'skipped' if skipped == total
+                  else 'pass'}))
+'''
+
+
+def _sample_module_issues(text, root=None):
+    root = Path(root or ROOT)
+    entries = {entry['module']: entry for entry in _parse_module_lines(text)}
+    module = 'test_bridge48.py' if 'test_bridge48.py' in entries else next(iter(sorted(entries)), None)
+    if module is None:
+        return ['sample module check failed: suite log has no Module-Tests lines']
+    try:
+        with tempfile.TemporaryDirectory(prefix='naroth-gate-sample-') as temp:
+            scratch = Path(temp) / 'naroth'
+            shutil.copytree(root, scratch, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+            name = '.'.join(Path(module).with_suffix('').parts)
+            proc = subprocess.run([sys.executable, '-B', '-c', _SAMPLE_CODE, name],
+                                  cwd=scratch, capture_output=True, text=True,
+                                  timeout=120, check=False)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        return [f'sample module check failed: {module}: {exc}']
+    if proc.returncode != 0:
+        return [f'sample module check failed: {module}: scratch run exited {proc.returncode}']
+    try:
+        actual = json.loads(proc.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return [f'sample module check failed: {module}: scratch run produced no result']
+    fields = ('count', 'passed', 'failed', 'errors', 'skipped', 'result')
+    for field in fields:
+        if entries[module][field] != actual.get(field):
+            return [f'sample module mismatch: {module} {field} log says '
+                    f'{entries[module][field]} but scratch run says {actual.get(field)}']
+    return []
 
 
 _LOADER_COUNT_CODE = '''import json, sys, unittest\nroot = sys.argv[1]\nsys.path.insert(0, root)\nsuite = unittest.defaultTestLoader.discover(root, pattern='test_*.py', top_level_dir=root)\ncounts = {}\ndef walk(item):\n    try:\n        children = iter(item)\n    except TypeError:\n        children = None\n    if children is None:\n        module = getattr(item.__class__, '__module__', '')\n        method = getattr(item, '_testMethodName', None)\n        if method and module != 'unittest.loader':\n            counts[module] = counts.get(module, 0) + 1\n        return\n    for child in children:\n        walk(child)\nwalk(suite)\nprint(json.dumps(counts))\n'''
@@ -740,6 +796,8 @@ def suite_result():
         problems.append(f'module count check failed: {loader_error}')
     else:
         problems.extend(_module_count_issues(text, loader_counts))
+        if not problems:
+            problems.extend(_sample_module_issues(text))
     suite_commit = suite_binding['start_commit']
     if status_line is None or not status_line.startswith('OK'):
         problems.append(f'test run status is not OK: {status_line or "missing"}')

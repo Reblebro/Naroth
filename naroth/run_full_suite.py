@@ -12,8 +12,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 REQUIRED = ("torch", "numpy")
-GATE_VERSION = 'seth-suite-doctor-gate-r47'
-PRODUCER_VERSION = 'seth-run-full-suite-r47'
+GATE_VERSION = 'seth-suite-doctor-gate-r48'
+PRODUCER_VERSION = 'seth-run-full-suite-r48'
 
 
 def missing_packages():

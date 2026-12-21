@@ -193,6 +193,7 @@ class LocalVerificationTests(unittest.TestCase):
         with patch.dict(os.environ, env, clear=True), patch.object(v, 'ROOT', root), \
                 patch.object(v, 'DEST', dest), \
                 patch.object(v, '_loader_module_counts', return_value=loader_result), \
+                patch.object(v, '_sample_module_issues', return_value=[]), \
                 patch.object(v, 'brain', return_value={'status':'pass', 'tests_run':30,
                                                        'raw_log':'Ran 30 tests in 0.1s\n\nOK\n30\n'}), \
                 patch.object(v, 'page', side_effect=lambda *args, **kwargs: {'status':'pass'}), \
@@ -1924,6 +1925,18 @@ TOTAL 12 0 100%
                         self.assertIn(text, problems, label)
 
     def test_evidence_helper_variants(self):
+        counts = {'test_known.py': 2}
+        issues = v._module_count_issues(
+            'Discovery-Module: test_fake.py\nModule-Tests: test_fake.py 2\n', counts)
+        self.assertIn('loader module missing: test_known.py has no Module-Tests line', issues)
+        self.assertIn('loader discovery missing: test_known.py has no Discovery-Module line', issues)
+        self.assertIn('unknown module evidence: test_fake.py is not collected by unittest loader', issues)
+        self.assertIn('unknown discovered module: test_fake.py is not collected by unittest loader', issues)
+        sample_issues = v._sample_module_issues(
+            'Module-Tests: test_bridge48.py 1 passed=1 failed=0 errors=0 skipped=0 result=pass time=1.000s\n',
+            REAL_ROOT)
+        self.assertTrue(any(issue.startswith('sample module mismatch: test_bridge48.py count log says 1')
+                            for issue in sample_issues), sample_issues)
         reasons = v._filter_reasons(
             'Discovery-Pattern: test_only_one.py\n'
             'Discovery-Mode: subset\n'
