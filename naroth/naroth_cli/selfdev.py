@@ -116,11 +116,28 @@ def _verify_ci_key(value):
         ch for ch in text
         if not ch.isspace() and not unicodedata.category(ch).startswith("C")
     )
-    return text.casefold()
+    return unicodedata.normalize("NFKC", text).casefold()
 
 
 def _is_verify_ci_kind(value) -> bool:
     return _verify_ci_key(value) == "verify-ci"
+
+
+_VERIFIED_TYPE_RE = re.compile(r"[A-Za-z0-9._-]+\Z")
+
+
+def _verified_type_key(value):
+    """Return a plain-ASCII run type key, or None when it may not be backed."""
+    if not isinstance(value, str) or not value.isascii():
+        return None
+    if "\\" in value:
+        return None
+    text = value.strip()
+    if not text or not _VERIFIED_TYPE_RE.fullmatch(text):
+        return None
+    if _is_verify_ci_kind(value):
+        return None
+    return text
 
 
 def _load_verified_ledger(home=None) -> dict:
@@ -159,7 +176,7 @@ def _load_verified_ledger(home=None) -> dict:
             continue
         if not isinstance(kind, str) or not isinstance(type_name, str):
             continue
-        if _is_verify_ci_kind(kind) or _is_verify_ci_kind(type_name):
+        if _is_verify_ci_kind(kind) or _verified_type_key(type_name) is None:
             continue
         item = {
             "id": ref,
@@ -255,9 +272,12 @@ def _run_verified_backed(ledger, ref, kind, type_name, home, commit,
         return False
     if entry.get("type") != type_name:
         return False
-    # A verify-ci type never backs a verified run under any kind.
-    if (_is_verify_ci_kind(type_name) or _is_verify_ci_kind(entry.get("type"))
-            or _is_verify_ci_kind(raw_type)):
+    # Only a plain-ASCII run type may back a verified run; verify-ci and
+    # look-alike types never back a run under any kind.
+    if (_verified_type_key(type_name) is None
+            or _verified_type_key(entry.get("type")) is None):
+        return False
+    if raw_type is not None and _verified_type_key(raw_type) is None:
         return False
     if _is_verify_ci_kind(kind) or _is_verify_ci_kind(raw_kind):
         return _verify_ci_backing_ok(home, commit)
@@ -290,9 +310,9 @@ def _prepare_verified_ledger(state: dict, home=None):
             kind = _clean_text(raw_kind, 30)
             type_name = _clean_text(raw_type, 60)
             if (ref is None or _is_verify_ci_kind(raw_kind)
-                    or _is_verify_ci_kind(raw_type)
-                    or _is_verify_ci_kind(kind)
-                    or _is_verify_ci_kind(type_name) or not kind or not type_name):
+                    or _verified_type_key(raw_type) is None
+                    or _verified_type_key(type_name) is None
+                    or not kind or not type_name):
                 continue
             existing = ledger.get(ref)
             if not isinstance(existing, dict):

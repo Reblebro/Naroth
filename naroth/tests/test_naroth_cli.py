@@ -34,7 +34,7 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 427
+EXPECTED_CLI_TEST_COUNT = 428
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -21204,6 +21204,69 @@ class NarothCliTests(unittest.TestCase):
                 self.assertEqual(run["status"], "passed_unverified")
                 self.assertFalse(run["passed"])
                 self.assertNotIn("evidence_ref", run)
+                first_bytes = memory_file.read_bytes()
+                written = json.loads(first_bytes.decode("utf-8"))
+                self.assertEqual(written["runs"][0]["evidence"], "passed_unverified")
+                self.assertFalse(written["runs"][0]["passed"])
+                second = selfdev.load_memory(home)
+                self.assertEqual(second, state)
+                self.assertEqual(memory_file.read_bytes(), first_bytes)
+
+                # The prepare pass must not mint a receipt for such a run.
+                mint_ref = f"{index + 9:x}" * 32
+                prepared, changed = selfdev._prepare_verified_ledger({
+                    "version": 1, "skills": {}, "failures": {},
+                    "runs": [{
+                        "kind": kind, "type": type_name,
+                        "status": "passed_verified", "evidence": "passed_verified",
+                        "evidence_ref": mint_ref,
+                    }],
+                }, home=home)
+                self.assertFalse(changed)
+                self.assertNotIn(mint_ref, prepared)
+
+    def test_verify_ci_type_ascii_allowlist_never_backs_lookalike_runs(self):
+        # Only plain-ASCII [A-Za-z0-9._-] run types may back verified evidence.
+        cases = (
+            ("\uff56\uff45\uff52\uff49\uff46\uff59\uff0d\uff43\uff49", "task"),
+            ("verify\u2010ci", "task"),
+            ("verify\u2011ci", "task"),
+            ("ver\u0456fy-ci", "task"),
+            ("v\u0435rify-ci", "task"),
+            ("verify-ci\\\\x09", "task"),
+            ("verify-ci\\u200b", "test-run"),
+            ("test-\u0435run", "test-run"),
+        )
+        for index, (type_name, kind) in enumerate(cases):
+            with self.subTest(type=type_name, kind=kind):
+                home = self.root / f"round68-type-ascii-{index}"
+                folder = home / "Naroth"
+                folder.mkdir(parents=True)
+                ref = f"{index + 1:x}" * 32
+                ledger = {"version": 1, "receipts": {ref: {
+                    "id": ref, "kind": kind, "type": type_name,
+                    "status": "passed_verified",
+                }}}
+                ledger_file = folder / "verified-evidence.json"
+                ledger_file.write_text(json.dumps(ledger) + "\n", encoding="utf-8")
+                os.chmod(ledger_file, 0o600)
+                memory_file = folder / "self-development.json"
+                memory_file.write_text(json.dumps({
+                    "version": 1, "skills": {}, "failures": {},
+                    "runs": [{
+                        "kind": kind, "type": type_name,
+                        "goal": "forged run", "status": "passed_verified",
+                        "evidence": "passed_verified", "passed": True,
+                        "evidence_ref": ref,
+                    }],
+                }) + "\n", encoding="utf-8")
+                state = selfdev.load_memory(home)
+                run = state["runs"][0]
+                self.assertEqual(run["evidence"], "passed_unverified")
+                self.assertEqual(run["status"], "passed_unverified")
+                self.assertFalse(run["passed"])
+                self.assertNotIn("evidence_ref", run)
+                self.assertEqual(state["skills"], {})
                 first_bytes = memory_file.read_bytes()
                 written = json.loads(first_bytes.decode("utf-8"))
                 self.assertEqual(written["runs"][0]["evidence"], "passed_unverified")
