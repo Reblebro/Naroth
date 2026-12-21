@@ -29,6 +29,24 @@ _NAME = re.compile(r"[A-Za-z0-9_.-]{1,80}\Z")
 _UNITTEST_RAN = re.compile(r"(?m)^Ran (\d+) tests? in [0-9.]+s[ \t]*\r?$")
 _UNITTEST_SUMMARY = re.compile(r"(?m)^(OK|FAILED|NO TESTS RAN)(?: \(([^)\n]*)\))?[ \t]*\r?$")
 _UNITTEST_DETAIL = re.compile(r"([a-z][a-z ]*?)=(\d+)")
+PASS_VERIFIED = "passed_verified"
+PASS_UNVERIFIED = "passed_unverified"
+PASS_STATUSES = (PASS_VERIFIED, PASS_UNVERIFIED)
+IN_BAND_NO_SKILL_LINE = (
+    "Tests reported success. I cannot prove the test code ran, so no test skill is awarded."
+)
+
+
+def _pass_status_for_selection(selection: dict) -> str:
+    """Return the pass label for one runner selection.
+
+    Only the isolated Docker runner gives evidence outside the test process.
+    Direct host runs, including full-access root or sudo runs, stay in-band.
+    """
+    if (isinstance(selection, dict) and selection.get("name") == "docker"
+            and selection.get("sandbox") == "docker"):
+        return PASS_VERIFIED
+    return PASS_UNVERIFIED
 
 
 class RunnerUnavailable(Exception):
@@ -1438,6 +1456,8 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
             if not count_ok:
                 status = "passed_untrusted"
                 reason = count_reason
+        if status == "passed":
+            status = _pass_status_for_selection(selection)
         result.update(status=status, exit_code=rc, seconds=round(time.monotonic() - started, 3), output=output)
         if reason:
             result["reason"] = reason
@@ -1562,6 +1582,8 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
         if not count_ok:
             status = "passed_untrusted"
             reason = count_reason
+    if status == "passed":
+        status = _pass_status_for_selection(selection)
     _remove_proof_path(hook_dir)
     if proof_file is not None:
         _remove_proof_path(proof_file)

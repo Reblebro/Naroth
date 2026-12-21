@@ -827,6 +827,12 @@ def _check_audit(tmp: Path, env: dict) -> tuple[bool, str]:
     _copy_tracked_worktree(copy, env)
     _init_commit(copy, env, "audit copy fixture")
     source = _git(["show", AUDIT_COMMIT + ":" + AUDIT_PATH], cwd=ROOT, env=env).stdout
+    # The frozen audit predates the passed_verified/passed_unverified split.
+    # Treat both labels as the old success label so its hole checks stay meaningful.
+    source = source.replace(
+        '== "passed"',
+        'in ("passed", "passed_verified", "passed_unverified")',
+    )
     proc = _run(
         [sys.executable, "-B", "-", str(copy)],
         cwd=ROOT,
@@ -904,10 +910,10 @@ def _check_probe(name: str, spec: dict, tmp: Path, env: dict) -> tuple[bool, str
                 baseline = after = None
             if (
                 proc.returncode == 0
-                and status == "passed"
+                and status == "passed_unverified"
                 and changed == [case["target"]]
                 and baseline == "failed"
-                and after == "passed"
+                and after == "passed_unverified"
             ):
                 diff_text = (report.get("diff") or "") if isinstance(report, dict) else ""
                 expected_edit = case.get("expected_edit")
@@ -1004,13 +1010,13 @@ def _check_plain_ansi(tmp: Path, env: dict) -> tuple[bool, str]:
         timeout=30,
     )
     plain_clean = "\x1b" not in plain.stdout and "\x1b" not in plain.stderr
-    plain_passed = plain.returncode == 0 and "result: PASSED" in plain.stdout
+    plain_passed = plain.returncode == 0 and "result: PASSED_UNVERIFIED" in plain.stdout
     color_has_ansi = "\x1b[" in color.stdout
     color_plain = ANSI_RE.sub("", color.stdout)
     color_passed = (
         color.returncode == 0
         and color_has_ansi
-        and "result: PASSED" in color_plain
+        and "result: PASSED_UNVERIFIED" in color_plain
         and "\x1b" not in color_plain
     )
     help_clean = help_proc.returncode == 0 and "\x1b" not in (help_proc.stdout + help_proc.stderr)

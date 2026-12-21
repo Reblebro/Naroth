@@ -1725,7 +1725,7 @@ class ChatSession:
             report["apply"] = apply_info
         apply_info["requested"] = True
         status = str(report.get("status") or "unknown")
-        if status != "passed":
+        if status not in ("passed_verified", "passed_unverified"):
             apply_info["status"] = "not_applied"
             apply_info["reason"] = "--apply-patch requires passed tests; task status is " + status
             return

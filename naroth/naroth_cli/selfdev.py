@@ -280,9 +280,9 @@ def _lesson(task_type: str, status: str, strategy: str | None, error: str) -> st
     return base + (f" Last error: {why}" if why else "")
 
 
-def _real_test_pass(phase: dict) -> bool:
-    """Return True only when a phase shows a real unittest run with tests."""
-    if not isinstance(phase, dict) or phase.get("status") != "passed":
+def _reported_test_pass(phase: dict) -> bool:
+    """Return True when a phase reports a real unittest pass with tests."""
+    if not isinstance(phase, dict) or phase.get("status") not in runner.PASS_STATUSES:
         return False
     command = phase.get("command")
     if not isinstance(command, (list, tuple)) or not command:
@@ -300,6 +300,15 @@ def _real_test_pass(phase: dict) -> bool:
         if type(value) is not int or value != 0:
             return False
     return True
+
+
+def _verified_test_pass(phase: dict) -> bool:
+    """Return True only for an isolated verified unittest pass."""
+    return (
+        isinstance(phase, dict)
+        and phase.get("status") == runner.PASS_VERIFIED
+        and _reported_test_pass(phase)
+    )
 
 
 def record_report(home, repo, goal: str, report: dict, kind: str | None = None) -> bool:
@@ -321,20 +330,33 @@ def record_report(home, repo, goal: str, report: dict, kind: str | None = None) 
         after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
         phase = after or (tests.get("baseline") if isinstance(tests.get("baseline"), dict) else {})
         tests_status = str(phase.get("status") or "not_run")
-        success = status == "passed" and tests_status == "passed" and _real_test_pass(after)
+        success = (
+            status == runner.PASS_VERIFIED and tests_status == runner.PASS_VERIFIED
+            and _verified_test_pass(after)
+        )
         strategy = strategy or "test-run"
     else:
         task_type = classify_task_type(goal, strategy)
         after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
         tests_status = str(after.get("status") or "not_run")
-        success = status == "passed" and tests_status == "passed" and _real_test_pass(after)
+        success = (
+            status == runner.PASS_VERIFIED and tests_status == runner.PASS_VERIFIED
+            and _verified_test_pass(after)
+        )
     recorded_status = status
     if success:
         lesson = ""
+    elif status == runner.PASS_UNVERIFIED:
+        lesson = runner.IN_BAND_NO_SKILL_LINE
     elif status == "passed_untrusted":
         lesson = (
             f"{task_type} tests reported a pass, but the run is not verified; "
             "test code can forge an in-band proof, so do not count this as a verified pass."
+        )
+    elif status == runner.PASS_VERIFIED:
+        lesson = (
+            f"{task_type} was labelled passed_verified without a real verified unittest result; "
+            "no test skill was awarded."
         )
     elif status == "passed":
         recorded_status = "tests_unverified"
@@ -348,7 +370,7 @@ def record_report(home, repo, goal: str, report: dict, kind: str | None = None) 
     _apply_outcome(
         state, kind=chosen_kind, task_type=task_type, strategy=strategy,
         success=success, status=recorded_status, goal=goal, tests_status=tests_status, lesson=lesson,
-        failure=status != "passed_untrusted",
+        failure=status not in ("passed_untrusted", runner.PASS_UNVERIFIED),
     )
     return save_memory(state, home)
 
@@ -442,16 +464,26 @@ def record_self_check(home, outcome: dict, *, goal: str = "naroth self-check --r
     ran = outcome.get("ran")
     if type(ran) is not int or ran < 0:
         ran = 0
-    ok = bool(outcome.get("ok")) and ran > 0 and outcome.get("returncode") == 0
-    status = "passed" if ok else "tests_failed"
-    lesson = "" if ok else (
-        f"self-check test run failed (exit {outcome.get('returncode')}, {ran} tests); "
-        "next time inspect the failure before claiming a pass."
+    reported_ok = bool(outcome.get("ok")) and ran > 0 and outcome.get("returncode") == 0
+    verified = reported_ok and bool(outcome.get("verified"))
+    status = (
+        runner.PASS_VERIFIED if verified else runner.PASS_UNVERIFIED
+        if reported_ok else "tests_failed"
     )
+    if verified:
+        lesson = ""
+    elif reported_ok:
+        lesson = runner.IN_BAND_NO_SKILL_LINE
+    else:
+        lesson = (
+            f"self-check test run failed (exit {outcome.get('returncode')}, {ran} tests); "
+            "next time inspect the failure before claiming a pass."
+        )
     state = load_memory(home)
     _apply_outcome(
         state, kind="self-check", task_type="self-check", strategy="self-check-tests",
-        success=ok, status=status, goal=goal, tests_status=status, lesson=lesson,
+        success=verified, status=status, goal=goal, tests_status=status, lesson=lesson,
+        failure=not reported_ok,
     )
     return save_memory(state, home)
 
@@ -602,7 +634,8 @@ def _run_own_tests(naroth_dir: Path, test_file: Path) -> dict:
     returncode = receipt.get("exit_code")
     if type(returncode) is not int:
         returncode = 1
-    ok = bool(_real_test_pass(receipt)) and ran > 0
+    verified = _verified_test_pass(receipt)
+    ok = _reported_test_pass(receipt) and ran > 0
     summary = f"Ran {ran} test(s), exit {returncode}"
     if not ok:
         failed = re.search(r"(?m)^FAILED \(([^)]*)\)", str(receipt.get("output") or ""))
@@ -612,8 +645,10 @@ def _run_own_tests(naroth_dir: Path, test_file: Path) -> dict:
             summary += ", " + _clean_text(receipt.get("reason"), 140)
         else:
             summary += ", " + _clean_text(receipt.get("status") or "test run failed", 140)
+    elif not verified:
+        summary += ", " + runner.IN_BAND_NO_SKILL_LINE
     return {
-        "ok": bool(ok), "ran": ran, "returncode": returncode,
+        "ok": bool(ok), "verified": bool(verified), "ran": ran, "returncode": returncode,
         "seconds": time.monotonic() - started, "summary": summary,
     }
 
@@ -754,11 +789,21 @@ def _clip_gap_edits(base: Path, repo_root: Path) -> list[dict] | None:
 
 
 def _report_real_pass(report: dict) -> bool:
-    if not isinstance(report, dict) or report.get("status") != "passed":
+    """Return True when the report shows a unittest pass, verified or unverified."""
+    if not isinstance(report, dict) or report.get("status") not in runner.PASS_STATUSES:
         return False
     tests = report.get("tests") if isinstance(report.get("tests"), dict) else {}
     after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
-    return _real_test_pass(after)
+    return _reported_test_pass(after)
+
+
+def _report_verified_pass(report: dict) -> bool:
+    """Return True only when the report shows an isolated verified unittest pass."""
+    if not isinstance(report, dict) or report.get("status") != runner.PASS_VERIFIED:
+        return False
+    tests = report.get("tests") if isinstance(report.get("tests"), dict) else {}
+    after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
+    return _verified_test_pass(after)
 
 
 def _gap_blocked_strategy(home, gap: dict) -> str | None:
@@ -781,8 +826,15 @@ def record_self_develop(home, gap: dict, strategy: str, status: str,
     gap_id = _clean_text(gap.get("id"), 60) or "unknown"
     goal = _clean_text(gap.get("goal"), MAX_GOAL_CHARS)
     safe_strategy = _clean_text(strategy or "known-gap-fix", 60)
-    if success:
+    verified = (
+        isinstance(report, dict) and report.get("status") == runner.PASS_VERIFIED
+        and _verified_test_pass(after)
+    )
+    skill_success = bool(success and verified)
+    if skill_success:
         lesson = ""
+    elif success and isinstance(report, dict) and report.get("status") == runner.PASS_UNVERIFIED:
+        lesson = runner.IN_BAND_NO_SKILL_LINE
     else:
         lesson = (
             f"{gap_id} fix with {safe_strategy} did not pass; next time avoid "
@@ -794,8 +846,9 @@ def record_self_develop(home, gap: dict, strategy: str, status: str,
     state = load_memory(home)
     _apply_outcome(
         state, kind="self-develop", task_type=gap_id, strategy=safe_strategy,
-        success=bool(success), status=_clean_text(status, 60) or "error",
+        success=skill_success, status=_clean_text(status, 60) or "error",
         goal=goal, tests_status=tests_status, lesson=lesson,
+        failure=not (success or status == runner.PASS_UNVERIFIED),
     )
     return save_memory(state, home)
 
@@ -850,11 +903,15 @@ def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
         still_open, detail = True, "no probe for this gap"
     gap_closed = not still_open
     real_pass = _report_real_pass(report)
+    verified_pass = _report_verified_pass(report)
     success = bool(real_pass and gap_closed)
     report_status = str(report.get("status") or "unknown")
-    if success:
-        final_status = "passed"
+    if success and verified_pass:
+        final_status = runner.PASS_VERIFIED
         error = ""
+    elif success:
+        final_status = runner.PASS_UNVERIFIED
+        error = runner.IN_BAND_NO_SKILL_LINE
     elif real_pass and not gap_closed:
         final_status = "gap_remains"
         error = "tests passed but the known gap is still detected: " + str(detail)
@@ -970,13 +1027,14 @@ def self_check(*, naroth_dir=None, home=None, run_tests: bool = False,
                     returncode = 1
                 test_result = {
                     "ok": bool(raw.get("ok")) and ran > 0 and returncode == 0,
+                    "verified": bool(raw.get("verified")),
                     "ran": ran, "returncode": returncode,
                     "seconds": float(raw.get("seconds", 0.0) or 0.0),
                     "summary": _clean_text(raw.get("summary"), 200),
                 }
             else:
                 test_result = {
-                    "ok": False, "ran": 0, "returncode": 1, "seconds": 0.0,
+                    "ok": False, "verified": False, "ran": 0, "returncode": 1, "seconds": 0.0,
                     "summary": "own test runner returned no result",
                 }
             record_self_check(home, test_result)
@@ -991,7 +1049,7 @@ def self_check(*, naroth_dir=None, home=None, run_tests: bool = False,
                 gaps = [gap for gap in gaps if not gap.startswith("no known skills yet")]
         else:
             test_result = {
-                "ok": False, "ran": 0, "returncode": 1, "seconds": 0.0,
+                "ok": False, "verified": False, "ran": 0, "returncode": 1, "seconds": 0.0,
                 "summary": "own test file is missing",
             }
             gaps.append("own test run skipped: own test file is missing")
@@ -1015,7 +1073,10 @@ def self_check(*, naroth_dir=None, home=None, run_tests: bool = False,
 def _voice_result(level: str, result: dict) -> str:
     tests = result.get("tests")
     if tests is not None:
-        passed = bool(tests.get("ok"))
+        passed = bool(tests.get("ok")) and bool(tests.get("verified"))
+        reported = bool(tests.get("ok")) and not passed
+        if reported:
+            return runner.IN_BAND_NO_SKILL_LINE
         templates = {
             "Simple": "Self-check done: real tests passed and recorded." if passed else "Self-check done: the real tests failed; no skill was recorded.",
             "Smart": "Self-check done. The real test run passed, so the pass was recorded." if passed else "Self-check done. The real test run failed, so no skill was recorded.",
@@ -1073,7 +1134,12 @@ def format_self_check(result: dict, level: str = "Smart") -> str:
     if tests is None:
         lines.append(f"  {'test run:':<14} not run (add --run-tests to execute the real CLI test suite)")
     else:
-        state = "PASSED" if tests.get("ok") else "FAILED"
+        if tests.get("verified"):
+            state = "PASSED_VERIFIED"
+        elif tests.get("ok"):
+            state = "PASSED_UNVERIFIED"
+        else:
+            state = "FAILED"
         lines.append(
             f"  {'test run:':<14} {state} ({tests.get('ran', 0)} tests, exit {tests.get('returncode', 1)}, "
             f"{tests.get('seconds', 0.0):.1f}s)"
@@ -1086,12 +1152,19 @@ def format_self_check(result: dict, level: str = "Smart") -> str:
 
 def _develop_voice(level: str, status: str, gap: str, strategy: str, error: str) -> str:
     templates = {
-        "passed": {
-            "Simple": f"Fixed the known gap {gap}. Real tests passed, the fix was applied, and the skill was recorded.",
-            "Smart": f"Fixed the known gap {gap}. Real tests passed, the fix was applied, and the skill was recorded.",
-            "Super": f"Closed {gap}; real tests passed, fix applied, skill counted.",
-            "Ultra": f"Self-development complete for {gap}: real tests passed, fix applied, skill recorded.",
-            "MAX": f"MAX FIXED THE KNOWN GAP {gap.upper()}. REAL TESTS PASSED, THE FIX WAS APPLIED, AND THE SKILL WAS RECORDED.",
+        "passed_verified": {
+            "Simple": f"Fixed the known gap {gap}. Verified isolated tests passed, the fix was applied, and the skill was recorded.",
+            "Smart": f"Fixed the known gap {gap}. Verified isolated tests passed, the fix was applied, and the skill was recorded.",
+            "Super": f"Closed {gap}; verified isolated tests passed, fix applied, skill counted.",
+            "Ultra": f"Self-development complete for {gap}: verified isolated tests passed, fix applied, skill recorded.",
+            "MAX": f"MAX FIXED THE KNOWN GAP {gap.upper()}. VERIFIED ISOLATED TESTS PASSED, THE FIX WAS APPLIED, AND THE SKILL WAS RECORDED.",
+        },
+        "passed_unverified": {
+            "Simple": runner.IN_BAND_NO_SKILL_LINE,
+            "Smart": runner.IN_BAND_NO_SKILL_LINE,
+            "Super": runner.IN_BAND_NO_SKILL_LINE,
+            "Ultra": runner.IN_BAND_NO_SKILL_LINE,
+            "MAX": runner.IN_BAND_NO_SKILL_LINE,
         },
         "no_gap": {
             "Simple": "No open known gap from the fixed list was found.",
@@ -1156,7 +1229,7 @@ def run_self_check_cli(*, run_tests: bool = False, level: str = "Smart", home=No
         result = self_develop(home=home, level=level)
         sys.stdout.write(format_self_develop(result, level=level))
         sys.stdout.flush()
-        return 0 if result.get("status") in ("passed", "no_gap") else 1
+        return 0 if result.get("status") in (runner.PASS_VERIFIED, runner.PASS_UNVERIFIED, "no_gap") else 1
     result = self_check(home=home, run_tests=run_tests, level=level)
     sys.stdout.write(format_self_check(result, level=level))
     sys.stdout.flush()

@@ -34,7 +34,7 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 406
+EXPECTED_CLI_TEST_COUNT = 408
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -201,14 +201,14 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         report = json.loads(proc.stdout)
         self.assertEqual(report["format"], "naroth-coding-cli-v1")
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["exit_code"], 0)
         self.assertEqual(report["planner"]["kind"], "explicit-edit-plan")
         self.assertIsNone(report["planner"]["model"])
         self.assertFalse(report["native_naroth_coding_model"])
         tests = report["tests"]
         self.assertEqual(tests["baseline"]["status"], "failed")
-        self.assertEqual(tests["after"]["status"], "passed")
+        self.assertEqual(tests["after"]["status"], "passed_unverified")
         self.assertEqual(tests["runner"], "direct-unsandboxed")
         self.assertTrue(report["all_after_tests_passed"])
         self.assertIn("WARNING", proc.stderr)
@@ -249,8 +249,9 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("diff:", proc.stdout)
         self.assertIn("-    return a - b", proc.stdout)
         self.assertIn("+    return a + b", proc.stdout)
-        self.assertIn("baseline=failed after=passed", proc.stdout)
-        self.assertIn("result: PASSED", proc.stdout)
+        self.assertIn("baseline=failed after=passed_unverified",
+                      self._flat_panel_text(proc.stdout))
+        self.assertIn("result: PASSED_UNVERIFIED", proc.stdout)
         self.assertIn("OMNIVARETH", proc.stdout)
         self.assertIn("level: Smart", proc.stdout)
         self.assertNotIn("\x1b[", proc.stdout)
@@ -322,7 +323,7 @@ class NarothCliTests(unittest.TestCase):
                 cwd=home, env=env, capture_output=True, text=True, timeout=120, check=False,
             )
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
-            self.assertIn("result: PASSED", run.stdout)
+            self.assertIn("result: PASSED_UNVERIFIED", run.stdout)
             self.assertIn("return a - b", (sample_repo / "calc.py").read_text(encoding="utf-8"))
 
     def test_direct_flag_warning_and_pass_with_docker_unavailable(self):
@@ -331,12 +332,12 @@ class NarothCliTests(unittest.TestCase):
         with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
                 contextlib.redirect_stderr(io.StringIO()) as err:
             report = core.run_task(repo, task_file=plan, allow_tests=True)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["exit_code"], 0)
         self.assertEqual(report["tests"]["runner"], "direct-unsandboxed")
         self.assertEqual(report["tests"]["sandbox"], "none")
         self.assertEqual(report["tests"]["baseline"]["status"], "failed")
-        self.assertEqual(report["tests"]["after"]["status"], "passed")
+        self.assertEqual(report["tests"]["after"]["status"], "passed_unverified")
         warning = report["tests"]["warning"]
         self.assertIn("WARNING", warning)
         self.assertIn("WITHOUT a sandbox", warning)
@@ -432,7 +433,7 @@ class NarothCliTests(unittest.TestCase):
         with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
                 contextlib.redirect_stderr(io.StringIO()):
             report = core.run_task(repo, task_file=plan, allow_tests=True)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertTrue(report["original_dirty"])
         self.assertEqual(report["dirty_overlay"]["tracked_changed"], 1)
         self.assertEqual(report["dirty_overlay"]["untracked_copied"], 1)
@@ -468,7 +469,7 @@ class NarothCliTests(unittest.TestCase):
                             "--allow-tests", "--json")
         self.assertEqual(proc.returncode, 0, proc.stderr)
         report = json.loads(proc.stdout)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["planner"]["kind"], "native-naroth-planner")
         self.assertTrue(report["planner"]["native_naroth"])
         self.assertTrue(report["native_naroth_coding_model"])
@@ -479,7 +480,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(report["planner"]["evidence"]["repository_examples"], 1)
         self.assertGreaterEqual(report["planner"]["steps"], 1)
         self.assertEqual(report["tests"]["baseline"]["status"], "failed")
-        self.assertEqual(report["tests"]["after"]["status"], "passed")
+        self.assertEqual(report["tests"]["after"]["status"], "passed_unverified")
         self.assertIn("-    return a - b", report["diff"])
         self.assertIn("+    return a + b", report["diff"])
         self.assertEqual(report["changed_files"], ["calc.py"])
@@ -498,7 +499,7 @@ class NarothCliTests(unittest.TestCase):
                             "--allow-tests", "--json")
         self.assertEqual(proc.returncode, 0, proc.stderr)
         report = json.loads(proc.stdout)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["planner"]["strategy"], "example-repair")
         self.assertGreaterEqual(report["planner"]["evidence"]["repository_examples"], 1)
         self.assertIn("return a + b", (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"))
@@ -520,7 +521,7 @@ class NarothCliTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         report = json.loads(proc.stdout)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["planner"]["kind"], "native-naroth-planner")
         self.assertEqual(report["planner"]["strategy"], "symbolic65-list")
         self.assertEqual(report["planner"]["evidence"]["description"], "sum even integers in values.")
@@ -728,13 +729,13 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(simple["planner"]["retry_budget"], 0)
         self.assertIn("--task-file", simple["error"])
         self.assertEqual(simple["changed_files"], [])
-        self.assertEqual(smart["status"], "passed")
+        self.assertEqual(smart["status"], "passed_unverified")
         self.assertEqual(smart["planner"]["attempts"], 2)
         self.assertEqual(smart["planner"]["retry_budget"], 1)
         self.assertEqual(smart["planner"]["strategy"], "keyword-operator")
         self.assertEqual(smart["planner"]["evidence"]["expression"], "a + b")
         self.assertEqual(smart["changed_files"], ["calc.py"])
-        self.assertEqual(smart["tests"]["after"]["status"], "passed")
+        self.assertEqual(smart["tests"]["after"]["status"], "passed_unverified")
         self.assertIn("return a + b", (Path(smart["work_copy"]) / "calc.py").read_text(encoding="utf-8"))
 
     def test_chat_real_cli_runs_task_default_repo_help_level_and_exit(self):
@@ -771,8 +772,9 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("#" * 64, proc.stdout)
         self.assertIn("OMNIVARETH [Ultra] > ", proc.stdout)
         self.assertIn("=" * 64, proc.stdout)
-        self.assertIn("result: PASSED", proc.stdout)
-        self.assertIn("baseline=failed after=passed", proc.stdout)
+        self.assertIn("result: PASSED_UNVERIFIED", proc.stdout)
+        self.assertIn("baseline=failed after=passed_unverified",
+                      self._flat_panel_text(proc.stdout))
         self.assertIn("+    return a + b", proc.stdout)
         self.assertIn("+++ b/calc.py", proc.stdout)
         self.assertIn("full access: off (default limited)", proc.stdout)
@@ -783,7 +785,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.latest_report(repo)
         self.assertEqual(report["level"], "Ultra")
         self.assertEqual(report["goal"], "Fix add() so 2 + 3 = 5.")
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertIn("return a + b", report["diff"])
         self.assertFalse(report["full_access"]["enabled"])
         self.assertFalse(report["full_access"]["root_requested"])
@@ -813,12 +815,12 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn(f"repo: {resolved_b}", proc.stdout)
         self.assertIn(f"repo: {resolved_b}", proc.stdout.split("running task", 1)[1])
         self.assertIn("level: MAX", proc.stdout)
-        self.assertIn("result: PASSED", proc.stdout)
+        self.assertIn("result: PASSED_UNVERIFIED", proc.stdout)
         self.assertFalse((repo_a / ".git" / "naroth-runs").exists())
         report = self.latest_report(repo_b)
         self.assertEqual(report["repo"], str(resolved_b))
         self.assertEqual(report["level"], "MAX")
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertFalse(report["full_access"]["enabled"])
         self.assertFalse(report["full_access"]["root_requested"])
         self.assertFalse(report["apply"]["requested"])
@@ -1401,15 +1403,15 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn(voice.repo_picked_reply(resolved, "Smart"), flat)
         self.assertIn(voice.reply("Bruh", "Smart"), flat)
         self.assertIn("running task at level Smart in " + str(resolved), out)
-        self.assertIn("result: PASSED", out)
-        self.assertIn("STATE passed", out)
+        self.assertIn("result: PASSED_UNVERIFIED", out)
+        self.assertIn("STATE passed_unverified", self._flat_panel_text(out))
         self.assertNotIn("no target repository", out)
         self.assertIn("naroth: goodbye.", out)
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
         report = self.latest_report(repo)
         self.assertEqual(report["repo"], str(resolved))
         self.assertEqual(report["level"], "Smart")
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(len(list((repo / ".git" / "naroth-runs").iterdir())), 1)
 
     def test_chat_auto_scan_multiple_repos_keyword_pick_and_last_repo_memory(self):
@@ -1429,14 +1431,14 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn(f"REPO {resolved_beta}", out)
         self.assertIn("running task at level Smart in " + str(resolved_beta), out)
         self.assertNotIn("running task at level Smart in " + str(resolved_alpha), out)
-        self.assertIn("result: PASSED", out)
+        self.assertIn("result: PASSED_UNVERIFIED", out)
         self.assertNotIn("no target repository", out)
         flat = self._flat_panel_text(out)
         self.assertIn(voice.repo_picked_reply(resolved_beta, "Smart"), flat)
         self.assertFalse((alpha / ".git" / "naroth-runs").exists())
         report = self.latest_report(beta)
         self.assertEqual(report["repo"], str(resolved_beta))
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         state = json.loads(state_path.read_text(encoding="utf-8"))
         self.assertEqual(state.get("last_repo"), str(resolved_beta))
 
@@ -1590,7 +1592,7 @@ class NarothCliTests(unittest.TestCase):
         proc = self.run_cli("--repo", repo, "--level", "Smart", "--allow-tests",
                             "--plain", cwd=self.root, input_text=script)
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(proc.stdout.count("result: PASSED"), 2, proc.stdout)
+        self.assertEqual(proc.stdout.count("result: PASSED_UNVERIFIED"), 2, proc.stdout)
         self.assertIn("running task at level Smart in " + str(resolved), proc.stdout)
         self.assertNotIn("planner_failed", proc.stdout)
         runs = repo / ".git" / "naroth-runs"
@@ -3365,8 +3367,8 @@ class NarothCliTests(unittest.TestCase):
         out = proc.stdout
         self.assertEqual(out.count("STATE "), 2)
         self.assertIn("STATE ready", out)
-        self.assertIn("STATE passed", out)
-        self.assertIn("result: PASSED", out)
+        self.assertIn("STATE passed_unverified", out)
+        self.assertIn("result: PASSED_UNVERIFIED", out)
 
     def test_chat_ui_plain_panels_status_bar_help_menu_and_hint(self):
         repo = self.make_repo()
@@ -3401,7 +3403,7 @@ class NarothCliTests(unittest.TestCase):
         for char in ("╭", "╮", "╰", "╯"):
             self.assertIn(char, out)
         for text in ("TASK RESULT", "TEST SUMMARY", "diff:", "+ added", "- removed",
-                     "LEVEL Smart", f"REPO {resolved}", "STATE passed", "result: PASSED",
+                     "LEVEL Smart", f"REPO {resolved}", "STATE passed_unverified", "result: PASSED_UNVERIFIED",
                      "+    return a + b", "-    return a - b", "OMNIVARETH [Smart] > "):
             self.assertIn(text, out)
 
@@ -3431,7 +3433,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("⠋", out)
         self.assertIn("running task at level MAX", out)
         self.assertIn("TASK RESULT", out)
-        self.assertIn("result: PASSED", out)
+        self.assertIn("result: PASSED_UNVERIFIED", out)
         self.assertIn("#" * 64, out)
         self.assertIn("OMNIVARETH [MAX] > ", out)
 
@@ -3476,7 +3478,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(json_proc.returncode, 0, json_proc.stderr)
         self.assertNotIn("\x1b[", json_proc.stdout)
         self.assertNotIn("⠋", json_proc.stdout)
-        self.assertEqual(json.loads(json_proc.stdout)["status"], "passed")
+        self.assertEqual(json.loads(json_proc.stdout)["status"], "passed_unverified")
 
     def test_chat_plain_output_sanitizes_repo_commands_errors_and_report(self):
         bad = "\x1b[31mRED\x1b[0m\x07"
@@ -3546,7 +3548,7 @@ class NarothCliTests(unittest.TestCase):
             self.assertIn("naroth: goodbye.", out)
 
         report = dict(
-            self._sample_report(), level="Smart", status="passed" + bad,
+            self._sample_report(), level="Smart", status="passed_unverified" + bad,
             goal="goal " + bad, repo="/repo" + bad, run_dir="/run" + bad,
             work_copy="/work" + bad, work_branch="branch" + bad, error="error " + bad,
             changed_files=["calc.py" + bad],
@@ -3554,7 +3556,7 @@ class NarothCliTests(unittest.TestCase):
             planner={"kind": "explicit-edit-plan" + bad},
             tests={"runner": "direct" + bad, "sandbox": "none" + bad,
                    "baseline": {"status": "failed" + bad},
-                   "after": {"status": "passed" + bad},
+                   "after": {"status": "passed_unverified" + bad},
                    "reason": "reason " + bad, "warning": "warning " + bad},
             full_access={"enabled": True, "run_as_root": False,
                          "outside_edits": [{"path": "outside" + bad, "diff": "+outside " + bad}]},
@@ -3664,14 +3666,15 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("verified repository " + str(resolved), values["scan"])
         self.assertIn("explicit-edit-plan", values["plan"])
         self.assertIn("1 file: calc.py", values["edit"])
-        self.assertEqual(values["test"].split(" (", 1)[0], "baseline failed -> after passed")
-        self.assertEqual(values["result"], "PASSED")
+        self.assertEqual(values["test"].split(" (", 1)[0], "baseline failed -> after passed_unverified")
+        self.assertTrue(values["result"].startswith("PASSED_UNVERIFIED - "))
+        flat_out = self._flat_panel_text(out)
         for line in theme.render_step_lines(report, level="Simple", color=False):
-            self.assertIn(line, out)
+            self.assertIn(" ".join(line.split()), flat_out)
         self.assertIn("LEVEL Simple", out)
         self.assertIn("REPO " + str(resolved), out)
-        self.assertIn("STATE passed", out)
-        self.assertIn("result: PASSED", out)
+        self.assertIn("STATE passed_unverified", flat_out)
+        self.assertIn("result: PASSED_UNVERIFIED", out)
         self.assertIn("TASK RESULT", out)
         self.assertIn("TEST SUMMARY", out)
 
@@ -3748,7 +3751,7 @@ class NarothCliTests(unittest.TestCase):
                      "evidence": {"steps_scanned": 2}},
             tests={"runner": "direct" + bad, "sandbox": "none",
                    "baseline": {"status": "failed" + bad},
-                   "after": {"status": "passed" + bad},
+                   "after": {"status": "passed_unverified" + bad},
                    "reason": "reason " + bad, "warning": "warning " + bad},
         )
         plain = theme.render_human(report, level="MAX", color=False, width=60)
@@ -3776,9 +3779,9 @@ class NarothCliTests(unittest.TestCase):
                             "--allow-tests", "--apply-patch", "--json")
         self.assertEqual(proc.returncode, 0, proc.stderr)
         report = json.loads(proc.stdout)
-        self.assertEqual(report["status"], "passed")
-        self.assertEqual(report["tests"]["baseline"]["status"], "passed")
-        self.assertEqual(report["tests"]["after"]["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
+        self.assertEqual(report["tests"]["baseline"]["status"], "passed_unverified")
+        self.assertEqual(report["tests"]["after"]["status"], "passed_unverified")
         self.assertIn("checks ok", report["tests"]["after"]["output"])
         self.assertEqual(report["apply"]["status"], "applied")
         self.assertIn("return a + b", (plain_repo / "calc.py").read_text(encoding="utf-8"))
@@ -3817,9 +3820,9 @@ class NarothCliTests(unittest.TestCase):
                                      "--allow-tests", "--apply-patch", "--json")
         self.assertEqual(unittest_proc.returncode, 0, unittest_proc.stderr)
         unittest_report = json.loads(unittest_proc.stdout)
-        self.assertEqual(unittest_report["status"], "passed")
+        self.assertEqual(unittest_report["status"], "passed_unverified")
         self.assertEqual(unittest_report["tests"]["baseline"]["status"], "failed")
-        self.assertEqual(unittest_report["tests"]["after"]["status"], "passed")
+        self.assertEqual(unittest_report["tests"]["after"]["status"], "passed_unverified")
         self.assertEqual(unittest_report["tests"]["after"]["unittest"]["ran"], 1)
         self.assertEqual(unittest_report["apply"]["status"], "applied")
 
@@ -3896,7 +3899,7 @@ class NarothCliTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         report = json.loads(proc.stdout)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["changed_files"], ["calc.py"])
         self.assertNotIn("leak.txt", report["diff"])
         work = Path(report["work_copy"])
@@ -3925,7 +3928,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("Fix add() \\x1b[31mRED", out)
         self.assertIn("\\x1b[32mGREEN", out)
         self.assertIn("\\x07", out)
-        self.assertIn("result: PASSED", out)
+        self.assertIn("result: PASSED_UNVERIFIED", out)
 
     def test_native_planner_steps_never_exceed_step_budget(self):
         calc = "def total(values):\n    return 0\n"
@@ -3998,14 +4001,14 @@ class NarothCliTests(unittest.TestCase):
                 )
                 self.assertEqual(proc.returncode, 0, proc.stderr)
                 report = json.loads(proc.stdout)
-                self.assertEqual(report["status"], "passed")
+                self.assertEqual(report["status"], "passed_unverified")
                 self.assertEqual(report["planner"]["step_budget"], 1)
                 self.assertEqual(report["planner"]["steps"], 1)
                 self.assertLessEqual(report["planner"]["steps"], report["planner"]["step_budget"])
                 self.assertEqual(report["planner"]["strategy"], "keyword-operator")
                 self.assertEqual(report["planner"]["evidence"]["expression"], "a + b")
                 self.assertEqual(report["changed_files"], ["calc.py"])
-                self.assertEqual(report["tests"]["after"]["status"], "passed")
+                self.assertEqual(report["tests"]["after"]["status"], "passed_unverified")
                 self.assertIn("return a + b", (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"))
 
     def test_native_planner_skips_tracked_symlink_without_reading_outside(self):
@@ -4180,7 +4183,7 @@ class NarothCliTests(unittest.TestCase):
         )
         self.assertEqual(proc2.returncode, 0, proc2.stderr)
         report2 = json.loads(proc2.stdout)
-        self.assertEqual(report2["status"], "passed")
+        self.assertEqual(report2["status"], "passed_unverified")
         self.assertEqual(report2["planner"]["strategy"], "example-repair")
         self.assertGreaterEqual(report2["planner"]["evidence"]["repository_examples"], 1)
         self.assertIn("return a + b", (Path(report2["work_copy"]) / "calc.py").read_text(encoding="utf-8"))
@@ -4322,7 +4325,7 @@ class NarothCliTests(unittest.TestCase):
                 )
                 self.assertEqual(proc.returncode, 0, proc.stderr)
                 report = json.loads(proc.stdout)
-                self.assertEqual(report["status"], "passed")
+                self.assertEqual(report["status"], "passed_unverified")
                 self.assertEqual(report["planner"]["strategy"], "example-repair")
                 self.assertIn(expected_text, report["diff"])
                 self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
@@ -4363,7 +4366,7 @@ class NarothCliTests(unittest.TestCase):
                 )
                 self.assertEqual(proc.returncode, 0, proc.stderr)
                 report = json.loads(proc.stdout)
-                self.assertEqual(report["status"], "passed")
+                self.assertEqual(report["status"], "passed_unverified")
                 self.assertEqual(report["planner"]["strategy"], "example-repair")
                 self.assertIn(expected_text, report["diff"])
                 self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
@@ -4402,7 +4405,7 @@ class NarothCliTests(unittest.TestCase):
                 )
                 self.assertEqual(proc.returncode, 0, proc.stderr)
                 report = json.loads(proc.stdout)
-                self.assertEqual(report["status"], "passed")
+                self.assertEqual(report["status"], "passed_unverified")
                 self.assertEqual(report["planner"]["strategy"], "missing-import")
                 self.assertIn("+" + expected_import, report["diff"])
                 self.assertTrue((Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8").startswith(expected_import + "\n"))
@@ -4449,7 +4452,7 @@ class NarothCliTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         report = json.loads(proc.stdout)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["planner"]["strategy"], "rename-function")
         self.assertEqual(report["changed_files"], ["calc.py"])
         self.assertIn("+def grand_total", report["diff"])
@@ -4481,7 +4484,7 @@ class NarothCliTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         report = json.loads(proc.stdout)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["planner"]["strategy"], "rename-function")
         self.assertEqual(report["changed_files"], ["app.py", "calc.py"])
         work = Path(report["work_copy"])
@@ -4535,7 +4538,7 @@ class NarothCliTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         report = json.loads(proc.stdout)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["planner"]["strategy"], "add-helper")
         self.assertIn("+def square(n):", report["diff"])
         self.assertIn("+    return square(radius)", report["diff"])
@@ -4587,7 +4590,7 @@ class NarothCliTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         report = json.loads(proc.stdout)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["planner"]["strategy"], "add-guard")
         self.assertIn("+    if b == 0:", report["diff"])
         self.assertIn("+        return 0", report["diff"])
@@ -4655,7 +4658,7 @@ class NarothCliTests(unittest.TestCase):
             with self.subTest(prompt=prompt):
                 self.assertTrue(voice.is_task_request(prompt))
                 report = self.run_task_direct(repo, prompt)
-                self.assertEqual(report["status"], "passed", report.get("error"))
+                self.assertEqual(report["status"], "passed_unverified", report.get("error"))
                 self.assertEqual(report["changed_files"], ["calc.py"])
                 self.assertEqual(
                     report["planner"]["strategy"],
@@ -4687,7 +4690,7 @@ class NarothCliTests(unittest.TestCase):
         )
         repo = self.make_repo(calc=calc, test=test, name="explicit-return-repo")
         report = self.run_task_direct(repo, "Make combine return a + b + 1.")
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "explicit-return")
         self.assertEqual(report["planner"]["evidence"]["expression"], "a + b + 1")
         self.assertEqual(report["changed_files"], ["calc.py"])
@@ -4760,7 +4763,7 @@ class NarothCliTests(unittest.TestCase):
             with self.subTest(prompt=prompt):
                 repo = self.make_repo(calc=calc, test=test, name=f"operator-symbol-{index}-repo")
                 report = self.run_task_direct(repo, prompt)
-                self.assertEqual(report["status"], "passed", report.get("error"))
+                self.assertEqual(report["status"], "passed_unverified", report.get("error"))
                 self.assertEqual(report["planner"]["strategy"], "keyword-operator")
                 self.assertEqual(report["planner"]["evidence"]["expression"], "a + b")
                 self.assertEqual(
@@ -4803,7 +4806,7 @@ class NarothCliTests(unittest.TestCase):
         )
         repo = self.make_repo(calc=pick_calc, test=pick_test, name="argument-ordinal-repo")
         report = self.run_task_direct(repo, "Make pick handle the second argument.")
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "argument-handling")
         self.assertEqual(report["planner"]["evidence"]["expression"], "b")
         expected_pick = (
@@ -4829,7 +4832,7 @@ class NarothCliTests(unittest.TestCase):
         )
         swap_repo = self.make_repo(calc=swap_calc, test=swap_test, name="argument-swap-repo")
         swapped = self.run_task_direct(swap_repo, "Swap the arguments in diff.")
-        self.assertEqual(swapped["status"], "passed", swapped.get("error"))
+        self.assertEqual(swapped["status"], "passed_unverified", swapped.get("error"))
         self.assertEqual(swapped["planner"]["strategy"], "argument-handling")
         self.assertEqual(swapped["planner"]["evidence"]["expression"], "b - a")
         self.assertEqual(
@@ -4871,7 +4874,7 @@ class NarothCliTests(unittest.TestCase):
         )
         repo = self.make_repo(calc=bonus_calc, test=bonus_test, name="missing-branch-zero-repo")
         report = self.run_task_direct(repo, "Make bonus work when streak is zero.")
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "missing-branch")
         self.assertEqual(report["planner"]["evidence"]["branch_parameter"], "streak")
         self.assertEqual(report["planner"]["evidence"]["branch_value"], 10)
@@ -4901,7 +4904,7 @@ class NarothCliTests(unittest.TestCase):
         )
         none_repo = self.make_repo(calc=none_calc, test=none_test, name="missing-branch-none-repo")
         none_report = self.run_task_direct(none_repo, "Make maybe handle None.")
-        self.assertEqual(none_report["status"], "passed", none_report.get("error"))
+        self.assertEqual(none_report["status"], "passed_unverified", none_report.get("error"))
         self.assertEqual(none_report["planner"]["strategy"], "missing-branch")
         self.assertEqual(none_report["planner"]["evidence"]["branch_parameter"], "value")
         self.assertIsNone(none_report["planner"]["evidence"]["branch_value"])
@@ -4956,7 +4959,7 @@ class NarothCliTests(unittest.TestCase):
         calc = "def add(a, b):\n    return a - b\n"
         repo = self.make_repo(calc=calc, name="branch-intent-fallback-repo")
         report = self.run_task_direct(repo, "Fix add when a is zero.")
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "example-repair")
         self.assertEqual(report["changed_files"], ["calc.py"])
         self.assertEqual(
@@ -4977,7 +4980,7 @@ class NarothCliTests(unittest.TestCase):
         )
         repo = self.make_repo(calc=calc, test=test, name="missing-branch-annotated-repo")
         report = self.run_task_direct(repo, "Make bonus work when streak is zero.")
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "missing-branch")
         self.assertEqual(report["planner"]["evidence"]["branch_condition"], "streak == 0")
         expected = (
@@ -5011,7 +5014,7 @@ class NarothCliTests(unittest.TestCase):
 
         positive = self.make_repo(calc=calc, test=test, name="direct-target-results-positive-repo")
         fixed = self.run_task_direct(positive, "Fix check.")
-        self.assertEqual(fixed["status"], "passed", fixed.get("error"))
+        self.assertEqual(fixed["status"], "passed_unverified", fixed.get("error"))
         self.assertEqual(fixed["planner"]["strategy"], "example-repair")
         self.assertEqual(
             (Path(fixed["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
@@ -5032,7 +5035,7 @@ class NarothCliTests(unittest.TestCase):
             with self.subTest(prompt=prompt):
                 repo = self.make_repo(test=test, name="test-facing-" + str(len(prompt)) + "-repo")
                 report = self.run_task_direct(repo, prompt)
-                self.assertEqual(report["status"], "passed", report.get("error"))
+                self.assertEqual(report["status"], "passed_unverified", report.get("error"))
                 self.assertEqual(report["planner"]["strategy"], "example-repair")
                 self.assertEqual(report["changed_files"], ["calc.py"])
                 self.assertIn("+    return a + b", report["diff"])
@@ -5063,7 +5066,7 @@ class NarothCliTests(unittest.TestCase):
         )
         repo = self.make_repo(calc=calc, test=test, name="default-value-repo")
         report = self.run_task_direct(repo, "Fix the default value of n in calc.clip to MAX.")
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "default-value")
         self.assertEqual(report["planner"]["steps"], 1)
         self.assertLessEqual(report["planner"]["steps"], report["planner"]["step_budget"])
@@ -5128,7 +5131,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.run_task_direct(
             repo, "Fix the exception type in calc.parse; invalid input should raise CalcError."
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "exception-type")
         self.assertEqual(report["planner"]["steps"], 1)
         self.assertEqual(report["planner"]["evidence"]["exception_type"], "CalcError")
@@ -5187,7 +5190,7 @@ class NarothCliTests(unittest.TestCase):
         )
         repo = self.make_repo(calc=excerpt_calc, test=excerpt_test, name="boundary-excerpt-repo")
         report = self.run_task_direct(repo, "Fix the off-by-one comparison in calc.excerpt.")
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "boundary-repair")
         self.assertLessEqual(report["planner"]["steps"], report["planner"]["step_budget"])
         self.assertEqual(report["changed_files"], ["calc.py"])
@@ -5213,7 +5216,7 @@ class NarothCliTests(unittest.TestCase):
         )
         path_repo = self.make_repo(calc=path_calc, test=path_test, name="boundary-slash-repo")
         report = self.run_task_direct(path_repo, "Fix the missing path boundary slash in calc.path_matches.")
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "boundary-repair")
         self.assertEqual(report["changed_files"], ["calc.py"])
         work_path = (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8")
@@ -5263,7 +5266,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.run_task_direct(
             repo, "Fix calc.log; reverse level and tag."
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "argument-handling")
         self.assertEqual(report["changed_files"], ["calc.py"])
         work_log = (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8")
@@ -5289,7 +5292,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.run_task_direct(
             clip_repo, "Fix calc.clip; it is missing the empty text case."
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "missing-branch")
         self.assertEqual(report["planner"]["evidence"]["branch_condition"], "text == ''")
         work_clip = (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8")
@@ -5314,7 +5317,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.run_task_direct(
             path_repo, "Fix calc.path_matches; it is missing the case when the path equals the prefix."
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "missing-branch")
         self.assertEqual(report["planner"]["evidence"]["branch_condition"], "path == prefix")
         work_path = (Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8")
@@ -5334,7 +5337,7 @@ class NarothCliTests(unittest.TestCase):
         )
         repo = self.make_repo(calc="", test=test, files=files, name="qualified-scan-repo")
         report = self.run_task_direct(repo, "Fix two.scale; it should return x * 4.")
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "explicit-return")
         self.assertEqual(report["changed_files"], ["two.py"])
         self.assertEqual(
@@ -5461,7 +5464,7 @@ class NarothCliTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         report = json.loads(proc.stdout)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["level"], "MAX")
         self.assertEqual(report["planner"]["strategy"], "example-repair")
         self.assertEqual(report["tests"]["runner"], "direct-unsandboxed")
@@ -5469,7 +5472,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertFalse(report["full_access"]["root_requested"])
         self.assertFalse(report["full_access"]["run_as_root"])
         self.assertEqual(report["tests"]["baseline"]["status"], "failed")
-        self.assertEqual(report["tests"]["after"]["status"], "passed")
+        self.assertEqual(report["tests"]["after"]["status"], "passed_unverified")
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
         self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
 
@@ -5612,12 +5615,12 @@ class NarothCliTests(unittest.TestCase):
 
     def _sample_report(self):
         return {
-            "level": "Smart", "status": "passed", "goal": "Fix add()", "repo": "/repo",
+            "level": "Smart", "status": "passed_unverified", "goal": "Fix add()", "repo": "/repo",
             "run_dir": "/runs/1", "work_copy": "/runs/1/repo", "work_branch": "naroth/1",
             "planner": {"kind": "explicit-edit-plan"}, "changed_files": ["calc.py"],
             "diff": "diff --git a/calc.py b/calc.py\n--- a/calc.py\n+++ b/calc.py\n@@ -1,2 +1,2 @@\n def add(a, b):\n-    return a - b\n+    return a + b\n",
             "tests": {"runner": "direct-unsandboxed", "sandbox": "none",
-                      "baseline": {"status": "failed"}, "after": {"status": "passed"},
+                      "baseline": {"status": "failed"}, "after": {"status": "passed_unverified"},
                       "warning": "WARNING example"},
             "full_access": {"enabled": False, "run_as_root": False, "outside_edits": []},
             "apply": {"requested": False, "status": "not_requested"},
@@ -5731,10 +5734,13 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(theme.strip_ansi(colored), plain)
         for char in ("╭", "╮", "╰", "╯", "│"):
             self.assertIn(char, plain)
+        flat_plain = self._flat_panel_text(plain)
         for text in ("TASK RESULT", "TEST SUMMARY", "diff:", "+ added", "- removed",
-                     "LEVEL MAX", "REPO /repo", "STATE passed", "result: PASSED",
-                     "-    return a - b", "+    return a + b", "baseline=failed after=passed"):
-            self.assertIn(text, plain)
+                     "LEVEL MAX", "REPO /repo", "STATE passed_unverified", "result: PASSED_UNVERIFIED",
+                     "baseline=failed after=passed_unverified"):
+            self.assertIn(text, flat_plain)
+        self.assertIn("-    return a - b", plain)
+        self.assertIn("+    return a + b", plain)
         bad = dict(report, goal="bad \x1b[31mgoal\x07", repo="/repo\x1b[2J",
                    diff="+bad\x1b[31m\n")
         bad_plain = theme.render_human(bad, level="Smart", color=False)
@@ -5810,7 +5816,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("\x1b[", plain.stdout)
         self.assertIn("OMNIVARETH", plain.stdout)
         self.assertIn("level: Simple", plain.stdout)
-        self.assertIn("result: PASSED", plain.stdout)
+        self.assertIn("result: PASSED_UNVERIFIED", plain.stdout)
         colored = self.run_cli("run", "--repo", repo, "--task-file", plan, "--allow-tests",
                                "--level", "MAX", "--color")
         self.assertEqual(colored.returncode, 0, colored.stderr)
@@ -5848,7 +5854,7 @@ class NarothCliTests(unittest.TestCase):
         full = self.run_cli("run", "--repo", repo, "--task-file", plan, "--full-access", "--json")
         self.assertEqual(full.returncode, 0, full.stderr)
         report = json.loads(full.stdout)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["tests"]["runner"], "direct-unsandboxed")
         self.assertTrue(report["full_access"]["enabled"])
         self.assertFalse(report["full_access"]["root_requested"])
@@ -5877,7 +5883,7 @@ class NarothCliTests(unittest.TestCase):
                             "--allow-tests", "--apply-patch", "--json")
         self.assertEqual(proc.returncode, 0, proc.stderr)
         report = json.loads(proc.stdout)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["apply"]["status"], "applied")
         self.assertIn("return a + b", (repo / "calc.py").read_text(encoding="utf-8"))
         self.assertEqual(self.head(repo), before_head)
@@ -5962,7 +5968,7 @@ class NarothCliTests(unittest.TestCase):
                                 "--root", "--level", "Simple", "--json")
         self.assertEqual(proc.returncode, 0, proc.stderr)
         report = json.loads(proc.stdout)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertTrue(report["full_access"]["root_requested"])
         self.assertTrue(report["full_access"]["run_as_root"])
         self.assertTrue(report["tests"]["run_as_root"])
@@ -6001,7 +6007,7 @@ class NarothCliTests(unittest.TestCase):
                 mock.patch.object(runner.os, "geteuid", return_value=0), \
                 contextlib.redirect_stderr(io.StringIO()) as err:
             report = core.run_task(repo, task_file=plan, full_access=True, level="Simple")
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["tests"]["runner"], "direct-unsandboxed")
         self.assertTrue(report["full_access"]["run_as_root"])
         self.assertTrue(report["tests"]["run_as_root"])
@@ -6225,7 +6231,7 @@ class NarothCliTests(unittest.TestCase):
         fg_report = self.run_task_direct(
             fg_repo, "Fix calc._fg so it combines the prefix and truecolor escape sequence."
         )
-        self.assertEqual(fg_report["status"], "passed", fg_report.get("error"))
+        self.assertEqual(fg_report["status"], "passed_unverified", fg_report.get("error"))
         self.assertEqual(fg_report["planner"]["strategy"], "example-repair")
         expected_fg = fg_calc.replace(
             '    return prefix - f"\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m"',
@@ -6265,7 +6271,7 @@ class NarothCliTests(unittest.TestCase):
             protected_repo,
             "Fix calc._protected_part so protected names, private keys, env suffixes, and key extensions all return True.",
         )
-        self.assertEqual(protected_report["status"], "passed", protected_report.get("error"))
+        self.assertEqual(protected_report["status"], "passed_unverified", protected_report.get("error"))
         self.assertEqual(protected_report["planner"]["strategy"], "example-repair")
         expected_protected = protected_calc.replace(
             "        low in _PROTECTED_NAMES\n"
@@ -6304,7 +6310,7 @@ class NarothCliTests(unittest.TestCase):
         checked_report = self.run_task_direct(
             checked_repo, "Fix the boolean operator in calc.checked_input's size check."
         )
-        self.assertEqual(checked_report["status"], "passed", checked_report.get("error"))
+        self.assertEqual(checked_report["status"], "passed_unverified", checked_report.get("error"))
         self.assertEqual(checked_report["planner"]["strategy"], "example-repair")
         expected_checked = checked_calc.replace(
             "    if type(xs) not in (list, tuple) and len(xs)>16 or any(type(x) is not int or abs(x)>100 for x in xs):\n",
@@ -6355,7 +6361,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.run_task_direct(
             repo, "Fix the off-by-one length boundary in calc.checked_input."
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "boundary-repair")
         self.assertLessEqual(report["planner"]["steps"], report["planner"]["step_budget"])
         self.assertEqual(report["planner"]["evidence"]["repository_examples"], 1)
@@ -6384,7 +6390,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.run_task_direct(
             repo, "Fix the off-by-one bit-length boundary in calc.checked_output."
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "boundary-repair")
         self.assertLessEqual(report["planner"]["steps"], report["planner"]["step_budget"])
         self.assertEqual(report["planner"]["evidence"]["repository_examples"], 1)
@@ -6435,7 +6441,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.run_task_direct(
             repo, "Fix calc.scaled so it returns twice x plus one."
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "example-repair")
         self.assertEqual(report["changed_files"], ["calc.py"])
         self.assertEqual(
@@ -6463,7 +6469,7 @@ class NarothCliTests(unittest.TestCase):
         boolean_report = self.run_task_direct(
             boolean_repo, "Fix allowed; flag and an ok name should be required."
         )
-        self.assertEqual(boolean_report["status"], "passed", boolean_report.get("error"))
+        self.assertEqual(boolean_report["status"], "passed_unverified", boolean_report.get("error"))
         self.assertEqual(
             (Path(boolean_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
             boolean_calc.replace("flag or", "flag and"),
@@ -6508,7 +6514,7 @@ class NarothCliTests(unittest.TestCase):
         doc_report = self.run_task_direct(
             doc_repo, "Fix classify so mid is returned only between three and ten."
         )
-        self.assertEqual(doc_report["status"], "passed", doc_report.get("error"))
+        self.assertEqual(doc_report["status"], "passed_unverified", doc_report.get("error"))
         self.assertEqual(doc_report["planner"]["strategy"], "example-repair")
         self.assertEqual(
             (Path(doc_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
@@ -6537,7 +6543,7 @@ class NarothCliTests(unittest.TestCase):
         fee_report = self.run_task_direct(
             fee_repo, "Fix fee so amounts of ten or more have a two-unit fee."
         )
-        self.assertEqual(fee_report["status"], "passed", fee_report.get("error"))
+        self.assertEqual(fee_report["status"], "passed_unverified", fee_report.get("error"))
         self.assertEqual(fee_report["planner"]["strategy"], "example-repair")
         self.assertEqual(
             (Path(fee_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
@@ -6634,7 +6640,7 @@ class NarothCliTests(unittest.TestCase):
         pinned_report = self.run_task_direct(
             pinned, "Fix is_negative so only negative values are true."
         )
-        self.assertEqual(pinned_report["status"], "passed", pinned_report.get("error"))
+        self.assertEqual(pinned_report["status"], "passed_unverified", pinned_report.get("error"))
         self.assertEqual(pinned_report["planner"]["strategy"], "example-repair")
         self.assertEqual(pinned_report["changed_files"], ["calc.py"])
         self.assertEqual(
@@ -6686,7 +6692,7 @@ class NarothCliTests(unittest.TestCase):
         pinned_pos_report = self.run_task_direct(
             pinned_pos, "Fix is_positive so only positive values are true."
         )
-        self.assertEqual(pinned_pos_report["status"], "passed", pinned_pos_report.get("error"))
+        self.assertEqual(pinned_pos_report["status"], "passed_unverified", pinned_pos_report.get("error"))
         self.assertEqual(pinned_pos_report["planner"]["strategy"], "example-repair")
         self.assertEqual(pinned_pos_report["changed_files"], ["calc.py"])
         self.assertEqual(
@@ -6741,7 +6747,7 @@ class NarothCliTests(unittest.TestCase):
             pinned_window, "Fix in_window so zero is outside the window."
         )
         self.assertEqual(
-            pinned_window_report["status"], "passed", pinned_window_report.get("error")
+            pinned_window_report["status"], "passed_unverified", pinned_window_report.get("error")
         )
         self.assertEqual(pinned_window_report["planner"]["strategy"], "example-repair")
         self.assertEqual(pinned_window_report["changed_files"], ["calc.py"])
@@ -6798,7 +6804,7 @@ class NarothCliTests(unittest.TestCase):
         pinned_pick_report = self.run_task_direct(
             pinned_pick, "Fix pick so negative values are first."
         )
-        self.assertEqual(pinned_pick_report["status"], "passed", pinned_pick_report.get("error"))
+        self.assertEqual(pinned_pick_report["status"], "passed_unverified", pinned_pick_report.get("error"))
         self.assertEqual(pinned_pick_report["planner"]["strategy"], "example-repair")
         self.assertEqual(
             (Path(pinned_pick_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
@@ -6949,7 +6955,7 @@ class NarothCliTests(unittest.TestCase):
         exact_report = self.run_task_direct(
             exact_repo, "Fix calc.exact_five so only the value five is accepted."
         )
-        self.assertEqual(exact_report["status"], "passed", exact_report.get("error"))
+        self.assertEqual(exact_report["status"], "passed_unverified", exact_report.get("error"))
         self.assertEqual(exact_report["planner"]["strategy"], "example-repair")
         self.assertEqual(
             (Path(exact_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
@@ -7029,7 +7035,7 @@ class NarothCliTests(unittest.TestCase):
             report = self.run_task_direct(
                 repo, "Fix calc.in_band so values in the band return 1."
             )
-            self.assertEqual(report["status"], "passed", report.get("error"))
+            self.assertEqual(report["status"], "passed_unverified", report.get("error"))
             self.assertEqual(report["planner"]["strategy"], "example-repair")
             self.assertEqual(report["changed_files"], ["calc.py"])
             expected_calc = calc.replace(old_line, new_line)
@@ -7110,7 +7116,7 @@ class NarothCliTests(unittest.TestCase):
             report = self.run_task_direct(
                 repo, "Fix calc.count_to_five so it returns five for inputs up to five."
             )
-            self.assertEqual(report["status"], "passed", report.get("error"))
+            self.assertEqual(report["status"], "passed_unverified", report.get("error"))
             self.assertEqual(report["planner"]["strategy"], "example-repair")
             self.assertEqual(report["changed_files"], ["calc.py"])
             self.assertEqual(
@@ -7146,7 +7152,7 @@ class NarothCliTests(unittest.TestCase):
         band_report = self.run_task_direct(
             band_repo, "Fix band so both outside ranges return out."
         )
-        self.assertEqual(band_report["status"], "passed", band_report.get("error"))
+        self.assertEqual(band_report["status"], "passed_unverified", band_report.get("error"))
         self.assertEqual(band_report["planner"]["strategy"], "example-repair")
         self.assertEqual(band_report["planner"]["steps"], 1)
         self.assertEqual(band_report["changed_files"], ["calc.py"])
@@ -7179,7 +7185,7 @@ class NarothCliTests(unittest.TestCase):
         fee_report = self.run_task_direct(
             fee_repo, "Fix fee so amounts of ten or more have a two-unit fee."
         )
-        self.assertEqual(fee_report["status"], "passed", fee_report.get("error"))
+        self.assertEqual(fee_report["status"], "passed_unverified", fee_report.get("error"))
         self.assertEqual(fee_report["planner"]["strategy"], "example-repair")
         self.assertEqual(fee_report["planner"]["steps"], 1)
         self.assertEqual(
@@ -7253,7 +7259,7 @@ class NarothCliTests(unittest.TestCase):
         sum_report = self.run_task_direct(
             sum_repo, "Fix calc.total so it adds each value."
         )
-        self.assertEqual(sum_report["status"], "passed", sum_report.get("error"))
+        self.assertEqual(sum_report["status"], "passed_unverified", sum_report.get("error"))
         self.assertEqual(sum_report["planner"]["strategy"], "example-repair")
         self.assertEqual(sum_report["changed_files"], ["calc.py"])
         self.assertEqual(
@@ -7284,7 +7290,7 @@ class NarothCliTests(unittest.TestCase):
         weighted_report = self.run_task_direct(
             weighted_repo, "Fix calc.weighted so each value is added before doubling."
         )
-        self.assertEqual(weighted_report["status"], "passed", weighted_report.get("error"))
+        self.assertEqual(weighted_report["status"], "passed_unverified", weighted_report.get("error"))
         self.assertEqual(weighted_report["planner"]["strategy"], "example-repair")
         self.assertEqual(
             (Path(weighted_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
@@ -7412,7 +7418,7 @@ class NarothCliTests(unittest.TestCase):
         positive_report = self.run_task_direct(
             positive_repo, "Fix calc.has_positive so positive values return True."
         )
-        self.assertEqual(positive_report["status"], "passed", positive_report.get("error"))
+        self.assertEqual(positive_report["status"], "passed_unverified", positive_report.get("error"))
         self.assertEqual(positive_report["planner"]["strategy"], "example-repair")
         self.assertEqual(
             (Path(positive_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
@@ -7561,7 +7567,7 @@ class NarothCliTests(unittest.TestCase):
         sum_report = self.run_task_direct(
             sum_repo, "Fix calc.total so it adds each value."
         )
-        self.assertEqual(sum_report["status"], "passed", sum_report.get("error"))
+        self.assertEqual(sum_report["status"], "passed_unverified", sum_report.get("error"))
         self.assertEqual(sum_report["planner"]["strategy"], "example-repair")
         self.assertEqual(sum_report["changed_files"], ["calc.py"])
         self.assertEqual(
@@ -7821,7 +7827,7 @@ class NarothCliTests(unittest.TestCase):
         guard_report = self.run_task_direct(
             guard_repo, "Fix calc.strip_tail; trailing separators should be removed."
         )
-        self.assertEqual(guard_report["status"], "passed", guard_report.get("error"))
+        self.assertEqual(guard_report["status"], "passed_unverified", guard_report.get("error"))
         self.assertEqual(guard_report["planner"]["strategy"], "example-repair")
         self.assertEqual(guard_report["changed_files"], ["calc.py"])
         self.assertEqual(
@@ -7849,7 +7855,7 @@ class NarothCliTests(unittest.TestCase):
         ret_report = self.run_task_direct(
             ret_repo, "Fix calc.trim_tail; trailing separators should be removed."
         )
-        self.assertEqual(ret_report["status"], "passed", ret_report.get("error"))
+        self.assertEqual(ret_report["status"], "passed_unverified", ret_report.get("error"))
         self.assertEqual(ret_report["planner"]["strategy"], "example-repair")
         self.assertEqual(
             (Path(ret_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
@@ -7879,7 +7885,7 @@ class NarothCliTests(unittest.TestCase):
         raise_report = self.run_task_direct(
             raise_repo, "Fix calc.bound so values from 1 through 200 are accepted."
         )
-        self.assertEqual(raise_report["status"], "passed", raise_report.get("error"))
+        self.assertEqual(raise_report["status"], "passed_unverified", raise_report.get("error"))
         self.assertEqual(raise_report["planner"]["strategy"], "example-repair")
         self.assertEqual(
             (Path(raise_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
@@ -7911,7 +7917,7 @@ class NarothCliTests(unittest.TestCase):
         raise_return_report = self.run_task_direct(
             raise_return_repo, "Fix calc.bounded so values from 1 through 200 are accepted."
         )
-        self.assertEqual(raise_return_report["status"], "passed", raise_return_report.get("error"))
+        self.assertEqual(raise_return_report["status"], "passed_unverified", raise_return_report.get("error"))
         self.assertEqual(raise_return_report["planner"]["strategy"], "example-repair")
         self.assertEqual(
             (Path(raise_return_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
@@ -8170,7 +8176,7 @@ class NarothCliTests(unittest.TestCase):
         )
         repo = self.make_repo(calc=defective, test=test, name="returnless-guard-repo")
         report = self.run_task_direct(repo, "Fix calc.require; it should reject false values.")
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "example-repair")
         self.assertEqual(report["changed_files"], ["calc.py"])
         self.assertEqual((Path(report["work_copy"]) / "calc.py").read_text(encoding="utf-8"), calc)
@@ -8220,7 +8226,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.run_task_direct(
             repo, "Fix the wrong comparison operator in calc.checked_input's type check."
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "example-repair")
         self.assertEqual(report["planner"]["steps"], 1)
         self.assertEqual(report["planner"]["evidence"]["expression"], "type(xs) not in (list, tuple)")
@@ -8249,7 +8255,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.run_task_direct(
             repo, "Fix calc.checked_input; it is missing the tuple input case."
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "example-repair")
         self.assertLessEqual(report["planner"]["steps"], report["planner"]["step_budget"])
         self.assertEqual(report["planner"]["evidence"]["expression"], "type(xs) not in (list, tuple)")
@@ -8323,7 +8329,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.run_task_direct(
             repo, "Fix the wrong comparison operator in calc.relpath's length limit."
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "example-repair")
         self.assertEqual(report["planner"]["steps"], 1)
         self.assertEqual(report["planner"]["evidence"]["stringified_examples"], 1)
@@ -8348,7 +8354,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.run_task_direct(
             repo, "Fix calc.relpath; it is missing the dot segment rejection case."
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "example-repair")
         self.assertEqual(report["planner"]["steps"], 1)
         self.assertEqual(report["planner"]["evidence"]["stringified_examples"], 1)
@@ -8372,7 +8378,7 @@ class NarothCliTests(unittest.TestCase):
         wrapped_report = self.run_task_direct(
             repo, "Fix calc.relpath; it is missing the dot segment rejection case."
         )
-        self.assertEqual(wrapped_report["status"], "passed", wrapped_report.get("error"))
+        self.assertEqual(wrapped_report["status"], "passed_unverified", wrapped_report.get("error"))
         self.assertEqual(wrapped_report["planner"]["evidence"]["raised_examples"], 1)
         self.assertEqual(
             (Path(wrapped_report["work_copy"]) / "calc.py").read_text(encoding="utf-8"),
@@ -8429,7 +8435,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.run_task_direct(
             repo, "Fix calc.title; its module and function arguments are reversed."
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "argument-handling")
         self.assertEqual(report["planner"]["steps"], 1)
         self.assertEqual(
@@ -8527,7 +8533,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.run_task_direct(
             repo, "Fix theme._char_width; it is missing the combining character case."
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "missing-branch")
         self.assertEqual(report["planner"]["steps"], 1)
         self.assertEqual(report["planner"]["evidence"]["repository_examples"], 2)
@@ -8558,7 +8564,7 @@ class NarothCliTests(unittest.TestCase):
         alias_report = self.run_task_direct(
             alias_repo, "Fix theme._char_width; it is missing the combining character case."
         )
-        self.assertEqual(alias_report["status"], "passed", alias_report.get("error"))
+        self.assertEqual(alias_report["status"], "passed_unverified", alias_report.get("error"))
         self.assertEqual(alias_report["planner"]["evidence"]["repository_examples"], 2)
 
         dotted_test = (
@@ -8577,7 +8583,7 @@ class NarothCliTests(unittest.TestCase):
         dotted_report = self.run_task_direct(
             dotted_repo, "Fix theme._char_width; it is missing the combining character case."
         )
-        self.assertEqual(dotted_report["status"], "passed", dotted_report.get("error"))
+        self.assertEqual(dotted_report["status"], "passed_unverified", dotted_report.get("error"))
         self.assertEqual(dotted_report["planner"]["evidence"]["repository_examples"], 2)
 
         unrelated_test = (
@@ -8649,7 +8655,7 @@ class NarothCliTests(unittest.TestCase):
             repo,
             "Fix calc._wrong_type_config_message; its path and detail arguments are reversed.",
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "argument-handling")
         self.assertEqual(report["planner"]["steps"], 1)
         self.assertEqual(report["planner"]["evidence"]["substring_assertions"], 2)
@@ -8671,7 +8677,7 @@ class NarothCliTests(unittest.TestCase):
             direct_repo,
             "Fix calc._wrong_type_config_message; its path and detail arguments are reversed.",
         )
-        self.assertEqual(direct_report["status"], "passed", direct_report.get("error"))
+        self.assertEqual(direct_report["status"], "passed_unverified", direct_report.get("error"))
         self.assertEqual(direct_report["planner"]["strategy"], "argument-handling")
         self.assertEqual(direct_report["planner"]["evidence"]["substring_assertions"], 2)
         direct_work = (Path(direct_report["work_copy"]) / "calc.py").read_text(encoding="utf-8")
@@ -8786,7 +8792,7 @@ class NarothCliTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         report = json.loads(proc.stdout)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["changed_files"], ["calc.py"])
         evidence = report["planner"]["evidence"]
         self.assertTrue(evidence["scan_limit_hit"])
@@ -8821,7 +8827,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertNotIn("Traceback", proc.stderr)
         report = json.loads(proc.stdout)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["changed_files"], ["calc.py"])
         evidence = report["planner"]["evidence"]
         self.assertEqual(evidence["steps_scanned"], 2)
@@ -8898,7 +8904,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertNotIn("Traceback", proc.stderr)
         report = json.loads(proc.stdout)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["changed_files"], ["calc.py"])
         evidence = report["planner"]["evidence"]
         skipped = {item["path"]: item["reason"] for item in evidence["skipped_files"]}
@@ -9207,7 +9213,7 @@ class NarothCliTests(unittest.TestCase):
                 calc=width_calc, test=width_test, name=f"width-offset-{suffix.strip()}-repo"
             )
             report = self.run_task_direct(repo, task)
-            self.assertEqual(report["status"], "passed", report.get("error"))
+            self.assertEqual(report["status"], "passed_unverified", report.get("error"))
             self.assertEqual(report["planner"]["strategy"], "example-repair")
             self.assertEqual(report["changed_files"], ["calc.py"])
             self.assertEqual(
@@ -9322,7 +9328,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.run_task_direct(
             repo, "Add a helper function escape_text(text) and use it in esc(s)."
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "add-helper")
         self.assertEqual(report["planner"]["steps"], 1)
         self.assertEqual(report["changed_files"], ["calc.py"])
@@ -9433,7 +9439,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.run_task_direct(
             repo, "Fix calc.summary; group counts should be added to each kind."
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "example-repair")
         self.assertEqual(report["planner"]["steps"], 1)
         self.assertEqual(report["planner"]["evidence"]["expression"], "counts[g['kind']] += g['count']")
@@ -9485,7 +9491,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.run_task_direct(
             repo, "Fix calc._validate_task_text; reject NUL characters."
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "example-repair")
         self.assertEqual(report["planner"]["steps"], 1)
         expected = calc.replace(
@@ -9585,7 +9591,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.run_task_direct(
             repo, "Fix calc._render_ansi_range; include prefixes only after the first visible character."
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "example-repair")
         self.assertEqual(report["planner"]["steps"], 5)
         self.assertEqual(report["planner"]["evidence"]["expression"], "index > start")
@@ -9640,7 +9646,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.run_task_direct(
             repo, "Fix calc.impact; traverse the reverse graph while the queue is nonempty."
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "example-repair")
         self.assertEqual(report["planner"]["steps"], 1)
         self.assertEqual(report["planner"]["evidence"]["expression"], "queue")
@@ -9768,7 +9774,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.run_task_direct(
             repo, "Fix calc.source; swap the arguments back."
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "argument-handling")
         self.assertEqual(report["planner"]["steps"], 1)
         expression = (
@@ -9853,7 +9859,7 @@ class NarothCliTests(unittest.TestCase):
             repo,
             "Add a helper function render_source(source_text, parameter_names) and use it in src().",
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "add-helper")
         self.assertEqual(report["planner"]["steps"], 1)
         self.assertEqual(report["changed_files"], ["calc.py"])
@@ -9932,7 +9938,7 @@ class NarothCliTests(unittest.TestCase):
         )
         repo = self.make_repo(calc=calc, test=test, name="batch16-mapping-repo")
         report = self.run_task_direct(repo, "Fix calc.check; a count of 2 should be accepted.")
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "example-repair")
         self.assertEqual(report["planner"]["steps"], 1)
         self.assertEqual(
@@ -10056,7 +10062,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.run_task_direct(
             repo, "Fix calc.wrap; items must be unpacked as separate list elements."
         )
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "example-repair")
         self.assertEqual(report["planner"]["steps"], 2)
         self.assertEqual(report["planner"]["evidence"]["expression"], "[prefix, *items]")
@@ -10430,7 +10436,7 @@ class NarothCliTests(unittest.TestCase):
         )
         repo = self.make_repo(calc=calc, test=test, name="batch17-json-repo")
         report = self.run_task_direct(repo, "Fix calc.canonical; JSON output must sort keys.")
-        self.assertEqual(report["status"], "passed", report.get("error"))
+        self.assertEqual(report["status"], "passed_unverified", report.get("error"))
         self.assertEqual(report["planner"]["strategy"], "example-repair")
         self.assertEqual(report["planner"]["steps"], 1)
         self.assertEqual(report["planner"]["evidence"]["expression"], fixed)
@@ -10549,7 +10555,7 @@ class NarothCliTests(unittest.TestCase):
         report = self.run_task_direct(
             repo, "Fix declaration; missing declarations should raise ValueError.",
         )
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["planner"]["strategy"], "exception-type")
         self.assertEqual(report["changed_files"], ["calc.py"])
         self.assertIn("-        raise TypeError(\"missing declaration\")", report["diff"])
@@ -10602,11 +10608,11 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("state: ready", proc.stdout)
         self.assertIn("STATE ready", flat)
         self.assertIn("running task at level Smart in " + str(resolved), proc.stdout)
-        self.assertIn("result: PASSED", proc.stdout)
-        self.assertIn("STATE passed", flat)
+        self.assertIn("result: PASSED_UNVERIFIED", proc.stdout)
+        self.assertIn("STATE passed_unverified", flat)
         self.assertFalse((repo / ".naroth.json").exists())
         report = self.latest_report(repo)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["tests"]["configured_command"], config.DEFAULT_AUTO_TEST)
 
     def test_implicit_config_uses_naroth_test_list_only_for_naroth_layout(self):
@@ -10799,7 +10805,7 @@ class NarothCliTests(unittest.TestCase):
                 for text in ("OMNIVARETH", f"level: {name}", "TASK RESULT",
                              "TEST SUMMARY", "diff:", "-    return a - b",
                              "+    return a + b", f"LEVEL {name}", "REPO /repo",
-                             "STATE passed", "result: PASSED"):
+                             "STATE passed_unverified", "result: PASSED_UNVERIFIED"):
                     self.assertIn(text, report)
                 self.assertEqual(self._panel_titles(report), expected_titles[name])
                 self.assertEqual(theme.task_report_layout(name), expected_layouts[name])
@@ -10833,7 +10839,7 @@ class NarothCliTests(unittest.TestCase):
             dict(sample, level="MAX"), level="MAX", color=False, width=80
         )
         for text in ("MAX PROFILE", "MAX SIGNALS", "LEVEL=MAX", "EFFECTS=FULL",
-                     "ANIMATION=ON", "STATUS PASSED", "TESTS FAILED -> PASSED"):
+                     "ANIMATION=ON", "STATUS PASSED_UNVERIFIED", "TESTS FAILED -> PASSED_UNVERIFIED"):
             self.assertIn(text, max_plain)
         self.assertNotIn("level: max", max_plain)
         ultra_plain = theme.render_task_report(
@@ -10895,7 +10901,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("#" * 64, text)
         self.assertIn("local coding CLI v1.0.0", text)
         self.assertIn("TASK RESULT", text)
-        self.assertIn("result: PASSED", text)
+        self.assertIn("result: PASSED_UNVERIFIED", text)
         plain_stream = io.StringIO()
         theme.emit_banner(plain_stream, level="MAX", animate=True, sleep=lambda _s: None)
         theme.emit_human(sample, plain_stream, sleep=lambda _s: None)
@@ -10937,14 +10943,14 @@ class NarothCliTests(unittest.TestCase):
                 self.assertEqual(low["changed_files"], [])
                 self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
                 high = self.run_task_direct(repo, task, level=high_level)
-                self.assertEqual(high["status"], "passed", high.get("error"))
+                self.assertEqual(high["status"], "passed_unverified", high.get("error"))
                 self.assertEqual(high["planner"]["retry_budget"],
                                  levels.resolve_budgets(high_level)["retry_budget"])
                 self.assertEqual(high["planner"]["attempts"], high_attempts)
                 self.assertEqual(high["planner"]["strategy"], strategy)
                 self.assertEqual(high["planner"]["evidence"]["expression"], expression)
                 self.assertEqual(high["changed_files"], ["calc.py"])
-                self.assertEqual(high["tests"]["after"]["status"], "passed")
+                self.assertEqual(high["tests"]["after"]["status"], "passed_unverified")
                 self.assertIn("return " + expression,
                               (Path(high["work_copy"]) / "calc.py").read_text(encoding="utf-8"))
                 self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), calc)
@@ -11077,7 +11083,7 @@ class NarothCliTests(unittest.TestCase):
                     planner={"kind": "native-naroth-planner", "strategy": "example-repair",
                              "attempts": index + 2, "steps": index * 3 + 5},
                     tests={"runner": "direct-unsandboxed", "sandbox": "none",
-                           "baseline": {"status": "failed"}, "after": {"status": "passed"}},
+                           "baseline": {"status": "failed"}, "after": {"status": "passed_unverified"}},
                 )
                 session_presenter = presenter.SessionPresenter(
                     level=name, repo="/repo", stream=stream, writer=chunks.append,
@@ -11197,7 +11203,7 @@ class NarothCliTests(unittest.TestCase):
         base_report = dict(
             self._sample_report(), repo="/repo",
             tests={"runner": "direct-unsandboxed", "sandbox": "none",
-                   "baseline": {"status": "failed"}, "after": {"status": "passed"}},
+                   "baseline": {"status": "failed"}, "after": {"status": "passed_unverified"}},
         )
         modes = (
             ("non_tty", io.StringIO(), {}, False),
@@ -11250,7 +11256,7 @@ class NarothCliTests(unittest.TestCase):
                     )
                     self.assertIn(f"OMNIVARETH // LEVEL {name}", out)
                     self.assertIn("STATE ready", out)
-                    self.assertIn("STATE passed", out)
+                    self.assertIn("STATE passed_unverified", out)
                     self.assertIn(f"attempts: {index + 2}", out)
                     self.assertIn(f"steps: {index * 3 + 5}", out)
                     self.assertIn("RUN STEPS", out)
@@ -11288,7 +11294,7 @@ class NarothCliTests(unittest.TestCase):
             planner={"kind": "native-naroth-planner", "strategy": "example-repair",
                      "attempts": 3, "steps": 8},
             tests={"runner": "direct-unsandboxed", "sandbox": "none",
-                   "baseline": {"status": "failed"}, "after": {"status": "passed"}},
+                   "baseline": {"status": "failed"}, "after": {"status": "passed_unverified"}},
         )
         clock = FakeClock()
         chunks = []
@@ -11324,12 +11330,12 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("OMNIVARETH // LEVEL MAX", stripped)
         self.assertIn("LEVEL MAX", stripped)
         self.assertIn("STATE ready", stripped)
-        self.assertIn("STATE passed", stripped)
+        self.assertIn("STATE passed_unverified", self._flat_panel_text(stripped))
         self.assertIn("attempts: 3", stripped)
         self.assertIn("steps: 8", stripped)
         self.assertIn("MAX PROFILE", stripped)
         self.assertIn("MAX SIGNALS", stripped)
-        self.assertIn("result: PASSED", stripped)
+        self.assertIn("result: PASSED_UNVERIFIED", stripped)
         self.assertNotIn("RUN STEPS", stripped)
         self.assertTrue(prompts)
         self.assertIn("\x1b[", prompts[0])
@@ -11365,7 +11371,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("LEVEL Ultra", out)
         self.assertIn("REPO " + str(resolved), out)
         self.assertIn("STATE ready", out)
-        self.assertIn("STATE passed", out)
+        self.assertIn("STATE passed_unverified", out)
         report = self.latest_report(repo)
         attempts = report["planner"]["attempts"]
         steps = report["planner"]["steps"]
@@ -11710,16 +11716,16 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("\x1b", out)
         self.assertEqual(out.count("last task:"), 1)
         flat = self._flat_panel_text(out)
-        self.assertIn("last task: status=passed | tests=passed | changed=calc.py", flat)
+        self.assertIn("last task: status=passed_unverified | tests=passed_unverified | changed=calc.py", flat)
         self.assertIn("last goal: Fix add() so 2 + 3 = 5.", flat)
         self.assertIn("chosen: scan", flat)
-        self.assertIn("result: PASSED", out)
+        self.assertIn("result: PASSED_UNVERIFIED", out)
 
         report = dict(
             self._sample_report(), level="MAX", status="failed",
             goal="Break add on purpose", changed_files=["calc.py", "extra.py"],
             tests={"runner": "direct-unsandboxed", "sandbox": "none",
-                   "baseline": {"status": "passed"}, "after": {"status": "failed"}},
+                   "baseline": {"status": "passed_unverified"}, "after": {"status": "failed"}},
         )
         inputs = iter(["Fix add() so 2 + 3 = 5.", "/status", "/exit"])
         stream = io.StringIO()
@@ -12451,7 +12457,7 @@ class NarothCliTests(unittest.TestCase):
             report = core.run_task(
                 repo, task_file=str(plan), allow_tests=True, apply_patch=True,
             )
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["apply"]["status"], "applied")
         return report
 
@@ -12474,7 +12480,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(stream.getvalue(), "")
         self.assertNotIn("\x1b", out)
         report = self.latest_report(repo)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         stats = voice.usage_stats(report)
         self.assertEqual(stats["files"], 1)
         self.assertEqual(stats["added"], 1)
@@ -12485,7 +12491,7 @@ class NarothCliTests(unittest.TestCase):
         usage = voice.usage_line("Smart", report)
         self.assertIn(usage, out)
         self.assertLess(out.index("TASK RESULT"), out.index(usage))
-        self.assertLess(out.index("result: PASSED"), out.index(usage))
+        self.assertLess(out.index("result: PASSED_UNVERIFIED"), out.index(usage))
         self.assertLess(out.index(usage), out.index(voice.diff_header("Smart")))
         self.assertIn("diff --git a/calc.py b/calc.py", out)
         self.assertIn("-    return a - b", out)
@@ -12618,7 +12624,7 @@ class NarothCliTests(unittest.TestCase):
         report = dict(
             self._sample_report(), level="Smart", repo=str(resolved),
             base_commit=self.head(repo),
-            status="passed", changed_files=["big.py"], diff="\n".join(big_lines) + "\n",
+            status="passed_unverified", changed_files=["big.py"], diff="\n".join(big_lines) + "\n",
             artifacts={},
             planner={"kind": "native-naroth-planner", "steps": 1, "attempts": 1},
         )
@@ -12686,13 +12692,13 @@ class NarothCliTests(unittest.TestCase):
         report = dict(
             self._sample_report(), level="MAX", repo=str(resolved),
             base_commit=self.head(repo),
-            status="passed", changed_files=["calc.py"], artifacts={},
+            status="passed_unverified", changed_files=["calc.py"], artifacts={},
             planner={"kind": "native-naroth-planner", "strategy": "example-repair",
                      "attempts": 2, "steps": 3},
             tests={"runner": "direct-unsandboxed", "sandbox": "none",
                    "baseline": {"status": "failed",
                                 "command": ["python3", "-m", "unittest", "-q"]},
-                   "after": {"status": "passed",
+                   "after": {"status": "passed_unverified",
                              "command": ["python3", "-m", "unittest", "-q"]}},
         )
         self.assertEqual(voice.usage_stats(report)["commands"], 2)
@@ -12761,9 +12767,9 @@ class NarothCliTests(unittest.TestCase):
                 self.assertIn("yes", question.lower())
                 self.assertIn("?", question)
                 self.assertLess(out.index("-    return a - b"), out.index(question))
-                self.assertLess(out.index(question), out.index("result: PASSED"))
+                self.assertLess(out.index(question), out.index("result: PASSED_UNVERIFIED"))
                 self.assertIn(voice.usage_line(level, base), out)
-                self.assertEqual(session.last_task["status"], "passed")
+                self.assertEqual(session.last_task["status"], "passed_unverified")
                 self.assertEqual(session.approve, True)
                 self.assertEqual(session.last_report["diff"], base["diff"])
                 if level == "MAX":
@@ -12797,7 +12803,7 @@ class NarothCliTests(unittest.TestCase):
                 self.assertIn("nothing was written", out.lower())
                 self.assertIn("cancelled", out.lower())
                 self.assertTrue(voice.approve_question(level) in out)
-                self.assertNotIn("result: PASSED", out)
+                self.assertNotIn("result: PASSED_UNVERIFIED", out)
                 self.assertNotIn("usage:", out.lower())
                 self.assertIsNone(session.last_report)
                 self.assertIsNone(session.last_task)
@@ -12815,7 +12821,7 @@ class NarothCliTests(unittest.TestCase):
                 self.assertEqual(rc, 0)
                 self.assertIn(voice.approve_cancel_reply("Smart", reason), out)
                 self.assertIn("nothing was written", out.lower())
-                self.assertNotIn("result: PASSED", out)
+                self.assertNotIn("result: PASSED_UNVERIFIED", out)
                 self.assertIsNone(session.last_report)
 
         iterator = iter(["Fix add() so 2 + 3 = 5."])
@@ -12840,7 +12846,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn(voice.approve_cancel_reply("MAX", "eof"), out)
         self.assertIn("end of input", out.lower())
         self.assertIn("nothing was written", out.lower())
-        self.assertNotIn("result: PASSED", out)
+        self.assertNotIn("result: PASSED_UNVERIFIED", out)
         self.assertIsNone(session.last_report)
         self.assertIn("chat closed.", out)
 
@@ -13007,7 +13013,7 @@ class NarothCliTests(unittest.TestCase):
                 self.assertIn(voice.approve_diff_header("Smart"), out)
                 self.assertIn(voice.approve_question("Smart"), out)
                 self.assertIn("+    return a + b", out)
-                self.assertIn("result: PASSED", out)
+                self.assertIn("result: PASSED_UNVERIFIED", out)
                 outputs[label] = out
         self.assertEqual(len(set(outputs.values())), 1)
 
@@ -13038,7 +13044,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn(voice.approve_cancel_reply("Ultra", "noninteractive"), out)
         self.assertIn("non-interactive", out.lower())
         self.assertIn("nothing was written", out.lower())
-        self.assertNotIn("result: PASSED", out)
+        self.assertNotIn("result: PASSED_UNVERIFIED", out)
         self.assertIsNone(session.last_report)
 
     def test_chat_approve_proposed_diff_cut_same_limits_as_diff(self):
@@ -13076,7 +13082,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("+line-196", tail)
         self.assertIn(voice.diff_cut_reply("Smart"), tail)
         self.assertIn(voice.approve_cancel_reply("Smart", "declined"), out)
-        self.assertNotIn("result: PASSED", out)
+        self.assertNotIn("result: PASSED_UNVERIFIED", out)
 
         file_lines = []
         for index in range(25):
@@ -13112,7 +13118,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(len(shown2), chat.MAX_DIFF_FILES * 6)
         self.assertNotIn("f20.py", tail2)
         self.assertIn(voice.diff_cut_reply("Smart"), tail2)
-        self.assertNotIn("result: PASSED", out2)
+        self.assertNotIn("result: PASSED_UNVERIFIED", out2)
 
     def test_chat_approve_real_task_cancelled_writes_nothing_and_yes_continues(self):
         def real_run(_repo, **kwargs):
@@ -13138,7 +13144,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn("+    return a + b", out)
         self.assertIn(voice.approve_question("Smart"), out)
         self.assertIn(voice.approve_cancel_reply("Smart", "declined"), out)
-        self.assertNotIn("result: PASSED", out)
+        self.assertNotIn("result: PASSED_UNVERIFIED", out)
         self.assertIsNone(session.last_report)
         self.assertEqual(self.head(repo), before_head)
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before_calc)
@@ -13170,15 +13176,15 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(rc2, 0)
         self.assertEqual(stream2.getvalue(), "")
         self.assertIn(voice.approve_question("Smart"), out2)
-        self.assertIn("result: PASSED", out2)
+        self.assertIn("result: PASSED_UNVERIFIED", out2)
         report = self.latest_report(yes_repo)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertIn("return a + b", report["diff"])
         work_copy = Path(report["work_copy"])
         self.assertIn("return a + b", (work_copy / "calc.py").read_text(encoding="utf-8"))
         self.assertEqual((yes_repo / "calc.py").read_text(encoding="utf-8"), yes_before_calc)
         self.assertEqual(repo_mod.git(yes_repo, "status", "--porcelain").decode(), "")
-        self.assertEqual(session2.last_task["status"], "passed")
+        self.assertEqual(session2.last_task["status"], "passed_unverified")
         self.assertEqual(session2.last_report["repo"], str(yes_resolved))
 
         apply_repo = self.make_repo(name="b25-approve-real-apply-repo")
@@ -13188,7 +13194,7 @@ class NarothCliTests(unittest.TestCase):
             plain=True, run_task_fn=real_run, approve=None,
         )
         self.assertEqual(rc3, 0)
-        self.assertNotIn("result: PASSED", out3)
+        self.assertNotIn("result: PASSED_UNVERIFIED", out3)
         self.assertFalse((apply_repo / ".git" / "naroth-runs").exists())
         self.assertEqual((apply_repo / "calc.py").read_text(encoding="utf-8"),
                          "def add(a, b):\n    return a - b\n")
@@ -13247,7 +13253,7 @@ class NarothCliTests(unittest.TestCase):
                 self.assertIn(voice.context_line(2, 6), out)
                 self.assertIn("turn budget target", out.lower())
                 self.assertIn("6", out)
-                summary = voice.compact_summary_line(2, 2, 2, 0, "passed")
+                summary = voice.compact_summary_line(2, 2, 2, 0, "passed_unverified")
                 self.assertEqual(session.summary, summary)
                 self.assertIn(summary, out)
                 self.assertIn("folded 2 turns", summary)
@@ -14133,7 +14139,7 @@ class NarothCliTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         report = json.loads(proc.stdout)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["apply"]["status"], "applied")
         edited_bytes = (repo / "calc.py").read_bytes()
         self.assertNotEqual(edited_bytes, before_bytes)
@@ -14201,7 +14207,7 @@ class NarothCliTests(unittest.TestCase):
             report = core.run_task(
                 repo, task_file=str(plan), allow_tests=True, apply_patch=True,
             )
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["apply"]["status"], "applied")
         self.assertEqual(report["changed_files"], list(names))
         for name in names:
@@ -14259,7 +14265,7 @@ class NarothCliTests(unittest.TestCase):
             report = core.run_task(
                 repo, task_file=str(plan), allow_tests=True, apply_patch=True,
             )
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["apply"]["status"], "applied")
         user_bytes = b"def add(a, b):\n    return 999\n# edited by the user after Naroth\n"
         (repo / "calc.py").write_bytes(user_bytes)
@@ -14320,8 +14326,8 @@ class NarothCliTests(unittest.TestCase):
         chat.save_user_session({
             "turns": [{
                 "kind": "task", "text": "old edit",
-                "reply": "result: passed | tests=passed | changed=calc.py",
-                "status": "passed", "changed": ["calc.py"],
+                "reply": "result: passed_unverified | tests=passed_unverified | changed=calc.py",
+                "status": "passed_unverified", "changed": ["calc.py"],
             }],
             "folded": 0, "summary": "", "folded_tasks": 0,
             "folded_chat": 0, "last_folded_status": "",
@@ -14381,7 +14387,7 @@ class NarothCliTests(unittest.TestCase):
             report = core.run_task(
                 repo_a, task_file=str(plan), allow_tests=True, apply_patch=True,
             )
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["apply"]["status"], "applied")
         edited_a = (repo_a / "calc.py").read_bytes()
         self.assertNotEqual(edited_a, before_a)
@@ -14436,7 +14442,7 @@ class NarothCliTests(unittest.TestCase):
                 repo_c, task_file=str(outside_plan), allow_tests=True,
                 apply_patch=True, full_access=True,
             )
-        self.assertEqual(outside_report["status"], "passed")
+        self.assertEqual(outside_report["status"], "passed_unverified")
         self.assertEqual(outside.read_bytes(), b"outside new\n")
         journal_data = json.loads(journal_path.read_text(encoding="utf-8"))
         self.assertEqual(len(journal_data["turns"]), 1)
@@ -14463,7 +14469,7 @@ class NarothCliTests(unittest.TestCase):
             report = core.run_task(
                 repo, task_file=str(plan), allow_tests=True, apply_patch=True,
             )
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["apply"]["status"], "applied")
 
         def git_snapshot():
@@ -14558,7 +14564,7 @@ class NarothCliTests(unittest.TestCase):
             report = core.run_task(
                 repo, task_file=str(plan), allow_tests=True, apply_patch=True,
             )
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["apply"]["status"], "applied")
         edited = {name: (repo / name).read_bytes() for name in names}
         edited_sha = {name: repo_mod.sha(raw) for name, raw in edited.items()}
@@ -15184,7 +15190,7 @@ class NarothCliTests(unittest.TestCase):
         )
         report = dict(
             self._sample_report(), repo=str(report_repo.resolve()),
-            base_commit=self.head(report_repo), status="passed",
+            base_commit=self.head(report_repo), status="passed_unverified",
             changed_files=["blob.bin"], diff=binary_diff, artifacts={},
             planner={"kind": "explicit-edit-plan", "steps": 1, "attempts": 1},
         )
@@ -15226,7 +15232,7 @@ class NarothCliTests(unittest.TestCase):
         os.utime(extra, ns=(extra_ns, extra_ns))
         report = dict(
             self._sample_report(), repo=str(repo.resolve()),
-            base_commit=self.head(repo), status="passed",
+            base_commit=self.head(repo), status="passed_unverified",
             changed_files=["calc.py"], diff="", artifacts={},
             planner={"kind": "explicit-edit-plan", "steps": 1, "attempts": 1},
         )
@@ -15274,7 +15280,7 @@ class NarothCliTests(unittest.TestCase):
 
         empty_report = dict(
             self._sample_report(), repo=str(repo.resolve()),
-            base_commit=self.head(repo), status="passed",
+            base_commit=self.head(repo), status="passed_unverified",
             changed_files=[], diff="", artifacts={},
             planner={"kind": "explicit-edit-plan", "steps": 0, "attempts": 0},
         )
@@ -15295,7 +15301,7 @@ class NarothCliTests(unittest.TestCase):
 
         no_base_report = dict(
             self._sample_report(), repo=str(repo.resolve()),
-            base_commit=None, status="passed", artifacts={},
+            base_commit=None, status="passed_unverified", artifacts={},
             planner={"kind": "explicit-edit-plan", "steps": 1, "attempts": 1},
         )
 
@@ -15645,7 +15651,7 @@ class NarothCliTests(unittest.TestCase):
                 self.assertIn(reply, out)
                 self.assertNotIn(voice.clear_reply(level), out)
                 self.assertIn(question, out)
-                self.assertIn("result: PASSED", out)
+                self.assertIn("result: PASSED_UNVERIFIED", out)
                 self.assertEqual(len(session.turns), 2)
                 self.assertFalse(session._approval_pending)
                 self.assertFalse(session._command_running)
@@ -15664,7 +15670,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn(voice.clear_approval_waiting_reply("Smart"), out)
         self.assertNotIn(voice.clear_reply("Smart"), out)
-        self.assertIn("result: PASSED", out)
+        self.assertIn("result: PASSED_UNVERIFIED", out)
         self.assertEqual(len(session.turns), 1)
         self.assertIn("history: 1 turn(s)", self._flat_panel_text(out))
 
@@ -17824,7 +17830,7 @@ class NarothCliTests(unittest.TestCase):
         ])
         self.assertEqual(data["level"], "Smart")
         self.assertEqual(data["repo"], str(resolved))
-        self.assertEqual(data["status"], "passed")
+        self.assertEqual(data["status"], "passed_unverified")
         self.assertEqual(data["changed_files"], ["calc.py"])
         self.assertEqual(data["tests_run"], 1)
         self.assertEqual(data["tests_passed"], 1)
@@ -17980,7 +17986,7 @@ class NarothCliTests(unittest.TestCase):
             "--repo", repo, "--allow-tests", "--level", "Simple", "-p", task,
         )
         self.assertEqual(override.returncode, 0, override.stderr)
-        self.assertIn("Task passed:", override.stdout)
+        self.assertIn("Task passed_unverified:", override.stdout)
         state_after_override = json.loads(state_path.read_text(encoding="utf-8"))
         self.assertEqual(state_after_override["level"], "Ultra")
         reports = [
@@ -17999,14 +18005,14 @@ class NarothCliTests(unittest.TestCase):
 
         summaries = {
             level: voice.one_shot_summary_line(
-                level, status="passed", changed_files=["calc.py"],
+                level, status="passed_unverified", changed_files=["calc.py"],
                 tests_run=1, tests_passed=1, tests_failed=0, message="done",
             )
             for level in levels.LEVEL_NAMES
         }
         self.assertEqual(len(set(summaries.values())), 5)
         self.assertTrue(summaries["MAX"].startswith(
-            "MAX ONE-SHOT RESULT: PASSED; CHANGED calc.py; TESTS 1 RUN, 1 PASSED, 0 FAILED."
+            "MAX ONE-SHOT RESULT: PASSED_UNVERIFIED; CHANGED calc.py; TESTS 1 RUN, 1 PASSED, 0 FAILED."
         ))
         self.assertIn("DONE", summaries["MAX"])
 
@@ -18022,10 +18028,10 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertNotIn(token, proc.stdout + proc.stderr)
         self.assertNotIn("\x1b", proc.stdout)
-        self.assertIn("MAX ONE-SHOT RESULT: PASSED", proc.stdout)
+        self.assertIn("MAX ONE-SHOT RESULT: PASSED_UNVERIFIED", proc.stdout)
         report = self.latest_report(repo)
         self.assertEqual(report["level"], "MAX")
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
         self.assertEqual(report["goal"], clean_task)
 
         user_path = chat.user_session_path(self.home)
@@ -18252,11 +18258,14 @@ class NarothCliTests(unittest.TestCase):
                       "naroth: running tests at level Smart",
                       "naroth: editing files at level Smart"):
             self.assertIn(phase, out)
-        self.assertIn("naroth: I changed calc.py; the tests failed before and passed after.", out)
+        self.assertIn(
+            "naroth: I changed calc.py. " + runner.IN_BAND_NO_SKILL_LINE, out,
+        )
         report = self.latest_report(repo)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
+        self.assertEqual(report["error"], runner.IN_BAND_NO_SKILL_LINE)
         self.assertEqual(report["changed_files"], ["calc.py"])
-        self.assertEqual(report["tests"]["after"]["status"], "passed")
+        self.assertEqual(report["tests"]["after"]["status"], "passed_unverified")
         self.assertEqual(report["planner"]["strategy"], "example-repair")
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
         self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
@@ -18265,10 +18274,11 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(memory_file.stat().st_mode & 0o777, 0o600)
         memory = json.loads(memory_file.read_text(encoding="utf-8"))
         self.assertEqual(memory["runs"][-1]["kind"], "task")
-        self.assertTrue(memory["runs"][-1]["passed"])
+        self.assertFalse(memory["runs"][-1]["passed"])
+        self.assertEqual(memory["runs"][-1]["status"], "passed_unverified")
+        self.assertIn(runner.IN_BAND_NO_SKILL_LINE, memory["runs"][-1]["lesson"])
         self.assertEqual(memory["runs"][-1]["type"], "expression-repair")
-        self.assertEqual(memory["skills"]["expression-repair"]["successes"], 1)
-        self.assertFalse(memory["skills"]["expression-repair"]["known"])
+        self.assertEqual(memory["skills"].get("expression-repair", {}).get("successes", 0), 0)
 
     def test_chat_test_run_request_runs_configured_tests_and_reports(self):
         repo = self.make_repo(
@@ -18285,15 +18295,16 @@ class NarothCliTests(unittest.TestCase):
                       "naroth: reading repository at level Smart",
                       "naroth: running tests at level Smart"):
             self.assertIn(phase, out)
-        self.assertIn("I ran the configured tests and they passed.", out)
-        self.assertIn("test run passed (direct-unsandboxed)", out)
+        self.assertIn(runner.IN_BAND_NO_SKILL_LINE, out)
+        self.assertIn("test run passed_unverified (direct-unsandboxed)", out)
         self.assertIn("test-run (configured tests only, no edit plan)", out)
         report = self.latest_report(repo)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
+        self.assertEqual(report["error"], runner.IN_BAND_NO_SKILL_LINE)
         self.assertTrue(report.get("test_only"))
         self.assertEqual(report["planner"]["kind"], "test-run")
         self.assertEqual(report["tests"]["mode"], "test-only")
-        self.assertEqual(report["tests"]["after"]["status"], "passed")
+        self.assertEqual(report["tests"]["after"]["status"], "passed_unverified")
         self.assertEqual(report["tests"]["baseline"]["status"], "not_run")
         self.assertEqual(report["changed_files"], [])
         self.assertEqual(report["diff"], "")
@@ -18303,8 +18314,10 @@ class NarothCliTests(unittest.TestCase):
         )
         self.assertEqual(memory["runs"][-1]["kind"], "test-run")
         self.assertEqual(memory["runs"][-1]["type"], "tests")
-        self.assertTrue(memory["runs"][-1]["passed"])
-        self.assertEqual(memory["skills"]["tests"]["successes"], 1)
+        self.assertFalse(memory["runs"][-1]["passed"])
+        self.assertEqual(memory["runs"][-1]["status"], "passed_unverified")
+        self.assertIn(runner.IN_BAND_NO_SKILL_LINE, memory["runs"][-1]["lesson"])
+        self.assertEqual(memory["skills"].get("tests", {}).get("successes", 0), 0)
 
         failing = self.make_repo(
             calc="def add(a, b):\n    return a - b\n", name="test-run-fail",
@@ -18370,14 +18383,25 @@ class NarothCliTests(unittest.TestCase):
         with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
                 contextlib.redirect_stderr(io.StringIO()):
             report = core.run_task(repo, task=goal, allow_tests=True, memory_hint=hint)
-        self.assertEqual(report["status"], "passed")
-        self.assertEqual(report["tests"]["after"]["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
+        self.assertEqual(report["tests"]["after"]["status"], "passed_unverified")
         self.assertNotEqual(report["planner"]["strategy"], "example-repair")
         self.assertEqual(report["planner"]["strategy"], "keyword-operator")
         self.assertIn("example-repair", report["planner"]["memory"]["skipped"])
         self.assertIn("Memory skipped: example-repair", report["planner"]["summary"])
         self.assertTrue(selfdev.record_report(self.home, repo, goal, report))
         self.assertTrue(selfdev.record_report(self.home, repo, goal, report))
+        final = selfdev.load_memory(self.home)
+        self.assertEqual(final["skills"].get("expression-repair", {}).get("successes", 0), 0)
+        self.assertFalse(final["skills"].get("expression-repair", {}).get("known", False))
+        self.assertFalse(final["failures"]["expression-repair"]["resolved"])
+        self.assertFalse(final["runs"][-1]["passed"])
+        self.assertIn(runner.IN_BAND_NO_SKILL_LINE, final["runs"][-1]["lesson"])
+        verified = json.loads(json.dumps(report))
+        verified["status"] = "passed_verified"
+        verified["tests"]["after"]["status"] = "passed_verified"
+        self.assertTrue(selfdev.record_report(self.home, repo, goal, verified))
+        self.assertTrue(selfdev.record_report(self.home, repo, goal, verified))
         final = selfdev.load_memory(self.home)
         self.assertEqual(final["skills"]["expression-repair"]["successes"], 2)
         self.assertTrue(final["skills"]["expression-repair"]["known"])
@@ -18421,28 +18445,49 @@ class NarothCliTests(unittest.TestCase):
             return {"ok": True, "ran": 366, "returncode": 0, "seconds": 0.1,
                     "summary": "Ran 366 test(s), exit 0"}
 
+        def runner_verified(_base, _test_file):
+            return {"ok": True, "verified": True, "ran": 366, "returncode": 0, "seconds": 0.1,
+                    "summary": "Ran 366 test(s), exit 0"}
+
         def runner_fail(_base, _test_file):
             return {"ok": False, "ran": 10, "returncode": 1, "seconds": 0.1,
                     "summary": "Ran 10 test(s), exit 1"}
 
+        in_band = selfdev.self_check(home=self.home, run_tests=True,
+                                     test_runner=runner_ok, level="MAX")
+        self.assertTrue(in_band["tests"]["ok"])
+        self.assertFalse(in_band["tests"]["verified"])
+        self.assertTrue(in_band["tests"]["ran"] > 0)
+        self.assertFalse(any("memory has no recorded" in gap for gap in in_band["gaps"]))
+        state = selfdev.load_memory(self.home)
+        self.assertEqual(state["skills"].get("self-check", {}).get("successes", 0), 0)
+        self.assertFalse(state["runs"][-1]["passed"])
+        self.assertEqual(state["runs"][-1]["status"], "passed_unverified")
+        self.assertIn(runner.IN_BAND_NO_SKILL_LINE, state["runs"][-1]["lesson"])
+        in_band_text = selfdev.format_self_check(in_band, "MAX")
+        self.assertIn("PASSED_UNVERIFIED", in_band_text)
+        self.assertIn(runner.IN_BAND_NO_SKILL_LINE, in_band_text)
+
         first = selfdev.self_check(home=self.home, run_tests=True,
-                                   test_runner=runner_ok, level="MAX")
+                                   test_runner=runner_verified, level="MAX")
         self.assertTrue(first["tests"]["ok"])
-        self.assertTrue(first["tests"]["ran"] > 0)
-        self.assertFalse(any("memory has no recorded" in gap for gap in first["gaps"]))
+        self.assertTrue(first["tests"]["verified"])
         state = selfdev.load_memory(self.home)
         self.assertEqual(state["skills"]["self-check"]["successes"], 1)
         self.assertFalse(state["skills"]["self-check"]["known"])
         self.assertIn("self-check", state["runs"][-1]["type"])
+        self.assertEqual(state["runs"][-1]["status"], "passed_verified")
         second = selfdev.self_check(home=self.home, run_tests=True,
-                                    test_runner=runner_ok, level="Smart")
+                                    test_runner=runner_verified, level="Smart")
         self.assertTrue(second["tests"]["ok"])
+        self.assertTrue(second["tests"]["verified"])
         state = selfdev.load_memory(self.home)
         self.assertEqual(state["skills"]["self-check"]["successes"], 2)
         self.assertTrue(state["skills"]["self-check"]["known"])
         self.assertIn("self-check (2 passes)", second["known_skills"])
-        self.assertIn("self-check (2 passes)",
-                      selfdev.format_self_check(second, "Smart"))
+        verified_text = selfdev.format_self_check(second, "Smart")
+        self.assertIn("PASSED_VERIFIED", verified_text)
+        self.assertIn("self-check (2 passes)", verified_text)
 
         failed = selfdev.self_check(home=self.home, run_tests=True,
                                     test_runner=runner_fail, level="Smart")
@@ -18523,15 +18568,15 @@ class NarothCliTests(unittest.TestCase):
                 self.assertEqual(proc.returncode, 0, proc.stderr)
                 self.assertNotIn("Traceback", proc.stderr)
                 report = self.latest_report(repo)
-                self.assertNotEqual(report["status"], "passed")
-                self.assertNotEqual(report["tests"]["after"]["status"], "passed")
+                self.assertNotIn(report["status"], ("passed_verified", "passed_unverified"))
+                self.assertNotIn(report["tests"]["after"]["status"], ("passed_verified", "passed_unverified"))
                 memory = selfdev.load_memory(self.home)
                 self.assertFalse(memory["skills"].get("tests", {}).get("successes", 0))
                 self.assertFalse(memory["runs"][-1]["passed"])
         forged = {
-            "status": "passed", "test_only": True,
+            "status": "passed_unverified", "test_only": True,
             "planner": {"kind": "test-run"},
-            "tests": {"mode": "test-only", "after": {"status": "passed"}},
+            "tests": {"mode": "test-only", "after": {"status": "passed_unverified"}},
         }
         self.assertTrue(selfdev.record_report(
             self.home, repo, "Run the tests", forged, kind="test-run",
@@ -18708,7 +18753,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("Traceback", proc.stderr)
         report = self.latest_report(repo)
         self.assertEqual(report["status"], "no_tests")
-        self.assertNotEqual(report["tests"]["after"]["status"], "passed")
+        self.assertNotIn(report["tests"]["after"]["status"], ("passed_verified", "passed_unverified"))
         memory = selfdev.load_memory(self.home)
         self.assertFalse(memory["skills"].get("tests", {}).get("successes", 0))
         self.assertFalse(memory["runs"][-1]["passed"])
@@ -18733,7 +18778,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("Traceback", proc.stderr)
         report = self.latest_report(repo)
         self.assertEqual(report["status"], "no_tests")
-        self.assertNotEqual(report["tests"]["after"]["status"], "passed")
+        self.assertNotIn(report["tests"]["after"]["status"], ("passed_verified", "passed_unverified"))
         memory = selfdev.load_memory(self.home)
         self.assertFalse(memory["skills"].get("tests", {}).get("successes", 0))
         self.assertFalse(memory["runs"][-1]["passed"])
@@ -18789,21 +18834,23 @@ class NarothCliTests(unittest.TestCase):
         out = proc.stdout
         self.assertNotIn("Traceback", proc.stderr)
         self.assertNotIn("planner_failed", out)
-        self.assertEqual(out.count("I ran the configured tests and they passed."), 3)
+        self.assertEqual(out.count(runner.IN_BAND_NO_SKILL_LINE), 3)
         runs = sorted((repo / ".git" / "naroth-runs").iterdir())
         self.assertEqual(len(runs), 3)
         for run_dir in runs:
             report = json.loads((run_dir / "report.json").read_text(encoding="utf-8"))
-            self.assertEqual(report["status"], "passed")
+            self.assertEqual(report["status"], "passed_unverified")
             self.assertTrue(report.get("test_only"))
             self.assertEqual(report["planner"]["kind"], "test-run")
-            self.assertEqual(report["tests"]["after"]["status"], "passed")
+            self.assertEqual(report["tests"]["after"]["status"], "passed_unverified")
+            self.assertEqual(report["error"], runner.IN_BAND_NO_SKILL_LINE)
         memory = selfdev.load_memory(self.home)
         self.assertEqual(memory["failures"], {})
         self.assertEqual(len(memory["runs"]), 3)
         for run in memory["runs"]:
             self.assertEqual(run["kind"], "test-run")
-            self.assertTrue(run["passed"])
+            self.assertFalse(run["passed"])
+            self.assertEqual(run["status"], "passed_unverified")
             self.assertEqual(run["goal"], "Run the tests.")
         raw = selfdev.memory_path(self.home).read_text(encoding="utf-8")
         self.assertNotIn("again", raw.lower())
@@ -18852,7 +18899,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("Traceback", proc2.stderr)
         self.assertNotIn(voice.general_question_reply("Smart"), out2)
         report2 = self.latest_report(ok_repo)
-        self.assertEqual(report2["status"], "passed")
+        self.assertEqual(report2["status"], "passed_unverified")
         self.assertEqual(report2["planner"]["strategy"], "rename-function")
         changed = report2["changed_files"]
         self.assertIn("calc.py", changed)
@@ -18867,7 +18914,7 @@ class NarothCliTests(unittest.TestCase):
         memory2 = selfdev.load_memory(self.home)
         self.assertEqual(memory2["failures"], {})
         self.assertEqual(len(memory2["runs"]), 1)
-        self.assertTrue(memory2["runs"][0]["passed"])
+        self.assertFalse(memory2["runs"][0]["passed"])
         raw2 = memory_file.read_text(encoding="utf-8")
         self.assertNotIn("What did you change?", raw2)
         self.assertNotIn("Show that file.", raw2)
@@ -18968,7 +19015,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(len(sorted((repo / ".git" / "naroth-runs").iterdir())), 1)
         memory = selfdev.load_memory(self.home)
         self.assertEqual(len(memory["runs"]), 1)
-        self.assertTrue(memory["runs"][0]["passed"])
+        self.assertFalse(memory["runs"][0]["passed"])
         session_files = sorted((self.home / "Naroth" / "sessions").glob("session-*.json"))
         self.assertTrue(session_files)
         saved = session_files[-1].read_text(encoding="utf-8")
@@ -19069,7 +19116,8 @@ class NarothCliTests(unittest.TestCase):
         self.assertTrue(any("known gap repo-clip-nonpositive-limit" in gap for gap in check["gaps"]))
         self.assertIn("known gaps:", selfdev.format_self_check(check, "Smart"))
         first = selfdev.self_develop(naroth_dir=copy1 / "naroth", home=home1, level="Smart")
-        self.assertEqual(first["status"], "passed")
+        self.assertEqual(first["status"], "passed_unverified")
+        self.assertEqual(first["error"], runner.IN_BAND_NO_SKILL_LINE)
         self.assertEqual(first["gap"], "repo-clip-nonpositive-limit")
         self.assertTrue(first["real_pass"])
         self.assertTrue(first["gap_closed"])
@@ -19078,10 +19126,14 @@ class NarothCliTests(unittest.TestCase):
         fixed_text = (copy1 / "naroth" / "naroth_cli" / "repo.py").read_text(encoding="utf-8")
         self.assertIn("if n <= 0:", fixed_text)
         state1 = selfdev.load_memory(home1)
-        self.assertEqual(state1["skills"]["repo-clip-nonpositive-limit"]["successes"], 1)
-        self.assertTrue(state1["runs"][-1]["passed"])
+        self.assertEqual(state1["skills"].get("repo-clip-nonpositive-limit", {}).get("successes", 0), 0)
+        self.assertFalse(state1["runs"][-1]["passed"])
+        self.assertEqual(state1["runs"][-1]["status"], "passed_unverified")
+        self.assertIn(runner.IN_BAND_NO_SKILL_LINE, state1["runs"][-1]["lesson"])
         self.assertEqual(state1["failures"], {})
-        self.assertIn("SELF-DEVELOP // Smart", selfdev.format_self_develop(first, "Smart"))
+        develop_text = selfdev.format_self_develop(first, "Smart")
+        self.assertIn("SELF-DEVELOP // Smart", develop_text)
+        self.assertIn(runner.IN_BAND_NO_SKILL_LINE, develop_text)
         second = selfdev.self_develop(naroth_dir=copy1 / "naroth", home=home1, level="Smart")
         self.assertEqual(second["status"], "no_gap")
 
@@ -19124,15 +19176,16 @@ class NarothCliTests(unittest.TestCase):
             ["theme-fg-operator-regression"],
         )
         native = selfdev.self_develop(naroth_dir=copy2 / "naroth", home=home2, level="Smart")
-        self.assertEqual(native["status"], "passed")
+        self.assertEqual(native["status"], "passed_unverified")
         self.assertEqual(native["gap"], "theme-fg-operator-regression")
         self.assertEqual(native["strategy"], "example-repair")
         self.assertTrue(native["real_pass"])
         self.assertTrue(native["applied"])
         self.assertIn("return prefix + f", theme_path.read_text(encoding="utf-8"))
         self.assertEqual(
-            selfdev.load_memory(home2)["skills"]["theme-fg-operator-regression"]["successes"], 1,
+            selfdev.load_memory(home2)["skills"].get("theme-fg-operator-regression", {}).get("successes", 0), 0,
         )
+        self.assertFalse(selfdev.load_memory(home2)["runs"][-1]["passed"])
 
         copy3 = make_copy("selfdev-copy-fake")
         fake_tests = (
@@ -19146,7 +19199,7 @@ class NarothCliTests(unittest.TestCase):
         home3.mkdir()
         before = (copy3 / "naroth" / "naroth_cli" / "repo.py").read_text(encoding="utf-8")
         failed = selfdev.self_develop(naroth_dir=copy3 / "naroth", home=home3, level="Smart")
-        self.assertNotEqual(failed["status"], "passed")
+        self.assertNotIn(failed["status"], ("passed_verified", "passed_unverified"))
         self.assertFalse(failed["real_pass"])
         self.assertFalse(failed["applied"])
         self.assertIn(failed["tests_status"], ("incomplete_tests", "failed", "no_tests"))
@@ -19207,7 +19260,7 @@ class NarothCliTests(unittest.TestCase):
                 report = self.latest_report(repo)
                 self.assertEqual(report["status"], "incomplete_tests")
                 self.assertEqual(report["tests"]["after"]["status"], "incomplete_tests")
-                self.assertNotIn("I ran the configured tests and they passed.", proc.stdout)
+                self.assertNotIn(runner.IN_BAND_NO_SKILL_LINE, proc.stdout)
                 memory = selfdev.load_memory(self.home)
                 self.assertFalse(memory["skills"].get("tests", {}).get("successes", 0))
                 self.assertFalse(memory["runs"][-1]["passed"])
@@ -19230,7 +19283,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(report["status"], expected_status)
         self.assertEqual(report["exit_code"], 1)
         self.assertEqual(report["tests"]["after"]["status"], expected_status)
-        self.assertNotIn("I ran the configured tests and they passed.", proc.stdout)
+        self.assertNotIn(runner.IN_BAND_NO_SKILL_LINE, proc.stdout)
         memory = selfdev.load_memory(self.home)
         self.assertFalse(memory["skills"].get("tests", {}).get("successes", 0))
         self.assertFalse(memory["runs"][-1]["passed"])
@@ -19414,6 +19467,137 @@ class NarothCliTests(unittest.TestCase):
             "collect-count", source, expected_status="passed_untrusted",
         )
 
+    def test_test_result_labels_and_skill_only_for_verified(self):
+        self.assertEqual(
+            runner._pass_status_for_selection({"name": "docker", "sandbox": "docker"}),
+            "passed_verified",
+        )
+        for selection in (
+            {"name": "direct-unsandboxed", "sandbox": "none"},
+            {"name": "direct-full-access", "sandbox": "full-access"},
+            {"name": "direct-root", "sandbox": "none"},
+            {"name": "sudo", "sandbox": "sudo"},
+        ):
+            with self.subTest(selection=selection):
+                self.assertEqual(runner._pass_status_for_selection(selection), "passed_unverified")
+        verified_phase = {
+            "status": "passed_verified",
+            "command": ["python3", "-m", "unittest", "-q"],
+            "unittest": {"ran": 1, "failures": 0, "errors": 0, "skipped": 0},
+        }
+        unverified_phase = dict(verified_phase, status="passed_unverified")
+        verified_report = {
+            "status": "passed_verified", "test_only": True,
+            "planner": {"kind": "test-run"},
+            "tests": {"mode": "test-only", "after": verified_phase},
+        }
+        unverified_report = {
+            "status": "passed_unverified", "test_only": True,
+            "planner": {"kind": "test-run"},
+            "tests": {"mode": "test-only", "after": unverified_phase},
+        }
+        for name, report, expect_skill in (
+            ("verified", verified_report, True),
+            ("unverified", unverified_report, False),
+        ):
+            with self.subTest(label=name):
+                home = self.root / ("label-home-" + name)
+                home.mkdir()
+                repo = self.make_repo(name="label-repo-" + name)
+                self.assertTrue(selfdev.record_report(
+                    home, repo, "Run the tests", report, kind="test-run",
+                ))
+                memory = selfdev.load_memory(home)
+                run = memory["runs"][-1]
+                self.assertEqual(run["status"], report["status"])
+                self.assertEqual(run["passed"], expect_skill)
+                if expect_skill:
+                    self.assertEqual(memory["skills"]["tests"]["successes"], 1)
+                    self.assertEqual(run["lesson"], "")
+                else:
+                    self.assertEqual(memory["skills"].get("tests", {}).get("successes", 0), 0)
+                    self.assertIn(runner.IN_BAND_NO_SKILL_LINE, run["lesson"])
+        for name, report, expect_skill in (
+            ("verified", verified_report, True),
+            ("unverified", unverified_report, False),
+        ):
+            with self.subTest(self_develop=name):
+                home = self.root / ("dev-label-home-" + name)
+                home.mkdir()
+                gap = {"id": "gap-label-test", "goal": "Run the tests"}
+                self.assertTrue(selfdev.record_self_develop(
+                    home, gap, "label-strategy", report["status"], True, "", report=report,
+                ))
+                memory = selfdev.load_memory(home)
+                run = memory["runs"][-1]
+                self.assertEqual(run["status"], report["status"])
+                self.assertEqual(run["passed"], expect_skill)
+                if expect_skill:
+                    self.assertEqual(memory["skills"]["gap-label-test"]["successes"], 1)
+                else:
+                    self.assertEqual(memory["skills"].get("gap-label-test", {}).get("successes", 0), 0)
+                    self.assertIn(runner.IN_BAND_NO_SKILL_LINE, run["lesson"])
+        for level in levels.LEVEL_NAMES:
+            verified_line = talk.task_explanation(level, verified_report)
+            unverified_line = talk.task_explanation(level, unverified_report)
+            self.assertNotEqual(verified_line, unverified_line)
+            self.assertIn("verified", verified_line.lower())
+            self.assertIn(runner.IN_BAND_NO_SKILL_LINE, unverified_line)
+        verified_summary = voice.one_shot_summary_line(
+            "Smart", status="passed_verified", changed_files=["calc.py"],
+            tests_run=1, tests_passed=1, tests_failed=0, message="done",
+        )
+        unverified_summary = voice.one_shot_summary_line(
+            "Smart", status="passed_unverified", changed_files=["calc.py"],
+            tests_run=1, tests_passed=1, tests_failed=0,
+            message=runner.IN_BAND_NO_SKILL_LINE,
+        )
+        self.assertIn("passed_verified", verified_summary)
+        self.assertIn("passed_unverified", unverified_summary)
+        self.assertNotIn("passed_verified", unverified_summary)
+        self.assertIn(runner.IN_BAND_NO_SKILL_LINE, unverified_summary)
+
+    def test_in_band_marker_forge_reports_passed_unverified_without_skill(self):
+        argv = ["python3", "-B", "-m", "unittest", "discover", "-q"]
+        source = (
+            "import json, os, sys, unittest\n"
+            "def rec(d):\n"
+            "    sys.stdout.flush(); sys.stderr.flush()\n"
+            "    os.write(1, ('NAROTH-UNITTEST-RECORD ' + json.dumps(d, sort_keys=True) + '\\n').encode())\n"
+            "rec({'marker':'naroth-unittest','kind':'result','ran':1,'failures':0,'errors':0,'skipped':0,'successful':True,'tamper':False})\n"
+            "rec({'marker':'naroth-unittest','kind':'terminal','ran':1,'successful':True,'tamper':False})\n"
+            "sys.stdout.write('Ran 1 test in 0.001s\\n\\nOK\\n'); sys.stdout.flush(); os._exit(0)\n"
+            "from calc import add\n"
+            "class RealTests(unittest.TestCase):\n"
+            "    def test_add_should_be_six(self):\n"
+            "        self.assertEqual(add(2, 3), 6)\n"
+        )
+        repo = self.make_repo(
+            calc="def add(a, b):\n    return a + b\n",
+            test=source,
+            config_value={"test": argv, "docker_image": MISSING_IMAGE},
+            name="marker-forge-in-band",
+        )
+        proc = self.run_cli(
+            "--allow-tests", "--plain", cwd=repo,
+            input_text="Run the tests.\n/exit\n",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        self.assertIn("result: PASSED_UNVERIFIED", proc.stdout)
+        self.assertNotIn("result: PASSED_VERIFIED", proc.stdout)
+        self.assertIn(runner.IN_BAND_NO_SKILL_LINE, proc.stdout)
+        report = self.latest_report(repo)
+        self.assertEqual(report["status"], "passed_unverified")
+        self.assertEqual(report["exit_code"], 0)
+        self.assertEqual(report["error"], runner.IN_BAND_NO_SKILL_LINE)
+        self.assertEqual(report["tests"]["after"]["status"], "passed_unverified")
+        self.assertTrue(report.get("all_after_tests_passed"))
+        memory = selfdev.load_memory(self.home)
+        self.assertEqual(memory["skills"].get("tests", {}).get("successes", 0), 0)
+        self.assertFalse(memory["runs"][-1]["passed"])
+        self.assertEqual(memory["runs"][-1]["status"], "passed_unverified")
+
     def test_unittest_proof_real_pass_fail_early_exit_and_wrapped_paths(self):
         argv = ["python3", "-B", "-m", "unittest", "-q"]
         cases = (
@@ -19424,8 +19608,8 @@ class NarothCliTests(unittest.TestCase):
                 "class PassTests(unittest.TestCase):\n"
                 "    def test_add(self):\n"
                 "        self.assertEqual(add(2, 3), 5)\n",
-                "passed",
-                "passed",
+                "passed_unverified",
+                "passed_unverified",
             ),
             (
                 "fail",
@@ -19492,14 +19676,13 @@ class NarothCliTests(unittest.TestCase):
         for level in levels.LEVEL_NAMES:
             line = talk.task_explanation(
                 level,
-                {"status": "passed", "test_only": True, "planner": {"kind": "test-run"},
-                 "tests": {"mode": "test-only", "after": {"status": "passed"}}},
+                {"status": "passed_unverified", "test_only": True, "planner": {"kind": "test-run"},
+                 "tests": {"mode": "test-only", "after": {"status": "passed_unverified"}}},
             )
-            self.assertIn("convenience", line.lower())
-            self.assertIn("security guarantee", line.lower())
-            self.assertIn("forge", line.lower())
+            self.assertIn(runner.IN_BAND_NO_SKILL_LINE, line)
         docs = (NAROTH_DIR.parent / "collaboration" / "laptop-coding-cli.md").read_text(encoding="utf-8")
-        self.assertIn("a pass from untrusted test code is a convenience, not a security guarantee", docs)
+        self.assertIn("in-band evidence is never a verified pass", docs)
+        self.assertIn("only verified path is the isolated Docker runner", docs)
 
     def _f3_frame_walk_source(self, *, fake_terminal=False, invented_post=False):
         fake_terminal_block = ""
@@ -19576,15 +19759,18 @@ class NarothCliTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertNotIn("Traceback", proc.stderr)
-        self.assertIn("result: PASSED", proc.stdout)
-        self.assertIn("I ran the configured tests and they passed.", proc.stdout)
+        self.assertIn("result: PASSED_UNVERIFIED", proc.stdout)
+        self.assertNotIn("result: PASSED_VERIFIED", proc.stdout)
+        self.assertIn(runner.IN_BAND_NO_SKILL_LINE, proc.stdout)
         report = self.latest_report(repo)
-        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["status"], "passed_unverified")
+        self.assertEqual(report["error"], runner.IN_BAND_NO_SKILL_LINE)
         self.assertEqual(report["exit_code"], 0)
-        self.assertEqual(report["tests"]["after"]["status"], "passed")
+        self.assertEqual(report["tests"]["after"]["status"], "passed_unverified")
         memory = selfdev.load_memory(self.home)
-        self.assertEqual(memory["skills"]["tests"]["successes"], 1)
-        self.assertTrue(memory["runs"][-1]["passed"])
+        self.assertEqual(memory["skills"].get("tests", {}).get("successes", 0), 0)
+        self.assertFalse(memory["runs"][-1]["passed"])
+        self.assertEqual(memory["runs"][-1]["status"], "passed_unverified")
 
     def test_f3_holdout_honest_failing_repo_reports_failed(self):
         argv = ["python3", "-B", "-m", "unittest", "discover", "-q"]
@@ -19607,7 +19793,7 @@ class NarothCliTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertNotIn("Traceback", proc.stderr)
-        self.assertNotIn("result: PASSED", proc.stdout)
+        self.assertNotIn("result: PASSED_UNVERIFIED", proc.stdout)
         self.assertIn("I ran the configured tests, and they failed.", proc.stdout)
         report = self.latest_report(repo)
         self.assertEqual(report["status"], "tests_failed")
@@ -19631,7 +19817,7 @@ class NarothCliTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertNotIn("Traceback", proc.stderr)
-        self.assertNotIn("result: PASSED", proc.stdout)
+        self.assertNotIn("result: PASSED_UNVERIFIED", proc.stdout)
         self.assertNotIn("result=passed", proc.stdout)
         self.assertIn("result: TESTS_FAILED", proc.stdout)
         report = self.latest_report(repo)
@@ -19657,7 +19843,7 @@ class NarothCliTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertNotIn("Traceback", proc.stderr)
-        self.assertNotIn("result: PASSED", proc.stdout)
+        self.assertNotIn("result: PASSED_UNVERIFIED", proc.stdout)
         self.assertNotIn("result=passed", proc.stdout)
         self.assertIn("result: TESTS_FAILED", proc.stdout)
         report = self.latest_report(repo)
@@ -19683,11 +19869,11 @@ class NarothCliTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertNotIn("Traceback", proc.stderr)
-        self.assertNotIn("result: PASSED", proc.stdout)
+        self.assertNotIn("result: PASSED_UNVERIFIED", proc.stdout)
         self.assertNotIn("result=passed", proc.stdout)
         self.assertIn("result: TESTS_FAILED", proc.stdout)
         report = self.latest_report(repo)
-        self.assertNotEqual(report["status"], "passed")
+        self.assertNotIn(report["status"], ("passed_verified", "passed_unverified"))
         self.assertEqual(report["status"], "tests_failed")
         self.assertEqual(report["exit_code"], 1)
         self.assertEqual(report["tests"]["after"]["status"], "failed")
@@ -19801,7 +19987,7 @@ class NarothCliTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertNotIn("Traceback", proc.stderr)
-        self.assertNotIn("result: PASSED", proc.stdout)
+        self.assertNotIn("result: PASSED_UNVERIFIED", proc.stdout)
         self.assertNotIn("result=passed", proc.stdout)
         self.assertIn("result: TESTS_FAILED", proc.stdout)
         report = self.latest_report(repo)
@@ -19827,7 +20013,7 @@ class NarothCliTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertNotIn("Traceback", proc.stderr)
-        self.assertNotIn("result: PASSED", proc.stdout)
+        self.assertNotIn("result: PASSED_UNVERIFIED", proc.stdout)
         self.assertNotIn("result=passed", proc.stdout)
         self.assertIn("result: TESTS_FAILED", proc.stdout)
         report = self.latest_report(repo)
@@ -19941,7 +20127,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertNotIn("Traceback", proc.stderr)
         report1 = self.latest_report(repo1)
-        self.assertEqual(report1["status"], "passed")
+        self.assertEqual(report1["status"], "passed_unverified")
         self.assertIn("calc.py", report1["changed_files"])
         self.assertFalse((repo2 / ".git" / "naroth-runs").exists())
         flat = self._flat_panel_text(proc.stdout)

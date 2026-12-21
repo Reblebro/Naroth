@@ -9,7 +9,7 @@ import re
 import sys
 from pathlib import Path
 
-from . import __version__, chat, levels, selfdev, session_resume, theme, voice
+from . import __version__, chat, levels, runner, selfdev, session_resume, theme, voice
 from .config import CliError
 from .core import run_task
 from .selftest import run_self_test
@@ -456,9 +456,15 @@ def _run_one_shot(args) -> int:
                 if status == "tests_failed" or failed > 0:
                     failed_details = _failed_test_details(after_info.get("output"))
                 failed_names = [item["name"] for item in failed_details]
-                if status == "passed" and after_status == "passed":
+                if status == runner.PASS_VERIFIED and after_status == runner.PASS_VERIFIED:
                     exit_code = 0
-                    message = "task passed and tests passed"
+                    message = "task passed and verified tests passed"
+                elif status == runner.PASS_UNVERIFIED:
+                    exit_code = 0
+                    message = report.get("error") or runner.IN_BAND_NO_SKILL_LINE
+                elif status == "passed_unverified" or after_status == "passed_unverified":
+                    exit_code = 0
+                    message = runner.IN_BAND_NO_SKILL_LINE
                 elif status == "passed_untrusted":
                     exit_code = 1
                     passed = 0

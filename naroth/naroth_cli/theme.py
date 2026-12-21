@@ -805,7 +805,9 @@ def render_step_lines(report: dict, *, level: str | None = None,
                       color: bool = False) -> list[str]:
     """Render scan, plan, edit, test, and result lines for a report."""
     data = report if isinstance(report, dict) else {}
-    passed = _clean_step_value(data.get("status") or "").lower() == "passed"
+    passed = _clean_step_value(data.get("status") or "").lower() in (
+        "passed_verified", "passed_unverified"
+    )
     return [
         render_step_line(label, value, color=color, level=level, success=passed)
         for label, value in step_rows(data)
@@ -940,7 +942,7 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
         result_rows.append(row("apply", apply_info.get("status") + (": " + str(apply_info["reason"]) if apply_info.get("reason") else "")))
     result_text = sanitize_text(_display_status(report.get("status", "error")).upper())
     if color:
-        result_rgb = JADE if report.get("status") == "passed" else CRIMSON
+        result_rgb = JADE if report.get("status") in ("passed_verified", "passed_unverified") else CRIMSON
         result_line = _paint("result: " + result_text, result_rgb, color, bold=True)
         if spec.effects in ("strong", "full"):
             result_line = _paint("result: " + result_text, result_rgb, color, bold=True, background=DEEP_PURPLE)

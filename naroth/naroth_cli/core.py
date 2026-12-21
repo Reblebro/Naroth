@@ -725,13 +725,16 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 reason="--apply-patch requires passed tests; task status is " + status,
             )
         if exit_code is None:
-            exit_code = EXIT_PASSED if status == "passed" else EXIT_TESTS_NOT_RUN if status == "tests_not_run" else EXIT_FAILED
+            exit_code = (EXIT_PASSED if status in runner_mod.PASS_STATUSES
+                         else EXIT_TESTS_NOT_RUN if status == "tests_not_run" else EXIT_FAILED)
         report["status"] = status
         report["exit_code"] = exit_code
         report["error"] = error
         report["planner"] = planner_report
         report["tests"] = tests_report
-        report["all_after_tests_passed"] = tests_report.get("after", {}).get("status") == "passed"
+        report["all_after_tests_passed"] = (
+            tests_report.get("after", {}).get("status") in runner_mod.PASS_STATUSES
+        )
         _write_run_file(run_dir / "report.json", (json.dumps(report, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
         return report
 
@@ -798,8 +801,10 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 require_test_evidence=True,
             )
             tests_report["after"] = after
-            if after["status"] == "passed":
-                status, error = "passed", None
+            if after["status"] == runner_mod.PASS_VERIFIED:
+                status, error = runner_mod.PASS_VERIFIED, None
+            elif after["status"] == runner_mod.PASS_UNVERIFIED:
+                status, error = runner_mod.PASS_UNVERIFIED, runner_mod.IN_BAND_NO_SKILL_LINE
             elif after["status"] == "passed_untrusted":
                 status = "passed_untrusted"
                 error = (
@@ -964,8 +969,10 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             work, run_dir, selection, config["test"], effective_timeout, "after", run_id
         )
         tests_report["after"] = after
-        if after["status"] == "passed":
-            status, error = "passed", None
+        if after["status"] == runner_mod.PASS_VERIFIED:
+            status, error = runner_mod.PASS_VERIFIED, None
+        elif after["status"] == runner_mod.PASS_UNVERIFIED:
+            status, error = runner_mod.PASS_UNVERIFIED, runner_mod.IN_BAND_NO_SKILL_LINE
         elif after["status"] == "passed_untrusted":
             status = "passed_untrusted"
             error = (
@@ -994,7 +1001,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             status, error = "incomplete_tests", "configured tests did not finish with a complete pass summary: " + str(after.get("reason") or "incomplete output")
         else:
             status, error = "test_runner_error", "test runner reported " + after["status"]
-        if status == "passed" and apply_patch and report["apply"]["status"] == "pending":
+        if status in runner_mod.PASS_STATUSES and apply_patch and report["apply"]["status"] == "pending":
             if not changed_files or not patches["changes"]:
                 report["apply"].update(status="not_applied", reason="no repository patch to apply")
             else:
