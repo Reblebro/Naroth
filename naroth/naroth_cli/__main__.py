@@ -155,6 +155,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="run the real Naroth CLI test suite; a skill counts only when the real run passes",
     )
     selfcheck.add_argument(
+        "--fix", action="store_true", dest="self_check_fix",
+        help="find one open known gap from the fixed list, plan and apply a real fix to Naroth's own file, run the real tests, and record the skill only on a real pass",
+    )
+    selfcheck.add_argument(
         "--level", choices=levels.LEVEL_NAMES, default=levels.DEFAULT_LEVEL,
         dest="self_check_level", help="level voice for the self-check summary",
     )
@@ -548,6 +552,7 @@ def main(argv=None) -> int:
     if args.command == "self-check":
         return selfdev.run_self_check_cli(
             run_tests=bool(args.self_check_run_tests), level=args.self_check_level,
+            fix=bool(getattr(args, "self_check_fix", False)),
         )
     if args.command in (None, "chat"):
         repo_arg = _chat_arg(args, "repo")

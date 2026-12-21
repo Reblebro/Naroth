@@ -6,9 +6,16 @@ files. Unanswerable general questions get one clear line and no invented facts.
 """
 from __future__ import annotations
 
+from pathlib import Path
 import re
 
 from . import repo_answers, session_resume, selfdev, theme, voice
+
+SHOW_FILE_MAX_LINES = 80
+SHOW_FILE_MAX_BYTES = 64 * 1024
+_FILE_MENTION_RE = re.compile(
+    r"(?<![A-Za-z0-9_./-])((?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.[A-Za-z0-9]{1,12})(?![A-Za-z0-9_./-])"
+)
 
 _TEST_RUN_RE = re.compile(
     r"^(?:(?:hey|hi|hello|naroth|please|pls)[,\s]+)*"
@@ -66,11 +73,28 @@ _CHANGED_FILES_RE = re.compile(
     r"|which\s+(?:file|files)\s+(?:changed|was\s+changed|were\s+changed)"
     r"|what\s+(?:changed|was\s+changed|were\s+changed)"
     r"|what\s+did\s+(?:that|it)\s+change"
-    r"|show\s+(?:me\s+)?(?:that\s+file|the\s+(?:last\s+)?changed\s+files?|the\s+files?\s+changed|changed\s+files?)"
+    r"|show\s+(?:me\s+)?(?:the\s+(?:last\s+)?changed\s+files?|the\s+files?\s+changed|changed\s+files?)"
     r"|show\s+(?:me\s+)?what\s+(?:you\s+)?changed"
     r"|list\s+(?:the\s+)?(?:changed\s+)?files?"
     r"|list\s+(?:what|which)\s+(?:changed|files?\s+changed)"
     r")[.!?]*$",
+    re.I,
+)
+_SHOW_FILE_RE = re.compile(
+    _FOLLOW_PREFIX +
+    r"(?:show|print|display|open)\s+(?:me\s+)?(?:"
+    r"(?:that|this)\s+file"
+    r"|the\s+(?:last\s+)?(?:changed\s+|named\s+|just\s+)?file"
+    r"|the\s+file\s+(?:you\s+)?(?:just\s+)?(?:changed|named)"
+    r")"
+    r"[.!?]*$",
+    re.I,
+)
+_NAMED_SHOW_FILE_RE = re.compile(
+    _FOLLOW_PREFIX +
+    r"(?:show|print|display|open)\s+(?:me\s+)?"
+    r"(?P<file>(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.[A-Za-z0-9]{1,12})"
+    r"[.!?]*$",
     re.I,
 )
 _PHASE_TEXT = {
@@ -113,6 +137,8 @@ def follow_up_kind(text: str) -> str | None:
         return "why_failed"
     if _RERUN_TESTS_RE.fullmatch(value):
         return "rerun_tests"
+    if _SHOW_FILE_RE.fullmatch(value) or _NAMED_SHOW_FILE_RE.fullmatch(value):
+        return "show_file"
     if _CHANGED_FILES_RE.fullmatch(value):
         return "changed_files"
     return None
@@ -413,6 +439,112 @@ def _changed_files_line(level: str, report: dict) -> str:
     return line.upper() if level == "MAX" else theme.sanitize_text(line)
 
 
+def _show_target(session, report: dict, raw_text: str) -> tuple[str | None, Path | None]:
+    """Return the last changed or named repo file for a show-file request."""
+    repo = getattr(session, "repo", None)
+    if repo is None:
+        return None, None
+    try:
+        root = Path(repo).resolve(strict=True)
+    except (OSError, RuntimeError, ValueError):
+        return None, None
+    candidates: list[str] = []
+    named = _NAMED_SHOW_FILE_RE.fullmatch(" ".join(str(raw_text or "").strip().split()))
+    if named is not None:
+        candidates.append(named.group("file"))
+    changed = report.get("changed_files") if isinstance(report, dict) else None
+    if isinstance(changed, (list, tuple)):
+        candidates.extend(str(item) for item in changed if str(item).strip())
+    goal = str(report.get("goal") or "") if isinstance(report, dict) else ""
+    for match in _FILE_MENTION_RE.finditer(goal):
+        candidates.append(match.group(1))
+    for match in _FILE_MENTION_RE.finditer(str(raw_text or "")):
+        candidates.append(match.group(1))
+    seen = set()
+    for item in candidates:
+        value = str(item).strip().replace("\\", "/")
+        if not value or value in seen:
+            continue
+        seen.add(value)
+        if value.startswith("/") or ".." in value.split("/"):
+            continue
+        current = root
+        safe = True
+        for part in value.split("/"):
+            if part in ("", "."):
+                continue
+            current = current / part
+            if current.is_symlink():
+                safe = False
+                break
+        if not safe:
+            continue
+        try:
+            resolved = current.resolve(strict=True)
+            if not resolved.is_relative_to(root) or not resolved.is_file():
+                continue
+        except (OSError, RuntimeError, ValueError):
+            continue
+        return value, resolved
+    return None, None
+
+
+def _show_file_cut_line(level: str, shown: int, total: int, byte_cut: bool) -> str:
+    templates = {
+        "Simple": "Only the first {shown} lines are shown; the file has {total} lines. The rest is not shown.",
+        "Smart": "Showing the first {shown} of {total} lines; the rest is not shown.",
+        "Super": "First {shown} lines shown of {total}; the rest stays hidden.",
+        "Ultra": "Bounded to the first {shown} lines of {total}.",
+        "MAX": "MAX SHOWED ONLY THE FIRST {shown} OF {total} LINES. THE REST IS NOT SHOWN.",
+    }
+    line = templates.get(level, templates["Smart"]).format(shown=shown, total=total)
+    if byte_cut:
+        line += " The file is larger than 64 KiB; only the first part was read."
+    return line.upper() if level == "MAX" else line
+
+
+def _show_file_content(session, raw_text: str, report: dict) -> None:
+    name, path = _show_target(session, report, raw_text)
+    if path is None:
+        templates = {
+            "Simple": "The last run did not change or name a file I can show.",
+            "Smart": "The last run did not change or name a file I can show.",
+            "Super": "No changed or named file from the last run to show.",
+            "Ultra": "The last run has no changed or named file to show.",
+            "MAX": "MAX FOUND NO CHANGED OR NAMED FILE FROM THE LAST RUN TO SHOW.",
+        }
+        reply = theme.sanitize_text(templates.get(session.level, templates["Smart"]))
+        session._say(reply)
+        session._record_turn("chat", raw_text, reply)
+        return
+    try:
+        with path.open("rb") as stream:
+            raw = stream.read(SHOW_FILE_MAX_BYTES + 1)
+    except OSError:
+        reply = theme.sanitize_text("I could not read " + name + ".")
+        session._say(reply)
+        session._record_turn("chat", raw_text, reply)
+        return
+    byte_cut = len(raw) > SHOW_FILE_MAX_BYTES
+    raw = raw[:SHOW_FILE_MAX_BYTES]
+    text = raw.decode("utf-8", "replace")
+    lines = text.splitlines()
+    total = len(lines)
+    shown = lines[:SHOW_FILE_MAX_LINES]
+    line_cut = total > len(shown)
+    panel_title = f"NAROTH // {session.level} // file {name}"
+    panel_lines = [theme.sanitize_text(line) for line in shown]
+    if line_cut or byte_cut:
+        panel_lines.append(theme.sanitize_text(_show_file_cut_line(
+            session.level, len(shown), max(total, len(shown)), byte_cut,
+        )))
+    if not panel_lines:
+        panel_lines = ["(empty file)"]
+    session._out_panel(panel_title, panel_lines)
+    reply = f"showed {name} ({len(shown)} of {total} line(s))"
+    session._record_turn("chat", raw_text, reply)
+
+
 def handle_follow_up(session, raw_text: str, kind: str | None = None) -> None:
     """Answer or rerun from the last run without planning a new task."""
     kind = kind or follow_up_kind(raw_text)
@@ -433,6 +565,9 @@ def handle_follow_up(session, raw_text: str, kind: str | None = None) -> None:
         reply = _why_failed_line(session.level, report)
     elif kind == "changed_files":
         reply = _changed_files_line(session.level, report)
+    elif kind == "show_file":
+        _show_file_content(session, raw_text, report)
+        return
     else:
         reply = _no_last_run_line(session.level)
     reply = theme.sanitize_text(reply)

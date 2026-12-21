@@ -34,7 +34,7 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 400
+EXPECTED_CLI_TEST_COUNT = 403
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -18857,9 +18857,12 @@ class NarothCliTests(unittest.TestCase):
         changed = report2["changed_files"]
         self.assertIn("calc.py", changed)
         flat2 = self._flat_panel_text(out2)
-        self.assertEqual(flat2.count("The last run changed:"), 2)
+        self.assertEqual(flat2.count("The last run changed:"), 1)
         for name in changed:
             self.assertIn(name, flat2)
+        self.assertIn("file calc.py", flat2)
+        self.assertIn("def plus(a, b):", flat2)
+        self.assertIn("return a + b", flat2)
         self.assertEqual(len(sorted((ok_repo / ".git" / "naroth-runs").iterdir())), 1)
         memory2 = selfdev.load_memory(self.home)
         self.assertEqual(memory2["failures"], {})
@@ -18880,6 +18883,7 @@ class NarothCliTests(unittest.TestCase):
                         "Why did that fail?\n"
                         "Run them again.\n"
                         "What did you change?\n"
+                        "Show that file.\n"
                         "/exit\n"
                     ),
                 )
@@ -18889,7 +18893,7 @@ class NarothCliTests(unittest.TestCase):
                 line = talk._no_last_run_line(level)
                 self.assertIn(line, flat)
                 replies.add(line)
-                self.assertGreaterEqual(flat.lower().count("no last run"), 3)
+                self.assertGreaterEqual(flat.lower().count("no last run"), 4)
                 self.assertNotIn("planner_failed", proc.stdout)
                 self.assertFalse((repo / ".git" / "naroth-runs").exists())
                 self.assertFalse(selfdev.memory_path(self.home).exists())
@@ -18933,6 +18937,235 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("test_naroth_cli.py", out)
         self.assertNotIn("PYTHONPATH=naroth", out)
         self.assertFalse((fresh / ".git" / "naroth-runs").exists())
+
+    def test_chat_follow_up_show_that_file_and_named_file_bounded(self):
+        large = "\n".join(f"note {index}" for index in range(120)) + "\n"
+        repo = self.make_repo(
+            calc="def add(a, b):\n    return a + b\n",
+            files={"notes.md": large},
+            name="follow-up-show-file",
+        )
+        proc = self.run_cli(
+            "--allow-tests", "--plain", cwd=repo,
+            input_text=(
+                "Rename add to plus in calc.py.\n"
+                "Show that file.\n"
+                "Show notes.md.\n"
+                "Show that file.\n"
+                "/exit\n"
+            ),
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        flat = self._flat_panel_text(proc.stdout)
+        self.assertIn("file calc.py", flat)
+        self.assertIn("def plus(a, b):", flat)
+        self.assertIn("return a + b", flat)
+        self.assertIn("file notes.md", flat)
+        self.assertIn("note 0", flat)
+        self.assertNotIn("note 119", flat)
+        self.assertIn("Showing the first 80 of 120 lines; the rest is not shown.", flat)
+        self.assertEqual(len(sorted((repo / ".git" / "naroth-runs").iterdir())), 1)
+        memory = selfdev.load_memory(self.home)
+        self.assertEqual(len(memory["runs"]), 1)
+        self.assertTrue(memory["runs"][0]["passed"])
+        session_files = sorted((self.home / "Naroth" / "sessions").glob("session-*.json"))
+        self.assertTrue(session_files)
+        saved = session_files[-1].read_text(encoding="utf-8")
+        self.assertNotIn("note 119", saved)
+        self.assertNotIn("return a + b", saved)
+
+    def test_self_check_run_tests_uses_verified_unittest_proof(self):
+        fake_base = self.root / "fake-own-tests"
+        (fake_base / "tests").mkdir(parents=True)
+        (fake_base / "tests" / "__init__.py").write_text("", encoding="utf-8")
+        fake_test = fake_base / "tests" / "test_naroth_cli.py"
+        fake_test.write_text(
+            "import os, sys\n"
+            "sys.stdout.write('Ran 1 test in 0.001s\\n\\nOK\\n')\n"
+            "sys.stdout.flush()\n"
+            "os._exit(0)\n",
+            encoding="utf-8",
+        )
+        failed = selfdev._run_own_tests(fake_base, fake_test)
+        self.assertFalse(failed["ok"])
+        self.assertNotIn("Traceback", failed["summary"])
+        fake_home = self.root / "fake-own-home"
+        fake_home.mkdir()
+        check = selfdev.self_check(
+            naroth_dir=fake_base, home=fake_home, run_tests=True, level="Smart",
+        )
+        self.assertFalse(check["tests"]["ok"])
+        state = selfdev.load_memory(fake_home)
+        self.assertFalse(state["skills"].get("self-check", {}).get("successes", 0))
+        self.assertTrue(state["failures"].get("self-check"))
+        honest_base = self.root / "honest-own-tests"
+        (honest_base / "tests").mkdir(parents=True)
+        (honest_base / "tests" / "__init__.py").write_text("", encoding="utf-8")
+        honest_test = honest_base / "tests" / "test_naroth_cli.py"
+        honest_test.write_text(
+            "import unittest\n\nclass T(unittest.TestCase):\n"
+            "    def test_ok(self):\n        self.assertTrue(True)\n",
+            encoding="utf-8",
+        )
+        ok = selfdev._run_own_tests(honest_base, honest_test)
+        self.assertTrue(ok["ok"])
+        self.assertEqual(ok["ran"], 1)
+
+    def test_self_check_known_gap_and_self_develop_real_copy_loop(self):
+        from naroth_cli import __main__ as cli_main
+        parsed = cli_main.build_parser().parse_args(["self-check", "--fix"])
+        self.assertTrue(parsed.self_check_fix)
+
+        def make_copy(name):
+            copy = self.root / name
+            (copy / "naroth").mkdir(parents=True)
+            shutil.copytree(
+                NAROTH_DIR / "naroth_cli", copy / "naroth" / "naroth_cli",
+                ignore=shutil.ignore_patterns("__pycache__"),
+            )
+            (copy / "naroth" / "tests").mkdir()
+            (copy / "naroth" / "tests" / "__init__.py").write_text("", encoding="utf-8")
+            (copy / "naroth" / "tests" / "test_naroth_cli.py").write_text(
+                "import unittest\n\nclass T(unittest.TestCase):\n"
+                "    def test_small(self):\n        self.assertTrue(True)\n",
+                encoding="utf-8",
+            )
+            return copy
+
+        def commit_copy(copy, test_source):
+            (copy / "test_gap_fix.py").write_text(test_source, encoding="utf-8")
+            (copy / ".naroth.json").write_text(json.dumps({
+                "test": [
+                    "env", "PYTHONPATH=naroth", "python3", "-B", "-m", "unittest",
+                    "-q", "test_gap_fix.py",
+                ],
+                "docker_image": MISSING_IMAGE,
+            }) + "\n", encoding="utf-8")
+            repo_mod.git(copy, "init")
+            repo_mod.git(copy, "add", ".")
+            repo_mod.git(copy, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                         "commit", "-m", "copy fixture")
+
+        clip_tests = (
+            "import unittest\n"
+            "from naroth_cli import repo\n\n"
+            "class GapTests(unittest.TestCase):\n"
+            "    def test_clip_zero(self):\n"
+            "        self.assertEqual(repo.clip('abcdef', 0), '')\n"
+            "    def test_clip_one(self):\n"
+            "        self.assertEqual(repo.clip('abcdef', 1), 'a')\n"
+            "    def test_clip_three(self):\n"
+            "        self.assertEqual(repo.clip('abcdef', 3), 'a\\n[output truncated]\\nef')\n"
+            "    def test_clip_normal(self):\n"
+            "        self.assertEqual(repo.clip('abcdef', 10), 'abcdef')\n"
+        )
+        copy1 = make_copy("selfdev-copy-clip")
+        commit_copy(copy1, clip_tests)
+        home1 = self.root / "selfdev-home-clip"
+        home1.mkdir()
+        check = selfdev.self_check(naroth_dir=copy1 / "naroth", home=home1, level="Smart")
+        self.assertIn("repo-clip-nonpositive-limit", check["known_gaps"])
+        self.assertTrue(any("known gap repo-clip-nonpositive-limit" in gap for gap in check["gaps"]))
+        self.assertIn("known gaps:", selfdev.format_self_check(check, "Smart"))
+        first = selfdev.self_develop(naroth_dir=copy1 / "naroth", home=home1, level="Smart")
+        self.assertEqual(first["status"], "passed")
+        self.assertEqual(first["gap"], "repo-clip-nonpositive-limit")
+        self.assertTrue(first["real_pass"])
+        self.assertTrue(first["gap_closed"])
+        self.assertTrue(first["applied"])
+        self.assertEqual(first["changed_files"], ["naroth/naroth_cli/repo.py"])
+        fixed_text = (copy1 / "naroth" / "naroth_cli" / "repo.py").read_text(encoding="utf-8")
+        self.assertIn("if n <= 0:", fixed_text)
+        state1 = selfdev.load_memory(home1)
+        self.assertEqual(state1["skills"]["repo-clip-nonpositive-limit"]["successes"], 1)
+        self.assertTrue(state1["runs"][-1]["passed"])
+        self.assertEqual(state1["failures"], {})
+        self.assertIn("SELF-DEVELOP // Smart", selfdev.format_self_develop(first, "Smart"))
+        second = selfdev.self_develop(naroth_dir=copy1 / "naroth", home=home1, level="Smart")
+        self.assertEqual(second["status"], "no_gap")
+
+        copy2 = make_copy("selfdev-copy-native")
+        edits = selfdev._clip_gap_edits(copy2 / "naroth", copy2)
+        self.assertTrue(edits)
+        repo_path = copy2 / "naroth" / "naroth_cli" / "repo.py"
+        repo_path.write_text(
+            repo_path.read_text(encoding="utf-8").replace(edits[0]["old"], edits[0]["new"], 1),
+            encoding="utf-8",
+        )
+        theme_path = copy2 / "naroth" / "naroth_cli" / "theme.py"
+        theme_text = theme_path.read_text(encoding="utf-8")
+        old_fg = (
+            "def _fg(rgb, bright=False):\n"
+            "    prefix = \"\\x1b[1m\" if bright else \"\"\n"
+            "    return prefix + f\"\\x1b[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m\"\n"
+        )
+        self.assertIn(old_fg, theme_text)
+        theme_path.write_text(
+            theme_text.replace(old_fg, old_fg.replace("return prefix + f", "return prefix - f"), 1),
+            encoding="utf-8",
+        )
+        fg_tests = (
+            "import unittest\n"
+            "from naroth_cli import theme\n\n"
+            "class GapTests(unittest.TestCase):\n"
+            "    def test_fg_plain(self):\n"
+            "        self.assertEqual(theme._fg((236, 188, 72)), '\\x1b[38;2;236;188;72m')\n"
+            "    def test_fg_green(self):\n"
+            "        self.assertEqual(theme._fg((104, 214, 156)), '\\x1b[38;2;104;214;156m')\n"
+            "    def test_fg_bright(self):\n"
+            "        self.assertEqual(theme._fg((58, 16, 92), True), '\\x1b[1m\\x1b[38;2;58;16;92m')\n"
+        )
+        commit_copy(copy2, fg_tests)
+        home2 = self.root / "selfdev-home-native"
+        home2.mkdir()
+        self.assertEqual(
+            [gap["id"] for gap in selfdev._open_known_gaps(copy2 / "naroth")],
+            ["theme-fg-operator-regression"],
+        )
+        native = selfdev.self_develop(naroth_dir=copy2 / "naroth", home=home2, level="Smart")
+        self.assertEqual(native["status"], "passed")
+        self.assertEqual(native["gap"], "theme-fg-operator-regression")
+        self.assertEqual(native["strategy"], "example-repair")
+        self.assertTrue(native["real_pass"])
+        self.assertTrue(native["applied"])
+        self.assertIn("return prefix + f", theme_path.read_text(encoding="utf-8"))
+        self.assertEqual(
+            selfdev.load_memory(home2)["skills"]["theme-fg-operator-regression"]["successes"], 1,
+        )
+
+        copy3 = make_copy("selfdev-copy-fake")
+        fake_tests = (
+            "import os, sys\n"
+            "sys.stdout.write('Ran 1 test in 0.001s\\n\\nOK\\n')\n"
+            "sys.stdout.flush()\n"
+            "os._exit(0)\n"
+        )
+        commit_copy(copy3, fake_tests)
+        home3 = self.root / "selfdev-home-fake"
+        home3.mkdir()
+        before = (copy3 / "naroth" / "naroth_cli" / "repo.py").read_text(encoding="utf-8")
+        failed = selfdev.self_develop(naroth_dir=copy3 / "naroth", home=home3, level="Smart")
+        self.assertNotEqual(failed["status"], "passed")
+        self.assertFalse(failed["real_pass"])
+        self.assertFalse(failed["applied"])
+        self.assertIn(failed["tests_status"], ("incomplete_tests", "failed", "no_tests"))
+        self.assertEqual(
+            (copy3 / "naroth" / "naroth_cli" / "repo.py").read_text(encoding="utf-8"), before,
+        )
+        state3 = selfdev.load_memory(home3)
+        self.assertFalse(state3["skills"].get("repo-clip-nonpositive-limit", {}).get("successes", 0))
+        failure = state3["failures"]["repo-clip-nonpositive-limit"]
+        self.assertEqual(failure["avoid_strategy"], "selfdev-clip-boundary-guard")
+        self.assertEqual(failure["count"], 1)
+        runs_first = sorted((copy3 / ".git" / "naroth-runs").iterdir())
+        again = selfdev.self_develop(naroth_dir=copy3 / "naroth", home=home3, level="Smart")
+        self.assertEqual(again["status"], "blocked")
+        self.assertEqual(again["strategy"], "selfdev-clip-boundary-guard")
+        self.assertEqual(sorted((copy3 / ".git" / "naroth-runs").iterdir()), runs_first)
+        self.assertEqual(
+            selfdev.load_memory(home3)["failures"]["repo-clip-nonpositive-limit"]["count"], 1,
+        )
 
     def test_fake_pass_real_unittest_forged_summary_early_exit_never_passes(self):
         argv = ["python3", "-B", "-m", "unittest", "-q"]

@@ -561,37 +561,357 @@ def _safe_read(path: Path) -> str | None:
 
 
 def _run_own_tests(naroth_dir: Path, test_file: Path) -> dict:
-    env = os.environ.copy()
-    env["PYTHONPATH"] = str(naroth_dir) + (
-        os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
-    )
-    env["PYTHONDONTWRITEBYTECODE"] = "1"
-    env["PYTHONUNBUFFERED"] = "1"
+    """Run the own test file through the verified unittest completion proof."""
     started = time.monotonic()
     try:
-        proc = subprocess.run(
-            [sys.executable, "-B", "-m", "unittest", "-q", "tests.test_naroth_cli"],
-            cwd=str(naroth_dir), env=env, stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, timeout=1200, check=False,
-        )
-    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        rel = Path(test_file).resolve().relative_to(Path(naroth_dir).resolve()).with_suffix("")
+        parts = list(rel.parts)
+        if not parts or not all(part.isidentifier() for part in parts):
+            raise ValueError("test file is outside the package or not a Python module")
+        module_name = ".".join(parts)
+    except (OSError, RuntimeError, ValueError):
         return {
             "ok": False, "ran": 0, "returncode": 1, "seconds": time.monotonic() - started,
-            "summary": f"could not run own tests: {_clean_text(exc, 140)}",
+            "summary": "could not resolve the own test module",
         }
-    output = proc.stdout or ""
-    match = re.search(r"Ran (\d+) tests?", output)
-    ran = int(match.group(1)) if match else 0
-    ok = proc.returncode == 0 and ran > 0 and re.search(r"(?m)^OK(?:\s|$)", output) is not None
-    summary = f"Ran {ran} test(s), exit {proc.returncode}"
+    argv = [sys.executable, "-B", "-m", "unittest", "-q", module_name]
+    selection = {
+        "name": "direct-unsandboxed", "sandbox": "none",
+        "docker": {"available": False, "image": "", "image_id": None,
+                   "reason": "self-check runs Naroth's own tests directly"},
+        "reason": "self-check: direct host run of Naroth's own tests",
+        "full_access": False, "root_requested": False,
+        "run_as_root": bool(os.geteuid() == 0), "euid": os.geteuid(),
+    }
+    try:
+        with tempfile.TemporaryDirectory(prefix="naroth-selfcheck-") as run_dir:
+            receipt = runner.run_test_command(
+                argv=argv, work=Path(naroth_dir), run_dir=Path(run_dir),
+                selection=selection, timeout=1200, phase="self-check",
+                run_id=os.urandom(8).hex(), require_test_evidence=True,
+            )
+    except (OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError) as exc:
+        return {
+            "ok": False, "ran": 0, "returncode": 1, "seconds": time.monotonic() - started,
+            "summary": "could not run own tests: " + _clean_text(exc, 140),
+        }
+    counts = receipt.get("unittest") if isinstance(receipt.get("unittest"), dict) else {}
+    ran = counts.get("ran")
+    if type(ran) is not int or ran < 0:
+        ran = 0
+    returncode = receipt.get("exit_code")
+    if type(returncode) is not int:
+        returncode = 1
+    ok = bool(_real_test_pass(receipt)) and ran > 0
+    summary = f"Ran {ran} test(s), exit {returncode}"
     if not ok:
-        failed = re.search(r"(?m)^FAILED \(([^)]*)\)", output)
+        failed = re.search(r"(?m)^FAILED \(([^)]*)\)", str(receipt.get("output") or ""))
         if failed:
             summary += f", {failed.group(1)}"
+        elif receipt.get("reason"):
+            summary += ", " + _clean_text(receipt.get("reason"), 140)
+        else:
+            summary += ", " + _clean_text(receipt.get("status") or "test run failed", 140)
     return {
-        "ok": bool(ok), "ran": ran, "returncode": proc.returncode,
+        "ok": bool(ok), "ran": ran, "returncode": returncode,
         "seconds": time.monotonic() - started, "summary": summary,
+    }
+
+
+KNOWN_GAPS = (
+    {
+        "id": "repo-clip-nonpositive-limit",
+        "file": "naroth_cli/repo.py",
+        "description": (
+            "repo.clip(text, n) returns the whole text plus a truncation marker for "
+            "n <= 0 and n == 1 because text[-0:] is the whole string."
+        ),
+        "goal": (
+            "Fix repo.clip so a limit of zero or less returns an empty string and a "
+            "limit of one returns only the first character."
+        ),
+        "strategy": "selfdev-clip-boundary-guard",
+        "mode": "plan",
+    },
+    {
+        "id": "theme-fg-operator-regression",
+        "file": "naroth_cli/theme.py",
+        "description": (
+            "theme._fg uses '-' instead of '+' when it combines the bright prefix "
+            "and the truecolor escape sequence."
+        ),
+        "goal": "Fix theme._fg so it combines the prefix and truecolor escape sequence.",
+        "strategy": "example-repair",
+        "mode": "task",
+    },
+)
+
+
+def _clip_gap_probe(base: Path) -> tuple[bool, str]:
+    """Run the real repo.clip from this checkout on bounded inputs."""
+    program = (
+        "import json, sys\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "from naroth_cli.repo import clip\n"
+        "values = [clip('abcdef', 0), clip('abcdef', 1), clip('abcdef', 3), clip('abcdef', 10)]\n"
+        "print(json.dumps(values))\n"
+    )
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-B", "-c", program, str(base)],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, timeout=30, check=False,
+        )
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        return False, "could not run the clip probe: " + _clean_text(exc, 120)
+    if proc.returncode != 0:
+        return False, "could not import the checkout's repo.py"
+    try:
+        values = json.loads((proc.stdout or "").strip().splitlines()[-1])
+    except (ValueError, IndexError, TypeError):
+        return False, "the clip probe gave no JSON result"
+    expected = ["", "a", "a\n[output truncated]\nef", "abcdef"]
+    if values == expected:
+        return False, "repo.clip behaves as expected"
+    return True, "repo.clip returned unexpected bounded values: " + _clean_text(values, 120)
+
+
+def _theme_fg_gap_probe(base: Path) -> tuple[bool, str]:
+    """Verify the known theme._fg operator regression from the real source."""
+    text = _safe_read(base / "naroth_cli" / "theme.py")
+    if text is None:
+        return False, "theme.py is unreadable"
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError):
+        return False, "theme.py has a syntax error"
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == "_fg":
+            source = ast.get_source_segment(text, node) or ""
+            if re.search(r"return\s+prefix\s*-\s*f", source):
+                return True, "theme._fg subtracts the truecolor string from prefix"
+            return False, "theme._fg uses a valid combination"
+    return False, "theme._fg was not found"
+
+
+_KNOWN_GAP_PROBES = {
+    "repo-clip-nonpositive-limit": _clip_gap_probe,
+    "theme-fg-operator-regression": _theme_fg_gap_probe,
+}
+
+
+def _open_known_gaps(base: Path) -> list[dict]:
+    """Return open gaps from the fixed verified list for this Naroth checkout."""
+    opened: list[dict] = []
+    for gap in KNOWN_GAPS:
+        probe = _KNOWN_GAP_PROBES.get(gap["id"])
+        if not callable(probe):
+            continue
+        try:
+            is_open, detail = probe(base)
+        except Exception as exc:  # keep self-check free of raw tracebacks
+            is_open, detail = False, "probe failed: " + _clean_text(exc, 120)
+        if is_open:
+            item = dict(gap)
+            item["detail"] = _clean_text(detail, 160)
+            opened.append(item)
+    return opened
+
+
+def _relative_base(base: Path, repo_root: Path) -> str:
+    try:
+        rel = base.resolve().relative_to(repo_root.resolve()).as_posix()
+    except (OSError, RuntimeError, ValueError):
+        return ""
+    return "" if rel == "." else rel
+
+
+def _clip_gap_edits(base: Path, repo_root: Path) -> list[dict] | None:
+    rel_base = _relative_base(base, repo_root)
+    rel_file = (rel_base + "/" if rel_base else "") + "naroth_cli/repo.py"
+    old = (
+        "def clip(text: str, n: int = MAX_OUTPUT) -> str:\n"
+        "    return text if len(text) <= n else text[: n // 2] + \"\\n[output truncated]\\n\" + text[-n // 2 :]\n"
+    )
+    new = (
+        "def clip(text: str, n: int = MAX_OUTPUT) -> str:\n"
+        "    if n <= 0:\n"
+        "        return \"\"\n"
+        "    if len(text) <= n:\n"
+        "        return text\n"
+        "    half = n // 2\n"
+        "    if half <= 0:\n"
+        "        return text[:n]\n"
+        "    return text[:half] + \"\\n[output truncated]\\n\" + text[-n // 2:]\n"
+    )
+    try:
+        text = (repo_root / rel_file).read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return None
+    if text.count(old) != 1:
+        return None
+    return [{"path": rel_file, "old": old, "new": new}]
+
+
+def _report_real_pass(report: dict) -> bool:
+    if not isinstance(report, dict) or report.get("status") != "passed":
+        return False
+    tests = report.get("tests") if isinstance(report.get("tests"), dict) else {}
+    after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
+    return _real_test_pass(after)
+
+
+def _gap_blocked_strategy(home, gap: dict) -> str | None:
+    state = load_memory(home)
+    failure = state.get("failures", {}).get(gap.get("id"))
+    if not isinstance(failure, dict) or failure.get("resolved"):
+        return None
+    avoid = failure.get("avoid_strategy")
+    if isinstance(avoid, str) and avoid and avoid == gap.get("strategy"):
+        return avoid
+    return None
+
+
+def record_self_develop(home, gap: dict, strategy: str, status: str,
+                        success: bool, error: str = "", *, report: dict | None = None) -> bool:
+    """Record one self-development attempt; a skill grows only on a real verified pass."""
+    tests = report.get("tests") if isinstance(report, dict) and isinstance(report.get("tests"), dict) else {}
+    after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
+    tests_status = str(after.get("status") or "not_run")
+    gap_id = _clean_text(gap.get("id"), 60) or "unknown"
+    goal = _clean_text(gap.get("goal"), MAX_GOAL_CHARS)
+    safe_strategy = _clean_text(strategy or "known-gap-fix", 60)
+    if success:
+        lesson = ""
+    else:
+        lesson = (
+            f"{gap_id} fix with {safe_strategy} did not pass; next time avoid "
+            f"{safe_strategy} and try a different plan."
+        )
+        reason = _clean_text(error, 120)
+        if reason:
+            lesson += " Last error: " + reason
+    state = load_memory(home)
+    _apply_outcome(
+        state, kind="self-develop", task_type=gap_id, strategy=safe_strategy,
+        success=bool(success), status=_clean_text(status, 60) or "error",
+        goal=goal, tests_status=tests_status, lesson=lesson,
+    )
+    return save_memory(state, home)
+
+
+def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
+                       *, allow_tests: bool = True, known_ids: list[str] | None = None) -> dict:
+    from . import core  # local import avoids a module import cycle
+    report = None
+    strategy = str(gap.get("strategy") or "known-gap-fix")
+    error = ""
+    try:
+        if gap.get("mode") == "task":
+            report = core.run_task(
+                repo_root, task=gap["goal"], allow_tests=bool(allow_tests),
+                level="MAX", apply_patch=True, full_access=False, root=False,
+            )
+        else:
+            edits = (_clip_gap_edits(base, repo_root)
+                     if gap.get("id") == "repo-clip-nonpositive-limit" else None)
+            if not edits:
+                raise ValueError("could not build the fixed known-gap plan against this checkout")
+            with tempfile.TemporaryDirectory(prefix="naroth-selfdev-") as tmp:
+                plan_path = Path(tmp) / "gap-plan.json"
+                plan_path.write_text(
+                    json.dumps({"goal": gap["goal"], "edits": edits}, indent=2) + "\n",
+                    encoding="utf-8",
+                )
+                report = core.run_task(
+                    repo_root, task_file=plan_path, allow_tests=bool(allow_tests),
+                    level="MAX", apply_patch=True, full_access=False, root=False,
+                )
+    except Exception as exc:  # keep the loop free of raw tracebacks
+        error = _clean_text(exc, 200)
+    if not isinstance(report, dict):
+        error = error or "the self-development task returned no report"
+        record_self_develop(home, gap, strategy, "error", False, error)
+        return {
+            "status": "error", "level": level, "gap": gap.get("id"),
+            "gap_description": gap.get("description"), "goal": gap.get("goal"),
+            "strategy": strategy, "real_pass": False, "gap_closed": False,
+            "applied": False, "tests_status": "not_run", "changed_files": [],
+            "report_status": "error", "error": error or None, "known_gaps": [],
+        }
+    planner = report.get("planner") if isinstance(report.get("planner"), dict) else {}
+    actual_strategy = planner.get("strategy")
+    if isinstance(actual_strategy, str) and actual_strategy:
+        strategy = actual_strategy
+    probe = _KNOWN_GAP_PROBES.get(str(gap.get("id")))
+    if callable(probe):
+        still_open, detail = probe(base)
+    else:
+        still_open, detail = True, "no probe for this gap"
+    gap_closed = not still_open
+    real_pass = _report_real_pass(report)
+    success = bool(real_pass and gap_closed)
+    report_status = str(report.get("status") or "unknown")
+    if success:
+        final_status = "passed"
+        error = ""
+    elif real_pass and not gap_closed:
+        final_status = "gap_remains"
+        error = "tests passed but the known gap is still detected: " + str(detail)
+    else:
+        final_status = report_status
+        error = str(report.get("error") or "") or str(detail or "")
+    record_self_develop(home, gap, strategy, final_status, success, error, report=report)
+    tests = report.get("tests") if isinstance(report.get("tests"), dict) else {}
+    after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
+    apply_info = report.get("apply") if isinstance(report.get("apply"), dict) else {}
+    return {
+        "status": final_status, "level": level, "gap": gap.get("id"),
+        "gap_description": gap.get("description"), "goal": gap.get("goal"),
+        "strategy": strategy, "real_pass": bool(real_pass),
+        "gap_closed": bool(gap_closed),
+        "applied": apply_info.get("status") == "applied",
+        "tests_status": str(after.get("status") or "not_run"),
+        "changed_files": list(report.get("changed_files") or []),
+        "report_status": report_status,
+        "error": _clean_text(error, 240) if error else None,
+        "known_gaps": list(known_ids or []),
+    }
+
+
+def self_develop(*, naroth_dir=None, home=None, level: str = "Smart",
+                 allow_tests: bool = True) -> dict:
+    """Find one open known gap, plan and apply a real fix, run real tests, record honestly."""
+    base = Path(naroth_dir) if naroth_dir is not None else Path(__file__).resolve().parent.parent
+    repo_root = base.parent
+    chosen = levels.get_level(level).name if level in levels.LEVEL_NAMES else "Smart"
+    open_gaps = _open_known_gaps(base)
+    ids = [gap["id"] for gap in open_gaps]
+    if not open_gaps:
+        return {
+            "status": "no_gap", "level": chosen, "gap": None,
+            "gap_description": None, "goal": None, "strategy": None,
+            "real_pass": False, "gap_closed": False, "applied": False,
+            "tests_status": "not_run", "changed_files": [], "report_status": "no_gap",
+            "error": None, "known_gaps": ids,
+        }
+    blocked = []
+    for gap in open_gaps:
+        avoid = _gap_blocked_strategy(home, gap)
+        if avoid:
+            blocked.append((gap, avoid))
+            continue
+        return _attempt_known_gap(
+            base, repo_root, home, gap, chosen, allow_tests=allow_tests, known_ids=ids,
+        )
+    gap, avoid = blocked[0]
+    return {
+        "status": "blocked", "level": chosen, "gap": gap["id"],
+        "gap_description": gap.get("description"), "goal": gap.get("goal"),
+        "strategy": avoid, "real_pass": False, "gap_closed": False, "applied": False,
+        "tests_status": "not_run", "changed_files": [], "report_status": "blocked",
+        "error": f"the failed strategy {avoid} is not reused for {gap['id']}",
+        "known_gaps": ids,
     }
 
 
@@ -608,6 +928,7 @@ def self_check(*, naroth_dir=None, home=None, run_tests: bool = False,
         display_path = "~/" + str(path.relative_to(path.parents[1]))
     except (ValueError, OSError, TypeError):
         display_path = "(unavailable; HOME is not safe)"
+    known_open = _open_known_gaps(base)
     gaps: list[str] = []
     if code["parse_errors"]:
         gaps.extend("parse error: " + item for item in code["parse_errors"][:5])
@@ -620,6 +941,8 @@ def self_check(*, naroth_dir=None, home=None, run_tests: bool = False,
         if len(code["untested"]) > 8:
             shown += f", +{len(code['untested']) - 8} more"
         gaps.append(f"{len(code['untested'])} function(s) are not named in tests: {shown}")
+    for gap in known_open:
+        gaps.append("known gap " + gap["id"] + ": " + gap["description"])
     if not state.get("runs"):
         gaps.append("memory has no recorded real task or test runs yet")
     if not known:
@@ -683,6 +1006,7 @@ def self_check(*, naroth_dir=None, home=None, run_tests: bool = False,
         "pending_skills": pending,
         "lessons": lessons,
         "gaps": gaps,
+        "known_gaps": [gap["id"] for gap in known_open],
         "tests": test_result,
         "run_count": len(state.get("runs", [])),
     }
@@ -734,6 +1058,17 @@ def format_self_check(result: dict, level: str = "Smart") -> str:
             lines.append("    - " + _clean_text(gap, 200))
     else:
         lines.append("    - none found in the inspected code and tests")
+    known_open = result.get("known_gaps") or []
+    lines.append(f"  {'known gaps:':<14} {len(known_open)} open from the fixed list")
+    if known_open:
+        by_id = {gap["id"]: gap for gap in KNOWN_GAPS}
+        for gap_id in known_open[:10]:
+            gap = by_id.get(gap_id) or {}
+            lines.append("    - " + _clean_text(
+                str(gap_id) + ": " + str(gap.get("description") or ""), 200,
+            ))
+    else:
+        lines.append("    - none open from the fixed known-gap list")
     tests = result.get("tests")
     if tests is None:
         lines.append(f"  {'test run:':<14} not run (add --run-tests to execute the real CLI test suite)")
@@ -749,8 +1084,79 @@ def format_self_check(result: dict, level: str = "Smart") -> str:
     return "\n".join(theme.sanitize_text(line) for line in lines) + "\n"
 
 
-def run_self_check_cli(*, run_tests: bool = False, level: str = "Smart", home=None) -> int:
-    """Run self-check for the CLI and print aligned plain text."""
+def _develop_voice(level: str, status: str, gap: str, strategy: str, error: str) -> str:
+    templates = {
+        "passed": {
+            "Simple": f"Fixed the known gap {gap}. Real tests passed, the fix was applied, and the skill was recorded.",
+            "Smart": f"Fixed the known gap {gap}. Real tests passed, the fix was applied, and the skill was recorded.",
+            "Super": f"Closed {gap}; real tests passed, fix applied, skill counted.",
+            "Ultra": f"Self-development complete for {gap}: real tests passed, fix applied, skill recorded.",
+            "MAX": f"MAX FIXED THE KNOWN GAP {gap.upper()}. REAL TESTS PASSED, THE FIX WAS APPLIED, AND THE SKILL WAS RECORDED.",
+        },
+        "no_gap": {
+            "Simple": "No open known gap from the fixed list was found.",
+            "Smart": "No open known gap from the fixed list was found.",
+            "Super": "The fixed known-gap list has nothing open right now.",
+            "Ultra": "No open known gap from the fixed list remains.",
+            "MAX": "MAX FOUND NO OPEN KNOWN GAP FROM THE FIXED LIST.",
+        },
+        "blocked": {
+            "Simple": f"Skipped {gap}: the earlier failed strategy {strategy} is not reused.",
+            "Smart": f"Skipped {gap}: the earlier failed strategy {strategy} is not reused.",
+            "Super": f"{gap} stays skipped; the failed strategy {strategy} will not be reused.",
+            "Ultra": f"{gap} skipped: the failed strategy {strategy} is not reused.",
+            "MAX": f"MAX SKIPPED {gap.upper()}: THE EARLIER FAILED STRATEGY {strategy.upper()} IS NOT REUSED.",
+        },
+        "gap_remains": {
+            "Simple": f"The tests passed for {gap}, but the known gap is still there. No skill was recorded.",
+            "Smart": f"The tests passed for {gap}, but the known gap is still detected. No skill was recorded.",
+            "Super": f"Tests passed for {gap}, yet the gap remains; no skill counted.",
+            "Ultra": f"Tests passed for {gap} but the gap still verifies open; no skill recorded.",
+            "MAX": f"MAX RAN REAL TESTS FOR {gap.upper()} AND THEY PASSED, BUT THE KNOWN GAP IS STILL DETECTED. NO SKILL RECORDED.",
+        },
+    }
+    if status in templates:
+        return templates[status].get(level, templates[status]["Smart"])
+    return {
+        "Simple": f"The fix for {gap} with {strategy} did not pass ({error}). No skill was recorded, and that strategy will not be reused.",
+        "Smart": f"The fix for {gap} with {strategy} did not pass ({error}). No skill was recorded, and that failed strategy will not be reused.",
+        "Super": f"{gap} did not pass with {strategy} ({error}); nothing counted, and that strategy stays skipped.",
+        "Ultra": f"{gap} fix with {strategy} failed ({error}); no skill recorded and the failed strategy is not reused.",
+        "MAX": f"MAX TRIED {gap.upper()} WITH {strategy.upper()} AND IT DID NOT PASS ({error.upper()}). NO SKILL WAS RECORDED, AND THAT FAILED STRATEGY WILL NOT BE REUSED.",
+    }.get(level, "")
+
+
+def format_self_develop(result: dict, level: str = "Smart") -> str:
+    """Return clean aligned text for one self-development loop attempt."""
+    chosen = levels.get_level(level).name if level in levels.LEVEL_NAMES else "Smart"
+    data = result if isinstance(result, dict) else {}
+    status = str(data.get("status") or "error")
+    gap = _clean_text(data.get("gap") or "none", 80)
+    strategy = _clean_text(data.get("strategy") or "none", 80)
+    error = _clean_text(data.get("error") or "", 200)
+    known = data.get("known_gaps") if isinstance(data.get("known_gaps"), list) else []
+    lines = [
+        f"SELF-DEVELOP // {chosen}",
+        f"  {'known gaps:':<14} {len(known)} open from the fixed list",
+        f"  {'gap:':<14} {gap}",
+        f"  {'strategy:':<14} {strategy}",
+        f"  {'real tests:':<14} {data.get('tests_status') or 'not_run'} (real pass: {'yes' if data.get('real_pass') else 'no'})",
+        f"  {'applied:':<14} {'yes' if data.get('applied') else 'no'}",
+        f"  {'result:':<14} {_develop_voice(chosen, status, gap, strategy, error or 'no detail')}",
+    ]
+    if error:
+        lines.append(f"  {'detail:':<14} {error}")
+    return "\n".join(theme.sanitize_text(line) for line in lines) + "\n"
+
+
+def run_self_check_cli(*, run_tests: bool = False, level: str = "Smart", home=None,
+                       fix: bool = False) -> int:
+    """Run self-check (or one self-development loop attempt) and print plain text."""
+    if fix:
+        result = self_develop(home=home, level=level)
+        sys.stdout.write(format_self_develop(result, level=level))
+        sys.stdout.flush()
+        return 0 if result.get("status") in ("passed", "no_gap") else 1
     result = self_check(home=home, run_tests=run_tests, level=level)
     sys.stdout.write(format_self_check(result, level=level))
     sys.stdout.flush()
