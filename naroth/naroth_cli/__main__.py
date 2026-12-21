@@ -173,7 +173,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     verify_ci.add_argument(
         "--workflow", required=True,
-        help="full workflow path, for example .github/workflows/naroth-cli.yml; a basename-only argument is refused",
+        help="exact workflow path such as .github/workflows/naroth-cli.yml, or an exact workflow name with no slash and no .yml/.yaml suffix; a basename-only argument is refused and no basename match is accepted",
     )
     verify_ci.add_argument(
         "--runs-json", required=True, metavar="PATH",

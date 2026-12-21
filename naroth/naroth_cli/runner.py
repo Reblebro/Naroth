@@ -248,7 +248,8 @@ def verify_ci(commit: str, workflow: str, client) -> dict:
             "incomplete_tests", commit=commit_text, workflow=workflow_text,
             reason=(
                 "workflow must be an exact full path such as "
-                ".github/workflows/naroth-cli.yml, not a basename"
+                ".github/workflows/naroth-cli.yml, or an exact workflow name; "
+                "a basename-only argument is refused and no basename match is accepted"
             ),
         )
     lister = getattr(client, "list_workflow_runs", None) if client is not None else None

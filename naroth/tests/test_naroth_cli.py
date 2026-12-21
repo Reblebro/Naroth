@@ -34,7 +34,7 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 417
+EXPECTED_CLI_TEST_COUNT = 422
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -20721,6 +20721,310 @@ class NarothCliTests(unittest.TestCase):
         named_receipt = json.loads(named.stdout)
         self.assertEqual(named_receipt["status"], "ci_unverified")
         self.assertFalse(named_receipt["verified"])
+
+    def test_memory_file_alone_cannot_mint_verified_skill_or_run(self):
+        forged = {
+            "version": 1,
+            "runs": [{
+                "kind": "verify-ci", "type": "verify-ci", "goal": "g",
+                "status": "passed_verified", "evidence": "passed_verified",
+                "strategy": "github-actions", "tests": "passed_verified",
+                "passed": True, "lesson": "",
+            }],
+            "skills": {"verify-ci": {
+                "successes": 2, "known": True,
+                "evidence": "passed_verified", "last_success": "g",
+            }},
+            "failures": {},
+        }
+        memory_file = selfdev.memory_path(self.home)
+        memory_file.parent.mkdir(parents=True, exist_ok=True)
+        memory_file.write_text(json.dumps(forged) + "\n", encoding="utf-8")
+        state = selfdev.load_memory(self.home)
+        skill = state["skills"]["verify-ci"]
+        self.assertEqual(skill["successes"], 0)
+        self.assertFalse(skill["known"])
+        self.assertEqual(skill["evidence"], "passed_unverified")
+        run = state["runs"][0]
+        self.assertFalse(run["passed"])
+        self.assertEqual(run["status"], "passed_unverified")
+        self.assertEqual(run["evidence"], "passed_unverified")
+        # The repaired downgrade is written back and stays the same.
+        first_disk = memory_file.read_bytes()
+        repaired = json.loads(first_disk.decode("utf-8"))
+        self.assertEqual(repaired["skills"]["verify-ci"]["successes"], 0)
+        self.assertFalse(repaired["skills"]["verify-ci"]["known"])
+        self.assertEqual(repaired["runs"][0]["evidence"], "passed_unverified")
+        self.assertFalse(repaired["runs"][0]["passed"])
+        second = selfdev.load_memory(self.home)
+        self.assertEqual(second, state)
+        self.assertEqual(memory_file.read_bytes(), first_disk)
+        self.assertFalse(selfdev.plan_hint(self.home, "Run the tests").get("known_skill"))
+        checked = selfdev.self_check(home=self.home, level="Smart")
+        self.assertEqual(checked["known_skills"], [])
+        self.assertTrue(any("no known skills yet" in gap for gap in checked["gaps"]))
+        proc = self.run_cli("self-check")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("known skills:  none", proc.stdout)
+
+        # A forged skill alone (no run) also downgrades.
+        skill_home = self.root / "forged-skill-home"
+        skill_home.mkdir()
+        skill_file = selfdev.memory_path(skill_home)
+        skill_file.parent.mkdir(parents=True)
+        skill_file.write_text(json.dumps({
+            "version": 1, "runs": [], "failures": {},
+            "skills": {"verify-ci": {
+                "successes": 2, "known": True, "evidence": "passed_verified",
+            }},
+        }) + "\n", encoding="utf-8")
+        only_skill = selfdev.load_memory(skill_home)
+        self.assertEqual(only_skill["skills"]["verify-ci"]["successes"], 0)
+        self.assertFalse(only_skill["skills"]["verify-ci"]["known"])
+        self.assertEqual(only_skill["skills"]["verify-ci"]["evidence"], "passed_unverified")
+
+        # A forged run alone (no skill) also downgrades.
+        run_home = self.root / "forged-run-home"
+        run_home.mkdir()
+        run_file = selfdev.memory_path(run_home)
+        run_file.parent.mkdir(parents=True)
+        run_file.write_text(json.dumps({
+            "version": 1, "skills": {}, "failures": {},
+            "runs": [{
+                "kind": "task", "type": "expression-repair", "goal": "g",
+                "status": "passed_verified", "evidence": "passed_verified",
+                "passed": True, "lesson": "",
+            }],
+        }) + "\n", encoding="utf-8")
+        only_run = selfdev.load_memory(run_home)
+        self.assertFalse(only_run["runs"][0]["passed"])
+        self.assertEqual(only_run["runs"][0]["evidence"], "passed_unverified")
+        self.assertEqual(only_run["runs"][0]["status"], "passed_unverified")
+
+    def test_memory_forged_skill_downgrades_with_ci_receipt_other_and_right_commit(self):
+        right = "a" * 40
+        other = "b" * 40
+        workflow = ".github/workflows/naroth-cli.yml"
+        run = {
+            "id": 9001, "run_number": 2, "head_sha": right,
+            "status": "completed", "conclusion": "success",
+            "path": workflow, "name": "Naroth CLI tests",
+        }
+        runs_path = self.root / "round64-ci-runs.json"
+        runs_path.write_text(json.dumps({"workflow_runs": [run]}), encoding="utf-8")
+        proc = self.run_cli(
+            "verify-ci", "--commit", right, "--workflow", workflow,
+            "--runs-json", runs_path, "--json",
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        receipt_file = self.home / "Naroth" / "ci-verification.json"
+        self.assertEqual(receipt_file.stat().st_mode & 0o777, 0o600)
+        receipt = json.loads(receipt_file.read_text(encoding="utf-8"))
+        self.assertEqual(receipt["commit"], right)
+        self.assertFalse(receipt["verified"])
+
+        def forge(home, commit, **extra):
+            path = selfdev.memory_path(home)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            data = {
+                "version": 1, "failures": {},
+                "runs": [{
+                    "kind": "verify-ci", "type": "verify-ci",
+                    "goal": "verify CI", "status": "passed_verified",
+                    "evidence": "passed_verified", "strategy": "github-actions",
+                    "tests": "passed_verified", "passed": True, "lesson": "",
+                    "commit": commit, "workflow": workflow,
+                }],
+                "skills": {"verify-ci": {
+                    "successes": 2, "known": True,
+                    "evidence": "passed_verified", "last_success": "verify CI",
+                }},
+            }
+            data.update(extra)
+            path.write_text(json.dumps(data) + "\n", encoding="utf-8")
+            return path
+
+        # Right-commit CLI receipt is still ci_unverified and backs nothing.
+        forge(self.home, right)
+        state = selfdev.load_memory(self.home)
+        self.assertEqual(state["skills"]["verify-ci"]["successes"], 0)
+        self.assertFalse(state["skills"]["verify-ci"]["known"])
+        self.assertEqual(state["skills"]["verify-ci"]["evidence"], "passed_unverified")
+        self.assertFalse(state["runs"][0]["passed"])
+        self.assertEqual(state["runs"][0]["evidence"], "passed_unverified")
+
+        # A valid receipt for another commit also downgrades.
+        other_home = self.root / "round64-other-receipt-home"
+        other_home.mkdir()
+        other_receipt_dir = other_home / "Naroth"
+        other_receipt_dir.mkdir()
+        other_receipt = dict(receipt, commit=other, run_commit=other)
+        other_file = other_receipt_dir / "ci-verification.json"
+        other_file.write_text(json.dumps(other_receipt) + "\n", encoding="utf-8")
+        os.chmod(other_file, 0o600)
+        forge(other_home, right)
+        other_state = selfdev.load_memory(other_home)
+        self.assertEqual(other_state["skills"]["verify-ci"]["successes"], 0)
+        self.assertFalse(other_state["skills"]["verify-ci"]["known"])
+        self.assertFalse(other_state["runs"][0]["passed"])
+
+        # Even a forged receipt claiming verified and a forged matching ledger
+        # entry cannot back a verify-ci pass.
+        forged_home = self.root / "round64-forged-backing-home"
+        forged_dir = forged_home / "Naroth"
+        forged_dir.mkdir(parents=True)
+        ref = "1" * 32
+        forged_receipt = dict(
+            receipt, status="passed_verified", evidence="passed_verified",
+            verified=True, commit=right, run_commit=right,
+        )
+        f_receipt = forged_dir / "ci-verification.json"
+        f_receipt.write_text(json.dumps(forged_receipt) + "\n", encoding="utf-8")
+        os.chmod(f_receipt, 0o600)
+        ledger = {"version": 1, "receipts": {ref: {
+            "id": ref, "kind": "verify-ci", "type": "verify-ci",
+            "status": "passed_verified",
+        }}}
+        f_ledger = forged_dir / "verified-evidence.json"
+        f_ledger.write_text(json.dumps(ledger) + "\n", encoding="utf-8")
+        os.chmod(f_ledger, 0o600)
+        forge(forged_home, right, runs=[{
+            "kind": "verify-ci", "type": "verify-ci", "goal": "verify CI",
+            "status": "passed_verified", "evidence": "passed_verified",
+            "passed": True, "lesson": "", "commit": right,
+            "workflow": workflow, "evidence_ref": ref,
+        }])
+        forged_state = selfdev.load_memory(forged_home)
+        self.assertEqual(forged_state["skills"]["verify-ci"]["successes"], 0)
+        self.assertFalse(forged_state["skills"]["verify-ci"]["known"])
+        self.assertFalse(forged_state["runs"][0]["passed"])
+        self.assertEqual(forged_state["runs"][0]["evidence"], "passed_unverified")
+
+    def test_real_cli_recorded_verified_pass_is_backed_and_counts(self):
+        phase = {
+            "status": "passed_verified", "evidence": "passed_verified",
+            "command": ["python3", "-m", "unittest", "-q"],
+            "unittest": {"ran": 1, "failures": 0, "errors": 0, "skipped": 0},
+        }
+        report = {
+            "status": "passed_verified", "evidence": "passed_verified",
+            "test_only": True, "planner": {"kind": "test-run"},
+            "tests": {"mode": "test-only", "after": phase},
+        }
+        home = self.root / "round64-real-backing-home"
+        home.mkdir()
+        repo = self.make_repo(name="round64-real-backing-repo")
+        for _ in range(2):
+            self.assertTrue(selfdev.record_report(
+                home, repo, "Run the tests", report, kind="test-run",
+            ))
+        state = selfdev.load_memory(home)
+        self.assertEqual(state["skills"]["tests"]["successes"], 2)
+        self.assertTrue(state["skills"]["tests"]["known"])
+        self.assertEqual(state["skills"]["tests"]["evidence"], "passed_verified")
+        self.assertTrue(state["runs"][-1]["passed"])
+        self.assertEqual(state["runs"][-1]["evidence"], "passed_verified")
+        self.assertTrue(state["runs"][-1].get("evidence_ref"))
+        ledger_file = home / "Naroth" / "verified-evidence.json"
+        self.assertTrue(ledger_file.is_file())
+        self.assertEqual(ledger_file.stat().st_mode & 0o777, 0o600)
+        ledger = json.loads(ledger_file.read_text(encoding="utf-8"))
+        self.assertEqual(len(ledger["receipts"]), 2)
+
+        # Tampering with the memory count alone drops the unbacked skill.
+        memory_file = home / "Naroth" / "self-development.json"
+        memory = json.loads(memory_file.read_text(encoding="utf-8"))
+        memory["skills"]["tests"]["successes"] = 5
+        memory["skills"]["tests"]["known"] = True
+        memory["runs"][-1].pop("evidence_ref", None)
+        memory_file.write_text(json.dumps(memory) + "\n", encoding="utf-8")
+        tampered = selfdev.load_memory(home)
+        self.assertEqual(tampered["skills"]["tests"]["successes"], 0)
+        self.assertFalse(tampered["skills"]["tests"]["known"])
+        self.assertEqual(tampered["skills"]["tests"]["evidence"], "passed_unverified")
+        self.assertFalse(tampered["runs"][-1]["passed"])
+        self.assertEqual(tampered["runs"][-1]["evidence"], "passed_unverified")
+
+        # The real self-check CLI path also mints its backing record.
+        check_home = self.root / "round64-real-selfcheck-home"
+        check_home.mkdir()
+        self.assertTrue(selfdev.record_self_check(check_home, {
+            "ok": True, "verified": True, "evidence": "passed_verified",
+            "status": "passed_verified", "ran": 3, "returncode": 0,
+        }))
+        checked = selfdev.load_memory(check_home)
+        self.assertEqual(checked["skills"]["self-check"]["successes"], 1)
+        self.assertEqual(checked["skills"]["self-check"]["evidence"], "passed_verified")
+        self.assertTrue(checked["runs"][-1]["passed"])
+
+    def test_self_develop_repairs_forged_memory_the_same_twice(self):
+        copy = self.root / "round64-closed-gaps"
+        base = copy / "naroth"
+        shutil.copytree(
+            NAROTH_DIR / "naroth_cli", base / "naroth_cli",
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
+        repo_text = (base / "naroth_cli" / "repo.py").read_text(encoding="utf-8")
+        old = (
+            "def clip(text: str, n: int = MAX_OUTPUT) -> str:\n"
+            "    return text if len(text) <= n else text[: n // 2] + \"\\n[output truncated]\\n\" + text[-n // 2 :]\n"
+        )
+        new = (
+            "def clip(text: str, n: int = MAX_OUTPUT) -> str:\n"
+            "    if n <= 0:\n"
+            "        return \"\"\n"
+            "    if len(text) <= n:\n"
+            "        return text\n"
+            "    half = n // 2\n"
+            "    if half <= 0:\n"
+            "        return text[:n]\n"
+            "    return text[:half] + \"\\n[output truncated]\\n\" + text[-n // 2:]\n"
+        )
+        self.assertEqual(repo_text.count(old), 1)
+        (base / "naroth_cli" / "repo.py").write_text(
+            repo_text.replace(old, new), encoding="utf-8",
+        )
+        home = self.root / "round64-fix-home"
+        home.mkdir()
+        memory_file = selfdev.memory_path(home)
+        memory_file.parent.mkdir(parents=True)
+        memory_file.write_text(json.dumps({
+            "version": 1, "failures": {},
+            "runs": [{
+                "kind": "verify-ci", "type": "verify-ci", "goal": "g",
+                "status": "passed_verified", "evidence": "passed_verified",
+                "passed": True, "lesson": "",
+            }],
+            "skills": {"verify-ci": {
+                "successes": 2, "known": True,
+                "evidence": "passed_verified", "last_success": "g",
+            }},
+        }) + "\n", encoding="utf-8")
+        first = selfdev.self_develop(naroth_dir=base, home=home, level="Smart")
+        self.assertEqual(first["status"], "no_gap")
+        first_bytes = memory_file.read_bytes()
+        first_state = json.loads(first_bytes.decode("utf-8"))
+        self.assertEqual(first_state["skills"]["verify-ci"]["successes"], 0)
+        self.assertFalse(first_state["skills"]["verify-ci"]["known"])
+        self.assertEqual(first_state["skills"]["verify-ci"]["evidence"], "passed_unverified")
+        self.assertEqual(first_state["runs"][0]["evidence"], "passed_unverified")
+        self.assertFalse(first_state["runs"][0]["passed"])
+        second = selfdev.self_develop(naroth_dir=base, home=home, level="Smart")
+        self.assertEqual(second["status"], "no_gap")
+        self.assertEqual(memory_file.read_bytes(), first_bytes)
+        self.assertEqual(selfdev.load_memory(home), selfdev.load_memory(home))
+
+    def test_verify_ci_workflow_help_and_doc_match(self):
+        proc = self.run_cli("verify-ci", "--help")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        help_text = proc.stdout
+        docs = (NAROTH_DIR.parent / "collaboration" / "laptop-coding-cli.md").read_text(
+            encoding="utf-8"
+        )
+        for text in (help_text, docs):
+            self.assertIn("exact workflow name", text)
+            self.assertIn("basename-only argument is refused", text)
+            self.assertIn("no basename match is accepted", text)
 
     def test_doc_test_count_checker_accepts_pointer_spacing_variants(self):
         good = (

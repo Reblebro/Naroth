@@ -26,9 +26,14 @@ from . import levels, runner, session_resume, theme
 DATA_DIR = "Naroth"
 MEMORY_FILE = "self-development.json"
 CI_RECEIPT_FILE = "ci-verification.json"
+VERIFIED_EVIDENCE_FILE = "verified-evidence.json"
 MEMORY_VERSION = 1
+VERIFIED_EVIDENCE_VERSION = 1
 MAX_MEMORY_BYTES = 64 * 1024
 MAX_CI_RECEIPT_BYTES = 16 * 1024
+MAX_VERIFIED_EVIDENCE_BYTES = 64 * 1024
+MAX_VERIFIED_RECEIPTS = 200
+_EVIDENCE_REF_RE = re.compile(r"[0-9a-f]{32}\Z")
 MAX_RUNS = 40
 MAX_SKILLS = 40
 MAX_FAILURES = 40
@@ -80,9 +85,258 @@ def _empty_state() -> dict:
     return {"version": MEMORY_VERSION, "runs": [], "skills": {}, "failures": {}}
 
 
-def _normalize_state(data) -> dict | None:
+def verified_evidence_path(home=None) -> Path:
+    """Return ~/Naroth/verified-evidence.json for a safe home directory."""
+    path = memory_path(home)
+    return path.with_name(VERIFIED_EVIDENCE_FILE)
+
+
+def _clean_evidence_ref(value):
+    if isinstance(value, str) and _EVIDENCE_REF_RE.fullmatch(value):
+        return value
+    return None
+
+
+def _load_verified_ledger(home=None) -> dict:
+    """Load CLI-written backing receipts; return {} when missing or invalid."""
+    try:
+        path = verified_evidence_path(home)
+    except (ValueError, OSError, TypeError):
+        return {}
+    try:
+        base = path.parents[1]
+        if session_resume._folder_status(base, path.parent) != "ok":
+            return {}
+        info = path.lstat()
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+            return {}
+        if info.st_mode & 0o077 or info.st_size > MAX_VERIFIED_EVIDENCE_BYTES:
+            return {}
+        status, raw = session_resume._read_bounded_file(path, MAX_VERIFIED_EVIDENCE_BYTES)
+        if status != "ok" or raw is None:
+            return {}
+        data = json.loads(raw.decode("utf-8"))
+    except (OSError, RuntimeError, ValueError, TypeError, UnicodeError, RecursionError):
+        return {}
+    if type(data) is not dict or data.get("version") != VERIFIED_EVIDENCE_VERSION:
+        return {}
+    receipts = data.get("receipts")
+    if type(receipts) is not dict:
+        return {}
+    clean = {}
+    for ref, entry in list(receipts.items())[:MAX_VERIFIED_RECEIPTS]:
+        if _clean_evidence_ref(ref) is None or type(entry) is not dict:
+            continue
+        kind = entry.get("kind")
+        type_name = entry.get("type")
+        if entry.get("id") != ref or entry.get("status") != runner.PASS_VERIFIED:
+            continue
+        if not isinstance(kind, str) or not isinstance(type_name, str):
+            continue
+        item = {
+            "id": ref,
+            "kind": _clean_text(kind, 30),
+            "type": _clean_text(type_name, 60),
+            "status": runner.PASS_VERIFIED,
+        }
+        successes = entry.get("successes")
+        if type(successes) is int and successes >= 0:
+            item["successes"] = min(successes, 1_000_000)
+        clean[ref] = item
+    return clean
+
+
+def _write_verified_ledger(home, receipts) -> bool:
+    """Atomically write CLI-created backing receipts with owner-only mode."""
+    try:
+        path = verified_evidence_path(home)
+        base = path.parents[1]
+        if session_resume._folder_status(base, path.parent, create=True) != "ok":
+            return False
+        kept = list(receipts.items())[-MAX_VERIFIED_RECEIPTS:]
+        encoded = json.dumps(
+            {"version": VERIFIED_EVIDENCE_VERSION, "receipts": dict(kept)},
+            indent=2, ensure_ascii=False, sort_keys=True,
+        ) + "\n"
+        raw = encoded.encode("utf-8")
+        if len(raw) > MAX_VERIFIED_EVIDENCE_BYTES:
+            return False
+        try:
+            info = path.lstat()
+            if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+                return False
+        except FileNotFoundError:
+            pass
+        fd, tmp = tempfile.mkstemp(prefix=".verified-evidence-", dir=str(path.parent))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                stream.write(encoded)
+            os.chmod(tmp, 0o600)
+            os.replace(tmp, path)
+        finally:
+            if os.path.exists(tmp):
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+        return True
+    except (OSError, RuntimeError, ValueError, TypeError):
+        return False
+
+
+def _verify_ci_backing_ok(home, commit) -> bool:
+    """Validate the verify-ci receipt for a commit; it never backs verified."""
+    wanted = commit.strip().lower() if isinstance(commit, str) else ""
+    if not re.fullmatch(r"[0-9a-f]{40}", wanted):
+        return False
+    try:
+        path = ci_receipt_path(home)
+        base = path.parents[1]
+        if session_resume._folder_status(base, path.parent) != "ok":
+            return False
+        info = path.lstat()
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+            return False
+        if info.st_mode & 0o077 or info.st_size > MAX_CI_RECEIPT_BYTES:
+            return False
+        status, raw = session_resume._read_bounded_file(path, MAX_CI_RECEIPT_BYTES)
+        if status != "ok" or raw is None:
+            return False
+        receipt = json.loads(raw.decode("utf-8"))
+    except (OSError, RuntimeError, ValueError, TypeError, UnicodeError, RecursionError):
+        return False
+    if type(receipt) is not dict or receipt.get("kind") != "verify-ci":
+        return False
+    if not isinstance(receipt.get("status"), str) or not isinstance(receipt.get("evidence"), str):
+        return False
+    if not isinstance(receipt.get("workflow"), str) or not isinstance(receipt.get("verified"), bool):
+        return False
+    receipt_commit = receipt.get("commit")
+    if not isinstance(receipt_commit, str) or receipt_commit.strip().lower() != wanted:
+        return False
+    # verify-ci reads only caller-supplied input, so no receipt can prove a pass.
+    return runner.ci_receipt_verified(receipt)
+
+
+def _run_verified_backed(ledger, ref, kind, type_name, home, commit) -> bool:
+    entry = ledger.get(ref) if ref else None
+    if not isinstance(entry, dict) or entry.get("status") != runner.PASS_VERIFIED:
+        return False
+    if entry.get("kind") != kind or entry.get("type") != type_name:
+        return False
+    if kind == "verify-ci":
+        return _verify_ci_backing_ok(home, commit)
+    return True
+
+
+def _skill_verified_backed(ledger, ref, name, successes) -> bool:
+    if name == "verify-ci":
+        return False
+    entry = ledger.get(ref) if ref else None
+    if not isinstance(entry, dict) or entry.get("status") != runner.PASS_VERIFIED:
+        return False
+    if entry.get("kind") == "verify-ci" or entry.get("type") != name:
+        return False
+    return entry.get("successes") == successes
+
+
+def _prepare_verified_ledger(state: dict, home=None):
+    """Collect CLI-minted refs from state into the backing ledger."""
+    ledger = _load_verified_ledger(home)
+    changed = False
+    runs = state.get("runs")
+    if isinstance(runs, list):
+        for item in runs:
+            if type(item) is not dict or item.get("evidence") != runner.PASS_VERIFIED:
+                continue
+            ref = _clean_evidence_ref(item.get("evidence_ref"))
+            kind = _clean_text(item.get("kind"), 30)
+            type_name = _clean_text(item.get("type"), 60)
+            if ref is None or kind == "verify-ci" or not kind or not type_name:
+                continue
+            existing = ledger.get(ref)
+            if not isinstance(existing, dict):
+                ledger[ref] = {
+                    "id": ref, "kind": kind, "type": type_name,
+                    "status": runner.PASS_VERIFIED,
+                }
+                changed = True
+            elif existing.get("kind") != kind or existing.get("type") != type_name:
+                continue
+    skills = state.get("skills")
+    if isinstance(skills, dict):
+        for name, item in skills.items():
+            if not isinstance(name, str) or type(item) is not dict:
+                continue
+            if item.get("evidence") != runner.PASS_VERIFIED:
+                continue
+            ref = _clean_evidence_ref(item.get("evidence_ref"))
+            clean_name = _clean_text(name, 60)
+            successes = item.get("successes")
+            if ref is None or clean_name == "verify-ci":
+                continue
+            if type(successes) is not int or successes < 0:
+                continue
+            successes = min(successes, 1_000_000)
+            existing = ledger.get(ref)
+            if not isinstance(existing, dict) or existing.get("type") != clean_name:
+                continue
+            if existing.get("kind") == "verify-ci":
+                continue
+            if existing.get("successes") != successes:
+                ledger[ref]["successes"] = successes
+                changed = True
+    return ledger, changed
+
+
+def _downgrades_present(data, home, ledger) -> bool:
+    """Return True when the raw memory claims verified without valid backing."""
+    if type(data) is not dict:
+        return False
+    runs = data.get("runs")
+    if isinstance(runs, list):
+        for item in runs[-MAX_RUNS:]:
+            if type(item) is not dict:
+                continue
+            raw_evidence = item.get("evidence")
+            evidence = (raw_evidence.strip() if isinstance(raw_evidence, str)
+                        and raw_evidence.strip() else runner.PASS_UNVERIFIED)
+            if evidence != runner.PASS_VERIFIED:
+                continue
+            kind = item.get("kind")
+            task_type = item.get("type")
+            if not isinstance(kind, str) or not isinstance(task_type, str):
+                continue
+            ref = _clean_evidence_ref(item.get("evidence_ref"))
+            commit = item.get("commit")
+            commit_text = commit.strip() if isinstance(commit, str) else ""
+            if not _run_verified_backed(
+                ledger, ref, _clean_text(kind, 30), _clean_text(task_type, 60),
+                home, commit_text,
+            ):
+                return True
+    skills = data.get("skills")
+    if isinstance(skills, dict):
+        for name, item in list(skills.items())[:MAX_SKILLS]:
+            if not isinstance(name, str) or type(item) is not dict:
+                continue
+            if item.get("evidence") != runner.PASS_VERIFIED:
+                continue
+            successes = item.get("successes")
+            if type(successes) is not int or successes < 0:
+                successes = 0
+            successes = min(successes, 1_000_000)
+            ref = _clean_evidence_ref(item.get("evidence_ref"))
+            if not _skill_verified_backed(ledger, ref, _clean_text(name, 60), successes):
+                return True
+    return False
+
+
+def _normalize_state(data, home=None, ledger=None) -> dict | None:
     if type(data) is not dict or data.get("version") != MEMORY_VERSION:
         return None
+    if ledger is None:
+        ledger = _load_verified_ledger(home) if home is not None else {}
     state = _empty_state()
     runs = data.get("runs")
     if isinstance(runs, list):
@@ -93,21 +347,39 @@ def _normalize_state(data) -> dict | None:
             task_type = item.get("type")
             if not isinstance(kind, str) or not isinstance(task_type, str):
                 continue
+            clean_kind = _clean_text(kind, 30)
+            clean_type = _clean_text(task_type, 60)
             passed = item.get("passed")
             raw_evidence = item.get("evidence")
             evidence = (raw_evidence.strip() if isinstance(raw_evidence, str)
                         and raw_evidence.strip() else runner.PASS_UNVERIFIED)
+            status = _clean_text(item.get("status"), 60)
+            ref = _clean_evidence_ref(item.get("evidence_ref"))
+            commit = item.get("commit")
+            commit_text = commit.strip() if isinstance(commit, str) else ""
+            backed = (evidence == runner.PASS_VERIFIED
+                      and _run_verified_backed(
+                          ledger, ref, clean_kind, clean_type, home, commit_text,
+                      ))
+            # A passed_verified label needs a CLI-written backing record.
+            # A memory file edited by hand is downgraded to passed_unverified.
+            if evidence == runner.PASS_VERIFIED and not backed:
+                evidence = runner.PASS_UNVERIFIED
+                if status == runner.PASS_VERIFIED:
+                    status = runner.PASS_UNVERIFIED
             run = {
-                "kind": _clean_text(kind, 30),
-                "type": _clean_text(task_type, 60),
+                "kind": clean_kind,
+                "type": clean_type,
                 "goal": _clean_text(item.get("goal"), MAX_GOAL_CHARS),
-                "status": _clean_text(item.get("status"), 60),
+                "status": status,
                 "evidence": evidence,
                 "strategy": _clean_text(item.get("strategy"), 60),
                 "tests": _clean_text(item.get("tests"), 60),
-                "passed": bool(passed) and evidence == runner.PASS_VERIFIED,
+                "passed": bool(passed) and evidence == runner.PASS_VERIFIED and backed,
                 "lesson": _clean_text(item.get("lesson"), MAX_LESSON_CHARS),
             }
+            if backed and ref:
+                run["evidence_ref"] = ref
             for extra_key, limit in (("run_id", 64), ("commit", 64),
                                      ("workflow", 120), ("conclusion", 40)):
                 extra_value = item.get(extra_key)
@@ -123,6 +395,7 @@ def _normalize_state(data) -> dict | None:
         for name, item in list(skills.items())[:MAX_SKILLS]:
             if not isinstance(name, str) or type(item) is not dict:
                 continue
+            clean_name = _clean_text(name, 60)
             raw_evidence = item.get("evidence")
             evidence = (runner.PASS_VERIFIED
                         if raw_evidence == runner.PASS_VERIFIED
@@ -130,17 +403,25 @@ def _normalize_state(data) -> dict | None:
             successes = item.get("successes")
             if type(successes) is not int or successes < 0:
                 successes = 0
-            # A skill or a promotion to known needs passed_verified evidence.
-            # Missing labels are treated as unverified, so they award nothing.
-            if evidence != runner.PASS_VERIFIED:
+            successes = min(successes, 1_000_000)
+            ref = _clean_evidence_ref(item.get("evidence_ref"))
+            backed = (evidence == runner.PASS_VERIFIED
+                      and _skill_verified_backed(ledger, ref, clean_name, successes))
+            # A skill or a promotion to known needs passed_verified evidence
+            # backed by a CLI-written record; missing labels award nothing.
+            if not backed:
+                evidence = runner.PASS_UNVERIFIED
                 successes = 0
-            state["skills"][_clean_text(name, 60)] = {
-                "successes": min(successes, 1_000_000),
-                "known": evidence == runner.PASS_VERIFIED and successes >= KNOWN_SKILL_THRESHOLD,
+            skill = {
+                "successes": successes,
+                "known": bool(backed and successes >= KNOWN_SKILL_THRESHOLD),
                 "evidence": evidence,
                 "last_success": (_clean_text(item.get("last_success"), MAX_GOAL_CHARS)
                                  if successes else ""),
             }
+            if backed and ref:
+                skill["evidence_ref"] = ref
+            state["skills"][clean_name] = skill
     failures = data.get("failures")
     if isinstance(failures, dict):
         for name, item in list(failures.items())[:MAX_FAILURES]:
@@ -180,19 +461,35 @@ def load_memory(home=None) -> dict:
         data = json.loads(raw.decode("utf-8"))
     except (OSError, RuntimeError, ValueError, TypeError, UnicodeError, RecursionError):
         return _empty_state()
-    normalized = _normalize_state(data)
-    return normalized if normalized is not None else _empty_state()
+    ledger = _load_verified_ledger(home)
+    normalized = _normalize_state(data, home=home, ledger=ledger)
+    if normalized is None:
+        return _empty_state()
+    if _downgrades_present(data, home, ledger):
+        try:
+            save_memory(normalized, home)
+        except (OSError, RuntimeError, ValueError, TypeError):
+            pass
+    return normalized
 
 
 def save_memory(state: dict, home=None) -> bool:
     """Atomically write the bounded memory JSON with owner-only permissions."""
-    clean = _normalize_state(state) if isinstance(state, dict) else None
-    if clean is None:
+    if not isinstance(state, dict):
         return False
     try:
         path = memory_path(home)
+    except (ValueError, OSError, TypeError):
+        return False
+    try:
+        ledger, ledger_changed = _prepare_verified_ledger(state, home)
+        clean = _normalize_state(state, home=home, ledger=ledger)
+        if clean is None:
+            return False
         base = path.parents[1]
         if session_resume._folder_status(base, path.parent, create=True) != "ok":
+            return False
+        if ledger_changed and not _write_verified_ledger(home, ledger):
             return False
         encoded = json.dumps(clean, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
         raw = encoded.encode("utf-8")
@@ -264,6 +561,7 @@ def _apply_outcome(state: dict, *, kind: str, task_type: str, strategy: str | No
     # record count only with passed_verified evidence. A missing label arrives
     # here as passed_unverified and can never count as success.
     success = bool(success and label == runner.PASS_VERIFIED)
+    evidence_ref = os.urandom(16).hex() if success else None
     status_text = _clean_text(status, 60) or label
     run = {
         "kind": _clean_text(kind, 30),
@@ -276,6 +574,8 @@ def _apply_outcome(state: dict, *, kind: str, task_type: str, strategy: str | No
         "passed": bool(success),
         "lesson": _clean_text(lesson, MAX_LESSON_CHARS) if not success else "",
     }
+    if evidence_ref:
+        run["evidence_ref"] = evidence_ref
     if isinstance(extra, dict):
         for extra_key, limit in (("run_id", 64), ("commit", 64),
                                  ("workflow", 120), ("conclusion", 40)):
@@ -301,6 +601,8 @@ def _apply_outcome(state: dict, *, kind: str, task_type: str, strategy: str | No
             "evidence": runner.PASS_VERIFIED,
             "last_success": run["goal"],
         }
+        if evidence_ref:
+            state["skills"][name]["evidence_ref"] = evidence_ref
         if len(state["skills"]) > MAX_SKILLS:
             drop = sorted(state["skills"].items(), key=lambda item: item[1].get("successes", 0))[0][0]
             state["skills"].pop(drop, None)
@@ -1143,6 +1445,8 @@ def self_develop(*, naroth_dir=None, home=None, level: str = "Smart",
     base = Path(naroth_dir) if naroth_dir is not None else Path(__file__).resolve().parent.parent
     repo_root = base.parent
     chosen = levels.get_level(level).name if level in levels.LEVEL_NAMES else "Smart"
+    # Repair any hand-edited verified label on disk before the loop starts.
+    load_memory(home)
     open_gaps = _open_known_gaps(base)
     ids = [gap["id"] for gap in open_gaps]
     if not open_gaps:
