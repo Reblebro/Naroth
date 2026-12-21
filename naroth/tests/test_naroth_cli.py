@@ -34,7 +34,7 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 422
+EXPECTED_CLI_TEST_COUNT = 425
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -21025,6 +21025,109 @@ class NarothCliTests(unittest.TestCase):
             self.assertIn("exact workflow name", text)
             self.assertIn("basename-only argument is refused", text)
             self.assertIn("no basename match is accepted", text)
+
+    def test_failure_record_passed_verified_label_downgrades_and_stays(self):
+        home = self.root / "round65-failure-home"
+        home.mkdir()
+        memory_file = selfdev.memory_path(home)
+        memory_file.parent.mkdir(parents=True)
+        forged = {
+            "version": 1, "runs": [], "skills": {},
+            "failures": {
+                "expression-repair": {
+                    "count": 1, "avoid_strategy": "example-repair",
+                    "lesson": "x", "last_status": "tests_failed",
+                    "evidence": "passed_verified", "resolved": False,
+                },
+                "tests": {
+                    "count": 1, "avoid_strategy": None, "lesson": "y",
+                    "last_status": "tests_failed",
+                    "evidence": " passed_verified ", "resolved": True,
+                },
+            },
+        }
+        memory_file.write_text(json.dumps(forged) + "\n", encoding="utf-8")
+        state = selfdev.load_memory(home)
+        self.assertEqual(state["failures"]["expression-repair"]["evidence"], "passed_unverified")
+        self.assertEqual(state["failures"]["tests"]["evidence"], "passed_unverified")
+        first_bytes = memory_file.read_bytes()
+        written = json.loads(first_bytes.decode("utf-8"))
+        self.assertEqual(written["failures"]["expression-repair"]["evidence"], "passed_unverified")
+        self.assertEqual(written["failures"]["tests"]["evidence"], "passed_unverified")
+        second = selfdev.load_memory(home)
+        self.assertEqual(second, state)
+        self.assertEqual(memory_file.read_bytes(), first_bytes)
+
+    def test_verify_ci_kind_casing_never_backs_skill_and_verify_ci_skill_refused(self):
+        # A mixed-case kind must not back a normal skill even when names match.
+        attack_home = self.root / "round65-kind-case-home"
+        attack_dir = attack_home / "Naroth"
+        attack_dir.mkdir(parents=True)
+        ref = "2" * 32
+        ledger = {"version": 1, "receipts": {ref: {
+            "id": ref, "kind": "Verify-CI", "type": "demo-skill",
+            "successes": 2, "status": "passed_verified",
+        }}}
+        ledger_file = attack_dir / "verified-evidence.json"
+        ledger_file.write_text(json.dumps(ledger) + "\n", encoding="utf-8")
+        os.chmod(ledger_file, 0o600)
+        memory_file = attack_dir / "self-development.json"
+        memory_file.write_text(json.dumps({
+            "version": 1, "runs": [], "failures": {},
+            "skills": {"demo-skill": {
+                "successes": 2, "known": True,
+                "evidence": "passed_verified", "last_success": "g",
+                "evidence_ref": ref,
+            }},
+        }) + "\n", encoding="utf-8")
+        state = selfdev.load_memory(attack_home)
+        self.assertEqual(state["skills"]["demo-skill"]["successes"], 0)
+        self.assertFalse(state["skills"]["demo-skill"]["known"])
+        self.assertEqual(state["skills"]["demo-skill"]["evidence"], "passed_unverified")
+        self.assertNotIn("evidence_ref", state["skills"]["demo-skill"])
+
+        # A skill literally named verify-ci is refused in every casing.
+        for index, name in enumerate(("verify-ci", "Verify-CI", "VERIFY-CI", "VeRiFy-Ci")):
+            with self.subTest(name=name):
+                home = self.root / f"round65-verify-skill-{index}"
+                folder = home / "Naroth"
+                folder.mkdir(parents=True)
+                ref = f"{index + 3:x}" * 32
+                ledger = {"version": 1, "receipts": {ref: {
+                    "id": ref, "kind": "test-run", "type": name,
+                    "successes": 2, "status": "passed_verified",
+                }}}
+                ledger_file = folder / "verified-evidence.json"
+                ledger_file.write_text(json.dumps(ledger) + "\n", encoding="utf-8")
+                os.chmod(ledger_file, 0o600)
+                memory_file = folder / "self-development.json"
+                memory_file.write_text(json.dumps({
+                    "version": 1, "runs": [], "failures": {},
+                    "skills": {name: {
+                        "successes": 2, "known": True,
+                        "evidence": "passed_verified", "last_success": "g",
+                        "evidence_ref": ref,
+                    }},
+                }) + "\n", encoding="utf-8")
+                loaded = selfdev.load_memory(home)
+                skill = loaded["skills"][name]
+                self.assertEqual(skill["successes"], 0)
+                self.assertFalse(skill["known"])
+                self.assertEqual(skill["evidence"], "passed_unverified")
+
+    def test_verify_ci_doc_synopsis_and_commit_match_wording(self):
+        docs = (NAROTH_DIR.parent / "collaboration" / "laptop-coding-cli.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            "--workflow <exact-full-workflow-path-or-exact-workflow-name>", docs,
+        )
+        self.assertNotIn("--workflow <full-workflow-path>", docs)
+        self.assertNotIn("exact 40-hex commit match", docs)
+        self.assertIn(
+            "40-hex commit match after trimming outer whitespace and ignoring letter case",
+            docs,
+        )
 
     def test_doc_test_count_checker_accepts_pointer_spacing_variants(self):
         good = (

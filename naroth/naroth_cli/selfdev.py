@@ -97,6 +97,16 @@ def _clean_evidence_ref(value):
     return None
 
 
+def _kind_key(value):
+    if not isinstance(value, str):
+        return None
+    return value.strip().casefold()
+
+
+def _is_verify_ci_kind(value) -> bool:
+    return _kind_key(value) == "verify-ci"
+
+
 def _load_verified_ledger(home=None) -> dict:
     """Load CLI-written backing receipts; return {} when missing or invalid."""
     try:
@@ -205,7 +215,7 @@ def _verify_ci_backing_ok(home, commit) -> bool:
         receipt = json.loads(raw.decode("utf-8"))
     except (OSError, RuntimeError, ValueError, TypeError, UnicodeError, RecursionError):
         return False
-    if type(receipt) is not dict or receipt.get("kind") != "verify-ci":
+    if type(receipt) is not dict or not _is_verify_ci_kind(receipt.get("kind")):
         return False
     if not isinstance(receipt.get("status"), str) or not isinstance(receipt.get("evidence"), str):
         return False
@@ -222,20 +232,22 @@ def _run_verified_backed(ledger, ref, kind, type_name, home, commit) -> bool:
     entry = ledger.get(ref) if ref else None
     if not isinstance(entry, dict) or entry.get("status") != runner.PASS_VERIFIED:
         return False
-    if entry.get("kind") != kind or entry.get("type") != type_name:
+    if _kind_key(kind) is None or _kind_key(entry.get("kind")) != _kind_key(kind):
         return False
-    if kind == "verify-ci":
+    if entry.get("type") != type_name:
+        return False
+    if _is_verify_ci_kind(kind):
         return _verify_ci_backing_ok(home, commit)
     return True
 
 
 def _skill_verified_backed(ledger, ref, name, successes) -> bool:
-    if name == "verify-ci":
+    if _is_verify_ci_kind(name):
         return False
     entry = ledger.get(ref) if ref else None
     if not isinstance(entry, dict) or entry.get("status") != runner.PASS_VERIFIED:
         return False
-    if entry.get("kind") == "verify-ci" or entry.get("type") != name:
+    if _is_verify_ci_kind(entry.get("kind")) or entry.get("type") != name:
         return False
     return entry.get("successes") == successes
 
@@ -252,7 +264,7 @@ def _prepare_verified_ledger(state: dict, home=None):
             ref = _clean_evidence_ref(item.get("evidence_ref"))
             kind = _clean_text(item.get("kind"), 30)
             type_name = _clean_text(item.get("type"), 60)
-            if ref is None or kind == "verify-ci" or not kind or not type_name:
+            if ref is None or _is_verify_ci_kind(kind) or not kind or not type_name:
                 continue
             existing = ledger.get(ref)
             if not isinstance(existing, dict):
@@ -261,7 +273,7 @@ def _prepare_verified_ledger(state: dict, home=None):
                     "status": runner.PASS_VERIFIED,
                 }
                 changed = True
-            elif existing.get("kind") != kind or existing.get("type") != type_name:
+            elif _kind_key(existing.get("kind")) != _kind_key(kind) or existing.get("type") != type_name:
                 continue
     skills = state.get("skills")
     if isinstance(skills, dict):
@@ -273,7 +285,7 @@ def _prepare_verified_ledger(state: dict, home=None):
             ref = _clean_evidence_ref(item.get("evidence_ref"))
             clean_name = _clean_text(name, 60)
             successes = item.get("successes")
-            if ref is None or clean_name == "verify-ci":
+            if ref is None or _is_verify_ci_kind(clean_name):
                 continue
             if type(successes) is not int or successes < 0:
                 continue
@@ -281,7 +293,7 @@ def _prepare_verified_ledger(state: dict, home=None):
             existing = ledger.get(ref)
             if not isinstance(existing, dict) or existing.get("type") != clean_name:
                 continue
-            if existing.get("kind") == "verify-ci":
+            if _is_verify_ci_kind(existing.get("kind")):
                 continue
             if existing.get("successes") != successes:
                 ledger[ref]["successes"] = successes
@@ -328,6 +340,16 @@ def _downgrades_present(data, home, ledger) -> bool:
             successes = min(successes, 1_000_000)
             ref = _clean_evidence_ref(item.get("evidence_ref"))
             if not _skill_verified_backed(ledger, ref, _clean_text(name, 60), successes):
+                return True
+    failures = data.get("failures")
+    if isinstance(failures, dict):
+        for name, item in list(failures.items())[:MAX_FAILURES]:
+            if not isinstance(name, str) or type(item) is not dict:
+                continue
+            raw_evidence = item.get("evidence")
+            evidence = (raw_evidence.strip() if isinstance(raw_evidence, str)
+                        and raw_evidence.strip() else runner.PASS_UNVERIFIED)
+            if evidence == runner.PASS_VERIFIED:
                 return True
     return False
 
@@ -433,6 +455,9 @@ def _normalize_state(data, home=None, ledger=None) -> dict | None:
             raw_evidence = item.get("evidence")
             evidence = (raw_evidence.strip() if isinstance(raw_evidence, str)
                         and raw_evidence.strip() else runner.PASS_UNVERIFIED)
+            # A failure record never carries a verified label.
+            if evidence == runner.PASS_VERIFIED:
+                evidence = runner.PASS_UNVERIFIED
             state["failures"][_clean_text(name, 60)] = {
                 "count": min(count, 1_000_000),
                 "avoid_strategy": _clean_text(item.get("avoid_strategy"), 60) or None,
