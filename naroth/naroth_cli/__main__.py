@@ -165,7 +165,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     verify_ci = sub.add_parser(
         "verify-ci",
-        help="verify a GitHub Actions workflow run conclusion for one exact commit",
+        help="inspect caller-supplied CI runs JSON for one exact commit; never verified and no skill",
     )
     verify_ci.add_argument(
         "--commit", required=True,
@@ -173,11 +173,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     verify_ci.add_argument(
         "--workflow", required=True,
-        help="workflow file name or path, for example .github/workflows/naroth-cli.yml",
+        help="full workflow path, for example .github/workflows/naroth-cli.yml; a basename-only argument is refused",
     )
     verify_ci.add_argument(
         "--runs-json", required=True, metavar="PATH",
-        help="GitHub workflow-runs JSON response, or - for stdin; no token is read and no network call is made",
+        help="caller-supplied workflow-runs JSON file, or - for stdin; untrusted, no token is read and no network call is made, never passed_verified",
     )
     verify_ci.add_argument(
         "--json", action="store_true", dest="verify_ci_json",
@@ -609,6 +609,8 @@ def _run_verify_ci(args) -> int:
     else:
         print("verify-ci: " + str(receipt.get("status") or "incomplete_tests"))
         print("  evidence: " + str(receipt.get("evidence") or receipt.get("status") or ""))
+        print("  verified: " + ("yes" if receipt.get("verified") else "no"))
+        print("  authenticated: " + ("yes" if receipt.get("authenticated") else "no"))
         print("  commit: " + str(receipt.get("commit") or ""))
         print("  workflow: " + str(receipt.get("workflow") or ""))
         run_id = receipt.get("run_id")
@@ -616,6 +618,7 @@ def _run_verify_ci(args) -> int:
         print("  run commit: " + str(receipt.get("run_commit") or "(none)"))
         print("  run status: " + str(receipt.get("run_status") or "(none)"))
         print("  conclusion: " + str(receipt.get("conclusion") or "(none)"))
+        print("  note: " + theme.sanitize_text(str(receipt.get("note") or runner.CI_UNTRUSTED_NOTE)))
         if receipt.get("reason"):
             print("  reason: " + theme.sanitize_text(str(receipt.get("reason"))))
     return 0 if runner.ci_receipt_verified(receipt) else 1

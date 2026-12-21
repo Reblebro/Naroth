@@ -571,11 +571,16 @@ def _clean_ci_receipt(receipt) -> dict | None:
     refused = receipt.get("other_commit_runs_refused")
     if isinstance(refused, bool) or not isinstance(refused, int) or refused < 0:
         refused = 0
+    head_refused = receipt.get("head_commit_runs_refused")
+    if isinstance(head_refused, bool) or not isinstance(head_refused, int) or head_refused < 0:
+        head_refused = 0
     return {
         "kind": "verify-ci",
         "status": status,
         "evidence": evidence,
         "verified": verified,
+        "authenticated": False,
+        "note": runner.CI_UNTRUSTED_NOTE,
         "commit": _clean_text(receipt.get("commit") or "", 64),
         "workflow": _clean_text(receipt.get("workflow") or "", 120),
         "run_id": run_id,
@@ -583,6 +588,7 @@ def _clean_ci_receipt(receipt) -> dict | None:
         "run_status": _clean_text(receipt.get("run_status") or "", 40),
         "conclusion": _clean_text(receipt.get("conclusion") or "", 40),
         "other_commit_runs_refused": refused,
+        "head_commit_runs_refused": head_refused,
         "reason": _clean_text(receipt.get("reason"), 240) if receipt.get("reason") else None,
     }
 
@@ -631,7 +637,7 @@ def save_ci_receipt(home, receipt) -> bool:
 
 
 def record_ci_verification(home, receipt, *, goal: str | None = None) -> bool:
-    """Record one verify-ci receipt and update skills only on passed_verified."""
+    """Record one verify-ci receipt; caller-supplied CI evidence never awards a skill."""
     clean = _clean_ci_receipt(receipt)
     if clean is None:
         return False

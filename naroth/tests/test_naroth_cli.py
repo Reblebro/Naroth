@@ -34,7 +34,7 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 414
+EXPECTED_CLI_TEST_COUNT = 417
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -20356,7 +20356,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(promoted["skills"]["tests"]["evidence"], "passed_verified")
         self.assertEqual(promoted["runs"][-1]["evidence"], "passed_verified")
 
-    def test_verify_ci_reads_exact_commit_completed_success_with_fake_client(self):
+    def test_verify_ci_exact_success_from_caller_input_is_ci_unverified(self):
         commit = "a" * 40
         workflow = ".github/workflows/naroth-cli.yml"
 
@@ -20377,26 +20377,31 @@ class NarothCliTests(unittest.TestCase):
         client = FakeClient([run])
         receipt = runner.verify_ci(commit, workflow, client)
         self.assertEqual(receipt["kind"], "verify-ci")
-        self.assertEqual(receipt["status"], "passed_verified")
-        self.assertEqual(receipt["evidence"], "passed_verified")
-        self.assertTrue(receipt["verified"])
-        self.assertTrue(runner.ci_receipt_verified(receipt))
+        self.assertEqual(receipt["status"], "ci_unverified")
+        self.assertEqual(receipt["evidence"], "ci_unverified")
+        self.assertFalse(receipt["verified"])
+        self.assertFalse(receipt["authenticated"])
+        self.assertFalse(runner.ci_receipt_verified(receipt))
         self.assertEqual(receipt["run_id"], 4242)
         self.assertEqual(receipt["commit"], commit)
         self.assertEqual(receipt["run_commit"], commit)
         self.assertEqual(receipt["workflow"], workflow)
         self.assertEqual(receipt["run_status"], "completed")
         self.assertEqual(receipt["conclusion"], "success")
+        self.assertIn("authenticated", receipt["reason"].lower())
         self.assertEqual(client.calls, [workflow])
         json_client = runner.JsonCiClient({"total_count": 1, "workflow_runs": [run]})
         json_receipt = runner.verify_ci(commit, workflow, json_client)
-        self.assertTrue(runner.ci_receipt_verified(json_receipt))
+        self.assertEqual(json_receipt["status"], "ci_unverified")
+        self.assertEqual(json_receipt["evidence"], "ci_unverified")
+        self.assertFalse(json_receipt["verified"])
+        self.assertFalse(runner.ci_receipt_verified(json_receipt))
         self.assertEqual(json_receipt["run_id"], 4242)
 
     def test_verify_ci_refuses_other_commit_unfinished_failed_and_missing_ci(self):
         commit = "b" * 40
         other = "c" * 40
-        workflow = "naroth-cli.yml"
+        workflow = ".github/workflows/naroth-cli.yml"
 
         class FakeClient:
             def __init__(self, runs=None, error=None):
@@ -20457,7 +20462,7 @@ class NarothCliTests(unittest.TestCase):
         self.assertFalse(runner.ci_receipt_verified(unlabeled))
         self.assertEqual(runner.evidence_label(unlabeled), "passed_unverified")
 
-    def test_verify_ci_cli_and_self_development_record_label(self):
+    def test_verify_ci_cli_saves_unverified_receipt_and_downgrades_claimed_label(self):
         commit = "d" * 40
         workflow = ".github/workflows/naroth-cli.yml"
         run = {
@@ -20474,10 +20479,12 @@ class NarothCliTests(unittest.TestCase):
             "verify-ci", "--commit", commit, "--workflow", workflow,
             "--runs-json", runs_path, "--json",
         )
-        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.returncode, 1, proc.stderr)
         receipt = json.loads(proc.stdout)
-        self.assertEqual(receipt["status"], "passed_verified")
-        self.assertEqual(receipt["evidence"], "passed_verified")
+        self.assertEqual(receipt["status"], "ci_unverified")
+        self.assertEqual(receipt["evidence"], "ci_unverified")
+        self.assertFalse(receipt["verified"])
+        self.assertFalse(receipt["authenticated"])
         self.assertEqual(receipt["run_id"], 98765)
         self.assertEqual(receipt["commit"], commit)
         self.assertEqual(receipt["conclusion"], "success")
@@ -20485,45 +20492,47 @@ class NarothCliTests(unittest.TestCase):
         self.assertTrue(receipt_file.is_file())
         self.assertEqual(receipt_file.stat().st_mode & 0o777, 0o600)
         saved = json.loads(receipt_file.read_text(encoding="utf-8"))
-        self.assertEqual(saved["status"], "passed_verified")
-        self.assertEqual(saved["evidence"], "passed_verified")
+        self.assertEqual(saved["status"], "ci_unverified")
+        self.assertEqual(saved["evidence"], "ci_unverified")
+        self.assertFalse(saved["verified"])
         self.assertEqual(saved["run_id"], 98765)
         self.assertEqual(saved["commit"], commit)
         self.assertEqual(saved["conclusion"], "success")
         memory = selfdev.load_memory(self.home)
         record = memory["runs"][-1]
         self.assertEqual(record["kind"], "verify-ci")
-        self.assertEqual(record["status"], "passed_verified")
-        self.assertEqual(record["evidence"], "passed_verified")
-        self.assertTrue(record["passed"])
+        self.assertEqual(record["status"], "ci_unverified")
+        self.assertEqual(record["evidence"], "ci_unverified")
+        self.assertFalse(record["passed"])
         self.assertEqual(record["run_id"], 98765)
         self.assertEqual(record["commit"], commit)
         self.assertEqual(record["workflow"], workflow)
         self.assertEqual(record["conclusion"], "success")
-        self.assertEqual(memory["skills"]["verify-ci"]["successes"], 1)
-
-        second = self.run_cli(
-            "verify-ci", "--commit", commit, "--workflow", workflow,
-            "--runs-json", runs_path, "--json",
-        )
-        self.assertEqual(second.returncode, 0, second.stderr)
-        memory = selfdev.load_memory(self.home)
-        self.assertEqual(memory["skills"]["verify-ci"]["successes"], 2)
-        self.assertTrue(memory["skills"]["verify-ci"]["known"])
-        self.assertEqual(memory["skills"]["verify-ci"]["evidence"], "passed_verified")
+        self.assertNotIn("verify-ci", memory["skills"])
 
         unlabeled = dict(receipt)
         unlabeled.pop("evidence")
         self.assertTrue(selfdev.record_ci_verification(self.home, unlabeled))
         memory = selfdev.load_memory(self.home)
         self.assertFalse(memory["runs"][-1]["passed"])
+        self.assertEqual(memory["runs"][-1]["status"], "ci_unverified")
+        self.assertEqual(memory["runs"][-1]["evidence"], "ci_unverified")
+        self.assertNotIn("verify-ci", memory["skills"])
+        saved = json.loads(receipt_file.read_text(encoding="utf-8"))
+        self.assertEqual(saved["status"], "ci_unverified")
+        self.assertEqual(saved["evidence"], "ci_unverified")
+        self.assertFalse(saved["verified"])
+
+        claimed = dict(
+            receipt, status="passed_verified", evidence="passed_verified",
+            verified=True, run_status="completed", conclusion="success",
+        )
+        self.assertTrue(selfdev.record_ci_verification(self.home, claimed))
+        memory = selfdev.load_memory(self.home)
+        self.assertFalse(memory["runs"][-1]["passed"])
         self.assertEqual(memory["runs"][-1]["status"], "passed_unverified")
         self.assertEqual(memory["runs"][-1]["evidence"], "passed_unverified")
-        self.assertEqual(memory["skills"]["verify-ci"]["successes"], 2)
-        saved = json.loads(receipt_file.read_text(encoding="utf-8"))
-        self.assertEqual(saved["status"], "passed_unverified")
-        self.assertEqual(saved["evidence"], "passed_unverified")
-        self.assertFalse(saved["verified"])
+        self.assertNotIn("verify-ci", memory["skills"])
 
         other_commit = "e" * 40
         other_runs = self.root / "ci-other-runs.json"
@@ -20555,6 +20564,163 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(empty_receipt["status"], "incomplete_tests")
         self.assertEqual(empty_receipt["evidence"], "incomplete_tests")
         self.assertFalse(empty_receipt["verified"])
+
+    def test_verify_ci_caller_supplied_json_is_unverified_and_awards_no_skill(self):
+        commit = "f" * 40
+        workflow = ".github/workflows/naroth-cli.yml"
+        run = {
+            "id": 777, "run_number": 4, "head_sha": commit,
+            "status": "completed", "conclusion": "success",
+            "path": workflow, "name": "Naroth CLI tests",
+        }
+        document = json.dumps({"total_count": 1, "workflow_runs": [run]})
+        runs_path = self.root / "hand-written-ci-runs.json"
+        runs_path.write_text(document, encoding="utf-8")
+        for attempt in ("first", "second"):
+            with self.subTest(attempt=attempt):
+                proc = self.run_cli(
+                    "verify-ci", "--commit", commit, "--workflow", workflow,
+                    "--runs-json", runs_path, "--json",
+                )
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                receipt = json.loads(proc.stdout)
+                self.assertEqual(receipt["status"], "ci_unverified")
+                self.assertEqual(receipt["evidence"], "ci_unverified")
+                self.assertFalse(receipt["verified"])
+                self.assertFalse(receipt["authenticated"])
+                self.assertIn("authenticated", receipt["reason"].lower())
+                self.assertFalse(runner.ci_receipt_verified(receipt))
+                memory = selfdev.load_memory(self.home)
+                self.assertEqual(memory["skills"], {})
+                self.assertFalse(memory["runs"][-1]["passed"])
+                self.assertEqual(memory["runs"][-1]["status"], "ci_unverified")
+                self.assertEqual(memory["runs"][-1]["evidence"], "ci_unverified")
+        saved = json.loads(
+            (self.home / "Naroth" / "ci-verification.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(saved["status"], "ci_unverified")
+        self.assertEqual(saved["evidence"], "ci_unverified")
+        self.assertFalse(saved["verified"])
+
+        stdin_proc = self.run_cli(
+            "verify-ci", "--commit", commit, "--workflow", workflow,
+            "--runs-json", "-",
+            input_text=document,
+        )
+        self.assertEqual(stdin_proc.returncode, 1, stdin_proc.stderr)
+        self.assertIn("ci_unverified", stdin_proc.stdout)
+        self.assertIn("cannot authenticate", stdin_proc.stdout)
+        self.assertEqual(selfdev.load_memory(self.home)["skills"], {})
+
+        forged = dict(
+            receipt, status="passed_verified", evidence="passed_verified",
+            verified=True, run_status="completed", conclusion="success",
+            run_commit=commit, workflow=workflow,
+        )
+        self.assertTrue(selfdev.record_ci_verification(self.home, forged))
+        memory = selfdev.load_memory(self.home)
+        self.assertEqual(memory["skills"], {})
+        self.assertFalse(memory["runs"][-1]["passed"])
+        self.assertNotEqual(memory["runs"][-1]["evidence"], "passed_verified")
+
+    def test_verify_ci_refuses_head_commit_id_mismatch(self):
+        commit = "1" * 40
+        other = "2" * 40
+        workflow = ".github/workflows/naroth-cli.yml"
+        base_run = {
+            "id": 31337, "run_number": 9, "head_sha": commit,
+            "status": "completed", "conclusion": "success",
+            "path": workflow, "name": "Naroth CLI tests",
+        }
+        runs_path = self.root / "head-commit-runs.json"
+        for case, head_commit in (
+            ("other-id", {"id": other}),
+            ("short-id", {"id": commit[:12]}),
+            ("missing-id", {}),
+            ("not-object", "not-a-commit-object"),
+        ):
+            with self.subTest(case=case):
+                runs_path.write_text(json.dumps({
+                    "workflow_runs": [dict(base_run, head_commit=head_commit)],
+                }), encoding="utf-8")
+                proc = self.run_cli(
+                    "verify-ci", "--commit", commit, "--workflow", workflow,
+                    "--runs-json", runs_path, "--json",
+                )
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                receipt = json.loads(proc.stdout)
+                self.assertEqual(receipt["status"], "incomplete_tests")
+                self.assertEqual(receipt["evidence"], "incomplete_tests")
+                self.assertFalse(receipt["verified"])
+                self.assertIn("head_commit", receipt["reason"])
+        matching_path = self.root / "head-commit-match.json"
+        matching_path.write_text(json.dumps({
+            "workflow_runs": [dict(base_run, head_commit={"id": commit})],
+        }), encoding="utf-8")
+        matched = self.run_cli(
+            "verify-ci", "--commit", commit, "--workflow", workflow,
+            "--runs-json", matching_path, "--json",
+        )
+        self.assertEqual(matched.returncode, 1, matched.stderr)
+        matched_receipt = json.loads(matched.stdout)
+        self.assertEqual(matched_receipt["status"], "ci_unverified")
+        self.assertFalse(matched_receipt["verified"])
+
+    def test_verify_ci_requires_present_exact_workflow_field(self):
+        commit = "3" * 40
+        workflow = ".github/workflows/naroth-cli.yml"
+        base_run = {
+            "id": 5150, "run_number": 5, "head_sha": commit,
+            "status": "completed", "conclusion": "success",
+        }
+        runs_path = self.root / "workflow-field-runs.json"
+        cases = (
+            ("no-path-or-name", dict(base_run), workflow),
+            ("basename-argument", dict(base_run, path=workflow), "naroth-cli.yml"),
+            ("basename-run-path", dict(base_run, path="naroth-cli.yml"), workflow),
+            ("other-path-same-basename", dict(base_run, path=".github/workflows/other/naroth-cli.yml"), workflow),
+            ("name-only-does-not-match-path", dict(base_run, name="Naroth CLI tests"), workflow),
+            ("empty-fields", dict(base_run, path="", name=""), workflow),
+        )
+        for case, run, requested_workflow in cases:
+            with self.subTest(case=case):
+                runs_path.write_text(json.dumps({"workflow_runs": [run]}), encoding="utf-8")
+                proc = self.run_cli(
+                    "verify-ci", "--commit", commit, "--workflow", requested_workflow,
+                    "--runs-json", runs_path, "--json",
+                )
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                receipt = json.loads(proc.stdout)
+                self.assertEqual(receipt["status"], "incomplete_tests")
+                self.assertEqual(receipt["evidence"], "incomplete_tests")
+                self.assertFalse(receipt["verified"])
+                self.assertIn("workflow", receipt["reason"])
+
+        exact_path = self.root / "workflow-exact-runs.json"
+        exact_path.write_text(json.dumps({
+            "workflow_runs": [dict(base_run, path=workflow, name="Naroth CLI tests")],
+        }), encoding="utf-8")
+        exact = self.run_cli(
+            "verify-ci", "--commit", commit, "--workflow", workflow,
+            "--runs-json", exact_path, "--json",
+        )
+        self.assertEqual(exact.returncode, 1, exact.stderr)
+        exact_receipt = json.loads(exact.stdout)
+        self.assertEqual(exact_receipt["status"], "ci_unverified")
+        self.assertFalse(exact_receipt["verified"])
+
+        name_path = self.root / "workflow-name-runs.json"
+        name_path.write_text(json.dumps({
+            "workflow_runs": [dict(base_run, name="Naroth CLI tests")],
+        }), encoding="utf-8")
+        named = self.run_cli(
+            "verify-ci", "--commit", commit, "--workflow", "Naroth CLI tests",
+            "--runs-json", name_path, "--json",
+        )
+        self.assertEqual(named.returncode, 1, named.stderr)
+        named_receipt = json.loads(named.stdout)
+        self.assertEqual(named_receipt["status"], "ci_unverified")
+        self.assertFalse(named_receipt["verified"])
 
     def test_doc_test_count_checker_accepts_pointer_spacing_variants(self):
         good = (

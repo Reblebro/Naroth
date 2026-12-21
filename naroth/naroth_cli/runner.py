@@ -6,9 +6,11 @@ mode is presented as a security guarantee for untrusted repository code.
 
 Every receipt carries an evidence label. In-band runs can only be
 ``passed_unverified``. ``passed_verified`` needs evidence outside the test
-process: the isolated Docker runner, or the explicit ``verify-ci`` path that
-reads a completed GitHub Actions run for one exact commit. A missing label is
-treated as unverified.
+process: the isolated Docker runner. The ``verify-ci`` command reads only a
+caller-supplied runs JSON (file or stdin), so it cannot prove a CI run exists
+and never yields ``passed_verified``; a matching success claim is labelled
+``ci_unverified`` with exit 1 and no skill. A missing label is treated as
+unverified.
 """
 from __future__ import annotations
 
@@ -37,9 +39,15 @@ _UNITTEST_SUMMARY = re.compile(r"(?m)^(OK|FAILED|NO TESTS RAN)(?: \(([^)\n]*)\))
 _UNITTEST_DETAIL = re.compile(r"([a-z][a-z ]*?)=(\d+)")
 PASS_VERIFIED = "passed_verified"
 PASS_UNVERIFIED = "passed_unverified"
+CI_UNVERIFIED = "ci_unverified"
 PASS_STATUSES = (PASS_VERIFIED, PASS_UNVERIFIED)
 IN_BAND_NO_SKILL_LINE = (
     "Tests reported success. I cannot prove the test code ran, so no test skill is awarded."
+)
+CI_UNTRUSTED_NOTE = (
+    "Caller-supplied runs JSON is untrusted: no network call is made and no token "
+    "is read, so this command cannot authenticate GitHub or verify a CI run, and "
+    "it awards no skill."
 )
 
 
@@ -115,10 +123,11 @@ def load_ci_runs_document(document):
 
 
 class JsonCiClient:
-    """Offline CI client over a workflow-run document fetched by the caller.
+    """Offline CI client over a workflow-run document supplied by the caller.
 
-    This client never reads a token and makes no network call. In this chat the
-    connected GitHub app fetches the workflow-runs JSON; tests use a fake client.
+    This client never reads a token and makes no network call. The document can
+    be written by anyone, so its runs are untrusted input: they can never earn
+    ``passed_verified`` or a skill. Tests use a fake client for the same rules.
     """
 
     def __init__(self, document):
@@ -128,26 +137,52 @@ class JsonCiClient:
         return list(self._runs)
 
 
-def _ci_run_workflow_matches(run: dict, workflow: str) -> bool:
+_CI_WORKFLOW_BASENAME = re.compile(r"[^/\\]+\.(?:ya?ml)\Z", re.IGNORECASE)
+
+
+def _ci_workflow_kind(workflow: str) -> str | None:
+    """Return 'path' or 'name'; refuse basenames and malformed paths."""
     wanted = str(workflow or "").strip()
     if not wanted:
+        return None
+    if "/" in wanted:
+        if (wanted.startswith("/") or wanted.endswith("/")
+                or any(part in ("", ".", "..") for part in wanted.split("/"))):
+            return None
+        return "path"
+    if _CI_WORKFLOW_BASENAME.fullmatch(wanted):
+        return None
+    return "name"
+
+
+def _ci_run_workflow_matches(run: dict, workflow: str) -> bool:
+    """Require a present workflow path (or name) that matches exactly."""
+    wanted = str(workflow or "").strip()
+    kind = _ci_workflow_kind(wanted)
+    if kind == "path":
+        path = run.get("path") or run.get("workflow_path")
+        if not isinstance(path, str) or not path.strip():
+            return False
+        return path.strip() == wanted
+    if kind == "name":
+        name = run.get("workflow_name") or run.get("name")
+        if not isinstance(name, str) or not name.strip():
+            return False
+        return name.strip() == wanted
+    return False
+
+
+def _ci_head_commit_matches(run: dict, wanted_commit: str) -> bool:
+    """If head_commit is present, its id must equal the exact 40-hex commit."""
+    if "head_commit" not in run:
+        return True
+    head_commit = run.get("head_commit")
+    if not isinstance(head_commit, dict):
         return False
-    path = run.get("path") or run.get("workflow_path")
-    if isinstance(path, str) and path.strip():
-        path = path.strip()
-        if path == wanted or path.rsplit("/", 1)[-1] == wanted:
-            return True
-        if wanted.startswith(".github/workflows/"):
-            return path.rsplit("/", 1)[-1] == wanted.rsplit("/", 1)[-1]
+    head_id = head_commit.get("id")
+    if not isinstance(head_id, str):
         return False
-    name = run.get("workflow_name") or run.get("name")
-    if isinstance(name, str) and name.strip():
-        name = name.strip()
-        return name == wanted or name.rsplit("/", 1)[-1] == wanted or (
-            wanted.startswith(".github/workflows/")
-            and name == wanted.rsplit("/", 1)[-1]
-        )
-    return True
+    return head_id.lower() == wanted_commit
 
 
 def _ci_receipt(status: str, *, commit, workflow, reason=None, **extra) -> dict:
@@ -155,7 +190,9 @@ def _ci_receipt(status: str, *, commit, workflow, reason=None, **extra) -> dict:
         "kind": "verify-ci",
         "status": status,
         "evidence": status,
-        "verified": status == PASS_VERIFIED,
+        "verified": False,
+        "authenticated": False,
+        "note": CI_UNTRUSTED_NOTE,
         "commit": commit,
         "workflow": workflow,
         "run_id": None,
@@ -163,40 +200,36 @@ def _ci_receipt(status: str, *, commit, workflow, reason=None, **extra) -> dict:
         "run_status": None,
         "conclusion": None,
         "other_commit_runs_refused": 0,
+        "head_commit_runs_refused": 0,
         "reason": reason,
     }
     receipt.update(extra)
     receipt["evidence"] = receipt["status"]
-    receipt["verified"] = receipt["status"] == PASS_VERIFIED and bool(extra.get("verified"))
+    receipt["verified"] = False
+    receipt["authenticated"] = False
     return receipt
 
 
 def ci_receipt_verified(receipt) -> bool:
-    """Return True only for a complete verify-ci receipt with a verified label."""
-    if not isinstance(receipt, dict):
-        return False
-    return (
-        receipt.get("kind") == "verify-ci"
-        and receipt.get("status") == PASS_VERIFIED
-        and receipt.get("evidence") == PASS_VERIFIED
-        and receipt.get("verified") is True
-        and receipt.get("run_status") == "completed"
-        and receipt.get("conclusion") == "success"
-        and isinstance(receipt.get("commit"), str)
-        and isinstance(receipt.get("run_commit"), str)
-        and receipt.get("commit").lower() == receipt.get("run_commit").lower()
-        and isinstance(receipt.get("workflow"), str)
-        and bool(receipt.get("workflow").strip())
-    )
+    """Return False: verify-ci has no authenticated evidence source.
+
+    The command reads only a runs JSON file or stdin supplied by the caller.
+    A file anyone can write proves nothing, so no verify-ci receipt is a
+    verified pass and none may award a skill. A real authenticated GitHub read
+    needs network access or a stored token; this command has neither.
+    """
+    return False
 
 
 def verify_ci(commit: str, workflow: str, client) -> dict:
-    """Read a workflow run conclusion for one exact commit and label it.
+    """Inspect caller-supplied CI run records for one exact commit.
 
-    Only a completed run for the exact commit, for the requested workflow, with
-    conclusion ``success``, sets ``passed_verified``. A run for another commit,
-    an unfinished run, or any other conclusion is refused. A missing workflow,
-    missing run, or unreadable client gives ``incomplete_tests``, never a pass.
+    The runs come from a caller-supplied file or stdin, so they cannot prove a
+    CI run exists. Exactness checks still reject bad input: another commit, a
+    mismatched ``head_commit.id``, a missing or non-exact workflow, an
+    unfinished run, or any conclusion other than ``success``. A valid-looking
+    success is labelled ``ci_unverified`` with exit 1 and no skill because no
+    authenticated GitHub read is available (no network call, no token).
     """
     commit_text = commit if isinstance(commit, str) else ""
     workflow_text = workflow.strip() if isinstance(workflow, str) else ""
@@ -209,6 +242,14 @@ def verify_ci(commit: str, workflow: str, client) -> dict:
         return _ci_receipt(
             "incomplete_tests", commit=commit_text, workflow=workflow_text,
             reason="workflow is required",
+        )
+    if _ci_workflow_kind(workflow_text) is None:
+        return _ci_receipt(
+            "incomplete_tests", commit=commit_text, workflow=workflow_text,
+            reason=(
+                "workflow must be an exact full path such as "
+                ".github/workflows/naroth-cli.yml, not a basename"
+            ),
         )
     lister = getattr(client, "list_workflow_runs", None) if client is not None else None
     if not callable(lister):
@@ -244,18 +285,28 @@ def verify_ci(commit: str, workflow: str, client) -> dict:
     wanted_commit = commit_text.lower()
     exact = []
     other_commit_refused = 0
+    head_commit_refused = 0
     workflow_refused = 0
     for run in runs:
         run_commit = str(run.get("head_sha") or "")
         if run_commit.lower() != wanted_commit:
             other_commit_refused += 1
             continue
+        if not _ci_head_commit_matches(run, wanted_commit):
+            head_commit_refused += 1
+            continue
         if not _ci_run_workflow_matches(run, workflow_text):
             workflow_refused += 1
             continue
         exact.append(run)
     if not exact:
-        if other_commit_refused:
+        if head_commit_refused:
+            reason = (
+                f"no workflow run for commit {commit_text}; refused "
+                f"{head_commit_refused} run(s) whose head_commit.id did not match "
+                "the exact commit"
+            )
+        elif other_commit_refused:
             reason = (
                 f"no workflow run for commit {commit_text}; refused "
                 f"{other_commit_refused} run(s) for other commits"
@@ -263,13 +314,14 @@ def verify_ci(commit: str, workflow: str, client) -> dict:
         elif workflow_refused:
             reason = (
                 f"no workflow run for workflow {workflow_text} at commit {commit_text}; "
-                f"refused {workflow_refused} run(s) for other workflows"
+                f"refused {workflow_refused} run(s) for other or missing workflows"
             )
         else:
             reason = f"no workflow run for commit {commit_text}"
         return _ci_receipt(
             "incomplete_tests", commit=commit_text, workflow=workflow_text,
             reason=reason, other_commit_runs_refused=other_commit_refused,
+            head_commit_runs_refused=head_commit_refused,
         )
 
     def sort_key(run):
@@ -293,11 +345,18 @@ def verify_ci(commit: str, workflow: str, client) -> dict:
         "run_status": run_status or None,
         "conclusion": conclusion_text,
         "other_commit_runs_refused": other_commit_refused,
+        "head_commit_runs_refused": head_commit_refused,
     }
     if run_commit.lower() != wanted_commit:
         return _ci_receipt(
             "incomplete_tests", commit=commit_text, workflow=workflow_text,
             reason=f"refused run for another commit: {run_commit}", **base_extra,
+        )
+    if not _ci_head_commit_matches(selected, wanted_commit):
+        return _ci_receipt(
+            "incomplete_tests", commit=commit_text, workflow=workflow_text,
+            reason="refused run whose head_commit.id did not match the exact commit",
+            **base_extra,
         )
     if run_status != "completed":
         return _ci_receipt(
@@ -320,8 +379,13 @@ def verify_ci(commit: str, workflow: str, client) -> dict:
             **base_extra,
         )
     return _ci_receipt(
-        PASS_VERIFIED, commit=commit_text, workflow=workflow_text,
-        reason=None, verified=True, **base_extra,
+        CI_UNVERIFIED, commit=commit_text, workflow=workflow_text,
+        reason=(
+            "caller-supplied runs JSON cannot prove a CI run: no authenticated "
+            "GitHub read is available (no network call, no token), so no verified "
+            "label or skill is awarded"
+        ),
+        **base_extra,
     )
 
 
