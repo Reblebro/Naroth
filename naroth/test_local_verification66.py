@@ -1937,6 +1937,28 @@ TOTAL 12 0 100%
             REAL_ROOT)
         self.assertTrue(any(issue.startswith('sample module mismatch: test_bridge48.py count log says 1')
                             for issue in sample_issues), sample_issues)
+        self.assertEqual(v._sample_module_issues('', REAL_ROOT),
+                         ['sample module check failed: suite log has no Module-Tests lines'])
+        sample_line = ('Module-Tests: test_bridge48.py 14 passed=14 failed=0 errors=0 '
+                       'skipped=0 result=pass time=1.000s\n')
+        with patch.object(v.shutil, 'copytree', return_value=None), \
+                patch.object(v.subprocess, 'run', side_effect=OSError('boom')):
+            issues = v._sample_module_issues(sample_line, REAL_ROOT)
+            self.assertEqual(issues, ['sample module check failed: test_bridge48.py: boom'])
+        with patch.object(v.shutil, 'copytree', return_value=None), \
+                patch.object(v.subprocess, 'run',
+                             return_value=MagicMock(returncode=2, stdout='', stderr='')):
+            issues = v._sample_module_issues(sample_line, REAL_ROOT)
+            self.assertEqual(issues, ['sample module check failed: test_bridge48.py: '
+                                      'scratch run exited 2'])
+        with patch.object(v.shutil, 'copytree', return_value=None), \
+                patch.object(v.subprocess, 'run',
+                             return_value=MagicMock(returncode=0, stdout='not json\n',
+                                                    stderr='')):
+            issues = v._sample_module_issues(sample_line, REAL_ROOT)
+            self.assertEqual(issues, ['sample module check failed: test_bridge48.py: '
+                                      'scratch run produced no result'])
+        self.assertEqual(v._sample_module_issues(sample_line, REAL_ROOT), [])
         reasons = v._filter_reasons(
             'Discovery-Pattern: test_only_one.py\n'
             'Discovery-Mode: subset\n'

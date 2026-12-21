@@ -30,7 +30,7 @@ MINIMUM_TEST_COUNTS = {
     'ios_companion': 111,
     'mobile_acceptance': 8,
 }
-MINIMUM_COVERAGE_STATEMENTS = 14904
+MINIMUM_COVERAGE_STATEMENTS = 15134
 GATE_VERSION = 'seth-suite-doctor-gate-r48'
 PRODUCER_VERSION = 'seth-run-full-suite-r48'
 ACCEPTED_COUNTS_FILE = 'accepted-counts.json'
