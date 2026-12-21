@@ -28,7 +28,7 @@ class BoundaryTests(unittest.TestCase):
         class Trap:
             def __bool__(self):raise AssertionError('executed user object')
         self.assertFalse(self.check('bool(a)',('a',),(Trap(),),True))
-    def test_unsupported_call(self):self.assertFalse(self.check('a.upper()',('a',),('hi',),'HI'))
+    def test_unsupported_call(self):self.assertFalse(self.check('a.swapcase()',('a',),('hi',),'HI'))
     def test_cases_and_search_cover_frontier(self):
         groups=list(b.cases())
         names=[name for name,_ in groups]
