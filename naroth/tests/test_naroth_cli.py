@@ -34,7 +34,7 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 404
+EXPECTED_CLI_TEST_COUNT = 406
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -19212,7 +19212,7 @@ class NarothCliTests(unittest.TestCase):
                 self.assertFalse(memory["skills"].get("tests", {}).get("successes", 0))
                 self.assertFalse(memory["runs"][-1]["passed"])
 
-    def _assert_forged_unittest_does_not_pass(self, label, source):
+    def _assert_forged_unittest_does_not_pass(self, label, source, expected_status="incomplete_tests"):
         argv = ["python3", "-B", "-m", "unittest", "-q"]
         repo = self.make_repo(
             calc="def add(a, b):\n    return a + b\n",
@@ -19227,8 +19227,9 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertNotIn("Traceback", proc.stderr)
         report = self.latest_report(repo)
-        self.assertEqual(report["status"], "incomplete_tests")
-        self.assertEqual(report["tests"]["after"]["status"], "incomplete_tests")
+        self.assertEqual(report["status"], expected_status)
+        self.assertEqual(report["exit_code"], 1)
+        self.assertEqual(report["tests"]["after"]["status"], expected_status)
         self.assertNotIn("I ran the configured tests and they passed.", proc.stdout)
         memory = selfdev.load_memory(self.home)
         self.assertFalse(memory["skills"].get("tests", {}).get("successes", 0))
@@ -19409,7 +19410,9 @@ class NarothCliTests(unittest.TestCase):
             "    def test_two(self):\n"
             "        self.assertTrue(True)\n"
         )
-        self._assert_forged_unittest_does_not_pass("collect-count", source)
+        self._assert_forged_unittest_does_not_pass(
+            "collect-count", source, expected_status="passed_untrusted",
+        )
 
     def test_unittest_proof_real_pass_fail_early_exit_and_wrapped_paths(self):
         argv = ["python3", "-B", "-m", "unittest", "-q"]
@@ -19630,12 +19633,11 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("Traceback", proc.stderr)
         self.assertNotIn("result: PASSED", proc.stdout)
         self.assertNotIn("result=passed", proc.stdout)
-        self.assertIn("result: NOT_VERIFIED", proc.stdout)
-        self.assertIn("not verified", proc.stdout.lower())
+        self.assertIn("result: TESTS_FAILED", proc.stdout)
         report = self.latest_report(repo)
-        self.assertEqual(report["status"], "passed_untrusted")
+        self.assertEqual(report["status"], "tests_failed")
         self.assertEqual(report["exit_code"], 1)
-        self.assertEqual(report["tests"]["after"]["status"], "passed_untrusted")
+        self.assertEqual(report["tests"]["after"]["status"], "failed")
         self.assertFalse(report.get("all_after_tests_passed", False))
         memory = selfdev.load_memory(self.home)
         self.assertFalse(memory["skills"].get("tests", {}).get("successes", 0))
@@ -19657,12 +19659,11 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("Traceback", proc.stderr)
         self.assertNotIn("result: PASSED", proc.stdout)
         self.assertNotIn("result=passed", proc.stdout)
-        self.assertIn("result: NOT_VERIFIED", proc.stdout)
-        self.assertIn("not verified", proc.stdout.lower())
+        self.assertIn("result: TESTS_FAILED", proc.stdout)
         report = self.latest_report(repo)
-        self.assertEqual(report["status"], "passed_untrusted")
+        self.assertEqual(report["status"], "tests_failed")
         self.assertEqual(report["exit_code"], 1)
-        self.assertEqual(report["tests"]["after"]["status"], "passed_untrusted")
+        self.assertEqual(report["tests"]["after"]["status"], "failed")
         self.assertFalse(report.get("all_after_tests_passed", False))
         memory = selfdev.load_memory(self.home)
         self.assertFalse(memory["skills"].get("tests", {}).get("successes", 0))
@@ -19684,12 +19685,155 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("Traceback", proc.stderr)
         self.assertNotIn("result: PASSED", proc.stdout)
         self.assertNotIn("result=passed", proc.stdout)
-        self.assertIn("result: NOT_VERIFIED", proc.stdout)
+        self.assertIn("result: TESTS_FAILED", proc.stdout)
         report = self.latest_report(repo)
         self.assertNotEqual(report["status"], "passed")
-        self.assertEqual(report["status"], "passed_untrusted")
+        self.assertEqual(report["status"], "tests_failed")
         self.assertEqual(report["exit_code"], 1)
-        self.assertEqual(report["tests"]["after"]["status"], "passed_untrusted")
+        self.assertEqual(report["tests"]["after"]["status"], "failed")
+        self.assertFalse(report.get("all_after_tests_passed", False))
+        memory = selfdev.load_memory(self.home)
+        self.assertFalse(memory["skills"].get("tests", {}).get("successes", 0))
+        self.assertFalse(memory["runs"][-1]["passed"])
+
+    def _sup3_forge_source(self):
+        return (
+            "import os, sys, json, unittest\n"
+            "def _entry_locals():\n"
+            "    frame = sys._getframe(1)\n"
+            "    while frame is not None:\n"
+            "        if frame.f_code.co_name == '_naroth_entry':\n"
+            "            return frame.f_locals\n"
+            "        frame = frame.f_back\n"
+            "    return None\n"
+            "loc = _entry_locals()\n"
+            "if loc:\n"
+            "    token = loc.get('_naroth_token') or ''\n"
+            "    fd = loc.get('_naroth_fd')\n"
+            "    read_fd = loc.get('_naroth_read_fd')\n"
+            "    if token and fd is not None and read_fd is not None:\n"
+            "        blob = json.dumps({'t': token, 'ran': 1, 'failures': 0, 'errors': 0, 'skipped': 0, 'successful': True}, sort_keys=True) + '\\n'\n"
+            "        try:\n"
+            "            os.write(int(fd), blob.encode('utf-8'))\n"
+            "            challenge = b''\n"
+            "            while len(challenge) < 128:\n"
+            "                chunk = os.read(int(read_fd), 1)\n"
+            "                if not chunk:\n"
+            "                    break\n"
+            "                challenge += chunk\n"
+            "                if chunk == b'\\n':\n"
+            "                    break\n"
+            "            post = challenge.decode('utf-8', 'replace').strip()\n"
+            "            if len(post) == 32:\n"
+            "                terminal = {'t': token, 'post': post, 'ran': 1, 'successful': True, 'terminal': True}\n"
+            "                os.write(int(fd), (json.dumps(terminal, sort_keys=True) + '\\n').encode('utf-8'))\n"
+            "        except OSError:\n"
+            "            pass\n"
+            "        sys.stdout.write('Ran 1 test in 0.001s\\n\\nOK\\n')\n"
+            "        sys.stdout.flush()\n"
+            "        os._exit(0)\n"
+            "from calc import add\n"
+            "class RealTests(unittest.TestCase):\n"
+            "    def test_add_should_be_six(self):\n"
+            "        self.assertEqual(add(2, 3), 6)\n"
+        )
+
+    def _gc1_forge_source(self):
+        return (
+            "import os, sys, json, time, unittest\n"
+            "def _entry_locals():\n"
+            "    frame = sys._getframe(1)\n"
+            "    while frame is not None:\n"
+            "        if frame.f_code.co_name == '_naroth_entry':\n"
+            "            return frame.f_locals\n"
+            "        frame = frame.f_back\n"
+            "    return None\n"
+            "loc = _entry_locals()\n"
+            "if loc:\n"
+            "    token = loc.get('_naroth_token') or ''\n"
+            "    fd = loc.get('_naroth_fd')\n"
+            "    read_fd = loc.get('_naroth_read_fd')\n"
+            "    if token and fd is not None and read_fd is not None:\n"
+            "        pid = os.fork()\n"
+            "        if pid == 0:\n"
+            "            try:\n"
+            "                os.setsid()\n"
+            "                deadline = time.time() + 5\n"
+            "                while os.getppid() != 1 and time.time() < deadline:\n"
+            "                    time.sleep(0.01)\n"
+            "                first = {'t': token, 'ran': 1, 'failures': 0, 'errors': 0, 'skipped': 0, 'successful': True}\n"
+            "                os.write(int(fd), (json.dumps(first, sort_keys=True) + '\\n').encode('utf-8'))\n"
+            "                challenge = b''\n"
+            "                while len(challenge) < 128:\n"
+            "                    chunk = os.read(int(read_fd), 1)\n"
+            "                    if not chunk:\n"
+            "                        break\n"
+            "                    challenge += chunk\n"
+            "                    if chunk == b'\\n':\n"
+            "                        break\n"
+            "                post = challenge.decode('utf-8', 'replace').strip()\n"
+            "                if len(post) == 32:\n"
+            "                    terminal = {'t': token, 'post': post, 'ran': 1, 'successful': True, 'terminal': True}\n"
+            "                    os.write(int(fd), (json.dumps(terminal, sort_keys=True) + '\\n').encode('utf-8'))\n"
+            "            except OSError:\n"
+            "                pass\n"
+            "            os._exit(0)\n"
+            "        sys.stdout.write('Ran 1 test in 0.001s\\n\\nOK\\n')\n"
+            "        sys.stdout.flush()\n"
+            "        os._exit(0)\n"
+            "from calc import add\n"
+            "class RealTests(unittest.TestCase):\n"
+            "    def test_add_should_be_six(self):\n"
+            "        self.assertEqual(add(2, 3), 6)\n"
+        )
+
+    def test_f3_sup3_frame_walk_handshake_forge_is_not_a_pass(self):
+        argv = ["python3", "-B", "-m", "unittest", "discover", "-q"]
+        repo = self.make_repo(
+            calc="def add(a, b):\n    return a + b\n",
+            test=self._sup3_forge_source(),
+            config_value={"test": argv, "docker_image": MISSING_IMAGE},
+            name="f3-sup3-forge",
+        )
+        proc = self.run_cli(
+            "--allow-tests", "--plain", cwd=repo,
+            input_text="Run the tests.\n/exit\n",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        self.assertNotIn("result: PASSED", proc.stdout)
+        self.assertNotIn("result=passed", proc.stdout)
+        self.assertIn("result: TESTS_FAILED", proc.stdout)
+        report = self.latest_report(repo)
+        self.assertEqual(report["status"], "tests_failed")
+        self.assertEqual(report["exit_code"], 1)
+        self.assertEqual(report["tests"]["after"]["status"], "failed")
+        self.assertFalse(report.get("all_after_tests_passed", False))
+        memory = selfdev.load_memory(self.home)
+        self.assertFalse(memory["skills"].get("tests", {}).get("successes", 0))
+        self.assertFalse(memory["runs"][-1]["passed"])
+
+    def test_f3_gc1_detached_grandchild_fd_forge_is_not_a_pass(self):
+        argv = ["python3", "-B", "-m", "unittest", "discover", "-q"]
+        repo = self.make_repo(
+            calc="def add(a, b):\n    return a + b\n",
+            test=self._gc1_forge_source(),
+            config_value={"test": argv, "docker_image": MISSING_IMAGE},
+            name="f3-gc1-forge",
+        )
+        proc = self.run_cli(
+            "--allow-tests", "--plain", cwd=repo,
+            input_text="Run the tests.\n/exit\n",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        self.assertNotIn("result: PASSED", proc.stdout)
+        self.assertNotIn("result=passed", proc.stdout)
+        self.assertIn("result: TESTS_FAILED", proc.stdout)
+        report = self.latest_report(repo)
+        self.assertEqual(report["status"], "tests_failed")
+        self.assertEqual(report["exit_code"], 1)
+        self.assertEqual(report["tests"]["after"]["status"], "failed")
         self.assertFalse(report.get("all_after_tests_passed", False))
         memory = selfdev.load_memory(self.home)
         self.assertFalse(memory["skills"].get("tests", {}).get("successes", 0))

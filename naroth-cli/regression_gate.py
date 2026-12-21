@@ -1035,16 +1035,40 @@ def _check_unchanged(before: tuple[str, str, str]) -> tuple[bool, str]:
     after = _snapshot_repo()
     ok = after == before
     if ok:
-        return True, f"HEAD {after[0]}, status and diff unchanged"
+        return True, f"HEAD {after[0]} (target {before[0]}), status and diff unchanged"
     return False, (
         f"HEAD {before[0]} -> {after[0]}, "
         f"status_changed={before[1] != after[1]}, diff_changed={before[2] != after[2]}"
     )
 
 
+def _expected_commit() -> str | None:
+    args = sys.argv[1:]
+    expected = None
+    for index, arg in enumerate(args):
+        if arg == "--expect-commit" and index + 1 < len(args):
+            expected = args[index + 1].strip()
+        elif arg.startswith("--expect-commit="):
+            expected = arg.split("=", 1)[1].strip()
+    if not expected:
+        expected = os.environ.get("NAROTH_GATE_EXPECT_COMMIT", "").strip()
+    return expected or None
+
+
 def main() -> int:
     print("NAROTH CLI REGRESSION GATE", flush=True)
-    print("commit: " + _git(["rev-parse", "HEAD"], cwd=ROOT, env=os.environ.copy()).stdout.strip(), flush=True)
+    start_head = _git(["rev-parse", "HEAD"], cwd=ROOT, env=os.environ.copy()).stdout.strip()
+    print("commit: " + start_head, flush=True)
+    expected_commit = _expected_commit()
+    if expected_commit and start_head != expected_commit:
+        print(
+            "FAIL commit-binding: HEAD " + start_head
+            + " does not match expected commit " + expected_commit,
+            flush=True,
+        )
+        print("OVERALL: FAIL", flush=True)
+        print("exit code: 1", flush=True)
+        return 1
     before = _snapshot_repo()
     env = os.environ.copy()
     env["PYTHONDONTWRITEBYTECODE"] = "1"

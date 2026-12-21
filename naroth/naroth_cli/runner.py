@@ -6,6 +6,8 @@ mode is presented as a security guarantee for untrusted repository code.
 """
 from __future__ import annotations
 
+import ast
+import fnmatch
 import json
 import os
 from pathlib import Path
@@ -446,6 +448,7 @@ def _is_test_script_command(argv: list[str]) -> bool:
     return False
 
 
+_UNITTEST_RECORD_PREFIX = "NAROTH-UNITTEST-RECORD "
 _UNITTEST_WRAPPER_CODE = r'''
 def _naroth_entry():
     import importlib as _naroth_importlib
@@ -454,109 +457,60 @@ def _naroth_entry():
     import sys as _naroth_sys
     import unittest.runner as _naroth_runner
     globals().pop("_naroth_entry", None)
-    _naroth_line = _naroth_sys.stdin.readline()
-    _naroth_cfg = _naroth_json.loads(_naroth_line) if _naroth_line else {}
-    _naroth_token = str(_naroth_cfg.get("t") or "")
-    _naroth_fd = _naroth_cfg.get("fd")
-    _naroth_read_fd = _naroth_cfg.get("r")
-    _naroth_collect = bool(_naroth_cfg.get("c"))
-    del _naroth_cfg, _naroth_line
-    _naroth_state = {"done": False, "terminal_done": False, "ran": None, "successful": False}
-    class _NarothCountResult:
-        def __init__(self, count):
-            self.testsRun = int(count)
-            self.failures = []
-            self.errors = []
-            self.skipped = []
-        def wasSuccessful(self):
-            return True
-    def _naroth_emit(result):
+    _naroth_state = {"first": False, "ran": None, "successful": None, "tamper": False}
+    def _naroth_audit(event, args):
         try:
-            _frame = _naroth_sys._getframe(1)
-            while _frame is not None and _frame.f_code.co_name != "_naroth_entry":
-                _frame = _frame.f_back
-            if _frame is None:
-                return
-            _locals = _frame.f_locals
-            _state = _locals.get("_naroth_state")
-            if not isinstance(_state, dict) or _state.get("done"):
-                return
-            _token = _locals.get("_naroth_token") or ""
-            _fd = _locals.get("_naroth_fd")
-            if not _token or _fd is None:
-                return
-            _state["done"] = True
-            _state["ran"] = int(result.testsRun)
-            _state["successful"] = bool(result.wasSuccessful())
-            _data = {
-                "t": _token,
-                "ran": int(result.testsRun),
+            if event in ("open", "os.listdir", "os.scandir") and args:
+                target = args[0]
+                if isinstance(target, bytes):
+                    target = target.decode("utf-8", "replace")
+                if isinstance(target, str) and "/proc/" in target:
+                    _naroth_state["tamper"] = True
+        except Exception:
+            pass
+    _naroth_sys.addaudithook(_naroth_audit)
+    def _naroth_write(data):
+        try:
+            _line = "NAROTH-UNITTEST-RECORD " + _naroth_json.dumps(data, sort_keys=True) + "\n"
+            _naroth_sys.stdout.flush()
+            _naroth_sys.stderr.flush()
+            _naroth_os.write(1, _line.encode("utf-8"))
+        except Exception:
+            pass
+    def _naroth_emit_result(result):
+        try:
+            _ok = bool(result.wasSuccessful())
+            _ran = int(result.testsRun)
+            _naroth_state["ran"] = _ran
+            _naroth_state["successful"] = _ok
+            _naroth_state["first"] = True
+            _naroth_write({
+                "marker": "naroth-unittest",
+                "kind": "result",
+                "ran": _ran,
                 "failures": len(result.failures),
                 "errors": len(result.errors),
                 "skipped": len(getattr(result, "skipped", ()) or ()),
-                "successful": bool(result.wasSuccessful()),
-            }
-            _blob = (_naroth_json.dumps(_data, sort_keys=True) + "\n").encode("utf-8")
-            _naroth_os.write(int(_fd), _blob)
+                "successful": _ok,
+                "tamper": bool(_naroth_state.get("tamper")),
+            })
         except Exception:
             pass
     def _naroth_emit_terminal():
-        try:
-            _frame = _naroth_sys._getframe(1)
-            while _frame is not None and _frame.f_code.co_name != "_naroth_entry":
-                _frame = _frame.f_back
-            if _frame is None:
-                return
-            _locals = _frame.f_locals
-            _state = _locals.get("_naroth_state")
-            if (not isinstance(_state, dict) or _state.get("terminal_done")
-                    or not _state.get("done")):
-                return
-            _token = _locals.get("_naroth_token") or ""
-            _fd = _locals.get("_naroth_fd")
-            _read_fd = _locals.get("_naroth_read_fd")
-            _ran = _state.get("ran")
-            _successful = _state.get("successful")
-            if (not _token or _fd is None or _read_fd is None
-                    or not isinstance(_ran, int) or isinstance(_ran, bool) or _ran < 0
-                    or not isinstance(_successful, bool)):
-                return
-            _challenge = b""
-            while len(_challenge) < 128:
-                _chunk = _naroth_os.read(int(_read_fd), 1)
-                if not _chunk:
-                    break
-                _challenge += _chunk
-                if _chunk == b"\n":
-                    break
-            _post = _challenge.decode("utf-8", "replace").strip()
-            if len(_post) != 32 or any(_c not in "0123456789abcdef" for _c in _post):
-                return
-            _state["terminal_done"] = True
-            _data = {"t": _token, "post": _post, "ran": _ran, "successful": _successful, "terminal": True}
-            _blob = (_naroth_json.dumps(_data, sort_keys=True) + "\n").encode("utf-8")
-            _fd_num = int(_fd)
-            try:
-                _naroth_os.write(_fd_num, _blob)
-            finally:
-                try:
-                    _naroth_os.close(_fd_num)
-                except OSError:
-                    pass
-                try:
-                    _naroth_os.close(int(_read_fd))
-                except OSError:
-                    pass
-        except Exception:
-            pass
+        if not _naroth_state.get("first"):
+            return
+        _naroth_write({
+            "marker": "naroth-unittest",
+            "kind": "terminal",
+            "ran": _naroth_state.get("ran"),
+            "successful": _naroth_state.get("successful"),
+            "tamper": bool(_naroth_state.get("tamper")),
+        })
     _naroth_orig_run = _naroth_runner.TextTestRunner.run
     class _NarothRunner(_naroth_runner.TextTestRunner):
         def run(self, test):
-            if _naroth_collect:
-                _result = _NarothCountResult(int(test.countTestCases()))
-            else:
-                _result = _naroth_orig_run(self, test)
-            _naroth_emit(_result)
+            _result = _naroth_orig_run(self, test)
+            _naroth_emit_result(_result)
             return _result
     _naroth_um = _naroth_importlib.import_module("unittest.main")
     _naroth_sys.argv[0] = "python -m unittest"
@@ -569,25 +523,18 @@ def _naroth_entry():
 _naroth_entry()
 '''
 _UNITTEST_SUPERVISOR_FUNCTION = r'''def _naroth_supervise():
+    import ctypes as _ns_ctypes
     import json as _ns_json
     import os as _ns_os
     import signal as _ns_signal
     import subprocess as _ns_subprocess
     import sys as _ns_sys
 
-    def _ns_read_line(fd, limit=4096):
-        data = b""
-        try:
-            while len(data) < limit:
-                chunk = _ns_os.read(fd, 1)
-                if not chunk:
-                    break
-                data += chunk
-                if chunk == b"\n":
-                    break
-        except OSError:
-            return None
-        return data or None
+    try:
+        _ns_libc = _ns_ctypes.CDLL("libc.so.6", use_errno=True)
+        _ns_libc.prctl(4, 0, 0, 0, 0)
+    except Exception:
+        pass
 
     def _ns_write_all(fd, blob):
         view = memoryview(blob)
@@ -597,13 +544,25 @@ _UNITTEST_SUPERVISOR_FUNCTION = r'''def _naroth_supervise():
                 raise OSError("short write")
             view = view[count:]
 
-    def _ns_counts(data):
-        if not isinstance(data, dict) or data.get("terminal") is True:
+    def _ns_counts(data, *, terminal=False):
+        if not isinstance(data, dict) or data.get("marker") != "naroth-unittest":
+            return None
+        if terminal:
+            if data.get("kind") != "terminal":
+                return None
+        elif data.get("kind") != "result":
+            return None
+        if data.get("tamper") not in (False, None):
             return None
         if not isinstance(data.get("successful"), bool):
             return None
-        counts = {"successful": data["successful"]}
-        for key in ("ran", "failures", "errors", "skipped"):
+        ran = data.get("ran")
+        if not isinstance(ran, int) or isinstance(ran, bool) or ran < 0:
+            return None
+        counts = {"ran": ran, "successful": data["successful"]}
+        if terminal:
+            return counts
+        for key in ("failures", "errors", "skipped"):
             value = data.get(key)
             if not isinstance(value, int) or isinstance(value, bool) or value < 0:
                 return None
@@ -668,117 +627,89 @@ _UNITTEST_SUPERVISOR_FUNCTION = r'''def _naroth_supervise():
     parent_fd = cfg.get("fd")
     parent_path = cfg.get("p")
     child_argv = cfg.get("argv")
-    collect = bool(cfg.get("c"))
     del cfg, line
-    child_token = _ns_os.urandom(16).hex() if token else ""
     first = None
-    terminal = False
+    terminal_counts = None
+    terminal_matched = False
     bad = False
     rc = 127
     proc = None
-    result_r = result_w = challenge_r = challenge_w = None
     try:
-        if (not isinstance(child_argv, list) or not child_argv or not child_token
+        if (not isinstance(child_argv, list) or not child_argv or not token
                 or (parent_fd is None and not parent_path)):
             raise ValueError("missing supervisor configuration")
-        result_r, result_w = _ns_os.pipe()
-        challenge_r, challenge_w = _ns_os.pipe()
-        child_cfg = _ns_json.dumps({
-            "t": child_token,
-            "fd": result_w,
-            "r": challenge_r,
-            "c": collect,
-        }, sort_keys=True) + "\n"
         child_env = _ns_os.environ.copy()
         child_env.pop("NAROTH_UNITTEST_SUPERVISOR", None)
-        child_env["NAROTH_UNITTEST_CHILD"] = "1"
+        child_env.pop("NAROTH_UNITTEST_CHILD", None)
         proc = _ns_subprocess.Popen(
             [str(part) for part in child_argv],
-            stdin=_ns_subprocess.PIPE,
-            stdout=None,
-            stderr=None,
+            stdin=_ns_subprocess.DEVNULL,
+            stdout=_ns_subprocess.PIPE,
+            stderr=_ns_subprocess.STDOUT,
             env=child_env,
-            pass_fds=(result_w, challenge_r),
             close_fds=True,
+            pass_fds=(),
         )
-        _ns_os.close(result_w)
-        result_w = None
-        _ns_os.close(challenge_r)
-        challenge_r = None
+        prefix = b"NAROTH-UNITTEST-RECORD "
+        out_fd = 1
+        buffer = b""
+        records = 0
+        stream = proc.stdout
+        while True:
+            chunk = _ns_os.read(stream.fileno(), 65536)
+            if not chunk:
+                break
+            buffer += chunk
+            while b"\n" in buffer:
+                line_bytes, buffer = buffer.split(b"\n", 1)
+                line_bytes += b"\n"
+                if line_bytes.startswith(prefix):
+                    records += 1
+                    try:
+                        parsed = _ns_json.loads(
+                            line_bytes[len(prefix):].decode("utf-8", "replace")
+                        )
+                    except Exception:
+                        parsed = None
+                    if isinstance(parsed, dict) and parsed.get("kind") == "result":
+                        counts = _ns_counts(parsed)
+                        if first is None and counts is not None:
+                            first = counts
+                        else:
+                            bad = True
+                    elif isinstance(parsed, dict) and parsed.get("kind") == "terminal":
+                        counts = _ns_counts(parsed, terminal=True)
+                        if terminal_counts is None and counts is not None:
+                            terminal_counts = counts
+                        else:
+                            bad = True
+                    else:
+                        bad = True
+                    if records > 2:
+                        bad = True
+                else:
+                    try:
+                        _ns_write_all(out_fd, line_bytes)
+                    except OSError:
+                        pass
+        if buffer:
+            if buffer.startswith(prefix):
+                bad = True
+            else:
+                try:
+                    _ns_write_all(out_fd, buffer)
+                except OSError:
+                    pass
         try:
-            proc.stdin.write(child_cfg.encode("utf-8"))
-            proc.stdin.flush()
+            stream.close()
         except OSError:
             pass
-        finally:
-            try:
-                proc.stdin.close()
-            except OSError:
-                pass
-        first_line = _ns_read_line(result_r)
-        first_data = None
-        if first_line:
-            try:
-                first_data = _ns_json.loads(first_line.decode("utf-8", "replace"))
-            except Exception:
-                first_data = None
-        if isinstance(first_data, dict) and first_data.get("t") == child_token:
-            first = _ns_counts(first_data)
-        if first is None:
-            bad = True
-            try:
-                _ns_os.close(challenge_w)
-            except OSError:
-                pass
-            challenge_w = None
-            try:
-                _ns_os.close(result_r)
-            except OSError:
-                pass
-            result_r = None
-        else:
-            challenge = _ns_os.urandom(16).hex()
-            try:
-                _ns_write_all(challenge_w, (challenge + "\n").encode("utf-8"))
-            except OSError:
-                pass
-            try:
-                _ns_os.close(challenge_w)
-            except OSError:
-                pass
-            challenge_w = None
-            terminal_line = _ns_read_line(result_r)
-            terminal_data = None
-            if terminal_line:
-                try:
-                    terminal_data = _ns_json.loads(terminal_line.decode("utf-8", "replace"))
-                except Exception:
-                    terminal_data = None
-            if (isinstance(terminal_data, dict)
-                    and terminal_data.get("t") == child_token
-                    and terminal_data.get("terminal") is True
-                    and terminal_data.get("post") == challenge
-                    and terminal_data.get("ran") == first.get("ran")
-                    and isinstance(terminal_data.get("ran"), int)
-                    and not isinstance(terminal_data.get("ran"), bool)
-                    and isinstance(terminal_data.get("successful"), bool)
-                    and terminal_data.get("successful") == first.get("successful")):
-                terminal = True
+        if (terminal_counts is not None and first is not None
+                and terminal_counts.get("ran") == first.get("ran")
+                and terminal_counts.get("successful") == first.get("successful")):
+            terminal_matched = True
         rc = proc.wait()
-        if first is not None and result_r is not None:
-            try:
-                _ns_os.set_blocking(result_r, False)
-                extra = b""
-                while len(extra) < 4096:
-                    chunk = _ns_os.read(result_r, 4096 - len(extra))
-                    if not chunk:
-                        break
-                    extra += chunk
-                if extra.strip():
-                    bad = True
-                    terminal = False
-            except (BlockingIOError, OSError):
-                pass
+        proc = None
     except Exception as exc:
         try:
             _ns_sys.stderr.write("supervisor error: " + str(exc) + "\n")
@@ -792,14 +723,8 @@ _UNITTEST_SUPERVISOR_FUNCTION = r'''def _naroth_supervise():
             except Exception:
                 rc = 127
     finally:
-        for fd in (result_r, result_w, challenge_r, challenge_w):
-            if fd is not None:
-                try:
-                    _ns_os.close(fd)
-                except OSError:
-                    pass
         if first is not None and not bad:
-            _ns_report(token, parent_fd, parent_path, first, terminal)
+            _ns_report(token, parent_fd, parent_path, first, terminal_matched)
         if parent_fd is not None:
             try:
                 _ns_os.close(int(parent_fd))
@@ -1142,60 +1067,286 @@ def _cleanup_container(docker: str, name: str) -> None:
         pass
 
 
-def _collect_unittest_count(command: list[str], *, work: Path, env: dict,
-                            timeout: int, log_path: Path,
-                            child_argv: list[str] | None = None,
-                            proof_file: Path | None = None) -> int | None:
-    """Count tests in a fresh supervisor process without running them."""
-    token = os.urandom(16).hex()
-    fd_r = fd_w = None
-    raw = b""
-    timed_out = False
-    error = None
-    config: dict = {"t": token, "c": True}
-    if child_argv is not None:
-        config["argv"] = list(child_argv)
-    if proof_file is not None:
-        config["p"] = str(proof_file)
-        _remove_proof_path(proof_file)
-    else:
-        try:
-            fd_r, fd_w = os.pipe()
-        except OSError:
+def _unittest_argv_args(argv: list[str]) -> list[str] | None:
+    texts = [str(part) for part in argv]
+    if not texts:
+        return None
+    if _base_token(texts[0]) in ("unittest", "unittest.py"):
+        return texts[1:]
+    rest = _strip_env_prefix(texts)
+    if not rest or not _is_python_executable(rest[0]):
+        return None
+    index = 1
+    while index < len(rest):
+        low = rest[index].lower()
+        if low == "-m":
+            if index + 1 < len(rest) and rest[index + 1].lower() in ("unittest", "unittest.py"):
+                return rest[index + 2:]
             return None
-        config["fd"] = fd_w
-    stdin_data = (json.dumps(config, sort_keys=True) + "\n").encode("utf-8")
-    pass_fds = (fd_w,) if fd_w is not None else ()
+        if low in ("-c", "-"):
+            return None
+        if low in ("-w", "-x", "--check-hash-based-pycs") and index + 1 < len(rest):
+            index += 2
+            continue
+        if low.startswith("-"):
+            index += 1
+            continue
+        return None
+    return None
+
+
+def _unittest_class_data(tree: ast.AST):
+    classes = {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
+    memo = {}
+
+    def is_testcase(name: str, stack: set[str]) -> bool:
+        if name in memo:
+            return memo[name]
+        node = classes.get(name)
+        if node is None or name in stack:
+            return False
+        result = False
+        for base in node.bases:
+            if isinstance(base, ast.Name):
+                base_name = base.id
+            elif isinstance(base, ast.Attribute):
+                base_name = base.attr
+            else:
+                continue
+            if base_name.endswith("TestCase"):
+                result = True
+                break
+            if base_name in classes and is_testcase(base_name, stack | {name}):
+                result = True
+                break
+        memo[name] = result
+        return result
+
+    method_cache = {}
+
+    def methods_for(name: str, stack: set[str]) -> dict:
+        if name in method_cache:
+            return method_cache[name]
+        node = classes.get(name)
+        if node is None or name in stack:
+            return {}
+        merged = {}
+        for base in node.bases:
+            if isinstance(base, ast.Name):
+                base_name = base.id
+            elif isinstance(base, ast.Attribute):
+                base_name = base.attr
+            else:
+                continue
+            if base_name in classes:
+                merged.update(methods_for(base_name, stack | {name}))
+        for item in node.body:
+            if (isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+                    and item.name.startswith("test")):
+                merged[item.name] = item
+        method_cache[name] = merged
+        return merged
+
+    return classes, is_testcase, methods_for
+
+
+def _count_test_methods_in_file(path: Path, *, class_name: str | None = None,
+                                method_name: str | None = None) -> int | None:
     try:
-        _rc, timed_out, error = _run_process(
-            command, cwd=work, log_path=log_path, timeout=timeout,
-            env=env, pass_fds=pass_fds, stdin_data=stdin_data,
-        )
-    finally:
-        if fd_w is not None:
-            try:
-                os.close(fd_w)
-            except OSError:
-                pass
-        if fd_r is not None:
-            raw = _read_proof_pipe(fd_r)
-            try:
-                os.close(fd_r)
-            except OSError:
-                pass
-        elif proof_file is not None:
-            raw = _read_proof_file(proof_file)
-            _remove_proof_path(proof_file)
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, UnicodeDecodeError, ValueError):
+        return None
+    if not isinstance(tree, ast.Module):
+        return None
+    classes, is_testcase, methods_for = _unittest_class_data(tree)
+    testcase_names = [name for name in classes if is_testcase(name, set())]
+    if class_name is not None:
+        if class_name not in classes or class_name not in testcase_names:
+            return 0
+        methods = methods_for(class_name, set())
+        if method_name is not None:
+            return 1 if method_name.startswith("test") and method_name in methods else 0
+        return len(methods)
+    return sum(len(methods_for(name, set())) for name in testcase_names)
+
+
+def _resolve_unittest_target(target: str, work: Path) -> tuple[Path, str | None, str | None] | None:
+    text = str(target)
+    while text.startswith("./"):
+        text = text[2:]
+    if not text:
+        return None
+    root = work.resolve()
+    if text.endswith(".py") or "/" in text or "\\" in text:
+        candidate = (work / text).resolve()
         try:
-            log_path.unlink()
-        except OSError:
-            pass
-    if timed_out or error is not None:
+            candidate.relative_to(root)
+        except ValueError:
+            return None
+        if candidate.is_file():
+            return candidate, None, None
         return None
-    proof = _parse_unittest_proof(raw, token)
-    if proof is None or not proof.get("successful") or not proof.get("terminal"):
+    parts = [part for part in text.split(".") if part]
+    if not parts:
         return None
-    return proof.get("ran")
+    for split in range(len(parts), 0, -1):
+        module_parts = parts[:split]
+        candidate = work.joinpath(*module_parts).with_suffix(".py")
+        if candidate.is_file():
+            rest = parts[split:]
+            if len(rest) > 2:
+                return None
+            class_name = rest[0] if rest else None
+            method_name = rest[1] if len(rest) > 1 else None
+            return candidate.resolve(), class_name, method_name
+    return None
+
+
+def _count_discovery_methods(start: Path, pattern: str) -> int | None:
+    if not start.is_dir():
+        return None
+    total = 0
+    for root, dirs, files in os.walk(start):
+        dirs[:] = sorted(d for d in dirs if d != "__pycache__" and not d.startswith("."))
+        for name in sorted(files):
+            if not fnmatch.fnmatchcase(name, pattern):
+                continue
+            count = _count_test_methods_in_file(Path(root) / name)
+            if count is None:
+                return None
+            total += count
+    return total
+
+
+def _count_unittest_methods(argv: list[str], work: Path) -> int | None:
+    """Count test methods in the configured unittest sources without running them."""
+    args = _unittest_argv_args(argv)
+    if args is None:
+        return None
+    boolean_flags = {
+        "-v", "--verbose", "-q", "--quiet", "-f", "--failfast",
+        "-c", "--catch", "-b", "--buffer", "--locals",
+    }
+    value_flags = {"-k", "--durations", "--durations-test"}
+    index = 0
+    while index < len(args):
+        token = args[index]
+        low = token.lower()
+        if token == "--":
+            index += 1
+            break
+        if low in ("-h", "--help"):
+            return None
+        if low in boolean_flags:
+            index += 1
+            continue
+        if low in value_flags:
+            index += 2
+            continue
+        if low.startswith("--") and "=" in token and token.split("=", 1)[0].lower() in value_flags:
+            index += 1
+            continue
+        if low.startswith("-"):
+            index += 1
+            continue
+        break
+    rest = args[index:]
+    root = work.resolve()
+    if not rest:
+        return _count_discovery_methods(root, "test*.py")
+    if rest[0].lower() == "discover":
+        start = "."
+        pattern = "test*.py"
+        positionals = []
+        index = 1
+        while index < len(rest):
+            token = rest[index]
+            low = token.lower()
+            if token == "--":
+                positionals.extend(rest[index + 1:])
+                break
+            if low in boolean_flags:
+                index += 1
+                continue
+            if low in value_flags:
+                index += 2
+                continue
+            if low in ("-s", "--start-directory", "-p", "--pattern", "-t", "--top-level-directory"):
+                if index + 1 >= len(rest):
+                    return None
+                value = rest[index + 1]
+                if low in ("-s", "--start-directory"):
+                    start = value
+                elif low in ("-p", "--pattern"):
+                    pattern = value
+                index += 2
+                continue
+            if low.startswith("--") and "=" in token:
+                key, value = token.split("=", 1)
+                if key == "--start-directory":
+                    start = value
+                elif key == "--pattern":
+                    pattern = value
+                index += 1
+                continue
+            if low.startswith("-") and len(token) > 2 and not low.startswith("--") and token[1] in "spt":
+                value = token[2:]
+                if token[1] == "s":
+                    start = value
+                elif token[1] == "p":
+                    pattern = value
+                index += 1
+                continue
+            if low.startswith("-"):
+                index += 1
+                continue
+            positionals.append(token)
+            index += 1
+        if positionals:
+            start = positionals[0]
+            if len(positionals) > 1:
+                pattern = positionals[1]
+        start_path = Path(start)
+        if not start_path.is_absolute():
+            start_path = work / start_path
+        try:
+            start_path.resolve().relative_to(root)
+        except ValueError:
+            return None
+        return _count_discovery_methods(start_path.resolve(), pattern)
+    names = []
+    for token in rest:
+        if token == "--":
+            continue
+        if token.startswith("-"):
+            continue
+        names.append(token)
+    if not names:
+        return _count_discovery_methods(root, "test*.py")
+    total = 0
+    for name in names:
+        resolved = _resolve_unittest_target(name, work)
+        if resolved is None:
+            return None
+        path, class_name, method_name = resolved
+        count = _count_test_methods_in_file(path, class_name=class_name, method_name=method_name)
+        if count is None:
+            return None
+        total += count
+    return total
+
+
+def _verify_unittest_source_count(argv: list[str], work: Path, proof: dict) -> tuple[bool, str | None]:
+    expected = _count_unittest_methods(argv, work)
+    reported = proof.get("ran")
+    if expected is None:
+        return False, "could not count test methods in the test sources for the unittest command"
+    if reported != expected:
+        return False, (
+            "unittest reported " + str(reported) + " tests but the test sources contain "
+            + str(expected) + " test methods"
+        )
+    return True, None
 
 
 def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: dict,
@@ -1282,6 +1433,11 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
                 argv, rc, output, require_test_evidence=require_test_evidence,
                 unittest_proof=proof,
             )
+        if status == "passed" and expected_unittest and proof is not None:
+            count_ok, count_reason = _verify_unittest_source_count(argv, Path(work), proof)
+            if not count_ok:
+                status = "passed_untrusted"
+                reason = count_reason
         result.update(status=status, exit_code=rc, seconds=round(time.monotonic() - started, 3), output=output)
         if reason:
             result["reason"] = reason
@@ -1402,21 +1558,10 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
             unittest_proof=proof,
         )
     if status == "passed" and expected_unittest and proof is not None:
-        collect_log = Path(run_dir) / f".{phase}-collect.txt"
-        if uses_sudo:
-            collect_file = Path(run_dir) / f".{phase}-collect-proof-{os.urandom(8).hex()}.json"
-            collected = _collect_unittest_count(
-                command, work=Path(work), env=env, timeout=timeout,
-                log_path=collect_log, child_argv=child_argv, proof_file=collect_file,
-            )
-        else:
-            collected = _collect_unittest_count(
-                command, work=Path(work), env=env, timeout=timeout,
-                log_path=collect_log, child_argv=child_argv,
-            )
-        if collected is None or proof.get("ran") != collected:
-            status = "incomplete_tests"
-            reason = "unittest test count from a fresh collection run does not match the completed TestResult count"
+        count_ok, count_reason = _verify_unittest_source_count(argv, Path(work), proof)
+        if not count_ok:
+            status = "passed_untrusted"
+            reason = count_reason
     _remove_proof_path(hook_dir)
     if proof_file is not None:
         _remove_proof_path(proof_file)
