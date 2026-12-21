@@ -6,6 +6,7 @@ import contextlib
 import io
 import json
 import re
+import stat
 import sys
 from pathlib import Path
 
@@ -64,7 +65,7 @@ def _add_chat_options(parser: argparse.ArgumentParser, prefix: str) -> None:
     )
     parser.add_argument(
         "--apply-patch", action="store_true", dest=prefix + "apply_patch",
-        help="chat: apply changes.patch to the original checkout after tests pass; off by default",
+        help="chat: apply changes.patch to the original checkout after the tests report a pass (verified or unverified); an applied patch is not proof tests passed; off by default",
     )
     parser.add_argument(
         "--test-timeout", type=int, default=None, dest=prefix + "test_timeout", metavar="SECONDS",
@@ -129,7 +130,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument(
         "--apply-patch", action="store_true",
-        help="after tests pass, apply changes.patch to the original checkout; no commit or push",
+        help="after the tests report a pass (verified or unverified), apply changes.patch to the original checkout; no commit or push; an applied patch is not proof tests passed",
     )
     run.add_argument("--test-timeout", type=int, default=None,
                       help="test timeout in seconds; default and cap depend on --level (MAX cap 900)")
@@ -161,6 +162,26 @@ def build_parser() -> argparse.ArgumentParser:
     selfcheck.add_argument(
         "--level", choices=levels.LEVEL_NAMES, default=levels.DEFAULT_LEVEL,
         dest="self_check_level", help="level voice for the self-check summary",
+    )
+    verify_ci = sub.add_parser(
+        "verify-ci",
+        help="verify a GitHub Actions workflow run conclusion for one exact commit",
+    )
+    verify_ci.add_argument(
+        "--commit", required=True,
+        help="full 40-character commit SHA; the run head commit must match exactly",
+    )
+    verify_ci.add_argument(
+        "--workflow", required=True,
+        help="workflow file name or path, for example .github/workflows/naroth-cli.yml",
+    )
+    verify_ci.add_argument(
+        "--runs-json", required=True, metavar="PATH",
+        help="GitHub workflow-runs JSON response, or - for stdin; no token is read and no network call is made",
+    )
+    verify_ci.add_argument(
+        "--json", action="store_true", dest="verify_ci_json",
+        help="print one JSON verify-ci receipt to stdout",
     )
     return parser
 
@@ -211,7 +232,7 @@ def _prompt_message(value, limit: int = 240) -> str:
 def _prompt_record(*, level, repo, status, exit_code, message,
                    changed_files=None, tests_run: int = 0,
                    tests_passed: int = 0, tests_failed: int = 0,
-                   failed_tests=None) -> dict:
+                   failed_tests=None, evidence=None) -> dict:
     changed = []
     if isinstance(changed_files, (list, tuple)):
         changed = [_prompt_clean_text(item, 500) for item in changed_files
@@ -220,10 +241,12 @@ def _prompt_record(*, level, repo, status, exit_code, message,
     if isinstance(failed_tests, (list, tuple)):
         failed_names = [_prompt_clean_text(item, 500) for item in failed_tests
                         if str(item).strip()]
+    label = evidence if isinstance(evidence, str) and evidence.strip() else status
     return {
         "level": _prompt_clean_text(level, 80),
         "repo": _prompt_clean_text(repo, 4096),
         "status": _prompt_clean_text(status, 120),
+        "evidence": _prompt_clean_text(label, 120),
         "changed_files": changed,
         "tests_run": max(0, int(tests_run)),
         "tests_passed": max(0, int(tests_passed)),
@@ -456,7 +479,7 @@ def _run_one_shot(args) -> int:
                 if status == "tests_failed" or failed > 0:
                     failed_details = _failed_test_details(after_info.get("output"))
                 failed_names = [item["name"] for item in failed_details]
-                if status == runner.PASS_VERIFIED and after_status == runner.PASS_VERIFIED:
+                if runner.is_verified_evidence(report) and runner.is_verified_evidence(after_info):
                     exit_code = 0
                     message = "task passed and verified tests passed"
                 elif status == runner.PASS_UNVERIFIED:
@@ -483,8 +506,12 @@ def _run_one_shot(args) -> int:
                     changed = []
                 repo_out = (report.get("repo") if isinstance(report.get("repo"), str)
                             and report.get("repo") else session.repo)
+                report_evidence = report.get("evidence")
+                if not isinstance(report_evidence, str) or not report_evidence.strip():
+                    report_evidence = runner.PASS_UNVERIFIED
                 outcome = {
-                    "status": status, "exit_code": exit_code, "message": message,
+                    "status": status, "evidence": report_evidence,
+                    "exit_code": exit_code, "message": message,
                     "repo": repo_out, "changed_files": changed,
                     "tests_run": ran, "tests_passed": passed, "tests_failed": failed,
                     "failed_tests": failed_names, "failed_details": failed_details,
@@ -495,6 +522,7 @@ def _run_one_shot(args) -> int:
         level=session.level,
         repo=outcome.get("repo", str(session.repo or "")),
         status=outcome.get("status", "unknown"),
+        evidence=outcome.get("evidence"),
         changed_files=outcome.get("changed_files", []),
         tests_run=outcome.get("tests_run", 0),
         tests_passed=outcome.get("tests_passed", 0),
@@ -544,6 +572,55 @@ def _run_one_shot(args) -> int:
     return record["exit_code"]
 
 
+_MAX_CI_JSON_BYTES = 4 * 1024 * 1024
+
+
+def _read_ci_runs_document(value):
+    """Read a workflow-runs JSON document without network or token access."""
+    if value == "-":
+        raw = sys.stdin.read(_MAX_CI_JSON_BYTES + 1)
+    else:
+        path = Path(value)
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_size > _MAX_CI_JSON_BYTES:
+            raise ValueError("runs JSON must be a regular file of at most 4 MiB")
+        raw = path.read_text(encoding="utf-8")
+    if len(raw) > _MAX_CI_JSON_BYTES:
+        raise ValueError("runs JSON is larger than 4 MiB")
+    return json.loads(raw)
+
+
+def _run_verify_ci(args) -> int:
+    json_mode = bool(getattr(args, "verify_ci_json", False))
+    try:
+        document = _read_ci_runs_document(args.runs_json)
+        receipt = runner.verify_ci(args.commit, args.workflow, runner.JsonCiClient(document))
+    except (OSError, ValueError, RuntimeError, TypeError, runner.CiUnavailable) as exc:
+        receipt = runner.verify_ci(args.commit, args.workflow, None)
+        receipt["reason"] = "could not read CI runs JSON: " + theme.sanitize_text(str(exc))[:300]
+        receipt["evidence"] = receipt["status"]
+        receipt["verified"] = False
+    try:
+        selfdev.record_ci_verification(None, receipt)
+    except (OSError, ValueError, RuntimeError, TypeError):
+        pass
+    if json_mode:
+        print(json.dumps(receipt, indent=2, ensure_ascii=False, sort_keys=True))
+    else:
+        print("verify-ci: " + str(receipt.get("status") or "incomplete_tests"))
+        print("  evidence: " + str(receipt.get("evidence") or receipt.get("status") or ""))
+        print("  commit: " + str(receipt.get("commit") or ""))
+        print("  workflow: " + str(receipt.get("workflow") or ""))
+        run_id = receipt.get("run_id")
+        print("  run id: " + (str(run_id) if run_id is not None else "(none)"))
+        print("  run commit: " + str(receipt.get("run_commit") or "(none)"))
+        print("  run status: " + str(receipt.get("run_status") or "(none)"))
+        print("  conclusion: " + str(receipt.get("conclusion") or "(none)"))
+        if receipt.get("reason"):
+            print("  reason: " + theme.sanitize_text(str(receipt.get("reason"))))
+    return 0 if runner.ci_receipt_verified(receipt) else 1
+
+
 def main(argv=None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -560,6 +637,8 @@ def main(argv=None) -> int:
             run_tests=bool(args.self_check_run_tests), level=args.self_check_level,
             fix=bool(getattr(args, "self_check_fix", False)),
         )
+    if args.command == "verify-ci":
+        return _run_verify_ci(args)
     if args.command in (None, "chat"):
         repo_arg = _chat_arg(args, "repo")
         level_arg = _chat_arg(args, "level")

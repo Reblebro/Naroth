@@ -8,7 +8,7 @@ import re
 import stat
 import tempfile
 
-from . import core, levels, undo_journal, voice
+from . import core, levels, runner, undo_journal, voice
 from .config import CliError
 
 RESUME_DIR = "Naroth"
@@ -289,6 +289,8 @@ def _load_history(data: dict, key: str) -> tuple[list[dict] | None, bool]:
         return None, False
     raw_prompts = []
     raw_replies = []
+    raw_statuses = []
+    raw_evidences = []
     for item in raw:
         if type(item) is not dict:
             return None, False
@@ -304,15 +306,28 @@ def _load_history(data: dict, key: str) -> tuple[list[dict] | None, bool]:
             return None, False
         raw_prompts.append(prompt)
         raw_replies.append(reply)
+        status = item.get("status")
+        evidence = item.get("evidence")
+        raw_statuses.append(status if isinstance(status, str) else "")
+        raw_evidences.append(evidence if isinstance(evidence, str) else "")
     prompts = scrub_lines(raw_prompts)
     replies = scrub_lines(raw_replies)
     items = []
-    for prompt, reply in zip(prompts, replies):
+    for prompt, reply, status, evidence in zip(
+            prompts, replies, raw_statuses, raw_evidences):
         prompt = _plain_text(prompt, 4000)
         reply = _plain_text(reply, 4000)
         if not prompt and not reply:
             continue
-        items.append({"prompt": prompt, "reply": reply})
+        item = {"prompt": prompt, "reply": reply}
+        if status:
+            item["status"] = _plain_text(scrub_text(status), 120)
+            # Missing evidence labels are treated as unverified.
+            if evidence:
+                item["evidence"] = _plain_text(scrub_text(evidence), 120)
+            else:
+                item["evidence"] = runner.PASS_UNVERIFIED
+        items.append(item)
     return items, True
 
 
@@ -1077,6 +1092,9 @@ def _scrub_session_memory(session, secrets: list[str]) -> None:
             value = turn.get("status")
             if isinstance(value, str):
                 turn["status"] = scrub_text(value, secrets)
+            value = turn.get("evidence")
+            if isinstance(value, str):
+                turn["evidence"] = scrub_text(value, secrets)
             changed = turn.get("changed")
             if isinstance(changed, list):
                 turn["changed"] = [
@@ -1105,12 +1123,24 @@ def _history_for_save(session) -> list[dict]:
     prompts = scrub_lines(raw_prompts, secrets)
     replies = scrub_lines(raw_replies, secrets)
     items = []
-    for prompt, reply in zip(prompts, replies):
+    for raw, prompt, reply in zip(rows, prompts, replies):
         prompt = _plain_text(prompt, MAX_RESUME_PROMPT_CHARS)
         reply = _plain_text(reply, MAX_RESUME_REPLY_CHARS)
         if not prompt and not reply:
             continue
-        items.append({"prompt": prompt, "reply": reply})
+        item = {"prompt": prompt, "reply": reply}
+        status = raw.get("status")
+        evidence = raw.get("evidence")
+        if isinstance(status, str) and status.strip():
+            item["status"] = _plain_text(scrub_text(status, secrets), 120)
+            if isinstance(evidence, str) and evidence.strip():
+                item["evidence"] = _plain_text(scrub_text(evidence, secrets), 120)
+            else:
+                # A missing evidence label is treated as unverified.
+                item["evidence"] = runner.PASS_UNVERIFIED
+        elif isinstance(evidence, str) and evidence.strip():
+            item["evidence"] = _plain_text(scrub_text(evidence, secrets), 120)
+        items.append(item)
     return items[-MAX_RESUME_HISTORY:]
 
 
@@ -1221,7 +1251,13 @@ def _apply_result(session, result: dict, *, at_startup: bool) -> None:
         reply = _plain_text(item.get("reply", ""), 4000)
         if not prompt and not reply:
             continue
-        restored.append({"kind": "chat", "text": prompt, "reply": reply})
+        turn = {"kind": "chat", "text": prompt, "reply": reply}
+        status = item.get("status")
+        if isinstance(status, str) and status.strip():
+            turn["status"] = status
+            evidence = item.get("evidence")
+            turn["evidence"] = evidence if isinstance(evidence, str) and evidence.strip() else runner.PASS_UNVERIFIED
+        restored.append(turn)
     session.turns = restored
     session.folded = 0
     session.summary = ""

@@ -633,6 +633,9 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         "apply": {
             "requested": bool(apply_patch),
             "status": "pending" if apply_patch else "not_requested",
+            "evidence": None,
+            "verified": False,
+            "counts_as_self_development": False,
             "reason": None,
         },
         "planner": None,
@@ -722,12 +725,15 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         if report["apply"]["requested"] and report["apply"]["status"] == "pending":
             report["apply"].update(
                 status="not_applied",
-                reason="--apply-patch requires passed tests; task status is " + status,
+                evidence=status,
+                verified=status == runner_mod.PASS_VERIFIED,
+                reason="--apply-patch requires a reported pass; task status is " + status,
             )
         if exit_code is None:
             exit_code = (EXIT_PASSED if status in runner_mod.PASS_STATUSES
                          else EXIT_TESTS_NOT_RUN if status == "tests_not_run" else EXIT_FAILED)
         report["status"] = status
+        report["evidence"] = status
         report["exit_code"] = exit_code
         report["error"] = error
         report["planner"] = planner_report
@@ -735,6 +741,10 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         report["all_after_tests_passed"] = (
             tests_report.get("after", {}).get("status") in runner_mod.PASS_STATUSES
         )
+        report["apply"]["counts_as_self_development"] = False
+        if report["apply"].get("evidence") is None:
+            report["apply"]["evidence"] = status
+            report["apply"]["verified"] = status == runner_mod.PASS_VERIFIED
         _write_run_file(run_dir / "report.json", (json.dumps(report, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
         return report
 
@@ -801,9 +811,10 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 require_test_evidence=True,
             )
             tests_report["after"] = after
-            if after["status"] == runner_mod.PASS_VERIFIED:
+            if runner_mod.is_verified_evidence(after):
                 status, error = runner_mod.PASS_VERIFIED, None
-            elif after["status"] == runner_mod.PASS_UNVERIFIED:
+            elif after.get("status") in runner_mod.PASS_STATUSES:
+                # A missing evidence label is treated as unverified.
                 status, error = runner_mod.PASS_UNVERIFIED, runner_mod.IN_BAND_NO_SKILL_LINE
             elif after["status"] == "passed_untrusted":
                 status = "passed_untrusted"
@@ -969,9 +980,10 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             work, run_dir, selection, config["test"], effective_timeout, "after", run_id
         )
         tests_report["after"] = after
-        if after["status"] == runner_mod.PASS_VERIFIED:
+        if runner_mod.is_verified_evidence(after):
             status, error = runner_mod.PASS_VERIFIED, None
-        elif after["status"] == runner_mod.PASS_UNVERIFIED:
+        elif after.get("status") in runner_mod.PASS_STATUSES:
+            # A missing evidence label is treated as unverified.
             status, error = runner_mod.PASS_UNVERIFIED, runner_mod.IN_BAND_NO_SKILL_LINE
         elif after["status"] == "passed_untrusted":
             status = "passed_untrusted"
@@ -1001,9 +1013,18 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             status, error = "incomplete_tests", "configured tests did not finish with a complete pass summary: " + str(after.get("reason") or "incomplete output")
         else:
             status, error = "test_runner_error", "test runner reported " + after["status"]
+        # Apply rule: an in-band pass (passed_unverified) may apply the patch,
+        # because the user asked for a code change. An applied patch is NOT proof
+        # that tests passed. It never commits or pushes, never promotes a skill,
+        # and never counts as self-development evidence. Only passed_verified
+        # evidence may do those things.
         if status in runner_mod.PASS_STATUSES and apply_patch and report["apply"]["status"] == "pending":
             if not changed_files or not patches["changes"]:
-                report["apply"].update(status="not_applied", reason="no repository patch to apply")
+                report["apply"].update(
+                    status="not_applied", evidence=status,
+                    verified=status == runner_mod.PASS_VERIFIED,
+                    reason="no repository patch to apply",
+                )
             else:
                 patch_path = run_dir / "changes.patch"
                 _write_run_file(patch_path, patches["changes"])
@@ -1025,12 +1046,28 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 except (ValueError, OSError) as exc:
                     if undo_turn_id is not None and undo_turn_id != previous_turn_id:
                         undo_journal.remove_turn(undo_turn_id)
-                    report["apply"].update(status="failed", reason=str(exc)[:1000])
+                    report["apply"].update(
+                        status="failed", evidence=status,
+                        verified=status == runner_mod.PASS_VERIFIED,
+                        reason=str(exc)[:1000],
+                    )
                     return finish("apply_failed", error="could not apply patch to the original checkout: " + str(exc)[:500])
                 report["apply"].update(
                     status="applied",
-                    reason="changes.patch applied to the original checkout; no commit or push was made",
+                    evidence=status,
+                    verified=status == runner_mod.PASS_VERIFIED,
+                    counts_as_self_development=False,
+                    reason=(
+                        "changes.patch applied to the original checkout; no commit or push was made. "
+                        "An applied patch is a code change, not proof that tests passed"
+                    ),
                 )
+        if report["apply"]["requested"] and report["apply"].get("status") == "pending":
+            report["apply"].update(
+                status="not_applied", evidence=status,
+                verified=status == runner_mod.PASS_VERIFIED,
+                reason="--apply-patch requires a reported pass; task status is " + status,
+            )
         return finish(status, error=error)
     except KeyboardInterrupt:
         target_maybe_changed = (

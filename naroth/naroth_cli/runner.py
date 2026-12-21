@@ -3,6 +3,12 @@
 Docker is used when an already-local image is available. Direct host execution
 is used only when --allow-tests was given and Docker is unavailable. Neither
 mode is presented as a security guarantee for untrusted repository code.
+
+Every receipt carries an evidence label. In-band runs can only be
+``passed_unverified``. ``passed_verified`` needs evidence outside the test
+process: the isolated Docker runner, or the explicit ``verify-ci`` path that
+reads a completed GitHub Actions run for one exact commit. A missing label is
+treated as unverified.
 """
 from __future__ import annotations
 
@@ -42,11 +48,281 @@ def _pass_status_for_selection(selection: dict) -> str:
 
     Only the isolated Docker runner gives evidence outside the test process.
     Direct host runs, including full-access root or sudo runs, stay in-band.
+    CI evidence is handled only by the explicit verify_ci path.
     """
     if (isinstance(selection, dict) and selection.get("name") == "docker"
             and selection.get("sandbox") == "docker"):
         return PASS_VERIFIED
     return PASS_UNVERIFIED
+
+
+def evidence_label(record) -> str:
+    """Return the evidence label carried by a receipt, report, or record.
+
+    Only an explicit ``passed_verified`` label counts as verified. A missing or
+    unknown label is treated as ``passed_unverified``. Carrying the label is
+    required for every receipt, report, history entry, and derived record.
+    """
+    if isinstance(record, dict):
+        label = record.get("evidence")
+        if isinstance(label, str) and label.strip():
+            return label.strip()
+    return PASS_UNVERIFIED
+
+
+def is_verified_evidence(record, *, require_status: bool = True) -> bool:
+    """Return True only for a record explicitly labelled passed_verified."""
+    if evidence_label(record) != PASS_VERIFIED:
+        return False
+    if require_status and (not isinstance(record, dict)
+                           or record.get("status") != PASS_VERIFIED):
+        return False
+    return True
+
+
+class CiUnavailable(Exception):
+    """CI evidence cannot be read for the requested commit or workflow."""
+
+
+_CI_COMMIT_RE = re.compile(r"[0-9a-fA-F]{40}\Z")
+_CI_MAX_RUNS = 500
+_CI_FAILED_CONCLUSIONS = frozenset({"failure", "timed_out", "startup_failure"})
+
+
+def load_ci_runs_document(document):
+    """Return workflow run records from a GitHub API response or a list."""
+    if isinstance(document, (str, bytes, bytearray)):
+        try:
+            data = json.loads(document)
+        except (ValueError, TypeError, UnicodeError) as exc:
+            raise CiUnavailable("CI runs document is not valid JSON") from exc
+    else:
+        data = document
+    if isinstance(data, dict):
+        if "workflow_runs" in data:
+            runs = data.get("workflow_runs")
+        elif "runs" in data:
+            runs = data.get("runs")
+        else:
+            runs = None
+    elif isinstance(data, (list, tuple)):
+        runs = data
+    else:
+        runs = None
+    if not isinstance(runs, (list, tuple)):
+        raise CiUnavailable("CI runs document has no workflow_runs list")
+    return [run for run in runs[:_CI_MAX_RUNS] if isinstance(run, dict)]
+
+
+class JsonCiClient:
+    """Offline CI client over a workflow-run document fetched by the caller.
+
+    This client never reads a token and makes no network call. In this chat the
+    connected GitHub app fetches the workflow-runs JSON; tests use a fake client.
+    """
+
+    def __init__(self, document):
+        self._runs = load_ci_runs_document(document)
+
+    def list_workflow_runs(self, workflow):
+        return list(self._runs)
+
+
+def _ci_run_workflow_matches(run: dict, workflow: str) -> bool:
+    wanted = str(workflow or "").strip()
+    if not wanted:
+        return False
+    path = run.get("path") or run.get("workflow_path")
+    if isinstance(path, str) and path.strip():
+        path = path.strip()
+        if path == wanted or path.rsplit("/", 1)[-1] == wanted:
+            return True
+        if wanted.startswith(".github/workflows/"):
+            return path.rsplit("/", 1)[-1] == wanted.rsplit("/", 1)[-1]
+        return False
+    name = run.get("workflow_name") or run.get("name")
+    if isinstance(name, str) and name.strip():
+        name = name.strip()
+        return name == wanted or name.rsplit("/", 1)[-1] == wanted or (
+            wanted.startswith(".github/workflows/")
+            and name == wanted.rsplit("/", 1)[-1]
+        )
+    return True
+
+
+def _ci_receipt(status: str, *, commit, workflow, reason=None, **extra) -> dict:
+    receipt = {
+        "kind": "verify-ci",
+        "status": status,
+        "evidence": status,
+        "verified": status == PASS_VERIFIED,
+        "commit": commit,
+        "workflow": workflow,
+        "run_id": None,
+        "run_commit": None,
+        "run_status": None,
+        "conclusion": None,
+        "other_commit_runs_refused": 0,
+        "reason": reason,
+    }
+    receipt.update(extra)
+    receipt["evidence"] = receipt["status"]
+    receipt["verified"] = receipt["status"] == PASS_VERIFIED and bool(extra.get("verified"))
+    return receipt
+
+
+def ci_receipt_verified(receipt) -> bool:
+    """Return True only for a complete verify-ci receipt with a verified label."""
+    if not isinstance(receipt, dict):
+        return False
+    return (
+        receipt.get("kind") == "verify-ci"
+        and receipt.get("status") == PASS_VERIFIED
+        and receipt.get("evidence") == PASS_VERIFIED
+        and receipt.get("verified") is True
+        and receipt.get("run_status") == "completed"
+        and receipt.get("conclusion") == "success"
+        and isinstance(receipt.get("commit"), str)
+        and isinstance(receipt.get("run_commit"), str)
+        and receipt.get("commit").lower() == receipt.get("run_commit").lower()
+        and isinstance(receipt.get("workflow"), str)
+        and bool(receipt.get("workflow").strip())
+    )
+
+
+def verify_ci(commit: str, workflow: str, client) -> dict:
+    """Read a workflow run conclusion for one exact commit and label it.
+
+    Only a completed run for the exact commit, for the requested workflow, with
+    conclusion ``success``, sets ``passed_verified``. A run for another commit,
+    an unfinished run, or any other conclusion is refused. A missing workflow,
+    missing run, or unreadable client gives ``incomplete_tests``, never a pass.
+    """
+    commit_text = commit if isinstance(commit, str) else ""
+    workflow_text = workflow.strip() if isinstance(workflow, str) else ""
+    if not _CI_COMMIT_RE.fullmatch(commit_text):
+        return _ci_receipt(
+            "incomplete_tests", commit=commit_text, workflow=workflow_text,
+            reason="commit must be a full 40-character hex SHA for an exact match",
+        )
+    if not workflow_text:
+        return _ci_receipt(
+            "incomplete_tests", commit=commit_text, workflow=workflow_text,
+            reason="workflow is required",
+        )
+    lister = getattr(client, "list_workflow_runs", None) if client is not None else None
+    if not callable(lister):
+        return _ci_receipt(
+            "incomplete_tests", commit=commit_text, workflow=workflow_text,
+            reason="no CI workflow-run client is available",
+        )
+    try:
+        raw_runs = lister(workflow_text)
+    except Exception as exc:  # CI errors are refusals, never a pass
+        reason = "CI evidence unavailable: " + (str(exc).strip() or type(exc).__name__)
+        return _ci_receipt(
+            "incomplete_tests", commit=commit_text, workflow=workflow_text,
+            reason=reason[:300],
+        )
+    try:
+        if isinstance(raw_runs, dict):
+            runs = load_ci_runs_document(raw_runs)
+        elif isinstance(raw_runs, (list, tuple)):
+            runs = [run for run in raw_runs[:_CI_MAX_RUNS] if isinstance(run, dict)]
+        else:
+            raise CiUnavailable("CI client returned no workflow runs list")
+    except CiUnavailable as exc:
+        return _ci_receipt(
+            "incomplete_tests", commit=commit_text, workflow=workflow_text,
+            reason=str(exc)[:300],
+        )
+    if not runs:
+        return _ci_receipt(
+            "incomplete_tests", commit=commit_text, workflow=workflow_text,
+            reason="no CI workflow run found for this workflow",
+        )
+    wanted_commit = commit_text.lower()
+    exact = []
+    other_commit_refused = 0
+    workflow_refused = 0
+    for run in runs:
+        run_commit = str(run.get("head_sha") or "")
+        if run_commit.lower() != wanted_commit:
+            other_commit_refused += 1
+            continue
+        if not _ci_run_workflow_matches(run, workflow_text):
+            workflow_refused += 1
+            continue
+        exact.append(run)
+    if not exact:
+        if other_commit_refused:
+            reason = (
+                f"no workflow run for commit {commit_text}; refused "
+                f"{other_commit_refused} run(s) for other commits"
+            )
+        elif workflow_refused:
+            reason = (
+                f"no workflow run for workflow {workflow_text} at commit {commit_text}; "
+                f"refused {workflow_refused} run(s) for other workflows"
+            )
+        else:
+            reason = f"no workflow run for commit {commit_text}"
+        return _ci_receipt(
+            "incomplete_tests", commit=commit_text, workflow=workflow_text,
+            reason=reason, other_commit_runs_refused=other_commit_refused,
+        )
+
+    def sort_key(run):
+        number = run.get("run_number")
+        run_id = run.get("id")
+        return (
+            number if isinstance(number, int) and not isinstance(number, bool) else 0,
+            run_id if isinstance(run_id, int) and not isinstance(run_id, bool) else 0,
+            str(run.get("created_at") or ""),
+        )
+
+    selected = max(exact, key=sort_key)
+    run_commit = str(selected.get("head_sha") or "")
+    run_id = selected.get("id")
+    run_status = str(selected.get("status") or "")
+    conclusion = selected.get("conclusion")
+    conclusion_text = str(conclusion) if conclusion is not None else None
+    base_extra = {
+        "run_id": run_id if isinstance(run_id, int) and not isinstance(run_id, bool) else None,
+        "run_commit": run_commit,
+        "run_status": run_status or None,
+        "conclusion": conclusion_text,
+        "other_commit_runs_refused": other_commit_refused,
+    }
+    if run_commit.lower() != wanted_commit:
+        return _ci_receipt(
+            "incomplete_tests", commit=commit_text, workflow=workflow_text,
+            reason=f"refused run for another commit: {run_commit}", **base_extra,
+        )
+    if run_status != "completed":
+        return _ci_receipt(
+            "incomplete_tests", commit=commit_text, workflow=workflow_text,
+            reason=(
+                f"workflow run {run_id} is not finished (status: "
+                f"{run_status or 'missing'})"
+            ),
+            **base_extra,
+        )
+    if conclusion_text != "success":
+        failed = conclusion_text in _CI_FAILED_CONCLUSIONS
+        status = "tests_failed" if failed else "incomplete_tests"
+        return _ci_receipt(
+            status, commit=commit_text, workflow=workflow_text,
+            reason=(
+                f"workflow run {run_id} conclusion is "
+                f"{conclusion_text or 'missing'}, not success"
+            ),
+            **base_extra,
+        )
+    return _ci_receipt(
+        PASS_VERIFIED, commit=commit_text, workflow=workflow_text,
+        reason=None, verified=True, **base_extra,
+    )
 
 
 class RunnerUnavailable(Exception):
@@ -255,6 +531,7 @@ def _base_result(phase: str, runner: str, sandbox: str, argv: list[str], log_pat
         "sandbox": sandbox,
         "command": list(argv),
         "status": "error",
+        "evidence": "not_run",
         "exit_code": None,
         "seconds": 0.0,
         "output": "",
@@ -1383,7 +1660,7 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
         result = _base_result(phase, "docker", "docker", argv, log_path, warning)
         if not docker:
             log_path.write_text("runner error: docker command not found\n", encoding="utf-8")
-            result.update(status="runner_error", output=_read_log(log_path), seconds=round(time.monotonic() - started, 3))
+            result.update(status="runner_error", evidence="runner_error", output=_read_log(log_path), seconds=round(time.monotonic() - started, 3))
             return result
         name = f"naroth-test-{run_id[:24]}-{phase}"
         child_argv = None
@@ -1416,7 +1693,7 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
         except RunnerUnavailable as exc:
             _remove_proof_path(proof_dir)
             log_path.write_text("runner error: " + str(exc) + "\n", encoding="utf-8")
-            result.update(status="runner_error", output=_read_log(log_path), seconds=round(time.monotonic() - started, 3))
+            result.update(status="runner_error", evidence="runner_error", output=_read_log(log_path), seconds=round(time.monotonic() - started, 3))
             return result
         env = os.environ.copy()
         stdin_data = None
@@ -1458,7 +1735,7 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
                 reason = count_reason
         if status == "passed":
             status = _pass_status_for_selection(selection)
-        result.update(status=status, exit_code=rc, seconds=round(time.monotonic() - started, 3), output=output)
+        result.update(status=status, evidence=status, exit_code=rc, seconds=round(time.monotonic() - started, 3), output=output)
         if reason:
             result["reason"] = reason
         if counts is not None:
@@ -1503,7 +1780,7 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
         if not sudo:
             error_text = "root preauthentication was not completed; refusing to run tests as root"
             log_path.write_text("runner error: " + error_text + "\n", encoding="utf-8")
-            result.update(status="runner_error", output=_read_log(log_path), seconds=round(time.monotonic() - started, 3))
+            result.update(status="runner_error", evidence="runner_error", output=_read_log(log_path), seconds=round(time.monotonic() - started, 3))
             return result
         if expected_unittest and proof_token and child_argv is not None:
             _remove_proof_path(hook_dir)
@@ -1587,7 +1864,7 @@ def run_test_command(*, argv: list[str], work: Path, run_dir: Path, selection: d
     _remove_proof_path(hook_dir)
     if proof_file is not None:
         _remove_proof_path(proof_file)
-    result.update(status=status, exit_code=rc, seconds=round(time.monotonic() - started, 3), output=output)
+    result.update(status=status, evidence=status, exit_code=rc, seconds=round(time.monotonic() - started, 3), output=output)
     if reason:
         result["reason"] = reason
     if counts is not None:

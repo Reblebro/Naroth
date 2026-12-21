@@ -224,6 +224,10 @@ def task_explanation(level: str, report: dict) -> str:
     after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
     baseline = tests.get("baseline") if isinstance(tests.get("baseline"), dict) else {}
     status = str(data.get("status") or "unknown")
+    # Missing evidence labels are treated as unverified.
+    if status == runner.PASS_VERIFIED and not (
+            runner.is_verified_evidence(data) and runner.is_verified_evidence(after)):
+        status = runner.PASS_UNVERIFIED
     test_only = bool(data.get("test_only")) or planner.get("kind") == "test-run"
     files = _files_text(data)
     error = _short_error(data)
@@ -382,6 +386,9 @@ def _why_failed_line(level: str, report: dict) -> str:
             if text:
                 detail = text[:400]
                 break
+    if status == runner.PASS_VERIFIED and not (
+            runner.is_verified_evidence(report) and runner.is_verified_evidence(after)):
+        return runner.IN_BAND_NO_SKILL_LINE
     if status == runner.PASS_VERIFIED:
         templates = {
             "Simple": "The last run passed in isolation and the result is verified.",

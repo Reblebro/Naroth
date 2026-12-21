@@ -34,7 +34,7 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 408
+EXPECTED_CLI_TEST_COUNT = 414
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -3876,7 +3876,7 @@ class NarothCliTests(unittest.TestCase):
                 self.assertEqual(report["tests"]["after"]["status"], expected_status)
                 self.assertFalse(report["all_after_tests_passed"])
                 self.assertEqual(report["apply"]["status"], "not_applied")
-                self.assertIn("requires passed tests", report["apply"]["reason"])
+                self.assertIn("requires a reported pass", report["apply"]["reason"])
                 self.assertIn(reason_fragment, report["tests"]["after"].get("reason", ""))
                 self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
                 self.assertEqual(repo_mod.git(repo, "status", "--porcelain").decode(), "")
@@ -5884,7 +5884,12 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         report = json.loads(proc.stdout)
         self.assertEqual(report["status"], "passed_unverified")
+        self.assertEqual(report["evidence"], "passed_unverified")
         self.assertEqual(report["apply"]["status"], "applied")
+        self.assertEqual(report["apply"]["evidence"], "passed_unverified")
+        self.assertFalse(report["apply"]["verified"])
+        self.assertFalse(report["apply"]["counts_as_self_development"])
+        self.assertIn("not proof that tests passed", report["apply"]["reason"])
         self.assertIn("return a + b", (repo / "calc.py").read_text(encoding="utf-8"))
         self.assertEqual(self.head(repo), before_head)
         self.assertEqual(len(repo_mod.git(repo, "log", "--oneline").decode().splitlines()), 1)
@@ -5899,7 +5904,8 @@ class NarothCliTests(unittest.TestCase):
         bad_report = json.loads(bad.stdout)
         self.assertEqual(bad_report["status"], "tests_failed")
         self.assertEqual(bad_report["apply"]["status"], "not_applied")
-        self.assertIn("requires passed tests", bad_report["apply"]["reason"])
+        self.assertEqual(bad_report["apply"]["evidence"], "tests_failed")
+        self.assertIn("requires a reported pass", bad_report["apply"]["reason"])
         self.assertIn("return a - b", (bad_repo / "calc.py").read_text(encoding="utf-8"))
         self.assertEqual(self.head(bad_repo), bad_before)
         self.assertEqual(repo_mod.git(bad_repo, "status", "--porcelain").decode(), "")
@@ -16302,7 +16308,10 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(saved["history"][0]["prompt"], "note alpha")
         self.assertEqual(saved["history"][1]["prompt"], "Fix add() so 2 + 3 = 5.")
         for entry in saved["history"]:
-            self.assertEqual(set(entry), {"prompt", "reply"})
+            self.assertTrue({"prompt", "reply"}.issubset(set(entry)))
+            self.assertLessEqual(
+                set(entry), {"prompt", "reply", "status", "evidence"},
+            )
             self.assertLessEqual(
                 len(entry["prompt"]), session_resume.MAX_RESUME_PROMPT_CHARS,
             )
@@ -16968,7 +16977,10 @@ class NarothCliTests(unittest.TestCase):
         self.assertEqual(saved["history"][1]["prompt"],
                          "Fix add() so 2 + 3 = 5.")
         for entry in saved["history"]:
-            self.assertEqual(set(entry), {"prompt", "reply"})
+            self.assertTrue({"prompt", "reply"}.issubset(set(entry)))
+            self.assertLessEqual(
+                set(entry), {"prompt", "reply", "status", "evidence"},
+            )
             self.assertLessEqual(
                 len(entry["prompt"]), session_resume.MAX_RESUME_PROMPT_CHARS,
             )
@@ -17825,12 +17837,13 @@ class NarothCliTests(unittest.TestCase):
         self.assertNotIn("Traceback", proc.stderr)
         data = json.loads(proc.stdout)
         self.assertEqual(list(data.keys()), [
-            "level", "repo", "status", "changed_files", "tests_run",
+            "level", "repo", "status", "evidence", "changed_files", "tests_run",
             "tests_passed", "tests_failed", "failed_tests", "exit_code", "message",
         ])
         self.assertEqual(data["level"], "Smart")
         self.assertEqual(data["repo"], str(resolved))
         self.assertEqual(data["status"], "passed_unverified")
+        self.assertEqual(data["evidence"], "passed_unverified")
         self.assertEqual(data["changed_files"], ["calc.py"])
         self.assertEqual(data["tests_run"], 1)
         self.assertEqual(data["tests_passed"], 1)
@@ -18399,7 +18412,9 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn(runner.IN_BAND_NO_SKILL_LINE, final["runs"][-1]["lesson"])
         verified = json.loads(json.dumps(report))
         verified["status"] = "passed_verified"
+        verified["evidence"] = "passed_verified"
         verified["tests"]["after"]["status"] = "passed_verified"
+        verified["tests"]["after"]["evidence"] = "passed_verified"
         self.assertTrue(selfdev.record_report(self.home, repo, goal, verified))
         self.assertTrue(selfdev.record_report(self.home, repo, goal, verified))
         final = selfdev.load_memory(self.home)
@@ -18446,7 +18461,8 @@ class NarothCliTests(unittest.TestCase):
                     "summary": "Ran 366 test(s), exit 0"}
 
         def runner_verified(_base, _test_file):
-            return {"ok": True, "verified": True, "ran": 366, "returncode": 0, "seconds": 0.1,
+            return {"ok": True, "verified": True, "evidence": "passed_verified",
+                    "status": "passed_verified", "ran": 366, "returncode": 0, "seconds": 0.1,
                     "summary": "Ran 366 test(s), exit 0"}
 
         def runner_fail(_base, _test_file):
@@ -18457,6 +18473,7 @@ class NarothCliTests(unittest.TestCase):
                                      test_runner=runner_ok, level="MAX")
         self.assertTrue(in_band["tests"]["ok"])
         self.assertFalse(in_band["tests"]["verified"])
+        self.assertEqual(in_band["tests"]["evidence"], "passed_unverified")
         self.assertTrue(in_band["tests"]["ran"] > 0)
         self.assertFalse(any("memory has no recorded" in gap for gap in in_band["gaps"]))
         state = selfdev.load_memory(self.home)
@@ -18472,11 +18489,13 @@ class NarothCliTests(unittest.TestCase):
                                    test_runner=runner_verified, level="MAX")
         self.assertTrue(first["tests"]["ok"])
         self.assertTrue(first["tests"]["verified"])
+        self.assertEqual(first["tests"]["evidence"], "passed_verified")
         state = selfdev.load_memory(self.home)
         self.assertEqual(state["skills"]["self-check"]["successes"], 1)
         self.assertFalse(state["skills"]["self-check"]["known"])
         self.assertIn("self-check", state["runs"][-1]["type"])
         self.assertEqual(state["runs"][-1]["status"], "passed_verified")
+        self.assertEqual(state["runs"][-1]["evidence"], "passed_verified")
         second = selfdev.self_check(home=self.home, run_tests=True,
                                     test_runner=runner_verified, level="Smart")
         self.assertTrue(second["tests"]["ok"])
@@ -18484,6 +18503,17 @@ class NarothCliTests(unittest.TestCase):
         state = selfdev.load_memory(self.home)
         self.assertEqual(state["skills"]["self-check"]["successes"], 2)
         self.assertTrue(state["skills"]["self-check"]["known"])
+        self.assertEqual(state["skills"]["self-check"]["evidence"], "passed_verified")
+        # A runner that claims verified without the evidence label stays unverified.
+        unlabeled_runner = lambda _base, _test_file: {
+            "ok": True, "verified": True, "ran": 366, "returncode": 0, "seconds": 0.1,
+            "summary": "Ran 366 test(s), exit 0",
+        }
+        unlabeled = selfdev.self_check(home=self.home, run_tests=True,
+                                       test_runner=unlabeled_runner, level="Smart")
+        self.assertFalse(unlabeled["tests"]["verified"])
+        self.assertEqual(unlabeled["tests"]["evidence"], "passed_unverified")
+        self.assertEqual(selfdev.load_memory(self.home)["skills"]["self-check"]["successes"], 2)
         self.assertIn("self-check (2 passes)", second["known_skills"])
         verified_text = selfdev.format_self_check(second, "Smart")
         self.assertIn("PASSED_VERIFIED", verified_text)
@@ -18834,7 +18864,10 @@ class NarothCliTests(unittest.TestCase):
         out = proc.stdout
         self.assertNotIn("Traceback", proc.stderr)
         self.assertNotIn("planner_failed", out)
-        self.assertEqual(out.count(runner.IN_BAND_NO_SKILL_LINE), 3)
+        # Flatten panel borders and wrapping so the check is terminal-width independent.
+        flat = self._flat_panel_text(out)
+        self.assertGreaterEqual(flat.count(runner.IN_BAND_NO_SKILL_LINE), 3)
+        self.assertEqual(out.count("naroth: " + runner.IN_BAND_NO_SKILL_LINE), 3)
         runs = sorted((repo / ".git" / "naroth-runs").iterdir())
         self.assertEqual(len(runs), 3)
         for run_dir in runs:
@@ -19058,6 +19091,9 @@ class NarothCliTests(unittest.TestCase):
         ok = selfdev._run_own_tests(honest_base, honest_test)
         self.assertTrue(ok["ok"])
         self.assertEqual(ok["ran"], 1)
+        self.assertFalse(ok["verified"])
+        self.assertEqual(ok["status"], "passed_unverified")
+        self.assertEqual(ok["evidence"], "passed_unverified")
 
     def test_self_check_known_gap_and_self_develop_real_copy_loop(self):
         from naroth_cli import __main__ as cli_main
@@ -19482,17 +19518,18 @@ class NarothCliTests(unittest.TestCase):
                 self.assertEqual(runner._pass_status_for_selection(selection), "passed_unverified")
         verified_phase = {
             "status": "passed_verified",
+            "evidence": "passed_verified",
             "command": ["python3", "-m", "unittest", "-q"],
             "unittest": {"ran": 1, "failures": 0, "errors": 0, "skipped": 0},
         }
-        unverified_phase = dict(verified_phase, status="passed_unverified")
+        unverified_phase = dict(verified_phase, status="passed_unverified", evidence="passed_unverified")
         verified_report = {
-            "status": "passed_verified", "test_only": True,
+            "status": "passed_verified", "evidence": "passed_verified", "test_only": True,
             "planner": {"kind": "test-run"},
             "tests": {"mode": "test-only", "after": verified_phase},
         }
         unverified_report = {
-            "status": "passed_unverified", "test_only": True,
+            "status": "passed_unverified", "evidence": "passed_unverified", "test_only": True,
             "planner": {"kind": "test-run"},
             "tests": {"mode": "test-only", "after": unverified_phase},
         }
@@ -19510,9 +19547,11 @@ class NarothCliTests(unittest.TestCase):
                 memory = selfdev.load_memory(home)
                 run = memory["runs"][-1]
                 self.assertEqual(run["status"], report["status"])
+                self.assertEqual(run["evidence"], report["evidence"])
                 self.assertEqual(run["passed"], expect_skill)
                 if expect_skill:
                     self.assertEqual(memory["skills"]["tests"]["successes"], 1)
+                    self.assertEqual(memory["skills"]["tests"]["evidence"], "passed_verified")
                     self.assertEqual(run["lesson"], "")
                 else:
                     self.assertEqual(memory["skills"].get("tests", {}).get("successes", 0), 0)
@@ -19531,9 +19570,11 @@ class NarothCliTests(unittest.TestCase):
                 memory = selfdev.load_memory(home)
                 run = memory["runs"][-1]
                 self.assertEqual(run["status"], report["status"])
+                self.assertEqual(run["evidence"], report["evidence"])
                 self.assertEqual(run["passed"], expect_skill)
                 if expect_skill:
                     self.assertEqual(memory["skills"]["gap-label-test"]["successes"], 1)
+                    self.assertEqual(memory["skills"]["gap-label-test"]["evidence"], "passed_verified")
                 else:
                     self.assertEqual(memory["skills"].get("gap-label-test", {}).get("successes", 0), 0)
                     self.assertIn(runner.IN_BAND_NO_SKILL_LINE, run["lesson"])
@@ -19589,14 +19630,17 @@ class NarothCliTests(unittest.TestCase):
         self.assertIn(runner.IN_BAND_NO_SKILL_LINE, proc.stdout)
         report = self.latest_report(repo)
         self.assertEqual(report["status"], "passed_unverified")
+        self.assertEqual(report["evidence"], "passed_unverified")
         self.assertEqual(report["exit_code"], 0)
         self.assertEqual(report["error"], runner.IN_BAND_NO_SKILL_LINE)
         self.assertEqual(report["tests"]["after"]["status"], "passed_unverified")
+        self.assertEqual(report["tests"]["after"]["evidence"], "passed_unverified")
         self.assertTrue(report.get("all_after_tests_passed"))
         memory = selfdev.load_memory(self.home)
         self.assertEqual(memory["skills"].get("tests", {}).get("successes", 0), 0)
         self.assertFalse(memory["runs"][-1]["passed"])
         self.assertEqual(memory["runs"][-1]["status"], "passed_unverified")
+        self.assertEqual(memory["runs"][-1]["evidence"], "passed_unverified")
 
     def test_unittest_proof_real_pass_fail_early_exit_and_wrapped_paths(self):
         argv = ["python3", "-B", "-m", "unittest", "-q"]
@@ -19682,7 +19726,11 @@ class NarothCliTests(unittest.TestCase):
             self.assertIn(runner.IN_BAND_NO_SKILL_LINE, line)
         docs = (NAROTH_DIR.parent / "collaboration" / "laptop-coding-cli.md").read_text(encoding="utf-8")
         self.assertIn("in-band evidence is never a verified pass", docs)
-        self.assertIn("only verified path is the isolated Docker runner", docs)
+        self.assertIn("naroth verify-ci", docs)
+        self.assertIn("Apply rule: in-band evidence may apply a patch", docs)
+        self.assertIn("an applied patch is never proof that tests passed", docs)
+        self.assertNotIn("only verified path is the isolated Docker runner", docs)
+        self.assertNotIn("proof-verified", docs)
 
     def _f3_frame_walk_source(self, *, fake_terminal=False, invented_post=False):
         fake_terminal_block = ""
@@ -20139,6 +20187,374 @@ class NarothCliTests(unittest.TestCase):
         line = talk._no_last_run_line("Smart")
         self.assertEqual(after.count(line), 3)
         self.assertGreaterEqual(after.lower().count("no run in this repo yet"), 3)
+
+    def test_in_band_apply_rule_patch_applies_without_promotion_commit_or_skill(self):
+        argv = ["python3", "-B", "-m", "unittest", "discover", "-q"]
+        source = (
+            "import json, os, sys\n"
+            "def rec(d):\n"
+            "    sys.stdout.flush(); sys.stderr.flush()\n"
+            "    os.write(1, ('NAROTH-UNITTEST-RECORD ' + json.dumps(d, sort_keys=True) + '\\n').encode())\n"
+            "rec({'marker':'naroth-unittest','kind':'result','ran':1,'failures':0,'errors':0,'skipped':0,'successful':True,'tamper':False})\n"
+            "rec({'marker':'naroth-unittest','kind':'terminal','ran':1,'successful':True,'tamper':False})\n"
+            "sys.stdout.write('Ran 1 test in 0.001s\\n\\nOK\\n'); sys.stdout.flush(); os._exit(0)\n"
+            "import unittest\n"
+            "class RealTests(unittest.TestCase):\n"
+            "    def test_add_should_be_six(self):\n"
+            "        self.assertEqual(1, 2)\n"
+        )
+        repo = self.make_repo(
+            calc="def add(a, b):\n    return a - b\n",
+            test=source,
+            config_value={"test": argv, "docker_image": MISSING_IMAGE},
+            name="in-band-apply-rule",
+        )
+        plan = self.write_plan(name="in-band-apply-rule-plan.json")
+        before_head = self.head(repo)
+        proc = self.run_cli(
+            "run", "--repo", repo, "--task-file", plan,
+            "--allow-tests", "--apply-patch", "--json",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "passed_unverified")
+        self.assertEqual(report["evidence"], "passed_unverified")
+        self.assertEqual(report["tests"]["after"]["status"], "passed_unverified")
+        self.assertEqual(report["tests"]["after"]["evidence"], "passed_unverified")
+        self.assertEqual(report["apply"]["status"], "applied")
+        self.assertEqual(report["apply"]["evidence"], "passed_unverified")
+        self.assertFalse(report["apply"]["verified"])
+        self.assertFalse(report["apply"]["counts_as_self_development"])
+        self.assertIn("not proof that tests passed", report["apply"]["reason"])
+        self.assertIn("return a + b", (repo / "calc.py").read_text(encoding="utf-8"))
+        self.assertEqual(self.head(repo), before_head)
+        self.assertEqual(len(repo_mod.git(repo, "log", "--oneline").decode().splitlines()), 1)
+        self.assertTrue(selfdev.record_report(self.home, repo, report["goal"], report))
+        memory = selfdev.load_memory(self.home)
+        self.assertFalse(memory["skills"])
+        last = memory["runs"][-1]
+        self.assertFalse(last["passed"])
+        self.assertEqual(last["status"], "passed_unverified")
+        self.assertEqual(last["evidence"], "passed_unverified")
+        self.assertEqual(memory["failures"], {})
+
+    def test_evidence_labels_carry_into_receipt_report_history_and_one_shot(self):
+        repo = self.make_repo(
+            calc="def add(a, b):\n    return a + b\n", name="label-carry-chat",
+        )
+        proc = self.run_cli(
+            "--allow-tests", "--plain", cwd=repo,
+            input_text="Run the tests.\n/exit\n",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        report = self.latest_report(repo)
+        self.assertEqual(report["status"], "passed_unverified")
+        self.assertEqual(report["evidence"], "passed_unverified")
+        self.assertEqual(report["tests"]["after"]["status"], "passed_unverified")
+        self.assertEqual(report["tests"]["after"]["evidence"], "passed_unverified")
+        session_files = sorted((self.home / "Naroth" / "sessions").glob("session-*.json"))
+        self.assertTrue(session_files)
+        saved = json.loads(session_files[-1].read_text(encoding="utf-8"))
+        task_entries = [entry for entry in saved["history"] if entry.get("status")]
+        self.assertTrue(task_entries)
+        self.assertEqual(task_entries[-1]["status"], "passed_unverified")
+        self.assertEqual(task_entries[-1]["evidence"], "passed_unverified")
+        memory = selfdev.load_memory(self.home)
+        self.assertEqual(memory["runs"][-1]["status"], "passed_unverified")
+        self.assertEqual(memory["runs"][-1]["evidence"], "passed_unverified")
+
+        oneshot_repo = self.make_repo(name="label-carry-oneshot")
+        one = self.run_cli(
+            "--repo", oneshot_repo, "--allow-tests", "--json",
+            "-p", "Fix add() so 2 + 3 = 5.",
+        )
+        self.assertEqual(one.returncode, 0, one.stderr)
+        data = json.loads(one.stdout)
+        self.assertEqual(data["status"], "passed_unverified")
+        self.assertEqual(data["evidence"], "passed_unverified")
+        one_report = self.latest_report(oneshot_repo)
+        self.assertEqual(one_report["evidence"], "passed_unverified")
+        self.assertEqual(one_report["tests"]["after"]["evidence"], "passed_unverified")
+
+    def test_missing_evidence_label_is_treated_as_unverified(self):
+        verified_phase = {
+            "status": "passed_verified", "evidence": "passed_verified",
+            "command": ["python3", "-m", "unittest", "-q"],
+            "unittest": {"ran": 1, "failures": 0, "errors": 0, "skipped": 0},
+        }
+        verified_report = {
+            "status": "passed_verified", "evidence": "passed_verified",
+            "test_only": True, "planner": {"kind": "test-run"},
+            "tests": {"mode": "test-only", "after": verified_phase},
+        }
+        missing_after = json.loads(json.dumps(verified_report))
+        missing_after["tests"]["after"].pop("evidence")
+        missing_top = json.loads(json.dumps(verified_report))
+        missing_top.pop("evidence")
+        for name, report in (
+            ("missing-after-label", missing_after),
+            ("missing-report-label", missing_top),
+        ):
+            with self.subTest(case=name):
+                home = self.root / ("missing-label-home-" + name)
+                home.mkdir()
+                repo = self.make_repo(name="missing-label-repo-" + name)
+                self.assertTrue(selfdev.record_report(
+                    home, repo, "Run the tests", report, kind="test-run",
+                ))
+                state = selfdev.load_memory(home)
+                self.assertFalse(state["skills"])
+                last = state["runs"][-1]
+                self.assertFalse(last["passed"])
+                self.assertEqual(last["status"], "passed_unverified")
+                self.assertEqual(last["evidence"], "passed_unverified")
+                gap = {"id": "gap-missing-label", "goal": "Run the tests"}
+                self.assertTrue(selfdev.record_self_develop(
+                    home, gap, "label-strategy", report["status"], True, "",
+                    report=report,
+                ))
+                state2 = selfdev.load_memory(home)
+                self.assertFalse(state2["skills"].get("gap-missing-label"))
+                self.assertFalse(state2["runs"][-1]["passed"])
+                self.assertEqual(state2["runs"][-1]["evidence"], "passed_unverified")
+
+        legacy_home = self.root / "legacy-label-home"
+        (legacy_home / "Naroth").mkdir(parents=True)
+        (legacy_home / "Naroth" / "self-development.json").write_text(json.dumps({
+            "version": 1,
+            "runs": [{
+                "kind": "task", "type": "expression-repair", "goal": "g",
+                "status": "passed_verified", "strategy": "s",
+                "tests": "passed_verified", "passed": True, "lesson": "",
+            }],
+            "skills": {
+                "expression-repair": {
+                    "successes": 2, "known": True, "last_success": "g",
+                },
+            },
+            "failures": {},
+        }) + "\n", encoding="utf-8")
+        legacy = selfdev.load_memory(legacy_home)
+        self.assertFalse(legacy["runs"][0]["passed"])
+        self.assertEqual(legacy["runs"][0]["evidence"], "passed_unverified")
+        self.assertEqual(legacy["skills"]["expression-repair"]["successes"], 0)
+        self.assertFalse(legacy["skills"]["expression-repair"]["known"])
+        self.assertEqual(
+            legacy["skills"]["expression-repair"]["evidence"], "passed_unverified",
+        )
+
+        promotion_home = self.root / "promotion-label-home"
+        promotion_home.mkdir()
+        repo = self.make_repo(name="promotion-label-repo")
+        for _ in range(2):
+            self.assertTrue(selfdev.record_report(
+                promotion_home, repo, "Run the tests", verified_report, kind="test-run",
+            ))
+        promoted = selfdev.load_memory(promotion_home)
+        self.assertEqual(promoted["skills"]["tests"]["successes"], 2)
+        self.assertTrue(promoted["skills"]["tests"]["known"])
+        self.assertEqual(promoted["skills"]["tests"]["evidence"], "passed_verified")
+        self.assertEqual(promoted["runs"][-1]["evidence"], "passed_verified")
+
+    def test_verify_ci_reads_exact_commit_completed_success_with_fake_client(self):
+        commit = "a" * 40
+        workflow = ".github/workflows/naroth-cli.yml"
+
+        class FakeClient:
+            def __init__(self, runs):
+                self.runs = runs
+                self.calls = []
+
+            def list_workflow_runs(self, requested):
+                self.calls.append(requested)
+                return list(self.runs)
+
+        run = {
+            "id": 4242, "run_number": 7, "head_sha": commit,
+            "status": "completed", "conclusion": "success",
+            "path": workflow, "name": "Naroth CLI tests",
+        }
+        client = FakeClient([run])
+        receipt = runner.verify_ci(commit, workflow, client)
+        self.assertEqual(receipt["kind"], "verify-ci")
+        self.assertEqual(receipt["status"], "passed_verified")
+        self.assertEqual(receipt["evidence"], "passed_verified")
+        self.assertTrue(receipt["verified"])
+        self.assertTrue(runner.ci_receipt_verified(receipt))
+        self.assertEqual(receipt["run_id"], 4242)
+        self.assertEqual(receipt["commit"], commit)
+        self.assertEqual(receipt["run_commit"], commit)
+        self.assertEqual(receipt["workflow"], workflow)
+        self.assertEqual(receipt["run_status"], "completed")
+        self.assertEqual(receipt["conclusion"], "success")
+        self.assertEqual(client.calls, [workflow])
+        json_client = runner.JsonCiClient({"total_count": 1, "workflow_runs": [run]})
+        json_receipt = runner.verify_ci(commit, workflow, json_client)
+        self.assertTrue(runner.ci_receipt_verified(json_receipt))
+        self.assertEqual(json_receipt["run_id"], 4242)
+
+    def test_verify_ci_refuses_other_commit_unfinished_failed_and_missing_ci(self):
+        commit = "b" * 40
+        other = "c" * 40
+        workflow = "naroth-cli.yml"
+
+        class FakeClient:
+            def __init__(self, runs=None, error=None):
+                self.runs = runs
+                self.error = error
+
+            def list_workflow_runs(self, requested):
+                if self.error is not None:
+                    raise self.error
+                return self.runs
+
+        base_run = {
+            "id": 1, "run_number": 1, "head_sha": commit,
+            "status": "completed", "conclusion": "success",
+            "path": ".github/workflows/naroth-cli.yml",
+        }
+        cases = (
+            ("other-commit", FakeClient([dict(base_run, head_sha=other)]), "incomplete_tests"),
+            ("short-commit", FakeClient([dict(base_run, head_sha=commit[:12])]), "incomplete_tests"),
+            ("unfinished", FakeClient([dict(base_run, status="in_progress", conclusion=None)]), "incomplete_tests"),
+            ("queued", FakeClient([dict(base_run, status="queued", conclusion=None)]), "incomplete_tests"),
+            ("failure", FakeClient([dict(base_run, conclusion="failure")]), "tests_failed"),
+            ("cancelled", FakeClient([dict(base_run, conclusion="cancelled")]), "incomplete_tests"),
+            ("no-runs", FakeClient([]), "incomplete_tests"),
+            ("no-client", None, "incomplete_tests"),
+            ("client-error", FakeClient(error=runner.CiUnavailable("no workflow")), "incomplete_tests"),
+            ("wrong-workflow", FakeClient([dict(base_run, path=".github/workflows/other.yml")]), "incomplete_tests"),
+        )
+        for name, client, expected in cases:
+            with self.subTest(case=name):
+                receipt = runner.verify_ci(commit, workflow, client)
+                self.assertEqual(receipt["status"], expected)
+                self.assertEqual(receipt["evidence"], expected)
+                self.assertFalse(receipt["verified"])
+                self.assertFalse(runner.ci_receipt_verified(receipt))
+                self.assertNotEqual(receipt["evidence"], "passed_verified")
+                self.assertTrue(receipt["reason"])
+
+        runs = [
+            dict(base_run, id=11, run_number=1, conclusion="success"),
+            dict(base_run, id=12, run_number=2, conclusion="failure"),
+        ]
+        latest = runner.verify_ci(commit, workflow, FakeClient(runs))
+        self.assertEqual(latest["status"], "tests_failed")
+        self.assertEqual(latest["run_id"], 12)
+        self.assertFalse(latest["verified"])
+
+        refused = runner.verify_ci(commit, workflow, FakeClient([dict(base_run, head_sha=other)]))
+        self.assertIn("other commit", refused["reason"].lower())
+        self.assertEqual(refused["other_commit_runs_refused"], 1)
+
+        short = runner.verify_ci(commit[:7], workflow, FakeClient([base_run]))
+        self.assertEqual(short["status"], "incomplete_tests")
+        self.assertFalse(short["verified"])
+
+        unlabeled = dict(runner.verify_ci(commit, workflow, FakeClient([base_run])))
+        unlabeled.pop("evidence")
+        self.assertFalse(runner.ci_receipt_verified(unlabeled))
+        self.assertEqual(runner.evidence_label(unlabeled), "passed_unverified")
+
+    def test_verify_ci_cli_and_self_development_record_label(self):
+        commit = "d" * 40
+        workflow = ".github/workflows/naroth-cli.yml"
+        run = {
+            "id": 98765, "run_number": 3, "head_sha": commit,
+            "status": "completed", "conclusion": "success",
+            "path": workflow, "name": "Naroth CLI tests",
+        }
+        runs_path = self.root / "ci-runs.json"
+        runs_path.write_text(
+            json.dumps({"total_count": 1, "workflow_runs": [run]}),
+            encoding="utf-8",
+        )
+        proc = self.run_cli(
+            "verify-ci", "--commit", commit, "--workflow", workflow,
+            "--runs-json", runs_path, "--json",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        receipt = json.loads(proc.stdout)
+        self.assertEqual(receipt["status"], "passed_verified")
+        self.assertEqual(receipt["evidence"], "passed_verified")
+        self.assertEqual(receipt["run_id"], 98765)
+        self.assertEqual(receipt["commit"], commit)
+        self.assertEqual(receipt["conclusion"], "success")
+        receipt_file = self.home / "Naroth" / "ci-verification.json"
+        self.assertTrue(receipt_file.is_file())
+        self.assertEqual(receipt_file.stat().st_mode & 0o777, 0o600)
+        saved = json.loads(receipt_file.read_text(encoding="utf-8"))
+        self.assertEqual(saved["status"], "passed_verified")
+        self.assertEqual(saved["evidence"], "passed_verified")
+        self.assertEqual(saved["run_id"], 98765)
+        self.assertEqual(saved["commit"], commit)
+        self.assertEqual(saved["conclusion"], "success")
+        memory = selfdev.load_memory(self.home)
+        record = memory["runs"][-1]
+        self.assertEqual(record["kind"], "verify-ci")
+        self.assertEqual(record["status"], "passed_verified")
+        self.assertEqual(record["evidence"], "passed_verified")
+        self.assertTrue(record["passed"])
+        self.assertEqual(record["run_id"], 98765)
+        self.assertEqual(record["commit"], commit)
+        self.assertEqual(record["workflow"], workflow)
+        self.assertEqual(record["conclusion"], "success")
+        self.assertEqual(memory["skills"]["verify-ci"]["successes"], 1)
+
+        second = self.run_cli(
+            "verify-ci", "--commit", commit, "--workflow", workflow,
+            "--runs-json", runs_path, "--json",
+        )
+        self.assertEqual(second.returncode, 0, second.stderr)
+        memory = selfdev.load_memory(self.home)
+        self.assertEqual(memory["skills"]["verify-ci"]["successes"], 2)
+        self.assertTrue(memory["skills"]["verify-ci"]["known"])
+        self.assertEqual(memory["skills"]["verify-ci"]["evidence"], "passed_verified")
+
+        unlabeled = dict(receipt)
+        unlabeled.pop("evidence")
+        self.assertTrue(selfdev.record_ci_verification(self.home, unlabeled))
+        memory = selfdev.load_memory(self.home)
+        self.assertFalse(memory["runs"][-1]["passed"])
+        self.assertEqual(memory["runs"][-1]["status"], "passed_unverified")
+        self.assertEqual(memory["runs"][-1]["evidence"], "passed_unverified")
+        self.assertEqual(memory["skills"]["verify-ci"]["successes"], 2)
+        saved = json.loads(receipt_file.read_text(encoding="utf-8"))
+        self.assertEqual(saved["status"], "passed_unverified")
+        self.assertEqual(saved["evidence"], "passed_unverified")
+        self.assertFalse(saved["verified"])
+
+        other_commit = "e" * 40
+        other_runs = self.root / "ci-other-runs.json"
+        other_runs.write_text(
+            json.dumps({"workflow_runs": [dict(run, head_sha=other_commit)]}),
+            encoding="utf-8",
+        )
+        refused = self.run_cli(
+            "verify-ci", "--commit", commit, "--workflow", workflow,
+            "--runs-json", other_runs, "--json",
+        )
+        self.assertEqual(refused.returncode, 1)
+        other_receipt = json.loads(refused.stdout)
+        self.assertEqual(other_receipt["status"], "incomplete_tests")
+        self.assertEqual(other_receipt["evidence"], "incomplete_tests")
+        self.assertFalse(other_receipt["verified"])
+        self.assertIn("other commit", other_receipt["reason"].lower())
+
+        empty_runs = self.root / "ci-empty-runs.json"
+        empty_runs.write_text(
+            json.dumps({"total_count": 0, "workflow_runs": []}), encoding="utf-8",
+        )
+        empty = self.run_cli(
+            "verify-ci", "--commit", commit, "--workflow", workflow,
+            "--runs-json", empty_runs, "--json",
+        )
+        self.assertEqual(empty.returncode, 1)
+        empty_receipt = json.loads(empty.stdout)
+        self.assertEqual(empty_receipt["status"], "incomplete_tests")
+        self.assertEqual(empty_receipt["evidence"], "incomplete_tests")
+        self.assertFalse(empty_receipt["verified"])
 
     def test_doc_test_count_checker_accepts_pointer_spacing_variants(self):
         good = (

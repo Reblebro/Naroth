@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 
-from . import core, diff_command, levels, repo as repo_mod, session_resume, talk, theme, undo_command, undo_journal, voice
+from . import core, diff_command, levels, repo as repo_mod, runner, session_resume, talk, theme, undo_command, undo_journal, voice
 from .config import CliError, config_missing, load_config
 from .init_generator import generate_project_instruction
 from .presenter import SessionPresenter
@@ -1724,12 +1724,20 @@ class ChatSession:
             apply_info = {}
             report["apply"] = apply_info
         apply_info["requested"] = True
-        status = str(report.get("status") or "unknown")
-        if status not in ("passed_verified", "passed_unverified"):
-            apply_info["status"] = "not_applied"
-            apply_info["reason"] = "--apply-patch requires passed tests; task status is " + status
-            return
         artifacts = report.get("artifacts") if isinstance(report.get("artifacts"), dict) else {}
+        status = str(report.get("status") or "unknown")
+        # Apply rule: an in-band pass (passed_unverified) may apply the patch,
+        # because the user asked for a code change. An applied patch is NOT proof
+        # that tests passed. It never commits or pushes, never promotes a skill,
+        # and never counts as self-development evidence.
+        if status not in runner.PASS_STATUSES:
+            apply_info["status"] = "not_applied"
+            apply_info["evidence"] = status
+            apply_info["verified"] = False
+            apply_info["counts_as_self_development"] = False
+            apply_info["reason"] = "--apply-patch requires a reported pass; task status is " + status
+            self._update_report_file(report, artifacts)
+            return
         patch_path = artifacts.get("changes_patch")
         changed = report.get("changed_files")
         diff = report.get("diff")
@@ -1739,7 +1747,11 @@ class ChatSession:
         )
         if not has_changes or not isinstance(patch_path, str) or not patch_path.strip():
             apply_info["status"] = "not_applied"
+            apply_info["evidence"] = status
+            apply_info["verified"] = status == runner.PASS_VERIFIED
+            apply_info["counts_as_self_development"] = False
             apply_info["reason"] = "no repository patch to apply"
+            self._update_report_file(report, artifacts)
             return
         changed_paths = list(changed) if isinstance(changed, (list, tuple)) else []
         work_text = report.get("work_copy")
@@ -1760,8 +1772,12 @@ class ChatSession:
             if undo_turn_id is not None:
                 undo_journal.remove_turn(undo_turn_id, self.home)
             apply_info["status"] = "failed"
+            apply_info["evidence"] = status
+            apply_info["verified"] = status == runner.PASS_VERIFIED
+            apply_info["counts_as_self_development"] = False
             apply_info["reason"] = str(exc)[:1000]
             report["status"] = "apply_failed"
+            report["evidence"] = "apply_failed"
             report["error"] = "could not apply patch to the original checkout: " + str(exc)[:500]
             report["exit_code"] = getattr(core, "EXIT_FAILED", 1)
         else:
@@ -1772,7 +1788,13 @@ class ChatSession:
                 except (ValueError, OSError, TypeError):
                     pass
             apply_info["status"] = "applied"
-            apply_info["reason"] = "changes.patch applied to the original checkout; no commit or push was made"
+            apply_info["evidence"] = status
+            apply_info["verified"] = status == runner.PASS_VERIFIED
+            apply_info["counts_as_self_development"] = False
+            apply_info["reason"] = (
+                "changes.patch applied to the original checkout; no commit or push was made. "
+                "An applied patch is a code change, not proof that tests passed"
+            )
         self._update_report_file(report, artifacts)
 
     def _show_session_status(self) -> None:
@@ -1813,7 +1835,7 @@ class ChatSession:
         session_resume.save_session(self)
 
     def _record_turn(self, kind: str, text: str, reply: str, *, status=None,
-                     changed=None) -> None:
+                     changed=None, evidence=None) -> None:
         turn = {
             "kind": "task" if kind == "task" else "chat",
             "text": str(text).strip(),
@@ -1821,6 +1843,11 @@ class ChatSession:
         }
         if status is not None:
             turn["status"] = str(status)
+        if evidence is not None:
+            turn["evidence"] = str(evidence)
+        elif status is not None:
+            # A missing evidence label is treated as unverified.
+            turn["evidence"] = runner.PASS_UNVERIFIED
         if changed:
             cleaned = [str(item) for item in changed if str(item).strip()]
             if cleaned:
@@ -2232,7 +2259,12 @@ class ChatSession:
         self._out(talk.task_explanation(self.level, report))
         talk.record_task(self, goal, report, test_only)
         reply_text, status, changed = self._task_turn_info(report)
-        self._record_turn("task", goal, reply_text, status=status, changed=changed)
+        evidence = report.get("evidence") if isinstance(report.get("evidence"), str) else None
+        if evidence is None:
+            evidence = runner.PASS_UNVERIFIED
+        self._record_turn(
+            "task", goal, reply_text, status=status, changed=changed, evidence=evidence,
+        )
         return report
 
     def _repo_defines_named_target(self, text: str) -> bool:
