@@ -34,7 +34,7 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 428
+EXPECTED_CLI_TEST_COUNT = 429
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -21287,6 +21287,103 @@ class NarothCliTests(unittest.TestCase):
                 }, home=home)
                 self.assertFalse(changed)
                 self.assertNotIn(mint_ref, prepared)
+
+    def test_verified_type_separator_and_length_refusals(self):
+        # Separators may not lead, trail, or double; types over 64 chars are refused.
+        bad_cases = (
+            "verify-ci.",
+            ".verify-ci",
+            "verify..ci",
+            "verify--ci",
+            "-verify-ci",
+            "a" * 65,
+            "a" * 20000,
+        )
+        for index, type_name in enumerate(bad_cases):
+            with self.subTest(type=type_name[:20], length=len(type_name)):
+                home = self.root / f"round69-type-bad-{index}"
+                folder = home / "Naroth"
+                folder.mkdir(parents=True)
+                ref = f"{index + 1:x}" * 32
+                ledger = {"version": 1, "receipts": {ref: {
+                    "id": ref, "kind": "task", "type": type_name,
+                    "status": "passed_verified",
+                }}}
+                ledger_file = folder / "verified-evidence.json"
+                ledger_file.write_text(json.dumps(ledger) + "\n", encoding="utf-8")
+                os.chmod(ledger_file, 0o600)
+                memory_file = folder / "self-development.json"
+                memory_file.write_text(json.dumps({
+                    "version": 1, "skills": {}, "failures": {},
+                    "runs": [{
+                        "kind": "task", "type": type_name,
+                        "goal": "forged run", "status": "passed_verified",
+                        "evidence": "passed_verified", "passed": True,
+                        "evidence_ref": ref,
+                    }],
+                }) + "\n", encoding="utf-8")
+                state = selfdev.load_memory(home)
+                run = state["runs"][0]
+                self.assertEqual(run["evidence"], "passed_unverified")
+                self.assertEqual(run["status"], "passed_unverified")
+                self.assertFalse(run["passed"])
+                self.assertNotIn("evidence_ref", run)
+                self.assertEqual(state["skills"], {})
+                first_bytes = memory_file.read_bytes()
+                written = json.loads(first_bytes.decode("utf-8"))
+                self.assertEqual(written["runs"][0]["evidence"], "passed_unverified")
+                self.assertFalse(written["runs"][0]["passed"])
+                second = selfdev.load_memory(home)
+                self.assertEqual(second, state)
+                self.assertEqual(memory_file.read_bytes(), first_bytes)
+
+                # The prepare pass must not mint a receipt for such a run.
+                mint_ref = f"{index + 9:x}" * 32
+                prepared, changed = selfdev._prepare_verified_ledger({
+                    "version": 1, "skills": {}, "failures": {},
+                    "runs": [{
+                        "kind": "task", "type": type_name,
+                        "status": "passed_verified", "evidence": "passed_verified",
+                        "evidence_ref": mint_ref,
+                    }],
+                }, home=home)
+                self.assertFalse(changed)
+                self.assertNotIn(mint_ref, prepared)
+
+        # Plain legitimate types keep their verified label.
+        good_cases = (
+            "implement", "rename-function", "verify_ci",
+            "self-check", "nav2.core", "a_b-c.d",
+        )
+        for index, type_name in enumerate(good_cases):
+            with self.subTest(allowed=type_name):
+                home = self.root / f"round69-type-allowed-{index}"
+                folder = home / "Naroth"
+                folder.mkdir(parents=True)
+                ref = f"{index + 1:x}" * 32
+                ledger = {"version": 1, "receipts": {ref: {
+                    "id": ref, "kind": "task", "type": type_name,
+                    "status": "passed_verified",
+                }}}
+                ledger_file = folder / "verified-evidence.json"
+                ledger_file.write_text(json.dumps(ledger) + "\n", encoding="utf-8")
+                os.chmod(ledger_file, 0o600)
+                memory_file = folder / "self-development.json"
+                memory_file.write_text(json.dumps({
+                    "version": 1, "skills": {}, "failures": {},
+                    "runs": [{
+                        "kind": "task", "type": type_name,
+                        "goal": "real run", "status": "passed_verified",
+                        "evidence": "passed_verified", "passed": True,
+                        "evidence_ref": ref,
+                    }],
+                }) + "\n", encoding="utf-8")
+                state = selfdev.load_memory(home)
+                run = state["runs"][0]
+                self.assertEqual(run["evidence"], "passed_verified")
+                self.assertEqual(run["status"], "passed_verified")
+                self.assertTrue(run["passed"])
+                self.assertEqual(run.get("evidence_ref"), ref)
 
     def test_verify_ci_doc_synopsis_and_commit_match_wording(self):
         docs = (NAROTH_DIR.parent / "collaboration" / "laptop-coding-cli.md").read_text(

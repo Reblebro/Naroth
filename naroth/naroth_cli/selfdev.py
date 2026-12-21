@@ -123,7 +123,8 @@ def _is_verify_ci_kind(value) -> bool:
     return _verify_ci_key(value) == "verify-ci"
 
 
-_VERIFIED_TYPE_RE = re.compile(r"[A-Za-z0-9._-]+\Z")
+_VERIFIED_TYPE_RE = re.compile(r"[a-z0-9]+([._-][a-z0-9]+)*\Z")
+_VERIFIED_TYPE_MAX = 64
 
 
 def _verified_type_key(value):
@@ -133,7 +134,9 @@ def _verified_type_key(value):
     if "\\" in value:
         return None
     text = value.strip()
-    if not text or not _VERIFIED_TYPE_RE.fullmatch(text):
+    if not text or len(text) > _VERIFIED_TYPE_MAX:
+        return None
+    if not _VERIFIED_TYPE_RE.fullmatch(text.lower()):
         return None
     if _is_verify_ci_kind(value):
         return None
