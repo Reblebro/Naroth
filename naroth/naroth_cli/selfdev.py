@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 
 from . import levels, runner, session_resume, theme
 
@@ -103,8 +104,23 @@ def _kind_key(value):
     return value.strip().casefold()
 
 
+_ESCAPED_CONTROL_RE = re.compile(r"\\x[0-9a-fA-F]{2}")
+
+
+def _verify_ci_key(value):
+    """Normalize a raw or sanitized label for the verify-ci check."""
+    if not isinstance(value, str):
+        return None
+    text = _ESCAPED_CONTROL_RE.sub("", value)
+    text = "".join(
+        ch for ch in text
+        if not ch.isspace() and not unicodedata.category(ch).startswith("C")
+    )
+    return text.casefold()
+
+
 def _is_verify_ci_kind(value) -> bool:
-    return _kind_key(value) == "verify-ci"
+    return _verify_ci_key(value) == "verify-ci"
 
 
 def _load_verified_ledger(home=None) -> dict:
@@ -142,6 +158,8 @@ def _load_verified_ledger(home=None) -> dict:
         if entry.get("id") != ref or entry.get("status") != runner.PASS_VERIFIED:
             continue
         if not isinstance(kind, str) or not isinstance(type_name, str):
+            continue
+        if _is_verify_ci_kind(kind) or _is_verify_ci_kind(type_name):
             continue
         item = {
             "id": ref,
@@ -228,7 +246,8 @@ def _verify_ci_backing_ok(home, commit) -> bool:
     return runner.ci_receipt_verified(receipt)
 
 
-def _run_verified_backed(ledger, ref, kind, type_name, home, commit) -> bool:
+def _run_verified_backed(ledger, ref, kind, type_name, home, commit,
+                         *, raw_kind=None, raw_type=None) -> bool:
     entry = ledger.get(ref) if ref else None
     if not isinstance(entry, dict) or entry.get("status") != runner.PASS_VERIFIED:
         return False
@@ -237,9 +256,10 @@ def _run_verified_backed(ledger, ref, kind, type_name, home, commit) -> bool:
     if entry.get("type") != type_name:
         return False
     # A verify-ci type never backs a verified run under any kind.
-    if _is_verify_ci_kind(type_name) or _is_verify_ci_kind(entry.get("type")):
+    if (_is_verify_ci_kind(type_name) or _is_verify_ci_kind(entry.get("type"))
+            or _is_verify_ci_kind(raw_type)):
         return False
-    if _is_verify_ci_kind(kind):
+    if _is_verify_ci_kind(kind) or _is_verify_ci_kind(raw_kind):
         return _verify_ci_backing_ok(home, commit)
     return True
 
@@ -265,9 +285,13 @@ def _prepare_verified_ledger(state: dict, home=None):
             if type(item) is not dict or item.get("evidence") != runner.PASS_VERIFIED:
                 continue
             ref = _clean_evidence_ref(item.get("evidence_ref"))
-            kind = _clean_text(item.get("kind"), 30)
-            type_name = _clean_text(item.get("type"), 60)
-            if (ref is None or _is_verify_ci_kind(kind)
+            raw_kind = item.get("kind")
+            raw_type = item.get("type")
+            kind = _clean_text(raw_kind, 30)
+            type_name = _clean_text(raw_type, 60)
+            if (ref is None or _is_verify_ci_kind(raw_kind)
+                    or _is_verify_ci_kind(raw_type)
+                    or _is_verify_ci_kind(kind)
                     or _is_verify_ci_kind(type_name) or not kind or not type_name):
                 continue
             existing = ledger.get(ref)
@@ -289,7 +313,8 @@ def _prepare_verified_ledger(state: dict, home=None):
             ref = _clean_evidence_ref(item.get("evidence_ref"))
             clean_name = _clean_text(name, 60)
             successes = item.get("successes")
-            if ref is None or _is_verify_ci_kind(clean_name):
+            if (ref is None or _is_verify_ci_kind(name)
+                    or _is_verify_ci_kind(clean_name)):
                 continue
             if type(successes) is not int or successes < 0:
                 continue
@@ -328,7 +353,7 @@ def _downgrades_present(data, home, ledger) -> bool:
             commit_text = commit.strip() if isinstance(commit, str) else ""
             if not _run_verified_backed(
                 ledger, ref, _clean_text(kind, 30), _clean_text(task_type, 60),
-                home, commit_text,
+                home, commit_text, raw_kind=kind, raw_type=task_type,
             ):
                 return True
     skills = data.get("skills")
@@ -386,6 +411,7 @@ def _normalize_state(data, home=None, ledger=None) -> dict | None:
             backed = (evidence == runner.PASS_VERIFIED
                       and _run_verified_backed(
                           ledger, ref, clean_kind, clean_type, home, commit_text,
+                          raw_kind=kind, raw_type=task_type,
                       ))
             # A passed_verified label needs a CLI-written backing record.
             # A memory file edited by hand is downgraded to passed_unverified.
