@@ -1106,6 +1106,90 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         return finish("error", error=str(exc), write_patches=True)
 
 
+def apply_approved_patch(session, report: dict) -> None:
+    """Apply the saved patch to the original checkout after approval.
+
+    Apply rule: an in-band pass (passed_unverified) may apply the patch because
+    the user asked for a code change, but an applied patch is never proof that
+    tests passed. It never commits or pushes, never promotes a skill, and never
+    counts as self-development evidence; only passed_verified may do those.
+    """
+    if not isinstance(report, dict):
+        return
+    apply_info = report.get("apply")
+    if not isinstance(apply_info, dict):
+        apply_info = {}
+        report["apply"] = apply_info
+    apply_info["requested"] = True
+    artifacts = report.get("artifacts") if isinstance(report.get("artifacts"), dict) else {}
+    status = str(report.get("status") or "unknown")
+    if status not in runner_mod.PASS_STATUSES:
+        apply_info.update(
+            status="not_applied", evidence=status, verified=False,
+            counts_as_self_development=False,
+            reason="--apply-patch requires a reported pass; task status is " + status,
+        )
+        session._update_report_file(report, artifacts)
+        return
+    patch_path = artifacts.get("changes_patch")
+    changed = report.get("changed_files")
+    diff = report.get("diff")
+    has_changes = (
+        (isinstance(changed, (list, tuple)) and any(str(item).strip() for item in changed))
+        or (isinstance(diff, str) and diff.strip())
+    )
+    verified = status == runner_mod.PASS_VERIFIED
+    if not has_changes or not isinstance(patch_path, str) or not patch_path.strip():
+        apply_info.update(
+            status="not_applied", evidence=status, verified=verified,
+            counts_as_self_development=False, reason="no repository patch to apply",
+        )
+        session._update_report_file(report, artifacts)
+        return
+    changed_paths = list(changed) if isinstance(changed, (list, tuple)) else []
+    work_text = report.get("work_copy")
+    work_dir = Path(work_text) if isinstance(work_text, str) and work_text.strip() else None
+    undo_turn_id = None
+    snapshots = None
+    try:
+        if work_dir is not None and work_dir.is_dir():
+            entries = undo_journal.capture_patch_entries(session.repo, work_dir, changed_paths)
+            undo_turn_id = undo_journal.record_turn(session.repo, entries, session.home)
+            if undo_turn_id is None:
+                raise ValueError("could not write undo journal; no changes applied")
+        else:
+            snapshots = undo_journal.capture_old_snapshots(session.repo, changed_paths)
+        repo_mod.git(session.repo, "apply", "--check", patch_path)
+        repo_mod.git(session.repo, "apply", patch_path)
+    except (ValueError, OSError) as exc:
+        if undo_turn_id is not None:
+            undo_journal.remove_turn(undo_turn_id, session.home)
+        apply_info.update(
+            status="failed", evidence=status, verified=verified,
+            counts_as_self_development=False, reason=str(exc)[:1000],
+        )
+        report["status"] = "apply_failed"
+        report["evidence"] = "apply_failed"
+        report["error"] = "could not apply patch to the original checkout: " + str(exc)[:500]
+        report["exit_code"] = EXIT_FAILED
+    else:
+        if undo_turn_id is None:
+            try:
+                entries = undo_journal.entries_after_apply(session.repo, snapshots or [])
+                undo_journal.record_turn(session.repo, entries, session.home)
+            except (ValueError, OSError, TypeError):
+                pass
+        apply_info.update(
+            status="applied", evidence=status, verified=verified,
+            counts_as_self_development=False,
+            reason=(
+                "changes.patch applied to the original checkout; no commit or push was made. "
+                "An applied patch is a code change, not proof that tests passed"
+            ),
+        )
+    session._update_report_file(report, artifacts)
+
+
 def format_human(report: dict, *, color: bool = False) -> str:
     """Render the Omnivareth human report. Plain output is the default."""
     return theme.render_human(report, level=report.get("level") or levels.DEFAULT_LEVEL, color=color)
