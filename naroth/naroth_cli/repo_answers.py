@@ -102,13 +102,34 @@ _LANGUAGE_QUESTION = re.compile(
 )
 
 
+_RETURN_QUESTION_RE = re.compile(
+    r"\bwhat\s+does\s+(?:the\s+)?(?:(?:function|method)\s+)?"
+    r"(?P<name>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)"
+    r"\s+(?:in\s+[A-Za-z0-9_./-]+\s+)?return\b",
+    re.I,
+)
+_EMPTY_FILE_QUESTION = re.compile(
+    r"\bempty\b.*\bfiles?\b|\bfiles?\b.*\bempty\b",
+    re.I,
+)
+_SYMBOL_QUESTION = re.compile(
+    r"\b(?:where|defined|definition|find|what does|what is|explain|describe|which file)\b",
+    re.I,
+)
+
+
 def _clip(text, limit: int = 180) -> str:
     value = " ".join(str(text or "").replace("\x00", " ").split())
     if len(value) <= limit:
         return value
     if limit <= 3:
-        return value[:limit]
-    return value[: limit - 3].rstrip() + "..."
+        kept = value[:limit]
+    else:
+        kept = value[: limit - 3].rstrip()
+    omitted = len(value) - len(kept)
+    if omitted <= 0:
+        return kept
+    return kept + f"... ({omitted} characters left out)"
 
 
 def _safe_text(path: Path, limit: int = MAX_READ_BYTES) -> str | None:
@@ -169,6 +190,58 @@ def scan_repo(repo) -> dict | None:
             "dirs": sorted(set(dirs)), "truncated": truncated}
 
 
+def _return_values(node, text: str) -> list[str]:
+    """Return real return literals or source expressions for one function."""
+    values: list[str] = []
+
+    def record(expr) -> None:
+        if expr is None:
+            values.append("None")
+            return
+        try:
+            values.append(repr(ast.literal_eval(expr)))
+            return
+        except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError):
+            pass
+        segment = None
+        try:
+            segment = ast.get_source_segment(text, expr)
+        except (AttributeError, TypeError, ValueError):
+            segment = None
+        if not segment:
+            try:
+                segment = ast.unparse(expr)
+            except (AttributeError, TypeError, ValueError, RecursionError):
+                segment = "an unclear expression"
+        values.append(" ".join(segment.split()))
+
+    def visit(body) -> None:
+        for child in body:
+            if isinstance(child, ast.Return):
+                record(child.value)
+            elif isinstance(child, ast.If):
+                visit(child.body)
+                visit(child.orelse)
+            elif isinstance(child, (ast.For, ast.AsyncFor, ast.While)):
+                visit(child.body)
+                visit(child.orelse)
+            elif isinstance(child, (ast.With, ast.AsyncWith)):
+                visit(child.body)
+            elif isinstance(child, ast.Try):
+                visit(child.body)
+                for handler in child.handlers:
+                    visit(handler.body)
+                visit(child.orelse)
+                visit(child.finalbody)
+            elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                continue
+            elif hasattr(child, "body") and isinstance(child.body, list):
+                visit(child.body)
+
+    visit(getattr(node, "body", []))
+    return values
+
+
 def _extract_python(rel: str, text: str) -> dict:
     info = {
         "rel": rel, "lines": len(text.splitlines()), "ok": False,
@@ -200,6 +273,7 @@ def _extract_python(rel: str, text: str) -> dict:
                 entry = {
                     "name": child.name, "qualname": qual, "line": child.lineno,
                     "signature": signature(child), "doc": doc_first(child),
+                    "returns": _return_values(child, text),
                     "rel": rel, "kind": "method" if in_class else "function",
                 }
                 info["functions"].append(entry)
@@ -279,6 +353,119 @@ def _match_repo_file(scan: dict, mention: str) -> str | None:
     return None
 
 
+def _scoped_symbols(inventory: dict[str, dict], mentions) -> list[dict]:
+    rels = set(mentions) if mentions else None
+    items: list[dict] = []
+    for rel, info in inventory.items():
+        if rels is not None and rel not in rels:
+            continue
+        items.extend(info.get("functions", []))
+        items.extend(info.get("classes", []))
+    return items
+
+
+def _requested_symbol_matches(inventory: dict[str, dict], raw_text: str, mentions=None) -> list[dict]:
+    symbols = _scoped_symbols(inventory, mentions)
+    qualified: list[dict] = []
+    for item in symbols:
+        qual = item.get("qualname") or item["name"]
+        if "." not in qual:
+            continue
+        pattern = r"(?<![A-Za-z0-9_.])" + re.escape(qual) + r"(?![A-Za-z0-9_])"
+        if re.search(pattern, raw_text) and item not in qualified:
+            qualified.append(item)
+    if qualified:
+        return qualified
+    tokens = re.findall(r"[A-Za-z_][A-Za-z0-9_]*", raw_text)
+    class_tokens = set()
+    for item in symbols:
+        if item.get("kind") != "class":
+            continue
+        name = item["name"]
+        if name in tokens:
+            class_tokens.add(name)
+    if class_tokens:
+        wanted = {token for token in tokens if token.casefold() not in _STOP_SYMBOLS}
+        for cls in sorted(class_tokens):
+            hits = [item for item in symbols
+                    if (item.get("qualname") or "").startswith(cls + ".")
+                    and item["name"] in wanted]
+            if hits:
+                return hits
+    matches: list[dict] = []
+    for token in tokens:
+        if token.casefold() in _STOP_SYMBOLS or len(token) < 2:
+            continue
+        for item in symbols:
+            if item["name"] == token and item not in matches:
+                matches.append(item)
+    return matches
+
+
+def _ambiguity_body(name: str, matches: list[dict]) -> str:
+    shown = "; ".join(
+        f"{item.get('qualname') or item['name']} in {item['rel']} at line {item['line']}"
+        for item in matches[:6]
+    )
+    extra = f", and {len(matches) - 6} more" if len(matches) > 6 else ""
+    return (f"the name {name} matches {len(matches)} symbols: {shown}{extra}. "
+            "Which one do you mean?")
+
+
+def _return_answer(level: str, raw_text: str, inventory: dict[str, dict], mentions):
+    match = _RETURN_QUESTION_RE.search(raw_text)
+    if match is None:
+        return None
+    name = match.group("name")
+    short_name = name.rsplit(".", 1)[-1]
+    matches = [item for item in _requested_symbol_matches(inventory, raw_text, mentions)
+               if item.get("kind") != "class" and item["name"] == short_name]
+    if len(matches) > 1:
+        return _format_voice(level, _ambiguity_body(name, matches))
+    if not matches:
+        if mentions:
+            broken = [rel for rel in mentions
+                      if rel in inventory and not inventory[rel].get("ok")]
+            if broken:
+                return _format_voice(
+                    level,
+                    f"{broken[0]} could not be parsed as Python, so what {name} returns is unclear.",
+                )
+            return _format_voice(
+                level, f"no function named {name} was found in {', '.join(mentions)}.",
+            )
+        return _format_voice(
+            level, f"no function named {name} was found in the repository Python files.",
+        )
+    item = matches[0]
+    label = item.get("qualname") or item["name"]
+    where = f"{label} in {item['rel']} at line {item['line']}"
+    returns = item.get("returns") or []
+    if not returns:
+        return _format_voice(level, f"{where} has no return statement.")
+    shown = ", ".join(returns[:5])
+    if len(returns) > 5:
+        shown += f", +{len(returns) - 5} more"
+    return _format_voice(level, f"{where} returns {shown}.")
+
+
+def _symbol_answer(level: str, raw_text: str, value: str,
+                   inventory: dict[str, dict], mentions):
+    if not _SYMBOL_QUESTION.search(value):
+        return None
+    matches = _requested_symbol_matches(inventory, raw_text, mentions)
+    if not matches:
+        return None
+    if len(matches) > 1:
+        return _format_voice(level, _ambiguity_body(matches[0]["name"], matches))
+    item = matches[0]
+    label = item.get("qualname") or item["name"]
+    body = f"{label} is defined in {item['rel']} at line {item['line']}: {item['signature']}"
+    if item.get("doc"):
+        body += f" Doc: {item['doc']}"
+    return _format_voice(level, body if body.endswith((".", "!", "?")) else body + ".")
+
+
 def _has_symbol(repo, name: str) -> bool:
     try:
         root = Path(repo).resolve(strict=True)
@@ -349,6 +536,8 @@ def _file_description(root: Path, rel: str, py_info: dict | None) -> str:
     if py_info is not None:
         functions = py_info.get("top_functions", [])
         classes = py_info.get("classes", [])
+        methods = [item for item in py_info.get("functions", [])
+                   if item.get("kind") == "method"]
         parts = [f"{rel} has {py_info['lines']} lines"]
         if not py_info.get("ok"):
             parts.append("Python syntax could not be parsed")
@@ -363,6 +552,12 @@ def _file_description(root: Path, rel: str, py_info: dict | None) -> str:
             if classes:
                 shown = ", ".join(f"{item['name']} (line {item['line']})" for item in classes[:8])
                 parts.append(f"{len(classes)} class(es): {shown}")
+            if methods:
+                shown = ", ".join(
+                    f"{item.get('qualname') or item['name']} (line {item['line']})"
+                    for item in methods[:8]
+                )
+                parts.append(f"{len(methods)} method(s): {shown}")
         return "; ".join(parts) + "."
     text = _safe_text(root / rel)
     if text is None:
@@ -401,7 +596,8 @@ def _total_text_lines(root: Path, files: list[str]) -> tuple[int, int]:
     return total, read_files
 
 
-def _count_answer(scan: dict, inventory: dict[str, dict], value: str, root: Path) -> str | None:
+def _count_answer(scan: dict, inventory: dict[str, dict], value: str, root: Path,
+                  mentions=None) -> str | None:
     files = scan["files"]
     if re.search(r"\b(?:how many|count|number of)\b.*\b(?:lines?|loc)\b", value) or "lines of code" in value:
         total, read_files = _total_text_lines(root, files)
@@ -410,12 +606,24 @@ def _count_answer(scan: dict, inventory: dict[str, dict], value: str, root: Path
     if re.search(r"\b(?:how many|count|number of)\b.*\btests?\b", value) or "test count" in value:
         test_files = [rel for rel in files if _TEST_FILE_RE.search(rel)]
         test_count = sum(len(info.get("test_functions", [])) for info in inventory.values())
+        if mentions:
+            rel = mentions[0]
+            info = inventory.get(rel)
+            if info is None:
+                return f"{rel} is not a Python file, so it has no Python test functions."
+            if not info.get("ok"):
+                return f"{rel} Python syntax could not be parsed, so its test functions cannot be counted."
+            file_tests = info.get("test_functions", [])
+            return (f"{rel} has {len(file_tests)} Python test function(s). "
+                    f"Repo-wide: {test_count} Python test function(s) in {len(test_files)} test file(s).")
         names = ", ".join(test_files[:8]) + (f" (+{len(test_files) - 8} more)" if len(test_files) > 8 else "")
         return (f"{len(test_files)} test file(s)"
                 + (f" ({names})" if names else "")
                 + f" and {test_count} Python test function(s).")
     language_match = _LANGUAGE_QUESTION.search(value)
     if language_match:
+        if mentions:
+            return None
         language = _LANGUAGES.get(language_match.group(1))
         if language is not None:
             display_name, extensions = language
@@ -425,14 +633,70 @@ def _count_answer(scan: dict, inventory: dict[str, dict], value: str, root: Path
             if len(matched) > MAX_LIST:
                 names += f", +{len(matched) - MAX_LIST} more"
             return f"{len(matched)} {display_name} file(s)" + (f": {names}." if names else ".")
+    if re.search(r"\b(?:how many|count|number of)\b.*\bmethods?\b", value):
+        method_items = [(rel, item) for rel, info in inventory.items()
+                        for item in info.get("functions", [])
+                        if item.get("kind") == "method"]
+        if mentions:
+            rel = mentions[0]
+            info = inventory.get(rel)
+            if info is None:
+                return f"{rel} is not a Python file, so it has no Python methods."
+            if not info.get("ok"):
+                return f"{rel} Python syntax could not be parsed, so its methods cannot be counted."
+            file_methods = [item for item in info.get("functions", [])
+                            if item.get("kind") == "method"]
+            shown = ", ".join(
+                f"{item.get('qualname') or item['name']} (line {item['line']})"
+                for item in file_methods[:8]
+            )
+            more = f", +{len(file_methods) - 8} more" if len(file_methods) > 8 else ""
+            first = f"{rel} has {len(file_methods)} method(s)"
+            if shown:
+                first += f": {shown}{more}"
+            return first + f". Repo-wide: {len(method_items)} method(s)."
+        return f"{len(method_items)} Python method(s)."
     if re.search(r"\b(?:how many|count|number of)\b.*\bfunctions?\b", value):
         top = sum(len(info.get("top_functions", [])) for info in inventory.values())
         every = sum(len(info.get("functions", [])) for info in inventory.values())
+        if mentions:
+            rel = mentions[0]
+            info = inventory.get(rel)
+            if info is None:
+                return f"{rel} is not a Python file, so it has no Python functions."
+            if not info.get("ok"):
+                return f"{rel} Python syntax could not be parsed, so its functions cannot be counted."
+            file_top = info.get("top_functions", [])
+            file_all = info.get("functions", [])
+            shown = ", ".join(f"{item['name']} (line {item['line']})" for item in file_top[:8])
+            more = f", +{len(file_top) - 8} more" if len(file_top) > 8 else ""
+            first = f"{rel} has {len(file_top)} top-level Python function(s)"
+            if shown:
+                first += f": {shown}{more}"
+            first += f"; {len(file_all)} function(s) counting methods."
+            return (first + f" Repo-wide: {top} top-level Python function(s) and "
+                    f"{every} function(s) counting methods.")
         return f"{top} top-level Python function(s) and {every} function(s) counting methods."
     if re.search(r"\b(?:how many|count|number of)\b.*\bclasses?\b", value):
         count = sum(len(info.get("classes", [])) for info in inventory.values())
+        if mentions:
+            rel = mentions[0]
+            info = inventory.get(rel)
+            if info is None:
+                return f"{rel} is not a Python file, so it has no Python classes."
+            if not info.get("ok"):
+                return f"{rel} Python syntax could not be parsed, so its classes cannot be counted."
+            file_classes = info.get("classes", [])
+            shown = ", ".join(f"{item['name']} (line {item['line']})" for item in file_classes[:8])
+            more = f", +{len(file_classes) - 8} more" if len(file_classes) > 8 else ""
+            first = f"{rel} has {len(file_classes)} top-level Python class(es)"
+            if shown:
+                first += f": {shown}{more}"
+            return first + f". Repo-wide: {count} top-level Python class(es)."
         return f"{count} top-level Python class(es)."
     if re.search(r"\b(?:how many|count|number of)\b.*\b(?:files?|folders?|directories)\b", value) or "file count" in value:
+        if mentions:
+            return None
         ext_counts: dict[str, int] = {}
         for rel in files:
             suffix = Path(rel).suffix.lower() or "(no extension)"
@@ -472,6 +736,9 @@ def answer_question(repo, text: str, level: str = "Smart") -> str:
         if near:
             body += " Near matches: " + ", ".join(near) + "."
         return _format_voice(level, body)
+    answer = _return_answer(level, str(text or ""), inventory, mentions)
+    if answer is not None:
+        return answer
     if mentions and re.search(
             r"\b(?:how many|count|number of)\b.*\b(?:lines?|loc)\b|\blines of code\b", value):
         rel = mentions[0]
@@ -483,9 +750,27 @@ def answer_question(repo, text: str, level: str = "Smart") -> str:
             return _format_voice(level, f"{rel} is binary or too large to read as text.")
         return _format_voice(level, f"{rel} has {len(body_text.splitlines())} lines.")
 
-    count = _count_answer(scan, inventory, value, root)
+    count = _count_answer(scan, inventory, value, root, mentions=mentions)
     if count is not None:
         return _format_voice(level, count)
+
+    if not mentions and _EMPTY_FILE_QUESTION.search(value):
+        empties = []
+        for rel in files:
+            try:
+                info = (root / rel).lstat()
+            except OSError:
+                continue
+            if stat.S_ISREG(info.st_mode) and info.st_size == 0:
+                empties.append(rel)
+        if empties:
+            if len(empties) == 1:
+                return _format_voice(level, f"{empties[0]} is empty (0 bytes).")
+            shown = ", ".join(empties[:MAX_LIST])
+            if len(empties) > MAX_LIST:
+                shown += f", +{len(empties) - MAX_LIST} more"
+            return _format_voice(level, f"{len(empties)} empty file(s): {shown}.")
+        return _format_voice(level, "no empty files were found in this repository.")
 
     if re.search(r"\b(?:test command|how (?:do|are|can) .*tests?.*run|how to run tests?)\b", value):
         command, note = _test_command(root)
@@ -495,6 +780,10 @@ def answer_question(repo, text: str, level: str = "Smart") -> str:
         else:
             body = f"{note} {len(test_files)} test file(s) in the repo."
         return _format_voice(level, body)
+
+    symbol = _symbol_answer(level, str(text or ""), value, inventory, mentions)
+    if symbol is not None:
+        return symbol
 
     if mentions:
         rel = mentions[0]
@@ -555,6 +844,10 @@ def answer_question(repo, text: str, level: str = "Smart") -> str:
     if re.search(r"\bwhere\s+(?:is|are)\b", value) and re.search(r"\bdefined\b", value):
         wanted = re.search(r"\bwhere\s+is\s+([A-Za-z_][A-Za-z0-9_]*)\s+defined\b", value)
         name = wanted.group(1) if wanted else "that symbol"
+        if mentions:
+            return _format_voice(
+                level, f"no function, method, or class named '{name}' was found in {mentions[0]}."
+            )
         return _format_voice(
             level, f"no function, method, or class named '{name}' was found in the repository Python files."
         )
