@@ -289,7 +289,7 @@ def name_shadowed(tree,bound,module):
         if isinstance(node,ast.Import):
             for alias in node.names:
                 name=alias.asname or alias.name.split(".")[0]
-                if name==bound and not (alias.name==module and alias.asname in (None,bound)):
+                if name==bound and not import_binds_module(alias,module,bound):
                     return True
         elif isinstance(node,ast.ImportFrom):
             for alias in node.names:
@@ -504,7 +504,7 @@ def wildcard_shadowed(tree,bound,module,call,parents):
     for node in tree.body:
         if isinstance(node,ast.Import):
             for alias in node.names:
-                if alias.name==module and (alias.asname or alias.name)==bound:
+                if import_binds_module(alias,module,bound):
                     events.append((node.lineno,node.col_offset,1))
         elif isinstance(node,ast.ImportFrom) and any(alias.name=="*" for alias in node.names):
             events.append((node.lineno,node.col_offset,0))
