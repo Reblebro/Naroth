@@ -1,0 +1,19 @@
+Title: py r05 huge / MAX / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Target repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Command: HOME=/tmp/nv/official/homes/py-MAX-questions python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level MAX --plain -p "What is in src/itsdangerous/serializer.py?"
+Working directory: /tmp/nv/cli/naroth
+HOME: /tmp/nv/official/homes/py-MAX-questions
+Input: What is in src/itsdangerous/serializer.py?
+Exit code: 0
+Traceback in output: no
+Duration: 0.62 s
+
+--- STDOUT ---
+MAX INSPECTED THE REPO: SRC/ITSDANGEROUS/SERIALIZER.PY HAS 404 LINES; 1 FUNCTION(S): IS_TEXT_SERIALIZER (LINE 33); 2 CLASS(ES): _PDATASERIALIZER (LINE 24), SERIALIZER (LINE 40); 20 METHOD(S): _PDATASERIALIZER.LOADS (LINE 25), _PDATASERIALIZER.DUMPS (LINE 29), SERIALIZER.__INIT__ (LINE 108), SERIALIZER.__INIT__ (LINE 124), SERIALIZER.__INIT__ (LINE 140), SERIALIZER.__INIT__ (LINE 159), SERIALIZER.__INIT__ (LINE 175), SERIALIZER.__INIT__ (LINE 190).
+
+--- STDERR ---
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'status': '', 'naroth_json': False, 'naroth_runs': False}

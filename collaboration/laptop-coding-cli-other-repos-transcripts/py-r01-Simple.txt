@@ -1,0 +1,19 @@
+Title: py r01 files / Simple / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Target repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Command: HOME=/tmp/nv/official/homes/py-Simple-questions python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level Simple --plain -p "How many files are in this repo?"
+Working directory: /tmp/nv/cli/naroth
+HOME: /tmp/nv/official/homes/py-Simple-questions
+Input: How many files are in this repo?
+Exit code: 0
+Traceback in output: no
+Duration: 0.52 s
+
+--- STDOUT ---
+Repo check: 40 file(s) in 6 director(y/ies); by extension: .py 15, .rst 11, (no extension) 3, .svg 3, .yaml 2.
+
+--- STDERR ---
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'status': '', 'naroth_json': False, 'naroth_runs': False}

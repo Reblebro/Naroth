@@ -1,0 +1,19 @@
+Title: c r03 missing / Simple / Reblebro/Scale-Buffy-Staging (branch buffy/god-omens, 21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8)
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Target repo: Reblebro/Scale-Buffy-Staging (branch buffy/god-omens, 21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8)
+Command: HOME=/tmp/nv/official/homes/c-Simple-questions python3 -B -m naroth_cli --repo /tmp/nv/repos/scale --level Simple --plain -p "How many lines are in src/does_not_exist.c?"
+Working directory: /tmp/nv/cli/naroth
+HOME: /tmp/nv/official/homes/c-Simple-questions
+Input: How many lines are in src/does_not_exist.c?
+Exit code: 0
+Traceback in output: no
+Duration: 0.56 s
+
+--- STDOUT ---
+Repo check: the file src/does_not_exist.c is missing from this repository.
+
+--- STDERR ---
+
+--- AFTER ---
+repo_before: {'head': '21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8', 'status': '', 'naroth_json': False, 'naroth_runs': False}

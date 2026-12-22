@@ -1,0 +1,19 @@
+Title: py r05 huge / Simple / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Target repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Command: HOME=/tmp/nv/official/homes/py-Simple-questions python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level Simple --plain -p "What is in src/itsdangerous/serializer.py?"
+Working directory: /tmp/nv/cli/naroth
+HOME: /tmp/nv/official/homes/py-Simple-questions
+Input: What is in src/itsdangerous/serializer.py?
+Exit code: 0
+Traceback in output: no
+Duration: 0.54 s
+
+--- STDOUT ---
+Repo check: src/itsdangerous/serializer.py has 404 lines; 1 function(s): is_text_serializer (line 33); 2 class(es): _PDataSerializer (line 24), Serializer (line 40); 20 method(s): _PDataSerializer.loads (line 25), _PDataSerializer.dumps (line 29), Serializer.__init__ (line 108), Serializer.__init__ (line 124), Serializer.__init__ (line 140), Serializer.__init__ (line 159), Serializer.__init__ (line 175), Serializer.__init__ (line 190).
+
+--- STDERR ---
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'status': '', 'naroth_json': False, 'naroth_runs': False}

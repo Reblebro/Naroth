@@ -1,0 +1,19 @@
+Title: py r08 no-code / Simple / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Target repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Command: HOME=/tmp/nv/official/homes/py-Simple-questions python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level Simple --plain -p "who wrote this?"
+Working directory: /tmp/nv/cli/naroth
+HOME: /tmp/nv/official/homes/py-Simple-questions
+Input: who wrote this?
+Exit code: 0
+Traceback in output: no
+Duration: 0.56 s
+
+--- STDOUT ---
+I don't know that from the repo or a real run, and I won't guess.
+
+--- STDERR ---
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'status': '', 'naroth_json': False, 'naroth_runs': False}

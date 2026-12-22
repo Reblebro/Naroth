@@ -1,0 +1,19 @@
+Title: py r04 unparsed / Simple / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Target repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Command: HOME=/tmp/nv/official/homes/py-Simple-questions python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level Simple --plain -p "Where is the build backend defined in pyproject.toml?"
+Working directory: /tmp/nv/cli/naroth
+HOME: /tmp/nv/official/homes/py-Simple-questions
+Input: Where is the build backend defined in pyproject.toml?
+Exit code: 0
+Traceback in output: no
+Duration: 0.58 s
+
+--- STDOUT ---
+Repo check: pyproject.toml has 205 lines. First line: [project]
+
+--- STDERR ---
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'status': '', 'naroth_json': False, 'naroth_runs': False}

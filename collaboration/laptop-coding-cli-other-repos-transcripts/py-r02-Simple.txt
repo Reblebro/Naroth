@@ -1,0 +1,19 @@
+Title: py r02 functions / Simple / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Target repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Command: HOME=/tmp/nv/official/homes/py-Simple-questions python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level Simple --plain -p "List the functions and methods in src/itsdangerous/signer.py."
+Working directory: /tmp/nv/cli/naroth
+HOME: /tmp/nv/official/homes/py-Simple-questions
+Input: List the functions and methods in src/itsdangerous/signer.py.
+Exit code: 0
+Traceback in output: no
+Duration: 0.52 s
+
+--- STDOUT ---
+Repo check: src/itsdangerous/signer.py has 266 lines; 2 function(s): _lazy_sha1 (line 40), _make_keys_list (line 67); 4 class(es): SigningAlgorithm (line 15), NoneAlgorithm (line 31), HMACAlgorithm (line 48), Signer (line 76); 13 method(s): SigningAlgorithm.get_signature (line 20), SigningAlgorithm.verify_signature (line 24), NoneAlgorithm.get_signature (line 36), HMACAlgorithm.__init__ (line 56), HMACAlgorithm.get_signature (line 62), Signer.__init__ (line 129), Signer.secret_key (line 176), Signer.derive_key (line 182).
+
+--- STDERR ---
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'status': '', 'naroth_json': False, 'naroth_runs': False}

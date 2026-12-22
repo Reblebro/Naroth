@@ -1,0 +1,19 @@
+Title: c x03 tests-dir / Simple / Reblebro/Scale-Buffy-Staging (branch buffy/god-omens, 21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8)
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Target repo: Reblebro/Scale-Buffy-Staging (branch buffy/god-omens, 21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8)
+Command: HOME=/tmp/nv/official/homes/c-x03 python3 -B -m naroth_cli --repo /tmp/nv/repos/scale --level Simple --plain -p "What files are in the tests directory?"
+Working directory: /tmp/nv/cli/naroth
+HOME: /tmp/nv/official/homes/c-x03
+Input: What files are in the tests directory?
+Exit code: 0
+Traceback in output: no
+Duration: 0.71 s
+
+--- STDOUT ---
+Repo check: 153 Python test function(s): tests/test_auto_update_default.py: test_default_dispatch_exists_on_windows_and_linux (line 15), tests/test_auto_update_default.py: test_direct_executable_uses_launcher_without_recursion (line 31), tests/test_directx_native_contract.py: test_real_devices_and_flip_model_swapchains (line 16), tests/test_directx_native_contract.py: test_native_shader_and_geometry_submission (line 22), tests/test_directx_native_contract.py: test_hardware_adapter_failure_does_not_silently_use_warp (line 27), tests/test_directx_native_contract.py: test_dx12_fences_and_resource_transitions (line 32), tests/test_directx_native_contract.py: test_depth_buffers_and_gpu_faults (line 37), tests/test_directx_native_contract.py: test_preview_separated_from_gameplay (line 43), tests/test_directx_native_contract.py: test_windows_packager_links_sdk_and_can_run_native_smoke (line 48), tests/test_directx_native_contract.py: test_pure_lifecycle_native_geometry_tests (line 53), tests/test_directx_native_contract.py: test_linux_reports_native_preview_unavailable (line 57), tests/test_dualsense_controller.py: test_gesture_routing_and_xbox_compatibility (line 9), tests/test_dualsense_controller.py: test_native_touch_state_machine (line 35), tests/test_dx_frame_contract.py: test_single_hlsl_frame_contract_used_by_both_apis (line 11), tests/test_dx_frame_contract.py: test_constant_buffers_not_confused_with_vertex_buffers (line 21), tests/test_dx_frame_contract.py: test_gpu_fence_precedes_dx12_cb_rewrite (line 28), tests/test_dx_frame_contract.py: test_view_matches_existing_gl_fov_convention (line 34), tests/test_dx_frame_contract.py: test_frame_and_depth_can_be_resized (line 39), tests/test_dx_frame_contract.py: test_preview_is_not_mislabeled_as_complete_scene (line 43), tests/test_dx_indexed_contract.py: test_shared_mesh_packet_and_native_index_draw (line 9), +133 more.
+
+--- STDERR ---
+
+--- AFTER ---
+repo_before: {'head': '21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8', 'status': '', 'naroth_json': False, 'naroth_runs': False}

@@ -1,0 +1,19 @@
+Title: c r06 directory / MAX / Reblebro/Scale-Buffy-Staging (branch buffy/god-omens, 21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8)
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Target repo: Reblebro/Scale-Buffy-Staging (branch buffy/god-omens, 21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8)
+Command: HOME=/tmp/nv/official/homes/c-MAX-questions python3 -B -m naroth_cli --repo /tmp/nv/repos/scale --level MAX --plain -p "What files are in the tools directory?"
+Working directory: /tmp/nv/cli/naroth
+HOME: /tmp/nv/official/homes/c-MAX-questions
+Input: What files are in the tools directory?
+Exit code: 0
+Traceback in output: no
+Duration: 0.70 s
+
+--- STDOUT ---
+MAX INSPECTED THE REPO: 198 FILE(S): LICENSE, README.MD, ASSETS/FONT-LICENSE.TXT, ASSETS/FONT.GRAY, ASSETS/MENU-FONT-LICENSE.TXT, ASSETS/MENU.GRAY, ASSETS/VOICES/README.TXT, ASSETS/VOICES/AUREL.PCM, ASSETS/VOICES/LETHAN.PCM, ASSETS/VOICES/MIRA.PCM, ASSETS/VOICES/SABLE.PCM, CANDIDATE-SOURCE/SCALE-V0.8.16-DEVELOPMENT-SOURCE.ZIP, DOCS/CONTROLLER-LAYOUT.MD, DOCS/DLSS-INTEGRATION.MD, DOCS/GOD-OMENS.MD, DOCS/README-PRERELEASE.MD, DOCS/RELEASE-CHANNEL-POLICY.MD, DOCS/RENDERER-BACKEND-STATUS.MD, DOCS/XBOX-CONTROLS.MD, DOCS/ARCHIVE/GITHUB-STAGING-CONTENT.MD, +178 MORE.
+
+--- STDERR ---
+
+--- AFTER ---
+repo_before: {'head': '21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8', 'status': '', 'naroth_json': False, 'naroth_runs': False}

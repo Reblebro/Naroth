@@ -1,0 +1,19 @@
+Title: py r02 functions / MAX / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Target repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Command: HOME=/tmp/nv/official/homes/py-MAX-questions python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level MAX --plain -p "List the functions and methods in src/itsdangerous/signer.py."
+Working directory: /tmp/nv/cli/naroth
+HOME: /tmp/nv/official/homes/py-MAX-questions
+Input: List the functions and methods in src/itsdangerous/signer.py.
+Exit code: 0
+Traceback in output: no
+Duration: 0.58 s
+
+--- STDOUT ---
+MAX INSPECTED THE REPO: SRC/ITSDANGEROUS/SIGNER.PY HAS 266 LINES; 2 FUNCTION(S): _LAZY_SHA1 (LINE 40), _MAKE_KEYS_LIST (LINE 67); 4 CLASS(ES): SIGNINGALGORITHM (LINE 15), NONEALGORITHM (LINE 31), HMACALGORITHM (LINE 48), SIGNER (LINE 76); 13 METHOD(S): SIGNINGALGORITHM.GET_SIGNATURE (LINE 20), SIGNINGALGORITHM.VERIFY_SIGNATURE (LINE 24), NONEALGORITHM.GET_SIGNATURE (LINE 36), HMACALGORITHM.__INIT__ (LINE 56), HMACALGORITHM.GET_SIGNATURE (LINE 62), SIGNER.__INIT__ (LINE 129), SIGNER.SECRET_KEY (LINE 176), SIGNER.DERIVE_KEY (LINE 182).
+
+--- STDERR ---
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'status': '', 'naroth_json': False, 'naroth_runs': False}

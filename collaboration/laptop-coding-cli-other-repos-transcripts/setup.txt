@@ -1,0 +1,55 @@
+Title: setup and ground truth for the Worker 2 external-repo audit
+Date: 2026-12-22
+Naroth target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684
+Naroth target tree: 48049cb222aa9ee78a262ebd173b70c91f55d049
+CLI extraction: git archive 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 | tar -x -C /tmp/nv/cli
+Run command: cd /tmp/nv/cli/naroth && HOME=<fresh> python3 -B -m naroth_cli ...
+CLI version: naroth coding CLI 1.0.0
+Scope: read-only audit. No product code edited, no merge, no deploy, no secrets. No Naroth tests were run in either external repo.
+
+Repo A (Python):
+  URL: https://github.com/pallets/itsdangerous.git
+  Clone: git clone --depth 1 https://github.com/pallets/itsdangerous.git /tmp/nv/repos/itsdangerous
+  Branch: main
+  HEAD: 672971d66a2ef9f85151e53283113f33d642dabd
+  Tracked files (git ls-files | wc -l): 50
+  Files seen by the CLI scan (skip hidden dirs): 40
+  Files under hidden dirs skipped: 10 (.github: 8, .devcontainer: 2)
+  .naroth.json present: no
+  .git/naroth-runs present before/after: no / no
+  docs/ tracked files: 16
+  src/itsdangerous/signer.py: 266 lines; 2 top-level functions, 4 classes, 13 methods (8 listed by CLI; 5 omitted)
+  src/itsdangerous/serializer.py: 404 lines; 1 top-level function, 2 classes, 20 methods (8 listed by CLI; 12 omitted)
+  src/itsdangerous/url_safe.py: 83 lines
+  pyproject.toml: 205 lines; line 58 is: build-backend = "flit_core.buildapi"; line 1 is: [project]
+  docs/index.rst: 63 lines (tracked; reStructuredText)
+  CHANGES.rst: tracked (reStructuredText)
+  .devcontainer/on-create-command.sh: tracked (hidden dir; shell script)
+  .github/workflows/tests.yaml: tracked (hidden dir; YAML)
+  Python AST scan of scanned files: 17 top-level functions, 115 functions counting methods, 29 classes
+  Tracked test files: tests/test_itsdangerous/__init__.py (0 bytes) and 5 test modules
+
+Repo B (C/C++ project, used as provided example):
+  URL: https://github.com/Reblebro/Scale-Buffy-Staging.git
+  Clone: git clone --depth 1 https://github.com/Reblebro/Scale-Buffy-Staging.git /tmp/nv/repos/scale
+  Default branch: buffy-terminal-staging-test at 1cc604d2778fe71ca07688bff3f35f70801540c1; it has 1 file: BUFFY-TERMINAL-TEST.txt (not a C project).
+  Used source branch: buffy/god-omens at 21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8 (local checkout branch scale-source)
+  HEAD: 21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8
+  Tracked files (git ls-files | wc -l): 201
+  Files seen by the CLI scan (skip hidden dirs): 198
+  Files under hidden dirs skipped: 3 (.github/agents/my-agent.agent.md, .github/workflows/verify-repository-layout.yml, .github/workflows/verify-stable-v0.8.16.yml)
+  File types (tracked): 62 .cpp, 56 .hpp, 1 .c (src/worldgen.c), 29 .py, 30 .md (29 outside .github/), 4 .pcm, plus assets/docs/scripts
+  .naroth.json present: no
+  .git/naroth-runs present before/after: no / no
+  tools/ tracked files: 16
+  tests/ Python files: 23
+  tools/release_gate.py: 188 lines; 4 top-level functions (lines 31, 51, 59, 172); 1 class (line 47); 0 methods
+  tools/apply_dev.py: 130 lines
+  updater/scale_update.py: 878 lines; 33 top-level functions; 1 class (UpdateError, line 43); 0 methods
+  tests/test_god_omen.py: 121 lines; 0 top-level functions; 1 class (GodOmenTests, line 11); 6 methods (lines 12, 28, 44, 60, 95, 107)
+  src/worldgen.c: 172 lines; int main(void) at line 143 (returns 0 or 1)
+  src/render.cpp: 2027 lines; first line: #include "render.hpp"
+  src/game.cpp: 5148 lines
+  Python AST scan of scanned files: 55 top-level functions, 247 functions counting methods, 31 classes
+
+Both repos: git status --porcelain was empty and HEAD was unchanged after every run. No .naroth.json was created. The CLI was never asked to edit the read-only clones in a mode that writes tracked files. Auto-scan chat supplement ran on throwaway copies of each repo inside a fresh HOME; those copies had git status clean, no .naroth.json, and 2 run directories under .git/naroth-runs (no files changed).

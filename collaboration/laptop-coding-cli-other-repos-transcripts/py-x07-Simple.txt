@@ -1,0 +1,19 @@
+Title: py x07 show-contents / Simple / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Target repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Command: HOME=/tmp/nv/official/homes/py-x07 python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level Simple --plain -p "Show me the contents of src/itsdangerous/serializer.py"
+Working directory: /tmp/nv/cli/naroth
+HOME: /tmp/nv/official/homes/py-x07
+Input: Show me the contents of src/itsdangerous/serializer.py
+Exit code: 4
+Traceback in output: no
+Duration: 0.51 s
+
+--- STDOUT ---
+
+--- STDERR ---
+naroth: error: This task needs a usable .naroth.json, but it is missing at /tmp/nv/repos/itsdangerous/.naroth.json. Add one at the repo root and try again.
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'status': '', 'naroth_json': False, 'naroth_runs': False}

@@ -1,0 +1,19 @@
+Title: c x08 py-methods / Simple / Reblebro/Scale-Buffy-Staging (branch buffy/god-omens, 21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8)
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Target repo: Reblebro/Scale-Buffy-Staging (branch buffy/god-omens, 21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8)
+Command: HOME=/tmp/nv/official/homes/c-x08 python3 -B -m naroth_cli --repo /tmp/nv/repos/scale --level Simple --plain -p "List the functions and methods in tests/test_god_omen.py."
+Working directory: /tmp/nv/cli/naroth
+HOME: /tmp/nv/official/homes/c-x08
+Input: List the functions and methods in tests/test_god_omen.py.
+Exit code: 0
+Traceback in output: no
+Duration: 0.74 s
+
+--- STDOUT ---
+Repo check: tests/test_god_omen.py has 121 lines; 0 top-level functions; 1 class(es): GodOmenTests (line 11); 6 method(s): GodOmenTests.test_god_omen_smoke (line 12), GodOmenTests.test_god_omen_encounter (line 28), GodOmenTests.test_god_omen_audio_clips (line 44), GodOmenTests.test_omen_audio_preview_tool (line 60), GodOmenTests.test_omen_slot_and_stop_wiring (line 95), GodOmenTests.test_omen_quiet_on_capture_loss_and_pause (line 107).
+
+--- STDERR ---
+
+--- AFTER ---
+repo_before: {'head': '21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '21f6ab94450f1b2f4108a8d90aa2b70fdf3a71c8', 'status': '', 'naroth_json': False, 'naroth_runs': False}

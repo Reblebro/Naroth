@@ -1,0 +1,19 @@
+Title: py x01 rst-refusal / MAX / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Target repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Command: HOME=/tmp/nv/official/homes/py-x01 python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level MAX --plain -p "What is in docs/index.rst?"
+Working directory: /tmp/nv/cli/naroth
+HOME: /tmp/nv/official/homes/py-x01
+Input: What is in docs/index.rst?
+Exit code: 0
+Traceback in output: no
+Duration: 0.60 s
+
+--- STDOUT ---
+MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS.
+
+--- STDERR ---
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'status': '', 'naroth_json': False, 'naroth_runs': False}

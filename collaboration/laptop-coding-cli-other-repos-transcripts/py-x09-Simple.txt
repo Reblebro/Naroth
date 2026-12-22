@@ -1,0 +1,19 @@
+Title: py x09 return / Simple / pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Target repo: pallets/itsdangerous (main, 672971d66a2ef9f85151e53283113f33d642dabd)
+Command: HOME=/tmp/nv/official/homes/py-x09 python3 -B -m naroth_cli --repo /tmp/nv/repos/itsdangerous --level Simple --plain -p "What does _make_keys_list return in src/itsdangerous/signer.py?"
+Working directory: /tmp/nv/cli/naroth
+HOME: /tmp/nv/official/homes/py-x09
+Input: What does _make_keys_list return in src/itsdangerous/signer.py?
+Exit code: 0
+Traceback in output: no
+Duration: 0.53 s
+
+--- STDOUT ---
+Repo check: _make_keys_list in src/itsdangerous/signer.py at line 67 returns [want_bytes(secret_key)], [want_bytes(s) for s in secret_key].
+
+--- STDERR ---
+
+--- AFTER ---
+repo_before: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'status': '', 'naroth_json': False, 'naroth_runs': False}
+repo_after: {'head': '672971d66a2ef9f85151e53283113f33d642dabd', 'status': '', 'naroth_json': False, 'naroth_runs': False}
