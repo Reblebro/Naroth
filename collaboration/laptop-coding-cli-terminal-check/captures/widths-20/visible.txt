@@ -13,8 +13,9 @@
 │ | level: Smart | │
 │ repo:            │
 │ /tmp/naroth-term │
-│ -w6-24405f95/run │
-│ s/widths-20/repo │
+│ -r82-24405f95/ru │
+│ ns/widths-20/rep │
+│ o                │
 │ naroth coding    │
 │ CLI v1.0.0 |     │
 │ local only |     │
@@ -24,13 +25,15 @@
 │ level Smart //   │
 │ repo             │
 │ /tmp/naroth-term │
-│ -w6-24405f95/run │
-│ s/widths-20/repo │
+│ -r82-24405f95/ru │
+│ ns/widths-20/rep │
+│ o                │
 │ repo name: repo  │
 │ | repo path:     │
 │ /tmp/naroth-term │
-│ -w6-24405f95/run │
-│ s/widths-20/repo │
+│ -r82-24405f95/ru │
+│ ns/widths-20/rep │
+│ o                │
 │ git: on branch   │
 │ main | working   │
 │ tree clean       │
@@ -49,10 +52,10 @@
 │ › LEVEL Smart ·  │
 │ REPO             │
 │ /tmp/naroth-term │
-│ -w6-24405f95/run │
-│ s/widths-20/repo │
-│ · STATE ready    │
-› repo /tmp/naroth-term-w6-24405f95/runs/widths-20/repo │ OMNIVARETH [Smart] > make it better
+│ -r82-24405f95/ru │
+│ ns/widths-20/rep │
+│ o · STATE ready  │
+› Smart > make it better
 ╭─ NAROTH // ──────╮
 │ Smart            │
 │ I'm not sure     │
@@ -63,7 +66,7 @@
 │ I'll show the    │
 │ commands.        │
 ╰──────────────────╯
-› repo /tmp/naroth-term-w6-24405f95/runs/widths-20/repo │ OMNIVARETH [Smart] > /help
+› Smart > /help
 ╭─ COMMANDS ───────╮
 │ Commands:        │
 │ Hi there! Here   │
@@ -78,79 +81,142 @@
 │ with /approve on │
 │ or /approve off) │
 │   /help, /       │
-│ show this help   │
-│ and command menu │
+│         show     │
+│         this     │
+│         help and │
+│         command  │
+│         menu     │
 │   /status        │
-│ check the level, │
-│ repo choice, and │
-│ last task result │
+│         check    │
+│         the      │
+│         level,   │
+│         repo     │
+│         choice,  │
+│         and last │
+│         task     │
+│         result   │
 │   /compact       │
-│ fold older turns │
-│ into a short     │
-│ summary line     │
+│         fold     │
+│         older    │
+│         turns    │
+│         into a   │
+│         short    │
+│         summary  │
+│         line     │
 │   /new           │
-│ start a fresh    │
-│ conversation and │
-│ clear old turns  │
+│         start a  │
+│         fresh    │
+│         conversa │
+│         tion and │
+│         clear    │
+│         old      │
+│         turns    │
 │   /clear         │
-│ wipe the chat    │
-│ context and      │
-│ visible history; │
-│ level, repo,     │
-│ undo stay        │
+│         wipe the │
+│         chat     │
+│         context  │
+│         and      │
+│         visible  │
+│         history; │
+│         level,   │
+│         repo,    │
+│         undo     │
+│         stay     │
 │   /resume        │
-│ reload the saved │
-│ session; launch  │
-│ with naroth      │
-│ --continue for   │
-│ the same start   │
+│         reload   │
+│         the      │
+│         saved    │
+│         session; │
+│         launch   │
+│         with     │
+│         naroth   │
+│         --contin │
+│         ue for   │
+│         the same │
+│         start    │
 │   /sessions      │
-│ view saved       │
-│ sessions;        │
-│ /sessions <n>    │
-│ restores one;    │
-│ /sessions remove │
-│ <n> frees it     │
+│         view     │
+│         saved    │
+│         sessions │
+│         ;        │
+│         /session │
+│         s <n>    │
+│         restores │
+│         one;     │
+│         /session │
+│         s remove │
+│         <n>      │
+│         frees it │
 │   /init          │
-│ scan this repo   │
-│ and write        │
-│ NAROTH.md        │
-│ instructions     │
+│         scan     │
+│         this     │
+│         repo and │
+│         write    │
+│         NAROTH.m │
+│         d        │
+│         instruct │
+│         ions     │
 │   /undo          │
-│ take back the    │
-│ last edit Naroth │
-│ made, safely     │
+│         take     │
+│         back the │
+│         last     │
+│         edit     │
+│         Naroth   │
+│         made,    │
+│         safely   │
 │   /redo          │
-│ bring back the   │
-│ last edit Naroth │
-│ undid            │
+│         bring    │
+│         back the │
+│         last     │
+│         edit     │
+│         Naroth   │
+│         undid    │
 │   /diff [PATH]   │
-│ review the       │
-│ applied change,  │
-│ one file, or     │
-│ --stat counts    │
+│         review   │
+│         the      │
+│         applied  │
+│         change,  │
+│         one      │
+│         file, or │
+│         --stat   │
+│         counts   │
 │   /approve on or │
-│ /approve off     │
-│ switch the edit  │
-│ approval gate on │
-│ or off           │
+│         /approve │
+│         off      │
+│         switch   │
+│         the edit │
+│         approval │
+│         gate on  │
+│         or off   │
 │   /repo [PATH]   │
-│ view or switch   │
-│ the target Git   │
-│ repository       │
+│         view or  │
+│         switch   │
+│         the      │
+│         target   │
+│         Git      │
+│         reposito │
+│         ry       │
 │   /repos         │
-│ list the         │
-│ repositories the │
-│ auto-scan found  │
+│         list the │
+│         reposito │
+│         ries the │
+│         auto-sca │
+│         n found  │
 │   /level [NAME]  │
-│ change the       │
-│ voice: Simple,   │
-│ Smart, Super,    │
-│ Ultra, MAX       │
+│         change   │
+│         the      │
+│         voice:   │
+│         Simple,  │
+│         Smart,   │
+│         Super,   │
+│         Ultra,   │
+│         MAX      │
 │   /exit, /quit   │
-│ leave the chat   │
-│ (Ctrl+D also     │
-│ leaves)          │
+│         leave    │
+│         the chat │
+│         (Ctrl+D  │
+│         also     │
+│         leaves)  │
 │ Tasks run        │
 │ locally in an    │
 │ isolated copy.   │
@@ -161,5 +227,5 @@
 │ off unless set   │
 │ at startup.      │
 ╰──────────────────╯
-› repo /tmp/naroth-term-w6-24405f95/runs/widths-20/repo │ OMNIVARETH [Smart] > /exit
+› Smart > /exit
 naroth: goodbye.

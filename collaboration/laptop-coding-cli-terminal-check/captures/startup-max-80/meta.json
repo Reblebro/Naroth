@@ -1,14 +1,14 @@
 {
   "kind": "pty",
   "name": "startup-max-80",
-  "target_commit": "3961beb39e913f26c1f7ff0f58fcfd9d54f8c138",
+  "target_commit": "0bbd16756151e0e8a26872be2de8c38ca282cef4",
   "level": "MAX",
   "cols": 80,
   "rows": 24,
-  "repo": "/tmp/naroth-term-w6-24405f95/runs/startup-max-80/repo",
-  "home": "/tmp/naroth-term-w6-24405f95/runs/startup-max-80/home",
+  "repo": "/tmp/naroth-term-r82-24405f95/runs/startup-max-80/repo",
+  "home": "/tmp/naroth-term-r82-24405f95/runs/startup-max-80/home",
   "command": [
-    "/tmp/naroth-term-w6-24405f95/target/bin/naroth",
+    "/tmp/naroth-term-r82-24405f95/target/bin/naroth",
     "chat",
     "--level",
     "MAX"
@@ -18,20 +18,20 @@
     {
       "action": "wait_prompt_startup",
       "ok": true,
-      "at_bytes": 15920
+      "at_bytes": 5959
     },
     {
       "action": "send",
       "text": "/exit",
       "wait": "exit",
       "ok": true,
-      "before_bytes": 15920,
-      "after_bytes": 15945,
+      "before_bytes": 5959,
+      "after_bytes": 5984,
       "out_bytes": 25
     }
   ],
   "exit_code": 0,
-  "raw_bytes": 15945,
-  "esc_count": 734,
-  "elapsed_seconds": 0.91
+  "raw_bytes": 5984,
+  "esc_count": 263,
+  "elapsed_seconds": 0.92
 }

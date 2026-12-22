@@ -26,8 +26,8 @@ import time
 import unicodedata
 from pathlib import Path
 
-DEFAULT_COMMIT = "3961beb39e913f26c1f7ff0f58fcfd9d54f8c138"
-DEFAULT_WORKDIR = Path("/tmp/naroth-term-w6-24405f95")
+DEFAULT_COMMIT = "0bbd16756151e0e8a26872be2de8c38ca282cef4"
+DEFAULT_WORKDIR = Path("/tmp/naroth-term-r82-24405f95")
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[1]
 CAP_ROOT = HERE / "captures"
@@ -67,7 +67,7 @@ SPINNER_PHRASES = (
 )
 OTHER_MARKERS = (
     "naroth planner", "WARNING:", "naroth: error", "naroth: goodbye",
-    "naroth: running task", "› scan", "› plan", "› edit", "› test",
+    "› scan", "› plan", "› edit", "› test",
     "› result", "Usage ->",
 )
 
@@ -658,7 +658,7 @@ def prompt_check(cap: dict, cols: int, label: str, inputs: tuple[str, ...]) -> d
     sc = screen_from_capture(cap)
     screen_widths = [display_width(line) for line in sc.all_lines(trim=False)]
     screen_max = max(screen_widths) if screen_widths else 0
-    sentinel = "OMNIVARETH [Smart] > "
+    prompt_re = re.compile(r"(?:OMNIVARETH \[Smart\]|\[Smart\]|Smart) > ")
     split_tokens: list[str] = []
     split_details: list[dict] = []
     found_inputs = []
@@ -666,10 +666,11 @@ def prompt_check(cap: dict, cols: int, label: str, inputs: tuple[str, ...]) -> d
     for expected in inputs:
         candidates = []
         for line in nonempty:
-            idx = line.find(sentinel)
-            if idx < 0:
+            matches = list(prompt_re.finditer(line))
+            if not matches:
                 continue
-            typed_start = idx + len(sentinel)
+            match = matches[-1]
+            typed_start = match.end()
             if line[typed_start:].strip() == expected:
                 candidates.append((line, typed_start))
         if not candidates:
@@ -678,29 +679,34 @@ def prompt_check(cap: dict, cols: int, label: str, inputs: tuple[str, ...]) -> d
         prompt_lines.append(line)
         found_inputs.append(expected)
         prefix = line[:typed_start]
-        tokens: list[tuple[str, int]] = []
+        tokens: list[tuple[str, int, str]] = []
         path_pos = prefix.find(repo)
         if path_pos >= 0:
-            tokens.append((repo, path_pos))
+            tokens.append((repo, path_pos, "repo path"))
+        shown_path = re.search(r"repo (\S+) ", prefix)
+        if shown_path and shown_path.group(1) != repo:
+            tokens.append((shown_path.group(1), shown_path.start(1), "repo path"))
         for token in ("OMNIVARETH", "[Smart]"):
             pos = prefix.find(token)
             if pos >= 0:
-                tokens.append((token, pos))
-        typed = line[typed_start:]
-        for token in (expected.split() if " " in expected else [expected]):
-            pos = typed.find(token)
+                tokens.append((token, pos, token))
+        if "[Smart]" not in prefix:
+            pos = prefix.find("Smart")
             if pos >= 0:
-                tokens.append((token, typed_start + pos))
-        for token, pos in tokens:
+                tokens.append(("Smart", pos, "Smart"))
+        typed = line[typed_start:]
+        for tm in re.finditer(r"\S+", typed):
+            tokens.append((tm.group(0), typed_start + tm.start(), tm.group(0)))
+        for token, pos, token_label in tokens:
             if wrapped_boundary(line, cols, pos, pos + len(token)):
                 boundary_col = ((pos // cols) + 1) * cols
                 left_part = line[pos:boundary_col]
                 right_part = line[boundary_col:pos + len(token)]
-                token_label = "repo path" if token == repo else token
                 if token_label not in split_tokens:
                     split_tokens.append(token_label)
                 split_details.append({
                     "token": token_label,
+                    "text": token,
                     "boundary_col": boundary_col,
                     "left": left_part,
                     "right": right_part,
@@ -720,6 +726,7 @@ def prompt_check(cap: dict, cols: int, label: str, inputs: tuple[str, ...]) -> d
         boundary = "none"
     prompt_widths = [display_width(line) for line in prompt_lines]
     max_prompt_row = max(prompt_widths) if prompt_widths else 0
+    wrapped_rows = [chunk for _, chunk in wrap_chunks(max_line, cols)]
     detail = {
         "cols": cols,
         "max_prompt_row": max_prompt_row,
@@ -727,6 +734,8 @@ def prompt_check(cap: dict, cols: int, label: str, inputs: tuple[str, ...]) -> d
         "max_screen_row": screen_max,
         "max_line_bytes": len(max_line.encode("utf-8")),
         "max_line_catv": catv(max_line.encode("utf-8")),
+        "max_line_wrapped_rows": wrapped_rows,
+        "max_line_wrapped_widths": [display_width(chunk) for chunk in wrapped_rows],
         "boundary_at_cols": boundary,
         "split_tokens": split_tokens,
         "split_details": split_details,
@@ -758,11 +767,17 @@ def spinner_check(cap: dict, *, check_glue: bool, check_scrollback: bool, label:
     all_rows = sc.all_lines(trim=True)
     scroll = sc.all_lines(trim=True)[:len(sc.scrollback)]
     visible = sc.visible_lines(trim=True)
-    glue_rows = []
-    for row in all_rows:
+    glue_items = []
+    for index, row in enumerate(all_rows):
         if any(phrase in row for phrase in SPINNER_PHRASES) and any(marker in row for marker in OTHER_MARKERS):
-            glue_rows.append(row)
-    frag_scroll = [row for row in scroll if any(phrase in row for phrase in SPINNER_PHRASES)]
+            glue_items.append({"line": index, "width": display_width(row), "text": row})
+    glue_rows = [item["text"] for item in glue_items]
+    scroll_fragment_items = [
+        {"line": index, "width": display_width(row), "text": row}
+        for index, row in enumerate(scroll)
+        if any(phrase in row for phrase in SPINNER_PHRASES)
+    ]
+    frag_scroll = [item["text"] for item in scroll_fragment_items]
     frag_visible = [row for row in visible if any(phrase in row for phrase in SPINNER_PHRASES)]
     conditions = []
     if check_glue:
@@ -776,9 +791,12 @@ def spinner_check(cap: dict, *, check_glue: bool, check_scrollback: bool, label:
         "check_glue": check_glue,
         "check_scrollback": check_scrollback,
         "glue_rows": glue_rows,
+        "glue_row_items": glue_items,
         "scrollback_fragments": frag_scroll,
+        "scrollback_fragment_rows": scroll_fragment_items,
         "visible_fragments": frag_visible,
         "scrollback_lines": len(sc.scrollback),
+        "total_lines": len(all_rows),
         "raw_glue_catv": raw_glue,
         "raw_scroll_catv": raw_scroll,
     }
@@ -789,24 +807,26 @@ def spinner_check(cap: dict, *, check_glue: bool, check_scrollback: bool, label:
         bits = [b for b in bits if b.startswith("no spinner fragment")]
     if not check_scrollback:
         bits = [b for b in bits if b.startswith("no spinner text")]
-    if check_glue and glue_rows and not check_scrollback:
-        row = glue_rows[0]
-        evidence = f"glued row: {row[:130]}; raw bytes: {raw_glue[:250]}"
-    elif check_scrollback and not check_glue and frag_scroll:
-        row = frag_scroll[0]
-        evidence = (
-            f"scrollback row ({len(sc.scrollback)} lines): {row[:135]}; "
-            f"raw join bytes: {raw_glue[:170]}"
+    if glue_rows:
+        glue_text = (
+            f"glue FAIL: {glue_rows[0][:130]}; raw bytes: {raw_glue[:220]}"
         )
-    elif check_glue and check_scrollback and glue_rows and frag_scroll:
-        evidence = (
-            f"glued row: {glue_rows[0][:105]}; scrollback row: {frag_scroll[0][:95]}; "
-            f"raw bytes: {raw_glue[:170]}"
+    else:
+        glue_text = "glue PASS: no spinner text with other output on one row"
+    if frag_scroll:
+        listed = " | ".join(item[:120] for item in frag_scroll[:8])
+        scroll_text = (
+            f"scrollback FAIL ({len(frag_scroll)} rows in {len(sc.scrollback)}-line scrollback): "
+            f"{listed}; raw: {raw_scroll[:180]}"
         )
-    elif glue_rows:
-        evidence = f"glued row: {glue_rows[0][:130]}; raw bytes: {raw_glue[:220]}"
-    elif frag_scroll:
-        evidence = f"scrollback row: {frag_scroll[0][:150]}; raw: {raw_scroll[:220]}"
+    else:
+        scroll_text = "scrollback PASS: no spinner fragment in scrollback"
+    if check_glue and check_scrollback:
+        evidence = f"{glue_text}; {scroll_text}"
+    elif check_glue:
+        evidence = glue_text if glue_rows else "; ".join(bits)
+    elif check_scrollback:
+        evidence = scroll_text if frag_scroll else "; ".join(bits)
     else:
         evidence = "; ".join(bits)
     return {"passed": passed, "label": label, "check": label, "evidence": evidence, "detail": detail}
@@ -821,9 +841,9 @@ def max_startup_check(cap: dict, label: str) -> dict:
     header_count = sum(row.count("OMNIVARETH // LEVEL MAX") for row in all_rows)
     hide = raw.find(b"\x1b[?25l")
     show = raw.find(b"\x1b[?25h", hide + 1) if hide >= 0 else -1
-    frames = []
+    frame_texts: list[str] = []
     moves = []
-    frame_cursor_fits = True
+    frame_mode = "animation" if hide >= 0 and show > hide else "static"
     if hide >= 0 and show > hide:
         segment = raw[hide + len(b"\x1b[?25l"):show]
         move_re = re.compile(rb"\x1b\[(\d+)A\r")
@@ -833,19 +853,26 @@ def max_startup_check(cap: dict, label: str) -> dict:
             chunk = segment[prev:m.start()]
             prev = m.end()
             if chunk.strip():
-                frames.append(chunk)
+                frame_texts.append(strip_ansi_bytes(chunk).decode("utf-8", "replace"))
         tail = segment[prev:]
         if tail.strip():
-            frames.append(tail)
+            frame_texts.append(strip_ansi_bytes(tail).decode("utf-8", "replace"))
+    else:
+        raw_lines = stripped_lines(raw)
+        starts = [i for i, line in enumerate(raw_lines) if "OMNIVARETH // LEVEL MAX" in line]
+        if starts:
+            start = starts[0]
+            end = next((i for i in range(start + 1, len(raw_lines)) if raw_lines[i].startswith("╰")), -1)
+            if end > start:
+                frame_texts.append("\n".join(raw_lines[start:end + 1]))
     frame_info = []
-    fit = bool(frames) and bool(moves)
-    for chunk in frames:
-        text = strip_ansi_bytes(chunk).decode("utf-8", "replace")
-        raw_lines = text.replace("\r\n", "\n").split("\n")
+    fit = bool(frame_texts)
+    for text in frame_texts:
+        raw_lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
         if raw_lines and raw_lines[-1] == "":
             raw_lines.pop()
         height = len(raw_lines)
-        width = max((display_width(line.rstrip("\r")) for line in raw_lines), default=0)
+        width = max((display_width(line) for line in raw_lines), default=0)
         frame_info.append({"height": height, "width": width})
         if height > rows or width > cols:
             fit = False
@@ -860,6 +887,7 @@ def max_startup_check(cap: dict, label: str) -> dict:
         "cols": cols,
         "rows": rows,
         "banner_headers": header_count,
+        "frame_mode": frame_mode,
         "frames": frame_info,
         "cursor_up": moves,
         "cursor_up_catv": move_catv,
@@ -871,15 +899,16 @@ def max_startup_check(cap: dict, label: str) -> dict:
         heights = "/".join(str(item["height"]) for item in frame_info)
         widths = "/".join(sorted(set(str(item["width"]) for item in frame_info)))
         evidence = (
-            f"headers={header_count}; frames {heights} rows x {widths} cols in {rows}x{cols}; "
-            f"cursor-up {move_catv}; all fit"
+            f"headers={header_count}; {frame_mode} frames {heights} rows x {widths} cols in {rows}x{cols}; "
+            f"cursor-up {move_catv or 'none'}; all fit"
         )
     else:
-        heights = "/".join(str(item["height"]) for item in frame_info)
-        widths = "/".join(str(item["width"]) for item in frame_info)
+        heights = "/".join(str(item["height"]) for item in frame_info) or "none"
+        widths = "/".join(str(item["width"]) for item in frame_info) or "none"
         evidence = (
-            f"headers={header_count} in history; frame heights {heights} rows, widths {widths} cols "
-            f"for screen {rows}x{cols}; {move_catv} exceeds {rows} rows; "
+            f"headers={header_count} in history; {frame_mode} frames={len(frame_info)}; "
+            f"frame heights {heights} rows, widths {widths} cols "
+            f"for screen {rows}x{cols}; cursor-up {move_catv or 'none'}; "
             f"header bytes='M-bM-^UM--M-bM-^TM-^@ OMNIVARETH // LEVEL MAX'"
         )
     return {"passed": passed, "label": label, "check": label, "evidence": evidence, "detail": detail}
@@ -889,17 +918,18 @@ def pipe_check(cap: dict, kind: str, label: str) -> dict:
     meta = json.loads(Path(cap["meta"]).read_text())
     out = Path(cap["stdout"]).read_bytes()
     err = Path(cap["stderr"]).read_bytes()
-    marker = b"OMNIVARETH [Smart] > "
-    positions = [m.start() for m in re.finditer(re.escape(marker), out)]
+    prompt_re = re.compile(rb"(?:OMNIVARETH \[Smart\]|\[Smart\]|Smart) > ")
+    matches = list(prompt_re.finditer(out))
+    positions = [m.start() for m in matches]
     prompt_info = []
-    for pos in positions:
-        after = pos + len(marker)
+    for match in matches:
+        pos, after = match.start(), match.end()
         nxt = out[after:after + 12]
         ends_nl = nxt.startswith(b"\n") or nxt.startswith(b"\r\n")
         prompt_info.append({
             "next_bytes_catv": catv(nxt),
             "ends_newline": ends_nl,
-            "snippet_catv": catv(out[pos:pos + len(marker) + 24]),
+            "snippet_catv": catv(out[pos:after + 24]),
         })
     prompts_ok = all(item["ends_newline"] for item in prompt_info)
     prompt_expectation = (len(positions) > 0) if kind == "chat" else True
@@ -1043,10 +1073,17 @@ def help_checks(cap: dict) -> tuple[dict, dict]:
         "panel_line_catv": [catv(line.encode("utf-8")) for line in panel_lines[:8]],
     }
     # 5b: typed /help whole on one rendered prompt row.
-    sentinel = "OMNIVARETH [Smart] > "
-    typed_lines = [line for line in lines if sentinel in line and line.rstrip().endswith("/help")]
-    typed_line = typed_lines[-1] if typed_lines else ""
-    typed_start = typed_line.find(sentinel) + len(sentinel) if typed_line else -1
+    prompt_re = re.compile(r"(?:OMNIVARETH \[Smart\]|\[Smart\]|Smart) > ")
+    typed_lines = []
+    for line in lines:
+        matches = list(prompt_re.finditer(line))
+        if not matches:
+            continue
+        match = matches[-1]
+        if line[match.end():].strip() == "/help":
+            typed_lines.append((line.rstrip(), match.end()))
+    typed_line = typed_lines[-1][0] if typed_lines else ""
+    typed_start = typed_lines[-1][1] if typed_lines else -1
     token_pos = typed_line.rfind("/help")
     split = False
     boundary = "none"
@@ -1185,14 +1222,14 @@ def resize_check(cap: dict, label: str) -> dict:
     raw = Path(cap["raw"]).read_bytes()
     steps = meta.get("steps", [])
     resize_steps = [s for s in steps if s.get("action") == "resize"]
-    marker = b"OMNIVARETH [Smart] > "
+    prompt_re = re.compile(rb"(?:OMNIVARETH \[Smart\]|\[Smart\]|Smart) > ")
     redraws = []
     for s in resize_steps:
         chunk = raw[int(s["before_bytes"]):int(s["after_bytes"])]
         redraws.append({
             "cols": s.get("cols"),
             "chunk_bytes": len(chunk),
-            "prompt_marker": marker in chunk,
+            "prompt_marker": bool(prompt_re.search(chunk)),
             "erase_code": (b"\x1b[K" in chunk or b"\x1b[2K" in chunk),
             "catv": catv(chunk[:180]),
         })
@@ -1458,7 +1495,7 @@ def main() -> int:
     lines.append("- Prompt widths 120 and 200 share row 1.4 to keep the required total of 18 rows; all five widths are checked.")
     lines.append("- On boxed reply rows, trailing spaces are the run of 0x20 bytes between the last text byte and the closing border; literal end-of-line trailing spaces are also checked (max 0).")
     lines.append("- For /help indent, a wrapped description must keep at least the 2-space indent of its command entry; a flush-left continuation fails.")
-    lines.append("- MAX history means scrollback plus final screen rows from the PTY screen emulator; frames are measured from the raw animation bytes.")
+    lines.append("- MAX history means scrollback plus final screen rows from the PTY screen emulator; a static banner is measured as one frame, and animated frames are measured from the raw animation bytes.")
     lines.append("")
     lines.append("## Results")
     lines.append("")
@@ -1484,10 +1521,89 @@ def main() -> int:
         lines.append("")
         detail = row["detail"]
         if row["id"] in ("1.1", "1.2", "1.3"):
+            cols = detail.get("cols")
+            wrapped = detail.get("max_line_wrapped_rows", [])
+            widths = detail.get("max_line_wrapped_widths", [])
+            lines.append(f"Expected: one rendered prompt row <= {cols} cols; no input word, command, or path split.")
+            lines.append("")
             lines.append("Widest logical row (`cat -v`, stripped of ANSI):")
             lines.append("")
             lines.append("```catv")
             lines.append(detail.get("max_line_catv", ""))
+            lines.append("```")
+            lines.append("")
+            lines.append(f"Exact rendered rows on a {cols}-column terminal:")
+            lines.append("")
+            lines.append("```text")
+            start_col = 1
+            for chunk, width in zip(wrapped, widths):
+                end_col = start_col + width - 1 if width else start_col
+                lines.append(f"cols {start_col:>3}-{end_col:<3} (width {width:>3}): {chunk!r}")
+                start_col = end_col + 1
+            lines.append("```")
+            lines.append("")
+            lines.append("Column where it breaks:")
+            lines.append("")
+            lines.append("```text")
+            lines.append(f"context at column {cols}: {detail.get('boundary_at_cols', 'none')}")
+            for split in detail.get("split_details", []):
+                lines.append(
+                    f"token {split.get('text', split.get('token'))!r} crosses column {split.get('boundary_col')}: "
+                    f"{split.get('left')!r} | {split.get('right')!r}"
+                )
+            lines.append("```")
+            lines.append("")
+        elif row["id"] in ("2.1", "2.2", "2.3"):
+            lines.append("Expected: no spinner text with other output on one row; no spinner label rows left in scrollback.")
+            lines.append("")
+            if detail.get("check_glue"):
+                items = detail.get("glue_row_items", [])
+                lines.append(f"Rows with spinner text + other output: {len(items)}")
+                lines.append("")
+                if items:
+                    lines.append("```text")
+                    for item in items:
+                        lines.append(f"line {item['line']} (width {item['width']}): {item['text']!r}")
+                    lines.append("```")
+                    lines.append("")
+            if detail.get("check_scrollback"):
+                items = detail.get("scrollback_fragment_rows", [])
+                lines.append(
+                    f"Rows in scrollback with spinner label text: {len(items)} "
+                    f"of {detail.get('scrollback_lines', 0)} scrollback rows "
+                    f"({detail.get('total_lines', 0)} total history+screen rows):"
+                )
+                lines.append("")
+                lines.append("```text")
+                for item in items:
+                    lines.append(f"line {item['line']} (width {item['width']}): {item['text']!r}")
+                lines.append("```")
+                lines.append("")
+                lines.append("Column where it breaks: no column overflow; the failure is spinner label rows left in scrollback (screen rows listed above).")
+                lines.append("")
+        elif row["id"] in ("3.1", "3.2", "3.3"):
+            lines.append("Expected: one banner header in history; every drawn frame fits the screen.")
+            lines.append("")
+            lines.append("```text")
+            lines.append(f"headers={detail.get('banner_headers')}; mode={detail.get('frame_mode')}; screen={detail.get('rows')}x{detail.get('cols')}")
+            for index, frame in enumerate(detail.get("frames", []), 1):
+                lines.append(f"frame {index}: {frame.get('height')} rows x {frame.get('width')} cols")
+            lines.append(f"cursor-up={detail.get('cursor_up_catv') or 'none'}; frames_fit={detail.get('frames_fit')}")
+            lines.append("```")
+            lines.append("")
+        elif row["id"] in ("4.1", "4.2"):
+            lines.append("Expected: every prompt line ends with newline; 0 escape bytes in stdout and stderr.")
+            lines.append("")
+            lines.append("```text")
+            lines.append(
+                f"prompts={detail.get('prompt_count')}; stdout ESC={detail.get('stdout_esc')}; "
+                f"stderr ESC={detail.get('stderr_esc')}; exit={detail.get('exit_code')}; timed_out={detail.get('timed_out')}"
+            )
+            for index, prompt in enumerate(detail.get("prompts", []), 1):
+                lines.append(
+                    f"prompt {index}: ends_newline={prompt.get('ends_newline')}; "
+                    f"next_bytes={prompt.get('next_bytes_catv')!r}; snippet={prompt.get('snippet_catv')!r}"
+                )
             lines.append("```")
             lines.append("")
         elif row["id"] == "5.1":
@@ -1521,11 +1637,34 @@ def main() -> int:
             lines.append(detail.get("line_catv", ""))
             lines.append("```")
             lines.append("")
-    lines.append("## The three rows a fair fix must turn green first")
+        elif row["id"] == "8.1":
+            lines.append("Expected: exit 0; prompt redrawn after each resize; no panic text.")
+            lines.append("")
+            lines.append("```text")
+            for item in detail.get("redraws", []):
+                lines.append(
+                    f"resize to {item.get('cols')} cols: {item.get('chunk_bytes')} bytes, "
+                    f"prompt_marker={item.get('prompt_marker')}, cat -v={item.get('catv')}"
+                )
+            lines.append(f"exit={detail.get('exit_code')}; panic_hits={detail.get('panic_hits')}")
+            lines.append("```")
+            lines.append("")
+        else:
+            lines.append("Detail:")
+            lines.append("")
+            lines.append("```json")
+            lines.append(json.dumps(detail, ensure_ascii=False, indent=2))
+            lines.append("```")
+            lines.append("")
+    lines.append("## Failing rows summary")
     lines.append("")
-    lines.append("- **2.1** Spinner text and other output on one row (task80 at 80).")
-    lines.append("- **1.3** Prompt width 80 (and **1.2** at 40: the same fixed-width prompt).")
-    lines.append("- **3.1** MAX startup 40x24 (29/30/30-row frames cannot fit 24 rows; repeated banner headers).")
+    failing_rows = [row for row in rows if not row["passed"]]
+    if not failing_rows:
+        lines.append("All 18 rows pass.")
+    else:
+        for row in failing_rows:
+            ev = row["evidence"].replace("\n", " ")
+            lines.append(f"- **{row['id']}** {row['name']} ({row['width']}): {ev}")
     lines.append("")
     save_text(HERE / "report.md", "\n".join(lines))
 

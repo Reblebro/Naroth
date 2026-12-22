@@ -1,1 +1,1 @@
-One-shot result: passed_unverified | changed: calc.py | tests: 3 run, 3 passed, 0 failed. Tests reported success. I cannot prove the test code ran, so no test skill is awarded.
+One-shot result: passed_unverified | changed: calc.py | tests: 3 run, 3 passed, 0 failed. Tests reported success, but this run is not verified.

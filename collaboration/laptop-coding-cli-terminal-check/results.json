@@ -1,12 +1,12 @@
 {
-  "baseline_commit": "3961beb39e913f26c1f7ff0f58fcfd9d54f8c138",
-  "baseline_short": "3961beb",
-  "target": "/tmp/naroth-term-w6-24405f95/target",
-  "workdir": "/tmp/naroth-term-w6-24405f95",
+  "baseline_commit": "0bbd16756151e0e8a26872be2de8c38ca282cef4",
+  "baseline_short": "0bbd167",
+  "target": "/tmp/naroth-term-r82-24405f95/target",
+  "workdir": "/tmp/naroth-term-r82-24405f95",
   "captures_dir": "/workspace/chats/24405f955b5fb00969b70bc2/collaboration/laptop-coding-cli-terminal-check/captures",
   "rows_total": 18,
-  "pass_count": 5,
-  "fail_count": 13,
+  "pass_count": 14,
+  "fail_count": 4,
   "rows": [
     {
       "id": "1.1",
@@ -16,63 +16,34 @@
       "check": "no rendered row wider than terminal; no word, command, or path split",
       "status": "FAIL",
       "passed": false,
-      "evidence": "row 93 > 20 (bytes=97); split repo path, OMNIVARETH, make, /help; boundary p/naroth-t|erm-w6-244",
+      "evidence": "row 24 > 20 (bytes=26); split better; boundary make it be|tter",
       "detail": {
         "cols": 20,
-        "max_prompt_row": 93,
-        "max_logical_row": 93,
+        "max_prompt_row": 24,
+        "max_logical_row": 24,
         "max_screen_row": 20,
-        "max_line_bytes": 97,
-        "max_line_catv": "M-bM-^@M-: repo /tmp/naroth-term-w6-24405f95/runs/widths-20/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
-        "boundary_at_cols": "p/naroth-t|erm-w6-244",
+        "max_line_bytes": 26,
+        "max_line_catv": "M-bM-^@M-: Smart > make it better",
+        "max_line_wrapped_rows": [
+          "› Smart > make it be",
+          "tter"
+        ],
+        "max_line_wrapped_widths": [
+          20,
+          4
+        ],
+        "boundary_at_cols": "make it be|tter",
         "split_tokens": [
-          "repo path",
-          "OMNIVARETH",
-          "make",
-          "/help"
+          "better"
         ],
         "split_details": [
           {
-            "token": "repo path",
+            "token": "better",
+            "text": "better",
             "boundary_col": 20,
-            "left": "/tmp/naroth-t",
-            "right": "erm-w6-24405f95/runs/widths-20/repo",
-            "shown": "repo path (p/naroth-t|erm-w6-244)"
-          },
-          {
-            "token": "OMNIVARETH",
-            "boundary_col": 60,
-            "left": "OM",
-            "right": "NIVARETH",
-            "shown": "OMNIVARETH (OM|NIVARETH)"
-          },
-          {
-            "token": "make",
-            "boundary_col": 80,
-            "left": "m",
-            "right": "ake",
-            "shown": "make (m|ake)"
-          },
-          {
-            "token": "repo path",
-            "boundary_col": 20,
-            "left": "/tmp/naroth-t",
-            "right": "erm-w6-24405f95/runs/widths-20/repo",
-            "shown": "repo path (p/naroth-t|erm-w6-244)"
-          },
-          {
-            "token": "OMNIVARETH",
-            "boundary_col": 60,
-            "left": "OM",
-            "right": "NIVARETH",
-            "shown": "OMNIVARETH (OM|NIVARETH)"
-          },
-          {
-            "token": "/help",
-            "boundary_col": 80,
-            "left": "/",
-            "right": "help",
-            "shown": "/help (/|help)"
+            "left": "be",
+            "right": "tter",
+            "shown": "better (be|tter)"
           }
         ],
         "found_prompt_inputs": [
@@ -84,10 +55,10 @@
           "/help"
         ],
         "prompt_lines_catv": [
-          "M-bM-^@M-: repo /tmp/naroth-term-w6-24405f95/runs/widths-20/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
-          "M-bM-^@M-: repo /tmp/naroth-term-w6-24405f95/runs/widths-20/repo M-bM-^TM-^B OMNIVARETH [Smart] > /help"
+          "M-bM-^@M-: Smart > make it better",
+          "M-bM-^@M-: Smart > /help"
         ],
-        "max_line_preview": "› repo /tmp/naroth-term-w6-24405f95/runs/widths-20/repo │ OMNIVARETH [Smart] > make it better"
+        "max_line_preview": "› Smart > make it better"
       },
       "capture": "widths-20"
     },
@@ -99,48 +70,34 @@
       "check": "no rendered row wider than terminal; no word, command, or path split",
       "status": "FAIL",
       "passed": false,
-      "evidence": "row 93 > 40 (bytes=97); split repo path, make, /help; boundary 05f95/runs|/widths-40",
+      "evidence": "row 48 > 40 (bytes=54); split it; boundary t > make i|t better",
       "detail": {
         "cols": 40,
-        "max_prompt_row": 93,
-        "max_logical_row": 93,
+        "max_prompt_row": 48,
+        "max_logical_row": 48,
         "max_screen_row": 40,
-        "max_line_bytes": 97,
-        "max_line_catv": "M-bM-^@M-: repo /tmp/naroth-term-w6-24405f95/runs/widths-40/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
-        "boundary_at_cols": "05f95/runs|/widths-40",
+        "max_line_bytes": 54,
+        "max_line_catv": "M-bM-^@M-: repo M-bM-^@M-&/widths-40/repo M-bM-^TM-^B Smart > make it better",
+        "max_line_wrapped_rows": [
+          "› repo …/widths-40/repo │ Smart > make i",
+          "t better"
+        ],
+        "max_line_wrapped_widths": [
+          40,
+          8
+        ],
+        "boundary_at_cols": "t > make i|t better",
         "split_tokens": [
-          "repo path",
-          "make",
-          "/help"
+          "it"
         ],
         "split_details": [
           {
-            "token": "repo path",
+            "token": "it",
+            "text": "it",
             "boundary_col": 40,
-            "left": "/tmp/naroth-term-w6-24405f95/runs",
-            "right": "/widths-40/repo",
-            "shown": "repo path (05f95/runs|/widths-40)"
-          },
-          {
-            "token": "make",
-            "boundary_col": 80,
-            "left": "m",
-            "right": "ake",
-            "shown": "make (m|ake)"
-          },
-          {
-            "token": "repo path",
-            "boundary_col": 40,
-            "left": "/tmp/naroth-term-w6-24405f95/runs",
-            "right": "/widths-40/repo",
-            "shown": "repo path (05f95/runs|/widths-40)"
-          },
-          {
-            "token": "/help",
-            "boundary_col": 80,
-            "left": "/",
-            "right": "help",
-            "shown": "/help (/|help)"
+            "left": "i",
+            "right": "t",
+            "shown": "it (i|t)"
           }
         ],
         "found_prompt_inputs": [
@@ -152,10 +109,10 @@
           "/help"
         ],
         "prompt_lines_catv": [
-          "M-bM-^@M-: repo /tmp/naroth-term-w6-24405f95/runs/widths-40/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
-          "M-bM-^@M-: repo /tmp/naroth-term-w6-24405f95/runs/widths-40/repo M-bM-^TM-^B OMNIVARETH [Smart] > /help"
+          "M-bM-^@M-: repo M-bM-^@M-&/widths-40/repo M-bM-^TM-^B Smart > make it better",
+          "M-bM-^@M-: repo M-bM-^@M-&/widths-40/repo M-bM-^TM-^B Smart > /help"
         ],
-        "max_line_preview": "› repo /tmp/naroth-term-w6-24405f95/runs/widths-40/repo │ OMNIVARETH [Smart] > make it better"
+        "max_line_preview": "› repo …/widths-40/repo │ Smart > make it better"
       },
       "capture": "widths-40"
     },
@@ -167,33 +124,34 @@
       "check": "no rendered row wider than terminal; no word, command, or path split",
       "status": "FAIL",
       "passed": false,
-      "evidence": "row 93 > 80 (bytes=97); split make, /help; boundary Smart] > m|ake it bet",
+      "evidence": "row 81 > 80 (bytes=85); split better; boundary e it bette|r",
       "detail": {
         "cols": 80,
-        "max_prompt_row": 93,
-        "max_logical_row": 93,
+        "max_prompt_row": 81,
+        "max_logical_row": 81,
         "max_screen_row": 80,
-        "max_line_bytes": 97,
-        "max_line_catv": "M-bM-^@M-: repo /tmp/naroth-term-w6-24405f95/runs/widths-80/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
-        "boundary_at_cols": "Smart] > m|ake it bet",
+        "max_line_bytes": 85,
+        "max_line_catv": "M-bM-^@M-: repo /tmp/naroth-term-r82-24405f95/runs/widths-80/repo M-bM-^TM-^B Smart > make it better",
+        "max_line_wrapped_rows": [
+          "› repo /tmp/naroth-term-r82-24405f95/runs/widths-80/repo │ Smart > make it bette",
+          "r"
+        ],
+        "max_line_wrapped_widths": [
+          80,
+          1
+        ],
+        "boundary_at_cols": "e it bette|r",
         "split_tokens": [
-          "make",
-          "/help"
+          "better"
         ],
         "split_details": [
           {
-            "token": "make",
+            "token": "better",
+            "text": "better",
             "boundary_col": 80,
-            "left": "m",
-            "right": "ake",
-            "shown": "make (m|ake)"
-          },
-          {
-            "token": "/help",
-            "boundary_col": 80,
-            "left": "/",
-            "right": "help",
-            "shown": "/help (/|help)"
+            "left": "bette",
+            "right": "r",
+            "shown": "better (bette|r)"
           }
         ],
         "found_prompt_inputs": [
@@ -205,10 +163,10 @@
           "/help"
         ],
         "prompt_lines_catv": [
-          "M-bM-^@M-: repo /tmp/naroth-term-w6-24405f95/runs/widths-80/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
-          "M-bM-^@M-: repo /tmp/naroth-term-w6-24405f95/runs/widths-80/repo M-bM-^TM-^B OMNIVARETH [Smart] > /help"
+          "M-bM-^@M-: repo /tmp/naroth-term-r82-24405f95/runs/widths-80/repo M-bM-^TM-^B Smart > make it better",
+          "M-bM-^@M-: repo /tmp/naroth-term-r82-24405f95/runs/widths-80/repo M-bM-^TM-^B Smart > /help"
         ],
-        "max_line_preview": "› repo /tmp/naroth-term-w6-24405f95/runs/widths-80/repo │ OMNIVARETH [Smart] > make it better"
+        "max_line_preview": "› repo /tmp/naroth-term-r82-24405f95/runs/widths-80/repo │ Smart > make it better"
       },
       "capture": "widths-80"
     },
@@ -220,15 +178,21 @@
       "check": "no rendered row wider than terminal; no word, command, or path split",
       "status": "PASS",
       "passed": true,
-      "evidence": "120: prompt rows max 94 <= 120; max logical row 120 <= 120; screen max 120 <= 120; prompt lines 2/2; no split token; 200: prompt rows max 94 <= 200; max logical row 200 <= 200; screen max 200 <= 200; prompt lines 2/2; no split token",
+      "evidence": "120: prompt rows max 95 <= 120; max logical row 120 <= 120; screen max 120 <= 120; prompt lines 2/2; no split token; 200: prompt rows max 95 <= 200; max logical row 200 <= 200; screen max 200 <= 200; prompt lines 2/2; no split token",
       "detail": {
         "120": {
           "cols": 120,
-          "max_prompt_row": 94,
+          "max_prompt_row": 95,
           "max_logical_row": 120,
           "max_screen_row": 120,
           "max_line_bytes": 306,
           "max_line_catv": "M-bM-^UM--M-bM-^TM-^@ OMNIVARETH // LEVEL Smart M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-.",
+          "max_line_wrapped_rows": [
+            "╭─ OMNIVARETH // LEVEL Smart ──────────────────────────────────────────────────────────────────────────────────────────╮"
+          ],
+          "max_line_wrapped_widths": [
+            120
+          ],
           "boundary_at_cols": "none",
           "split_tokens": [],
           "split_details": [],
@@ -241,18 +205,24 @@
             "/help"
           ],
           "prompt_lines_catv": [
-            "M-bM-^@M-: repo /tmp/naroth-term-w6-24405f95/runs/widths-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
-            "M-bM-^@M-: repo /tmp/naroth-term-w6-24405f95/runs/widths-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > /help"
+            "M-bM-^@M-: repo /tmp/naroth-term-r82-24405f95/runs/widths-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
+            "M-bM-^@M-: repo /tmp/naroth-term-r82-24405f95/runs/widths-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > /help"
           ],
           "max_line_preview": "╭─ OMNIVARETH // LEVEL Smart ──────────────────────────────────────────────────────────────────────────────────────────╮"
         },
         "200": {
           "cols": 200,
-          "max_prompt_row": 94,
+          "max_prompt_row": 95,
           "max_logical_row": 200,
           "max_screen_row": 200,
           "max_line_bytes": 546,
           "max_line_catv": "M-bM-^UM--M-bM-^TM-^@ OMNIVARETH // LEVEL Smart M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-.",
+          "max_line_wrapped_rows": [
+            "╭─ OMNIVARETH // LEVEL Smart ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮"
+          ],
+          "max_line_wrapped_widths": [
+            200
+          ],
           "boundary_at_cols": "none",
           "split_tokens": [],
           "split_details": [],
@@ -265,8 +235,8 @@
             "/help"
           ],
           "prompt_lines_catv": [
-            "M-bM-^@M-: repo /tmp/naroth-term-w6-24405f95/runs/widths-200/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
-            "M-bM-^@M-: repo /tmp/naroth-term-w6-24405f95/runs/widths-200/repo M-bM-^TM-^B OMNIVARETH [Smart] > /help"
+            "M-bM-^@M-: repo /tmp/naroth-term-r82-24405f95/runs/widths-200/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
+            "M-bM-^@M-: repo /tmp/naroth-term-r82-24405f95/runs/widths-200/repo M-bM-^TM-^B OMNIVARETH [Smart] > /help"
           ],
           "max_line_preview": "╭─ OMNIVARETH // LEVEL Smart ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"
         }
@@ -279,22 +249,21 @@
       "name": "Spinner + other output on one row (task80)",
       "width": "80",
       "check": "no spinner text and other output on one row",
-      "status": "FAIL",
-      "passed": false,
-      "evidence": "glued row: • reading repository at level Smartnaroth planner round 1 planned tool=native_pl; raw bytes: ^[[38;2;236;188;72mM-bM-^@M-\" reading repository at level Smart^[[0m^[[Knaroth planner round 1 planned tool=native_planner path=calc.p",
+      "status": "PASS",
+      "passed": true,
+      "evidence": "no spinner text and other output on one row: PASS",
       "detail": {
         "check_glue": true,
         "check_scrollback": false,
-        "glue_rows": [
-          "• reading repository at level Smartnaroth planner round 1 planned tool=native_pl"
-        ],
-        "scrollback_fragments": [
-          "• reading repository at level Smartnaroth planner round 1 planned tool=native_pl"
-        ],
+        "glue_rows": [],
+        "glue_row_items": [],
+        "scrollback_fragments": [],
+        "scrollback_fragment_rows": [],
         "visible_fragments": [],
-        "scrollback_lines": 78,
-        "raw_glue_catv": "^[[38;2;236;188;72mM-bM-^@M-\" reading repository at level Smart^[[0m^[[Knaroth planner round 1 planned tool=native_planner path=calc.p",
-        "raw_scroll_catv": " = 5.^M\\n^[[?25l^M^[[38;2;236;188;72mM-BM-7 running task at level Smart in /tmp/naroth-term-w6-24405f95/runs/task80/repo^[[0m^[[K^M^[[38;2;236;188;72mM-BM-7 thinking a"
+        "scrollback_lines": 82,
+        "total_lines": 106,
+        "raw_glue_catv": "^[[38;2;236;188;72mM-BM-7 reading repository at level Smart^[[0m^[[K^M^[[2K^[[?25hnaroth planner round 1 planned tool=native_planner path=calc.p",
+        "raw_scroll_catv": " = 5.^M\\n^[[?25l^M^[[38;2;236;188;72mM-BM-7 running task at level Smart in /tmp/naroth-term-r82-24405f95/runs/task80/repo^[[0m^[[K^M^[[38;2;236;188;72mM-BM-7 thinking "
       },
       "capture": "task80"
     },
@@ -304,22 +273,21 @@
       "name": "Spinner fragment in scrollback (task80)",
       "width": "80",
       "check": "no spinner fragment in scrollback",
-      "status": "FAIL",
-      "passed": false,
-      "evidence": "scrollback row (78 lines): • reading repository at level Smartnaroth planner round 1 planned tool=native_pl; raw join bytes: ^[[38;2;236;188;72mM-bM-^@M-\" reading repository at level Smart^[[0m^[[Knaroth planner round 1 planned tool=native_planner path=calc.p",
+      "status": "PASS",
+      "passed": true,
+      "evidence": "no spinner fragment in scrollback: PASS",
       "detail": {
         "check_glue": false,
         "check_scrollback": true,
-        "glue_rows": [
-          "• reading repository at level Smartnaroth planner round 1 planned tool=native_pl"
-        ],
-        "scrollback_fragments": [
-          "• reading repository at level Smartnaroth planner round 1 planned tool=native_pl"
-        ],
+        "glue_rows": [],
+        "glue_row_items": [],
+        "scrollback_fragments": [],
+        "scrollback_fragment_rows": [],
         "visible_fragments": [],
-        "scrollback_lines": 78,
-        "raw_glue_catv": "^[[38;2;236;188;72mM-bM-^@M-\" reading repository at level Smart^[[0m^[[Knaroth planner round 1 planned tool=native_planner path=calc.p",
-        "raw_scroll_catv": " = 5.^M\\n^[[?25l^M^[[38;2;236;188;72mM-BM-7 running task at level Smart in /tmp/naroth-term-w6-24405f95/runs/task80/repo^[[0m^[[K^M^[[38;2;236;188;72mM-BM-7 thinking a"
+        "scrollback_lines": 82,
+        "total_lines": 106,
+        "raw_glue_catv": "^[[38;2;236;188;72mM-BM-7 reading repository at level Smart^[[0m^[[K^M^[[2K^[[?25hnaroth planner round 1 planned tool=native_planner path=calc.p",
+        "raw_scroll_catv": " = 5.^M\\n^[[?25l^M^[[38;2;236;188;72mM-BM-7 running task at level Smart in /tmp/naroth-term-r82-24405f95/runs/task80/repo^[[0m^[[K^M^[[38;2;236;188;72mM-BM-7 thinking "
       },
       "capture": "task80"
     },
@@ -331,21 +299,57 @@
       "check": "no spinner text and other output on one row; no spinner fragment in scrollback",
       "status": "FAIL",
       "passed": false,
-      "evidence": "glued row: • reading repository at level Smartnaroth planner round 1 planned tool=native_pl; scrollback row: · running task at level Smart in /tmp/naroth-term-w6-24405f95/runs/long200-80/re; raw bytes: ^[[38;2;236;188;72mM-bM-^@M-\" reading repository at level Smart^[[0m^[[Knaroth planner round 1 planned tool=native_planner path=calc.p",
+      "evidence": "glue PASS: no spinner text with other output on one row; scrollback FAIL (6 rows in 93-line scrollback): naroth: running task at level Smart in …/runs/long200-80/repo | naroth: thinking at level Smart | naroth: reading repository at level Smart | naroth: running tests at level Smart | naroth: editing files at level Smart | naroth: running tests at level Smart; raw: de simple and super safe.^M\\nnaroth: running task at level Smart in M-bM-^@M-&/runs/long200-80/repo^M\\nnaroth: thinking at level Smart^M\\nnaroth: reading repositor",
       "detail": {
         "check_glue": true,
         "check_scrollback": true,
-        "glue_rows": [
-          "• reading repository at level Smartnaroth planner round 1 planned tool=native_pl"
-        ],
+        "glue_rows": [],
+        "glue_row_items": [],
         "scrollback_fragments": [
-          "· running task at level Smart in /tmp/naroth-term-w6-24405f95/runs/long200-80/re",
-          "• reading repository at level Smartnaroth planner round 1 planned tool=native_pl"
+          "naroth: running task at level Smart in …/runs/long200-80/repo",
+          "naroth: thinking at level Smart",
+          "naroth: reading repository at level Smart",
+          "naroth: running tests at level Smart",
+          "naroth: editing files at level Smart",
+          "naroth: running tests at level Smart"
+        ],
+        "scrollback_fragment_rows": [
+          {
+            "line": 26,
+            "width": 61,
+            "text": "naroth: running task at level Smart in …/runs/long200-80/repo"
+          },
+          {
+            "line": 27,
+            "width": 31,
+            "text": "naroth: thinking at level Smart"
+          },
+          {
+            "line": 28,
+            "width": 41,
+            "text": "naroth: reading repository at level Smart"
+          },
+          {
+            "line": 34,
+            "width": 36,
+            "text": "naroth: running tests at level Smart"
+          },
+          {
+            "line": 35,
+            "width": 36,
+            "text": "naroth: editing files at level Smart"
+          },
+          {
+            "line": 36,
+            "width": 36,
+            "text": "naroth: running tests at level Smart"
+          }
         ],
         "visible_fragments": [],
-        "scrollback_lines": 84,
-        "raw_glue_catv": "^[[38;2;236;188;72mM-bM-^@M-\" reading repository at level Smart^[[0m^[[Knaroth planner round 1 planned tool=native_planner path=calc.p",
-        "raw_scroll_catv": "safe.^M\\n^[[?25l^M^[[38;2;236;188;72mM-BM-7 running task at level Smart in /tmp/naroth-term-w6-24405f95/runs/long200-80/repo^[[0m^[[K^M^[[38;2;236;188;72mM-BM-7 thinki"
+        "scrollback_lines": 93,
+        "total_lines": 117,
+        "raw_glue_catv": "^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M\\nM-bM-^@M-: repo /tmp/naroth-term-r82-24405f95/runs/long200-80/repo M-bM-^TM-^B Smart > Fix add() in calc.py so 2 + 3 = 5. Keep this change small and clear. Do not touch other files. Please keep the existing tests passing and the patch easy to review. Keep the code simple and super safe.^M\\nnaroth: running task at level Smart in M-bM-^@M-&/runs/long200-80/repo^M\\nnaroth: thinking at level Smart^M\\nnaroth: reading repository at level Smart^M\\nnaroth planner round 1 planned tool=native_planner path=calc.p",
+        "raw_scroll_catv": "de simple and super safe.^M\\nnaroth: running task at level Smart in M-bM-^@M-&/runs/long200-80/repo^M\\nnaroth: thinking at level Smart^M\\nnaroth: reading repositor"
       },
       "capture": "long200-80"
     },
@@ -355,35 +359,24 @@
       "name": "MAX startup 40x24",
       "width": "40x24",
       "check": "one banner header in history; every drawn frame fits the screen",
-      "status": "FAIL",
-      "passed": false,
-      "evidence": "headers=4 in history; frame heights 29/30/30 rows, widths 40/40/40 cols for screen 24x40; ^[[29A exceeds 24 rows; header bytes='M-bM-^UM--M-bM-^TM-^@ OMNIVARETH // LEVEL MAX'",
+      "status": "PASS",
+      "passed": true,
+      "evidence": "headers=1; static frames 19 rows x 40 cols in 24x40; cursor-up none; all fit",
       "detail": {
         "cols": 40,
         "rows": 24,
-        "banner_headers": 4,
+        "banner_headers": 1,
+        "frame_mode": "static",
         "frames": [
           {
-            "height": 29,
-            "width": 40
-          },
-          {
-            "height": 30,
-            "width": 40
-          },
-          {
-            "height": 30,
+            "height": 19,
             "width": 40
           }
         ],
-        "cursor_up": [
-          29,
-          29,
-          29
-        ],
-        "cursor_up_catv": "^[[29A",
-        "frames_fit": false,
-        "scrollback_lines": 55,
+        "cursor_up": [],
+        "cursor_up_catv": "",
+        "frames_fit": true,
+        "scrollback_lines": 22,
         "header_example": "╭─ OMNIVARETH // LEVEL MAX ────────────╮"
       },
       "capture": "startup-max-40"
@@ -396,33 +389,22 @@
       "check": "one banner header in history; every drawn frame fits the screen",
       "status": "PASS",
       "passed": true,
-      "evidence": "headers=1; frames 18/18/18 rows x 80 cols in 24x80; cursor-up ^[[18A; all fit",
+      "evidence": "headers=1; static frames 18 rows x 80 cols in 24x80; cursor-up none; all fit",
       "detail": {
         "cols": 80,
         "rows": 24,
         "banner_headers": 1,
+        "frame_mode": "static",
         "frames": [
-          {
-            "height": 18,
-            "width": 80
-          },
-          {
-            "height": 18,
-            "width": 80
-          },
           {
             "height": 18,
             "width": 80
           }
         ],
-        "cursor_up": [
-          18,
-          18,
-          18
-        ],
-        "cursor_up_catv": "^[[18A",
+        "cursor_up": [],
+        "cursor_up_catv": "",
         "frames_fit": true,
-        "scrollback_lines": 13,
+        "scrollback_lines": 12,
         "header_example": "╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────╮"
       },
       "capture": "startup-max-80"
@@ -435,31 +417,20 @@
       "check": "one banner header in history; every drawn frame fits the screen",
       "status": "PASS",
       "passed": true,
-      "evidence": "headers=1; frames 18/18/18 rows x 120 cols in 40x120; cursor-up ^[[18A; all fit",
+      "evidence": "headers=1; static frames 18 rows x 120 cols in 40x120; cursor-up none; all fit",
       "detail": {
         "cols": 120,
         "rows": 40,
         "banner_headers": 1,
+        "frame_mode": "static",
         "frames": [
-          {
-            "height": 18,
-            "width": 120
-          },
-          {
-            "height": 18,
-            "width": 120
-          },
           {
             "height": 18,
             "width": 120
           }
         ],
-        "cursor_up": [
-          18,
-          18,
-          18
-        ],
-        "cursor_up_catv": "^[[18A",
+        "cursor_up": [],
+        "cursor_up_catv": "",
         "frames_fit": true,
         "scrollback_lines": 0,
         "header_example": "╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────────────────────────────────────────────╮"
@@ -472,27 +443,27 @@
       "name": "Pipe chat (no TTY)",
       "width": "pipe",
       "check": "every prompt line ends with newline; 0 escape bytes in stdout and stderr",
-      "status": "FAIL",
-      "passed": false,
-      "evidence": "stdout ESC=0, stderr ESC=0; prompts=2, newline_ok=0; first prompt followed by bytes 'M-bM-^UM--M-bM-^TM-^@ NAROT' (expected 0x0a), cat -v: OMNIVARETH [Smart] > M-bM-^UM--M-bM-^TM-^@ NAROTH // Smart M-b",
+      "status": "PASS",
+      "passed": true,
+      "evidence": "stdout ESC=0, stderr ESC=0; prompts=2; all prompt bytes followed by 0x0a; exit=0",
       "detail": {
         "kind": "chat",
         "prompt_count": 2,
         "prompts": [
           {
-            "next_bytes_catv": "M-bM-^UM--M-bM-^TM-^@ NAROT",
-            "ends_newline": false,
-            "snippet_catv": "OMNIVARETH [Smart] > M-bM-^UM--M-bM-^TM-^@ NAROTH // Smart M-b"
+            "next_bytes_catv": "\nM-bM-^UM--M-bM-^TM-^@ NARO",
+            "ends_newline": true,
+            "snippet_catv": "Smart > \nM-bM-^UM--M-bM-^TM-^@ NAROTH // Smart "
           },
           {
-            "next_bytes_catv": "naroth: good",
-            "ends_newline": false,
-            "snippet_catv": "OMNIVARETH [Smart] > naroth: goodbye.\n"
+            "next_bytes_catv": "\nnaroth: goo",
+            "ends_newline": true,
+            "snippet_catv": "Smart > \nnaroth: goodbye.\n"
           }
         ],
         "stdout_esc": 0,
         "stderr_esc": 0,
-        "stdout_bytes": 3217,
+        "stdout_bytes": 3195,
         "stderr_bytes": 0,
         "exit_code": 0,
         "timed_out": false
@@ -514,7 +485,7 @@
         "prompts": [],
         "stdout_esc": 0,
         "stderr_esc": 0,
-        "stdout_bytes": 177,
+        "stdout_bytes": 144,
         "stderr_bytes": 317,
         "exit_code": 0,
         "timed_out": false
@@ -527,217 +498,16 @@
       "name": "/help commands and description indent",
       "width": "40",
       "check": "every command present and readable; descriptions keep indent",
-      "status": "FAIL",
-      "passed": false,
-      "evidence": "commands 17/17 present; indent FAIL (20 wrapped rows): continuation 'command menu' has 0 leading spaces (need >= 2); row: │ command menu                         │",
+      "status": "PASS",
+      "passed": true,
+      "evidence": "17/17 commands present; / alias present; wrapped descriptions keep indent",
       "detail": {
         "commands_present": 17,
         "commands_total": 17,
         "missing": [],
         "alias_present": true,
-        "indent_failure_count": 20,
-        "indent_failures": [
-          {
-            "entry": "  /help, /       show this help and",
-            "continuation": "command menu",
-            "leading": 0,
-            "required": 2,
-            "entry_line": "│   /help, /       show this help and  │",
-            "continuation_line": "│ command menu                         │",
-            "text_catv": "command menu",
-            "full_line_catv": "M-bM-^TM-^B command menu                         M-bM-^TM-^B"
-          },
-          {
-            "entry": "  /status        check the level,",
-            "continuation": "repo choice, and last task result",
-            "leading": 0,
-            "required": 2,
-            "entry_line": "│   /status        check the level,    │",
-            "continuation_line": "│ repo choice, and last task result    │",
-            "text_catv": "repo choice, and last task result",
-            "full_line_catv": "M-bM-^TM-^B repo choice, and last task result    M-bM-^TM-^B"
-          },
-          {
-            "entry": "  /compact       fold older turns",
-            "continuation": "into a short summary line",
-            "leading": 0,
-            "required": 2,
-            "entry_line": "│   /compact       fold older turns    │",
-            "continuation_line": "│ into a short summary line            │",
-            "text_catv": "into a short summary line",
-            "full_line_catv": "M-bM-^TM-^B into a short summary line            M-bM-^TM-^B"
-          },
-          {
-            "entry": "  /new           start a fresh",
-            "continuation": "conversation and clear old turns",
-            "leading": 0,
-            "required": 2,
-            "entry_line": "│   /new           start a fresh       │",
-            "continuation_line": "│ conversation and clear old turns     │",
-            "text_catv": "conversation and clear old turns",
-            "full_line_catv": "M-bM-^TM-^B conversation and clear old turns     M-bM-^TM-^B"
-          },
-          {
-            "entry": "  /clear         wipe the chat",
-            "continuation": "context and visible history; level,",
-            "leading": 0,
-            "required": 2,
-            "entry_line": "│   /clear         wipe the chat       │",
-            "continuation_line": "│ context and visible history; level,  │",
-            "text_catv": "context and visible history; level,",
-            "full_line_catv": "M-bM-^TM-^B context and visible history; level,  M-bM-^TM-^B"
-          },
-          {
-            "entry": "  /clear         wipe the chat",
-            "continuation": "repo, undo stay",
-            "leading": 0,
-            "required": 2,
-            "entry_line": "│   /clear         wipe the chat       │",
-            "continuation_line": "│ repo, undo stay                      │",
-            "text_catv": "repo, undo stay",
-            "full_line_catv": "M-bM-^TM-^B repo, undo stay                      M-bM-^TM-^B"
-          },
-          {
-            "entry": "  /resume        reload the saved",
-            "continuation": "session; launch with naroth",
-            "leading": 0,
-            "required": 2,
-            "entry_line": "│   /resume        reload the saved    │",
-            "continuation_line": "│ session; launch with naroth          │",
-            "text_catv": "session; launch with naroth",
-            "full_line_catv": "M-bM-^TM-^B session; launch with naroth          M-bM-^TM-^B"
-          },
-          {
-            "entry": "  /resume        reload the saved",
-            "continuation": "--continue for the same start",
-            "leading": 0,
-            "required": 2,
-            "entry_line": "│   /resume        reload the saved    │",
-            "continuation_line": "│ --continue for the same start        │",
-            "text_catv": "--continue for the same start",
-            "full_line_catv": "M-bM-^TM-^B --continue for the same start        M-bM-^TM-^B"
-          },
-          {
-            "entry": "  /sessions      view saved",
-            "continuation": "sessions; /sessions <n> restores",
-            "leading": 0,
-            "required": 2,
-            "entry_line": "│   /sessions      view saved          │",
-            "continuation_line": "│ sessions; /sessions <n> restores     │",
-            "text_catv": "sessions; /sessions <n> restores",
-            "full_line_catv": "M-bM-^TM-^B sessions; /sessions <n> restores     M-bM-^TM-^B"
-          },
-          {
-            "entry": "  /sessions      view saved",
-            "continuation": "one; /sessions remove <n> frees it",
-            "leading": 0,
-            "required": 2,
-            "entry_line": "│   /sessions      view saved          │",
-            "continuation_line": "│ one; /sessions remove <n> frees it   │",
-            "text_catv": "one; /sessions remove <n> frees it",
-            "full_line_catv": "M-bM-^TM-^B one; /sessions remove <n> frees it   M-bM-^TM-^B"
-          },
-          {
-            "entry": "  /init          scan this repo and",
-            "continuation": "write NAROTH.md instructions",
-            "leading": 0,
-            "required": 2,
-            "entry_line": "│   /init          scan this repo and  │",
-            "continuation_line": "│ write NAROTH.md instructions         │",
-            "text_catv": "write NAROTH.md instructions",
-            "full_line_catv": "M-bM-^TM-^B write NAROTH.md instructions         M-bM-^TM-^B"
-          },
-          {
-            "entry": "  /undo          take back the last",
-            "continuation": "edit Naroth made, safely",
-            "leading": 0,
-            "required": 2,
-            "entry_line": "│   /undo          take back the last  │",
-            "continuation_line": "│ edit Naroth made, safely             │",
-            "text_catv": "edit Naroth made, safely",
-            "full_line_catv": "M-bM-^TM-^B edit Naroth made, safely             M-bM-^TM-^B"
-          },
-          {
-            "entry": "  /redo          bring back the last",
-            "continuation": "edit Naroth undid",
-            "leading": 0,
-            "required": 2,
-            "entry_line": "│   /redo          bring back the last │",
-            "continuation_line": "│ edit Naroth undid                    │",
-            "text_catv": "edit Naroth undid",
-            "full_line_catv": "M-bM-^TM-^B edit Naroth undid                    M-bM-^TM-^B"
-          },
-          {
-            "entry": "  /diff [PATH]  review the applied",
-            "continuation": "change, one file, or --stat counts",
-            "leading": 0,
-            "required": 2,
-            "entry_line": "│   /diff [PATH]  review the applied   │",
-            "continuation_line": "│ change, one file, or --stat counts   │",
-            "text_catv": "change, one file, or --stat counts",
-            "full_line_catv": "M-bM-^TM-^B change, one file, or --stat counts   M-bM-^TM-^B"
-          },
-          {
-            "entry": "  /approve on or /approve off",
-            "continuation": "switch the edit approval gate on or",
-            "leading": 0,
-            "required": 2,
-            "entry_line": "│   /approve on or /approve off        │",
-            "continuation_line": "│ switch the edit approval gate on or  │",
-            "text_catv": "switch the edit approval gate on or",
-            "full_line_catv": "M-bM-^TM-^B switch the edit approval gate on or  M-bM-^TM-^B"
-          },
-          {
-            "entry": "  /approve on or /approve off",
-            "continuation": "off",
-            "leading": 0,
-            "required": 2,
-            "entry_line": "│   /approve on or /approve off        │",
-            "continuation_line": "│ off                                  │",
-            "text_catv": "off",
-            "full_line_catv": "M-bM-^TM-^B off                                  M-bM-^TM-^B"
-          },
-          {
-            "entry": "  /repo [PATH]   view or switch the",
-            "continuation": "target Git repository",
-            "leading": 0,
-            "required": 2,
-            "entry_line": "│   /repo [PATH]   view or switch the  │",
-            "continuation_line": "│ target Git repository                │",
-            "text_catv": "target Git repository",
-            "full_line_catv": "M-bM-^TM-^B target Git repository                M-bM-^TM-^B"
-          },
-          {
-            "entry": "  /repos         list the",
-            "continuation": "repositories the auto-scan found",
-            "leading": 0,
-            "required": 2,
-            "entry_line": "│   /repos         list the            │",
-            "continuation_line": "│ repositories the auto-scan found     │",
-            "text_catv": "repositories the auto-scan found",
-            "full_line_catv": "M-bM-^TM-^B repositories the auto-scan found     M-bM-^TM-^B"
-          },
-          {
-            "entry": "  /level [NAME]  change the voice:",
-            "continuation": "Simple, Smart, Super, Ultra, MAX",
-            "leading": 0,
-            "required": 2,
-            "entry_line": "│   /level [NAME]  change the voice:   │",
-            "continuation_line": "│ Simple, Smart, Super, Ultra, MAX     │",
-            "text_catv": "Simple, Smart, Super, Ultra, MAX",
-            "full_line_catv": "M-bM-^TM-^B Simple, Smart, Super, Ultra, MAX     M-bM-^TM-^B"
-          },
-          {
-            "entry": "  /exit, /quit   leave the chat",
-            "continuation": "(Ctrl+D also leaves)",
-            "leading": 0,
-            "required": 2,
-            "entry_line": "│   /exit, /quit   leave the chat      │",
-            "continuation_line": "│ (Ctrl+D also leaves)                 │",
-            "text_catv": "(Ctrl+D also leaves)",
-            "full_line_catv": "M-bM-^TM-^B (Ctrl+D also leaves)                 M-bM-^TM-^B"
-          }
-        ],
+        "indent_failure_count": 0,
+        "indent_failures": [],
         "inner_rows": [
           "Commands:",
           "Hi there! Here is the command menu.",
@@ -747,41 +517,57 @@
           "change it with /approve on or",
           "/approve off)",
           "  /help, /       show this help and",
-          "command menu",
+          "                 command menu",
           "  /status        check the level,",
-          "repo choice, and last task result",
+          "                 repo choice, and",
+          "                 last task result",
           "  /compact       fold older turns",
-          "into a short summary line",
+          "                 into a short",
+          "                 summary line",
           "  /new           start a fresh",
-          "conversation and clear old turns",
+          "                 conversation and",
+          "                 clear old turns",
           "  /clear         wipe the chat",
-          "context and visible history; level,",
-          "repo, undo stay",
+          "                 context and visible",
+          "                 history; level,",
+          "                 repo, undo stay",
           "  /resume        reload the saved",
-          "session; launch with naroth",
-          "--continue for the same start",
+          "                 session; launch",
+          "                 with naroth",
+          "                 --continue for the",
+          "                 same start",
           "  /sessions      view saved",
-          "sessions; /sessions <n> restores",
-          "one; /sessions remove <n> frees it",
+          "                 sessions; /sessions",
+          "                 <n> restores one;",
+          "                 /sessions remove",
+          "                 <n> frees it",
           "  /init          scan this repo and",
-          "write NAROTH.md instructions",
+          "                 write NAROTH.md",
+          "                 instructions",
           "  /undo          take back the last",
-          "edit Naroth made, safely",
+          "                 edit Naroth made,",
+          "                 safely",
           "  /redo          bring back the last",
-          "edit Naroth undid",
+          "                 edit Naroth undid",
           "  /diff [PATH]  review the applied",
-          "change, one file, or --stat counts",
+          "                change, one file, or",
+          "                --stat counts",
           "  /approve on or /approve off",
-          "switch the edit approval gate on or",
-          "off",
+          "                 switch the edit",
+          "                 approval gate on or",
+          "                 off",
           "  /repo [PATH]   view or switch the",
-          "target Git repository",
+          "                 target Git",
+          "                 repository",
           "  /repos         list the",
-          "repositories the auto-scan found",
+          "                 repositories the",
+          "                 auto-scan found",
           "  /level [NAME]  change the voice:",
-          "Simple, Smart, Super, Ultra, MAX",
+          "                 Simple, Smart,",
+          "                 Super, Ultra, MAX",
           "  /exit, /quit   leave the chat",
-          "(Ctrl+D also leaves)",
+          "                 (Ctrl+D also",
+          "                 leaves)",
           "Tasks run locally in an isolated",
           "copy. Full access, root,",
           "apply-patch, and allow-tests stay",
@@ -806,18 +592,16 @@
       "name": "Typed /help appears whole",
       "width": "40",
       "check": "typed command appears whole on one rendered row",
-      "status": "FAIL",
-      "passed": false,
-      "evidence": "typed /help split=True; raw prompt+command=82 cols > 40; screen rows: '› repo /tmp/naroth-term-w6-24405f95/runs' / '/help-40/repo │ OMNIVARETH [Smart] > /he' / 'lp'; boundary art] > /he|lp",
+      "status": "PASS",
+      "passed": true,
+      "evidence": "typed /help is whole on one rendered row; line=37 cols <= 40",
       "detail": {
-        "typed_line_width": 82,
-        "typed_line_catv": "M-bM-^@M-: repo /tmp/naroth-term-w6-24405f95/runs/help-40/repo M-bM-^TM-^B OMNIVARETH [Smart] > /help",
-        "token_split": true,
-        "boundary": "art] > /he|lp",
+        "typed_line_width": 37,
+        "typed_line_catv": "M-bM-^@M-: repo M-bM-^@M-&/help-40/repo M-bM-^TM-^B Smart > /help",
+        "token_split": false,
+        "boundary": "none",
         "screen_prompt_rows": [
-          "› repo /tmp/naroth-term-w6-24405f95/runs",
-          "/help-40/repo │ OMNIVARETH [Smart] > /he",
-          "lp"
+          "› repo …/help-40/repo │ Smart > /help"
         ]
       },
       "capture": "help-40"
@@ -828,16 +612,16 @@
       "name": "200-column reply trailing spaces",
       "width": "200",
       "check": "no run of more than 4 trailing spaces on any reply line",
-      "status": "FAIL",
-      "passed": false,
-      "evidence": "row has 103 spaces before closing border (limit 4); line=204 bytes; tail=                        M-bM-^TM-^B; spaces=0x20x103",
+      "status": "PASS",
+      "passed": true,
+      "evidence": "reply panel rows=1; max spaces before closing border=1 <= 4",
       "detail": {
         "panel_rows": 1,
-        "max_trailing_before_border": 103,
+        "max_trailing_before_border": 1,
         "max_trailing_at_eol": 0,
-        "worst_line": "│ I'm not sure what you want yet. Tell me what to fix, or type /help and I'll show the commands.                                                                                                       │",
-        "worst_line_bytes": 204,
-        "worst_line_catv": "M-bM-^TM-^B I'm not sure what you want yet. Tell me what to fix, or type /help and I'll show the commands.                                                                                                       M-bM-^TM-^B",
+        "worst_line": "│ I'm not sure what you want yet. Tell me what to fix, or type /help and I'll show the commands. │",
+        "worst_line_bytes": 102,
+        "worst_line_catv": "M-bM-^TM-^B I'm not sure what you want yet. Tell me what to fix, or type /help and I'll show the commands. M-bM-^TM-^B",
         "reply_panel_found": true
       },
       "capture": "widths-200"
@@ -848,23 +632,22 @@
       "name": "› result line at 80",
       "width": "80",
       "check": "no line clipped by the app; no single-letter wrap",
-      "status": "FAIL",
-      "passed": false,
-      "evidence": "clipped by app (ends '...'; full text is in explanation); raw row=100 bytes, 98 cols > 80; boundary he test co|de ran, so; tail=est code ran, so no t...",
+      "status": "PASS",
+      "passed": true,
+      "evidence": "width=73 cols <= 80; no app ellipsis; last wrapped row=73 chars",
       "detail": {
-        "line": "› result  PASSED_UNVERIFIED - Tests reported success. I cannot prove the test code ran, so no t...",
-        "line_bytes": 100,
-        "line_width": 98,
-        "value": "PASSED_UNVERIFIED - Tests reported success. I cannot prove the test code ran, so no t...",
-        "clipped": true,
+        "line": "› result  PASSED_UNVERIFIED - Tests reported success, but this run is not",
+        "line_bytes": 75,
+        "line_width": 73,
+        "value": "PASSED_UNVERIFIED - Tests reported success, but this run is not",
+        "clipped": false,
         "confirmed_clip": false,
         "chunks": [
-          "› result  PASSED_UNVERIFIED - Tests reported success. I cannot prove the test co",
-          "de ran, so no t..."
+          "› result  PASSED_UNVERIFIED - Tests reported success, but this run is not"
         ],
-        "last_chunk": "de ran, so no t...",
+        "last_chunk": "› result  PASSED_UNVERIFIED - Tests reported success, but this run is not",
         "single_letter_wrap": false,
-        "line_catv": "M-bM-^@M-: result  PASSED_UNVERIFIED - Tests reported success. I cannot prove the test code ran, so no t...",
+        "line_catv": "M-bM-^@M-: result  PASSED_UNVERIFIED - Tests reported success, but this run is not",
         "explanation_catv": "naroth: goodbye."
       },
       "capture": "task80"
@@ -875,23 +658,22 @@
       "name": "› scan line at 80",
       "width": "80",
       "check": "no line clipped by the app; no single-letter wrap",
-      "status": "FAIL",
-      "passed": false,
-      "evidence": "last wrapped row is 1 letter 'o'; raw row=83 bytes, 81 cols > 80; boundary task80/rep|o; tail=4405f95/runs/task80/repo",
+      "status": "PASS",
+      "passed": true,
+      "evidence": "width=35 cols <= 80; no app ellipsis; last wrapped row=35 chars",
       "detail": {
-        "line": "› scan    scanned 5 source files in /tmp/naroth-term-w6-24405f95/runs/task80/repo",
-        "line_bytes": 83,
-        "line_width": 81,
-        "value": "scanned 5 source files in /tmp/naroth-term-w6-24405f95/runs/task80/repo",
+        "line": "› scan    scanned 5 source files in",
+        "line_bytes": 37,
+        "line_width": 35,
+        "value": "scanned 5 source files in",
         "clipped": false,
         "confirmed_clip": false,
         "chunks": [
-          "› scan    scanned 5 source files in /tmp/naroth-term-w6-24405f95/runs/task80/rep",
-          "o"
+          "› scan    scanned 5 source files in"
         ],
-        "last_chunk": "o",
-        "single_letter_wrap": true,
-        "line_catv": "M-bM-^@M-: scan    scanned 5 source files in /tmp/naroth-term-w6-24405f95/runs/task80/repo",
+        "last_chunk": "› scan    scanned 5 source files in",
+        "single_letter_wrap": false,
+        "line_catv": "M-bM-^@M-: scan    scanned 5 source files in",
         "explanation_catv": "naroth: goodbye."
       },
       "capture": "task80"
@@ -904,24 +686,24 @@
       "check": "exit 0; prompt redrawn; no panic text",
       "status": "PASS",
       "passed": true,
-      "evidence": "exit=0; 2 resizes; prompt redrawn in each chunk ([124, 131] bytes); no panic text",
+      "evidence": "exit=0; 2 resizes; prompt redrawn in each chunk ([83, 35] bytes); no panic text",
       "detail": {
         "exit_code": 0,
         "resize_count": 2,
         "redraws": [
           {
             "cols": 40,
-            "chunk_bytes": 124,
+            "chunk_bytes": 83,
             "prompt_marker": true,
             "erase_code": true,
-            "catv": "^M^[[K^M^[[A^[[K^M^[[38;2;236;188;72mM-bM-^@M-: repo /tmp/naroth-term-w6-24405f95/runs/resize-80-40-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > ^[[0m"
+            "catv": "^M^[[K^MM-bM-^@M-: repo /tmp/naroth-term-r82-24405f95/runs/resize-80-40-120/repo M-bM-^TM-^B Smart > "
           },
           {
             "cols": 120,
-            "chunk_bytes": 131,
+            "chunk_bytes": 35,
             "prompt_marker": true,
             "erase_code": true,
-            "catv": "^M^[[K^M^[[A^[[K^M^[[A^[[K^M^[[38;2;236;188;72mM-bM-^@M-: repo /tmp/naroth-term-w6-24405f95/runs/resize-80-40-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > ^[[0m"
+            "catv": "^M^[[K^MM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > "
           }
         ],
         "prompt_redrawn": true,
@@ -934,16 +716,7 @@
     "1.1",
     "1.2",
     "1.3",
-    "2.1",
-    "2.2",
-    "2.3",
-    "3.1",
-    "4.1",
-    "5.1",
-    "5.2",
-    "6.1",
-    "7.1",
-    "7.2"
+    "2.3"
   ],
   "worst_three_rows": [
     "2.1",
