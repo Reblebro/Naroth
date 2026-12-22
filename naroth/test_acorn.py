@@ -1096,5 +1096,148 @@ class AcornTests(unittest.TestCase):
         self._holdout_audit("def h():\n    try:\n        import sample\n    except Exception:\n        import sample\n    return sample.f(1)\n",
                             "checked",matched_calls=1)
 
+    def test_holdout_b06_subscript_call_with_rebind_refused(self):
+        self._holdout_audit(
+            "import sample\n"
+            "import other\n"
+            "def swap():\n"
+            "    global sample\n"
+            "    sample = other\n"
+            "table = {'swap': swap}\n"
+            "table['swap']()\n"
+            "sample.f(2)\n",
+            "unsupported_source",
+            "module name may be rebound through an indirect call")
+
+    def test_holdout_b07_getattr_call_with_rebind_refused(self):
+        self._holdout_audit(
+            "import sys\n"
+            "import sample\n"
+            "import other\n"
+            "def swap():\n"
+            "    global sample\n"
+            "    sample = other\n"
+            "getattr(sys.modules[__name__], 'swap')()\n"
+            "sample.f(2)\n",
+            "unsupported_source",
+            "module name may be rebound through an indirect call")
+
+    def test_holdout_b08_stored_function_with_rebind_refused(self):
+        actions = [
+            "callbacks = [swap]\nfor callback in callbacks:\n    callback()\n",
+            "callbacks = {swap}\nfor callback in callbacks:\n    callback()\n",
+            "table = {'swap': swap}\ntable['swap']()\n",
+            "ns = types.SimpleNamespace(run=swap)\nns.run()\n",
+        ]
+        for action in actions:
+            caller = ("import types\n"
+                      "import sample\n"
+                      "import other\n"
+                      "def swap():\n"
+                      "    global sample\n"
+                      "    sample = other\n"
+                      + action +
+                      "sample.f(2)\n")
+            self._holdout_audit(caller, "unsupported_source",
+                                "module name may be rebound through an indirect call")
+
+    def test_holdout_b09_function_argument_with_rebind_refused(self):
+        self._holdout_audit(
+            "import sample\n"
+            "import other\n"
+            "def swap():\n"
+            "    global sample\n"
+            "    sample = other\n"
+            "def invoke(callback):\n"
+            "    callback()\n"
+            "invoke(swap)\n"
+            "sample.f(2)\n",
+            "unsupported_source",
+            "module name may be rebound through an indirect call")
+
+    def test_holdout_b10_importlib_attribute_call_with_rebind_refused(self):
+        callers = [
+            ("import importlib\n"
+             "import sample\n"
+             "import other\n"
+             "def swap():\n"
+             "    global sample\n"
+             "    sample = other\n"
+             "helper = importlib.import_module('helper')\n"
+             "helper.swap()\n"
+             "sample.f(2)\n"),
+            ("import importlib\n"
+             "import sample\n"
+             "import other\n"
+             "def swap():\n"
+             "    global sample\n"
+             "    sample = other\n"
+             "importlib.import_module('helper').swap()\n"
+             "sample.f(2)\n"),
+        ]
+        for caller in callers:
+            self._holdout_audit(caller, "unsupported_source",
+                                "module name may be rebound through an indirect call")
+
+    def test_indirect_calls_without_rebinding_stay_checked(self):
+        callers = [
+            ("import sample\n"
+             "def helper():\n"
+             "    pass\n"
+             "table = {'run': helper}\n"
+             "table['run']()\n"
+             "sample.f(1, 2, flag=True)\n"),
+            ("import sample\n"
+             "getattr(object(), 'run')()\n"
+             "sample.f(1, 2, flag=True)\n"),
+            ("import sample\n"
+             "def helper():\n"
+             "    pass\n"
+             "callbacks = [helper]\n"
+             "for callback in callbacks:\n"
+             "    callback()\n"
+             "sample.f(1, 2, flag=True)\n"),
+            ("import sample\n"
+             "def helper():\n"
+             "    pass\n"
+             "def invoke(callback):\n"
+             "    callback()\n"
+             "invoke(helper)\n"
+             "sample.f(1, 2, flag=True)\n"),
+            ("import importlib\n"
+             "import sample\n"
+             "helper = importlib.import_module('helper')\n"
+             "helper.run()\n"
+             "sample.f(1, 2, flag=True)\n"),
+        ]
+        for caller in callers:
+            result = self._holdout_audit(caller, "checked", matched_calls=1)
+            self.assertEqual(result["calls"][0]["status"], "binding_matches_declaration", caller)
+
+    def test_indirect_call_with_unrelated_rebind_stays_checked(self):
+        self._holdout_audit(
+            "import sample\n"
+            "import other\n"
+            "def swap():\n"
+            "    global other\n"
+            "    other = 1\n"
+            "table = {'swap': swap}\n"
+            "table['swap']()\n"
+            "sample.f(1, 2, flag=True)\n",
+            "checked", matched_calls=1)
+
+    def test_indirect_subscript_alias_rebind_refused(self):
+        self._holdout_audit(
+            "import sample as s\n"
+            "import other\n"
+            "def swap():\n"
+            "    global s\n"
+            "    s = other\n"
+            "table = {'swap': swap}\n"
+            "table['swap']()\n"
+            "s.f(2)\n",
+            "unsupported_source",
+            "module alias may be rebound through an indirect call")
+
 if __name__ == "__main__":
     unittest.main()

@@ -1136,6 +1136,172 @@ def global_rebind_shadowed(tree,call,bound,module,parents):
             return True
     return False
 
+def dotted_callee(node):
+    if isinstance(node,ast.Name):
+        return node.id
+    if isinstance(node,ast.Attribute):
+        base=dotted_callee(node.value)
+        return base+"."+node.attr if base else None
+    return None
+
+
+def callable_names_in_file(tree):
+    names=set()
+    for node in ast.walk(tree):
+        if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)):
+            names.add(node.name)
+        elif isinstance(node,ast.ImportFrom):
+            for alias in node.names:
+                if alias.name!="*":
+                    names.add(alias.asname or alias.name)
+        elif isinstance(node,ast.Assign) and isinstance(node.value,ast.Lambda):
+            for target in node.targets:
+                if isinstance(target,ast.Name):
+                    names.add(target.id)
+    return names
+
+
+def looks_like_function(node,names):
+    if isinstance(node,ast.Lambda):
+        return True
+    if isinstance(node,ast.Name):
+        return node.id in names
+    if isinstance(node,ast.Attribute):
+        return True
+    if (isinstance(node,ast.Call) and node.args
+        and (dotted_callee(node.func) or "").split(".")[-1] in ("staticmethod","classmethod")):
+        return looks_like_function(node.args[0],names)
+    return False
+
+
+def container_stores_function(node,names):
+    if isinstance(node,ast.Dict):
+        items=list(node.keys)+list(node.values)
+    elif isinstance(node,(ast.List,ast.Set,ast.Tuple)):
+        items=node.elts
+    else:
+        return False
+    for item in items:
+        if item is None:
+            continue
+        if looks_like_function(item,names) or container_stores_function(item,names):
+            return True
+    return False
+
+
+def call_passes_function(node,names):
+    for arg in node.args:
+        value=arg.value if isinstance(arg,ast.Starred) else arg
+        if looks_like_function(value,names) or container_stores_function(value,names):
+            return True
+    for keyword in node.keywords:
+        if looks_like_function(keyword.value,names) or container_stores_function(keyword.value,names):
+            return True
+    return False
+
+
+def is_getattr_call(node):
+    if not isinstance(node,ast.Call):
+        return False
+    name=dotted_callee(node.func)
+    return bool(name) and name.split(".")[-1]=="getattr"
+
+
+def import_module_names(tree):
+    roots={"importlib"}
+    functions={"import_module"}
+    for node in ast.walk(tree):
+        if isinstance(node,ast.Import):
+            for alias in node.names:
+                if alias.name=="importlib":
+                    roots.add(alias.asname or "importlib")
+        elif isinstance(node,ast.ImportFrom) and node.module=="importlib":
+            for alias in node.names:
+                if alias.name=="import_module":
+                    functions.add(alias.asname or "import_module")
+    return roots,functions
+
+
+def is_import_module_call(node,roots,functions):
+    if not isinstance(node,ast.Call):
+        return False
+    func=node.func
+    if isinstance(func,ast.Name):
+        return func.id in functions
+    if isinstance(func,ast.Attribute) and func.attr=="import_module":
+        base=dotted_callee(func.value)
+        return base in roots or (base or "").split(".")[-1]=="importlib"
+    return False
+
+
+def indirect_call_possible(tree):
+    names=callable_names_in_file(tree)
+    roots,functions=import_module_names(tree)
+    module_vars=set()
+    indirect_vars=set()
+    for node in ast.walk(tree):
+        if isinstance(node,ast.Assign):
+            targets=node.targets
+            value=node.value
+        elif isinstance(node,ast.AnnAssign):
+            targets=[node.target]
+            value=node.value
+        elif isinstance(node,ast.NamedExpr):
+            targets=[node.target]
+            value=node.value
+        else:
+            continue
+        if value is None:
+            continue
+        for target in targets:
+            if not isinstance(target,ast.Name):
+                continue
+            if is_import_module_call(value,roots,functions):
+                module_vars.add(target.id)
+            elif (isinstance(value,ast.Subscript) or is_getattr_call(value)
+                  or (isinstance(value,ast.Attribute) and isinstance(value.value,ast.Name)
+                      and value.value.id in module_vars)):
+                indirect_vars.add(target.id)
+    for node in ast.walk(tree):
+        if isinstance(node,ast.Call):
+            func=node.func
+            if isinstance(func,ast.Subscript):
+                return True
+            if is_getattr_call(func):
+                return True
+            if isinstance(func,ast.Name) and func.id in indirect_vars:
+                return True
+            if isinstance(func,ast.Attribute):
+                base=func.value
+                if is_import_module_call(base,roots,functions):
+                    return True
+                if isinstance(base,ast.Name) and base.id in module_vars:
+                    return True
+            if call_passes_function(node,names):
+                return True
+        elif isinstance(node,(ast.Dict,ast.List,ast.Set,ast.Tuple)):
+            if container_stores_function(node,names):
+                return True
+        elif isinstance(node,(ast.Assign,ast.AnnAssign)):
+            targets=node.targets if isinstance(node,ast.Assign) else [node.target]
+            value=node.value
+            if value is not None and (looks_like_function(value,names) or container_stores_function(value,names)):
+                for target in targets:
+                    if isinstance(target,(ast.Attribute,ast.Subscript)):
+                        return True
+    return False
+
+
+def file_rebinds_name(tree,bound,module):
+    for node in ast.walk(tree):
+        if isinstance(node,(ast.Module,ast.ClassDef)):
+            if scope_rebinds_name(node,bound,module):
+                return True
+        elif isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)):
+            if scope_has_global_name(node,bound) and scope_rebinds_name(node,bound,module):
+                return True
+    return False
+
 def inspect_calls(dbpath,module,source_sha,caller_source):
     """Audit direct calls in supplied source against recorded declarations, never execute it."""
     identifier(module)
@@ -1151,6 +1317,7 @@ def inspect_calls(dbpath,module,source_sha,caller_source):
         if any(node.func.value.id in nested for node in matches):
             return dict(status="unsupported_source",reason="module alias must be top-level",source_executed=False)
         parents=parent_map(tree)
+        indirect=indirect_call_possible(tree)
         for node in matches:
             bound=node.func.value.id
             shadow_reason="module name shadowed" if bound==module else "module alias shadowed"
@@ -1161,6 +1328,10 @@ def inspect_calls(dbpath,module,source_sha,caller_source):
                 return dict(status="unsupported_source",reason=shadow_reason,source_executed=False)
             if global_rebind_shadowed(tree,node,bound,module,parents):
                 reason="module name rebound" if bound==module else "module alias rebound"
+                return dict(status="unsupported_source",reason=reason,source_executed=False)
+            if indirect and file_rebinds_name(tree,bound,module):
+                reason=("module name may be rebound through an indirect call" if bound==module
+                        else "module alias may be rebound through an indirect call")
                 return dict(status="unsupported_source",reason=reason,source_executed=False)
             if (not local_target_import_restores(node,bound,module,parents)
                 and module_binding_shadowed(tree,node,bound,module,parents)):
