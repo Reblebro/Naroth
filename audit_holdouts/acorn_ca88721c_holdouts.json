@@ -1,0 +1,730 @@
+{
+  "target": "ca88721ccf5f6443bb00aef77b097dbab4e64477",
+  "exact_N05_N07_R10_O03_O05": [
+    {
+      "id": "N05",
+      "category": "refuse-indirect",
+      "note": "exec of a rebinding string plus subscript call",
+      "expected": {
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      "source": "import sample\nimport other\nhandlers = {\"go\": lambda: 1}\nhandlers[\"go\"]()\nexec(\"sample = other\")\nsample.f(5)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "N07",
+      "category": "refuse-indirect",
+      "note": "class attribute holding a function called directly plus global rebind",
+      "expected": {
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      "source": "import sample\nimport other\ndef swap():\n    global sample\n    sample = other\nclass Box:\n    action = swap\nBox.action()\nsample.f(7)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "O03",
+      "category": "over-refusal",
+      "note": "class attribute same name in an unrelated class plus indirect call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\nimport other\nclass Holder:\n    sample = other\nhandlers = {\"go\": lambda: 1}\nhandlers[\"go\"]()\nsample.f(3)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":7,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 7,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "O05",
+      "category": "over-refusal",
+      "note": "method name same as module in an unrelated class plus indirect call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\nimport types\nclass Holder:\n    def sample(self):\n        return 0\nbox = types.SimpleNamespace(fn=lambda: 1)\ngetattr(box, \"fn\")()\nsample.f(5)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":8,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 8,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "R10",
+      "category": "refuse-indirect",
+      "note": "decorator that rebinds plus global rebind",
+      "expected": {
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      "source": "import sample\nimport other\ndef rebinder(fn):\n    global sample\n    sample = other\n    return fn\n@rebinder\ndef work():\n    return 1\nsample.f(10)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    }
+  ],
+  "originals_b06_b10": [
+    {
+      "id": "B06",
+      "category": "limit-dynamic",
+      "note": "rebind called through dict dispatch",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "source": "import sample\nimport other\ndef swap():\n    global sample\n    sample = other\ntable = {\"swap\": swap}\ntable[\"swap\"]()\nsample.f(10)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "B07",
+      "category": "limit-dynamic",
+      "note": "rebind called through stored callback list",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "source": "import sample\nimport other\ndef swap():\n    global sample\n    sample = other\nhooks = [swap]\nhooks[0]()\nsample.f(11)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "B08",
+      "category": "limit-dynamic",
+      "note": "rebind called through getattr on namespace",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "source": "import sample\nimport other\nimport types\ndef swap():\n    global sample\n    sample = other\nbox = types.SimpleNamespace(fn=swap)\ngetattr(box, \"fn\")()\nsample.f(12)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "B09",
+      "category": "limit-dynamic",
+      "note": "rebind passed as callback to wrapper",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "source": "import sample\nimport other\ndef swap():\n    global sample\n    sample = other\ndef call_later(callback):\n    callback()\ncall_later(swap)\nsample.f(13)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "B10",
+      "category": "limit-dynamic",
+      "note": "rebind called through importlib module lookup",
+      "expected": {
+        "status": "unsupported_source",
+        "reason_nonempty": true
+      },
+      "source": "import sample\nimport other\ndef swap():\n    global sample\n    sample = other\nimport importlib\nmod = importlib.import_module(\"__main__\")\ntry:\n    mod.swap()\nexcept AttributeError:\n    pass\nsample.f(14)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    }
+  ],
+  "rows": [
+    {
+      "id": "N01",
+      "category": "refuse-indirect",
+      "note": "frozenset of functions plus global rebind",
+      "expected": {
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      "source": "import sample\nimport other\ndef swap():\n    global sample\n    sample = other\ncallbacks = frozenset([swap])\nfor cb in callbacks:\n    cb()\nsample.f(1)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "N02",
+      "category": "refuse-indirect",
+      "note": "generator expression yielding a function plus global rebind",
+      "expected": {
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      "source": "import sample\nimport other\ndef swap():\n    global sample\n    sample = other\ncallbacks = (swap for _ in range(1))\nfor cb in callbacks:\n    cb()\nsample.f(2)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "N03",
+      "category": "refuse-indirect",
+      "note": "attribute call on an object defined in the file plus global rebind",
+      "expected": {
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      "source": "import sample\nimport other\nclass Worker:\n    def run(self):\n        return 1\nworker = Worker()\ndef swap():\n    global sample\n    sample = other\nworker.run()\nsample.f(3)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "N04",
+      "category": "refuse-indirect",
+      "note": "eval with walrus assignment can rebind the module name",
+      "expected": {
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      "source": "import sample\nimport other\neval(\"(sample := other)\")\nsample.f(4)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "N05",
+      "category": "refuse-indirect",
+      "note": "locals() call plus global rebind",
+      "expected": {
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      "source": "import sample\nimport other\ndef swap():\n    global sample\n    sample = other\ndef snapshot():\n    return dict(locals())\nsnapshot()\nsample.f(5)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "N06",
+      "category": "refuse-indirect",
+      "note": "compile call plus global rebind",
+      "expected": {
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      "source": "import sample\nimport other\ndef swap():\n    global sample\n    sample = other\ncode = compile(\"sample = other\", \"x\", \"exec\")\nsample.f(6)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "N07",
+      "category": "refuse-indirect",
+      "note": "setattr call plus global rebind",
+      "expected": {
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      "source": "import sample\nimport other\ndef swap():\n    global sample\n    sample = other\nsetattr(object(), \"sample\", other)\nsample.f(7)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "N08",
+      "category": "refuse-indirect",
+      "note": "from-import import_module alias plus attribute call and global rebind",
+      "expected": {
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      "source": "import sample\nimport other\nfrom importlib import import_module\ndef swap():\n    global sample\n    sample = other\nmod = import_module(\"json\")\nmod.dumps({})\nsample.f(8)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "C01",
+      "category": "clean",
+      "note": "class attribute same name as module",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\nimport other\nclass Box:\n    sample = other\nbox = Box()\nbox.sample\nsample.f(1)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":7,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 7,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C02",
+      "category": "clean",
+      "note": "method name same as module, called on a file object with no rebind",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\nclass Box:\n    def sample(self):\n        return 1\nbox = Box()\nbox.sample()\nsample.f(2)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":7,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 7,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C03",
+      "category": "clean",
+      "note": "locals() in a function that does not touch the module",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\ndef peek():\n    value = 1\n    return locals()\npeek()\nsample.f(3)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":6,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 6,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C04",
+      "category": "clean",
+      "note": "tuple of strings plus subscript call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\nlabels = (\"a\", \"b\")\ntable = {\"go\": lambda: 1}\ntable[\"go\"]()\nsample.f(4)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":5,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 5,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C05",
+      "category": "clean",
+      "note": "indirect call with no rebind",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\ndef helper():\n    return 1\nhandlers = [lambda: helper()]\nhandlers[0]()\nsample.f(5)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":6,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 6,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C06",
+      "category": "clean",
+      "note": "decorator that does not rebind",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\ndef trace(fn):\n    return fn\n@trace\ndef work():\n    return 1\nsample.f(6)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":7,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 7,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C07",
+      "category": "clean",
+      "note": "import followed by a direct call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\nimport json\ndata = json.dumps({\"a\": 1})\nsample.f(7)\n",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":4,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 4,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    }
+  ],
+  "real_repo": [
+    {
+      "file": "signer.py",
+      "origin": "itsdangerous 2.2.0 src/itsdangerous/signer.py",
+      "module": "hmac",
+      "returncode": 0,
+      "stderr": "",
+      "status": "checked",
+      "reason": null,
+      "matched_calls": 3,
+      "call_statuses": [
+        [
+          28,
+          "compare_digest",
+          "unknown"
+        ],
+        [
+          63,
+          "new",
+          "binding_matches_declaration"
+        ],
+        [
+          207,
+          "new",
+          "binding_matches_declaration"
+        ]
+      ]
+    },
+    {
+      "file": "click_utils.py",
+      "origin": "click 8.1.7 src/click/utils.py",
+      "module": "os",
+      "returncode": 0,
+      "stderr": "",
+      "status": "checked",
+      "reason": null,
+      "matched_calls": 2,
+      "call_statuses": [
+        [
+          121,
+          "fspath",
+          "unknown"
+        ],
+        [
+          434,
+          "fspath",
+          "unknown"
+        ]
+      ]
+    },
+    {
+      "file": "click_termui.py",
+      "origin": "click 8.1.7 src/click/termui.py",
+      "module": "inspect",
+      "returncode": 0,
+      "stderr": "",
+      "status": "checked",
+      "reason": null,
+      "matched_calls": 1,
+      "call_statuses": [
+        [
+          268,
+          "isgeneratorfunction",
+          "binding_matches_declaration"
+        ]
+      ]
+    }
+  ]
+}
