@@ -1,0 +1,7 @@
+WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest -q test_gap_fix.py. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.
+WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest -q test_gap_fix.py. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.
+WARNING: running project tests directly on the host WITHOUT a sandbox: env PYTHONPATH=naroth python3 -B -m unittest -q test_gap_fix.py. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.
+----------------------------------------------------------------------
+Ran 447 tests in 423.146s
+
+OK
