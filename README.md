@@ -57,3 +57,7 @@ The local `naroth/acorn.py` module records explicitly supplied Python declaratio
 ### Acorn 005
 
 `inspect-calls` also checks calls made through a top-level `import <module> as <alias>` alias. Module aliases must be top-level and must not be rebound or shadowed. Bare calls imported with `from ... import ...` remain outside this static contract. Existing Acorn evidence remains usable; source is never executed.
+
+### Acorn 006
+
+`inspect-calls` rejects any source that contains a wildcard `from ... import *` when it calls the recorded module or its alias. A wildcard import can bind either name at runtime, so the call is reported as `unsupported_source` and never `checked`. Calls to unrelated modules are not audited. Existing Acorn evidence remains usable; source is never executed.
