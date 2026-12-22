@@ -128,23 +128,29 @@ _VERIFIED_TYPE_MAX = 64
 
 
 def _verified_type_key(value):
-    """Return the exact raw type, or None when it may not be backed.
+    """Return the stripped type, or None when it may not be backed.
 
-    The 64-character limit applies to the raw value before any cleaning.
-    A valid type is returned unchanged so it is never cut or merged.
+    Outer whitespace is stripped first, then the 64-character limit applies.
+    Inner whitespace and separators are not changed. A valid type is
+    returned stripped but otherwise unchanged so it is never cut or merged.
     """
     if not isinstance(value, str) or not value.isascii():
         return None
-    if "\\" in value:
-        return None
-    if not value or len(value) > _VERIFIED_TYPE_MAX:
-        return None
     text = value.strip()
-    if not text or not _VERIFIED_TYPE_RE.fullmatch(text.lower()):
+    if not text or len(text) > _VERIFIED_TYPE_MAX:
         return None
-    if _is_verify_ci_kind(value):
+    if "\\" in text:
         return None
-    return value
+    if not _VERIFIED_TYPE_RE.fullmatch(text.lower()):
+        return None
+    if _is_verify_ci_kind(text):
+        return None
+    return text
+
+
+def _stored_type(value):
+    """Return the outer-whitespace-stripped type text, otherwise empty."""
+    return value.strip() if isinstance(value, str) else ""
 
 
 def _load_verified_ledger(home=None) -> dict:
@@ -178,12 +184,12 @@ def _load_verified_ledger(home=None) -> dict:
         if _clean_evidence_ref(ref) is None or type(entry) is not dict:
             continue
         kind = entry.get("kind")
-        type_name = entry.get("type")
+        type_name = _verified_type_key(entry.get("type"))
         if entry.get("id") != ref or entry.get("status") != runner.PASS_VERIFIED:
             continue
-        if not isinstance(kind, str) or not isinstance(type_name, str):
+        if not isinstance(kind, str) or type_name is None:
             continue
-        if _is_verify_ci_kind(kind) or _verified_type_key(type_name) is None:
+        if _is_verify_ci_kind(kind):
             continue
         item = {
             "id": ref,
@@ -277,12 +283,11 @@ def _run_verified_backed(ledger, ref, kind, type_name, home, commit,
         return False
     if _kind_key(kind) is None or _kind_key(entry.get("kind")) != _kind_key(kind):
         return False
-    if entry.get("type") != type_name:
-        return False
+    type_key = _verified_type_key(type_name)
+    entry_type_key = _verified_type_key(entry.get("type"))
     # Only a plain-ASCII run type may back a verified run; verify-ci and
     # look-alike types never back a run under any kind.
-    if (_verified_type_key(type_name) is None
-            or _verified_type_key(entry.get("type")) is None):
+    if type_key is None or entry_type_key is None or type_key != entry_type_key:
         return False
     if raw_type is not None and _verified_type_key(raw_type) is None:
         return False
@@ -297,7 +302,11 @@ def _skill_verified_backed(ledger, ref, name, successes) -> bool:
     entry = ledger.get(ref) if ref else None
     if not isinstance(entry, dict) or entry.get("status") != runner.PASS_VERIFIED:
         return False
-    if _is_verify_ci_kind(entry.get("kind")) or entry.get("type") != name:
+    if _is_verify_ci_kind(entry.get("kind")):
+        return False
+    name_key = _verified_type_key(name)
+    entry_key = _verified_type_key(entry.get("type"))
+    if name_key is None or entry_key is None or name_key != entry_key:
         return False
     return entry.get("successes") == successes
 
@@ -336,9 +345,9 @@ def _prepare_verified_ledger(state: dict, home=None):
             if item.get("evidence") != runner.PASS_VERIFIED:
                 continue
             ref = _clean_evidence_ref(item.get("evidence_ref"))
-            clean_name = name
+            clean_name = _verified_type_key(name)
             successes = item.get("successes")
-            if ref is None or _is_verify_ci_kind(name):
+            if ref is None or clean_name is None or _is_verify_ci_kind(name):
                 continue
             if type(successes) is not int or successes < 0:
                 continue
@@ -423,7 +432,7 @@ def _normalize_state(data, home=None, ledger=None) -> dict | None:
             if not isinstance(kind, str) or not isinstance(task_type, str):
                 continue
             clean_kind = _clean_text(kind, 30)
-            clean_type = task_type
+            clean_type = _stored_type(task_type)
             passed = item.get("passed")
             raw_evidence = item.get("evidence")
             evidence = (raw_evidence.strip() if isinstance(raw_evidence, str)
@@ -471,7 +480,7 @@ def _normalize_state(data, home=None, ledger=None) -> dict | None:
         for name, item in list(skills.items())[:MAX_SKILLS]:
             if not isinstance(name, str) or type(item) is not dict:
                 continue
-            clean_name = name
+            clean_name = _stored_type(name)
             raw_evidence = item.get("evidence")
             evidence = (runner.PASS_VERIFIED
                         if raw_evidence == runner.PASS_VERIFIED
@@ -503,6 +512,9 @@ def _normalize_state(data, home=None, ledger=None) -> dict | None:
         for name, item in list(failures.items())[:MAX_FAILURES]:
             if not isinstance(name, str) or type(item) is not dict:
                 continue
+            fail_key = _verified_type_key(name)
+            if fail_key is None:
+                continue
             count = item.get("count")
             if type(count) is not int or count < 0:
                 count = 0
@@ -512,7 +524,7 @@ def _normalize_state(data, home=None, ledger=None) -> dict | None:
             # A failure record never carries a verified label.
             if evidence == runner.PASS_VERIFIED:
                 evidence = runner.PASS_UNVERIFIED
-            state["failures"][_clean_text(name, 60)] = {
+            state["failures"][fail_key] = {
                 "count": min(count, 1_000_000),
                 "avoid_strategy": _clean_text(item.get("avoid_strategy"), 60) or None,
                 "lesson": _clean_text(item.get("lesson"), MAX_LESSON_CHARS),
@@ -644,7 +656,7 @@ def _apply_outcome(state: dict, *, kind: str, task_type: str, strategy: str | No
     status_text = _clean_text(status, 60) or label
     run = {
         "kind": _clean_text(kind, 30),
-        "type": task_type if isinstance(task_type, str) else "",
+        "type": _stored_type(task_type),
         "goal": _clean_text(goal, MAX_GOAL_CHARS),
         "status": status_text,
         "evidence": label,
@@ -667,8 +679,8 @@ def _apply_outcome(state: dict, *, kind: str, task_type: str, strategy: str | No
                 run[extra_key] = _clean_text(extra_value, limit)
     state["runs"].append(run)
     state["runs"] = state["runs"][-MAX_RUNS:]
-    name = run["type"]
-    if success:
+    name = _verified_type_key(run["type"])
+    if success and name is not None:
         previous = state["skills"].get(name) if isinstance(state["skills"].get(name), dict) else {}
         prior = int(previous.get("successes", 0))
         if prior < 0 or previous.get("evidence") != runner.PASS_VERIFIED:
@@ -690,7 +702,7 @@ def _apply_outcome(state: dict, *, kind: str, task_type: str, strategy: str | No
             avoid = failure.get("avoid_strategy")
             if avoid and strategy and strategy != avoid:
                 failure["resolved"] = True
-    elif failure:
+    elif failure and name is not None:
         failure = state["failures"].get(name) if isinstance(state["failures"].get(name), dict) else {}
         avoid = strategy or failure.get("avoid_strategy")
         state["failures"][name] = {
@@ -1383,7 +1395,8 @@ def _report_verified_pass(report: dict) -> bool:
 
 def _gap_blocked_strategy(home, gap: dict) -> str | None:
     state = load_memory(home)
-    failure = state.get("failures", {}).get(gap.get("id"))
+    gap_key = _verified_type_key(gap.get("id") if isinstance(gap, dict) else None)
+    failure = state.get("failures", {}).get(gap_key) if gap_key else None
     if not isinstance(failure, dict) or failure.get("resolved"):
         return None
     avoid = failure.get("avoid_strategy")
@@ -1398,7 +1411,10 @@ def record_self_develop(home, gap: dict, strategy: str, status: str,
     tests = report.get("tests") if isinstance(report, dict) and isinstance(report.get("tests"), dict) else {}
     after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
     tests_status = str(after.get("status") or "not_run")
-    gap_id = _clean_text(gap.get("id"), 60) or "unknown"
+    gap_id = _verified_type_key(gap.get("id") if isinstance(gap, dict) else None)
+    if gap_id is None:
+        # Refuse an invalid or over-long gap id; never shorten it into a key.
+        return False
     goal = _clean_text(gap.get("goal"), MAX_GOAL_CHARS)
     safe_strategy = _clean_text(strategy or "known-gap-fix", 60)
     verified = _report_verified_pass(report) if isinstance(report, dict) else False
@@ -1438,6 +1454,17 @@ def record_self_develop(home, gap: dict, strategy: str, status: str,
 def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
                        *, allow_tests: bool = True, known_ids: list[str] | None = None) -> dict:
     from . import core  # local import avoids a module import cycle
+    if _verified_type_key(gap.get("id") if isinstance(gap, dict) else None) is None:
+        return {
+            "status": "error", "evidence": "error", "level": level,
+            "gap": gap.get("id") if isinstance(gap, dict) else None,
+            "gap_description": gap.get("description") if isinstance(gap, dict) else None,
+            "goal": gap.get("goal") if isinstance(gap, dict) else None,
+            "strategy": None, "real_pass": False, "gap_closed": False,
+            "applied": False, "tests_status": "not_run", "changed_files": [],
+            "report_status": "error", "error": "invalid_gap_id",
+            "known_gaps": list(known_ids or []),
+        }
     report = None
     strategy = str(gap.get("strategy") or "known-gap-fix")
     error = ""

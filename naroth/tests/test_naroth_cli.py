@@ -34,7 +34,7 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 430
+EXPECTED_CLI_TEST_COUNT = 433
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -21061,25 +21061,7 @@ class NarothCliTests(unittest.TestCase):
     def test_verify_ci_kind_casing_never_backs_skill_and_verify_ci_skill_refused(self):
         # A mixed-case kind must not back a normal skill even when names match.
         attack_home = self.root / "round65-kind-case-home"
-        attack_dir = attack_home / "Naroth"
-        attack_dir.mkdir(parents=True)
-        ref = "2" * 32
-        ledger = {"version": 1, "receipts": {ref: {
-            "id": ref, "kind": "Verify-CI", "type": "demo-skill",
-            "successes": 2, "status": "passed_verified",
-        }}}
-        ledger_file = attack_dir / "verified-evidence.json"
-        ledger_file.write_text(json.dumps(ledger) + "\n", encoding="utf-8")
-        os.chmod(ledger_file, 0o600)
-        memory_file = attack_dir / "self-development.json"
-        memory_file.write_text(json.dumps({
-            "version": 1, "runs": [], "failures": {},
-            "skills": {"demo-skill": {
-                "successes": 2, "known": True,
-                "evidence": "passed_verified", "last_success": "g",
-                "evidence_ref": ref,
-            }},
-        }) + "\n", encoding="utf-8")
+        self._write_skill(attack_home, "demo-skill", "2" * 32, kind="Verify-CI")
         state = selfdev.load_memory(attack_home)
         self.assertEqual(state["skills"]["demo-skill"]["successes"], 0)
         self.assertFalse(state["skills"]["demo-skill"]["known"])
@@ -21090,83 +21072,80 @@ class NarothCliTests(unittest.TestCase):
         for index, name in enumerate(("verify-ci", "Verify-CI", "VERIFY-CI", "VeRiFy-Ci")):
             with self.subTest(name=name):
                 home = self.root / f"round65-verify-skill-{index}"
-                folder = home / "Naroth"
-                folder.mkdir(parents=True)
-                ref = f"{index + 3:x}" * 32
-                ledger = {"version": 1, "receipts": {ref: {
-                    "id": ref, "kind": "test-run", "type": name,
-                    "successes": 2, "status": "passed_verified",
-                }}}
-                ledger_file = folder / "verified-evidence.json"
-                ledger_file.write_text(json.dumps(ledger) + "\n", encoding="utf-8")
-                os.chmod(ledger_file, 0o600)
-                memory_file = folder / "self-development.json"
-                memory_file.write_text(json.dumps({
-                    "version": 1, "runs": [], "failures": {},
-                    "skills": {name: {
-                        "successes": 2, "known": True,
-                        "evidence": "passed_verified", "last_success": "g",
-                        "evidence_ref": ref,
-                    }},
-                }) + "\n", encoding="utf-8")
-                loaded = selfdev.load_memory(home)
-                skill = loaded["skills"][name]
+                self._write_skill(home, name, f"{index + 3:x}" * 32)
+                skill = selfdev.load_memory(home)["skills"][name]
                 self.assertEqual(skill["successes"], 0)
                 self.assertFalse(skill["known"])
                 self.assertEqual(skill["evidence"], "passed_unverified")
 
-    def _write_verified_run(self, home, kind, type_name, ref):
+    def _write_state(self, home, data, ledger=None):
         folder = home / "Naroth"
-        folder.mkdir(parents=True)
-        ledger_file = folder / "verified-evidence.json"
-        ledger_file.write_text(json.dumps({"version": 1, "receipts": {ref: {
-            "id": ref, "kind": kind, "type": type_name,
+        folder.mkdir(parents=True, exist_ok=True)
+        if ledger is not None:
+            lf = folder / "verified-evidence.json"
+            lf.write_text(json.dumps({"version": 1, "receipts": {ledger[0]: {
+                "id": ledger[0], "kind": ledger[1], "type": ledger[2],
+                "status": "passed_verified"}}}) + "\n", encoding="utf-8")
+            os.chmod(lf, 0o600)
+        mf = folder / "self-development.json"
+        mf.write_text(json.dumps(data) + "\n", encoding="utf-8")
+        return mf
+
+    def _write_skill(self, home, name, ref, kind="test-run", successes=2):
+        folder = home / "Naroth"
+        folder.mkdir(parents=True, exist_ok=True)
+        lf = folder / "verified-evidence.json"
+        lf.write_text(json.dumps({"version": 1, "receipts": {ref: {
+            "id": ref, "kind": kind, "type": name, "successes": successes,
             "status": "passed_verified"}}}) + "\n", encoding="utf-8")
-        os.chmod(ledger_file, 0o600)
-        memory_file = folder / "self-development.json"
-        memory_file.write_text(json.dumps({
+        os.chmod(lf, 0o600)
+        mf = folder / "self-development.json"
+        mf.write_text(json.dumps({"version": 1, "runs": [], "failures": {},
+            "skills": {name: {"successes": successes, "known": True,
+                "evidence": "passed_verified", "last_success": "g",
+                "evidence_ref": ref}}}) + "\n", encoding="utf-8")
+
+    def _write_verified_run(self, home, kind, type_name, ref):
+        return self._write_state(home, {
             "version": 1, "skills": {}, "failures": {},
-            "runs": [{
-                "kind": kind, "type": type_name, "goal": "forged run",
-                "status": "passed_verified", "evidence": "passed_verified",
-                "passed": True, "evidence_ref": ref,
-            }],
-        }) + "\n", encoding="utf-8")
-        return memory_file
+            "runs": [{"kind": kind, "type": type_name, "goal": "forged run",
+                      "status": "passed_verified", "evidence": "passed_verified",
+                      "passed": True, "evidence_ref": ref}]},
+            ledger=(ref, kind, type_name))
+
+    def _prep_run(self, home, kind, type_name, ref):
+        return selfdev._prepare_verified_ledger({"version": 1, "skills": {},
+            "failures": {}, "runs": [{"kind": kind, "type": type_name,
+            "status": "passed_verified", "evidence": "passed_verified",
+            "evidence_ref": ref}]}, home=home)
+
+    def _assert_unbacked_run(self, home, memory_file, kind, type_name, mint_ref):
+        state = selfdev.load_memory(home)
+        run = state["runs"][0]
+        self.assertEqual((run["evidence"], run["status"], run["passed"]),
+                         ("passed_unverified",) * 2 + (False,))
+        self.assertNotIn("evidence_ref", run)
+        self.assertEqual(state["skills"], {})
+        first_bytes = memory_file.read_bytes()
+        written = json.loads(first_bytes.decode("utf-8"))["runs"][0]
+        self.assertEqual((written["evidence"], written["passed"]),
+                         ("passed_unverified", False))
+        self.assertEqual(selfdev.load_memory(home), state)
+        self.assertEqual(memory_file.read_bytes(), first_bytes)
+        prepared, changed = self._prep_run(home, kind, type_name, mint_ref)
+        self.assertFalse(changed)
+        self.assertNotIn(mint_ref, prepared)
 
     def test_verify_ci_type_casing_never_backs_run_under_other_kind(self):
         # A type that folds to verify-ci must never back a run under any kind.
         for index, type_name in enumerate(("verify-ci", "VERIFY-CI", "Verify-Ci")):
             with self.subTest(type=type_name):
                 home = self.root / f"round66-type-case-{index}"
-                ref = f"{index + 5:x}" * 32
-                memory_file = self._write_verified_run(home, "task", type_name, ref)
-                state = selfdev.load_memory(home)
-                run = state["runs"][0]
-                self.assertEqual(run["evidence"], "passed_unverified")
-                self.assertEqual(run["status"], "passed_unverified")
-                self.assertFalse(run["passed"])
-                self.assertNotIn("evidence_ref", run)
-                first_bytes = memory_file.read_bytes()
-                written = json.loads(first_bytes.decode("utf-8"))
-                self.assertEqual(written["runs"][0]["evidence"], "passed_unverified")
-                self.assertFalse(written["runs"][0]["passed"])
-                second = selfdev.load_memory(home)
-                self.assertEqual(second, state)
-                self.assertEqual(memory_file.read_bytes(), first_bytes)
-
+                memory_file = self._write_verified_run(
+                    home, "task", type_name, f"{index + 5:x}" * 32)
                 # The prepare pass must not mint a receipt for such a run.
-                mint_ref = f"{index + 9:x}" * 32
-                prepared, changed = selfdev._prepare_verified_ledger({
-                    "version": 1, "skills": {}, "failures": {},
-                    "runs": [{
-                        "kind": "task", "type": type_name,
-                        "status": "passed_verified", "evidence": "passed_verified",
-                        "evidence_ref": mint_ref,
-                    }],
-                }, home=home)
-                self.assertFalse(changed)
-                self.assertNotIn(mint_ref, prepared)
+                self._assert_unbacked_run(
+                    home, memory_file, "task", type_name, f"{index + 9:x}" * 32)
 
     def test_verify_ci_type_whitespace_and_control_never_backs_run_under_other_kind(self):
         # Tabs, newlines, spaces, and NUL in a type cannot hide verify-ci.
@@ -21179,34 +21158,11 @@ class NarothCliTests(unittest.TestCase):
         for index, (type_name, kind) in enumerate(cases):
             with self.subTest(type=type_name, kind=kind):
                 home = self.root / f"round67-type-control-{index}"
-                ref = f"{index + 1:x}" * 32
-                memory_file = self._write_verified_run(home, kind, type_name, ref)
-                state = selfdev.load_memory(home)
-                run = state["runs"][0]
-                self.assertEqual(run["evidence"], "passed_unverified")
-                self.assertEqual(run["status"], "passed_unverified")
-                self.assertFalse(run["passed"])
-                self.assertNotIn("evidence_ref", run)
-                first_bytes = memory_file.read_bytes()
-                written = json.loads(first_bytes.decode("utf-8"))
-                self.assertEqual(written["runs"][0]["evidence"], "passed_unverified")
-                self.assertFalse(written["runs"][0]["passed"])
-                second = selfdev.load_memory(home)
-                self.assertEqual(second, state)
-                self.assertEqual(memory_file.read_bytes(), first_bytes)
-
+                memory_file = self._write_verified_run(
+                    home, kind, type_name, f"{index + 1:x}" * 32)
                 # The prepare pass must not mint a receipt for such a run.
-                mint_ref = f"{index + 9:x}" * 32
-                prepared, changed = selfdev._prepare_verified_ledger({
-                    "version": 1, "skills": {}, "failures": {},
-                    "runs": [{
-                        "kind": kind, "type": type_name,
-                        "status": "passed_verified", "evidence": "passed_verified",
-                        "evidence_ref": mint_ref,
-                    }],
-                }, home=home)
-                self.assertFalse(changed)
-                self.assertNotIn(mint_ref, prepared)
+                self._assert_unbacked_run(
+                    home, memory_file, kind, type_name, f"{index + 9:x}" * 32)
 
     def test_verify_ci_type_ascii_allowlist_never_backs_lookalike_runs(self):
         # Only plain-ASCII [A-Za-z0-9._-] run types may back verified evidence.
@@ -21223,35 +21179,11 @@ class NarothCliTests(unittest.TestCase):
         for index, (type_name, kind) in enumerate(cases):
             with self.subTest(type=type_name, kind=kind):
                 home = self.root / f"round68-type-ascii-{index}"
-                ref = f"{index + 1:x}" * 32
-                memory_file = self._write_verified_run(home, kind, type_name, ref)
-                state = selfdev.load_memory(home)
-                run = state["runs"][0]
-                self.assertEqual(run["evidence"], "passed_unverified")
-                self.assertEqual(run["status"], "passed_unverified")
-                self.assertFalse(run["passed"])
-                self.assertNotIn("evidence_ref", run)
-                self.assertEqual(state["skills"], {})
-                first_bytes = memory_file.read_bytes()
-                written = json.loads(first_bytes.decode("utf-8"))
-                self.assertEqual(written["runs"][0]["evidence"], "passed_unverified")
-                self.assertFalse(written["runs"][0]["passed"])
-                second = selfdev.load_memory(home)
-                self.assertEqual(second, state)
-                self.assertEqual(memory_file.read_bytes(), first_bytes)
-
+                memory_file = self._write_verified_run(
+                    home, kind, type_name, f"{index + 1:x}" * 32)
                 # The prepare pass must not mint a receipt for such a run.
-                mint_ref = f"{index + 9:x}" * 32
-                prepared, changed = selfdev._prepare_verified_ledger({
-                    "version": 1, "skills": {}, "failures": {},
-                    "runs": [{
-                        "kind": kind, "type": type_name,
-                        "status": "passed_verified", "evidence": "passed_verified",
-                        "evidence_ref": mint_ref,
-                    }],
-                }, home=home)
-                self.assertFalse(changed)
-                self.assertNotIn(mint_ref, prepared)
+                self._assert_unbacked_run(
+                    home, memory_file, kind, type_name, f"{index + 9:x}" * 32)
 
     def test_verified_type_separator_and_length_refusals(self):
         def write_case(home, type_name):
@@ -21263,28 +21195,8 @@ class NarothCliTests(unittest.TestCase):
             with self.subTest(type=type_name[:20], length=len(type_name)):
                 home = self.root / f"round69-type-bad-{index}"
                 ref, mem = write_case(home, type_name)
-                state = selfdev.load_memory(home)
-                run = state["runs"][0]
-                self.assertEqual((run["evidence"], run["status"], run["passed"]),
-                                 ("passed_unverified",) * 2 + (False,))
-                self.assertNotIn("evidence_ref", run)
-                self.assertFalse(state["skills"])
-                first = mem.read_bytes()
-                wr = json.loads(first.decode("utf-8"))["runs"][0]
-                self.assertEqual((wr["evidence"], wr["passed"]),
-                                 ("passed_unverified", False))
-                second = selfdev.load_memory(home)
-                self.assertEqual(second, state)
-                self.assertEqual(mem.read_bytes(), first)
-                mref = f"{index + 9:x}" * 32
-                prep, chg = selfdev._prepare_verified_ledger({
-                    "version": 1, "skills": {}, "failures": {},
-                    "runs": [{"kind": "task", "type": type_name,
-                              "status": "passed_verified",
-                              "evidence": "passed_verified",
-                              "evidence_ref": mref}]}, home=home)
-                self.assertFalse(chg)
-                self.assertNotIn(mref, prep)
+                self._assert_unbacked_run(
+                    home, mem, "task", type_name, f"{index + 9:x}" * 32)
         good = ("implement", "rename-function", "verify_ci",
                 "self-check", "nav2.core", "a_b-c.d")
         for index, type_name in enumerate(good):
@@ -21298,11 +21210,6 @@ class NarothCliTests(unittest.TestCase):
                     ("passed_verified",) * 2 + (True, ref))
 
     def test_verified_run_type_is_never_truncated(self):
-        def prep(home, t, ref):
-            return selfdev._prepare_verified_ledger({"version": 1, "skills": {},
-                "failures": {}, "runs": [{"kind": "task", "type": t,
-                "status": "passed_verified", "evidence": "passed_verified",
-                "evidence_ref": ref}]}, home=home)
         t64 = "a" * 60 + "-bcd"
         h = self.root / "r70-64"
         self._write_verified_run(h, "task", t64, "1" * 32)
@@ -21311,7 +21218,7 @@ class NarothCliTests(unittest.TestCase):
             r.get("evidence_ref"), len(r["type"])),
             (t64, "passed_verified", "passed_verified", True, "1" * 32, 64))
         self.assertEqual(selfdev._load_verified_ledger(h)["1" * 32]["type"], t64)
-        p, c = prep(h, t64, "f" * 32)
+        p, c = self._prep_run(h, "task", t64, "f" * 32)
         self.assertTrue(c and p["f" * 32]["type"] == t64)
         t65 = "a" * 65
         h = self.root / "r70-65"
@@ -21325,7 +21232,7 @@ class NarothCliTests(unittest.TestCase):
         first = mem.read_bytes()
         self.assertEqual(json.loads(first)["runs"][0]["type"], t65)
         self.assertEqual((selfdev.load_memory(h), mem.read_bytes()), (st, first))
-        p, c = prep(h, t65, "e" * 32)
+        p, c = self._prep_run(h, "task", t65, "e" * 32)
         self.assertFalse(c or "e" * 32 in p)
         t1, t2 = "b" * 60 + "-aa", "b" * 60 + "-bb"
         got = []
@@ -21344,6 +21251,83 @@ class NarothCliTests(unittest.TestCase):
             r = selfdev.load_memory(h)["runs"][0]
             self.assertEqual((r["type"], r["evidence"], r["passed"]),
                              (t, "passed_verified", True))
+
+    def test_verified_type_outer_whitespace_is_stripped_before_length_rule(self):
+        t64 = "a" * 60 + "-bcd"
+        pad = "  " + t64 + "  "
+        self.assertEqual(len(pad), 68)
+        self.assertIsNone(selfdev._verified_type_key(" " + "b" * 65))
+        self.assertEqual(selfdev._verified_type_key(pad), t64)
+        self.assertIsNone(selfdev._verified_type_key("a b"))
+        self.assertIsNone(selfdev._verified_type_key(" verify..ci "))
+        for i, (mem_t, led_t) in enumerate(((pad, t64), (t64, pad), (pad, pad))):
+            home = self.root / f"r71-pad-{i}"
+            ref = f"{i + 1:x}" * 32
+            self._write_state(home, {"version": 1, "skills": {}, "failures": {},
+                "runs": [{"kind": "task", "type": mem_t, "goal": "g",
+                          "status": "passed_verified",
+                          "evidence": "passed_verified", "passed": True,
+                          "evidence_ref": ref}]}, ledger=(ref, "task", led_t))
+            r = selfdev.load_memory(home)["runs"][0]
+            self.assertEqual((r["type"], r["evidence"], r["status"], r["passed"],
+                              r.get("evidence_ref"), len(r["type"])),
+                             (t64, "passed_verified", "passed_verified", True, ref, 64))
+            self.assertEqual(selfdev._load_verified_ledger(home)[ref]["type"], t64)
+        short = self.root / "r71-short"
+        self._write_state(short, {"version": 1, "skills": {}, "failures": {},
+            "runs": [{"kind": "task", "type": "  implement  ", "goal": "g",
+                      "status": "passed_unverified",
+                      "evidence": "passed_unverified", "passed": False}]})
+        self.assertEqual(selfdev.load_memory(short)["runs"][0]["type"], "implement")
+
+    def test_self_develop_gap_id_uses_raw_64_char_rule_without_truncation(self):
+        gap64 = "g" * 60 + "-gap"
+        report = {"status": "passed_verified", "evidence": "passed_verified",
+                  "tests": {"after": {
+                      "status": "passed_verified", "evidence": "passed_verified",
+                      "command": ["python3", "-m", "unittest", "-q"],
+                      "unittest": {"ran": 1, "failures": 0, "errors": 0, "skipped": 0}}}}
+        for i, gap_id in enumerate((gap64, "  " + gap64 + "  ")):
+            home = self.root / f"r71-gap-{i}"
+            home.mkdir()
+            self.assertTrue(selfdev.record_self_develop(
+                home, {"id": gap_id, "goal": "g"}, "s", "passed_verified",
+                True, "", report=report))
+            state = selfdev.load_memory(home)
+            run = state["runs"][-1]
+            self.assertEqual((run["type"], run["evidence"], run["passed"]),
+                             (gap64, "passed_verified", True))
+            self.assertEqual(list(state["skills"]), [gap64])
+            self.assertEqual(state["skills"][gap64]["successes"], 1)
+            ledger = selfdev._load_verified_ledger(home)
+            self.assertEqual([e["type"] for e in ledger.values()], [gap64])
+            self.assertNotIn(gap64[:57] + "...", json.dumps(state))
+        home = self.root / "r71-gap-long"
+        home.mkdir()
+        self.assertFalse(selfdev.record_self_develop(
+            home, {"id": "h" * 65, "goal": "g"}, "s", "passed_verified",
+            True, "", report=report))
+        self.assertFalse(selfdev.memory_path(home).exists())
+        res = selfdev._attempt_known_gap(NAROTH_DIR, NAROTH_DIR.parent, home,
+                                         {"id": "h" * 65, "goal": "g"}, "Smart")
+        self.assertEqual((res["status"], res["error"]), ("error", "invalid_gap_id"))
+
+    def test_failure_keys_keep_full_run_types_distinct(self):
+        t1, t2 = "d" * 60 + "-aa", "d" * 60 + "-bb"
+        home = self.root / "r71-fail"
+        item = {"count": 1, "avoid_strategy": "s", "lesson": "x",
+                "last_status": "tests_failed", "evidence": "tests_failed",
+                "resolved": False}
+        mf = self._write_state(home, {"version": 1, "runs": [], "skills": {},
+            "failures": {t1: item, t2: item, "  keep-me  ": item,
+                         "e" * 65: item, "bad..key": item}})
+        state = selfdev.load_memory(home)
+        self.assertEqual(sorted(state["failures"]), sorted([t1, t2, "keep-me"]))
+        self.assertTrue(selfdev.save_memory(state, home))
+        written = json.loads(mf.read_text(encoding="utf-8"))
+        self.assertEqual(sorted(written["failures"]), sorted([t1, t2, "keep-me"]))
+        self.assertNotIn("d" * 57 + "...", json.dumps(written))
+        self.assertNotIn("e" * 57 + "...", json.dumps(written))
 
     def test_verify_ci_doc_synopsis_and_commit_match_wording(self):
         docs = (NAROTH_DIR.parent / "collaboration" / "laptop-coding-cli.md").read_text(
