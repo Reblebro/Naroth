@@ -6,6 +6,7 @@ files. Unanswerable general questions get one clear line and no invented facts.
 """
 from __future__ import annotations
 
+import copy
 from pathlib import Path
 import re
 
@@ -144,22 +145,26 @@ def follow_up_kind(text: str) -> str | None:
     return None
 
 
-def classify_intent(text: str, *, repo=None) -> str:
+def classify_intent(text: str, *, repo=None, context=None) -> str:
     """Classify chat input into one of the natural terminal intents."""
     if not isinstance(text, str) or not text.strip():
         return "unclear"
-    value = text.strip()
+    value = repo_answers.normalize_question_text(text).strip()
+    if not value:
+        return "unclear"
     if follow_up_kind(value) is not None:
         return "follow_up"
     if is_test_run_request(value):
         return "test_run"
-    if repo_answers.is_repo_question(value, repo=repo):
+    category = voice.classify_small_talk(value)
+    if category is not None and category != "question":
+        return "small_talk"
+    if repo_answers.is_repo_question(value, repo=repo, context=context):
         return "repo_question"
     if voice.is_task_request(value) or core.is_secret_task_request(value):
         return "change_request"
-    category = voice.classify_small_talk(value)
     if category is not None:
-        return "general_question" if category == "question" else "small_talk"
+        return "general_question"
     if is_general_question(value):
         return "general_question"
     return "unclear"
@@ -622,25 +627,55 @@ def handle_follow_up(session, raw_text: str, kind: str | None = None) -> None:
     session._record_turn("chat", raw_text, reply)
 
 
+def _answer_context(session) -> dict:
+    """Build the real conversation context for one repo answer call."""
+    turns = []
+    raw_turns = getattr(session, "turns", None)
+    if isinstance(raw_turns, list):
+        for turn in raw_turns[-6:]:
+            if not isinstance(turn, dict):
+                continue
+            item = {
+                "kind": turn.get("kind"),
+                "text": turn.get("text"),
+                "reply": turn.get("reply"),
+            }
+            if turn.get("resolved_question"):
+                item["resolved_question"] = turn["resolved_question"]
+            turns.append(item)
+    pending = getattr(session, "pending_choice", None)
+    pending_copy = copy.deepcopy(pending) if isinstance(pending, dict) else None
+    return {"turns": turns, "pending_choice": pending_copy}
+
+
 def route_chat(session, raw_text: str, routed: str) -> str:
     """Route one non-command chat line through real talk/task handling."""
-    intent = classify_intent(routed, repo=session.repo)
+    context = _answer_context(session)
+    intent = classify_intent(routed, repo=session.repo, context=context)
     if intent == "follow_up":
+        session.pending_choice = None
         handle_follow_up(session, raw_text, follow_up_kind(routed))
         return "follow_up"
     if intent == "test_run":
+        session.pending_choice = None
         session._handle_task(routed, test_only=True)
         return "test_run"
     if intent == "repo_question":
         if session.repo is None:
+            session.pending_choice = None
             session._missing_repo_reply()
             return "repo_question"
         answer = session_resume.scrub_text(
-            repo_answers.answer_question(session.repo, routed, session.level)
+            repo_answers.answer_question(
+                session.repo, routed, session.level, context=context,
+            )
         )
+        session.pending_choice = context.get("pending_choice")
+        resolved = context.get("resolved_question")
         session._say(answer)
-        session._record_turn("chat", raw_text, answer)
+        session._record_turn("chat", raw_text, answer, resolved_question=resolved)
         return "repo_question"
+    session.pending_choice = None
     if intent == "change_request" or session._repo_defines_named_target(routed):
         session._handle_task(routed)
         return "change_request"

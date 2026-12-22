@@ -50,6 +50,8 @@ For unittest commands, the CLI parses the summary and only marks a pass when at 
 
 In repo-answer questions, a `..` path that stays inside the repository (for example `docs/../src/itsdangerous/signer.py`) is normalized and answered; a path outside the repository (for example `../outside.py` or `/etc/passwd`) is refused.
 
+In repo-answer conversations, follow-up questions, pronouns, and answers to ambiguity choices use the last turns of the same chat session: a count or file question can switch files, `it` refers to the previous subject, `the second one` picks from the CLI's own choice list, `/level` keeps that context, common question typos are understood, and missing context gets one short level-voice question instead of an invented answer.
+
 Default mode stays limited and keeps edits inside the working copy. Optional `--full-access` permits edits and direct host test commands outside the target repository with a plain warning. `--root` runs tests as root through a normal sudo prompt and requires `--full-access`. Optional `--apply-patch` applies the repository patch to the original checkout after a real passing test run. In the chat, these optional flags stay off unless passed at startup. No commit, push, API key, or cloud service is used. Use `naroth run ...` for one-shot runs and `naroth self-test` for the smoke test. See [laptop setup and usage](collaboration/laptop-coding-cli.md) for Pop!_OS install commands that put both `naroth` and `Naroth` on `PATH` with `~/.local/bin` symlinks and no `sudo`.
 
 ## Acorn 001

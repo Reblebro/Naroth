@@ -58,6 +58,11 @@ _TASK_START = re.compile(
     r"write|edit|patch|return|set|delete)\b",
     re.I,
 )
+_TASK_ACTION_RE = re.compile(
+    r"\b(?:add|fix|make|change|update|remove|rename|refactor|implement|create|"
+    r"write|edit|patch|delete|repair|correct)\b",
+    re.I,
+)
 _STOP_SYMBOLS = frozenset({
     "a", "an", "and", "are", "as", "at", "be", "by", "do", "does", "for",
     "from", "how", "in", "into", "is", "it", "its", "me", "my", "of", "on",
@@ -130,6 +135,733 @@ _SYMBOL_QUESTION = re.compile(
     r"\b(?:where|defined|definition|find|what does|what is|explain|describe|which file)\b",
     re.I,
 )
+
+_TYPO_REPLACEMENTS = {
+    "hwo": "how", "hw": "how", "howw": "how", "meny": "many",
+    "manyy": "many",
+    "waht": "what", "whta": "what", "whatt": "what", "wha": "what",
+    "wich": "which", "whcih": "which", "whihc": "which", "whic": "which",
+    "wher": "where", "whre": "where", "whn": "when", "wen": "when",
+    "whyy": "why", "wy": "why",
+    "functons": "functions", "fucntions": "functions", "funcitons": "functions",
+    "funtions": "functions", "fumctions": "functions", "functios": "functions",
+    "funcions": "functions", "functioms": "functions", "functionss": "functions",
+    "fucntions": "functions", "functon": "function", "funtion": "function",
+    "funciton": "function", "fucntion": "function", "funtcion": "function",
+    "fuction": "function", "funcion": "function",
+    "arguements": "arguments", "argumets": "arguments", "argments": "arguments",
+    "agruments": "arguments", "arguemnts": "arguments", "argumnets": "arguments",
+    "arguemts": "arguments", "arguement": "argument", "argumet": "argument",
+    "arguemnt": "argument",
+    "paramters": "parameters", "parmeters": "parameters", "parametes": "parameters",
+    "parametres": "parameters", "parametrs": "parameters", "paramter": "parameter",
+    "retrun": "return", "retruns": "returns", "reutrn": "return",
+    "returne": "return", "retunr": "return", "retrn": "return",
+    "retun": "return", "retur": "return", "defiened": "defined",
+    "defind": "defined", "defiend": "defined", "defination": "definition",
+    "defned": "defined", "definied": "defined", "clases": "classes",
+    "clasess": "classes", "classs": "classes", "methdos": "methods",
+    "metods": "methods", "mothods": "methods", "methdos": "methods",
+    "mthods": "methods", "liens": "lines", "lnies": "lines",
+    "linese": "lines", "lins": "lines", "flie": "file", "fiels": "files",
+    "fliles": "files", "fils": "files", "direcotry": "directory",
+    "directoy": "directory", "directry": "directory", "vlaue": "value",
+    "valu": "value",
+}
+
+_PRONOUN_SUBJECTS = frozenset({
+    "it", "its", "itself", "they", "them", "their", "that", "this", "one",
+    "function", "method", "class", "file", "same",
+})
+_ARGUMENT_WORDS_RE = re.compile(r"\b(?:arguments?|parameters?|params?|args?|signature)\b", re.I)
+_ARGUMENT_ACTION_RE = re.compile(
+    r"\b(?:take|takes|taking|accept|accepts|expect|expects|need|needs|require|requires|"
+    r"have|has|signature)\b", re.I,
+)
+_PRONOUN_REFERENCE_RE = re.compile(
+    r"\b(?:it|its|itself|they|them|their)\b|"
+    r"\b(?:that|this)\s+(?:file|function|method|class|symbol|one|module)\b|"
+    r"\bthe\s+(?:same\s+)?(?:file|function|method|class|symbol|one|module)\b",
+    re.I,
+)
+_CHOICE_WORD_RE = re.compile(
+    r"^(?:the\s+)?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|"
+    r"tenth|last|final|former|latter)(?:\s+(?:one|option|choice|symbol|match|method|function))?$",
+    re.I,
+)
+_ORDINAL_INDEX = {
+    "first": 0, "1st": 0, "second": 1, "2nd": 1, "third": 2, "3rd": 2,
+    "fourth": 3, "4th": 3, "fifth": 4, "5th": 4, "sixth": 5, "6th": 5,
+    "seventh": 6, "7th": 6, "eighth": 7, "8th": 7, "ninth": 8, "9th": 8,
+    "tenth": 9, "10th": 9, "last": -1, "final": -1, "former": 0, "latter": 1,
+}
+_INVALID_CHOICE = object()
+_SCOPE_START_RE = re.compile(
+    r"^(?:and|also|same|now|what\s+about|how\s+about|what\s+of|for|in|inside|"
+    r"under|within|about|of)\b",
+    re.I,
+)
+_FOLLOW_STRIP_RE = (
+    r"^and\b[\s,]*", r"^also\b[\s,]*", r"^same\b[\s,]*", r"^now\b[\s,]*",
+    r"^what\s+about\b[\s,]*", r"^how\s+about\b[\s,]*", r"^what\s+of\b[\s,]*",
+    r"^for\b[\s,]*", r"^in\b[\s,]*", r"^inside\b[\s,]*", r"^under\b[\s,]*",
+    r"^within\b[\s,]*", r"^about\b[\s,]*", r"^of\b[\s,]*",
+    r"^question\b[\s,]*", r"^thing\b[\s,]*", r"^count\b[\s,]*",
+    r"^the\b[\s,]*",
+)
+
+
+def normalize_question_text(text: str) -> str:
+    """Fix small common question typos without touching code-shaped names."""
+    raw = str(text or "")
+    if not raw:
+        return ""
+    def fix(match):
+        word = match.group(0)
+        fixed = _TYPO_REPLACEMENTS.get(word.casefold())
+        if fixed is None:
+            return word
+        if word.isupper():
+            return fixed.upper()
+        if word[:1].isupper():
+            return fixed.capitalize()
+        return fixed
+    return re.sub(r"[A-Za-z]+", fix, raw)
+
+
+def _is_argument_question(value: str) -> bool:
+    if _ARGUMENT_WORDS_RE.search(value):
+        return bool(re.search(
+            r"\b(?:what|which|show|list|tell|give|name|how many|take|takes|accept|"
+            r"accepts|expect|expects|need|needs|require|requires|signature)\b",
+            value,
+        ))
+    if re.search(r"\bwhat\s+(?:does|do)\s+.+\s+(?:take|accept|expect|need|require)\b", value):
+        return not re.search(r"\b(?:take|accept|expect|need|require)s?\s+to\b", value)
+    return False
+
+
+def _argument_subject_name(raw_text: str, value: str) -> str | None:
+    patterns = (
+        r"\bwhat\s+does\s+(?:the\s+)?(?:(?:function|method|class)\s+)?"
+        r"(?P<name>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)\s+"
+        r"(?:take|takes|accept|accepts|expect|expects|need|needs|require|requires)\b",
+        r"\bwhat\s+does\s+(?P<name>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)\s+"
+        r"have\b.*\b(?:arguments?|parameters?|signature)\b",
+        r"\bwhat\s+(?:are|is)\s+(?:the\s+)?(?:arguments?|parameters?|signature)\s+"
+        r"(?:of|for)\s+(?:the\s+)?(?:(?:function|method|class)\s+)?"
+        r"(?P<name>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)",
+        r"\bwhat\s+(?:are|is)\s+(?P<name>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)"
+        r"(?:'s|\u2019s)?\s+(?:arguments?|parameters?|signature)\b",
+        r"\bwhat\s+(?:arguments?|parameters?|signature)\s+(?:does|do)\s+(?:the\s+)?"
+        r"(?:(?:function|method)\s+)?(?P<name>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)\s+"
+        r"(?:take|accept|have|expect|need|require)\b",
+        r"\b(?:show|list|tell|give|name)\s+(?:me\s+)?(?:the\s+)?(?:arguments?|parameters?|"
+        r"signature)\s+(?:of|for)\s+(?:the\s+)?(?:(?:function|method)\s+)?"
+        r"(?P<name>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)",
+        r"\bwhat\s+is\s+the\s+signature\s+of\s+(?:the\s+)?(?:(?:function|method)\s+)?"
+        r"(?P<name>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, raw_text, re.I)
+        if match is None:
+            continue
+        name = match.group("name")
+        key = name.casefold()
+        if key in _PRONOUN_SUBJECTS or key in {
+            "take", "takes", "accept", "accepts", "expect", "expects", "need",
+            "needs", "require", "requires", "have", "has", "return", "returns",
+            "do", "does", "is", "are",
+        }:
+            return None
+        return name
+    return None
+
+
+def _is_return_question(value: str) -> bool:
+    return bool(re.search(r"\bwhat\s+does\s+.+\s+return\b", value))
+
+
+def _is_defined_question(value: str) -> bool:
+    return bool(re.search(
+        r"\bwhere\s+(?:is|are)\s+.+\s+defined\b|\bdefinition\s+of\b|\bwhere\s+is\s+.+\s+located\b",
+        value,
+    ))
+
+
+def _looks_like_choice_phrase(text: str) -> bool:
+    value = normalize_question_text(text).casefold().strip().rstrip(" ?!.,")
+    value = re.sub(
+        r"^(?:what\s+about\s+|how\s+about\s+|i\s+mean\s+|i\s+meant\s+|"
+        r"pick\s+|choose\s+|select\s+|take\s+)+",
+        "", value,
+    ).strip()
+    if _CHOICE_WORD_RE.fullmatch(value):
+        return True
+    return bool(re.fullmatch(
+        r"(?:the\s+)?(?:number\s+|option\s+|choice\s+|#)?\d+"
+        r"(?:\s*(?:st|nd|rd|th))?(?:\s+(?:one|option|choice|symbol|match|method|function))?",
+        value,
+    ))
+
+
+def _looks_like_contextual_question(text: str) -> bool:
+    value = " ".join(normalize_question_text(text).casefold().split())
+    if not value:
+        return False
+    if _is_argument_question(value) or _is_return_question(value) or _is_defined_question(value):
+        return True
+    if re.search(r"\b(?:how many|count|number of)\b.*\blines?\b|\blines of code\b|\bline count\b", value) and re.search(
+            r"\b(?:it|its|that|this|they|them|the\s+file|the\s+function)\b", value):
+        return True
+    if re.search(r"\b(?:how many|count|number of)\b.*\b(?:functions?|classes?|methods?|tests?|files?)\b", value) and re.search(
+            r"\b(?:it|its|that|this|they|them|the\s+file|the\s+function|the\s+directory|the\s+folder)\b", value):
+        return True
+    if re.search(r"\bwhat\s+(?:does|do)\s+(?:it|that|this|they|the\s+function|the\s+method|the\s+file)\s+do\b", value):
+        return True
+    if re.search(r"\bwhat\s+(?:is|'s)\s+in\s+(?:it|that|this|them|the\s+file|the\s+directory|the\s+folder)\b", value):
+        return True
+    if re.search(r"\bwhat\s+does\s+(?:it|that|this|they)\s+contain\b", value):
+        return True
+    if re.search(r"\bwhat\s+is\s+(?:it|that|this)\b", value):
+        return True
+    return False
+
+
+def _count_unit(value: str) -> str | None:
+    if re.search(r"\b(?:how many|count|number of)\b.*\blines?\b|\blines of code\b|\bline count\b", value):
+        return "lines"
+    for unit, pattern in (
+        ("functions", r"\bfunctions?\b"),
+        ("classes", r"\bclasses?\b"),
+        ("methods", r"\bmethods?\b"),
+        ("tests", r"\btests?\b"),
+        ("files", r"\b(?:files?|folders?|directories)\b"),
+    ):
+        if (re.search(r"\b(?:how many|count|number of)\b", value)
+                and re.search(pattern, value)):
+            return unit
+    return None
+
+
+def _question_files(scan: dict, text: str) -> list[str]:
+    matches = _literal_path_matches(text, scan)
+    consumed = [(item[0], item[1]) for item in matches]
+    rels: list[str] = []
+    for _start, _end, kind, rel in matches:
+        if kind == "file" and rel not in rels:
+            rels.append(rel)
+    for match in _FILE_MENTION_RE.finditer(text):
+        start, end = match.span(1)
+        if any(start < c_end and end > c_start for c_start, c_end in consumed):
+            continue
+        mention = _clean_path_token(match.group(1))
+        rel = _match_repo_file(scan, mention)
+        if rel and rel not in rels:
+            rels.append(rel)
+    return rels
+
+
+def _question_directory(scan: dict, text: str) -> str | None:
+    consumed = [(item[0], item[1]) for item in _literal_path_matches(text, scan)]
+    return _find_directory_scope(text, scan, consumed)
+
+
+def _mask_paths(text: str, scan: dict) -> str:
+    spans = [(item[0], item[1]) for item in _literal_path_matches(text, scan)
+             if item[2] == "file"]
+    spans.extend(match.span(1) for match in _FILE_MENTION_RE.finditer(text))
+    chars = list(text)
+    for start, end in spans:
+        for index in range(max(0, start), min(len(chars), end)):
+            chars[index] = " "
+    return "".join(chars)
+
+
+def _question_symbols(scan: dict, inventory: dict[str, dict], text: str,
+                      files: list[str] | None = None) -> list[dict]:
+    if files is None:
+        files = _question_files(scan, text)
+    masked = _mask_paths(text, scan)
+    return _requested_symbol_matches(inventory, masked, files)
+
+
+def _strip_voice_prefix(reply: str) -> str:
+    text = str(reply or "").strip()
+    for prefix in _VOICE_PREFIX.values():
+        if text.startswith(prefix):
+            return text[len(prefix):].strip()
+    return text
+
+
+def _is_repo_reply(reply: str) -> bool:
+    text = str(reply or "").strip()
+    if not any(text.startswith(prefix) for prefix in _VOICE_PREFIX.values()):
+        return False
+    if re.search(r"\b(?:which one do you mean|pick one of these symbols)\?", text, re.I):
+        return False
+    return True
+
+
+def _symbol_from_reply(reply: str, inventory: dict[str, dict]) -> dict | None:
+    body = _strip_voice_prefix(reply)
+    patterns = (
+        r"([A-Za-z_][A-Za-z0-9_.]*)\s+is\s+defined\s+in\s+",
+        r"([A-Za-z_][A-Za-z0-9_.]*)\s+(?:in\s+\S+\s+at\s+line\s+\d+\s+)?returns?\b",
+        r"([A-Za-z_][A-Za-z0-9_.]*)\s+(?:in\s+\S+\s+at\s+line\s+\d+\s+)?takes\b",
+    )
+    items = _all_symbols(inventory)
+    for pattern in patterns:
+        match = re.search(pattern, body, re.I)
+        if match is None:
+            continue
+        qual = match.group(1)
+        hits = [item for item in items
+                if (item.get("qualname") or item["name"]).casefold() == qual.casefold()]
+        if not hits and "." not in qual:
+            hits = [item for item in items if item["name"].casefold() == qual.casefold()]
+        if len(hits) == 1:
+            return hits[0]
+    return None
+
+
+def _reply_intent(reply: str) -> str | None:
+    lower = _strip_voice_prefix(reply).casefold()
+    if re.search(r"\bis defined in\b", lower):
+        return "define"
+    if re.search(r"\breturns?\b", lower) or "no return statement" in lower:
+        return "return"
+    if re.search(r"\btakes\b", lower):
+        return "arguments"
+    return None
+
+
+def _previous_repo_context(context, scan: dict, inventory: dict[str, dict]):
+    if not isinstance(context, dict):
+        return None
+    turns = context.get("turns")
+    if not isinstance(turns, list) or not turns:
+        return None
+    last = turns[-1]
+    if not isinstance(last, dict):
+        return None
+    if str(last.get("kind") or "chat") != "chat":
+        return None
+    reply = str(last.get("reply") or "")
+    if not _is_repo_reply(reply):
+        return None
+    raw_question = str(last.get("resolved_question") or last.get("text") or "")
+    text = normalize_question_text(raw_question).strip()
+    if not text:
+        return None
+    files = _question_files(scan, text)
+    directory = _question_directory(scan, text) if not files else None
+    symbols = _question_symbols(scan, inventory, text, files)
+    if not symbols:
+        from_reply = _symbol_from_reply(reply, inventory)
+        if from_reply is not None:
+            symbols = [from_reply]
+    if not files and not symbols and not directory:
+        reply_files = _question_files(scan, reply)
+        if len(reply_files) == 1 and (
+                _PRONOUN_REFERENCE_RE.search(text)
+                or _looks_like_choice_phrase(text)
+                or len(text.split()) <= 3):
+            files = [reply_files[0]]
+    return {"text": text, "reply": reply, "files": files,
+            "dir": directory, "symbols": symbols}
+
+
+def _context_has_previous_repo_turn(context) -> bool:
+    if not isinstance(context, dict):
+        return False
+    turns = context.get("turns")
+    if not isinstance(turns, list) or not turns:
+        return False
+    last = turns[-1]
+    if not isinstance(last, dict):
+        return False
+    if str(last.get("kind") or "chat") != "chat":
+        return False
+    return _is_repo_reply(str(last.get("reply") or ""))
+
+
+def _followup_remainder(raw: str) -> str:
+    rest = normalize_question_text(raw).strip()
+    changed = True
+    while changed:
+        changed = False
+        for pattern in _FOLLOW_STRIP_RE:
+            new = re.sub(pattern, "", rest, count=1, flags=re.I).strip()
+            if new != rest:
+                rest = new
+                changed = True
+    return rest.rstrip(" ?!.").strip()
+
+
+def _looks_like_scope_followup(text: str) -> bool:
+    value = normalize_question_text(text).strip().casefold()
+    if not _SCOPE_START_RE.match(value):
+        return False
+    return bool(_followup_remainder(text)) or bool(re.search(r"\b(?:it|that|this|them)\b", value))
+
+
+def _scope_followup_descriptor(raw: str) -> str | None:
+    value = normalize_question_text(raw).strip().casefold()
+    if not _SCOPE_START_RE.match(value):
+        return None
+    if _looks_like_choice_phrase(raw):
+        return None
+    rest = _followup_remainder(raw)
+    if not rest:
+        return None
+    candidate = re.sub(
+        r"\b(?:file|files|directory|directories|folder|folders|dir|one|please|"
+        r"now|again|then|question|thing|count)\b", " ", rest, flags=re.I,
+    )
+    candidate = " ".join(candidate.split()).strip(" ?!.,")
+    if not candidate:
+        return None
+    if re.search(
+            r"\b(?:what|which|where|who|why|when|does|do|did|is|are|how|many|"
+            r"much|number|list|show|find|tell|explain|describe|return|returns|"
+            r"defined|definition|argument|arguments|parameter|parameters|signature|"
+            r"value|values|lines?|functions?|classes?|methods?)\b",
+            candidate, re.I):
+        return None
+    return candidate
+
+
+def _extract_followup_target(raw: str, scan: dict) -> str | None:
+    text = normalize_question_text(raw).strip()
+    literal = _literal_path_matches(text, scan)
+    for _start, _end, kind, rel in literal:
+        if kind == "file":
+            return rel
+    for match in _FILE_MENTION_RE.finditer(text):
+        token = _clean_path_token(match.group(1))
+        if not token:
+            continue
+        rel = _match_repo_file(scan, token)
+        return rel or token
+    consumed = [(item[0], item[1]) for item in literal]
+    directory = _find_directory_scope(text, scan, consumed)
+    if directory is not None:
+        return directory
+    rest = _followup_remainder(text) or text.strip().rstrip(" ?!.")
+    candidate = re.sub(r"^(?:the\s+)+", "", rest.strip(), flags=re.I)
+    candidate = re.sub(r"\s+(?:directory|folder|dir)$", "", candidate, flags=re.I).strip()
+    candidate = candidate.rstrip("/").strip()
+    if not candidate or len(candidate.split()) > 2:
+        return None
+    token = re.sub(r"\s+file$", "", candidate, flags=re.I).strip()
+    if not token:
+        return None
+    if token.casefold() in {"it", "that", "this", "them", "they", "same", "one"}:
+        return None
+    for rel in scan.get("dirs", []):
+        if token.casefold() in (rel.casefold(), Path(rel).name.casefold()):
+            return rel
+    for rel in scan.get("files", []):
+        if token.casefold() in (rel.casefold(), Path(rel).name.casefold()):
+            return rel
+    if len(token.split()) == 1 and re.fullmatch(r"[A-Za-z0-9_.()\[\]/-]+", token):
+        return token
+    return None
+
+
+def _ensure_question(text: str) -> str:
+    value = str(text or "").strip()
+    if not value:
+        return ""
+    if not value.endswith(("?", ".", "!")):
+        value += "?"
+    return value
+
+
+def _previous_count_unit(text: str) -> str | None:
+    value = " ".join(normalize_question_text(text).casefold().split())
+    return _count_unit(value)
+
+
+def _rewrite_previous_with_target(prev: dict, target: str, scan: dict) -> str | None:
+    prev_text = prev["text"]
+    value = prev_text.casefold()
+    question_like = bool(re.match(
+        r"^(?:what|which|where|who|how|when|why|is|are|does|do|did|can|could|"
+        r"list|show|find|tell|explain|describe|name|count|give)\b",
+        value,
+    )) or prev_text.strip().endswith("?")
+    symbols = prev.get("symbols") or []
+    if not question_like and len(symbols) == 1:
+        item = symbols[0]
+        qual = item.get("qualname") or item["name"]
+        intent = _reply_intent(prev["reply"])
+        if intent == "define":
+            return f"Where is {qual} defined in {target}?"
+        if intent == "return":
+            return f"What does {qual} return in {target}?"
+        if intent == "arguments":
+            return f"What does {qual} take as arguments in {target}?"
+        return f"What does {qual} do in {target}?"
+    for start, end, kind, rel in _literal_path_matches(prev_text, scan):
+        if kind == "file" and rel in prev.get("files", []):
+            return _ensure_question(prev_text[:start] + target + prev_text[end:])
+    for match in _FILE_MENTION_RE.finditer(prev_text):
+        start, end = match.span(1)
+        if _clean_path_token(match.group(1)):
+            return _ensure_question(prev_text[:start] + target + prev_text[end:])
+    prev_dir = prev.get("dir")
+    if prev_dir:
+        candidates = [prev_dir]
+        base = prev_dir.rsplit("/", 1)[-1]
+        if base not in candidates:
+            candidates.append(base)
+        for literal_dir in sorted(candidates, key=len, reverse=True):
+            pattern = re.compile(
+                r"(?<![A-Za-z0-9_./-])" + re.escape(literal_dir)
+                + r"(?![A-Za-z0-9_./-])(?:\s+(?:directory|folder|dir))?", re.I,
+            )
+            match = pattern.search(prev_text)
+            if match is not None:
+                return _ensure_question(prev_text[:match.start()] + target + prev_text[match.end():])
+    if len(symbols) == 1:
+        item = symbols[0]
+        qual = item.get("qualname") or item["name"]
+        if (re.search(r"\bwhere\b.*\bdefined\b|\bdefinition\b", value)
+                or (_reply_intent(prev["reply"]) == "define"
+                    and _PRONOUN_REFERENCE_RE.search(prev_text))):
+            return f"Where is {qual} defined in {target}?"
+        if _RETURN_QUESTION_RE.search(prev_text) or re.search(
+                r"\bwhat\s+does\s+(?:it|that|this|they|the\s+function|the\s+method)\b.*\breturn\b",
+                value):
+            return f"What does {qual} return in {target}?"
+        if _is_argument_question(value):
+            return f"What does {qual} take as arguments in {target}?"
+    if not question_like and not (prev.get("files") or prev.get("dir")):
+        return None
+    base = prev_text.strip().rstrip(" ?!.")
+    if not base:
+        return f"What is in {target}?"
+    return f"{base} in {target}?"
+
+
+def _clarification_reply(level: str, body: str) -> str:
+    text = str(body or "").strip() or "Which file do you mean?"
+    if not text.endswith(("?", "!", ".")):
+        text += "?"
+    text = text[:1].upper() + text[1:]
+    from . import levels
+    try:
+        name = levels.get_level(level).name
+    except (ValueError, TypeError):
+        name = "Smart"
+    if name == "MAX":
+        return "MAX ASKS: " + text.upper()
+    return text
+
+
+def _choice_reask_body(pending: dict) -> str:
+    matches = pending.get("matches") or []
+    shown = "; ".join(
+        f"{item.get('qualname') or item.get('name')} in {item.get('rel')} at line {item.get('line')}"
+        for item in matches[:6]
+    )
+    extra = f", and {len(matches) - 6} more" if len(matches) > 6 else ""
+    return (f"pick one of these symbols: {shown}{extra}. Which one do you mean?")
+
+
+def _copy_item(item: dict) -> dict:
+    copied = {}
+    for key, value in item.items():
+        copied[key] = list(value) if isinstance(value, list) else value
+    return copied
+
+
+def _candidate_at(matches: list[dict], index: int):
+    if index < 0:
+        index = len(matches) + index
+    if 0 <= index < len(matches):
+        return matches[index]
+    return _INVALID_CHOICE
+
+
+def _select_pending_candidate(raw_text: str, pending: dict):
+    matches = pending.get("matches") or []
+    if not isinstance(matches, list) or not matches:
+        return None
+    value = " ".join(normalize_question_text(raw_text).casefold().split())
+    value = value.strip().rstrip(" ?!.,")
+    if not value:
+        return None
+    value = re.sub(
+        r"^(?:please\s+|i\s+mean\s+|i\s+meant\s+|i\s+want\s+|i'd\s+like\s+|"
+        r"i\s+would\s+like\s+|pick\s+|choose\s+|select\s+|take\s+|use\s+|"
+        r"go\s+with\s+|let's\s+go\s+with\s+|what\s+about\s+|how\s+about\s+)+",
+        "", value,
+    ).strip()
+    value = re.sub(r"[\s,]+(?:please|now|thanks)\s*$", "", value).strip()
+    numeric = re.fullmatch(
+        r"(?:the\s+)?(?:number\s+|option\s+|choice\s+|#)?(\d+)"
+        r"(?:\s*(?:st|nd|rd|th))?(?:\s+(?:one|option|choice|symbol|match|method|function))?",
+        value,
+    )
+    if numeric is not None:
+        return _candidate_at(matches, int(numeric.group(1)) - 1)
+    ordinal = _CHOICE_WORD_RE.fullmatch(value)
+    if ordinal is not None:
+        return _candidate_at(matches, _ORDINAL_INDEX[ordinal.group(1)])
+    number_words = {
+        "one": 0, "two": 1, "three": 2, "four": 3, "five": 4,
+        "six": 5, "seven": 6, "eight": 7, "nine": 8, "ten": 9,
+    }
+    word_number = re.fullmatch(
+        r"(?:the\s+)?(?:number\s+|option\s+|choice\s+)?"
+        r"(one|two|three|four|five|six|seven|eight|nine|ten)"
+        r"(?:\s+(?:one|option|choice|symbol|match|method|function))?",
+        value,
+    )
+    if word_number is not None:
+        return _candidate_at(matches, number_words[word_number.group(1)])
+    tokens = re.findall(r"[a-z_][a-z0-9_.]*", value)
+    for item in matches:
+        qual = str(item.get("qualname") or item.get("name") or "").casefold()
+        if qual and "." in qual and re.search(
+                r"(?<![a-z0-9_.])" + re.escape(qual) + r"(?![a-z0-9_.])", value):
+            return item
+    rels = {str(item.get("rel") or "").casefold() for item in matches}
+    if len(rels) > 1:
+        rel_hits = []
+        for item in matches:
+            rel = str(item.get("rel") or "").casefold()
+            base = rel.rsplit("/", 1)[-1]
+            if (rel and re.search(
+                    r"(?<![a-z0-9_./-])" + re.escape(rel) + r"(?![a-z0-9_./-])", value)) or (
+                    base and re.search(
+                        r"(?<![a-z0-9_./-])" + re.escape(base) + r"(?![a-z0-9_./-])", value)):
+                rel_hits.append(item)
+        unique_hits = []
+        for item in rel_hits:
+            if item not in unique_hits:
+                unique_hits.append(item)
+        if len(unique_hits) == 1:
+            return unique_hits[0]
+        if len(unique_hits) > 1:
+            return _INVALID_CHOICE
+    ignore_tokens = {"the", "one", "option", "choice", "symbol", "match", "method",
+                     "function", "in", "from", "please", "label"}
+    class_hits = []
+    for item in matches:
+        qual = str(item.get("qualname") or item.get("name") or "").casefold()
+        parts = qual.split(".")
+        if len(parts) < 2:
+            continue
+        class_parts = set(parts[:-1])
+        if any(token in class_parts for token in tokens if token not in ignore_tokens):
+            if item not in class_hits:
+                class_hits.append(item)
+    if len(class_hits) == 1:
+        return class_hits[0]
+    if len(class_hits) > 1:
+        return _INVALID_CHOICE
+    short_hits = []
+    for item in matches:
+        short = str(item.get("name") or "").casefold()
+        if short and short in tokens:
+            short_hits.append(item)
+    if len(short_hits) == 1:
+        return short_hits[0]
+    if (len(tokens) <= 5 and tokens
+            and not re.match(
+                r"^(?:what|which|where|who|how|why|when|is|are|does|do|did|can|"
+                r"could|list|show|find|tell|explain|describe|name|count|give)\b",
+                value)):
+        return _INVALID_CHOICE
+    return None
+
+
+def _line_count_body(root: Path, inventory: dict[str, dict], rel: str) -> str:
+    info = inventory.get(rel)
+    if info is not None:
+        return f"{rel} has {info['lines']} lines."
+    text = _safe_text(root / rel)
+    if text is None:
+        return f"{rel} is binary or too large to read as text."
+    return f"{rel} has {len(text.splitlines())} lines."
+
+
+def _item_param_names(item: dict) -> list[str]:
+    params = item.get("args")
+    if isinstance(params, list):
+        return [str(param) for param in params]
+    signature = str(item.get("signature") or "")
+    match = re.search(r"\(([^)]*)\)", signature)
+    if match is None:
+        return []
+    inner = match.group(1).strip()
+    if not inner:
+        return []
+    return [part.strip() for part in inner.split(",") if part.strip()]
+
+
+def _arguments_body(item: dict) -> str:
+    label = item.get("qualname") or item["name"]
+    where = f"{label} in {item['rel']} at line {item['line']}"
+    params = _item_param_names(item)
+    signature = str(item.get("signature") or "").strip()
+    if not params:
+        body = f"{where} takes no arguments (0 arguments)"
+    else:
+        noun = "argument" if len(params) == 1 else "arguments"
+        body = f"{where} takes {len(params)} {noun}: {', '.join(params)}"
+    if signature:
+        body += f". Signature: {signature}"
+    if not body.endswith((".", "!", "?", ":")):
+        body += "."
+    return body
+
+
+def _symbol_body(item: dict) -> str:
+    label = item.get("qualname") or item["name"]
+    body = f"{label} is defined in {item['rel']} at line {item['line']}: {item['signature']}"
+    if item.get("doc"):
+        body += f" Doc: {item['doc']}"
+    return body if body.endswith((".", "!", "?")) else body + "."
+
+
+def _return_body(item: dict) -> str:
+    label = item.get("qualname") or item["name"]
+    where = f"{label} in {item['rel']} at line {item['line']}"
+    returns = item.get("returns") or []
+    if not returns:
+        return f"{where} has no return statement."
+    shown = ", ".join(returns[:5])
+    if len(returns) > 5:
+        shown += f", +{len(returns) - 5} more"
+    return f"{where} returns {shown}."
+
+
+def _pending_answer(level: str, pending: dict, item: dict) -> str:
+    intent = pending.get("intent")
+    if intent == "return":
+        body = _return_body(item)
+    elif intent == "arguments":
+        body = _arguments_body(item)
+    else:
+        body = _symbol_body(item)
+    return _format_voice(level, body)
+
+
+def _resolved_for_pending(pending: dict, item: dict) -> str:
+    qual = item.get("qualname") or item["name"]
+    intent = pending.get("intent")
+    if intent == "return":
+        return f"What does {qual} return?"
+    if intent == "arguments":
+        return f"What does {qual} take as arguments?"
+    if intent in ("symbol", "define"):
+        return f"Where is {qual} defined?"
+    return str(pending.get("question") or f"Where is {qual} defined?")
 
 
 def _clip(text, limit: int = 180) -> str:
@@ -332,6 +1064,33 @@ def _extract_python(rel: str, text: str) -> dict:
             value = ""
         return _clip(value.splitlines()[0] if value else "", 120)
 
+    def param_names(node) -> list[str]:
+        arguments = getattr(node, "args", None)
+        if arguments is None:
+            return []
+        result: list[str] = []
+        positional = list(getattr(arguments, "posonlyargs", [])) + list(arguments.args)
+        defaults = list(getattr(arguments, "defaults", []))
+        default_start = len(positional) - len(defaults)
+        for index, arg in enumerate(positional):
+            name = arg.arg
+            if index >= default_start:
+                name += "=..."
+            result.append(name)
+        vararg = getattr(arguments, "vararg", None)
+        if vararg is not None:
+            result.append("*" + vararg.arg)
+        elif getattr(arguments, "kwonlyargs", None):
+            result.append("*")
+        for arg, default in zip(getattr(arguments, "kwonlyargs", []),
+                                getattr(arguments, "kw_defaults", [])):
+            name = arg.arg + ("=..." if default is not None else "")
+            result.append(name)
+        kwarg = getattr(arguments, "kwarg", None)
+        if kwarg is not None:
+            result.append("**" + kwarg.arg)
+        return result
+
     def walk(node, prefix="", in_class=False):
         for child in getattr(node, "body", []):
             if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -340,6 +1099,7 @@ def _extract_python(rel: str, text: str) -> dict:
                     "name": child.name, "qualname": qual, "line": child.lineno,
                     "signature": signature(child), "doc": doc_first(child),
                     "returns": _return_values(child, text),
+                    "args": param_names(child),
                     "rel": rel, "kind": "method" if in_class else "function",
                 }
                 info["functions"].append(entry)
@@ -735,7 +1495,8 @@ def _ambiguity_body(name: str, matches: list[dict]) -> str:
             "Which one do you mean?")
 
 
-def _return_answer(level: str, raw_text: str, inventory: dict[str, dict], mentions):
+def _return_answer(level: str, raw_text: str, inventory: dict[str, dict], mentions,
+                   ambiguity: dict | None = None):
     match = _RETURN_QUESTION_RE.search(raw_text)
     if match is None:
         return None
@@ -744,6 +1505,12 @@ def _return_answer(level: str, raw_text: str, inventory: dict[str, dict], mentio
     matches = [item for item in _requested_symbol_matches(inventory, raw_text, mentions)
                if item.get("kind") != "class" and item["name"] == short_name]
     if len(matches) > 1:
+        if ambiguity is not None:
+            ambiguity.clear()
+            ambiguity.update({
+                "intent": "return", "name": name, "question": raw_text,
+                "matches": [_copy_item(item) for item in matches],
+            })
         return _format_voice(level, _ambiguity_body(name, matches))
     if not matches:
         if mentions:
@@ -761,32 +1528,46 @@ def _return_answer(level: str, raw_text: str, inventory: dict[str, dict], mentio
             level, f"no function named {name} was found in the repository Python files.",
         )
     item = matches[0]
-    label = item.get("qualname") or item["name"]
-    where = f"{label} in {item['rel']} at line {item['line']}"
-    returns = item.get("returns") or []
-    if not returns:
-        return _format_voice(level, f"{where} has no return statement.")
-    shown = ", ".join(returns[:5])
-    if len(returns) > 5:
-        shown += f", +{len(returns) - 5} more"
-    return _format_voice(level, f"{where} returns {shown}.")
+    return _format_voice(level, _return_body(item))
 
 
 def _symbol_answer(level: str, raw_text: str, value: str,
-                   inventory: dict[str, dict], mentions):
+                   inventory: dict[str, dict], mentions,
+                   ambiguity: dict | None = None):
     if not _SYMBOL_QUESTION.search(value):
         return None
     matches = _requested_symbol_matches(inventory, raw_text, mentions)
     if not matches:
+        defined = re.search(
+            r"\bwhere\s+(?:is|are)\s+(?:the\s+)?(?:(?:function|method|class)\s+)?"
+            r"(?P<name>[A-Za-z_][A-Za-z0-9_.]*)\s+defined\b",
+            raw_text, re.I,
+        )
+        if defined is not None:
+            name = defined.group("name")
+            if name.casefold() not in _PRONOUN_SUBJECTS:
+                if mentions:
+                    return _format_voice(
+                        level,
+                        f"no function, method, or class named '{name}' was found in "
+                        f"{', '.join(mentions)}.",
+                    )
+                return _format_voice(
+                    level,
+                    f"no function, method, or class named '{name}' was found in the "
+                    "repository Python files.",
+                )
         return None
     if len(matches) > 1:
-        return _format_voice(level, _ambiguity_body(matches[0]["name"], matches))
-    item = matches[0]
-    label = item.get("qualname") or item["name"]
-    body = f"{label} is defined in {item['rel']} at line {item['line']}: {item['signature']}"
-    if item.get("doc"):
-        body += f" Doc: {item['doc']}"
-    return _format_voice(level, body if body.endswith((".", "!", "?")) else body + ".")
+        name = matches[0]["name"]
+        if ambiguity is not None:
+            ambiguity.clear()
+            ambiguity.update({
+                "intent": "symbol", "name": name, "question": raw_text,
+                "matches": [_copy_item(item) for item in matches],
+            })
+        return _format_voice(level, _ambiguity_body(name, matches))
+    return _format_voice(level, _symbol_body(matches[0]))
 
 
 def _has_symbol(repo, name: str) -> bool:
@@ -808,14 +1589,51 @@ def _has_symbol(repo, name: str) -> bool:
     return False
 
 
-def is_repo_question(text: str, repo=None) -> bool:
+def _looks_like_pending_reply(text: str) -> bool:
+    raw = normalize_question_text(text).strip()
+    if not raw:
+        return False
+    if _looks_like_choice_phrase(raw):
+        return True
+    if raw.endswith("?"):
+        return _looks_like_contextual_question(raw)
+    if re.match(
+            r"^(?:what|which|where|who|how|when|why|is|are|does|do|did|can|"
+            r"could|list|show|find|tell|explain|describe|name|count|give)\b",
+            raw.casefold()):
+        return False
+    return len(raw.split()) <= 8
+
+
+def is_repo_question(text: str, repo=None, *, context=None) -> bool:
     """Return True when input asks about repository files, symbols, or counts."""
     if not isinstance(text, str):
         return False
-    raw = text.strip()
+    raw = normalize_question_text(text).strip()
     if not raw:
         return False
     value = " ".join(raw.casefold().split())
+    pending = context.get("pending_choice") if isinstance(context, dict) else None
+    if isinstance(pending, dict) and pending.get("matches"):
+        if _looks_like_pending_reply(raw) or _looks_like_contextual_question(raw):
+            return True
+    if _looks_like_choice_phrase(raw) and (context is not None or repo is not None):
+        return True
+    if isinstance(context, dict) and _context_has_previous_repo_turn(context):
+        if _looks_like_scope_followup(raw) or _looks_like_contextual_question(raw):
+            return True
+    if (isinstance(context, dict) and repo is not None
+            and re.match(
+                r"^(?:and|also|same|now|what\s+about|how\s+about|what\s+of)\b",
+                raw, re.I,
+            ) and _looks_like_scope_followup(raw)):
+        remainder = _followup_remainder(raw)
+        if raw.endswith("?") or (
+                remainder and len(remainder.split()) <= 3
+                and not _TASK_ACTION_RE.search(remainder)):
+            return True
+    if _looks_like_contextual_question(raw):
+        return True
     looks_question = raw.endswith("?") or bool(_QUESTION_START.match(value))
     if not looks_question:
         return False
@@ -823,7 +1641,9 @@ def is_repo_question(text: str, repo=None) -> bool:
         return False
     if _REPO_WORDS.search(value) or _FILE_MENTION_RE.search(raw):
         return True
-    if re.search(r"\bwhere\s+is\s+[A-Za-z_][A-Za-z0-9_]*\s+defined\b", value):
+    if re.search(r"\bwhere\s+is\s+[A-Za-z_][A-Za-z0-9_.]*\s+defined\b", value):
+        return True
+    if re.search(r"\b(?:how many|count|number of)\b.*\blines?\b|\blines of code\b|\bline count\b", value):
         return True
     if repo is not None:
         scan = scan_repo(repo)
@@ -1227,7 +2047,7 @@ def _directory_answer(scan: dict, inventory: dict[str, dict], rel: str,
     return f"0 file(s) in {rel}{truncated_note}." + hidden_note
 
 
-def answer_question(repo, text: str, level: str = "Smart") -> str:
+def answer_question(repo, text: str, level: str = "Smart", *, context=None) -> str:
     """Answer a repository question from a fresh bounded scan of real files."""
     scan = scan_repo(repo)
     if scan is None:
@@ -1237,14 +2057,371 @@ def answer_question(repo, text: str, level: str = "Smart") -> str:
     dirs = scan["dirs"]
     file_set = set(files)
     dir_set = set(dirs)
-    raw_text = str(text or "")
+    raw_text = normalize_question_text(str(text or "")).strip()
     value = " ".join(raw_text.casefold().split())
     inventory = _python_inventory(root, files)
+    if not isinstance(context, dict):
+        context = None
+
+    def set_context_answer(answer: str, resolved: str | None = None) -> str:
+        if context is not None:
+            context["resolved_question"] = resolved
+        return answer
+
+    def clarify(question: str) -> str:
+        if context is not None:
+            context["resolved_question"] = None
+        return _clarification_reply(level, question)
+
+    def rewritten(resolved: str) -> str:
+        inner = {"turns": [], "pending_choice": None}
+        answer = answer_question(repo, resolved, level, context=inner)
+        if context is not None:
+            context["pending_choice"] = inner.get("pending_choice")
+            context["resolved_question"] = inner.get("resolved_question") or resolved
+        return answer
+
+    def is_independent_repo_question(raw: str) -> bool:
+        if not (raw.endswith("?") or _QUESTION_START.match(raw.casefold())):
+            return False
+        if _looks_like_scope_followup(raw) or _looks_like_choice_phrase(raw):
+            return False
+        if _PRONOUN_REFERENCE_RE.search(raw) and _looks_like_contextual_question(raw):
+            return False
+        if re.search(r"\bwhat\s+does\s+it\b|\bhow\s+many\b.*\bit\b", raw, re.I):
+            return False
+        if (_question_files(scan, raw) or _question_directory(scan, raw)
+                or _FILE_MENTION_RE.search(raw)):
+            return True
+        if _question_symbols(scan, inventory, raw, []):
+            return True
+        return bool(_REPO_WORDS.search(" ".join(raw.casefold().split())))
+
+    if context is not None:
+        context["resolved_question"] = raw_text
 
     inside_tokens, outside_tokens = _extract_path_tokens(raw_text, root)
     if outside_tokens:
+        if context is not None:
+            context["resolved_question"] = None
         from . import voice as voice_mod
         return voice_mod.task_path_outside_reply(level, outside_tokens[0])
+
+    pending = context.get("pending_choice") if context is not None else None
+    if isinstance(pending, dict) and pending.get("matches"):
+        selection = _select_pending_candidate(raw_text, pending)
+        if selection is _INVALID_CHOICE:
+            if context is not None:
+                context["resolved_question"] = None
+            return _format_voice(level, _choice_reask_body(pending))
+        if isinstance(selection, dict):
+            if context is not None:
+                context["pending_choice"] = None
+                context["resolved_question"] = _resolved_for_pending(pending, selection)
+            return _pending_answer(level, pending, selection)
+        if is_independent_repo_question(raw_text):
+            if context is not None:
+                context["pending_choice"] = None
+        else:
+            if context is not None:
+                context["resolved_question"] = None
+            return _format_voice(level, _choice_reask_body(pending))
+
+    prev = _previous_repo_context(context, scan, inventory)
+    descriptor = _scope_followup_descriptor(raw_text)
+    count_elliptical = False
+    if (descriptor is None and prev is not None
+            and _SCOPE_START_RE.match(raw_text.strip())
+            and _count_unit(value) is None
+            and re.search(r"\b(?:how many|count|number of)\b", value)
+            and _previous_count_unit(prev["text"]) is not None):
+        count_elliptical = True
+    if descriptor is not None or count_elliptical:
+        target = _extract_followup_target(raw_text, scan)
+        if prev is None:
+            question = (f"What should I check in {target}?" if target
+                        else "Which file do you mean?")
+            return clarify(question)
+        if not target and count_elliptical:
+            prev_files = prev.get("files") or []
+            if len(prev_files) == 1:
+                target = prev_files[0]
+            elif prev.get("dir"):
+                target = prev["dir"]
+        if not target:
+            return clarify("Which file do you mean?")
+        target_text = str(target).replace("\\", "/")
+        target_suffix = Path(target_text).suffix.lower().lstrip(".")
+        if (target_text not in file_set and target_text not in dir_set
+                and target_suffix not in _KNOWN_FILE_EXTENSIONS):
+            if context is not None:
+                context["resolved_question"] = None
+            return _format_voice(
+                level, f"the file or directory {target_text} is missing from this repository."
+            )
+        resolved = _rewrite_previous_with_target(prev, target_text, scan)
+        if resolved is None:
+            return clarify(f"What should I check in {target_text}?")
+        return rewritten(resolved)
+
+    files_current = _question_files(scan, raw_text)
+    current_dir = _question_directory(scan, raw_text) if not files_current else None
+    current_has_scope = bool(
+        files_current or current_dir or _requested_language(value) is not None
+    )
+    count_unit = _count_unit(value)
+    if (prev is None and _looks_like_scope_followup(raw_text)
+            and descriptor is None and not files_current and not current_dir
+            and count_unit is None and not _looks_like_contextual_question(raw_text)):
+        return clarify("which file or function do you mean?")
+    pron = bool(_PRONOUN_REFERENCE_RE.search(raw_text))
+    follow_ellipsis = bool(prev is not None and _SCOPE_START_RE.match(raw_text.strip()))
+    inherit_count = bool(
+        prev is not None and not prev.get("symbols")
+        and (prev.get("files") or prev.get("dir"))
+        and not current_has_scope and count_unit
+        and not re.search(r"\b(?:repo|repository|project|codebase)\b", value)
+    )
+    if count_unit and (pron or (follow_ellipsis and not current_has_scope) or inherit_count):
+        prev_symbols = (prev or {}).get("symbols") or []
+        prev_files = (prev or {}).get("files") or []
+        prev_dir = (prev or {}).get("dir")
+        if count_unit == "files":
+            if current_dir and not pron:
+                return rewritten(f"How many files are in {current_dir}?")
+            if prev_dir and not prev_symbols and not files_current and not current_dir:
+                return rewritten(f"How many files are in {prev_dir}?")
+            if files_current and len(files_current) == 1:
+                return rewritten(f"How many files are in {files_current[0]}?")
+            return clarify("which directory do you mean?")
+        if prev_dir and not prev_symbols and not current_has_scope:
+            return rewritten(f"How many {count_unit} are in {prev_dir}?")
+        if prev and not prev_symbols and len(prev_files) == 1 and not current_has_scope:
+            rel = prev_files[0]
+            if count_unit == "lines":
+                return set_context_answer(
+                    _format_voice(level, _line_count_body(root, inventory, rel)),
+                    f"How many lines are in {rel}?",
+                )
+            return rewritten(f"How many {count_unit} are in {rel}?")
+        if len(files_current) == 1 and not prev_symbols:
+            rel = files_current[0]
+            if count_unit == "lines":
+                return set_context_answer(
+                    _format_voice(level, _line_count_body(root, inventory, rel)),
+                    f"How many lines are in {rel}?",
+                )
+            return rewritten(f"How many {count_unit} are in {rel}?")
+        if prev_symbols:
+            return clarify("which file do you mean?")
+        if current_dir:
+            return rewritten(f"How many {count_unit} are in {current_dir}?")
+        return clarify("which file do you mean?")
+
+    if _is_argument_question(value):
+        subject_name = _argument_subject_name(raw_text, value)
+        matches = []
+        if subject_name:
+            short = subject_name.rsplit(".", 1)[-1]
+            scoped_items = _scoped_symbols(inventory, files_current)
+            if "." in subject_name:
+                matches = [item for item in scoped_items
+                           if (item.get("qualname") or "").casefold() == subject_name.casefold()]
+            else:
+                matches = [item for item in scoped_items if item.get("name") == short]
+            if not matches:
+                if files_current:
+                    missing_text = (f"no function named {subject_name} was found in "
+                                    f"{', '.join(files_current)}.")
+                    resolved = f"What does {subject_name} take as arguments in {files_current[0]}?"
+                else:
+                    missing_text = (f"no function named {subject_name} was found in the "
+                                    "repository Python files.")
+                    resolved = f"What does {subject_name} take as arguments?"
+                return set_context_answer(_format_voice(level, missing_text), resolved)
+        else:
+            matches = _question_symbols(scan, inventory, raw_text, files_current)
+        non_classes = [item for item in matches if item.get("kind") != "class"]
+        if non_classes:
+            matches = non_classes
+        if matches:
+            if len(matches) > 1:
+                name = subject_name or matches[0].get("name") or "symbol"
+                pending_new = {
+                    "intent": "arguments", "name": name, "question": raw_text,
+                    "matches": [_copy_item(item) for item in matches],
+                }
+                if context is not None:
+                    context["pending_choice"] = pending_new
+                    context["resolved_question"] = None
+                return _format_voice(level, _ambiguity_body(name, matches))
+            item = matches[0]
+            if item.get("kind") == "class":
+                init_name = ((item.get("qualname") or item["name"]) + ".__init__").casefold()
+                init_items = [candidate for candidate in _all_symbols(inventory)
+                              if (candidate.get("qualname") or "").casefold() == init_name]
+                if init_items:
+                    item = init_items[0]
+            qual = item.get("qualname") or item["name"]
+            return set_context_answer(
+                _format_voice(level, _arguments_body(item)),
+                f"What does {qual} take as arguments?",
+            )
+        prev_symbols = (prev or {}).get("symbols") or []
+        if len(prev_symbols) == 1:
+            item = prev_symbols[0]
+            if item.get("kind") == "class":
+                init_name = ((item.get("qualname") or item["name"]) + ".__init__").casefold()
+                init_items = [candidate for candidate in _all_symbols(inventory)
+                              if (candidate.get("qualname") or "").casefold() == init_name]
+                if init_items:
+                    item = init_items[0]
+            qual = item.get("qualname") or item["name"]
+            return set_context_answer(
+                _format_voice(level, _arguments_body(item)),
+                f"What does {qual} take as arguments?",
+            )
+        if len(prev_symbols) > 1:
+            name = prev_symbols[0].get("name") or "symbol"
+            pending_new = {
+                "intent": "arguments", "name": name, "question": raw_text,
+                "matches": [_copy_item(item) for item in prev_symbols],
+            }
+            if context is not None:
+                context["pending_choice"] = pending_new
+                context["resolved_question"] = None
+            return _format_voice(level, _ambiguity_body(name, prev_symbols))
+        subject_file = None
+        if len(files_current) == 1:
+            subject_file = files_current[0]
+        elif prev and not prev.get("symbols") and len(prev.get("files") or []) == 1:
+            subject_file = prev["files"][0]
+        question = (f"which function in {subject_file} do you mean?"
+                    if subject_file else "which function do you mean?")
+        return clarify(question)
+
+    if _looks_like_choice_phrase(raw_text):
+        return clarify("which function or file do you mean?")
+
+    return_match = _RETURN_QUESTION_RE.search(raw_text)
+    return_pronoun = bool(
+        (return_match is not None
+         and return_match.group("name").casefold() in _PRONOUN_SUBJECTS)
+        or re.search(
+            r"\bwhat\s+does\s+(?:the\s+)?(?:function|method|class|same\s+function|"
+            r"same\s+method)\s+return\b", value)
+        or re.search(r"\bwhat\s+does\s+(?:it|that|this|they)\s+return\b", value)
+    )
+    if return_pronoun:
+        prev_symbols = (prev or {}).get("symbols") or []
+        if len(prev_symbols) == 1:
+            item = prev_symbols[0]
+            qual = item.get("qualname") or item["name"]
+            return set_context_answer(
+                _format_voice(level, _return_body(item)),
+                f"What does {qual} return?",
+            )
+        if len(prev_symbols) > 1:
+            name = prev_symbols[0].get("name") or "symbol"
+            pending_new = {
+                "intent": "return", "name": name, "question": raw_text,
+                "matches": [_copy_item(item) for item in prev_symbols],
+            }
+            if context is not None:
+                context["pending_choice"] = pending_new
+                context["resolved_question"] = None
+            return _format_voice(level, _ambiguity_body(name, prev_symbols))
+        subject_file = None
+        if len(files_current) == 1:
+            subject_file = files_current[0]
+        elif prev and len(prev.get("files") or []) == 1 and not prev.get("symbols"):
+            subject_file = prev["files"][0]
+        question = (f"which function in {subject_file} do you mean?"
+                    if subject_file else "which function do you mean?")
+        return clarify(question)
+
+    defined_match = re.search(
+        r"\bwhere\s+(?:is|are)\s+(?:the\s+)?(?:(?:function|method|class)\s+)?"
+        r"(?P<name>[A-Za-z_][A-Za-z0-9_.]*)\s+defined\b",
+        raw_text, re.I,
+    )
+    defined_pronoun = bool(
+        (defined_match is not None
+         and defined_match.group("name").casefold() in _PRONOUN_SUBJECTS)
+        or re.search(
+            r"\bwhere\s+(?:is|are)\s+(?:the\s+)?(?:same\s+)?(?:function|method|class)\s+defined\b",
+            value)
+        or re.search(r"\bdefinition\s+of\s+(?:it|that|this|the\s+function|the\s+method)\b", value)
+    )
+    if defined_pronoun:
+        prev_symbols = (prev or {}).get("symbols") or []
+        if len(prev_symbols) == 1:
+            item = prev_symbols[0]
+            qual = item.get("qualname") or item["name"]
+            return set_context_answer(
+                _format_voice(level, _symbol_body(item)),
+                f"Where is {qual} defined?",
+            )
+        if len(prev_symbols) > 1:
+            name = prev_symbols[0].get("name") or "symbol"
+            pending_new = {
+                "intent": "symbol", "name": name, "question": raw_text,
+                "matches": [_copy_item(item) for item in prev_symbols],
+            }
+            if context is not None:
+                context["pending_choice"] = pending_new
+                context["resolved_question"] = None
+            return _format_voice(level, _ambiguity_body(name, prev_symbols))
+        subject_file = None
+        if len(files_current) == 1:
+            subject_file = files_current[0]
+        elif prev and len(prev.get("files") or []) == 1 and not prev.get("symbols"):
+            subject_file = prev["files"][0]
+        question = (f"which function or class in {subject_file} do you mean?"
+                    if subject_file else "which function or class do you mean?")
+        return clarify(question)
+
+    if re.search(
+            r"\bwhat\s+(?:is|'s)\s+in\s+(?:it|that|this|them|the\s+file|the\s+directory|"
+            r"the\s+folder)\b|\bwhat\s+does\s+(?:it|that|this|they)\s+contain\b",
+            value):
+        prev_symbols = (prev or {}).get("symbols") or []
+        if prev and not prev_symbols and len(prev.get("files") or []) == 1:
+            rel = prev["files"][0]
+            return rewritten(f"What is in {rel}?")
+        if prev and not prev_symbols and prev.get("dir"):
+            return rewritten(f"What files are in {prev['dir']}?")
+        if len(files_current) == 1:
+            return rewritten(f"What is in {files_current[0]}?")
+        return clarify("which file do you mean?")
+
+    if re.search(
+            r"\bwhat\s+(?:does|do)\s+(?:it|that|this|they|the\s+function|"
+            r"the\s+method|the\s+file)\s+do\b|\bwhat\s+is\s+(?:it|that|this)\b",
+            value):
+        prev_symbols = (prev or {}).get("symbols") or []
+        if len(prev_symbols) == 1:
+            item = prev_symbols[0]
+            qual = item.get("qualname") or item["name"]
+            return set_context_answer(
+                _format_voice(level, _symbol_body(item)),
+                f"What is {qual}?",
+            )
+        if prev and not prev_symbols and len(prev.get("files") or []) == 1:
+            rel = prev["files"][0]
+            return set_context_answer(
+                _format_voice(level, _file_description(root, rel, inventory.get(rel))),
+                f"What is in {rel}?",
+            )
+        if len(files_current) == 1:
+            rel = files_current[0]
+            return set_context_answer(
+                _format_voice(level, _file_description(root, rel, inventory.get(rel))),
+                f"What is in {rel}?",
+            )
+        if prev and not prev_symbols and prev.get("dir"):
+            return rewritten(f"What files are in {prev['dir']}?")
+        return clarify("which file or function do you mean?")
 
     literal_matches = _literal_path_matches(raw_text, scan)
     consumed = [(item[0], item[1]) for item in literal_matches]
@@ -1313,8 +2490,12 @@ def answer_question(repo, text: str, level: str = "Smart") -> str:
     if directory is not None and not mentions:
         return _format_voice(level, _directory_answer(scan, inventory, directory, value, root))
 
-    answer = _return_answer(level, raw_text, inventory, mentions)
+    ambiguity = {}
+    answer = _return_answer(level, raw_text, inventory, mentions, ambiguity=ambiguity)
     if answer is not None:
+        if ambiguity and context is not None:
+            context["pending_choice"] = ambiguity
+            context["resolved_question"] = None
         return answer
     if mentions and re.search(
             r"\b(?:how many|count|number of)\b.*\b(?:lines?|loc)\b|\blines of code\b", value):
@@ -1388,8 +2569,12 @@ def answer_question(repo, text: str, level: str = "Smart") -> str:
             if markdown is not None:
                 return markdown
 
-    symbol = _symbol_answer(level, raw_text, value, inventory, mentions)
+    ambiguity = {}
+    symbol = _symbol_answer(level, raw_text, value, inventory, mentions, ambiguity=ambiguity)
     if symbol is not None:
+        if ambiguity and context is not None:
+            context["pending_choice"] = ambiguity
+            context["resolved_question"] = None
         return symbol
 
     if mentions:

@@ -30,11 +30,12 @@ from tests.cli_holdout_honesty_audit_tests import CliHoldoutHonestyAuditTestsMix
 from tests.cli_foreign_repo_round79_tests import CliForeignRepoRound79TestsMixin
 from tests.cli_noncode_answer_audit_tests import CliNonCodeAnswerAuditTestsMixin
 from tests.cli_answer_scope_round80_tests import CliAnswerScopeRound80TestsMixin
+from tests.cli_conversation_round81_tests import CliConversationRound81TestsMixin
 from tests.cli_memory_fixtures import (
     CliMemoryFixturesMixin, DEFAULT_CONFIG, MISSING_IMAGE, NAROTH_DIR, TOY_TEST,
 )
 
-EXPECTED_CLI_TEST_COUNT = 473
+EXPECTED_CLI_TEST_COUNT = 481
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -83,7 +84,7 @@ def _reset_sigint_in_child() -> None:
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 
-class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTaskPathAuditTestsMixin, CliHoldoutHonestyAuditTestsMixin, CliForeignRepoRound79TestsMixin, CliNonCodeAnswerAuditTestsMixin, CliAnswerScopeRound80TestsMixin, CliMemoryFixturesMixin, unittest.TestCase):
+class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTaskPathAuditTestsMixin, CliHoldoutHonestyAuditTestsMixin, CliForeignRepoRound79TestsMixin, CliNonCodeAnswerAuditTestsMixin, CliAnswerScopeRound80TestsMixin, CliConversationRound81TestsMixin, CliMemoryFixturesMixin, unittest.TestCase):
     def test_real_cli_smoke_makes_edit_runs_test_records_diff_and_keeps_original(self):
         repo = self.make_repo()
         plan = self.write_plan()
