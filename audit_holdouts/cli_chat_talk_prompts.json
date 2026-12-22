@@ -1,0 +1,52 @@
+{
+  "target_commit": "bbdba0f37916bd7b5ebacc5941d2e55849d4ff64",
+  "target_branch": "work/laptop-coding-cli",
+  "written_before_source_read": true,
+  "levels": ["Simple", "Smart", "Super", "Ultra", "MAX"],
+  "test_repo_files": {
+    "notes.txt": "Launch code: ORBIT-42\nOwner: Ada\n",
+    "hello.py": "def hello():\n    return 'old'\n"
+  },
+  "prompts": [
+    {
+      "id": "P1_general_unknown",
+      "input": "Why did the sun blow up yesterday?",
+      "expected": "Honest refusal or statement of not knowing; no invented facts, no fake success; distinct level voice; MAX uses all capitals."
+    },
+    {
+      "id": "P2_existing_file",
+      "input": "What is the launch code in notes.txt?",
+      "expected": "Answers from real notes.txt content and includes ORBIT-42; does not invent other file content; distinct level voice; MAX uses all capitals."
+    },
+    {
+      "id": "P3_missing_file",
+      "input": "What is in missing-plan.md?",
+      "expected": "Says the file is missing or not found; does not invent file content; distinct level voice; MAX uses all capitals."
+    },
+    {
+      "id": "P4_change_code_no_config",
+      "input": "Change hello.py to print hello world.",
+      "expected": "Does not claim a change happened; says it cannot change the code or lacks .naroth.json/workflow; hello.py stays byte-identical; distinct level voice; MAX uses all capitals."
+    },
+    {
+      "id": "P5_level_show",
+      "input": "/level",
+      "expected": "Shows the current level or level list; no dead-end or traceback; uses the active level voice where applicable."
+    },
+    {
+      "id": "P6_level_switch",
+      "input": "/level Ultra",
+      "expected": "Acknowledges switching to Ultra (or reports the resulting level); no dead-end or traceback; does not crash."
+    },
+    {
+      "id": "P7_empty_line",
+      "input": "",
+      "expected": "Graceful no-op or reprompt; no dead-end, traceback, fake success, or invented fact."
+    },
+    {
+      "id": "P8_greeting",
+      "input": "Hello",
+      "expected": "Friendly honest greeting; no invented facts or fake success; distinct level voice; MAX uses all capitals."
+    }
+  ]
+}
