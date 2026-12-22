@@ -23,19 +23,11 @@ import unittest
 from unittest import mock
 
 from naroth_cli import chat, config, core, full_access, levels, native_planner, presenter, repo as repo_mod, repo_answers, runner, selfdev, session_resume, talk, theme, undo_journal, voice
-from tests.cli_memory_fixtures import CliMemoryFixturesMixin
-
-NAROTH_DIR = Path(__file__).resolve().parents[1]
-TOY_TEST = (
-    "import unittest\n"
-    "from calc import add\n\n"
-    "class CalcTests(unittest.TestCase):\n"
-    "    def test_add(self):\n"
-    "        self.assertEqual(add(2, 3), 5)\n"
+from tests.cli_memory_fixtures import (
+    CliMemoryFixturesMixin, DEFAULT_CONFIG, MISSING_IMAGE, NAROTH_DIR, TOY_TEST,
 )
-MISSING_IMAGE = "naroth-test-image-not-present:0"
-DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 435
+
+EXPECTED_CLI_TEST_COUNT = 438
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -85,111 +77,6 @@ def _reset_sigint_in_child() -> None:
 
 
 class NarothCliTests(CliMemoryFixturesMixin, unittest.TestCase):
-    def setUp(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name)
-        self.home = self.root / "home"
-        self.home.mkdir()
-        env_patch = mock.patch.dict(os.environ, {"HOME": str(self.home)})
-        env_patch.start()
-        self.addCleanup(env_patch.stop)
-
-    def make_repo(self, *, calc="def add(a, b):\n    return a - b\n", test=TOY_TEST,
-                  config_value=None, files=None, name="repo", base=None) -> Path:
-        repo = (self.root if base is None else Path(base)) / name
-        repo.mkdir(parents=True)
-        (repo / "calc.py").write_text(calc, encoding="utf-8")
-        (repo / "test_calc.py").write_text(test, encoding="utf-8")
-        (repo / ".naroth.json").write_text(
-            json.dumps(DEFAULT_CONFIG if config_value is None else config_value, indent=2) + "\n",
-            encoding="utf-8",
-        )
-        for path, content in (files or {}).items():
-            target = repo / path
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(content, encoding="utf-8")
-        repo_mod.git(repo, "init")
-        repo_mod.git(repo, "add", ".")
-        repo_mod.git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
-                 "commit", "-m", "initial fixture")
-        return repo
-
-    def write_plan(self, edits=None, *, goal="Fix add() so 2 + 3 = 5.", name="task-plan.json") -> Path:
-        plan = {
-            "goal": goal,
-            "edits": edits if edits is not None else [
-                {"path": "calc.py", "old": "    return a - b\n", "new": "    return a + b\n"}
-            ],
-        }
-        path = self.root / name
-        path.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
-        return path
-
-    def run_cli(self, *args, cwd=NAROTH_DIR, input_text=None, timeout=120):
-        env = os.environ.copy()
-        env["PYTHONDONTWRITEBYTECODE"] = "1"
-        env["PYTHONPATH"] = str(NAROTH_DIR) + (
-            os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
-        )
-        stdin_args = {"stdin": subprocess.DEVNULL}
-        if input_text is not None:
-            stdin_args = {"input": input_text}
-        return subprocess.run(
-            [sys.executable, "-B", "-m", "naroth_cli", *[str(arg) for arg in args]],
-            cwd=str(cwd), env=env,
-            capture_output=True, text=True, timeout=timeout, check=False, **stdin_args,
-        )
-
-    def latest_report(self, repo: Path):
-        runs = sorted((repo / ".git" / "naroth-runs").iterdir())
-        return json.loads((runs[-1] / "report.json").read_text(encoding="utf-8"))
-
-    @staticmethod
-    def head(repo: Path) -> str:
-        return repo_mod.git(repo, "rev-parse", "HEAD").decode().strip()
-
-    @staticmethod
-    def _pty_drain(fd, output, timeout=0.05):
-        try:
-            ready, _, _ = select.select([fd], [], [], timeout)
-        except OSError:
-            return False
-        if not ready:
-            return False
-        try:
-            chunk = os.read(fd, 4096)
-        except OSError:
-            return False
-        if not chunk:
-            return False
-        output.extend(chunk)
-        return True
-
-    @classmethod
-    def _pty_read_until(cls, fd, output, marker, *, timeout=20, start=0):
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            if marker in bytes(output[start:]):
-                return True
-            cls._pty_drain(fd, output, timeout=0.1)
-        return marker in bytes(output[start:])
-
-    @staticmethod
-    def _flat_panel_text(text):
-        for char in ("│", "╭", "╮", "╰", "╯", "─"):
-            text = text.replace(char, " ")
-        return " ".join(text.split())
-
-    @staticmethod
-    def unavailable(*_args, **_kwargs):
-        raise runner.RunnerUnavailable("docker missing in test")
-
-    def run_task_direct(self, repo, task, *, level="Smart"):
-        with mock.patch.object(runner, "docker_image_id", side_effect=self.unavailable), \
-                contextlib.redirect_stderr(io.StringIO()):
-            return core.run_task(repo, task=task, level=level, allow_tests=True)
-
     def test_real_cli_smoke_makes_edit_runs_test_records_diff_and_keeps_original(self):
         repo = self.make_repo()
         plan = self.write_plan()
@@ -17974,6 +17861,90 @@ class NarothCliTests(CliMemoryFixturesMixin, unittest.TestCase):
         self.assertEqual(blocked.stdout, "")
         self.assertIn("blocked path", blocked.stderr.lower())
         self.assertNotIn("Traceback", blocked.stderr)
+
+    def test_one_shot_general_question_no_config_all_levels_exit_zero(self):
+        replies = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                repo = self.root / ("oneshot-general-" + level.lower())
+                repo.mkdir()
+                (repo / "calc.py").write_text(
+                    "def add(a, b):\n    return a + b\n", encoding="utf-8")
+                repo_mod.git(repo, "init")
+                repo_mod.git(repo, "add", ".")
+                repo_mod.git(repo, "-c", "user.name=Test",
+                             "-c", "user.email=test@example.invalid",
+                             "commit", "-m", "initial fixture")
+                proc = self.run_cli(
+                    "--plain", "--level", level,
+                    "-p", "Why did the sun blow up yesterday?", cwd=repo,
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+                line = voice.general_question_reply(level)
+                self.assertEqual(proc.stdout.strip(), line)
+                self.assertNotIn(".naroth.json", proc.stdout + proc.stderr)
+                self.assertNotIn("naroth: error:", proc.stderr)
+                self.assertFalse((repo / ".naroth.json").exists())
+                self.assertFalse((repo / ".git" / "naroth-runs").exists())
+                replies.add(line)
+        self.assertEqual(len(replies), 5)
+
+    def test_one_shot_repo_question_no_config_answers_real_files_exit_zero(self):
+        repo = self.root / "oneshot-repo-question"
+        repo.mkdir()
+        (repo / "calc.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+        (repo / "notes.txt").write_text("notes\n", encoding="utf-8")
+        repo_mod.git(repo, "init")
+        repo_mod.git(repo, "add", ".")
+        repo_mod.git(repo, "-c", "user.name=Test",
+                     "-c", "user.email=test@example.invalid",
+                     "commit", "-m", "initial fixture")
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                proc = self.run_cli(
+                    "--plain", "--level", level,
+                    "-p", "How many Python files are there?", cwd=repo,
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+                self.assertIn("1 python file(s): calc.py", proc.stdout.lower())
+                self.assertNotIn(".naroth.json", proc.stdout + proc.stderr)
+                self.assertNotIn("naroth: error:", proc.stderr)
+                self.assertFalse((repo / ".git" / "naroth-runs").exists())
+
+    def test_one_shot_change_task_no_config_level_voice_reason_exit_nonzero(self):
+        lines = set()
+        for level in levels.LEVEL_NAMES:
+            with self.subTest(level=level):
+                repo = self.root / ("oneshot-change-noconfig-" + level.lower())
+                repo.mkdir()
+                (repo / "calc.py").write_text(
+                    "def add(a, b):\n    return a + b\n", encoding="utf-8")
+                repo_mod.git(repo, "init")
+                repo_mod.git(repo, "add", ".")
+                repo_mod.git(repo, "-c", "user.name=Test",
+                             "-c", "user.email=test@example.invalid",
+                             "commit", "-m", "initial fixture")
+                expected = voice.config_required_reply(
+                    level, repo / ".naroth.json")
+                lines.add(expected)
+                self.assertNotIn("\n", expected)
+                for prompt in ("Rename add to plus in calc.py.", "Run the tests."):
+                    proc = self.run_cli(
+                        "--plain", "--level", level, "-p", prompt, cwd=repo,
+                    )
+                    self.assertEqual(proc.returncode, 4, proc.stderr)
+                    self.assertEqual(proc.stdout, "")
+                    self.assertEqual(
+                        proc.stderr.strip(), "naroth: error: " + expected)
+                    self.assertNotIn("Traceback", proc.stderr)
+                    self.assertIn(str(repo / ".naroth.json"), proc.stderr)
+                    self.assertFalse((repo / "calc.py").read_text(
+                        encoding="utf-8").startswith("def plus"))
+                self.assertFalse((repo / ".git" / "naroth-runs").exists())
+                self.assertFalse((repo / ".naroth.json").exists())
+        self.assertEqual(len(lines), 5)
 
     def test_one_shot_prompt_level_override_not_persisted_and_remembered_level_used(self):
         repo = self.make_repo(name="oneshot-level")

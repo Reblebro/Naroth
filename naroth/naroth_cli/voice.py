@@ -822,6 +822,19 @@ def general_question_reply(level: str) -> str:
     return _REPLIES[spec.name]["question"]
 
 
+def config_required_reply(level: str, path) -> str:
+    """Return one level-voice line that a task needs a usable config at path."""
+    spec = levels.get_level(level)
+    templates = {
+        "Simple": "This task needs a usable .naroth.json, but it is missing at {path}. Add one at the repo root and try again.",
+        "Smart": "I can't run that task without a usable .naroth.json, and it's missing at {path}. Add one at the repo root and try again.",
+        "Super": "No usable .naroth.json at {path}, so I can't run that task yet. Add one at the repo root and try again.",
+        "Ultra": "A task or test run needs a usable .naroth.json; it is missing at {path}. Add one at the repo root and try again.",
+        "MAX": "MAX NEEDS A USABLE .NAROTH.JSON TO RUN A TASK. IT IS MISSING AT {path}. ADD ONE AT THE REPO ROOT AND TRY AGAIN.",
+    }
+    return templates[spec.name].format(path=path)
+
+
 def no_config_startup_reply(level: str, repo_name: str | None = None) -> str:
     """Return a calm line for a fresh repo with no .naroth.json yet."""
     spec = levels.get_level(level)

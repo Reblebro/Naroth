@@ -10,8 +10,8 @@ import stat
 import sys
 from pathlib import Path
 
-from . import __version__, chat, levels, runner, selfdev, session_resume, theme, voice
-from .config import CliError
+from . import __version__, chat, levels, repo_answers, runner, selfdev, session_resume, talk, theme, voice
+from .config import CliError, config_missing
 from .core import run_task
 from .selftest import run_self_test
 
@@ -397,7 +397,17 @@ def _run_one_shot(args) -> int:
 
     goal = session_resume.scrub_text(task).strip()
     session._select_repo_for_task(goal)
-    if session.repo is None:
+    intent = talk.classify_intent(goal, repo=session.repo)
+    run_task_now = False
+    if intent == "general_question":
+        reply = theme.sanitize_text(voice.general_question_reply(session.level))
+        outcome = {
+            "status": "answered", "exit_code": 0, "message": reply,
+            "repo": str(session.repo or ""), "changed_files": [],
+            "tests_run": 0, "tests_passed": 0, "tests_failed": 0,
+            "has_report": False, "reply": reply,
+        }
+    elif session.repo is None:
         outcome = {
             "status": "no_repo", "exit_code": 3,
             "message": "no repository found; use --repo PATH or run inside a Git repository",
@@ -407,117 +417,134 @@ def _run_one_shot(args) -> int:
         }
     else:
         session._remember(last_repo=str(session.repo))
-        state, error = session._config_state()
-        if error is not None:
-            session.state = state
+        if intent == "repo_question":
+            answer = repo_answers.answer_question(session.repo, goal, session.level)
+            reply = theme.sanitize_text(session_resume.scrub_text(answer))
             outcome = {
-                "status": "blocked_path", "exit_code": 4,
-                "message": "blocked repository: " + str(error),
+                "status": "answered", "exit_code": 0, "message": reply,
                 "repo": str(session.repo), "changed_files": [],
                 "tests_run": 0, "tests_passed": 0, "tests_failed": 0,
-                "has_report": False,
+                "has_report": False, "reply": reply,
             }
         else:
-            session.state = "ready"
-            session.approve = False
-            sink.seek(0)
-            sink.truncate(0)
-            capture = io.StringIO()
-            report = None
-            run_error = None
-            try:
-                with contextlib.redirect_stderr(capture):
-                    report = session._run_task(goal)
-            except KeyboardInterrupt:
-                run_error = ("interrupted", "task interrupted")
-            except (CliError, ValueError, RuntimeError, OSError, TypeError) as exc:
-                run_error = ("incomplete", "task run failed: " + str(exc))
-            finally:
-                captured = capture.getvalue()
-                if captured:
-                    cleaned = session_resume.scrub_text(captured)
-                    sys.stderr.write(cleaned)
-                    if not cleaned.endswith("\n"):
-                        sys.stderr.write("\n")
-                    sys.stderr.flush()
-            if run_error is not None:
-                status, message = run_error
+            state, error = session._config_state()
+            if error is not None:
+                session.state = state
+                if config_missing(session.repo):
+                    message = voice.config_required_reply(
+                        session.level, session.repo / ".naroth.json")
+                else:
+                    message = "blocked repository: " + str(error)
                 outcome = {
-                    "status": status, "exit_code": 4, "message": message,
-                    "repo": str(session.repo or ""), "changed_files": [],
-                    "tests_run": 0, "tests_passed": 0, "tests_failed": 0,
-                    "has_report": False,
-                }
-            elif not isinstance(report, dict):
-                lines = [line.strip() for line in sink.getvalue().splitlines() if line.strip()]
-                message = ""
-                for line in reversed(lines):
-                    if line.lower().startswith("naroth: error: "):
-                        message = line.split(":", 2)[2].strip()
-                        break
-                if not message:
-                    for line in reversed(lines):
-                        if line.lower().startswith("naroth: task interrupted"):
-                            message = line
-                            break
-                if not message and lines:
-                    message = lines[-1]
-                outcome = {
-                    "status": "incomplete", "exit_code": 4,
-                    "message": message or "task run did not finish",
-                    "repo": str(session.repo or ""), "changed_files": [],
+                    "status": "blocked_path", "exit_code": 4,
+                    "message": message,
+                    "repo": str(session.repo), "changed_files": [],
                     "tests_run": 0, "tests_passed": 0, "tests_failed": 0,
                     "has_report": False,
                 }
             else:
-                status = str(report.get("status") or "unknown")
-                tests = report.get("tests") if isinstance(report.get("tests"), dict) else {}
-                after_info = tests.get("after") if isinstance(tests.get("after"), dict) else {}
-                after_status = str(after_info.get("status") or "not_run")
-                ran, passed, failed = _prompt_counts(report)
-                failed_details = []
-                if status == "tests_failed" or failed > 0:
-                    failed_details = _failed_test_details(after_info.get("output"))
-                failed_names = [item["name"] for item in failed_details]
-                if runner.is_verified_evidence(report) and runner.is_verified_evidence(after_info):
-                    exit_code = 0
-                    message = "task passed and verified tests passed"
-                elif status == runner.PASS_UNVERIFIED:
-                    exit_code = 0
-                    message = report.get("error") or runner.IN_BAND_NO_SKILL_LINE
-                elif status == "passed_unverified" or after_status == "passed_unverified":
-                    exit_code = 0
-                    message = runner.IN_BAND_NO_SKILL_LINE
-                elif status == "passed_untrusted":
-                    exit_code = 1
-                    passed = 0
-                    failed = 0
-                    message = report.get("error") or (
-                        "the tests reported a pass, but the run is not verified"
-                    )
-                elif status == "tests_failed":
-                    exit_code = 1
-                    message = "task ran but tests failed"
-                else:
-                    exit_code = 4
-                    message = report.get("error") or ("task could not finish: " + status)
-                changed = report.get("changed_files")
-                if not isinstance(changed, (list, tuple)):
-                    changed = []
-                repo_out = (report.get("repo") if isinstance(report.get("repo"), str)
-                            and report.get("repo") else session.repo)
-                report_evidence = report.get("evidence")
-                if not isinstance(report_evidence, str) or not report_evidence.strip():
-                    report_evidence = runner.PASS_UNVERIFIED
-                outcome = {
-                    "status": status, "evidence": report_evidence,
-                    "exit_code": exit_code, "message": message,
-                    "repo": repo_out, "changed_files": changed,
-                    "tests_run": ran, "tests_passed": passed, "tests_failed": failed,
-                    "failed_tests": failed_names, "failed_details": failed_details,
-                    "has_report": True,
-                }
-                session_resume.finish_session(session, 0)
+                run_task_now = True
+    if run_task_now:
+        session.state = "ready"
+        session.approve = False
+        sink.seek(0)
+        sink.truncate(0)
+        capture = io.StringIO()
+        report = None
+        run_error = None
+        try:
+            with contextlib.redirect_stderr(capture):
+                report = session._run_task(goal)
+        except KeyboardInterrupt:
+            run_error = ("interrupted", "task interrupted")
+        except (CliError, ValueError, RuntimeError, OSError, TypeError) as exc:
+            run_error = ("incomplete", "task run failed: " + str(exc))
+        finally:
+            captured = capture.getvalue()
+            if captured:
+                cleaned = session_resume.scrub_text(captured)
+                sys.stderr.write(cleaned)
+                if not cleaned.endswith("\n"):
+                    sys.stderr.write("\n")
+                sys.stderr.flush()
+        if run_error is not None:
+            status, message = run_error
+            outcome = {
+                "status": status, "exit_code": 4, "message": message,
+                "repo": str(session.repo or ""), "changed_files": [],
+                "tests_run": 0, "tests_passed": 0, "tests_failed": 0,
+                "has_report": False,
+            }
+        elif not isinstance(report, dict):
+            lines = [line.strip() for line in sink.getvalue().splitlines() if line.strip()]
+            message = ""
+            for line in reversed(lines):
+                if line.lower().startswith("naroth: error: "):
+                    message = line.split(":", 2)[2].strip()
+                    break
+            if not message:
+                for line in reversed(lines):
+                    if line.lower().startswith("naroth: task interrupted"):
+                        message = line
+                        break
+            if not message and lines:
+                message = lines[-1]
+            outcome = {
+                "status": "incomplete", "exit_code": 4,
+                "message": message or "task run did not finish",
+                "repo": str(session.repo or ""), "changed_files": [],
+                "tests_run": 0, "tests_passed": 0, "tests_failed": 0,
+                "has_report": False,
+            }
+        else:
+            status = str(report.get("status") or "unknown")
+            tests = report.get("tests") if isinstance(report.get("tests"), dict) else {}
+            after_info = tests.get("after") if isinstance(tests.get("after"), dict) else {}
+            after_status = str(after_info.get("status") or "not_run")
+            ran, passed, failed = _prompt_counts(report)
+            failed_details = []
+            if status == "tests_failed" or failed > 0:
+                failed_details = _failed_test_details(after_info.get("output"))
+            failed_names = [item["name"] for item in failed_details]
+            if runner.is_verified_evidence(report) and runner.is_verified_evidence(after_info):
+                exit_code = 0
+                message = "task passed and verified tests passed"
+            elif status == runner.PASS_UNVERIFIED:
+                exit_code = 0
+                message = report.get("error") or runner.IN_BAND_NO_SKILL_LINE
+            elif status == "passed_unverified" or after_status == "passed_unverified":
+                exit_code = 0
+                message = runner.IN_BAND_NO_SKILL_LINE
+            elif status == "passed_untrusted":
+                exit_code = 1
+                passed = 0
+                failed = 0
+                message = report.get("error") or (
+                    "the tests reported a pass, but the run is not verified"
+                )
+            elif status == "tests_failed":
+                exit_code = 1
+                message = "task ran but tests failed"
+            else:
+                exit_code = 4
+                message = report.get("error") or ("task could not finish: " + status)
+            changed = report.get("changed_files")
+            if not isinstance(changed, (list, tuple)):
+                changed = []
+            repo_out = (report.get("repo") if isinstance(report.get("repo"), str)
+                        and report.get("repo") else session.repo)
+            report_evidence = report.get("evidence")
+            if not isinstance(report_evidence, str) or not report_evidence.strip():
+                report_evidence = runner.PASS_UNVERIFIED
+            outcome = {
+                "status": status, "evidence": report_evidence,
+                "exit_code": exit_code, "message": message,
+                "repo": repo_out, "changed_files": changed,
+                "tests_run": ran, "tests_passed": passed, "tests_failed": failed,
+                "failed_tests": failed_names, "failed_details": failed_details,
+                "has_report": True,
+            }
+            session_resume.finish_session(session, 0)
     record = _prompt_record(
         level=session.level,
         repo=outcome.get("repo", str(session.repo or "")),
@@ -533,6 +560,8 @@ def _run_one_shot(args) -> int:
     )
     if json_mode:
         print(json.dumps(record, indent=2, ensure_ascii=False))
+    elif outcome.get("reply"):
+        print(outcome["reply"])
     elif outcome.get("has_report"):
         summary_message = record["message"]
         if record["failed_tests"]:
