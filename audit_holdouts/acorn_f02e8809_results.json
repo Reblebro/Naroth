@@ -1,0 +1,750 @@
+{
+  "target": "f02e8809f022bc3c72cbfd71982411f825d9166d",
+  "target_files_sha256": {
+    "naroth/acorn.py": "04421ef2d10431110beb66152cd034fedfd704f9369a169a122ee66f5ee874dd",
+    "naroth/test_acorn.py": "723f3a3d06cfa4d7626ca504e0fe0922850d876ced7f4e7d941014430c9d5b36",
+    "naroth/tests/test_acorn_verification.py": "2301e053ac8addabf8807016b39405c080a02b940ea7d475aaa16a83047a8ca0",
+    "README.md": "364e9dcdfe3f82375c16d1aaa4487dbcceb92933ceb32b01d26d5287c6858cfc"
+  },
+  "learn_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+  "summary": {
+    "total": 20,
+    "passed": 18,
+    "failed": 2,
+    "by_category": {
+      "refuse-indirect": {
+        "passed": 6,
+        "total": 8
+      },
+      "clean": {
+        "passed": 8,
+        "total": 8
+      },
+      "bad-input": {
+        "passed": 4,
+        "total": 4
+      }
+    },
+    "failed_rows": [
+      {
+        "id": "N05",
+        "category": "refuse-indirect",
+        "note": "exec of a rebinding string plus subscript call",
+        "failure": "status 'checked' != 'unsupported_source'; reason None != 'module name may be rebound through an indirect call'",
+        "source": "import sample\nimport other\nhandlers = {\"go\": lambda: 1}\nhandlers[\"go\"]()\nexec(\"sample = other\")\nsample.f(5)\n"
+      },
+      {
+        "id": "N07",
+        "category": "refuse-indirect",
+        "note": "class attribute holding a function called directly plus global rebind",
+        "failure": "status 'checked' != 'unsupported_source'; reason None != 'module name may be rebound through an indirect call'",
+        "source": "import sample\nimport other\ndef swap():\n    global sample\n    sample = other\nclass Box:\n    action = swap\nBox.action()\nsample.f(7)\n"
+      }
+    ],
+    "exact_R10_O03_O05": [
+      {
+        "id": "O03",
+        "passed": true,
+        "failure": "",
+        "status": "checked",
+        "reason": null,
+        "matched_calls": 1
+      },
+      {
+        "id": "O05",
+        "passed": true,
+        "failure": "",
+        "status": "checked",
+        "reason": null,
+        "matched_calls": 1
+      },
+      {
+        "id": "R10",
+        "passed": true,
+        "failure": "",
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call",
+        "matched_calls": null
+      }
+    ],
+    "b06_to_b10": [
+      {
+        "id": "B06",
+        "passed": true,
+        "failure": "",
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      {
+        "id": "B07",
+        "passed": true,
+        "failure": "",
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      {
+        "id": "B08",
+        "passed": true,
+        "failure": "",
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      {
+        "id": "B09",
+        "passed": true,
+        "failure": "",
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      {
+        "id": "B10",
+        "passed": true,
+        "failure": "",
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      }
+    ]
+  },
+  "results": [
+    {
+      "id": "N01",
+      "category": "refuse-indirect",
+      "note": "decorator factory call with arguments plus global rebind",
+      "expected": {
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      "source": "import sample\nimport other\ndef factory(tag):\n    def inner(fn):\n        return fn\n    return inner\ndef swap():\n    global sample\n    sample = other\n@factory(\"x\")\ndef work():\n    return 1\nsample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "cd725d5e11aeef49707cddca1f79b842632ea3227e0f322efd463bba6334faaa",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.167,
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "N02",
+      "category": "refuse-indirect",
+      "note": "functools.wraps decorator plus global rebind",
+      "expected": {
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      "source": "import sample\nimport other\nfrom functools import wraps\ndef rebinder(fn):\n    global sample\n    sample = other\n    @wraps(fn)\n    def inner(*args, **kwargs):\n        return fn(*args, **kwargs)\n    return inner\n@rebinder\ndef work():\n    return 1\nsample.f(2)\n",
+      "source_hex": null,
+      "source_sha256": "acb9582f3eb9c2da54d429de68b8efb787eee6f2aaa18c957751a82cc2d33b82",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.166,
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "N03",
+      "category": "refuse-indirect",
+      "note": "decorator on a class plus global rebind",
+      "expected": {
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      "source": "import sample\nimport other\ndef tag(cls):\n    return cls\ndef swap():\n    global sample\n    sample = other\n@tag\nclass Box:\n    pass\nsample.f(3)\n",
+      "source_hex": null,
+      "source_sha256": "45f2a19071b0d3fcf3f84fcf239b92fad19e289554ddaf039081877e766d8bfa",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.166,
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "N04",
+      "category": "refuse-indirect",
+      "note": "staticmethod inside a decorator plus global rebind",
+      "expected": {
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      "source": "import sample\nimport other\ndef deco(fn):\n    global sample\n    sample = other\n    return staticmethod(fn)\nclass Box:\n    @deco\n    def act():\n        return 1\nsample.f(4)\n",
+      "source_hex": null,
+      "source_sha256": "955ca2dfaf11fe530eb5d91e5cccf854ad5339bed7db74a4406d8bc491d133db",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.172,
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "N05",
+      "category": "refuse-indirect",
+      "note": "exec of a rebinding string plus subscript call",
+      "expected": {
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      "source": "import sample\nimport other\nhandlers = {\"go\": lambda: 1}\nhandlers[\"go\"]()\nexec(\"sample = other\")\nsample.f(5)\n",
+      "source_hex": null,
+      "source_sha256": "61d595837fe1efb6aab3fa42795aef1ef35d829c1a995da33fe51696de63e517",
+      "passed": false,
+      "failure": "status 'checked' != 'unsupported_source'; reason None != 'module name may be rebound through an indirect call'",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":6,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.167,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 6,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "N06",
+      "category": "refuse-indirect",
+      "note": "function object in a tuple plus global rebind",
+      "expected": {
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      "source": "import sample\nimport other\ndef swap():\n    global sample\n    sample = other\ncallbacks = (swap,)\nfor cb in callbacks:\n    cb()\nsample.f(6)\n",
+      "source_hex": null,
+      "source_sha256": "6f0275ab325f628c72184ad28e8603d7a17ed6a0c9d4bad2d92371c9fea2362f",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.167,
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "N07",
+      "category": "refuse-indirect",
+      "note": "class attribute holding a function called directly plus global rebind",
+      "expected": {
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      "source": "import sample\nimport other\ndef swap():\n    global sample\n    sample = other\nclass Box:\n    action = swap\nBox.action()\nsample.f(7)\n",
+      "source_hex": null,
+      "source_sha256": "20fef00ffe7653d8ad8a9650578c78dfb81dab59b2fce4f873df81f73765aff7",
+      "passed": false,
+      "failure": "status 'checked' != 'unsupported_source'; reason None != 'module name may be rebound through an indirect call'",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":9,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.171,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 9,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "N08",
+      "category": "refuse-indirect",
+      "note": "class-body global rebind after call plus decorator factory",
+      "expected": {
+        "status": "unsupported_source",
+        "reason": "module name may be rebound through an indirect call"
+      },
+      "source": "import sample\nimport other\ndef factory(tag):\n    return lambda fn: fn\n@factory(\"x\")\ndef work():\n    return 1\nsample.f(8)\nclass Switch:\n    global sample\n    sample = other\n",
+      "source_hex": null,
+      "source_sha256": "0facfb7517b5aae6936af1b280cfa453e28a3c4c1e34e677fb03738c29d569c9",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"reason\":\"module name may be rebound through an indirect call\",\"source_executed\":false,\"status\":\"unsupported_source\"}\n",
+      "stderr": "",
+      "seconds": 0.187,
+      "result": {
+        "reason": "module name may be rebound through an indirect call",
+        "source_executed": false,
+        "status": "unsupported_source"
+      }
+    },
+    {
+      "id": "C01",
+      "category": "clean",
+      "note": "class attribute same name plus dict lambda call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\nimport other\nclass Holder:\n    sample = other\n    nick = \"x\"\nhandlers = {\"go\": lambda: 1}\nhandlers[\"go\"]()\nsample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "296f09396d92c7aa33ff901f0013fd61ac0fafd54b2f5b923d2f5c905a15a81b",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":8,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.168,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 8,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C02",
+      "category": "clean",
+      "note": "method name same as module plus list lambda call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\nclass Holder:\n    def sample(self):\n        return 1\nrun = [lambda: 1]\nrun[0]()\nsample.f(2)\n",
+      "source_hex": null,
+      "source_sha256": "6d6f564d04fabd8c995544bcbb1bc3a2f3ad2cde3809334731f39a46923db9a0",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":7,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.171,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 7,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C03",
+      "category": "clean",
+      "note": "function parameter named sample plus dict lambda call",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\ndef local_only(sample):\n    return sample\nhandlers = {\"go\": lambda: 1}\nhandlers[\"go\"]()\nsample.f(3)\n",
+      "source_hex": null,
+      "source_sha256": "eea060947465e5c99394e4ddb47c631a7a9436916f5016d8e378b4633b8b1cc9",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":6,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.167,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 6,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C04",
+      "category": "clean",
+      "note": "decorator that does not rebind",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\ndef deco(fn):\n    return fn\n@deco\ndef work():\n    return 1\nsample.f(4)\n",
+      "source_hex": null,
+      "source_sha256": "b2bac737560ecc5d8244a975aa829e8524090e45f8bc492616bd6da667f2c0bf",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":7,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.169,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 7,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C05",
+      "category": "clean",
+      "note": "decorator factory with arguments that does not rebind",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\ndef factory(tag):\n    def deco(fn):\n        return fn\n    return deco\n@factory(\"x\")\ndef work():\n    return 1\nsample.f(5)\n",
+      "source_hex": null,
+      "source_sha256": "dce35f1d62d038f63181eb9898c3f04af39b9c3a1135421adad103e780399f07",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":9,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.183,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 9,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C06",
+      "category": "clean",
+      "note": "bare global declaration without assignment plus callback list",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\ndef announce():\n    global sample\ncallbacks = [lambda: 1]\ncallbacks[0]()\nsample.f(6)\n",
+      "source_hex": null,
+      "source_sha256": "48a14fafb316d83902d54a8b4033b605ad28a159bb2fe5ef5274201b4eff8c48",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":6,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.173,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 6,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C07",
+      "category": "clean",
+      "note": "staticmethod in a class called through getattr, no rebind",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\ndef helper():\n    return 1\nclass Box:\n    act = staticmethod(helper)\ngetattr(Box, \"act\")()\nsample.f(7)\n",
+      "source_hex": null,
+      "source_sha256": "97c9cee35994628ef483045532e78838c52194418a24ab51f5c93fbc228836ab",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":7,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.172,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 7,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "C08",
+      "category": "clean",
+      "note": "decorated class with method named sample, no rebind",
+      "expected": {
+        "status": "checked",
+        "matched_calls": 1
+      },
+      "source": "import sample\ndef tag(cls):\n    return cls\n@tag\nclass Box:\n    def sample(self):\n        return 1\nsample.f(8)\n",
+      "source_hex": null,
+      "source_sha256": "ec1a9f1e9b88e0a2af2bd7d1ddf711fbb88495c28bed629ac3eba80c08bb38c4",
+      "passed": true,
+      "failure": "",
+      "returncode": 0,
+      "stdout": "{\"calls\":[{\"asynchronous\":false,\"bound_parameters\":[\"a\"],\"column\":0,\"function\":\"f\",\"knowledge\":1,\"line\":8,\"revision\":1,\"source_executed\":false,\"status\":\"binding_matches_declaration\"}],\"matched_calls\":1,\"module\":\"sample\",\"source_executed\":false,\"source_sha256\":\"05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f\",\"status\":\"checked\"}\n",
+      "stderr": "",
+      "seconds": 0.175,
+      "result": {
+        "calls": [
+          {
+            "asynchronous": false,
+            "bound_parameters": [
+              "a"
+            ],
+            "column": 0,
+            "function": "f",
+            "knowledge": 1,
+            "line": 8,
+            "revision": 1,
+            "source_executed": false,
+            "status": "binding_matches_declaration"
+          }
+        ],
+        "matched_calls": 1,
+        "module": "sample",
+        "source_executed": false,
+        "source_sha256": "05483a3fcad1c5037c80aaa082b6ec5bd1f60fbdf7cb5005f281911b6daf661f",
+        "status": "checked"
+      }
+    },
+    {
+      "id": "X01",
+      "category": "bad-input",
+      "note": "invalid function syntax",
+      "expected": {
+        "exit": 2,
+        "stdout_empty": true,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback (most recent call last)"
+        ]
+      },
+      "source": "import sample\ndef broken(:\n    pass\n",
+      "source_hex": null,
+      "source_sha256": "9eccd033e8b1fe2dccfb4422dd80ed834ab340911f5e5044b81f66533e412558",
+      "passed": true,
+      "failure": "",
+      "returncode": 2,
+      "stdout": "",
+      "stderr": "acorn error: invalid syntax (<unknown>, line 2)\n",
+      "seconds": 0.168,
+      "result": null
+    },
+    {
+      "id": "X02",
+      "category": "bad-input",
+      "note": "deep parenthesis nesting, new depth",
+      "expected": {
+        "exit": 2,
+        "stdout_empty": true,
+        "stderr_contains": [
+          "acorn error:"
+        ],
+        "stderr_not_contains": [
+          "Traceback (most recent call last)"
+        ]
+      },
+      "source": "((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((1))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))\n",
+      "source_hex": null,
+      "source_sha256": "b2f87efef608ae4bc76a9b07c1f31d5bb2d8be155d1e0291b9f969b39fe9146f",
+      "passed": true,
+      "failure": "",
+      "returncode": 2,
+      "stdout": "",
+      "stderr": "acorn error: too many nested parentheses (<unknown>, line 1)\n",
+      "seconds": 0.168,
+      "result": null
+    },
+    {
+      "id": "X03",
+      "category": "bad-input",
+      "note": "invalid UTF-8 bytes, new payload",
+      "expected": {
+        "exit": 2,
+        "stdout_empty": true,
+        "stderr_contains": [
+          "acorn error:",
+          "UTF-8"
+        ],
+        "stderr_not_contains": [
+          "Traceback (most recent call last)"
+        ]
+      },
+      "source": null,
+      "source_hex": "696d706f72742073616d706c650a78203d2027ff270a73616d706c652e662831290a",
+      "source_sha256": "b71040ee22dbb301fd932f0e936a58360e7a0c2a9f6b4374f6917a29ed56c128",
+      "passed": true,
+      "failure": "",
+      "returncode": 2,
+      "stdout": "",
+      "stderr": "acorn error: source must be valid UTF-8\n",
+      "seconds": 0.172,
+      "result": null
+    },
+    {
+      "id": "X04",
+      "category": "bad-input",
+      "note": "null byte in code line",
+      "expected": {
+        "exit": 2,
+        "stdout_empty": true,
+        "stderr_contains": [
+          "acorn error:",
+          "null"
+        ],
+        "stderr_not_contains": [
+          "Traceback (most recent call last)"
+        ]
+      },
+      "source": "import sample\nx = 1\u0000\nsample.f(1)\n",
+      "source_hex": null,
+      "source_sha256": "6b1da761fdcffd832c5c107022234b194a951d6e3bd486639cb54c74057191ef",
+      "passed": true,
+      "failure": "",
+      "returncode": 2,
+      "stdout": "",
+      "stderr": "acorn error: source code string cannot contain null bytes\n",
+      "seconds": 0.165,
+      "result": null
+    }
+  ]
+}
