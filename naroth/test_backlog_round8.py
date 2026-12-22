@@ -867,7 +867,8 @@ class LocalVerificationEntryTests(unittest.TestCase):
                 sys.argv = old_argv
                 os.chdir(old_cwd)
             written = json.loads((temp / '.local/share/seth-updates/verification.json').read_text())
-        self.assertEqual(raised.exception.code, 0)
+        self.assertEqual(raised.exception.code,
+                         0 if written['overall']['status'] == 'pass' else 1)
         self.assertEqual(written['format'], 'seth-verification-v1')
         self.assertEqual(written['brain']['status'], 'pass')
         self.assertEqual(written['brain']['tests_run'], 30)

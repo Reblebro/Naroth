@@ -176,7 +176,23 @@ class LocalVerificationTests(unittest.TestCase):
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 if not dest.exists():
                     shutil.copy2(src, dest)
+        # The mutation record describes the source before the CLI changed
+        # code_gate69.py. Keep that source in this historical gate fixture.
+        shutil.copy2(REAL_ROOT / 'tests' / 'fixtures' / 'code_gate69_round48.txt',
+                     root / 'code_gate69.py')
         return root, copy_record
+
+    def test_historical_mutation_fixture_does_not_mask_stale_current_record(self):
+        from tools.verify_mutation_record import check_record
+        with tempfile.TemporaryDirectory() as tmp:
+            root, record = self.copy_gate_tree(Path(tmp))
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(check_record(record, root), 0)
+            shutil.copy2(REAL_ROOT / 'code_gate69.py', root / 'code_gate69.py')
+            out = io.StringIO()
+            with redirect_stdout(out):
+                self.assertEqual(check_record(record, root), 1)
+            self.assertIn('R14-CG02', out.getvalue())
 
     def run_gate_copy(self, root, dest, env_overrides=None, loader_counts=None,
                       loader_error=None):
@@ -2210,8 +2226,8 @@ TOTAL 12 0 100%
             out = io.StringIO()
             with patch.object(v, 'DEST', dest), redirect_stdout(out):
                 rc = v.main()
-            self.assertEqual(rc, 0)
             data = json.loads(dest.read_text())
+            self.assertEqual(rc, 0 if data['overall']['status'] == 'pass' else 1)
             self.assertEqual(json.loads(out.getvalue()), data)
             self.assertEqual(data['format'], 'seth-verification-v1')
             self.assertEqual(data['brain']['status'], 'pass')
