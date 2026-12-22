@@ -743,6 +743,20 @@ class AcornTests(unittest.TestCase):
             self.assertFalse(result["source_executed"],caller)
             self.assertNotIn("calls",result,caller)
 
+    def test_holdout_ns08_class_body_later_import_leaves_call_unbound(self):
+        _,sha,_=self.unpacking_fixture()
+        caller=("def h():\n"
+                "    import sample\n"
+                "    class C:\n"
+                "        sample.f(1)\n"
+                "        import sample\n"
+                "h()\n")
+        result=acorn.inspect_calls(self.db,"sample",sha,caller)
+        self.assertEqual(result["status"],"unsupported_source")
+        self.assertEqual(result["reason"],"module name shadowed")
+        self.assertFalse(result["source_executed"])
+        self.assertNotIn("calls",result)
+
     def test_source_call_audit_rejects_class_body_call_satisfied_only_by_function_import(self):
         _,sha,_=self.unpacking_fixture()
         caller=("from other import *\n"

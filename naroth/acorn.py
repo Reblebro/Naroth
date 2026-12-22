@@ -481,8 +481,9 @@ def local_target_import_shadowed(call,bound,module,parents):
                 nested_scope=True
                 continue
             if scope_target_imports(node,module,bound):
-                if visible_import_restores(call,bound,module,parents,stop_scope=node,enforce_class_shadow=False):
+                if visible_import_restores(call,bound,module,parents,stop_scope=node,enforce_class_shadow=True):
                     return False
+                return True
             nested_scope=True
             continue
         if not direct:
