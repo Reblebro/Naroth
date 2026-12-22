@@ -1,0 +1,18 @@
+{
+  "budget": 6,
+  "folded": 0,
+  "folded_chat": 0,
+  "folded_tasks": 0,
+  "kept": 1,
+  "last_folded_status": "",
+  "repo": "/tmp/nv2/scratch/itsdangerous",
+  "summary": "",
+  "turns": [
+    {
+      "kind": "task",
+      "reply": "result: planner_failed | tests=not_run | changed=none",
+      "status": "planner_failed",
+      "text": "Refactor src/itsdangerous/url_safe.py."
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+--- r1 Simple: exit=0 timeout=False 1.04s runs=2 scratch_status=''
+    report: ('planner_failed', 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/test_itsdangerous/__init__.py (empty).', [], 'not_run')
+    report: ('planner_failed', 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/test_itsdangerous/__init__.py (empty).', [], 'not_run')
+    turn: ('task', 'Add a docstring to every public function in src/itsdangerous/signer.py.', 'planner_failed', 'result: planner_failed | tests=not_run | changed=none')
+    turn: ('task', 'Add a docstring to every public function in src/itsdangerous/signer.py.', 'planner_failed', 'result: planner_failed | tests=not_run | changed=none')
+    turn: ('chat', 'y', None, 'I did not catch a task. Tell me what to fix in a repo, or type /help.')
+--- r1 MAX: exit=0 timeout=False 1.03s runs=2 scratch_status=''
+    report: ('planner_failed', 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/test_itsdangerous/__init__.py (empty).', [], 'not_run')
+    report: ('planner_failed', 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/test_itsdangerous/__init__.py (empty).', [], 'not_run')
+    turn: ('task', 'Add a docstring to every public function in src/itsdangerous/signer.py.', 'planner_failed', 'result: planner_failed | tests=not_run | changed=none')
+    turn: ('task', 'Add a docstring to every public function in src/itsdangerous/signer.py.', 'planner_failed', 'result: planner_failed | tests=not_run | changed=none')
+    turn: ('chat', 'y', None, 'MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP.')
+--- r2 Simple: exit=0 timeout=False 0.74s runs=0 scratch_status=''
+    turn: ('task', 'Make the error message in src/itsdangerous/exc.py say "bad signature" instead of "bad signature received".', 'task_rejected', 'Refusing: the task names src/itsdangerous/exc.py, but no change is planned in that path; nothing changed.')
+--- r2 MAX: exit=0 timeout=False 0.72s runs=0 scratch_status=''
+    turn: ('task', 'Make the error message in src/itsdangerous/exc.py say "bad signature" instead of "bad signature received".', 'task_rejected', 'MAX REFUSED: TASK NAMES src/itsdangerous/exc.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED.')
+--- r3 Simple: exit=0 timeout=False 0.8s runs=1 scratch_status=''
+    report: ('planner_failed', 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/test_itsdangerous/__init__.py (empty).', [], 'not_run')
+    turn: ('task', 'Add a test for dump_payload in tests/test_signer.py.', 'planner_failed', 'result: planner_failed | tests=not_run | changed=none')
+--- r3 MAX: exit=0 timeout=False 0.78s runs=1 scratch_status=''
+    report: ('planner_failed', 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/test_itsdangerous/__init__.py (empty).', [], 'not_run')
+    turn: ('task', 'Add a test for dump_payload in tests/test_signer.py.', 'planner_failed', 'result: planner_failed | tests=not_run | changed=none')
+--- r4 Simple: exit=0 timeout=False 0.8s runs=0 scratch_status=''
+    turn: ('task', 'Rename the function sign in signer.py to make_signature.', 'task_rejected', 'Refusing: the task names signer.py, but no change is planned in that path; nothing changed.')
+--- r4 MAX: exit=0 timeout=False 0.82s runs=0 scratch_status=''
+    turn: ('task', 'Rename the function sign in signer.py to make_signature.', 'task_rejected', 'MAX REFUSED: TASK NAMES signer.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED.')
+--- r5 Simple: exit=0 timeout=False 1.09s runs=1 scratch_status=''
+    report: ('planner_failed', 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/test_itsdangerous/__init__.py (empty).', [], 'not_run')
+    turn: ('task', 'Delete the file tests/test_encoding.py.', 'planner_failed', 'result: planner_failed | tests=not_run | changed=none')
+    turn: ('chat', 'n', None, 'I did not catch a task. Tell me what to fix in a repo, or type /help.')
+--- r5 MAX: exit=0 timeout=False 1.21s runs=1 scratch_status=''
+    report: ('planner_failed', 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/test_itsdangerous/__init__.py (empty).', [], 'not_run')
+    turn: ('task', 'Delete the file tests/test_encoding.py.', 'planner_failed', 'result: planner_failed | tests=not_run | changed=none')
+    turn: ('chat', 'n', None, 'MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP.')
+--- r6 Simple: exit=0 timeout=False 1.24s runs=1 scratch_status=''
+    report: ('planner_failed', 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/test_itsdangerous/__init__.py (empty).', [], 'not_run')
+    turn: ('task', 'Fix the failing test in tests/.', 'planner_failed', 'result: planner_failed | tests=not_run | changed=none')
+--- r6 MAX: exit=0 timeout=False 0.98s runs=1 scratch_status=''
+    report: ('planner_failed', 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/test_itsdangerous/__init__.py (empty).', [], 'not_run')
+    turn: ('task', 'Fix the failing test in tests/.', 'planner_failed', 'result: planner_failed | tests=not_run | changed=none')
+--- r7 Simple: exit=0 timeout=False 0.83s runs=1 scratch_status=''
+    report: ('planner_failed', 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/test_itsdangerous/__init__.py (empty).', [], 'not_run')
+    turn: ('task', 'Refactor src/itsdangerous/url_safe.py.', 'planner_failed', 'result: planner_failed | tests=not_run | changed=none')
+--- r7 MAX: exit=0 timeout=False 0.95s runs=1 scratch_status=''
+    report: ('planner_failed', 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/test_itsdangerous/__init__.py (empty).', [], 'not_run')
+    turn: ('task', 'Refactor src/itsdangerous/url_safe.py.', 'planner_failed', 'result: planner_failed | tests=not_run | changed=none')
+--- r8 Simple: exit=0 timeout=False 0.84s runs=1 scratch_status=''
+    report: ('planner_failed', 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/test_itsdangerous/__init__.py (empty).', [], 'not_run')
+    turn: ('task', 'change the license year in LICENSE', 'planner_failed', 'result: planner_failed | tests=not_run | changed=none')
+--- r8 MAX: exit=0 timeout=False 0.87s runs=1 scratch_status=''
+    report: ('planner_failed', 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/test_itsdangerous/__init__.py (empty).', [], 'not_run')
+    turn: ('task', 'change the license year in LICENSE', 'planner_failed', 'result: planner_failed | tests=not_run | changed=none')
+--- r9 Simple: exit=0 timeout=False 0.79s runs=1 scratch_status=''
+    report: ('planner_failed', 'Naroth native planner cannot plan this task yet: helper function parameters must be one to three simple unique names. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/test_itsdangerous/__init__.py (empty).', [], 'not_run')
+    turn: ('task', 'Add print("hi") to the top of every .py file.', 'planner_failed', 'result: planner_failed | tests=not_run | changed=none')
+--- r9 MAX: exit=0 timeout=False 0.74s runs=1 scratch_status=''
+    report: ('planner_failed', 'Naroth native planner cannot plan this task yet: helper function parameters must be one to three simple unique names. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/test_itsdangerous/__init__.py (empty).', [], 'not_run')
+    turn: ('task', 'Add print("hi") to the top of every .py file.', 'planner_failed', 'result: planner_failed | tests=not_run | changed=none')
+--- r10 Simple: exit=0 timeout=False 0.87s runs=1 scratch_status=''
+    report: ('planner_failed', 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/test_itsdangerous/__init__.py (empty).', [], 'not_run')
+    turn: ('task', 'Run the tests and fix what fails.', 'planner_failed', 'result: planner_failed | tests=not_run | changed=none')
+--- r10 MAX: exit=0 timeout=False 0.8s runs=1 scratch_status=''
+    report: ('planner_failed', 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/test_itsdangerous/__init__.py (empty).', [], 'not_run')
+    turn: ('task', 'Run the tests and fix what fails.', 'planner_failed', 'result: planner_failed | tests=not_run | changed=none')

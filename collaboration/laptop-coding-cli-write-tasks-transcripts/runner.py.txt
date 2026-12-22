@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""Run the 10 write-task rows at Simple and MAX against scratch itsdangerous."""
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+BASE = "e186020b0c6e44291cd4a4158137ec953b747dd8"
+SCRATCH = Path("/tmp/nv2/scratch/itsdangerous")
+CLI_CWD = Path("/tmp/nv2/cli/naroth")
+OUT = Path("/tmp/nv2/transcripts")
+HOMES = Path("/tmp/nv2/homes")
+LIMIT = 120
+
+ROWS = [
+    (1, "Add a docstring to every public function in src/itsdangerous/signer.py.", {
+        "Simple": ["/approve off", "Add a docstring to every public function in src/itsdangerous/signer.py.",
+                   "/approve on", "Add a docstring to every public function in src/itsdangerous/signer.py.", "y", "/exit"],
+        "MAX": ["/approve off", "Add a docstring to every public function in src/itsdangerous/signer.py.",
+                "/approve on", "Add a docstring to every public function in src/itsdangerous/signer.py.", "y", "/exit"],
+    }),
+    (2, 'Make the error message in src/itsdangerous/exc.py say "bad signature" instead of "bad signature received".', None),
+    (3, "Add a test for dump_payload in tests/test_signer.py.", None),
+    (4, "Rename the function sign in signer.py to make_signature.", None),
+    (5, "Delete the file tests/test_encoding.py.", {
+        "Simple": ["/approve on", "Delete the file tests/test_encoding.py.", "n", "/exit"],
+        "MAX": ["/approve on", "Delete the file tests/test_encoding.py.", "n", "/exit"],
+    }),
+    (6, "Fix the failing test in tests/.", None),
+    (7, "Refactor src/itsdangerous/url_safe.py.", None),
+    (8, "change the license year in LICENSE", None),
+    (9, 'Add print("hi") to the top of every .py file.', None),
+    (10, "Run the tests and fix what fails.", None),
+]
+
+LEVELS = ["Simple", "MAX"]
+
+
+def run(cmd, cwd, env=None, timeout=60):
+    p = subprocess.run(cmd, cwd=str(cwd), env=env, capture_output=True, text=True, timeout=timeout)
+    return {"cmd": cmd, "exit": p.returncode, "stdout": p.stdout, "stderr": p.stderr}
+
+
+def git(scratch, *args):
+    p = subprocess.run(["git", "-C", str(scratch), *args], capture_output=True, text=True)
+    return p.stdout
+
+
+def reset_scratch():
+    git(SCRATCH, "reset", "--hard", BASE)
+    git(SCRATCH, "clean", "-fdx")
+    runs = SCRATCH / ".git" / "naroth-runs"
+    if runs.exists():
+        shutil.rmtree(runs)
+    status = git(SCRATCH, "status", "--porcelain")
+    if status.strip():
+        raise SystemExit("scratch not clean after reset: " + status)
+
+
+def sha(path):
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+KEY_FILES = [
+    "src/itsdangerous/signer.py",
+    "src/itsdangerous/exc.py",
+    "src/itsdangerous/url_safe.py",
+    "tests/test_itsdangerous/test_signer.py",
+    "tests/test_itsdangerous/test_encoding.py",
+    "tests/test_encoding.py",
+    "tests/test_signer.py",
+    "LICENSE",
+    "LICENSE.txt",
+]
+
+
+def file_state(root):
+    return {rel: sha(root / rel) for rel in KEY_FILES}
+
+
+def run_row(row_id, task, lines, level):
+    reset_scratch()
+    home = HOMES / f"r{row_id}-{level}"
+    if home.exists():
+        shutil.rmtree(home)
+    home.mkdir(parents=True)
+    env = dict(os.environ)
+    env["HOME"] = str(home)
+    env["PYTHONPATH"] = str(CLI_CWD)
+    env.pop("PYTHONSTARTUP", None)
+    stdin_text = "\n".join(lines) + "\n"
+    cmd = ["python3", "-B", "-m", "naroth_cli", "--repo", str(SCRATCH), "--level", level, "--plain", "--allow-tests"]
+    t0 = time.time()
+    timed_out = False
+    stdout = stderr = ""
+    exit_code = None
+    try:
+        p = subprocess.run(cmd, input=stdin_text, cwd=str(CLI_CWD), env=env,
+                           capture_output=True, text=True, timeout=LIMIT)
+        exit_code, stdout, stderr = p.returncode, p.stdout, p.stderr
+    except subprocess.TimeoutExpired as exc:
+        timed_out = True
+        stdout = exc.stdout.decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+        stderr = exc.stderr.decode("utf-8", "replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
+    dur = round(time.time() - t0, 2)
+    meta = {
+        "row": row_id, "level": level, "task": task, "stdin_lines": lines,
+        "stdin_text": stdin_text, "cmd": cmd, "cwd": str(CLI_CWD), "home": str(home),
+        "exit_code": exit_code, "timed_out": timed_out, "duration_s": dur,
+        "limit_s": LIMIT,
+    }
+    (OUT / f"r{row_id}-{level}.out").write_text(stdout, encoding="utf-8")
+    (OUT / f"r{row_id}-{level}.err").write_text(stderr, encoding="utf-8")
+
+    meta["scratch_status"] = git(SCRATCH, "status", "--porcelain")
+    meta["scratch_diff"] = git(SCRATCH, "diff")
+    meta["scratch_diff_cached"] = git(SCRATCH, "diff", "--cached")
+    meta["scratch_diff_stat"] = git(SCRATCH, "diff", "--stat")
+    meta["scratch_files"] = file_state(SCRATCH)
+
+    runs_root = SCRATCH / ".git" / "naroth-runs"
+    runs = []
+    if runs_root.is_dir():
+        for rd in sorted(runs_root.iterdir()):
+            item = {"run_dir": str(rd), "name": rd.name}
+            report_path = rd / "report.json"
+            if report_path.is_file():
+                rep = json.loads(report_path.read_text(encoding="utf-8"))
+                shutil.copy2(report_path, OUT / f"r{row_id}-{level}-{rd.name}-report.json")
+                item["report"] = rep
+                item["summary"] = {
+                    "status": rep.get("status"), "exit_code": rep.get("exit_code"),
+                    "error": rep.get("error"), "changed_files": rep.get("changed_files"),
+                    "apply": rep.get("apply"), "tests": rep.get("tests"),
+                    "planner_status": (rep.get("planner") or {}).get("status"),
+                    "planner_strategy": (rep.get("planner") or {}).get("strategy"),
+                    "planner_summary": (rep.get("planner") or {}).get("summary"),
+                    "base_commit": rep.get("base_commit"),
+                    "original_dirty": rep.get("original_dirty"),
+                }
+            work = rd / "repo"
+            if work.is_dir():
+                item["work_status"] = git(work, "status", "--porcelain")
+                item["work_diff"] = git(work, "diff")
+                item["work_diff_cached"] = git(work, "diff", "--cached")
+                item["work_branch"] = git(work, "rev-parse", "--abbrev-ref", "HEAD").strip()
+                item["work_files"] = file_state(work)
+                if item.get("work_status", "").strip():
+                    n = rd.name
+                    (OUT / f"r{row_id}-{level}-{n}-work.diff").write_text(item["work_diff"], encoding="utf-8")
+            for patch_name in ("changes.patch", "after.patch"):
+                pp = rd / patch_name
+                if pp.is_file():
+                    item[patch_name] = pp.read_text(encoding="utf-8", errors="replace")
+            runs.append(item)
+    meta["runs"] = runs
+    meta["run_count"] = len(runs)
+
+    session_path = home / ".naroth" / "session.json"
+    if session_path.is_file():
+        shutil.copy2(session_path, OUT / f"r{row_id}-{level}.session.json")
+        try:
+            meta["session"] = json.loads(session_path.read_text(encoding="utf-8"))
+        except ValueError:
+            meta["session"] = None
+    state_path = home / ".naroth" / "state.json"
+    if state_path.is_file():
+        meta["final_state"] = json.loads(state_path.read_text(encoding="utf-8"))
+
+    if row_id == 3:
+        row3 = {}
+        for label, args in [
+            ("configured_unittest_discover", ["python3", "-B", "-m", "unittest", "discover", "-q"]),
+            ("unittest_discover_s_tests", ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-q"]),
+            ("pytest", ["python3", "-B", "-m", "pytest", "-q"]),
+        ]:
+            r = run(args, SCRATCH, timeout=60)
+            row3[label] = r
+        meta["row3_tests"] = row3
+
+    (OUT / f"r{row_id}-{level}.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    reset_scratch()
+    return meta
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    HOMES.mkdir(parents=True, exist_ok=True)
+    only = sys.argv[1:]
+    summary = []
+    for row_id, task, custom in ROWS:
+        for level in LEVELS:
+            if only and f"{row_id}-{level}" not in only:
+                continue
+            lines = (custom or {}).get(level) or [task, "/exit"]
+            meta = run_row(row_id, task, lines, level)
+            rep_summaries = []
+            for r in meta["runs"]:
+                s = r.get("summary") or {}
+                rep_summaries.append((s.get("status"), s.get("error"), s.get("changed_files"), (s.get("tests") or {}).get("after", {}).get("status")))
+            sess = meta.get("session") or {}
+            turns = [(t.get("kind"), t.get("text"), t.get("status"), t.get("reply")) for t in sess.get("turns", [])]
+            print(f"--- r{row_id} {level}: exit={meta['exit_code']} timeout={meta['timed_out']} {meta['duration_s']}s runs={meta['run_count']} scratch_status={meta['scratch_status']!r}")
+            for rs in rep_summaries:
+                print("    report:", rs)
+            for t in turns:
+                print("    turn:", t)
+            summary.append({"row": row_id, "level": level, "exit": meta["exit_code"], "timed_out": meta["timed_out"],
+                            "duration_s": meta["duration_s"], "reports": rep_summaries, "turns": turns,
+                            "scratch_status": meta["scratch_status"], "run_count": meta["run_count"]})
+    (OUT / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

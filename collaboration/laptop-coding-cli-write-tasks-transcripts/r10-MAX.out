@@ -1,0 +1,107 @@
+╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────╮
+│                  .          *          .                                     │
+│            .-''''''''''''''''''-.                                            │
+│         .-'    .-'''''''''-.    '-.          *                               │
+│        /      /   .-~~~~~~~-.   \      \                                     │
+│       |      |   (   ( o )   )   |      |    .                               │
+│        \      \   `-~~~~~~~-'   /      /                                     │
+│         '-.    '-...........-'    .-'        *                               │
+│            '-'''''''''''''''''-'                                             │
+│ OMNIVARETH // local coding eclipse                                           │
+│ local coding CLI v1.0.0                                                      │
+│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #         │
+│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #         │
+│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####         │
+│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #         │
+│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #         │
+│ ################################################################             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: MAX | repo: /tmp/nv2/scratch/itsdangerous           │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level MAX // repo /tmp/nv2/scratch/itsdangerous      │
+│ repo name: itsdangerous | repo path: /tmp/nv2/scratch/itsdangerous           │
+│ git: branch main | tree clean | MAX IS READY                                 │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ ▣ LEVEL MAX █ REPO /tmp/nv2/scratch/itsdangerous █ STATE ready               │
+█ repo /tmp/nv2/scratch/itsdangerous │ OMNIVARETH [MAX] > naroth: running task at level MAX in /tmp/nv2/scratch/itsdangerous
+naroth: thinking at level MAX
+naroth: reading repository at level MAX
+▣ scan    scanned 14 source files in /tmp/nv2/scratch/itsdangerous (skipped 1 invalid/unsafe: tests/test_itsdangerous/__init__.py (empty))
+▣ plan    native-naroth-planner, 0 edits, status=unsupported
+▣ edit    no files changed
+▣ test    baseline not_run -> after not_run (direct-unsandboxed)
+▣ result  PLANNER_FAILED - Naroth native planner cannot plan this task yet: could not match an...
+
+│ ▣ LEVEL MAX █ REPO /tmp/nv2/scratch/itsdangerous █ STATE planner_failed      │
+
+STYLE: MAX FULL-EFFECTS REPORT
+
+╭─ MAX PROFILE ────────────────────────────────────────────────────────────────╮
+│ LEVEL=MAX                                                                    │
+│ EFFECTS=FULL                                                                 │
+│ EDIT BUDGET=32                                                               │
+│ ROUND BUDGET=80                                                              │
+│ RETRY BUDGET=5                                                               │
+│ TEST TIMEOUT=480/900                                                         │
+│ ANIMATION=ON                                                                 │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TASK RESULT ────────────────────────────────────────────────────────────────╮
+│  OMNIVARETH  //  LEVEL MAX  //  EFFECTS FULL                                 │
+│ level: MAX                                                                   │
+│ effects: full                                                                │
+│ status: planner_failed                                                       │
+│ goal: Run the tests and fix what fails.                                      │
+│ repo: /tmp/nv2/scratch/itsdangerous                                          │
+│ run dir:                                                                     │
+│ /tmp/nv2/scratch/itsdangerous/.git/naroth-runs/20261222T075937Z-c7556a41     │
+│ work copy:                                                                   │
+│ /tmp/nv2/scratch/itsdangerous/.git/naroth-runs/20261222T075937Z-c7556a41/rep │
+│ o                                                                            │
+│ work branch: naroth/20261222T075937Z-c7556a41                                │
+│ planner: native-naroth-planner (deterministic, no external service)          │
+│ attempts: 0                                                                  │
+│ steps: 0                                                                     │
+│ full access: off (default limited)                                           │
+│ error: Naroth native planner cannot plan this task yet: could not match an   │
+│ explicit function reference in the task to a top-level Python function in    │
+│ the repository. Use --task-file PLAN.json for an explicit edit plan. Scan:   │
+│ skipped 1 invalid or unsafe file(s): tests/test_itsdangerous/__init__.py     │
+│ (empty).                                                                     │
+│ changed files: (none)                                                        │
+│ patch:                                                                       │
+│ /tmp/nv2/scratch/itsdangerous/.git/naroth-runs/20261222T075937Z-c7556a41/cha │
+│ nges.patch                                                                   │
+│ outside patch:                                                               │
+│ /tmp/nv2/scratch/itsdangerous/.git/naroth-runs/20261222T075937Z-c7556a41/out │
+│ side.patch                                                                   │
+│ report:                                                                      │
+│ /tmp/nv2/scratch/itsdangerous/.git/naroth-runs/20261222T075937Z-c7556a41/rep │
+│ ort.json                                                                     │
+│ result: PLANNER_FAILED                                                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ diff: (+ added, - removed) ─────────────────────────────────────────────────╮
+│ diff: (empty)                                                                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TEST SUMMARY ───────────────────────────────────────────────────────────────╮
+│ tests: runner=direct-unsandboxed sandbox=none baseline=not_run after=not_run │
+│ tests note: Docker unavailable (docker command not found); --allow-tests     │
+│ given.                                                                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ MAX SIGNALS ────────────────────────────────────────────────────────────────╮
+│ STATUS PLANNER_FAILED                                                        │
+│ STRATEGY NATIVE-NAROTH-PLANNER                                               │
+│ CHANGED 0                                                                    │
+│ TESTS NOT_RUN -> NOT_RUN                                                     │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+MAX USAGE:FILES CHANGED 0|LINES ADDED 0|LINES REMOVED 0|STEPS 0|COMMANDS RUN 0
+naroth: MAX CHANGED NO FILES: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-...
+█ repo /tmp/nv2/scratch/itsdangerous │ OMNIVARETH [MAX] > naroth: goodbye.

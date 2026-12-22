@@ -1,0 +1,20 @@
+╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮
+│ OMNIVARETH                                                                   │
+│ local coding CLI v1.0.0                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Simple | repo: /tmp/nv2/scratch/itsdangerous        │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Simple // repo /tmp/nv2/scratch/itsdangerous   │
+│ repo name: itsdangerous | repo path: /tmp/nv2/scratch/itsdangerous           │
+│ git: branch main | tree clean                                                │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: type a task, or use /repos, /level, /help.                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ · LEVEL Simple | REPO /tmp/nv2/scratch/itsdangerous | STATE ready            │
+$ repo /tmp/nv2/scratch/itsdangerous │ OMNIVARETH [Simple] > naroth: running task at level Simple in /tmp/nv2/scratch/itsdangerous
+naroth: thinking at level Simple
+naroth: reading repository at level Simple
+Refusing: the task names src/itsdangerous/exc.py, but no change is planned in that path; nothing changed.
+$ repo /tmp/nv2/scratch/itsdangerous │ OMNIVARETH [Simple] > naroth: goodbye.

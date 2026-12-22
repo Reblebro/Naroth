@@ -1,0 +1,151 @@
+{
+  "format": "naroth-coding-cli-v1",
+  "status": "planner_failed",
+  "exit_code": 1,
+  "error": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/test_itsdangerous/__init__.py (empty).",
+  "goal": "Add a docstring to every public function in src/itsdangerous/signer.py.",
+  "repo": "/tmp/nv2/scratch/itsdangerous",
+  "run_id": "20261222T075918Z-4c672550",
+  "run_dir": "/tmp/nv2/scratch/itsdangerous/.git/naroth-runs/20261222T075918Z-4c672550",
+  "work_copy": "/tmp/nv2/scratch/itsdangerous/.git/naroth-runs/20261222T075918Z-4c672550/repo",
+  "work_branch": "naroth/20261222T075918Z-4c672550",
+  "base_commit": "e186020b0c6e44291cd4a4158137ec953b747dd8",
+  "original_dirty": false,
+  "dirty_overlay": {
+    "tracked_changed": 0,
+    "untracked_copied": 0,
+    "skipped": []
+  },
+  "level": "Simple",
+  "level_budgets": {
+    "level": "Simple",
+    "edit_budget": 4,
+    "step_budget": 4,
+    "step_cap": 4,
+    "round_budget": 4,
+    "round_cap": 4,
+    "retry_budget": 0,
+    "test_timeout": 30,
+    "default_test_timeout": 30,
+    "timeout_cap": 60,
+    "effects": "quiet",
+    "animation": false,
+    "applies": {
+      "every_run": [
+        "edit_budget",
+        "test_timeout",
+        "effects"
+      ],
+      "free_text_native_planner": [
+        "step_budget",
+        "retry_budget"
+      ],
+      "not_retried": [
+        "project test command"
+      ]
+    },
+    "note": "Edit budget, test timeout, and effects apply to every run. The planner step budget applies only to free-text --task mode, which uses Naroth's deterministic native planner. The planner retry budget unlocks up to five deterministic fallback passes: direct operator, absolute difference, average, double/twice, and negated-operator wording. Values above 1 add more passes up to that limit, and every pass must match all gathered examples. The project test command is never retried automatically. Effects change presentation only."
+  },
+  "full_access": {
+    "enabled": false,
+    "root_requested": false,
+    "run_as_root": false,
+    "outside_edits": [],
+    "outside_patch": "/tmp/nv2/scratch/itsdangerous/.git/naroth-runs/20261222T075918Z-4c672550/outside.patch"
+  },
+  "apply": {
+    "requested": false,
+    "status": "not_requested",
+    "evidence": "planner_failed",
+    "verified": false,
+    "counts_as_self_development": false,
+    "reason": null
+  },
+  "planner": {
+    "kind": "native-naroth-planner",
+    "native_naroth": true,
+    "model": null,
+    "native_naroth_model": false,
+    "status": "unsupported",
+    "summary": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): tests/test_itsdangerous/__init__.py (empty).",
+    "edit_count": 0,
+    "round_budget": 4,
+    "step_budget": 4,
+    "retry_budget": 0,
+    "attempts": 0,
+    "strategy": null,
+    "memory": null,
+    "steps": 0,
+    "modules": [
+      "project_structure",
+      "code_gate69",
+      "synthesis65"
+    ],
+    "evidence": {
+      "steps_scanned": 14,
+      "scan_limit": 400,
+      "tracked_python_files": 15,
+      "scan_limit_hit": false,
+      "cap_skipped_count": 0,
+      "cap_skipped_files": [],
+      "skipped_count": 1,
+      "skipped_files": [
+        {
+          "path": "tests/test_itsdangerous/__init__.py",
+          "reason": "empty"
+        }
+      ]
+    },
+    "note": "Deterministic Naroth planner. It uses project_structure, code_gate69, and synthesis65. It has no external service, network call, or model dependency. It handles explicit named-function repairs for return values, operators, argument handling, missing branches, and test-facing example repairs, plus synthesis65 list wording, missing stdlib imports, safe function renames, small helper extraction, and zero-divisor guards. Use --task-file PLAN.json for anything else.",
+    "target": null
+  },
+  "changed_files": [],
+  "diff": "",
+  "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "before_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "after_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "all_after_tests_passed": false,
+  "artifacts": {
+    "task": "/tmp/nv2/scratch/itsdangerous/.git/naroth-runs/20261222T075918Z-4c672550/task.txt",
+    "before_patch": "/tmp/nv2/scratch/itsdangerous/.git/naroth-runs/20261222T075918Z-4c672550/before.patch",
+    "changes_patch": "/tmp/nv2/scratch/itsdangerous/.git/naroth-runs/20261222T075918Z-4c672550/changes.patch",
+    "after_patch": "/tmp/nv2/scratch/itsdangerous/.git/naroth-runs/20261222T075918Z-4c672550/after.patch",
+    "outside_patch": "/tmp/nv2/scratch/itsdangerous/.git/naroth-runs/20261222T075918Z-4c672550/outside.patch",
+    "report": "/tmp/nv2/scratch/itsdangerous/.git/naroth-runs/20261222T075918Z-4c672550/report.json"
+  },
+  "tests": {
+    "configured_command": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "discover",
+      "-q"
+    ],
+    "allow_tests_flag": true,
+    "full_access": false,
+    "root_requested": false,
+    "run_as_root": false,
+    "test_timeout": 30,
+    "runner": "direct-unsandboxed",
+    "sandbox": "none",
+    "docker": {
+      "available": false,
+      "image": "python:3.12-slim",
+      "image_id": null,
+      "reason": "docker command not found"
+    },
+    "reason": "Docker unavailable (docker command not found); --allow-tests given.",
+    "warning": null,
+    "baseline": {
+      "status": "not_run"
+    },
+    "after": {
+      "status": "not_run"
+    }
+  },
+  "native_naroth_coding_model": true,
+  "scope": "No commit or push is made. Explicit plans and free-text tasks use no external service or network. Free-text tasks use Naroth's deterministic native planner. Docker reduces risk but is not a security guarantee. Full access and --apply-patch are explicit opt-ins.",
+  "outside_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "evidence": "planner_failed"
+}

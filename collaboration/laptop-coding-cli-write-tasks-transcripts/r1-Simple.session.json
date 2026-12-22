@@ -1,0 +1,29 @@
+{
+  "budget": 6,
+  "folded": 0,
+  "folded_chat": 0,
+  "folded_tasks": 0,
+  "kept": 3,
+  "last_folded_status": "",
+  "repo": "/tmp/nv2/scratch/itsdangerous",
+  "summary": "",
+  "turns": [
+    {
+      "kind": "task",
+      "reply": "result: planner_failed | tests=not_run | changed=none",
+      "status": "planner_failed",
+      "text": "Add a docstring to every public function in src/itsdangerous/signer.py."
+    },
+    {
+      "kind": "task",
+      "reply": "result: planner_failed | tests=not_run | changed=none",
+      "status": "planner_failed",
+      "text": "Add a docstring to every public function in src/itsdangerous/signer.py."
+    },
+    {
+      "kind": "chat",
+      "reply": "I did not catch a task. Tell me what to fix in a repo, or type /help.",
+      "text": "y"
+    }
+  ]
+}
