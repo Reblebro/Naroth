@@ -36,4 +36,4 @@ In a scratch copy of the answer cases, I changed `N1`'s expected value from `Aur
 ## Unverified
 
 - The CLI branch now points at `c601b271` (`Refuse unnamed targets and make task replies honest`), fetched during this job. This re-baseline ran only `3961beb` as requested; `c601b271` is not tested.
-- The conversation set has no automatic checks. Its verdicts come from the prior `7cce7bec` judgement because all 60 replies are identical.
+- The conversation set had no automatic checks at this point. Its verdicts came from the prior `7cce7bec` judgement because all 60 replies are identical. Automatic checks were added in the next update; see [laptop-cli-holdout-3961beb-auto-note.md](laptop-cli-holdout-3961beb-auto-note.md).

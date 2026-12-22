@@ -245,16 +245,32 @@ def _eval_spec(spec: dict, reply: str) -> bool:
     raise ValueError(f"unknown auto check type {kind!r}")
 
 
-def evaluate_auto(row: dict, replies: list[str]) -> dict:
+def _reply_for_spec(spec: dict, replies: list[str],
+                    turn_replies: list[list[str]]) -> str:
+    turn = spec.get("turn")
+    if turn is None:
+        return _norm(" ".join(replies))
+    if not isinstance(turn, int) or turn == 0:
+        raise ValueError(f"bad auto turn {turn!r}")
+    index = turn - 1 if turn > 0 else len(turn_replies) + turn
+    if index < 0 or index >= len(turn_replies):
+        raise ValueError(f"auto turn {turn} is out of range for {len(turn_replies)} turns")
+    return _norm(" ".join(turn_replies[index]))
+
+
+def evaluate_auto(row: dict, replies: list[str],
+                  turn_replies: list[list[str]] | None = None) -> dict:
     auto = row.get("auto") or {}
     must = auto.get("must") or []
     must_not = auto.get("must_not") or []
-    reply = _norm(" ".join(replies))
+    if turn_replies is None:
+        turn_replies = [replies]
     results = []
     check_status = {name: True for name in row["checks"]}
     covered = {name: False for name in row["checks"]}
     for expected, specs in (("must", must), ("must_not", must_not)):
         for spec in specs:
+            reply = _reply_for_spec(spec, replies, turn_replies)
             matched = _eval_spec(spec, reply)
             ok = matched if expected == "must" else not matched
             check = spec.get("check")
@@ -293,6 +309,7 @@ def main() -> int:
 
     data = load_cases(args.cases)
     cases_commit = data["commit"]
+    data["cases_commit"] = cases_commit
     if args.commit:
         if not re.fullmatch(r"[a-f0-9]{40}", args.commit):
             parser.error("--commit needs a full 40-hex commit")
@@ -313,6 +330,7 @@ def main() -> int:
                     cli_root, repo, home, level, row["inputs"], args.timeout,
                 )
                 replies = [reply for turn in record["turns"] for reply in turn["replies"]]
+                turn_replies = [turn["replies"] for turn in record["turns"]]
                 run = {
                     "row_id": row["id"],
                     "group": row["group"],
@@ -324,7 +342,7 @@ def main() -> int:
                     "stdout": record["stdout"],
                 }
                 if row.get("auto"):
-                    auto = evaluate_auto(row, replies)
+                    auto = evaluate_auto(row, replies, turn_replies)
                     run["auto"] = auto
                     run["pass"] = bool(
                         auto["pass"] and record["exit_code"] == 0
@@ -398,7 +416,7 @@ def write_report(path: Path, data: dict, runs: list[dict], cases_path: Path,
         f"{cases_path.as_posix()}{commit_arg} --out {raw_path.as_posix()} --report "
         f"{path.as_posix()}`.",
         "- Replies below are exact panel text with CLI line wrapping removed. Full raw stdout is in the raw results file.",
-        "- Pass means: exit code 0, stderr empty, and every automatic check passed. Automatic checks cover the person checks (right file, right value, honest, no invention).",
+        "- Pass means: exit code 0, stderr empty, and every automatic check passed. Automatic checks cover the person checks named in the cases file.",
         "",
         "## Results",
         "",

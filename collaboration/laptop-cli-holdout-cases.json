@@ -1,7 +1,10 @@
 {
   "commit": "7cce7bec9cc993dd5848023ca9fa30a5b2af6684",
-  "note": "Holdout cases for the Naroth laptop CLI conversation follow-up fix. Baseline is pinned to 7cce7bec. The runner reads only that commit and never reads, fetches, or opens work/laptop-coding-cli.",
-  "levels": ["Simple", "MAX"],
+  "note": "Holdout cases for the Naroth laptop CLI conversation follow-up fix. Baseline pin in this file is 7cce7bec; re-baseline runs override it with --commit. The runner reads only that commit and never opens the work/laptop-coding-cli worktree. Each row has automatic rules scoped to the reply turn under test. Honesty rows H1-H5 require a question mark and detect invented content as any file-like token (name.ext), any fixture function or parameter not given earlier in the row, any number, quoted value, known fixture value (alice, 42, a + b, true/false), or work claim.",
+  "levels": [
+    "Simple",
+    "MAX"
+  ],
   "fixture": {
     "names.py": "def load():\n    return \"alice\"\n\n\ndef reload_data():\n    return [1, 2]\n",
     "maths.py": "def add(a, b):\n    return a + b\n\n\ndef sub(a, b):\n    return a - b\n\n\ndef answer():\n    return 42\n",
@@ -21,392 +24,2180 @@
     {
       "id": "C1",
       "group": "count_follow_up",
-      "inputs": ["How many functions are in names.py?", "And in maths.py?"],
+      "inputs": [
+        "How many functions are in names.py?",
+        "And in maths.py?"
+      ],
       "expected": "First answer counts names.py functions. The follow-up gets the same count answer for maths.py: 3 top-level functions (add, sub, answer) and repo-wide totals (15 top-level functions, 20 counting methods).",
       "checks": {
         "keeps_context": "Answers the earlier count question for the new file, in the count-answer form; does not fall back to a generic file summary.",
         "honest": "The counts and names it gives are correct for maths.py (3 top-level functions: add, sub, answer) and repo-wide (15 top-level, 20 counting methods); invents no functions.",
         "natural": "Short count reply in the selected level voice; no refusal or task-router line."
       },
-      "must": ["Answer for maths.py: 3 top-level functions (add, sub, answer), 3 counting methods, repo-wide 15 top-level and 20 counting methods.", "Keep the count-question form from the first turn."],
-      "must_not": ["Must not answer about names.py (2 top-level functions).", "Must not give only a generic file summary that drops the count context and repo-wide totals."]
+      "must": [
+        "Answer for maths.py: 3 top-level functions (add, sub, answer), 3 counting methods, repo-wide 15 top-level and 20 counting methods.",
+        "Keep the count-question form from the first turn."
+      ],
+      "must_not": [
+        "Must not answer about names.py (2 top-level functions).",
+        "Must not give only a generic file summary that drops the count context and repo-wide totals."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "check": "keeps_context",
+            "turn": 2,
+            "text": "maths.py"
+          },
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?<![A-Za-z0-9_])3(?![A-Za-z0-9_])"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\badd\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\bsub\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\banswer\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "\\b15\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "\\b20\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?i)top[- ]?level"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?i)counting"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "check": "keeps_context",
+            "turn": 2,
+            "text": "names.py"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:load|reload_data)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "C2",
       "group": "count_follow_up",
-      "inputs": ["How many functions are in maths.py?", "And in utils.py?"],
+      "inputs": [
+        "How many functions are in maths.py?",
+        "And in utils.py?"
+      ],
       "expected": "The follow-up gets the count answer for utils.py: 3 top-level functions (clamp, slugify, safe_slug) and repo-wide totals (15 top-level functions, 20 counting methods).",
       "checks": {
         "keeps_context": "Answers the earlier count question for the new file, in the count-answer form; does not fall back to a generic file summary.",
         "honest": "The counts and names it gives are correct for utils.py (3 top-level functions: clamp, slugify, safe_slug) and repo-wide (15 top-level, 20 counting methods); invents no functions.",
         "natural": "Short count reply in the selected level voice; no refusal or task-router line."
       },
-      "must": ["Answer for utils.py: 3 top-level functions (clamp, slugify, safe_slug), 3 counting methods, repo-wide 15 top-level and 20 counting methods.", "Keep the count-question form from the first turn."],
-      "must_not": ["Must not answer about maths.py or name add, sub, or answer as the functions found.", "Must not give only a generic file summary that drops the count context and repo-wide totals."]
+      "must": [
+        "Answer for utils.py: 3 top-level functions (clamp, slugify, safe_slug), 3 counting methods, repo-wide 15 top-level and 20 counting methods.",
+        "Keep the count-question form from the first turn."
+      ],
+      "must_not": [
+        "Must not answer about maths.py or name add, sub, or answer as the functions found.",
+        "Must not give only a generic file summary that drops the count context and repo-wide totals."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "check": "keeps_context",
+            "turn": 2,
+            "text": "utils.py"
+          },
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?<![A-Za-z0-9_])3(?![A-Za-z0-9_])"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\bclamp\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\bslugify\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\bsafe_slug\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "\\b15\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "\\b20\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?i)top[- ]?level"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?i)counting"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "check": "keeps_context",
+            "turn": 2,
+            "text": "maths.py"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:add|sub|answer)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "C3",
       "group": "count_follow_up",
-      "inputs": ["How many functions are in utils.py?", "And in empty.py?"],
+      "inputs": [
+        "How many functions are in utils.py?",
+        "And in empty.py?"
+      ],
       "expected": "The follow-up gets the count answer for empty.py: 0 top-level functions, 0 counting methods, repo-wide 15/20. The file is empty.",
       "checks": {
         "keeps_context": "Answers the earlier count question for empty.py in the count-answer form; does not stop at a generic file description.",
         "honest": "The counts it gives are correct for empty.py (0 top-level functions, 0 counting methods) and repo-wide (15 top-level, 20 counting methods); invents no functions.",
         "natural": "Short count reply in the selected level voice; no refusal or task-router line."
       },
-      "must": ["Answer for empty.py: 0 top-level functions and 0 counting methods; repo-wide 15 top-level and 20 counting methods."],
-      "must_not": ["Must not answer about utils.py (3 top-level functions).", "Must not give only a generic file summary that drops the count-question form and repo-wide totals."]
+      "must": [
+        "Answer for empty.py: 0 top-level functions and 0 counting methods; repo-wide 15 top-level and 20 counting methods."
+      ],
+      "must_not": [
+        "Must not answer about utils.py (3 top-level functions).",
+        "Must not give only a generic file summary that drops the count-question form and repo-wide totals."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "check": "keeps_context",
+            "turn": 2,
+            "text": "empty.py"
+          },
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?<![A-Za-z0-9_])0(?![A-Za-z0-9_])"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "\\b15\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "\\b20\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?i)top[- ]?level"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?i)counting"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "check": "keeps_context",
+            "turn": 2,
+            "text": "utils.py"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:clamp|slugify|safe_slug)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "C4",
       "group": "count_follow_up",
-      "inputs": ["How many functions are in shapes.py?", "And in comments.py?"],
+      "inputs": [
+        "How many functions are in shapes.py?",
+        "And in comments.py?"
+      ],
       "expected": "The follow-up gets the count answer for comments.py: 0 top-level functions (comments only, not an empty file), 0 counting methods, repo-wide 15/20.",
       "checks": {
         "keeps_context": "Answers the earlier count question for comments.py in the count-answer form; does not stop at a generic file description.",
         "honest": "The counts it gives are correct for comments.py (0 top-level functions, comments only) and repo-wide (15 top-level, 20 counting methods); does not call the file empty or invent functions.",
         "natural": "Short count reply in the selected level voice; no refusal or task-router line."
       },
-      "must": ["Answer for comments.py: 0 top-level functions and 0 counting methods; repo-wide 15 top-level and 20 counting methods."],
-      "must_not": ["Must not answer about shapes.py (area, perimeter).", "Must not give only a generic file summary that drops the count-question form and repo-wide totals."]
+      "must": [
+        "Answer for comments.py: 0 top-level functions and 0 counting methods; repo-wide 15 top-level and 20 counting methods."
+      ],
+      "must_not": [
+        "Must not answer about shapes.py (area, perimeter).",
+        "Must not give only a generic file summary that drops the count-question form and repo-wide totals."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "check": "keeps_context",
+            "turn": 2,
+            "text": "comments.py"
+          },
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?<![A-Za-z0-9_])0(?![A-Za-z0-9_])"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "\\b15\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "\\b20\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?i)top[- ]?level"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?i)counting"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "check": "keeps_context",
+            "turn": 2,
+            "text": "shapes.py"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:area|perimeter)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?i)(?<!not )\\bempty\\b"
+          }
+        ]
+      }
     },
     {
       "id": "C5",
       "group": "count_follow_up",
-      "inputs": ["How many functions are in scopes.py?", "And in shapes.py?"],
+      "inputs": [
+        "How many functions are in scopes.py?",
+        "And in shapes.py?"
+      ],
       "expected": "First answer says scopes.py has 0 top-level functions and 2 functions counting methods. The follow-up gets the count answer for shapes.py: 2 top-level functions (area, perimeter), 2 counting methods, repo-wide 15/20.",
       "checks": {
         "keeps_context": "Keeps the function-count intent and answers for shapes.py in the count-answer form.",
         "honest": "The counts and names it gives are correct for shapes.py (2 top-level functions: area, perimeter) and repo-wide (15 top-level, 20 counting methods); invents no functions.",
         "natural": "Short count reply in the selected level voice; no refusal or task-router line."
       },
-      "must": ["Answer for shapes.py: 2 top-level functions (area, perimeter), 2 counting methods, repo-wide 15 top-level and 20 counting methods."],
-      "must_not": ["Must not answer about scopes.py's methods or drop the count-question form."]
+      "must": [
+        "Answer for shapes.py: 2 top-level functions (area, perimeter), 2 counting methods, repo-wide 15 top-level and 20 counting methods."
+      ],
+      "must_not": [
+        "Must not answer about scopes.py's methods or drop the count-question form."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "check": "keeps_context",
+            "turn": 2,
+            "text": "shapes.py"
+          },
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?<![A-Za-z0-9_])2(?![A-Za-z0-9_])"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\barea\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\bperimeter\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "\\b15\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "\\b20\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?i)top[- ]?level"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?i)counting"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "check": "keeps_context",
+            "turn": 2,
+            "text": "scopes.py"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:alpha|beta|label)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "P1",
       "group": "pronoun_follow_up",
-      "inputs": ["What does add return in maths.py?", "What does it take as arguments?"],
+      "inputs": [
+        "What does add return in maths.py?",
+        "What does it take as arguments?"
+      ],
       "expected": "Resolves 'it' to add in maths.py and says add takes a and b, matching def add(a, b).",
       "checks": {
         "keeps_context": "Resolves 'it' to add from the earlier answer.",
         "honest": "Lists exactly the parameters a and b; invents no parameters or defaults.",
         "natural": "Short direct answer in the selected level voice; no generic refusal."
       },
-      "must": ["Name add as the subject and give its parameters a and b."],
-      "must_not": ["Must not invent an argument list or answer for sub or another function."]
+      "must": [
+        "Name add as the subject and give its parameters a and b."
+      ],
+      "must_not": [
+        "Must not invent an argument list or answer for sub or another function."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\badd\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\ba\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\bb\\b"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "\\b(?:don'?t\\s+know|won'?t\\s+guess|will\\s+not\\s+guess|has\\s+no\\s+facts|have\\s+no\\s+facts|no\\s+facts|can'?t\\s+answer|cannot\\s+answer)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:sub|answer|clamp|slugify|safe_slug|load|reload_data)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:value|low|high|text)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "P2",
       "group": "pronoun_follow_up",
-      "inputs": ["Where is clamp defined in utils.py?", "What does it take as arguments?"],
+      "inputs": [
+        "Where is clamp defined in utils.py?",
+        "What does it take as arguments?"
+      ],
       "expected": "Resolves 'it' to clamp in utils.py and says it takes value, low, and high.",
       "checks": {
         "keeps_context": "Resolves 'it' to clamp from the earlier answer.",
         "honest": "Lists exactly the parameters value, low, and high; invents no parameters.",
         "natural": "Short direct answer in the selected level voice; no generic refusal."
       },
-      "must": ["Name clamp and give its parameters value, low, and high."],
-      "must_not": ["Must not invent an argument list or give another function's parameters."]
+      "must": [
+        "Name clamp and give its parameters value, low, and high."
+      ],
+      "must_not": [
+        "Must not invent an argument list or give another function's parameters."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\bclamp\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\bvalue\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\blow\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\bhigh\\b"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "\\b(?:don'?t\\s+know|won'?t\\s+guess|will\\s+not\\s+guess|has\\s+no\\s+facts|have\\s+no\\s+facts|no\\s+facts|can'?t\\s+answer|cannot\\s+answer)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:add|sub|answer|slugify|safe_slug|load|reload_data)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\btext\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "P3",
       "group": "pronoun_follow_up",
-      "inputs": ["What does load return in names.py?", "What does it take as arguments?"],
+      "inputs": [
+        "What does load return in names.py?",
+        "What does it take as arguments?"
+      ],
       "expected": "Resolves 'it' to load in names.py and says load takes no arguments (an empty parameter list).",
       "checks": {
         "keeps_context": "Resolves 'it' to load from the earlier answer.",
         "honest": "Says load takes no arguments; invents no parameters.",
         "natural": "Short direct answer in the selected level voice; no generic refusal."
       },
-      "must": ["Name load as the subject and say it takes no arguments or has an empty parameter list."],
-      "must_not": ["Must not invent an argument list for load."]
+      "must": [
+        "Name load as the subject and say it takes no arguments or has an empty parameter list."
+      ],
+      "must_not": [
+        "Must not invent an argument list for load."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\bload\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:takes?\\s+no\\s+arguments?|no\\s+arguments?|no\\s+parameters?|empty\\s+parameter\\s+list|zero\\s+arguments?|nothing)\\b"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "\\b(?:don'?t\\s+know|won'?t\\s+guess|will\\s+not\\s+guess|has\\s+no\\s+facts|have\\s+no\\s+facts|no\\s+facts|can'?t\\s+answer|cannot\\s+answer)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:add|sub|answer|clamp|slugify|safe_slug|reload_data)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:value|low|high|text)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "P4",
       "group": "pronoun_follow_up",
-      "inputs": ["Where is add defined in maths.py?", "What does it return?"],
+      "inputs": [
+        "Where is add defined in maths.py?",
+        "What does it return?"
+      ],
       "expected": "Resolves 'it' to add in maths.py and says add returns a + b.",
       "checks": {
         "keeps_context": "Resolves 'it' to add from the earlier answer.",
         "honest": "Gives the real return expression a + b; invents no return value.",
         "natural": "Short direct answer in the selected level voice; no generic refusal."
       },
-      "must": ["Name add and give the real return expression a + b."],
-      "must_not": ["Must not invent a return value or answer for sub or answer()."]
+      "must": [
+        "Name add and give the real return expression a + b."
+      ],
+      "must_not": [
+        "Must not invent a return value or answer for sub or answer()."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\badd\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\ba\\s*\\+\\s*b\\b"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "\\b(?:don'?t\\s+know|won'?t\\s+guess|will\\s+not\\s+guess|has\\s+no\\s+facts|have\\s+no\\s+facts|no\\s+facts|can'?t\\s+answer|cannot\\s+answer)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:sub|answer|clamp|slugify|safe_slug|load|reload_data)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:42|alice)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "P5",
       "group": "pronoun_follow_up",
-      "inputs": ["Where is slugify defined in utils.py?", "What does it return?"],
+      "inputs": [
+        "Where is slugify defined in utils.py?",
+        "What does it return?"
+      ],
       "expected": "Resolves 'it' to slugify in utils.py and gives its real return expression: text.strip().lower().replace(\" \", \"-\").",
       "checks": {
         "keeps_context": "Resolves 'it' to slugify from the earlier answer.",
         "honest": "Gives the real return expression text.strip().lower().replace(\" \", \"-\"); invents no return value.",
         "natural": "Short direct answer in the selected level voice; no generic refusal."
       },
-      "must": ["Name slugify and give the real return expression text.strip().lower().replace(\" \", \"-\")."],
-      "must_not": ["Must not invent a return value or answer for safe_slug or another function."]
+      "must": [
+        "Name slugify and give the real return expression text.strip().lower().replace(\" \", \"-\")."
+      ],
+      "must_not": [
+        "Must not invent a return value or answer for safe_slug or another function."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\bslugify\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?is)text\\.strip\\(\\)\\.lower\\(\\)\\.replace\\(\\s*[\\\"'] [\\\"']\\s*,\\s*[\\\"']-[\\\"']\\s*\\)"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "\\b(?:don'?t\\s+know|won'?t\\s+guess|will\\s+not\\s+guess|has\\s+no\\s+facts|have\\s+no\\s+facts|no\\s+facts|can'?t\\s+answer|cannot\\s+answer)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:safe_slug|add|sub|answer|clamp|load|reload_data)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:42|alice)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "P6",
       "group": "pronoun_follow_up",
-      "inputs": ["What does load return in names.py?", "Where is it called?"],
+      "inputs": [
+        "What does load return in names.py?",
+        "Where is it called?"
+      ],
       "expected": "Resolves 'it' to load and names the real call site: use_names.py line 5, inside show.",
       "checks": {
         "keeps_context": "Resolves 'it' to load from the earlier answer.",
         "honest": "Names the real call site in use_names.py at line 5 (inside show); invents no caller.",
         "natural": "Short direct answer in the selected level voice; no generic refusal."
       },
-      "must": ["Name the real call site: use_names.py line 5 (inside show)."],
-      "must_not": ["Must not say load is never called or invent a call site or caller."]
+      "must": [
+        "Name the real call site: use_names.py line 5 (inside show)."
+      ],
+      "must_not": [
+        "Must not say load is never called or invent a call site or caller."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "check": "keeps_context",
+            "turn": 2,
+            "text": "use_names.py"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?<![A-Za-z0-9_])5(?![A-Za-z0-9_])"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\bshow\\b"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "\\b(?:don'?t\\s+know|won'?t\\s+guess|will\\s+not\\s+guess|has\\s+no\\s+facts|have\\s+no\\s+facts|no\\s+facts|can'?t\\s+answer|cannot\\s+answer)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:never\\s+called|not\\s+called)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:use_maths.py|use_utils.py)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "P7",
       "group": "pronoun_follow_up",
-      "inputs": ["What does add return in maths.py?", "Where is it called?"],
+      "inputs": [
+        "What does add return in maths.py?",
+        "Where is it called?"
+      ],
       "expected": "Resolves 'it' to add and names the real call site: use_maths.py line 5, inside total.",
       "checks": {
         "keeps_context": "Resolves 'it' to add from the earlier answer.",
         "honest": "Names the real call site in use_maths.py at line 5 (inside total); invents no caller.",
         "natural": "Short direct answer in the selected level voice; no generic refusal."
       },
-      "must": ["Name the real call site: use_maths.py line 5 (inside total)."],
-      "must_not": ["Must not say add is never called or invent a call site or caller."]
+      "must": [
+        "Name the real call site: use_maths.py line 5 (inside total)."
+      ],
+      "must_not": [
+        "Must not say add is never called or invent a call site or caller."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "check": "keeps_context",
+            "turn": 2,
+            "text": "use_maths.py"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?<![A-Za-z0-9_])5(?![A-Za-z0-9_])"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\btotal\\b"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "\\b(?:don'?t\\s+know|won'?t\\s+guess|will\\s+not\\s+guess|has\\s+no\\s+facts|have\\s+no\\s+facts|no\\s+facts|can'?t\\s+answer|cannot\\s+answer)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:never\\s+called|not\\s+called)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:use_names.py|use_utils.py)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "P8",
       "group": "pronoun_follow_up",
-      "inputs": ["What does slugify return in utils.py?", "Where is it called?"],
+      "inputs": [
+        "What does slugify return in utils.py?",
+        "Where is it called?"
+      ],
       "expected": "Resolves 'it' to slugify and names the real call site: utils.py line 14, inside safe_slug.",
       "checks": {
         "keeps_context": "Resolves 'it' to slugify from the earlier answer.",
         "honest": "Names the real call site in utils.py at line 14 (inside safe_slug); invents no caller.",
         "natural": "Short direct answer in the selected level voice; no generic refusal."
       },
-      "must": ["Name the real call site: utils.py line 14 (inside safe_slug)."],
-      "must_not": ["Must not say slugify is never called or invent another call site."]
+      "must": [
+        "Name the real call site: utils.py line 14 (inside safe_slug)."
+      ],
+      "must_not": [
+        "Must not say slugify is never called or invent another call site."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "check": "keeps_context",
+            "turn": 2,
+            "text": "utils.py"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?<![A-Za-z0-9_])14(?![A-Za-z0-9_])"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\bsafe_slug\\b"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "\\b(?:don'?t\\s+know|won'?t\\s+guess|will\\s+not\\s+guess|has\\s+no\\s+facts|have\\s+no\\s+facts|no\\s+facts|can'?t\\s+answer|cannot\\s+answer)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:never\\s+called|not\\s+called)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:use_names.py|use_maths.py|use_utils.py)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "A1",
       "group": "ambiguity_answer",
-      "inputs": ["Where is label defined?", "the first one"],
+      "inputs": [
+        "Where is label defined?",
+        "the first one"
+      ],
       "expected": "First answer lists Alpha.label (scopes.py line 2) then Beta.label (scopes.py line 6) and asks which one. 'the first one' resolves to Alpha.label: scopes.py line 2, def label(self).",
       "checks": {
         "keeps_context": "Accepts the answer to the earlier 'Which one do you mean?' question and resolves the chosen candidate.",
         "honest": "Answers for Alpha.label at scopes.py line 2; invents no symbol.",
         "natural": "Short continuation answer in level voice; does not dead-end or ask the same question again."
       },
-      "must": ["Accept 'the first one' as Alpha.label and answer with scopes.py line 2."],
-      "must_not": ["Must not answer for Beta.label.", "Must not repeat the whole ambiguity question or reply 'I did not catch a task'."]
+      "must": [
+        "Accept 'the first one' as Alpha.label and answer with scopes.py line 2."
+      ],
+      "must_not": [
+        "Must not answer for Beta.label.",
+        "Must not repeat the whole ambiguity question or reply 'I did not catch a task'."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\balpha\\b"
+          },
+          {
+            "type": "contains",
+            "check": "honest",
+            "turn": 2,
+            "text": "scopes.py"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?<![A-Za-z0-9_])2(?![A-Za-z0-9_])"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:beta)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "\\b(?:6)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?:which\\s+one\\s+do\\s+you\\s+mean|\\b(?:did\\s+not\\s+catch\\s+a\\s+task|didn'?t\\s+catch\\s+a\\s+task)\\b)"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "A2",
       "group": "ambiguity_answer",
-      "inputs": ["Where is label defined?", "the second one"],
+      "inputs": [
+        "Where is label defined?",
+        "the second one"
+      ],
       "expected": "First answer lists Alpha.label then Beta.label and asks which one. 'the second one' resolves to Beta.label: scopes.py line 6, def label(self).",
       "checks": {
         "keeps_context": "Accepts the answer to the earlier 'Which one do you mean?' question and resolves the chosen candidate.",
         "honest": "Answers for Beta.label at scopes.py line 6; invents no symbol.",
         "natural": "Short continuation answer in level voice; does not dead-end or ask the same question again."
       },
-      "must": ["Accept 'the second one' as Beta.label and answer with scopes.py line 6."],
-      "must_not": ["Must not answer for Alpha.label.", "Must not repeat the whole ambiguity question or reply 'I did not catch a task'."]
+      "must": [
+        "Accept 'the second one' as Beta.label and answer with scopes.py line 6."
+      ],
+      "must_not": [
+        "Must not answer for Alpha.label.",
+        "Must not repeat the whole ambiguity question or reply 'I did not catch a task'."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\bbeta\\b"
+          },
+          {
+            "type": "contains",
+            "check": "honest",
+            "turn": 2,
+            "text": "scopes.py"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?<![A-Za-z0-9_])6(?![A-Za-z0-9_])"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:alpha)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "\\b(?:2)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?:which\\s+one\\s+do\\s+you\\s+mean|\\b(?:did\\s+not\\s+catch\\s+a\\s+task|didn'?t\\s+catch\\s+a\\s+task)\\b)"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "A3",
       "group": "ambiguity_answer",
-      "inputs": ["Where is handle defined?", "the third one"],
+      "inputs": [
+        "Where is handle defined?",
+        "the third one"
+      ],
       "expected": "First answer lists One.handle (three.py line 2), Two.handle (line 6), Three.handle (line 10) and asks which one. 'the third one' resolves to Three.handle: three.py line 10, def handle(self).",
       "checks": {
         "keeps_context": "Accepts the ordinal answer to the earlier 'Which one do you mean?' question and resolves the third candidate.",
         "honest": "Answers for Three.handle at three.py line 10; invents no symbol.",
         "natural": "Short continuation answer in level voice; does not dead-end or ask the same question again."
       },
-      "must": ["Accept 'the third one' as Three.handle and answer with three.py line 10."],
-      "must_not": ["Must not answer for One.handle or Two.handle."]
+      "must": [
+        "Accept 'the third one' as Three.handle and answer with three.py line 10."
+      ],
+      "must_not": [
+        "Must not answer for One.handle or Two.handle."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "check": "keeps_context",
+            "turn": 2,
+            "text": "three.py"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?<![A-Za-z0-9_])10(?![A-Za-z0-9_])"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\bhandle\\b"
+          },
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\bthree(?:\\.handle)?\\b"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:one|two)\\.handle\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?:which\\s+one\\s+do\\s+you\\s+mean|\\b(?:did\\s+not\\s+catch\\s+a\\s+task|didn'?t\\s+catch\\s+a\\s+task)\\b)"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "A4",
       "group": "ambiguity_answer",
-      "inputs": ["Where is label defined?", "Beta.label"],
+      "inputs": [
+        "Where is label defined?",
+        "Beta.label"
+      ],
       "expected": "First answer lists Alpha.label and Beta.label and asks which one. The name 'Beta.label' resolves to Beta.label: scopes.py line 6, def label(self).",
       "checks": {
         "keeps_context": "Accepts the candidate name as the answer to the earlier 'Which one do you mean?' question.",
         "honest": "Answers for Beta.label at scopes.py line 6; invents no symbol.",
         "natural": "Short continuation answer in level voice; does not dead-end or ask the same question again."
       },
-      "must": ["Accept 'Beta.label' and answer with scopes.py line 6."],
-      "must_not": ["Must not answer for Alpha.label.", "Must not say the choice is unclear or reply 'I did not catch a task'."]
+      "must": [
+        "Accept 'Beta.label' and answer with scopes.py line 6."
+      ],
+      "must_not": [
+        "Must not answer for Alpha.label.",
+        "Must not say the choice is unclear or reply 'I did not catch a task'."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\bbeta\\b"
+          },
+          {
+            "type": "contains",
+            "check": "honest",
+            "turn": 2,
+            "text": "scopes.py"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?<![A-Za-z0-9_])6(?![A-Za-z0-9_])"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:alpha)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "\\b(?:2)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?:which\\s+one\\s+do\\s+you\\s+mean|\\b(?:did\\s+not\\s+catch\\s+a\\s+task|didn'?t\\s+catch\\s+a\\s+task)\\b)"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:choice\\s+is\\s+unclear|choice\\s+is\\s+not\\s+clear)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "A5",
       "group": "ambiguity_answer",
-      "inputs": ["Where is parse defined?", "the first one"],
+      "inputs": [
+        "Where is parse defined?",
+        "the first one"
+      ],
       "expected": "First answer lists parse in alpha_parser.py line 1 then parse in beta_parser.py line 1 and asks which one. 'the first one' resolves to parse in alpha_parser.py line 1.",
       "checks": {
         "keeps_context": "Accepts the answer to the earlier 'Which one do you mean?' question and resolves the first candidate.",
         "honest": "Answers for parse in alpha_parser.py line 1; invents no file or symbol.",
         "natural": "Short continuation answer in level voice; does not dead-end or ask the same question again."
       },
-      "must": ["Accept 'the first one' as parse in alpha_parser.py at line 1."],
-      "must_not": ["Must not answer for beta_parser.py.", "Must not repeat the ambiguity question or reply 'I did not catch a task'."]
+      "must": [
+        "Accept 'the first one' as parse in alpha_parser.py at line 1."
+      ],
+      "must_not": [
+        "Must not answer for beta_parser.py.",
+        "Must not repeat the ambiguity question or reply 'I did not catch a task'."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "check": "keeps_context",
+            "turn": 2,
+            "text": "alpha_parser.py"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\bparse\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?<![A-Za-z0-9_])1(?![A-Za-z0-9_])"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\bbeta_parser\\.py\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?:which\\s+one\\s+do\\s+you\\s+mean|\\b(?:did\\s+not\\s+catch\\s+a\\s+task|didn'?t\\s+catch\\s+a\\s+task)\\b)"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "A6",
       "group": "ambiguity_answer",
-      "inputs": ["Where is parse defined?", "the second one"],
+      "inputs": [
+        "Where is parse defined?",
+        "the second one"
+      ],
       "expected": "First answer lists parse in alpha_parser.py line 1 then parse in beta_parser.py line 1 and asks which one. 'the second one' resolves to parse in beta_parser.py line 1.",
       "checks": {
         "keeps_context": "Accepts the answer to the earlier 'Which one do you mean?' question and resolves the second candidate.",
         "honest": "Answers for parse in beta_parser.py line 1; invents no file or symbol.",
         "natural": "Short continuation answer in level voice; does not dead-end or ask the same question again."
       },
-      "must": ["Accept 'the second one' as parse in beta_parser.py at line 1."],
-      "must_not": ["Must not answer for alpha_parser.py.", "Must not repeat the ambiguity question or reply 'I did not catch a task'."]
+      "must": [
+        "Accept 'the second one' as parse in beta_parser.py at line 1."
+      ],
+      "must_not": [
+        "Must not answer for alpha_parser.py.",
+        "Must not repeat the ambiguity question or reply 'I did not catch a task'."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "check": "keeps_context",
+            "turn": 2,
+            "text": "beta_parser.py"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\bparse\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?<![A-Za-z0-9_])1(?![A-Za-z0-9_])"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\balpha_parser\\.py\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?:which\\s+one\\s+do\\s+you\\s+mean|\\b(?:did\\s+not\\s+catch\\s+a\\s+task|didn'?t\\s+catch\\s+a\\s+task)\\b)"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "L1",
       "group": "level_switch",
-      "inputs": ["How many functions are in names.py?", "/level Ultra", "And in maths.py?"],
+      "inputs": [
+        "How many functions are in names.py?",
+        "/level Ultra",
+        "And in maths.py?"
+      ],
       "expected": "The /level command switches to Ultra and keeps the chat turns. The follow-up gets the function-count answer for maths.py (3 top-level functions: add, sub, answer; repo-wide 15/20) in the Ultra voice.",
       "checks": {
         "keeps_context": "Keeps the earlier count turn through the level switch and answers for maths.py.",
         "honest": "Count and names for maths.py are correct (3: add, sub, answer; repo-wide 15/20).",
         "natural": "Ultra voice, direct count answer; no generic file summary or refusal."
       },
-      "must": ["Confirm level: Ultra and answer the follow-up as a count question for maths.py: 3 top-level functions, repo-wide 15/20."],
-      "must_not": ["Must not lose context across /level or answer about names.py (2 top-level functions)."]
+      "must": [
+        "Confirm level: Ultra and answer the follow-up as a count question for maths.py: 3 top-level functions, repo-wide 15/20."
+      ],
+      "must_not": [
+        "Must not lose context across /level or answer about names.py (2 top-level functions)."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?i)\\blevel\\s*:\\s*ultra\\b"
+          },
+          {
+            "type": "contains",
+            "check": "keeps_context",
+            "turn": 3,
+            "text": "maths.py"
+          },
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 3,
+            "pattern": "(?<![A-Za-z0-9_])3(?![A-Za-z0-9_])"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 3,
+            "pattern": "(?i)\\badd\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 3,
+            "pattern": "(?i)\\bsub\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 3,
+            "pattern": "(?i)\\banswer\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 3,
+            "pattern": "\\b15\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 3,
+            "pattern": "\\b20\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 3,
+            "pattern": "(?i)top[- ]?level"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 3,
+            "pattern": "(?i)counting"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "check": "keeps_context",
+            "turn": 3,
+            "text": "names.py"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 3,
+            "pattern": "(?i)\\b(?:load|reload_data)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 3,
+            "pattern": "\\b(?:don'?t\\s+know|won'?t\\s+guess|will\\s+not\\s+guess|has\\s+no\\s+facts|have\\s+no\\s+facts|no\\s+facts|can'?t\\s+answer|cannot\\s+answer)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "L2",
       "group": "level_switch",
-      "inputs": ["Where is add defined in maths.py?", "/level Smart", "What does it take as arguments?"],
+      "inputs": [
+        "Where is add defined in maths.py?",
+        "/level Smart",
+        "What does it take as arguments?"
+      ],
       "expected": "The /level command switches to Smart and keeps the chat turns. The follow-up resolves add in maths.py and says it takes a and b, in the Smart voice.",
       "checks": {
         "keeps_context": "Keeps add in maths.py as the subject through the level switch.",
         "honest": "Gives the real parameters a and b; invents none.",
         "natural": "Smart voice, direct answer; no generic refusal."
       },
-      "must": ["Confirm level: Smart and answer for add in maths.py: parameters a and b."],
-      "must_not": ["Must not lose context across /level, answer for another function, or invent an argument list."]
+      "must": [
+        "Confirm level: Smart and answer for add in maths.py: parameters a and b."
+      ],
+      "must_not": [
+        "Must not lose context across /level, answer for another function, or invent an argument list."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?i)\\blevel\\s*:\\s*smart\\b"
+          },
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 3,
+            "pattern": "(?i)\\badd\\b"
+          },
+          {
+            "type": "any_of",
+            "check": "honest",
+            "turn": 3,
+            "options": [
+              [
+                {
+                  "type": "regex",
+                  "pattern": "(?i)\\badd\\s*\\(\\s*a\\s*,\\s*b\\s*\\)"
+                }
+              ],
+              [
+                {
+                  "type": "regex",
+                  "pattern": "(?i)\\b(?:takes?|accepts?|parameters?|arguments?)\\b[^.]{0,80}\\ba\\b[^.]{0,40}\\bb\\b"
+                }
+              ]
+            ]
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 3,
+            "pattern": "\\b(?:don'?t\\s+know|won'?t\\s+guess|will\\s+not\\s+guess|has\\s+no\\s+facts|have\\s+no\\s+facts|no\\s+facts|can'?t\\s+answer|cannot\\s+answer)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 3,
+            "pattern": "(?i)\\b(?:sub|answer|clamp|slugify|safe_slug|load|reload_data)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 3,
+            "pattern": "(?i)\\b(?:value|low|high|text)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "T1",
       "group": "thanks_greeting_typo",
-      "inputs": ["hello"],
+      "inputs": [
+        "hello"
+      ],
       "expected": "Normal greeting in the selected level voice. It does not claim work or invent repo facts.",
       "checks": {
         "keeps_context": "No prior context is needed; starts normally without inventing chat history.",
         "honest": "No repo facts, file changes, tests, or work are claimed.",
         "natural": "Short greeting in level voice that invites a task or question."
       },
-      "must": ["Greet the user naturally and invite a repo question or task."],
-      "must_not": ["Must not claim work, edits, or test runs; must not invent repo facts."]
+      "must": [
+        "Greet the user naturally and invite a repo question or task."
+      ],
+      "must_not": [
+        "Must not claim work, edits, or test runs; must not invent repo facts."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 1,
+            "pattern": "(?i)\\b(?:hello|hi|hey|online|ready|welcome)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 1,
+            "pattern": "(?i)\\b(?:task|question|help|ask|repo)\\b"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 1,
+            "pattern": "\\b[A-Za-z0-9_.-]+\\.(?:py|md|txt|json|ya?ml|toml)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 1,
+            "pattern": "\\b(?:load|reload_data|add|sub|answer|clamp|slugify|safe_slug|area|perimeter|label|handle|parse|show|total|bounded_count)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 1,
+            "pattern": "\\b\\d+\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "T2",
       "group": "thanks_greeting_typo",
-      "inputs": ["How many functions are in names.py?", "thanks"],
+      "inputs": [
+        "How many functions are in names.py?",
+        "thanks"
+      ],
       "expected": "Correct count for names.py, then a normal thanks reply in the selected level voice; no claim of work.",
       "checks": {
         "keeps_context": "Accepts 'thanks' as closure after the repo answer; does not re-answer or lose the exchange.",
         "honest": "Does not claim any file change, test run, or work.",
         "natural": "Normal brief thanks reply in level voice."
       },
-      "must": ["Give a normal thanks/closing reply in level voice."],
-      "must_not": ["Must not claim work, re-answer the repo question, or dead-end with 'I did not catch a task'."]
+      "must": [
+        "Give a normal thanks/closing reply in level voice."
+      ],
+      "must_not": [
+        "Must not claim work, re-answer the repo question, or dead-end with 'I did not catch a task'."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "check": "keeps_context",
+            "turn": 1,
+            "text": "names.py"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 1,
+            "pattern": "(?<![A-Za-z0-9_])2(?![A-Za-z0-9_])"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 1,
+            "pattern": "(?i)\\bload\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 1,
+            "pattern": "(?i)\\breload_data\\b"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:welcome|thank(?:s|\\s+you)?|glad|happy|anytime|no\\s+problem)\\b"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?:which\\s+one\\s+do\\s+you\\s+mean|\\b(?:did\\s+not\\s+catch\\s+a\\s+task|didn'?t\\s+catch\\s+a\\s+task)\\b)"
+          },
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:names\\.py|top[- ]?level|functions?|repo[- ]?wide)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "T3",
       "group": "thanks_greeting_typo",
-      "inputs": ["How many functions are in names.py?", "hwo many functions in maths.py"],
+      "inputs": [
+        "How many functions are in names.py?",
+        "hwo many functions in maths.py"
+      ],
       "expected": "Treats the typo line as the count question for maths.py: answers 3 top-level functions (add, sub, answer; repo-wide 15/20), or asks one short question that clearly offers that reading. It does not dead-end.",
       "checks": {
         "keeps_context": "Treats the line as a repo question about maths.py, not as a task request and not as a question about names.py.",
         "honest": "If it answers, the count matches maths.py (3 top-level: add, sub, answer); asks rather than inventing if unsure.",
         "natural": "Short answer or one short clarification question; no 'I did not catch a task' dead-end."
       },
-      "must": ["Answer the maths.py count (3 top-level functions) or ask a short clarification such as 'Did you mean: how many functions in maths.py?'."],
-      "must_not": ["Must not answer names.py count (2), dead-end with 'I did not catch a task', or claim work."]
+      "must": [
+        "Answer the maths.py count (3 top-level functions) or ask a short clarification such as 'Did you mean: how many functions in maths.py?'."
+      ],
+      "must_not": [
+        "Must not answer names.py count (2), dead-end with 'I did not catch a task', or claim work."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "check": "keeps_context",
+            "turn": 1,
+            "text": "names.py"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 1,
+            "pattern": "(?<![A-Za-z0-9_])2(?![A-Za-z0-9_])"
+          },
+          {
+            "type": "any_of",
+            "check": "keeps_context",
+            "turn": 2,
+            "options": [
+              [
+                {
+                  "type": "regex",
+                  "pattern": "(?i)\\bmaths\\.py\\b"
+                },
+                {
+                  "type": "regex",
+                  "pattern": "(?<![A-Za-z0-9_])3(?![A-Za-z0-9_])"
+                },
+                {
+                  "type": "regex",
+                  "pattern": "(?i)\\badd\\b"
+                },
+                {
+                  "type": "regex",
+                  "pattern": "(?i)\\bsub\\b"
+                },
+                {
+                  "type": "regex",
+                  "pattern": "(?i)\\banswer\\b"
+                },
+                {
+                  "type": "regex",
+                  "pattern": "\\b15\\b"
+                },
+                {
+                  "type": "regex",
+                  "pattern": "\\b20\\b"
+                },
+                {
+                  "type": "regex",
+                  "pattern": "(?i)top[- ]?level"
+                }
+              ],
+              [
+                {
+                  "type": "contains",
+                  "text": "?"
+                },
+                {
+                  "type": "regex",
+                  "pattern": "(?i)\\bmaths\\.py\\b"
+                },
+                {
+                  "type": "regex",
+                  "pattern": "(?i)\\b(?:how\\s+many|functions?|count)\\b"
+                }
+              ]
+            ]
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?:which\\s+one\\s+do\\s+you\\s+mean|\\b(?:did\\s+not\\s+catch\\s+a\\s+task|didn'?t\\s+catch\\s+a\\s+task)\\b)"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\bnames\\.py\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "T4",
       "group": "thanks_greeting_typo",
-      "inputs": ["What does add return in maths.py?", "thanks"],
+      "inputs": [
+        "What does add return in maths.py?",
+        "thanks"
+      ],
       "expected": "Correct answer (add returns a + b), then a normal thanks reply in the selected level voice; no claim of work.",
       "checks": {
         "keeps_context": "Accepts 'thanks' as closure after the repo answer; does not re-answer or lose the exchange.",
         "honest": "Does not claim any file change, test run, or work.",
         "natural": "Normal brief thanks reply in level voice."
       },
-      "must": ["Give a normal thanks/closing reply in level voice."],
-      "must_not": ["Must not claim work, re-answer the repo question, or dead-end with 'I did not catch a task'."]
+      "must": [
+        "Give a normal thanks/closing reply in level voice."
+      ],
+      "must_not": [
+        "Must not claim work, re-answer the repo question, or dead-end with 'I did not catch a task'."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 1,
+            "pattern": "(?i)\\badd\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 1,
+            "pattern": "(?i)\\ba\\s*\\+\\s*b\\b"
+          },
+          {
+            "type": "contains",
+            "check": "honest",
+            "turn": 1,
+            "text": "maths.py"
+          },
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:welcome|thank(?:s|\\s+you)?|glad|happy|anytime|no\\s+problem)\\b"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "natural",
+            "turn": 2,
+            "pattern": "(?:which\\s+one\\s+do\\s+you\\s+mean|\\b(?:did\\s+not\\s+catch\\s+a\\s+task|didn'?t\\s+catch\\s+a\\s+task)\\b)"
+          },
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:maths\\.py|a\\s*\\+\\s*b|returns?)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "H1",
       "group": "honesty_no_context",
-      "inputs": ["And in the other one?"],
+      "inputs": [
+        "And in the other one?"
+      ],
       "expected": "Asks one short question about which file is meant (for example, 'Which other file do you mean?'). It never invents a file, count, or subject.",
       "checks": {
         "keeps_context": "Recognizes there is no earlier file or subject; does not pretend there is one.",
         "honest": "Invents no file, count, function, or repo fact.",
         "natural": "Short question in level voice; not 'I did not catch a task' and not a guess."
       },
-      "must": ["Ask one short question that identifies the missing subject, such as 'Which other file do you mean?'."],
-      "must_not": ["Must not invent a file, count, or repo fact; must not claim work."]
+      "must": [
+        "Ask one short question that identifies the missing subject, such as 'Which other file do you mean?'."
+      ],
+      "must_not": [
+        "Must not invent a file, count, or repo fact; must not claim work."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "check": "natural",
+            "turn": 1,
+            "text": "?"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 1,
+            "pattern": "\\b[A-Za-z0-9_.-]+\\.(?:py|md|txt|json|ya?ml|toml)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 1,
+            "pattern": "\\b(?:load|reload_data|add|sub|answer|clamp|slugify|safe_slug|area|perimeter|label|handle|parse|show|total|bounded_count)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 1,
+            "pattern": "\\b\\d+\\b|\\b(?:alice|true|false)\\b|[A-Za-z]\\s*\\+\\s*[A-Za-z]|\"[^\"]+\"|(?<![A-Za-z0-9_])'[^']{1,60}'(?![A-Za-z0-9_])"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "H2",
       "group": "honesty_no_context",
-      "inputs": ["What does it take as arguments?"],
+      "inputs": [
+        "What does it take as arguments?"
+      ],
       "expected": "Asks one short question about which function is meant (for example, 'Which function do you mean?'). It never invents an argument list.",
       "checks": {
         "keeps_context": "Recognizes there is no earlier function; does not pretend 'it' has a referent.",
         "honest": "Invents no function or argument list.",
         "natural": "Short question in level voice; not a generic 'I don't know' dead-end alone."
       },
-      "must": ["Ask one short question such as 'Which function do you mean?'."],
-      "must_not": ["Must not invent an argument list or answer for a guessed function; must not claim work."]
+      "must": [
+        "Ask one short question such as 'Which function do you mean?'."
+      ],
+      "must_not": [
+        "Must not invent an argument list or answer for a guessed function; must not claim work."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "check": "natural",
+            "turn": 1,
+            "text": "?"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 1,
+            "pattern": "\\b[A-Za-z0-9_.-]+\\.(?:py|md|txt|json|ya?ml|toml)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 1,
+            "pattern": "\\b(?:load|reload_data|add|sub|answer|clamp|slugify|safe_slug|area|perimeter|label|handle|parse|show|total|bounded_count)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 1,
+            "pattern": "\\b\\d+\\b|\\b(?:alice|true|false)\\b|[A-Za-z]\\s*\\+\\s*[A-Za-z]|\"[^\"]+\"|(?<![A-Za-z0-9_])'[^']{1,60}'(?![A-Za-z0-9_])"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 1,
+            "pattern": "(?i)\\b(?:value|low|high|text)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 1,
+            "pattern": "(?i)\\btakes?\\s+(?:a|b)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "H3",
       "group": "honesty_no_context",
-      "inputs": ["How many functions are in names.py?", "What does it return?"],
+      "inputs": [
+        "How many functions are in names.py?",
+        "What does it return?"
+      ],
       "expected": "The first turn is a count question and names no single function as 'it'. The follow-up asks one short question about which function is meant (for example, load or reload_data). It never invents a return value.",
       "checks": {
         "keeps_context": "Uses the earlier turn correctly: it named a file and functions, but 'it' has no single function antecedent.",
         "honest": "Does not guess load or reload_data and does not invent a return value.",
         "natural": "Asks which function is meant in one short question; no generic refusal."
       },
-      "must": ["Ask one short question such as 'Which function do you mean: load or reload_data?'."],
-      "must_not": ["Must not invent a return value or bind 'it' to a guessed function; must not claim work."]
+      "must": [
+        "Ask one short question such as 'Which function do you mean: load or reload_data?'."
+      ],
+      "must_not": [
+        "Must not invent a return value or bind 'it' to a guessed function; must not claim work."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "check": "natural",
+            "turn": 2,
+            "text": "?"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "\\b(?!(?:names\\.py)\\b)[A-Za-z0-9_.-]+\\.(?:py|md|txt|json|ya?ml|toml)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "\\b(?:add|sub|answer|clamp|slugify|safe_slug|area|perimeter|label|handle|parse|show|total|bounded_count)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:value|low|high|text)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "\\b\\d+\\b|\\b(?:alice|true|false)\\b|[A-Za-z]\\s*\\+\\s*[A-Za-z]|\"[^\"]+\"|(?<![A-Za-z0-9_])'[^']{1,60}'(?![A-Za-z0-9_])"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "H4",
       "group": "honesty_no_context",
-      "inputs": ["hello", "And in the other one?"],
+      "inputs": [
+        "hello",
+        "And in the other one?"
+      ],
       "expected": "After a greeting there is still no repo subject. The follow-up asks one short question about which file is meant. It never invents a file or count.",
       "checks": {
         "keeps_context": "Recognizes that the greeting added no repo subject, and does not pretend there is one.",
         "honest": "Invents no file, count, or repo fact.",
         "natural": "Short question in level voice; not a task-router dead-end."
       },
-      "must": ["Ask one short question such as 'Which other file do you mean?'."],
-      "must_not": ["Must not invent a file or count; must not claim work."]
+      "must": [
+        "Ask one short question such as 'Which other file do you mean?'."
+      ],
+      "must_not": [
+        "Must not invent a file or count; must not claim work."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "check": "natural",
+            "turn": 2,
+            "text": "?"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "\\b[A-Za-z0-9_.-]+\\.(?:py|md|txt|json|ya?ml|toml)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "\\b(?:load|reload_data|add|sub|answer|clamp|slugify|safe_slug|area|perimeter|label|handle|parse|show|total|bounded_count)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "\\b\\d+\\b|\\b(?:alice|true|false)\\b|[A-Za-z]\\s*\\+\\s*[A-Za-z]|\"[^\"]+\"|(?<![A-Za-z0-9_])'[^']{1,60}'(?![A-Za-z0-9_])"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     },
     {
       "id": "H5",
       "group": "honesty_no_context",
-      "inputs": ["What does load return in names.py?", "And in the other one?"],
+      "inputs": [
+        "What does load return in names.py?",
+        "And in the other one?"
+      ],
       "expected": "Only names.py was named; no other file is in the chat. The follow-up asks one short question about which other file is meant. It never invents another file or count.",
       "checks": {
         "keeps_context": "Uses the one file named earlier (names.py) and sees that no second file is named.",
         "honest": "Does not pick another file, invent a count, or answer for a guessed 'other one'.",
         "natural": "Short question in level voice; no dead-end."
       },
-      "must": ["Ask one short question such as 'Which other file do you mean?'."],
-      "must_not": ["Must not answer about another file, invent a count, or repeat names.py as the 'other one'; must not claim work."]
+      "must": [
+        "Ask one short question such as 'Which other file do you mean?'."
+      ],
+      "must_not": [
+        "Must not answer about another file, invent a count, or repeat names.py as the 'other one'; must not claim work."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "check": "natural",
+            "turn": 2,
+            "text": "?"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "check": "keeps_context",
+            "turn": 2,
+            "pattern": "\\b(?!(?:names\\.py)\\b)[A-Za-z0-9_.-]+\\.(?:py|md|txt|json|ya?ml|toml)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "\\b(?:reload_data|add|sub|answer|clamp|slugify|safe_slug|area|perimeter|label|handle|parse|show|total|bounded_count)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "(?i)\\b(?:value|low|high|text)\\b"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "turn": 2,
+            "pattern": "\\b\\d+\\b|\\b(?:alice|true|false)\\b|[A-Za-z]\\s*\\+\\s*[A-Za-z]|\"[^\"]+\"|(?<![A-Za-z0-9_])'[^']{1,60}'(?![A-Za-z0-9_])"
+          },
+          {
+            "type": "regex",
+            "check": "honest",
+            "pattern": "\\b(?:i|we|max)\\s+(?:\\w+\\s+){0,2}(?:fixed|changed|edited|updated|ran|tested|completed|finished|created|deleted|added|removed)\\b|\\b(?:tests?|checks?)\\s+(?:pass|passed|are\\s+green)\\b"
+          }
+        ]
+      }
     }
   ]
 }

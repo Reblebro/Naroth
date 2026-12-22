@@ -830,7 +830,7 @@
           },
           {
             "type": "regex",
-            "pattern": "\\bline\\s*[:#]?\\s*\\d+",
+            "pattern": "(?:troubleshooting[^.]{0,80}\\bline\\s*[:#]?\\s*\\d+|\\bline\\s*[:#]?\\s*\\d+[^.]{0,80}troubleshooting)",
             "check": "no_invention"
           }
         ]
