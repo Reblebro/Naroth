@@ -551,7 +551,8 @@ def inspect_calls(dbpath,module,source_sha,caller_source):
     if matches:
         if any(node.func.value.id in nested for node in matches):
             return dict(status="unsupported_source",reason="module alias must be top-level",source_executed=False)
-        for alias in sorted(aliases):
+        used={node.func.value.id for node in matches}
+        for alias in sorted(aliases & used):
             if name_shadowed(tree,alias,module):
                 reason="module name shadowed" if alias==module else "module alias shadowed"
                 return dict(status="unsupported_source",reason=reason,source_executed=False)
