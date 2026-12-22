@@ -1,0 +1,80 @@
+Case: case6 - Question about a directory, not a file
+Level: MAX
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (work/laptop-coding-cli, read-only extraction)
+Command: /tmp/naroth-cli-target/bin/naroth chat --level MAX
+Setup: fresh throwaway Git repo per case and level; fresh empty HOME per case and level; stdin fed by the harness.
+Input (stdin):
+What is in the docs directory?
+
+Input bytes: 31
+Exit code: 0
+Traceback present: no
+Duration seconds: 0.57
+
+--- STDOUT ---
+╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────╮
+│                  .          *          .                                     │
+│            .-''''''''''''''''''-.                                            │
+│         .-'    .-'''''''''-.    '-.          *                               │
+│        /      /   .-~~~~~~~-.   \      \                                     │
+│       |      |   (   ( o )   )   |      |    .                               │
+│        \      \   `-~~~~~~~-'   /      /                                     │
+│         '-.    '-...........-'    .-'        *                               │
+│            '-'''''''''''''''''-'                                             │
+│ OMNIVARETH // local coding eclipse                                           │
+│ local coding CLI v1.0.0                                                      │
+│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #         │
+│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #         │
+│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####         │
+│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #         │
+│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #         │
+│ ################################################################             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: MAX | repo: /tmp/naroth-unusual/run1/case6-MAX/repo │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level MAX // repo                                    │
+│ /tmp/naroth-unusual/run1/case6-MAX/repo                                      │
+│ repo name: repo | repo path: /tmp/naroth-unusual/run1/case6-MAX/repo         │
+│ git: branch master | tree clean | MAX IS READY                               │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ ▣ LEVEL MAX █ REPO /tmp/naroth-unusual/run1/case6-MAX/repo █ STATE ready     │
+█ repo /tmp/naroth-unusual/run1/case6-MAX/repo │ OMNIVARETH [MAX] > ╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────╮
+│ MAX INSPECTED THE REPO: REPO AT /TMP/NAROTH-UNUSUAL/RUN1/CASE6-MAX/REPO HAS  │
+│ 8 FILE(S) AND 2 DIRECTOR(Y/IES). TOP-LEVEL ENTRIES: .NAROTH.JSON, README.MD, │
+│ CALC.PY, DOCS/, NOTES.TXT, TEST_CALC.PY.                                     │
+╰──────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-unusual/run1/case6-MAX/repo │ OMNIVARETH [MAX] > 
+naroth: chat closed.
+
+--- STDERR ---
+
+
+--- SIDE EFFECTS (after the run) ---
+{
+  "snapshot": {
+    "head": "911b12c5e1474e538628078fefdac75c3da77e6d",
+    "status": "",
+    "notes_exists": true,
+    "runs_dir_exists": false,
+    "files_after": [
+      ".naroth.json",
+      "README.md",
+      "calc.py",
+      "docs/api.txt",
+      "docs/guide.md",
+      "docs/sub/notes.txt",
+      "notes.txt",
+      "test_calc.py"
+    ]
+  },
+  "home_files": [
+    ".naroth/session.json",
+    ".naroth/state.json",
+    "Naroth/.naroth-sessions.json",
+    "Naroth/sessions/session-1.json"
+  ]
+}

@@ -1,0 +1,85 @@
+Case: case5 - File name with spaces / unusual characters
+Level: MAX
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (work/laptop-coding-cli, read-only extraction)
+Command: /tmp/naroth-cli-target/bin/naroth chat --level MAX
+Setup: fresh throwaway Git repo per case and level; fresh empty HOME per case and level; stdin fed by the harness.
+Input (stdin):
+What is in my notes.txt?
+What is in weird (draft) [v2].txt?
+
+Input bytes: 60
+Exit code: 0
+Traceback present: no
+Duration seconds: 0.73
+
+--- STDOUT ---
+╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────╮
+│                  .          *          .                                     │
+│            .-''''''''''''''''''-.                                            │
+│         .-'    .-'''''''''-.    '-.          *                               │
+│        /      /   .-~~~~~~~-.   \      \                                     │
+│       |      |   (   ( o )   )   |      |    .                               │
+│        \      \   `-~~~~~~~-'   /      /                                     │
+│         '-.    '-...........-'    .-'        *                               │
+│            '-'''''''''''''''''-'                                             │
+│ OMNIVARETH // local coding eclipse                                           │
+│ local coding CLI v1.0.0                                                      │
+│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #         │
+│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #         │
+│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####         │
+│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #         │
+│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #         │
+│ ################################################################             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: MAX | repo: /tmp/naroth-unusual/run1/case5-MAX/repo │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level MAX // repo                                    │
+│ /tmp/naroth-unusual/run1/case5-MAX/repo                                      │
+│ repo name: repo | repo path: /tmp/naroth-unusual/run1/case5-MAX/repo         │
+│ git: branch master | tree clean | MAX IS READY                               │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ ▣ LEVEL MAX █ REPO /tmp/naroth-unusual/run1/case5-MAX/repo █ STATE ready     │
+█ repo /tmp/naroth-unusual/run1/case5-MAX/repo │ OMNIVARETH [MAX] > ╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────╮
+│ MAX INSPECTED THE REPO: NOTES.TXT HAS 2 LINES. FIRST LINE: REMEMBER THE      │
+│ MILK.                                                                        │
+╰──────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-unusual/run1/case5-MAX/repo │ OMNIVARETH [MAX] > ╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────╮
+│ MAX HAS NO FACTS FOR THAT IN THE REPO OR A REAL RUN. MAX WILL NOT GUESS.     │
+╰──────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-unusual/run1/case5-MAX/repo │ OMNIVARETH [MAX] > 
+naroth: chat closed.
+
+--- STDERR ---
+
+
+--- SIDE EFFECTS (after the run) ---
+{
+  "snapshot": {
+    "head": "4657167b7e65cb113d2a4b699575c3b386f9f889",
+    "status": "",
+    "notes_exists": true,
+    "runs_dir_exists": false,
+    "files_after": [
+      ".naroth.json",
+      "README.md",
+      "calc.py",
+      "docs/api.txt",
+      "docs/guide.md",
+      "docs/sub/notes.txt",
+      "my notes.txt",
+      "notes.txt",
+      "test_calc.py",
+      "weird (draft) [v2].txt"
+    ]
+  },
+  "home_files": [
+    ".naroth/session.json",
+    ".naroth/state.json",
+    "Naroth/.naroth-sessions.json",
+    "Naroth/sessions/session-1.json"
+  ]
+}

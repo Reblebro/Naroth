@@ -1,0 +1,170 @@
+Case: case8b - End of input while a slow task runs
+Level: MAX
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (work/laptop-coding-cli, read-only extraction)
+Command: /tmp/naroth-cli-target/bin/naroth chat --level MAX --allow-tests
+Setup: fresh throwaway Git repo per case and level; fresh empty HOME per case and level; stdin fed by the harness.
+Input (stdin):
+Fix add() so 2 + 3 = 5.\n<then stdin closed immediately>
+
+Exit code: 0
+Traceback present: no
+Duration seconds: 9.0
+
+--- STDOUT ---
+╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────╮
+│                  .          *          .                                     │
+│            .-''''''''''''''''''-.                                            │
+│         .-'    .-'''''''''-.    '-.          *                               │
+│        /      /   .-~~~~~~~-.   \      \                                     │
+│       |      |   (   ( o )   )   |      |    .                               │
+│        \      \   `-~~~~~~~-'   /      /                                     │
+│         '-.    '-...........-'    .-'        *                               │
+│            '-'''''''''''''''''-'                                             │
+│ OMNIVARETH // local coding eclipse                                           │
+│ local coding CLI v1.0.0                                                      │
+│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #         │
+│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #         │
+│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####         │
+│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #         │
+│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #         │
+│ ################################################################             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: MAX | repo:                                         │
+│ /tmp/naroth-unusual/run1/case8b-MAX/repo                                     │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level MAX // repo                                    │
+│ /tmp/naroth-unusual/run1/case8b-MAX/repo                                     │
+│ repo name: repo | repo path: /tmp/naroth-unusual/run1/case8b-MAX/repo        │
+│ git: branch master | tree clean | MAX IS READY                               │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ ▣ LEVEL MAX █ REPO /tmp/naroth-unusual/run1/case8b-MAX/repo █ STATE ready    │
+█ repo /tmp/naroth-unusual/run1/case8b-MAX/repo │ OMNIVARETH [MAX] > naroth: running task at level MAX in /tmp/naroth-unusual/run1/case8b-MAX/repo
+naroth: thinking at level MAX
+naroth: reading repository at level MAX
+naroth: running tests at level MAX
+naroth: editing files at level MAX
+naroth: running tests at level MAX
+▣ scan    scanned 2 source files in /tmp/naroth-unusual/run1/case8b-MAX/repo
+▣ plan    native-naroth-planner, strategy=example-repair, 1 edit
+▣ edit    1 file: calc.py (+1/-1)
+▣ test    baseline no_tests -> after no_tests (direct-unsandboxed)
+▣ result  NO_TESTS - configured tests ran no tests; a pass requires at least 1 executed test: p...
+
+│ ▣ LEVEL MAX █ REPO /tmp/naroth-unusual/run1/case8b-MAX/repo █ STATE no_tests │
+
+STYLE: MAX FULL-EFFECTS REPORT
+
+╭─ MAX PROFILE ────────────────────────────────────────────────────────────────╮
+│ LEVEL=MAX                                                                    │
+│ EFFECTS=FULL                                                                 │
+│ EDIT BUDGET=32                                                               │
+│ ROUND BUDGET=80                                                              │
+│ RETRY BUDGET=5                                                               │
+│ TEST TIMEOUT=480/900                                                         │
+│ ANIMATION=ON                                                                 │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TASK RESULT ────────────────────────────────────────────────────────────────╮
+│  OMNIVARETH  //  LEVEL MAX  //  EFFECTS FULL                                 │
+│ level: MAX                                                                   │
+│ effects: full                                                                │
+│ status: no_tests                                                             │
+│ goal: Fix add() so 2 + 3 = 5.                                                │
+│ repo: /tmp/naroth-unusual/run1/case8b-MAX/repo                               │
+│ run dir:                                                                     │
+│ /tmp/naroth-unusual/run1/case8b-MAX/repo/.git/naroth-runs/20261222T055110Z-6 │
+│ 560d1cc                                                                      │
+│ work copy:                                                                   │
+│ /tmp/naroth-unusual/run1/case8b-MAX/repo/.git/naroth-runs/20261222T055110Z-6 │
+│ 560d1cc/repo                                                                 │
+│ work branch: naroth/20261222T055110Z-6560d1cc                                │
+│ planner: native-naroth-planner (deterministic, no external service)          │
+│ attempts: 1                                                                  │
+│ steps: 1                                                                     │
+│ full access: off (default limited)                                           │
+│ error: configured tests ran no tests; a pass requires at least 1 executed    │
+│ test: process exited with code 0 without test output; no tests were verified │
+│ changed files: calc.py                                                       │
+│ patch:                                                                       │
+│ /tmp/naroth-unusual/run1/case8b-MAX/repo/.git/naroth-runs/20261222T055110Z-6 │
+│ 560d1cc/changes.patch                                                        │
+│ outside patch:                                                               │
+│ /tmp/naroth-unusual/run1/case8b-MAX/repo/.git/naroth-runs/20261222T055110Z-6 │
+│ 560d1cc/outside.patch                                                        │
+│ report:                                                                      │
+│ /tmp/naroth-unusual/run1/case8b-MAX/repo/.git/naroth-runs/20261222T055110Z-6 │
+│ 560d1cc/report.json                                                          │
+│ result: NO_TESTS                                                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ diff: (+ added, - removed) ─────────────────────────────────────────────────╮
+│ diff --git a/calc.py b/calc.py                                               │
+│ index d3d3ee8..7f9f318 100644                                                │
+│ --- a/calc.py                                                                │
+│ +++ b/calc.py                                                                │
+│ @@ -1,5 +1,5 @@                                                              │
+│  def add(a, b):                                                              │
+│ -    return a - b                                                            │
+│ +    return a + b                                                            │
+│                                                                              │
+│                                                                              │
+│  def greet(name):                                                            │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TEST SUMMARY ───────────────────────────────────────────────────────────────╮
+│ tests: runner=direct-unsandboxed sandbox=none baseline=no_tests              │
+│ after=no_tests                                                               │
+│ tests note: Docker unavailable (docker command not found); --allow-tests     │
+│ given.                                                                       │
+│ warning: WARNING: running project tests directly on the host WITHOUT a       │
+│ sandbox: python3 -c 'import time; time.sleep(4)'. This executes repository   │
+│ code with your user permissions and can read or write files outside the      │
+│ working copy. The code is not trusted.                                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ MAX SIGNALS ────────────────────────────────────────────────────────────────╮
+│ STATUS NO_TESTS                                                              │
+│ STRATEGY EXAMPLE-REPAIR                                                      │
+│ CHANGED 1                                                                    │
+│ TESTS NO_TESTS -> NO_TESTS                                                   │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+MAX USAGE:FILES CHANGED 1|LINES ADDED 1|LINES REMOVED 1|STEPS 1|COMMANDS RUN 2
+naroth: MAX TASK STOPPED: configured tests ran no tests; a pass requires at least 1 executed test: process exited with code 0 without test outp...
+█ repo /tmp/naroth-unusual/run1/case8b-MAX/repo │ OMNIVARETH [MAX] > 
+naroth: chat closed.
+
+--- STDERR ---
+naroth planner round 1 planned tool=native_planner path=calc.py reason=example-repair
+WARNING: running project tests directly on the host WITHOUT a sandbox: python3 -c 'import time; time.sleep(4)'. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.
+
+--- SIDE EFFECTS (after the run) ---
+{
+  "snapshot": {
+    "head": "5973596e690b72b8419da4f20430da74b8953b31",
+    "status": "",
+    "notes_exists": true,
+    "runs_dir_exists": true,
+    "files_after": [
+      ".naroth.json",
+      "README.md",
+      "calc.py",
+      "docs/api.txt",
+      "docs/guide.md",
+      "docs/sub/notes.txt",
+      "notes.txt",
+      "test_calc.py"
+    ]
+  },
+  "home_files": [
+    ".naroth/session.json",
+    ".naroth/state.json",
+    "Naroth/.naroth-sessions.json",
+    "Naroth/self-development.json",
+    "Naroth/sessions/session-1.json"
+  ]
+}

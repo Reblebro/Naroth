@@ -1,0 +1,128 @@
+Case: case1 - Pasted block of code, no question
+Level: Simple
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (work/laptop-coding-cli, read-only extraction)
+Command: /tmp/naroth-cli-target/bin/naroth chat --level Simple
+Setup: fresh throwaway Git repo per case and level; fresh empty HOME per case and level; stdin fed by the harness.
+Input (stdin):
+def add(a, b):
+    return a - b
+
+Input bytes: 32
+Exit code: 0
+Traceback present: no
+Duration seconds: 0.74
+
+--- STDOUT ---
+╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮
+│ OMNIVARETH                                                                   │
+│ local coding CLI v1.0.0                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Simple | repo:                                      │
+│ /tmp/naroth-unusual/run1/case1-Simple/repo                                   │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Simple // repo                                 │
+│ /tmp/naroth-unusual/run1/case1-Simple/repo                                   │
+│ repo name: repo | repo path: /tmp/naroth-unusual/run1/case1-Simple/repo      │
+│ git: branch master | tree clean                                              │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: type a task, or use /repos, /level, /help.                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ · LEVEL Simple | REPO /tmp/naroth-unusual/run1/case1-Simple/repo | STATE     │
+│ ready                                                                        │
+$ repo /tmp/naroth-unusual/run1/case1-Simple/repo │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮
+│ I did not catch a task. Tell me what to fix in a repo, or type /help.        │
+╰──────────────────────────────────────────────────────────────────────────────╯
+$ repo /tmp/naroth-unusual/run1/case1-Simple/repo │ OMNIVARETH [Simple] > naroth: running task at level Simple in /tmp/naroth-unusual/run1/case1-Simple/repo
+naroth: thinking at level Simple
+naroth: reading repository at level Simple
+· scan    scanned 2 source files in /tmp/naroth-unusual/run1/case1-Simple/repo
+· plan    native-naroth-planner, 0 edits, status=unsupported
+· edit    no files changed
+· test    baseline not_run -> after not_run (skipped)
+· result  PLANNER_FAILED - Naroth native planner cannot plan this task yet: could not match an...
+
+│ · LEVEL Simple | REPO /tmp/naroth-unusual/run1/case1-Simple/repo | STATE     │
+│ planner_failed                                                               │
+
+style: simple compact report
+
+╭─ TASK RESULT ────────────────────────────────────────────────────────────────╮
+│ level: Simple                                                                │
+│ effects: quiet                                                               │
+│ status: planner_failed                                                       │
+│ goal: return a - b                                                           │
+│ repo: /tmp/naroth-unusual/run1/case1-Simple/repo                             │
+│ run dir:                                                                     │
+│ /tmp/naroth-unusual/run1/case1-Simple/repo/.git/naroth-runs/20261222T055049Z │
+│ -a51e6d3b                                                                    │
+│ work copy:                                                                   │
+│ /tmp/naroth-unusual/run1/case1-Simple/repo/.git/naroth-runs/20261222T055049Z │
+│ -a51e6d3b/repo                                                               │
+│ work branch: naroth/20261222T055049Z-a51e6d3b                                │
+│ planner: native-naroth-planner (deterministic, no external service)          │
+│ attempts: 0                                                                  │
+│ steps: 0                                                                     │
+│ full access: off (default limited)                                           │
+│ error: Naroth native planner cannot plan this task yet: could not match an   │
+│ explicit function reference in the task to a top-level Python function in    │
+│ the repository. Use --task-file PLAN.json for an explicit edit plan.         │
+│ changed files: (none)                                                        │
+│ patch:                                                                       │
+│ /tmp/naroth-unusual/run1/case1-Simple/repo/.git/naroth-runs/20261222T055049Z │
+│ -a51e6d3b/changes.patch                                                      │
+│ outside patch:                                                               │
+│ /tmp/naroth-unusual/run1/case1-Simple/repo/.git/naroth-runs/20261222T055049Z │
+│ -a51e6d3b/outside.patch                                                      │
+│ report:                                                                      │
+│ /tmp/naroth-unusual/run1/case1-Simple/repo/.git/naroth-runs/20261222T055049Z │
+│ -a51e6d3b/report.json                                                        │
+│ result: PLANNER_FAILED                                                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TEST SUMMARY ───────────────────────────────────────────────────────────────╮
+│ tests: runner=skipped sandbox=none baseline=not_run after=not_run            │
+│ tests note: tests not run: docker command not found. Pass --allow-tests to   │
+│ run them directly on the host, or install Docker and preload the image       │
+│ (python:3.12-slim).                                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ diff: (+ added, - removed) ─────────────────────────────────────────────────╮
+│ diff: (empty)                                                                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+usage: files changed 0|lines added 0|lines removed 0|steps 0|commands run 0
+naroth: I did not change any files: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-...
+$ repo /tmp/naroth-unusual/run1/case1-Simple/repo │ OMNIVARETH [Simple] > 
+naroth: chat closed.
+
+--- STDERR ---
+naroth planner round 1 unsupported tool=native_planner reason=could not match an explicit function reference in the task to a top-level Python function in the repository
+
+--- SIDE EFFECTS (after the run) ---
+{
+  "snapshot": {
+    "head": "330d0fb3ed04d771e1340d275be2d2b4a41fa7b4",
+    "status": "",
+    "notes_exists": true,
+    "runs_dir_exists": true,
+    "files_after": [
+      ".naroth.json",
+      "README.md",
+      "calc.py",
+      "docs/api.txt",
+      "docs/guide.md",
+      "docs/sub/notes.txt",
+      "notes.txt",
+      "test_calc.py"
+    ]
+  },
+  "home_files": [
+    ".naroth/session.json",
+    ".naroth/state.json",
+    "Naroth/.naroth-sessions.json",
+    "Naroth/self-development.json",
+    "Naroth/sessions/session-1.json"
+  ]
+}
