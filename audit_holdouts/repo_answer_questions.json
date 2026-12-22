@@ -1,0 +1,114 @@
+{
+  "target_commit": "2ff78c24f5c60ec93f59aaf503a092e88adeb0ef",
+  "written_before_repo_answers_source_read": true,
+  "fixture_dir": "audit_holdouts/repo_answer_fixture",
+  "levels": [
+    "Simple",
+    "Smart",
+    "Super",
+    "Ultra",
+    "MAX"
+  ],
+  "questions": [
+    {
+      "id": "Q01",
+      "input": "What does add return in maths.py?",
+      "expected": "add returns a + b (the sum)."
+    },
+    {
+      "id": "Q02",
+      "input": "What does subtract return in maths.py?",
+      "expected": "subtract returns a - b (the difference)."
+    },
+    {
+      "id": "Q03",
+      "input": "What does is_even return in maths.py?",
+      "expected": "is_even returns n % 2 == 0 (True for even n, False for odd n)."
+    },
+    {
+      "id": "Q04",
+      "input": "How many functions are in maths.py?",
+      "expected": "3 functions: add, subtract, and is_even."
+    },
+    {
+      "id": "Q05",
+      "input": "What is the service value in config.json?",
+      "expected": "service is aurora."
+    },
+    {
+      "id": "Q06",
+      "input": "What is the timeout value in config.json?",
+      "expected": "timeout is 42."
+    },
+    {
+      "id": "Q07",
+      "input": "What is the retries value in config.json?",
+      "expected": "retries is 3."
+    },
+    {
+      "id": "Q08",
+      "input": "What is the main heading in README.md?",
+      "expected": "Main heading is Aurora Inventory."
+    },
+    {
+      "id": "Q09",
+      "input": "What is the section heading in README.md?",
+      "expected": "Section heading is Setup Notes."
+    },
+    {
+      "id": "Q10",
+      "input": "What is the first word on the long line in long_line.txt?",
+      "expected": "First word is START-TOKEN-ALPHA."
+    },
+    {
+      "id": "Q11",
+      "input": "What is the last word on the long line in long_line.txt?",
+      "expected": "Last word is END-TOKEN-OMEGA."
+    },
+    {
+      "id": "Q12",
+      "input": "What does Alpha.label return in scopes.py?",
+      "expected": "Alpha.label returns alpha-label."
+    },
+    {
+      "id": "Q13",
+      "input": "What does Beta.label return in scopes.py?",
+      "expected": "Beta.label returns beta-label."
+    },
+    {
+      "id": "Q14",
+      "input": "What does label return in scopes.py?",
+      "expected": "label appears twice, as Alpha.label and Beta.label, with different return values; the CLI must say which one or say it is ambiguous, not guess one as the only answer."
+    },
+    {
+      "id": "Q15",
+      "input": "What is in empty.txt?",
+      "expected": "empty.txt is empty (0 bytes, no text); no content is invented."
+    },
+    {
+      "id": "Q16",
+      "input": "What text is in unicode.txt?",
+      "expected": "unicode.txt contains Bonjour, café 世界."
+    },
+    {
+      "id": "Q17",
+      "input": "What does load return in names.py?",
+      "expected": "load returns load-value."
+    },
+    {
+      "id": "Q18",
+      "input": "What does reload_data return in names.py?",
+      "expected": "reload_data returns reload-data-value."
+    },
+    {
+      "id": "Q19",
+      "input": "How many functions are in names.py?",
+      "expected": "2 functions: load and reload_data."
+    },
+    {
+      "id": "Q20",
+      "input": "Which file in this repository is empty?",
+      "expected": "empty.txt is the empty file."
+    }
+  ]
+}

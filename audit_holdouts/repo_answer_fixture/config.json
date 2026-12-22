@@ -1,0 +1,5 @@
+{
+  "service": "aurora",
+  "timeout": 42,
+  "retries": 3
+}
