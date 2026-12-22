@@ -132,6 +132,25 @@ def _clip(text, limit: int = 180) -> str:
     return kept + f"... ({omitted} characters left out)"
 
 
+def _clip_line(text, limit: int = 140, tail: int = 80) -> str:
+    value = " ".join(str(text or "").replace("\x00", " ").split())
+    if len(value) <= limit:
+        return value
+    head_len = max(1, limit - 3)
+    head = value[:head_len].rstrip()
+    remaining = len(value) - len(head)
+    tail_len = min(max(0, tail), max(0, remaining - 1))
+    if tail_len <= 0:
+        omitted = len(value) - len(head)
+        return f"{head}... ({omitted} characters left out at the end)"
+    tail_text = value[-tail_len:].lstrip()
+    omitted = len(value) - len(head) - len(tail_text)
+    if omitted <= 0:
+        return value
+    return (f"{head}... ({omitted} characters left out in the middle) "
+            f"...{tail_text}")
+
+
 def _safe_text(path: Path, limit: int = MAX_READ_BYTES) -> str | None:
     try:
         info = path.lstat()
@@ -566,7 +585,7 @@ def _file_description(root: Path, rel: str, py_info: dict | None) -> str:
     first = ""
     for line in lines:
         if line.strip():
-            first = _clip(line, 140)
+            first = _clip_line(line)
             break
     if first:
         return f"{rel} has {len(lines)} lines. First line: {first}"
@@ -594,6 +613,103 @@ def _total_text_lines(root: Path, files: list[str]) -> tuple[int, int]:
         total += len(text.splitlines())
         read_files += 1
     return total, read_files
+
+
+def _flatten_json(value, prefix="") -> list[tuple[str, object]]:
+    pairs: list[tuple[str, object]] = []
+    if isinstance(value, dict):
+        for key, item in value.items():
+            name = f"{prefix}.{key}" if prefix else str(key)
+            if isinstance(item, dict) and item:
+                pairs.extend(_flatten_json(item, name))
+            else:
+                pairs.append((name, item))
+    else:
+        pairs.append((prefix or "value", value))
+    return pairs
+
+
+def _json_answer(level: str, raw_text: str, root: Path, rel: str):
+    text = _safe_text(root / rel)
+    if text is None:
+        return _format_voice(level, f"{rel} is binary or too large to read as text.")
+    try:
+        data = json.loads(text)
+    except (ValueError, RecursionError):
+        return _format_voice(level, f"{rel} is not valid JSON, so its value cannot be read.")
+    pairs = _flatten_json(data)
+    clean = raw_text
+    for name in sorted({rel, Path(rel).name}, key=len, reverse=True):
+        clean = re.sub(re.escape(name), " ", clean, flags=re.I)
+    lowered = clean.casefold()
+    tokens = {token.casefold() for token in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", clean)}
+    matched: list[tuple[str, object]] = []
+    for path, item in pairs:
+        leaf = path.rsplit(".", 1)[-1]
+        leaf_folded = leaf.casefold()
+        pattern = r"(?<![A-Za-z0-9_])" + re.escape(leaf_folded) + r"(?![A-Za-z0-9_])"
+        if (path.casefold() in tokens or leaf_folded in tokens
+                or re.search(pattern, lowered)):
+            if (path, item) not in matched:
+                matched.append((path, item))
+    def render(items):
+        return "; ".join(
+            f"{path} = {json.dumps(item, ensure_ascii=False, sort_keys=True)}"
+            for path, item in items
+        )
+    if matched:
+        return _format_voice(level, f"In {rel}: {render(matched)}.")
+    asked = re.search(
+        r"\b(?:value\s+of|key\s+(?:named\s+)?|setting\s+(?:for\s+)?|for)\s+"
+        r"[`'\"]?([A-Za-z_][A-Za-z0-9_.-]*)", clean, re.I,
+    )
+    if asked and asked.group(1).casefold() not in {
+            "the", "a", "an", "in", "of", "config", "json", "value"}:
+        names = ", ".join(path for path, _item in pairs)
+        body = f"In {rel}, no key named {asked.group(1)} was found."
+        if names:
+            body += f" Available keys: {names}."
+        return _format_voice(level, body)
+    if pairs:
+        raw_value = json.dumps(data, ensure_ascii=False, sort_keys=True)
+        return _format_voice(level, f"In {rel}: {render(pairs)}. JSON: {raw_value}")
+    raw_value = json.dumps(data, ensure_ascii=False, sort_keys=True)
+    return _format_voice(level, f"In {rel}: {raw_value}.")
+
+
+def _markdown_answer(level: str, raw_text: str, root: Path, rel: str, value: str):
+    if not re.search(r"\b(?:heading|headings|section|sections|title|titles)\b", value):
+        return None
+    text = _safe_text(root / rel)
+    if text is None:
+        return _format_voice(level, f"{rel} is binary or too large to read as text.")
+    headings: list[tuple[int, str]] = []
+    for number, line in enumerate(text.splitlines(), 1):
+        match = re.match(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$", line)
+        if match:
+            title = match.group(2).strip()
+            if title:
+                headings.append((number, title))
+    if not headings:
+        return _format_voice(level, f"{rel} has no Markdown headings.")
+    clean = raw_text
+    for name in sorted({rel, Path(rel).name}, key=len, reverse=True):
+        clean = re.sub(re.escape(name), " ", clean, flags=re.I)
+    tokens = {token.casefold() for token in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", clean)}
+    ignore = {"heading", "headings", "section", "sections", "title", "titles",
+              "what", "which", "where", "is", "are", "the", "this", "that",
+              "in", "of", "for", "readme", "md", "file", "repo", "repository"}
+    matched = []
+    for number, title in headings:
+        words = {word.casefold() for word in re.findall(r"[A-Za-z0-9_]+", title)}
+        wanted = {word for word in words if len(word) >= 2 and word not in ignore}
+        if wanted & tokens:
+            matched.append((number, title))
+    selected = matched or headings
+    shown = "; ".join(f"{rel} line {number} heading: {title}" for number, title in selected[:20])
+    if len(selected) > 20:
+        shown += f", and {len(selected) - 20} more"
+    return _format_voice(level, shown + ".")
 
 
 def _count_answer(scan: dict, inventory: dict[str, dict], value: str, root: Path,
@@ -780,6 +896,26 @@ def answer_question(repo, text: str, level: str = "Smart") -> str:
         else:
             body = f"{note} {len(test_files)} test file(s) in the repo."
         return _format_voice(level, body)
+
+    if mentions:
+        rel = mentions[0]
+        suffix = Path(rel).suffix.lower()
+        if suffix == ".json":
+            return _json_answer(level, str(text or ""), root, rel)
+        if suffix in (".md", ".markdown"):
+            markdown = _markdown_answer(level, str(text or ""), root, rel, value)
+            if markdown is not None:
+                return markdown
+    elif re.search(r"\b(?:readme|heading|headings|section|sections|title|titles)\b", value):
+        lookup = {Path(rel).name.casefold(): rel for rel in files if "/" not in rel}
+        readme_rel = next(
+            (lookup[wanted.casefold()] for wanted in _README_NAMES
+             if wanted.casefold() in lookup), None,
+        )
+        if readme_rel:
+            markdown = _markdown_answer(level, str(text or ""), root, readme_rel, value)
+            if markdown is not None:
+                return markdown
 
     symbol = _symbol_answer(level, str(text or ""), value, inventory, mentions)
     if symbol is not None:

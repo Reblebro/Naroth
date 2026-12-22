@@ -119,7 +119,6 @@ class CliRepoAnswerAuditTestsMixin:
 
     def test_repo_answer_long_line_reports_omitted_characters_all_levels(self):
         repo = self._make_answer_fixture("answer-long-line-fixture")
-        omitted = LONG_LINE_LENGTH - 137
         answers = set()
         for level in levels.LEVEL_NAMES:
             with self.subTest(level=level):
@@ -129,7 +128,8 @@ class CliRepoAnswerAuditTestsMixin:
                 lower = answer.lower()
                 self.assertIn("long_line.txt has 1 lines", lower)
                 self.assertIn("first line: word word", lower)
-                self.assertIn(f"({omitted} characters left out)", lower)
+                self.assertIn("characters left out in the middle", lower)
+                self.assertIn("finalword", lower)
                 if level == "MAX":
                     self.assertEqual(answer, answer.upper())
                     self.assertTrue(answer.startswith("MAX INSPECTED THE REPO: "))
