@@ -185,6 +185,12 @@ def _pad_visible(text: str, width: int) -> str:
 
 def _terminal_width() -> int:
     try:
+        size = os.get_terminal_size(sys.__stdout__.fileno())
+        if int(size.columns) > 0:
+            return max(5, int(size.columns))
+    except (AttributeError, OSError, TypeError, ValueError):
+        pass
+    try:
         columns = shutil.get_terminal_size(fallback=(80, 24)).columns
     except (OSError, ValueError):
         columns = 80
@@ -1201,6 +1207,8 @@ def _wrap_prompt_input_lines(prompt: str, typed: str, width: int) -> list[str]:
 def _read_tty_prompt_line(presenter, stream, prompt: str) -> str:
     """Read one TTY line in cbreak mode so typed words wrap without splitting."""
     import codecs
+    import select
+    import signal
     import termios
 
     display_prompt = strip_ansi(prompt)
@@ -1211,14 +1219,46 @@ def _read_tty_prompt_line(presenter, stream, prompt: str) -> str:
     mode[6] = list(mode[6])
     mode[6][termios.VMIN] = 1
     mode[6][termios.VTIME] = 0
-    termios.tcsetattr(fd, termios.TCSANOW, mode)
     decoder = codecs.getincrementaldecoder("utf-8")("ignore")
     typed = ""
+    start_width = _terminal_width()
+    level = getattr(presenter, "level", None)
+    repo = getattr(presenter, "repo", None)
+
+    def prompt_at_width(width: int) -> str:
+        if not level:
+            return display_prompt
+        try:
+            return strip_ansi(render_prompt(level, repo, color=False, width=width))
+        except (AttributeError, TypeError, ValueError):
+            return display_prompt
+
+    prompt_follows_width = prompt_at_width(start_width) == display_prompt
+    last_width = start_width
     prev_lines = [display_prompt]
     escape_buffer = None
     history_module = sys.modules.get("readline")
     history_position = None
     history_draft = ""
+    resize_pending = False
+
+    def current_prompt(width: int) -> str:
+        if prompt_follows_width:
+            return prompt_at_width(width)
+        return display_prompt
+
+    def on_resize(_signum, _frame) -> None:
+        nonlocal resize_pending
+        resize_pending = True
+
+    previous_winch = None
+    winch_installed = False
+    try:
+        previous_winch = signal.getsignal(signal.SIGWINCH)
+        signal.signal(signal.SIGWINCH, on_resize)
+        winch_installed = True
+    except (AttributeError, OSError, ValueError):
+        winch_installed = False
 
     def write_raw(text: str) -> None:
         stream.write(text)
@@ -1266,14 +1306,14 @@ def _read_tty_prompt_line(presenter, stream, prompt: str) -> str:
             if target > count:
                 history_position = None
                 typed = history_draft
-                redraw(_wrap_prompt_input_lines(display_prompt, typed, _terminal_width()))
+                redraw_typed()
                 return
             item = history_item(target)
             if item is None:
                 return
             history_position = target
         typed = item
-        redraw(_wrap_prompt_input_lines(display_prompt, typed, _terminal_width()))
+        redraw_typed()
 
     def complete_tab() -> None:
         nonlocal typed, history_position, history_draft
@@ -1303,14 +1343,15 @@ def _read_tty_prompt_line(presenter, stream, prompt: str) -> str:
             typed = completed
             history_position = None
             history_draft = ""
-            redraw(_wrap_prompt_input_lines(display_prompt, typed, _terminal_width()))
+            redraw_typed()
 
-    def redraw(new_lines: list[str]) -> None:
+    def redraw(new_lines: list[str], *, force: bool = False) -> None:
         nonlocal prev_lines
-        if new_lines == prev_lines:
+        if not force and new_lines == prev_lines:
             return
         if (
-            len(new_lines) == len(prev_lines)
+            not force
+            and len(new_lines) == len(prev_lines)
             and new_lines[:-1] == prev_lines[:-1]
             and new_lines[-1].startswith(prev_lines[-1])
         ):
@@ -1326,15 +1367,44 @@ def _read_tty_prompt_line(presenter, stream, prompt: str) -> str:
         write_raw(sequence)
         prev_lines = new_lines
 
+    def redraw_typed() -> None:
+        nonlocal last_width
+        width = _terminal_width()
+        last_width = width
+        redraw(_wrap_prompt_input_lines(current_prompt(width), typed, width))
+
+    def sync_resize() -> None:
+        nonlocal last_width, resize_pending
+        width = _terminal_width()
+        if width != last_width:
+            lines = _wrap_prompt_input_lines(current_prompt(width), typed, width)
+            redraw(lines, force=True)
+            last_width = width
+        elif resize_pending:
+            lines = _wrap_prompt_input_lines(current_prompt(width), typed, width)
+            redraw(lines)
+        resize_pending = False
+
     try:
+        termios.tcsetattr(fd, termios.TCSANOW, mode)
         presenter.write(display_prompt)
         while True:
+            if resize_pending or _terminal_width() != last_width:
+                sync_resize()
+            try:
+                ready, _, _ = select.select([fd], [], [], 0.02)
+            except InterruptedError:
+                continue
+            if not ready:
+                continue
             try:
                 data = os.read(fd, 1)
             except InterruptedError:
                 continue
             if not data:
                 raise EOFError
+            if resize_pending or _terminal_width() != last_width:
+                sync_resize()
             for char in decoder.decode(data):
                 if escape_buffer is not None:
                     escape_buffer += char
@@ -1364,7 +1434,7 @@ def _read_tty_prompt_line(presenter, stream, prompt: str) -> str:
                         typed = typed[:-1]
                         history_position = None
                         history_draft = ""
-                        redraw(_wrap_prompt_input_lines(display_prompt, typed, _terminal_width()))
+                        redraw_typed()
                     continue
                 if char == "\t":
                     complete_tab()
@@ -1380,9 +1450,14 @@ def _read_tty_prompt_line(presenter, stream, prompt: str) -> str:
                 typed += char
                 history_position = None
                 history_draft = ""
-                redraw(_wrap_prompt_input_lines(display_prompt, typed, _terminal_width()))
+                redraw_typed()
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, original)
+        if winch_installed:
+            try:
+                signal.signal(signal.SIGWINCH, previous_winch)
+            except (AttributeError, OSError, ValueError):
+                pass
 
 
 def render_task_report(report: dict, *, level=None, color=False, width: int | None = None,

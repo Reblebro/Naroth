@@ -7,12 +7,16 @@ from pathlib import Path
 import re
 import select
 import shutil
+import signal
 import struct
 import subprocess
 import sys
 import tempfile
 import termios
+import threading
 import time
+from types import SimpleNamespace
+from unittest import mock
 
 from naroth_cli import repo as repo_mod, theme
 
@@ -144,7 +148,7 @@ class R82Mixin:
         return repo
 
     def _round82_start_pty(self, repo: Path, cols: int, rows: int, level: str = "Smart",
-                           *, allow_tests: bool = False):
+                           *, allow_tests: bool = False, controlling_tty: bool = False):
         home = tempfile.mkdtemp(prefix="r82-home-")
         self.addCleanup(shutil.rmtree, home, True)
         master, slave = os.openpty()
@@ -161,10 +165,15 @@ class R82Mixin:
                    "--level", level]
         if allow_tests:
             command.append("--allow-tests")
+        def _preexec():
+            os.setsid()
+            if controlling_tty:
+                fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+
         process = subprocess.Popen(
             command,
             cwd=str(repo), env=env, stdin=slave, stdout=slave, stderr=slave,
-            close_fds=True, preexec_fn=os.setsid,
+            close_fds=True, preexec_fn=_preexec,
         )
         os.close(slave)
         self.addCleanup(self._round82_close, process, master)
@@ -641,3 +650,224 @@ class R82Mixin:
                 any(glyph in row for glyph in theme.spinner_frames("Smart")) and bool(row.strip()),
                 f"spinner fragment in saved scrollback row: {row!r}",
             )
+
+    def test_round84_prompt_redraw_on_resize_40_and_120(self):
+        repo = self.make_round83_repo("resize-unit")
+        resolved = str(repo.resolve())
+        typed = "make it better now"
+        for level in ("Smart", "MAX"):
+            with self.subTest(level=level):
+                marker = theme.prompt_marker(level)
+                prompt80 = theme.render_prompt(level, resolved, color=False, width=80)
+                prompt40 = theme.render_prompt(level, resolved, color=False, width=40)
+                prompt120 = theme.render_prompt(level, resolved, color=False, width=120)
+                self.assertEqual(
+                    prompt80, f"{marker} repo …/repo │ OMNIVARETH [{level}] > "
+                )
+                self.assertEqual(prompt40, f"{marker} repo …/repo │ {level} > ")
+                self.assertEqual(
+                    prompt120, f"{marker} repo {resolved} │ OMNIVARETH [{level}] > "
+                )
+                expected40 = [
+                    f"{marker} repo …/repo │ {level} > make it better",
+                    "  now",
+                ]
+                expected120 = [prompt120 + typed]
+                self.assertEqual(
+                    theme._wrap_prompt_input_lines(prompt40, typed, 40), expected40
+                )
+                self.assertEqual(
+                    theme._wrap_prompt_input_lines(prompt120, typed, 120), expected120
+                )
+                self.assertLessEqual(len(expected40[0]), 40)
+                self.assertLessEqual(len(expected120[0]), 120)
+                read_fd, write_fd = os.pipe()
+                self.addCleanup(os.close, read_fd)
+                self.addCleanup(os.close, write_fd)
+                chunks: list[str] = []
+                widths = {"cols": 80}
+                result: dict[str, object] = {}
+
+                class _Stream:
+                    def write(self, text):
+                        chunks.append(text)
+                        return len(text)
+
+                    def flush(self):
+                        pass
+
+                stream = _Stream()
+                presenter = SimpleNamespace(
+                    level=level, repo=resolved, write=stream.write
+                )
+                fake_stdin = SimpleNamespace(fileno=lambda: read_fd)
+                fake_termios = [0, 0, 0, 0, 0, 0, [0] * 8]
+
+                def written() -> str:
+                    return "".join(chunks)
+
+                def wait_for(marker_text: str, start: int = 0,
+                             timeout: float = 5.0) -> bool:
+                    deadline = time.monotonic() + timeout
+                    while time.monotonic() < deadline:
+                        if marker_text in written()[start:]:
+                            return True
+                        time.sleep(0.01)
+                    return marker_text in written()[start:]
+
+                def feed() -> None:
+                    def stop() -> None:
+                        try:
+                            os.write(write_fd, b"\n")
+                        except OSError:
+                            pass
+
+                    if not wait_for(prompt80):
+                        result["error"] = "initial prompt not drawn"
+                        stop()
+                        return
+                    handler = signal.getsignal(signal.SIGWINCH)
+                    result["handler"] = callable(handler) and handler not in (
+                        signal.SIG_DFL, signal.SIG_IGN,
+                    )
+                    os.write(write_fd, typed.encode("utf-8"))
+                    if not wait_for("now"):
+                        result["error"] = "typed text not echoed"
+                        stop()
+                        return
+                    mark40 = len(written())
+                    widths["cols"] = 40
+                    os.kill(os.getpid(), signal.SIGWINCH)
+                    rows40 = "\r\n".join(expected40)
+                    if not wait_for(rows40, start=mark40):
+                        result["error"] = "no 40-column redraw: " + repr(
+                            written()[mark40:]
+                        )
+                        stop()
+                        return
+                    time.sleep(0.05)
+                    result["raw40"] = written()[mark40:]
+                    mark120 = len(written())
+                    widths["cols"] = 120
+                    os.kill(os.getpid(), signal.SIGWINCH)
+                    if not wait_for(expected120[0], start=mark120):
+                        result["error"] = "no 120-column redraw: " + repr(
+                            written()[mark120:]
+                        )
+                        stop()
+                        return
+                    time.sleep(0.05)
+                    result["raw120"] = written()[mark120:]
+                    stop()
+
+                thread = threading.Thread(target=feed, daemon=True)
+                with (
+                    mock.patch.dict(sys.modules, {"readline": None}),
+                    mock.patch.object(sys, "stdin", fake_stdin),
+                    mock.patch.object(
+                        theme, "_terminal_width", lambda: widths["cols"]
+                    ),
+                    mock.patch.object(
+                        termios, "tcgetattr", return_value=fake_termios
+                    ),
+                    mock.patch.object(termios, "tcsetattr", return_value=None),
+                ):
+                    thread.start()
+                    answer = theme._read_tty_prompt_line(
+                        presenter, stream, prompt80
+                    )
+                    thread.join(timeout=10)
+                self.assertFalse(thread.is_alive())
+                self.assertEqual(answer, typed)
+                self.assertNotIn("error", result, result.get("error"))
+                self.assertTrue(result.get("handler"))
+                raw40 = str(result["raw40"])
+                raw120 = str(result["raw120"])
+                self.assertEqual(
+                    raw40, "\r\x1b[2K" + "\r\n".join(expected40), repr(raw40)
+                )
+                self.assertNotIn("OMNIVARETH", raw40, repr(raw40))
+                screen40 = _Round82Screen(40, 24)
+                screen40.feed(raw40)
+                rows40 = screen40.lines()
+                self.assertEqual(rows40[:2], expected40)
+                self.assertEqual(rows40[2].strip(), "")
+                self.assertEqual(
+                    raw120,
+                    "\r\x1b[2K\x1b[1A\r\x1b[2K" + expected120[0],
+                    repr(raw120),
+                )
+                self.assertNotIn("…/repo", raw120, repr(raw120))
+                screen120 = _Round82Screen(120, 24)
+                screen120.feed(raw120)
+                rows120 = screen120.lines()
+                self.assertEqual(rows120[0], expected120[0])
+                self.assertEqual(rows120[1].strip(), "")
+                self.assertIn("make it better", raw40)
+                self.assertIn("make it better", raw120)
+                self.assertNotIn("MAKE IT BETTER", raw40)
+                self.assertNotIn("MAKE IT BETTER", raw120)
+                self.assertNotIn("BETTER NOW", raw120)
+
+    def test_round84_pty_resize_redraws_prompt_80_40_120(self):
+        typed = "make it better"
+        for level in ("Smart", "MAX"):
+            with self.subTest(level=level):
+                repo = self.make_round83_repo(f"resize-pty-{level}")
+                resolved = str(repo.resolve())
+                process, master, _home = self._round82_start_pty(
+                    repo, 80, 24, level, controlling_tty=True,
+                )
+                output = bytearray()
+                prompt80 = theme.render_prompt(level, resolved, color=False, width=80)
+                self.assertTrue(
+                    self._round82_wait_for(
+                        master, output, prompt80.encode("utf-8"), timeout=25
+                    ),
+                    output.decode("utf-8", "replace"),
+                )
+                os.write(master, typed.encode("utf-8"))
+                self.assertTrue(
+                    self._round82_wait_for(master, output, b"better", timeout=10),
+                    output.decode("utf-8", "replace"),
+                )
+                seen: dict[int, bytes] = {}
+                for cols in (40, 120):
+                    prompt = theme.render_prompt(level, resolved, color=False, width=cols)
+                    expected = prompt + typed
+                    self.assertLessEqual(len(expected), cols)
+                    offset = len(output)
+                    fcntl.ioctl(
+                        master, termios.TIOCSWINSZ, struct.pack("HHHH", 24, cols, 0, 0)
+                    )
+                    self.assertTrue(
+                        self._round82_wait_for(
+                            master, output, expected.encode("utf-8"),
+                            timeout=10, start=offset,
+                        ),
+                        output.decode("utf-8", "replace"),
+                    )
+                    self._round82_read(master, output, 0.1)
+                    raw = bytes(output[offset:])
+                    seen[cols] = raw
+                    self.assertEqual(raw, b"\r\x1b[2K" + expected.encode("utf-8"))
+                    screen = _Round82Screen(cols, 24)
+                    screen.feed(raw.decode("utf-8", "replace"))
+                    rows = screen.lines()
+                    self.assertEqual(rows[0], expected)
+                    self.assertEqual(rows[1].strip(), "")
+                    self.assertLessEqual(len(rows[0]), cols, repr(rows[0]))
+                self.assertNotIn("OMNIVARETH", seen[40].decode("utf-8", "replace"))
+                self.assertNotIn("…/repo", seen[120].decode("utf-8", "replace"))
+                self.assertNotIn("MAKE IT BETTER", seen[120].decode("utf-8", "replace"))
+                os.write(master, b"\x7f" * len(typed) + b"/exit\n")
+                deadline = time.monotonic() + 20
+                while process.poll() is None and time.monotonic() < deadline:
+                    self._round82_read(master, output, 0.05)
+                    process.poll()
+                if process.poll() is None:
+                    process.kill()
+                process.wait(timeout=5)
+                text = output.decode("utf-8", "replace")
+                self.assertEqual(process.returncode, 0, text)
+                self.assertNotIn("Traceback", text)
