@@ -627,6 +627,35 @@ def handle_follow_up(session, raw_text: str, kind: str | None = None) -> None:
     session._record_turn("chat", raw_text, reply)
 
 
+def _set_pending_choice(session, pending) -> None:
+    if isinstance(pending, dict):
+        session.pending_choice = copy.deepcopy(pending)
+        turns = getattr(session, "turns", None)
+        session._pending_choice_turn = turns[-1] if isinstance(turns, list) and turns else None
+        repo = getattr(session, "repo", None)
+        session._pending_choice_repo = str(repo) if repo is not None else None
+    else:
+        session.pending_choice = None
+        session._pending_choice_turn = None
+        session._pending_choice_repo = None
+
+
+def _pending_choice_for(session):
+    pending = getattr(session, "pending_choice", None)
+    if not isinstance(pending, dict):
+        return None
+    turns = getattr(session, "turns", None)
+    if not isinstance(turns, list) or not turns:
+        return None
+    if turns[-1] is not getattr(session, "_pending_choice_turn", None):
+        return None
+    repo = getattr(session, "repo", None)
+    current_repo = str(repo) if repo is not None else None
+    if current_repo != getattr(session, "_pending_choice_repo", None):
+        return None
+    return copy.deepcopy(pending)
+
+
 def _answer_context(session) -> dict:
     """Build the real conversation context for one repo answer call."""
     turns = []
@@ -643,9 +672,7 @@ def _answer_context(session) -> dict:
             if turn.get("resolved_question"):
                 item["resolved_question"] = turn["resolved_question"]
             turns.append(item)
-    pending = getattr(session, "pending_choice", None)
-    pending_copy = copy.deepcopy(pending) if isinstance(pending, dict) else None
-    return {"turns": turns, "pending_choice": pending_copy}
+    return {"turns": turns, "pending_choice": _pending_choice_for(session)}
 
 
 def route_chat(session, raw_text: str, routed: str) -> str:
@@ -653,16 +680,16 @@ def route_chat(session, raw_text: str, routed: str) -> str:
     context = _answer_context(session)
     intent = classify_intent(routed, repo=session.repo, context=context)
     if intent == "follow_up":
-        session.pending_choice = None
+        _set_pending_choice(session, None)
         handle_follow_up(session, raw_text, follow_up_kind(routed))
         return "follow_up"
     if intent == "test_run":
-        session.pending_choice = None
+        _set_pending_choice(session, None)
         session._handle_task(routed, test_only=True)
         return "test_run"
     if intent == "repo_question":
         if session.repo is None:
-            session.pending_choice = None
+            _set_pending_choice(session, None)
             session._missing_repo_reply()
             return "repo_question"
         answer = session_resume.scrub_text(
@@ -670,12 +697,14 @@ def route_chat(session, raw_text: str, routed: str) -> str:
                 session.repo, routed, session.level, context=context,
             )
         )
-        session.pending_choice = context.get("pending_choice")
         resolved = context.get("resolved_question")
         session._say(answer)
-        session._record_turn("chat", raw_text, answer, resolved_question=resolved)
+        session._record_turn("chat", raw_text, answer)
+        if resolved and session.turns and isinstance(session.turns[-1], dict):
+            session.turns[-1]["resolved_question"] = str(resolved).strip()
+        _set_pending_choice(session, context.get("pending_choice"))
         return "repo_question"
-    session.pending_choice = None
+    _set_pending_choice(session, None)
     if intent == "change_request" or session._repo_defines_named_target(routed):
         session._handle_task(routed)
         return "change_request"

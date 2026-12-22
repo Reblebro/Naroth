@@ -953,7 +953,6 @@ class ChatSession:
         self._approval_pending = False
         self._command_running = False
         self.turns: list[dict] = []
-        self.pending_choice = None
         self.folded = 0
         self.summary = ""
         self.folded_tasks = 0
@@ -1416,7 +1415,6 @@ class ChatSession:
                 self.level, "stale", token, count=len(entries), path=str(entry)))
             return
         session_resume.clear_last_run_for_repo(self, target)
-        self.pending_choice = None
         self.repo = target
         self.repo_source = "auto"
         self.repo_choice = "scan"
@@ -1443,7 +1441,6 @@ class ChatSession:
             self._out("naroth: invalid repo: " + theme.sanitize_text(str(exc)))
             return
         session_resume.clear_last_run_for_repo(self, target)
-        self.pending_choice = None
         self.repo = target
         self.repo_source = "explicit"
         self.repo_choice = "explicit"
@@ -1779,14 +1776,12 @@ class ChatSession:
         session_resume.save_session(self)
 
     def _record_turn(self, kind: str, text: str, reply: str, *, status=None,
-                     changed=None, evidence=None, resolved_question=None) -> None:
+                     changed=None, evidence=None) -> None:
         turn = {
             "kind": "task" if kind == "task" else "chat",
             "text": str(text).strip(),
             "reply": str(reply).strip(),
         }
-        if resolved_question:
-            turn["resolved_question"] = str(resolved_question).strip()
         if status is not None:
             turn["status"] = str(status)
         if evidence is not None:
@@ -1845,7 +1840,6 @@ class ChatSession:
         self._out(voice.context_line(self.folded, len(self.turns)))
 
     def _new_conversation(self) -> None:
-        self.pending_choice = None
         if not (self.turns or self.folded or self.folded_tasks
                 or self.folded_chat or self.summary or self.last_folded_status):
             self._say(voice.new_nothing_reply(self.level))
@@ -1871,7 +1865,6 @@ class ChatSession:
         if self._command_running:
             self._say(voice.clear_command_running_reply(self.level))
             return
-        self.pending_choice = None
         if (self.turns or self.folded or self.folded_tasks or self.folded_chat
                 or self.summary or self.last_folded_status
                 or self.last_task is not None or self.last_report is not None):
