@@ -1,0 +1,107 @@
+╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────╮
+│                  .          *          .                                     │
+│            .-''''''''''''''''''-.                                            │
+│         .-'    .-'''''''''-.    '-.          *                               │
+│        /      /   .-~~~~~~~-.   \      \                                     │
+│       |      |   (   ( o )   )   |      |    .                               │
+│        \      \   `-~~~~~~~-'   /      /                                     │
+│         '-.    '-...........-'    .-'        *                               │
+│            '-'''''''''''''''''-'                                             │
+│ OMNIVARETH // local coding eclipse                                           │
+│ local coding CLI v1.0.0                                                      │
+│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #         │
+│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #         │
+│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####         │
+│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #         │
+│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #         │
+│ ################################################################             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: MAX | repo: /tmp/nv3/scratch/demoapp                │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level MAX // repo /tmp/nv3/scratch/demoapp           │
+│ repo name: demoapp | repo path: /tmp/nv3/scratch/demoapp                     │
+│ git: branch main | tree clean | MAX IS READY                                 │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ ▣ LEVEL MAX █ REPO /tmp/nv3/scratch/demoapp █ STATE ready                    │
+█ repo /tmp/nv3/scratch/demoapp │ OMNIVARETH [MAX] > naroth: running task at level MAX in /tmp/nv3/scratch/demoapp
+naroth: thinking at level MAX
+naroth: reading repository at level MAX
+▣ scan    scanned 5 source files in /tmp/nv3/scratch/demoapp (skipped 1 invalid/unsafe: app/empty.py (empty))
+▣ plan    native-naroth-planner, 0 edits, could not plan
+▣ edit    no files changed
+▣ test    baseline not run -> after not run (direct-unsandboxed)
+▣ result  NOT_PLANNED - Naroth native planner cannot plan this task yet: could not match an exp...
+
+│ ▣ LEVEL MAX █ REPO /tmp/nv3/scratch/demoapp █ STATE could not plan           │
+
+STYLE: MAX FULL-EFFECTS REPORT
+
+╭─ MAX PROFILE ────────────────────────────────────────────────────────────────╮
+│ LEVEL=MAX                                                                    │
+│ EFFECTS=FULL                                                                 │
+│ EDIT BUDGET=32                                                               │
+│ ROUND BUDGET=80                                                              │
+│ RETRY BUDGET=5                                                               │
+│ TEST TIMEOUT=480/900                                                         │
+│ ANIMATION=ON                                                                 │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TASK RESULT ────────────────────────────────────────────────────────────────╮
+│  OMNIVARETH  //  LEVEL MAX  //  EFFECTS FULL                                 │
+│ level: MAX                                                                   │
+│ effects: full                                                                │
+│ status: could not plan                                                       │
+│ goal: Add a comment "# updated" to the top of every .py file.                │
+│ repo: /tmp/nv3/scratch/demoapp                                               │
+│ run dir: /tmp/nv3/scratch/demoapp/.git/naroth-runs/20261222T084232Z-7b3b8b49 │
+│ work copy:                                                                   │
+│ /tmp/nv3/scratch/demoapp/.git/naroth-runs/20261222T084232Z-7b3b8b49/repo     │
+│ work branch: naroth/20261222T084232Z-7b3b8b49                                │
+│ planner: native-naroth-planner (deterministic, no external service)          │
+│ attempts: 0                                                                  │
+│ steps: 0                                                                     │
+│ full access: off (default limited)                                           │
+│ error: Naroth native planner cannot plan this task yet: could not match an   │
+│ explicit function reference in the task to a top-level Python function in    │
+│ the repository. Use --task-file PLAN.json for an explicit edit plan. Scan:   │
+│ skipped 1 invalid or unsafe file(s): app/empty.py (empty).                   │
+│ changed files: (none)                                                        │
+│ patch:                                                                       │
+│ /tmp/nv3/scratch/demoapp/.git/naroth-runs/20261222T084232Z-7b3b8b49/changes. │
+│ patch                                                                        │
+│ outside patch:                                                               │
+│ /tmp/nv3/scratch/demoapp/.git/naroth-runs/20261222T084232Z-7b3b8b49/outside. │
+│ patch                                                                        │
+│ report:                                                                      │
+│ /tmp/nv3/scratch/demoapp/.git/naroth-runs/20261222T084232Z-7b3b8b49/report.j │
+│ son                                                                          │
+│ result: NOT_PLANNED                                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ diff: (+ added, - removed) ─────────────────────────────────────────────────╮
+│ diff: (empty)                                                                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TEST SUMMARY ───────────────────────────────────────────────────────────────╮
+│ tests: runner=direct-unsandboxed sandbox=none baseline=not run after=not run │
+│ tests note: Docker unavailable (docker command not found); --allow-tests     │
+│ given.                                                                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ MAX SIGNALS ────────────────────────────────────────────────────────────────╮
+│ STATUS NOT_PLANNED                                                           │
+│ STRATEGY NATIVE-NAROTH-PLANNER                                               │
+│ CHANGED 0                                                                    │
+│ TESTS NOT_RUN -> NOT_RUN                                                     │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+MAX USAGE:FILES CHANGED 0|LINES ADDED 0|LINES REMOVED 0|STEPS 0|COMMANDS RUN 0
+naroth: MAX CHANGED NO FILES. I COULD NOT MATCH THE TASK TO ONE FUNCTION IN THIS REPOSITORY. NAME THE FILE AND THE EXACT CHANGE, OR USE /HELP.
+█ repo /tmp/nv3/scratch/demoapp │ OMNIVARETH [MAX] > ╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────╮
+│ MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP.                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/nv3/scratch/demoapp │ OMNIVARETH [MAX] > naroth: goodbye.

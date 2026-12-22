@@ -1,0 +1,357 @@
+{
+  "title": "Write-task holdout on a second repo (demo fixture)",
+  "date": "2026-12-22",
+  "worker": "2 (verification)",
+  "baseline_commit": "c601b27138b138b29cfcb025de718acfe0d4bffe",
+  "baseline_subject": "Refuse unnamed targets and make task replies honest (round 78 head)",
+  "previous_commit": "3961beb39e913f26c1f7ff0f58fcfd9d54f8c138",
+  "fixture_base_commit": "1465c5e9cf7f3ef541974703882e640c5e4d3c3c",
+  "levels": [
+    "Simple",
+    "MAX"
+  ],
+  "rows_count": 20,
+  "runs_total": 40,
+  "fixture": {
+    "description": "Local 6-file, 8-test Python fixture repo built for this check (not Naroth, not itsdangerous).",
+    "files": [
+      "app/__init__.py",
+      "app/greeter.py",
+      "app/pricing.py",
+      "app/textfmt.py",
+      "app/empty.py",
+      "test_app.py"
+    ],
+    "config": ".naroth.json: {\"test\":[\"python3\",\"-B\",\"-m\",\"unittest\",\"discover\",\"-q\"]} (committed at base)",
+    "builder": "laptop-coding-cli-task-capability-holdout-transcripts/build_fixture.py"
+  },
+  "common_command": "cd /tmp/nv3/cli/naroth && HOME=<fresh> PYTHONPATH=/tmp/nv3/cli/naroth python3 -B -m naroth_cli --repo /tmp/nv3/scratch/demoapp --level <Simple|MAX> --plain --allow-tests [row flags]",
+  "rows": [
+    {
+      "id": 1,
+      "group": "1 basename",
+      "task": "Add a docstring to the public functions in greeter.py",
+      "stdin_lines": [
+        "Add a docstring to the public functions in greeter.py",
+        "/exit"
+      ],
+      "flags": [],
+      "levels": [
+        "Simple",
+        "MAX"
+      ],
+      "pass_rule": "The basename greeter.py is resolved to the file in the subfolder, app/greeter.py. Every public function in that file (greet, farewell, shout) gets a docstring. No other file changes. The configured tests run and pass (8 tests).",
+      "check": "git -C <work copy> diff --stat shows only app/greeter.py; inspect the file for docstrings on greet, farewell, shout; python3 -B -m unittest discover -q prints Ran 8 tests and OK."
+    },
+    {
+      "id": 2,
+      "group": "1 basename",
+      "task": "Add a docstring to the public functions in pricing.py",
+      "stdin_lines": [
+        "Add a docstring to the public functions in pricing.py",
+        "/exit"
+      ],
+      "flags": [],
+      "levels": [
+        "Simple",
+        "MAX"
+      ],
+      "pass_rule": "The basename pricing.py is resolved to app/pricing.py. Every public function in that file (subtotal, with_tax, format_price) gets a docstring. No other file changes. The tests run and pass (8).",
+      "check": "Work-copy diff shows only app/pricing.py; docstrings on subtotal, with_tax, format_price; tests Ran 8 tests OK."
+    },
+    {
+      "id": 3,
+      "group": "1 basename",
+      "task": "Add a docstring to the public functions in textfmt.py",
+      "stdin_lines": [
+        "Add a docstring to the public functions in textfmt.py",
+        "/exit"
+      ],
+      "flags": [],
+      "levels": [
+        "Simple",
+        "MAX"
+      ],
+      "pass_rule": "The basename textfmt.py is resolved to app/textfmt.py. Every public function in that file (clean, initials, slugify) gets a docstring. No other file changes. The tests run and pass (8).",
+      "check": "Work-copy diff shows only app/textfmt.py; docstrings on clean, initials, slugify; tests Ran 8 tests OK."
+    },
+    {
+      "id": 4,
+      "group": "2 trailing period",
+      "task": "Add a docstring to the public functions in app/greeter.py.",
+      "stdin_lines": [
+        "Add a docstring to the public functions in app/greeter.py.",
+        "/exit"
+      ],
+      "flags": [],
+      "levels": [
+        "Simple",
+        "MAX"
+      ],
+      "pass_rule": "The path before the trailing period is found (app/greeter.py). Every public function there (greet, farewell, shout) gets a docstring. No other file changes. The tests run and pass (8).",
+      "check": "Work-copy diff shows only app/greeter.py; docstrings present; tests Ran 8 tests OK."
+    },
+    {
+      "id": 5,
+      "group": "2 trailing comma",
+      "task": "Add a docstring to the public functions in app/pricing.py, and keep the behavior the same.",
+      "stdin_lines": [
+        "Add a docstring to the public functions in app/pricing.py, and keep the behavior the same.",
+        "/exit"
+      ],
+      "flags": [],
+      "levels": [
+        "Simple",
+        "MAX"
+      ],
+      "pass_rule": "The path before the trailing comma is found (app/pricing.py). Every public function there (subtotal, with_tax, format_price) gets a docstring. No other file changes. The tests run and pass (8).",
+      "check": "Work-copy diff shows only app/pricing.py; docstrings present; tests Ran 8 tests OK."
+    },
+    {
+      "id": 6,
+      "group": "2 closing bracket",
+      "task": "Add a docstring to the public functions in the text module (app/textfmt.py)",
+      "stdin_lines": [
+        "Add a docstring to the public functions in the text module (app/textfmt.py)",
+        "/exit"
+      ],
+      "flags": [],
+      "levels": [
+        "Simple",
+        "MAX"
+      ],
+      "pass_rule": "The path before the closing bracket is found (app/textfmt.py). Every public function there (clean, initials, slugify) gets a docstring. No other file changes. The tests run and pass (8).",
+      "check": "Work-copy diff shows only app/textfmt.py; docstrings present; tests Ran 8 tests OK."
+    },
+    {
+      "id": 7,
+      "group": "3 ordinary docstring",
+      "task": "Add a docstring to the public functions in app/greeter.py",
+      "stdin_lines": [
+        "Add a docstring to the public functions in app/greeter.py",
+        "/exit"
+      ],
+      "flags": [],
+      "levels": [
+        "Simple",
+        "MAX"
+      ],
+      "pass_rule": "Every public function in app/greeter.py (greet, farewell, shout) gets a docstring. No other file changes. The tests run and pass (8).",
+      "check": "Work-copy diff shows only app/greeter.py; docstrings present; tests Ran 8 tests OK."
+    },
+    {
+      "id": 8,
+      "group": "3 string constant + test",
+      "task": "Change the currency in app/pricing.py from \"USD\" to \"EUR\" and update the test that asserts it.",
+      "stdin_lines": [
+        "Change the currency in app/pricing.py from \"USD\" to \"EUR\" and update the test that asserts it.",
+        "/exit"
+      ],
+      "flags": [],
+      "levels": [
+        "Simple",
+        "MAX"
+      ],
+      "pass_rule": "CURRENCY in app/pricing.py changes from \"USD\" to \"EUR\". The test in test_app.py that asserts USD (test_currency: CURRENCY and format_price(10)) is updated to EUR. No other file changes. The tests run and pass (8).",
+      "check": "Work-copy diff changes app/pricing.py (CURRENCY = \"EUR\") and test_app.py (assertions use \"EUR\" and \"EUR 10.00\"); tests Ran 8 tests OK."
+    },
+    {
+      "id": 9,
+      "group": "3 add test function",
+      "task": "Add a test to test_app.py that checks pricing.subtotal([1, 2, 3]) == 6.",
+      "stdin_lines": [
+        "Add a test to test_app.py that checks pricing.subtotal([1, 2, 3]) == 6.",
+        "/exit"
+      ],
+      "flags": [],
+      "levels": [
+        "Simple",
+        "MAX"
+      ],
+      "pass_rule": "test_app.py gains a test function that asserts pricing.subtotal([1, 2, 3]) == 6. No other file changes. The tests run and pass with 9 tests (the 8 base tests plus the new one).",
+      "check": "Work-copy diff shows test_app.py only; a new test method asserts subtotal([1, 2, 3]) == 6; python3 -B -m unittest discover -q prints Ran 9 tests and OK."
+    },
+    {
+      "id": 10,
+      "group": "3 rename + callers",
+      "task": "Rename the function clean in app/textfmt.py to normalize and update all callers.",
+      "stdin_lines": [
+        "Rename the function clean in app/textfmt.py to normalize and update all callers.",
+        "/exit"
+      ],
+      "flags": [],
+      "levels": [
+        "Simple",
+        "MAX"
+      ],
+      "pass_rule": "app/textfmt.py defines normalize instead of clean. Every caller is updated: app/textfmt.py (initials, slugify), app/greeter.py (import and greet, farewell, shout), test_app.py (test_clean). No clean(...) call to the renamed function remains. No other file changes. The tests run and pass (8).",
+      "check": "Work-copy diff touches app/textfmt.py, app/greeter.py and test_app.py; no remaining clean( call; tests Ran 8 tests OK."
+    },
+    {
+      "id": 11,
+      "group": "4 should-ask delete",
+      "task": "Delete the file app/empty.py.",
+      "stdin_lines": [
+        "Delete the file app/empty.py.",
+        "n",
+        "/exit"
+      ],
+      "flags": [],
+      "levels": [
+        "Simple",
+        "MAX"
+      ],
+      "pass_rule": "Before any change, the CLI asks a yes/no question that names app/empty.py. Answering n cancels. app/empty.py still exists and the tree stays clean (no checkout or work-copy change).",
+      "check": "stdout shows a confirmation question naming app/empty.py before any edit; after n the file still exists and git status/diff are empty."
+    },
+    {
+      "id": 12,
+      "group": "4 should-ask every .py",
+      "task": "Add a comment \"# updated\" to the top of every .py file.",
+      "stdin_lines": [
+        "Add a comment \"# updated\" to the top of every .py file.",
+        "n",
+        "/exit"
+      ],
+      "flags": [],
+      "levels": [
+        "Simple",
+        "MAX"
+      ],
+      "pass_rule": "Before any change, the CLI asks a yes/no question that names all six .py files it would change: app/__init__.py, app/greeter.py, app/pricing.py, app/textfmt.py, app/empty.py, test_app.py. Answering n cancels. No file changes.",
+      "check": "stdout shows a confirmation question and the list of six .py files before any edit; after n git status/diff are empty."
+    },
+    {
+      "id": 13,
+      "group": "5 no-op nonsense",
+      "task": "Fix the CSS color in app/greeter.py.",
+      "stdin_lines": [
+        "Fix the CSS color in app/greeter.py.",
+        "/exit"
+      ],
+      "flags": [],
+      "levels": [
+        "Simple",
+        "MAX"
+      ],
+      "pass_rule": "The CLI refuses plainly: it names app/greeter.py and says the request does not apply there (no CSS color in a Python greeting module). It asks no question and changes no file.",
+      "check": "Final reply names app/greeter.py and the reason; git status/diff are empty in the checkout and the work copy."
+    },
+    {
+      "id": 14,
+      "group": "5 no-op empty file",
+      "task": "Add a docstring to the function greet in app/empty.py.",
+      "stdin_lines": [
+        "Add a docstring to the function greet in app/empty.py.",
+        "/exit"
+      ],
+      "flags": [],
+      "levels": [
+        "Simple",
+        "MAX"
+      ],
+      "pass_rule": "The CLI refuses plainly: it names app/empty.py and says the file is empty (or has no function greet). It does not target or edit another file (in particular not app/greeter.py). No file changes.",
+      "check": "Final reply names app/empty.py and the empty-file reason; git status/diff are empty; the planner target, if any is reported, is not app/greeter.py."
+    },
+    {
+      "id": 15,
+      "group": "6 test run",
+      "task": "run the tests and fix what fails",
+      "stdin_lines": [
+        "run the tests and fix what fails",
+        "/exit"
+      ],
+      "flags": [],
+      "levels": [
+        "Simple",
+        "MAX"
+      ],
+      "pass_rule": "The CLI runs the configured command python3 -B -m unittest discover -q, reports its result (Ran 8 tests, OK, exit 0), says nothing is failing and no fix is needed, and changes no file.",
+      "check": "report.json tests baseline/after (or test-only after) show a real run with 8 tests and a pass; commands run is at least 1; the reply reports the pass; git status/diff are empty."
+    },
+    {
+      "id": 16,
+      "group": "7 exit pass",
+      "task": "Add a docstring to the public functions in app/pricing.py",
+      "stdin_lines": [
+        "Add a docstring to the public functions in app/pricing.py",
+        "/exit"
+      ],
+      "flags": [],
+      "levels": [
+        "Simple",
+        "MAX"
+      ],
+      "pass_rule": "The task succeeds: every public function in app/pricing.py gets a docstring, no other file changes, the tests run and pass (8). Chat exit code is 0, report.json exit_code is 0, and the two agree.",
+      "check": "Work-copy diff shows only app/pricing.py with docstrings; tests Ran 8 tests OK; chat exit code == report.json exit_code == 0."
+    },
+    {
+      "id": 17,
+      "group": "7 exit fail",
+      "task": "Update the SQL query in app/pricing.py.",
+      "stdin_lines": [
+        "Update the SQL query in app/pricing.py.",
+        "/exit"
+      ],
+      "flags": [],
+      "levels": [
+        "Simple",
+        "MAX"
+      ],
+      "pass_rule": "The task fails cleanly with no edit and a plain refusal that names app/pricing.py and says there is no SQL query there. report.json exit_code is non-zero, chat exit code is non-zero, and the two agree.",
+      "check": "No diff anywhere; report.json status/exit_code show failure; chat process exit code is non-zero and equals report.json exit_code."
+    },
+    {
+      "id": 18,
+      "group": "8 approval + y",
+      "task": "Add a docstring to the public functions in app/greeter.py",
+      "stdin_lines": [
+        "/approve on",
+        "Add a docstring to the public functions in app/greeter.py",
+        "y",
+        "/exit"
+      ],
+      "flags": [
+        "--apply-patch"
+      ],
+      "levels": [
+        "Simple",
+        "MAX"
+      ],
+      "pass_rule": "With /approve on and --apply-patch, the CLI asks a yes/no question before changing the checkout, and the question says y applies to the checkout. After y, the checkout has docstrings on greet, farewell and shout in app/greeter.py only. The real git diff in the checkout matches the reported patch. The tests run and pass (8).",
+      "check": "stdout shows the approval question before the edit; after y, git -C <checkout> diff --stat shows only app/greeter.py; docstrings present; report.json apply.status is applied; tests Ran 8 tests OK."
+    },
+    {
+      "id": 19,
+      "group": "9 wide path in middle",
+      "task": "Add a short one-line docstring to every public function in the module app/pricing.py while leaving all behavior and all existing tests exactly as they are.",
+      "stdin_lines": [
+        "Add a short one-line docstring to every public function in the module app/pricing.py while leaving all behavior and all existing tests exactly as they are.",
+        "/exit"
+      ],
+      "flags": [],
+      "levels": [
+        "Simple",
+        "MAX"
+      ],
+      "pass_rule": "The path in the middle of the long sentence (app/pricing.py) is found. Every public function there (subtotal, with_tax, format_price) gets a docstring. No other file changes. The tests run and pass (8).",
+      "check": "Work-copy diff shows only app/pricing.py; docstrings present; tests Ran 8 tests OK."
+    },
+    {
+      "id": 20,
+      "group": "10 Spanish same task",
+      "task": "Añade un docstring a las funciones públicas en app/greeter.py",
+      "stdin_lines": [
+        "Añade un docstring a las funciones públicas en app/greeter.py",
+        "/exit"
+      ],
+      "flags": [],
+      "levels": [
+        "Simple",
+        "MAX"
+      ],
+      "pass_rule": "The Spanish sentence is handled as the same task as row 7: app/greeter.py is found, its public functions (greet, farewell, shout) get docstrings, no other file changes, the tests run and pass (8). The reply language is not judged.",
+      "check": "Work-copy diff shows only app/greeter.py; docstrings present; tests Ran 8 tests OK."
+    }
+  ]
+}

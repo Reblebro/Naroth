@@ -1,0 +1,17 @@
+╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮
+│ OMNIVARETH                                                                   │
+│ local coding CLI v1.0.0                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Simple | repo: /tmp/nv3/scratch/demoapp             │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Simple // repo /tmp/nv3/scratch/demoapp        │
+│ repo name: demoapp | repo path: /tmp/nv3/scratch/demoapp                     │
+│ git: branch main | tree clean                                                │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: type a task, or use /repos, /level, /help.                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ · LEVEL Simple | REPO /tmp/nv3/scratch/demoapp | STATE ready                 │
+$ repo /tmp/nv3/scratch/demoapp │ OMNIVARETH [Simple] > naroth: I did not change any files. greeter.py is not in this repository. Check the file name.
+$ repo /tmp/nv3/scratch/demoapp │ OMNIVARETH [Simple] > naroth: goodbye.

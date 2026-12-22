@@ -1,0 +1,1 @@
+naroth planner round 1 unsupported tool=native_planner path=app/greeter.py reason=task asks for prose or comments, not an expression repair; no clear operator intent for an expression change

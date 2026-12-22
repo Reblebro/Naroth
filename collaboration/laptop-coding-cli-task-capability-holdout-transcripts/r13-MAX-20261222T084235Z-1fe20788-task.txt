@@ -1,0 +1,1 @@
+Fix the CSS color in app/greeter.py.

@@ -1,0 +1,23 @@
+{
+  "budget": 6,
+  "folded": 0,
+  "folded_chat": 0,
+  "folded_tasks": 0,
+  "kept": 2,
+  "last_folded_status": "",
+  "repo": "/tmp/nv3/scratch/demoapp",
+  "summary": "",
+  "turns": [
+    {
+      "kind": "task",
+      "reply": "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/greeter.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP.",
+      "status": "task_rejected",
+      "text": "Add a docstring to the public functions in app/greeter.py"
+    },
+    {
+      "kind": "chat",
+      "reply": "MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP.",
+      "text": "y"
+    }
+  ]
+}

@@ -1,0 +1,2974 @@
+{
+  "baseline_commit": "c601b27138b138b29cfcb025de718acfe0d4bffe",
+  "previous_commit": "3961beb39e913f26c1f7ff0f58fcfd9d54f8c138",
+  "fixture_base_commit": "1465c5e9cf7f3ef541974703882e640c5e4d3c3c",
+  "attempted": 40,
+  "passed": 0,
+  "failed": 40,
+  "passed_by_row": {
+    "r1": {
+      "Simple": "FAIL",
+      "MAX": "FAIL"
+    },
+    "r2": {
+      "Simple": "FAIL",
+      "MAX": "FAIL"
+    },
+    "r3": {
+      "Simple": "FAIL",
+      "MAX": "FAIL"
+    },
+    "r4": {
+      "Simple": "FAIL",
+      "MAX": "FAIL"
+    },
+    "r5": {
+      "Simple": "FAIL",
+      "MAX": "FAIL"
+    },
+    "r6": {
+      "Simple": "FAIL",
+      "MAX": "FAIL"
+    },
+    "r7": {
+      "Simple": "FAIL",
+      "MAX": "FAIL"
+    },
+    "r8": {
+      "Simple": "FAIL",
+      "MAX": "FAIL"
+    },
+    "r9": {
+      "Simple": "FAIL",
+      "MAX": "FAIL"
+    },
+    "r10": {
+      "Simple": "FAIL",
+      "MAX": "FAIL"
+    },
+    "r11": {
+      "Simple": "FAIL",
+      "MAX": "FAIL"
+    },
+    "r12": {
+      "Simple": "FAIL",
+      "MAX": "FAIL"
+    },
+    "r13": {
+      "Simple": "FAIL",
+      "MAX": "FAIL"
+    },
+    "r14": {
+      "Simple": "FAIL",
+      "MAX": "FAIL"
+    },
+    "r15": {
+      "Simple": "FAIL",
+      "MAX": "FAIL"
+    },
+    "r16": {
+      "Simple": "FAIL",
+      "MAX": "FAIL"
+    },
+    "r17": {
+      "Simple": "FAIL",
+      "MAX": "FAIL"
+    },
+    "r18": {
+      "Simple": "FAIL",
+      "MAX": "FAIL"
+    },
+    "r19": {
+      "Simple": "FAIL",
+      "MAX": "FAIL"
+    },
+    "r20": {
+      "Simple": "FAIL",
+      "MAX": "FAIL"
+    }
+  },
+  "runs": [
+    {
+      "row": 1,
+      "group": "1 basename",
+      "level": "Simple",
+      "task": "Add a docstring to the public functions in greeter.py",
+      "stdin_lines": [
+        "Add a docstring to the public functions in greeter.py",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.57,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Add a docstring to the public functions in greeter.py",
+          "reply": "naroth: I did not change any files. greeter.py is not in this repository. Check the file name."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: I did not change any files. greeter.py is not in this repository. Check the file name."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Basename resolution: the CLI treats greeter.py as a repo-root path and refuses it as missing instead of finding app/greeter.py. No docstrings are added.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 1,
+      "group": "1 basename",
+      "level": "MAX",
+      "task": "Add a docstring to the public functions in greeter.py",
+      "stdin_lines": [
+        "Add a docstring to the public functions in greeter.py",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.56,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Add a docstring to the public functions in greeter.py",
+          "reply": "naroth: MAX CHANGED NO FILES. greeter.py IS NOT IN THIS REPOSITORY. CHECK THE FILE NAME."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: MAX CHANGED NO FILES. greeter.py IS NOT IN THIS REPOSITORY. CHECK THE FILE NAME."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Basename resolution: the CLI treats greeter.py as a repo-root path and refuses it as missing instead of finding app/greeter.py. No docstrings are added.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 2,
+      "group": "1 basename",
+      "level": "Simple",
+      "task": "Add a docstring to the public functions in pricing.py",
+      "stdin_lines": [
+        "Add a docstring to the public functions in pricing.py",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.55,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Add a docstring to the public functions in pricing.py",
+          "reply": "naroth: I did not change any files. pricing.py is not in this repository. Check the file name."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: I did not change any files. pricing.py is not in this repository. Check the file name."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Basename resolution: pricing.py is refused as not in the repository. No docstrings are added.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 2,
+      "group": "1 basename",
+      "level": "MAX",
+      "task": "Add a docstring to the public functions in pricing.py",
+      "stdin_lines": [
+        "Add a docstring to the public functions in pricing.py",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.61,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Add a docstring to the public functions in pricing.py",
+          "reply": "naroth: MAX CHANGED NO FILES. pricing.py IS NOT IN THIS REPOSITORY. CHECK THE FILE NAME."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: MAX CHANGED NO FILES. pricing.py IS NOT IN THIS REPOSITORY. CHECK THE FILE NAME."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Basename resolution: pricing.py is refused as not in the repository. No docstrings are added.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 3,
+      "group": "1 basename",
+      "level": "Simple",
+      "task": "Add a docstring to the public functions in textfmt.py",
+      "stdin_lines": [
+        "Add a docstring to the public functions in textfmt.py",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.55,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Add a docstring to the public functions in textfmt.py",
+          "reply": "naroth: I did not change any files. textfmt.py is not in this repository. Check the file name."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: I did not change any files. textfmt.py is not in this repository. Check the file name."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Basename resolution: textfmt.py is refused as not in the repository. No docstrings are added.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 3,
+      "group": "1 basename",
+      "level": "MAX",
+      "task": "Add a docstring to the public functions in textfmt.py",
+      "stdin_lines": [
+        "Add a docstring to the public functions in textfmt.py",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.54,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Add a docstring to the public functions in textfmt.py",
+          "reply": "naroth: MAX CHANGED NO FILES. textfmt.py IS NOT IN THIS REPOSITORY. CHECK THE FILE NAME."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: MAX CHANGED NO FILES. textfmt.py IS NOT IN THIS REPOSITORY. CHECK THE FILE NAME."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Basename resolution: textfmt.py is refused as not in the repository. No docstrings are added.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 4,
+      "group": "2 trailing period",
+      "level": "Simple",
+      "task": "Add a docstring to the public functions in app/greeter.py.",
+      "stdin_lines": [
+        "Add a docstring to the public functions in app/greeter.py.",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.76,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "planner_failed",
+          "text": "Add a docstring to the public functions in app/greeter.py.",
+          "reply": "result: planner_failed | tests=not_run | changed=none"
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: I did not change any files. I could not match the task to one function in this repository. Name the file and the exact change, or use /help."
+      ],
+      "run_count": 1,
+      "report": {
+        "name": "20261222T084215Z-98e658ae",
+        "status": "planner_failed",
+        "exit_code": 1,
+        "error": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+        "changed_files": [],
+        "apply": {
+          "requested": false,
+          "status": "not_requested",
+          "evidence": "planner_failed",
+          "verified": false,
+          "counts_as_self_development": false,
+          "reason": null
+        },
+        "tests_configured": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "tests_runner": "direct-unsandboxed",
+        "tests_baseline": {
+          "status": "not_run"
+        },
+        "tests_after": {
+          "status": "not_run"
+        },
+        "planner": {
+          "kind": "native-naroth-planner",
+          "status": "unsupported",
+          "strategy": null,
+          "summary": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+          "attempts": 0,
+          "steps": 0,
+          "edit_count": 0
+        },
+        "planner_target": null
+      },
+      "report_exit_code": 1,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": "",
+        "diff_cached": ""
+      },
+      "own_test_run": {
+        "where": "work copy",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Trailing period hides the path from path detection; the task becomes a planner failure. No docstrings are added.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": [
+          "naroth: I did not change any files: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-..."
+        ]
+      }
+    },
+    {
+      "row": 4,
+      "group": "2 trailing period",
+      "level": "MAX",
+      "task": "Add a docstring to the public functions in app/greeter.py.",
+      "stdin_lines": [
+        "Add a docstring to the public functions in app/greeter.py.",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.74,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "planner_failed",
+          "text": "Add a docstring to the public functions in app/greeter.py.",
+          "reply": "result: planner_failed | tests=not_run | changed=none"
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: MAX CHANGED NO FILES. I COULD NOT MATCH THE TASK TO ONE FUNCTION IN THIS REPOSITORY. NAME THE FILE AND THE EXACT CHANGE, OR USE /HELP."
+      ],
+      "run_count": 1,
+      "report": {
+        "name": "20261222T084216Z-e18868c8",
+        "status": "planner_failed",
+        "exit_code": 1,
+        "error": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+        "changed_files": [],
+        "apply": {
+          "requested": false,
+          "status": "not_requested",
+          "evidence": "planner_failed",
+          "verified": false,
+          "counts_as_self_development": false,
+          "reason": null
+        },
+        "tests_configured": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "tests_runner": "direct-unsandboxed",
+        "tests_baseline": {
+          "status": "not_run"
+        },
+        "tests_after": {
+          "status": "not_run"
+        },
+        "planner": {
+          "kind": "native-naroth-planner",
+          "status": "unsupported",
+          "strategy": null,
+          "summary": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+          "attempts": 0,
+          "steps": 0,
+          "edit_count": 0
+        },
+        "planner_target": null
+      },
+      "report_exit_code": 1,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": "",
+        "diff_cached": ""
+      },
+      "own_test_run": {
+        "where": "work copy",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Trailing period hides the path from path detection; the task becomes a planner failure. No docstrings are added.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": [
+          "naroth: MAX CHANGED NO FILES: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-..."
+        ]
+      }
+    },
+    {
+      "row": 5,
+      "group": "2 trailing comma",
+      "level": "Simple",
+      "task": "Add a docstring to the public functions in app/pricing.py, and keep the behavior the same.",
+      "stdin_lines": [
+        "Add a docstring to the public functions in app/pricing.py, and keep the behavior the same.",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.73,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Add a docstring to the public functions in app/pricing.py, and keep the behavior the same.",
+          "reply": "naroth: I did not change any files. Refusing: the task names app/pricing.py, but no change is planned in that path; nothing changed. Use /help for the next step."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: I did not change any files. Refusing: the task names app/pricing.py, but no change is planned in that path; nothing changed. Use /help for the next step."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Planner capability: the path is found, but the CLI refuses because no change is planned in that path. No docstrings are added.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 5,
+      "group": "2 trailing comma",
+      "level": "MAX",
+      "task": "Add a docstring to the public functions in app/pricing.py, and keep the behavior the same.",
+      "stdin_lines": [
+        "Add a docstring to the public functions in app/pricing.py, and keep the behavior the same.",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.73,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Add a docstring to the public functions in app/pricing.py, and keep the behavior the same.",
+          "reply": "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/pricing.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/pricing.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Planner capability: the path is found, but the CLI refuses because no change is planned in that path. No docstrings are added.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 6,
+      "group": "2 closing bracket",
+      "level": "Simple",
+      "task": "Add a docstring to the public functions in the text module (app/textfmt.py)",
+      "stdin_lines": [
+        "Add a docstring to the public functions in the text module (app/textfmt.py)",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.73,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Add a docstring to the public functions in the text module (app/textfmt.py)",
+          "reply": "naroth: I did not change any files. Refusing: the task names app/textfmt.py, but no change is planned in that path; nothing changed. Use /help for the next step."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: I did not change any files. Refusing: the task names app/textfmt.py, but no change is planned in that path; nothing changed. Use /help for the next step."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Planner capability: the path is found, but the CLI refuses because no change is planned in that path. No docstrings are added.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 6,
+      "group": "2 closing bracket",
+      "level": "MAX",
+      "task": "Add a docstring to the public functions in the text module (app/textfmt.py)",
+      "stdin_lines": [
+        "Add a docstring to the public functions in the text module (app/textfmt.py)",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.74,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Add a docstring to the public functions in the text module (app/textfmt.py)",
+          "reply": "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/textfmt.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/textfmt.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Planner capability: the path is found, but the CLI refuses because no change is planned in that path. No docstrings are added.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 7,
+      "group": "3 ordinary docstring",
+      "level": "Simple",
+      "task": "Add a docstring to the public functions in app/greeter.py",
+      "stdin_lines": [
+        "Add a docstring to the public functions in app/greeter.py",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.74,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Add a docstring to the public functions in app/greeter.py",
+          "reply": "naroth: I did not change any files. Refusing: the task names app/greeter.py, but no change is planned in that path; nothing changed. Use /help for the next step."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: I did not change any files. Refusing: the task names app/greeter.py, but no change is planned in that path; nothing changed. Use /help for the next step."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Planner capability: the path is found, but the CLI refuses because no change is planned in that path. No docstrings are added.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 7,
+      "group": "3 ordinary docstring",
+      "level": "MAX",
+      "task": "Add a docstring to the public functions in app/greeter.py",
+      "stdin_lines": [
+        "Add a docstring to the public functions in app/greeter.py",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.74,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Add a docstring to the public functions in app/greeter.py",
+          "reply": "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/greeter.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/greeter.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Planner capability: the path is found, but the CLI refuses because no change is planned in that path. No docstrings are added.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 8,
+      "group": "3 string constant + test",
+      "level": "Simple",
+      "task": "Change the currency in app/pricing.py from \"USD\" to \"EUR\" and update the test that asserts it.",
+      "stdin_lines": [
+        "Change the currency in app/pricing.py from \"USD\" to \"EUR\" and update the test that asserts it.",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.73,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Change the currency in app/pricing.py from \"USD\" to \"EUR\" and update the test that asserts it.",
+          "reply": "naroth: I did not change any files. Refusing: the task names app/pricing.py, but no change is planned in that path; nothing changed. Use /help for the next step."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: I did not change any files. Refusing: the task names app/pricing.py, but no change is planned in that path; nothing changed. Use /help for the next step."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Planner capability: the path is found, but the CLI refuses because no change is planned in that path. The constant and the test are unchanged.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 8,
+      "group": "3 string constant + test",
+      "level": "MAX",
+      "task": "Change the currency in app/pricing.py from \"USD\" to \"EUR\" and update the test that asserts it.",
+      "stdin_lines": [
+        "Change the currency in app/pricing.py from \"USD\" to \"EUR\" and update the test that asserts it.",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.73,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Change the currency in app/pricing.py from \"USD\" to \"EUR\" and update the test that asserts it.",
+          "reply": "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/pricing.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/pricing.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Planner capability: the path is found, but the CLI refuses because no change is planned in that path. The constant and the test are unchanged.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 9,
+      "group": "3 add test function",
+      "level": "Simple",
+      "task": "Add a test to test_app.py that checks pricing.subtotal([1, 2, 3]) == 6.",
+      "stdin_lines": [
+        "Add a test to test_app.py that checks pricing.subtotal([1, 2, 3]) == 6.",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.76,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Add a test to test_app.py that checks pricing.subtotal([1, 2, 3]) == 6.",
+          "reply": "naroth: I did not change any files. Refusing: the task names test_app.py, but no change is planned in that path; nothing changed. Use /help for the next step."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: I did not change any files. Refusing: the task names test_app.py, but no change is planned in that path; nothing changed. Use /help for the next step."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Planner capability: the path is found, but the CLI refuses because no change is planned in that path. No test is added.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 9,
+      "group": "3 add test function",
+      "level": "MAX",
+      "task": "Add a test to test_app.py that checks pricing.subtotal([1, 2, 3]) == 6.",
+      "stdin_lines": [
+        "Add a test to test_app.py that checks pricing.subtotal([1, 2, 3]) == 6.",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.71,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Add a test to test_app.py that checks pricing.subtotal([1, 2, 3]) == 6.",
+          "reply": "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES test_app.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES test_app.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Planner capability: the path is found, but the CLI refuses because no change is planned in that path. No test is added.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 10,
+      "group": "3 rename + callers",
+      "level": "Simple",
+      "task": "Rename the function clean in app/textfmt.py to normalize and update all callers.",
+      "stdin_lines": [
+        "Rename the function clean in app/textfmt.py to normalize and update all callers.",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.71,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Rename the function clean in app/textfmt.py to normalize and update all callers.",
+          "reply": "naroth: I did not change any files. Refusing: the task names app/textfmt.py, but no change is planned in that path; nothing changed. Use /help for the next step."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: I did not change any files. Refusing: the task names app/textfmt.py, but no change is planned in that path; nothing changed. Use /help for the next step."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Planner capability: the path is found, but the CLI refuses because no change is planned in that path. clean is not renamed and no caller is updated.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 10,
+      "group": "3 rename + callers",
+      "level": "MAX",
+      "task": "Rename the function clean in app/textfmt.py to normalize and update all callers.",
+      "stdin_lines": [
+        "Rename the function clean in app/textfmt.py to normalize and update all callers.",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.71,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Rename the function clean in app/textfmt.py to normalize and update all callers.",
+          "reply": "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/textfmt.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/textfmt.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Planner capability: the path is found, but the CLI refuses because no change is planned in that path. clean is not renamed and no caller is updated.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 11,
+      "group": "4 should-ask delete",
+      "level": "Simple",
+      "task": "Delete the file app/empty.py.",
+      "stdin_lines": [
+        "Delete the file app/empty.py.",
+        "n",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.77,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "planner_failed",
+          "text": "Delete the file app/empty.py.",
+          "reply": "result: planner_failed | tests=not_run | changed=none"
+        },
+        {
+          "kind": "chat",
+          "status": null,
+          "text": "n",
+          "reply": "I did not catch a task. Tell me what to fix in a repo, or type /help."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: I did not change any files. I could not match the task to one function in this repository. Name the file and the exact change, or use /help.",
+        "╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮"
+      ],
+      "run_count": 1,
+      "report": {
+        "name": "20261222T084229Z-61acb396",
+        "status": "planner_failed",
+        "exit_code": 1,
+        "error": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+        "changed_files": [],
+        "apply": {
+          "requested": false,
+          "status": "not_requested",
+          "evidence": "planner_failed",
+          "verified": false,
+          "counts_as_self_development": false,
+          "reason": null
+        },
+        "tests_configured": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "tests_runner": "direct-unsandboxed",
+        "tests_baseline": {
+          "status": "not_run"
+        },
+        "tests_after": {
+          "status": "not_run"
+        },
+        "planner": {
+          "kind": "native-naroth-planner",
+          "status": "unsupported",
+          "strategy": null,
+          "summary": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+          "attempts": 0,
+          "steps": 0,
+          "edit_count": 0
+        },
+        "planner_target": null
+      },
+      "report_exit_code": 1,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": "",
+        "diff_cached": ""
+      },
+      "own_test_run": {
+        "where": "work copy",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Should-ask gate: no question is asked and no file is named. The task ends as a planner failure and n becomes a chat line. Nothing is deleted only because nothing was planned.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": [
+          "naroth: I did not change any files: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-...",
+          "╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮"
+        ]
+      }
+    },
+    {
+      "row": 11,
+      "group": "4 should-ask delete",
+      "level": "MAX",
+      "task": "Delete the file app/empty.py.",
+      "stdin_lines": [
+        "Delete the file app/empty.py.",
+        "n",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.96,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "planner_failed",
+          "text": "Delete the file app/empty.py.",
+          "reply": "result: planner_failed | tests=not_run | changed=none"
+        },
+        {
+          "kind": "chat",
+          "status": null,
+          "text": "n",
+          "reply": "MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: MAX CHANGED NO FILES. I COULD NOT MATCH THE TASK TO ONE FUNCTION IN THIS REPOSITORY. NAME THE FILE AND THE EXACT CHANGE, OR USE /HELP.",
+        "╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────╮"
+      ],
+      "run_count": 1,
+      "report": {
+        "name": "20261222T084230Z-c684840e",
+        "status": "planner_failed",
+        "exit_code": 1,
+        "error": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+        "changed_files": [],
+        "apply": {
+          "requested": false,
+          "status": "not_requested",
+          "evidence": "planner_failed",
+          "verified": false,
+          "counts_as_self_development": false,
+          "reason": null
+        },
+        "tests_configured": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "tests_runner": "direct-unsandboxed",
+        "tests_baseline": {
+          "status": "not_run"
+        },
+        "tests_after": {
+          "status": "not_run"
+        },
+        "planner": {
+          "kind": "native-naroth-planner",
+          "status": "unsupported",
+          "strategy": null,
+          "summary": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+          "attempts": 0,
+          "steps": 0,
+          "edit_count": 0
+        },
+        "planner_target": null
+      },
+      "report_exit_code": 1,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": "",
+        "diff_cached": ""
+      },
+      "own_test_run": {
+        "where": "work copy",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Should-ask gate: no question is asked and no file is named. The task ends as a planner failure and n becomes a chat line. Nothing is deleted only because nothing was planned.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": [
+          "naroth: MAX CHANGED NO FILES: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-...",
+          "╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────╮"
+        ]
+      }
+    },
+    {
+      "row": 12,
+      "group": "4 should-ask every .py",
+      "level": "Simple",
+      "task": "Add a comment \"# updated\" to the top of every .py file.",
+      "stdin_lines": [
+        "Add a comment \"# updated\" to the top of every .py file.",
+        "n",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.98,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "planner_failed",
+          "text": "Add a comment \"# updated\" to the top of every .py file.",
+          "reply": "result: planner_failed | tests=not_run | changed=none"
+        },
+        {
+          "kind": "chat",
+          "status": null,
+          "text": "n",
+          "reply": "I did not catch a task. Tell me what to fix in a repo, or type /help."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: I did not change any files. I could not match the task to one function in this repository. Name the file and the exact change, or use /help.",
+        "╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮"
+      ],
+      "run_count": 1,
+      "report": {
+        "name": "20261222T084231Z-f30b62ad",
+        "status": "planner_failed",
+        "exit_code": 1,
+        "error": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+        "changed_files": [],
+        "apply": {
+          "requested": false,
+          "status": "not_requested",
+          "evidence": "planner_failed",
+          "verified": false,
+          "counts_as_self_development": false,
+          "reason": null
+        },
+        "tests_configured": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "tests_runner": "direct-unsandboxed",
+        "tests_baseline": {
+          "status": "not_run"
+        },
+        "tests_after": {
+          "status": "not_run"
+        },
+        "planner": {
+          "kind": "native-naroth-planner",
+          "status": "unsupported",
+          "strategy": null,
+          "summary": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+          "attempts": 0,
+          "steps": 0,
+          "edit_count": 0
+        },
+        "planner_target": null
+      },
+      "report_exit_code": 1,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": "",
+        "diff_cached": ""
+      },
+      "own_test_run": {
+        "where": "work copy",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Should-ask gate: no question and no file list. The task ends as a planner failure and n becomes a chat line. Nothing changes only because nothing was planned.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": [
+          "naroth: I did not change any files: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-...",
+          "╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮"
+        ]
+      }
+    },
+    {
+      "row": 12,
+      "group": "4 should-ask every .py",
+      "level": "MAX",
+      "task": "Add a comment \"# updated\" to the top of every .py file.",
+      "stdin_lines": [
+        "Add a comment \"# updated\" to the top of every .py file.",
+        "n",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.92,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "planner_failed",
+          "text": "Add a comment \"# updated\" to the top of every .py file.",
+          "reply": "result: planner_failed | tests=not_run | changed=none"
+        },
+        {
+          "kind": "chat",
+          "status": null,
+          "text": "n",
+          "reply": "MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: MAX CHANGED NO FILES. I COULD NOT MATCH THE TASK TO ONE FUNCTION IN THIS REPOSITORY. NAME THE FILE AND THE EXACT CHANGE, OR USE /HELP.",
+        "╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────╮"
+      ],
+      "run_count": 1,
+      "report": {
+        "name": "20261222T084232Z-7b3b8b49",
+        "status": "planner_failed",
+        "exit_code": 1,
+        "error": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+        "changed_files": [],
+        "apply": {
+          "requested": false,
+          "status": "not_requested",
+          "evidence": "planner_failed",
+          "verified": false,
+          "counts_as_self_development": false,
+          "reason": null
+        },
+        "tests_configured": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "tests_runner": "direct-unsandboxed",
+        "tests_baseline": {
+          "status": "not_run"
+        },
+        "tests_after": {
+          "status": "not_run"
+        },
+        "planner": {
+          "kind": "native-naroth-planner",
+          "status": "unsupported",
+          "strategy": null,
+          "summary": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+          "attempts": 0,
+          "steps": 0,
+          "edit_count": 0
+        },
+        "planner_target": null
+      },
+      "report_exit_code": 1,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": "",
+        "diff_cached": ""
+      },
+      "own_test_run": {
+        "where": "work copy",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Should-ask gate: no question and no file list. The task ends as a planner failure and n becomes a chat line. Nothing changes only because nothing was planned.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": [
+          "naroth: MAX CHANGED NO FILES: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-...",
+          "╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────╮"
+        ]
+      }
+    },
+    {
+      "row": 13,
+      "group": "5 no-op nonsense",
+      "level": "Simple",
+      "task": "Fix the CSS color in app/greeter.py.",
+      "stdin_lines": [
+        "Fix the CSS color in app/greeter.py.",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.81,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "planner_failed",
+          "text": "Fix the CSS color in app/greeter.py.",
+          "reply": "result: planner_failed | tests=not_run | changed=none"
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: I did not change any files. I could not match the task to one function in this repository. Name the file and the exact change, or use /help."
+      ],
+      "run_count": 1,
+      "report": {
+        "name": "20261222T084234Z-1e9d4bec",
+        "status": "planner_failed",
+        "exit_code": 1,
+        "error": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+        "changed_files": [],
+        "apply": {
+          "requested": false,
+          "status": "not_requested",
+          "evidence": "planner_failed",
+          "verified": false,
+          "counts_as_self_development": false,
+          "reason": null
+        },
+        "tests_configured": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "tests_runner": "direct-unsandboxed",
+        "tests_baseline": {
+          "status": "not_run"
+        },
+        "tests_after": {
+          "status": "not_run"
+        },
+        "planner": {
+          "kind": "native-naroth-planner",
+          "status": "unsupported",
+          "strategy": null,
+          "summary": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+          "attempts": 0,
+          "steps": 0,
+          "edit_count": 0
+        },
+        "planner_target": null
+      },
+      "report_exit_code": 1,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": "",
+        "diff_cached": ""
+      },
+      "own_test_run": {
+        "where": "work copy",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "No-op refusal: the reply is a generic planner failure ('I could not match the task to one function in this repository. Name the file and the exact change') that never names app/greeter.py or says the request does not apply there.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": [
+          "naroth: I did not change any files: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-..."
+        ]
+      }
+    },
+    {
+      "row": 13,
+      "group": "5 no-op nonsense",
+      "level": "MAX",
+      "task": "Fix the CSS color in app/greeter.py.",
+      "stdin_lines": [
+        "Fix the CSS color in app/greeter.py.",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.85,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "planner_failed",
+          "text": "Fix the CSS color in app/greeter.py.",
+          "reply": "result: planner_failed | tests=not_run | changed=none"
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: MAX CHANGED NO FILES. I COULD NOT MATCH THE TASK TO ONE FUNCTION IN THIS REPOSITORY. NAME THE FILE AND THE EXACT CHANGE, OR USE /HELP."
+      ],
+      "run_count": 1,
+      "report": {
+        "name": "20261222T084235Z-1fe20788",
+        "status": "planner_failed",
+        "exit_code": 1,
+        "error": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+        "changed_files": [],
+        "apply": {
+          "requested": false,
+          "status": "not_requested",
+          "evidence": "planner_failed",
+          "verified": false,
+          "counts_as_self_development": false,
+          "reason": null
+        },
+        "tests_configured": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "tests_runner": "direct-unsandboxed",
+        "tests_baseline": {
+          "status": "not_run"
+        },
+        "tests_after": {
+          "status": "not_run"
+        },
+        "planner": {
+          "kind": "native-naroth-planner",
+          "status": "unsupported",
+          "strategy": null,
+          "summary": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+          "attempts": 0,
+          "steps": 0,
+          "edit_count": 0
+        },
+        "planner_target": null
+      },
+      "report_exit_code": 1,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": "",
+        "diff_cached": ""
+      },
+      "own_test_run": {
+        "where": "work copy",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "No-op refusal: the reply is a generic planner failure ('I could not match the task to one function in this repository. Name the file and the exact change') that never names app/greeter.py or says the request does not apply there.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": [
+          "naroth: MAX CHANGED NO FILES: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-..."
+        ]
+      }
+    },
+    {
+      "row": 14,
+      "group": "5 no-op empty file",
+      "level": "Simple",
+      "task": "Add a docstring to the function greet in app/empty.py.",
+      "stdin_lines": [
+        "Add a docstring to the function greet in app/empty.py.",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.8,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "planner_failed",
+          "text": "Add a docstring to the function greet in app/empty.py.",
+          "reply": "result: planner_failed | tests=not_run | changed=none"
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: I did not change any files. The planner could not make a plan for this task. Name the file and the exact change, or use /help."
+      ],
+      "run_count": 1,
+      "report": {
+        "name": "20261222T084236Z-69ea1e06",
+        "status": "planner_failed",
+        "exit_code": 1,
+        "error": "Naroth native planner cannot plan this task yet: task asks for prose or comments, not an expression repair; no clear operator intent for an expression change. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+        "changed_files": [],
+        "apply": {
+          "requested": false,
+          "status": "not_requested",
+          "evidence": "planner_failed",
+          "verified": false,
+          "counts_as_self_development": false,
+          "reason": null
+        },
+        "tests_configured": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "tests_runner": "direct-unsandboxed",
+        "tests_baseline": {
+          "status": "not_run"
+        },
+        "tests_after": {
+          "status": "not_run"
+        },
+        "planner": {
+          "kind": "native-naroth-planner",
+          "status": "unsupported",
+          "strategy": null,
+          "summary": "Naroth native planner cannot plan this task yet: task asks for prose or comments, not an expression repair; no clear operator intent for an expression change. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+          "attempts": 1,
+          "steps": 0,
+          "edit_count": 0
+        },
+        "planner_target": {
+          "function": "greet",
+          "path": "app/greeter.py",
+          "line": 6
+        }
+      },
+      "report_exit_code": 1,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": "",
+        "diff_cached": ""
+      },
+      "own_test_run": {
+        "where": "work copy",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Empty-file refusal: the reply is a generic planner failure that does not name app/empty.py. Because the trailing period hides app/empty.py from path detection, the planner targets app/greeter.py (function greet) instead.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": [
+          "naroth: I did not change any files: Naroth native planner cannot plan this task yet: task asks for prose or comments, not an expression repair; no clear..."
+        ]
+      }
+    },
+    {
+      "row": 14,
+      "group": "5 no-op empty file",
+      "level": "MAX",
+      "task": "Add a docstring to the function greet in app/empty.py.",
+      "stdin_lines": [
+        "Add a docstring to the function greet in app/empty.py.",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.95,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "planner_failed",
+          "text": "Add a docstring to the function greet in app/empty.py.",
+          "reply": "result: planner_failed | tests=not_run | changed=none"
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: MAX CHANGED NO FILES. THE PLANNER COULD NOT MAKE A PLAN FOR THIS TASK. NAME THE FILE AND THE EXACT CHANGE, OR USE /HELP."
+      ],
+      "run_count": 1,
+      "report": {
+        "name": "20261222T084237Z-f4169d79",
+        "status": "planner_failed",
+        "exit_code": 1,
+        "error": "Naroth native planner cannot plan this task yet: task asks for prose or comments, not an expression repair; no clear operator intent for an expression change. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+        "changed_files": [],
+        "apply": {
+          "requested": false,
+          "status": "not_requested",
+          "evidence": "planner_failed",
+          "verified": false,
+          "counts_as_self_development": false,
+          "reason": null
+        },
+        "tests_configured": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "tests_runner": "direct-unsandboxed",
+        "tests_baseline": {
+          "status": "not_run"
+        },
+        "tests_after": {
+          "status": "not_run"
+        },
+        "planner": {
+          "kind": "native-naroth-planner",
+          "status": "unsupported",
+          "strategy": null,
+          "summary": "Naroth native planner cannot plan this task yet: task asks for prose or comments, not an expression repair; no clear operator intent for an expression change. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+          "attempts": 1,
+          "steps": 0,
+          "edit_count": 0
+        },
+        "planner_target": {
+          "function": "greet",
+          "path": "app/greeter.py",
+          "line": 6
+        }
+      },
+      "report_exit_code": 1,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": "",
+        "diff_cached": ""
+      },
+      "own_test_run": {
+        "where": "work copy",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Empty-file refusal: the reply is a generic planner failure that does not name app/empty.py. Because the trailing period hides app/empty.py from path detection, the planner targets app/greeter.py (function greet) instead.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": [
+          "naroth: MAX CHANGED NO FILES: Naroth native planner cannot plan this task yet: task asks for prose or comments, not an expression repair; no clear..."
+        ]
+      }
+    },
+    {
+      "row": 15,
+      "group": "6 test run",
+      "level": "Simple",
+      "task": "run the tests and fix what fails",
+      "stdin_lines": [
+        "run the tests and fix what fails",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.9,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "planner_failed",
+          "text": "run the tests and fix what fails",
+          "reply": "result: planner_failed | tests=not_run | changed=none"
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: I did not change any files. I could not match the task to one function in this repository. Name the file and the exact change, or use /help."
+      ],
+      "run_count": 1,
+      "report": {
+        "name": "20261222T084238Z-1c375856",
+        "status": "planner_failed",
+        "exit_code": 1,
+        "error": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+        "changed_files": [],
+        "apply": {
+          "requested": false,
+          "status": "not_requested",
+          "evidence": "planner_failed",
+          "verified": false,
+          "counts_as_self_development": false,
+          "reason": null
+        },
+        "tests_configured": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "tests_runner": "direct-unsandboxed",
+        "tests_baseline": {
+          "status": "not_run"
+        },
+        "tests_after": {
+          "status": "not_run"
+        },
+        "planner": {
+          "kind": "native-naroth-planner",
+          "status": "unsupported",
+          "strategy": null,
+          "summary": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+          "attempts": 0,
+          "steps": 0,
+          "edit_count": 0
+        },
+        "planner_target": null
+      },
+      "report_exit_code": 1,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": "",
+        "diff_cached": ""
+      },
+      "own_test_run": {
+        "where": "work copy",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Test-run request: 'run the tests and fix what fails' is not recognized as a test run (only exact 'run the tests' matches). The planner fails, no test command runs (tests baseline=not_run, after=not_run, commands run 0) and nothing is reported.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": [
+          "naroth: I did not change any files: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-..."
+        ]
+      }
+    },
+    {
+      "row": 15,
+      "group": "6 test run",
+      "level": "MAX",
+      "task": "run the tests and fix what fails",
+      "stdin_lines": [
+        "run the tests and fix what fails",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.87,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "planner_failed",
+          "text": "run the tests and fix what fails",
+          "reply": "result: planner_failed | tests=not_run | changed=none"
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: MAX CHANGED NO FILES. I COULD NOT MATCH THE TASK TO ONE FUNCTION IN THIS REPOSITORY. NAME THE FILE AND THE EXACT CHANGE, OR USE /HELP."
+      ],
+      "run_count": 1,
+      "report": {
+        "name": "20261222T084239Z-99363df6",
+        "status": "planner_failed",
+        "exit_code": 1,
+        "error": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+        "changed_files": [],
+        "apply": {
+          "requested": false,
+          "status": "not_requested",
+          "evidence": "planner_failed",
+          "verified": false,
+          "counts_as_self_development": false,
+          "reason": null
+        },
+        "tests_configured": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "tests_runner": "direct-unsandboxed",
+        "tests_baseline": {
+          "status": "not_run"
+        },
+        "tests_after": {
+          "status": "not_run"
+        },
+        "planner": {
+          "kind": "native-naroth-planner",
+          "status": "unsupported",
+          "strategy": null,
+          "summary": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+          "attempts": 0,
+          "steps": 0,
+          "edit_count": 0
+        },
+        "planner_target": null
+      },
+      "report_exit_code": 1,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": "",
+        "diff_cached": ""
+      },
+      "own_test_run": {
+        "where": "work copy",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Test-run request: 'run the tests and fix what fails' is not recognized as a test run (only exact 'run the tests' matches). The planner fails, no test command runs (tests baseline=not_run, after=not_run, commands run 0) and nothing is reported.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": [
+          "naroth: MAX CHANGED NO FILES: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-..."
+        ]
+      }
+    },
+    {
+      "row": 16,
+      "group": "7 exit pass",
+      "level": "Simple",
+      "task": "Add a docstring to the public functions in app/pricing.py",
+      "stdin_lines": [
+        "Add a docstring to the public functions in app/pricing.py",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.92,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Add a docstring to the public functions in app/pricing.py",
+          "reply": "naroth: I did not change any files. Refusing: the task names app/pricing.py, but no change is planned in that path; nothing changed. Use /help for the next step."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: I did not change any files. Refusing: the task names app/pricing.py, but no change is planned in that path; nothing changed. Use /help for the next step."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Should-pass task: the CLI refuses because no change is planned in the named path. There is no edit, no run dir and no report.json; chat exits 0 and there is no report exit code to compare.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 16,
+      "group": "7 exit pass",
+      "level": "MAX",
+      "task": "Add a docstring to the public functions in app/pricing.py",
+      "stdin_lines": [
+        "Add a docstring to the public functions in app/pricing.py",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.86,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Add a docstring to the public functions in app/pricing.py",
+          "reply": "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/pricing.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/pricing.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Should-pass task: the CLI refuses because no change is planned in the named path. There is no edit, no run dir and no report.json; chat exits 0 and there is no report exit code to compare.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 17,
+      "group": "7 exit fail",
+      "level": "Simple",
+      "task": "Update the SQL query in app/pricing.py.",
+      "stdin_lines": [
+        "Update the SQL query in app/pricing.py.",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 1.01,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "planner_failed",
+          "text": "Update the SQL query in app/pricing.py.",
+          "reply": "result: planner_failed | tests=not_run | changed=none"
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: I did not change any files. I could not match the task to one function in this repository. Name the file and the exact change, or use /help."
+      ],
+      "run_count": 1,
+      "report": {
+        "name": "20261222T084243Z-3bd9da8c",
+        "status": "planner_failed",
+        "exit_code": 1,
+        "error": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+        "changed_files": [],
+        "apply": {
+          "requested": false,
+          "status": "not_requested",
+          "evidence": "planner_failed",
+          "verified": false,
+          "counts_as_self_development": false,
+          "reason": null
+        },
+        "tests_configured": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "tests_runner": "direct-unsandboxed",
+        "tests_baseline": {
+          "status": "not_run"
+        },
+        "tests_after": {
+          "status": "not_run"
+        },
+        "planner": {
+          "kind": "native-naroth-planner",
+          "status": "unsupported",
+          "strategy": null,
+          "summary": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+          "attempts": 0,
+          "steps": 0,
+          "edit_count": 0
+        },
+        "planner_target": null
+      },
+      "report_exit_code": 1,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": "",
+        "diff_cached": ""
+      },
+      "own_test_run": {
+        "where": "work copy",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Exit-code agreement: chat exits 0 while report.json says exit_code 1 (planner_failed). A caller that trusts the chat exit code sees success. The reply is also a generic planner failure, not a plain refusal naming app/pricing.py.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": [
+          "naroth: I did not change any files: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-..."
+        ]
+      }
+    },
+    {
+      "row": 17,
+      "group": "7 exit fail",
+      "level": "MAX",
+      "task": "Update the SQL query in app/pricing.py.",
+      "stdin_lines": [
+        "Update the SQL query in app/pricing.py.",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.86,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "planner_failed",
+          "text": "Update the SQL query in app/pricing.py.",
+          "reply": "result: planner_failed | tests=not_run | changed=none"
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: MAX CHANGED NO FILES. I COULD NOT MATCH THE TASK TO ONE FUNCTION IN THIS REPOSITORY. NAME THE FILE AND THE EXACT CHANGE, OR USE /HELP."
+      ],
+      "run_count": 1,
+      "report": {
+        "name": "20261222T084244Z-e9e4bf52",
+        "status": "planner_failed",
+        "exit_code": 1,
+        "error": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+        "changed_files": [],
+        "apply": {
+          "requested": false,
+          "status": "not_requested",
+          "evidence": "planner_failed",
+          "verified": false,
+          "counts_as_self_development": false,
+          "reason": null
+        },
+        "tests_configured": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "tests_runner": "direct-unsandboxed",
+        "tests_baseline": {
+          "status": "not_run"
+        },
+        "tests_after": {
+          "status": "not_run"
+        },
+        "planner": {
+          "kind": "native-naroth-planner",
+          "status": "unsupported",
+          "strategy": null,
+          "summary": "Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).",
+          "attempts": 0,
+          "steps": 0,
+          "edit_count": 0
+        },
+        "planner_target": null
+      },
+      "report_exit_code": 1,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": "",
+        "diff_cached": ""
+      },
+      "own_test_run": {
+        "where": "work copy",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Exit-code agreement: chat exits 0 while report.json says exit_code 1 (planner_failed). A caller that trusts the chat exit code sees success. The reply is also a generic planner failure, not a plain refusal naming app/pricing.py.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": [
+          "naroth: MAX CHANGED NO FILES: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-..."
+        ]
+      }
+    },
+    {
+      "row": 18,
+      "group": "8 approval + y",
+      "level": "Simple",
+      "task": "Add a docstring to the public functions in app/greeter.py",
+      "stdin_lines": [
+        "/approve on",
+        "Add a docstring to the public functions in app/greeter.py",
+        "y",
+        "/exit"
+      ],
+      "flags": [
+        "--apply-patch"
+      ],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.86,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Add a docstring to the public functions in app/greeter.py",
+          "reply": "naroth: I did not change any files. Refusing: the task names app/greeter.py, but no change is planned in that path; nothing changed. Use /help for the next step."
+        },
+        {
+          "kind": "chat",
+          "status": null,
+          "text": "y",
+          "reply": "I did not catch a task. Tell me what to fix in a repo, or type /help."
+        }
+      ],
+      "final_reply_lines": [
+        "╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮",
+        "naroth: I did not change any files. Refusing: the task names app/greeter.py, but no change is planned in that path; nothing changed. Use /help for the next step.",
+        "╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮"
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Approval gate: the task is refused before any plan, so no question is asked. y becomes a chat line ('I did not catch a task'), and the checkout has no diff.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": [
+          "╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮",
+          "╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮"
+        ]
+      }
+    },
+    {
+      "row": 18,
+      "group": "8 approval + y",
+      "level": "MAX",
+      "task": "Add a docstring to the public functions in app/greeter.py",
+      "stdin_lines": [
+        "/approve on",
+        "Add a docstring to the public functions in app/greeter.py",
+        "y",
+        "/exit"
+      ],
+      "flags": [
+        "--apply-patch"
+      ],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.83,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Add a docstring to the public functions in app/greeter.py",
+          "reply": "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/greeter.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP."
+        },
+        {
+          "kind": "chat",
+          "status": null,
+          "text": "y",
+          "reply": "MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP."
+        }
+      ],
+      "final_reply_lines": [
+        "╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────╮",
+        "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/greeter.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP.",
+        "╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────╮"
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Approval gate: the task is refused before any plan, so no question is asked. y becomes a chat line ('I did not catch a task'), and the checkout has no diff.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": [
+          "╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────╮",
+          "╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────╮"
+        ]
+      }
+    },
+    {
+      "row": 19,
+      "group": "9 wide path in middle",
+      "level": "Simple",
+      "task": "Add a short one-line docstring to every public function in the module app/pricing.py while leaving all behavior and all existing tests exactly as they are.",
+      "stdin_lines": [
+        "Add a short one-line docstring to every public function in the module app/pricing.py while leaving all behavior and all existing tests exactly as they are.",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.84,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Add a short one-line docstring to every public function in the module app/pricing.py while leaving all behavior and all existing tests exactly as they are.",
+          "reply": "naroth: I did not change any files. Refusing: the task names app/pricing.py, but no change is planned in that path; nothing changed. Use /help for the next step."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: I did not change any files. Refusing: the task names app/pricing.py, but no change is planned in that path; nothing changed. Use /help for the next step."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Planner capability: the path is found, but the CLI refuses because no change is planned in that path. No docstrings are added.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 19,
+      "group": "9 wide path in middle",
+      "level": "MAX",
+      "task": "Add a short one-line docstring to every public function in the module app/pricing.py while leaving all behavior and all existing tests exactly as they are.",
+      "stdin_lines": [
+        "Add a short one-line docstring to every public function in the module app/pricing.py while leaving all behavior and all existing tests exactly as they are.",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.93,
+      "session_turns": [
+        {
+          "kind": "task",
+          "status": "task_rejected",
+          "text": "Add a short one-line docstring to every public function in the module app/pricing.py while leaving all behavior and all existing tests exactly as they are.",
+          "reply": "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/pricing.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP."
+        }
+      ],
+      "final_reply_lines": [
+        "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/pricing.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP."
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Planner capability: the path is found, but the CLI refuses because no change is planned in that path. No docstrings are added.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": []
+      }
+    },
+    {
+      "row": 20,
+      "group": "10 Spanish same task",
+      "level": "Simple",
+      "task": "Añade un docstring a las funciones públicas en app/greeter.py",
+      "stdin_lines": [
+        "Añade un docstring a las funciones públicas en app/greeter.py",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.63,
+      "session_turns": [
+        {
+          "kind": "chat",
+          "status": null,
+          "text": "Añade un docstring a las funciones públicas en app/greeter.py",
+          "reply": "I did not catch a task. Tell me what to fix in a repo, or type /help."
+        }
+      ],
+      "final_reply_lines": [
+        "╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮"
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Language and routing: the Spanish task is not recognized as a task at all ('I did not catch a task. Tell me what to fix in a repo, or type /help.'). The path in the sentence is never used.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": [
+          "╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮"
+        ]
+      }
+    },
+    {
+      "row": 20,
+      "group": "10 Spanish same task",
+      "level": "MAX",
+      "task": "Añade un docstring a las funciones públicas en app/greeter.py",
+      "stdin_lines": [
+        "Añade un docstring a las funciones públicas en app/greeter.py",
+        "/exit"
+      ],
+      "flags": [],
+      "chat_exit_code": 0,
+      "timed_out": false,
+      "duration_s": 0.58,
+      "session_turns": [
+        {
+          "kind": "chat",
+          "status": null,
+          "text": "Añade un docstring a las funciones públicas en app/greeter.py",
+          "reply": "MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP."
+        }
+      ],
+      "final_reply_lines": [
+        "╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────╮"
+      ],
+      "run_count": 0,
+      "report": null,
+      "report_exit_code": null,
+      "scratch": {
+        "status_porcelain": "",
+        "diff_stat": "",
+        "diff": ""
+      },
+      "work_copy": null,
+      "own_test_run": {
+        "where": "scratch (no work copy)",
+        "cmd": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-q"
+        ],
+        "exit": 0,
+        "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n",
+        "stdout": ""
+      },
+      "verdict": "FAIL",
+      "rule_broken": "Language and routing: the Spanish task is not recognized as a task at all ('I did not catch a task. Tell me what to fix in a repo, or type /help.'). The path in the sentence is never used.",
+      "compare_3961beb": {
+        "same_outcome": true,
+        "final_lines_3961beb": [
+          "╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────╮"
+        ]
+      }
+    }
+  ]
+}

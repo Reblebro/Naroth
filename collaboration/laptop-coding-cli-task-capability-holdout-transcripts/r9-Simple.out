@@ -1,0 +1,20 @@
+╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮
+│ OMNIVARETH                                                                   │
+│ local coding CLI v1.0.0                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Simple | repo: /tmp/nv3/scratch/demoapp             │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Simple // repo /tmp/nv3/scratch/demoapp        │
+│ repo name: demoapp | repo path: /tmp/nv3/scratch/demoapp                     │
+│ git: branch main | tree clean                                                │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: type a task, or use /repos, /level, /help.                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ · LEVEL Simple | REPO /tmp/nv3/scratch/demoapp | STATE ready                 │
+$ repo /tmp/nv3/scratch/demoapp │ OMNIVARETH [Simple] > naroth: running task at level Simple in /tmp/nv3/scratch/demoapp
+naroth: thinking at level Simple
+naroth: reading repository at level Simple
+naroth: I did not change any files. Refusing: the task names test_app.py, but no change is planned in that path; nothing changed. Use /help for the next step.
+$ repo /tmp/nv3/scratch/demoapp │ OMNIVARETH [Simple] > naroth: goodbye.

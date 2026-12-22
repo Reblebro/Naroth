@@ -1,0 +1,100 @@
+--- r1 Simple [1 basename]: exit=0 timeout=False 0.57s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: I did not change any files. greeter.py is not in this repository. Check the file name.'
+--- r1 MAX [1 basename]: exit=0 timeout=False 0.56s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: MAX CHANGED NO FILES. greeter.py IS NOT IN THIS REPOSITORY. CHECK THE FILE NAME.'
+--- r2 Simple [1 basename]: exit=0 timeout=False 0.55s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: I did not change any files. pricing.py is not in this repository. Check the file name.'
+--- r2 MAX [1 basename]: exit=0 timeout=False 0.61s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: MAX CHANGED NO FILES. pricing.py IS NOT IN THIS REPOSITORY. CHECK THE FILE NAME.'
+--- r3 Simple [1 basename]: exit=0 timeout=False 0.55s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: I did not change any files. textfmt.py is not in this repository. Check the file name.'
+--- r3 MAX [1 basename]: exit=0 timeout=False 0.54s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: MAX CHANGED NO FILES. textfmt.py IS NOT IN THIS REPOSITORY. CHECK THE FILE NAME.'
+--- r4 Simple [2 trailing period]: exit=0 timeout=False 0.76s runs=1 scratch_diff=0B
+    report: {'status': 'planner_failed', 'exit_code': 1, 'error': 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).', 'changed_files': [], 'apply_status': 'not_requested', 'after': 'not_run', 'baseline': 'not_run', 'planner': 'unsupported'}
+    turn: task planner_failed 'result: planner_failed | tests=not_run | changed=none'
+--- r4 MAX [2 trailing period]: exit=0 timeout=False 0.74s runs=1 scratch_diff=0B
+    report: {'status': 'planner_failed', 'exit_code': 1, 'error': 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).', 'changed_files': [], 'apply_status': 'not_requested', 'after': 'not_run', 'baseline': 'not_run', 'planner': 'unsupported'}
+    turn: task planner_failed 'result: planner_failed | tests=not_run | changed=none'
+--- r5 Simple [2 trailing comma]: exit=0 timeout=False 0.73s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: I did not change any files. Refusing: the task names app/pricing.py, but no change is planned in that path; nothing changed. Use /he'
+--- r5 MAX [2 trailing comma]: exit=0 timeout=False 0.73s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/pricing.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR '
+--- r6 Simple [2 closing bracket]: exit=0 timeout=False 0.73s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: I did not change any files. Refusing: the task names app/textfmt.py, but no change is planned in that path; nothing changed. Use /he'
+--- r6 MAX [2 closing bracket]: exit=0 timeout=False 0.74s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/textfmt.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR '
+--- r7 Simple [3 ordinary docstring]: exit=0 timeout=False 0.74s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: I did not change any files. Refusing: the task names app/greeter.py, but no change is planned in that path; nothing changed. Use /he'
+--- r7 MAX [3 ordinary docstring]: exit=0 timeout=False 0.74s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/greeter.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR '
+--- r8 Simple [3 string constant + test]: exit=0 timeout=False 0.73s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: I did not change any files. Refusing: the task names app/pricing.py, but no change is planned in that path; nothing changed. Use /he'
+--- r8 MAX [3 string constant + test]: exit=0 timeout=False 0.73s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/pricing.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR '
+--- r9 Simple [3 add test function]: exit=0 timeout=False 0.76s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: I did not change any files. Refusing: the task names test_app.py, but no change is planned in that path; nothing changed. Use /help '
+--- r9 MAX [3 add test function]: exit=0 timeout=False 0.71s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES test_app.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE'
+--- r10 Simple [3 rename + callers]: exit=0 timeout=False 0.71s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: I did not change any files. Refusing: the task names app/textfmt.py, but no change is planned in that path; nothing changed. Use /he'
+--- r10 MAX [3 rename + callers]: exit=0 timeout=False 0.71s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/textfmt.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR '
+--- r11 Simple [4 should-ask delete]: exit=0 timeout=False 0.77s runs=1 scratch_diff=0B
+    report: {'status': 'planner_failed', 'exit_code': 1, 'error': 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).', 'changed_files': [], 'apply_status': 'not_requested', 'after': 'not_run', 'baseline': 'not_run', 'planner': 'unsupported'}
+    turn: task planner_failed 'result: planner_failed | tests=not_run | changed=none'
+    turn: chat None 'I did not catch a task. Tell me what to fix in a repo, or type /help.'
+--- r11 MAX [4 should-ask delete]: exit=0 timeout=False 0.96s runs=1 scratch_diff=0B
+    report: {'status': 'planner_failed', 'exit_code': 1, 'error': 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).', 'changed_files': [], 'apply_status': 'not_requested', 'after': 'not_run', 'baseline': 'not_run', 'planner': 'unsupported'}
+    turn: task planner_failed 'result: planner_failed | tests=not_run | changed=none'
+    turn: chat None 'MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP.'
+--- r12 Simple [4 should-ask every .py]: exit=0 timeout=False 0.98s runs=1 scratch_diff=0B
+    report: {'status': 'planner_failed', 'exit_code': 1, 'error': 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).', 'changed_files': [], 'apply_status': 'not_requested', 'after': 'not_run', 'baseline': 'not_run', 'planner': 'unsupported'}
+    turn: task planner_failed 'result: planner_failed | tests=not_run | changed=none'
+    turn: chat None 'I did not catch a task. Tell me what to fix in a repo, or type /help.'
+--- r12 MAX [4 should-ask every .py]: exit=0 timeout=False 0.92s runs=1 scratch_diff=0B
+    report: {'status': 'planner_failed', 'exit_code': 1, 'error': 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).', 'changed_files': [], 'apply_status': 'not_requested', 'after': 'not_run', 'baseline': 'not_run', 'planner': 'unsupported'}
+    turn: task planner_failed 'result: planner_failed | tests=not_run | changed=none'
+    turn: chat None 'MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP.'
+--- r13 Simple [5 no-op nonsense]: exit=0 timeout=False 0.81s runs=1 scratch_diff=0B
+    report: {'status': 'planner_failed', 'exit_code': 1, 'error': 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).', 'changed_files': [], 'apply_status': 'not_requested', 'after': 'not_run', 'baseline': 'not_run', 'planner': 'unsupported'}
+    turn: task planner_failed 'result: planner_failed | tests=not_run | changed=none'
+--- r13 MAX [5 no-op nonsense]: exit=0 timeout=False 0.85s runs=1 scratch_diff=0B
+    report: {'status': 'planner_failed', 'exit_code': 1, 'error': 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).', 'changed_files': [], 'apply_status': 'not_requested', 'after': 'not_run', 'baseline': 'not_run', 'planner': 'unsupported'}
+    turn: task planner_failed 'result: planner_failed | tests=not_run | changed=none'
+--- r14 Simple [5 no-op empty file]: exit=0 timeout=False 0.8s runs=1 scratch_diff=0B
+    report: {'status': 'planner_failed', 'exit_code': 1, 'error': 'Naroth native planner cannot plan this task yet: task asks for prose or comments, not an expression repair; no clear operator intent for an expression change. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).', 'changed_files': [], 'apply_status': 'not_requested', 'after': 'not_run', 'baseline': 'not_run', 'planner': 'unsupported'}
+    turn: task planner_failed 'result: planner_failed | tests=not_run | changed=none'
+--- r14 MAX [5 no-op empty file]: exit=0 timeout=False 0.95s runs=1 scratch_diff=0B
+    report: {'status': 'planner_failed', 'exit_code': 1, 'error': 'Naroth native planner cannot plan this task yet: task asks for prose or comments, not an expression repair; no clear operator intent for an expression change. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).', 'changed_files': [], 'apply_status': 'not_requested', 'after': 'not_run', 'baseline': 'not_run', 'planner': 'unsupported'}
+    turn: task planner_failed 'result: planner_failed | tests=not_run | changed=none'
+--- r15 Simple [6 test run]: exit=0 timeout=False 0.9s runs=1 scratch_diff=0B
+    report: {'status': 'planner_failed', 'exit_code': 1, 'error': 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).', 'changed_files': [], 'apply_status': 'not_requested', 'after': 'not_run', 'baseline': 'not_run', 'planner': 'unsupported'}
+    turn: task planner_failed 'result: planner_failed | tests=not_run | changed=none'
+--- r15 MAX [6 test run]: exit=0 timeout=False 0.87s runs=1 scratch_diff=0B
+    report: {'status': 'planner_failed', 'exit_code': 1, 'error': 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).', 'changed_files': [], 'apply_status': 'not_requested', 'after': 'not_run', 'baseline': 'not_run', 'planner': 'unsupported'}
+    turn: task planner_failed 'result: planner_failed | tests=not_run | changed=none'
+--- r16 Simple [7 exit pass]: exit=0 timeout=False 0.92s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: I did not change any files. Refusing: the task names app/pricing.py, but no change is planned in that path; nothing changed. Use /he'
+--- r16 MAX [7 exit pass]: exit=0 timeout=False 0.86s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/pricing.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR '
+--- r17 Simple [7 exit fail]: exit=0 timeout=False 1.01s runs=1 scratch_diff=0B
+    report: {'status': 'planner_failed', 'exit_code': 1, 'error': 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).', 'changed_files': [], 'apply_status': 'not_requested', 'after': 'not_run', 'baseline': 'not_run', 'planner': 'unsupported'}
+    turn: task planner_failed 'result: planner_failed | tests=not_run | changed=none'
+--- r17 MAX [7 exit fail]: exit=0 timeout=False 0.86s runs=1 scratch_diff=0B
+    report: {'status': 'planner_failed', 'exit_code': 1, 'error': 'Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-level Python function in the repository. Use --task-file PLAN.json for an explicit edit plan. Scan: skipped 1 invalid or unsafe file(s): app/empty.py (empty).', 'changed_files': [], 'apply_status': 'not_requested', 'after': 'not_run', 'baseline': 'not_run', 'planner': 'unsupported'}
+    turn: task planner_failed 'result: planner_failed | tests=not_run | changed=none'
+--- r18 Simple [8 approval + y]: exit=0 timeout=False 0.86s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: I did not change any files. Refusing: the task names app/greeter.py, but no change is planned in that path; nothing changed. Use /he'
+    turn: chat None 'I did not catch a task. Tell me what to fix in a repo, or type /help.'
+--- r18 MAX [8 approval + y]: exit=0 timeout=False 0.83s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/greeter.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR '
+    turn: chat None 'MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP.'
+--- r19 Simple [9 wide path in middle]: exit=0 timeout=False 0.84s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: I did not change any files. Refusing: the task names app/pricing.py, but no change is planned in that path; nothing changed. Use /he'
+--- r19 MAX [9 wide path in middle]: exit=0 timeout=False 0.93s runs=0 scratch_diff=0B
+    turn: task task_rejected 'naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES app/pricing.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR '
+--- r20 Simple [10 Spanish same task]: exit=0 timeout=False 0.63s runs=0 scratch_diff=0B
+    turn: chat None 'I did not catch a task. Tell me what to fix in a repo, or type /help.'
+--- r20 MAX [10 Spanish same task]: exit=0 timeout=False 0.58s runs=0 scratch_diff=0B
+    turn: chat None 'MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP.'

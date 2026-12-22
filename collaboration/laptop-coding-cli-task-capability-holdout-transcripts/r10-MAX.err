@@ -1,0 +1,1 @@
+naroth planner round 1 unsupported tool=native_planner path=app/textfmt.py reason=current function already satisfies the available examples; no supported synthesis65 list wording matched the target function; keyword operator fallback needs a simple two-argument function; absolute difference fallback needs a simple two-argument function; average fallback needs a simple two-argumen

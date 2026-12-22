@@ -1,0 +1,105 @@
+Setup for the write-task holdout on the demo fixture (Worker 2)
+===============================================================
+
+Date: 2026-12-22
+Worker: 2 (verification)
+
+Baseline (round 78 head)
+------------------------
+commit c601b27138b138b29cfcb025de718acfe0d4bffe
+tree   e62d38df3e82fe16bfab3b2beca1b196fa04416a
+date   2026-12-22 07:35:41 +0000
+subject Refuse unnamed targets and make task replies honest
+
+Previous commit used only for comparison
+----------------------------------------
+commit 3961beb39e913f26c1f7ff0f58fcfd9d54f8c138
+tree   19230265814fcf92fe237b1c8ff61c09de87b908
+date   2026-12-22 06:23:40 +0000
+subject Answer JSON values, markdown headings, and long-line tails
+
+Export (read-only, scratch)
+---------------------------
+mkdir -p /tmp/nv3/cli && git archive c601b271 | tar -x -C /tmp/nv3/cli
+mkdir -p /tmp/nv3/cli77 && git archive 3961beb | tar -x -C /tmp/nv3/cli77
+cd /tmp/nv3/cli/naroth && PYTHONPATH=/tmp/nv3/cli/naroth python3 -B -m naroth_cli --version
+=> naroth coding CLI 1.0.0
+
+Environment
+-----------
+python3: Python 3.12.3
+pytest: not installed (python3 -c "import pytest" -> ModuleNotFoundError)
+docker: not installed (/bin/bash: docker: command not found)
+git: 2.43.0
+
+Fixture repo (built by build_fixture.py)
+----------------------------------------
+Path: /tmp/nv3/scratch/demoapp
+Base commit: 1465c5e9cf7f3ef541974703882e640c5e4d3c3c
+Subject: Base demo app with 6 files and 8 tests
+
+Tracked files and sizes:
+  .naroth.json      58 bytes  {"test":["python3","-B","-m","unittest","discover","-q"]}
+  app/__init__.py   69 bytes  module docstring and __version__ = "1.0.0"
+  app/empty.py       0 bytes  empty file
+  app/greeter.py   236 bytes  greet, farewell, shout (no docstrings); imports clean from app.textfmt
+  app/pricing.py   241 bytes  CURRENCY = "USD", TAX_RATE = 0.10; subtotal, with_tax, format_price (no docstrings)
+  app/textfmt.py   261 bytes  clean, initials, slugify (no docstrings)
+  test_app.py     1041 bytes  8 unittest tests: GreeterTests (3), TextFmtTests (3), PricingTests (2)
+
+Configured test command at base:
+  cd /tmp/nv3/scratch/demoapp && python3 -B -m unittest discover -q
+  => exit 0, stderr: Ran 8 tests in 0.000s / OK
+
+Command per run
+---------------
+cd /tmp/nv3/cli/naroth && HOME=<fresh /tmp/nv3/homes/r<row>-<level>> \
+  PYTHONPATH=/tmp/nv3/cli/naroth python3 -B -m naroth_cli \
+  --repo /tmp/nv3/scratch/demoapp --level <Simple|MAX> --plain --allow-tests [row flags]
+Row 18 adds: --apply-patch
+--full-access: never used.
+stdin: the row's stdin lines (task then /exit; rows 11 and 12 add n; row 18 adds /approve on and y).
+Cap: 120 s per run.
+Reset before and after every run: git reset --hard 1465c5e..., git clean -fdx, rm -rf .git/naroth-runs; verify git status --porcelain is empty.
+
+Result of 40 runs (c601b271)
+----------------------------
+Runs completed: 40 (20 rows x Simple, MAX). Timeouts: 0. Durations: 0.54 s to 1.01 s.
+Chat process exit code: 0 in all 40 runs.
+Run dirs and report.json kept: 14 (rows 4, 11, 12, 13, 14, 15, 17 at both levels); all status planner_failed, exit_code 1.
+No run dir and no report.json: 26 (rows 1-3, 5-10, 16, 18, 19 task_rejected; row 20 chat only).
+Scratch checkout after every run: git status --porcelain empty, git diff empty, git diff --stat empty.
+Work copies (when kept): git status --porcelain empty, git diff empty.
+CLI tests run: 0 of 40 (tests baseline=not_run, after=not_run; usage line "commands run 0" in all 14 kept run dirs).
+Independent run of "python3 -B -m unittest discover -q" after every run on the final work copy (or on the untouched scratch copy when no work copy existed): exit 0, Ran 8 tests, OK, in all 40 runs.
+
+Same 40 rows on 3961beb (comparison)
+------------------------------------
+Output: /tmp/nv3/transcripts77 (not copied; comparison is in results.json compare_3961beb fields and run-log-3961beb.txt)
+Same outcomes and no file changes in all 40 runs.
+38 of 40 runs have different user-facing final lines in c601b271 (all but row 20 at Simple and MAX).
+  Rows 1-3 (6 runs): 77 "Refusing: the task names greeter.py, but no change is planned in that path; nothing changed."
+                     78 "naroth: I did not change any files. greeter.py is not in this repository. Check the file name."
+  Rows 5-10, 16, 18, 19 (18 runs): 77 refusal line without "naroth: " and without a next step.
+                     78 "naroth: I did not change any files. Refusing: the task names X, but no change is planned in that path; nothing changed. Use /help for the next step."
+  Rows 4, 11-15, 17 (14 runs): 77 cut internal line "naroth: I did not change any files: Naroth native planner cannot plan this task yet: could not match an explicit function reference in the task to a top-..."
+                     78 plain line "naroth: I did not change any files. I could not match the task to one function in this repository. Name the file and the exact change, or use /help."
+                         (row 14: "The planner could not make a plan for this task. ...")
+Row 14 planner target in both versions: {"function": "greet", "path": "app/greeter.py", "line": 6}; stderr "path=app/greeter.py".
+
+Path-token probe for the task strings (core._task_path_tokens, c601b271)
+-------------------------------------------------------------------------
+tokens [] for:
+  r4  Add a docstring to the public functions in app/greeter.py.
+  r11 Delete the file app/empty.py.
+  r12 Add a comment "# updated" to the top of every .py file.
+  r13 Fix the CSS color in app/greeter.py.
+ 14  Add a docstring to the function greet in app/empty.py.
+  r15 run the tests and fix what fails
+  r17 Update the SQL query in app/pricing.py.
+tokens found for:
+  r1-3 ['greeter.py'] / ['pricing.py'] / ['textfmt.py'] (root-level, not found -> missing refusal)
+  r5 ['app/pricing.py'] (comma after the path)
+  r6 ['app/textfmt.py'] (closing bracket after the path)
+  r7/r8/r9/r10/r16/r18/r19/r20 ['app/...py'] or ['test_app.py']
+Planner failed / task refused for every row.

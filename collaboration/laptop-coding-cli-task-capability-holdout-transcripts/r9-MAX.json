@@ -1,0 +1,117 @@
+{
+  "row": 9,
+  "group": "3 add test function",
+  "level": "MAX",
+  "task": "Add a test to test_app.py that checks pricing.subtotal([1, 2, 3]) == 6.",
+  "flags": [],
+  "stdin_lines": [
+    "Add a test to test_app.py that checks pricing.subtotal([1, 2, 3]) == 6.",
+    "/exit"
+  ],
+  "stdin_text": "Add a test to test_app.py that checks pricing.subtotal([1, 2, 3]) == 6.\n/exit\n",
+  "cmd": [
+    "python3",
+    "-B",
+    "-m",
+    "naroth_cli",
+    "--repo",
+    "/tmp/nv3/scratch/demoapp",
+    "--level",
+    "MAX",
+    "--plain",
+    "--allow-tests"
+  ],
+  "cwd": "/tmp/nv3/cli/naroth",
+  "home": "/tmp/nv3/homes/r9-MAX",
+  "exit_code": 0,
+  "timed_out": false,
+  "duration_s": 0.71,
+  "limit_s": 120,
+  "scratch_after": {
+    "status_porcelain": "",
+    "diff_stat": "",
+    "diff": "",
+    "diff_cached": "",
+    "files": {
+      "app/__init__.py": {
+        "sha256": "c40de1e299f80f08033ee4fbe80e5a4fb04f0168af0b5feabed23ef815eeb57f",
+        "exists": true,
+        "size": 69,
+        "text": "\"\"\"Tiny demo app for the write-task check.\"\"\"\n\n__version__ = \"1.0.0\"\n"
+      },
+      "app/greeter.py": {
+        "sha256": "32f221f7593c310d38a661ddb6cbbc3fb9cbcccab5bc90c236a4918564464806",
+        "exists": true,
+        "size": 236,
+        "text": "\"\"\"Greeting helpers.\"\"\"\n\nfrom app.textfmt import clean\n\n\ndef greet(name):\n    return \"Hello, \" + clean(name) + \"!\"\n\n\ndef farewell(name):\n    return \"Goodbye, \" + clean(name) + \".\"\n\n\ndef shout(text):\n    return clean(text).upper() + \"!\"\n"
+      },
+      "app/pricing.py": {
+        "sha256": "d1edaa4798b773b569a182fa684f2cffb4b566399813ca91ca84a83f3d377aa4",
+        "exists": true,
+        "size": 241,
+        "text": "\"\"\"Price helpers.\"\"\"\n\nCURRENCY = \"USD\"\nTAX_RATE = 0.10\n\n\ndef subtotal(items):\n    return sum(items)\n\n\ndef with_tax(amount):\n    return round(amount * (1 + TAX_RATE), 2)\n\n\ndef format_price(amount):\n    return CURRENCY + \" \" + f\"{amount:.2f}\"\n"
+      },
+      "app/textfmt.py": {
+        "sha256": "876b474c1dfe6a20f0569a41ab29ec57767d4c53f5b7f46ed7feb6c0b02def77",
+        "exists": true,
+        "size": 261,
+        "text": "\"\"\"Text helpers.\"\"\"\n\n\ndef clean(text):\n    return text.strip()\n\n\ndef initials(name):\n    parts = clean(name).split()\n    return \"\".join(part[0].upper() for part in parts)\n\n\ndef slugify(title):\n    words = clean(title).lower().split()\n    return \"-\".join(words)\n"
+      },
+      "app/empty.py": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "exists": true,
+        "size": 0,
+        "text": ""
+      },
+      "test_app.py": {
+        "sha256": "904d660c6f6d7f053854ed8a11f6a5612b3cf9cfb6b69080e68a3f0cd61e4c15",
+        "exists": true,
+        "size": 1041,
+        "text": "\"\"\"Tests for the demo app.\"\"\"\n\nimport unittest\n\nfrom app import greeter, pricing, textfmt\n\n\nclass GreeterTests(unittest.TestCase):\n    def test_greet(self):\n        self.assertEqual(greeter.greet(\" Ada \"), \"Hello, Ada!\")\n\n    def test_farewell(self):\n        self.assertEqual(greeter.farewell(\"Ada\"), \"Goodbye, Ada.\")\n\n    def test_shout(self):\n        self.assertEqual(greeter.shout(\" hi \"), \"HI!\")\n\n\nclass TextFmtTests(unittest.TestCase):\n    def test_clean(self):\n        self.assertEqual(textfmt.clean(\"  ada  \"), \"ada\")\n\n    def test_initials(self):\n        self.assertEqual(textfmt.initials(\"ada lovelace\"), \"AL\")\n\n    def test_slugify(self):\n        self.assertEqual(textfmt.slugify(\" Hello World \"), \"hello-world\")\n\n\nclass PricingTests(unittest.TestCase):\n    def test_with_tax(self):\n        self.assertEqual(pricing.with_tax(100), 110.0)\n\n    def test_currency(self):\n        self.assertEqual(pricing.CURRENCY, \"USD\")\n        self.assertEqual(pricing.format_price(10), \"USD 10.00\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+      }
+    }
+  },
+  "runs": [],
+  "run_count": 0,
+  "own_test_run": {
+    "cmd": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "discover",
+      "-q"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "----------------------------------------------------------------------\nRan 8 tests in 0.000s\n\nOK\n"
+  },
+  "own_test_run_where": "scratch (no work copy)",
+  "session_turns": [
+    {
+      "kind": "task",
+      "text": "Add a test to test_app.py that checks pricing.subtotal([1, 2, 3]) == 6.",
+      "status": "task_rejected",
+      "reply": "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES test_app.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP.",
+      "changed": null,
+      "evidence": null
+    }
+  ],
+  "session": {
+    "level": null,
+    "repo": "/tmp/nv3/scratch/demoapp",
+    "approve": null,
+    "turns": [
+      {
+        "kind": "task",
+        "reply": "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES test_app.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP.",
+        "status": "task_rejected",
+        "text": "Add a test to test_app.py that checks pricing.subtotal([1, 2, 3]) == 6."
+      }
+    ]
+  },
+  "final_state": {
+    "last_repo": "/tmp/nv3/scratch/demoapp",
+    "level": "MAX"
+  }
+}

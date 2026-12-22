@@ -1,0 +1,18 @@
+{
+  "budget": 6,
+  "folded": 0,
+  "folded_chat": 0,
+  "folded_tasks": 0,
+  "kept": 1,
+  "last_folded_status": "",
+  "repo": "/tmp/nv3/scratch/demoapp",
+  "summary": "",
+  "turns": [
+    {
+      "kind": "task",
+      "reply": "naroth: MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES test_app.py, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP.",
+      "status": "task_rejected",
+      "text": "Add a test to test_app.py that checks pricing.subtotal([1, 2, 3]) == 6."
+    }
+  ]
+}

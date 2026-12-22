@@ -1,0 +1,1 @@
+Update the SQL query in app/pricing.py.
