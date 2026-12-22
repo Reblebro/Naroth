@@ -1,0 +1,10 @@
+Fix addNumbers in MixedCase.py so addNumbers(2, 3) returns 5.
+show MixedCase.py
+Where is addNumbers defined?
+What does add return in calc.py?
+What is this repo about?
+Which functions are in MixedCase.py?
+What files are in this repo?
+Fix addNumbers() in MissingCase.py so it returns 5.
+/help
+/exit

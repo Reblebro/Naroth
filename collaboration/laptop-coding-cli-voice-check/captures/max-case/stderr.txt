@@ -1,0 +1,2 @@
+naroth planner round 1 planned tool=native_planner path=MixedCase.py reason=example-repair
+naroth: tests not run: docker command not found. Pass --allow-tests to run them directly on the host, or install Docker and preload the image (python:3.12-slim).

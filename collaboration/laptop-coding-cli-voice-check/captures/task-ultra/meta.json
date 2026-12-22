@@ -1,0 +1,27 @@
+{
+  "name": "task-ultra",
+  "baseline": "c601b27138b138b29cfcb025de718acfe0d4bffe",
+  "level": "Ultra",
+  "columns": "120",
+  "stdin_mode": "pipe",
+  "fresh_home": true,
+  "fresh_repo": true,
+  "repo_path": "/tmp/naroth-voice-w7-24405f95/runs/task-ultra/repo",
+  "home_path": "/tmp/naroth-voice-w7-24405f95/runs/task-ultra/home",
+  "command": [
+    "/tmp/naroth-voice-w7-24405f95/target/bin/naroth",
+    "chat",
+    "--plain",
+    "--repo",
+    "/tmp/naroth-voice-w7-24405f95/runs/task-ultra/repo",
+    "--level",
+    "Ultra"
+  ],
+  "inputs": [
+    "Fix add in calc.py so add(2, 3) returns 5.",
+    "/exit"
+  ],
+  "exit_code": 0,
+  "stdout_bytes": 12759,
+  "stderr_bytes": 248
+}

@@ -1,0 +1,13 @@
+/level
+hello
+/level MAX
+hello
+/level Ultra
+hello
+/level Super
+hello
+/level Smart
+hello
+/level Simple
+hello
+/exit

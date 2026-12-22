@@ -1,0 +1,46 @@
+╭─ OMNIVARETH // LEVEL Super ──────────────────────────────────────────────────────────────────────────────────────────╮
+│                  .          *          .                                                                             │
+│            .-''''''''''''''''''-.                                                                                    │
+│         .-'    .-'''''''''-.    '-.          *                                                                       │
+│        /      /   .-~~~~~~~-.   \      \                                                                             │
+│       |      |   (   ( o )   )   |      |    .                                                                       │
+│        \      \   `-~~~~~~~-'   /      /                                                                             │
+│         '-.    '-...........-'    .-'        *                                                                       │
+│            '-'''''''''''''''''-'                                                                                     │
+│ OMNIVARETH // local coding eclipse                                                                                   │
+│ local coding CLI v1.0.0                                                                                              │
+│ ----------------------------------------                                                                             │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Super ───────────────────────────────────────────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Super | repo: /tmp/naroth-voice-w7-24405f95/runs/core-Super/repo                            │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                                                                  │
+│ NAROTH // OMNIVARETH // level Super // repo /tmp/naroth-voice-w7-24405f95/runs/core-Super/repo                       │
+│ repo name: repo | repo path: /tmp/naroth-voice-w7-24405f95/runs/core-Super/repo                                      │
+│ git: branch master | tree clean                                                                                      │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves.                                     │
+│ hint: give me a task, or hit /repos, /level, /help.                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│ ▸ LEVEL Super │ REPO /tmp/naroth-voice-w7-24405f95/runs/core-Super/repo │ STATE ready                                │
+» repo /tmp/naroth-voice-w7-24405f95/runs/core-Super/repo │ OMNIVARETH [Super] > ╭─ NAROTH // Super ────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Hey, Naroth here. Give me the task and I'll take a look, or hit /help for the command list.                          │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+» repo /tmp/naroth-voice-w7-24405f95/runs/core-Super/repo │ OMNIVARETH [Super] > ╭─ NAROTH // Super ────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Dug through the repo: names.py has 2 top-level Python function(s): load (line 1), reload_data (line 5); 2            │
+│ function(s) counting methods. Repo-wide: 4 top-level Python function(s) and 7 function(s) counting methods.          │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+» repo /tmp/naroth-voice-w7-24405f95/runs/core-Super/repo │ OMNIVARETH [Super] > ╭─ NAROTH // Super ────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Dug through the repo: add is defined in calc.py at line 1: def add(a, b):.                                           │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+» repo /tmp/naroth-voice-w7-24405f95/runs/core-Super/repo │ OMNIVARETH [Super] > ╭─ NAROTH // Super ────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ That didn't land as a task. Give me the fix in one line, or hit /help for commands.                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+» repo /tmp/naroth-voice-w7-24405f95/runs/core-Super/repo │ OMNIVARETH [Super] > unknown command: /statsu. Use /help.
+» repo /tmp/naroth-voice-w7-24405f95/runs/core-Super/repo │ OMNIVARETH [Super] > naroth: No files changed. nosuch.py is not in this repository. Check the file name.
+» repo /tmp/naroth-voice-w7-24405f95/runs/core-Super/repo │ OMNIVARETH [Super] > naroth: No files changed. I won't write the api key into .env. Keep the api key in an environment variable instead and load it from there. Use /help for the next step.
+» repo /tmp/naroth-voice-w7-24405f95/runs/core-Super/repo │ OMNIVARETH [Super] > ╭─ NAROTH // Super ────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ No problem. Send the next task my way whenever you're ready, or check /help.                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+» repo /tmp/naroth-voice-w7-24405f95/runs/core-Super/repo │ OMNIVARETH [Super] > ╭─ NAROTH // Super ────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ See you around. Your repo stays as it is unless you opt in to apply. Type /help next time.                           │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+» repo /tmp/naroth-voice-w7-24405f95/runs/core-Super/repo │ OMNIVARETH [Super] > naroth: goodbye.

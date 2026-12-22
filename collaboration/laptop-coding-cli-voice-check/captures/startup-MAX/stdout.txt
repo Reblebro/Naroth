@@ -1,0 +1,29 @@
+╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────────────────────────────────────────────╮
+│                  .          *          .                                                                             │
+│            .-''''''''''''''''''-.                                                                                    │
+│         .-'    .-'''''''''-.    '-.          *                                                                       │
+│        /      /   .-~~~~~~~-.   \      \                                                                             │
+│       |      |   (   ( o )   )   |      |    .                                                                       │
+│        \      \   `-~~~~~~~-'   /      /                                                                             │
+│         '-.    '-...........-'    .-'        *                                                                       │
+│            '-'''''''''''''''''-'                                                                                     │
+│ OMNIVARETH // local coding eclipse                                                                                   │
+│ local coding CLI v1.0.0                                                                                              │
+│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #                                                 │
+│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #                                                 │
+│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####                                                 │
+│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #                                                 │
+│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #                                                 │
+│ ################################################################                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: MAX | repo: /tmp/naroth-voice-w7-24405f95/runs/startup-MAX/repo                             │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                                                                  │
+│ NAROTH // OMNIVARETH // level MAX // repo /tmp/naroth-voice-w7-24405f95/runs/startup-MAX/repo                        │
+│ repo name: repo | repo path: /tmp/naroth-voice-w7-24405f95/runs/startup-MAX/repo                                     │
+│ git: branch master | tree clean | MAX IS READY                                                                       │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves.                                     │
+│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                                                                 │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│ ▣ LEVEL MAX █ REPO /tmp/naroth-voice-w7-24405f95/runs/startup-MAX/repo █ STATE ready                                 │
+█ repo /tmp/naroth-voice-w7-24405f95/runs/startup-MAX/repo │ OMNIVARETH [MAX] > naroth: goodbye.

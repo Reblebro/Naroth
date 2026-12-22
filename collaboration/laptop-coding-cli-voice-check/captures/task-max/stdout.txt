@@ -1,0 +1,101 @@
+╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────────────────────────────────────────────╮
+│                  .          *          .                                                                             │
+│            .-''''''''''''''''''-.                                                                                    │
+│         .-'    .-'''''''''-.    '-.          *                                                                       │
+│        /      /   .-~~~~~~~-.   \      \                                                                             │
+│       |      |   (   ( o )   )   |      |    .                                                                       │
+│        \      \   `-~~~~~~~-'   /      /                                                                             │
+│         '-.    '-...........-'    .-'        *                                                                       │
+│            '-'''''''''''''''''-'                                                                                     │
+│ OMNIVARETH // local coding eclipse                                                                                   │
+│ local coding CLI v1.0.0                                                                                              │
+│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #                                                 │
+│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #                                                 │
+│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####                                                 │
+│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #                                                 │
+│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #                                                 │
+│ ################################################################                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: MAX | repo: /tmp/naroth-voice-w7-24405f95/runs/task-max/repo                                │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                                                                  │
+│ NAROTH // OMNIVARETH // level MAX // repo /tmp/naroth-voice-w7-24405f95/runs/task-max/repo                           │
+│ repo name: repo | repo path: /tmp/naroth-voice-w7-24405f95/runs/task-max/repo                                        │
+│ git: branch master | tree clean | MAX IS READY                                                                       │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves.                                     │
+│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                                                                 │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│ ▣ LEVEL MAX █ REPO /tmp/naroth-voice-w7-24405f95/runs/task-max/repo █ STATE ready                                    │
+█ repo /tmp/naroth-voice-w7-24405f95/runs/task-max/repo │ OMNIVARETH [MAX] > naroth: running task at level MAX in /tmp/naroth-voice-w7-24405f95/runs/task-max/repo
+naroth: thinking at level MAX
+naroth: reading repository at level MAX
+naroth: editing files at level MAX
+▣ scan    scanned 6 source files in /tmp/naroth-voice-w7-24405f95/runs/task-max/repo
+▣ plan    native-naroth-planner, strategy=example-repair, 1 edit
+▣ edit    1 file: calc.py (+1/-1)
+▣ test    baseline not run -> after not run (skipped)
+▣ result  TESTS_NOT_RUN
+
+│ ▣ LEVEL MAX █ REPO /tmp/naroth-voice-w7-24405f95/runs/task-max/repo █ STATE tests not run                            │
+
+STYLE: MAX FULL-EFFECTS REPORT
+
+╭─ MAX PROFILE ────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ LEVEL=MAX                                                                                                            │
+│ EFFECTS=FULL                                                                                                         │
+│ EDIT BUDGET=32                                                                                                       │
+│ ROUND BUDGET=80                                                                                                      │
+│ RETRY BUDGET=5                                                                                                       │
+│ TEST TIMEOUT=480/900                                                                                                 │
+│ ANIMATION=ON                                                                                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TASK RESULT ────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│  OMNIVARETH  //  LEVEL MAX  //  EFFECTS FULL                                                                         │
+│ level: MAX                                                                                                           │
+│ effects: full                                                                                                        │
+│ status: tests not run                                                                                                │
+│ goal: Fix add in calc.py so add(2, 3) returns 5.                                                                     │
+│ repo: /tmp/naroth-voice-w7-24405f95/runs/task-max/repo                                                               │
+│ run dir: /tmp/naroth-voice-w7-24405f95/runs/task-max/repo/.git/naroth-runs/20261222T081152Z-d9b41cc1                 │
+│ work copy: /tmp/naroth-voice-w7-24405f95/runs/task-max/repo/.git/naroth-runs/20261222T081152Z-d9b41cc1/repo          │
+│ work branch: naroth/20261222T081152Z-d9b41cc1                                                                        │
+│ planner: native-naroth-planner (deterministic, no external service)                                                  │
+│ attempts: 1                                                                                                          │
+│ steps: 1                                                                                                             │
+│ full access: off (default limited)                                                                                   │
+│ changed files: calc.py                                                                                               │
+│ patch: /tmp/naroth-voice-w7-24405f95/runs/task-max/repo/.git/naroth-runs/20261222T081152Z-d9b41cc1/changes.patch     │
+│ outside patch:                                                                                                       │
+│ /tmp/naroth-voice-w7-24405f95/runs/task-max/repo/.git/naroth-runs/20261222T081152Z-d9b41cc1/outside.patch            │
+│ report: /tmp/naroth-voice-w7-24405f95/runs/task-max/repo/.git/naroth-runs/20261222T081152Z-d9b41cc1/report.json      │
+│ result: TESTS_NOT_RUN                                                                                                │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+╭─ diff: (+ added, - removed) ─────────────────────────────────────────────────────────────────────────────────────────╮
+│ diff --git a/calc.py b/calc.py                                                                                       │
+│ index 12ee743..4693ad3 100644                                                                                        │
+│ --- a/calc.py                                                                                                        │
+│ +++ b/calc.py                                                                                                        │
+│ @@ -1,2 +1,2 @@                                                                                                      │
+│  def add(a, b):                                                                                                      │
+│ -    return a - b                                                                                                    │
+│ +    return a + b                                                                                                    │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TEST SUMMARY ───────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ tests: runner=skipped sandbox=none baseline=not run after=not run                                                    │
+│ tests note: tests not run: docker command not found. Pass --allow-tests to run them directly on the host, or install │
+│ Docker and preload the image (python:3.12-slim).                                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+╭─ MAX SIGNALS ────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ STATUS TESTS_NOT_RUN                                                                                                 │
+│ STRATEGY EXAMPLE-REPAIR                                                                                              │
+│ CHANGED 1                                                                                                            │
+│ TESTS NOT_RUN -> NOT_RUN                                                                                             │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+MAX USAGE:FILES CHANGED 1|LINES ADDED 1|LINES REMOVED 1|STEPS 1|COMMANDS RUN 0
+naroth: I edited calc.py IN A WORK COPY; YOUR CHECKOUT IS UNCHANGED, but the tests did not run. USE /HELP FOR THE NEXT STEP.
+█ repo /tmp/naroth-voice-w7-24405f95/runs/task-max/repo │ OMNIVARETH [MAX] > naroth: goodbye.

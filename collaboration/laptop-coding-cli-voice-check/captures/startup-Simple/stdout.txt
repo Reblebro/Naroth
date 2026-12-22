@@ -1,0 +1,15 @@
+╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────────────────────────────────────────────╮
+│ OMNIVARETH                                                                                                           │
+│ local coding CLI v1.0.0                                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Simple | repo: /tmp/naroth-voice-w7-24405f95/runs/startup-Simple/repo                       │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                                                                  │
+│ NAROTH // OMNIVARETH // level Simple // repo /tmp/naroth-voice-w7-24405f95/runs/startup-Simple/repo                  │
+│ repo name: repo | repo path: /tmp/naroth-voice-w7-24405f95/runs/startup-Simple/repo                                  │
+│ git: branch master | tree clean                                                                                      │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves.                                     │
+│ hint: type a task, or use /repos, /level, /help.                                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│ · LEVEL Simple | REPO /tmp/naroth-voice-w7-24405f95/runs/startup-Simple/repo | STATE ready                           │
+$ repo /tmp/naroth-voice-w7-24405f95/runs/startup-Simple/repo │ OMNIVARETH [Simple] > naroth: goodbye.

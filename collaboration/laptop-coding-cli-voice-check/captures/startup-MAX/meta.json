@@ -1,0 +1,26 @@
+{
+  "name": "startup-MAX",
+  "baseline": "c601b27138b138b29cfcb025de718acfe0d4bffe",
+  "level": "MAX",
+  "columns": "120",
+  "stdin_mode": "pipe",
+  "fresh_home": true,
+  "fresh_repo": true,
+  "repo_path": "/tmp/naroth-voice-w7-24405f95/runs/startup-MAX/repo",
+  "home_path": "/tmp/naroth-voice-w7-24405f95/runs/startup-MAX/home",
+  "command": [
+    "/tmp/naroth-voice-w7-24405f95/target/bin/naroth",
+    "chat",
+    "--plain",
+    "--repo",
+    "/tmp/naroth-voice-w7-24405f95/runs/startup-MAX/repo",
+    "--level",
+    "MAX"
+  ],
+  "inputs": [
+    "/exit"
+  ],
+  "exit_code": 0,
+  "stdout_bytes": 4453,
+  "stderr_bytes": 0
+}

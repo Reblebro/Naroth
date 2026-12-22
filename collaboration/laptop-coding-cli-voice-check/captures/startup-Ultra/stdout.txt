@@ -1,0 +1,29 @@
+╭─ OMNIVARETH // LEVEL Ultra ──────────────────────────────────────────────────────────────────────────────────────────╮
+│                  .          *          .                                                                             │
+│            .-''''''''''''''''''-.                                                                                    │
+│         .-'    .-'''''''''-.    '-.          *                                                                       │
+│        /      /   .-~~~~~~~-.   \      \                                                                             │
+│       |      |   (   ( o )   )   |      |    .                                                                       │
+│        \      \   `-~~~~~~~-'   /      /                                                                             │
+│         '-.    '-...........-'    .-'        *                                                                       │
+│            '-'''''''''''''''''-'                                                                                     │
+│ OMNIVARETH // local coding eclipse                                                                                   │
+│ local coding CLI v1.0.0                                                                                              │
+│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #                                                 │
+│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #                                                 │
+│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####                                                 │
+│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #                                                 │
+│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #                                                 │
+│ ================================================================                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Ultra ───────────────────────────────────────────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Ultra | repo: /tmp/naroth-voice-w7-24405f95/runs/startup-Ultra/repo                         │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                                                                  │
+│ NAROTH // OMNIVARETH // level Ultra // repo /tmp/naroth-voice-w7-24405f95/runs/startup-Ultra/repo                    │
+│ repo name: repo | repo path: /tmp/naroth-voice-w7-24405f95/runs/startup-Ultra/repo                                   │
+│ git: branch master | working tree clean                                                                              │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit leaves.                                     │
+│ hint: enter a task, or use /repos, /level, /help.                                                                    │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│ ◆ LEVEL Ultra ┃ REPO /tmp/naroth-voice-w7-24405f95/runs/startup-Ultra/repo ┃ STATE ready                             │
+✦ repo /tmp/naroth-voice-w7-24405f95/runs/startup-Ultra/repo │ OMNIVARETH [Ultra] > naroth: goodbye.

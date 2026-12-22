@@ -1,0 +1,35 @@
+{
+  "name": "max-case",
+  "baseline": "c601b27138b138b29cfcb025de718acfe0d4bffe",
+  "level": "MAX",
+  "columns": "120",
+  "stdin_mode": "pipe",
+  "fresh_home": true,
+  "fresh_repo": true,
+  "repo_path": "/tmp/naroth-voice-w7-24405f95/runs/max-case/repo",
+  "home_path": "/tmp/naroth-voice-w7-24405f95/runs/max-case/home",
+  "command": [
+    "/tmp/naroth-voice-w7-24405f95/target/bin/naroth",
+    "chat",
+    "--plain",
+    "--repo",
+    "/tmp/naroth-voice-w7-24405f95/runs/max-case/repo",
+    "--level",
+    "MAX"
+  ],
+  "inputs": [
+    "Fix addNumbers in MixedCase.py so addNumbers(2, 3) returns 5.",
+    "show MixedCase.py",
+    "Where is addNumbers defined?",
+    "What does add return in calc.py?",
+    "What is this repo about?",
+    "Which functions are in MixedCase.py?",
+    "What files are in this repo?",
+    "Fix addNumbers() in MissingCase.py so it returns 5.",
+    "/help",
+    "/exit"
+  ],
+  "exit_code": 0,
+  "stdout_bytes": 23371,
+  "stderr_bytes": 253
+}
