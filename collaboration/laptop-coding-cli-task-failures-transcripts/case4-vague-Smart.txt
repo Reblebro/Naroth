@@ -1,0 +1,55 @@
+Task-failure message probe -- case4 / Smart
+Title: Vague request
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Command: HOME=/tmp/naroth-fail-runs/run1/case4-Smart/home /tmp/naroth-cli-target/bin/naroth chat --level Smart --allow-tests
+Working directory: /tmp/naroth-fail-runs/run1/case4-Smart/repo
+Input (stdin lines):
+  make it better
+  /exit
+Input bytes: 21
+Chat process exit code: 0
+Traceback in output: no
+Duration: 0.72 s
+
+TASK REPORTS (from .git/naroth-runs/<id>/report.json):
+  (no task run; no run directory created)
+
+ORIGINAL CHECKOUT AFTER THE RUN:
+  git status --porcelain: ''
+  HEAD: 0854a665837e75d0e35069728cefb0b4ff03f3c9
+  files: .naroth.json, calc.py, names.py, settings.py, test_all.py
+  hashes: calc.py=e1a894022d1a..., names.py=97fa83f5582c..., settings.py=7f4cf77a822e..., missing.py=(absent), test_all.py=da7a351f590c...
+  .git/naroth-runs exists: False
+  fresh HOME files: .naroth/session.json, .naroth/state.json, Naroth/.naroth-sessions.json, Naroth/sessions/session-1.json
+  user state: {"last_repo": "/tmp/naroth-fail-runs/run1/case4-Smart/repo", "level": "Smart"}
+
+--- STDERR ---
+(empty)
+
+--- RAW STDOUT ---
+╭─ OMNIVARETH // LEVEL Smart ──────────────────────────────────────────────────╮
+│    .-~~~-.                                                                   │
+│   (  (o)  )                                                                  │
+│    `-...-'                                                                   │
+│ OMNIVARETH                                                                   │
+│ local coding CLI v1.0.0                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT ────────────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Smart | repo:                                       │
+│ /tmp/naroth-fail-runs/run1/case4-Smart/repo                                  │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Smart // repo                                  │
+│ /tmp/naroth-fail-runs/run1/case4-Smart/repo                                  │
+│ repo name: repo | repo path: /tmp/naroth-fail-runs/run1/case4-Smart/repo     │
+│ git: on branch master | working tree clean                                   │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: type a task, or use /repos, /level, /help for commands.                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ › LEVEL Smart · REPO /tmp/naroth-fail-runs/run1/case4-Smart/repo · STATE     │
+│ ready                                                                        │
+› repo /tmp/naroth-fail-runs/run1/case4-Smart/repo │ OMNIVARETH [Smart] > ╭─ NAROTH // Smart ────────────────────────────────────────────────────────────╮
+│ I'm not sure what you want yet. Tell me what to fix, or type /help and I'll  │
+│ show the commands.                                                           │
+╰──────────────────────────────────────────────────────────────────────────────╯
+› repo /tmp/naroth-fail-runs/run1/case4-Smart/repo │ OMNIVARETH [Smart] > naroth: goodbye.

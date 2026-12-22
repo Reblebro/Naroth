@@ -1,0 +1,61 @@
+Task-failure message probe -- case4 / Super
+Title: Vague request
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Command: HOME=/tmp/naroth-fail-runs/run1/case4-Super/home /tmp/naroth-cli-target/bin/naroth chat --level Super --allow-tests
+Working directory: /tmp/naroth-fail-runs/run1/case4-Super/repo
+Input (stdin lines):
+  make it better
+  /exit
+Input bytes: 21
+Chat process exit code: 0
+Traceback in output: no
+Duration: 0.67 s
+
+TASK REPORTS (from .git/naroth-runs/<id>/report.json):
+  (no task run; no run directory created)
+
+ORIGINAL CHECKOUT AFTER THE RUN:
+  git status --porcelain: ''
+  HEAD: b50bbb98e19552d400e6ca70b261ce13a951517a
+  files: .naroth.json, calc.py, names.py, settings.py, test_all.py
+  hashes: calc.py=e1a894022d1a..., names.py=97fa83f5582c..., settings.py=7f4cf77a822e..., missing.py=(absent), test_all.py=da7a351f590c...
+  .git/naroth-runs exists: False
+  fresh HOME files: .naroth/session.json, .naroth/state.json, Naroth/.naroth-sessions.json, Naroth/sessions/session-1.json
+  user state: {"last_repo": "/tmp/naroth-fail-runs/run1/case4-Super/repo", "level": "Super"}
+
+--- STDERR ---
+(empty)
+
+--- RAW STDOUT ---
+╭─ OMNIVARETH // LEVEL Super ──────────────────────────────────────────────────╮
+│                  .          *          .                                     │
+│            .-''''''''''''''''''-.                                            │
+│         .-'    .-'''''''''-.    '-.          *                               │
+│        /      /   .-~~~~~~~-.   \      \                                     │
+│       |      |   (   ( o )   )   |      |    .                               │
+│        \      \   `-~~~~~~~-'   /      /                                     │
+│         '-.    '-...........-'    .-'        *                               │
+│            '-'''''''''''''''''-'                                             │
+│ OMNIVARETH // local coding eclipse                                           │
+│ local coding CLI v1.0.0                                                      │
+│ ----------------------------------------                                     │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Super ───────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Super | repo:                                       │
+│ /tmp/naroth-fail-runs/run1/case4-Super/repo                                  │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Super // repo                                  │
+│ /tmp/naroth-fail-runs/run1/case4-Super/repo                                  │
+│ repo name: repo | repo path: /tmp/naroth-fail-runs/run1/case4-Super/repo     │
+│ git: branch master | tree clean                                              │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: give me a task, or hit /repos, /level, /help.                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ ▸ LEVEL Super │ REPO /tmp/naroth-fail-runs/run1/case4-Super/repo │ STATE     │
+│ ready                                                                        │
+» repo /tmp/naroth-fail-runs/run1/case4-Super/repo │ OMNIVARETH [Super] > ╭─ NAROTH // Super ────────────────────────────────────────────────────────────╮
+│ That didn't land as a task. Give me the fix in one line, or hit /help for    │
+│ commands.                                                                    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+» repo /tmp/naroth-fail-runs/run1/case4-Super/repo │ OMNIVARETH [Super] > naroth: goodbye.

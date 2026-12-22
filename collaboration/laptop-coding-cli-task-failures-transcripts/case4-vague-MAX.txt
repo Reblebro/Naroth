@@ -1,0 +1,64 @@
+Task-failure message probe -- case4 / MAX
+Title: Vague request
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Command: HOME=/tmp/naroth-fail-runs/run1/case4-MAX/home /tmp/naroth-cli-target/bin/naroth chat --level MAX --allow-tests
+Working directory: /tmp/naroth-fail-runs/run1/case4-MAX/repo
+Input (stdin lines):
+  make it better
+  /exit
+Input bytes: 21
+Chat process exit code: 0
+Traceback in output: no
+Duration: 0.62 s
+
+TASK REPORTS (from .git/naroth-runs/<id>/report.json):
+  (no task run; no run directory created)
+
+ORIGINAL CHECKOUT AFTER THE RUN:
+  git status --porcelain: ''
+  HEAD: d16b2c26c6f1dc2314c38b58a5dbdc2adf078518
+  files: .naroth.json, calc.py, names.py, settings.py, test_all.py
+  hashes: calc.py=e1a894022d1a..., names.py=97fa83f5582c..., settings.py=7f4cf77a822e..., missing.py=(absent), test_all.py=da7a351f590c...
+  .git/naroth-runs exists: False
+  fresh HOME files: .naroth/session.json, .naroth/state.json, Naroth/.naroth-sessions.json, Naroth/sessions/session-1.json
+  user state: {"last_repo": "/tmp/naroth-fail-runs/run1/case4-MAX/repo", "level": "MAX"}
+
+--- STDERR ---
+(empty)
+
+--- RAW STDOUT ---
+╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────╮
+│                  .          *          .                                     │
+│            .-''''''''''''''''''-.                                            │
+│         .-'    .-'''''''''-.    '-.          *                               │
+│        /      /   .-~~~~~~~-.   \      \                                     │
+│       |      |   (   ( o )   )   |      |    .                               │
+│        \      \   `-~~~~~~~-'   /      /                                     │
+│         '-.    '-...........-'    .-'        *                               │
+│            '-'''''''''''''''''-'                                             │
+│ OMNIVARETH // local coding eclipse                                           │
+│ local coding CLI v1.0.0                                                      │
+│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #         │
+│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #         │
+│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####         │
+│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #         │
+│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #         │
+│ ################################################################             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: MAX | repo:                                         │
+│ /tmp/naroth-fail-runs/run1/case4-MAX/repo                                    │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level MAX // repo                                    │
+│ /tmp/naroth-fail-runs/run1/case4-MAX/repo                                    │
+│ repo name: repo | repo path: /tmp/naroth-fail-runs/run1/case4-MAX/repo       │
+│ git: branch master | tree clean | MAX IS READY                               │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ ▣ LEVEL MAX █ REPO /tmp/naroth-fail-runs/run1/case4-MAX/repo █ STATE ready   │
+█ repo /tmp/naroth-fail-runs/run1/case4-MAX/repo │ OMNIVARETH [MAX] > ╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────╮
+│ MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP.                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-fail-runs/run1/case4-MAX/repo │ OMNIVARETH [MAX] > naroth: goodbye.

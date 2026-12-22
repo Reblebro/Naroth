@@ -1,0 +1,133 @@
+Task-failure message probe -- case1b / Smart
+Title: Small supported task - edit applies and tests pass
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Command: HOME=/tmp/naroth-fail-runs/run1/case1b-Smart/home /tmp/naroth-cli-target/bin/naroth chat --level Smart --allow-tests
+Working directory: /tmp/naroth-fail-runs/run1/case1b-Smart/repo
+Input (stdin lines):
+  Fix add() so 2 + 3 = 5.
+  /exit
+Input bytes: 30
+Chat process exit code: 0
+Traceback in output: no
+Duration: 1.56 s
+
+TASK REPORTS (from .git/naroth-runs/<id>/report.json):
+  Run 0 id: 20261222T060530Z-00feaf65
+    status: passed_unverified
+    report exit_code: 0
+    goal: Fix add() so 2 + 3 = 5.
+    changed_files: ['calc.py']
+    tests after: passed_unverified
+    planner: applied / example-repair
+    error: Tests reported success. I cannot prove the test code ran, so no test skill is awarded.
+    work copy files changed: ['calc.py']
+
+ORIGINAL CHECKOUT AFTER THE RUN:
+  git status --porcelain: ''
+  HEAD: 954c11cb213a53b4b9c232ef3092dcd0ee9f135c
+  files: .naroth.json, calc.py, names.py, settings.py, test_all.py
+  hashes: calc.py=e1a894022d1a..., names.py=97fa83f5582c..., settings.py=7f4cf77a822e..., missing.py=(absent), test_all.py=da7a351f590c...
+  .git/naroth-runs exists: True
+  fresh HOME files: .naroth/session.json, .naroth/state.json, Naroth/.naroth-sessions.json, Naroth/self-development.json, Naroth/sessions/session-1.json
+  user state: {"last_repo": "/tmp/naroth-fail-runs/run1/case1b-Smart/repo", "level": "Smart"}
+
+--- STDERR ---
+naroth planner round 1 planned tool=native_planner path=calc.py reason=example-repair
+WARNING: running project tests directly on the host WITHOUT a sandbox: python3 -m unittest -q. This executes repository code with your user permissions and can read or write files outside the working copy. The code is not trusted.
+
+--- RAW STDOUT ---
+╭─ OMNIVARETH // LEVEL Smart ──────────────────────────────────────────────────╮
+│    .-~~~-.                                                                   │
+│   (  (o)  )                                                                  │
+│    `-...-'                                                                   │
+│ OMNIVARETH                                                                   │
+│ local coding CLI v1.0.0                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT ────────────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Smart | repo:                                       │
+│ /tmp/naroth-fail-runs/run1/case1b-Smart/repo                                 │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Smart // repo                                  │
+│ /tmp/naroth-fail-runs/run1/case1b-Smart/repo                                 │
+│ repo name: repo | repo path: /tmp/naroth-fail-runs/run1/case1b-Smart/repo    │
+│ git: on branch master | working tree clean                                   │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: type a task, or use /repos, /level, /help for commands.                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ › LEVEL Smart · REPO /tmp/naroth-fail-runs/run1/case1b-Smart/repo · STATE    │
+│ ready                                                                        │
+› repo /tmp/naroth-fail-runs/run1/case1b-Smart/repo │ OMNIVARETH [Smart] > naroth: running task at level Smart in /tmp/naroth-fail-runs/run1/case1b-Smart/repo
+naroth: thinking at level Smart
+naroth: reading repository at level Smart
+naroth: running tests at level Smart
+naroth: editing files at level Smart
+naroth: running tests at level Smart
+› scan    scanned 4 source files in /tmp/naroth-fail-runs/run1/case1b-Smart/repo
+› plan    native-naroth-planner, strategy=example-repair, 1 edit
+› edit    1 file: calc.py (+1/-1)
+› test    baseline failed -> after passed_unverified (direct-unsandboxed)
+› result  PASSED_UNVERIFIED - Tests reported success. I cannot prove the test code ran, so no t...
+
+│ › LEVEL Smart · REPO /tmp/naroth-fail-runs/run1/case1b-Smart/repo · STATE    │
+│ passed_unverified                                                            │
+
+style: smart focused report
+
+╭─ TASK RESULT ────────────────────────────────────────────────────────────────╮
+│ level: Smart                                                                 │
+│ effects: quiet                                                               │
+│ status: passed_unverified                                                    │
+│ goal: Fix add() so 2 + 3 = 5.                                                │
+│ repo: /tmp/naroth-fail-runs/run1/case1b-Smart/repo                           │
+│ run dir:                                                                     │
+│ /tmp/naroth-fail-runs/run1/case1b-Smart/repo/.git/naroth-runs/20261222T06053 │
+│ 0Z-00feaf65                                                                  │
+│ work copy:                                                                   │
+│ /tmp/naroth-fail-runs/run1/case1b-Smart/repo/.git/naroth-runs/20261222T06053 │
+│ 0Z-00feaf65/repo                                                             │
+│ work branch: naroth/20261222T060530Z-00feaf65                                │
+│ planner: native-naroth-planner (deterministic, no external service)          │
+│ attempts: 1                                                                  │
+│ steps: 1                                                                     │
+│ full access: off (default limited)                                           │
+│ error: Tests reported success. I cannot prove the test code ran, so no test  │
+│ skill is awarded.                                                            │
+│ changed files: calc.py                                                       │
+│ patch:                                                                       │
+│ /tmp/naroth-fail-runs/run1/case1b-Smart/repo/.git/naroth-runs/20261222T06053 │
+│ 0Z-00feaf65/changes.patch                                                    │
+│ outside patch:                                                               │
+│ /tmp/naroth-fail-runs/run1/case1b-Smart/repo/.git/naroth-runs/20261222T06053 │
+│ 0Z-00feaf65/outside.patch                                                    │
+│ report:                                                                      │
+│ /tmp/naroth-fail-runs/run1/case1b-Smart/repo/.git/naroth-runs/20261222T06053 │
+│ 0Z-00feaf65/report.json                                                      │
+│ result: PASSED_UNVERIFIED                                                    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ diff: (+ added, - removed) ─────────────────────────────────────────────────╮
+│ diff --git a/calc.py b/calc.py                                               │
+│ index 12ee743..4693ad3 100644                                                │
+│ --- a/calc.py                                                                │
+│ +++ b/calc.py                                                                │
+│ @@ -1,2 +1,2 @@                                                              │
+│  def add(a, b):                                                              │
+│ -    return a - b                                                            │
+│ +    return a + b                                                            │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭─ TEST SUMMARY ───────────────────────────────────────────────────────────────╮
+│ tests: runner=direct-unsandboxed sandbox=none baseline=failed                │
+│ after=passed_unverified                                                      │
+│ tests note: Docker unavailable (docker command not found); --allow-tests     │
+│ given.                                                                       │
+│ warning: WARNING: running project tests directly on the host WITHOUT a       │
+│ sandbox: python3 -m unittest -q. This executes repository code with your     │
+│ user permissions and can read or write files outside the working copy. The   │
+│ code is not trusted.                                                         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+Usage -> files changed 1|lines added 1|lines removed 1|steps 1|commands run 2
+naroth: I changed calc.py. Tests reported success. I cannot prove the test code ran, so no test skill is awarded.
+› repo /tmp/naroth-fail-runs/run1/case1b-Smart/repo │ OMNIVARETH [Smart] > naroth: goodbye.

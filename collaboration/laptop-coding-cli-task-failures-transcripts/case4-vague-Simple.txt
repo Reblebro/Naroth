@@ -1,0 +1,51 @@
+Task-failure message probe -- case4 / Simple
+Title: Vague request
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Command: HOME=/tmp/naroth-fail-runs/run1/case4-Simple/home /tmp/naroth-cli-target/bin/naroth chat --level Simple --allow-tests
+Working directory: /tmp/naroth-fail-runs/run1/case4-Simple/repo
+Input (stdin lines):
+  make it better
+  /exit
+Input bytes: 21
+Chat process exit code: 0
+Traceback in output: no
+Duration: 0.77 s
+
+TASK REPORTS (from .git/naroth-runs/<id>/report.json):
+  (no task run; no run directory created)
+
+ORIGINAL CHECKOUT AFTER THE RUN:
+  git status --porcelain: ''
+  HEAD: e81560b3eab1853432f0663b341b556f13561a4c
+  files: .naroth.json, calc.py, names.py, settings.py, test_all.py
+  hashes: calc.py=e1a894022d1a..., names.py=97fa83f5582c..., settings.py=7f4cf77a822e..., missing.py=(absent), test_all.py=da7a351f590c...
+  .git/naroth-runs exists: False
+  fresh HOME files: .naroth/session.json, .naroth/state.json, Naroth/.naroth-sessions.json, Naroth/sessions/session-1.json
+  user state: {"last_repo": "/tmp/naroth-fail-runs/run1/case4-Simple/repo", "level": "Simple"}
+
+--- STDERR ---
+(empty)
+
+--- RAW STDOUT ---
+╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮
+│ OMNIVARETH                                                                   │
+│ local coding CLI v1.0.0                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Simple | repo:                                      │
+│ /tmp/naroth-fail-runs/run1/case4-Simple/repo                                 │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Simple // repo                                 │
+│ /tmp/naroth-fail-runs/run1/case4-Simple/repo                                 │
+│ repo name: repo | repo path: /tmp/naroth-fail-runs/run1/case4-Simple/repo    │
+│ git: branch master | tree clean                                              │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: type a task, or use /repos, /level, /help.                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ · LEVEL Simple | REPO /tmp/naroth-fail-runs/run1/case4-Simple/repo | STATE   │
+│ ready                                                                        │
+$ repo /tmp/naroth-fail-runs/run1/case4-Simple/repo │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮
+│ I did not catch a task. Tell me what to fix in a repo, or type /help.        │
+╰──────────────────────────────────────────────────────────────────────────────╯
+$ repo /tmp/naroth-fail-runs/run1/case4-Simple/repo │ OMNIVARETH [Simple] > naroth: goodbye.
