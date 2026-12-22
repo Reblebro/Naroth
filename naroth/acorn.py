@@ -318,23 +318,158 @@ def expression_body(call,parents):
         node=parents.get(node)
     return False
 
-def local_import_binds(call,bound,module,parents):
-    position=(call.lineno,call.col_offset)
+SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
+FUNCTION_SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
+
+
+def import_binds_module(alias,module,bound):
+    if alias.asname is None:
+        return bound==module and (alias.name==module or alias.name.startswith(module+"."))
+    return alias.name==module and alias.asname==bound
+
+
+def scope_target_imports(scope,module,bound):
+    found=[]
+    def walk(node):
+        if node is not scope and isinstance(node,SCOPE_NODES):
+            return
+        if isinstance(node,ast.Import):
+            for alias in node.names:
+                if import_binds_module(alias,module,bound):
+                    found.append(alias)
+            return
+        for child in ast.iter_child_nodes(node):
+            walk(child)
+    for statement in getattr(scope,"body",[]):
+        walk(statement)
+    return found
+
+
+def ancestor_scopes(call,parents):
+    scopes=[]
     child=call
     node=parents.get(call)
     while node is not None:
-        if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)):
-            if any(child is statement for statement in node.body):
-                for statement in node.body:
-                    if (statement.lineno,statement.col_offset)>=position:
-                        break
-                    if isinstance(statement,ast.Import):
-                        for alias in statement.names:
-                            if alias.name==module and (alias.asname or alias.name)==bound:
-                                return True
-                return False
+        if isinstance(node,SCOPE_NODES):
+            body=getattr(node,"body",None)
+            direct=isinstance(body,list) and any(child is statement for statement in body)
+            scopes.append((node,direct))
         child=node
         node=parents.get(node)
+    return scopes
+
+
+def scan_suite_import(body,child,bound,module):
+    index=None
+    for i,statement in enumerate(body):
+        if statement is child:
+            index=i
+            break
+    if index is None:
+        return None
+    for statement in reversed(body[:index]):
+        if isinstance(statement,ast.Import):
+            for alias in statement.names:
+                if import_binds_module(alias,module,bound):
+                    return True
+        elif isinstance(statement,ast.ImportFrom):
+            if any(alias.name=="*" for alias in statement.names):
+                return False
+    return None
+
+
+def visible_import_restores(call,bound,module,parents,stop_scope=None,enforce_class_shadow=True):
+    scopes=ancestor_scopes(call,parents)
+    if stop_scope is None:
+        for node,direct in scopes:
+            if isinstance(node,FUNCTION_SCOPE_NODES) and direct:
+                stop_scope=node
+    child=call
+    node=parents.get(call)
+    seen_scope=False
+    while node is not None:
+        if isinstance(node,ast.Lambda):
+            seen_scope=True
+            child=node
+            node=parents.get(node)
+            continue
+        if isinstance(node,ast.ClassDef):
+            direct=any(child is statement for statement in node.body)
+            if not direct:
+                if node is stop_scope:
+                    break
+                child=node
+                node=parents.get(node)
+                continue
+            if not seen_scope:
+                if scope_target_imports(node,module,bound):
+                    result=scan_suite_import(node.body,child,bound,module)
+                    if result is True:
+                        return True
+                    if enforce_class_shadow or result is False:
+                        return False
+                else:
+                    result=scan_suite_import(node.body,child,bound,module)
+                    if result is not None:
+                        return result
+            seen_scope=True
+            if node is stop_scope:
+                break
+            child=node
+            node=parents.get(node)
+            continue
+        if isinstance(node,FUNCTION_SCOPE_NODES):
+            direct=any(child is statement for statement in node.body)
+            if not direct:
+                if node is stop_scope:
+                    break
+                child=node
+                node=parents.get(node)
+                continue
+            result=scan_suite_import(node.body,child,bound,module)
+            if result is not None:
+                return result
+            seen_scope=True
+            if node is stop_scope:
+                break
+            child=node
+            node=parents.get(node)
+            continue
+        body=getattr(node,"body",None)
+        if isinstance(body,list) and not isinstance(node,ast.Module):
+            result=scan_suite_import(body,child,bound,module)
+            if result is not None:
+                return result
+        if node is stop_scope:
+            break
+        child=node
+        node=parents.get(node)
+    return False
+
+
+def local_target_import_shadowed(call,bound,module,parents):
+    scopes=ancestor_scopes(call,parents)
+    nested_scope=False
+    for node,direct in scopes:
+        if isinstance(node,ast.Lambda):
+            nested_scope=True
+            continue
+        if isinstance(node,ast.ClassDef):
+            if not direct or nested_scope:
+                nested_scope=True
+                continue
+            if scope_target_imports(node,module,bound):
+                if visible_import_restores(call,bound,module,parents,stop_scope=node,enforce_class_shadow=False):
+                    return False
+            nested_scope=True
+            continue
+        if not direct:
+            continue
+        if scope_target_imports(node,module,bound):
+            if visible_import_restores(call,bound,module,parents,stop_scope=node,enforce_class_shadow=False):
+                return False
+            return True
+        nested_scope=True
     return False
 
 def deferred_boundary(call,parents):
@@ -375,7 +510,7 @@ def wildcard_shadowed(tree,bound,module,call,parents):
             return True
     if expression_body(call,parents) and any(kind==0 for _,_,kind in events):
         return True
-    if local_import_binds(call,bound,module,parents):
+    if visible_import_restores(call,bound,module,parents):
         return False
     events.sort()
     boundary=deferred_boundary(call,parents)
@@ -410,7 +545,7 @@ def inspect_calls(dbpath,module,source_sha,caller_source):
         parents=parent_map(tree)
         for node in matches:
             bound=node.func.value.id
-            if wildcard_shadowed(tree,bound,module,node,parents):
+            if local_target_import_shadowed(node,bound,module,parents) or wildcard_shadowed(tree,bound,module,node,parents):
                 reason="module name shadowed" if bound==module else "module alias shadowed"
                 return dict(status="unsupported_source",reason=reason,source_executed=False)
     if len(matches)>CALL_LIMIT:

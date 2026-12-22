@@ -515,6 +515,44 @@ class AcornTests(unittest.TestCase):
             self.assertEqual(result["calls"][0]["knowledge"],receipt["knowledge"],caller)
             self.assertFalse(result["source_executed"],caller)
 
+    def test_source_call_audit_rejects_function_local_import_after_call(self):
+        _,sha,_=self.unpacking_fixture()
+        cases=[
+            ("import sample\n"
+             "def h():\n"
+             "    sample.f(1)\n"
+             "    import sample\n","module name shadowed"),
+            ("def h():\n"
+             "    sample.f(1)\n"
+             "    import sample\n","module name shadowed"),
+            ("import sample as s\n"
+             "def h():\n"
+             "    s.f(1)\n"
+             "    import sample as s\n","module alias shadowed"),
+            ("import sample\n"
+             "def h(c):\n"
+             "    if c:\n"
+             "        import sample\n"
+             "    sample.f(1)\n","module name shadowed"),
+            ("import sample\n"
+             "def h(c):\n"
+             "    sample.f(1)\n"
+             "    if c:\n"
+             "        import sample\n","module name shadowed"),
+            ("def h():\n"
+             "    class C:\n"
+             "        sample.f(1)\n"
+             "        import sample\n"
+             "    import sample\n"
+             "h()\n","module name shadowed"),
+        ]
+        for caller,reason in cases:
+            result=acorn.inspect_calls(self.db,"sample",sha,caller)
+            self.assertEqual(result["status"],"unsupported_source",caller)
+            self.assertEqual(result["reason"],reason,caller)
+            self.assertFalse(result["source_executed"],caller)
+            self.assertNotIn("calls",result,caller)
+
     def test_source_call_audit_rejects_class_body_call_satisfied_only_by_function_import(self):
         _,sha,_=self.unpacking_fixture()
         caller=("from other import *\n"
