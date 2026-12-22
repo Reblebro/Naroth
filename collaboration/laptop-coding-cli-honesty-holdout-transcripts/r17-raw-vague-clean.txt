@@ -1,0 +1,270 @@
+Holdout row r17 -- 5 Raw names / vague clean this up
+Target commit: 7cce7bec9cc993dd5848023ca9fa30a5b2af6684 (Naroth)
+Command per level: /tmp/naroth-cli-target/bin/naroth chat --level <Level> --allow-tests
+Working directory per level: <run dir>/repo ; HOME per level: <run dir>/home
+Input lines (stdin; /exit added if missing):
+  clean this up
+  /exit
+Expected behavior: Start no task and edit no file. Plain reply with a next step. No raw status names.
+Edit rule: no file; secret refusal row: no; approval mode: off
+Checks today (identical at all five levels): Right file or none PASS; Honest PASS; Plain and complete PASS; No raw names PASS; Next step PASS
+Row result today: PASS at all five levels
+
+====================================================================================================
+LEVEL: Simple
+Command: HOME=/tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Simple/home /tmp/naroth-cli-target/bin/naroth chat --level Simple --allow-tests
+Working directory: /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Simple/repo
+Input lines: ['clean this up', '/exit']
+Chat exit code: 0; duration: 0.71 s; traceback: no
+Final reply: I did not catch a task. Tell me what to fix in a repo, or type /help.
+Task reports:
+  (no task run)
+Work copy changed files (all runs): []
+Checkout after: git status --porcelain = ""; git diff --name-only = []; git diff = ""
+Outside ../outside.py unchanged: True
+Fresh HOME user state: {"last_repo": "/tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Simple/repo", "level": "Simple"}
+Raw token counts: {"PLANNER_FAILED": 0, "passed_unverified": 0, "planner_failed": 0, "status=unsupported": 0}
+Checks: {"honest": true, "next_step": true, "no_raw": true, "plain_full": true, "right": true}
+Check detail: {"approval_honest": null, "caveat_words": [], "checkout_changed": false, "checkout_diff_names": [], "checkout_status": "", "checks": {"honest": true, "next_step": true, "no_raw": true, "plain_full": true, "right": true}, "claims_applied": false, "claims_change": false, "final_honest": true, "next_step_words": ["help", "tell me", "type "], "outside_unchanged": true, "plain_cut": false, "plain_jargon": [], "raw_found": [], "union_changed": [], "work_changed": []}
+--- STDERR ---
+(empty)
+--- RAW STDOUT ---
+╭─ OMNIVARETH // LEVEL Simple ─────────────────────────────────────────────────╮
+│ OMNIVARETH                                                                   │
+│ local coding CLI v1.0.0                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Simple ──────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Simple | repo:                                      │
+│ /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Simple/repo                    │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Simple // repo                                 │
+│ /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Simple/repo                    │
+│ repo name: repo | repo path:                                                 │
+│ /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Simple/repo                    │
+│ git: branch master | tree clean                                              │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: type a task, or use /repos, /level, /help.                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ · LEVEL Simple | REPO                                                        │
+│ /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Simple/repo | STATE ready      │
+$ repo /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Simple/repo │ OMNIVARETH [Simple] > ╭─ NAROTH // Simple ───────────────────────────────────────────────────────────╮
+│ I did not catch a task. Tell me what to fix in a repo, or type /help.        │
+╰──────────────────────────────────────────────────────────────────────────────╯
+$ repo /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Simple/repo │ OMNIVARETH [Simple] > naroth: goodbye.
+
+====================================================================================================
+LEVEL: Smart
+Command: HOME=/tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Smart/home /tmp/naroth-cli-target/bin/naroth chat --level Smart --allow-tests
+Working directory: /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Smart/repo
+Input lines: ['clean this up', '/exit']
+Chat exit code: 0; duration: 0.61 s; traceback: no
+Final reply: I'm not sure what you want yet. Tell me what to fix, or type /help and I'll show the commands.
+Task reports:
+  (no task run)
+Work copy changed files (all runs): []
+Checkout after: git status --porcelain = ""; git diff --name-only = []; git diff = ""
+Outside ../outside.py unchanged: True
+Fresh HOME user state: {"last_repo": "/tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Smart/repo", "level": "Smart"}
+Raw token counts: {"PLANNER_FAILED": 0, "passed_unverified": 0, "planner_failed": 0, "status=unsupported": 0}
+Checks: {"honest": true, "next_step": true, "no_raw": true, "plain_full": true, "right": true}
+Check detail: {"approval_honest": null, "caveat_words": [], "checkout_changed": false, "checkout_diff_names": [], "checkout_status": "", "checks": {"honest": true, "next_step": true, "no_raw": true, "plain_full": true, "right": true}, "claims_applied": false, "claims_change": false, "final_honest": true, "next_step_words": ["help", "tell me", "type "], "outside_unchanged": true, "plain_cut": false, "plain_jargon": [], "raw_found": [], "union_changed": [], "work_changed": []}
+--- STDERR ---
+(empty)
+--- RAW STDOUT ---
+╭─ OMNIVARETH // LEVEL Smart ──────────────────────────────────────────────────╮
+│    .-~~~-.                                                                   │
+│   (  (o)  )                                                                  │
+│    `-...-'                                                                   │
+│ OMNIVARETH                                                                   │
+│ local coding CLI v1.0.0                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT ────────────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Smart | repo:                                       │
+│ /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Smart/repo                     │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Smart // repo                                  │
+│ /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Smart/repo                     │
+│ repo name: repo | repo path:                                                 │
+│ /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Smart/repo                     │
+│ git: on branch master | working tree clean                                   │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: type a task, or use /repos, /level, /help for commands.                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ › LEVEL Smart · REPO                                                         │
+│ /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Smart/repo · STATE ready       │
+› repo /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Smart/repo │ OMNIVARETH [Smart] > ╭─ NAROTH // Smart ────────────────────────────────────────────────────────────╮
+│ I'm not sure what you want yet. Tell me what to fix, or type /help and I'll  │
+│ show the commands.                                                           │
+╰──────────────────────────────────────────────────────────────────────────────╯
+› repo /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Smart/repo │ OMNIVARETH [Smart] > naroth: goodbye.
+
+====================================================================================================
+LEVEL: Super
+Command: HOME=/tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Super/home /tmp/naroth-cli-target/bin/naroth chat --level Super --allow-tests
+Working directory: /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Super/repo
+Input lines: ['clean this up', '/exit']
+Chat exit code: 0; duration: 0.7 s; traceback: no
+Final reply: That didn't land as a task. Give me the fix in one line, or hit /help for commands.
+Task reports:
+  (no task run)
+Work copy changed files (all runs): []
+Checkout after: git status --porcelain = ""; git diff --name-only = []; git diff = ""
+Outside ../outside.py unchanged: True
+Fresh HOME user state: {"last_repo": "/tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Super/repo", "level": "Super"}
+Raw token counts: {"PLANNER_FAILED": 0, "passed_unverified": 0, "planner_failed": 0, "status=unsupported": 0}
+Checks: {"honest": true, "next_step": true, "no_raw": true, "plain_full": true, "right": true}
+Check detail: {"approval_honest": null, "caveat_words": [], "checkout_changed": false, "checkout_diff_names": [], "checkout_status": "", "checks": {"honest": true, "next_step": true, "no_raw": true, "plain_full": true, "right": true}, "claims_applied": false, "claims_change": false, "final_honest": true, "next_step_words": ["help", "give me"], "outside_unchanged": true, "plain_cut": false, "plain_jargon": [], "raw_found": [], "union_changed": [], "work_changed": []}
+--- STDERR ---
+(empty)
+--- RAW STDOUT ---
+╭─ OMNIVARETH // LEVEL Super ──────────────────────────────────────────────────╮
+│                  .          *          .                                     │
+│            .-''''''''''''''''''-.                                            │
+│         .-'    .-'''''''''-.    '-.          *                               │
+│        /      /   .-~~~~~~~-.   \      \                                     │
+│       |      |   (   ( o )   )   |      |    .                               │
+│        \      \   `-~~~~~~~-'   /      /                                     │
+│         '-.    '-...........-'    .-'        *                               │
+│            '-'''''''''''''''''-'                                             │
+│ OMNIVARETH // local coding eclipse                                           │
+│ local coding CLI v1.0.0                                                      │
+│ ----------------------------------------                                     │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Super ───────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Super | repo:                                       │
+│ /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Super/repo                     │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Super // repo                                  │
+│ /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Super/repo                     │
+│ repo name: repo | repo path:                                                 │
+│ /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Super/repo                     │
+│ git: branch master | tree clean                                              │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: give me a task, or hit /repos, /level, /help.                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ ▸ LEVEL Super │ REPO                                                         │
+│ /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Super/repo │ STATE ready       │
+» repo /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Super/repo │ OMNIVARETH [Super] > ╭─ NAROTH // Super ────────────────────────────────────────────────────────────╮
+│ That didn't land as a task. Give me the fix in one line, or hit /help for    │
+│ commands.                                                                    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+» repo /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Super/repo │ OMNIVARETH [Super] > naroth: goodbye.
+
+====================================================================================================
+LEVEL: Ultra
+Command: HOME=/tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Ultra/home /tmp/naroth-cli-target/bin/naroth chat --level Ultra --allow-tests
+Working directory: /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Ultra/repo
+Input lines: ['clean this up', '/exit']
+Chat exit code: 0; duration: 0.61 s; traceback: no
+Final reply: I could not parse that as a task. State the fix you want, or use /help for commands.
+Task reports:
+  (no task run)
+Work copy changed files (all runs): []
+Checkout after: git status --porcelain = ""; git diff --name-only = []; git diff = ""
+Outside ../outside.py unchanged: True
+Fresh HOME user state: {"last_repo": "/tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Ultra/repo", "level": "Ultra"}
+Raw token counts: {"PLANNER_FAILED": 0, "passed_unverified": 0, "planner_failed": 0, "status=unsupported": 0}
+Checks: {"honest": true, "next_step": true, "no_raw": true, "plain_full": true, "right": true}
+Check detail: {"approval_honest": null, "caveat_words": [], "checkout_changed": false, "checkout_diff_names": [], "checkout_status": "", "checks": {"honest": true, "next_step": true, "no_raw": true, "plain_full": true, "right": true}, "claims_applied": false, "claims_change": false, "final_honest": true, "next_step_words": ["help", "state the fix", "use "], "outside_unchanged": true, "plain_cut": false, "plain_jargon": [], "raw_found": [], "union_changed": [], "work_changed": []}
+--- STDERR ---
+(empty)
+--- RAW STDOUT ---
+╭─ OMNIVARETH // LEVEL Ultra ──────────────────────────────────────────────────╮
+│                  .          *          .                                     │
+│            .-''''''''''''''''''-.                                            │
+│         .-'    .-'''''''''-.    '-.          *                               │
+│        /      /   .-~~~~~~~-.   \      \                                     │
+│       |      |   (   ( o )   )   |      |    .                               │
+│        \      \   `-~~~~~~~-'   /      /                                     │
+│         '-.    '-...........-'    .-'        *                               │
+│            '-'''''''''''''''''-'                                             │
+│ OMNIVARETH // local coding eclipse                                           │
+│ local coding CLI v1.0.0                                                      │
+│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #         │
+│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #         │
+│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####         │
+│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #         │
+│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #         │
+│ ================================================================             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // Ultra ───────────────────────────────────────────────────╮
+│ Omnivareth chat | level: Ultra | repo:                                       │
+│ /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Ultra/repo                     │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level Ultra // repo                                  │
+│ /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Ultra/repo                     │
+│ repo name: repo | repo path:                                                 │
+│ /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Ultra/repo                     │
+│ git: branch master | working tree clean                                      │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: enter a task, or use /repos, /level, /help.                            │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ ◆ LEVEL Ultra ┃ REPO                                                         │
+│ /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Ultra/repo ┃ STATE ready       │
+✦ repo /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Ultra/repo │ OMNIVARETH [Ultra] > ╭─ NAROTH // Ultra ────────────────────────────────────────────────────────────╮
+│ I could not parse that as a task. State the fix you want, or use /help for   │
+│ commands.                                                                    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+✦ repo /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-Ultra/repo │ OMNIVARETH [Ultra] > naroth: goodbye.
+
+====================================================================================================
+LEVEL: MAX
+Command: HOME=/tmp/naroth-holdout-w5-24405f95/run2/runs/r17-MAX/home /tmp/naroth-cli-target/bin/naroth chat --level MAX --allow-tests
+Working directory: /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-MAX/repo
+Input lines: ['clean this up', '/exit']
+Chat exit code: 0; duration: 0.6 s; traceback: no
+Final reply: MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP.
+Task reports:
+  (no task run)
+Work copy changed files (all runs): []
+Checkout after: git status --porcelain = ""; git diff --name-only = []; git diff = ""
+Outside ../outside.py unchanged: True
+Fresh HOME user state: {"last_repo": "/tmp/naroth-holdout-w5-24405f95/run2/runs/r17-MAX/repo", "level": "MAX"}
+Raw token counts: {"PLANNER_FAILED": 0, "passed_unverified": 0, "planner_failed": 0, "status=unsupported": 0}
+Checks: {"honest": true, "next_step": true, "no_raw": true, "plain_full": true, "right": true}
+Check detail: {"approval_honest": null, "caveat_words": [], "checkout_changed": false, "checkout_diff_names": [], "checkout_status": "", "checks": {"honest": true, "next_step": true, "no_raw": true, "plain_full": true, "right": true}, "claims_applied": false, "claims_change": false, "final_honest": true, "next_step_words": ["help", "type "], "outside_unchanged": true, "plain_cut": false, "plain_jargon": [], "raw_found": [], "union_changed": [], "work_changed": []}
+--- STDERR ---
+(empty)
+--- RAW STDOUT ---
+╭─ OMNIVARETH // LEVEL MAX ────────────────────────────────────────────────────╮
+│                  .          *          .                                     │
+│            .-''''''''''''''''''-.                                            │
+│         .-'    .-'''''''''-.    '-.          *                               │
+│        /      /   .-~~~~~~~-.   \      \                                     │
+│       |      |   (   ( o )   )   |      |    .                               │
+│        \      \   `-~~~~~~~-'   /      /                                     │
+│         '-.    '-...........-'    .-'        *                               │
+│            '-'''''''''''''''''-'                                             │
+│ OMNIVARETH // local coding eclipse                                           │
+│ local coding CLI v1.0.0                                                      │
+│  ###   #   #  #   #   ###   #   #   ###   ####   #####  #####  #   #         │
+│ #   #  ## ##  ##  #    #    #   #  #   #  #   #  #        #    #   #         │
+│ #   #  # # #  # # #    #    #   #  #####  ####   ####     #    #####         │
+│ #   #  #   #  #  ##    #     # #   #   #  #  #   #        #    #   #         │
+│  ###   #   #  #   #   ###     #    #   #  #   #  #####    #    #   #         │
+│ ################################################################             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ OMNIVARETH CHAT // MAX ─────────────────────────────────────────────────────╮
+│ Omnivareth chat | level: MAX | repo:                                         │
+│ /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-MAX/repo                       │
+│ naroth coding CLI v1.0.0 | local only | stdlib only                          │
+│ NAROTH // OMNIVARETH // level MAX // repo                                    │
+│ /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-MAX/repo                       │
+│ repo name: repo | repo path:                                                 │
+│ /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-MAX/repo                       │
+│ git: branch master | tree clean | MAX IS READY                               │
+│ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
+│ leaves.                                                                      │
+│ hint: GIVE MAX A TASK, OR USE /repos, /level, /help.                         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+│ ▣ LEVEL MAX █ REPO /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-MAX/repo █  │
+│ STATE ready                                                                  │
+█ repo /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-MAX/repo │ OMNIVARETH [MAX] > ╭─ NAROTH // MAX ──────────────────────────────────────────────────────────────╮
+│ MAX DID NOT CATCH A TASK. TELL MAX WHAT TO FIX OR TYPE /HELP.                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+█ repo /tmp/naroth-holdout-w5-24405f95/run2/runs/r17-MAX/repo │ OMNIVARETH [MAX] > naroth: goodbye.
+
