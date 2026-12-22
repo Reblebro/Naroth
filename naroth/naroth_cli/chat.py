@@ -1696,6 +1696,25 @@ class ChatSession:
     def _ask_approval(self) -> tuple[bool | None, str]:
         return self._ask_confirm(voice.approve_question(self.level))
 
+    @staticmethod
+    def _report_changed_paths(report: dict) -> list[str]:
+        paths = []
+        raw = report.get("changed_files")
+        if isinstance(raw, (list, tuple)):
+            for item in raw:
+                text = str(item).strip()
+                if text and text not in paths:
+                    paths.append(text)
+        if not paths:
+            diff = report.get("diff")
+            if isinstance(diff, str):
+                for line in diff.splitlines():
+                    if line.startswith("+++ b/"):
+                        text = line[6:].strip()
+                        if text and text not in paths:
+                            paths.append(text)
+        return paths
+
     def _update_report_file(self, report: dict, artifacts: dict) -> None:
         report_path = artifacts.get("report")
         if not isinstance(report_path, str) or not report_path.strip():
@@ -2123,6 +2142,12 @@ class ChatSession:
         if self.state != "ready":
             self.state = "ready"
             self._show_status("ready")
+        refusal = core.task_path_refusal(goal, self.repo, self.level)
+        if refusal:
+            self.last_refusal = refusal
+            self._out(refusal)
+            self._record_turn("task", goal, refusal, status="task_rejected", changed=[])
+            return
         label = f"running task at level {self.level} in {self.repo}"
         color = self._color()
         approval_on = bool(self.approve)
@@ -2152,6 +2177,11 @@ class ChatSession:
                 message += " " + detail
             self._out(message)
             return
+        except core.TaskPathRefused as exc:
+            self.last_refusal = exc.reply
+            self._out(exc.reply)
+            self._record_turn("task", goal, exc.reply, status="task_rejected", changed=[])
+            return
         except (CliError, ValueError, RuntimeError, OSError, TypeError) as exc:
             self._show_error(str(exc))
             return
@@ -2161,6 +2191,14 @@ class ChatSession:
             self._out("naroth: error: task returned no report")
             return
         if approval_on and self._report_has_changes(report):
+            planned_paths = self._report_changed_paths(report)
+            named_inside, _named_outside = core.classify_task_paths(goal, self.repo)
+            self._out(voice.approve_paths_line(self.level, planned_paths))
+            if named_inside:
+                differing = [path for path in planned_paths if path not in named_inside]
+                if differing:
+                    self._out(voice.approve_path_mismatch_line(
+                        self.level, named_inside, planned_paths))
             proposed = self._proposed_diff_text(report)
             self._write_diff_block(proposed, voice.approve_diff_header(self.level))
             approved, reason = self._ask_approval()

@@ -1498,6 +1498,96 @@ def approve_diff_header(level: str) -> str:
     return headers[spec.name]
 
 
+def _path_text(value) -> str:
+    text = "".join(ch if ch >= " " and ch != "\x7f" else " " for ch in str(value or ""))
+    return " ".join(text.split())[:240]
+
+
+def approve_paths_line(level: str, paths) -> str:
+    """Return the exact path line shown before the approval question."""
+    spec = levels.get_level(level)
+    if isinstance(paths, str):
+        paths = [paths]
+    cleaned = []
+    for item in paths or []:
+        text = _path_text(item)
+        if text and text not in cleaned:
+            cleaned.append(text)
+    shown = ", ".join(cleaned) if cleaned else "(none)"
+    templates = {
+        "Simple": "Exact path to change: {paths}.",
+        "Smart": "Exact path that will change: {paths}.",
+        "Super": "Target path for this diff: {paths}.",
+        "Ultra": "Exact path the proposed change will touch: {paths}.",
+        "MAX": "MAX EXACT PATH TO CHANGE: {paths}.",
+    }
+    return templates[spec.name].format(paths=shown)
+
+
+def approve_path_mismatch_line(level: str, named, planned) -> str:
+    """Return the warning when a plan path differs from the path the task named."""
+    spec = levels.get_level(level)
+    if isinstance(named, str):
+        named = [named]
+    named_clean = [_path_text(item) for item in named or [] if _path_text(item)]
+    planned_clean = ([_path_text(planned)] if isinstance(planned, str)
+                     else [_path_text(item) for item in planned or [] if _path_text(item)])
+    named_text = ", ".join(named_clean) if named_clean else "(none)"
+    planned_text = ", ".join(planned_clean) if planned_clean else "(none)"
+    templates = {
+        "Simple": "Warning: the task names {named}, but the plan will change {planned}.",
+        "Smart": "Path mismatch: the task names {named}, but this plan changes {planned}.",
+        "Super": "Path warning: named path {named} differs from planned path {planned}.",
+        "Ultra": "Warning: the task names {named}, but the proposed plan targets {planned}.",
+        "MAX": "MAX WARNING: TASK NAMES {named}, BUT THIS PLAN CHANGES {planned}.",
+    }
+    return templates[spec.name].format(named=named_text, planned=planned_text)
+
+
+def task_path_outside_reply(level: str, path: str) -> str:
+    """Return the task refusal when a named path is outside the repo root."""
+    spec = levels.get_level(level)
+    clean = _path_text(path)
+    templates = {
+        "Simple": "Refusing: {path} is outside this repo, so nothing was read or changed.",
+        "Smart": "I can't change {path}: it is outside this repo. No files were read or written.",
+        "Super": "Task refused: {path} is outside the repo; nothing was read or written.",
+        "Ultra": "Blocked: {path} is outside this repository, so no files were read or changed.",
+        "MAX": "MAX REFUSED: {path} IS OUTSIDE THIS REPO. NOTHING WAS READ OR WRITTEN.",
+    }
+    return templates[spec.name].format(path=clean)
+
+
+def task_path_mismatch_reply(level: str, named, planned=None) -> str:
+    """Return the task refusal when no planned change matches the named path."""
+    spec = levels.get_level(level)
+    if isinstance(named, str):
+        named = [named]
+    named_clean = [_path_text(item) for item in named or [] if _path_text(item)]
+    named_text = ", ".join(named_clean) if named_clean else "(none)"
+    if planned is None:
+        templates = {
+            "Simple": "Refusing: the task names {named}, but no change is planned in that path; nothing changed.",
+            "Smart": "I can't plan that: the task names {named}, but no change is in that path. No files changed.",
+            "Super": "Task refused: the task names {named}, but no planned change is in that path; nothing changed.",
+            "Ultra": "Blocked: the task names {named}, but no proposed change is in that path; no changes made.",
+            "MAX": "MAX REFUSED: TASK NAMES {named}, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED.",
+        }
+        return templates[spec.name].format(named=named_text)
+    if isinstance(planned, str):
+        planned = [planned]
+    planned_clean = [_path_text(item) for item in planned or [] if _path_text(item)]
+    planned_text = ", ".join(planned_clean) if planned_clean else "(none)"
+    templates = {
+        "Simple": "Refusing: the task names {named}, but the planned change is {planned}; nothing changed.",
+        "Smart": "I can't apply that plan: the task names {named}, but it changes {planned}. No files changed.",
+        "Super": "Task refused: named path {named} does not match planned change {planned}; nothing changed.",
+        "Ultra": "Blocked: the task names {named}, but the plan targets {planned}; no changes made.",
+        "MAX": "MAX REFUSED: TASK NAMES {named}, BUT PLAN TARGETS {planned}. NOTHING CHANGED.",
+    }
+    return templates[spec.name].format(named=named_text, planned=planned_text)
+
+
 def approve_set_reply(level: str, enabled: bool) -> str:
     """Return the /approve on or /approve off confirmation in the level voice."""
     spec = levels.get_level(level)

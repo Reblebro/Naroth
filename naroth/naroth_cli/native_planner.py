@@ -5378,11 +5378,11 @@ def _try_missing_branch(name: str, target: dict, task: str, examples: dict,
 
 
 def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
-         test_command=None, memory_hint=None) -> dict:
+         test_command=None, memory_hint=None, named_paths=None) -> dict:
     """Build a deterministic edit plan from the real repository contents."""
     result = _plan_impl(
         work, task, step_budget=step_budget, retry_budget=retry_budget, emit=emit,
-        test_command=test_command, memory_hint=memory_hint,
+        test_command=test_command, memory_hint=memory_hint, named_paths=named_paths,
     )
     evidence = result.get("evidence") if isinstance(result, dict) else None
     note = _scan_summary_note(evidence)
@@ -5399,7 +5399,7 @@ def plan(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=N
 
 
 def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, emit=None,
-               test_command=None, memory_hint=None) -> dict:
+               test_command=None, memory_hint=None, named_paths=None) -> dict:
     step_budget = step_budget if type(step_budget) is int and step_budget > 0 else 1
     retry_budget = retry_budget if type(retry_budget) is int and retry_budget > 0 else 0
     memory = memory_hint if isinstance(memory_hint, dict) else {}
@@ -5444,6 +5444,12 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         "memory": memory_info,
     }
     files, functions, scan_info = _scan(work)
+    if named_paths:
+        allowed_paths = {str(item) for item in named_paths}
+        functions = {
+            name: kept for name, entries in functions.items()
+            if (kept := [entry for entry in entries if entry.get("path") in allowed_paths])
+        }
     scan_evidence = {
         "steps_scanned": len(files),
         "scan_limit": scan_info["limit"],

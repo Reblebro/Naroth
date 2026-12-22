@@ -475,6 +475,14 @@ def _run_one_shot(args) -> int:
                 "tests_run": 0, "tests_passed": 0, "tests_failed": 0,
                 "has_report": False,
             }
+        elif getattr(session, "last_refusal", None):
+            refusal = str(session.last_refusal)
+            outcome = {
+                "status": "task_rejected", "exit_code": 4, "message": refusal,
+                "repo": str(session.repo or ""), "changed_files": [],
+                "tests_run": 0, "tests_passed": 0, "tests_failed": 0,
+                "has_report": False, "reply": refusal,
+            }
         elif not isinstance(report, dict):
             lines = [line.strip() for line in sink.getvalue().splitlines() if line.strip()]
             message = ""

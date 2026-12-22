@@ -14,7 +14,7 @@ import sys
 import tempfile
 import time
 
-from . import FORMAT, full_access as full_access_mod, levels, native_planner as native_mod, repo as repo_mod, runner as runner_mod, theme, undo_journal
+from . import FORMAT, full_access as full_access_mod, levels, native_planner as native_mod, repo as repo_mod, runner as runner_mod, theme, undo_journal, voice as voice_mod
 from .config import CONFIG_NAME, MAX_CONFIG_BYTES, CliError, load_config, load_task_plan
 
 MAX_PATCH = 4 * 1024 * 1024
@@ -30,6 +30,101 @@ def _validate_task_text(task) -> str:
     if len(task) > 4000 or "\0" in task:
         raise CliError("--task must be at most 4000 characters without NUL")
     return task.strip()
+
+
+_TASK_PATH_RE = re.compile(
+    r"(?<![A-Za-z0-9_.-])((?:[A-Za-z]:)?(?:\.{1,2}/|/)?(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.[A-Za-z0-9]{1,12})(?![A-Za-z0-9_./-])"
+)
+
+
+_KNOWN_TASK_FILE_EXTENSIONS = frozenset(
+    "py pyw pyi md txt json jsonl yaml yml toml ini cfg conf csv tsv html htm "
+    "css js mjs cjs ts tsx jsx sh bash zsh rb go rs java kt kts c h cc cpp "
+    "hpp cs php pl lua xml sql rst tex lock env patch diff bat ps1 svg png "
+    "jpg jpeg gif pdf zip tar gz".split()
+)
+
+
+class TaskPathRefused(CliError):
+    """Raised when a task names a path that cannot be the planned target."""
+
+    def __init__(self, reply: str, *, kind: str, path: str = "", named=None, planned=None):
+        super().__init__(reply)
+        self.reply = reply
+        self.kind = kind
+        self.path = path
+        self.named = list(named or [])
+        self.planned = list(planned or [])
+
+
+def _task_path_tokens(task) -> list[str]:
+    if not isinstance(task, str):
+        return []
+    tokens = []
+    for match in _TASK_PATH_RE.finditer(task):
+        raw = match.group(1)
+        if "/" not in raw.replace("\\", "/"):
+            extension = raw.rsplit(".", 1)[-1].lower() if "." in raw else ""
+            if extension not in _KNOWN_TASK_FILE_EXTENSIONS:
+                continue
+        if raw not in tokens:
+            tokens.append(raw)
+    return tokens
+
+
+def classify_task_paths(task, repo) -> tuple[list[str], list[str]]:
+    """Split task path mentions into repo-relative paths and outside paths without I/O."""
+    root = Path(repo)
+    inside: list[str] = []
+    outside: list[str] = []
+    for raw in _task_path_tokens(task):
+        clean = raw.replace("\\", "/")
+        if clean.startswith("/") or re.match(r"^[A-Za-z]:/", clean):
+            if raw not in outside:
+                outside.append(raw)
+            continue
+        parts = []
+        escaped = False
+        for part in clean.split("/"):
+            if part in ("", "."):
+                continue
+            if part == "..":
+                if parts:
+                    parts.pop()
+                else:
+                    escaped = True
+                    break
+            else:
+                parts.append(part)
+        if escaped or not parts:
+            if raw not in outside:
+                outside.append(raw)
+            continue
+        rel = "/".join(parts)
+        current = root
+        symlink_component = False
+        for part in parts:
+            current = current / part
+            try:
+                if current.is_symlink():
+                    symlink_component = True
+                    break
+            except OSError:
+                pass
+        if symlink_component:
+            if raw not in outside:
+                outside.append(raw)
+        elif rel not in inside:
+            inside.append(rel)
+    return inside, outside
+
+
+def task_path_refusal(task, repo, level: str) -> str | None:
+    """Return a level-voice refusal when the task names an outside path."""
+    _inside, outside = classify_task_paths(task, repo)
+    if outside:
+        return voice_mod.task_path_outside_reply(level, outside[0])
+    return None
 
 
 def resolve_repo(path) -> Path:
@@ -580,6 +675,14 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         goal = plan["goal"]
     else:
         goal = _validate_task_text(task)
+    named_inside: list[str] = []
+    if plan is None:
+        named_inside, named_outside = classify_task_paths(goal, target)
+        if named_outside:
+            raise TaskPathRefused(
+                voice_mod.task_path_outside_reply(spec.name, named_outside[0]),
+                kind="outside", path=named_outside[0],
+            )
     _ensure_repo_writable(target)
     hint = memory_hint if isinstance(memory_hint, dict) else {}
     retry_floor = hint.get("retry_floor")
@@ -866,6 +969,7 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 work, goal, step_budget=budgets["step_budget"],
                 retry_budget=effective_retry, emit=emit,
                 test_command=config["test"], memory_hint=hint or None,
+                named_paths=named_inside or None,
             )
             planner_report.update({
                 "status": native_result.get("status", "unsupported"),
@@ -883,6 +987,11 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             })
             active_plan = native_result.get("plan")
             if active_plan is None:
+                if named_inside:
+                    raise TaskPathRefused(
+                        voice_mod.task_path_mismatch_reply(spec.name, named_inside, None),
+                        kind="named_path", named=named_inside, planned=[],
+                    )
                 planner_report["edit_count"] = 0
                 patches["changes"] = b""
                 patches["after"] = patches["before"]
@@ -892,6 +1001,18 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                         "Naroth native planner could not plan this task; use --task-file PLAN.json"
                     ),
                 )
+            planned_paths = []
+            for edit in active_plan.get("edits", []):
+                path = str(edit.get("path") or "")
+                if path and path not in planned_paths:
+                    planned_paths.append(path)
+            if named_inside:
+                disallowed = [path for path in planned_paths if path not in named_inside]
+                if disallowed:
+                    raise TaskPathRefused(
+                        voice_mod.task_path_mismatch_reply(spec.name, named_inside, planned_paths),
+                        kind="mismatch", named=named_inside, planned=planned_paths,
+                    )
             planner_report["edit_count"] = len(active_plan["edits"])
             try:
                 staged, plan_changed, outside_staged, outside_plan_changed = _validate_plan_edits(
@@ -1098,6 +1219,15 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
             except (CliError, OSError, ValueError):
                 pass
             raise KeyboardInterrupt(detail)
+        raise
+    except TaskPathRefused:
+        if not after_ready:
+            patches["changes"] = b""
+            patches["after"] = patches["before"]
+        try:
+            _remove_interrupted_run(run_dir, runs_dir, runs_existed)
+        except (CliError, OSError, ValueError):
+            pass
         raise
     except (CliError, ValueError, OSError, subprocess.SubprocessError, UnicodeError, KeyError, TypeError) as exc:
         if not after_ready:
