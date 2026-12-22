@@ -478,6 +478,26 @@ class AcornTests(unittest.TestCase):
         self.assertEqual(result["calls"][0]["knowledge"],receipt["knowledge"])
         self.assertFalse(result["source_executed"])
 
+    def test_source_call_audit_function_local_import_wins_over_wildcard(self):
+        _,sha,receipt=self.unpacking_fixture()
+        callers=[
+            ("from other import *\n"
+             "def h():\n"
+             "    import sample\n"
+             "    sample.f(*(1, 2), **{'flag': True})\n"),
+            ("def h():\n"
+             "    import sample\n"
+             "    sample.f(*(1, 2), **{'flag': True})\n"
+             "from other import *\n"),
+        ]
+        for caller in callers:
+            result=acorn.inspect_calls(self.db,"sample",sha,caller)
+            self.assertEqual(result["status"],"checked",caller)
+            self.assertEqual(result["matched_calls"],1,caller)
+            self.assertEqual(result["calls"][0]["status"],"binding_matches_declaration",caller)
+            self.assertEqual(result["calls"][0]["knowledge"],receipt["knowledge"],caller)
+            self.assertFalse(result["source_executed"],caller)
+
     def test_source_call_audit_fresh_process(self):
         _,sha,receipt=self.unpacking_fixture()
         path=Path(self.temp.name)/"caller.py"

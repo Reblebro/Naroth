@@ -303,6 +303,25 @@ def parent_map(tree):
             parents[child]=node
     return parents
 
+def local_import_binds(call,bound,module,parents):
+    position=(call.lineno,call.col_offset)
+    child=call
+    node=parents.get(call)
+    while node is not None:
+        if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)):
+            if any(child is statement for statement in node.body):
+                for statement in node.body:
+                    if (statement.lineno,statement.col_offset)>=position:
+                        break
+                    if isinstance(statement,ast.Import):
+                        for alias in statement.names:
+                            if alias.name==module and (alias.asname or alias.name)==bound:
+                                return True
+                return False
+        child=node
+        node=parents.get(node)
+    return False
+
 def deferred_boundary(call,parents):
     child=call
     node=parents.get(call)
@@ -339,6 +358,8 @@ def wildcard_shadowed(tree,bound,module,call,parents):
         if (isinstance(node,ast.ImportFrom) and id(node) not in top
             and any(alias.name=="*" for alias in node.names)):
             return True
+    if local_import_binds(call,bound,module,parents):
+        return False
     events.sort()
     boundary=deferred_boundary(call,parents)
     if boundary is not None:

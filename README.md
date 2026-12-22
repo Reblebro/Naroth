@@ -60,4 +60,8 @@ The local `naroth/acorn.py` module records explicitly supplied Python declaratio
 
 ### Acorn 006
 
-`inspect-calls` rejects a call to the recorded module or its alias when a wildcard `from ... import *` can rebind that name before the call is evaluated. A top-level explicit `import` of the target module after the wildcard restores the binding, and a call evaluated before a later wildcard stays `checked`. Decorators, defaults, annotations, comprehensions and generator expressions follow their evaluation time; when that order is uncertain, the call is refused. A wildcard in a nested scope is still refused. Calls to unrelated modules are not audited. Existing Acorn evidence remains usable; source is never executed.
+`inspect-calls` rejects a call to the recorded module or its alias when a wildcard `from ... import *` can rebind that name before the call is evaluated. A top-level explicit `import` of the target module after the wildcard restores the binding, and a call evaluated before a later wildcard stays `checked`. A function-local explicit `import` of the target module also binds the name for calls in that function. Decorators, defaults, annotations, comprehensions and generator expressions follow their evaluation time; when that order is uncertain, the call is refused. A wildcard in a nested scope is still refused. Calls to unrelated modules are not audited. Existing Acorn evidence remains usable; source is never executed.
+
+#### Acorn 006 precision limit
+
+A lambda that reads the module when it is created under a wildcard and is called only after a restoring `import`, or a lazy generator that reads the module when it is created under a wildcard and is iterated only after a restoring `import`, is still refused as `unsupported_source`. The check does not prove when a deferred body runs. A refusal is chosen over a wrong `checked`. This is a known precision limit, not a bug.
