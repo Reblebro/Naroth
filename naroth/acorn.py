@@ -286,7 +286,7 @@ def name_shadowed(tree,bound,module):
                     return True
         elif isinstance(node,ast.ImportFrom):
             for alias in node.names:
-                if alias.name=="*" or (alias.asname or alias.name)==bound:
+                if (alias.asname or alias.name)==bound:
                     return True
         elif isinstance(node,ast.MatchAs) and node.name==bound:
             return True
@@ -295,6 +295,44 @@ def name_shadowed(tree,bound,module):
         elif isinstance(node,ast.MatchMapping) and node.rest==bound:
             return True
     return False
+
+def parent_map(tree):
+    parents={}
+    for node in ast.walk(tree):
+        for child in ast.iter_child_nodes(node):
+            parents[child]=node
+    return parents
+
+def deferred_call(call,parents):
+    node=parents.get(call)
+    while node is not None:
+        if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.Lambda)):
+            return True
+        node=parents.get(node)
+    return False
+
+def wildcard_shadowed(tree,bound,module,call,parents):
+    """Return True when a wildcard import can rebind bound before the call."""
+    top={id(node) for node in tree.body}
+    events=[]
+    for node in tree.body:
+        if isinstance(node,ast.Import):
+            for alias in node.names:
+                if alias.name==module and (alias.asname or alias.name)==bound:
+                    events.append((node.lineno,node.col_offset,1))
+        elif isinstance(node,ast.ImportFrom) and any(alias.name=="*" for alias in node.names):
+            events.append((node.lineno,node.col_offset,0))
+    for node in ast.walk(tree):
+        if (isinstance(node,ast.ImportFrom) and id(node) not in top
+            and any(alias.name=="*" for alias in node.names)):
+            return True
+    events.sort()
+    if deferred_call(call,parents):
+        before=events
+    else:
+        position=(call.lineno,call.col_offset)
+        before=[event for event in events if event[:2]<position]
+    return bool(before) and before[-1][2]==0
 
 def inspect_calls(dbpath,module,source_sha,caller_source):
     """Audit direct calls in supplied source against recorded declarations, never execute it."""
@@ -313,6 +351,12 @@ def inspect_calls(dbpath,module,source_sha,caller_source):
         for alias in sorted(aliases):
             if name_shadowed(tree,alias,module):
                 reason="module name shadowed" if alias==module else "module alias shadowed"
+                return dict(status="unsupported_source",reason=reason,source_executed=False)
+        parents=parent_map(tree)
+        for node in matches:
+            bound=node.func.value.id
+            if wildcard_shadowed(tree,bound,module,node,parents):
+                reason="module name shadowed" if bound==module else "module alias shadowed"
                 return dict(status="unsupported_source",reason=reason,source_executed=False)
     if len(matches)>CALL_LIMIT:
         return dict(status="unsupported_source",reason="call limit",source_executed=False)

@@ -60,4 +60,4 @@ The local `naroth/acorn.py` module records explicitly supplied Python declaratio
 
 ### Acorn 006
 
-`inspect-calls` rejects any source that contains a wildcard `from ... import *` when it calls the recorded module or its alias. A wildcard import can bind either name at runtime, so the call is reported as `unsupported_source` and never `checked`. Calls to unrelated modules are not audited. Existing Acorn evidence remains usable; source is never executed.
+`inspect-calls` rejects a call to the recorded module or its alias when a wildcard `from ... import *` can rebind that name before the call. A top-level explicit `import` of the target module after the wildcard restores the binding and keeps the audit `checked`. A call before a later wildcard also stays `checked`. A wildcard in a nested scope is still refused. Calls to unrelated modules are not audited. Existing Acorn evidence remains usable; source is never executed.
