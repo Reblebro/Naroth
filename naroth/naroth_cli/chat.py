@@ -1171,13 +1171,7 @@ class ChatSession:
     def _read(self, prompt: str) -> str:
         if self.input_fn is not None:
             return self.input_fn(prompt)
-        if self.stream is sys.stdout:
-            return input(prompt)
-        self.presenter.write(prompt)
-        line = sys.stdin.readline()
-        if line == "":
-            raise EOFError
-        return line.rstrip("\n")
+        return theme.read_prompt_line(self.presenter, self.stream, prompt)
 
     def _readline_enabled(self, *, stdin=None) -> bool:
         if self.plain:

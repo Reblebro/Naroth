@@ -21,9 +21,9 @@ def _print_error(exc) -> None:
     print("naroth: error: " + theme.sanitize_text(str(exc)), file=sys.stderr)
 
 
-def _emit(event) -> None:
+def _planner_event_line(event):
     if not isinstance(event, dict):
-        return
+        return None
     parts = [
         "naroth planner",
         "round " + theme.sanitize_text(event.get("round", "?")),
@@ -35,7 +35,25 @@ def _emit(event) -> None:
         parts.append("path=" + theme.sanitize_text(event.get("path")))
     if event.get("reason"):
         parts.append("reason=" + theme.sanitize_text(str(event.get("reason"))[:300]))
-    print(" ".join(parts), file=sys.stderr, flush=True)
+    return " ".join(parts)
+
+
+def _emit(event) -> None:
+    line = _planner_event_line(event)
+    if line is None:
+        return
+    theme.clear_active_spinner()
+    for part in theme._wrap_plain_hanging(line, theme._terminal_width(), 0):
+        print(part, file=sys.stderr, flush=True)
+
+
+def _emit_chat(session, event) -> None:
+    line = _planner_event_line(event)
+    if line is None:
+        return
+    width = session.presenter.width if session.presenter.width is not None else theme._terminal_width()
+    for part in theme._wrap_plain_hanging(line, width, 0):
+        session.presenter.write(part + "\n")
 
 
 def _add_chat_options(parser: argparse.ArgumentParser, prefix: str) -> None:
@@ -718,6 +736,7 @@ def main(argv=None) -> int:
                 color=color,
                 emit=_emit,
             )
+            session.emit = lambda event: _emit_chat(session, event)
             return session.run()
         except (CliError, ValueError, RuntimeError, OSError, TypeError) as exc:
             _print_error(exc)

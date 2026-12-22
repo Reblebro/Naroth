@@ -1,0 +1,517 @@
+"""Round 82 tests: real terminal sizes render exact rows that fit the screen."""
+from __future__ import annotations
+
+import fcntl
+import os
+from pathlib import Path
+import re
+import select
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import termios
+import time
+
+from naroth_cli import repo as repo_mod, theme
+
+NAROTH_DIR = Path(__file__).resolve().parents[1]
+_ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+
+
+class _Round82Screen:
+    """Small deterministic terminal screen for exact rendered-row checks."""
+
+    def __init__(self, cols: int, rows: int):
+        self.cols = cols
+        self.rows = rows
+        self.grid = [[" "] * cols for _ in range(rows)]
+        self.scroll: list[str] = []
+        self.r = 0
+        self.c = 0
+        self.wrap_pending = False
+
+    def _newline(self) -> None:
+        self.wrap_pending = False
+        self.r += 1
+        if self.r >= self.rows:
+            self.scroll.append("".join(self.grid[0]).rstrip())
+            self.grid = self.grid[1:] + [[" "] * self.cols]
+            self.r = self.rows - 1
+
+    def _put(self, char: str) -> None:
+        if self.wrap_pending:
+            self.c = 0
+            self._newline()
+            self.wrap_pending = False
+        if self.c >= self.cols:
+            self.c = 0
+            self._newline()
+        self.grid[self.r][self.c] = char
+        if self.c == self.cols - 1:
+            self.wrap_pending = True
+        else:
+            self.c += 1
+
+    def feed(self, text: str) -> None:
+        index = 0
+        length = len(text)
+        while index < length:
+            char = text[index]
+            if char == "\x1b":
+                match = re.match(r"\x1b\[([0-9;?]*)([A-Za-z])", text[index:])
+                if match:
+                    params, command = match.group(1), match.group(2)
+                    index += match.end()
+                    numbers = [
+                        int(item) for item in params.replace("?", "").split(";")
+                        if item.isdigit()
+                    ]
+                    number = numbers[0] if numbers else None
+                    if command == "A":
+                        self.r = max(0, self.r - (number or 1))
+                        self.wrap_pending = False
+                    elif command == "B":
+                        self.r = min(self.rows - 1, self.r + (number or 1))
+                        self.wrap_pending = False
+                    elif command == "C":
+                        self.c = min(self.cols - 1, self.c + (number or 1))
+                        self.wrap_pending = False
+                    elif command == "D":
+                        self.c = max(0, self.c - (number or 1))
+                        self.wrap_pending = False
+                    elif command == "K":
+                        if (number or 0) == 0:
+                            self.grid[self.r][self.c:] = [" "] * (self.cols - self.c)
+                        elif (number or 0) == 2:
+                            self.grid[self.r] = [" "] * self.cols
+                        self.wrap_pending = False
+                    elif command == "J" and (number or 0) in (2, 3):
+                        self.grid = [[" "] * self.cols for _ in range(self.rows)]
+                    continue
+                index += 1
+                continue
+            if char == "\r":
+                self.c = 0
+                self.wrap_pending = False
+            elif char == "\n":
+                self._newline()
+            elif char == "\x08":
+                self.c = max(0, self.c - 1)
+                self.wrap_pending = False
+            elif ord(char) >= 32 and char != "\x7f":
+                self._put(char)
+            index += 1
+
+    def lines(self) -> list[str]:
+        return self.scroll + ["".join(row).rstrip() for row in self.grid]
+
+
+class R82Mixin:
+    def make_round82_repo(
+        self, *, long_path: bool = False, name: str = "repo", tag: str = ""
+    ) -> Path:
+        base = self.root
+        if long_path:
+            base = self.root / (
+                "naroth-r82-check-very-long-directory-name-0123456789" + tag
+            )
+        repo = base / name
+        repo.mkdir(parents=True, exist_ok=True)
+        (repo / "calc.py").write_text("def add(a, b):\n    return a - b\n", encoding="utf-8")
+        (repo / "test_calc.py").write_text(
+            "import unittest\n"
+            "from calc import add\n\n"
+            "class CalcTests(unittest.TestCase):\n"
+            "    def test_add(self):\n"
+            "        self.assertEqual(add(2, 3), 5)\n",
+            encoding="utf-8",
+        )
+        (repo / ".naroth.json").write_text(
+            '{"test": ["python3", "-m", "unittest", "-q"], '
+            '"docker_image": "naroth-test-image-not-present:0"}\n',
+            encoding="utf-8",
+        )
+        repo_mod.git(repo, "init")
+        repo_mod.git(repo, "add", ".")
+        repo_mod.git(
+            repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+            "commit", "-qm", "initial round 82 fixture",
+        )
+        return repo
+
+    def _round82_start_pty(self, repo: Path, cols: int, rows: int, level: str = "Smart"):
+        home = tempfile.mkdtemp(prefix="r82-home-")
+        self.addCleanup(shutil.rmtree, home, True)
+        master, slave = os.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+        env = os.environ.copy()
+        env.update(
+            HOME=home,
+            PYTHONDONTWRITEBYTECODE="1",
+            PYTHONPATH=str(NAROTH_DIR),
+            TERM="xterm-256color",
+        )
+        env.pop("NO_COLOR", None)
+        process = subprocess.Popen(
+            [sys.executable, "-B", "-m", "naroth_cli", "--repo", str(repo),
+             "--level", level],
+            cwd=str(repo), env=env, stdin=slave, stdout=slave, stderr=slave,
+            close_fds=True, preexec_fn=os.setsid,
+        )
+        os.close(slave)
+        self.addCleanup(self._round82_close, process, master)
+        return process, master, home
+
+    @staticmethod
+    def _round82_close(process, master) -> None:
+        try:
+            if process.poll() is None:
+                process.kill()
+                process.wait(timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        try:
+            os.close(master)
+        except OSError:
+            pass
+
+    @staticmethod
+    def _round82_read(fd, output: bytearray, timeout: float) -> bool:
+        try:
+            ready, _, _ = select.select([fd], [], [], timeout)
+        except OSError:
+            return False
+        if not ready:
+            return False
+        try:
+            chunk = os.read(fd, 65536)
+        except OSError:
+            return False
+        if not chunk:
+            return False
+        output.extend(chunk)
+        return True
+
+    def _round82_wait_for(self, fd, output: bytearray, marker: bytes, *,
+                           timeout: float = 20.0, start: int = 0) -> bool:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if marker in bytes(output[start:]):
+                return True
+            self._round82_read(fd, output, 0.05)
+        return marker in bytes(output[start:])
+
+    def _round82_pty_session(self, repo: Path, cols: int, rows: int, *,
+                             level: str = "Smart",
+                             commands: tuple[str, ...] = ("/exit",),
+                             timeout: float = 25.0):
+        process, master, _home = self._round82_start_pty(repo, cols, rows, level)
+        prompt = theme.render_prompt(level, str(repo.resolve()), color=False, width=cols)
+        marker = prompt.encode("utf-8")
+        output = bytearray()
+        self.assertTrue(
+            self._round82_wait_for(master, output, marker, timeout=timeout),
+            output.decode("utf-8", "replace"),
+        )
+        startup = bytes(output)
+        for command in commands:
+            offset = len(output)
+            os.write(master, (command + "\n").encode("utf-8"))
+            if command.strip() in ("/exit", "/quit"):
+                break
+            self.assertTrue(
+                self._round82_wait_for(master, output, marker, timeout=timeout, start=offset),
+                output.decode("utf-8", "replace"),
+            )
+        deadline = time.monotonic() + timeout
+        while process.poll() is None and time.monotonic() < deadline:
+            self._round82_read(master, output, 0.05)
+            process.poll()
+        if process.poll() is None:
+            process.kill()
+        process.wait(timeout=5)
+        while self._round82_read(master, output, 0.02):
+            pass
+        self.assertEqual(process.returncode, 0, output.decode("utf-8", "replace"))
+        screen = _Round82Screen(cols, rows)
+        screen.feed(output.decode("utf-8", "replace"))
+        return startup, screen, bytes(output)
+
+    def test_round82_rule1_spinner_stops_clears_and_long_task_fits_width(self):
+        for cols, long_path in ((80, False), (80, True), (40, True)):
+            with self.subTest(cols=cols, long_path=long_path):
+                repo = self.make_round82_repo(
+                    long_path=long_path,
+                    name="repo" if long_path else f"r82-spin-{cols}",
+                    tag=f"-c{cols}" if long_path else "",
+                )
+                _startup, screen, raw = self._round82_pty_session(
+                    repo, cols, 24,
+                    commands=("Fix add() so 2 + 3 = 5.", "/exit"),
+                )
+                rows = screen.lines()
+                for row in rows:
+                    self.assertLessEqual(len(row), cols, repr(row))
+                work_labels = (
+                    "running task", "thinking", "reading repository",
+                    "editing files", "tests not run",
+                )
+                self.assertFalse(any(
+                    row.startswith(theme.spinner_frames("Smart"))
+                    and any(label in row for label in work_labels)
+                    for row in rows
+                ), "\n".join(rows))
+                if cols == 80:
+                    self.assertIn(
+                        "naroth planner round 1 planned tool=native_planner path=calc.py",
+                        rows,
+                    )
+                else:
+                    self.assertIn("naroth planner round 1 planned", rows)
+                    self.assertIn("tool=native_planner path=calc.py", rows)
+                self.assertIn("reason=example-repair", rows)
+                self.assertFalse(any(
+                    "Smartnaroth planner" in row or "Smart•" in row or "Smart·" in row
+                    for row in rows
+                ), "\n".join(rows))
+                if long_path:
+                    expected_plain = (
+                        "naroth: running task at level Smart in …/repo"
+                        if cols == 80
+                        else "naroth: task level Smart in …/repo"
+                    )
+                    self.assertIn(expected_plain, rows)
+                    self.assertIn("› result  TESTS_NOT_RUN", rows)
+                else:
+                    raw_text = raw.decode("utf-8", "replace")
+                    self.assertTrue(any(
+                        frame in raw_text for frame in theme.spinner_frames("Smart")
+                    ))
+
+    def test_round82_rule2_prompt_width_and_typed_commands_fit_all_sizes(self):
+        repo = self.make_round82_repo(long_path=True)
+        resolved = str(repo.resolve())
+        for cols in (20, 40, 80, 120, 200):
+            with self.subTest(cols=cols):
+                startup, screen, _raw = self._round82_pty_session(
+                    repo, cols, 24, commands=("/help", "/exit"),
+                )
+                prompt = theme.render_prompt("Smart", resolved, color=False, width=cols)
+                self.assertLessEqual(len(prompt), cols)
+                plain_startup = _ANSI.sub("", startup.decode("utf-8", "replace"))
+                startup_lines = [line.rstrip("\r") for line in plain_startup.splitlines()]
+                self.assertEqual(startup_lines[-1], prompt)
+                rows = screen.lines()
+                for row in rows:
+                    self.assertLessEqual(len(row), cols, repr(row))
+                self.assertIn(prompt + "/help", rows)
+                self.assertFalse(any("/he" == row.strip() or row.strip() == "lp" for row in rows))
+                if cols == 40:
+                    self.assertEqual(prompt, "› repo …/repo │ Smart > ")
+                    self.assertEqual(prompt + "/help", "› repo …/repo │ Smart > /help")
+                if cols == 80:
+                    self.assertEqual(
+                        prompt, "› repo …/repo │ OMNIVARETH [Smart] > "
+                    )
+                    self.assertEqual(
+                        prompt + "/help",
+                        "› repo …/repo │ OMNIVARETH [Smart] > /help",
+                    )
+                if cols in (120, 200):
+                    self.assertEqual(prompt, f"› repo {resolved} │ OMNIVARETH [Smart] > ")
+
+    def test_round82_rule3_max_startup_40x24_one_fitting_banner(self):
+        repo = self.make_round82_repo(long_path=True, name="r82-max-start")
+        startup, screen, raw = self._round82_pty_session(
+            repo, 40, 24, level="MAX", commands=("/exit",),
+        )
+        rows = screen.lines()
+        top = "╭─ OMNIVARETH // LEVEL MAX ────────────╮"
+        bottom = "╰──────────────────────────────────────╯"
+        self.assertEqual(rows[0], top)
+        self.assertEqual(rows[18], bottom)
+        self.assertEqual(sum(1 for row in rows if "OMNIVARETH // LEVEL MAX" in row), 1)
+        expected_banner = [
+            top,
+            "│    .-~~~-.                           │",
+            "│   (  (o)  )                          │",
+            "│    `-...-'                           │",
+            "│ OMNIVARETH // local coding eclipse   │",
+            "│ local coding CLI v1.0.0              │",
+            "│  ###   #   #  #   #   ###   #   #    │",
+            "│ ###   ####   #####  #####  #   #     │",
+            "│ #   #  ## ##  ##  #    #    #   #  # │",
+            "│ #  #   #  #        #    #   #        │",
+            "│ #   #  # # #  # # #    #    #   #    │",
+            "│ #####  ####   ####     #    #####    │",
+            "│ #   #  #   #  #  ##    #     # #   # │",
+            "│ #  #  #   #        #    #   #        │",
+            "│  ###   #   #  #   #   ###     #    # │",
+            "│ #  #   #  #####    #    #   #        │",
+            "│ #################################### │",
+            "│ ############################         │",
+            bottom,
+        ]
+        self.assertEqual(rows[:19], expected_banner)
+        self.assertNotIn(b"\x1b[?25l", startup)
+        self.assertNotIn(b"\x1b[1A", startup)
+        self.assertEqual(raw.count(b"OMNIVARETH // LEVEL MAX"), 1)
+        for row in rows:
+            self.assertLessEqual(len(row), 40, repr(row))
+
+    def test_round82_rule4_pipe_prompt_newline_and_no_escapes(self):
+        repo = self.make_round82_repo(long_path=True, name="r82-pipe-repo")
+        resolved = str(repo.resolve())
+        home = tempfile.mkdtemp(prefix="r82-pipe-home-")
+        self.addCleanup(shutil.rmtree, home, True)
+        env = os.environ.copy()
+        env.update(
+            HOME=home,
+            PYTHONDONTWRITEBYTECODE="1",
+            PYTHONPATH=str(NAROTH_DIR),
+            TERM="xterm-256color",
+            COLUMNS="80",
+            LINES="24",
+        )
+        env.pop("NO_COLOR", None)
+        proc = subprocess.run(
+            [sys.executable, "-B", "-m", "naroth_cli", "--repo", str(repo),
+             "--level", "Smart"],
+            cwd=str(repo), env=env, input="/help\n/exit\n",
+            capture_output=True, text=True, timeout=30, check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("\x1b", proc.stdout)
+        self.assertNotIn("\x1b", proc.stderr)
+        self.assertNotIn("\r", proc.stdout)
+        self.assertNotIn("\r", proc.stderr)
+        lines = proc.stdout.splitlines()
+        prompt = theme.render_prompt("Smart", resolved, color=False, width=80)
+        indices = [index for index, line in enumerate(lines) if line == prompt]
+        self.assertGreaterEqual(len(indices), 2, repr(lines))
+        self.assertTrue(lines[indices[0] + 1].startswith("╭─ COMMANDS"))
+        self.assertEqual(lines[indices[-1] + 1], "naroth: goodbye.")
+
+    def test_round82_rule5_help_description_indent_and_typed_help_40_80(self):
+        repo = self.make_round82_repo(long_path=True)
+        for cols, expected_prompt, expected_line, expected_cont in (
+            (
+                40,
+                "› repo …/repo │ Smart > /help",
+                "│   /help, /       show this help and  │",
+                "│                  command menu        │",
+            ),
+            (
+                80,
+                "› repo …/repo │ OMNIVARETH [Smart] > /help",
+                "│   /help, /       show this help and command menu                             │",
+                None,
+            ),
+        ):
+            with self.subTest(cols=cols):
+                _startup, screen, _raw = self._round82_pty_session(
+                    repo, cols, 24, commands=("/help", "/exit"),
+                )
+                rows = screen.lines()
+                self.assertIn(expected_prompt, rows)
+                self.assertIn(expected_line, rows)
+                index = rows.index(expected_line)
+                if expected_cont is not None:
+                    self.assertEqual(rows[index + 1], expected_cont)
+                    self.assertGreater(
+                        len(expected_cont[1:]) - len(expected_cont[1:].lstrip()),
+                        0,
+                    )
+                else:
+                    self.assertNotIn("/he", [row.strip() for row in rows])
+                    self.assertNotIn("lp", [row.strip() for row in rows])
+
+    def test_round82_rule6_no_padding_at_200_result_and_scan_at_80(self):
+        repo = self.make_round82_repo(long_path=True)
+        _startup, screen200, _raw200 = self._round82_pty_session(
+            repo, 200, 24, commands=("Fix add() so 2 + 3 = 5.", "/exit"),
+        )
+        rows200 = screen200.lines()
+        max_pad = 0
+        for row in rows200:
+            if row.startswith("│") and row.endswith("│"):
+                inner = row[1:-1]
+                max_pad = max(max_pad, len(inner) - len(inner.rstrip(" ")))
+        self.assertLessEqual(max_pad, 4)
+        self.assertFalse(any(row.endswith(" " * 50) for row in rows200))
+        self.assertIn(
+            "│ repo name: repo | repo path: "
+            + str(repo.resolve())
+            + " │",
+            rows200,
+        )
+        _startup, screen80, _raw80 = self._round82_pty_session(
+            repo, 80, 24, commands=("Fix add() so 2 + 3 = 5.", "/exit"),
+        )
+        rows80 = screen80.lines()
+        for row in rows80:
+            self.assertLessEqual(len(row), 80, repr(row))
+        self.assertIn("› result  TESTS_NOT_RUN", rows80)
+        self.assertIn("› scan    scanned 2 source files in", rows80)
+        scan_index = rows80.index("› scan    scanned 2 source files in")
+        continuation = rows80[scan_index + 1]
+        self.assertTrue(continuation.startswith(" " * 10), repr(continuation))
+        self.assertTrue(continuation.strip().endswith("repo"), repr(continuation))
+        self.assertGreater(len(continuation.strip()), 1)
+        report = {
+            "status": "tests_not_run", "repo": str(repo.resolve()),
+            "planner": {"kind": "native-naroth-planner",
+                        "evidence": {"steps_scanned": 2}},
+            "tests": {"runner": "skipped", "baseline": {"status": "not_run"},
+                      "after": {"status": "not_run"}},
+            "error": "docker command not found. Pass --allow-tests to run them "
+                     "directly on the host, or install Docker and preload the image "
+                     "(missing:0).",
+        }
+        result_lines = theme.render_step_lines(
+            report, level="Smart", color=False, width=80
+        )
+        joined = " ".join(" ".join(line.split()) for line in result_lines)
+        self.assertIn("TESTS_NOT_RUN - docker command not found.", joined)
+        self.assertIn("(missing:0).", joined)
+        self.assertNotIn("...", joined)
+
+    def test_round82_rule7_voices_120_panels_and_resize_without_crash(self):
+        repo = self.make_round82_repo(long_path=True, name="r82-keep-repo")
+        process, master, _home = self._round82_start_pty(repo, 120, 30, "MAX")
+        prompt120 = theme.render_prompt("MAX", str(repo.resolve()), color=False, width=120)
+        marker = prompt120.encode("utf-8")
+        output = bytearray()
+        self.assertTrue(self._round82_wait_for(master, output, marker, timeout=25))
+        screen120 = _Round82Screen(120, 30)
+        screen120.feed(output.decode("utf-8", "replace"))
+        rows = screen120.lines()
+        self.assertEqual(sum(1 for row in rows if "OMNIVARETH // LEVEL MAX" in row), 1)
+        self.assertTrue(any(
+            row.startswith("╭─ OMNIVARETH CHAT // MAX ") and row.endswith("╮")
+            and len(row) == 120 for row in rows
+        ), "\n".join(rows[:25]))
+        self.assertIn(prompt120.rstrip(), rows)
+        fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", 20, 70, 0, 0))
+        output.clear()
+        os.write(master, b"/help\n")
+        prompt70 = theme.render_prompt("MAX", str(repo.resolve()), color=False, width=70)
+        self.assertTrue(
+            self._round82_wait_for(
+                master, output, prompt70.encode("utf-8"), timeout=15
+            ),
+            output.decode("utf-8", "replace"),
+        )
+        os.write(master, b"/exit\n")
+        deadline = time.monotonic() + 10
+        while process.poll() is None and time.monotonic() < deadline:
+            self._round82_read(master, output, 0.05)
+            process.poll()
+        process.wait(timeout=5)
+        self.assertEqual(process.returncode, 0, output.decode("utf-8", "replace"))
+        text = output.decode("utf-8", "replace")
+        self.assertNotIn("Traceback", text)
+        self.assertNotIn("error:", text.lower())
+        self.assertLessEqual(len(prompt70), 70)

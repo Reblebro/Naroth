@@ -195,6 +195,18 @@ def _terminal_width() -> int:
     return max(5, columns)
 
 
+def _terminal_rows() -> int:
+    try:
+        rows = shutil.get_terminal_size(fallback=(80, 24)).lines
+    except (OSError, ValueError):
+        rows = 24
+    try:
+        rows = int(rows)
+    except (TypeError, ValueError):
+        rows = 24
+    return max(4, rows)
+
+
 def _wrap_visible_ranges(text: str, width: int) -> list[tuple[int, int]]:
     """Return visible-text ranges wrapped to display width, breaking long words."""
     if width <= 0:
@@ -305,6 +317,92 @@ def _wrap_plain_text(text: str, width: int) -> list[str]:
     return [text[start:end] for start, end in _wrap_visible_ranges(text, width)]
 
 
+def _wrap_plain_hanging(text: str, width: int, hang: int = 0) -> list[str]:
+    width = max(1, int(width))
+    hang = max(0, min(int(hang), max(0, width - 1)))
+    tokens = re.findall(r"\s+|\S+", text)
+    if not tokens:
+        return [""]
+    lines: list[str] = []
+    current = ""
+
+    def flush_line() -> None:
+        nonlocal current
+        lines.append(current.rstrip())
+        current = " " * hang
+
+    index = 0
+    if tokens[0].isspace():
+        current = tokens[0]
+        index = 1
+    for token in tokens[index:]:
+        if token.isspace():
+            current += token
+            continue
+        if _visible_len(current) + _display_width(token) <= width:
+            current += token
+            continue
+        if current.strip():
+            flush_line()
+        available = max(1, width - _visible_len(current))
+        while _display_width(token) > available:
+            cut = ""
+            cells = 0
+            for char in token:
+                char_cells = _char_width(char)
+                if cells + char_cells > available and cut:
+                    break
+                cut += char
+                cells += char_cells
+            if not cut:
+                cut = token[0]
+            current += cut
+            token = token[len(cut):]
+            flush_line()
+            available = max(1, width - _visible_len(current))
+        current += token
+    if current.strip() or not lines:
+        lines.append(current.rstrip())
+    return [line for line in lines if line] or [""]
+
+
+def _shorten_path(path, max_len: int) -> str:
+    text = sanitize_text(path if path not in (None, "") else "(none)")
+    max_len = max(0, int(max_len))
+    if _display_width(text) <= max_len:
+        return text
+    if max_len <= 1:
+        return "…" if max_len == 1 else ""
+    stripped = text.rstrip("/")
+    parts = [part for part in stripped.split("/") if part]
+    name = parts[-1] if parts else stripped or text
+    if _display_width("…/" + name) <= max_len:
+        best = "…/" + name
+        for count in range(2, len(parts) + 1):
+            candidate = "…/" + "/".join(parts[-count:])
+            if _display_width(candidate) <= max_len:
+                best = candidate
+            else:
+                break
+        return best
+    tail_budget = max(0, max_len - 2)
+    if tail_budget > 0:
+        return "…/" + name[-tail_budget:]
+    return text[:max_len - 1] + "…"
+
+
+def _wrap_panel_content_line(line: str, width: int) -> list[str]:
+    if "\x1b[" not in line:
+        stripped = line.lstrip(" ")
+        if len(line) - len(stripped) >= 2 and stripped.startswith("/"):
+            match = re.match(r"^(\s*\S.*?)(\s{2,})(\S.*)$", line)
+            if match:
+                desc_col = len(match.group(1)) + len(match.group(2))
+                hang = min(desc_col, max(2, min(17, width - 8)))
+                return _wrap_plain_hanging(line, width, hang)
+    return _wrap_ansi_line(line, width)
+
+
 def render_panel(title: str, lines: list[str], *, color: bool = False,
                  level: str | None = None, width: int | None = None) -> list[str]:
     """Return rounded box lines wrapped and padded to the terminal or given width."""
@@ -336,10 +434,11 @@ def render_panel(title: str, lines: list[str], *, color: bool = False,
             extra_title = [_paint(chunk, title_rgb, True, bold=True) for chunk in extra_title]
     wrapped_content: list[str] = list(extra_title)
     for line in content:
-        wrapped_content.extend(_wrap_ansi_line(line, inner))
+        wrapped_content.extend(_wrap_panel_content_line(line, inner))
+    pad_content = total_width <= 120
     out = [top]
     for line in wrapped_content:
-        padded = _pad_visible(line, inner)
+        padded = _pad_visible(line, inner) if pad_content else line
         if color:
             left = _paint(BOX_V, border_rgb, True, bold=True)
             right = _paint(BOX_V, border_rgb, True, bold=True)
@@ -379,12 +478,14 @@ def render_status_line(level: str, repo, state, *, color: bool = False,
         left = _paint(BOX_V, border_rgb, True, bold=True, background=background)
         right = _paint(BOX_V, border_rgb, True, bold=True, background=background)
         wrapped = _wrap_ansi_line(colored_inner, inner)
+        pad_content = total_width <= 120
         return "\n".join(
-            left + " " + _pad_visible(line, inner) + " " + right for line in wrapped
+            left + " " + (_pad_visible(line, inner) if pad_content else line) + " " + right for line in wrapped
         )
     wrapped = _wrap_plain_text(plain_inner, inner)
+    pad_content = total_width <= 120
     return "\n".join(
-        BOX_V + " " + _pad_visible(line, inner) + " " + BOX_V for line in wrapped
+        BOX_V + " " + (_pad_visible(line, inner) if pad_content else line) + " " + BOX_V for line in wrapped
     )
 
 
@@ -426,6 +527,36 @@ def spinner_enabled(stream, *, color: bool, plain: bool = False, env=None) -> bo
         return False
 
 
+def spinner_frame_fits(level: str, index: int, label: str, *, color: bool = True,
+                       width: int | None = None) -> bool:
+    """Return True when one spinner frame fits on a single terminal row."""
+    columns = _terminal_width() if width is None else max(5, int(width))
+    text = render_spinner_frame(level, index, label, color=color)
+    return _visible_len(text) <= max(1, columns - 1)
+
+
+def plain_work_lines(label, width: int | None = None) -> list[str]:
+    """Return one clean plain work line (or wrapped lines) that fit the width."""
+    columns = _terminal_width() if width is None else max(5, int(width))
+    clean = sanitize_text(" ".join(str(label).replace("\r", " ").replace("\n", " ").split()))
+    prefix = "naroth: "
+    full = prefix + clean
+    if _visible_len(full) <= columns:
+        return [full]
+    if " in " in clean:
+        head, tail = clean.rsplit(" in ", 1)
+        compact_head = head.replace("running task at level ", "task level ")
+        for candidate_head in (head, compact_head):
+            fixed = prefix + candidate_head + " in "
+            available = columns - _visible_len(fixed)
+            if available >= 4:
+                candidate = fixed + _shorten_path(tail, available)
+                if _visible_len(candidate) <= columns:
+                    return [candidate]
+    hang = min(len(prefix), max(0, columns - 8))
+    return _wrap_plain_hanging(full, columns, hang)
+
+
 class Spinner:
     """Small TTY progress spinner; disabled for plain, NO_COLOR, and non-TTY."""
 
@@ -438,6 +569,7 @@ class Spinner:
         self.level = get_level(level).name
         self._stop = threading.Event()
         self._thread = None
+        self._write_lock = threading.Lock()
         self.enabled = False
 
     def _frame_text(self, index: int) -> str:
@@ -447,37 +579,77 @@ class Spinner:
     def _run(self) -> None:
         index = 1
         while not self._stop.wait(self.interval):
-            try:
-                self.stream.write(self._frame_text(index))
-                self.stream.flush()
-            except (OSError, ValueError):
-                return
+            with self._write_lock:
+                if not self.enabled:
+                    return
+                try:
+                    self.stream.write(self._frame_text(index))
+                    self.stream.flush()
+                except (OSError, ValueError):
+                    return
             index += 1
 
     def __enter__(self):
+        columns = _terminal_width()
+        if not spinner_frame_fits(self.level, 0, self.label, color=self.color, width=columns):
+            self.enabled = False
+            try:
+                for line in plain_work_lines(self.label, columns):
+                    self.stream.write(line + "\n")
+                self.stream.flush()
+            except (OSError, ValueError):
+                pass
+            return self
         self.enabled = True
         try:
-            self.stream.write("\x1b[?25l" + self._frame_text(0))
-            self.stream.flush()
+            with self._write_lock:
+                self.stream.write("\x1b[?25l" + self._frame_text(0))
+                self.stream.flush()
         except (OSError, ValueError):
             self.enabled = False
             return self
+        global _ACTIVE_SPINNER
+        _ACTIVE_SPINNER = self
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
         return self
 
-    def __exit__(self, exc_type, exc, tb):
-        if not self.enabled:
-            return False
+    def _stop_and_clear(self) -> None:
         self._stop.set()
-        if self._thread is not None:
-            self._thread.join(timeout=1.0)
-        try:
-            self.stream.write("\r\x1b[2K\x1b[?25h")
-            self.stream.flush()
-        except (OSError, ValueError):
-            pass
+        thread = self._thread
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=1.0)
+        clear = False
+        with self._write_lock:
+            if self.enabled:
+                self.enabled = False
+                clear = True
+                try:
+                    self.stream.write("\r\x1b[2K\x1b[?25h")
+                    self.stream.flush()
+                except (OSError, ValueError):
+                    pass
+        global _ACTIVE_SPINNER
+        if _ACTIVE_SPINNER is self:
+            _ACTIVE_SPINNER = None
+        return clear
+
+    def __exit__(self, exc_type, exc, tb):
+        self._stop_and_clear()
         return False
+
+
+_ACTIVE_SPINNER = None
+
+
+def clear_active_spinner() -> None:
+    """Stop and clear any active one-shot spinner before other output."""
+    spinner = _ACTIVE_SPINNER
+    if spinner is not None:
+        try:
+            spinner._stop_and_clear()
+        except (OSError, ValueError, RuntimeError):
+            pass
 
 
 def color_enabled(stream, *, force_color=False, plain=False, env=None) -> bool:
@@ -521,7 +693,8 @@ def _version_tag(text: str = "local coding CLI") -> str:
     return f"{text} v{VERSION}"
 
 
-def _banner_content_lines(level: str, color: bool, frame=None) -> list[str]:
+def _banner_content_lines(level: str, color: bool, frame=None, *,
+                          compact: bool = False, wordmark: bool = True) -> list[str]:
     spec = get_level(level)
     lines: list[str] = []
     version_line = _version_tag()
@@ -539,6 +712,25 @@ def _banner_content_lines(level: str, color: bool, frame=None) -> list[str]:
         lines.append(_paint(version_line, BRIGHT_GOLD, color))
         return lines
     accent = _accent(spec.name)
+    background = DEEP_PURPLE if level == "MAX" and color else None
+    if compact:
+        for index, row in enumerate(_ECLIPSE_COMPACT):
+            rgb = accent if index == 1 else CRIMSON
+            lines.append(_paint(row, rgb, color, bold=(index == 1), background=background))
+        lines.append(_paint("OMNIVARETH // local coding eclipse", accent, color,
+                            bold=True, background=background))
+        lines.append(_paint(version_line, BRIGHT_GOLD if level == "MAX" else accent, color,
+                            bold=level == "MAX", background=background))
+        if wordmark and level in ("Ultra", "MAX"):
+            for row in block_wordmark():
+                lines.append(_paint(row, accent, color, bold=True, background=background))
+        if level == "Ultra":
+            lines.append(_paint("=" * 64, accent, color, bold=True))
+        elif level == "MAX":
+            lines.append(_paint("#" * 64, accent, color, bold=True, background=background))
+        elif level == "Super":
+            lines.append(_paint("-" * 40, accent, color, bold=True))
+        return lines
     rows = _ECLIPSE_FRAMES[frame if frame is not None else len(_ECLIPSE_FRAMES) - 1]
     for index, row in enumerate(rows):
         rgb = accent if index in (0, 1, 4) else CRIMSON
@@ -566,9 +758,23 @@ def _banner_content_lines(level: str, color: bool, frame=None) -> list[str]:
 
 def _banner_lines(level: str, color: bool, frame=None, width: int | None = None) -> list[str]:
     spec = get_level(level)
+    total_width = _terminal_width() if width is None else max(5, int(width))
     content = _banner_content_lines(spec.name, color, frame=frame)
-    return render_panel(f"OMNIVARETH // LEVEL {spec.name}", content, color=color,
-                        level=spec.name, width=width)
+    panel = render_panel(f"OMNIVARETH // LEVEL {spec.name}", content, color=color,
+                         level=spec.name, width=total_width)
+    available_rows = _terminal_rows()
+    if len(panel) <= available_rows:
+        return panel
+    compact = _banner_content_lines(spec.name, color, frame=frame, compact=True,
+                                    wordmark=True)
+    compact_panel = render_panel(f"OMNIVARETH // LEVEL {spec.name}", compact,
+                                 color=color, level=spec.name, width=total_width)
+    if len(compact_panel) <= available_rows:
+        return compact_panel
+    compact_plain = _banner_content_lines(spec.name, color, frame=frame, compact=True,
+                                          wordmark=False)
+    return render_panel(f"OMNIVARETH // LEVEL {spec.name}", compact_plain,
+                        color=color, level=spec.name, width=total_width)
 
 
 def render_banner(level: str = DEFAULT_LEVEL, *, color: bool = False,
@@ -581,23 +787,12 @@ def render_banner(level: str = DEFAULT_LEVEL, *, color: bool = False,
 def emit_banner(stream=None, *, level: str = DEFAULT_LEVEL, force_color: bool = False,
                 plain: bool = False, animate: bool = False, sleep=time.sleep,
                 width: int | None = None) -> None:
-    """Write the banner for interactive level changes; animate only MAX on a color TTY."""
+    """Write one static banner for interactive level changes."""
     stream = sys.stdout if stream is None else stream
     spec = get_level(level)
     plain_mode = plain_fallback(stream, force_color=force_color, plain=plain)
     color = not plain_mode
     panel_width = _terminal_width() if width is None else max(5, int(width))
-    if animate and animation_enabled(stream, level=spec.name, color=color, plain=plain_mode):
-        frames = animation_frames(spec.name, color=True, width=panel_width)
-        if frames:
-            height = frames[0].rstrip("\n").count("\n") + 1
-            stream.write("\x1b[?25l")
-            for frame in frames:
-                stream.write(frame.replace("\n", "\r\n"))
-                stream.flush()
-                sleep(0.07)
-                stream.write(f"\x1b[{height}A\r")
-            stream.write("\x1b[?25h")
     stream.write(render_banner(spec.name, color=color, width=panel_width))
     stream.flush()
 
@@ -747,7 +942,7 @@ def step_rows(report: dict) -> list[tuple[str, str]]:
     result = _display_status(status).upper()
     error = data.get("error")
     if error:
-        result = _clip_visible(result + " - " + _clean_step_value(error), 88)
+        result = result + " - " + _clean_step_value(error)
     return [
         ("scan", scan),
         ("plan", plan),
@@ -823,37 +1018,122 @@ def _plain_status(value) -> str:
 
 
 def render_step_lines(report: dict, *, level: str | None = None,
-                      color: bool = False) -> list[str]:
-    """Render scan, plan, edit, test, and result lines for a report."""
+                      color: bool = False, width: int | None = None) -> list[str]:
+    """Render scan, plan, edit, test, and result lines wrapped cleanly."""
     data = report if isinstance(report, dict) else {}
+    columns = _terminal_width() if width is None else max(10, int(width))
+    spec = get_level(level or data.get("level") or DEFAULT_LEVEL)
     passed = _clean_step_value(data.get("status") or "").lower() in (
         "passed_verified", "passed_unverified"
     )
-    return [
-        render_step_line(label, value, color=color, level=level, success=passed)
-        for label, value in step_rows(data)
-    ]
+    rendered: list[str] = []
+    token_limit = max(8, columns - 10)
+    for label, value in step_rows(data):
+        line = render_step_line(label, value, color=False, level=spec.name,
+                                success=passed)
+        line = re.sub(
+            r"\S+",
+            lambda match: (
+                _shorten_path(match.group(0), token_limit)
+                if "/" in match.group(0)
+                and _display_width(match.group(0)) > token_limit
+                else match.group(0)
+            ),
+            line,
+        )
+        pieces = _wrap_plain_hanging(line, columns, 10)
+        if not color:
+            rendered.extend(pieces)
+            continue
+        if label == "result" and passed is not None:
+            rgb = JADE if passed else CRIMSON
+        else:
+            rgb = _accent(spec.name)
+        background = DEEP_PURPLE if spec.effects == "full" else None
+        rendered.extend(
+            _paint(piece, rgb, color, bold=(spec.effects in ("strong", "full")),
+                   background=background)
+            for piece in pieces
+        )
+    return rendered
 
 
-def _render_prompt_base(level: str = DEFAULT_LEVEL, repo=None, *, color: bool = False) -> str:
-    """Render a prompt line that shows the target repo, level, and Omnivareth name."""
+def _fit_prompt_text(level: str, repo, width: int | None = None) -> str:
     spec = get_level(level)
     repo_text = sanitize_text(repo if repo not in (None, "") else "(none)")
-    prompt = f"repo {repo_text} {BOX_V} OMNIVARETH [{spec.name}] > "
-    if color:
-        return _paint(prompt, GOLD, True, bold=True)
-    return prompt
+    columns = _terminal_width() if width is None else max(5, int(width))
+    available = max(5, columns - 6)
+    marker = prompt_marker(spec.name)
+    full_prefix = f"{marker} repo "
+    full_suffix = f" {BOX_V} OMNIVARETH [{spec.name}] > "
+    full = full_prefix + repo_text + full_suffix
+    if _visible_len(full) <= available:
+        return full
+    compact_prefix = f"{marker} repo "
+    compact_suffix = f" {BOX_V} {spec.name} > "
+    compact = compact_prefix + repo_text + compact_suffix
+    if _visible_len(compact) <= available:
+        return compact
+    path_budget = available - _visible_len(full_prefix + full_suffix)
+    if path_budget >= 6:
+        shortened = _shorten_path(repo_text, path_budget)
+        candidate = full_prefix + shortened + full_suffix
+        if _visible_len(candidate) <= available:
+            return candidate
+    path_budget = available - _visible_len(compact_prefix + compact_suffix)
+    if path_budget >= 3:
+        shortened = _shorten_path(repo_text, path_budget)
+        candidate = compact_prefix + shortened + compact_suffix
+        if _visible_len(candidate) <= available:
+            return candidate
+    minimal = f"{marker} {spec.name} > "
+    if _visible_len(minimal) <= available:
+        return minimal
+    return f"{marker} > " if _visible_len(f"{marker} > ") <= available else marker
 
 
-def render_prompt(level: str = DEFAULT_LEVEL, repo=None, *, color: bool = False) -> str:
-    """Render a level-specific prompt line with target repo, level, and Omnivareth name."""
+def _render_prompt_base(level: str = DEFAULT_LEVEL, repo=None, *, color: bool = False,
+                        width: int | None = None) -> str:
+    """Render a prompt line that shows the target repo, level, and Omnivareth name."""
     spec = get_level(level)
-    prompt = f"{prompt_marker(spec.name)} {_render_prompt_base(spec.name, repo, color=False)}"
+    prompt = _fit_prompt_text(spec.name, repo, width=width)
     if color:
         background = DEEP_PURPLE if spec.effects == "full" else None
         return _paint(prompt, _accent(spec.name), True,
                       bold=spec.effects in ("strong", "full"), background=background)
     return prompt
+
+
+def render_prompt(level: str = DEFAULT_LEVEL, repo=None, *, color: bool = False,
+                  width: int | None = None) -> str:
+    """Render a width-aware level prompt that never exceeds the terminal row."""
+    spec = get_level(level)
+    prompt = _fit_prompt_text(spec.name, repo, width=width)
+    if color:
+        background = DEEP_PURPLE if spec.effects == "full" else None
+        return _paint(prompt, _accent(spec.name), True,
+                      bold=spec.effects in ("strong", "full"), background=background)
+    return prompt
+
+
+def _stream_is_tty(stream) -> bool:
+    try:
+        return bool(stream.isatty())
+    except (AttributeError, OSError, ValueError):
+        return False
+
+
+def read_prompt_line(presenter, stream, prompt: str) -> str:
+    """Read one prompt line, with a newline-safe clean pipe path."""
+    if stream is sys.stdout and _stream_is_tty(sys.stdin) and _stream_is_tty(stream):
+        return input(strip_ansi(prompt))
+    output_tty = _stream_is_tty(stream)
+    safe_prompt = prompt if output_tty else strip_ansi(prompt)
+    presenter.write(safe_prompt + "\n")
+    line = sys.stdin.readline()
+    if line == "":
+        raise EOFError
+    return line.rstrip("\n")
 
 
 def render_task_report(report: dict, *, level=None, color=False, width: int | None = None,
@@ -905,7 +1185,8 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
 
     blocks: dict[str, list[str]] = {
         "RUN STEPS": render_panel(
-            "RUN STEPS", render_step_lines(report, level=chosen, color=color),
+            "RUN STEPS", render_step_lines(report, level=chosen, color=color,
+                                           width=max(10, panel_width - 4)),
             color=color, level=chosen, width=panel_width,
         ),
     }
@@ -1143,18 +1424,6 @@ def emit_human(report: dict, stream=None, *, force_color=False, plain=False,
     color = not plain_mode
     level = report.get("level") or DEFAULT_LEVEL
     panel_width = _terminal_width() if width is None else max(5, int(width))
-    animate = include_banner and animation_enabled(stream, level=level, color=color, plain=plain_mode)
-    if animate:
-        frames = animation_frames(level, color=True, width=panel_width)
-        if frames:
-            height = frames[0].rstrip("\n").count("\n") + 1
-            stream.write("\x1b[?25l")
-            for frame in frames:
-                stream.write(frame.replace("\n", "\r\n"))
-                stream.flush()
-                sleep(0.07)
-                stream.write(f"\x1b[{height}A\r")
-            stream.write("\x1b[?25h")
     stream.write(render_task_report(report, level=level, color=color, width=panel_width,
                                     include_steps=include_steps, include_banner=include_banner))
     stream.flush()

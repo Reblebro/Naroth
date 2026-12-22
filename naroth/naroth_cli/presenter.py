@@ -66,15 +66,70 @@ class SessionPresenter:
         flush = getattr(writer, "flush", None)
         return write, flush if callable(flush) else None
 
+    def _raw_write_locked(self, value: str) -> None:
+        self._write_fn(value)
+        if self._flush_fn is not None:
+            self._flush_fn()
+
+    def _work_width(self) -> int:
+        if self.width is not None:
+            return max(5, int(self.width))
+        return theme._terminal_width()
+
+    def _work_lines(self, label: str) -> list[str]:
+        if not theme._stream_is_tty(self.stream):
+            return theme.plain_work_lines(label, 10**6)
+        return theme.plain_work_lines(label, self._work_width())
+
+    def _frame_fits(self, index: int, label: str) -> bool:
+        return theme.spinner_frame_fits(
+            self.level, index, label, color=True, width=self._work_width()
+        )
+
+    def _stop_spinner_locked(self, *, write_clear: bool = True) -> None:
+        started = self._spinner_started
+        if started and write_clear:
+            self._raw_write_locked("\r\x1b[2K\x1b[?25h")
+        self._running = False
+        self._spinner_active = False
+        self._spinner_started = False
+        self._work_label = ""
+        self._last_frame = None
+
     def write(self, text="") -> None:
-        """Write one chunk through the injected writer."""
+        """Write one chunk through the injected writer, stopping any spinner first."""
         value = str(text)
         if not value:
             return
         with self._write_lock:
-            self._write_fn(value)
-            if self._flush_fn is not None:
-                self._flush_fn()
+            if self._spinner_active or self._spinner_started:
+                self._stop_spinner_locked()
+            self._raw_write_locked(value)
+
+    def _tick_locked(self, *, force: bool = False):
+        if not self._running or not self._spinner_active:
+            return None
+        frames = theme.spinner_frames(self.level)
+        if not frames:
+            return None
+        elapsed = max(0.0, self._now() - self._work_started)
+        index = int(elapsed / self.frame_interval + 1e-9) % len(frames)
+        if not force and index == self._last_frame:
+            return None
+        width = self._work_width()
+        if not self._frame_fits(index, self._work_label):
+            self._spinner_started = False
+            self._spinner_active = False
+            self._last_frame = None
+            lines = self._work_lines(self._work_label)
+            self._raw_write_locked("\r\x1b[2K\x1b[?25h" + "\n".join(lines) + "\n")
+            return None
+        text = theme.render_spinner_frame(
+            self.level, index, self._work_label, color=True
+        )
+        self._raw_write_locked("\r" + text + "\x1b[K")
+        self._last_frame = index
+        return text
 
     def _modes(self) -> tuple[bool, bool, bool, bool]:
         plain_mode = theme.plain_fallback(
@@ -108,18 +163,8 @@ class SessionPresenter:
             return 0.0
 
     def banner(self, *, animate: bool = True) -> None:
-        """Write the level banner at session start, animating only MAX on a color TTY."""
-        _plain, color, _spinner, animated = self._modes()
-        if animate and animated:
-            frames = theme.animation_frames(self.level, color=True, width=self.width)
-            if frames:
-                height = frames[0].rstrip("\n").count("\n") + 1
-                self.write("\x1b[?25l")
-                for frame in frames:
-                    self.write(frame.replace("\n", "\r\n"))
-                    self.sleep(0.07)
-                    self.write(f"\x1b[{height}A\r")
-                self.write("\x1b[?25h")
+        """Write one static level banner; repeated animation frames are disabled."""
+        _plain, color, _spinner, _animated = self._modes()
         self.write(theme.render_banner(self.level, color=color, width=self.width))
 
     def status(self, state: str = "ready") -> None:
@@ -132,9 +177,10 @@ class SessionPresenter:
         )
 
     def prompt(self) -> str:
-        """Return the level prompt string with its level marker."""
+        """Return a width-aware level prompt string with its level marker."""
         _plain, color, _spinner, _animated = self._modes()
-        return theme.render_prompt(self.level, self.repo, color=color)
+        width = self.width if self.width is not None else theme._terminal_width()
+        return theme.render_prompt(self.level, self.repo, color=color, width=width)
 
     def start(self, *, animate: bool = True, state: str = "ready") -> None:
         """Write the start banner and status line."""
@@ -143,68 +189,71 @@ class SessionPresenter:
         self.status(state)
 
     def begin_work(self, label: str) -> None:
-        """Mark work in progress and write the first spinner frame or plain label."""
+        """Mark work in progress with a fitting spinner frame or plain line."""
         if self._running:
             self.end_work()
         clean_label = theme.sanitize_text(label)
-        self._running = True
-        self._work_label = clean_label
-        self._work_started = self._now()
-        self._last_frame = None
-        _plain, _color, spinner, _animated = self._modes()
-        self._spinner_active = spinner
-        self._spinner_started = False
-        if spinner:
-            self._spinner_started = True
-            self.write("\x1b[?25l")
-            self.tick(force=True)
-        else:
-            self.write("naroth: " + clean_label + "\n")
+        with self._write_lock:
+            self._running = True
+            self._work_label = clean_label
+            self._work_started = self._now()
+            self._last_frame = None
+            _plain, _color, spinner, _animated = self._modes()
+            width = self._work_width()
+            if spinner and theme.spinner_frame_fits(
+                self.level, 0, clean_label, color=True, width=width
+            ):
+                self._spinner_active = True
+                self._spinner_started = True
+                self._raw_write_locked("\x1b[?25l")
+                self._tick_locked(force=True)
+            else:
+                self._spinner_active = False
+                self._spinner_started = False
+                lines = self._work_lines(clean_label)
+                self._raw_write_locked("\n".join(lines) + "\n")
 
     def update_work(self, label: str) -> None:
         """Update the live work label for a real phase without restarting work."""
-        if not self._running:
-            return
         clean_label = theme.sanitize_text(label)
-        if clean_label == self._work_label:
-            return
-        self._work_label = clean_label
-        if self._spinner_active:
-            self._last_frame = None
-            self.tick(force=True)
-        else:
-            self.write("naroth: " + clean_label + "\n")
+        with self._write_lock:
+            if not self._running:
+                return
+            if clean_label == self._work_label:
+                return
+            self._work_label = clean_label
+            if self._spinner_active:
+                if not self._frame_fits(0, clean_label):
+                    self._spinner_started = False
+                    self._spinner_active = False
+                    self._last_frame = None
+                    lines = self._work_lines(clean_label)
+                    self._raw_write_locked("\r\x1b[2K\x1b[?25h" + "\n".join(lines) + "\n")
+                    return
+                self._last_frame = None
+                self._tick_locked(force=True)
+            else:
+                lines = self._work_lines(clean_label)
+                self._raw_write_locked("\n".join(lines) + "\n")
 
     def tick(self, *, force: bool = False):
         """Advance the spinner from the clock only while work is in progress."""
-        if not self._running or not self._spinner_active:
-            return None
-        frames = theme.spinner_frames(self.level)
-        if not frames:
-            return None
-        elapsed = max(0.0, self._now() - self._work_started)
-        index = int(elapsed / self.frame_interval + 1e-9) % len(frames)
-        if not force and index == self._last_frame:
-            return None
-        text = theme.render_spinner_frame(
-            self.level, index, self._work_label, color=True
-        )
-        self.write("\r" + text + "\x1b[K")
-        self._last_frame = index
-        return text
+        with self._write_lock:
+            return self._tick_locked(force=force)
 
     def end_work(self) -> None:
         """Stop the spinner and clear its line; later ticks do nothing."""
-        if not self._running:
-            return
-        spinner_started = self._spinner_started
-        self._running = False
-        self._spinner_active = False
-        self._spinner_started = False
-        self._work_label = ""
-        self._last_frame = None
-        if spinner_started:
-            self.write("\r\x1b[2K\x1b[?25h")
+        with self._write_lock:
+            if not self._running:
+                return
+            spinner_started = self._spinner_started
+            self._running = False
+            self._spinner_active = False
+            self._spinner_started = False
+            self._work_label = ""
+            self._last_frame = None
+            if spinner_started:
+                self._raw_write_locked("\r\x1b[2K\x1b[?25h")
 
     @contextlib.contextmanager
     def working(self, label: str, *, background: bool = False):

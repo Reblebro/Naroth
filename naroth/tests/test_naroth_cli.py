@@ -31,11 +31,12 @@ from tests.cli_foreign_repo_round79_tests import CliForeignRepoRound79TestsMixin
 from tests.cli_noncode_answer_audit_tests import CliNonCodeAnswerAuditTestsMixin
 from tests.cli_answer_scope_round80_tests import CliAnswerScopeRound80TestsMixin
 from tests.cli_conversation_round81_tests import CliConversationRound81TestsMixin
+from tests.cli_terminal_fit_round82_tests import R82Mixin
 from tests.cli_memory_fixtures import (
     CliMemoryFixturesMixin, DEFAULT_CONFIG, MISSING_IMAGE, NAROTH_DIR, TOY_TEST,
 )
 
-EXPECTED_CLI_TEST_COUNT = 481
+EXPECTED_CLI_TEST_COUNT = 488
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -84,7 +85,7 @@ def _reset_sigint_in_child() -> None:
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 
-class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTaskPathAuditTestsMixin, CliHoldoutHonestyAuditTestsMixin, CliForeignRepoRound79TestsMixin, CliNonCodeAnswerAuditTestsMixin, CliAnswerScopeRound80TestsMixin, CliConversationRound81TestsMixin, CliMemoryFixturesMixin, unittest.TestCase):
+class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTaskPathAuditTestsMixin, CliHoldoutHonestyAuditTestsMixin, CliForeignRepoRound79TestsMixin, CliNonCodeAnswerAuditTestsMixin, CliAnswerScopeRound80TestsMixin, CliConversationRound81TestsMixin, R82Mixin, CliMemoryFixturesMixin, unittest.TestCase):
     def test_real_cli_smoke_makes_edit_runs_test_records_diff_and_keeps_original(self):
         repo = self.make_repo()
         plan = self.write_plan()
@@ -5695,7 +5696,8 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         animated = FakeTTY()
         theme.emit_human(max_report, animated, sleep=lambda _seconds: None)
         animated_text = animated.getvalue()
-        self.assertIn("\x1b[?25l", animated_text)
+        self.assertNotIn("\x1b[?25l", animated_text)
+        self.assertEqual(theme.strip_ansi(animated_text).count("OMNIVARETH // LEVEL MAX"), 1)
         self.assertIn("level: MAX", animated_text)
         plain_stream = io.StringIO()
         theme.emit_human(max_report, plain_stream, sleep=lambda _seconds: None)
@@ -11066,15 +11068,10 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         )
         max_presenter.start()
         max_text = "".join(max_chunks)
-        max_frames = theme.animation_frames("MAX", color=True, width=80)
-        self.assertGreaterEqual(len(max_frames), 3)
-        self.assertEqual(max_sleeps, [0.07] * len(max_frames))
-        self.assertIn("\x1b[?25l", max_text)
-        self.assertIn("\x1b[?25h", max_text)
-        self.assertGreaterEqual(
-            theme.strip_ansi(max_text).count("OMNIVARETH // LEVEL MAX"),
-            len(max_frames) + 1,
-        )
+        self.assertEqual(max_sleeps, [])
+        self.assertFalse(any(x in max_text for x in ("\x1b[?25l", "\x1b[?25h")))
+        self.assertEqual(theme.strip_ansi(max_text).count("OMNIVARETH // LEVEL MAX"), 1)
+        self.assertIn("LEVEL MAX", theme.strip_ansi(max_text))
 
         ultra_clock = FakeClock()
         ultra_chunks = []
