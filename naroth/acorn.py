@@ -14,6 +14,7 @@ SIGNATURE_FORMAT = "acorn-signature-v2"
 LIMIT = 65536
 EXPANSION_LIMIT = 64
 CALL_LIMIT = 128
+TYPE_PARAMETER_NODES = tuple(getattr(ast, name) for name in ("TypeVar", "ParamSpec", "TypeVarTuple") if hasattr(ast, name))
 
 def canonical(obj):
     return json.dumps(obj, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
@@ -272,6 +273,8 @@ def module_aliases(tree,module):
 def name_shadowed(tree,bound,module):
     for node in ast.walk(tree):
         if isinstance(node,ast.Name) and isinstance(node.ctx,(ast.Store,ast.Del)) and node.id==bound:
+            return True
+        if TYPE_PARAMETER_NODES and isinstance(node,TYPE_PARAMETER_NODES) and node.name==bound:
             return True
         if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)) and node.name==bound:
             return True

@@ -355,6 +355,23 @@ class AcornTests(unittest.TestCase):
             self.assertFalse(result["source_executed"],caller)
             self.assertNotIn("calls",result,caller)
 
+    def test_source_call_audit_rejects_type_parameter_shadowing(self):
+        _,sha,_=self.unpacking_fixture()
+        callers=[
+            "def h[sample]():\n    sample.f(1)\n",
+            "def h[**sample]():\n    sample.f(1)\n",
+            "class C[*sample]:\n    x = sample.f(1)\n",
+            "class C[sample]:\n    x = sample.f(1)\n",
+            "type A[sample] = sample.f(1)\n",
+            "def h[sample](x: sample.f(1)): pass\n",
+        ]
+        for caller in callers:
+            result=acorn.inspect_calls(self.db,"sample",sha,caller)
+            self.assertEqual(result["status"],"unsupported_source",caller)
+            self.assertEqual(result["reason"],"module name shadowed",caller)
+            self.assertFalse(result["source_executed"],caller)
+            self.assertNotIn("calls",result,caller)
+
     def test_source_call_audit_rejects_wildcard_after_alias_import(self):
         _,sha,_=self.unpacking_fixture()
         caller=("import sample as s\n"
