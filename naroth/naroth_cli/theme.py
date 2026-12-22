@@ -1215,11 +1215,95 @@ def _read_tty_prompt_line(presenter, stream, prompt: str) -> str:
     decoder = codecs.getincrementaldecoder("utf-8")("ignore")
     typed = ""
     prev_lines = [display_prompt]
-    escape_pending = False
+    escape_buffer = None
+    history_module = sys.modules.get("readline")
+    history_position = None
+    history_draft = ""
 
     def write_raw(text: str) -> None:
         stream.write(text)
         stream.flush()
+
+    def history_count() -> int:
+        if history_module is None:
+            return 0
+        try:
+            getter = getattr(history_module, "get_current_history_length", None)
+            return int(getter()) if callable(getter) else 0
+        except (AttributeError, OSError, TypeError, ValueError, RuntimeError):
+            return 0
+
+    def history_item(index: int):
+        if history_module is None:
+            return None
+        try:
+            getter = getattr(history_module, "get_history_item", None)
+            item = getter(index) if callable(getter) else None
+            return item if isinstance(item, str) else None
+        except (AttributeError, OSError, TypeError, ValueError, RuntimeError):
+            return None
+
+    def recall_history(direction: int) -> None:
+        nonlocal typed, history_position, history_draft
+        count = history_count()
+        if count <= 0:
+            return
+        if direction < 0:
+            if history_position is None:
+                history_draft = typed
+                history_position = count + 1
+            target = history_position - 1
+            if target < 1:
+                return
+            item = history_item(target)
+            if item is None:
+                return
+            history_position = target
+        else:
+            if history_position is None:
+                return
+            target = history_position + 1
+            if target > count:
+                history_position = None
+                typed = history_draft
+                redraw(_wrap_prompt_input_lines(display_prompt, typed, _terminal_width()))
+                return
+            item = history_item(target)
+            if item is None:
+                return
+            history_position = target
+        typed = item
+        redraw(_wrap_prompt_input_lines(display_prompt, typed, _terminal_width()))
+
+    def complete_tab() -> None:
+        nonlocal typed, history_position, history_draft
+        if history_module is None or not typed:
+            return
+        try:
+            getter = getattr(history_module, "get_completer", None)
+            completer = getter() if callable(getter) else None
+        except (AttributeError, OSError, TypeError, ValueError, RuntimeError):
+            completer = None
+        if not callable(completer):
+            return
+        matches: list[str] = []
+        for state in range(64):
+            try:
+                item = completer(typed, state)
+            except (AttributeError, OSError, TypeError, ValueError, RuntimeError):
+                break
+            if item is None:
+                break
+            if isinstance(item, str) and item not in matches:
+                matches.append(item)
+        if not matches:
+            return
+        completed = matches[0] if len(matches) == 1 else os.path.commonprefix(matches)
+        if completed and completed != typed:
+            typed = completed
+            history_position = None
+            history_draft = ""
+            redraw(_wrap_prompt_input_lines(display_prompt, typed, _terminal_width()))
 
     def redraw(new_lines: list[str]) -> None:
         nonlocal prev_lines
@@ -1252,21 +1336,38 @@ def _read_tty_prompt_line(presenter, stream, prompt: str) -> str:
             if not data:
                 raise EOFError
             for char in decoder.decode(data):
-                if escape_pending:
-                    if char in "0123456789;[?":
-                        continue
-                    escape_pending = False
+                if escape_buffer is not None:
+                    escape_buffer += char
+                    if char.isalpha() or char == "~":
+                        sequence = escape_buffer
+                        escape_buffer = None
+                        if sequence == "[A":
+                            recall_history(-1)
+                        elif sequence == "[B":
+                            recall_history(1)
                     continue
                 if char == "\x1b":
-                    escape_pending = True
+                    escape_buffer = ""
                     continue
                 if char in ("\r", "\n"):
+                    if typed and history_module is not None:
+                        try:
+                            add = getattr(history_module, "add_history", None)
+                            if callable(add):
+                                add(typed)
+                        except (AttributeError, OSError, TypeError, ValueError, RuntimeError):
+                            pass
                     write_raw("\r\n")
                     return typed
                 if char in ("\x7f", "\x08"):
                     if typed:
                         typed = typed[:-1]
+                        history_position = None
+                        history_draft = ""
                         redraw(_wrap_prompt_input_lines(display_prompt, typed, _terminal_width()))
+                    continue
+                if char == "\t":
+                    complete_tab()
                     continue
                 if char == "\x03":
                     raise KeyboardInterrupt
@@ -1277,6 +1378,8 @@ def _read_tty_prompt_line(presenter, stream, prompt: str) -> str:
                 if ord(char) < 32:
                     continue
                 typed += char
+                history_position = None
+                history_draft = ""
                 redraw(_wrap_prompt_input_lines(display_prompt, typed, _terminal_width()))
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, original)
