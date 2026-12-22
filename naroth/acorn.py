@@ -316,7 +316,16 @@ def expression_body(call,parents):
     while node is not None:
         if isinstance(node,ast.Lambda) and child is node.body:
             return True
-        if isinstance(node,(ast.GeneratorExp,ast.ListComp,ast.SetComp,ast.DictComp)):
+        if isinstance(node,ast.comprehension):
+            generator=parents.get(node)
+            first=(isinstance(generator,ast.GeneratorExp) and generator.generators
+                   and node is generator.generators[0])
+            if isinstance(generator,ast.GeneratorExp) and not (first and child is node.iter):
+                return True
+        elif isinstance(node,ast.GeneratorExp):
+            if child is node.elt:
+                return True
+        elif isinstance(node,(ast.ListComp,ast.SetComp,ast.DictComp)):
             return True
         child=node
         node=parents.get(node)

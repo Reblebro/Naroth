@@ -453,6 +453,30 @@ class AcornTests(unittest.TestCase):
             self.assertEqual(result["calls"][0]["knowledge"],receipt["knowledge"],caller)
             self.assertFalse(result["source_executed"],caller)
 
+    def test_source_call_audit_allows_call_in_generator_first_iterable_before_wildcard(self):
+        _,sha,receipt=self.unpacking_fixture()
+        callers=[
+            ("import sample\n"
+             "g = (x for x in sample.f(1, 2, flag=True))\n"
+             "from other import *\n"),
+            ("import sample\n"
+             "g = (x for x in sample.f(1, 2, flag=True) for y in range(2))\n"
+             "from other import *\n"),
+        ]
+        for caller in callers:
+            result=acorn.inspect_calls(self.db,"sample",sha,caller)
+            self.assertEqual(result["status"],"checked",caller)
+            self.assertEqual(result["matched_calls"],1,caller)
+            self.assertEqual(result["calls"][0]["status"],"binding_matches_declaration",caller)
+            self.assertEqual(result["calls"][0]["knowledge"],receipt["knowledge"],caller)
+            self.assertFalse(result["source_executed"],caller)
+        negative=("from other import *\n"
+                  "g = (x for x in sample.f(1, 2, flag=True))\n")
+        result=acorn.inspect_calls(self.db,"sample",sha,negative)
+        self.assertEqual(result["status"],"unsupported_source")
+        self.assertEqual(result["reason"],"module name shadowed")
+        self.assertNotIn("calls",result)
+
     def test_source_call_audit_ignores_shadowing_of_unused_alias(self):
         _,sha,receipt=self.unpacking_fixture()
         callers=[
