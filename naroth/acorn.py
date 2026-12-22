@@ -274,31 +274,71 @@ def module_aliases(tree,module):
                         nested.add(alias.asname)
     return aliases,nested
 
-def name_shadowed(tree,bound,module):
+def enclosing_scope(node,parents):
+    current=parents.get(node)
+    while current is not None and not isinstance(current,SCOPE_NODES) and not isinstance(current,ast.Module):
+        current=parents.get(current)
+    return current
+
+
+def scope_contains_call(scope,call,parents):
+    node=call
+    while node is not None:
+        if node is scope:
+            return True
+        node=parents.get(node)
+    return False
+
+
+def direct_class_body_call(scope,call,parents):
+    node=parents.get(call)
+    while node is not None and node is not scope:
+        if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.Lambda)):
+            return False
+        node=parents.get(node)
+    return node is scope
+
+
+def shadow_scope_relevant(scope,call,parents):
+    if isinstance(scope,ast.Module):
+        return True
+    if isinstance(scope,ast.ClassDef):
+        return direct_class_body_call(scope,call,parents)
+    return scope_contains_call(scope,call,parents)
+
+
+def name_shadowed(tree,bound,module,call,parents):
     for node in ast.walk(tree):
+        shadow=False
         if isinstance(node,ast.Name) and isinstance(node.ctx,(ast.Store,ast.Del)) and node.id==bound:
-            return True
-        if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)) and node.name==bound:
-            return True
-        if isinstance(node,ast.arg) and node.arg==bound:
-            return True
-        if isinstance(node,ast.ExceptHandler) and node.name==bound:
-            return True
-        if isinstance(node,ast.Import):
+            shadow=True
+        elif isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)) and node.name==bound:
+            shadow=True
+        elif isinstance(node,ast.arg) and node.arg==bound:
+            shadow=True
+        elif isinstance(node,ast.ExceptHandler) and node.name==bound:
+            shadow=True
+        elif isinstance(node,ast.Import):
             for alias in node.names:
                 name=alias.asname or alias.name.split(".")[0]
                 if name==bound and not import_binds_module(alias,module,bound):
-                    return True
+                    shadow=True
+                    break
         elif isinstance(node,ast.ImportFrom):
             for alias in node.names:
                 if (alias.asname or alias.name)==bound:
-                    return True
+                    shadow=True
+                    break
         elif isinstance(node,ast.MatchAs) and node.name==bound:
-            return True
+            shadow=True
         elif isinstance(node,ast.MatchStar) and node.name==bound:
-            return True
+            shadow=True
         elif isinstance(node,ast.MatchMapping) and node.rest==bound:
-            return True
+            shadow=True
+        if shadow:
+            scope=enclosing_scope(node,parents)
+            if scope is None or shadow_scope_relevant(scope,call,parents):
+                return True
     return False
 
 def type_parameter_shadowed(call,bound,parents):
@@ -604,15 +644,11 @@ def inspect_calls(dbpath,module,source_sha,caller_source):
     if matches:
         if any(node.func.value.id in nested for node in matches):
             return dict(status="unsupported_source",reason="module alias must be top-level",source_executed=False)
-        used={node.func.value.id for node in matches}
-        for alias in sorted(aliases & used):
-            if name_shadowed(tree,alias,module):
-                reason="module name shadowed" if alias==module else "module alias shadowed"
-                return dict(status="unsupported_source",reason=reason,source_executed=False)
         parents=parent_map(tree)
         for node in matches:
             bound=node.func.value.id
-            if (type_parameter_shadowed(node,bound,parents)
+            if (name_shadowed(tree,bound,module,node,parents)
+                or type_parameter_shadowed(node,bound,parents)
                 or local_target_import_shadowed(node,bound,module,parents)
                 or wildcard_shadowed(tree,bound,module,node,parents)):
                 reason="module name shadowed" if bound==module else "module alias shadowed"

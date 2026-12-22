@@ -520,6 +520,28 @@ class AcornTests(unittest.TestCase):
         self.assertEqual(result["reason"],"module name shadowed")
         self.assertNotIn("calls",result)
 
+    def test_holdout_ua04_unrelated_function_local_does_not_shadow_alias(self):
+        _,sha,_=self.unpacking_fixture()
+        caller=("import sample as s\n"
+                "def unrelated():\n"
+                "    s = 1\n"
+                "s.f(1)\n")
+        result=acorn.inspect_calls(self.db,"sample",sha,caller)
+        self.assertEqual(result["status"],"checked")
+        self.assertEqual(result["matched_calls"],1)
+        self.assertFalse(result["source_executed"])
+
+    def test_holdout_ua05_unrelated_class_attribute_does_not_shadow_alias(self):
+        _,sha,_=self.unpacking_fixture()
+        caller=("import sample as s\n"
+                "class C:\n"
+                "    s = 1\n"
+                "s.f(1)\n")
+        result=acorn.inspect_calls(self.db,"sample",sha,caller)
+        self.assertEqual(result["status"],"checked")
+        self.assertEqual(result["matched_calls"],1)
+        self.assertFalse(result["source_executed"])
+
     def test_source_call_audit_ignores_shadowing_of_unused_alias(self):
         _,sha,receipt=self.unpacking_fixture()
         callers=[
