@@ -19,16 +19,16 @@
 ╰──────────────────────────────────────╯
 ╭─ OMNIVARETH CHAT // MAX ─────────────╮
 │ Omnivareth chat | level: MAX | repo: │
-│ /tmp/naroth-term-r82-24405f95/runs/s │
+│ /tmp/naroth-term-r83-24405f95/runs/s │
 │ tartup-max-40/repo                   │
 │ naroth coding CLI v1.0.0 | local     │
 │ only | stdlib only                   │
 │ NAROTH // OMNIVARETH // level MAX // │
 │ repo                                 │
-│ /tmp/naroth-term-r82-24405f95/runs/s │
+│ /tmp/naroth-term-r83-24405f95/runs/s │
 │ tartup-max-40/repo                   │
 │ repo name: repo | repo path:         │
-│ /tmp/naroth-term-r82-24405f95/runs/s │
+│ /tmp/naroth-term-r83-24405f95/runs/s │
 │ tartup-max-40/repo                   │
 │ git: branch main | tree clean | MAX  │
 │ IS READY                             │
@@ -39,7 +39,7 @@
 │ /repos, /level, /help.               │
 ╰──────────────────────────────────────╯
 │ ▣ LEVEL MAX █ REPO                   │
-│ /tmp/naroth-term-r82-24405f95/runs/s │
+│ /tmp/naroth-term-r83-24405f95/runs/s │
 │ tartup-max-40/repo █ STATE ready     │
-█ repo …/repo │ MAX > /exit
+█ repo …/repo │ MAX > /exit
 naroth: goodbye.

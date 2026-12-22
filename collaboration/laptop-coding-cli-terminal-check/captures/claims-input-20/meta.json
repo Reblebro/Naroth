@@ -1,0 +1,350 @@
+{
+  "kind": "pty",
+  "name": "claims-input-20",
+  "target_commit": "976662d7d301cea4818884f101e26a69d30435a9",
+  "level": "Smart",
+  "cols": 20,
+  "rows": 24,
+  "repo": "/tmp/naroth-term-r83-24405f95/runs/claims-input-20/repo",
+  "home": "/tmp/naroth-term-r83-24405f95/runs/claims-input-20/home",
+  "command": [
+    "/tmp/naroth-term-r83-24405f95/target/bin/naroth",
+    "chat",
+    "--level",
+    "Smart"
+  ],
+  "args": [],
+  "steps": [
+    {
+      "action": "wait_prompt_startup",
+      "ok": true,
+      "at_bytes": 4961
+    },
+    {
+      "action": "send",
+      "label": "typed_make_it_better",
+      "bytes_catv": "make it better",
+      "before_bytes": 4961,
+      "after_bytes": 5005,
+      "ok": null
+    },
+    {
+      "action": "send",
+      "label": "submitted_make_it_better",
+      "bytes_catv": "^M",
+      "before_bytes": 5005,
+      "after_bytes": 5824,
+      "ok": true
+    },
+    {
+      "action": "send",
+      "label": "typed_he",
+      "bytes_catv": "/he",
+      "before_bytes": 5824,
+      "after_bytes": 5827,
+      "ok": null
+    },
+    {
+      "action": "send",
+      "label": "tab_completion",
+      "bytes_catv": "\t",
+      "before_bytes": 5827,
+      "after_bytes": 5829,
+      "ok": null
+    },
+    {
+      "action": "send",
+      "label": "submitted_help",
+      "bytes_catv": "^M",
+      "before_bytes": 5829,
+      "after_bytes": 18324,
+      "ok": true
+    },
+    {
+      "action": "send",
+      "label": "up1",
+      "bytes_catv": "^[[A",
+      "before_bytes": 18324,
+      "after_bytes": 18329,
+      "ok": null
+    },
+    {
+      "action": "send",
+      "label": "up2",
+      "bytes_catv": "^[[A",
+      "before_bytes": 18329,
+      "after_bytes": 18364,
+      "ok": null
+    },
+    {
+      "action": "send",
+      "label": "down1",
+      "bytes_catv": "^[[B",
+      "before_bytes": 18364,
+      "after_bytes": 18395,
+      "ok": null
+    },
+    {
+      "action": "send",
+      "label": "down2",
+      "bytes_catv": "^[[B",
+      "before_bytes": 18395,
+      "after_bytes": 18412,
+      "ok": null
+    },
+    {
+      "action": "send",
+      "label": "exit",
+      "bytes_catv": "/exit^M",
+      "before_bytes": 18412,
+      "after_bytes": 18438,
+      "ok": true
+    }
+  ],
+  "snapshots": {
+    "typed_make_it_better": {
+      "bytes": 5005,
+      "visible_nonempty_tail": [
+        "│ -r83-24405f95/ru │",
+        "│ ns/claims-input- │",
+        "│ 20/repo · STATE  │",
+        "│ ready            │",
+        "› Smart > make it",
+        "  better"
+      ],
+      "visible_last": "  better",
+      "commands_panel": false,
+      "all_lines_tail": [
+        "│ -r83-24405f95/ru │",
+        "│ ns/claims-input- │",
+        "│ 20/repo · STATE  │",
+        "│ ready            │",
+        "› Smart > make it",
+        "  better"
+      ],
+      "sent_catv": "make it better",
+      "out_bytes": 44,
+      "ok": null
+    },
+    "submitted_make_it_better": {
+      "bytes": 5824,
+      "visible_nonempty_tail": [
+        "│ what to fix, or  │",
+        "│ type /help and   │",
+        "│ I'll show the    │",
+        "│ commands.        │",
+        "╰──────────────────╯",
+        "› Smart >"
+      ],
+      "visible_last": "› Smart >",
+      "commands_panel": false,
+      "all_lines_tail": [
+        "│ what to fix, or  │",
+        "│ type /help and   │",
+        "│ I'll show the    │",
+        "│ commands.        │",
+        "╰──────────────────╯",
+        "› Smart >"
+      ],
+      "sent_catv": "^M",
+      "out_bytes": 819,
+      "ok": true
+    },
+    "typed_he": {
+      "bytes": 5827,
+      "visible_nonempty_tail": [
+        "│ what to fix, or  │",
+        "│ type /help and   │",
+        "│ I'll show the    │",
+        "│ commands.        │",
+        "╰──────────────────╯",
+        "› Smart > /he"
+      ],
+      "visible_last": "› Smart > /he",
+      "commands_panel": false,
+      "all_lines_tail": [
+        "│ what to fix, or  │",
+        "│ type /help and   │",
+        "│ I'll show the    │",
+        "│ commands.        │",
+        "╰──────────────────╯",
+        "› Smart > /he"
+      ],
+      "sent_catv": "/he",
+      "out_bytes": 3,
+      "ok": null
+    },
+    "tab_completion": {
+      "bytes": 5829,
+      "visible_nonempty_tail": [
+        "│ what to fix, or  │",
+        "│ type /help and   │",
+        "│ I'll show the    │",
+        "│ commands.        │",
+        "╰──────────────────╯",
+        "› Smart > /help"
+      ],
+      "visible_last": "› Smart > /help",
+      "commands_panel": false,
+      "all_lines_tail": [
+        "│ what to fix, or  │",
+        "│ type /help and   │",
+        "│ I'll show the    │",
+        "│ commands.        │",
+        "╰──────────────────╯",
+        "› Smart > /help"
+      ],
+      "sent_catv": "\t",
+      "out_bytes": 2,
+      "ok": null
+    },
+    "submitted_help": {
+      "bytes": 18324,
+      "visible_nonempty_tail": [
+        "│ apply-patch, and │",
+        "│ allow-tests stay │",
+        "│ off unless set   │",
+        "│ at startup.      │",
+        "╰──────────────────╯",
+        "› Smart >"
+      ],
+      "visible_last": "› Smart >",
+      "commands_panel": true,
+      "all_lines_tail": [
+        "│ apply-patch, and │",
+        "│ allow-tests stay │",
+        "│ off unless set   │",
+        "│ at startup.      │",
+        "╰──────────────────╯",
+        "› Smart >"
+      ],
+      "sent_catv": "^M",
+      "out_bytes": 12495,
+      "ok": true
+    },
+    "up1": {
+      "bytes": 18329,
+      "visible_nonempty_tail": [
+        "│ apply-patch, and │",
+        "│ allow-tests stay │",
+        "│ off unless set   │",
+        "│ at startup.      │",
+        "╰──────────────────╯",
+        "› Smart > /help"
+      ],
+      "visible_last": "› Smart > /help",
+      "commands_panel": true,
+      "all_lines_tail": [
+        "│ apply-patch, and │",
+        "│ allow-tests stay │",
+        "│ off unless set   │",
+        "│ at startup.      │",
+        "╰──────────────────╯",
+        "› Smart > /help"
+      ],
+      "sent_catv": "^[[A",
+      "out_bytes": 5,
+      "ok": null
+    },
+    "up2": {
+      "bytes": 18364,
+      "visible_nonempty_tail": [
+        "│ allow-tests stay │",
+        "│ off unless set   │",
+        "│ at startup.      │",
+        "╰──────────────────╯",
+        "› Smart > make it",
+        "  better"
+      ],
+      "visible_last": "  better",
+      "commands_panel": true,
+      "all_lines_tail": [
+        "│ allow-tests stay │",
+        "│ off unless set   │",
+        "│ at startup.      │",
+        "╰──────────────────╯",
+        "› Smart > make it",
+        "  better"
+      ],
+      "sent_catv": "^[[A",
+      "out_bytes": 35,
+      "ok": null
+    },
+    "down1": {
+      "bytes": 18395,
+      "visible_nonempty_tail": [
+        "│ apply-patch, and │",
+        "│ allow-tests stay │",
+        "│ off unless set   │",
+        "│ at startup.      │",
+        "╰──────────────────╯",
+        "› Smart > /help"
+      ],
+      "visible_last": "› Smart > /help",
+      "commands_panel": true,
+      "all_lines_tail": [
+        "│ apply-patch, and │",
+        "│ allow-tests stay │",
+        "│ off unless set   │",
+        "│ at startup.      │",
+        "╰──────────────────╯",
+        "› Smart > /help"
+      ],
+      "sent_catv": "^[[B",
+      "out_bytes": 31,
+      "ok": null
+    },
+    "down2": {
+      "bytes": 18412,
+      "visible_nonempty_tail": [
+        "│ apply-patch, and │",
+        "│ allow-tests stay │",
+        "│ off unless set   │",
+        "│ at startup.      │",
+        "╰──────────────────╯",
+        "› Smart >"
+      ],
+      "visible_last": "› Smart >",
+      "commands_panel": true,
+      "all_lines_tail": [
+        "│ apply-patch, and │",
+        "│ allow-tests stay │",
+        "│ off unless set   │",
+        "│ at startup.      │",
+        "╰──────────────────╯",
+        "› Smart >"
+      ],
+      "sent_catv": "^[[B",
+      "out_bytes": 17,
+      "ok": null
+    },
+    "exit": {
+      "bytes": 18438,
+      "visible_nonempty_tail": [
+        "│ allow-tests stay │",
+        "│ off unless set   │",
+        "│ at startup.      │",
+        "╰──────────────────╯",
+        "› Smart > /exit",
+        "naroth: goodbye."
+      ],
+      "visible_last": "naroth: goodbye.",
+      "commands_panel": true,
+      "all_lines_tail": [
+        "│ allow-tests stay │",
+        "│ off unless set   │",
+        "│ at startup.      │",
+        "╰──────────────────╯",
+        "› Smart > /exit",
+        "naroth: goodbye."
+      ],
+      "sent_catv": "/exit^M",
+      "out_bytes": 26,
+      "ok": true
+    }
+  },
+  "exit_code": 0,
+  "raw_bytes": 18438,
+  "esc_count": 1398,
+  "elapsed_seconds": 8.19
+}

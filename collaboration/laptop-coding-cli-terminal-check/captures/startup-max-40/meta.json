@@ -1,14 +1,14 @@
 {
   "kind": "pty",
   "name": "startup-max-40",
-  "target_commit": "0bbd16756151e0e8a26872be2de8c38ca282cef4",
+  "target_commit": "976662d7d301cea4818884f101e26a69d30435a9",
   "level": "MAX",
   "cols": 40,
   "rows": 24,
-  "repo": "/tmp/naroth-term-r82-24405f95/runs/startup-max-40/repo",
-  "home": "/tmp/naroth-term-r82-24405f95/runs/startup-max-40/home",
+  "repo": "/tmp/naroth-term-r83-24405f95/runs/startup-max-40/repo",
+  "home": "/tmp/naroth-term-r83-24405f95/runs/startup-max-40/home",
   "command": [
-    "/tmp/naroth-term-r82-24405f95/target/bin/naroth",
+    "/tmp/naroth-term-r83-24405f95/target/bin/naroth",
     "chat",
     "--level",
     "MAX"
@@ -26,12 +26,12 @@
       "wait": "exit",
       "ok": true,
       "before_bytes": 5580,
-      "after_bytes": 5605,
-      "out_bytes": 25
+      "after_bytes": 5606,
+      "out_bytes": 26
     }
   ],
   "exit_code": 0,
-  "raw_bytes": 5605,
+  "raw_bytes": 5606,
   "esc_count": 348,
-  "elapsed_seconds": 0.9
+  "elapsed_seconds": 0.86
 }

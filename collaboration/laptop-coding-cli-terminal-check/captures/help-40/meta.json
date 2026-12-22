@@ -1,14 +1,14 @@
 {
   "kind": "pty",
   "name": "help-40",
-  "target_commit": "0bbd16756151e0e8a26872be2de8c38ca282cef4",
+  "target_commit": "976662d7d301cea4818884f101e26a69d30435a9",
   "level": "Smart",
   "cols": 40,
   "rows": 24,
-  "repo": "/tmp/naroth-term-r82-24405f95/runs/help-40/repo",
-  "home": "/tmp/naroth-term-r82-24405f95/runs/help-40/home",
+  "repo": "/tmp/naroth-term-r83-24405f95/runs/help-40/repo",
+  "home": "/tmp/naroth-term-r83-24405f95/runs/help-40/home",
   "command": [
-    "/tmp/naroth-term-r82-24405f95/target/bin/naroth",
+    "/tmp/naroth-term-r83-24405f95/target/bin/naroth",
     "chat",
     "--level",
     "Smart"
@@ -18,29 +18,29 @@
     {
       "action": "wait_prompt_startup",
       "ok": true,
-      "at_bytes": 3578
+      "at_bytes": 3570
     },
     {
       "action": "send",
       "text": "/help",
       "wait": "prompt",
       "ok": true,
-      "before_bytes": 3578,
-      "after_bytes": 10073,
-      "out_bytes": 6495
+      "before_bytes": 3570,
+      "after_bytes": 10058,
+      "out_bytes": 6488
     },
     {
       "action": "send",
       "text": "/exit",
       "wait": "exit",
       "ok": true,
-      "before_bytes": 10073,
-      "after_bytes": 10098,
-      "out_bytes": 25
+      "before_bytes": 10058,
+      "after_bytes": 10084,
+      "out_bytes": 26
     }
   ],
   "exit_code": 0,
-  "raw_bytes": 10098,
+  "raw_bytes": 10084,
   "esc_count": 594,
-  "elapsed_seconds": 1.17
+  "elapsed_seconds": 1.14
 }

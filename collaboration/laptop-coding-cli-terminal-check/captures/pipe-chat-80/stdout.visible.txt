@@ -7,23 +7,23 @@
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ OMNIVARETH CHAT ────────────────────────────────────────────────────────────╮
 │ Omnivareth chat | level: Smart | repo:                                       │
-│ /tmp/naroth-term-r82-24405f95/runs/pipe-chat-80/repo                         │
+│ /tmp/naroth-term-r83-24405f95/runs/pipe-chat-80/repo                         │
 │ naroth coding CLI v1.0.0 | local only | stdlib only                          │
 │ NAROTH // OMNIVARETH // level Smart // repo                                  │
-│ /tmp/naroth-term-r82-24405f95/runs/pipe-chat-80/repo                         │
+│ /tmp/naroth-term-r83-24405f95/runs/pipe-chat-80/repo                         │
 │ repo name: repo | repo path:                                                 │
-│ /tmp/naroth-term-r82-24405f95/runs/pipe-chat-80/repo                         │
+│ /tmp/naroth-term-r83-24405f95/runs/pipe-chat-80/repo                         │
 │ git: on branch main | working tree clean                                     │
 │ state: ready | Type /help for commands, or enter a task. Ctrl+D or /exit     │
 │ leaves.                                                                      │
 │ hint: type a task, or use /repos, /level, /help for commands.                │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-│ › LEVEL Smart · REPO /tmp/naroth-term-r82-24405f95/runs/pipe-chat-80/repo ·  │
+│ › LEVEL Smart · REPO /tmp/naroth-term-r83-24405f95/runs/pipe-chat-80/repo ·  │
 │ STATE ready                                                                  │
-› repo /tmp/naroth-term-r82-24405f95/runs/pipe-chat-80/repo │ Smart > 
+› repo …/repo │ OMNIVARETH [Smart] > 
 ╭─ NAROTH // Smart ────────────────────────────────────────────────────────────╮
 │ I'm not sure what you want yet. Tell me what to fix, or type /help and I'll  │
 │ show the commands.                                                           │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-› repo /tmp/naroth-term-r82-24405f95/runs/pipe-chat-80/repo │ Smart > 
+› repo …/repo │ OMNIVARETH [Smart] > 
 naroth: goodbye.

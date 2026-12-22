@@ -26,8 +26,8 @@ import time
 import unicodedata
 from pathlib import Path
 
-DEFAULT_COMMIT = "0bbd16756151e0e8a26872be2de8c38ca282cef4"
-DEFAULT_WORKDIR = Path("/tmp/naroth-term-r82-24405f95")
+DEFAULT_COMMIT = "976662d7d301cea4818884f101e26a69d30435a9"
+DEFAULT_WORKDIR = Path("/tmp/naroth-term-r83-24405f95")
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[1]
 CAP_ROOT = HERE / "captures"
@@ -647,6 +647,46 @@ def run_pipe_capture(target: Path, workdir: Path, name: str, args: list[str],
 # Automatic checks
 # ---------------------------------------------------------------------------
 
+def screen_prompt_blocks(rows: list[str], prompt_re: re.Pattern) -> list[dict]:
+    """Find prompt rows and their two-space continuation rows on the final screen."""
+    blocks: list[dict] = []
+    i = 0
+    while i < len(rows):
+        row = rows[i]
+        match = prompt_re.search(row)
+        if not match or not row.startswith("›"):
+            i += 1
+            continue
+        typed_part = row[match.end():].strip()
+        parts = [typed_part] if typed_part else []
+        cont_rows: list[str] = []
+        j = i + 1
+        while j < len(rows):
+            nxt = rows[j]
+            if nxt.startswith("  ") and len(nxt) > 2 and nxt[2] != " ":
+                cont_rows.append(nxt)
+                part = nxt[2:].strip()
+                if part:
+                    parts.append(part)
+                j += 1
+                continue
+            break
+        blocks.append({
+            "row": row,
+            "prompt": row[:match.end()],
+            "prompt_end": match.end(),
+            "typed_part": typed_part,
+            "parts": parts,
+            "cont_rows": cont_rows,
+            "rows": [row] + cont_rows,
+            "indents": [len(nxt) - len(nxt.lstrip(" ")) for nxt in cont_rows],
+            "joined_space": " ".join(parts),
+            "joined_direct": "".join(parts),
+        })
+        i = j if cont_rows else i + 1
+    return blocks
+
+
 def prompt_check(cap: dict, cols: int, label: str, inputs: tuple[str, ...]) -> dict:
     meta = json.loads(Path(cap["meta"]).read_text())
     raw = Path(cap["raw"]).read_bytes()
@@ -659,10 +699,43 @@ def prompt_check(cap: dict, cols: int, label: str, inputs: tuple[str, ...]) -> d
     screen_widths = [display_width(line) for line in sc.all_lines(trim=False)]
     screen_max = max(screen_widths) if screen_widths else 0
     prompt_re = re.compile(r"(?:OMNIVARETH \[Smart\]|\[Smart\]|Smart) > ")
+    blocks = screen_prompt_blocks(sc.all_lines(trim=True), prompt_re)
     split_tokens: list[str] = []
     split_details: list[dict] = []
     found_inputs = []
     prompt_lines = []
+    prompt_row_widths: list[int] = []
+    rendered_blocks: list[dict] = []
+
+    def record_wrapped_split(block: dict, expected: str) -> None:
+        expected_tokens = expected.split()
+        rows = block["rows"]
+        for index in range(len(rows) - 1):
+            left_row = rows[index]
+            right_row = rows[index + 1]
+            right_text = right_row[2:] if right_row.startswith("  ") else right_row
+            left_words = left_row.split()
+            right_words = right_text.split()
+            if not left_words or not right_words:
+                continue
+            combined = left_words[-1] + right_words[0]
+            if combined not in expected_tokens:
+                continue
+            boundary_col = display_width(left_row)
+            left_part = left_words[-1]
+            right_part = right_words[0]
+            if combined not in split_tokens:
+                split_tokens.append(combined)
+            split_details.append({
+                "token": combined,
+                "text": combined,
+                "boundary_col": boundary_col,
+                "left": left_part,
+                "right": right_part,
+                "shown": f"{combined} ({catv(left_part.encode())}|{catv(right_part.encode())})",
+                "rows": list(rows),
+            })
+
     for expected in inputs:
         candidates = []
         for line in nonempty:
@@ -672,51 +745,101 @@ def prompt_check(cap: dict, cols: int, label: str, inputs: tuple[str, ...]) -> d
             match = matches[-1]
             typed_start = match.end()
             if line[typed_start:].strip() == expected:
-                candidates.append((line, typed_start))
+                candidates.append({"kind": "line", "line": line, "typed_start": typed_start})
+        for block in blocks:
+            if not block["parts"]:
+                continue
+            if block["joined_space"] == expected:
+                candidates.append({"kind": "block", "block": block})
+            elif block["joined_direct"] == expected:
+                record_wrapped_split(block, expected)
+                candidates.append({"kind": "block", "block": block})
         if not candidates:
             continue
-        line, typed_start = candidates[-1]
-        prompt_lines.append(line)
+        chosen = candidates[-1]
         found_inputs.append(expected)
-        prefix = line[:typed_start]
-        tokens: list[tuple[str, int, str]] = []
-        path_pos = prefix.find(repo)
-        if path_pos >= 0:
-            tokens.append((repo, path_pos, "repo path"))
-        shown_path = re.search(r"repo (\S+) ", prefix)
-        if shown_path and shown_path.group(1) != repo:
-            tokens.append((shown_path.group(1), shown_path.start(1), "repo path"))
-        for token in ("OMNIVARETH", "[Smart]"):
-            pos = prefix.find(token)
-            if pos >= 0:
-                tokens.append((token, pos, token))
-        if "[Smart]" not in prefix:
-            pos = prefix.find("Smart")
-            if pos >= 0:
-                tokens.append(("Smart", pos, "Smart"))
-        typed = line[typed_start:]
-        for tm in re.finditer(r"\S+", typed):
-            tokens.append((tm.group(0), typed_start + tm.start(), tm.group(0)))
-        for token, pos, token_label in tokens:
-            if wrapped_boundary(line, cols, pos, pos + len(token)):
-                boundary_col = ((pos // cols) + 1) * cols
-                left_part = line[pos:boundary_col]
-                right_part = line[boundary_col:pos + len(token)]
-                if token_label not in split_tokens:
-                    split_tokens.append(token_label)
-                split_details.append({
-                    "token": token_label,
-                    "text": token,
-                    "boundary_col": boundary_col,
-                    "left": left_part,
-                    "right": right_part,
-                    "shown": f"{token_label} ({catv(left_part[-10:].encode())}|{catv(right_part[:10].encode())})",
-                })
+        ev_block = None
+        if chosen["kind"] == "line":
+            line = chosen["line"]
+            typed_start = chosen["typed_start"]
+            prompt_lines.append(line)
+            prompt_row_widths.append(display_width(line))
+            prefix = line[:typed_start]
+            tokens: list[tuple[str, int, str]] = []
+            path_pos = prefix.find(repo)
+            if path_pos >= 0:
+                tokens.append((repo, path_pos, "repo path"))
+            shown_path = re.search(r"repo (\S+) ", prefix)
+            if shown_path and shown_path.group(1) != repo:
+                tokens.append((shown_path.group(1), shown_path.start(1), "repo path"))
+            for token in ("OMNIVARETH", "[Smart]"):
+                pos = prefix.find(token)
+                if pos >= 0:
+                    tokens.append((token, pos, token))
+            if "[Smart]" not in prefix:
+                pos = prefix.find("Smart")
+                if pos >= 0:
+                    tokens.append(("Smart", pos, "Smart"))
+            typed = line[typed_start:]
+            for tm in re.finditer(r"\S+", typed):
+                tokens.append((tm.group(0), typed_start + tm.start(), tm.group(0)))
+            for token, pos, token_label in tokens:
+                if wrapped_boundary(line, cols, pos, pos + len(token)):
+                    boundary_col = ((pos // cols) + 1) * cols
+                    left_part = line[pos:boundary_col]
+                    right_part = line[boundary_col:pos + len(token)]
+                    if token_label not in split_tokens:
+                        split_tokens.append(token_label)
+                    split_details.append({
+                        "token": token_label,
+                        "text": token,
+                        "boundary_col": boundary_col,
+                        "left": left_part,
+                        "right": right_part,
+                        "shown": f"{token_label} ({catv(left_part[-10:].encode())}|{catv(right_part[:10].encode())})",
+                    })
+            ev_block = next((b for b in blocks if b["rows"][0] == line), None)
+            if ev_block is None:
+                ev_block = next((b for b in blocks if b["joined_space"] == expected), None)
+        else:
+            block = chosen["block"]
+            prompt_lines.append(" ".join(block["rows"]))
+            for row in block["rows"]:
+                prompt_row_widths.append(display_width(row))
+            ev_block = block
+        if ev_block is not None:
+            rendered_blocks.append({
+                "expected": expected,
+                "rows": ev_block["rows"],
+                "widths": [display_width(row) for row in ev_block["rows"]],
+                "indents": ev_block["indents"],
+                "joined_space": ev_block["joined_space"],
+                "joined_direct": ev_block["joined_direct"],
+                "style": "single" if len(ev_block["rows"]) == 1 else "wrapped",
+                "prompt": ev_block["prompt"],
+            })
+        elif chosen["kind"] == "line":
+            rendered_blocks.append({
+                "expected": expected,
+                "rows": [chosen["line"]],
+                "widths": [display_width(chosen["line"])],
+                "indents": [],
+                "joined_space": expected,
+                "joined_direct": expected,
+                "style": "single",
+                "prompt": chosen["line"][:chosen["typed_start"]],
+            })
+    blocks_fit = all(
+        width <= cols
+        for item in rendered_blocks
+        for width in item["widths"]
+    )
     passed = (
         max_width <= cols
         and screen_max <= cols
         and len(found_inputs) == len(inputs)
         and not split_tokens
+        and blocks_fit
     )
     if max_width > cols:
         left = max_line[max(0, cols - 10):cols]
@@ -724,7 +847,7 @@ def prompt_check(cap: dict, cols: int, label: str, inputs: tuple[str, ...]) -> d
         boundary = f"{catv(left.encode('utf-8'))}|{catv(right.encode('utf-8'))}"
     else:
         boundary = "none"
-    prompt_widths = [display_width(line) for line in prompt_lines]
+    prompt_widths = prompt_row_widths
     max_prompt_row = max(prompt_widths) if prompt_widths else 0
     wrapped_rows = [chunk for _, chunk in wrap_chunks(max_line, cols)]
     detail = {
@@ -743,6 +866,7 @@ def prompt_check(cap: dict, cols: int, label: str, inputs: tuple[str, ...]) -> d
         "expected_prompt_inputs": list(inputs),
         "prompt_lines_catv": [catv(line.encode("utf-8")) for line in prompt_lines],
         "max_line_preview": max_line[:160],
+        "rendered_input_blocks": rendered_blocks,
     }
     if passed:
         evidence = (
@@ -757,6 +881,8 @@ def prompt_check(cap: dict, cols: int, label: str, inputs: tuple[str, ...]) -> d
             reason.append("split " + ", ".join(split_tokens))
         if len(found_inputs) != len(inputs):
             reason.append(f"found {len(found_inputs)}/{len(inputs)} prompt lines")
+        if not blocks_fit:
+            reason.append("wrapped prompt row wider than terminal")
         evidence = "; ".join(reason) + f"; boundary {boundary}"
     return {"passed": passed, "label": label, "check": label, "evidence": evidence, "detail": detail}
 
@@ -1262,6 +1388,314 @@ def resize_check(cap: dict, label: str) -> dict:
 # Main
 # ---------------------------------------------------------------------------
 
+def run_input_probe(target: Path, workdir: Path, name: str, cols: int, rows: int,
+                    level: str = "Smart", target_commit: str = "") -> dict:
+    base, repo, home = make_fixture(workdir, name)
+    r = PtyRun(target, base, repo, home, cols=cols, rows=rows, level=level).start()
+    t0 = time.time()
+    steps = []
+    snapshots: dict[str, dict] = {}
+    ok0 = r.wait_prompt(0, timeout=20.0)
+    steps.append({"action": "wait_prompt_startup", "ok": ok0, "at_bytes": len(r.buf)})
+    if not ok0:
+        r.finish()
+        raise RuntimeError("input probe startup prompt failed")
+
+    def shot(label: str) -> None:
+        raw_now = bytes(r.buf)
+        sc = Screen(cols, rows)
+        sc.feed(raw_now.decode("utf-8", "replace"))
+        all_lines = sc.all_lines(trim=True)
+        visible = sc.visible_lines(trim=True)
+        snapshots[label] = {
+            "bytes": len(raw_now),
+            "visible_nonempty_tail": [ln for ln in visible if ln.strip()][-6:],
+            "visible_last": next((ln for ln in reversed(visible) if ln.strip()), ""),
+            "commands_panel": any(ln.startswith("╭─ COMMANDS") for ln in all_lines),
+            "all_lines_tail": [ln for ln in all_lines if ln.strip()][-6:],
+        }
+
+    def step(label: str, data: bytes, *, wait_for_prompt: bool = False,
+             wait_exit: bool = False, settle: float = 0.45) -> None:
+        before = len(r.buf)
+        os.write(r.fd, data)
+        time.sleep(settle)
+        r.drain(idle=0.25, timeout=2.0)
+        ok = None
+        if wait_for_prompt:
+            ok = r.wait_prompt(before, timeout=30.0)
+        elif wait_exit:
+            ok = r.wait_exit(20.0)
+        shot(label)
+        snapshots[label].update({
+            "sent_catv": catv(data),
+            "out_bytes": len(r.buf) - before,
+            "ok": ok,
+        })
+        steps.append({
+            "action": "send", "label": label, "bytes_catv": catv(data),
+            "before_bytes": before, "after_bytes": len(r.buf), "ok": ok,
+        })
+
+    step("typed_make_it_better", b"make it better")
+    step("submitted_make_it_better", b"\r", wait_for_prompt=True)
+    step("typed_he", b"/he")
+    step("tab_completion", b"\t")
+    step("submitted_help", b"\r", wait_for_prompt=True)
+    step("up1", b"\x1b[A")
+    step("up2", b"\x1b[A")
+    step("down1", b"\x1b[B")
+    step("down2", b"\x1b[B")
+    step("exit", b"/exit\r", wait_exit=True)
+    exit_code = r.finish()
+    raw = bytes(r.buf)
+    meta = {
+        "kind": "pty",
+        "name": name,
+        "target_commit": target_commit,
+        "level": level,
+        "cols": cols,
+        "rows": rows,
+        "repo": str(repo),
+        "home": str(home),
+        "command": r.cmd,
+        "args": [],
+        "steps": steps,
+        "snapshots": snapshots,
+        "exit_code": exit_code,
+        "raw_bytes": len(raw),
+        "esc_count": raw.count(b"\x1b"),
+        "elapsed_seconds": round(time.time() - t0, 2),
+    }
+    cap = finish_capture(name, raw, meta, target_commit)
+    save_text(Path(cap["dir"]) / "snapshots.json",
+              json.dumps(snapshots, indent=2, ensure_ascii=False) + "\n")
+    cap["snapshots"] = snapshots
+    cap["meta_data"] = meta
+    return cap
+
+
+def _prompt_block_for(cap: dict, expected: str) -> dict | None:
+    sc = screen_from_capture(cap)
+    prompt_re = re.compile(r"(?:OMNIVARETH \[Smart\]|\[Smart\]|Smart) > ")
+    blocks = screen_prompt_blocks(sc.all_lines(trim=True), prompt_re)
+    matches = [b for b in blocks if b["joined_space"] == expected]
+    if not matches:
+        return None
+    block = matches[-1]
+    return {
+        "rows": block["rows"],
+        "widths": [display_width(r) for r in block["rows"]],
+        "indents": block["indents"],
+        "prompt": block["prompt"],
+        "joined_space": block["joined_space"],
+        "prompt_end": block["prompt_end"],
+    }
+
+
+def status_scrollback_claim(cap: dict) -> dict:
+    meta = json.loads(Path(cap["meta"]).read_text())
+    cols = int(meta["cols"])
+    raw = Path(cap["raw"]).read_bytes()
+    frames = ("·", "•", "●", "◉")
+    frame_bytes = tuple(ch.encode("utf-8") for ch in frames)
+    items = []
+    for m in re.finditer(rb"naroth: ", raw):
+        pos = m.start()
+        prev_nl = raw.rfind(b"\n", 0, pos)
+        prefix = raw[prev_nl + 1:pos] if prev_nl >= 0 else raw[:pos]
+        nl = raw.find(b"\n", pos)
+        has_newline = nl >= 0
+        line_bytes = raw[pos:nl + 1] if has_newline else raw[pos:]
+        content = line_bytes.rstrip(b"\r\n")
+        text = content.decode("utf-8", "replace")
+        prev_line = b""
+        if prev_nl >= 0:
+            pp = raw.rfind(b"\n", 0, prev_nl)
+            prev_line = raw[pp + 1:prev_nl].rstrip(b"\r")
+        prev_text = strip_ansi_bytes(prev_line).decode("utf-8", "replace")
+        next_line = b""
+        if nl >= 0:
+            nn = raw.find(b"\n", nl + 1)
+            next_line = raw[nl + 1:nn if nn >= 0 else len(raw)].rstrip(b"\r")
+        next_text = strip_ansi_bytes(next_line).decode("utf-8", "replace")
+        window = raw[max(0, pos - 120):nl + 120 if nl >= 0 else len(raw)]
+        items.append({
+            "text": text,
+            "width": display_width(text),
+            "starts_col0": prefix == b"",
+            "prefix_catv": catv(prefix),
+            "ends_newline": line_bytes.endswith(b"\n"),
+            "crlf": line_bytes.endswith(b"\r\n"),
+            "plain_no_ansi": b"\x1b" not in content,
+            "prev_line": prev_text[-70:],
+            "next_line": next_text[:70],
+            "prev_spinner": any(f in prev_text for f in frames),
+            "next_spinner_start": any(next_text.startswith(f) for f in frames),
+            "window_spinner_frames": sum(window.count(fb) for fb in frame_bytes),
+        })
+    status_items = [
+        it for it in items
+        if it["text"].startswith(("naroth: running task", "naroth: thinking",
+                                   "naroth: reading", "naroth: running tests",
+                                   "naroth: editing"))
+    ]
+    clean_basic = lambda it: (
+        it["starts_col0"] and it["ends_newline"] and it["plain_no_ansi"]
+        and not it["prev_spinner"] and not it["next_spinner_start"]
+        and it["window_spinner_frames"] == 0
+    )
+    clean_status = lambda it: clean_basic(it) and it["width"] <= cols
+    passed = bool(status_items) and all(clean_status(it) for it in status_items) and all(clean_basic(it) for it in items)
+    bad = [it for it in items if not clean_basic(it)] + [it for it in status_items if not clean_status(it) and clean_basic(it)]
+    if passed:
+        widths = [it["width"] for it in status_items]
+        evidence = (
+            f"{len(status_items)}/{len(status_items)} task status lines clean at {cols} cols "
+            f"(widths {widths}; col 0; newline; no ANSI; 0 Smart spinner frame glyphs +/-120 bytes); "
+            f"all {len(items)}/{len(items)} plain 'naroth:' lines start at column 0 and end with newline"
+        )
+    else:
+        evidence = (
+            f"{len(items) - len(bad)}/{len(items)} plain 'naroth:' lines clean; bad: "
+            + "; ".join(
+                f"{it['text'][:60]!r} col0={it['starts_col0']} nl={it['ends_newline']} "
+                f"prev_spinner={it['prev_spinner']} next_spinner={it['next_spinner_start']} "
+                f"window_frames={it['window_spinner_frames']} width={it['width']}"
+                for it in bad[:4]
+            )
+        )
+    detail = {
+        "cols": cols,
+        "plain_count": len(items),
+        "status_count": len(status_items),
+        "plain_lines": items,
+        "status_lines": [it["text"] for it in status_items],
+    }
+    return {"passed": passed, "evidence": evidence, "detail": detail}
+
+
+def claims_checks(caps: dict, probe: dict) -> list[dict]:
+    claims: list[dict] = []
+    b20 = _prompt_block_for(caps["widths-20"], "make it better")
+    b40 = _prompt_block_for(caps["widths-40"], "make it better")
+    b80 = _prompt_block_for(caps["widths-80"], "make it better")
+    b120 = _prompt_block_for(caps["widths-120"], "make it better")
+    ok1 = bool(
+        b20 is not None
+        and b20["rows"] == ["› Smart > make it", "  better"]
+        and b20["widths"] == [17, 8]
+        and b20["indents"] == [2]
+        and b20["joined_space"] == "make it better"
+    )
+    if b20 is not None:
+        ev1 = (
+            f"rows: {b20['rows']!r}, widths: {b20['widths']} (limit 20), "
+            f"continuation indent: {b20['indents']}, no split word"
+        )
+    else:
+        ev1 = "no prompt block for 'make it better' found at 20 cols"
+    claims.append({
+        "id": "1",
+        "claim": "At 20 columns, prompt plus typed 'make it better' renders as '› Smart > make it' then '  better', with no split word.",
+        "passed": ok1, "evidence": ev1, "detail": {"block": b20},
+    })
+    ok2 = bool(
+        b40 is not None
+        and b40["rows"] == ["› repo …/repo │ Smart > make it better"]
+        and b40["widths"] == [38]
+        and b40["indents"] == []
+        and b40["joined_space"] == "make it better"
+    )
+    if b40 is not None:
+        ev2 = f"rows: {b40['rows']!r}, widths: {b40['widths']} (limit 40), rows={len(b40['rows'])}, no split word"
+    else:
+        ev2 = "no prompt block for 'make it better' found at 40 cols"
+    claims.append({
+        "id": "2",
+        "claim": "At 40 columns, '› repo …/repo │ Smart > make it better' is on one row, with no split word.",
+        "passed": ok2, "evidence": ev2, "detail": {"block": b40},
+    })
+    ok3 = bool(
+        b80 is not None
+        and b80["rows"] == ["› repo …/repo │ OMNIVARETH [Smart] > make it better"]
+        and b80["widths"] == [51]
+        and b80["indents"] == []
+        and b80["joined_space"] == "make it better"
+    )
+    if b80 is not None:
+        ev3 = f"rows: {b80['rows']!r}, widths: {b80['widths']} (limit 80), rows={len(b80['rows'])}, no split word"
+    else:
+        ev3 = "no prompt block for 'make it better' found at 80 cols"
+    claims.append({
+        "id": "3",
+        "claim": "At 80 columns, '› repo …/repo │ OMNIVARETH [Smart] > make it better' is on one row, with no split word.",
+        "passed": ok3, "evidence": ev3, "detail": {"block": b80},
+    })
+    prompt_20 = b20["prompt"] if b20 else ""
+    prompt_40 = b40["prompt"] if b40 else ""
+    prompt_80 = b80["prompt"] if b80 else ""
+    prompt_120 = b120["prompt"] if b120 else ""
+    m40 = json.loads(Path(caps["widths-40"]["meta"]).read_text())
+    m80 = json.loads(Path(caps["widths-80"]["meta"]).read_text())
+    repo40, repo80 = m40["repo"], m80["repo"]
+    ok4 = bool(
+        prompt_40 and "…/repo" in prompt_40 and repo40 not in prompt_40
+        and prompt_80 and "…/repo" in prompt_80 and repo80 not in prompt_80
+        and prompt_20 == "› Smart > "
+    )
+    ev4 = (
+        f"20: prompt {prompt_20!r} (no repo); 40: {prompt_40!r} (full {len(repo40)}-char path shown as '…/repo'); "
+        f"80: {prompt_80!r}; 120: {prompt_120!r}"
+    )
+    claims.append({
+        "id": "4",
+        "claim": "Long repo paths shorten in the prompt at narrow widths.",
+        "passed": ok4, "evidence": ev4,
+        "detail": {"prompt_20": prompt_20, "prompt_40": prompt_40,
+                   "prompt_80": prompt_80, "prompt_120": prompt_120,
+                   "repo_40": repo40, "repo_80": repo80},
+    })
+    snaps = probe["snapshots"]
+    def tail(label: str) -> list[str]:
+        return snaps[label]["visible_nonempty_tail"]
+    typed_tail = tail("typed_make_it_better")[-2:]
+    tab_last = snaps["tab_completion"]["visible_last"]
+    up1_last = snaps["up1"]["visible_last"]
+    up2_tail = tail("up2")[-2:]
+    down1_last = snaps["down1"]["visible_last"]
+    down2_last = snaps["down2"]["visible_last"]
+    ok5 = bool(
+        typed_tail == ["› Smart > make it", "  better"]
+        and up2_tail == ["› Smart > make it", "  better"]
+        and tab_last == "› Smart > /help"
+        and up1_last == "› Smart > /help"
+        and down1_last == "› Smart > /help"
+        and down2_last.rstrip() == "› Smart >"
+        and snaps["submitted_help"]["commands_panel"]
+        and probe["meta_data"]["exit_code"] == 0
+    )
+    ev5 = (
+        f"typed wrap rows {typed_tail!r} (2-space indent); Tab '/he' -> {tab_last!r}; "
+        f"Up -> {up1_last!r}; Up -> {up2_tail!r}; Down -> {down1_last!r}; "
+        f"Down -> {down2_last!r}; help panel opened={snaps['submitted_help']['commands_panel']}; "
+        f"exit={probe['meta_data']['exit_code']}"
+    )
+    claims.append({
+        "id": "5",
+        "claim": "Real-TTY input wraps on word boundaries with a two-space continuation indent, and Up/Down history and Tab completion still work after wrapping.",
+        "passed": ok5, "evidence": ev5,
+        "detail": {"snapshots": snaps, "steps": probe["meta_data"]["steps"]},
+    })
+    c6 = status_scrollback_claim(caps["long200-80"])
+    claims.append({
+        "id": "6",
+        "claim": "In the 80-column long task, each plain 'naroth: ...' status line starts at column 0, ends with a newline, and has no partial spinner frame before it or fragment after it.",
+        "passed": c6["passed"], "evidence": c6["evidence"], "detail": c6["detail"],
+    })
+    return claims
+
+
 def ensure_target(target: Path, workdir: Path, commit: str) -> None:
     if (target / "bin" / "naroth").exists():
         return
@@ -1357,6 +1791,11 @@ def main() -> int:
         target_commit=full_commit,
     )
     print("captured resize", flush=True)
+    probe5 = run_input_probe(
+        target, workdir, "claims-input-20", cols=20, rows=24,
+        target_commit=full_commit,
+    )
+    print("captured input probe", flush=True)
 
     rows: list[dict] = []
 
@@ -1468,6 +1907,7 @@ def main() -> int:
         raise SystemExit(f"expected 18 rows, got {len(rows)}")
     pass_count = sum(1 for row in rows if row["passed"])
     fail_count = len(rows) - pass_count
+    claims = claims_checks(caps, probe5)
     results = {
         "baseline_commit": full_commit,
         "baseline_short": full_commit[:7],
@@ -1480,6 +1920,9 @@ def main() -> int:
         "rows": rows,
         "failing_rows": [row["id"] for row in rows if not row["passed"]],
         "worst_three_rows": ["2.1", "1.3", "3.1"],
+        "claims": claims,
+        "claims_passed": sum(1 for claim in claims if claim["passed"]),
+        "claims_total": len(claims),
     }
     save_text(HERE / "results.json", json.dumps(results, indent=2, ensure_ascii=False) + "\n")
 
@@ -1493,6 +1936,7 @@ def main() -> int:
     lines.append("- Re-run: `python3 collaboration/laptop-coding-cli-terminal-check/run_checks.py "
                  f"--commit {full_commit}`")
     lines.append("- Prompt widths 120 and 200 share row 1.4 to keep the required total of 18 rows; all five widths are checked.")
+    lines.append("- Round 83 wraps typed TTY input on word boundaries; rows 1.1-1.3 test rendered rows, and two-space continuation rows are recognized from the final screen. Pass rules are unchanged.")
     lines.append("- On boxed reply rows, trailing spaces are the run of 0x20 bytes between the last text byte and the closing border; literal end-of-line trailing spaces are also checked (max 0).")
     lines.append("- For /help indent, a wrapped description must keep at least the 2-space indent of its command entry; a flush-left continuation fails.")
     lines.append("- MAX history means scrollback plus final screen rows from the PTY screen emulator; a static banner is measured as one frame, and animated frames are measured from the raw animation bytes.")
@@ -1507,6 +1951,19 @@ def main() -> int:
             f"| {row['id']} | {row['name']} | {row['width']} | {row['check']} | "
             f"**{row['status']}** | {ev} |"
         )
+    lines.append("")
+    lines.append("## CLI claims")
+    lines.append("")
+    lines.append("| Claim | Result | Evidence |")
+    lines.append("|---|---|---|")
+    for claim in claims:
+        ev = claim["evidence"].replace("|", "\\|").replace("\n", " ")
+        lines.append(
+            f"| {claim['id']} | **{'PASS' if claim['passed'] else 'FAIL'}** | {ev} |"
+        )
+    lines.append("")
+    for claim in claims:
+        lines.append(f"- **Claim {claim['id']}** ({'PASS' if claim['passed'] else 'FAIL'}): {claim['claim']} -> {claim['evidence']}")
     lines.append("")
     lines.append("## Failing rows: exact bytes")
     lines.append("")
@@ -1579,7 +2036,7 @@ def main() -> int:
                     lines.append(f"line {item['line']} (width {item['width']}): {item['text']!r}")
                 lines.append("```")
                 lines.append("")
-                lines.append("Column where it breaks: no column overflow; the failure is spinner label rows left in scrollback (screen rows listed above).")
+                lines.append("Column where it breaks: no column overflow; the failure is spinner label rows left in scrollback (scrollback rows listed above).")
                 lines.append("")
         elif row["id"] in ("3.1", "3.2", "3.3"):
             lines.append("Expected: one banner header in history; every drawn frame fits the screen.")
@@ -1671,6 +2128,9 @@ def main() -> int:
     print(f"rows={len(rows)} pass={pass_count} fail={fail_count}")
     for row in rows:
         print(f"{row['id']:>3} {row['status']:<4} {row['name']}: {row['evidence']}")
+    print(f"claims={sum(1 for c in claims if c['passed'])}/{len(claims)}")
+    for claim in claims:
+        print(f"claim {claim['id']} {'PASS' if claim['passed'] else 'FAIL'}: {claim['evidence']}")
     return 0
 
 

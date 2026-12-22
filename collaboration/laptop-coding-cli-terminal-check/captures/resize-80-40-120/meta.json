@@ -1,14 +1,14 @@
 {
   "kind": "pty",
   "name": "resize-80-40-120",
-  "target_commit": "0bbd16756151e0e8a26872be2de8c38ca282cef4",
+  "target_commit": "976662d7d301cea4818884f101e26a69d30435a9",
   "level": "Smart",
   "cols": 80,
   "rows": 24,
-  "repo": "/tmp/naroth-term-r82-24405f95/runs/resize-80-40-120/repo",
-  "home": "/tmp/naroth-term-r82-24405f95/runs/resize-80-40-120/home",
+  "repo": "/tmp/naroth-term-r83-24405f95/runs/resize-80-40-120/repo",
+  "home": "/tmp/naroth-term-r83-24405f95/runs/resize-80-40-120/home",
   "command": [
-    "/tmp/naroth-term-r82-24405f95/target/bin/naroth",
+    "/tmp/naroth-term-r83-24405f95/target/bin/naroth",
     "chat",
     "--level",
     "Smart"
@@ -18,54 +18,54 @@
     {
       "action": "wait_prompt_startup",
       "ok": true,
-      "at_bytes": 3815
+      "at_bytes": 3780
     },
     {
       "action": "resize",
       "cols": 40,
       "rows": 24,
-      "before_bytes": 3815,
-      "after_bytes": 3898,
-      "chunk_bytes": 83
+      "before_bytes": 3780,
+      "after_bytes": 3780,
+      "chunk_bytes": 0
     },
     {
       "action": "send",
       "text": "make it better",
       "wait": "prompt",
       "ok": true,
-      "before_bytes": 3898,
-      "after_bytes": 4500,
-      "out_bytes": 602
+      "before_bytes": 3780,
+      "after_bytes": 4437,
+      "out_bytes": 657
     },
     {
       "action": "resize",
       "cols": 120,
       "rows": 24,
-      "before_bytes": 4500,
-      "after_bytes": 4535,
-      "chunk_bytes": 35
+      "before_bytes": 4437,
+      "after_bytes": 4437,
+      "chunk_bytes": 0
     },
     {
       "action": "send",
       "text": "/status",
       "wait": "prompt",
       "ok": true,
-      "before_bytes": 4535,
-      "after_bytes": 7159,
-      "out_bytes": 2624
+      "before_bytes": 4437,
+      "after_bytes": 7062,
+      "out_bytes": 2625
     },
     {
       "action": "send",
       "text": "/exit",
       "wait": "exit",
       "ok": true,
-      "before_bytes": 7159,
-      "after_bytes": 7184,
-      "out_bytes": 25
+      "before_bytes": 7062,
+      "after_bytes": 7088,
+      "out_bytes": 26
     }
   ],
   "exit_code": 0,
-  "raw_bytes": 7184,
-  "esc_count": 240,
-  "elapsed_seconds": 2.54
+  "raw_bytes": 7088,
+  "esc_count": 239,
+  "elapsed_seconds": 2.63
 }

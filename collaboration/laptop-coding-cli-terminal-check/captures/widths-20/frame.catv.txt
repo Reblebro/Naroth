@@ -13,7 +13,7 @@
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m | level: Smart | ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m repo:            ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m /tmp/naroth-term ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
-^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m -r82-24405f95/ru ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m -r83-24405f95/ru ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ns/widths-20/rep ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m o                ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m naroth coding    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
@@ -25,13 +25,13 @@
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m level Smart //   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m repo             ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m /tmp/naroth-term ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
-^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m -r82-24405f95/ru ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m -r83-24405f95/ru ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ns/widths-20/rep ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m o                ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m repo name: repo  ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m | repo path:     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m /tmp/naroth-term ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
-^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m -r82-24405f95/ru ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m -r83-24405f95/ru ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ns/widths-20/rep ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m o                ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m git: on branch   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
@@ -52,10 +52,11 @@
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^@M-: LEVEL Smart^[[0m^[[1m^[[38;2;190;24;62m M-BM-7^[[0m  ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;255;222;128mREPO^[[0m             ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;255;222;128m/tmp/naroth-term^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
-^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;255;222;128m-r82-24405f95/ru^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;255;222;128m-r83-24405f95/ru^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;255;222;128mns/widths-20/rep^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;255;222;128mo^[[0m^[[1m^[[38;2;190;24;62m M-BM-7 ^[[0m^[[1m^[[38;2;236;188;72mSTATE ready^[[0m  ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
-M-bM-^@M-: Smart > make it better^M
+M-bM-^@M-: Smart > make it b^M^[[2KM-bM-^@M-: Smart > make it^M^M
+  better^M^M
 ^[[1m^[[38;2;236;188;72mM-bM-^UM--M-bM-^TM-^@ NAROTH // M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-.^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[1m^[[38;2;236;188;72mSmart^[[0m            ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m I'm not sure     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
@@ -66,7 +67,7 @@ M-bM-^@M-: Smart > make it better^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m I'll show the    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m commands.        ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^UM-0M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-/^[[0m^M
-M-bM-^@M-: Smart > /help^M
+M-bM-^@M-: Smart > /help^M^M
 ^[[1m^[[38;2;236;188;72mM-bM-^UM--M-bM-^TM-^@ COMMANDS M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-.^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m Commands:        ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m Hi there! Here   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
@@ -227,5 +228,5 @@ M-bM-^@M-: Smart > /help^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m off unless set   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m at startup.      ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
 ^[[1m^[[38;2;236;188;72mM-bM-^UM-0M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-/^[[0m^M
-M-bM-^@M-: Smart > /exit^M
+M-bM-^@M-: Smart > /exit^M^M
 naroth: goodbye.^M

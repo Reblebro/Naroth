@@ -8,16 +8,16 @@
 ╭─ OMNIVARETH CHAT ────────────────────╮
 │ Omnivareth chat | level: Smart |     │
 │ repo:                                │
-│ /tmp/naroth-term-r82-24405f95/runs/w │
+│ /tmp/naroth-term-r83-24405f95/runs/w │
 │ idths-40/repo                        │
 │ naroth coding CLI v1.0.0 | local     │
 │ only | stdlib only                   │
 │ NAROTH // OMNIVARETH // level Smart  │
 │ // repo                              │
-│ /tmp/naroth-term-r82-24405f95/runs/w │
+│ /tmp/naroth-term-r83-24405f95/runs/w │
 │ idths-40/repo                        │
 │ repo name: repo | repo path:         │
-│ /tmp/naroth-term-r82-24405f95/runs/w │
+│ /tmp/naroth-term-r83-24405f95/runs/w │
 │ idths-40/repo                        │
 │ git: on branch main | working tree   │
 │ clean                                │
@@ -28,15 +28,15 @@
 │ /level, /help for commands.          │
 ╰──────────────────────────────────────╯
 │ › LEVEL Smart · REPO                 │
-│ /tmp/naroth-term-r82-24405f95/runs/w │
+│ /tmp/naroth-term-r83-24405f95/runs/w │
 │ idths-40/repo · STATE ready          │
-› repo …/widths-40/repo │ Smart > make it better
+› repo …/repo │ Smart > make it better
 ╭─ NAROTH // Smart ────────────────────╮
 │ I'm not sure what you want yet. Tell │
 │ me what to fix, or type /help and    │
 │ I'll show the commands.              │
 ╰──────────────────────────────────────╯
-› repo …/widths-40/repo │ Smart > /help
+› repo …/repo │ Smart > /help
 ╭─ COMMANDS ───────────────────────────╮
 │ Commands:                            │
 │ Hi there! Here is the command menu.  │
@@ -102,5 +102,5 @@
 │ apply-patch, and allow-tests stay    │
 │ off unless set at startup.           │
 ╰──────────────────────────────────────╯
-› repo …/widths-40/repo │ Smart > /exit
+› repo …/repo │ Smart > /exit
 naroth: goodbye.

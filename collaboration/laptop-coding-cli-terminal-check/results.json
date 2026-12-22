@@ -1,12 +1,12 @@
 {
-  "baseline_commit": "0bbd16756151e0e8a26872be2de8c38ca282cef4",
-  "baseline_short": "0bbd167",
-  "target": "/tmp/naroth-term-r82-24405f95/target",
-  "workdir": "/tmp/naroth-term-r82-24405f95",
+  "baseline_commit": "976662d7d301cea4818884f101e26a69d30435a9",
+  "baseline_short": "976662d",
+  "target": "/tmp/naroth-term-r83-24405f95/target",
+  "workdir": "/tmp/naroth-term-r83-24405f95",
   "captures_dir": "/workspace/chats/24405f955b5fb00969b70bc2/collaboration/laptop-coding-cli-terminal-check/captures",
   "rows_total": 18,
-  "pass_count": 14,
-  "fail_count": 4,
+  "pass_count": 16,
+  "fail_count": 2,
   "rows": [
     {
       "id": "1.1",
@@ -14,38 +14,25 @@
       "name": "Prompt width 20",
       "width": "20",
       "check": "no rendered row wider than terminal; no word, command, or path split",
-      "status": "FAIL",
-      "passed": false,
-      "evidence": "row 24 > 20 (bytes=26); split better; boundary make it be|tter",
+      "status": "PASS",
+      "passed": true,
+      "evidence": "prompt rows max 17 <= 20; max logical row 20 <= 20; screen max 20 <= 20; prompt lines 2/2; no split token",
       "detail": {
         "cols": 20,
-        "max_prompt_row": 24,
-        "max_logical_row": 24,
+        "max_prompt_row": 17,
+        "max_logical_row": 20,
         "max_screen_row": 20,
-        "max_line_bytes": 26,
-        "max_line_catv": "M-bM-^@M-: Smart > make it better",
+        "max_line_bytes": 30,
+        "max_line_catv": "M-bM-^UM--M-bM-^TM-^@ OMNIVARETH // M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-.",
         "max_line_wrapped_rows": [
-          "› Smart > make it be",
-          "tter"
+          "╭─ OMNIVARETH // ──╮"
         ],
         "max_line_wrapped_widths": [
-          20,
-          4
+          20
         ],
-        "boundary_at_cols": "make it be|tter",
-        "split_tokens": [
-          "better"
-        ],
-        "split_details": [
-          {
-            "token": "better",
-            "text": "better",
-            "boundary_col": 20,
-            "left": "be",
-            "right": "tter",
-            "shown": "better (be|tter)"
-          }
-        ],
+        "boundary_at_cols": "none",
+        "split_tokens": [],
+        "split_details": [],
         "found_prompt_inputs": [
           "make it better",
           "/help"
@@ -55,10 +42,44 @@
           "/help"
         ],
         "prompt_lines_catv": [
-          "M-bM-^@M-: Smart > make it better",
+          "M-bM-^@M-: Smart > make it   better",
           "M-bM-^@M-: Smart > /help"
         ],
-        "max_line_preview": "› Smart > make it better"
+        "max_line_preview": "╭─ OMNIVARETH // ──╮",
+        "rendered_input_blocks": [
+          {
+            "expected": "make it better",
+            "rows": [
+              "› Smart > make it",
+              "  better"
+            ],
+            "widths": [
+              17,
+              8
+            ],
+            "indents": [
+              2
+            ],
+            "joined_space": "make it better",
+            "joined_direct": "make itbetter",
+            "style": "wrapped",
+            "prompt": "› Smart > "
+          },
+          {
+            "expected": "/help",
+            "rows": [
+              "› Smart > /help"
+            ],
+            "widths": [
+              15
+            ],
+            "indents": [],
+            "joined_space": "/help",
+            "joined_direct": "/help",
+            "style": "single",
+            "prompt": "› Smart > "
+          }
+        ]
       },
       "capture": "widths-20"
     },
@@ -68,38 +89,25 @@
       "name": "Prompt width 40",
       "width": "40",
       "check": "no rendered row wider than terminal; no word, command, or path split",
-      "status": "FAIL",
-      "passed": false,
-      "evidence": "row 48 > 40 (bytes=54); split it; boundary t > make i|t better",
+      "status": "PASS",
+      "passed": true,
+      "evidence": "prompt rows max 38 <= 40; max logical row 40 <= 40; screen max 40 <= 40; prompt lines 2/2; no split token",
       "detail": {
         "cols": 40,
-        "max_prompt_row": 48,
-        "max_logical_row": 48,
+        "max_prompt_row": 38,
+        "max_logical_row": 40,
         "max_screen_row": 40,
-        "max_line_bytes": 54,
-        "max_line_catv": "M-bM-^@M-: repo M-bM-^@M-&/widths-40/repo M-bM-^TM-^B Smart > make it better",
+        "max_line_bytes": 66,
+        "max_line_catv": "M-bM-^UM--M-bM-^TM-^@ OMNIVARETH // LEVEL Smart M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-.",
         "max_line_wrapped_rows": [
-          "› repo …/widths-40/repo │ Smart > make i",
-          "t better"
+          "╭─ OMNIVARETH // LEVEL Smart ──────────╮"
         ],
         "max_line_wrapped_widths": [
-          40,
-          8
+          40
         ],
-        "boundary_at_cols": "t > make i|t better",
-        "split_tokens": [
-          "it"
-        ],
-        "split_details": [
-          {
-            "token": "it",
-            "text": "it",
-            "boundary_col": 40,
-            "left": "i",
-            "right": "t",
-            "shown": "it (i|t)"
-          }
-        ],
+        "boundary_at_cols": "none",
+        "split_tokens": [],
+        "split_details": [],
         "found_prompt_inputs": [
           "make it better",
           "/help"
@@ -109,10 +117,40 @@
           "/help"
         ],
         "prompt_lines_catv": [
-          "M-bM-^@M-: repo M-bM-^@M-&/widths-40/repo M-bM-^TM-^B Smart > make it better",
-          "M-bM-^@M-: repo M-bM-^@M-&/widths-40/repo M-bM-^TM-^B Smart > /help"
+          "M-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > make it better",
+          "M-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > /help"
         ],
-        "max_line_preview": "› repo …/widths-40/repo │ Smart > make it better"
+        "max_line_preview": "╭─ OMNIVARETH // LEVEL Smart ──────────╮",
+        "rendered_input_blocks": [
+          {
+            "expected": "make it better",
+            "rows": [
+              "› repo …/repo │ Smart > make it better"
+            ],
+            "widths": [
+              38
+            ],
+            "indents": [],
+            "joined_space": "make it better",
+            "joined_direct": "make it better",
+            "style": "single",
+            "prompt": "› repo …/repo │ Smart > "
+          },
+          {
+            "expected": "/help",
+            "rows": [
+              "› repo …/repo │ Smart > /help"
+            ],
+            "widths": [
+              29
+            ],
+            "indents": [],
+            "joined_space": "/help",
+            "joined_direct": "/help",
+            "style": "single",
+            "prompt": "› repo …/repo │ Smart > "
+          }
+        ]
       },
       "capture": "widths-40"
     },
@@ -122,38 +160,25 @@
       "name": "Prompt width 80",
       "width": "80",
       "check": "no rendered row wider than terminal; no word, command, or path split",
-      "status": "FAIL",
-      "passed": false,
-      "evidence": "row 81 > 80 (bytes=85); split better; boundary e it bette|r",
+      "status": "PASS",
+      "passed": true,
+      "evidence": "prompt rows max 51 <= 80; max logical row 80 <= 80; screen max 80 <= 80; prompt lines 2/2; no split token",
       "detail": {
         "cols": 80,
-        "max_prompt_row": 81,
-        "max_logical_row": 81,
+        "max_prompt_row": 51,
+        "max_logical_row": 80,
         "max_screen_row": 80,
-        "max_line_bytes": 85,
-        "max_line_catv": "M-bM-^@M-: repo /tmp/naroth-term-r82-24405f95/runs/widths-80/repo M-bM-^TM-^B Smart > make it better",
+        "max_line_bytes": 186,
+        "max_line_catv": "M-bM-^UM--M-bM-^TM-^@ OMNIVARETH // LEVEL Smart M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-.",
         "max_line_wrapped_rows": [
-          "› repo /tmp/naroth-term-r82-24405f95/runs/widths-80/repo │ Smart > make it bette",
-          "r"
+          "╭─ OMNIVARETH // LEVEL Smart ──────────────────────────────────────────────────╮"
         ],
         "max_line_wrapped_widths": [
-          80,
-          1
+          80
         ],
-        "boundary_at_cols": "e it bette|r",
-        "split_tokens": [
-          "better"
-        ],
-        "split_details": [
-          {
-            "token": "better",
-            "text": "better",
-            "boundary_col": 80,
-            "left": "bette",
-            "right": "r",
-            "shown": "better (bette|r)"
-          }
-        ],
+        "boundary_at_cols": "none",
+        "split_tokens": [],
+        "split_details": [],
         "found_prompt_inputs": [
           "make it better",
           "/help"
@@ -163,10 +188,40 @@
           "/help"
         ],
         "prompt_lines_catv": [
-          "M-bM-^@M-: repo /tmp/naroth-term-r82-24405f95/runs/widths-80/repo M-bM-^TM-^B Smart > make it better",
-          "M-bM-^@M-: repo /tmp/naroth-term-r82-24405f95/runs/widths-80/repo M-bM-^TM-^B Smart > /help"
+          "M-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
+          "M-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B OMNIVARETH [Smart] > /help"
         ],
-        "max_line_preview": "› repo /tmp/naroth-term-r82-24405f95/runs/widths-80/repo │ Smart > make it better"
+        "max_line_preview": "╭─ OMNIVARETH // LEVEL Smart ──────────────────────────────────────────────────╮",
+        "rendered_input_blocks": [
+          {
+            "expected": "make it better",
+            "rows": [
+              "› repo …/repo │ OMNIVARETH [Smart] > make it better"
+            ],
+            "widths": [
+              51
+            ],
+            "indents": [],
+            "joined_space": "make it better",
+            "joined_direct": "make it better",
+            "style": "single",
+            "prompt": "› repo …/repo │ OMNIVARETH [Smart] > "
+          },
+          {
+            "expected": "/help",
+            "rows": [
+              "› repo …/repo │ OMNIVARETH [Smart] > /help"
+            ],
+            "widths": [
+              42
+            ],
+            "indents": [],
+            "joined_space": "/help",
+            "joined_direct": "/help",
+            "style": "single",
+            "prompt": "› repo …/repo │ OMNIVARETH [Smart] > "
+          }
+        ]
       },
       "capture": "widths-80"
     },
@@ -205,10 +260,40 @@
             "/help"
           ],
           "prompt_lines_catv": [
-            "M-bM-^@M-: repo /tmp/naroth-term-r82-24405f95/runs/widths-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
-            "M-bM-^@M-: repo /tmp/naroth-term-r82-24405f95/runs/widths-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > /help"
+            "M-bM-^@M-: repo /tmp/naroth-term-r83-24405f95/runs/widths-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
+            "M-bM-^@M-: repo /tmp/naroth-term-r83-24405f95/runs/widths-120/repo M-bM-^TM-^B OMNIVARETH [Smart] > /help"
           ],
-          "max_line_preview": "╭─ OMNIVARETH // LEVEL Smart ──────────────────────────────────────────────────────────────────────────────────────────╮"
+          "max_line_preview": "╭─ OMNIVARETH // LEVEL Smart ──────────────────────────────────────────────────────────────────────────────────────────╮",
+          "rendered_input_blocks": [
+            {
+              "expected": "make it better",
+              "rows": [
+                "› repo /tmp/naroth-term-r83-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > make it better"
+              ],
+              "widths": [
+                95
+              ],
+              "indents": [],
+              "joined_space": "make it better",
+              "joined_direct": "make it better",
+              "style": "single",
+              "prompt": "› repo /tmp/naroth-term-r83-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > "
+            },
+            {
+              "expected": "/help",
+              "rows": [
+                "› repo /tmp/naroth-term-r83-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > /help"
+              ],
+              "widths": [
+                86
+              ],
+              "indents": [],
+              "joined_space": "/help",
+              "joined_direct": "/help",
+              "style": "single",
+              "prompt": "› repo /tmp/naroth-term-r83-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > "
+            }
+          ]
         },
         "200": {
           "cols": 200,
@@ -235,10 +320,40 @@
             "/help"
           ],
           "prompt_lines_catv": [
-            "M-bM-^@M-: repo /tmp/naroth-term-r82-24405f95/runs/widths-200/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
-            "M-bM-^@M-: repo /tmp/naroth-term-r82-24405f95/runs/widths-200/repo M-bM-^TM-^B OMNIVARETH [Smart] > /help"
+            "M-bM-^@M-: repo /tmp/naroth-term-r83-24405f95/runs/widths-200/repo M-bM-^TM-^B OMNIVARETH [Smart] > make it better",
+            "M-bM-^@M-: repo /tmp/naroth-term-r83-24405f95/runs/widths-200/repo M-bM-^TM-^B OMNIVARETH [Smart] > /help"
           ],
-          "max_line_preview": "╭─ OMNIVARETH // LEVEL Smart ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"
+          "max_line_preview": "╭─ OMNIVARETH // LEVEL Smart ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+          "rendered_input_blocks": [
+            {
+              "expected": "make it better",
+              "rows": [
+                "› repo /tmp/naroth-term-r83-24405f95/runs/widths-200/repo │ OMNIVARETH [Smart] > make it better"
+              ],
+              "widths": [
+                95
+              ],
+              "indents": [],
+              "joined_space": "make it better",
+              "joined_direct": "make it better",
+              "style": "single",
+              "prompt": "› repo /tmp/naroth-term-r83-24405f95/runs/widths-200/repo │ OMNIVARETH [Smart] > "
+            },
+            {
+              "expected": "/help",
+              "rows": [
+                "› repo /tmp/naroth-term-r83-24405f95/runs/widths-200/repo │ OMNIVARETH [Smart] > /help"
+              ],
+              "widths": [
+                86
+              ],
+              "indents": [],
+              "joined_space": "/help",
+              "joined_direct": "/help",
+              "style": "single",
+              "prompt": "› repo /tmp/naroth-term-r83-24405f95/runs/widths-200/repo │ OMNIVARETH [Smart] > "
+            }
+          ]
         }
       },
       "capture": "widths-120,widths-200"
@@ -262,8 +377,8 @@
         "visible_fragments": [],
         "scrollback_lines": 82,
         "total_lines": 106,
-        "raw_glue_catv": "^[[38;2;236;188;72mM-BM-7 reading repository at level Smart^[[0m^[[K^M^[[2K^[[?25hnaroth planner round 1 planned tool=native_planner path=calc.p",
-        "raw_scroll_catv": " = 5.^M\\n^[[?25l^M^[[38;2;236;188;72mM-BM-7 running task at level Smart in /tmp/naroth-term-r82-24405f95/runs/task80/repo^[[0m^[[K^M^[[38;2;236;188;72mM-BM-7 thinking "
+        "raw_glue_catv": "^[[38;2;236;188;72mM-bM-^@M-\" reading repository at level Smart^[[0m^[[K^M^[[2K^[[?25hnaroth planner round 1 planned tool=native_planner path=calc.p",
+        "raw_scroll_catv": "= 5.^M^M\\n^[[?25l^M^[[38;2;236;188;72mM-BM-7 running task at level Smart in /tmp/naroth-term-r83-24405f95/runs/task80/repo^[[0m^[[K^M^[[38;2;236;188;72mM-BM-7 thinking "
       },
       "capture": "task80"
     },
@@ -286,8 +401,8 @@
         "visible_fragments": [],
         "scrollback_lines": 82,
         "total_lines": 106,
-        "raw_glue_catv": "^[[38;2;236;188;72mM-BM-7 reading repository at level Smart^[[0m^[[K^M^[[2K^[[?25hnaroth planner round 1 planned tool=native_planner path=calc.p",
-        "raw_scroll_catv": " = 5.^M\\n^[[?25l^M^[[38;2;236;188;72mM-BM-7 running task at level Smart in /tmp/naroth-term-r82-24405f95/runs/task80/repo^[[0m^[[K^M^[[38;2;236;188;72mM-BM-7 thinking "
+        "raw_glue_catv": "^[[38;2;236;188;72mM-bM-^@M-\" reading repository at level Smart^[[0m^[[K^M^[[2K^[[?25hnaroth planner round 1 planned tool=native_planner path=calc.p",
+        "raw_scroll_catv": "= 5.^M^M\\n^[[?25l^M^[[38;2;236;188;72mM-BM-7 running task at level Smart in /tmp/naroth-term-r83-24405f95/runs/task80/repo^[[0m^[[K^M^[[38;2;236;188;72mM-BM-7 thinking "
       },
       "capture": "task80"
     },
@@ -299,7 +414,7 @@
       "check": "no spinner text and other output on one row; no spinner fragment in scrollback",
       "status": "FAIL",
       "passed": false,
-      "evidence": "glue PASS: no spinner text with other output on one row; scrollback FAIL (6 rows in 93-line scrollback): naroth: running task at level Smart in …/runs/long200-80/repo | naroth: thinking at level Smart | naroth: reading repository at level Smart | naroth: running tests at level Smart | naroth: editing files at level Smart | naroth: running tests at level Smart; raw: de simple and super safe.^M\\nnaroth: running task at level Smart in M-bM-^@M-&/runs/long200-80/repo^M\\nnaroth: thinking at level Smart^M\\nnaroth: reading repositor",
+      "evidence": "glue PASS: no spinner text with other output on one row; scrollback FAIL (6 rows in 93-line scrollback): naroth: running task at level Smart in …/runs/long200-80/repo | naroth: thinking at level Smart | naroth: reading repository at level Smart | naroth: running tests at level Smart | naroth: editing files at level Smart | naroth: running tests at level Smart; raw: mple and^M^M\\n  super safe.^M^M\\nnaroth: running task at level Smart in M-bM-^@M-&/runs/long200-80/repo^M\\nnaroth: thinking at level Smart^M\\nnaroth: reading repositor",
       "detail": {
         "check_glue": true,
         "check_scrollback": true,
@@ -348,8 +463,8 @@
         "visible_fragments": [],
         "scrollback_lines": 93,
         "total_lines": 117,
-        "raw_glue_catv": "^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M\\nM-bM-^@M-: repo /tmp/naroth-term-r82-24405f95/runs/long200-80/repo M-bM-^TM-^B Smart > Fix add() in calc.py so 2 + 3 = 5. Keep this change small and clear. Do not touch other files. Please keep the existing tests passing and the patch easy to review. Keep the code simple and super safe.^M\\nnaroth: running task at level Smart in M-bM-^@M-&/runs/long200-80/repo^M\\nnaroth: thinking at level Smart^M\\nnaroth: reading repository at level Smart^M\\nnaroth planner round 1 planned tool=native_planner path=calc.p",
-        "raw_scroll_catv": "de simple and super safe.^M\\nnaroth: running task at level Smart in M-bM-^@M-&/runs/long200-80/repo^M\\nnaroth: thinking at level Smart^M\\nnaroth: reading repositor"
+        "raw_glue_catv": "^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M\\nM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B OMNIVARETH [Smart] > Fix add() in calc.py so 2 + 3 = 5. Keep th^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B OMNIVARETH [Smart] > Fix add() in calc.py so 2 + 3 = 5. Keep^M^M\\n  this change small and clear. Do not touch other files. Please keep the existi^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B OMNIVARETH [Smart] > Fix add() in calc.py so 2 + 3 = 5. Keep^M^M\\n  this change small and clear. Do not touch other files. Please keep the^M^M\\n  existing tests passing and the patch easy to review. Keep the code simple and^M^[[2K^[[1A^M^[[2K^[[1A^M^[[2KM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B OMNIVARETH [Smart] > Fix add() in calc.py so 2 + 3 = 5. Keep^M^M\\n  this change small and clear. Do not touch other files. Please keep the^M^M\\n  existing tests passing and the patch easy to review. Keep the code simple and^M^M\\n  super safe.^M^M\\nnaroth: running task at level Smart in M-bM-^@M-&/runs/long200-80/repo^M\\nnaroth: thinking at level Smart^M\\nnaroth: reading repository at level Smart^M\\nnaroth planner round 1 planned tool=native_planner path=calc.p",
+        "raw_scroll_catv": "mple and^M^M\\n  super safe.^M^M\\nnaroth: running task at level Smart in M-bM-^@M-&/runs/long200-80/repo^M\\nnaroth: thinking at level Smart^M\\nnaroth: reading repositor"
       },
       "capture": "long200-80"
     },
@@ -453,17 +568,17 @@
           {
             "next_bytes_catv": "\nM-bM-^UM--M-bM-^TM-^@ NARO",
             "ends_newline": true,
-            "snippet_catv": "Smart > \nM-bM-^UM--M-bM-^TM-^@ NAROTH // Smart "
+            "snippet_catv": "OMNIVARETH [Smart] > \nM-bM-^UM--M-bM-^TM-^@ NAROTH // Smart "
           },
           {
             "next_bytes_catv": "\nnaroth: goo",
             "ends_newline": true,
-            "snippet_catv": "Smart > \nnaroth: goodbye.\n"
+            "snippet_catv": "OMNIVARETH [Smart] > \nnaroth: goodbye.\n"
           }
         ],
         "stdout_esc": 0,
         "stderr_esc": 0,
-        "stdout_bytes": 3195,
+        "stdout_bytes": 3133,
         "stderr_bytes": 0,
         "exit_code": 0,
         "timed_out": false
@@ -594,14 +709,14 @@
       "check": "typed command appears whole on one rendered row",
       "status": "PASS",
       "passed": true,
-      "evidence": "typed /help is whole on one rendered row; line=37 cols <= 40",
+      "evidence": "typed /help is whole on one rendered row; line=29 cols <= 40",
       "detail": {
-        "typed_line_width": 37,
-        "typed_line_catv": "M-bM-^@M-: repo M-bM-^@M-&/help-40/repo M-bM-^TM-^B Smart > /help",
+        "typed_line_width": 29,
+        "typed_line_catv": "M-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > /help",
         "token_split": false,
         "boundary": "none",
         "screen_prompt_rows": [
-          "› repo …/help-40/repo │ Smart > /help"
+          "› repo …/repo │ Smart > /help"
         ]
       },
       "capture": "help-40"
@@ -684,43 +799,593 @@
       "name": "Resize 80 -> 40 -> 120 mid-chat",
       "width": "80->40->120",
       "check": "exit 0; prompt redrawn; no panic text",
-      "status": "PASS",
-      "passed": true,
-      "evidence": "exit=0; 2 resizes; prompt redrawn in each chunk ([83, 35] bytes); no panic text",
+      "status": "FAIL",
+      "passed": false,
+      "evidence": "exit=0; prompt_redrawn=False; redraws=[{'cols': 40, 'chunk_bytes': 0, 'prompt_marker': False, 'erase_code': False, 'catv': ''}, {'cols': 120, 'chunk_bytes': 0, 'prompt_marker': False, 'erase_code': False, 'catv': ''}]; panic_hits=[]",
       "detail": {
         "exit_code": 0,
         "resize_count": 2,
         "redraws": [
           {
             "cols": 40,
-            "chunk_bytes": 83,
-            "prompt_marker": true,
-            "erase_code": true,
-            "catv": "^M^[[K^MM-bM-^@M-: repo /tmp/naroth-term-r82-24405f95/runs/resize-80-40-120/repo M-bM-^TM-^B Smart > "
+            "chunk_bytes": 0,
+            "prompt_marker": false,
+            "erase_code": false,
+            "catv": ""
           },
           {
             "cols": 120,
-            "chunk_bytes": 35,
-            "prompt_marker": true,
-            "erase_code": true,
-            "catv": "^M^[[K^MM-bM-^@M-: repo M-bM-^@M-&/repo M-bM-^TM-^B Smart > "
+            "chunk_bytes": 0,
+            "prompt_marker": false,
+            "erase_code": false,
+            "catv": ""
           }
         ],
-        "prompt_redrawn": true,
+        "prompt_redrawn": false,
         "panic_hits": []
       },
       "capture": "resize-80-40-120"
     }
   ],
   "failing_rows": [
-    "1.1",
-    "1.2",
-    "1.3",
-    "2.3"
+    "2.3",
+    "8.1"
   ],
   "worst_three_rows": [
     "2.1",
     "1.3",
     "3.1"
-  ]
+  ],
+  "claims": [
+    {
+      "id": "1",
+      "claim": "At 20 columns, prompt plus typed 'make it better' renders as '› Smart > make it' then '  better', with no split word.",
+      "passed": true,
+      "evidence": "rows: ['› Smart > make it', '  better'], widths: [17, 8] (limit 20), continuation indent: [2], no split word",
+      "detail": {
+        "block": {
+          "rows": [
+            "› Smart > make it",
+            "  better"
+          ],
+          "widths": [
+            17,
+            8
+          ],
+          "indents": [
+            2
+          ],
+          "prompt": "› Smart > ",
+          "joined_space": "make it better",
+          "prompt_end": 10
+        }
+      }
+    },
+    {
+      "id": "2",
+      "claim": "At 40 columns, '› repo …/repo │ Smart > make it better' is on one row, with no split word.",
+      "passed": true,
+      "evidence": "rows: ['› repo …/repo │ Smart > make it better'], widths: [38] (limit 40), rows=1, no split word",
+      "detail": {
+        "block": {
+          "rows": [
+            "› repo …/repo │ Smart > make it better"
+          ],
+          "widths": [
+            38
+          ],
+          "indents": [],
+          "prompt": "› repo …/repo │ Smart > ",
+          "joined_space": "make it better",
+          "prompt_end": 24
+        }
+      }
+    },
+    {
+      "id": "3",
+      "claim": "At 80 columns, '› repo …/repo │ OMNIVARETH [Smart] > make it better' is on one row, with no split word.",
+      "passed": true,
+      "evidence": "rows: ['› repo …/repo │ OMNIVARETH [Smart] > make it better'], widths: [51] (limit 80), rows=1, no split word",
+      "detail": {
+        "block": {
+          "rows": [
+            "› repo …/repo │ OMNIVARETH [Smart] > make it better"
+          ],
+          "widths": [
+            51
+          ],
+          "indents": [],
+          "prompt": "› repo …/repo │ OMNIVARETH [Smart] > ",
+          "joined_space": "make it better",
+          "prompt_end": 37
+        }
+      }
+    },
+    {
+      "id": "4",
+      "claim": "Long repo paths shorten in the prompt at narrow widths.",
+      "passed": true,
+      "evidence": "20: prompt '› Smart > ' (no repo); 40: '› repo …/repo │ Smart > ' (full 49-char path shown as '…/repo'); 80: '› repo …/repo │ OMNIVARETH [Smart] > '; 120: '› repo /tmp/naroth-term-r83-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > '",
+      "detail": {
+        "prompt_20": "› Smart > ",
+        "prompt_40": "› repo …/repo │ Smart > ",
+        "prompt_80": "› repo …/repo │ OMNIVARETH [Smart] > ",
+        "prompt_120": "› repo /tmp/naroth-term-r83-24405f95/runs/widths-120/repo │ OMNIVARETH [Smart] > ",
+        "repo_40": "/tmp/naroth-term-r83-24405f95/runs/widths-40/repo",
+        "repo_80": "/tmp/naroth-term-r83-24405f95/runs/widths-80/repo"
+      }
+    },
+    {
+      "id": "5",
+      "claim": "Real-TTY input wraps on word boundaries with a two-space continuation indent, and Up/Down history and Tab completion still work after wrapping.",
+      "passed": true,
+      "evidence": "typed wrap rows ['› Smart > make it', '  better'] (2-space indent); Tab '/he' -> '› Smart > /help'; Up -> '› Smart > /help'; Up -> ['› Smart > make it', '  better']; Down -> '› Smart > /help'; Down -> '› Smart >'; help panel opened=True; exit=0",
+      "detail": {
+        "snapshots": {
+          "typed_make_it_better": {
+            "bytes": 5005,
+            "visible_nonempty_tail": [
+              "│ -r83-24405f95/ru │",
+              "│ ns/claims-input- │",
+              "│ 20/repo · STATE  │",
+              "│ ready            │",
+              "› Smart > make it",
+              "  better"
+            ],
+            "visible_last": "  better",
+            "commands_panel": false,
+            "all_lines_tail": [
+              "│ -r83-24405f95/ru │",
+              "│ ns/claims-input- │",
+              "│ 20/repo · STATE  │",
+              "│ ready            │",
+              "› Smart > make it",
+              "  better"
+            ],
+            "sent_catv": "make it better",
+            "out_bytes": 44,
+            "ok": null
+          },
+          "submitted_make_it_better": {
+            "bytes": 5824,
+            "visible_nonempty_tail": [
+              "│ what to fix, or  │",
+              "│ type /help and   │",
+              "│ I'll show the    │",
+              "│ commands.        │",
+              "╰──────────────────╯",
+              "› Smart >"
+            ],
+            "visible_last": "› Smart >",
+            "commands_panel": false,
+            "all_lines_tail": [
+              "│ what to fix, or  │",
+              "│ type /help and   │",
+              "│ I'll show the    │",
+              "│ commands.        │",
+              "╰──────────────────╯",
+              "› Smart >"
+            ],
+            "sent_catv": "^M",
+            "out_bytes": 819,
+            "ok": true
+          },
+          "typed_he": {
+            "bytes": 5827,
+            "visible_nonempty_tail": [
+              "│ what to fix, or  │",
+              "│ type /help and   │",
+              "│ I'll show the    │",
+              "│ commands.        │",
+              "╰──────────────────╯",
+              "› Smart > /he"
+            ],
+            "visible_last": "› Smart > /he",
+            "commands_panel": false,
+            "all_lines_tail": [
+              "│ what to fix, or  │",
+              "│ type /help and   │",
+              "│ I'll show the    │",
+              "│ commands.        │",
+              "╰──────────────────╯",
+              "› Smart > /he"
+            ],
+            "sent_catv": "/he",
+            "out_bytes": 3,
+            "ok": null
+          },
+          "tab_completion": {
+            "bytes": 5829,
+            "visible_nonempty_tail": [
+              "│ what to fix, or  │",
+              "│ type /help and   │",
+              "│ I'll show the    │",
+              "│ commands.        │",
+              "╰──────────────────╯",
+              "› Smart > /help"
+            ],
+            "visible_last": "› Smart > /help",
+            "commands_panel": false,
+            "all_lines_tail": [
+              "│ what to fix, or  │",
+              "│ type /help and   │",
+              "│ I'll show the    │",
+              "│ commands.        │",
+              "╰──────────────────╯",
+              "› Smart > /help"
+            ],
+            "sent_catv": "\t",
+            "out_bytes": 2,
+            "ok": null
+          },
+          "submitted_help": {
+            "bytes": 18324,
+            "visible_nonempty_tail": [
+              "│ apply-patch, and │",
+              "│ allow-tests stay │",
+              "│ off unless set   │",
+              "│ at startup.      │",
+              "╰──────────────────╯",
+              "› Smart >"
+            ],
+            "visible_last": "› Smart >",
+            "commands_panel": true,
+            "all_lines_tail": [
+              "│ apply-patch, and │",
+              "│ allow-tests stay │",
+              "│ off unless set   │",
+              "│ at startup.      │",
+              "╰──────────────────╯",
+              "› Smart >"
+            ],
+            "sent_catv": "^M",
+            "out_bytes": 12495,
+            "ok": true
+          },
+          "up1": {
+            "bytes": 18329,
+            "visible_nonempty_tail": [
+              "│ apply-patch, and │",
+              "│ allow-tests stay │",
+              "│ off unless set   │",
+              "│ at startup.      │",
+              "╰──────────────────╯",
+              "› Smart > /help"
+            ],
+            "visible_last": "› Smart > /help",
+            "commands_panel": true,
+            "all_lines_tail": [
+              "│ apply-patch, and │",
+              "│ allow-tests stay │",
+              "│ off unless set   │",
+              "│ at startup.      │",
+              "╰──────────────────╯",
+              "› Smart > /help"
+            ],
+            "sent_catv": "^[[A",
+            "out_bytes": 5,
+            "ok": null
+          },
+          "up2": {
+            "bytes": 18364,
+            "visible_nonempty_tail": [
+              "│ allow-tests stay │",
+              "│ off unless set   │",
+              "│ at startup.      │",
+              "╰──────────────────╯",
+              "› Smart > make it",
+              "  better"
+            ],
+            "visible_last": "  better",
+            "commands_panel": true,
+            "all_lines_tail": [
+              "│ allow-tests stay │",
+              "│ off unless set   │",
+              "│ at startup.      │",
+              "╰──────────────────╯",
+              "› Smart > make it",
+              "  better"
+            ],
+            "sent_catv": "^[[A",
+            "out_bytes": 35,
+            "ok": null
+          },
+          "down1": {
+            "bytes": 18395,
+            "visible_nonempty_tail": [
+              "│ apply-patch, and │",
+              "│ allow-tests stay │",
+              "│ off unless set   │",
+              "│ at startup.      │",
+              "╰──────────────────╯",
+              "› Smart > /help"
+            ],
+            "visible_last": "› Smart > /help",
+            "commands_panel": true,
+            "all_lines_tail": [
+              "│ apply-patch, and │",
+              "│ allow-tests stay │",
+              "│ off unless set   │",
+              "│ at startup.      │",
+              "╰──────────────────╯",
+              "› Smart > /help"
+            ],
+            "sent_catv": "^[[B",
+            "out_bytes": 31,
+            "ok": null
+          },
+          "down2": {
+            "bytes": 18412,
+            "visible_nonempty_tail": [
+              "│ apply-patch, and │",
+              "│ allow-tests stay │",
+              "│ off unless set   │",
+              "│ at startup.      │",
+              "╰──────────────────╯",
+              "› Smart >"
+            ],
+            "visible_last": "› Smart >",
+            "commands_panel": true,
+            "all_lines_tail": [
+              "│ apply-patch, and │",
+              "│ allow-tests stay │",
+              "│ off unless set   │",
+              "│ at startup.      │",
+              "╰──────────────────╯",
+              "› Smart >"
+            ],
+            "sent_catv": "^[[B",
+            "out_bytes": 17,
+            "ok": null
+          },
+          "exit": {
+            "bytes": 18438,
+            "visible_nonempty_tail": [
+              "│ allow-tests stay │",
+              "│ off unless set   │",
+              "│ at startup.      │",
+              "╰──────────────────╯",
+              "› Smart > /exit",
+              "naroth: goodbye."
+            ],
+            "visible_last": "naroth: goodbye.",
+            "commands_panel": true,
+            "all_lines_tail": [
+              "│ allow-tests stay │",
+              "│ off unless set   │",
+              "│ at startup.      │",
+              "╰──────────────────╯",
+              "› Smart > /exit",
+              "naroth: goodbye."
+            ],
+            "sent_catv": "/exit^M",
+            "out_bytes": 26,
+            "ok": true
+          }
+        },
+        "steps": [
+          {
+            "action": "wait_prompt_startup",
+            "ok": true,
+            "at_bytes": 4961
+          },
+          {
+            "action": "send",
+            "label": "typed_make_it_better",
+            "bytes_catv": "make it better",
+            "before_bytes": 4961,
+            "after_bytes": 5005,
+            "ok": null
+          },
+          {
+            "action": "send",
+            "label": "submitted_make_it_better",
+            "bytes_catv": "^M",
+            "before_bytes": 5005,
+            "after_bytes": 5824,
+            "ok": true
+          },
+          {
+            "action": "send",
+            "label": "typed_he",
+            "bytes_catv": "/he",
+            "before_bytes": 5824,
+            "after_bytes": 5827,
+            "ok": null
+          },
+          {
+            "action": "send",
+            "label": "tab_completion",
+            "bytes_catv": "\t",
+            "before_bytes": 5827,
+            "after_bytes": 5829,
+            "ok": null
+          },
+          {
+            "action": "send",
+            "label": "submitted_help",
+            "bytes_catv": "^M",
+            "before_bytes": 5829,
+            "after_bytes": 18324,
+            "ok": true
+          },
+          {
+            "action": "send",
+            "label": "up1",
+            "bytes_catv": "^[[A",
+            "before_bytes": 18324,
+            "after_bytes": 18329,
+            "ok": null
+          },
+          {
+            "action": "send",
+            "label": "up2",
+            "bytes_catv": "^[[A",
+            "before_bytes": 18329,
+            "after_bytes": 18364,
+            "ok": null
+          },
+          {
+            "action": "send",
+            "label": "down1",
+            "bytes_catv": "^[[B",
+            "before_bytes": 18364,
+            "after_bytes": 18395,
+            "ok": null
+          },
+          {
+            "action": "send",
+            "label": "down2",
+            "bytes_catv": "^[[B",
+            "before_bytes": 18395,
+            "after_bytes": 18412,
+            "ok": null
+          },
+          {
+            "action": "send",
+            "label": "exit",
+            "bytes_catv": "/exit^M",
+            "before_bytes": 18412,
+            "after_bytes": 18438,
+            "ok": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "6",
+      "claim": "In the 80-column long task, each plain 'naroth: ...' status line starts at column 0, ends with a newline, and has no partial spinner frame before it or fragment after it.",
+      "passed": true,
+      "evidence": "6/6 task status lines clean at 80 cols (widths [61, 31, 41, 36, 36, 36]; col 0; newline; no ANSI; 0 Smart spinner frame glyphs +/-120 bytes); all 8/8 plain 'naroth:' lines start at column 0 and end with newline",
+      "detail": {
+        "cols": 80,
+        "plain_count": 8,
+        "status_count": 6,
+        "plain_lines": [
+          {
+            "text": "naroth: running task at level Smart in …/runs/long200-80/repo",
+            "width": 61,
+            "starts_col0": true,
+            "prefix_catv": "",
+            "ends_newline": true,
+            "crlf": true,
+            "plain_no_ansi": true,
+            "prev_line": "  super safe.",
+            "next_line": "naroth: thinking at level Smart",
+            "prev_spinner": false,
+            "next_spinner_start": false,
+            "window_spinner_frames": 0
+          },
+          {
+            "text": "naroth: thinking at level Smart",
+            "width": 31,
+            "starts_col0": true,
+            "prefix_catv": "",
+            "ends_newline": true,
+            "crlf": true,
+            "plain_no_ansi": true,
+            "prev_line": "naroth: running task at level Smart in …/runs/long200-80/repo",
+            "next_line": "naroth: reading repository at level Smart",
+            "prev_spinner": false,
+            "next_spinner_start": false,
+            "window_spinner_frames": 0
+          },
+          {
+            "text": "naroth: reading repository at level Smart",
+            "width": 41,
+            "starts_col0": true,
+            "prefix_catv": "",
+            "ends_newline": true,
+            "crlf": true,
+            "plain_no_ansi": true,
+            "prev_line": "naroth: thinking at level Smart",
+            "next_line": "naroth planner round 1 planned tool=native_planner path=calc.py",
+            "prev_spinner": false,
+            "next_spinner_start": false,
+            "window_spinner_frames": 0
+          },
+          {
+            "text": "naroth: running tests at level Smart",
+            "width": 36,
+            "starts_col0": true,
+            "prefix_catv": "",
+            "ends_newline": true,
+            "crlf": true,
+            "plain_no_ansi": true,
+            "prev_line": "read or write files outside the working copy. The code is not trusted.",
+            "next_line": "naroth: editing files at level Smart",
+            "prev_spinner": false,
+            "next_spinner_start": false,
+            "window_spinner_frames": 0
+          },
+          {
+            "text": "naroth: editing files at level Smart",
+            "width": 36,
+            "starts_col0": true,
+            "prefix_catv": "",
+            "ends_newline": true,
+            "crlf": true,
+            "plain_no_ansi": true,
+            "prev_line": "naroth: running tests at level Smart",
+            "next_line": "naroth: running tests at level Smart",
+            "prev_spinner": false,
+            "next_spinner_start": false,
+            "window_spinner_frames": 0
+          },
+          {
+            "text": "naroth: running tests at level Smart",
+            "width": 36,
+            "starts_col0": true,
+            "prefix_catv": "",
+            "ends_newline": true,
+            "crlf": true,
+            "plain_no_ansi": true,
+            "prev_line": "naroth: editing files at level Smart",
+            "next_line": "› scan    scanned 5 source files in",
+            "prev_spinner": false,
+            "next_spinner_start": false,
+            "window_spinner_frames": 0
+          },
+          {
+            "text": "naroth: I edited calc.py in a work copy; your checkout is unchanged. Tests reported success, but this run is not verified. Use /help to see how to apply the change.",
+            "width": 164,
+            "starts_col0": true,
+            "prefix_catv": "",
+            "ends_newline": true,
+            "crlf": true,
+            "plain_no_ansi": true,
+            "prev_line": "> files changed 1|lines added 1|lines removed 1|steps 1|commands run 2",
+            "next_line": "› repo …/repo │ OMNIVARETH [Smart] > /exit",
+            "prev_spinner": false,
+            "next_spinner_start": false,
+            "window_spinner_frames": 0
+          },
+          {
+            "text": "naroth: goodbye.",
+            "width": 16,
+            "starts_col0": true,
+            "prefix_catv": "",
+            "ends_newline": true,
+            "crlf": true,
+            "plain_no_ansi": true,
+            "prev_line": "› repo …/repo │ OMNIVARETH [Smart] > /exit",
+            "next_line": "",
+            "prev_spinner": false,
+            "next_spinner_start": false,
+            "window_spinner_frames": 0
+          }
+        ],
+        "status_lines": [
+          "naroth: running task at level Smart in …/runs/long200-80/repo",
+          "naroth: thinking at level Smart",
+          "naroth: reading repository at level Smart",
+          "naroth: running tests at level Smart",
+          "naroth: editing files at level Smart",
+          "naroth: running tests at level Smart"
+        ]
+      }
+    }
+  ],
+  "claims_passed": 6,
+  "claims_total": 6
 }
