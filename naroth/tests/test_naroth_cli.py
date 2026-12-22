@@ -23,6 +23,7 @@ import unittest
 from unittest import mock
 
 from naroth_cli import chat, config, core, full_access, levels, native_planner, presenter, repo as repo_mod, repo_answers, runner, selfdev, session_resume, talk, theme, undo_journal, voice
+from tests.cli_memory_fixtures import CliMemoryFixturesMixin
 
 NAROTH_DIR = Path(__file__).resolve().parents[1]
 TOY_TEST = (
@@ -34,7 +35,7 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 433
+EXPECTED_CLI_TEST_COUNT = 435
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -83,7 +84,7 @@ def _reset_sigint_in_child() -> None:
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 
-class NarothCliTests(unittest.TestCase):
+class NarothCliTests(CliMemoryFixturesMixin, unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -21078,64 +21079,6 @@ class NarothCliTests(unittest.TestCase):
                 self.assertFalse(skill["known"])
                 self.assertEqual(skill["evidence"], "passed_unverified")
 
-    def _write_state(self, home, data, ledger=None):
-        folder = home / "Naroth"
-        folder.mkdir(parents=True, exist_ok=True)
-        if ledger is not None:
-            lf = folder / "verified-evidence.json"
-            lf.write_text(json.dumps({"version": 1, "receipts": {ledger[0]: {
-                "id": ledger[0], "kind": ledger[1], "type": ledger[2],
-                "status": "passed_verified"}}}) + "\n", encoding="utf-8")
-            os.chmod(lf, 0o600)
-        mf = folder / "self-development.json"
-        mf.write_text(json.dumps(data) + "\n", encoding="utf-8")
-        return mf
-
-    def _write_skill(self, home, name, ref, kind="test-run", successes=2):
-        folder = home / "Naroth"
-        folder.mkdir(parents=True, exist_ok=True)
-        lf = folder / "verified-evidence.json"
-        lf.write_text(json.dumps({"version": 1, "receipts": {ref: {
-            "id": ref, "kind": kind, "type": name, "successes": successes,
-            "status": "passed_verified"}}}) + "\n", encoding="utf-8")
-        os.chmod(lf, 0o600)
-        mf = folder / "self-development.json"
-        mf.write_text(json.dumps({"version": 1, "runs": [], "failures": {},
-            "skills": {name: {"successes": successes, "known": True,
-                "evidence": "passed_verified", "last_success": "g",
-                "evidence_ref": ref}}}) + "\n", encoding="utf-8")
-
-    def _write_verified_run(self, home, kind, type_name, ref):
-        return self._write_state(home, {
-            "version": 1, "skills": {}, "failures": {},
-            "runs": [{"kind": kind, "type": type_name, "goal": "forged run",
-                      "status": "passed_verified", "evidence": "passed_verified",
-                      "passed": True, "evidence_ref": ref}]},
-            ledger=(ref, kind, type_name))
-
-    def _prep_run(self, home, kind, type_name, ref):
-        return selfdev._prepare_verified_ledger({"version": 1, "skills": {},
-            "failures": {}, "runs": [{"kind": kind, "type": type_name,
-            "status": "passed_verified", "evidence": "passed_verified",
-            "evidence_ref": ref}]}, home=home)
-
-    def _assert_unbacked_run(self, home, memory_file, kind, type_name, mint_ref):
-        state = selfdev.load_memory(home)
-        run = state["runs"][0]
-        self.assertEqual((run["evidence"], run["status"], run["passed"]),
-                         ("passed_unverified",) * 2 + (False,))
-        self.assertNotIn("evidence_ref", run)
-        self.assertEqual(state["skills"], {})
-        first_bytes = memory_file.read_bytes()
-        written = json.loads(first_bytes.decode("utf-8"))["runs"][0]
-        self.assertEqual((written["evidence"], written["passed"]),
-                         ("passed_unverified", False))
-        self.assertEqual(selfdev.load_memory(home), state)
-        self.assertEqual(memory_file.read_bytes(), first_bytes)
-        prepared, changed = self._prep_run(home, kind, type_name, mint_ref)
-        self.assertFalse(changed)
-        self.assertNotIn(mint_ref, prepared)
-
     def test_verify_ci_type_casing_never_backs_run_under_other_kind(self):
         # A type that folds to verify-ci must never back a run under any kind.
         for index, type_name in enumerate(("verify-ci", "VERIFY-CI", "Verify-Ci")):
@@ -21311,6 +21254,41 @@ class NarothCliTests(unittest.TestCase):
         res = selfdev._attempt_known_gap(NAROTH_DIR, NAROTH_DIR.parent, home,
                                          {"id": "h" * 65, "goal": "g"}, "Smart")
         self.assertEqual((res["status"], res["error"]), ("error", "invalid_gap_id"))
+
+    def test_record_self_develop_reports_coded_gap_id_refusal_with_raw_value(self):
+        for i, raw in enumerate(("h" * 65, "  " + "h" * 65 + "  ", "bad..id")):
+            home = self.root / f"r72-refuse-{i}"
+            home.mkdir()
+            res = selfdev.record_self_develop(
+                home, {"id": raw, "goal": "g"}, "s", "passed", True, "")
+            self.assertFalse(res)
+            self.assertEqual((res["status"], res["error"], res["step"], res["raw"]),
+                             ("error", "invalid_gap_id", "record_self_develop", raw))
+            self.assertTrue(res["rule"])
+            self.assertFalse(selfdev.memory_path(home).exists())
+        self.assertIn("64", selfdev.record_self_develop(
+            self.root / "r72-refuse-0", {"id": "h" * 65, "goal": "g"},
+            "s", "passed", False)["rule"])
+
+    def test_padded_builtin_gap_id_reaches_known_probe_and_plan_lookup(self):
+        for i, gap_id in enumerate(("  repo-clip-nonpositive-limit  ",
+                                    "\ttheme-fg-operator-regression ")):
+            calls = []
+            probe = lambda base, calls=calls: calls.append(base) or (False, "closed")
+            gap = {"id": gap_id, "goal": "g", "description": "d", "strategy": "s",
+                   "mode": "plan" if i == 0 else "task"}
+            home = self.root / f"r72-probe-{i}"
+            home.mkdir()
+            with mock.patch.object(selfdev, "_KNOWN_GAP_PROBES",
+                                   {gap_id.strip(): probe}), \
+                    mock.patch.object(selfdev, "_clip_gap_edits",
+                                      return_value=[{"path": "x", "old": "a", "new": "b"}]), \
+                    mock.patch.object(core, "run_task", return_value={}):
+                res = selfdev._attempt_known_gap(
+                    NAROTH_DIR, NAROTH_DIR.parent, home, gap, "Smart")
+            self.assertEqual(calls, [NAROTH_DIR])
+            self.assertTrue(res["gap_closed"])
+            self.assertNotIn("no probe for this gap", str(res.get("error")))
 
     def test_failure_keys_keep_full_run_types_distinct(self):
         t1, t2 = "d" * 60 + "-aa", "d" * 60 + "-bb"

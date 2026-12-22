@@ -127,6 +127,26 @@ _VERIFIED_TYPE_RE = re.compile(r"[a-z0-9]+([._-][a-z0-9]+)*\Z")
 _VERIFIED_TYPE_MAX = 64
 
 
+def _verified_type_refusal(value):
+    """Return the rule that refuses a run type, or None when it is valid."""
+    if not isinstance(value, str):
+        return "type must be a string"
+    if not value.isascii():
+        return "type must be ASCII text"
+    text = value.strip()
+    if not text:
+        return "type must not be empty"
+    if len(text) > _VERIFIED_TYPE_MAX:
+        return "type must be at most 64 characters after outer whitespace is stripped"
+    if "\\" in text:
+        return "type must not contain a backslash"
+    if not _VERIFIED_TYPE_RE.fullmatch(text.lower()):
+        return "type must use letters, digits, and single '.', '_' or '-' separators"
+    if _is_verify_ci_kind(text):
+        return "type must not be verify-ci"
+    return None
+
+
 def _verified_type_key(value):
     """Return the stripped type, or None when it may not be backed.
 
@@ -134,18 +154,9 @@ def _verified_type_key(value):
     Inner whitespace and separators are not changed. A valid type is
     returned stripped but otherwise unchanged so it is never cut or merged.
     """
-    if not isinstance(value, str) or not value.isascii():
+    if _verified_type_refusal(value) is not None:
         return None
-    text = value.strip()
-    if not text or len(text) > _VERIFIED_TYPE_MAX:
-        return None
-    if "\\" in text:
-        return None
-    if not _VERIFIED_TYPE_RE.fullmatch(text.lower()):
-        return None
-    if _is_verify_ci_kind(text):
-        return None
-    return text
+    return value.strip()
 
 
 def _stored_type(value):
@@ -1405,16 +1416,33 @@ def _gap_blocked_strategy(home, gap: dict) -> str | None:
     return None
 
 
+class _RecordRefusal(dict):
+    """Falsy mapping that explains why a record attempt was refused."""
+
+    def __bool__(self) -> bool:
+        return False
+
+
+def _gap_id_refusal(raw, step: str) -> dict:
+    """Return one coded invalid_gap_id reason with step, raw value and rule."""
+    rule = _verified_type_refusal(raw) or "gap id must be a valid run type"
+    return {
+        "status": "error", "error": "invalid_gap_id", "step": step,
+        "raw": raw, "rule": rule,
+    }
+
+
 def record_self_develop(home, gap: dict, strategy: str, status: str,
-                        success: bool, error: str = "", *, report: dict | None = None) -> bool:
+                        success: bool, error: str = "", *, report: dict | None = None):
     """Record one self-development attempt; a skill grows only on a real verified pass."""
     tests = report.get("tests") if isinstance(report, dict) and isinstance(report.get("tests"), dict) else {}
     after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
     tests_status = str(after.get("status") or "not_run")
-    gap_id = _verified_type_key(gap.get("id") if isinstance(gap, dict) else None)
+    raw_gap_id = gap.get("id") if isinstance(gap, dict) else None
+    gap_id = _verified_type_key(raw_gap_id)
     if gap_id is None:
         # Refuse an invalid or over-long gap id; never shorten it into a key.
-        return False
+        return _RecordRefusal(_gap_id_refusal(raw_gap_id, "record_self_develop"))
     goal = _clean_text(gap.get("goal"), MAX_GOAL_CHARS)
     safe_strategy = _clean_text(strategy or "known-gap-fix", 60)
     verified = _report_verified_pass(report) if isinstance(report, dict) else False
@@ -1454,15 +1482,19 @@ def record_self_develop(home, gap: dict, strategy: str, status: str,
 def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
                        *, allow_tests: bool = True, known_ids: list[str] | None = None) -> dict:
     from . import core  # local import avoids a module import cycle
-    if _verified_type_key(gap.get("id") if isinstance(gap, dict) else None) is None:
+    raw_gap_id = gap.get("id") if isinstance(gap, dict) else None
+    gap_key = _verified_type_key(raw_gap_id)
+    if gap_key is None:
+        refusal = _gap_id_refusal(raw_gap_id, "_attempt_known_gap")
         return {
             "status": "error", "evidence": "error", "level": level,
-            "gap": gap.get("id") if isinstance(gap, dict) else None,
+            "gap": raw_gap_id,
             "gap_description": gap.get("description") if isinstance(gap, dict) else None,
             "goal": gap.get("goal") if isinstance(gap, dict) else None,
             "strategy": None, "real_pass": False, "gap_closed": False,
             "applied": False, "tests_status": "not_run", "changed_files": [],
             "report_status": "error", "error": "invalid_gap_id",
+            "step": refusal["step"], "raw": refusal["raw"], "rule": refusal["rule"],
             "known_gaps": list(known_ids or []),
         }
     report = None
@@ -1476,7 +1508,7 @@ def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
             )
         else:
             edits = (_clip_gap_edits(base, repo_root)
-                     if gap.get("id") == "repo-clip-nonpositive-limit" else None)
+                     if gap_key == "repo-clip-nonpositive-limit" else None)
             if not edits:
                 raise ValueError("could not build the fixed known-gap plan against this checkout")
             with tempfile.TemporaryDirectory(prefix="naroth-selfdev-") as tmp:
@@ -1505,7 +1537,7 @@ def _attempt_known_gap(base: Path, repo_root: Path, home, gap: dict, level: str,
     actual_strategy = planner.get("strategy")
     if isinstance(actual_strategy, str) and actual_strategy:
         strategy = actual_strategy
-    probe = _KNOWN_GAP_PROBES.get(str(gap.get("id")))
+    probe = _KNOWN_GAP_PROBES.get(gap_key)
     if callable(probe):
         still_open, detail = probe(base)
     else:
