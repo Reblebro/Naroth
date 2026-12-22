@@ -317,6 +317,52 @@ def _wrap_plain_text(text: str, width: int) -> list[str]:
     return [text[start:end] for start, end in _wrap_visible_ranges(text, width)]
 
 
+def render_panel(title: str, lines: list[str], *, color: bool = False,
+                 level: str | None = None, width: int | None = None) -> list[str]:
+    """Return rounded box lines wrapped and padded to the terminal or given width."""
+    spec = get_level(level or DEFAULT_LEVEL)
+    accent = _accent(spec.name)
+    border_rgb = accent
+    title_rgb = accent
+    clean_title = sanitize_text(title)
+    content = [str(line) for line in lines]
+    if not color:
+        content = [sanitize_text(line) for line in content]
+    total_width = _terminal_width() if width is None else max(5, int(width))
+    inner = total_width - 4
+    title_chunks = _wrap_plain_text(clean_title, max(1, inner - 2)) if clean_title else []
+    if title_chunks and inner >= 3:
+        first = title_chunks[0]
+        fill = max(0, inner - 2 - _visible_len(first))
+        top = BOX_TL + BOX_H + " " + first + " " + BOX_H * fill + BOX_H + BOX_TR
+        extra_title = title_chunks[1:]
+    else:
+        top = BOX_TL + BOX_H * (inner + 2) + BOX_TR
+        extra_title = title_chunks
+    bottom = BOX_BL + BOX_H * (inner + 2) + BOX_BR
+    if color:
+        top = _paint(top, title_rgb, True, bold=True,
+                     background=DEEP_PURPLE if spec.effects == "full" else None)
+        bottom = _paint(bottom, border_rgb, True, bold=True)
+        if extra_title:
+            extra_title = [_paint(chunk, title_rgb, True, bold=True) for chunk in extra_title]
+    wrapped_content: list[str] = list(extra_title)
+    for line in content:
+        wrapped_content.extend(_wrap_panel_content_line(line, inner))
+    pad_content = total_width <= 120
+    out = [top]
+    for line in wrapped_content:
+        padded = _pad_visible(line, inner) if pad_content else line
+        if color:
+            left = _paint(BOX_V, border_rgb, True, bold=True)
+            right = _paint(BOX_V, border_rgb, True, bold=True)
+            out.append(left + " " + padded + " " + right)
+        else:
+            out.append(BOX_V + " " + padded + " " + BOX_V)
+    out.append(bottom)
+    return out
+
+
 def _wrap_plain_hanging(text: str, width: int, hang: int = 0) -> list[str]:
     width = max(1, int(width))
     hang = max(0, min(int(hang), max(0, width - 1)))
@@ -401,52 +447,6 @@ def _wrap_panel_content_line(line: str, width: int) -> list[str]:
                 hang = min(desc_col, max(2, min(17, width - 8)))
                 return _wrap_plain_hanging(line, width, hang)
     return _wrap_ansi_line(line, width)
-
-
-def render_panel(title: str, lines: list[str], *, color: bool = False,
-                 level: str | None = None, width: int | None = None) -> list[str]:
-    """Return rounded box lines wrapped and padded to the terminal or given width."""
-    spec = get_level(level or DEFAULT_LEVEL)
-    accent = _accent(spec.name)
-    border_rgb = accent
-    title_rgb = accent
-    clean_title = sanitize_text(title)
-    content = [str(line) for line in lines]
-    if not color:
-        content = [sanitize_text(line) for line in content]
-    total_width = _terminal_width() if width is None else max(5, int(width))
-    inner = total_width - 4
-    title_chunks = _wrap_plain_text(clean_title, max(1, inner - 2)) if clean_title else []
-    if title_chunks and inner >= 3:
-        first = title_chunks[0]
-        fill = max(0, inner - 2 - _visible_len(first))
-        top = BOX_TL + BOX_H + " " + first + " " + BOX_H * fill + BOX_H + BOX_TR
-        extra_title = title_chunks[1:]
-    else:
-        top = BOX_TL + BOX_H * (inner + 2) + BOX_TR
-        extra_title = title_chunks
-    bottom = BOX_BL + BOX_H * (inner + 2) + BOX_BR
-    if color:
-        top = _paint(top, title_rgb, True, bold=True,
-                     background=DEEP_PURPLE if spec.effects == "full" else None)
-        bottom = _paint(bottom, border_rgb, True, bold=True)
-        if extra_title:
-            extra_title = [_paint(chunk, title_rgb, True, bold=True) for chunk in extra_title]
-    wrapped_content: list[str] = list(extra_title)
-    for line in content:
-        wrapped_content.extend(_wrap_panel_content_line(line, inner))
-    pad_content = total_width <= 120
-    out = [top]
-    for line in wrapped_content:
-        padded = _pad_visible(line, inner) if pad_content else line
-        if color:
-            left = _paint(BOX_V, border_rgb, True, bold=True)
-            right = _paint(BOX_V, border_rgb, True, bold=True)
-            out.append(left + " " + padded + " " + right)
-        else:
-            out.append(BOX_V + " " + padded + " " + BOX_V)
-    out.append(bottom)
-    return out
 
 
 def render_status_line(level: str, repo, state, *, color: bool = False,
@@ -1066,7 +1066,7 @@ def _fit_prompt_text(level: str, repo, width: int | None = None) -> str:
     marker = prompt_marker(spec.name)
     full_prefix = f"{marker} repo "
     full_suffix = f" {BOX_V} OMNIVARETH [{spec.name}] > "
-    full = full_prefix + repo_text + full_suffix
+    full = f"{marker} {_render_prompt_base(spec.name, repo, color=False)}"
     if _visible_len(full) <= available:
         return full
     compact_prefix = f"{marker} repo "
@@ -1092,15 +1092,13 @@ def _fit_prompt_text(level: str, repo, width: int | None = None) -> str:
     return f"{marker} > " if _visible_len(f"{marker} > ") <= available else marker
 
 
-def _render_prompt_base(level: str = DEFAULT_LEVEL, repo=None, *, color: bool = False,
-                        width: int | None = None) -> str:
+def _render_prompt_base(level: str = DEFAULT_LEVEL, repo=None, *, color: bool = False) -> str:
     """Render a prompt line that shows the target repo, level, and Omnivareth name."""
     spec = get_level(level)
-    prompt = _fit_prompt_text(spec.name, repo, width=width)
+    repo_text = sanitize_text(repo if repo not in (None, "") else "(none)")
+    prompt = f"repo {repo_text} {BOX_V} OMNIVARETH [{spec.name}] > "
     if color:
-        background = DEEP_PURPLE if spec.effects == "full" else None
-        return _paint(prompt, _accent(spec.name), True,
-                      bold=spec.effects in ("strong", "full"), background=background)
+        return _paint(prompt, GOLD, True, bold=True)
     return prompt
 
 
