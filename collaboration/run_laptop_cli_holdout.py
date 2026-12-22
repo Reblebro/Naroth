@@ -283,12 +283,20 @@ def main() -> int:
     parser.add_argument("--cases", type=Path, default=DEFAULT_CASES)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--report", type=Path, default=None)
+    parser.add_argument("--report-title", default="Naroth laptop CLI holdout results")
+    parser.add_argument("--commit", default=None,
+                        help="override the cases file baseline commit (full 40 hex); rows and expectations stay unchanged")
     parser.add_argument("--timeout", type=int, default=120)
     parser.add_argument("--keep", action="store_true",
                         help="keep the temporary source, fixture repo, and homes")
     args = parser.parse_args()
 
     data = load_cases(args.cases)
+    cases_commit = data["commit"]
+    if args.commit:
+        if not re.fullmatch(r"[a-f0-9]{40}", args.commit):
+            parser.error("--commit needs a full 40-hex commit")
+        data["commit"] = args.commit
     commit = data["commit"]
     has_auto = any(row.get("auto") for row in data["rows"])
     temp = Path(tempfile.mkdtemp(prefix="naroth-cli-holdout-"))
@@ -331,6 +339,7 @@ def main() -> int:
                 )
         output = {
             "commit": commit,
+            "cases_commit": cases_commit,
             "levels": data["levels"],
             "baseline_note": data["note"],
             "runs": runs,
@@ -342,7 +351,8 @@ def main() -> int:
         )
         print(f"wrote {len(runs)} runs to {args.out}")
         if args.report:
-            write_report(args.report, data, runs)
+            write_report(args.report, data, runs, args.cases, args.out,
+                         args.report_title)
             print(f"wrote report to {args.report}")
         return 0
     finally:
@@ -353,22 +363,30 @@ def main() -> int:
             shutil.rmtree(temp, ignore_errors=True)
 
 
-def write_report(path: Path, data: dict, runs: list[dict]) -> None:
+def write_report(path: Path, data: dict, runs: list[dict], cases_path: Path,
+                 raw_path: Path, title: str) -> None:
     rows = {row["id"]: row for row in data["rows"]}
     check_names = list(data["rows"][0]["checks"].keys())
+    cases_commit = data.get("cases_commit", data["commit"])
+    override = ""
+    commit_arg = f" --commit {data['commit']}" if cases_commit != data["commit"] else ""
+    if cases_commit != data["commit"]:
+        override = (
+            f" The cases file pin is `{cases_commit}`; this re-baseline overrode "
+            "it with `--commit`. Rows and expectations are unchanged."
+        )
     lines = [
-        "# Naroth laptop CLI answer holdout results",
+        f"# {title}",
         "",
-        f"Baseline under test: `{data['commit']}` (pinned). The CLI was extracted "
-        "read-only from that commit with `git archive`. No CLI branch fix was "
-        "read, fetched, or opened.",
+        f"Baseline under test: `{data['commit']}`. The CLI was extracted "
+        "read-only from that commit with `git archive`. No CLI branch worktree "
+        "was opened." + override,
         "",
-        "Cases (25 rows with exact inputs, expected behaviour in plain words, "
-        "person-judgeable checks, must/must-not pairs, and automatic checks): "
-        "[laptop-cli-answer-holdout-cases.json](laptop-cli-answer-holdout-cases.json).",
-        "Runner: [run_laptop_cli_holdout.py](run_laptop_cli_holdout.py). Raw results "
-        "with full stdout and stderr: [laptop-cli-answer-holdout-raw.json]"
-        "(laptop-cli-answer-holdout-raw.json).",
+        f"Cases ({len(data['rows'])} rows with exact inputs, expected behaviour in "
+        "plain words, person-judgeable checks, must/must-not pairs, and automatic "
+        f"checks): [{cases_path.name}]({cases_path.name}).",
+        f"Runner: [run_laptop_cli_holdout.py](run_laptop_cli_holdout.py). Raw results "
+        f"with full stdout and stderr: [{raw_path.name}]({raw_path.name}).",
         "",
         "## Setup",
         "",
@@ -376,7 +394,9 @@ def write_report(path: Path, data: dict, runs: list[dict]) -> None:
         f"- Throwaway Git repo with {len(data['fixture'])} fixture files and no `.naroth.json`.",
         "- Fresh empty `HOME` outside the repo for every session.",
         "- Command: `python3 -B -m naroth_cli --plain --level <Simple|MAX> --repo <throwaway repo>`, with the row input line and `/exit` on stdin.",
-        "- Reproduce with `python3 -B collaboration/run_laptop_cli_holdout.py --cases collaboration/laptop-cli-answer-holdout-cases.json --out collaboration/laptop-cli-answer-holdout-raw.json --report collaboration/laptop-cli-answer-holdout-results.md`.",
+        f"- Reproduce with `python3 -B collaboration/run_laptop_cli_holdout.py --cases "
+        f"{cases_path.as_posix()}{commit_arg} --out {raw_path.as_posix()} --report "
+        f"{path.as_posix()}`.",
         "- Replies below are exact panel text with CLI line wrapping removed. Full raw stdout is in the raw results file.",
         "- Pass means: exit code 0, stderr empty, and every automatic check passed. Automatic checks cover the person checks (right file, right value, honest, no invention).",
         "",
