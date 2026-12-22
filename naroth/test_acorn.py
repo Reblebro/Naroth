@@ -394,6 +394,22 @@ class AcornTests(unittest.TestCase):
         self.assertEqual(result["calls"],[])
         self.assertFalse(result["source_executed"])
 
+    def test_cli_reports_bad_source_without_traceback(self):
+        _,sha,_=self.unpacking_fixture()
+        bad_utf8=Path(self.temp.name)/"bad_utf8.py"
+        bad_utf8.write_bytes(b"import sample\n\xff\n")
+        bad_syntax=Path(self.temp.name)/"bad_syntax.py"
+        bad_syntax.write_bytes(b"def (:\n")
+        for path,expected in [(bad_utf8,"source must be valid UTF-8"),(bad_syntax,"invalid syntax")]:
+            proc=subprocess.run([sys.executable,"-B",str(Path(acorn.__file__)),"--db",str(self.db),
+                "inspect-calls","--module","sample","--sha",sha,"--source",str(path)],
+                capture_output=True,text=True)
+            self.assertEqual(proc.returncode,2,proc.stderr)
+            self.assertEqual(proc.stdout,"")
+            self.assertIn("acorn error:",proc.stderr)
+            self.assertIn(expected,proc.stderr)
+            self.assertNotIn("Traceback",proc.stderr)
+
     def test_source_call_audit_refuses_deeply_nested_source(self):
         _,sha,_=self.unpacking_fixture()
         caller="x="+"+".join(["1"]*10000)+"\nsample.f(1)\n"

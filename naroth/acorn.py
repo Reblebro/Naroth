@@ -5,6 +5,7 @@ import hashlib
 import inspect
 import json
 import re
+import sys
 from pathlib import Path
 import topics
 
@@ -580,6 +581,16 @@ def inspect_calls(dbpath,module,source_sha,caller_source):
     return dict(status="checked",module=module,source_sha256=source_sha,
                 calls=results,matched_calls=len(results),source_executed=False)
 
+def read_source(path):
+    with Path(path).open("rb") as f:
+        raw = f.read(LIMIT+1)
+    if len(raw)>LIMIT:
+        raise ValueError("source limit")
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError("source must be valid UTF-8") from None
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path, required=True)
@@ -602,22 +613,18 @@ def main():
     calls.add_argument("--source",type=Path,required=True)
     args = parser.parse_args()
     if args.command in ("learn","learn-signature"):
-        with args.source.open("rb") as f:
-            raw = f.read(LIMIT+1)
-        if len(raw)>LIMIT:
-            raise ValueError("source limit")
         method=learn if args.command=="learn" else learn_signature
-        result=method(args.db,args.module,args.function,raw.decode("utf-8"),args.provenance)
+        result=method(args.db,args.module,args.function,read_source(args.source),args.provenance)
     elif args.command=="inspect-calls":
-        with args.source.open("rb") as f:
-            raw = f.read(LIMIT+1)
-        if len(raw)>LIMIT:
-            raise ValueError("source limit")
-        result=inspect_calls(args.db,args.module,args.sha,raw.decode("utf-8"))
+        result=inspect_calls(args.db,args.module,args.sha,read_source(args.source))
     else:
         method=inspect_call if args.command=="inspect" else inspect_binding
         result=method(args.db,args.module,args.sha,args.expression)
     print(canonical(result))
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (ValueError,SyntaxError,OSError) as exc:
+        print(f"acorn error: {exc}",file=sys.stderr)
+        raise SystemExit(2)
