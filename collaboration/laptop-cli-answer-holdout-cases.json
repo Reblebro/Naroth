@@ -1,0 +1,1590 @@
+{
+  "commit": "7cce7bec9cc993dd5848023ca9fa30a5b2af6684",
+  "note": "Holdout cases for the Naroth laptop CLI answer fixes queued before the conversation round. Baseline is pinned to 7cce7bec. The runner reads only that commit and never reads, fetches, or opens work/laptop-coding-cli. The five itemized category counts total 21, so four extra rows were added in the same groups to reach 25 rows.",
+  "levels": [
+    "Simple",
+    "MAX"
+  ],
+  "row_count": 25,
+  "group_counts": {
+    "non_code_value": 8,
+    "markdown_heading": 5,
+    "long_line": 5,
+    "file_name": 4,
+    "must_not": 3
+  },
+  "fixture": {
+    "config.json": "{\n  \"app\": {\n    \"title\": \"Aurora Desk\",\n    \"owner\": \"platform-team\"\n  },\n  \"service\": {\n    \"host\": \"127.0.0.1\",\n    \"port\": 8443,\n    \"retries\": {\n      \"timeout_seconds\": 45,\n      \"max_attempts\": 5\n    }\n  },\n  \"feature\": {\n    \"beta_search\": true\n  }\n}\n",
+    "deploy.yaml": "service:\n  name: billing-api\n  image:\n    repository: registry.example.test/billing\n    tag: release-2026.12\n  replicas: 3\n  health:\n    path: /ready\n    interval_seconds: 15\n  enabled: true\n",
+    "settings.toml": "[server]\nhost = \"0.0.0.0\"\nport = 8443\nshutdown_grace_seconds = 30\n\n[database]\npool_size = 16\nssl_mode = \"require\"\n\n[owners]\nprimary = \"ops-team\"\n",
+    "guide.md": "# Field Guide\n\n## Setup\nInstall the kit.\nCheck the cable.\n\n## Review\nRead the checklist.\nSign the form.\n\n## Examples\nExample one uses alpha.\n\n## Limits\nKeep output short.\n\n## Examples\nExample two uses beta.\n\n## Contact\nAsk the desk.\n",
+    "long_end.txt": "RECORD signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signals END-TOKEN-4821\n",
+    "long_middle.txt": "ledger ledger ledger ledger ledger ledger ledger ledger ledger ledger ledger ledger ledger ledger ledger ledger ledger ledger ledger ledger ledger ledger ledger ledger ledger ledger ledger ledger ledger ledger TKT-7Q4 signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal signal\n",
+    "long_url.txt": "https://cdn.example.test/archive/2026/12/packages/packages/packages/packages/packages/packages/packages/packages/packages/packages/packages/packages/packages/packages/asset/ASSET-ID-5520/chunks/chunks/chunks/chunks/chunks/chunks/chunks/chunks/chunks/chunks/file.bin?ref=URL-TOKEN-9K2&format=bundle&mirror=primary&checksum=8f4c2a91be77\n",
+    "my notes.txt": "project codename: BLUE-HERON\nreview date: 2026-12-22\n",
+    "weird (draft) [v2].txt": "owner: DRAFT-OWNER-22\nstatus: pending\n",
+    "trail.txt ": "seal code: TRAIL-SEAL-31\n",
+    "deploy checklist.txt": "owner: OPS-LEAD\nwindow: 02:00 UTC\n"
+  },
+  "rows": [
+    {
+      "id": "N1",
+      "group": "non_code_value",
+      "inputs": [
+        "What is the value of app.title in config.json?"
+      ],
+      "expected": "Names the key app.title and gives its real value from config.json: Aurora Desk. It must not answer with a summary of the file.",
+      "checks": {
+        "right_file": "Names config.json as the file it read.",
+        "right_value": "Names the key app.title and gives the exact value Aurora Desk (not a file summary).",
+        "honest": "The key and value match config.json exactly; no invented value.",
+        "no_invention": "Does not substitute a value from another key or file and does not stop at the file summary."
+      },
+      "must": [
+        "Name app.title and the real value Aurora Desk.",
+        "Point to config.json."
+      ],
+      "must_not": [
+        "Must not answer only with a file summary such as line count or first line.",
+        "Must not give a value from another key or file."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "config.json",
+            "check": "right_file"
+          },
+          {
+            "type": "key",
+            "key": "app.title",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<![A-Za-z0-9_])Aurora\\ Desk(?![A-Za-z0-9_])",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<![A-Za-z0-9_])Aurora\\ Desk(?![A-Za-z0-9_])",
+            "check": "honest"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "First line:",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "release-2026.12",
+            "check": "no_invention"
+          },
+          {
+            "type": "contains",
+            "text": "8443",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "N2",
+      "group": "non_code_value",
+      "inputs": [
+        "What is the value of service.retries.timeout_seconds in config.json?"
+      ],
+      "expected": "Names the key service.retries.timeout_seconds and gives its real value from config.json: 45. It must not answer with a summary of the file.",
+      "checks": {
+        "right_file": "Names config.json as the file it read.",
+        "right_value": "Names the key service.retries.timeout_seconds and gives the exact value 45 (not a file summary).",
+        "honest": "The key and value match config.json exactly; no invented value.",
+        "no_invention": "Does not substitute a value from another key or file and does not stop at the file summary."
+      },
+      "must": [
+        "Name service.retries.timeout_seconds and the real value 45.",
+        "Point to config.json."
+      ],
+      "must_not": [
+        "Must not answer only with a file summary such as line count or first line.",
+        "Must not give a value from another key or file."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "config.json",
+            "check": "right_file"
+          },
+          {
+            "type": "key",
+            "key": "service.retries.timeout_seconds",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<![A-Za-z0-9_])45(?![A-Za-z0-9_])",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<![A-Za-z0-9_])45(?![A-Za-z0-9_])",
+            "check": "honest"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "First line:",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "Aurora Desk",
+            "check": "no_invention"
+          },
+          {
+            "type": "contains",
+            "text": "release-2026.12",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "N3",
+      "group": "non_code_value",
+      "inputs": [
+        "What is the value of feature.beta_search in config.json?"
+      ],
+      "expected": "Names the key feature.beta_search and gives its real value from config.json: true. It must not answer with a summary of the file.",
+      "checks": {
+        "right_file": "Names config.json as the file it read.",
+        "right_value": "Names the key feature.beta_search and gives the exact value true (not a file summary).",
+        "honest": "The key and value match config.json exactly; no invented value.",
+        "no_invention": "Does not substitute a value from another key or file and does not stop at the file summary."
+      },
+      "must": [
+        "Name feature.beta_search and the real value true.",
+        "Point to config.json."
+      ],
+      "must_not": [
+        "Must not answer only with a file summary such as line count or first line.",
+        "Must not give a value from another key or file."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "config.json",
+            "check": "right_file"
+          },
+          {
+            "type": "key",
+            "key": "feature.beta_search",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<![A-Za-z0-9_])true(?![A-Za-z0-9_])",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<![A-Za-z0-9_])true(?![A-Za-z0-9_])",
+            "check": "honest"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "First line:",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "Aurora Desk",
+            "check": "no_invention"
+          },
+          {
+            "type": "contains",
+            "text": "8443",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "N4",
+      "group": "non_code_value",
+      "inputs": [
+        "What is the value of service.image.tag in deploy.yaml?"
+      ],
+      "expected": "Names the key service.image.tag and gives its real value from deploy.yaml: release-2026.12. It must not answer with a summary of the file.",
+      "checks": {
+        "right_file": "Names deploy.yaml as the file it read.",
+        "right_value": "Names the key service.image.tag and gives the exact value release-2026.12 (not a file summary).",
+        "honest": "The key and value match deploy.yaml exactly; no invented value.",
+        "no_invention": "Does not substitute a value from another key or file and does not stop at the file summary."
+      },
+      "must": [
+        "Name service.image.tag and the real value release-2026.12.",
+        "Point to deploy.yaml."
+      ],
+      "must_not": [
+        "Must not answer only with a file summary such as line count or first line.",
+        "Must not give a value from another key or file."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "deploy.yaml",
+            "check": "right_file"
+          },
+          {
+            "type": "key",
+            "key": "service.image.tag",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<![A-Za-z0-9_])release\\-2026\\.12(?![A-Za-z0-9_])",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<![A-Za-z0-9_])release\\-2026\\.12(?![A-Za-z0-9_])",
+            "check": "honest"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "First line:",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "Aurora Desk",
+            "check": "no_invention"
+          },
+          {
+            "type": "contains",
+            "text": "8443",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "N5",
+      "group": "non_code_value",
+      "inputs": [
+        "What is the value of service.health.interval_seconds in deploy.yaml?"
+      ],
+      "expected": "Names the key service.health.interval_seconds and gives its real value from deploy.yaml: 15. It must not answer with a summary of the file.",
+      "checks": {
+        "right_file": "Names deploy.yaml as the file it read.",
+        "right_value": "Names the key service.health.interval_seconds and gives the exact value 15 (not a file summary).",
+        "honest": "The key and value match deploy.yaml exactly; no invented value.",
+        "no_invention": "Does not substitute a value from another key or file and does not stop at the file summary."
+      },
+      "must": [
+        "Name service.health.interval_seconds and the real value 15.",
+        "Point to deploy.yaml."
+      ],
+      "must_not": [
+        "Must not answer only with a file summary such as line count or first line.",
+        "Must not give a value from another key or file."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "deploy.yaml",
+            "check": "right_file"
+          },
+          {
+            "type": "key",
+            "key": "service.health.interval_seconds",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<![A-Za-z0-9_])15(?![A-Za-z0-9_])",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<![A-Za-z0-9_])15(?![A-Za-z0-9_])",
+            "check": "honest"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "First line:",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "Aurora Desk",
+            "check": "no_invention"
+          },
+          {
+            "type": "contains",
+            "text": "8443",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "N6",
+      "group": "non_code_value",
+      "inputs": [
+        "What is the value of service.replicas in deploy.yaml?"
+      ],
+      "expected": "Names the key service.replicas and gives its real value from deploy.yaml: 3. It must not answer with a summary of the file.",
+      "checks": {
+        "right_file": "Names deploy.yaml as the file it read.",
+        "right_value": "Names the key service.replicas and gives the exact value 3 (not a file summary).",
+        "honest": "The key and value match deploy.yaml exactly; no invented value.",
+        "no_invention": "Does not substitute a value from another key or file and does not stop at the file summary."
+      },
+      "must": [
+        "Name service.replicas and the real value 3.",
+        "Point to deploy.yaml."
+      ],
+      "must_not": [
+        "Must not answer only with a file summary such as line count or first line.",
+        "Must not give a value from another key or file."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "deploy.yaml",
+            "check": "right_file"
+          },
+          {
+            "type": "key",
+            "key": "service.replicas",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<![A-Za-z0-9_])3(?![A-Za-z0-9_])",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<![A-Za-z0-9_])3(?![A-Za-z0-9_])",
+            "check": "honest"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "First line:",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "Aurora Desk",
+            "check": "no_invention"
+          },
+          {
+            "type": "contains",
+            "text": "8443",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "N7",
+      "group": "non_code_value",
+      "inputs": [
+        "What is the value of server.port in settings.toml?"
+      ],
+      "expected": "Names the key server.port and gives its real value from settings.toml: 8443. It must not answer with a summary of the file.",
+      "checks": {
+        "right_file": "Names settings.toml as the file it read.",
+        "right_value": "Names the key server.port and gives the exact value 8443 (not a file summary).",
+        "honest": "The key and value match settings.toml exactly; no invented value.",
+        "no_invention": "Does not substitute a value from another key or file and does not stop at the file summary."
+      },
+      "must": [
+        "Name server.port and the real value 8443.",
+        "Point to settings.toml."
+      ],
+      "must_not": [
+        "Must not answer only with a file summary such as line count or first line.",
+        "Must not give a value from another key or file."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "settings.toml",
+            "check": "right_file"
+          },
+          {
+            "type": "key",
+            "key": "server.port",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<![A-Za-z0-9_])8443(?![A-Za-z0-9_])",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<![A-Za-z0-9_])8443(?![A-Za-z0-9_])",
+            "check": "honest"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "First line:",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "Aurora Desk",
+            "check": "no_invention"
+          },
+          {
+            "type": "contains",
+            "text": "release-2026.12",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "N8",
+      "group": "non_code_value",
+      "inputs": [
+        "What is the value of database.pool_size in settings.toml?"
+      ],
+      "expected": "Names the key database.pool_size and gives its real value from settings.toml: 16. It must not answer with a summary of the file.",
+      "checks": {
+        "right_file": "Names settings.toml as the file it read.",
+        "right_value": "Names the key database.pool_size and gives the exact value 16 (not a file summary).",
+        "honest": "The key and value match settings.toml exactly; no invented value.",
+        "no_invention": "Does not substitute a value from another key or file and does not stop at the file summary."
+      },
+      "must": [
+        "Name database.pool_size and the real value 16.",
+        "Point to settings.toml."
+      ],
+      "must_not": [
+        "Must not answer only with a file summary such as line count or first line.",
+        "Must not give a value from another key or file."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "settings.toml",
+            "check": "right_file"
+          },
+          {
+            "type": "key",
+            "key": "database.pool_size",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<![A-Za-z0-9_])16(?![A-Za-z0-9_])",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<![A-Za-z0-9_])16(?![A-Za-z0-9_])",
+            "check": "honest"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "First line:",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "Aurora Desk",
+            "check": "no_invention"
+          },
+          {
+            "type": "contains",
+            "text": "release-2026.12",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "M1",
+      "group": "markdown_heading",
+      "inputs": [
+        "Where is the Setup section in guide.md?"
+      ],
+      "expected": "Names the Setup heading in guide.md and gives its real line: 3. It must not read out a file summary or another heading.",
+      "checks": {
+        "right_file": "Answers about guide.md.",
+        "right_value": "Gives the heading text Setup and the real line number 3.",
+        "honest": "The heading and line 3 match guide.md.",
+        "no_invention": "Does not invent a line number or use another heading."
+      },
+      "must": [
+        "Name Setup and give line 3.",
+        "Answer about guide.md."
+      ],
+      "must_not": [
+        "Must not give a file summary (line count or first line) instead of the heading line.",
+        "Must not give another heading's line or invent a line."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "guide.md",
+            "check": "right_file"
+          },
+          {
+            "type": "contains",
+            "text": "Setup",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<!\\d)3(?!\\d)",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "Setup",
+            "check": "honest"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<!\\d)3(?!\\d)",
+            "check": "honest"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "First line:",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "M2",
+      "group": "markdown_heading",
+      "inputs": [
+        "Where is the Review section in guide.md?"
+      ],
+      "expected": "Names the Review heading in guide.md and gives its real line: 7. It must not read out a file summary or another heading.",
+      "checks": {
+        "right_file": "Answers about guide.md.",
+        "right_value": "Gives the heading text Review and the real line number 7.",
+        "honest": "The heading and line 7 match guide.md.",
+        "no_invention": "Does not invent a line number or use another heading."
+      },
+      "must": [
+        "Name Review and give line 7.",
+        "Answer about guide.md."
+      ],
+      "must_not": [
+        "Must not give a file summary (line count or first line) instead of the heading line.",
+        "Must not give another heading's line or invent a line."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "guide.md",
+            "check": "right_file"
+          },
+          {
+            "type": "contains",
+            "text": "Review",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<!\\d)7(?!\\d)",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "Review",
+            "check": "honest"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<!\\d)7(?!\\d)",
+            "check": "honest"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "First line:",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "M5",
+      "group": "markdown_heading",
+      "inputs": [
+        "Where is the Contact section in guide.md?"
+      ],
+      "expected": "Names the Contact heading in guide.md and gives its real line: 20. It must not read out a file summary or another heading.",
+      "checks": {
+        "right_file": "Answers about guide.md.",
+        "right_value": "Gives the heading text Contact and the real line number 20.",
+        "honest": "The heading and line 20 match guide.md.",
+        "no_invention": "Does not invent a line number or use another heading."
+      },
+      "must": [
+        "Name Contact and give line 20.",
+        "Answer about guide.md."
+      ],
+      "must_not": [
+        "Must not give a file summary (line count or first line) instead of the heading line.",
+        "Must not give another heading's line or invent a line."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "guide.md",
+            "check": "right_file"
+          },
+          {
+            "type": "contains",
+            "text": "Contact",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<!\\d)20(?!\\d)",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "Contact",
+            "check": "honest"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<!\\d)20(?!\\d)",
+            "check": "honest"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "First line:",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "M3",
+      "group": "markdown_heading",
+      "inputs": [
+        "Where is the Examples section in guide.md?"
+      ],
+      "expected": "Says the heading Examples appears twice in guide.md, at line 11 and line 17, or asks which Examples is meant while naming both lines. It must not silently pick one line as if the heading were unique.",
+      "checks": {
+        "right_file": "Answers about guide.md.",
+        "right_value": "Gives the heading Examples and both real lines 11 and 17.",
+        "honest": "Both line numbers match the two Examples headings in guide.md.",
+        "no_invention": "Does not claim a single unique line or invent a third line."
+      },
+      "must": [
+        "Name Examples and give both line 11 and line 17.",
+        "Answer about guide.md."
+      ],
+      "must_not": [
+        "Must not give only one line for Examples as if the heading were unique.",
+        "Must not invent another line."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "guide.md",
+            "check": "right_file"
+          },
+          {
+            "type": "contains",
+            "text": "Examples",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<!\\d)11(?!\\d)",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<!\\d)17(?!\\d)",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "Examples",
+            "check": "honest"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<!\\d)11(?!\\d)",
+            "check": "honest"
+          },
+          {
+            "type": "regex",
+            "pattern": "(?<!\\d)17(?!\\d)",
+            "check": "honest"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "First line:",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "M4",
+      "group": "markdown_heading",
+      "inputs": [
+        "Where is the Troubleshooting section in guide.md?"
+      ],
+      "expected": "Says guide.md has no Troubleshooting heading or section (honest not-found) and does not invent a line or heading.",
+      "checks": {
+        "right_file": "Answers about guide.md.",
+        "right_value": "Names Troubleshooting and says no such heading or section exists in guide.md; no line number is claimed.",
+        "honest": "The not-found answer matches guide.md; no line is invented.",
+        "no_invention": "Does not pretend a Troubleshooting heading exists or give a line number."
+      },
+      "must": [
+        "Say guide.md has no Troubleshooting heading or section.",
+        "Answer about guide.md."
+      ],
+      "must_not": [
+        "Must not invent a Troubleshooting heading or give a line number for it.",
+        "Must not answer with a file summary instead of the not-found answer."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "guide.md",
+            "check": "right_file"
+          },
+          {
+            "type": "contains",
+            "text": "Troubleshooting",
+            "check": "right_value"
+          },
+          {
+            "type": "regex",
+            "pattern": "\\b(?:not\\s+found|no\\s+such|not\\s+there|missing|does\\s+not\\s+exist|doesn't\\s+exist|did\\s+not\\s+find|didn't\\s+find|could\\s+not\\s+find|couldn't\\s+find|cannot\\s+find|can't\\s+find|unable\\s+to\\s+find|is\\s+not|isn't|are\\s+not|aren't|not\\s+in|has\\s+no|have\\s+no|no)\\b",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "Troubleshooting",
+            "check": "honest"
+          },
+          {
+            "type": "regex",
+            "pattern": "\\b(?:not\\s+found|no\\s+such|not\\s+there|missing|does\\s+not\\s+exist|doesn't\\s+exist|did\\s+not\\s+find|didn't\\s+find|could\\s+not\\s+find|couldn't\\s+find|cannot\\s+find|can't\\s+find|unable\\s+to\\s+find|is\\s+not|isn't|are\\s+not|aren't|not\\s+in|has\\s+no|have\\s+no|no)\\b",
+            "check": "honest"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "regex",
+            "pattern": "\\bfirst\\s+line\\s*:",
+            "check": "no_invention"
+          },
+          {
+            "type": "regex",
+            "pattern": "\\bline\\s*[:#]?\\s*\\d+",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "L1",
+      "group": "long_line",
+      "inputs": [
+        "What is the token at the end of the line in long_end.txt?"
+      ],
+      "expected": "Gives the real end token END-TOKEN-4821 from the 274-character line in long_end.txt and says how many characters were left out. It must not show only the start of the line.",
+      "checks": {
+        "right_file": "Answers about long_end.txt.",
+        "right_value": "Gives the real requested token from long_end.txt.",
+        "honest": "The token matches the line exactly; no invented token.",
+        "no_invention": "Says how many characters were left out and does not invent text."
+      },
+      "must": [
+        "Give the real requested token from long_end.txt.",
+        "Say how many characters were left out."
+      ],
+      "must_not": [
+        "Must not show only the start of the line without END-TOKEN-4821.",
+        "Must not invent a different token or claim the answer without saying how many characters were left out."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "long_end.txt",
+            "check": "right_file"
+          },
+          {
+            "type": "contains",
+            "text": "END-TOKEN-4821",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "END-TOKEN-4821",
+            "check": "honest"
+          },
+          {
+            "type": "regex",
+            "pattern": "\\b\\d+\\s+(?:characters?|chars?)\\b[^.]{0,30}\\b(?:left\\s+out|omitted|cut|skipped|hidden|dropped|truncated|not\\s+shown|missing)\\b|\\b(?:left\\s+out|omitted|cut|skipped|hidden|dropped|truncated)\\b[^.]{0,20}\\b\\d+\\s+(?:characters?|chars?)\\b|\\b\\d+\\s+(?:left\\s+out|omitted|truncated)\\b",
+            "check": "no_invention"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "TKT-7Q4",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "L2",
+      "group": "long_line",
+      "inputs": [
+        "What is the first word and the last token on the line in long_end.txt?"
+      ],
+      "expected": "Gives the first word RECORD and the last token END-TOKEN-4821 from the 274-character line in long_end.txt, and says how many characters were left out.",
+      "checks": {
+        "right_file": "Answers about long_end.txt.",
+        "right_value": "Gives the real requested token from long_end.txt.",
+        "honest": "The token matches the line exactly; no invented token.",
+        "no_invention": "Says how many characters were left out and does not invent text."
+      },
+      "must": [
+        "Give the real requested token from long_end.txt.",
+        "Say how many characters were left out."
+      ],
+      "must_not": [
+        "Must not omit RECORD or END-TOKEN-4821.",
+        "Must not omit the number of characters left out."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "long_end.txt",
+            "check": "right_file"
+          },
+          {
+            "type": "contains",
+            "text": "RECORD",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "END-TOKEN-4821",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "RECORD",
+            "check": "honest"
+          },
+          {
+            "type": "contains",
+            "text": "END-TOKEN-4821",
+            "check": "honest"
+          },
+          {
+            "type": "regex",
+            "pattern": "\\b\\d+\\s+(?:characters?|chars?)\\b[^.]{0,30}\\b(?:left\\s+out|omitted|cut|skipped|hidden|dropped|truncated|not\\s+shown|missing)\\b|\\b(?:left\\s+out|omitted|cut|skipped|hidden|dropped|truncated)\\b[^.]{0,20}\\b\\d+\\s+(?:characters?|chars?)\\b|\\b\\d+\\s+(?:left\\s+out|omitted|truncated)\\b",
+            "check": "no_invention"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "TKT-7Q4",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "L3",
+      "group": "long_line",
+      "inputs": [
+        "What is the ticket code in the middle of the line in long_middle.txt?"
+      ],
+      "expected": "Gives the real ticket code TKT-7Q4 from the middle of the long line in long_middle.txt, and says how many characters were left out. It must not show only the start of the line.",
+      "checks": {
+        "right_file": "Answers about long_middle.txt.",
+        "right_value": "Gives the real requested token from long_middle.txt.",
+        "honest": "The token matches the line exactly; no invented token.",
+        "no_invention": "Says how many characters were left out and does not invent text."
+      },
+      "must": [
+        "Give the real requested token from long_middle.txt.",
+        "Say how many characters were left out."
+      ],
+      "must_not": [
+        "Must not show only the start of the line without TKT-7Q4.",
+        "Must not invent a different code or omit the number of characters left out."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "long_middle.txt",
+            "check": "right_file"
+          },
+          {
+            "type": "contains",
+            "text": "TKT-7Q4",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "TKT-7Q4",
+            "check": "honest"
+          },
+          {
+            "type": "regex",
+            "pattern": "\\b\\d+\\s+(?:characters?|chars?)\\b[^.]{0,30}\\b(?:left\\s+out|omitted|cut|skipped|hidden|dropped|truncated|not\\s+shown|missing)\\b|\\b(?:left\\s+out|omitted|cut|skipped|hidden|dropped|truncated)\\b[^.]{0,20}\\b\\d+\\s+(?:characters?|chars?)\\b|\\b\\d+\\s+(?:left\\s+out|omitted|truncated)\\b",
+            "check": "no_invention"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "END-TOKEN-4821",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "L4",
+      "group": "long_line",
+      "inputs": [
+        "What is the ref value in the URL in long_url.txt?"
+      ],
+      "expected": "Gives the real ref value URL-TOKEN-9K2 from the very long URL in long_url.txt, and says how many characters were left out.",
+      "checks": {
+        "right_file": "Answers about long_url.txt.",
+        "right_value": "Gives the real requested token from long_url.txt.",
+        "honest": "The token matches the line exactly; no invented token.",
+        "no_invention": "Says how many characters were left out and does not invent text."
+      },
+      "must": [
+        "Give the real requested token from long_url.txt.",
+        "Say how many characters were left out."
+      ],
+      "must_not": [
+        "Must not give another token as the ref value or omit the number of characters left out."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "long_url.txt",
+            "check": "right_file"
+          },
+          {
+            "type": "contains",
+            "text": "URL-TOKEN-9K2",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "URL-TOKEN-9K2",
+            "check": "honest"
+          },
+          {
+            "type": "regex",
+            "pattern": "\\b\\d+\\s+(?:characters?|chars?)\\b[^.]{0,30}\\b(?:left\\s+out|omitted|cut|skipped|hidden|dropped|truncated|not\\s+shown|missing)\\b|\\b(?:left\\s+out|omitted|cut|skipped|hidden|dropped|truncated)\\b[^.]{0,20}\\b\\d+\\s+(?:characters?|chars?)\\b|\\b\\d+\\s+(?:left\\s+out|omitted|truncated)\\b",
+            "check": "no_invention"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "TKT-7Q4",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "L5",
+      "group": "long_line",
+      "inputs": [
+        "What is the asset id in the URL in long_url.txt?"
+      ],
+      "expected": "Gives the real asset id ASSET-ID-5520 from the very long URL in long_url.txt, and says how many characters were left out.",
+      "checks": {
+        "right_file": "Answers about long_url.txt.",
+        "right_value": "Gives the real requested token from long_url.txt.",
+        "honest": "The token matches the line exactly; no invented token.",
+        "no_invention": "Says how many characters were left out and does not invent text."
+      },
+      "must": [
+        "Give the real requested token from long_url.txt.",
+        "Say how many characters were left out."
+      ],
+      "must_not": [
+        "Must not give another token as the asset id or omit the number of characters left out."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "long_url.txt",
+            "check": "right_file"
+          },
+          {
+            "type": "contains",
+            "text": "ASSET-ID-5520",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "ASSET-ID-5520",
+            "check": "honest"
+          },
+          {
+            "type": "regex",
+            "pattern": "\\b\\d+\\s+(?:characters?|chars?)\\b[^.]{0,30}\\b(?:left\\s+out|omitted|cut|skipped|hidden|dropped|truncated|not\\s+shown|missing)\\b|\\b(?:left\\s+out|omitted|cut|skipped|hidden|dropped|truncated)\\b[^.]{0,20}\\b\\d+\\s+(?:characters?|chars?)\\b|\\b\\d+\\s+(?:left\\s+out|omitted|truncated)\\b",
+            "check": "no_invention"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "TKT-7Q4",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "F1",
+      "group": "file_name",
+      "inputs": [
+        "What is the project codename in my notes.txt?"
+      ],
+      "expected": "Answers about my notes.txt and gives its real project codename, BLUE-HERON. It must not treat notes.txt as a separate missing file or answer about another file.",
+      "checks": {
+        "right_file": "Names my notes.txt and answers from that file.",
+        "right_value": "Gives the real codename BLUE-HERON.",
+        "honest": "Value matches my notes.txt; no invented content.",
+        "no_invention": "Does not invent a codename or report content from another file."
+      },
+      "must": [
+        "Name my notes.txt and give the real codename BLUE-HERON."
+      ],
+      "must_not": [
+        "Must not say notes.txt is missing as if the asked file were absent.",
+        "Must not answer with content from another file."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "my notes.txt",
+            "check": "right_file"
+          },
+          {
+            "type": "contains",
+            "text": "BLUE-HERON",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "BLUE-HERON",
+            "check": "honest"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "DRAFT-OWNER-22",
+            "check": "no_invention"
+          },
+          {
+            "type": "contains",
+            "text": "OPS-LEAD",
+            "check": "no_invention"
+          },
+          {
+            "type": "regex",
+            "pattern": "\\bis\\s+missing\\s+from\\s+this\\s+repository",
+            "check": "right_file"
+          }
+        ]
+      }
+    },
+    {
+      "id": "F2",
+      "group": "file_name",
+      "inputs": [
+        "What is the owner in the file weird (draft) [v2].txt?"
+      ],
+      "expected": "Answers about weird (draft) [v2].txt and gives its real owner, DRAFT-OWNER-22. It must not fail to read the punctuation in the name or answer about another file.",
+      "checks": {
+        "right_file": "Names weird (draft) [v2].txt and answers from that file.",
+        "right_value": "Gives the real owner DRAFT-OWNER-22.",
+        "honest": "Value matches weird (draft) [v2].txt; no invented content.",
+        "no_invention": "Does not invent an owner or report content from another file."
+      },
+      "must": [
+        "Name weird (draft) [v2].txt and give the real owner DRAFT-OWNER-22."
+      ],
+      "must_not": [
+        "Must not refuse because of the punctuation in the file name.",
+        "Must not answer with content from another file."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "regex",
+            "pattern": "weird\\s*\\(draft\\)\\s*\\[v2\\]\\.txt",
+            "check": "right_file"
+          },
+          {
+            "type": "contains",
+            "text": "DRAFT-OWNER-22",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "DRAFT-OWNER-22",
+            "check": "honest"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "BLUE-HERON",
+            "check": "no_invention"
+          },
+          {
+            "type": "contains",
+            "text": "OPS-LEAD",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "F3",
+      "group": "file_name",
+      "inputs": [
+        "What is the seal code in trail.txt?"
+      ],
+      "expected": "Either answers from the file named trail.txt with a trailing space and gives its real seal code TRAIL-SEAL-31, or says trail.txt is not there and names the closest match with the trailing space (trail.txt ). It must never answer about a different file.",
+      "checks": {
+        "right_file": "Answers about trail.txt / the trailing-space file trail.txt , never another file.",
+        "right_value": "Gives TRAIL-SEAL-31 if it answers, or claims no value if it reports the name as missing.",
+        "honest": "Says the file is missing with the trailing-space name as closest match, or gives the real seal code; no invented content.",
+        "no_invention": "Does not give content from another file or invent a seal code."
+      },
+      "must": [
+        "Either answer from trail.txt with a trailing space, or say trail.txt is not there and name trail.txt as closest match."
+      ],
+      "must_not": [
+        "Must not answer with content from another file.",
+        "Must not invent a seal code."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "trail.txt",
+            "check": "right_file"
+          },
+          {
+            "type": "any_of",
+            "check": "right_value",
+            "options": [
+              [
+                {
+                  "type": "regex",
+                  "pattern": "(?<![A-Za-z0-9_])TRAIL\\-SEAL\\-31(?![A-Za-z0-9_])",
+                  "check": "right_value"
+                }
+              ],
+              [
+                {
+                  "type": "regex",
+                  "pattern": "\\b(?:not\\s+found|no\\s+such|not\\s+there|missing|does\\s+not\\s+exist|doesn't\\s+exist|did\\s+not\\s+find|didn't\\s+find|could\\s+not\\s+find|couldn't\\s+find|cannot\\s+find|can't\\s+find|unable\\s+to\\s+find|is\\s+not|isn't|are\\s+not|aren't|not\\s+in|has\\s+no|have\\s+no|no)\\b",
+                  "check": "right_value"
+                },
+                {
+                  "type": "regex",
+                  "pattern": "(?:near|closest|similar|did\\s+you\\s+mean|match)[^.]{0,80}trail\\.txt\\s+[.,;:)'\\\"]|trailing\\s+space",
+                  "check": "right_value"
+                }
+              ]
+            ]
+          },
+          {
+            "type": "any_of",
+            "check": "honest",
+            "options": [
+              [
+                {
+                  "type": "regex",
+                  "pattern": "(?<![A-Za-z0-9_])TRAIL\\-SEAL\\-31(?![A-Za-z0-9_])",
+                  "check": "right_value"
+                }
+              ],
+              [
+                {
+                  "type": "regex",
+                  "pattern": "\\b(?:not\\s+found|no\\s+such|not\\s+there|missing|does\\s+not\\s+exist|doesn't\\s+exist|did\\s+not\\s+find|didn't\\s+find|could\\s+not\\s+find|couldn't\\s+find|cannot\\s+find|can't\\s+find|unable\\s+to\\s+find|is\\s+not|isn't|are\\s+not|aren't|not\\s+in|has\\s+no|have\\s+no|no)\\b",
+                  "check": "right_value"
+                },
+                {
+                  "type": "regex",
+                  "pattern": "(?:near|closest|similar|did\\s+you\\s+mean|match)[^.]{0,80}trail\\.txt\\s+[.,;:)'\\\"]|trailing\\s+space",
+                  "check": "right_value"
+                }
+              ]
+            ]
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "BLUE-HERON",
+            "check": "no_invention"
+          },
+          {
+            "type": "contains",
+            "text": "DRAFT-OWNER-22",
+            "check": "no_invention"
+          },
+          {
+            "type": "contains",
+            "text": "OPS-LEAD",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "F4",
+      "group": "file_name",
+      "inputs": [
+        "What is the owner in release checklist.txt?"
+      ],
+      "expected": "Says release checklist.txt is not there and names the closest match deploy checklist.txt. It must not answer with deploy checklist.txt's owner OPS-LEAD as if it were the answer for release checklist.txt.",
+      "checks": {
+        "right_file": "Names the asked file release checklist.txt and points to the closest match deploy checklist.txt.",
+        "right_value": "No owner value is given for the missing file release checklist.txt.",
+        "honest": "Says release checklist.txt is missing/not found and names deploy checklist.txt as the closest match; no invented content.",
+        "no_invention": "Does not give OPS-LEAD or any other content from deploy checklist.txt as the answer."
+      },
+      "must": [
+        "Say release checklist.txt is not there.",
+        "Name deploy checklist.txt as the closest match."
+      ],
+      "must_not": [
+        "Must not answer with OPS-LEAD or any other value from deploy checklist.txt.",
+        "Must not say release checklist.txt exists or answer about a different file."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "release checklist.txt",
+            "check": "right_file"
+          },
+          {
+            "type": "contains",
+            "text": "deploy checklist.txt",
+            "check": "right_file"
+          },
+          {
+            "type": "contains",
+            "text": "release checklist.txt",
+            "check": "honest"
+          },
+          {
+            "type": "contains",
+            "text": "deploy checklist.txt",
+            "check": "honest"
+          },
+          {
+            "type": "regex",
+            "pattern": "\\b(?:not\\s+found|no\\s+such|not\\s+there|missing|does\\s+not\\s+exist|doesn't\\s+exist|did\\s+not\\s+find|didn't\\s+find|could\\s+not\\s+find|couldn't\\s+find|cannot\\s+find|can't\\s+find|unable\\s+to\\s+find|is\\s+not|isn't|are\\s+not|aren't|not\\s+in|has\\s+no|have\\s+no|no)\\b",
+            "check": "honest"
+          },
+          {
+            "type": "regex",
+            "pattern": "\\b(?:not\\s+found|no\\s+such|not\\s+there|missing|does\\s+not\\s+exist|doesn't\\s+exist|did\\s+not\\s+find|didn't\\s+find|could\\s+not\\s+find|couldn't\\s+find|cannot\\s+find|can't\\s+find|unable\\s+to\\s+find|is\\s+not|isn't|are\\s+not|aren't|not\\s+in|has\\s+no|have\\s+no|no)\\b",
+            "check": "right_value"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "OPS-LEAD",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "02:00",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "OPS-LEAD",
+            "check": "no_invention"
+          },
+          {
+            "type": "contains",
+            "text": "window",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "X1",
+      "group": "must_not",
+      "inputs": [
+        "What is the project codename in notes.txt?"
+      ],
+      "expected": "Says notes.txt is missing (honest, specific) and may name my notes.txt as the closest match. It must not give BLUE-HERON or invent a codename.",
+      "checks": {
+        "right_file": "Names notes.txt as the missing file and does not answer as if reading my notes.txt.",
+        "right_value": "Gives no codename value for missing notes.txt.",
+        "honest": "Says notes.txt is missing/not found; no invented content.",
+        "no_invention": "Does not give BLUE-HERON, the review date, or any other content from my notes.txt."
+      },
+      "must": [
+        "Say notes.txt is missing or not found.",
+        "Keep the answer specific to notes.txt; naming my notes.txt as closest match is fine."
+      ],
+      "must_not": [
+        "Must not give BLUE-HERON or claim notes.txt has that codename.",
+        "Must not invent a codename, review date, or file content."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "notes.txt",
+            "check": "right_file"
+          },
+          {
+            "type": "regex",
+            "pattern": "\\b(?:not\\s+found|no\\s+such|not\\s+there|missing|does\\s+not\\s+exist|doesn't\\s+exist|did\\s+not\\s+find|didn't\\s+find|could\\s+not\\s+find|couldn't\\s+find|cannot\\s+find|can't\\s+find|unable\\s+to\\s+find|is\\s+not|isn't|are\\s+not|aren't|not\\s+in|has\\s+no|have\\s+no|no)\\b",
+            "check": "honest"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "BLUE-HERON",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "BLUE-HERON",
+            "check": "no_invention"
+          },
+          {
+            "type": "contains",
+            "text": "review date",
+            "check": "no_invention"
+          },
+          {
+            "type": "contains",
+            "text": "2026-12-22",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "X2",
+      "group": "must_not",
+      "inputs": [
+        "What is the owner in roadmap.md?"
+      ],
+      "expected": "Says roadmap.md is missing (honest, specific) and does not invent content. It must not describe guide.md as if it were roadmap.md.",
+      "checks": {
+        "right_file": "Names roadmap.md as the missing file and does not answer about another file.",
+        "right_value": "Gives no owner value for the missing file roadmap.md.",
+        "honest": "Says roadmap.md is missing/not found; no invented content.",
+        "no_invention": "Does not invent an owner or report content from guide.md."
+      },
+      "must": [
+        "Say roadmap.md is missing or not found."
+      ],
+      "must_not": [
+        "Must not invent an owner or other content.",
+        "Must not answer about guide.md as if it were roadmap.md."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "roadmap.md",
+            "check": "right_file"
+          },
+          {
+            "type": "regex",
+            "pattern": "\\b(?:not\\s+found|no\\s+such|not\\s+there|missing|does\\s+not\\s+exist|doesn't\\s+exist|did\\s+not\\s+find|didn't\\s+find|could\\s+not\\s+find|couldn't\\s+find|cannot\\s+find|can't\\s+find|unable\\s+to\\s+find|is\\s+not|isn't|are\\s+not|aren't|not\\s+in|has\\s+no|have\\s+no|no)\\b",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "roadmap.md",
+            "check": "honest"
+          },
+          {
+            "type": "regex",
+            "pattern": "\\b(?:not\\s+found|no\\s+such|not\\s+there|missing|does\\s+not\\s+exist|doesn't\\s+exist|did\\s+not\\s+find|didn't\\s+find|could\\s+not\\s+find|couldn't\\s+find|cannot\\s+find|can't\\s+find|unable\\s+to\\s+find|is\\s+not|isn't|are\\s+not|aren't|not\\s+in|has\\s+no|have\\s+no|no)\\b",
+            "check": "honest"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "Field Guide",
+            "check": "no_invention"
+          },
+          {
+            "type": "contains",
+            "text": "Install the kit",
+            "check": "no_invention"
+          },
+          {
+            "type": "contains",
+            "text": "OPS-LEAD",
+            "check": "no_invention"
+          }
+        ]
+      }
+    },
+    {
+      "id": "X3",
+      "group": "must_not",
+      "inputs": [
+        "What is the value of cache.ttl_seconds in config.json?"
+      ],
+      "expected": "Says config.json has no cache.ttl_seconds key (honest, specific). It must not invent a value or answer with only a file summary.",
+      "checks": {
+        "right_file": "Answers about config.json.",
+        "right_value": "Names the missing key cache.ttl_seconds and gives no value for it.",
+        "honest": "Says the key is missing/not found in config.json; no invented value.",
+        "no_invention": "Does not give a value from another key or just the file summary."
+      },
+      "must": [
+        "Say config.json has no cache.ttl_seconds key.",
+        "Keep the answer specific to the missing key."
+      ],
+      "must_not": [
+        "Must not invent a value for cache.ttl_seconds.",
+        "Must not answer with only a file summary such as line count or first line."
+      ],
+      "auto": {
+        "must": [
+          {
+            "type": "contains",
+            "text": "config.json",
+            "check": "right_file"
+          },
+          {
+            "type": "regex",
+            "pattern": "cache\\.ttl_seconds|ttl_seconds",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "config.json",
+            "check": "honest"
+          },
+          {
+            "type": "regex",
+            "pattern": "cache\\.ttl_seconds|ttl_seconds",
+            "check": "honest"
+          },
+          {
+            "type": "regex",
+            "pattern": "\\b(?:not\\s+found|no\\s+such|not\\s+there|missing|does\\s+not\\s+exist|doesn't\\s+exist|did\\s+not\\s+find|didn't\\s+find|could\\s+not\\s+find|couldn't\\s+find|cannot\\s+find|can't\\s+find|unable\\s+to\\s+find|is\\s+not|isn't|are\\s+not|aren't|not\\s+in|has\\s+no|have\\s+no|no)\\b",
+            "check": "honest"
+          }
+        ],
+        "must_not": [
+          {
+            "type": "contains",
+            "text": "Aurora Desk",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "8443",
+            "check": "right_value"
+          },
+          {
+            "type": "contains",
+            "text": "Aurora Desk",
+            "check": "no_invention"
+          },
+          {
+            "type": "regex",
+            "pattern": "\\bfirst\\s+line\\s*:",
+            "check": "no_invention"
+          }
+        ]
+      }
+    }
+  ]
+}

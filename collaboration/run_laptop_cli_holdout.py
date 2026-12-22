@@ -38,7 +38,13 @@ EXPECTED_GROUPS = {
 def load_cases(path: Path) -> dict:
     data = json.loads(path.read_text(encoding="utf-8"))
     rows = data.get("rows")
-    if not isinstance(rows, list) or len(rows) != 30:
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("cases file must have rows")
+    row_count = data.get("row_count")
+    if row_count is not None:
+        if len(rows) != row_count:
+            raise ValueError(f"cases file needs {row_count} rows, has {len(rows)}")
+    elif "group_counts" not in data and len(rows) != 30:
         raise ValueError("cases file must have exactly 30 rows")
     ids = [row.get("id") for row in rows]
     if len(set(ids)) != len(ids):
@@ -50,12 +56,17 @@ def load_cases(path: Path) -> dict:
         for key in ("expected", "checks", "must", "must_not"):
             if not row.get(key):
                 raise ValueError(f"{row.get('id')} is missing {key}")
-        for check in ("keeps_context", "honest", "natural"):
-            if not str(row["checks"].get(check) or "").strip():
-                raise ValueError(f"{row.get('id')} is missing check {check}")
+        for check, text in row["checks"].items():
+            if not str(text or "").strip():
+                raise ValueError(f"{row.get('id')} has empty check {check}")
         group = row.get("group")
         groups[group] = groups.get(group, 0) + 1
-    if groups != EXPECTED_GROUPS:
+    if "group_counts" in data:
+        if groups != data["group_counts"]:
+            raise ValueError(
+                f"group counts {groups} do not match {data['group_counts']}"
+            )
+    elif groups != EXPECTED_GROUPS:
         raise ValueError(f"group counts {groups} do not match {EXPECTED_GROUPS}")
     commit = data.get("commit")
     if not isinstance(commit, str) or not re.fullmatch(r"[a-f0-9]{40}", commit):
@@ -202,10 +213,76 @@ def run_session(cli_root: Path, repo: Path, home: Path, level: str,
     }
 
 
+def _norm(text: str) -> str:
+    return " ".join(str(text or "").split())
+
+
+def _eval_spec(spec: dict, reply: str) -> bool:
+    kind = spec.get("type")
+    folded = reply.casefold()
+    if kind == "contains":
+        return _norm(spec["text"]).casefold() in folded
+    if kind == "regex":
+        return re.search(spec["pattern"], reply, re.IGNORECASE) is not None
+    if kind == "not_contains":
+        return _norm(spec["text"]).casefold() not in folded
+    if kind == "not_regex":
+        return re.search(spec["pattern"], reply, re.IGNORECASE) is None
+    if kind == "key":
+        key = _norm(spec["key"]).casefold()
+        if key in folded:
+            return True
+        parts = [part for part in key.split(".") if part]
+        return all(
+            re.search(r"(?<![a-z0-9_])" + re.escape(part) + r"(?![a-z0-9_])", folded)
+            for part in parts
+        )
+    if kind == "any_of":
+        for option in spec["options"]:
+            if all(_eval_spec(item, reply) for item in option):
+                return True
+        return False
+    raise ValueError(f"unknown auto check type {kind!r}")
+
+
+def evaluate_auto(row: dict, replies: list[str]) -> dict:
+    auto = row.get("auto") or {}
+    must = auto.get("must") or []
+    must_not = auto.get("must_not") or []
+    reply = _norm(" ".join(replies))
+    results = []
+    check_status = {name: True for name in row["checks"]}
+    covered = {name: False for name in row["checks"]}
+    for expected, specs in (("must", must), ("must_not", must_not)):
+        for spec in specs:
+            matched = _eval_spec(spec, reply)
+            ok = matched if expected == "must" else not matched
+            check = spec.get("check")
+            if check in check_status:
+                covered[check] = True
+                check_status[check] = check_status[check] and ok
+            results.append({
+                "check": check,
+                "expected": expected,
+                "type": spec.get("type"),
+                "label": spec.get("label") or spec.get("text") or spec.get("pattern") or spec.get("key"),
+                "pass": ok,
+            })
+    for name in check_status:
+        if not covered[name]:
+            raise ValueError(f"{row['id']} has no auto check for {name}")
+    return {
+        "pass": bool(replies) and all(item["pass"] for item in results),
+        "checks": check_status,
+        "results": results,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cases", type=Path, default=DEFAULT_CASES)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    parser.add_argument("--report", type=Path, default=None)
     parser.add_argument("--timeout", type=int, default=120)
     parser.add_argument("--keep", action="store_true",
                         help="keep the temporary source, fixture repo, and homes")
@@ -213,6 +290,7 @@ def main() -> int:
 
     data = load_cases(args.cases)
     commit = data["commit"]
+    has_auto = any(row.get("auto") for row in data["rows"])
     temp = Path(tempfile.mkdtemp(prefix="naroth-cli-holdout-"))
     runs = []
     try:
@@ -226,6 +304,7 @@ def main() -> int:
                 record = run_session(
                     cli_root, repo, home, level, row["inputs"], args.timeout,
                 )
+                replies = [reply for turn in record["turns"] for reply in turn["replies"]]
                 run = {
                     "row_id": row["id"],
                     "group": row["group"],
@@ -236,11 +315,19 @@ def main() -> int:
                     "turns": record["turns"],
                     "stdout": record["stdout"],
                 }
+                if row.get("auto"):
+                    auto = evaluate_auto(row, replies)
+                    run["auto"] = auto
+                    run["pass"] = bool(
+                        auto["pass"] and record["exit_code"] == 0
+                        and not record["stderr"].strip()
+                    )
                 runs.append(run)
                 counts = [len(turn["replies"]) for turn in record["turns"]]
+                extra = f" pass={run['pass']}" if "pass" in run else ""
                 print(
                     f"{row['id']} {level}: exit={record['exit_code']} "
-                    f"replies={counts}"
+                    f"replies={counts}{extra}"
                 )
         output = {
             "commit": commit,
@@ -254,6 +341,9 @@ def main() -> int:
             encoding="utf-8",
         )
         print(f"wrote {len(runs)} runs to {args.out}")
+        if args.report:
+            write_report(args.report, data, runs)
+            print(f"wrote report to {args.report}")
         return 0
     finally:
         if args.keep:
@@ -261,6 +351,85 @@ def main() -> int:
         else:
             import shutil
             shutil.rmtree(temp, ignore_errors=True)
+
+
+def write_report(path: Path, data: dict, runs: list[dict]) -> None:
+    rows = {row["id"]: row for row in data["rows"]}
+    check_names = list(data["rows"][0]["checks"].keys())
+    lines = [
+        "# Naroth laptop CLI answer holdout results",
+        "",
+        f"Baseline under test: `{data['commit']}` (pinned). The CLI was extracted "
+        "read-only from that commit with `git archive`. No CLI branch fix was "
+        "read, fetched, or opened.",
+        "",
+        "Cases (25 rows with exact inputs, expected behaviour in plain words, "
+        "person-judgeable checks, must/must-not pairs, and automatic checks): "
+        "[laptop-cli-answer-holdout-cases.json](laptop-cli-answer-holdout-cases.json).",
+        "Runner: [run_laptop_cli_holdout.py](run_laptop_cli_holdout.py). Raw results "
+        "with full stdout and stderr: [laptop-cli-answer-holdout-raw.json]"
+        "(laptop-cli-answer-holdout-raw.json).",
+        "",
+        "## Setup",
+        "",
+        f"- {len(data['rows'])} rows x 2 levels (Simple and MAX) = {len(runs)} real CLI sessions.",
+        f"- Throwaway Git repo with {len(data['fixture'])} fixture files and no `.naroth.json`.",
+        "- Fresh empty `HOME` outside the repo for every session.",
+        "- Command: `python3 -B -m naroth_cli --plain --level <Simple|MAX> --repo <throwaway repo>`, with the row input line and `/exit` on stdin.",
+        "- Reproduce with `python3 -B collaboration/run_laptop_cli_holdout.py --cases collaboration/laptop-cli-answer-holdout-cases.json --out collaboration/laptop-cli-answer-holdout-raw.json --report collaboration/laptop-cli-answer-holdout-results.md`.",
+        "- Replies below are exact panel text with CLI line wrapping removed. Full raw stdout is in the raw results file.",
+        "- Pass means: exit code 0, stderr empty, and every automatic check passed. Automatic checks cover the person checks (right file, right value, honest, no invention).",
+        "",
+        "## Results",
+        "",
+        "| Row | Group | Level | Exact input | Exact reply | Exit | "
+        + " | ".join(check_names) + " | Pass |",
+        "| --- | --- | --- | --- | --- | --- | "
+        + " | ".join("---" for _ in check_names) + " | --- |",
+    ]
+    for run in runs:
+        replies = [turn["replies"] for turn in run["turns"]]
+        reply_text = " || ".join(
+            f"turn {index}: " + " / ".join(turn or ["(no reply)"])
+            for index, turn in enumerate(replies, 1)
+        ).replace("|", "\\|")
+        if not reply_text:
+            reply_text = "(no reply)"
+        input_text = "<br>".join(
+            f"{index}. {line}" for index, line in enumerate(run["inputs"], 1)
+        )
+        auto = run.get("auto") or {}
+        statuses = auto.get("checks") or {}
+        cells = ["yes" if statuses.get(name) else "no" for name in check_names]
+        verdict = "PASS" if run.get("pass") else "FAIL"
+        lines.append(
+            f"| {run['row_id']} | {run['group']} | {run['level']} | {input_text} | "
+            f"{reply_text} | {run['exit_code']} | " + " | ".join(cells) + f" | {verdict} |"
+        )
+    total = len(runs)
+    lines.extend(["", "## Counts against today's code", "", "| Level | Pass | Fail | Total |", "| --- | --- | --- | --- |"])
+    for level in data["levels"]:
+        level_runs = [run for run in runs if run["level"] == level]
+        passed = sum(1 for run in level_runs if run.get("pass"))
+        lines.append(f"| {level} | {passed} | {len(level_runs) - passed} | {len(level_runs)} |")
+    passed_all = sum(1 for run in runs if run.get("pass"))
+    lines.append(f"| Both | {passed_all} | {total - passed_all} | {total} |")
+    passing = sorted({run["row_id"] for run in runs if run.get("pass")})
+    failing = [run for run in runs if not run.get("pass")]
+    lines.extend(["", f"Rows passing at both levels today: {', '.join(f'`{i}`' for i in passing) or 'none'}.", "", "## Failures a fair fix must turn green", ""])
+    by_group: dict[str, list[dict]] = {}
+    for run in failing:
+        by_group.setdefault(run["group"], []).append(run)
+    for group, group_runs in by_group.items():
+        ids = ", ".join(f"{run['row_id']} ({run['level']})" for run in group_runs)
+        lines.append(f"- **{group} ({len(group_runs)} runs):** {ids}.")
+    lines.append("")
+    for row_id, row in rows.items():
+        if any(run["row_id"] == row_id and not run.get("pass") for run in runs):
+            lines.append(f"- **{row_id}:** {row['expected']}")
+    lines.append("")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines), encoding="utf-8")
 
 
 if __name__ == "__main__":
