@@ -955,5 +955,146 @@ class AcornTests(unittest.TestCase):
         self.assertEqual(result["calls"][0]["knowledge"],receipt["knowledge"])
         self.assertTrue(topics.verify(self.db)["ok"])
 
+    def _holdout_audit(self,caller,status,reason=None,matched_calls=None):
+        _,sha,_=self.unpacking_fixture()
+        result=acorn.inspect_calls(self.db,"sample",sha,caller)
+        self.assertEqual(result["status"],status,caller)
+        self.assertFalse(result["source_executed"],caller)
+        if matched_calls is None:
+            self.assertNotIn("calls",result,caller)
+        else:
+            self.assertEqual(result["matched_calls"],matched_calls,caller)
+        if reason is not None:
+            self.assertEqual(result["reason"],reason,caller)
+        return result
+
+    def test_holdout_sc07_module_if_without_else_refused(self):
+        self._holdout_audit("if flag:\n    import sample\nelse:\n    pass\nsample.f(1)\n",
+                            "unsupported_source","module name may be unbound")
+
+    def test_holdout_sh08_global_rebind_function_refused(self):
+        self._holdout_audit("import sample\nimport other\ndef rebind():\n    global sample\n    sample = other\nrebind()\nsample.f(2)\n",
+                            "unsupported_source","module name rebound")
+
+    def test_holdout_own01_if_without_else_refused(self):
+        self._holdout_audit("if ready:\n    import sample\nsample.f(1)\n",
+                            "unsupported_source","module name may be unbound")
+
+    def test_holdout_own02_if_elif_without_else_refused(self):
+        self._holdout_audit("if a:\n    import sample\nelif b:\n    import sample\nsample.f(1)\n",
+                            "unsupported_source","module name may be unbound")
+
+    def test_holdout_own03_if_elif_else_all_import_checked(self):
+        self._holdout_audit("if a:\n    import sample\nelif b:\n    import sample\nelse:\n    import sample\nsample.f(1)\n",
+                            "checked",matched_calls=1)
+
+    def test_holdout_own04_try_except_both_import_checked(self):
+        self._holdout_audit("try:\n    import sample\nexcept Exception:\n    import sample\nsample.f(1)\n",
+                            "checked",matched_calls=1)
+
+    def test_holdout_own05_try_only_except_import_refused(self):
+        self._holdout_audit("try:\n    pass\nexcept Exception:\n    import sample\nsample.f(1)\n",
+                            "unsupported_source","module name may be unbound")
+
+    def test_holdout_own06_try_finally_import_checked(self):
+        self._holdout_audit("try:\n    risky()\nfinally:\n    import sample\nsample.f(1)\n",
+                            "checked",matched_calls=1)
+
+    def test_holdout_own07_for_body_import_refused(self):
+        self._holdout_audit("for item in items:\n    import sample\nsample.f(1)\n",
+                            "unsupported_source","module name may be unbound")
+
+    def test_holdout_own08_for_body_and_else_import_checked(self):
+        self._holdout_audit("for item in items:\n    import sample\nelse:\n    import sample\nsample.f(1)\n",
+                            "checked",matched_calls=1)
+
+    def test_holdout_own09_while_body_import_refused(self):
+        self._holdout_audit("while flag:\n    import sample\nsample.f(1)\n",
+                            "unsupported_source","module name may be unbound")
+
+    def test_holdout_own10_with_body_import_checked(self):
+        self._holdout_audit("with context():\n    import sample\nsample.f(1)\n",
+                            "checked",matched_calls=1)
+
+    def test_holdout_own11_match_case_only_refused(self):
+        self._holdout_audit("match value:\n    case 1:\n        import sample\nsample.f(1)\n",
+                            "unsupported_source","module name may be unbound")
+
+    def test_holdout_own12_match_exhaustive_import_checked(self):
+        self._holdout_audit("match value:\n    case 1:\n        import sample\n    case _:\n        import sample\nsample.f(1)\n",
+                            "checked",matched_calls=1)
+
+    def test_holdout_own13_global_assignment_called_before_refused(self):
+        self._holdout_audit("import sample\nimport other\ndef reset():\n    global sample\n    sample = other\nreset()\nsample.f(2)\n",
+                            "unsupported_source","module name rebound")
+
+    def test_holdout_own14_global_del_called_before_refused(self):
+        self._holdout_audit("import sample\ndef wipe():\n    global sample\n    del sample\nwipe()\nsample.f(2)\n",
+                            "unsupported_source","module name rebound")
+
+    def test_holdout_own15_global_assignment_never_called_checked(self):
+        self._holdout_audit("import sample\nimport other\ndef reset():\n    global sample\n    sample = other\nsample.f(2)\n",
+                            "checked",matched_calls=1)
+
+    def test_holdout_own16_global_assignment_wrapper_call_refused(self):
+        self._holdout_audit("import sample\nimport other\ndef reset():\n    global sample\n    sample = other\ndef wrapper():\n    reset()\nwrapper()\nsample.f(2)\n",
+                            "unsupported_source","module name rebound")
+
+    def test_holdout_own17_module_del_refused(self):
+        self._holdout_audit("import sample\ndel sample\nsample.f(2)\n",
+                            "unsupported_source","module name shadowed")
+
+    def test_holdout_own18_module_level_rebind_refused(self):
+        self._holdout_audit("import sample\ndef sample():\n    pass\nsample.f(2)\n",
+                            "unsupported_source","module name shadowed")
+
+    def test_holdout_own19_module_rebind_after_import_refused(self):
+        self._holdout_audit("import sample\nimport other\nsample = other\nsample.f(2)\n",
+                            "unsupported_source","module name shadowed")
+
+    def test_holdout_own20_class_body_rebind_before_call_refused(self):
+        self._holdout_audit("import sample\nimport other\nclass C:\n    sample = other\n    value = sample.f(2)\n",
+                            "unsupported_source","module name shadowed")
+
+    def test_holdout_own21_class_global_rebind_refused(self):
+        self._holdout_audit("import sample\nimport other\nclass C:\n    global sample\n    sample = other\nsample.f(2)\n",
+                            "unsupported_source","module name rebound")
+
+    def test_holdout_own22_class_attribute_method_call_checked(self):
+        self._holdout_audit("import sample\nimport other\nclass C:\n    sample = other\n    def m(self):\n        return sample.f(2)\n",
+                            "checked",matched_calls=1)
+
+    def test_holdout_own23_alias_global_rebind_refused(self):
+        self._holdout_audit("import sample as s\nimport other\ndef reset():\n    global s\n    s = other\nreset()\ns.f(2)\n",
+                            "unsupported_source","module alias rebound")
+
+    def test_holdout_own24_star_import_before_call_refused(self):
+        self._holdout_audit("from other import *\nsample.f(2)\n",
+                            "unsupported_source","module name shadowed")
+
+    def test_holdout_own25_star_then_explicit_import_checked(self):
+        self._holdout_audit("from other import *\nimport sample\nsample.f(2)\n",
+                            "checked",matched_calls=1)
+
+    def test_holdout_own26_nested_star_import_refused(self):
+        self._holdout_audit("with context():\n    from other import *\nsample.f(2)\n",
+                            "unsupported_source","module name shadowed")
+
+    def test_holdout_own27_conditional_alias_all_paths_checked(self):
+        self._holdout_audit("import sample as s\nif flag:\n    import sample as s\nelse:\n    import sample as s\ns.f(2)\n",
+                            "checked",matched_calls=1)
+
+    def test_holdout_own28_call_in_unimported_else_refused(self):
+        self._holdout_audit("if flag:\n    import sample\nelse:\n    sample.f(1)\n",
+                            "unsupported_source","module name may be unbound")
+
+    def test_holdout_own29_call_inside_importing_branch_checked(self):
+        self._holdout_audit("if flag:\n    import sample\n    sample.f(1)\nelse:\n    pass\n",
+                            "checked",matched_calls=1)
+
+    def test_holdout_own30_function_try_except_both_checked(self):
+        self._holdout_audit("def h():\n    try:\n        import sample\n    except Exception:\n        import sample\n    return sample.f(1)\n",
+                            "checked",matched_calls=1)
+
 if __name__ == "__main__":
     unittest.main()
