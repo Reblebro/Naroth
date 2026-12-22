@@ -308,7 +308,7 @@ def local_import_binds(call,bound,module,parents):
     child=call
     node=parents.get(call)
     while node is not None:
-        if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)):
+        if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)):
             if any(child is statement for statement in node.body):
                 for statement in node.body:
                     if (statement.lineno,statement.col_offset)>=position:
