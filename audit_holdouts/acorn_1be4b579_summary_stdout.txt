@@ -1,0 +1,128 @@
+{
+  "total": 25,
+  "passed": 24,
+  "failed": 1,
+  "by_category": {
+    "refuse-indirect": {
+      "passed": 9,
+      "total": 10
+    },
+    "clean": {
+      "passed": 10,
+      "total": 10
+    },
+    "bad-input": {
+      "passed": 5,
+      "total": 5
+    }
+  },
+  "failed_rows": [
+    {
+      "id": "R10",
+      "category": "refuse-indirect",
+      "note": "decorator that rebinds plus global rebind",
+      "failure": "status 'checked' != 'unsupported_source'; reason None != 'module name may be rebound through an indirect call'"
+    }
+  ],
+  "b06_to_b10": [
+    {
+      "id": "B06",
+      "passed": true,
+      "failure": "",
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call"
+    },
+    {
+      "id": "B07",
+      "passed": true,
+      "failure": "",
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call"
+    },
+    {
+      "id": "B08",
+      "passed": true,
+      "failure": "",
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call"
+    },
+    {
+      "id": "B09",
+      "passed": true,
+      "failure": "",
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call"
+    },
+    {
+      "id": "B10",
+      "passed": true,
+      "failure": "",
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call"
+    }
+  ],
+  "over_refusals": [
+    {
+      "id": "O03",
+      "note": "class attribute same name in an unrelated class plus indirect call",
+      "passed": false,
+      "failure": "status 'unsupported_source' != 'checked'; matched_calls None != 1",
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call",
+      "source": "import sample\nimport other\nclass Holder:\n    sample = other\nhandlers = {\"go\": lambda: 1}\nhandlers[\"go\"]()\nsample.f(3)\n"
+    },
+    {
+      "id": "O05",
+      "note": "method name same as module in an unrelated class plus indirect call",
+      "passed": false,
+      "failure": "status 'unsupported_source' != 'checked'; matched_calls None != 1",
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call",
+      "source": "import sample\nimport types\nclass Holder:\n    def sample(self):\n        return 0\nbox = types.SimpleNamespace(fn=lambda: 1)\ngetattr(box, \"fn\")()\nsample.f(5)\n"
+    }
+  ],
+  "over_checks": [
+    {
+      "id": "O01",
+      "note": "local variable same name in a function plus indirect call",
+      "passed": true,
+      "status": "checked",
+      "reason": null
+    },
+    {
+      "id": "O02",
+      "note": "indirect call inside an unrelated function, no rebind",
+      "passed": true,
+      "status": "checked",
+      "reason": null
+    },
+    {
+      "id": "O03",
+      "note": "class attribute same name in an unrelated class plus indirect call",
+      "passed": false,
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call"
+    },
+    {
+      "id": "O04",
+      "note": "local del same name in a function plus indirect call",
+      "passed": true,
+      "status": "checked",
+      "reason": null
+    },
+    {
+      "id": "O05",
+      "note": "method name same as module in an unrelated class plus indirect call",
+      "passed": false,
+      "status": "unsupported_source",
+      "reason": "module name may be rebound through an indirect call"
+    },
+    {
+      "id": "O06",
+      "note": "local rebind inside never-called function plus global rebind of other",
+      "passed": true,
+      "status": "checked",
+      "reason": null
+    }
+  ]
+}
