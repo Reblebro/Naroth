@@ -1,0 +1,84 @@
+[1m[38;2;236;188;72m╭─ OMNIVARETH // LEVEL Smart ──────────╮[0m
+[1m[38;2;236;188;72m│[0m [38;2;190;24;62m   .-~~~-.   [0m                        [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m [1m[38;2;236;188;72m  (  (o)  )  [0m                        [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m [38;2;190;24;62m   `-...-'   [0m                        [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m [1m[38;2;236;188;72mOMNIVARETH[0m                           [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m [38;2;255;222;128mlocal coding CLI v1.0.0[0m              [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m╰──────────────────────────────────────╯[0m
+[1m[38;2;236;188;72m╭─ OMNIVARETH CHAT ────────────────────╮[0m
+[1m[38;2;236;188;72m│[0m Omnivareth chat | level: Smart |     [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m repo:                                [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m /tmp/naroth-term-w6-24405f95/runs/he [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m lp-40/repo                           [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m naroth coding CLI v1.0.0 | local     [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m only | stdlib only                   [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m NAROTH // OMNIVARETH // level Smart  [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m // repo                              [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m /tmp/naroth-term-w6-24405f95/runs/he [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m lp-40/repo                           [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m repo name: repo | repo path:         [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m /tmp/naroth-term-w6-24405f95/runs/he [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m lp-40/repo                           [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m git: on branch main | working tree   [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m clean                                [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m state: ready | Type /help for        [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m commands, or enter a task. Ctrl+D or [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m /exit leaves.                        [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m hint: type a task, or use /repos,    [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m /level, /help for commands.          [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m╰──────────────────────────────────────╯[0m
+[1m[38;2;236;188;72m│[0m [1m[38;2;236;188;72m› LEVEL Smart[0m[1m[38;2;190;24;62m · [0m[38;2;255;222;128mREPO[0m                 [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m [38;2;255;222;128m/tmp/naroth-term-w6-24405f95/runs/he[0m [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m [38;2;255;222;128mlp-40/repo[0m[1m[38;2;190;24;62m · [0m[1m[38;2;236;188;72mSTATE ready[0m             [1m[38;2;236;188;72m│[0m
+[38;2;236;188;72m› repo /tmp/naroth-term-w6-24405f95/runs/help-40/repo │ OMNIVARETH [Smart] > [0m/help
+[1m[38;2;236;188;72m╭─ COMMANDS ───────────────────────────╮[0m
+[1m[38;2;236;188;72m│[0m Commands:                            [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m Hi there! Here is the command menu.  [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m Type a task line whenever you are    [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m ready.                               [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m approval: off (edit approval gate;   [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m change it with /approve on or        [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m /approve off)                        [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m   /help, /       show this help and  [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m command menu                         [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m   /status        check the level,    [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m repo choice, and last task result    [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m   /compact       fold older turns    [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m into a short summary line            [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m   /new           start a fresh       [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m conversation and clear old turns     [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m   /clear         wipe the chat       [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m context and visible history; level,  [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m repo, undo stay                      [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m   /resume        reload the saved    [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m session; launch with naroth          [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m --continue for the same start        [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m   /sessions      view saved          [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m sessions; /sessions <n> restores     [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m one; /sessions remove <n> frees it   [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m   /init          scan this repo and  [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m write NAROTH.md instructions         [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m   /undo          take back the last  [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m edit Naroth made, safely             [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m   /redo          bring back the last [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m edit Naroth undid                    [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m   /diff [PATH]  review the applied   [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m change, one file, or --stat counts   [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m   /approve on or /approve off        [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m switch the edit approval gate on or  [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m off                                  [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m   /repo [PATH]   view or switch the  [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m target Git repository                [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m   /repos         list the            [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m repositories the auto-scan found     [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m   /level [NAME]  change the voice:   [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m Simple, Smart, Super, Ultra, MAX     [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m   /exit, /quit   leave the chat      [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m (Ctrl+D also leaves)                 [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m Tasks run locally in an isolated     [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m copy. Full access, root,             [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m apply-patch, and allow-tests stay    [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m│[0m off unless set at startup.           [1m[38;2;236;188;72m│[0m
+[1m[38;2;236;188;72m╰──────────────────────────────────────╯[0m
+[38;2;236;188;72m› repo /tmp/naroth-term-w6-24405f95/runs/help-40/repo │ OMNIVARETH [Smart] > [0m/exit
+naroth: goodbye.

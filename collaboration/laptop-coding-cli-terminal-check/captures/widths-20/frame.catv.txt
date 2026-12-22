@@ -1,0 +1,165 @@
+^[[1m^[[38;2;236;188;72mM-bM-^UM--M-bM-^TM-^@ OMNIVARETH // M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-.^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[1m^[[38;2;236;188;72mLEVEL Smart^[[0m      ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;190;24;62m   .-~~~-.   ^[[0m    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[1m^[[38;2;236;188;72m  (  (o)  )  ^[[0m    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;190;24;62m   `-...-'   ^[[0m    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[1m^[[38;2;236;188;72mOMNIVARETH^[[0m       ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;255;222;128mlocal coding CLI^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;255;222;128mv1.0.0^[[0m           ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^UM-0M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-/^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^UM--M-bM-^TM-^@ OMNIVARETH M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-.^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[1m^[[38;2;236;188;72mCHAT^[[0m             ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m Omnivareth chat  ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m | level: Smart | ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m repo:            ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m /tmp/naroth-term ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m -w6-24405f95/run ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m s/widths-20/repo ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m naroth coding    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m CLI v1.0.0 |     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m local only |     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m stdlib only      ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m NAROTH //        ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m OMNIVARETH //    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m level Smart //   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m repo             ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m /tmp/naroth-term ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m -w6-24405f95/run ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m s/widths-20/repo ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m repo name: repo  ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m | repo path:     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m /tmp/naroth-term ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m -w6-24405f95/run ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m s/widths-20/repo ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m git: on branch   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m main | working   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m tree clean       ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m state: ready |   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m Type /help for   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m commands, or     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m enter a task.    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m Ctrl+D or /exit  ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m leaves.          ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m hint: type a     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m task, or use     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m /repos, /level,  ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m /help for        ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m commands.        ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^UM-0M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-/^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^@M-: LEVEL Smart^[[0m^[[1m^[[38;2;190;24;62m M-BM-7^[[0m  ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;255;222;128mREPO^[[0m             ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;255;222;128m/tmp/naroth-term^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;255;222;128m-w6-24405f95/run^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[38;2;255;222;128ms/widths-20/repo^[[0m ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[1m^[[38;2;190;24;62mM-BM-7 ^[[0m^[[1m^[[38;2;236;188;72mSTATE ready^[[0m    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[38;2;236;188;72mM-bM-^@M-: repo /tmp/naroth-term-w6-24405f95/runs/widths-20/repo M-bM-^TM-^B OMNIVARETH [Smart] > ^[[0mmake it better^M
+^[[1m^[[38;2;236;188;72mM-bM-^UM--M-bM-^TM-^@ NAROTH // M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-.^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ^[[1m^[[38;2;236;188;72mSmart^[[0m            ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m I'm not sure     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m what you want    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m yet. Tell me     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m what to fix, or  ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m type /help and   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m I'll show the    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m commands.        ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^UM-0M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-/^[[0m^M
+^[[38;2;236;188;72mM-bM-^@M-: repo /tmp/naroth-term-w6-24405f95/runs/widths-20/repo M-bM-^TM-^B OMNIVARETH [Smart] > ^[[0m/help^M
+^[[1m^[[38;2;236;188;72mM-bM-^UM--M-bM-^TM-^@ COMMANDS M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-.^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m Commands:        ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m Hi there! Here   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m is the command   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m menu. Type a     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m task line        ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m whenever you are ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m ready.           ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m approval: off    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m (edit approval   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m gate; change it  ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m with /approve on ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m or /approve off) ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m   /help, /       ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m show this help   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m and command menu ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m   /status        ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m check the level, ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m repo choice, and ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m last task result ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m   /compact       ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m fold older turns ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m into a short     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m summary line     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m   /new           ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m start a fresh    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m conversation and ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m clear old turns  ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m   /clear         ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m wipe the chat    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m context and      ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m visible history; ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m level, repo,     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m undo stay        ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m   /resume        ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m reload the saved ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m session; launch  ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m with naroth      ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m --continue for   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m the same start   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m   /sessions      ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m view saved       ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m sessions;        ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m /sessions <n>    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m restores one;    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m /sessions remove ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m <n> frees it     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m   /init          ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m scan this repo   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m and write        ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m NAROTH.md        ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m instructions     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m   /undo          ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m take back the    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m last edit Naroth ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m made, safely     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m   /redo          ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m bring back the   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m last edit Naroth ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m undid            ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m   /diff [PATH]   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m review the       ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m applied change,  ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m one file, or     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m --stat counts    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m   /approve on or ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m /approve off     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m switch the edit  ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m approval gate on ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m or off           ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m   /repo [PATH]   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m view or switch   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m the target Git   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m repository       ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m   /repos         ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m list the         ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m repositories the ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m auto-scan found  ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m   /level [NAME]  ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m change the       ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m voice: Simple,   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m Smart, Super,    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m Ultra, MAX       ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m   /exit, /quit   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m leave the chat   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m (Ctrl+D also     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m leaves)          ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m Tasks run        ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m locally in an    ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m isolated copy.   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m Full access,     ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m root,            ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m apply-patch, and ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m allow-tests stay ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m off unless set   ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m at startup.      ^[[1m^[[38;2;236;188;72mM-bM-^TM-^B^[[0m^M
+^[[1m^[[38;2;236;188;72mM-bM-^UM-0M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^TM-^@M-bM-^UM-/^[[0m^M
+^[[38;2;236;188;72mM-bM-^@M-: repo /tmp/naroth-term-w6-24405f95/runs/widths-20/repo M-bM-^TM-^B OMNIVARETH [Smart] > ^[[0m/exit^M
+naroth: goodbye.^M

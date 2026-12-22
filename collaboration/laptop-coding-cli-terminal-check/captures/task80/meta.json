@@ -1,0 +1,49 @@
+{
+  "kind": "pty",
+  "name": "task80",
+  "target_commit": "3961beb39e913f26c1f7ff0f58fcfd9d54f8c138",
+  "level": "Smart",
+  "cols": 80,
+  "rows": 24,
+  "repo": "/tmp/naroth-term-w6-24405f95/runs/task80/repo",
+  "home": "/tmp/naroth-term-w6-24405f95/runs/task80/home",
+  "command": [
+    "/tmp/naroth-term-w6-24405f95/target/bin/naroth",
+    "chat",
+    "--level",
+    "Smart",
+    "--allow-tests"
+  ],
+  "args": [
+    "--allow-tests"
+  ],
+  "steps": [
+    {
+      "action": "wait_prompt_startup",
+      "ok": true,
+      "at_bytes": 3704
+    },
+    {
+      "action": "send",
+      "text": "Fix add() so 2 + 3 = 5.",
+      "wait": "prompt",
+      "ok": true,
+      "before_bytes": 3704,
+      "after_bytes": 15156,
+      "out_bytes": 11452
+    },
+    {
+      "action": "send",
+      "text": "/exit",
+      "wait": "exit",
+      "ok": true,
+      "before_bytes": 15156,
+      "after_bytes": 15181,
+      "out_bytes": 25
+    }
+  ],
+  "exit_code": 0,
+  "raw_bytes": 15181,
+  "esc_count": 625,
+  "elapsed_seconds": 2.11
+}

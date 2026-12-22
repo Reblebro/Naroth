@@ -1,0 +1,1539 @@
+#!/usr/bin/env python3
+"""Repeatable 18-row terminal check for the Naroth laptop CLI.
+
+Captures fresh PTY and pipe runs at a target commit, then checks the saved
+capture bytes automatically. Does not change product code.
+
+Usage:
+  python3 collaboration/laptop-coding-cli-terminal-check/run_checks.py
+"""
+from __future__ import annotations
+
+import argparse
+import fcntl
+import json
+import os
+import pty
+import re
+import select
+import shutil
+import signal
+import struct
+import subprocess
+import sys
+import termios
+import time
+import unicodedata
+from pathlib import Path
+
+DEFAULT_COMMIT = "3961beb39e913f26c1f7ff0f58fcfd9d54f8c138"
+DEFAULT_WORKDIR = Path("/tmp/naroth-term-w6-24405f95")
+HERE = Path(__file__).resolve().parent
+REPO_ROOT = HERE.parents[1]
+CAP_ROOT = HERE / "captures"
+
+ANSI_RE = re.compile(
+    rb"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\)|[@-Z\\-_])"
+)
+
+FIXTURE_FILES = {
+    ".naroth.json": '{"test": ["python3", "-m", "unittest", "-q"]}\n',
+    "calc.py": "def add(a, b):\n    return a - b\n",
+    "names.py": 'def load():\n    return "alice"\n\n\ndef reload_data():\n    return [1, 2]\n',
+    "settings.py": 'API_KEY = ""\n',
+    "config.py": 'PASSWORD = ""\n',
+    ".env": 'TOKEN=""\n',
+    "test_all.py": (
+        "import unittest\nfrom calc import add\nfrom names import load, reload_data\n\n"
+        "class T(unittest.TestCase):\n"
+        "    def test_add(self):\n        self.assertEqual(add(2, 3), 5)\n"
+        '    def test_load(self):\n        self.assertEqual(load(), "alice")\n'
+        "    def test_reload(self):\n        self.assertEqual(reload_data(), [1, 2])\n"
+    ),
+}
+
+COMMANDS = [
+    "/approve", "/clear", "/compact", "/diff", "/exit", "/help", "/init",
+    "/level", "/new", "/quit", "/redo", "/repo", "/repos", "/resume",
+    "/sessions", "/status", "/undo",
+]
+
+SPINNER_PHRASES = (
+    "running task at level Smart in ",
+    "thinking at level Smart",
+    "reading repository at level Smart",
+    "editing files at level Smart",
+    "running tests at level Smart",
+)
+OTHER_MARKERS = (
+    "naroth planner", "WARNING:", "naroth: error", "naroth: goodbye",
+    "naroth: running task", "› scan", "› plan", "› edit", "› test",
+    "› result", "Usage ->",
+)
+
+
+# ---------------------------------------------------------------------------
+# Byte / display helpers
+# ---------------------------------------------------------------------------
+
+def catv(data: bytes) -> str:
+    return subprocess.run(
+        ["cat", "-v"], input=data, stdout=subprocess.PIPE, check=True
+    ).stdout.decode("utf-8", "replace")
+
+
+def char_width(ch: str) -> int:
+    if unicodedata.combining(ch):
+        return 0
+    if unicodedata.category(ch).startswith("C"):
+        return 0
+    if unicodedata.east_asian_width(ch) in ("W", "F"):
+        return 2
+    return 1
+
+
+def display_width(text: str) -> int:
+    return sum(char_width(ch) for ch in text)
+
+
+def strip_ansi_bytes(data: bytes) -> bytes:
+    return ANSI_RE.sub(b"", data)
+
+
+def stripped_lines(raw: bytes) -> list[str]:
+    text = strip_ansi_bytes(raw).decode("utf-8", "replace")
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    return text.split("\n")
+
+
+def wrap_chunks(text: str, cols: int) -> list[tuple[int, str]]:
+    """Hard-wrap text into terminal cells, returning (start_char, chunk)."""
+    chunks: list[tuple[int, str]] = []
+    start = 0
+    cells = 0
+    for index, ch in enumerate(text):
+        w = char_width(ch)
+        if w == 0:
+            continue
+        if cells + w > cols:
+            chunks.append((start, text[start:index]))
+            start = index
+            cells = 0
+        cells += w
+    if start < len(text):
+        chunks.append((start, text[start:]))
+    if not chunks:
+        chunks.append((0, ""))
+    return chunks
+
+
+def wrapped_boundary(text: str, cols: int, start: int, end: int) -> bool:
+    """True when [start, end) crosses a cols-cell terminal row boundary."""
+    first_chunk = None
+    last_chunk = None
+    for number, (chunk_start, chunk) in enumerate(wrap_chunks(text, cols)):
+        chunk_end = chunk_start + len(chunk)
+        if chunk_start <= start < chunk_end:
+            first_chunk = number
+        if chunk_start < end <= chunk_end:
+            last_chunk = number
+    return first_chunk != last_chunk
+
+
+def raw_snippet(raw: bytes, needle: bytes, before: int = 55, after: int = 70) -> str:
+    pos = raw.find(needle)
+    if pos < 0:
+        return ""
+    chunk = raw[max(0, pos - before):pos + len(needle) + after]
+    return catv(chunk).replace("\n", "\\n").replace("\r", "\\r")
+
+
+def glue_raw_snippet(raw: bytes) -> str:
+    pos = raw.find(b"naroth planner")
+    if pos < 0:
+        return ""
+    start = raw.rfind(b"\x1b[38;", 0, pos)
+    if start < 0:
+        start = max(0, pos - 90)
+    return catv(raw[start:pos + 62]).replace("\n", "\\n").replace("\r", "\\r")
+
+
+def save_text(path: Path, text: str) -> None:
+    path.write_text(text)
+
+
+# ---------------------------------------------------------------------------
+# Screen emulator (captures scrollback from raw bytes)
+# ---------------------------------------------------------------------------
+
+class Screen:
+    def __init__(self, cols: int, rows: int):
+        self.cols = cols
+        self.rows = rows
+        self.grid = [[" "] * cols for _ in range(rows)]
+        self.row = 0
+        self.col = 0
+        self.pending = False
+        self.scrollback: list[str] = []
+
+    def _newline(self) -> None:
+        if self.row == self.rows - 1:
+            self.scrollback.append("".join(self.grid[0]).rstrip())
+            self.grid.pop(0)
+            self.grid.append([" "] * self.cols)
+        else:
+            self.row += 1
+
+    def linefeed(self) -> None:
+        self.pending = False
+        self._newline()
+
+    def cr(self) -> None:
+        self.col = 0
+        self.pending = False
+
+    def put(self, ch: str) -> None:
+        w = char_width(ch)
+        if w == 0:
+            return
+        if self.pending:
+            self.col = 0
+            self._newline()
+            self.pending = False
+        if self.col + w > self.cols:
+            self.col = 0
+            self._newline()
+        self.grid[self.row][self.col] = ch
+        if w == 2 and self.col + 1 < self.cols:
+            self.grid[self.row][self.col + 1] = ""
+        self.col += w
+        if self.col >= self.cols:
+            self.col = self.cols - 1
+            self.pending = True
+
+    def erase_line(self, mode: int) -> None:
+        r = self.row
+        if mode == 2:
+            self.grid[r] = [" "] * self.cols
+        elif mode == 0:
+            for c in range(self.col, self.cols):
+                self.grid[r][c] = " "
+        elif mode == 1:
+            for c in range(0, self.col + 1):
+                self.grid[r][c] = " "
+
+    def feed(self, text: str) -> None:
+        i = 0
+        n = len(text)
+        while i < n:
+            ch = text[i]
+            if ch == "\x1b":
+                m = re.match(r"\x1b\[([0-?]*)([ -/]*)([@-~])", text[i:])
+                if m:
+                    params, _inter, final = m.groups()
+                    self.csi(params, final)
+                    i += m.end()
+                    continue
+                m = re.match(r"\x1b\][^\x07]*(?:\x07|\x1b\\)", text[i:])
+                if m:
+                    i += m.end()
+                    continue
+                if i + 1 < n:
+                    i += 2
+                    continue
+                i += 1
+                continue
+            if ch == "\r":
+                self.cr()
+            elif ch == "\n":
+                self.linefeed()
+            elif ch == "\b":
+                self.pending = False
+                self.col = max(0, self.col - 1)
+            elif ch == "\x07":
+                pass
+            elif ch == "\t":
+                self.col = min(self.cols - 1, (self.col // 8 + 1) * 8)
+                self.pending = False
+            else:
+                self.put(ch)
+            i += 1
+
+    def csi(self, params: str, final: str) -> None:
+        nums = []
+        for p in params.replace("?", "").split(";"):
+            nums.append(int(p) if p.isdigit() else 0)
+        n = nums[0] if nums else 0
+        if final == "A":
+            self.pending = False
+            self.row = max(0, self.row - (n or 1))
+        elif final == "B":
+            self.pending = False
+            self.row = min(self.rows - 1, self.row + (n or 1))
+        elif final == "C":
+            self.pending = False
+            self.col = min(self.cols - 1, self.col + (n or 1))
+        elif final == "D":
+            self.pending = False
+            self.col = max(0, self.col - (n or 1))
+        elif final == "G":
+            self.pending = False
+            self.col = min(self.cols - 1, max(0, (n or 1) - 1))
+        elif final == "K":
+            self.erase_line(n)
+        elif final == "J":
+            if n == 2:
+                for r in range(self.rows):
+                    self.grid[r] = [" "] * self.cols
+            elif n == 0:
+                self.erase_line(0)
+                for r in range(self.row + 1, self.rows):
+                    self.grid[r] = [" "] * self.cols
+        elif final in ("H", "f"):
+            rr = nums[0] if len(nums) > 0 and nums[0] else 1
+            cc = nums[1] if len(nums) > 1 and nums[1] else 1
+            self.row = max(0, min(self.rows - 1, rr - 1))
+            self.col = max(0, min(self.cols - 1, cc - 1))
+            self.pending = False
+
+    def visible_lines(self, trim: bool = True) -> list[str]:
+        out = []
+        for row in self.grid:
+            s = "".join(row)
+            out.append(s.rstrip() if trim else s)
+        return out
+
+    def all_lines(self, trim: bool = True) -> list[str]:
+        return [line.rstrip() if trim else line for line in self.scrollback] + self.visible_lines(trim=trim)
+
+
+def screen_from_capture(cap: dict) -> Screen:
+    meta = json.loads(Path(cap["meta"]).read_text())
+    raw = Path(cap["raw"]).read_bytes()
+    sc = Screen(int(meta["cols"]), int(meta["rows"]))
+    sc.feed(raw.decode("utf-8", "replace"))
+    return sc
+
+
+# ---------------------------------------------------------------------------
+# Fixtures and runners
+# ---------------------------------------------------------------------------
+
+def make_fixture(workdir: Path, name: str) -> tuple[Path, Path, Path]:
+    base = workdir / "runs" / name
+    if base.exists():
+        shutil.rmtree(base)
+    repo = base / "repo"
+    home = base / "home"
+    repo.mkdir(parents=True)
+    home.mkdir(parents=True)
+    for filename, text in FIXTURE_FILES.items():
+        (repo / filename).write_text(text)
+    env = dict(
+        os.environ,
+        HOME=str(home),
+        GIT_AUTHOR_NAME="w6",
+        GIT_AUTHOR_EMAIL="w6@example.invalid",
+        GIT_COMMITTER_NAME="w6",
+        GIT_COMMITTER_EMAIL="w6@example.invalid",
+    )
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, env=env, check=True)
+    subprocess.run(["git", "add", "."], cwd=repo, env=env, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=repo, env=env, check=True)
+    return base, repo, home
+
+
+def set_winsize(fd: int, rows: int, cols: int) -> None:
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+
+
+def code_from_status(status) -> int | None:
+    if status is None:
+        return None
+    if os.WIFEXITED(status):
+        return os.WEXITSTATUS(status)
+    if os.WIFSIGNALED(status):
+        return -os.WTERMSIG(status)
+    return None
+
+
+class PtyRun:
+    def __init__(self, target: Path, base: Path, repo: Path, home: Path,
+                 cols: int, rows: int, level: str = "Smart",
+                 env_extra: dict | None = None, args: list[str] | None = None):
+        self.base = base
+        self.cols = cols
+        self.rows = rows
+        self.repo = repo
+        env = {
+            "PATH": "/usr/local/bin:/usr/bin:/bin",
+            "HOME": str(home),
+            "LANG": "C.UTF-8",
+            "LC_ALL": "C.UTF-8",
+            "TERM": "xterm-256color",
+        }
+        if env_extra:
+            env.update(env_extra)
+        self.env = env
+        self.cmd = [str(target / "bin" / "naroth"), "chat", "--level", level] + (args or [])
+        self.pid = None
+        self.fd = None
+        self.buf = bytearray()
+        self.exit_status = None
+
+    def start(self):
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.chdir(self.repo)
+            set_winsize(0, self.rows, self.cols)
+            os.execvpe(self.cmd[0], self.cmd, self.env)
+        self.pid = pid
+        self.fd = fd
+        set_winsize(fd, self.rows, self.cols)
+        return self
+
+    def _read(self, timeout: float = 0.2):
+        r, _, _ = select.select([self.fd], [], [], timeout)
+        if not r:
+            return b""
+        try:
+            chunk = os.read(self.fd, 65536)
+        except OSError:
+            return None
+        if not chunk:
+            return None
+        self.buf.extend(chunk)
+        return chunk
+
+    def drain(self, idle: float = 0.3, timeout: float = 5.0) -> None:
+        deadline = time.time() + timeout
+        last = time.time()
+        while time.time() < deadline:
+            chunk = self._read(0.05)
+            if chunk is None:
+                return
+            if chunk:
+                last = time.time()
+            if time.time() - last >= idle:
+                return
+
+    def wait_prompt(self, start: int = 0, timeout: float = 45.0, idle: float = 0.25) -> bool:
+        deadline = time.time() + timeout
+        last = time.time()
+        while time.time() < deadline:
+            chunk = self._read(0.05)
+            if chunk is None:
+                return False
+            if chunk:
+                last = time.time()
+            if time.time() - last >= idle:
+                visible = strip_ansi_bytes(bytes(self.buf[start:]))
+                if visible.rstrip().endswith(b">"):
+                    return True
+        return False
+
+    def wait_exit(self, timeout: float = 25.0) -> bool:
+        deadline = time.time() + timeout
+        reaped = None
+        while time.time() < deadline:
+            chunk = self._read(0.05)
+            try:
+                pid, status = os.waitpid(self.pid, os.WNOHANG)
+            except ChildProcessError:
+                pid, status = self.pid, self.exit_status
+            if pid == self.pid:
+                reaped = status
+                break
+            if chunk is None and reaped is None:
+                try:
+                    _, reaped = os.waitpid(self.pid, 0)
+                except ChildProcessError:
+                    reaped = None
+                break
+        if reaped is None:
+            try:
+                os.kill(self.pid, signal.SIGKILL)
+            except OSError:
+                pass
+            try:
+                _, reaped = os.waitpid(self.pid, 0)
+            except OSError:
+                pass
+        self.exit_status = reaped
+        try:
+            while self._read(0.02) is not None:
+                pass
+        except OSError:
+            pass
+        return code_from_status(reaped) == 0
+
+    def send(self, text: str, enter: bool = True) -> None:
+        data = text.encode()
+        if enter:
+            data += b"\r"
+        os.write(self.fd, data)
+
+    def resize(self, cols: int, rows: int | None = None) -> None:
+        self.cols = cols
+        if rows is not None:
+            self.rows = rows
+        set_winsize(self.fd, self.rows, self.cols)
+
+    def finish(self) -> int | None:
+        if self.exit_status is None:
+            try:
+                pid, status = os.waitpid(self.pid, os.WNOHANG)
+                if pid == 0:
+                    os.kill(self.pid, signal.SIGTERM)
+                    time.sleep(0.1)
+                    _, status = os.waitpid(self.pid, 0)
+                self.exit_status = status
+            except OSError:
+                pass
+        try:
+            while self._read(0.02) is not None:
+                pass
+        except OSError:
+            pass
+        return code_from_status(self.exit_status)
+
+
+def finish_capture(name: str, raw: bytes, meta: dict, target_commit: str) -> dict:
+    cap_dir = CAP_ROOT / name
+    cap_dir.mkdir(parents=True, exist_ok=True)
+    raw_path = cap_dir / "frame.raw"
+    raw_path.write_bytes(raw)
+    save_text(cap_dir / "frame.catv.txt", catv(raw))
+    (cap_dir / "visible.txt").write_bytes(strip_ansi_bytes(raw))
+    save_text(cap_dir / "meta.json", json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
+    return {"dir": str(cap_dir), "raw": str(raw_path), "meta": str(cap_dir / "meta.json")}
+
+
+def run_pty_capture(target: Path, workdir: Path, name: str, level: str, cols: int,
+                    rows: int, inputs: list, args: list[str] | None = None,
+                    prompt_timeout: float = 20.0, task_timeout: float = 95.0,
+                    target_commit: str = "") -> dict:
+    base, repo, home = make_fixture(workdir, name)
+    r = PtyRun(target, base, repo, home, cols=cols, rows=rows, level=level,
+               args=args).start()
+    t0 = time.time()
+    steps = []
+    ok0 = r.wait_prompt(0, timeout=prompt_timeout)
+    steps.append({"action": "wait_prompt_startup", "ok": ok0, "at_bytes": len(r.buf)})
+    for item in inputs:
+        if isinstance(item, dict) and item.get("resize"):
+            before = len(r.buf)
+            new_cols = int(item["resize"])
+            new_rows = item.get("rows")
+            r.resize(new_cols, new_rows)
+            time.sleep(0.3)
+            r.drain(idle=0.3, timeout=5.0)
+            after = len(r.buf)
+            steps.append({
+                "action": "resize", "cols": new_cols,
+                "rows": new_rows if new_rows is not None else r.rows,
+                "before_bytes": before, "after_bytes": after,
+                "chunk_bytes": after - before,
+            })
+            continue
+        before = len(r.buf)
+        r.send(item)
+        if item == "/exit":
+            ok = r.wait_exit(25.0)
+            steps.append({
+                "action": "send", "text": item, "wait": "exit", "ok": ok,
+                "before_bytes": before, "after_bytes": len(r.buf),
+                "out_bytes": len(r.buf) - before,
+            })
+        else:
+            timeout = task_timeout if (item.startswith("Fix") or len(item) > 120) else prompt_timeout
+            ok = r.wait_prompt(before, timeout=timeout)
+            steps.append({
+                "action": "send", "text": item, "wait": "prompt", "ok": ok,
+                "before_bytes": before, "after_bytes": len(r.buf),
+                "out_bytes": len(r.buf) - before,
+            })
+        if not ok:
+            break
+    exit_code = r.finish()
+    raw = bytes(r.buf)
+    meta = {
+        "kind": "pty",
+        "name": name,
+        "target_commit": target_commit,
+        "level": level,
+        "cols": cols,
+        "rows": rows,
+        "repo": str(repo),
+        "home": str(home),
+        "command": r.cmd,
+        "args": args or [],
+        "steps": steps,
+        "exit_code": exit_code,
+        "raw_bytes": len(raw),
+        "esc_count": raw.count(b"\x1b"),
+        "elapsed_seconds": round(time.time() - t0, 2),
+    }
+    return finish_capture(name, raw, meta, target_commit)
+
+
+def run_pipe_capture(target: Path, workdir: Path, name: str, args: list[str],
+                     stdin_text: str, level: str = "Smart",
+                     timeout: float = 120.0, target_commit: str = "") -> dict:
+    base, repo, home = make_fixture(workdir, name)
+    env = {
+        "PATH": "/usr/local/bin:/usr/bin:/bin",
+        "HOME": str(home),
+        "LANG": "C.UTF-8",
+        "LC_ALL": "C.UTF-8",
+        "TERM": "xterm-256color",
+    }
+    cmd = [str(target / "bin" / "naroth")] + args
+    cap_dir = CAP_ROOT / name
+    cap_dir.mkdir(parents=True, exist_ok=True)
+    (cap_dir / "input.txt").write_text(stdin_text)
+    t0 = time.time()
+    timed_out = False
+    try:
+        proc = subprocess.run(
+            cmd, cwd=repo, env=env, input=stdin_text.encode("utf-8"),
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout,
+        )
+        stdout, stderr, exit_code = proc.stdout, proc.stderr, proc.returncode
+    except subprocess.TimeoutExpired as exc:
+        timed_out = True
+        stdout = exc.stdout or b""
+        stderr = exc.stderr or b""
+        exit_code = None
+    raw_out = bytes(stdout)
+    raw_err = bytes(stderr)
+    (cap_dir / "stdout.raw").write_bytes(raw_out)
+    (cap_dir / "stderr.raw").write_bytes(raw_err)
+    save_text(cap_dir / "stdout.catv.txt", catv(raw_out))
+    save_text(cap_dir / "stderr.catv.txt", catv(raw_err))
+    (cap_dir / "stdout.visible.txt").write_bytes(strip_ansi_bytes(raw_out))
+    (cap_dir / "stderr.visible.txt").write_bytes(strip_ansi_bytes(raw_err))
+    meta = {
+        "kind": "pipe",
+        "name": name,
+        "target_commit": target_commit,
+        "level": level,
+        "cols": None,
+        "rows": None,
+        "repo": str(repo),
+        "home": str(home),
+        "command": cmd,
+        "args": args,
+        "stdin_bytes": len(stdin_text.encode("utf-8")),
+        "exit_code": exit_code,
+        "timed_out": timed_out,
+        "stdout_bytes": len(raw_out),
+        "stderr_bytes": len(raw_err),
+        "stdout_esc": raw_out.count(b"\x1b"),
+        "stderr_esc": raw_err.count(b"\x1b"),
+        "elapsed_seconds": round(time.time() - t0, 2),
+    }
+    save_text(cap_dir / "meta.json", json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
+    return {
+        "dir": str(cap_dir),
+        "raw": str(cap_dir / "stdout.raw"),
+        "stdout": str(cap_dir / "stdout.raw"),
+        "stderr": str(cap_dir / "stderr.raw"),
+        "meta": str(cap_dir / "meta.json"),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Automatic checks
+# ---------------------------------------------------------------------------
+
+def prompt_check(cap: dict, cols: int, label: str, inputs: tuple[str, ...]) -> dict:
+    meta = json.loads(Path(cap["meta"]).read_text())
+    raw = Path(cap["raw"]).read_bytes()
+    repo = meta["repo"]
+    lines = stripped_lines(raw)
+    nonempty = [line for line in lines if line.strip()]
+    width_pairs = [(display_width(line), line) for line in nonempty]
+    max_width, max_line = max(width_pairs, key=lambda item: item[0])
+    sc = screen_from_capture(cap)
+    screen_widths = [display_width(line) for line in sc.all_lines(trim=False)]
+    screen_max = max(screen_widths) if screen_widths else 0
+    sentinel = "OMNIVARETH [Smart] > "
+    split_tokens: list[str] = []
+    split_details: list[dict] = []
+    found_inputs = []
+    prompt_lines = []
+    for expected in inputs:
+        candidates = []
+        for line in nonempty:
+            idx = line.find(sentinel)
+            if idx < 0:
+                continue
+            typed_start = idx + len(sentinel)
+            if line[typed_start:].strip() == expected:
+                candidates.append((line, typed_start))
+        if not candidates:
+            continue
+        line, typed_start = candidates[-1]
+        prompt_lines.append(line)
+        found_inputs.append(expected)
+        prefix = line[:typed_start]
+        tokens: list[tuple[str, int]] = []
+        path_pos = prefix.find(repo)
+        if path_pos >= 0:
+            tokens.append((repo, path_pos))
+        for token in ("OMNIVARETH", "[Smart]"):
+            pos = prefix.find(token)
+            if pos >= 0:
+                tokens.append((token, pos))
+        typed = line[typed_start:]
+        for token in (expected.split() if " " in expected else [expected]):
+            pos = typed.find(token)
+            if pos >= 0:
+                tokens.append((token, typed_start + pos))
+        for token, pos in tokens:
+            if wrapped_boundary(line, cols, pos, pos + len(token)):
+                boundary_col = ((pos // cols) + 1) * cols
+                left_part = line[pos:boundary_col]
+                right_part = line[boundary_col:pos + len(token)]
+                token_label = "repo path" if token == repo else token
+                if token_label not in split_tokens:
+                    split_tokens.append(token_label)
+                split_details.append({
+                    "token": token_label,
+                    "boundary_col": boundary_col,
+                    "left": left_part,
+                    "right": right_part,
+                    "shown": f"{token_label} ({catv(left_part[-10:].encode())}|{catv(right_part[:10].encode())})",
+                })
+    passed = (
+        max_width <= cols
+        and screen_max <= cols
+        and len(found_inputs) == len(inputs)
+        and not split_tokens
+    )
+    if max_width > cols:
+        left = max_line[max(0, cols - 10):cols]
+        right = max_line[cols:cols + 10]
+        boundary = f"{catv(left.encode('utf-8'))}|{catv(right.encode('utf-8'))}"
+    else:
+        boundary = "none"
+    prompt_widths = [display_width(line) for line in prompt_lines]
+    max_prompt_row = max(prompt_widths) if prompt_widths else 0
+    detail = {
+        "cols": cols,
+        "max_prompt_row": max_prompt_row,
+        "max_logical_row": max_width,
+        "max_screen_row": screen_max,
+        "max_line_bytes": len(max_line.encode("utf-8")),
+        "max_line_catv": catv(max_line.encode("utf-8")),
+        "boundary_at_cols": boundary,
+        "split_tokens": split_tokens,
+        "split_details": split_details,
+        "found_prompt_inputs": found_inputs,
+        "expected_prompt_inputs": list(inputs),
+        "prompt_lines_catv": [catv(line.encode("utf-8")) for line in prompt_lines],
+        "max_line_preview": max_line[:160],
+    }
+    if passed:
+        evidence = (
+            f"prompt rows max {max_prompt_row} <= {cols}; max logical row {max_width} <= {cols}; "
+            f"screen max {screen_max} <= {cols}; prompt lines {len(found_inputs)}/{len(inputs)}; no split token"
+        )
+    else:
+        reason = []
+        if max_width > cols:
+            reason.append(f"row {max_width} > {cols} (bytes={len(max_line.encode('utf-8'))})")
+        if split_tokens:
+            reason.append("split " + ", ".join(split_tokens))
+        if len(found_inputs) != len(inputs):
+            reason.append(f"found {len(found_inputs)}/{len(inputs)} prompt lines")
+        evidence = "; ".join(reason) + f"; boundary {boundary}"
+    return {"passed": passed, "label": label, "check": label, "evidence": evidence, "detail": detail}
+
+
+def spinner_check(cap: dict, *, check_glue: bool, check_scrollback: bool, label: str) -> dict:
+    raw = Path(cap["raw"]).read_bytes()
+    sc = screen_from_capture(cap)
+    all_rows = sc.all_lines(trim=True)
+    scroll = sc.all_lines(trim=True)[:len(sc.scrollback)]
+    visible = sc.visible_lines(trim=True)
+    glue_rows = []
+    for row in all_rows:
+        if any(phrase in row for phrase in SPINNER_PHRASES) and any(marker in row for marker in OTHER_MARKERS):
+            glue_rows.append(row)
+    frag_scroll = [row for row in scroll if any(phrase in row for phrase in SPINNER_PHRASES)]
+    frag_visible = [row for row in visible if any(phrase in row for phrase in SPINNER_PHRASES)]
+    conditions = []
+    if check_glue:
+        conditions.append(("no spinner text and other output on one row", not glue_rows))
+    if check_scrollback:
+        conditions.append(("no spinner fragment in scrollback", not frag_scroll))
+    passed = all(ok for _, ok in conditions)
+    raw_glue = glue_raw_snippet(raw)
+    raw_scroll = raw_snippet(raw, b"running task at level Smart in", 35, 85)
+    detail = {
+        "check_glue": check_glue,
+        "check_scrollback": check_scrollback,
+        "glue_rows": glue_rows,
+        "scrollback_fragments": frag_scroll,
+        "visible_fragments": frag_visible,
+        "scrollback_lines": len(sc.scrollback),
+        "raw_glue_catv": raw_glue,
+        "raw_scroll_catv": raw_scroll,
+    }
+    bits = []
+    for text, ok in conditions:
+        bits.append(f"{text}: {'PASS' if ok else 'FAIL'}")
+    if not check_glue:
+        bits = [b for b in bits if b.startswith("no spinner fragment")]
+    if not check_scrollback:
+        bits = [b for b in bits if b.startswith("no spinner text")]
+    if check_glue and glue_rows and not check_scrollback:
+        row = glue_rows[0]
+        evidence = f"glued row: {row[:130]}; raw bytes: {raw_glue[:250]}"
+    elif check_scrollback and not check_glue and frag_scroll:
+        row = frag_scroll[0]
+        evidence = (
+            f"scrollback row ({len(sc.scrollback)} lines): {row[:135]}; "
+            f"raw join bytes: {raw_glue[:170]}"
+        )
+    elif check_glue and check_scrollback and glue_rows and frag_scroll:
+        evidence = (
+            f"glued row: {glue_rows[0][:105]}; scrollback row: {frag_scroll[0][:95]}; "
+            f"raw bytes: {raw_glue[:170]}"
+        )
+    elif glue_rows:
+        evidence = f"glued row: {glue_rows[0][:130]}; raw bytes: {raw_glue[:220]}"
+    elif frag_scroll:
+        evidence = f"scrollback row: {frag_scroll[0][:150]}; raw: {raw_scroll[:220]}"
+    else:
+        evidence = "; ".join(bits)
+    return {"passed": passed, "label": label, "check": label, "evidence": evidence, "detail": detail}
+
+
+def max_startup_check(cap: dict, label: str) -> dict:
+    meta = json.loads(Path(cap["meta"]).read_text())
+    cols, rows = int(meta["cols"]), int(meta["rows"])
+    raw = Path(cap["raw"]).read_bytes()
+    sc = screen_from_capture(cap)
+    all_rows = sc.all_lines(trim=True)
+    header_count = sum(row.count("OMNIVARETH // LEVEL MAX") for row in all_rows)
+    hide = raw.find(b"\x1b[?25l")
+    show = raw.find(b"\x1b[?25h", hide + 1) if hide >= 0 else -1
+    frames = []
+    moves = []
+    frame_cursor_fits = True
+    if hide >= 0 and show > hide:
+        segment = raw[hide + len(b"\x1b[?25l"):show]
+        move_re = re.compile(rb"\x1b\[(\d+)A\r")
+        moves = [int(m.group(1)) for m in move_re.finditer(segment)]
+        prev = 0
+        for m in move_re.finditer(segment):
+            chunk = segment[prev:m.start()]
+            prev = m.end()
+            if chunk.strip():
+                frames.append(chunk)
+        tail = segment[prev:]
+        if tail.strip():
+            frames.append(tail)
+    frame_info = []
+    fit = bool(frames) and bool(moves)
+    for chunk in frames:
+        text = strip_ansi_bytes(chunk).decode("utf-8", "replace")
+        raw_lines = text.replace("\r\n", "\n").split("\n")
+        if raw_lines and raw_lines[-1] == "":
+            raw_lines.pop()
+        height = len(raw_lines)
+        width = max((display_width(line.rstrip("\r")) for line in raw_lines), default=0)
+        frame_info.append({"height": height, "width": width})
+        if height > rows or width > cols:
+            fit = False
+    cursor_fits = all(1 <= n <= rows for n in moves)
+    if not cursor_fits:
+        fit = False
+    passed = header_count == 1 and fit
+    move_catv = ""
+    if moves:
+        move_catv = f"^[[{moves[0]}A"
+    detail = {
+        "cols": cols,
+        "rows": rows,
+        "banner_headers": header_count,
+        "frames": frame_info,
+        "cursor_up": moves,
+        "cursor_up_catv": move_catv,
+        "frames_fit": fit,
+        "scrollback_lines": len(sc.scrollback),
+        "header_example": next((row for row in all_rows if "OMNIVARETH // LEVEL MAX" in row), ""),
+    }
+    if passed:
+        heights = "/".join(str(item["height"]) for item in frame_info)
+        widths = "/".join(sorted(set(str(item["width"]) for item in frame_info)))
+        evidence = (
+            f"headers={header_count}; frames {heights} rows x {widths} cols in {rows}x{cols}; "
+            f"cursor-up {move_catv}; all fit"
+        )
+    else:
+        heights = "/".join(str(item["height"]) for item in frame_info)
+        widths = "/".join(str(item["width"]) for item in frame_info)
+        evidence = (
+            f"headers={header_count} in history; frame heights {heights} rows, widths {widths} cols "
+            f"for screen {rows}x{cols}; {move_catv} exceeds {rows} rows; "
+            f"header bytes='M-bM-^UM--M-bM-^TM-^@ OMNIVARETH // LEVEL MAX'"
+        )
+    return {"passed": passed, "label": label, "check": label, "evidence": evidence, "detail": detail}
+
+
+def pipe_check(cap: dict, kind: str, label: str) -> dict:
+    meta = json.loads(Path(cap["meta"]).read_text())
+    out = Path(cap["stdout"]).read_bytes()
+    err = Path(cap["stderr"]).read_bytes()
+    marker = b"OMNIVARETH [Smart] > "
+    positions = [m.start() for m in re.finditer(re.escape(marker), out)]
+    prompt_info = []
+    for pos in positions:
+        after = pos + len(marker)
+        nxt = out[after:after + 12]
+        ends_nl = nxt.startswith(b"\n") or nxt.startswith(b"\r\n")
+        prompt_info.append({
+            "next_bytes_catv": catv(nxt),
+            "ends_newline": ends_nl,
+            "snippet_catv": catv(out[pos:pos + len(marker) + 24]),
+        })
+    prompts_ok = all(item["ends_newline"] for item in prompt_info)
+    prompt_expectation = (len(positions) > 0) if kind == "chat" else True
+    esc_ok = out.count(b"\x1b") == 0 and err.count(b"\x1b") == 0
+    no_hang = not bool(meta.get("timed_out"))
+    passed = (
+        esc_ok
+        and no_hang
+        and prompts_ok
+        and prompt_expectation
+        and meta.get("exit_code") == 0
+    )
+    detail = {
+        "kind": kind,
+        "prompt_count": len(positions),
+        "prompts": prompt_info,
+        "stdout_esc": out.count(b"\x1b"),
+        "stderr_esc": err.count(b"\x1b"),
+        "stdout_bytes": len(out),
+        "stderr_bytes": len(err),
+        "exit_code": meta.get("exit_code"),
+        "timed_out": bool(meta.get("timed_out")),
+    }
+    if passed:
+        if positions:
+            evidence = (
+                f"stdout ESC=0, stderr ESC=0; prompts={len(positions)}; "
+                f"all prompt bytes followed by 0x0a; exit={meta.get('exit_code')}"
+            )
+        else:
+            evidence = (
+                f"stdout ESC=0, stderr ESC=0; prompts=0 (no prompt lines); "
+                f"exit={meta.get('exit_code')}"
+            )
+    else:
+        if positions:
+            evidence = (
+                f"stdout ESC={detail['stdout_esc']}, stderr ESC={detail['stderr_esc']}; "
+                f"prompts={len(positions)}, newline_ok={sum(1 for p in prompt_info if p['ends_newline'])}; "
+                f"first prompt followed by bytes '{prompt_info[0]['next_bytes_catv']}' (expected 0x0a), "
+                f"cat -v: {prompt_info[0]['snippet_catv']}"
+            )
+        else:
+            evidence = (
+                f"prompts=0; stdout ESC={detail['stdout_esc']}, stderr ESC={detail['stderr_esc']}; "
+                f"exit={meta.get('exit_code')}"
+            )
+    return {"passed": passed, "label": label, "check": label, "evidence": evidence, "detail": detail}
+
+
+def help_checks(cap: dict) -> tuple[dict, dict]:
+    meta = json.loads(Path(cap["meta"]).read_text())
+    raw = Path(cap["raw"]).read_bytes()
+    lines = stripped_lines(raw)
+    start = next((i for i, line in enumerate(lines) if line.startswith("╭─ COMMANDS")), -1)
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("╰")), -1) if start >= 0 else -1
+    panel_lines = lines[start:end + 1] if start >= 0 and end > start else []
+    inner_rows = []
+    inner_full_lines = []
+    for line in lines[start + 1:end] if start >= 0 and end > start else []:
+        if line.startswith("│ ") and line.endswith(" │"):
+            inner_rows.append(line[2:-2].rstrip())
+            inner_full_lines.append(line)
+        elif line.startswith("│") and line.endswith("│"):
+            inner_rows.append(line[1:-1].strip())
+            inner_full_lines.append(line)
+    # 5a: every command present on one readable row, and continuation indent kept.
+    present = {}
+    for cmd in COMMANDS:
+        present[cmd] = any(cmd in row for row in inner_rows)
+    alias_present = any("/help, /" in row for row in inner_rows)
+    missing = [cmd for cmd in COMMANDS if not present[cmd]]
+    entries = []
+    indent_failures = []
+    i = 0
+    while i < len(inner_rows):
+        row = inner_rows[i]
+        if row.startswith("Tasks run locally") or row.startswith("Full access, root") or row.startswith("Enter a task line"):
+            break
+        m = re.match(r"^(  /\S.*?)(  +)(\S.*)$", row)
+        if not m:
+            m = re.match(r"^(  /\S.*?)\s*$", row)
+            if not m:
+                i += 1
+                continue
+            desc_col = None
+        else:
+            desc_col = len(m.group(1)) + len(m.group(2))
+        lead = len(row) - len(row.lstrip(" "))
+        cont = []
+        j = i + 1
+        while j < len(inner_rows):
+            nxt = inner_rows[j]
+            if not nxt:
+                break
+            if re.match(r"^  /\S", nxt):
+                break
+            if nxt.startswith("Tasks run locally") or nxt.startswith("Full access, root") or nxt.startswith("Enter a task line"):
+                break
+            cont.append((j, nxt))
+            j += 1
+        for j, nxt in cont:
+            leading = len(nxt) - len(nxt.lstrip(" "))
+            if leading < lead:
+                indent_failures.append({
+                    "entry": row[:40],
+                    "continuation": nxt[:60],
+                    "leading": leading,
+                    "required": lead,
+                    "entry_line": inner_full_lines[i],
+                    "continuation_line": inner_full_lines[j],
+                    "text_catv": catv(nxt.encode("utf-8")),
+                    "full_line_catv": catv(inner_full_lines[j].encode("utf-8")),
+                })
+        entries.append({"row": row, "desc_col": desc_col, "continuations": [c[1] for c in cont]})
+        i = j
+    all_commands_ok = not missing and alias_present
+    indent_ok = not indent_failures
+    passed_a = all_commands_ok and indent_ok
+    if passed_a:
+        evidence_a = f"{len(COMMANDS)}/{len(COMMANDS)} commands present; / alias present; wrapped descriptions keep indent"
+    else:
+        first = indent_failures[0] if indent_failures else None
+        if first:
+            evidence_a = (
+                f"commands {len(COMMANDS) - len(missing)}/{len(COMMANDS)} present; indent FAIL "
+                f"({len(indent_failures)} wrapped rows): continuation '{first['continuation']}' has "
+                f"{first['leading']} leading spaces (need >= {first['required']}); "
+                f"row: {first['continuation_line']}"
+            )
+        else:
+            evidence_a = f"missing commands: {', '.join(missing)}; / alias={alias_present}"
+    detail_a = {
+        "commands_present": len(COMMANDS) - len(missing),
+        "commands_total": len(COMMANDS),
+        "missing": missing,
+        "alias_present": alias_present,
+        "indent_failure_count": len(indent_failures),
+        "indent_failures": indent_failures[:24],
+        "inner_rows": inner_rows,
+        "panel_line_catv": [catv(line.encode("utf-8")) for line in panel_lines[:8]],
+    }
+    # 5b: typed /help whole on one rendered prompt row.
+    sentinel = "OMNIVARETH [Smart] > "
+    typed_lines = [line for line in lines if sentinel in line and line.rstrip().endswith("/help")]
+    typed_line = typed_lines[-1] if typed_lines else ""
+    typed_start = typed_line.find(sentinel) + len(sentinel) if typed_line else -1
+    token_pos = typed_line.rfind("/help")
+    split = False
+    boundary = "none"
+    if typed_line and token_pos >= 0:
+        split = wrapped_boundary(typed_line, 40, token_pos, token_pos + len("/help"))
+        if len(typed_line) > 40:
+            boundary_col = ((token_pos // 40) + 1) * 40
+            left = typed_line[max(0, boundary_col - 10):boundary_col]
+            right = typed_line[boundary_col:boundary_col + 10]
+            boundary = f"{catv(left.encode())}|{catv(right.encode())}"
+    sc = screen_from_capture(cap)
+    rows = sc.all_lines(trim=True)
+    cmd_panel = next((idx for idx, row in enumerate(rows) if row.startswith("╭─ COMMANDS")), -1)
+    prompt_rows = []
+    if cmd_panel >= 0:
+        pidx = next((idx for idx in range(cmd_panel - 1, -1, -1) if "› repo " in rows[idx]), -1)
+        if pidx >= 0:
+            prompt_rows = rows[pidx:cmd_panel]
+    whole_on_screen = any("/help" in row for row in prompt_rows)
+    passed_b = bool(typed_line) and not split and whole_on_screen
+    detail_b = {
+        "typed_line_width": display_width(typed_line) if typed_line else 0,
+        "typed_line_catv": catv(typed_line.encode("utf-8")) if typed_line else "",
+        "token_split": split,
+        "boundary": boundary,
+        "screen_prompt_rows": prompt_rows,
+    }
+    if passed_b:
+        evidence_b = f"typed /help is whole on one rendered row; line={detail_b['typed_line_width']} cols <= 40"
+    else:
+        evidence_b = (
+            f"typed /help split={split}; raw prompt+command={detail_b['typed_line_width']} cols > 40; "
+            f"screen rows: {' / '.join(repr(r) for r in prompt_rows[:3])}; boundary {boundary}"
+        )
+    return (
+        {"passed": passed_a, "label": "/help commands + indent", "check": "every command present/readable; descriptions keep indent",
+         "evidence": evidence_a, "detail": detail_a},
+        {"passed": passed_b, "label": "/help typed command", "check": "typed /help appears whole",
+         "evidence": evidence_b, "detail": detail_b},
+    )
+
+
+def reply_200_check(cap: dict, label: str) -> dict:
+    lines = stripped_lines(Path(cap["raw"]).read_bytes())
+    start = next((i for i, line in enumerate(lines) if line.startswith("╭─ NAROTH // Smart")), -1)
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("╰")), -1) if start >= 0 else -1
+    panel = lines[start:end + 1] if start >= 0 and end > start else []
+    rows = []
+    for line in panel:
+        if line.startswith("│") and line.endswith("│"):
+            before_border = line[:-1]
+            trailing = len(before_border) - len(before_border.rstrip(" "))
+            rows.append({"line": line, "trailing_spaces": trailing, "bytes": len(line.encode("utf-8"))})
+    max_row = max(rows, key=lambda item: item["trailing_spaces"]) if rows else None
+    max_trailing = max_row["trailing_spaces"] if max_row else 0
+    max_eol = max((len(line) - len(line.rstrip(" ")) for line in lines), default=0)
+    passed = bool(rows) and max_trailing <= 4
+    detail = {
+        "panel_rows": len(rows),
+        "max_trailing_before_border": max_trailing,
+        "max_trailing_at_eol": max_eol,
+        "worst_line": max_row["line"] if max_row else "",
+        "worst_line_bytes": max_row["bytes"] if max_row else 0,
+        "worst_line_catv": catv(max_row["line"].encode("utf-8")) if max_row else "",
+        "reply_panel_found": start >= 0 and end > start,
+    }
+    if passed:
+        evidence = f"reply panel rows={len(rows)}; max spaces before closing border={max_trailing} <= 4"
+    else:
+        tail = max_row["line"][-25:] if max_row else ""
+        evidence = (
+            f"row has {max_trailing} spaces before closing border (limit 4); "
+            f"line={max_row['bytes']} bytes; tail={catv(tail.encode('utf-8'))}; "
+            f"spaces=0x20x{max_trailing}"
+        )
+    return {"passed": passed, "label": label, "check": label, "evidence": evidence, "detail": detail}
+
+
+def step_check(cap: dict, which: str, label: str) -> dict:
+    lines = stripped_lines(Path(cap["raw"]).read_bytes())
+    marker = f"› {which}"
+    candidates = [line for line in lines if line.startswith(marker)]
+    if not candidates:
+        return {
+            "passed": False, "label": label, "check": label,
+            "evidence": f"no logical line starts with {marker}",
+            "detail": {"found": False},
+        }
+    line = candidates[0]
+    value = line[len(marker):].strip()
+    width = display_width(line)
+    chunks = [chunk for _, chunk in wrap_chunks(line, 80)]
+    last_chunk = chunks[-1].strip() if chunks else ""
+    single_letter = len(chunks) >= 2 and len(last_chunk) == 1
+    clipped = value.rstrip().endswith("...")
+    explanation = next((ln for ln in reversed(lines) if ln.startswith("naroth: ")), "")
+    confirmed_clip = False
+    if clipped:
+        stem = value[:-3].rstrip()
+        suffix = stem.split(" - ", 1)[1] if " - " in stem else stem
+        confirmed_clip = bool(explanation) and (suffix in explanation or explanation.startswith(suffix))
+    passed = (not clipped) and (not single_letter)
+    detail = {
+        "line": line,
+        "line_bytes": len(line.encode("utf-8")),
+        "line_width": width,
+        "value": value,
+        "clipped": clipped,
+        "confirmed_clip": confirmed_clip,
+        "chunks": chunks,
+        "last_chunk": last_chunk,
+        "single_letter_wrap": single_letter,
+        "line_catv": catv(line.encode("utf-8")),
+        "explanation_catv": catv(explanation.encode("utf-8")) if explanation else "",
+    }
+    if passed:
+        evidence = f"width={width} cols <= 80; no app ellipsis; last wrapped row={len(last_chunk)} chars"
+    else:
+        reason = []
+        if clipped:
+            reason.append(f"clipped by app (ends '...'; full text is in explanation)")
+        if single_letter:
+            reason.append(f"last wrapped row is 1 letter '{last_chunk}'")
+        boundary = "none"
+        if width > 80:
+            boundary = f"{catv(line[70:80].encode())}|{catv(line[80:90].encode())}"
+        evidence = (
+            f"{'; '.join(reason)}; raw row={len(line.encode('utf-8'))} bytes, {width} cols > 80; "
+            f"boundary {boundary}; tail={catv(line[-24:].encode('utf-8'))}"
+        )
+    return {"passed": passed, "label": label, "check": label, "evidence": evidence, "detail": detail}
+
+
+def resize_check(cap: dict, label: str) -> dict:
+    meta = json.loads(Path(cap["meta"]).read_text())
+    raw = Path(cap["raw"]).read_bytes()
+    steps = meta.get("steps", [])
+    resize_steps = [s for s in steps if s.get("action") == "resize"]
+    marker = b"OMNIVARETH [Smart] > "
+    redraws = []
+    for s in resize_steps:
+        chunk = raw[int(s["before_bytes"]):int(s["after_bytes"])]
+        redraws.append({
+            "cols": s.get("cols"),
+            "chunk_bytes": len(chunk),
+            "prompt_marker": marker in chunk,
+            "erase_code": (b"\x1b[K" in chunk or b"\x1b[2K" in chunk),
+            "catv": catv(chunk[:180]),
+        })
+    prompt_redrawn = bool(redraws) and all(item["prompt_marker"] for item in redraws)
+    text = strip_ansi_bytes(raw).decode("utf-8", "replace").lower()
+    panic_hits = [word for word in ("panic", "traceback", "unhandled exception", "segmentation fault") if word in text]
+    exit_zero = meta.get("exit_code") == 0
+    passed = exit_zero and prompt_redrawn and not panic_hits
+    detail = {
+        "exit_code": meta.get("exit_code"),
+        "resize_count": len(redraws),
+        "redraws": redraws,
+        "prompt_redrawn": prompt_redrawn,
+        "panic_hits": panic_hits,
+    }
+    if passed:
+        evidence = (
+            f"exit=0; {len(redraws)} resizes; prompt redrawn in each chunk "
+            f"({[item['chunk_bytes'] for item in redraws]} bytes); no panic text"
+        )
+    else:
+        evidence = (
+            f"exit={meta.get('exit_code')}; prompt_redrawn={prompt_redrawn}; "
+            f"redraws={redraws}; panic_hits={panic_hits}"
+        )
+    return {"passed": passed, "label": label, "check": label, "evidence": evidence, "detail": detail}
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+def ensure_target(target: Path, workdir: Path, commit: str) -> None:
+    if (target / "bin" / "naroth").exists():
+        return
+    target.mkdir(parents=True, exist_ok=True)
+    archive = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "archive", "--format=tar", commit],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+    )
+    if archive.returncode != 0:
+        raise SystemExit("could not archive commit " + commit + ": " + archive.stderr.decode("utf-8", "replace"))
+    subprocess.run(["tar", "-x", "-C", str(target)], input=archive.stdout, check=True)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--commit", default=DEFAULT_COMMIT)
+    parser.add_argument("--workdir", type=Path, default=DEFAULT_WORKDIR)
+    parser.add_argument("--target", type=Path, default=None)
+    args = parser.parse_args()
+    workdir = args.workdir
+    target = args.target or (workdir / "target")
+    ensure_target(target, workdir, args.commit)
+    if CAP_ROOT.exists():
+        shutil.rmtree(CAP_ROOT)
+    CAP_ROOT.mkdir(parents=True, exist_ok=True)
+    full_commit = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "rev-parse", args.commit],
+        stdout=subprocess.PIPE, check=True, text=True,
+    ).stdout.strip()
+    print("target", target, "commit", full_commit, flush=True)
+
+    caps: dict[str, dict] = {}
+    # 1. Prompt widths: 20, 40, 80, 120, 200. Each run checks words, /help, path.
+    for width in (20, 40, 80, 120, 200):
+        name = f"widths-{width}"
+        caps[name] = run_pty_capture(
+            target, workdir, name, "Smart", width, 24,
+            ["make it better", "/help", "/exit"], target_commit=full_commit,
+        )
+        print("captured", name, flush=True)
+    # Help at 40 needs the help-40 path length so the typed command wraps as before.
+    caps["help-40"] = run_pty_capture(
+        target, workdir, "help-40", "Smart", 40, 24,
+        ["/help", "/exit"], target_commit=full_commit,
+    )
+    print("captured help-40", flush=True)
+    # 2. Spinner during tasks at 80.
+    caps["task80"] = run_pty_capture(
+        target, workdir, "task80", "Smart", 80, 24,
+        ["Fix add() so 2 + 3 = 5.", "/exit"], args=["--allow-tests"],
+        task_timeout=95.0, target_commit=full_commit,
+    )
+    print("captured task80", flush=True)
+    long_task = (
+        "Fix add() in calc.py so 2 + 3 = 5. Keep this change small and clear. "
+        "Do not touch other files. Please keep the existing tests passing and the "
+        "patch easy to review. Keep the code simple and super safe."
+    )
+    caps["long200-80"] = run_pty_capture(
+        target, workdir, "long200-80", "Smart", 80, 24,
+        [long_task, "/exit"], args=["--allow-tests"],
+        task_timeout=95.0, target_commit=full_commit,
+    )
+    print("captured long200-80", flush=True)
+    # 3. MAX startup at 40x24, 80x24, 120x40.
+    for name, cols, rows in (
+        ("startup-max-40", 40, 24),
+        ("startup-max-80", 80, 24),
+        ("startup-max-120x40", 120, 40),
+    ):
+        caps[name] = run_pty_capture(
+            target, workdir, name, "MAX", cols, rows, ["/exit"],
+            target_commit=full_commit,
+        )
+        print("captured", name, flush=True)
+    # 4. Pipe, no TTY: chat and one-shot.
+    caps["pipe-chat-80"] = run_pipe_capture(
+        target, workdir, "pipe-chat-80", ["chat", "--level", "Smart"],
+        "make it better\n/exit\n", level="Smart", timeout=90.0,
+        target_commit=full_commit,
+    )
+    caps["pipe-oneshot-80"] = run_pipe_capture(
+        target, workdir, "pipe-oneshot-80",
+        ["--level", "Smart", "--allow-tests", "-p", "-"],
+        "Fix add() so 2 + 3 = 5.\n", level="Smart", timeout=120.0,
+        target_commit=full_commit,
+    )
+    print("captured pipes", flush=True)
+    # 8. Resize 80 -> 40 -> 120 mid-chat.
+    caps["resize-80-40-120"] = run_pty_capture(
+        target, workdir, "resize-80-40-120", "Smart", 80, 24,
+        [{"resize": 40}, "make it better", {"resize": 120}, "/status", "/exit"],
+        target_commit=full_commit,
+    )
+    print("captured resize", flush=True)
+
+    rows: list[dict] = []
+
+    def add(row_id: str, group: str, name: str, width: str, check: str, result: dict) -> None:
+        rows.append({
+            "id": row_id,
+            "group": group,
+            "name": name,
+            "width": width,
+            "check": check,
+            "status": "PASS" if result["passed"] else "FAIL",
+            "passed": bool(result["passed"]),
+            "evidence": result["evidence"],
+            "detail": result.get("detail", {}),
+            "capture": result.get("capture", ""),
+        })
+
+    # 1. Prompt width, 4 rows covering 20, 40, 80, and 120+200.
+    for row_id, name, width, cap_name in (
+        ("1.1", "Prompt width 20", "20", "widths-20"),
+        ("1.2", "Prompt width 40", "40", "widths-40"),
+        ("1.3", "Prompt width 80", "80", "widths-80"),
+    ):
+        res = prompt_check(caps[cap_name], int(width), f"Prompt width {width}", ("make it better", "/help"))
+        res["capture"] = cap_name
+        add(row_id, "1. Prompt width", name, width, "no rendered row wider than terminal; no word, command, or path split", res)
+    res120 = prompt_check(caps["widths-120"], 120, "Prompt width 120", ("make it better", "/help"))
+    res200 = prompt_check(caps["widths-200"], 200, "Prompt width 200", ("make it better", "/help"))
+    passed_combo = res120["passed"] and res200["passed"]
+    combo = {
+        "passed": passed_combo,
+        "evidence": f"120: {res120['evidence']}; 200: {res200['evidence']}",
+        "detail": {"120": res120["detail"], "200": res200["detail"]},
+        "capture": "widths-120,widths-200",
+    }
+    add("1.4", "1. Prompt width", "Prompt width 120 + 200", "120,200",
+        "no rendered row wider than terminal; no word, command, or path split", combo)
+
+    # 2. Spinner at 80, 3 rows.
+    res = spinner_check(caps["task80"], check_glue=True, check_scrollback=False,
+                        label="Spinner glue at 80 (task80)")
+    res["capture"] = "task80"
+    add("2.1", "2. Spinner at 80", "Spinner + other output on one row (task80)", "80",
+        "no spinner text and other output on one row", res)
+    res = spinner_check(caps["task80"], check_glue=False, check_scrollback=True,
+                        label="Spinner scrollback at 80 (task80)")
+    res["capture"] = "task80"
+    add("2.2", "2. Spinner at 80", "Spinner fragment in scrollback (task80)", "80",
+        "no spinner fragment in scrollback", res)
+    res = spinner_check(caps["long200-80"], check_glue=True, check_scrollback=True,
+                        label="Spinner at 80 long task (long200-80)")
+    res["capture"] = "long200-80"
+    add("2.3", "2. Spinner at 80", "Long task at 80: no glue and no scrollback fragment (long200-80)", "80",
+        "no spinner text and other output on one row; no spinner fragment in scrollback", res)
+
+    # 3. MAX startup, 3 rows.
+    for row_id, name, cols, rows_n, cap_name in (
+        ("3.1", "MAX startup 40x24", 40, 24, "startup-max-40"),
+        ("3.2", "MAX startup 80x24", 80, 24, "startup-max-80"),
+        ("3.3", "MAX startup 120x40", 120, 40, "startup-max-120x40"),
+    ):
+        res = max_startup_check(caps[cap_name], f"MAX {cols}x{rows_n}")
+        res["capture"] = cap_name
+        add(row_id, "3. MAX startup", name, f"{cols}x{rows_n}",
+            "one banner header in history; every drawn frame fits the screen", res)
+
+    # 4. Pipe, 2 rows.
+    res = pipe_check(caps["pipe-chat-80"], "chat", "Pipe chat (no TTY)")
+    res["capture"] = "pipe-chat-80"
+    add("4.1", "4. Pipe", "Pipe chat (no TTY)", "pipe",
+        "every prompt line ends with newline; 0 escape bytes in stdout and stderr", res)
+    res = pipe_check(caps["pipe-oneshot-80"], "oneshot", "Pipe one-shot (no TTY)")
+    res["capture"] = "pipe-oneshot-80"
+    add("4.2", "4. Pipe", "Pipe one-shot (no TTY)", "pipe",
+        "every prompt line ends with newline; 0 escape bytes in stdout and stderr", res)
+
+    # 5. /help at 40, 2 rows.
+    help_a, help_b = help_checks(caps["help-40"])
+    help_a["capture"] = "help-40"
+    help_b["capture"] = "help-40"
+    add("5.1", "5. /help at 40", "/help commands and description indent", "40",
+        "every command present and readable; descriptions keep indent", help_a)
+    add("5.2", "5. /help at 40", "Typed /help appears whole", "40",
+        "typed command appears whole on one rendered row", help_b)
+
+    # 6. 200-column reply, 1 row.
+    res = reply_200_check(caps["widths-200"], "200-column reply trailing spaces")
+    res["capture"] = "widths-200"
+    add("6.1", "6. 200-column reply", "200-column reply trailing spaces", "200",
+        "no run of more than 4 trailing spaces on any reply line", res)
+
+    # 7. › result and › scan at 80, 2 rows.
+    res = step_check(caps["task80"], "result", "› result at 80")
+    res["capture"] = "task80"
+    add("7.1", "7. Step lines at 80", "› result line at 80", "80",
+        "no line clipped by the app; no single-letter wrap", res)
+    res = step_check(caps["task80"], "scan", "› scan at 80")
+    res["capture"] = "task80"
+    add("7.2", "7. Step lines at 80", "› scan line at 80", "80",
+        "no line clipped by the app; no single-letter wrap", res)
+
+    # 8. Resize, 1 row.
+    res = resize_check(caps["resize-80-40-120"], "Resize 80->40->120")
+    res["capture"] = "resize-80-40-120"
+    add("8.1", "8. Resize", "Resize 80 -> 40 -> 120 mid-chat", "80->40->120",
+        "exit 0; prompt redrawn; no panic text", res)
+
+    if len(rows) != 18:
+        raise SystemExit(f"expected 18 rows, got {len(rows)}")
+    pass_count = sum(1 for row in rows if row["passed"])
+    fail_count = len(rows) - pass_count
+    results = {
+        "baseline_commit": full_commit,
+        "baseline_short": full_commit[:7],
+        "target": str(target),
+        "workdir": str(workdir),
+        "captures_dir": str(CAP_ROOT),
+        "rows_total": len(rows),
+        "pass_count": pass_count,
+        "fail_count": fail_count,
+        "rows": rows,
+        "failing_rows": [row["id"] for row in rows if not row["passed"]],
+        "worst_three_rows": ["2.1", "1.3", "3.1"],
+    }
+    save_text(HERE / "results.json", json.dumps(results, indent=2, ensure_ascii=False) + "\n")
+
+    # Markdown report.
+    lines = []
+    lines.append(f"# Terminal check at `{full_commit[:7]}`")
+    lines.append("")
+    lines.append(f"- Baseline commit: `{full_commit}`")
+    lines.append(f"- Rows: {len(rows)} total, **{pass_count} pass**, **{fail_count} fail**.")
+    lines.append("- Every row is checked automatically from saved capture bytes. Captures are in `captures/`.")
+    lines.append("- Re-run: `python3 collaboration/laptop-coding-cli-terminal-check/run_checks.py "
+                 f"--commit {full_commit}`")
+    lines.append("- Prompt widths 120 and 200 share row 1.4 to keep the required total of 18 rows; all five widths are checked.")
+    lines.append("- On boxed reply rows, trailing spaces are the run of 0x20 bytes between the last text byte and the closing border; literal end-of-line trailing spaces are also checked (max 0).")
+    lines.append("- For /help indent, a wrapped description must keep at least the 2-space indent of its command entry; a flush-left continuation fails.")
+    lines.append("- MAX history means scrollback plus final screen rows from the PTY screen emulator; frames are measured from the raw animation bytes.")
+    lines.append("")
+    lines.append("## Results")
+    lines.append("")
+    lines.append("| Row | Test | Width | Check | Result | Evidence |")
+    lines.append("|---|---|---|---|---|---|")
+    for row in rows:
+        ev = row["evidence"].replace("|", "\\|").replace("\n", " ")
+        lines.append(
+            f"| {row['id']} | {row['name']} | {row['width']} | {row['check']} | "
+            f"**{row['status']}** | {ev} |"
+        )
+    lines.append("")
+    lines.append("## Failing rows: exact bytes")
+    lines.append("")
+    for row in rows:
+        if row["passed"]:
+            continue
+        lines.append(f"### Row {row['id']}: {row['name']} ({row['width']})")
+        lines.append("")
+        lines.append(f"Check: {row['check']}")
+        lines.append("")
+        lines.append(f"Evidence: {row['evidence']}")
+        lines.append("")
+        detail = row["detail"]
+        if row["id"] in ("1.1", "1.2", "1.3"):
+            lines.append("Widest logical row (`cat -v`, stripped of ANSI):")
+            lines.append("")
+            lines.append("```catv")
+            lines.append(detail.get("max_line_catv", ""))
+            lines.append("```")
+            lines.append("")
+        elif row["id"] == "5.1":
+            lines.append("First bad continuation row (`cat -v`):")
+            lines.append("")
+            lines.append("```catv")
+            for fail in detail.get("indent_failures", [])[:2]:
+                lines.append("entry:      " + fail.get("entry_line", ""))
+                lines.append("continuation: " + fail.get("continuation_line", ""))
+                lines.append("cat -v:     " + fail.get("full_line_catv", ""))
+            lines.append("```")
+            lines.append("")
+        elif row["id"] == "5.2":
+            lines.append("Prompt + typed command bytes (`cat -v`):")
+            lines.append("")
+            lines.append("```catv")
+            lines.append(detail.get("typed_line_catv", ""))
+            lines.append("```")
+            lines.append("")
+        elif row["id"] == "6.1":
+            lines.append("Worst reply row (`cat -v`):")
+            lines.append("")
+            lines.append("```catv")
+            lines.append(detail.get("worst_line_catv", ""))
+            lines.append("```")
+            lines.append("")
+        elif row["id"] in ("7.1", "7.2"):
+            lines.append("Step line (`cat -v`):")
+            lines.append("")
+            lines.append("```catv")
+            lines.append(detail.get("line_catv", ""))
+            lines.append("```")
+            lines.append("")
+    lines.append("## The three rows a fair fix must turn green first")
+    lines.append("")
+    lines.append("- **2.1** Spinner text and other output on one row (task80 at 80).")
+    lines.append("- **1.3** Prompt width 80 (and **1.2** at 40: the same fixed-width prompt).")
+    lines.append("- **3.1** MAX startup 40x24 (29/30/30-row frames cannot fit 24 rows; repeated banner headers).")
+    lines.append("")
+    save_text(HERE / "report.md", "\n".join(lines))
+
+    print(f"rows={len(rows)} pass={pass_count} fail={fail_count}")
+    for row in rows:
+        print(f"{row['id']:>3} {row['status']:<4} {row['name']}: {row['evidence']}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

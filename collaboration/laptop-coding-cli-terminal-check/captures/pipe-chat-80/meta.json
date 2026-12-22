@@ -1,0 +1,29 @@
+{
+  "kind": "pipe",
+  "name": "pipe-chat-80",
+  "target_commit": "3961beb39e913f26c1f7ff0f58fcfd9d54f8c138",
+  "level": "Smart",
+  "cols": null,
+  "rows": null,
+  "repo": "/tmp/naroth-term-w6-24405f95/runs/pipe-chat-80/repo",
+  "home": "/tmp/naroth-term-w6-24405f95/runs/pipe-chat-80/home",
+  "command": [
+    "/tmp/naroth-term-w6-24405f95/target/bin/naroth",
+    "chat",
+    "--level",
+    "Smart"
+  ],
+  "args": [
+    "chat",
+    "--level",
+    "Smart"
+  ],
+  "stdin_bytes": 21,
+  "exit_code": 0,
+  "timed_out": false,
+  "stdout_bytes": 3217,
+  "stderr_bytes": 0,
+  "stdout_esc": 0,
+  "stderr_esc": 0,
+  "elapsed_seconds": 0.44
+}

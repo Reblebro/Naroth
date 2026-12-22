@@ -1,0 +1,71 @@
+{
+  "kind": "pty",
+  "name": "resize-80-40-120",
+  "target_commit": "3961beb39e913f26c1f7ff0f58fcfd9d54f8c138",
+  "level": "Smart",
+  "cols": 80,
+  "rows": 24,
+  "repo": "/tmp/naroth-term-w6-24405f95/runs/resize-80-40-120/repo",
+  "home": "/tmp/naroth-term-w6-24405f95/runs/resize-80-40-120/home",
+  "command": [
+    "/tmp/naroth-term-w6-24405f95/target/bin/naroth",
+    "chat",
+    "--level",
+    "Smart"
+  ],
+  "args": [],
+  "steps": [
+    {
+      "action": "wait_prompt_startup",
+      "ok": true,
+      "at_bytes": 3826
+    },
+    {
+      "action": "resize",
+      "cols": 40,
+      "rows": 24,
+      "before_bytes": 3826,
+      "after_bytes": 3950,
+      "chunk_bytes": 124
+    },
+    {
+      "action": "send",
+      "text": "make it better",
+      "wait": "prompt",
+      "ok": true,
+      "before_bytes": 3950,
+      "after_bytes": 4634,
+      "out_bytes": 684
+    },
+    {
+      "action": "resize",
+      "cols": 120,
+      "rows": 24,
+      "before_bytes": 4634,
+      "after_bytes": 4765,
+      "chunk_bytes": 131
+    },
+    {
+      "action": "send",
+      "text": "/status",
+      "wait": "prompt",
+      "ok": true,
+      "before_bytes": 4765,
+      "after_bytes": 7410,
+      "out_bytes": 2645
+    },
+    {
+      "action": "send",
+      "text": "/exit",
+      "wait": "exit",
+      "ok": true,
+      "before_bytes": 7410,
+      "after_bytes": 7435,
+      "out_bytes": 25
+    }
+  ],
+  "exit_code": 0,
+  "raw_bytes": 7435,
+  "esc_count": 254,
+  "elapsed_seconds": 2.44
+}
