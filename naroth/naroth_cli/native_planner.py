@@ -4798,7 +4798,11 @@ def _try_add_test(files: dict, task: str, named_paths=None) -> tuple[list[dict] 
 
 def _try_delete_file(files: dict, task: str, named_paths=None) -> tuple[list[dict] | None, dict]:
     info = {"strategy": "delete-file", "steps": 0, "reason": "", "applicable": False}
-    if not re.search(r"\b(?:delete|remove)\s+(?:a\s+|the\s+)?(?:file\s+)?\S+", task, re.I):
+    delete_re = (
+        r"\b(?:delete|remove)\s+(?:(?:a|an|the)\s+)?(?:file\b|"
+        r"(?:[\w.-]+/)*[\w.-]+\.[A-Za-z0-9_]+\b)"
+    )
+    if not re.search(delete_re, task, re.I):
         info["reason"] = "task does not ask to delete a file"
         return None, info
     info["applicable"] = True
