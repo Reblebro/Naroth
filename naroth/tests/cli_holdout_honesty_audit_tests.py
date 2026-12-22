@@ -53,7 +53,7 @@ class CliHoldoutHonestyAuditTestsMixin:
             ("fix add() in missing.py so 2 + 3 = 5.", "missing.py is not in this repository. Check the file name."),
             ("fix add() in missing_data.json so 2 + 3 = 5.", "missing_data.json is not in this repository. Check the file name."),
             ("fix add() in missing_dir/ so 2 + 3 = 5.", "missing_dir/ is not a file or does not exist. Give a file path."),
-            ("fix add() in cal.py so 2 + 3 = 5.", "cal.py is not in this repository. Check the file name."),
+            ("fix add() in cal.py so 2 + 3 = 5.", "calc.py?"),
             ("fix add() in ../outside.py so 2 + 3 = 5.", "../outside.py is outside this repo"),
         )
         for level in ("Simple", "MAX"):

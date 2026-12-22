@@ -1606,6 +1606,60 @@ def task_path_directory_reply(level: str, name: str) -> str:
     return templates[spec.name].format(name=clean)
 
 
+def task_path_which_reply(level: str, name: str, candidates) -> str:
+    """Return a short which-file question for a near-miss or repeated basename."""
+    spec = levels.get_level(level)
+    clean = _path_text(name)
+    if isinstance(candidates, str):
+        candidates = [candidates]
+    shown = [_path_text(item) for item in candidates or [] if _path_text(item)][:6]
+    listing = ", ".join(shown) if shown else clean
+    if len(shown) == 1:
+        simple = "Did you mean {paths}? Check the spelling or give a file path."
+        smart = "Did you mean {paths}? Check the spelling or give a file path."
+        super_line = "Did you mean {paths}? Check the spelling or give a file path."
+        ultra = "Did you mean {paths}? Check the spelling or give a file path."
+    else:
+        simple = "Which file did you mean: {paths}? Give a file path."
+        smart = "Which file did you mean: {paths}? Give a file path."
+        super_line = "Which file did you mean: {paths}? Give a file path."
+        ultra = "Which file did you mean: {paths}? Give a file path."
+    templates = {
+        "Simple": simple,
+        "Smart": smart,
+        "Super": super_line,
+        "Ultra": ultra,
+        "MAX": (
+            "MAX ASKS: DID YOU MEAN {paths}? CHECK THE SPELLING OR GIVE A FILE PATH."
+            if len(shown) == 1 else
+            "MAX ASKS: WHICH FILE DID YOU MEAN: {paths}? CHECK THE SPELLING OR GIVE A FILE PATH."
+        ),
+    }
+    return templates[spec.name].format(paths=listing)
+
+
+def confirmation_question(level: str, action: str, files) -> str:
+    """Return the exact-files confirmation question for a destructive or wide task."""
+    spec = levels.get_level(level)
+    if isinstance(files, str):
+        files = [files]
+    cleaned = []
+    for item in files or []:
+        text = _path_text(item)
+        if text and text not in cleaned:
+            cleaned.append(text)
+    shown = ", ".join(cleaned) if cleaned else "(none)"
+    verb = _path_text(action) or "change"
+    templates = {
+        "Simple": "These exact files will be {verb}: {paths}. Continue? y/yes continues; anything else cancels.",
+        "Smart": "These exact files will be {verb}: {paths}. Answer y or yes to continue; anything else cancels.",
+        "Super": "Exact files to {verb}: {paths}. Continue? y/yes continues; anything else cancels.",
+        "Ultra": "These exact files will be {verb}: {paths}. Answer y or yes to continue; anything else cancels.",
+        "MAX": "MAX ASKS: THESE EXACT FILES WILL BE {verb}: {paths}. Y OR YES CONTINUES; ANYTHING ELSE CANCELS.",
+    }
+    return templates[spec.name].format(verb=verb.upper() if spec.name == "MAX" else verb, paths=shown)
+
+
 def secret_task_refusal(level: str, secret: str, path: str) -> str:
     """Return a refusal to write a secret into a repository file."""
     spec = levels.get_level(level)

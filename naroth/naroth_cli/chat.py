@@ -2149,6 +2149,23 @@ class ChatSession:
             self._out(shown)
             self._record_turn("task", goal, shown, status="task_rejected", changed=[])
             return
+        confirmation = core.classify_confirmation_task(goal, self.repo)
+        confirmed = False
+        if confirmation is not None:
+            question = voice.confirmation_question(
+                self.level, confirmation.get("action", "change"), confirmation.get("files") or []
+            )
+            approved, reason = self._ask_confirm(question)
+            if approved is not True:
+                cancel = voice.approve_cancel_reply(self.level, reason)
+                self._say(cancel)
+                self.last_refusal = question
+                self._record_turn(
+                    "task", goal, question + " " + cancel,
+                    status="task_rejected", changed=[],
+                )
+                return
+            confirmed = True
         label = f"running task at level {self.level} in {self.repo}"
         color = self._color()
         approval_on = bool(self.approve)
@@ -2163,6 +2180,7 @@ class ChatSession:
             apply_patch=self.apply_patch and not approval_on,
             allow_implicit_config=(self.repo_source == "auto"),
             emit=self.emit,
+            confirmed=confirmed,
             **talk.task_hooks(self, goal, test_only),
         )
         self._command_running = True
@@ -2194,7 +2212,7 @@ class ChatSession:
             return
         if approval_on and self._report_has_changes(report):
             planned_paths = self._report_changed_paths(report)
-            named_inside, _named_outside = core.classify_task_paths(goal, self.repo)
+            named_inside, _named_outside = core.resolve_task_paths(goal, self.repo)
             self._out(voice.approve_paths_line(self.level, planned_paths))
             if named_inside:
                 differing = [path for path in planned_paths if path not in named_inside]

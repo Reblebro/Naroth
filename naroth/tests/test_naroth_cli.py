@@ -27,12 +27,13 @@ from tests.cli_chat_audit_tests import CliChatAuditTestsMixin
 from tests.cli_repo_answer_audit_tests import CliRepoAnswerAuditTestsMixin
 from tests.cli_task_path_audit_tests import CliTaskPathAuditTestsMixin
 from tests.cli_holdout_honesty_audit_tests import CliHoldoutHonestyAuditTestsMixin
+from tests.cli_foreign_repo_round79_tests import CliForeignRepoRound79TestsMixin
 from tests.cli_noncode_answer_audit_tests import CliNonCodeAnswerAuditTestsMixin
 from tests.cli_memory_fixtures import (
     CliMemoryFixturesMixin, DEFAULT_CONFIG, MISSING_IMAGE, NAROTH_DIR, TOY_TEST,
 )
 
-EXPECTED_CLI_TEST_COUNT = 459
+EXPECTED_CLI_TEST_COUNT = 465
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -81,7 +82,7 @@ def _reset_sigint_in_child() -> None:
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 
-class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTaskPathAuditTestsMixin, CliHoldoutHonestyAuditTestsMixin, CliNonCodeAnswerAuditTestsMixin, CliMemoryFixturesMixin, unittest.TestCase):
+class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTaskPathAuditTestsMixin, CliHoldoutHonestyAuditTestsMixin, CliForeignRepoRound79TestsMixin, CliNonCodeAnswerAuditTestsMixin, CliMemoryFixturesMixin, unittest.TestCase):
     def test_real_cli_smoke_makes_edit_runs_test_records_diff_and_keeps_original(self):
         repo = self.make_repo()
         plan = self.write_plan()
@@ -150,13 +151,13 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertNotIn("\x1b[", proc.stdout)
         self.assertIn("WARNING", proc.stderr)
 
-    def test_cli_skips_tests_without_flag_and_returns_exit_3(self):
+    def test_cli_skips_tests_without_flag_and_returns_exit_1(self):
         repo = self.make_repo()
         plan = self.write_plan()
 
         proc = self.run_cli("run", "--repo", repo, "--task-file", plan, "--json")
 
-        self.assertEqual(proc.returncode, 3, proc.stderr)
+        self.assertEqual(proc.returncode, 1, proc.stderr)
         report = json.loads(proc.stdout)
         self.assertEqual(report["status"], "tests_not_run")
         self.assertEqual(report["tests"]["runner"], "skipped")
@@ -5537,7 +5538,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         plan = self.write_plan()
         run = self.run_cli("run", "--repo", repo, "--task-file", plan,
                            "--allow-tests", "--plain")
-        self.assertEqual(run.returncode, 1)
+        self.assertEqual(run.returncode, 4)
         self.assertNotIn("Traceback", run.stderr)
         self.assertIn("naroth: error:", run.stderr)
         self.assertNotIn("\x1b", run.stderr)
@@ -17815,13 +17816,13 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertIn("--full-access", bad_flag.stderr)
         self.assertNotIn("Traceback", bad_flag.stderr)
 
-    def test_one_shot_prompt_exit_three_no_repo(self):
+    def test_one_shot_prompt_exit_four_no_repo(self):
         cwd = self.root / "empty-cwd"
         cwd.mkdir()
         proc = self.run_cli(
             "--prompt", "Fix add() so 2 + 3 = 5.", "--allow-tests", cwd=cwd,
         )
-        self.assertEqual(proc.returncode, 3, proc.stderr)
+        self.assertEqual(proc.returncode, 4, proc.stderr)
         self.assertEqual(proc.stdout, "")
         self.assertIn("no repository", proc.stderr.lower())
         self.assertNotIn("Traceback", proc.stderr)
@@ -17829,7 +17830,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         as_json = self.run_cli(
             "--prompt", "Fix add() so 2 + 3 = 5.", "--json", cwd=cwd,
         )
-        self.assertEqual(as_json.returncode, 3, as_json.stderr)
+        self.assertEqual(as_json.returncode, 4, as_json.stderr)
         data = json.loads(as_json.stdout)
         self.assertEqual(data["status"], "no_repo")
         self.assertEqual(data["repo"], "")
@@ -17837,7 +17838,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertEqual(data["tests_run"], 0)
         self.assertEqual(data["tests_passed"], 0)
         self.assertEqual(data["tests_failed"], 0)
-        self.assertEqual(data["exit_code"], 3)
+        self.assertEqual(data["exit_code"], 4)
         self.assertIn("no repository", data["message"].lower())
         self.assertIn("no repository", as_json.stderr.lower())
 
@@ -17847,10 +17848,10 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
             "--repo", repo, "--allow-tests", "--json",
             "-p", "Add a web server with routes and a database.",
         )
-        self.assertEqual(proc.returncode, 4, proc.stderr)
+        self.assertEqual(proc.returncode, 1, proc.stderr)
         data = json.loads(proc.stdout)
         self.assertEqual(data["status"], "planner_failed")
-        self.assertEqual(data["exit_code"], 4)
+        self.assertEqual(data["exit_code"], 1)
         self.assertEqual(data["changed_files"], [])
         self.assertEqual(data["tests_run"], 0)
         self.assertIn("planner", data["message"].lower())

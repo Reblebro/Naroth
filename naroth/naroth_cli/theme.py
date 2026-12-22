@@ -1012,6 +1012,20 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
         test_rows.append(row("tests note", tests["reason"]))
     if tests.get("warning"):
         test_rows.append(row("warning", tests["warning"]))
+    after_command = tests.get("configured_command") or after.get("command")
+    if not after_command:
+        after_command = (after.get("unittest") or {}).get("command")
+    if isinstance(after_command, (list, tuple)) and after_command:
+        shown_command = " ".join(str(part) for part in after_command)
+    elif isinstance(after_command, str) and after_command.strip():
+        shown_command = after_command.strip()
+    else:
+        shown_command = "(not run)"
+    test_rows.append(row("command", shown_command))
+    test_rows.append(row("exit code", after.get("exit_code") if after.get("exit_code") is not None else "not run"))
+    raw_output = after.get("output") if isinstance(after.get("output"), str) else ""
+    tail_lines = [line.rstrip() for line in raw_output.splitlines() if line.strip()][-5:]
+    test_rows.append(row("last lines", " | ".join(tail_lines) if tail_lines else "(none)"))
     blocks["TEST SUMMARY"] = render_panel("TEST SUMMARY", test_rows, color=color, level=chosen,
                                           width=panel_width)
 

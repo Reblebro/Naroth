@@ -21,7 +21,8 @@ MAX_PATCH = 4 * 1024 * 1024
 MAX_OVERLAY_BYTES = 8 * 1024 * 1024
 EXIT_PASSED = 0
 EXIT_FAILED = 1
-EXIT_TESTS_NOT_RUN = 3
+EXIT_TESTS_NOT_RUN = 1
+EXIT_NEEDS_HUMAN = 4
 
 
 def _validate_task_text(task) -> str:
@@ -33,7 +34,7 @@ def _validate_task_text(task) -> str:
 
 
 _TASK_PATH_RE = re.compile(
-    r"(?<![A-Za-z0-9_.-])((?:[A-Za-z]:)?(?:\.{1,2}/|/)?(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.[A-Za-z0-9]{1,12})(?![A-Za-z0-9_./-])"
+    r"(?<![A-Za-z0-9_.-])((?:[A-Za-z]:)?(?:\.{1,2}/|/)?(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.[A-Za-z0-9]{1,12})(?![A-Za-z0-9_/-])"
 )
 
 
@@ -72,12 +73,24 @@ class TaskPathRefused(CliError):
         self.planned = list(planned or [])
 
 
+class TaskConfirmationRequired(CliError):
+    """Raised when a destructive or wide task needs a human yes/no first."""
+
+    def __init__(self, reply: str, *, kind: str, files=None):
+        super().__init__(reply)
+        self.reply = reply
+        self.kind = kind
+        self.files = list(files or [])
+
+
 def _task_path_tokens(task) -> list[str]:
     if not isinstance(task, str):
         return []
     tokens = []
     for match in _TASK_PATH_RE.finditer(task):
-        raw = match.group(1)
+        raw = match.group(1).rstrip(".,;:!?)]}\"'")
+        if not raw:
+            continue
         if "/" not in raw.replace("\\", "/"):
             extension = raw.rsplit(".", 1)[-1].lower() if "." in raw else ""
             if extension not in _KNOWN_TASK_FILE_EXTENSIONS:
@@ -132,6 +145,146 @@ def classify_task_paths(task, repo) -> tuple[list[str], list[str]]:
         elif rel not in inside:
             inside.append(rel)
     return inside, outside
+
+
+def _repo_task_files(root: Path) -> list[str]:
+    """Return safe tracked relative file paths for named-path resolution."""
+    try:
+        raw = repo_mod.git(root, "ls-files", "-z")
+    except (ValueError, OSError):
+        return []
+    files = []
+    for item in _zlist(raw):
+        try:
+            rel = repo_mod.relpath(item).as_posix()
+        except ValueError:
+            continue
+        current = root
+        safe = True
+        for part in PurePosixPath(rel).parts:
+            current = current / part
+            try:
+                if current.is_symlink():
+                    safe = False
+                    break
+            except OSError:
+                safe = False
+                break
+        if safe and current.is_file() and rel not in files:
+            files.append(rel)
+    return files
+
+
+def _path_edit_distance(left: str, right: str) -> int:
+    if left == right:
+        return 0
+    if not left:
+        return len(right)
+    if not right:
+        return len(left)
+    previous = list(range(len(right) + 1))
+    for i, ch_left in enumerate(left, 1):
+        current = [i]
+        for j, ch_right in enumerate(right, 1):
+            current.append(min(
+                previous[j] + 1,
+                current[j - 1] + 1,
+                previous[j - 1] + (ch_left != ch_right),
+            ))
+        previous = current
+    return previous[-1]
+
+
+def _resolve_named_file(root: Path, files: list[str], rel: str) -> tuple[str, object]:
+    """Resolve one normalized repo-relative path against the scanned tree."""
+    if rel in files:
+        return "file", rel
+    candidate = root / rel
+    try:
+        if candidate.is_dir() and not candidate.is_symlink():
+            return "directory", rel
+    except OSError:
+        pass
+    name = PurePosixPath(rel).name
+    same = sorted(path for path in files if PurePosixPath(path).name == name)
+    if len(same) == 1:
+        return "file", same[0]
+    if len(same) > 1:
+        return "question", same[:8]
+    low = name.lower()
+    stem = low.rsplit(".", 1)[0]
+    near = []
+    limit = 1 if len(low) <= 7 else 2
+    for path in files:
+        base = PurePosixPath(path).name.lower()
+        base_stem = base.rsplit(".", 1)[0]
+        close = _path_edit_distance(base, low) <= limit
+        similar = (len(stem) >= 3 and stem in base_stem and abs(len(base_stem) - len(stem)) <= 3)
+        if close or similar:
+            near.append(path)
+    if near:
+        return "question", sorted(near)[:8]
+    return "missing", rel
+
+
+def resolve_task_paths(task, repo) -> tuple[list[str], list[str]]:
+    """Return resolved repo file paths and outside paths named by the task."""
+    inside, outside = classify_task_paths(task, repo)
+    if outside:
+        return [], outside
+    root = Path(repo)
+    files = _repo_task_files(root)
+    resolved: list[str] = []
+    for rel in inside:
+        kind, value = _resolve_named_file(root, files, rel)
+        if kind == "file" and value not in resolved:
+            resolved.append(str(value))
+    return resolved, []
+
+
+def classify_confirmation_task(task, repo) -> dict | None:
+    """Return destructive or wide task details with the exact files to name first."""
+    if not isinstance(task, str):
+        return None
+    root = Path(repo)
+    files = _repo_task_files(root)
+    delete_match = re.search(
+        r"\b(?:delete|remove)\s+(?:the\s+)?(?:file\s+)?([A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,12})",
+        task, re.I,
+    ) or re.search(r"\b(?:delete|remove)\s+(?:a|the|this)\s+file\b", task, re.I)
+    if delete_match:
+        targets: list[str] = []
+        for rel in classify_task_paths(task, repo)[0]:
+            kind, value = _resolve_named_file(root, files, rel)
+            if kind == "file" and str(value) not in targets:
+                targets.append(str(value))
+        if not targets:
+            raw = delete_match.group(1) if delete_match.groups() else ""
+            if raw:
+                clean = raw.replace("\\", "/")
+                kind, value = _resolve_named_file(root, files, clean)
+                if kind == "file":
+                    targets.append(str(value))
+        if not targets:
+            return None
+        return {
+            "kind": "delete", "action": "deleted", "files": targets,
+            "question": True,
+        }
+    wide = re.search(
+        r"\b(?:change|update|edit|modify|replace)\s+(?:every|all)\s+(?:\.?py|python)\s+files?\b"
+        r"|\b(?:every|all)\s+\.py\s+files?\b",
+        task, re.I,
+    )
+    if wide:
+        targets = sorted(path for path in files if path.endswith(".py"))
+        if not targets:
+            return None
+        return {
+            "kind": "wide", "action": "changed", "files": targets,
+            "question": True,
+        }
+    return None
 
 
 def _task_directory_tokens(task) -> list[str]:
@@ -213,24 +366,26 @@ def classify_task_refusal(task, repo, level: str) -> TaskPathRefused | None:
             voice_mod.task_path_directory_reply(level, raw), kind="directory", path=raw,
         )
     root = Path(repo)
+    files = _repo_task_files(root)
     for rel in inside:
-        candidate = root / rel
-        try:
-            is_file = candidate.is_file() and not candidate.is_symlink()
-            is_dir = candidate.is_dir()
-        except OSError:
-            is_file = False
-            is_dir = False
-        if not is_file:
-            if is_dir:
-                return TaskPathRefused(
-                    voice_mod.task_path_directory_reply(level, rel + "/"),
-                    kind="directory", path=rel + "/",
-                )
+        kind, value = _resolve_named_file(root, files, rel)
+        if kind == "file":
+            continue
+        if kind == "directory":
             return TaskPathRefused(
-                voice_mod.task_path_missing_reply(level, rel),
-                kind="missing", path=rel,
+                voice_mod.task_path_directory_reply(level, rel + "/"),
+                kind="directory", path=rel + "/",
             )
+        if kind == "question":
+            candidates = [str(item) for item in value]
+            return TaskPathRefused(
+                voice_mod.task_path_which_reply(level, rel, candidates),
+                kind="which_file", path=rel, named=candidates,
+            )
+        return TaskPathRefused(
+            voice_mod.task_path_missing_reply(level, rel),
+            kind="missing", path=rel,
+        )
     return None
 
 
@@ -644,6 +799,10 @@ def _validate_plan_edits(work: Path, plan: dict, *, full_access: bool = False,
                 "mode": stat.S_IMODE(path.stat().st_mode),
             }
         state = staged[norm]
+        if edit.get("delete") is True:
+            state["delete"] = True
+            state["text"] = ""
+            continue
         old, new = edit["old"], edit["new"]
         count = state["text"].count(old)
         if count != 1:
@@ -696,6 +855,12 @@ def _write_plan_edits(work: Path, staged: dict, changed: list[str], *,
             raise CliError("outside file changed during task: " + key)
     for name in changed:
         state = staged[name]
+        if state.get("delete"):
+            try:
+                state["path"].unlink()
+            except OSError as exc:
+                raise CliError(f"{name}: {exc}") from exc
+            continue
         try:
             repo_mod.write_atomic(state["path"], state["text"], state["mode"])
         except (OSError, ValueError) as exc:
@@ -762,7 +927,8 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
              level: str = levels.DEFAULT_LEVEL, full_access: bool = False,
              root: bool = False, apply_patch: bool = False,
              allow_implicit_config: bool = False, emit=None,
-             test_only: bool = False, progress=None, memory_hint=None) -> dict:
+             test_only: bool = False, progress=None, memory_hint=None,
+             confirmed: bool = False) -> dict:
     """Run one coding task in a working copy of the target repository.
 
     Default mode writes only inside the target repo's .git/naroth-runs folder.
@@ -792,10 +958,21 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         goal = _validate_task_text(task)
     named_inside: list[str] = []
     if plan is None:
-        named_inside, _named_outside = classify_task_paths(goal, target)
         refusal = classify_task_refusal(goal, target, spec.name)
         if refusal is not None:
             raise refusal
+        named_inside, _named_outside = resolve_task_paths(goal, target)
+        if not confirmed:
+            confirmation = classify_confirmation_task(goal, target)
+            if confirmation is not None:
+                reply = voice_mod.confirmation_question(
+                    spec.name, confirmation.get("action", "change"),
+                    confirmation.get("files") or [],
+                )
+                raise TaskConfirmationRequired(
+                    reply, kind=str(confirmation.get("kind") or "confirm"),
+                    files=confirmation.get("files") or [],
+                )
     _ensure_repo_writable(target)
     hint = memory_hint if isinstance(memory_hint, dict) else {}
     retry_floor = hint.get("retry_floor")
@@ -1119,8 +1296,14 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
                 path = str(edit.get("path") or "")
                 if path and path not in planned_paths:
                     planned_paths.append(path)
+            related_paths = {
+                str(item) for item in (native_result.get("related_paths") or [])
+            }
             if named_inside:
-                disallowed = [path for path in planned_paths if path not in named_inside]
+                disallowed = [
+                    path for path in planned_paths
+                    if path not in named_inside and path not in related_paths
+                ]
                 if disallowed:
                     raise TaskPathRefused(
                         voice_mod.task_path_mismatch_reply(spec.name, named_inside, planned_paths),

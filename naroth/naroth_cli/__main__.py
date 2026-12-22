@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import __version__, chat, levels, repo_answers, runner, selfdev, session_resume, talk, theme, voice
 from .config import CliError, config_missing
-from .core import run_task
+from .core import TaskConfirmationRequired, TaskPathRefused, run_task
 from .selftest import run_self_test
 
 
@@ -409,7 +409,7 @@ def _run_one_shot(args) -> int:
         }
     elif session.repo is None:
         outcome = {
-            "status": "no_repo", "exit_code": 3,
+            "status": "no_repo", "exit_code": 4,
             "message": "no repository found; use --repo PATH or run inside a Git repository",
             "repo": "", "changed_files": [],
             "tests_run": 0, "tests_passed": 0, "tests_failed": 0,
@@ -533,6 +533,10 @@ def _run_one_shot(args) -> int:
             elif status == "tests_failed":
                 exit_code = 1
                 message = "task ran but tests failed"
+            elif status in ("tests_not_run", "planner_failed", "no_patch",
+                            "task_error", "error"):
+                exit_code = 1
+                message = report.get("error") or ("task failed: " + status)
             else:
                 exit_code = 4
                 message = report.get("error") or ("task could not finish: " + status)
@@ -751,8 +755,17 @@ def main(argv=None) -> int:
                 report = _execute_run()
         else:
             report = _execute_run()
+    except TaskConfirmationRequired as exc:
+        print(exc.reply)
+        return 4
+    except TaskPathRefused as exc:
+        print(exc.reply)
+        return 4
     except (CliError, ValueError, RuntimeError, OSError, TypeError) as exc:
         _print_error(exc)
+        message = str(exc)
+        if ".naroth.json" in message:
+            return 4
         return 1
     except KeyboardInterrupt as exc:
         detail = str(exc).strip()

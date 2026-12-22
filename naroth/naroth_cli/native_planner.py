@@ -4380,6 +4380,464 @@ def _try_missing_import(name: str, target: dict, task: str) -> tuple[dict | None
     return edit, info
 
 
+def _has_docstring(node) -> bool:
+    return bool(
+        node.body
+        and isinstance(node.body[0], ast.Expr)
+        and isinstance(node.body[0].value, ast.Constant)
+        and isinstance(node.body[0].value.value, str)
+    )
+
+
+def _public_function_nodes(tree) -> list:
+    nodes = []
+    for node in tree.body:
+        if (isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and not node.name.startswith("_")):
+            nodes.append((node, "function"))
+        elif isinstance(node, ast.ClassDef):
+            for child in node.body:
+                if (isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
+                        and not child.name.startswith("_")):
+                    nodes.append((child, "method"))
+    return nodes
+
+
+def _apply_line_edits(text: str, replacements: dict, insertions: dict) -> str:
+    lines = text.splitlines(keepends=True)
+    for index in sorted(set(replacements) | set(insertions), reverse=True):
+        if index in replacements:
+            lines[index] = replacements[index]
+        if index in insertions:
+            lines[index:index] = insertions[index]
+    return "".join(lines)
+
+
+def _try_add_docstrings(files: dict, task: str, named_paths=None) -> tuple[list[dict] | None, dict]:
+    info = {"strategy": "add-docstrings", "steps": 0, "reason": "", "applicable": False}
+    if not re.search(r"\bdocstrings?\b", task, re.I):
+        info["reason"] = "task does not ask for docstrings"
+        return None, info
+    if not re.search(r"\b(?:every|all|each)\b[^.\n]{0,50}\bpublic\s+functions?\b|"
+                     r"\bpublic\s+functions?\b[^.\n]{0,50}\b(?:docstrings?)\b", task, re.I):
+        info["reason"] = "task does not ask for a docstring on every public function in one file"
+        return None, info
+    info["applicable"] = True
+    target = None
+    if named_paths:
+        for item in named_paths:
+            if str(item) in files:
+                target = str(item)
+                break
+    if target is None:
+        info["reason"] = "task does not name one scanned Python file"
+        return None, info
+    data = files[target]
+    tree = data["tree"]
+    public = _public_function_nodes(tree)
+    missing = [(node, kind) for node, kind in public if not _has_docstring(node)]
+    if not missing:
+        info["reason"] = "every public function already has a docstring"
+        return None, info
+    text = data["text"]
+    replacements = {}
+    insertions = {}
+    for node, kind in missing:
+        body = node.body[0]
+        indent = " " * body.col_offset
+        label = node.name.replace("_", " ").strip() or node.name
+        docstring = f'"""{label.capitalize()} {kind}."""'
+        if body.lineno > node.lineno:
+            index = body.lineno - 1
+            insertions.setdefault(index, []).append(indent + docstring + "\n")
+        else:
+            index = node.lineno - 1
+            raw_lines = text.splitlines(keepends=True)
+            raw_line = raw_lines[index]
+            encoded = raw_line.encode("utf-8")
+            cut = body.col_offset
+            try:
+                prefix = encoded[:cut].decode("utf-8").rstrip()
+                body_text = encoded[cut:].decode("utf-8").lstrip()
+            except UnicodeError:
+                info["reason"] = "could not split a one-line function safely"
+                return None, info
+            body_indent = " " * (node.col_offset + 4)
+            replacements[index] = (
+                prefix + "\n" + body_indent + docstring + "\n" + body_indent + body_text
+            )
+    new_text = _apply_line_edits(text, replacements, insertions)
+    if new_text == text:
+        info["reason"] = "docstring insertion made no change"
+        return None, info
+    try:
+        new_tree = ast.parse(new_text, filename=target)
+    except (SyntaxError, ValueError, RecursionError):
+        info["reason"] = "docstring insertion produced invalid Python"
+        return None, info
+    still_missing = [
+        node.name for node, _kind in _public_function_nodes(new_tree) if not _has_docstring(node)
+    ]
+    if still_missing:
+        info["reason"] = "docstring insertion missed: " + ", ".join(still_missing[:5])
+        return None, info
+    info["steps"] = 1
+    info["target"] = {"path": target}
+    info["functions"] = [node.name for node, _kind in missing]
+    info["reason"] = "added docstrings to every public function in " + target
+    return [{"path": target, "old": text, "new": new_text}], info
+
+
+def _quoted_strings(text: str) -> list[str]:
+    values = []
+    pattern = re.compile(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'')
+    for match in pattern.finditer(text):
+        try:
+            value = ast.literal_eval(match.group(0))
+        except (ValueError, SyntaxError, TypeError, RecursionError):
+            continue
+        if isinstance(value, str):
+            values.append(value)
+    return values
+
+
+def _module_string_constants(files: dict, paths, name=None, old=None):
+    candidates = []
+    for path in paths:
+        data = files.get(path)
+        if data is None or data.get("tree") is None:
+            continue
+        for node in data["tree"].body:
+            target = None
+            value_node = None
+            if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                    and isinstance(node.targets[0], ast.Name)
+                    and isinstance(node.value, ast.Constant)
+                    and isinstance(node.value.value, str)):
+                target = node.targets[0].id
+                value_node = node.value
+            elif (isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name)
+                  and isinstance(node.value, ast.Constant)
+                  and isinstance(node.value.value, str)):
+                target = node.target.id
+                value_node = node.value
+            if target is None:
+                continue
+            if name is not None and target != name:
+                continue
+            if old is not None and value_node.value != old:
+                continue
+            candidates.append((path, target, value_node))
+    return candidates
+
+
+def _replace_literal_spans(text: str, nodes, new_value: str) -> str:
+    spans = []
+    for node in nodes:
+        start, end = _byte_offsets(text, node)
+        spans.append((start, end))
+    raw = text.encode("utf-8")
+    replacement = repr(new_value).encode("utf-8")
+    out = bytearray()
+    cursor = 0
+    for start, end in sorted(set(spans)):
+        out.extend(raw[cursor:start])
+        out.extend(replacement)
+        cursor = end
+    out.extend(raw[cursor:])
+    return out.decode("utf-8")
+
+
+def _try_change_string_constant(files: dict, task: str, named_paths=None) -> tuple[list[dict] | None, dict]:
+    info = {"strategy": "change-string-constant", "steps": 0, "reason": "", "applicable": False}
+    quoted_pair = re.search(
+        r"\bfrom\s+(?:\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*')\s+to\s+"
+        r"(?:\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*')",
+        task, re.I,
+    )
+    named_upper = re.search(
+        r"\b(?:change|update|replace|set)\s+(?:the\s+)?[A-Z][A-Z0-9_]{1,}\b", task
+    )
+    if (not re.search(r"\b(?:constant|string)\b", task, re.I)
+            and not quoted_pair and not named_upper):
+        info["reason"] = "task does not ask to change a string constant"
+        return None, info
+    if not re.search(r"\b(?:change|update|replace|set|rename)\b", task, re.I):
+        info["reason"] = "task does not ask for a constant change"
+        return None, info
+    literals = _quoted_strings(task)
+    if not literals:
+        info["reason"] = "task does not give a string value"
+        return None, info
+    info["applicable"] = True
+    name = None
+    match = re.search(r"\bconstant\s+(?:named\s+|called\s+)?([A-Za-z_]\w*)", task, re.I)
+    if match:
+        name = match.group(1)
+    if name is None:
+        match = re.search(r"\b([A-Za-z_]\w*)\s+(?:string\s+)?constant\b", task, re.I)
+        if match and match.group(1).lower() not in ("the", "a", "an", "string", "this", "that"):
+            name = match.group(1)
+    if name is None:
+        match = re.search(
+            r"\b(?:change|update|replace|set)\s+(?:the\s+)?([A-Z][A-Z0-9_]{1,})\b", task
+        )
+        if match:
+            name = match.group(1)
+    old = None
+    new = None
+    pair = re.search(
+        r"\bfrom\s+(?P<old>\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*')\s+to\s+"
+        r"(?P<new>\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*')",
+        task, re.I,
+    )
+    if pair:
+        try:
+            old = ast.literal_eval(pair.group("old"))
+            new = ast.literal_eval(pair.group("new"))
+        except (ValueError, SyntaxError, TypeError):
+            info["reason"] = "task string literals are not valid strings"
+            return None, info
+    elif len(literals) >= 2:
+        old, new = literals[0], literals[1]
+    else:
+        new = literals[0]
+    if new is None:
+        info["reason"] = "task does not give the new string value"
+        return None, info
+    paths = [str(item) for item in (named_paths or []) if str(item) in files] or sorted(files)
+    candidates = _module_string_constants(files, paths, name=name, old=old)
+    if not candidates and old is None and name is not None:
+        candidates = _module_string_constants(files, paths, name=name)
+    if not candidates and name is None and old is not None:
+        candidates = _module_string_constants(files, sorted(files), old=old)
+    if not candidates:
+        info["reason"] = "could not find the named string constant"
+        return None, info
+    if len(candidates) > 1:
+        labels = ", ".join(f"{path}:{name}" for path, name, _node in candidates[:5])
+        info["reason"] = "string constant is ambiguous: " + labels
+        return None, info
+    source_path, const_name, value_node = candidates[0]
+    old_value = value_node.value
+    if old is not None and old_value != old:
+        info["reason"] = f"constant {const_name} is {old_value!r}, not {old!r}"
+        return None, info
+    if old_value == new:
+        info["reason"] = f"constant {const_name} already has value {new!r}"
+        return None, info
+    source_data = files[source_path]
+    source_text = source_data["text"]
+    new_source = _replace_literal_spans(source_text, [value_node], new)
+    try:
+        ast.parse(new_source, filename=source_path)
+    except (SyntaxError, ValueError, RecursionError):
+        info["reason"] = "constant change produced invalid Python"
+        return None, info
+    edits = [{"path": source_path, "old": source_text, "new": new_source}]
+    test_paths = []
+    for path, data in sorted(files.items()):
+        if path == source_path or data.get("tree") is None:
+            continue
+        base = Path(path).name
+        parts = Path(path).parts
+        if not (base.startswith("test_") or base.endswith("_test.py") or "tests" in parts or "test" in parts):
+            continue
+        nodes = [
+            node for node in ast.walk(data["tree"])
+            if isinstance(node, ast.Constant) and node.value == old_value
+        ]
+        if not nodes:
+            continue
+        test_text = data["text"]
+        new_test = _replace_literal_spans(test_text, nodes, new)
+        try:
+            ast.parse(new_test, filename=path)
+        except (SyntaxError, ValueError, RecursionError):
+            info["reason"] = f"test update produced invalid Python in {path}"
+            return None, info
+        edits.append({"path": path, "old": test_text, "new": new_test})
+        test_paths.append(path)
+    if not test_paths:
+        info["reason"] = f"no test asserts the old value {old_value!r}"
+        return None, info
+    info["steps"] = 1
+    info["target"] = {"path": source_path, "constant": const_name}
+    info["related_paths"] = test_paths
+    info["constant"] = const_name
+    info["old_value"] = old_value
+    info["new_value"] = new
+    info["reason"] = f"changed {const_name} from {old_value!r} to {new!r} and updated its tests"
+    return edits, info
+
+
+def _assertion_lines(expr: str, *, use_self: bool) -> tuple[list[str], str]:
+    text = " ".join(str(expr or "").strip().split())
+    text = text.rstrip(";")
+    if text.endswith(".") and not re.search(r"\d\.$", text):
+        text = text[:-1]
+    text = text.rstrip()
+    helper = "self." if use_self else ""
+    patterns = (
+        (r"^(.*?)\s*(?<![=!<>])==(?!=)\s*(.*)$", "assertEqual"),
+        (r"^(.*?)\s*!=\s*(.*)$", "assertNotEqual"),
+        (r"^(.*?)\s+not\s+in\s+(.*)$", "assertNotIn"),
+        (r"^(.*?)\s+in\s+(.*)$", "assertIn"),
+        (r"^(.*?)\s+is\s+not\s+None$", "assertIsNotNone"),
+        (r"^(.*?)\s+is\s+None$", "assertIsNone"),
+        (r"^(.*?)\s*>=\s*(.*)$", "assertGreaterEqual"),
+        (r"^(.*?)\s*<=\s*(.*)$", "assertLessEqual"),
+        (r"^(.*?)\s*>\s*(.*)$", "assertGreater"),
+        (r"^(.*?)\s*<\s*(.*)$", "assertLess"),
+    )
+    for pattern, method in patterns:
+        match = re.match(pattern, text)
+        if not match:
+            continue
+        if method in ("assertIsNone", "assertIsNotNone"):
+            return [f"{helper}{method}({match.group(1).strip()})"], text
+        return [f"{helper}{method}({match.group(1).strip()}, {match.group(2).strip()})"], text
+    return [f"{helper}assertTrue({text})"], text
+
+
+def _try_add_test(files: dict, task: str, named_paths=None) -> tuple[list[dict] | None, dict]:
+    info = {"strategy": "add-test", "steps": 0, "reason": "", "applicable": False}
+    if not re.search(r"\badd\s+(?:a\s+|one\s+)?(?:new\s+)?test(?:\s+function)?\b", task, re.I):
+        info["reason"] = "task does not ask to add a test function"
+        return None, info
+    target = None
+    for item in named_paths or []:
+        item = str(item)
+        base = Path(item).name
+        if item in files and (base.startswith("test_") or base.endswith("_test.py") or "test" in base):
+            target = item
+            break
+    if target is None:
+        info["reason"] = "task does not name an existing test file"
+        return None, info
+    info["applicable"] = True
+    data = files[target]
+    tree = data["tree"]
+    text = data["text"]
+    match = re.search(r"\b(?:named|called)\s+([A-Za-z_]\w*)", task, re.I)
+    test_name = match.group(1) if match else None
+    if test_name is None:
+        match = re.search(r"\b(test_[A-Za-z0-9_]+)\b", task)
+        if match:
+            test_name = match.group(1)
+    if not test_name:
+        call = re.search(r"\b([A-Za-z_]\w*)\s*\(", task)
+        stem = call.group(1) if call else "added_case"
+        test_name = "test_" + stem + "_case"
+        if not test_name.isidentifier() or keyword.iskeyword(test_name):
+            test_name = "test_added_case"
+    if not test_name.isidentifier() or keyword.iskeyword(test_name):
+        info["reason"] = f"test name {test_name} is not a valid Python identifier"
+        return None, info
+    existing = {node.name for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    if test_name in existing:
+        base = test_name
+        number = 2
+        while f"{base}_{number}" in existing:
+            number += 1
+        test_name = f"{base}_{number}"
+    expr = None
+    match = re.search(r"\b(?:asserts?|checks?|verif(?:y|ies)|ensures?)\s+(?:that\s+)?(.+)$", task, re.I)
+    if match:
+        expr = match.group(1)
+    if expr is None:
+        match = re.search(
+            r"\b(?P<call>[A-Za-z_]\w*\s*\([^()\n]*\))\s+(?:returns?|gives?|equals?)\s+(?P<expected>[^.;\n]+)",
+            task, re.I,
+        )
+        if match:
+            expr = f"{match.group('call').strip()} == {match.group('expected').strip()}"
+    classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
+    chosen = next((node for node in classes if "Test" in node.name or any(
+        "TestCase" in ast.unparse(base) for base in node.bases)), classes[0] if classes else None)
+    lines = text.splitlines(keepends=True)
+    if chosen is not None:
+        indent = "    "
+        if chosen.body:
+            indent = " " * chosen.body[0].col_offset
+        if expr:
+            stmts, _raw = _assertion_lines(expr, use_self=True)
+        else:
+            copied = []
+            for node in chosen.body:
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
+                    copied = [ast.unparse(stmt) for stmt in node.body]
+                    break
+            stmts = copied or ["self.assertTrue(True)"]
+        block = [f"{indent}def {test_name}(self):\n"]
+        for stmt in stmts:
+            block.append(f"{indent}    {stmt}\n")
+        insert_at = chosen.end_lineno
+    else:
+        raw_expr = expr or "True"
+        block = [f"def {test_name}():\n", f"    assert {raw_expr}\n"]
+        insert_at = len(lines)
+    if insert_at > 0 and insert_at <= len(lines) and lines[insert_at - 1].strip():
+        block = ["\n"] + block
+    lines[insert_at:insert_at] = block
+    new_text = "".join(lines)
+    try:
+        new_tree = ast.parse(new_text, filename=target)
+    except (SyntaxError, ValueError, RecursionError):
+        info["reason"] = "added test produced invalid Python"
+        return None, info
+    if test_name not in {node.name for node in ast.walk(new_tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}:
+        info["reason"] = "added test function was not found after edit"
+        return None, info
+    info["steps"] = 1
+    info["target"] = {"path": target, "test": test_name}
+    info["test_name"] = test_name
+    info["reason"] = f"added test function {test_name} to {target}"
+    return [{"path": target, "old": text, "new": new_text}], info
+
+
+def _try_delete_file(files: dict, task: str, named_paths=None) -> tuple[list[dict] | None, dict]:
+    info = {"strategy": "delete-file", "steps": 0, "reason": "", "applicable": False}
+    if not re.search(r"\b(?:delete|remove)\s+(?:a\s+|the\s+)?(?:file\s+)?\S+", task, re.I):
+        info["reason"] = "task does not ask to delete a file"
+        return None, info
+    info["applicable"] = True
+    target = None
+    for item in named_paths or []:
+        item = str(item)
+        if item in files:
+            target = item
+            break
+    if target is None:
+        info["reason"] = "task does not name one scanned Python file to delete"
+        return None, info
+    info["steps"] = 1
+    info["target"] = {"path": target}
+    info["reason"] = "delete " + target
+    return [{"path": target, "old": files[target]["text"], "new": "", "delete": True}], info
+
+
+def _try_ordinary_edits(files: dict, functions: dict, task: str, named_paths=None,
+                        budget: int = 8) -> dict | None:
+    checks = (
+        ("delete-file", lambda: _try_delete_file(files, task, named_paths=named_paths)),
+        ("add-docstrings", lambda: _try_add_docstrings(files, task, named_paths=named_paths)),
+        ("add-test", lambda: _try_add_test(files, task, named_paths=named_paths)),
+        ("change-string-constant", lambda: _try_change_string_constant(files, task, named_paths=named_paths)),
+    )
+    for strategy, runner_fn in checks:
+        edits, info = runner_fn()
+        if not info.get("applicable"):
+            continue
+        if edits is None:
+            return {"status": "unsupported", "strategy": strategy, "info": info}
+        if budget <= 0:
+            return {"status": "unsupported", "strategy": strategy,
+                    "info": {"reason": "planner step budget exhausted", "steps": 0}}
+        return {"status": "planned", "strategy": strategy, "edits": edits, "info": info}
+    return None
+
+
 def _try_rename(files: dict, functions: dict, task: str) -> tuple[list[dict] | None, dict]:
     info = {"strategy": "rename-function", "steps": 0, "reason": ""}
     parsed = _parse_rename_task(task)
@@ -5444,12 +5902,6 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
         "memory": memory_info,
     }
     files, functions, scan_info = _scan(work)
-    if named_paths:
-        allowed_paths = {str(item) for item in named_paths}
-        functions = {
-            name: kept for name, entries in functions.items()
-            if (kept := [entry for entry in entries if entry.get("path") in allowed_paths])
-        }
     scan_evidence = {
         "steps_scanned": len(files),
         "scan_limit": scan_info["limit"],
@@ -5465,6 +5917,49 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
     if "skipped_truncated" in scan_info:
         scan_evidence["skipped_truncated"] = scan_info["skipped_truncated"]
     result["evidence"] = dict(scan_evidence)
+    ordinary = _try_ordinary_edits(
+        files, functions, task, named_paths=named_paths, budget=step_budget,
+    )
+    if ordinary is not None:
+        info = ordinary.get("info") or {}
+        strategy = ordinary.get("strategy")
+        if ordinary.get("status") == "planned":
+            result.update({
+                "status": "planned",
+                "summary": (
+                    "Naroth native planner matched " + str(info.get("reason") or strategy) +
+                    " with " + str(strategy) + "."
+                ),
+                "plan": {"goal": task, "edits": ordinary["edits"]},
+                "strategy": strategy,
+                "steps": info.get("steps", 1),
+                "attempts": 1,
+                "target": info.get("target"),
+            })
+            if info.get("related_paths"):
+                result["related_paths"] = list(info["related_paths"])
+            for key in ("constant", "old_value", "new_value", "test_name", "functions"):
+                if key in info:
+                    result["evidence"][key] = info[key]
+            if emit:
+                emit({"round": 1, "tool": "native_planner", "path": ordinary["edits"][0]["path"],
+                      "status": "planned", "reason": strategy})
+            return result
+        detail = info.get("reason") or "ordinary edit could not be planned"
+        result["summary"] = (
+            "Naroth native planner cannot plan this task yet: " + detail +
+            ". Use --task-file PLAN.json for an explicit edit plan."
+        )
+        if emit:
+            emit({"round": 1, "tool": "native_planner", "path": None,
+                  "status": "unsupported", "reason": detail[:300]})
+        return result
+    if named_paths:
+        allowed_paths = {str(item) for item in named_paths}
+        functions = {
+            name: kept for name, entries in functions.items()
+            if (kept := [entry for entry in entries if entry.get("path") in allowed_paths])
+        }
     rename_edits, rename_info = _try_rename(files, functions, task)
     if rename_edits is not None and not blocked("rename-function"):
         result.update({
@@ -5484,6 +5979,7 @@ def _plan_impl(work, task: str, *, step_budget: int = 8, retry_budget: int = 1, 
             "new_name": rename_info["new_name"],
             "renamed_files": rename_info["renamed_files"],
         })
+        result["related_paths"] = list(rename_info.get("renamed_files") or [])
         if emit:
             emit({"round": 1, "tool": "native_planner", "path": rename_edits[0]["path"],
                   "status": "planned", "reason": "rename-function"})
