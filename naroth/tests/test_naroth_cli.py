@@ -23,11 +23,12 @@ import unittest
 from unittest import mock
 
 from naroth_cli import chat, config, core, full_access, levels, native_planner, presenter, repo as repo_mod, repo_answers, runner, selfdev, session_resume, talk, theme, undo_journal, voice
+from tests.cli_chat_audit_tests import CliChatAuditTestsMixin
 from tests.cli_memory_fixtures import (
     CliMemoryFixturesMixin, DEFAULT_CONFIG, MISSING_IMAGE, NAROTH_DIR, TOY_TEST,
 )
 
-EXPECTED_CLI_TEST_COUNT = 438
+EXPECTED_CLI_TEST_COUNT = 440
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -76,7 +77,7 @@ def _reset_sigint_in_child() -> None:
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 
-class NarothCliTests(CliMemoryFixturesMixin, unittest.TestCase):
+class NarothCliTests(CliChatAuditTestsMixin, CliMemoryFixturesMixin, unittest.TestCase):
     def test_real_cli_smoke_makes_edit_runs_test_records_diff_and_keeps_original(self):
         repo = self.make_repo()
         plan = self.write_plan()
@@ -3163,15 +3164,15 @@ class NarothCliTests(CliMemoryFixturesMixin, unittest.TestCase):
         self.assertIn("STATE needs-config", out)
         self.assertIn("state: needs-config", out)
         self.assertIn(voice.no_config_startup_reply("Smart", repo.name), self._flat_panel_text(out))
-        self.assertIn("repo root config is missing", out)
+        self.assertIn(voice.config_required_reply("Smart", repo / ".naroth.json"),
+                      self._flat_panel_text(out))
+        self.assertNotIn("repo root config is missing", out)
+        self.assertNotIn("this repo has no usable", out)
         auto_setup = config.setup_command_for(config.DEFAULT_AUTO_TEST)
-        self.assertIn(config.AUTO_TEST_JSON, out)
-        self.assertIn(auto_setup, out)
+        self.assertNotIn(auto_setup, out)
         self.assertNotIn(config.CONFIG_TEST_JSON, out)
         self.assertNotIn("test_naroth_cli.py", out)
-        self.assertIn("Do not overwrite an existing .naroth.json", out)
-        self.assertIn("/repo <path>", out)
-        self.assertIn("naroth: error:", out)
+        self.assertNotIn("naroth: error:", out)
         self.assertNotIn("running task", out)
         self.assertNotIn("planner_failed", out)
         self.assertIn(f"repo: {repo.resolve()}", out)
@@ -18982,10 +18983,9 @@ class NarothCliTests(CliMemoryFixturesMixin, unittest.TestCase):
         flat = self._flat_panel_text(out)
         self.assertIn("I have no last run in this chat yet.", flat)
         self.assertIn("1 Python file(s): calc.py", flat)
-        self.assertIn("naroth: error:", out)
-        self.assertIn("repo root config is missing", flat)
-        self.assertIn(config.AUTO_TEST_JSON, out)
-        self.assertIn(config.setup_command_for(config.DEFAULT_AUTO_TEST), out)
+        self.assertIn(voice.config_required_reply("Smart", fresh / ".naroth.json"), flat)
+        self.assertNotIn("naroth: error:", out)
+        self.assertNotIn("repo root config is missing", flat)
         self.assertNotIn("test_naroth_cli.py", out)
         self.assertNotIn("PYTHONPATH=naroth", out)
         self.assertFalse((fresh / ".git" / "naroth-runs").exists())

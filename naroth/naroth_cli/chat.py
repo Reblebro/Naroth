@@ -2114,7 +2114,11 @@ class ChatSession:
             if self.state != state:
                 self.state = state
                 self._show_status(state)
-            self._show_error(error)
+            if config_missing(self.repo):
+                self._say(voice.config_required_reply(
+                    self.level, self.repo / ".naroth.json"))
+            else:
+                self._show_error(error)
             return
         if self.state != "ready":
             self.state = "ready"

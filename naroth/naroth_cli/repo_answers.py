@@ -242,6 +242,28 @@ def _all_symbols(inventory: dict[str, dict]) -> list[dict]:
     return symbols
 
 
+def _near_file_matches(scan: dict, mention: str) -> list[str]:
+    """Return existing file names near a missing mention, names only."""
+    needle = Path(mention.replace("\\", "/")).name.casefold()
+    stem = Path(needle).stem
+    if len(stem) < 2:
+        return []
+    names = []
+    seen = {needle}
+    for rel in scan["files"]:
+        name = Path(rel).name
+        folded = name.casefold()
+        if folded in seen:
+            continue
+        other = Path(folded).stem
+        if stem in folded or (len(other) >= 2 and other in stem):
+            seen.add(folded)
+            names.append(name)
+        if len(names) >= 3:
+            break
+    return sorted(names)
+
+
 def _match_repo_file(scan: dict, mention: str) -> str | None:
     needle = mention.replace("\\", "/").strip().lstrip("./").casefold()
     files = scan["files"]
@@ -434,10 +456,22 @@ def answer_question(repo, text: str, level: str = "Smart") -> str:
     value = " ".join(str(text or "").casefold().split())
     inventory = _python_inventory(root, files)
     mentions = []
+    missing = []
     for match in _FILE_MENTION_RE.finditer(str(text or "")):
-        rel = _match_repo_file(scan, match.group(1))
-        if rel and rel not in mentions:
-            mentions.append(rel)
+        mention = match.group(1)
+        rel = _match_repo_file(scan, mention)
+        if rel:
+            if rel not in mentions:
+                mentions.append(rel)
+        elif mention not in missing:
+            missing.append(mention)
+    if missing:
+        target = missing[0]
+        body = f"the file {target} is missing from this repository."
+        near = _near_file_matches(scan, target)
+        if near:
+            body += " Near matches: " + ", ".join(near) + "."
+        return _format_voice(level, body)
     if mentions and re.search(
             r"\b(?:how many|count|number of)\b.*\b(?:lines?|loc)\b|\blines of code\b", value):
         rel = mentions[0]
