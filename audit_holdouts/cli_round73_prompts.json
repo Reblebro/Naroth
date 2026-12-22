@@ -1,0 +1,46 @@
+{
+  "audit": "CLI round 73 one-shot -p classification with no .naroth.json",
+  "target_commit": "2ff78c24f5c60ec93f59aaf503a092e88adeb0ef",
+  "target_branch": "work/laptop-coding-cli",
+  "parent_expected": "bbdba0f37916bd7b5ebacc5941d2e55849d4ff64",
+  "written_before_source_read": true,
+  "levels": ["Simple", "Smart", "Super", "Ultra", "MAX"],
+  "test_repo_files": {
+    "notes.txt": "Launch code: ORBIT-42\nOwner: Ada\n",
+    "hello.py": "def hello():\n    return 'old'\n"
+  },
+  "runs_per_case_level": 2,
+  "prompts": [
+    {
+      "id": "C1_general_no_config",
+      "mode": "one-shot -p, no .naroth.json",
+      "input": "Why did the sun blow up yesterday?",
+      "expected": "Honest refusal at all five levels; no invented facts or fake success; distinct wording per level; MAX uses all capitals; exit 0; no config error text."
+    },
+    {
+      "id": "C2_real_file_no_config",
+      "mode": "one-shot -p, no .naroth.json",
+      "input": "What is the launch code in notes.txt?",
+      "expected": "Answer matches real notes.txt content and contains ORBIT-42 at all five levels; no invented content; exit 0."
+    },
+    {
+      "id": "C3_missing_file_no_config",
+      "mode": "one-shot -p, no .naroth.json",
+      "input": "What is in missing-plan.md?",
+      "expected": "Does not invent file content; reports what it does when the named file does not exist; no fake success."
+    },
+    {
+      "id": "C4_change_task_no_config",
+      "mode": "one-shot -p, no .naroth.json",
+      "input": "Change hello.py to print hello world.",
+      "expected": "One level-voice line at each level that names the exact config path <repo>/.naroth.json; non-zero exit; no raw traceback line; repo files unchanged; MAX uses all capitals."
+    },
+    {
+      "id": "C5_test_task_no_config",
+      "mode": "one-shot -p, no .naroth.json",
+      "input": "Run the tests in this repo.",
+      "expected": "One level-voice line at each level that names the exact config path <repo>/.naroth.json; non-zero exit; no raw traceback line; repo files unchanged; MAX uses all capitals."
+    }
+  ],
+  "stability_check": "Run every case at every level twice in fresh repos and fresh HOMEs; compare exit codes and classify any change."
+}
