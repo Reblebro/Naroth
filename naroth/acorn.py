@@ -1158,6 +1158,25 @@ def callable_names_in_file(tree):
             for target in node.targets:
                 if isinstance(target,ast.Name):
                     names.add(target.id)
+    changed=True
+    while changed:
+        changed=False
+        for node in ast.walk(tree):
+            if isinstance(node,ast.Assign):
+                targets=node.targets
+                value=node.value
+            elif isinstance(node,(ast.AnnAssign,ast.NamedExpr)):
+                targets=[node.target]
+                value=node.value
+            else:
+                continue
+            if value is None:
+                continue
+            if looks_like_function(value,names):
+                for target in targets:
+                    if isinstance(target,ast.Name) and target.id not in names:
+                        names.add(target.id)
+                        changed=True
     return names
 
 
@@ -1175,10 +1194,21 @@ def looks_like_function(node,names):
 
 
 def container_stores_function(node,names):
+    items=[]
     if isinstance(node,ast.Dict):
         items=list(node.keys)+list(node.values)
     elif isinstance(node,(ast.List,ast.Set,ast.Tuple)):
-        items=node.elts
+        items=list(node.elts)
+    elif isinstance(node,(ast.ListComp,ast.SetComp,ast.GeneratorExp)):
+        items=[node.elt]
+        for generator in node.generators:
+            items.append(generator.iter)
+            items.extend(generator.ifs)
+    elif isinstance(node,ast.DictComp):
+        items=[node.key,node.value]
+        for generator in node.generators:
+            items.append(generator.iter)
+            items.extend(generator.ifs)
     else:
         return False
     for item in items:
@@ -1205,6 +1235,224 @@ def is_getattr_call(node):
         return False
     name=dotted_callee(node.func)
     return bool(name) and name.split(".")[-1]=="getattr"
+
+
+INDIRECT_BUILTIN_NAMES={"exec","eval","compile","setattr","globals","locals"}
+
+
+def builtin_call_name(node):
+    if not isinstance(node,ast.Call):
+        return None
+    name=dotted_callee(node.func)
+    if not name:
+        return None
+    parts=name.split(".")
+    if len(parts)==1:
+        return parts[0] if parts[0] in INDIRECT_BUILTIN_NAMES else None
+    if len(parts)==2 and parts[0]=="builtins" and parts[1] in INDIRECT_BUILTIN_NAMES:
+        return parts[1]
+    return None
+
+
+def is_scope_dict_call(node):
+    return isinstance(node,ast.Call) and builtin_call_name(node) in ("globals","locals")
+
+
+def target_subscript_assigns_bound(target,bound):
+    for node in ast.walk(target):
+        if (isinstance(node,ast.Subscript)
+            and isinstance(node.slice,ast.Constant)
+            and node.slice.value==bound
+            and isinstance(node.ctx,(ast.Store,ast.Del))):
+            return True
+    return False
+
+
+def code_binds_bound(parsed,bound):
+    for node in ast.walk(parsed):
+        if isinstance(node,ast.Name) and isinstance(node.ctx,(ast.Store,ast.Del)) and node.id==bound:
+            return True
+        if isinstance(node,(ast.Assign,ast.AnnAssign,ast.AugAssign,ast.NamedExpr,ast.Delete)):
+            if isinstance(node,(ast.Assign,ast.Delete)):
+                targets=node.targets
+            else:
+                targets=[node.target]
+            if any(target_subscript_assigns_bound(target,bound) for target in targets):
+                return True
+        if isinstance(node,ast.Call):
+            name=builtin_call_name(node)
+            if name in ("exec","eval"):
+                return True
+            if name=="setattr":
+                if len(node.args)>=2:
+                    attr=node.args[1]
+                    if isinstance(attr,ast.Constant):
+                        if attr.value==bound:
+                            return True
+                    else:
+                        return True
+                elif any(keyword.arg is None for keyword in node.keywords):
+                    return True
+                continue
+            func=node.func
+            if isinstance(func,ast.Attribute) and is_scope_dict_call(func.value):
+                if func.attr=="__setitem__":
+                    key=node.args[0] if node.args else next((kw.value for kw in node.keywords if kw.arg is None),None)
+                    if key is None:
+                        return True
+                    if isinstance(key,ast.Constant):
+                        if key.value==bound:
+                            return True
+                    else:
+                        return True
+                elif func.attr=="update":
+                    if any(kw.arg==bound for kw in node.keywords):
+                        return True
+                    for keyword in node.keywords:
+                        if keyword.arg is not None:
+                            continue
+                        if isinstance(keyword.value,ast.Dict):
+                            for key in keyword.value.keys:
+                                if key is None:
+                                    return True
+                                if isinstance(key,ast.Constant):
+                                    if key.value==bound:
+                                        return True
+                                else:
+                                    return True
+                        else:
+                            return True
+                    for argument in node.args:
+                        if isinstance(argument,ast.Dict):
+                            for key in argument.keys:
+                                if key is None:
+                                    return True
+                                if isinstance(key,ast.Constant):
+                                    if key.value==bound:
+                                        return True
+                                else:
+                                    return True
+                        else:
+                            return True
+    return False
+
+
+def exec_text_rebinds_name(text,bound,module):
+    try:
+        parsed=ast.parse(text)
+    except (SyntaxError,RecursionError,MemoryError,ValueError):
+        try:
+            parsed=ast.parse(text,mode="eval")
+        except (SyntaxError,RecursionError,MemoryError,ValueError):
+            return True
+    if file_rebinds_name(parsed,bound,module):
+        return True
+    return code_binds_bound(parsed,bound)
+
+
+def exec_eval_rebinds_name(node,bound,module):
+    argument=None
+    if node.args:
+        first=node.args[0]
+        if isinstance(first,ast.Starred):
+            return True
+        argument=first
+    else:
+        for keyword in node.keywords:
+            if keyword.arg in ("source","expression","expr","code"):
+                argument=keyword.value
+                break
+    if argument is None:
+        return False
+    if isinstance(argument,ast.Constant):
+        value=argument.value
+        if isinstance(value,bytes):
+            try:
+                value=value.decode("utf-8")
+            except UnicodeDecodeError:
+                return True
+        if isinstance(value,str):
+            return exec_text_rebinds_name(value,bound,module)
+        return False
+    return True
+
+
+def collect_target_names(target,names):
+    if isinstance(target,ast.Name):
+        names.add(target.id)
+    elif isinstance(target,(ast.Tuple,ast.List)):
+        for element in target.elts:
+            collect_target_names(element,names)
+    elif isinstance(target,ast.Starred):
+        collect_target_names(target.value,names)
+
+
+def file_defined_object_names(tree):
+    names=set()
+    for node in ast.walk(tree):
+        if isinstance(node,(ast.ClassDef,ast.FunctionDef,ast.AsyncFunctionDef)):
+            names.add(node.name)
+        elif isinstance(node,ast.Assign):
+            for target in node.targets:
+                collect_target_names(target,names)
+        elif isinstance(node,(ast.AnnAssign,ast.AugAssign,ast.NamedExpr)):
+            collect_target_names(node.target,names)
+        elif isinstance(node,(ast.For,ast.AsyncFor)):
+            collect_target_names(node.target,names)
+        elif isinstance(node,(ast.With,ast.AsyncWith)):
+            for item in node.items:
+                if item.optional_vars is not None:
+                    collect_target_names(item.optional_vars,names)
+        elif isinstance(node,ast.ExceptHandler) and node.name:
+            names.add(node.name)
+        elif isinstance(node,ast.comprehension):
+            collect_target_names(node.target,names)
+    for node in ast.walk(tree):
+        if isinstance(node,ast.ClassDef):
+            for child in ast.walk(node):
+                if isinstance(child,(ast.FunctionDef,ast.AsyncFunctionDef)):
+                    positional=child.args.posonlyargs+child.args.args
+                    if positional:
+                        names.add(positional[0].arg)
+    imported=set()
+    for node in ast.walk(tree):
+        if isinstance(node,ast.Import):
+            for alias in node.names:
+                imported.add(alias.asname or alias.name.split(".")[0])
+        elif isinstance(node,ast.ImportFrom):
+            for alias in node.names:
+                if alias.name!="*":
+                    imported.add(alias.asname or alias.name)
+    return names-imported
+
+
+def root_object_name(node):
+    while node is not None:
+        if isinstance(node,ast.Name):
+            return node.id
+        if isinstance(node,ast.Attribute):
+            node=node.value
+        elif isinstance(node,ast.Subscript):
+            node=node.value
+        elif isinstance(node,ast.Call):
+            node=node.func
+        elif isinstance(node,ast.Starred):
+            node=node.value
+        elif isinstance(node,ast.NamedExpr):
+            node=node.value
+        else:
+            return None
+    return None
+
+
+def attribute_base_defined(base,names):
+    if isinstance(base,(ast.Dict,ast.List,ast.Set,ast.Tuple,ast.JoinedStr,
+                        ast.ListComp,ast.SetComp,ast.DictComp,ast.GeneratorExp,ast.Lambda)):
+        return True
+    if isinstance(base,ast.Call) and dotted_callee(base.func)=="super":
+        return True
+    root=root_object_name(base)
+    return root is not None and root in names
 
 
 def import_module_names(tree):
@@ -1237,6 +1485,7 @@ def is_import_module_call(node,roots,functions):
 def indirect_call_possible(tree):
     names=callable_names_in_file(tree)
     roots,functions=import_module_names(tree)
+    object_names=file_defined_object_names(tree)
     module_vars=set()
     indirect_vars=set()
     for node in ast.walk(tree):
@@ -1266,6 +1515,8 @@ def indirect_call_possible(tree):
         if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)) and node.decorator_list:
             return True
         if isinstance(node,ast.Call):
+            if builtin_call_name(node) is not None:
+                return True
             func=node.func
             if isinstance(func,ast.Subscript):
                 return True
@@ -1279,9 +1530,11 @@ def indirect_call_possible(tree):
                     return True
                 if isinstance(base,ast.Name) and base.id in module_vars:
                     return True
+                if attribute_base_defined(base,object_names):
+                    return True
             if call_passes_function(node,names):
                 return True
-        elif isinstance(node,(ast.Dict,ast.List,ast.Set,ast.Tuple)):
+        elif isinstance(node,(ast.Dict,ast.List,ast.Set,ast.Tuple,ast.ListComp,ast.SetComp,ast.DictComp,ast.GeneratorExp)):
             if container_stores_function(node,names):
                 return True
         elif isinstance(node,(ast.Assign,ast.AnnAssign)):
@@ -1301,6 +1554,9 @@ def file_rebinds_name(tree,bound,module):
                 return True
         elif isinstance(node,(ast.ClassDef,ast.FunctionDef,ast.AsyncFunctionDef)):
             if scope_has_global_name(node,bound) and scope_rebinds_name(node,bound,module):
+                return True
+        elif isinstance(node,ast.Call) and builtin_call_name(node) in ("exec","eval"):
+            if exec_eval_rebinds_name(node,bound,module):
                 return True
     return False
 

@@ -1278,5 +1278,117 @@ class AcornTests(unittest.TestCase):
             "sample.f(3)\n",
             "checked", matched_calls=1)
 
+    def test_holdout_N05_exec_assignment_with_subscript_call_refused(self):
+        self._holdout_audit(
+            "import sample\n"
+            "import other\n"
+            "exec(\"sample = other\")\n"
+            "handlers = {'go': lambda: 1}\n"
+            "handlers['go']()\n"
+            "sample.f(7)\n",
+            "unsupported_source",
+            "module name may be rebound through an indirect call")
+
+    def test_holdout_N07_class_attribute_call_refused(self):
+        self._holdout_audit(
+            "import sample\n"
+            "import other\n"
+            "def swap():\n"
+            "    global sample\n"
+            "    sample = other\n"
+            "class Box:\n"
+            "    action = swap\n"
+            "Box.action()\n"
+            "sample.f(7)\n",
+            "unsupported_source",
+            "module name may be rebound through an indirect call")
+
+    def _check_indirect_shape(self, refused_action, clean_action):
+        self._holdout_audit(
+            "import sample\n"
+            "import other\n"
+            "def swap():\n"
+            "    global sample\n"
+            "    sample = other\n"
+            + refused_action +
+            "sample.f(7)\n",
+            "unsupported_source",
+            "module name may be rebound through an indirect call")
+        self._holdout_audit(
+            "import sample\n"
+            "def helper():\n"
+            "    pass\n"
+            + clean_action +
+            "sample.f(1, 2, flag=True)\n",
+            "checked", matched_calls=1)
+
+    def test_indirect_shape_tuple_stored_function(self):
+        self._check_indirect_shape(
+            "handlers = (swap,)\nfor callback in handlers:\n    callback()\n",
+            "handlers = (helper,)\nfor callback in handlers:\n    callback()\n")
+
+    def test_indirect_shape_frozenset_stored_function(self):
+        self._check_indirect_shape(
+            "handlers = frozenset([swap])\nfor callback in handlers:\n    callback()\n",
+            "handlers = frozenset([helper])\nfor callback in handlers:\n    callback()\n")
+
+    def test_indirect_shape_generator_stored_function(self):
+        self._check_indirect_shape(
+            "handlers = (swap for _ in range(1))\nfor callback in handlers:\n    callback()\n",
+            "handlers = (helper for _ in range(1))\nfor callback in handlers:\n    callback()\n")
+
+    def test_indirect_shape_exec_call(self):
+        self._check_indirect_shape("exec('x = 1')\n", "exec('x = 1')\n")
+
+    def test_indirect_shape_eval_call(self):
+        self._check_indirect_shape("eval('1 + 1')\n", "eval('1 + 1')\n")
+
+    def test_indirect_shape_compile_call(self):
+        self._check_indirect_shape("compile('x = 1', '<x>', 'exec')\n",
+                                   "compile('x = 1', '<x>', 'exec')\n")
+
+    def test_indirect_shape_setattr_call(self):
+        self._check_indirect_shape("setattr(object(), 'x', 1)\n",
+                                   "setattr(object(), 'x', 1)\n")
+
+    def test_indirect_shape_globals_call(self):
+        self._check_indirect_shape("globals()\n", "globals()\n")
+
+    def test_indirect_shape_locals_call(self):
+        self._check_indirect_shape("locals()\n", "locals()\n")
+
+    def test_indirect_shape_attribute_on_file_object(self):
+        self._check_indirect_shape(
+            "class Box:\n    action = swap\nbox = Box()\nbox.action()\n",
+            "class Box:\n    action = helper\nbox = Box()\nbox.action()\n")
+
+    def test_indirect_shape_decorator_factory_call(self):
+        factory = (
+            "def factory(tag):\n"
+            "    def decorate(fn):\n"
+            "        return fn\n"
+            "    return decorate\n"
+            "@factory('x')\n"
+            "def work():\n"
+            "    return 1\n")
+        self._check_indirect_shape(factory, factory)
+
+    def test_rebind_eval_can_assign_name_refused(self):
+        self._holdout_audit(
+            "import sample\n"
+            "import other\n"
+            "eval(\"globals().__setitem__('sample', other)\")\n"
+            "sample.f(7)\n",
+            "unsupported_source",
+            "module name may be rebound through an indirect call")
+
+    def test_rebind_dynamic_exec_can_assign_name_refused(self):
+        self._holdout_audit(
+            "import sample\n"
+            "exec(code)\n"
+            "sample.f(7)\n",
+            "unsupported_source",
+            "module name may be rebound through an indirect call")
+
 if __name__ == "__main__":
     unittest.main()
