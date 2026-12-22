@@ -1204,6 +1204,25 @@ def _wrap_prompt_input_lines(prompt: str, typed: str, width: int) -> list[str]:
     return lines
 
 
+def _prompt_screen_rows(lines: list[str], width: int) -> int:
+    """Return the larger of stored rows and rows the old lines need at width."""
+    columns = max(1, int(width))
+    total = 0
+    for line in lines:
+        cells = 0
+        rows = 1
+        for char in strip_ansi(str(line)):
+            char_width = _char_width(char)
+            if char_width <= 0:
+                continue
+            if cells > 0 and cells + char_width > columns:
+                rows += 1
+                cells = 0
+            cells += char_width
+        total += rows
+    return max(total, len(lines))
+
+
 def _read_tty_prompt_line(presenter, stream, prompt: str) -> str:
     """Read one TTY line in cbreak mode so typed words wrap without splitting."""
     import codecs
@@ -1345,7 +1364,8 @@ def _read_tty_prompt_line(presenter, stream, prompt: str) -> str:
             history_draft = ""
             redraw_typed()
 
-    def redraw(new_lines: list[str], *, force: bool = False) -> None:
+    def redraw(new_lines: list[str], *, force: bool = False,
+               old_rows: int | None = None) -> None:
         nonlocal prev_lines
         if not force and new_lines == prev_lines:
             return
@@ -1358,8 +1378,11 @@ def _read_tty_prompt_line(presenter, stream, prompt: str) -> str:
             write_raw(new_lines[-1][len(prev_lines[-1]):])
             prev_lines = new_lines
             return
+        rows_to_clear = len(prev_lines)
+        if old_rows is not None and old_rows > rows_to_clear:
+            rows_to_clear = old_rows
         sequence = "\r\x1b[2K"
-        for _ in range(len(prev_lines) - 1):
+        for _ in range(rows_to_clear - 1):
             sequence += "\x1b[1A\r\x1b[2K"
         sequence += new_lines[0]
         for line in new_lines[1:]:
@@ -1378,7 +1401,8 @@ def _read_tty_prompt_line(presenter, stream, prompt: str) -> str:
         width = _terminal_width()
         if width != last_width:
             lines = _wrap_prompt_input_lines(current_prompt(width), typed, width)
-            redraw(lines, force=True)
+            old_rows = max(len(prev_lines), _prompt_screen_rows(prev_lines, width))
+            redraw(lines, force=True, old_rows=old_rows)
             last_width = width
         elif resize_pending:
             lines = _wrap_prompt_input_lines(current_prompt(width), typed, width)
