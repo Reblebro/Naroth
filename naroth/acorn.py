@@ -30,7 +30,10 @@ def identifier(name):
 def parse(source, mode="exec"):
     if not isinstance(source, str) or len(source.encode("utf-8")) > LIMIT:
         raise ValueError("source limit")
-    return ast.parse(source, mode=mode)
+    try:
+        return ast.parse(source, mode=mode)
+    except RecursionError:
+        raise ValueError("source nesting limit") from None
 
 def declaration(source, function):
     identifier(function)

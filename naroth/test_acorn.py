@@ -394,6 +394,12 @@ class AcornTests(unittest.TestCase):
         self.assertEqual(result["calls"],[])
         self.assertFalse(result["source_executed"])
 
+    def test_source_call_audit_refuses_deeply_nested_source(self):
+        _,sha,_=self.unpacking_fixture()
+        caller="x="+"+".join(["1"]*10000)+"\nsample.f(1)\n"
+        with self.assertRaisesRegex(ValueError,"source nesting limit"):
+            acorn.inspect_calls(self.db,"sample",sha,caller)
+
     def test_source_call_audit_fixture_wildcard_case(self):
         _,sha,_=self.unpacking_fixture()
         result=acorn.inspect_calls(self.db,"sample",sha,

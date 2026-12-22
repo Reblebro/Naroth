@@ -194,7 +194,7 @@ The local `naroth/acorn.py` module records explicitly supplied Python declaratio
 
 ### Acorn 004
 
-`inspect-calls` checks all direct calls to a recorded module in an explicitly supplied Python source file. It reports each call's line, column, function, binding status and exact evidence without executing the source. Dynamic or oversized expansions remain unsupported. Sources that rebind or shadow the module name are rejected. More than 128 matching calls is rejected as an unsupported source. Existing Acorn evidence remains usable.
+`inspect-calls` checks all direct calls to a recorded module in an explicitly supplied Python source file. It reports each call's line, column, function, binding status and exact evidence without executing the source. Dynamic or oversized expansions remain unsupported. Sources that rebind or shadow the module name are rejected. More than 128 matching calls is rejected as an unsupported source. Sources that exceed the Python parser's nesting limit are rejected with a `ValueError` instead of overflowing the stack. Existing Acorn evidence remains usable.
 
 ### Acorn 005
 
