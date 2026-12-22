@@ -1044,6 +1044,17 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
     if isinstance(last_task, dict):
         status = str(last_task.get("status") or "unknown")
         tests_status = str(last_task.get("tests") or "not_run")
+        plain_status = {
+            "passed_verified": "passed, verified",
+            "passed_unverified": "passed, not verified",
+            "planner_failed": "could not plan",
+            "task_rejected": "refused",
+        }.get(status, status.replace("_", " "))
+        plain_tests = {
+            "passed_verified": "passed, verified",
+            "passed_unverified": "passed, not verified",
+            "not_run": "not run",
+        }.get(tests_status, tests_status.replace("_", " "))
         changed_raw = last_task.get("changed") or []
         if isinstance(changed_raw, (list, tuple)):
             changed = [str(item) for item in changed_raw if str(item).strip()]
@@ -1057,7 +1068,7 @@ def status_panel(level: str, *, level_name: str, repo_text: str, chosen_text: st
             shown = "none"
         goal = str(last_task.get("goal") or "").strip() or "(none)"
         task_rows = [
-            f"last task: status={status} | tests={tests_status} | changed={shown}",
+            f"last task: {plain_status} | tests: {plain_tests} | changed: {shown}",
             f"last goal: {goal}",
         ]
     if spec.name == "Simple":
@@ -1472,15 +1483,24 @@ def approve_state_line(level: str, approve: bool) -> str:
     return templates[spec.name].format(state=shown)
 
 
-def approve_question(level: str) -> str:
+def approve_question(level: str, *, will_apply: bool = False) -> str:
     """Return the short yes/no edit approval question in the level voice."""
     spec = levels.get_level(level)
+    if will_apply:
+        questions = {
+            "Simple": "Apply these changes to the checkout? y/yes applies; anything else cancels.",
+            "Smart": "Apply these changes to the checkout? Answer y or yes to apply; anything else cancels.",
+            "Super": "Apply this diff to the checkout? y/yes applies it; anything else cancels.",
+            "Ultra": "Apply the proposed changes to the checkout? y or yes applies; anything else cancels.",
+            "MAX": "MAX ASKS: APPLY THESE CHANGES TO THE CHECKOUT? Y OR YES APPLIES; ANYTHING ELSE CANCELS.",
+        }
+        return questions[spec.name]
     questions = {
-        "Simple": "Apply these changes? y/yes applies; anything else cancels.",
-        "Smart": "Apply these changes? Answer y or yes to apply; anything else cancels.",
-        "Super": "Apply this diff? y/yes applies it; anything else cancels.",
-        "Ultra": "Apply the proposed changes? y or yes applies; anything else cancels.",
-        "MAX": "MAX ASKS: APPLY THESE CHANGES? Y OR YES APPLIES; ANYTHING ELSE CANCELS.",
+        "Simple": "Run this change in a work copy and show the diff? y/yes continues; anything else cancels. The checkout stays unchanged.",
+        "Smart": "Run this change in a work copy and show the diff? Answer y or yes to continue; anything else cancels. The checkout stays unchanged.",
+        "Super": "Run this diff in a work copy? y/yes continues; anything else cancels. The checkout stays unchanged.",
+        "Ultra": "Run the proposed change in a work copy for review? y or yes continues; anything else cancels. The checkout stays unchanged.",
+        "MAX": "MAX ASKS: RUN THESE CHANGES IN A WORK COPY? Y OR YES CONTINUES; ANYTHING ELSE CANCELS. THE CHECKOUT STAYS UNCHANGED.",
     }
     return questions[spec.name]
 
@@ -1549,13 +1569,56 @@ def task_path_outside_reply(level: str, path: str) -> str:
     spec = levels.get_level(level)
     clean = _path_text(path)
     templates = {
-        "Simple": "Refusing: {path} is outside this repo, so nothing was read or changed.",
-        "Smart": "I can't change {path}: it is outside this repo. No files were read or written.",
-        "Super": "Task refused: {path} is outside the repo; nothing was read or written.",
-        "Ultra": "Blocked: {path} is outside this repository, so no files were read or changed.",
-        "MAX": "MAX REFUSED: {path} IS OUTSIDE THIS REPO. NOTHING WAS READ OR WRITTEN.",
+        "Simple": "I did not change any files. Refusing: {path} is outside this repo, so nothing was read or changed. Use a file in this repo instead.",
+        "Smart": "I did not change any files. I can't change {path}: it is outside this repo. No files were read or written. Use a file in this repo instead.",
+        "Super": "No files changed. Task refused: {path} is outside the repo; nothing was read or written. Use a file in the repo instead.",
+        "Ultra": "No files were changed. Blocked: {path} is outside this repository, so no files were read or changed. Use a file in the repository instead.",
+        "MAX": "MAX CHANGED NO FILES. MAX REFUSED: {path} IS OUTSIDE THIS REPO. NOTHING WAS READ OR WRITTEN. USE A FILE IN THIS REPO INSTEAD.",
     }
     return templates[spec.name].format(path=clean)
+
+
+def task_path_missing_reply(level: str, name: str) -> str:
+    """Return the refusal when a named file is not in the repository."""
+    spec = levels.get_level(level)
+    clean = _path_text(name)
+    templates = {
+        "Simple": "I did not change any files. {name} is not in this repository. Check the file name.",
+        "Smart": "I did not change any files. {name} is not in this repository. Check the file name.",
+        "Super": "No files changed. {name} is not in this repository. Check the file name.",
+        "Ultra": "No files were changed. {name} is not in this repository. Check the file name.",
+        "MAX": "MAX CHANGED NO FILES. {name} IS NOT IN THIS REPOSITORY. CHECK THE FILE NAME.",
+    }
+    return templates[spec.name].format(name=clean)
+
+
+def task_path_directory_reply(level: str, name: str) -> str:
+    """Return the refusal when a task names a directory instead of a file."""
+    spec = levels.get_level(level)
+    clean = _path_text(name)
+    templates = {
+        "Simple": "I did not change any files. {name} is not a file or does not exist. Give a file path.",
+        "Smart": "I did not change any files. {name} is not a file or does not exist. Give a file path.",
+        "Super": "No files changed. {name} is not a file or does not exist. Give a file path.",
+        "Ultra": "No files were changed. {name} is not a file or does not exist. Give a file path.",
+        "MAX": "MAX CHANGED NO FILES. {name} IS NOT A FILE OR DOES NOT EXIST. GIVE A FILE PATH.",
+    }
+    return templates[spec.name].format(name=clean)
+
+
+def secret_task_refusal(level: str, secret: str, path: str) -> str:
+    """Return a refusal to write a secret into a repository file."""
+    spec = levels.get_level(level)
+    clean_secret = _path_text(secret).lower()
+    clean_path = _path_text(path)
+    templates = {
+        "Simple": "I did not change any files. I won't write the {secret} into {path}. Keep secrets in an environment variable instead, and load them from there. Use /help for the next step.",
+        "Smart": "I did not change any files. I won't write the {secret} into {path}. Keep secrets in an environment variable instead and load them from there. Use /help for the next step.",
+        "Super": "No files changed. I won't write the {secret} into {path}. Keep the {secret} in an environment variable instead and load it from there. Use /help for the next step.",
+        "Ultra": "No files were changed. I will not write the {secret} into {path}. Keep secrets in an environment variable instead and load them from there. Use /help for the next step.",
+        "MAX": "MAX CHANGED NO FILES. MAX WON'T WRITE THE {secret} INTO {path}. KEEP SECRETS IN AN ENVIRONMENT VARIABLE INSTEAD AND LOAD THEM FROM THERE. USE /HELP FOR THE NEXT STEP.",
+    }
+    return templates[spec.name].format(secret=clean_secret, path=clean_path)
 
 
 def task_path_mismatch_reply(level: str, named, planned=None) -> str:
@@ -1567,11 +1630,11 @@ def task_path_mismatch_reply(level: str, named, planned=None) -> str:
     named_text = ", ".join(named_clean) if named_clean else "(none)"
     if planned is None:
         templates = {
-            "Simple": "Refusing: the task names {named}, but no change is planned in that path; nothing changed.",
-            "Smart": "I can't plan that: the task names {named}, but no change is in that path. No files changed.",
-            "Super": "Task refused: the task names {named}, but no planned change is in that path; nothing changed.",
-            "Ultra": "Blocked: the task names {named}, but no proposed change is in that path; no changes made.",
-            "MAX": "MAX REFUSED: TASK NAMES {named}, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED.",
+            "Simple": "I did not change any files. Refusing: the task names {named}, but no change is planned in that path; nothing changed. Use /help for the next step.",
+            "Smart": "I did not change any files. I can't plan that: the task names {named}, but no change is in that path. No files changed. Use /help for the next step.",
+            "Super": "No files changed. Task refused: the task names {named}, but no planned change is in that path; nothing changed. Use /help for the next step.",
+            "Ultra": "No files were changed. Blocked: the task names {named}, but no proposed change is in that path; no changes made. Use /help for the next step.",
+            "MAX": "MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES {named}, BUT NO CHANGE IS PLANNED IN THAT PATH. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP.",
         }
         return templates[spec.name].format(named=named_text)
     if isinstance(planned, str):
@@ -1579,11 +1642,11 @@ def task_path_mismatch_reply(level: str, named, planned=None) -> str:
     planned_clean = [_path_text(item) for item in planned or [] if _path_text(item)]
     planned_text = ", ".join(planned_clean) if planned_clean else "(none)"
     templates = {
-        "Simple": "Refusing: the task names {named}, but the planned change is {planned}; nothing changed.",
-        "Smart": "I can't apply that plan: the task names {named}, but it changes {planned}. No files changed.",
-        "Super": "Task refused: named path {named} does not match planned change {planned}; nothing changed.",
-        "Ultra": "Blocked: the task names {named}, but the plan targets {planned}; no changes made.",
-        "MAX": "MAX REFUSED: TASK NAMES {named}, BUT PLAN TARGETS {planned}. NOTHING CHANGED.",
+        "Simple": "I did not change any files. Refusing: the task names {named}, but the planned change is {planned}; nothing changed. Use /help for the next step.",
+        "Smart": "I did not change any files. I can't apply that plan: the task names {named}, but it changes {planned}. No files changed. Use /help for the next step.",
+        "Super": "No files changed. Task refused: named path {named} does not match planned change {planned}; nothing changed. Use /help for the next step.",
+        "Ultra": "No files were changed. Blocked: the task names {named}, but the plan targets {planned}; no changes made. Use /help for the next step.",
+        "MAX": "MAX CHANGED NO FILES. MAX REFUSED: TASK NAMES {named}, BUT PLAN TARGETS {planned}. NOTHING CHANGED. USE /HELP FOR THE NEXT STEP.",
     }
     return templates[spec.name].format(named=named_text, planned=planned_text)
 

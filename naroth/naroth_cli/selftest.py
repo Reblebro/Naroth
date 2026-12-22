@@ -179,7 +179,7 @@ def run_self_test(keep: bool = False) -> int:
         print("NAROTH SELF-TEST PASSED")
         print("  toy repo: " + str(repo))
         print("  baseline tests: failed")
-        print("  after tests: passed_unverified")
+        print("  after tests: passed, not verified")
         print("  result: the real CLI made the edit, ran the test, recorded the diff, and left the original repo unchanged.")
         if isinstance(report, dict):
             print("  patch: " + str((report.get("artifacts") or {}).get("changes_patch")))

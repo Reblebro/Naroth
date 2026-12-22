@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 import re
 
-from . import repo_answers, runner, session_resume, selfdev, theme, voice
+from . import core, repo_answers, runner, session_resume, selfdev, theme, voice
 
 SHOW_FILE_MAX_LINES = 80
 SHOW_FILE_MAX_BYTES = 64 * 1024
@@ -153,7 +153,7 @@ def classify_intent(text: str, *, repo=None) -> str:
         return "follow_up"
     if is_test_run_request(value):
         return "test_run"
-    if voice.is_task_request(value):
+    if voice.is_task_request(value) or core.is_secret_task_request(value):
         return "change_request"
     if repo_answers.is_repo_question(value, repo=repo):
         return "repo_question"
@@ -216,6 +216,33 @@ def _short_error(report: dict, limit: int = 120) -> str:
     return theme.sanitize_text(text)
 
 
+def _plain_planner_reason(error: str) -> tuple[str, str]:
+    """Return a plain planner reason and next step without internal names."""
+    text = " ".join(str(error or "").split())
+    lower = text.lower()
+    if "more than one repository function" in lower:
+        found = ""
+        match = re.search(r"more than one repository function:\s*([^.\n]+)", text, re.I)
+        if match is not None:
+            found = " ".join(match.group(1).split()).strip(" ,;:")
+        detail = f": {found}" if found else ""
+        return (f"The task matches more than one function{detail}.",
+                "Name one file and one function, or use /help.")
+    if ("explicit function reference" in lower
+            or "top-level python function" in lower
+            or "could not match" in lower):
+        return ("I could not match the task to one function in this repository.",
+                "Name the file and the exact change, or use /help.")
+    if "no file change" in lower or "produced no" in lower:
+        return ("The planner found no file change to make.",
+                "Name the file and the exact change, or use /help.")
+    if ".naroth.json" in lower:
+        return ("The task tried to change .naroth.json.",
+                "Leave .naroth.json alone and name the file to change, or use /help.")
+    return ("The planner could not make a plan for this task.",
+            "Name the file and the exact change, or use /help.")
+
+
 def task_explanation(level: str, report: dict) -> str:
     """Explain a finished task or test run in plain level-voice words."""
     data = report if isinstance(report, dict) else {}
@@ -224,141 +251,149 @@ def task_explanation(level: str, report: dict) -> str:
     after = tests.get("after") if isinstance(tests.get("after"), dict) else {}
     baseline = tests.get("baseline") if isinstance(tests.get("baseline"), dict) else {}
     status = str(data.get("status") or "unknown")
-    # Missing evidence labels are treated as unverified.
     if status == runner.PASS_VERIFIED and not (
             runner.is_verified_evidence(data) and runner.is_verified_evidence(after)):
         status = runner.PASS_UNVERIFIED
     test_only = bool(data.get("test_only")) or planner.get("kind") == "test-run"
     files = _files_text(data)
-    error = _short_error(data)
     after_status = str(after.get("status") or "not_run")
     baseline_status = str(baseline.get("status") or "not_run")
-    reason = session_resume.scrub_text(str(tests.get("reason") or ""))
-    reason = theme.sanitize_text(" ".join(reason.split())[:120])
+    apply_info = data.get("apply") if isinstance(data.get("apply"), dict) else {}
+    applied = str(apply_info.get("status") or "") == "applied"
+    unverified = runner.IN_BAND_NO_SKILL_LINE
+    is_max = str(level) == "MAX"
+    caveat = {
+        "Simple": "in a work copy; your checkout is unchanged",
+        "Smart": "in a work copy; your checkout is unchanged",
+        "Super": "in a work copy; your checkout stays unchanged",
+        "Ultra": "in a work copy; your checkout remains unchanged",
+        "MAX": "IN A WORK COPY; YOUR CHECKOUT IS UNCHANGED",
+    }.get(str(level), "in a work copy; your checkout is unchanged")
+    next_apply = {
+        "Simple": "Use /help to see how to apply the change.",
+        "Smart": "Use /help to see how to apply the change.",
+        "Super": "Use /help to see how to apply the change.",
+        "Ultra": "Use /help to see how to apply the change.",
+        "MAX": "USE /HELP TO SEE HOW TO APPLY THE CHANGE.",
+    }.get(str(level), "Use /help to see how to apply the change.")
 
     if test_only:
         if status == runner.PASS_VERIFIED:
-            key = "test_passed_verified"
+            line = {
+                "Simple": "The isolated test run passed and the result is verified. Use /help for the next step.",
+                "Smart": "I ran the configured tests in isolation and they passed; the result is verified. Use /help for the next step.",
+                "Super": "Ran the tests in isolation. They passed; the result is verified. Use /help for the next step.",
+                "Ultra": "The configured tests ran in isolation and passed; the result is verified. Use /help for the next step.",
+                "MAX": "MAX RAN THE CONFIGURED TESTS IN ISOLATION. THEY PASSED AND THE RESULT IS VERIFIED. USE /HELP FOR THE NEXT STEP.",
+            }.get(str(level), "The isolated test run passed and the result is verified. Use /help for the next step.")
         elif status == runner.PASS_UNVERIFIED:
-            key = "test_passed_unverified"
+            line = unverified + " Use /help for the next step."
         elif status == "passed_untrusted":
-            key = "test_passed_untrusted"
+            line = "The tests reported a pass, but this run is not verified. Use /help for the next step."
         elif status == "tests_not_run":
-            key = "test_not_run"
+            line = "I did not run the tests. Use /help for the next step."
         elif status == "tests_failed":
-            key = "test_failed"
+            line = "I ran the configured tests, and they failed. Use /help for the next step."
         else:
-            key = "test_error"
-    elif status == runner.PASS_VERIFIED:
-        key = "task_passed_verified_fixed" if baseline_status == "failed" else "task_passed_verified"
-    elif status == runner.PASS_UNVERIFIED:
-        key = "task_passed_unverified"
-    elif status == "passed_untrusted":
-        key = "task_passed_untrusted"
-    elif status == "tests_failed":
-        key = "task_tests_failed"
-    elif status == "planner_failed":
-        key = "planner_failed"
-    elif status == "tests_not_run":
-        key = "tests_not_run"
-    else:
-        key = "task_error"
+            line = "The test run did not finish as expected. Use /help for the next step."
+        if is_max:
+            line = line.upper() if unverified not in line else line
+        return theme.sanitize_text("naroth: " + line)
 
-    values = {"files": files, "error": error or reason or status, "status": status.upper()}
-    unverified = runner.IN_BAND_NO_SKILL_LINE
-    templates = {
-        "Simple": {
-            "test_passed_verified": "The isolated test run passed and the result is verified.",
-            "test_passed_unverified": unverified,
-            "test_passed_untrusted": "The tests reported a pass, but the run is not verified and no test skill is awarded.",
-            "test_failed": "I ran the tests and they failed.",
-            "test_not_run": "I did not run the tests: " + "{error}",
-            "test_error": "The test run did not pass: " + "{error}",
-            "task_passed_verified_fixed": "I changed {files}; the isolated tests failed before and passed after, and the result is verified.",
-            "task_passed_verified": "I changed {files}; the isolated tests passed and the result is verified.",
-            "task_passed_unverified": "I changed {files}. " + unverified,
-            "task_passed_untrusted": "I changed {files}; the tests reported a pass, but the run is not verified and no test skill is awarded.",
-            "task_tests_failed": "I changed {files}, but the tests still failed.",
-            "planner_failed": "I did not change any files: " + "{error}",
-            "tests_not_run": "I changed {files}, but the tests did not run: " + "{error}",
-            "task_error": "The task did not finish: " + "{error}",
-        },
-        "Smart": {
-            "test_passed_verified": "I ran the configured tests in isolation and they passed; the result is verified.",
-            "test_passed_unverified": unverified,
-            "test_passed_untrusted": "The configured tests reported a pass, but the run is not verified and no test skill is awarded.",
-            "test_failed": "I ran the configured tests, and they failed.",
-            "test_not_run": "I did not run the tests: " + "{error}",
-            "test_error": "The test run did not pass: " + "{error}",
-            "task_passed_verified_fixed": "I changed {files}; the isolated tests failed before and passed after, and the result is verified.",
-            "task_passed_verified": "I changed {files}; the isolated tests passed and the result is verified.",
-            "task_passed_unverified": "I changed {files}. " + unverified,
-            "task_passed_untrusted": "I changed {files}; the tests reported a pass, but the run is not verified and no test skill is awarded.",
-            "task_tests_failed": "I changed {files}, but the tests still failed.",
-            "planner_failed": "I did not change any files: " + "{error}",
-            "tests_not_run": "I changed {files}, but the tests did not run: " + "{error}",
-            "task_error": "The task did not finish: " + "{error}",
-        },
-        "Super": {
-            "test_passed_verified": "Ran the tests in isolation. They passed; the result is verified.",
-            "test_passed_unverified": unverified,
-            "test_passed_untrusted": "Tests reported a pass, but the run is not verified and no test skill is awarded.",
-            "test_failed": "Ran the tests. They failed.",
-            "test_not_run": "Tests did not run: " + "{error}",
-            "test_error": "Test run stopped short: " + "{error}",
-            "task_passed_verified_fixed": "Changed {files}; isolated tests were red, now green and verified.",
-            "task_passed_verified": "Changed {files}; isolated tests passed and the result is verified.",
-            "task_passed_unverified": "Changed {files}. " + unverified,
-            "task_passed_untrusted": "Changed {files}; tests reported a pass, but the run is not verified and no test skill is awarded.",
-            "task_tests_failed": "Changed {files}, but tests still fail.",
-            "planner_failed": "No files changed: " + "{error}",
-            "tests_not_run": "Changed {files}, but tests did not run: " + "{error}",
-            "task_error": "Task stopped: " + "{error}",
-        },
-        "Ultra": {
-            "test_passed_verified": "The configured tests ran in isolation and passed; the result is verified.",
-            "test_passed_unverified": unverified,
-            "test_passed_untrusted": "The configured tests reported a pass, but the run is not verified and no test skill is awarded.",
-            "test_failed": "The configured tests ran and failed.",
-            "test_not_run": "The tests were not run: " + "{error}",
-            "test_error": "The test run did not pass: " + "{error}",
-            "task_passed_verified_fixed": "Changed {files}; isolated tests failed before the edit and passed after it, verified.",
-            "task_passed_verified": "Changed {files}; the isolated tests passed and the result is verified.",
-            "task_passed_unverified": "Changed {files}. " + unverified,
-            "task_passed_untrusted": "Changed {files}; the tests reported a pass, but the run is not verified and no test skill is awarded.",
-            "task_tests_failed": "Changed {files}; the tests still failed.",
-            "planner_failed": "No files were changed: " + "{error}",
-            "tests_not_run": "Changed {files}; the tests did not run: " + "{error}",
-            "task_error": "The task did not finish: " + "{error}",
-        },
-        "MAX": {
-            "test_passed_verified": "MAX RAN THE CONFIGURED TESTS IN ISOLATION. THEY PASSED AND THE RESULT IS VERIFIED.",
-            "test_passed_unverified": unverified,
-            "test_passed_untrusted": "MAX: THE TESTS REPORTED A PASS, BUT THE RUN IS NOT VERIFIED AND NO TEST SKILL IS AWARDED.",
-            "test_failed": "MAX RAN THE CONFIGURED TESTS. THEY FAILED.",
-            "test_not_run": "MAX DID NOT RUN THE TESTS: " + "{error}",
-            "test_error": "MAX TEST RUN STOPPED: " + "{error}",
-            "task_passed_verified_fixed": "MAX CHANGED {files}; ISOLATED TESTS FAILED BEFORE AND PASSED AFTER; VERIFIED.",
-            "task_passed_verified": "MAX CHANGED {files}; ISOLATED TESTS PASSED AND THE RESULT IS VERIFIED.",
-            "task_passed_unverified": "MAX CHANGED {files}. " + unverified,
-            "task_passed_untrusted": "MAX CHANGED {files}; THE TESTS REPORTED A PASS, BUT THE RUN IS NOT VERIFIED AND NO TEST SKILL IS AWARDED.",
-            "task_tests_failed": "MAX CHANGED {files}, BUT TESTS STILL FAILED.",
-            "planner_failed": "MAX CHANGED NO FILES: " + "{error}",
-            "tests_not_run": "MAX CHANGED {files}, BUT TESTS DID NOT RUN: " + "{error}",
-            "task_error": "MAX TASK STOPPED: " + "{error}",
-        },
-    }
-    template = templates[level][key] if level in templates else templates["Smart"][key]
-    line = template.format(**values)
-    memory = planner.get("memory") if isinstance(planner.get("memory"), dict) else {}
-    skipped = memory.get("skipped")
-    if isinstance(skipped, list) and skipped:
-        skipped_text = ", ".join(str(item) for item in skipped if str(item))
-        if skipped_text:
-            if level == "MAX":
-                line += " MEMORY SKIPPED PREVIOUS FAILED STRATEGY: " + skipped_text.upper() + "."
-            else:
-                line += f" Memory skipped the earlier failed strategy: {skipped_text}."
+    if status == runner.PASS_VERIFIED:
+        if applied:
+            line = {
+                "Simple": "I changed {files}; the isolated tests passed and the result is verified. Use /help for the next step.",
+                "Smart": "I changed {files}; the isolated tests passed and the result is verified. Use /help for the next step.",
+                "Super": "Changed {files}; isolated tests passed and the result is verified. Use /help for the next step.",
+                "Ultra": "Changed {files}; the isolated tests passed and the result is verified. Use /help for the next step.",
+                "MAX": "MAX CHANGED {files}; ISOLATED TESTS PASSED AND THE RESULT IS VERIFIED. USE /HELP FOR THE NEXT STEP.",
+            }.get(str(level), "I changed {files}; the isolated tests passed and the result is verified. Use /help for the next step.").format(files=files)
+        else:
+            line = {
+                "Simple": "I edited {files} {caveat}. The isolated tests passed and the result is verified. {next}",
+                "Smart": "I edited {files} {caveat}. The isolated tests passed and the result is verified. {next}",
+                "Super": "Edited {files} {caveat}. Isolated tests passed; the result is verified. {next}",
+                "Ultra": "Edited {files} {caveat}. The isolated tests passed and the result is verified. {next}",
+                "MAX": "MAX EDITED {files} {CAVEAT}. ISOLATED TESTS PASSED; THE RESULT IS VERIFIED. {NEXT}",
+            }.get(str(level), "I edited {files} {caveat}. The isolated tests passed and the result is verified. {next}").format(files=files, caveat=caveat, CAVEAT=caveat.upper(), next=next_apply, NEXT=next_apply.upper())
+        return theme.sanitize_text("naroth: " + line)
+
+    if status == runner.PASS_UNVERIFIED:
+        if applied:
+            line = {
+                "Simple": "I changed {files}. {unverified} Use /help for the next step.",
+                "Smart": "I changed {files}. {unverified} Use /help for the next step.",
+                "Super": "Changed {files}. {unverified} Use /help for the next step.",
+                "Ultra": "Changed {files}. {unverified} Use /help for the next step.",
+                "MAX": "MAX CHANGED {files}. {unverified} USE /HELP FOR THE NEXT STEP.",
+            }.get(str(level), "I changed {files}. {unverified} Use /help for the next step.").format(files=files, unverified=unverified)
+        else:
+            line = {
+                "Simple": "I edited {files} {caveat}. {unverified} {next}",
+                "Smart": "I edited {files} {caveat}. {unverified} {next}",
+                "Super": "Edited {files} {caveat}. {unverified} {next}",
+                "Ultra": "Edited {files} {caveat}. {unverified} {next}",
+                "MAX": "MAX EDITED {files} {CAVEAT}. {unverified} {NEXT}",
+            }.get(str(level), "I edited {files} {caveat}. {unverified} {next}").format(files=files, caveat=caveat, CAVEAT=caveat.upper(), unverified=unverified, next=next_apply, NEXT=next_apply.upper())
+        memory = planner.get("memory") if isinstance(planner.get("memory"), dict) else {}
+        skipped = memory.get("skipped")
+        if isinstance(skipped, list) and skipped:
+            skipped_text = ", ".join(str(item) for item in skipped if str(item))
+            if skipped_text:
+                if is_max:
+                    line += " MEMORY SKIPPED PREVIOUS FAILED STRATEGY: " + skipped_text.upper() + "."
+                else:
+                    line += f" Memory skipped the earlier failed strategy: {skipped_text}."
+        return theme.sanitize_text("naroth: " + line)
+
+    if status == "passed_untrusted":
+        line = {
+            "Simple": "I edited {files} {caveat}. The tests reported a pass, but this run is not verified. {next}",
+            "Smart": "I edited {files} {caveat}. The tests reported a pass, but this run is not verified. {next}",
+            "Super": "Edited {files} {caveat}. Tests reported a pass, but the run is not verified. {next}",
+            "Ultra": "Edited {files} {caveat}. The tests reported a pass, but the run is not verified. {next}",
+            "MAX": "MAX EDITED {files} {CAVEAT}. TESTS REPORTED A PASS, BUT THE RUN IS NOT VERIFIED. {NEXT}",
+        }.get(str(level), "I edited {files} {caveat}. The tests reported a pass, but this run is not verified. {next}").format(files=files, caveat=caveat, CAVEAT=caveat.upper(), next=next_apply, NEXT=next_apply.upper())
+        return theme.sanitize_text("naroth: " + line)
+
+    if status == "tests_failed":
+        if applied:
+            base = "I changed {files}, but the tests still failed.".format(files=files)
+        else:
+            base = "I edited {files} {caveat}; the tests still failed.".format(files=files, caveat=caveat)
+        line = base + (" USE /HELP FOR THE NEXT STEP." if is_max else " Use /diff to review the change, or use /help.")
+        if is_max and not applied:
+            line = line.replace(caveat, caveat.upper())
+        return theme.sanitize_text("naroth: " + line)
+
+    if status in ("planner_failed", "task_rejected", "no_patch", "task_error", "error"):
+        reason, next_step = _plain_planner_reason(str(data.get("error") or ""))
+        if is_max:
+            line = "MAX CHANGED NO FILES. " + reason.upper() + " " + next_step.upper()
+        elif str(level) == "Super":
+            line = "No files changed. " + reason + " " + next_step
+        elif str(level) == "Ultra":
+            line = "No files were changed. " + reason + " " + next_step
+        else:
+            line = "I did not change any files. " + reason + " " + next_step
+        return theme.sanitize_text("naroth: " + line)
+
+    if status == "tests_not_run":
+        if applied:
+            base = "I changed {files}, but the tests did not run.".format(files=files)
+        else:
+            base = "I edited {files} {caveat}, but the tests did not run.".format(files=files, caveat=caveat)
+        line = base + (" USE /HELP FOR THE NEXT STEP." if is_max else " Use /help for the next step.")
+        if is_max and not applied:
+            line = line.replace(caveat, caveat.upper())
+        return theme.sanitize_text("naroth: " + line)
+
+    reason, next_step = _plain_planner_reason(str(data.get("error") or ""))
+    if is_max:
+        line = "MAX CHANGED NO FILES. " + reason.upper() + " " + next_step.upper()
+    else:
+        line = "I did not change any files. " + reason + " " + next_step
     return theme.sanitize_text("naroth: " + line)
 
 
@@ -402,11 +437,11 @@ def _why_failed_line(level: str, report: dict) -> str:
         return runner.IN_BAND_NO_SKILL_LINE
     if status == "passed_untrusted":
         templates = {
-            "Simple": "The last run is not verified: the tests reported a pass, but no test skill is awarded.",
-            "Smart": "The last run has status passed_untrusted: the tests reported a pass, but the run is not verified and no test skill is awarded.",
-            "Super": "Last run is not verified ({status}): the tests reported a pass, but no test skill is awarded.",
-            "Ultra": "The last run has status {status}: the tests reported a pass, but the run is not verified.",
-            "MAX": "MAX READ THE LAST RUN: IT IS NOT VERIFIED. THE TESTS REPORTED A PASS, BUT NO TEST SKILL IS AWARDED.",
+            "Simple": "The last run is not verified: the tests reported a pass, but this run is not verified. Use /help for the next step.",
+            "Smart": "The last run has status passed_untrusted: the tests reported a pass, but the run is not verified. Use /help for the next step.",
+            "Super": "Last run is not verified ({status}): the tests reported a pass, but the run is not verified. Use /help for the next step.",
+            "Ultra": "The last run has status {status}: the tests reported a pass, but the run is not verified. Use /help for the next step.",
+            "MAX": "MAX READ THE LAST RUN: IT IS NOT VERIFIED. THE TESTS REPORTED A PASS, BUT THE RUN IS NOT VERIFIED. USE /HELP FOR THE NEXT STEP.",
         }
         return templates.get(level, templates["Smart"])
     detail = detail or ("status " + status)

@@ -42,7 +42,7 @@ PASS_UNVERIFIED = "passed_unverified"
 CI_UNVERIFIED = "ci_unverified"
 PASS_STATUSES = (PASS_VERIFIED, PASS_UNVERIFIED)
 IN_BAND_NO_SKILL_LINE = (
-    "Tests reported success. I cannot prove the test code ran, so no test skill is awarded."
+    "Tests reported success, but this run is not verified."
 )
 CI_UNTRUSTED_NOTE = (
     "Caller-supplied runs JSON is untrusted: no network call is made and no token "

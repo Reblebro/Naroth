@@ -1694,7 +1694,7 @@ class ChatSession:
         return None, "declined"
 
     def _ask_approval(self) -> tuple[bool | None, str]:
-        return self._ask_confirm(voice.approve_question(self.level))
+        return self._ask_confirm(voice.approve_question(self.level, will_apply=bool(self.apply_patch)))
 
     @staticmethod
     def _report_changed_paths(report: dict) -> list[str]:
@@ -2145,8 +2145,9 @@ class ChatSession:
         refusal = core.task_path_refusal(goal, self.repo, self.level)
         if refusal:
             self.last_refusal = refusal
-            self._out(refusal)
-            self._record_turn("task", goal, refusal, status="task_rejected", changed=[])
+            shown = "naroth: " + refusal
+            self._out(shown)
+            self._record_turn("task", goal, shown, status="task_rejected", changed=[])
             return
         label = f"running task at level {self.level} in {self.repo}"
         color = self._color()
@@ -2179,8 +2180,9 @@ class ChatSession:
             return
         except core.TaskPathRefused as exc:
             self.last_refusal = exc.reply
-            self._out(exc.reply)
-            self._record_turn("task", goal, exc.reply, status="task_rejected", changed=[])
+            shown = "naroth: " + exc.reply
+            self._out(shown)
+            self._record_turn("task", goal, shown, status="task_rejected", changed=[])
             return
         except (CliError, ValueError, RuntimeError, OSError, TypeError) as exc:
             self._show_error(str(exc))

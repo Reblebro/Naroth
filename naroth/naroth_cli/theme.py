@@ -700,9 +700,9 @@ def step_rows(report: dict) -> list[tuple[str, str]]:
         edit_count = planner.get("edit_count")
         if isinstance(edit_count, int) and not isinstance(edit_count, bool):
             plan_bits.append(f"{edit_count} edit" + ("" if edit_count == 1 else "s"))
-        planner_status = planner.get("status")
-        if planner_status and _clean_step_value(planner_status) not in ("validated", "applied", "not_started", "tests_only"):
-            plan_bits.append("status=" + _clean_step_value(planner_status))
+        planner_status = _clean_step_value(planner.get("status"))
+        if planner_status == "unsupported":
+            plan_bits.append("could not plan")
         plan = _clip_visible(", ".join(plan_bits))
 
     changed_raw = data.get("changed_files")
@@ -730,8 +730,8 @@ def step_rows(report: dict) -> list[tuple[str, str]]:
         edit = "no files changed"
 
     runner = _clean_step_value(tests.get("runner") or "not_selected")
-    baseline_status = _clean_step_value(baseline.get("status") or "not_run")
-    after_status = _clean_step_value(after.get("status") or "not_run")
+    baseline_status = _plain_status(baseline.get("status") or "not_run")
+    after_status = _plain_status(after.get("status") or "not_run")
     if kind == "test-run":
         if runner == "skipped" or after_status == "not_run":
             test = "test run not run (runner skipped)"
@@ -798,7 +798,28 @@ def render_step_line(label: str, value, *, color: bool = False,
 
 def _display_status(value) -> str:
     text = str(value or "")
-    return "not_verified" if text == "passed_untrusted" else text
+    mapping = {
+        "passed_untrusted": "not_verified",
+        "planner_failed": "not_planned",
+        "task_rejected": "refused",
+    }
+    return mapping.get(text, text)
+
+
+def _plain_status(value) -> str:
+    text = str(value or "")
+    mapping = {
+        "passed_verified": "passed, verified",
+        "passed_unverified": "passed, not verified",
+        "passed_untrusted": "reported pass, not verified",
+        "planner_failed": "could not plan",
+        "task_rejected": "refused",
+        "no_patch": "no files changed",
+        "tests_failed": "tests failed",
+        "tests_not_run": "tests not run",
+        "not_run": "not run",
+    }
+    return mapping.get(text, _display_status(text).replace("_", " "))
 
 
 def render_step_lines(report: dict, *, level: str | None = None,
@@ -865,7 +886,7 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
     if include_banner:
         lines.extend(_banner_lines(chosen, color, width=panel_width))
         lines.append("")
-    lines.append(render_status_line(spec.name, report.get("repo"), report.get("status"),
+    lines.append(render_status_line(spec.name, report.get("repo"), _plain_status(report.get("status")),
                                     color=color, width=panel_width))
     lines.append("")
 
@@ -895,7 +916,7 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
         result_rows.append(_paint(bar, GOLD, color, bold=True, background=DEEP_PURPLE if color else None))
     result_rows.append(row("level", spec.name))
     result_rows.append(row("effects", spec.effects))
-    result_rows.append(row("status", report.get("status")))
+    result_rows.append(row("status", _plain_status(report.get("status"))))
     result_rows.append(row("goal", report.get("goal")))
     result_rows.append(row("repo", report.get("repo")))
     result_rows.append(row("run dir", report.get("run_dir")))
@@ -973,7 +994,7 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
             "tests",
             "mode=test-only runner={} sandbox={} result={}".format(
                 tests.get("runner", "not_selected"), tests.get("sandbox", "none"),
-                _display_status(after.get("status", "not_run")),
+                _plain_status(after.get("status", "not_run")),
             ),
         )]
     else:
@@ -982,8 +1003,8 @@ def render_task_report(report: dict, *, level=None, color=False, width: int | No
                 "tests",
                 "runner={} sandbox={} baseline={} after={}".format(
                     tests.get("runner", "not_selected"), tests.get("sandbox", "none"),
-                    _display_status(baseline.get("status", "not_run")),
-                    _display_status(after.get("status", "not_run")),
+                    _plain_status(baseline.get("status", "not_run")),
+                    _plain_status(after.get("status", "not_run")),
                 ),
             )
         ]

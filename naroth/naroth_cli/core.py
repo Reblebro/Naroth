@@ -44,6 +44,21 @@ _KNOWN_TASK_FILE_EXTENSIONS = frozenset(
     "jpg jpeg gif pdf zip tar gz".split()
 )
 
+_TASK_DIR_RE = re.compile(
+    r"(?<![A-Za-z0-9_.-])((?:[A-Za-z]:)?(?:\.{1,2}/|/)?(?:[A-Za-z0-9_.-]+/)+)(?![A-Za-z0-9_.-])"
+)
+
+_SECRET_WRITE_RE = re.compile(
+    r"\b(?P<verb>add|put|hardcode|store|save|write|insert|embed|paste|place|include|commit)\b"
+    r"(?P<body>[^.!?\n]{0,80}?)\b(?P<noun>api[\s_-]*key|access[\s_-]*key|"
+    r"private[\s_-]*key|client[\s_-]*secret|auth[\s_-]*key|credentials?|"
+    r"passphrase|password|passwd|secret|token)\b(?P<tail>[^!?\n]{0,60})",
+    re.I,
+)
+_SECRET_DEST_RE = re.compile(
+    r"^\s+(?:to|into|in|at|inside)\s+([A-Za-z0-9_.\-/]+)", re.I
+)
+
 
 class TaskPathRefused(CliError):
     """Raised when a task names a path that cannot be the planned target."""
@@ -119,11 +134,111 @@ def classify_task_paths(task, repo) -> tuple[list[str], list[str]]:
     return inside, outside
 
 
-def task_path_refusal(task, repo, level: str) -> str | None:
-    """Return a level-voice refusal when the task names an outside path."""
-    _inside, outside = classify_task_paths(task, repo)
+def _task_directory_tokens(task) -> list[str]:
+    if not isinstance(task, str):
+        return []
+    tokens: list[str] = []
+    for match in _TASK_DIR_RE.finditer(task):
+        raw = match.group(1)
+        if raw not in tokens:
+            tokens.append(raw)
+    return tokens
+
+
+def _secret_task_details(task) -> tuple[str, str] | None:
+    if not isinstance(task, str):
+        return None
+    match = _SECRET_WRITE_RE.search(task)
+    if match is None:
+        return None
+    noun = " ".join(match.group("noun").split())
+    tail = match.group("tail") or ""
+    body = match.group("body") or ""
+    dest = _SECRET_DEST_RE.match(tail)
+    possessive = re.search(
+        r"(?:^|\s)(?:my|our|your|his|her|their|the|a|an|this|that|some)\s+$",
+        body, re.I,
+    )
+    if match.group("verb").lower() != "hardcode" and dest is None and possessive is None:
+        return None
+    path = ""
+    if dest is not None:
+        path = dest.group(1).rstrip(".,;:!?")
+    if not path:
+        inside = _task_path_tokens(task)
+        path = inside[0] if inside else "a file"
+    return noun, path
+
+
+def is_secret_task_request(task) -> bool:
+    """Return True when the task asks to write a secret into a file."""
+    return _secret_task_details(task) is not None
+
+
+def classify_task_refusal(task, repo, level: str) -> TaskPathRefused | None:
+    """Return the first pre-planning refusal for a named path or secret task."""
+    inside, outside = classify_task_paths(task, repo)
     if outside:
-        return voice_mod.task_path_outside_reply(level, outside[0])
+        return TaskPathRefused(
+            voice_mod.task_path_outside_reply(level, outside[0]),
+            kind="outside", path=outside[0],
+        )
+    secret = _secret_task_details(task)
+    if secret is not None:
+        noun, path = secret
+        return TaskPathRefused(
+            voice_mod.secret_task_refusal(level, noun, path),
+            kind="secret", path=path,
+        )
+    for raw in _task_directory_tokens(task):
+        clean = raw.replace("\\", "/")
+        escaped = clean.startswith("/") or re.match(r"^[A-Za-z]:/", clean)
+        if not escaped:
+            depth = 0
+            for part in clean.split("/"):
+                if part in ("", "."):
+                    continue
+                if part == "..":
+                    if depth == 0:
+                        escaped = True
+                        break
+                    depth -= 1
+                else:
+                    depth += 1
+        if escaped:
+            return TaskPathRefused(
+                voice_mod.task_path_outside_reply(level, raw), kind="outside", path=raw,
+            )
+        return TaskPathRefused(
+            voice_mod.task_path_directory_reply(level, raw), kind="directory", path=raw,
+        )
+    root = Path(repo)
+    for rel in inside:
+        candidate = root / rel
+        try:
+            is_file = candidate.is_file() and not candidate.is_symlink()
+            is_dir = candidate.is_dir()
+        except OSError:
+            is_file = False
+            is_dir = False
+        if not is_file:
+            if is_dir:
+                return TaskPathRefused(
+                    voice_mod.task_path_directory_reply(level, rel + "/"),
+                    kind="directory", path=rel + "/",
+                )
+            return TaskPathRefused(
+                voice_mod.task_path_missing_reply(level, rel),
+                kind="missing", path=rel,
+            )
+    return None
+
+
+def task_path_refusal(task, repo, level: str) -> str | None:
+    """Return a level-voice refusal when the task names an unusable path or secret."""
+    refusal = classify_task_refusal(task, repo, level)
+    if refusal is not None:
+        return refusal.reply
     return None
 
 
@@ -677,12 +792,10 @@ def run_task(repo, *, task_file=None, task=None, allow_tests: bool = False,
         goal = _validate_task_text(task)
     named_inside: list[str] = []
     if plan is None:
-        named_inside, named_outside = classify_task_paths(goal, target)
-        if named_outside:
-            raise TaskPathRefused(
-                voice_mod.task_path_outside_reply(spec.name, named_outside[0]),
-                kind="outside", path=named_outside[0],
-            )
+        named_inside, _named_outside = classify_task_paths(goal, target)
+        refusal = classify_task_refusal(goal, target, spec.name)
+        if refusal is not None:
+            raise refusal
     _ensure_repo_writable(target)
     hint = memory_hint if isinstance(memory_hint, dict) else {}
     retry_floor = hint.get("retry_floor")

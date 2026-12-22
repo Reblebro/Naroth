@@ -820,7 +820,7 @@ def record_report(home, repo, goal: str, report: dict, kind: str | None = None) 
     elif recorded_status == runner.PASS_VERIFIED:
         lesson = (
             f"{task_type} was labelled passed_verified without a real verified unittest result; "
-            "no test skill was awarded."
+            "the run is not verified."
         )
     elif recorded_status == "passed":
         recorded_status = "tests_unverified"

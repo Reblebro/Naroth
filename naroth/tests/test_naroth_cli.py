@@ -26,12 +26,13 @@ from naroth_cli import chat, config, core, full_access, levels, native_planner, 
 from tests.cli_chat_audit_tests import CliChatAuditTestsMixin
 from tests.cli_repo_answer_audit_tests import CliRepoAnswerAuditTestsMixin
 from tests.cli_task_path_audit_tests import CliTaskPathAuditTestsMixin
+from tests.cli_holdout_honesty_audit_tests import CliHoldoutHonestyAuditTestsMixin
 from tests.cli_noncode_answer_audit_tests import CliNonCodeAnswerAuditTestsMixin
 from tests.cli_memory_fixtures import (
     CliMemoryFixturesMixin, DEFAULT_CONFIG, MISSING_IMAGE, NAROTH_DIR, TOY_TEST,
 )
 
-EXPECTED_CLI_TEST_COUNT = 454
+EXPECTED_CLI_TEST_COUNT = 459
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -80,7 +81,7 @@ def _reset_sigint_in_child() -> None:
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 
-class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTaskPathAuditTestsMixin, CliNonCodeAnswerAuditTestsMixin, CliMemoryFixturesMixin, unittest.TestCase):
+class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTaskPathAuditTestsMixin, CliHoldoutHonestyAuditTestsMixin, CliNonCodeAnswerAuditTestsMixin, CliMemoryFixturesMixin, unittest.TestCase):
     def test_real_cli_smoke_makes_edit_runs_test_records_diff_and_keeps_original(self):
         repo = self.make_repo()
         plan = self.write_plan()
@@ -141,7 +142,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertIn("diff:", proc.stdout)
         self.assertIn("-    return a - b", proc.stdout)
         self.assertIn("+    return a + b", proc.stdout)
-        self.assertIn("baseline=failed after=passed_unverified",
+        self.assertIn("baseline=failed after=passed, not verified",
                       self._flat_panel_text(proc.stdout))
         self.assertIn("result: PASSED_UNVERIFIED", proc.stdout)
         self.assertIn("OMNIVARETH", proc.stdout)
@@ -665,7 +666,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertIn("OMNIVARETH [Ultra] > ", proc.stdout)
         self.assertIn("=" * 64, proc.stdout)
         self.assertIn("result: PASSED_UNVERIFIED", proc.stdout)
-        self.assertIn("baseline=failed after=passed_unverified",
+        self.assertIn("baseline=failed after=passed, not verified",
                       self._flat_panel_text(proc.stdout))
         self.assertIn("+    return a + b", proc.stdout)
         self.assertIn("+++ b/calc.py", proc.stdout)
@@ -1296,7 +1297,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertIn(voice.reply("Bruh", "Smart"), flat)
         self.assertIn("running task at level Smart in " + str(resolved), out)
         self.assertIn("result: PASSED_UNVERIFIED", out)
-        self.assertIn("STATE passed_unverified", self._flat_panel_text(out))
+        self.assertIn("STATE passed, not verified", self._flat_panel_text(out))
         self.assertNotIn("no target repository", out)
         self.assertIn("naroth: goodbye.", out)
         self.assertEqual((repo / "calc.py").read_text(encoding="utf-8"), before)
@@ -3259,7 +3260,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         out = proc.stdout
         self.assertEqual(out.count("STATE "), 2)
         self.assertIn("STATE ready", out)
-        self.assertIn("STATE passed_unverified", out)
+        self.assertIn("STATE passed, not verified", out)
         self.assertIn("result: PASSED_UNVERIFIED", out)
 
     def test_chat_ui_plain_panels_status_bar_help_menu_and_hint(self):
@@ -3295,7 +3296,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         for char in ("╭", "╮", "╰", "╯"):
             self.assertIn(char, out)
         for text in ("TASK RESULT", "TEST SUMMARY", "diff:", "+ added", "- removed",
-                     "LEVEL Smart", f"REPO {resolved}", "STATE passed_unverified", "result: PASSED_UNVERIFIED",
+                     "LEVEL Smart", f"REPO {resolved}", "STATE passed, not verified", "result: PASSED_UNVERIFIED",
                      "+    return a + b", "-    return a - b", "OMNIVARETH [Smart] > "):
             self.assertIn(text, out)
 
@@ -3558,14 +3559,14 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertIn("verified repository " + str(resolved), values["scan"])
         self.assertIn("explicit-edit-plan", values["plan"])
         self.assertIn("1 file: calc.py", values["edit"])
-        self.assertEqual(values["test"].split(" (", 1)[0], "baseline failed -> after passed_unverified")
+        self.assertEqual(values["test"].split(" (", 1)[0], "baseline failed -> after passed, not verified")
         self.assertTrue(values["result"].startswith("PASSED_UNVERIFIED - "))
         flat_out = self._flat_panel_text(out)
         for line in theme.render_step_lines(report, level="Simple", color=False):
             self.assertIn(" ".join(line.split()), flat_out)
         self.assertIn("LEVEL Simple", out)
         self.assertIn("REPO " + str(resolved), out)
-        self.assertIn("STATE passed_unverified", flat_out)
+        self.assertIn("STATE passed, not verified", flat_out)
         self.assertIn("result: PASSED_UNVERIFIED", out)
         self.assertIn("TASK RESULT", out)
         self.assertIn("TEST SUMMARY", out)
@@ -5628,8 +5629,8 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
             self.assertIn(char, plain)
         flat_plain = self._flat_panel_text(plain)
         for text in ("TASK RESULT", "TEST SUMMARY", "diff:", "+ added", "- removed",
-                     "LEVEL MAX", "REPO /repo", "STATE passed_unverified", "result: PASSED_UNVERIFIED",
-                     "baseline=failed after=passed_unverified"):
+                     "LEVEL MAX", "REPO /repo", "STATE passed, not verified", "result: PASSED_UNVERIFIED",
+                     "baseline=failed after=passed, not verified"):
             self.assertIn(text, flat_plain)
         self.assertIn("-    return a - b", plain)
         self.assertIn("+    return a + b", plain)
@@ -10507,7 +10508,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertIn("STATE ready", flat)
         self.assertIn("running task at level Smart in " + str(resolved), proc.stdout)
         self.assertIn("result: PASSED_UNVERIFIED", proc.stdout)
-        self.assertIn("STATE passed_unverified", flat)
+        self.assertIn("STATE passed, not verified", flat)
         self.assertFalse((repo / ".naroth.json").exists())
         report = self.latest_report(repo)
         self.assertEqual(report["status"], "passed_unverified")
@@ -10703,7 +10704,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
                 for text in ("OMNIVARETH", f"level: {name}", "TASK RESULT",
                              "TEST SUMMARY", "diff:", "-    return a - b",
                              "+    return a + b", f"LEVEL {name}", "REPO /repo",
-                             "STATE passed_unverified", "result: PASSED_UNVERIFIED"):
+                             "STATE passed, not verified", "result: PASSED_UNVERIFIED"):
                     self.assertIn(text, report)
                 self.assertEqual(self._panel_titles(report), expected_titles[name])
                 self.assertEqual(theme.task_report_layout(name), expected_layouts[name])
@@ -11154,7 +11155,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
                     )
                     self.assertIn(f"OMNIVARETH // LEVEL {name}", out)
                     self.assertIn("STATE ready", out)
-                    self.assertIn("STATE passed_unverified", out)
+                    self.assertIn("STATE passed, not verified", out)
                     self.assertIn(f"attempts: {index + 2}", out)
                     self.assertIn(f"steps: {index * 3 + 5}", out)
                     self.assertIn("RUN STEPS", out)
@@ -11228,7 +11229,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertIn("OMNIVARETH // LEVEL MAX", stripped)
         self.assertIn("LEVEL MAX", stripped)
         self.assertIn("STATE ready", stripped)
-        self.assertIn("STATE passed_unverified", self._flat_panel_text(stripped))
+        self.assertIn("STATE passed, not verified", self._flat_panel_text(stripped))
         self.assertIn("attempts: 3", stripped)
         self.assertIn("steps: 8", stripped)
         self.assertIn("MAX PROFILE", stripped)
@@ -11269,7 +11270,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertIn("LEVEL Ultra", out)
         self.assertIn("REPO " + str(resolved), out)
         self.assertIn("STATE ready", out)
-        self.assertIn("STATE passed_unverified", out)
+        self.assertIn("STATE passed, not verified", self._flat_panel_text(out))
         report = self.latest_report(repo)
         attempts = report["planner"]["attempts"]
         steps = report["planner"]["steps"]
@@ -11614,7 +11615,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         self.assertNotIn("\x1b", out)
         self.assertEqual(out.count("last task:"), 1)
         flat = self._flat_panel_text(out)
-        self.assertIn("last task: status=passed_unverified | tests=passed_unverified | changed=calc.py", flat)
+        self.assertIn("last task: passed, not verified | tests: passed, not verified | changed: calc.py", flat)
         self.assertIn("last goal: Fix add() so 2 + 3 = 5.", flat)
         self.assertIn("chosen: scan", flat)
         self.assertIn("result: PASSED_UNVERIFIED", out)
@@ -11636,7 +11637,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
         failed_flat = self._flat_panel_text(stream.getvalue())
         self.assertIn("MAX STATUS", failed_flat)
         self.assertIn("chosen: explicit", failed_flat)
-        self.assertIn("last task: status=failed | tests=failed | changed=calc.py, extra.py",
+        self.assertIn("last task: failed | tests: failed | changed: calc.py, extra.py",
                       failed_flat)
         self.assertIn("last goal: Break add on purpose", failed_flat)
         self.assertNotIn("\x1b", stream.getvalue())
@@ -18248,7 +18249,8 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
                       "naroth: editing files at level Smart"):
             self.assertIn(phase, out)
         self.assertIn(
-            "naroth: I changed calc.py. " + runner.IN_BAND_NO_SKILL_LINE, out,
+            "naroth: I edited calc.py in a work copy; your checkout is unchanged. " +
+            runner.IN_BAND_NO_SKILL_LINE + " Use /help to see how to apply the change.", out,
         )
         report = self.latest_report(repo)
         self.assertEqual(report["status"], "passed_unverified")
@@ -18285,7 +18287,7 @@ class NarothCliTests(CliChatAuditTestsMixin, CliRepoAnswerAuditTestsMixin, CliTa
                       "naroth: running tests at level Smart"):
             self.assertIn(phase, out)
         self.assertIn(runner.IN_BAND_NO_SKILL_LINE, out)
-        self.assertIn("test run passed_unverified (direct-unsandboxed)", out)
+        self.assertIn("test run passed, not verified (direct-unsandboxed)", out)
         self.assertIn("test-run (configured tests only, no edit plan)", out)
         report = self.latest_report(repo)
         self.assertEqual(report["status"], "passed_unverified")
