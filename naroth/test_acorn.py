@@ -743,6 +743,32 @@ class AcornTests(unittest.TestCase):
             self.assertFalse(result["source_executed"],caller)
             self.assertNotIn("calls",result,caller)
 
+    def test_holdout_br08_if_else_imports_bind_name(self):
+        _,sha,_=self.unpacking_fixture()
+        caller=("def h(c):\n"
+                "    if c:\n"
+                "        import sample\n"
+                "    else:\n"
+                "        import sample\n"
+                "    sample.f(1)\n")
+        result=acorn.inspect_calls(self.db,"sample",sha,caller)
+        self.assertEqual(result["status"],"checked")
+        self.assertEqual(result["matched_calls"],1)
+        self.assertFalse(result["source_executed"])
+
+    def test_holdout_br09_finally_import_binds_name(self):
+        _,sha,_=self.unpacking_fixture()
+        caller=("def h():\n"
+                "    try:\n"
+                "        pass\n"
+                "    finally:\n"
+                "        import sample\n"
+                "    sample.f(1)\n")
+        result=acorn.inspect_calls(self.db,"sample",sha,caller)
+        self.assertEqual(result["status"],"checked")
+        self.assertEqual(result["matched_calls"],1)
+        self.assertFalse(result["source_executed"])
+
     def test_holdout_ns08_class_body_later_import_leaves_call_unbound(self):
         _,sha,_=self.unpacking_fixture()
         caller=("def h():\n"

@@ -372,6 +372,31 @@ def ancestor_scopes(call,parents):
     return scopes
 
 
+def statement_guarantees_import(statement,bound,module):
+    if isinstance(statement,ast.If):
+        return (bool(statement.orelse)
+                and suite_guarantees_import(statement.body,bound,module)
+                and suite_guarantees_import(statement.orelse,bound,module))
+    if isinstance(statement,ast.Try):
+        return bool(statement.finalbody) and suite_guarantees_import(statement.finalbody,bound,module)
+    if isinstance(statement,(ast.With,ast.AsyncWith)):
+        return suite_guarantees_import(statement.body,bound,module)
+    return False
+
+
+def suite_guarantees_import(body,bound,module):
+    for statement in reversed(body):
+        if isinstance(statement,ast.Import):
+            if any(import_binds_module(alias,module,bound) for alias in statement.names):
+                return True
+        elif isinstance(statement,ast.ImportFrom):
+            if any(alias.name=="*" for alias in statement.names):
+                return False
+        elif statement_guarantees_import(statement,bound,module):
+            return True
+    return False
+
+
 def scan_suite_import(body,child,bound,module):
     index=None
     for i,statement in enumerate(body):
@@ -388,6 +413,8 @@ def scan_suite_import(body,child,bound,module):
         elif isinstance(statement,ast.ImportFrom):
             if any(alias.name=="*" for alias in statement.names):
                 return False
+        elif statement_guarantees_import(statement,bound,module):
+            return True
     return None
 
 
@@ -458,10 +485,12 @@ def visible_import_restores(call,bound,module,parents,stop_scope=None,enforce_cl
             child=node
             node=parents.get(node)
             continue
-        if not isinstance(node,ast.Module):
+        if isinstance(node,ast.Module):
+            result=scan_suite_import(node.body,child,bound,module)
+        else:
             result=scan_node_suites(node,child,bound,module)
-            if result is not None:
-                return result
+        if result is not None:
+            return result
         if node is stop_scope:
             break
         child=node
