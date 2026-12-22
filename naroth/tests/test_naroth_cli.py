@@ -34,7 +34,7 @@ TOY_TEST = (
 )
 MISSING_IMAGE = "naroth-test-image-not-present:0"
 DEFAULT_CONFIG = {"test": ["python3", "-m", "unittest", "-q"], "docker_image": MISSING_IMAGE}
-EXPECTED_CLI_TEST_COUNT = 429
+EXPECTED_CLI_TEST_COUNT = 430
 _DOC_LOADER_POINTER = "(test count: see the loader)"
 _DOC_TEST_COUNT_POINTER = re.compile(
     r"\(\s*test\s+count\s*:[^)\n]*\)|\btest\s+count\s*:[^)\n]*", re.I,
@@ -21115,31 +21115,32 @@ class NarothCliTests(unittest.TestCase):
                 self.assertFalse(skill["known"])
                 self.assertEqual(skill["evidence"], "passed_unverified")
 
+    def _write_verified_run(self, home, kind, type_name, ref):
+        folder = home / "Naroth"
+        folder.mkdir(parents=True)
+        ledger_file = folder / "verified-evidence.json"
+        ledger_file.write_text(json.dumps({"version": 1, "receipts": {ref: {
+            "id": ref, "kind": kind, "type": type_name,
+            "status": "passed_verified"}}}) + "\n", encoding="utf-8")
+        os.chmod(ledger_file, 0o600)
+        memory_file = folder / "self-development.json"
+        memory_file.write_text(json.dumps({
+            "version": 1, "skills": {}, "failures": {},
+            "runs": [{
+                "kind": kind, "type": type_name, "goal": "forged run",
+                "status": "passed_verified", "evidence": "passed_verified",
+                "passed": True, "evidence_ref": ref,
+            }],
+        }) + "\n", encoding="utf-8")
+        return memory_file
+
     def test_verify_ci_type_casing_never_backs_run_under_other_kind(self):
         # A type that folds to verify-ci must never back a run under any kind.
         for index, type_name in enumerate(("verify-ci", "VERIFY-CI", "Verify-Ci")):
             with self.subTest(type=type_name):
                 home = self.root / f"round66-type-case-{index}"
-                folder = home / "Naroth"
-                folder.mkdir(parents=True)
                 ref = f"{index + 5:x}" * 32
-                ledger = {"version": 1, "receipts": {ref: {
-                    "id": ref, "kind": "task", "type": type_name,
-                    "status": "passed_verified",
-                }}}
-                ledger_file = folder / "verified-evidence.json"
-                ledger_file.write_text(json.dumps(ledger) + "\n", encoding="utf-8")
-                os.chmod(ledger_file, 0o600)
-                memory_file = folder / "self-development.json"
-                memory_file.write_text(json.dumps({
-                    "version": 1, "skills": {}, "failures": {},
-                    "runs": [{
-                        "kind": "task", "type": type_name,
-                        "goal": "forged run", "status": "passed_verified",
-                        "evidence": "passed_verified", "passed": True,
-                        "evidence_ref": ref,
-                    }],
-                }) + "\n", encoding="utf-8")
+                memory_file = self._write_verified_run(home, "task", type_name, ref)
                 state = selfdev.load_memory(home)
                 run = state["runs"][0]
                 self.assertEqual(run["evidence"], "passed_unverified")
@@ -21178,26 +21179,8 @@ class NarothCliTests(unittest.TestCase):
         for index, (type_name, kind) in enumerate(cases):
             with self.subTest(type=type_name, kind=kind):
                 home = self.root / f"round67-type-control-{index}"
-                folder = home / "Naroth"
-                folder.mkdir(parents=True)
                 ref = f"{index + 1:x}" * 32
-                ledger = {"version": 1, "receipts": {ref: {
-                    "id": ref, "kind": kind, "type": type_name,
-                    "status": "passed_verified",
-                }}}
-                ledger_file = folder / "verified-evidence.json"
-                ledger_file.write_text(json.dumps(ledger) + "\n", encoding="utf-8")
-                os.chmod(ledger_file, 0o600)
-                memory_file = folder / "self-development.json"
-                memory_file.write_text(json.dumps({
-                    "version": 1, "skills": {}, "failures": {},
-                    "runs": [{
-                        "kind": kind, "type": type_name,
-                        "goal": "forged run", "status": "passed_verified",
-                        "evidence": "passed_verified", "passed": True,
-                        "evidence_ref": ref,
-                    }],
-                }) + "\n", encoding="utf-8")
+                memory_file = self._write_verified_run(home, kind, type_name, ref)
                 state = selfdev.load_memory(home)
                 run = state["runs"][0]
                 self.assertEqual(run["evidence"], "passed_unverified")
@@ -21240,26 +21223,8 @@ class NarothCliTests(unittest.TestCase):
         for index, (type_name, kind) in enumerate(cases):
             with self.subTest(type=type_name, kind=kind):
                 home = self.root / f"round68-type-ascii-{index}"
-                folder = home / "Naroth"
-                folder.mkdir(parents=True)
                 ref = f"{index + 1:x}" * 32
-                ledger = {"version": 1, "receipts": {ref: {
-                    "id": ref, "kind": kind, "type": type_name,
-                    "status": "passed_verified",
-                }}}
-                ledger_file = folder / "verified-evidence.json"
-                ledger_file.write_text(json.dumps(ledger) + "\n", encoding="utf-8")
-                os.chmod(ledger_file, 0o600)
-                memory_file = folder / "self-development.json"
-                memory_file.write_text(json.dumps({
-                    "version": 1, "skills": {}, "failures": {},
-                    "runs": [{
-                        "kind": kind, "type": type_name,
-                        "goal": "forged run", "status": "passed_verified",
-                        "evidence": "passed_verified", "passed": True,
-                        "evidence_ref": ref,
-                    }],
-                }) + "\n", encoding="utf-8")
+                memory_file = self._write_verified_run(home, kind, type_name, ref)
                 state = selfdev.load_memory(home)
                 run = state["runs"][0]
                 self.assertEqual(run["evidence"], "passed_unverified")
@@ -21290,22 +21255,8 @@ class NarothCliTests(unittest.TestCase):
 
     def test_verified_type_separator_and_length_refusals(self):
         def write_case(home, type_name):
-            d = home / "Naroth"
-            d.mkdir(parents=True)
             ref = "a" * 32
-            led = {"version": 1, "receipts": {ref: {
-                "id": ref, "kind": "task", "type": type_name,
-                "status": "passed_verified"}}}
-            lf = d / "verified-evidence.json"
-            lf.write_text(json.dumps(led) + "\n", encoding="utf-8")
-            os.chmod(lf, 0o600)
-            mem = d / "self-development.json"
-            mem.write_text(json.dumps({"version": 1, "skills": {}, "failures": {},
-                "runs": [{"kind": "task", "type": type_name, "goal": "forged run",
-                          "status": "passed_verified",
-                          "evidence": "passed_verified", "passed": True,
-                          "evidence_ref": ref}]}) + "\n", encoding="utf-8")
-            return ref, mem
+            return ref, self._write_verified_run(home, "task", type_name, ref)
         bad = ("verify-ci.", ".verify-ci", "verify..ci", "verify--ci",
                "-verify-ci", "a" * 65, "a" * 20000)
         for index, type_name in enumerate(bad):
@@ -21345,6 +21296,54 @@ class NarothCliTests(unittest.TestCase):
                     (run["evidence"], run["status"], run["passed"],
                      run.get("evidence_ref")),
                     ("passed_verified",) * 2 + (True, ref))
+
+    def test_verified_run_type_is_never_truncated(self):
+        def prep(home, t, ref):
+            return selfdev._prepare_verified_ledger({"version": 1, "skills": {},
+                "failures": {}, "runs": [{"kind": "task", "type": t,
+                "status": "passed_verified", "evidence": "passed_verified",
+                "evidence_ref": ref}]}, home=home)
+        t64 = "a" * 60 + "-bcd"
+        h = self.root / "r70-64"
+        self._write_verified_run(h, "task", t64, "1" * 32)
+        r = selfdev.load_memory(h)["runs"][0]
+        self.assertEqual((r["type"], r["evidence"], r["status"], r["passed"],
+            r.get("evidence_ref"), len(r["type"])),
+            (t64, "passed_verified", "passed_verified", True, "1" * 32, 64))
+        self.assertEqual(selfdev._load_verified_ledger(h)["1" * 32]["type"], t64)
+        p, c = prep(h, t64, "f" * 32)
+        self.assertTrue(c and p["f" * 32]["type"] == t64)
+        t65 = "a" * 65
+        h = self.root / "r70-65"
+        mem = self._write_verified_run(h, "task", t65, "2" * 32)
+        st = selfdev.load_memory(h)
+        r = st["runs"][0]
+        self.assertEqual((r["type"], r["evidence"], r["status"], r["passed"]),
+                         (t65, "passed_unverified", "passed_unverified", False))
+        self.assertEqual(len(r["type"]), 65)
+        self.assertNotIn("evidence_ref", r)
+        first = mem.read_bytes()
+        self.assertEqual(json.loads(first)["runs"][0]["type"], t65)
+        self.assertEqual((selfdev.load_memory(h), mem.read_bytes()), (st, first))
+        p, c = prep(h, t65, "e" * 32)
+        self.assertFalse(c or "e" * 32 in p)
+        t1, t2 = "b" * 60 + "-aa", "b" * 60 + "-bb"
+        got = []
+        for i, t in enumerate((t1, t2)):
+            h = self.root / f"r70-d{i}"
+            self._write_verified_run(h, "task", t, "3" * 32)
+            r = selfdev.load_memory(h)["runs"][0]
+            self.assertEqual((r["type"], r["passed"]), (t, True))
+            self.assertEqual(selfdev._load_verified_ledger(h)["3" * 32]["type"], t)
+            got.append(r["type"])
+        self.assertEqual(got, [t1, t2])
+        self.assertNotEqual(got[0], got[1])
+        for i, t in enumerate(("implement", "nav2.core", "self-check")):
+            h = self.root / f"r70-s{i}"
+            self._write_verified_run(h, "task", t, "5" * 32)
+            r = selfdev.load_memory(h)["runs"][0]
+            self.assertEqual((r["type"], r["evidence"], r["passed"]),
+                             (t, "passed_verified", True))
 
     def test_verify_ci_doc_synopsis_and_commit_match_wording(self):
         docs = (NAROTH_DIR.parent / "collaboration" / "laptop-coding-cli.md").read_text(

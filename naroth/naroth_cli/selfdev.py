@@ -128,19 +128,23 @@ _VERIFIED_TYPE_MAX = 64
 
 
 def _verified_type_key(value):
-    """Return a plain-ASCII run type key, or None when it may not be backed."""
+    """Return the exact raw type, or None when it may not be backed.
+
+    The 64-character limit applies to the raw value before any cleaning.
+    A valid type is returned unchanged so it is never cut or merged.
+    """
     if not isinstance(value, str) or not value.isascii():
         return None
     if "\\" in value:
         return None
-    text = value.strip()
-    if not text or len(text) > _VERIFIED_TYPE_MAX:
+    if not value or len(value) > _VERIFIED_TYPE_MAX:
         return None
-    if not _VERIFIED_TYPE_RE.fullmatch(text.lower()):
+    text = value.strip()
+    if not text or not _VERIFIED_TYPE_RE.fullmatch(text.lower()):
         return None
     if _is_verify_ci_kind(value):
         return None
-    return text
+    return value
 
 
 def _load_verified_ledger(home=None) -> dict:
@@ -184,7 +188,7 @@ def _load_verified_ledger(home=None) -> dict:
         item = {
             "id": ref,
             "kind": _clean_text(kind, 30),
-            "type": _clean_text(type_name, 60),
+            "type": type_name,
             "status": runner.PASS_VERIFIED,
         }
         successes = entry.get("successes")
@@ -311,11 +315,9 @@ def _prepare_verified_ledger(state: dict, home=None):
             raw_kind = item.get("kind")
             raw_type = item.get("type")
             kind = _clean_text(raw_kind, 30)
-            type_name = _clean_text(raw_type, 60)
+            type_name = _verified_type_key(raw_type)
             if (ref is None or _is_verify_ci_kind(raw_kind)
-                    or _verified_type_key(raw_type) is None
-                    or _verified_type_key(type_name) is None
-                    or not kind or not type_name):
+                    or type_name is None or not kind):
                 continue
             existing = ledger.get(ref)
             if not isinstance(existing, dict):
@@ -334,10 +336,9 @@ def _prepare_verified_ledger(state: dict, home=None):
             if item.get("evidence") != runner.PASS_VERIFIED:
                 continue
             ref = _clean_evidence_ref(item.get("evidence_ref"))
-            clean_name = _clean_text(name, 60)
+            clean_name = name
             successes = item.get("successes")
-            if (ref is None or _is_verify_ci_kind(name)
-                    or _is_verify_ci_kind(clean_name)):
+            if ref is None or _is_verify_ci_kind(name):
                 continue
             if type(successes) is not int or successes < 0:
                 continue
@@ -375,7 +376,7 @@ def _downgrades_present(data, home, ledger) -> bool:
             commit = item.get("commit")
             commit_text = commit.strip() if isinstance(commit, str) else ""
             if not _run_verified_backed(
-                ledger, ref, _clean_text(kind, 30), _clean_text(task_type, 60),
+                ledger, ref, _clean_text(kind, 30), task_type,
                 home, commit_text, raw_kind=kind, raw_type=task_type,
             ):
                 return True
@@ -391,7 +392,7 @@ def _downgrades_present(data, home, ledger) -> bool:
                 successes = 0
             successes = min(successes, 1_000_000)
             ref = _clean_evidence_ref(item.get("evidence_ref"))
-            if not _skill_verified_backed(ledger, ref, _clean_text(name, 60), successes):
+            if not _skill_verified_backed(ledger, ref, name, successes):
                 return True
     failures = data.get("failures")
     if isinstance(failures, dict):
@@ -422,7 +423,7 @@ def _normalize_state(data, home=None, ledger=None) -> dict | None:
             if not isinstance(kind, str) or not isinstance(task_type, str):
                 continue
             clean_kind = _clean_text(kind, 30)
-            clean_type = _clean_text(task_type, 60)
+            clean_type = task_type
             passed = item.get("passed")
             raw_evidence = item.get("evidence")
             evidence = (raw_evidence.strip() if isinstance(raw_evidence, str)
@@ -470,7 +471,7 @@ def _normalize_state(data, home=None, ledger=None) -> dict | None:
         for name, item in list(skills.items())[:MAX_SKILLS]:
             if not isinstance(name, str) or type(item) is not dict:
                 continue
-            clean_name = _clean_text(name, 60)
+            clean_name = name
             raw_evidence = item.get("evidence")
             evidence = (runner.PASS_VERIFIED
                         if raw_evidence == runner.PASS_VERIFIED
@@ -643,7 +644,7 @@ def _apply_outcome(state: dict, *, kind: str, task_type: str, strategy: str | No
     status_text = _clean_text(status, 60) or label
     run = {
         "kind": _clean_text(kind, 30),
-        "type": _clean_text(task_type, 60),
+        "type": task_type if isinstance(task_type, str) else "",
         "goal": _clean_text(goal, MAX_GOAL_CHARS),
         "status": status_text,
         "evidence": label,
